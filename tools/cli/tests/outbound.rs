@@ -129,7 +129,7 @@ fn no_row_can_absorb_an_unknown_outcome() {
         // Containers, also when only a harmless field is read later.
         format!("wrapped a Result({kind},Nil) = case a\n  Ok(_) -> \"failed\"\n  Error(Nil) -> \"none\""),
         format!("listed a List({kind}) = case a\n  [] -> \"none\"\n  [_, .._] -> \"failed\""),
-        format!("pair a {kind} =\n  let b = #(a,\"failed\")\n  b.1"),
+        format!("pair a {kind} =\n  b = #(a,\"failed\")\n  b.1"),
         format!("okay a {kind} = Ok(a)"),
         format!("Box = Full({kind}) | Empty"),
         // Comparisons, in an expression and in a guard.
@@ -141,22 +141,22 @@ fn no_row_can_absorb_an_unknown_outcome() {
         // Dropped without any use.
         format!("lost a {kind} = \"failed\""),
         format!("blank _a {kind} = \"failed\""),
-        "gone key!Http<shop> =\n  let a = shop.find(key)\n  \"failed\"".into(),
-        "gone key!Http<shop> =\n  let _ = shop.find(key)\n  \"failed\"".into(),
+        "gone key!Http<shop> =\n  a = shop.find(key)\n  \"failed\"".into(),
+        "gone key!Http<shop> =\n  _ = shop.find(key)\n  \"failed\"".into(),
         // Used on one path and ignored on another.
-        "rush key units!Http<shop> =\n  let r = shop.place(key,\"s\",units)\n  units > 5 -> \"failed\"\n  _ -> describe(r)".into(),
+        "rush key units!Http<shop> =\n  r = shop.place(key,\"s\",units)\n  units > 5 -> \"failed\"\n  _ -> describe(r)".into(),
         format!("half a {kind} n = case n\n  0 -> describe(a)\n  _ -> \"failed\""),
         format!("short a {kind} n = n > 5 && describe(a) == \"unknown\""),
         // A second call hides the first name.
-        "twice key!Http<shop> =\n  let r = shop.find(key)\n  let r = shop.find(key)\n  describe(r)".into(),
+        "twice key!Http<shop> =\n  r = shop.find(key)\n  r = shop.find(key)\n  describe(r)".into(),
     ] {
         absorbed(&format!("{ORDERS}\n{extra}\n"));
     }
     // The allowed uses, on every path.
     for extra in [
         "fetch key!Http<shop> = shop.find(key)".to_owned(),
-        "late key units!Http<shop> =\n  let r = shop.place(key,\"s\",units)\n  units > 5 -> describe(r)\n  _ -> describe(r)".into(),
-        "renamed key!Http<shop> =\n  let a = shop.find(key)\n  let b = a\n  describe(b)".into(),
+        "late key units!Http<shop> =\n  r = shop.place(key,\"s\",units)\n  units > 5 -> describe(r)\n  _ -> describe(r)".into(),
+        "renamed key!Http<shop> =\n  a = shop.find(key)\n  b = a\n  describe(b)".into(),
         "first key units!Http<shop> =\n  units > 5 -> \"too many\"\n  _ -> key,\"s\",units |> shop.place describe".into(),
         format!("named a = case a\n  Unknown(..) -> \"unknown\"\n  other -> describe(other)"),
     ] {

@@ -164,7 +164,7 @@
     "id": "scoped-resource",
     "title": "Scope an effect to a store",
     "intro": "Write a title and read it back in the same process. This console example uses the local BEAM store. It has no persistent database.",
-    "source": "main!Print,Read<pages>,Write<pages> =\n  let key = pages.key(\"7\")\n  let _ = pages.put(key,\"Map\")\n  key |> pages.get title print\n\ntitle result = case result\n  Ok(value) -> value\n  Error(Nil) -> \"missing\"\n",
+    "source": "main!Print,Read<pages>,Write<pages> =\n  key = pages.key(\"7\")\n  _ = pages.put(key,\"Map\")\n  key |> pages.get title print\n\ntitle result = case result\n  Ok(value) -> value\n  Error(Nil) -> \"missing\"\n",
     "output": "Map",
     "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"aiv/store/pages\", \"aiv/store/users\"]\ngrants = [\"Print\", \"Read<pages>\", \"Write<pages>\"]\n",
     "lines": [
@@ -246,7 +246,7 @@
     "id": "view-generation",
     "title": "Reject a late reply",
     "intro": "Reopen generation 4 as generation 5. The same answer succeeds when the caller reports 5 and expires when the caller reports 4.",
-    "source": "main!Print = print(show(5) <> \" / \" <> show(4))\n\nshow current = case answer(4,current)\n  Ok(text) -> text\n  Error(Expired) -> \"expired\"\n\nanswer generation current =\n  let old = protocol.open(\"screen\",generation)\n  let fresh = protocol.reopen(old)\n  let ticket = protocol.ask(fresh)\n  let result = protocol.reply(fresh,ticket,current,\"applied\")\n  let _ = protocol.close(fresh)\n  result\n",
+    "source": "main!Print = print(show(5) <> \" / \" <> show(4))\n\nshow current = case answer(4,current)\n  Ok(text) -> text\n  Error(Expired) -> \"expired\"\n\nanswer generation current =\n  old = protocol.open(\"screen\",generation)\n  fresh = protocol.reopen(old)\n  ticket = protocol.ask(fresh)\n  result = protocol.reply(fresh,ticket,current,\"applied\")\n  _ = protocol.close(fresh)\n  result\n",
     "output": "applied / expired",
     "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\", \"answer\"]\nimports = [\"aiv/console\", \"aiv/protocol\"]\ngrants = [\"Print\"]\n",
     "lines": [
@@ -298,7 +298,7 @@
             "error": "L003"
           },
           {
-            "code": "protocol.reply(fresh,ticket,current,\"applied\")\n  let _ = case protocol.reply(fresh,ticket,current,\"again\")\n    Ok(_) -> Nil\n    Error(_) -> Nil",
+            "code": "protocol.reply(fresh,ticket,current,\"applied\")\n  _ = case protocol.reply(fresh,ticket,current,\"again\")\n    Ok(_) -> Nil\n    Error(_) -> Nil",
             "kind": "rejected",
             "note": "The first reply consumed the request. The second use fails even though both outcomes are matched.",
             "error": "L003"
@@ -310,7 +310,7 @@
             "output": "expired / expired"
           },
           {
-            "code": "protocol.reply(fresh,ticket,current,\"applied\")\n  let other = protocol.reply(fresh,ticket,current,\"again\")",
+            "code": "protocol.reply(fresh,ticket,current,\"applied\")\n  other = protocol.reply(fresh,ticket,current,\"again\")",
             "kind": "rejected",
             "note": "An unused Result fails checking before the lifetime check can report the repeated request.",
             "error": "T004"

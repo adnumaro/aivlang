@@ -41,7 +41,7 @@ status minutes = if minutes < 10 { "Board" } else { "Wait" }
 ```
 
 ```output
-P007 · Use indented case arms or leading let bindings. Braces in equations are for #{...} only. Write
+P007 · Use indented case arms or leading bindings. Braces in equations are for #{...} only. Write
   status minutes =
     minutes < 10 -> "Board"
     _ -> "Wait"
@@ -107,11 +107,11 @@ A row can also give names to values first. The arrow ends the line, and the step
 main!Print = 3, True |> bill print
 bill seats member =
   member ->
-    let price = seats * 8
-    let total = price - 5
+    price = seats * 8
+    total = price - 5
     f"$total:d with discount"
   _ ->
-    let total = seats * 8
+    total = seats * 8
     f"$total:d"
 ```
 

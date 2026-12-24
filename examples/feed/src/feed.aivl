@@ -1,5 +1,5 @@
 main key next Feed prior =
-  let allowed = case prior
+  allowed = case prior
     Error(Nil) -> next.stage == Idle && started(next)
     Ok(old) -> next.source == old.source && follows(old.stage,next)
   key == "" || next.source == "" || !allowed -> Reject("bad_transition")

@@ -195,7 +195,7 @@ fn equation_body(text: &str) -> Result<String, Diagnostic> {
     let invalid = || {
         Diagnostic::project(
             "C004",
-            "Supply optional leading 'let' bindings and one expression or decision rows. Omit comments and declarations.",
+            "Supply optional leading bindings and one expression or decision rows. Omit comments and declarations.",
         )
     };
     if text.is_empty()
@@ -212,6 +212,7 @@ fn equation_body(text: &str) -> Result<String, Diagnostic> {
     let tokens = make_open_equation_tokenizer(text)
         .collect::<Result<Vec<_>, _>>()
         .map_err(|_| invalid())?;
+    let tokens = crate::equations::mark_bindings(text, tokens, true);
     let tokens = crate::case_layout::lower("<body>", text, tokens).map_err(|_| invalid())?;
     let mut leading = true;
     let mut align = false;

@@ -3,8 +3,8 @@ values dst weights v count scale left!Machine =
   _ -> value(dst,weights,v,count,scale,left)
 
 value dst weights v count scale left!Machine =
-  let total = sum_values(weights,v,count,0.0)
-  let _ = machine.put_f32(dst,total *. scale)
+  total = sum_values(weights,v,count,0.0)
+  _ = machine.put_f32(dst,total *. scale)
   values(dst+4,weights,v+4,count,scale,left-1)
 
 sum_values weights v left acc!Machine =

@@ -17,7 +17,7 @@ mark n =
   _ -> "OTP"
 
 arm64 copies =
-  let long = repeated("a", copies)
+  long = repeated("a", copies)
   json.matches(long, "(a+)+b|a$")
 
 repeated unit copies =

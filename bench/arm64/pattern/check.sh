@@ -16,7 +16,7 @@ imports = ["aiv/console","aiv/json","aiv/text"]
 exports = ["main"]
 grants = ["Print"]
 END
-    printf 'main!Print =\n  let result = %s\n  emit(result)\n\n' "$expression" > "$project/src/main.aivl"
+    printf 'main!Print =\n  result = %s\n  emit(result)\n\n' "$expression" > "$project/src/main.aivl"
     cat bench/arm64/pattern/probe.aivl >> "$project/src/main.aivl"
     "$kit" build "$project" >/dev/null
     escript "$project/build/main.escript" > "$project/otp" 2> "$project/otp.err"

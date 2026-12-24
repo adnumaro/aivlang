@@ -241,12 +241,12 @@ fn conditions_that_cannot_choose_are_refused() {
 #[test]
 fn a_result_cannot_disappear_between_two_effects() {
     let dir = project(
-        "main!Print =\n  let _ = print(\"one\")\n  print(\"two\")",
+        "main!Print =\n  _ = print(\"one\")\n  print(\"two\")",
         PRINT,
         &[],
     );
     assert_eq!(run(&dir, ""), "one\ntwo\n");
-    let source = "main =\n  let _ = Error(\"bad\")\n  0";
+    let source = "main =\n  _ = Error(\"bad\")\n  0";
     reject(&project(source, "", &[]), "T004");
 }
 
@@ -287,14 +287,14 @@ fn json_keys_text_and_braces_are_data() {
 #[test]
 fn a_trace_evaluates_once_and_shows_only_the_place_and_the_shape() {
     let source = r#"main!Print,Trace =
-  let value = trace(probe())
-  let failed = failure()
-  let passed = value |> Ok trace
+  value = trace(probe())
+  failed = failure()
+  passed = value |> Ok trace
   case failed, passed
     Error(e), Ok(v) if e == v && v == "secret" -> print("same")
     _, _ -> "miss" |> trace print
 probe!Print =
-  let _ = print("once")
+  _ = print("once")
   "secret"
 failure!Trace = "secret" |> Error trace
 "#;
@@ -347,8 +347,8 @@ fn fill_lays_out_every_shape_of_a_body() {
     let path = dir.path().join("src/main.aivl");
     for (reply, expected) in [
         (
-            "let n = 2\nn > 0 -> True\n_ -> False\n",
-            "\n  let n = 2\n  n > 0 -> True\n  _ -> False",
+            "n = 2\nn > 0 -> True\n_ -> False\n",
+            "\n  n = 2\n  n > 0 -> True\n  _ -> False",
         ),
         ("True", " True"),
         (
@@ -360,8 +360,8 @@ fn fill_lays_out_every_shape_of_a_body() {
             " case 2\n  0 -> False\n  _ -> True",
         ),
         (
-            "let ok = case 2\n  0 -> False\n  _ -> True\nok",
-            "\n  let ok = case 2\n    0 -> False\n    _ -> True\n  ok",
+            "ok = case 2\n  0 -> False\n  _ -> True\nok",
+            "\n  ok = case 2\n    0 -> False\n    _ -> True\n  ok",
         ),
         ("True", " True"),
     ] {

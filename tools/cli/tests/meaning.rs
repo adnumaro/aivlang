@@ -149,19 +149,19 @@ fn a_local_name_in_a_pattern_is_refused_like_a_value() {
     };
     for (head, row, compare, bind) in [
         (
-            "f root s =\n  let t = s\n  case t",
+            "f root s =\n  t = s\n  case t",
             "    root -> root",
             "value if value == root -> root",
             "value -> value",
         ),
         (
-            "f p s =\n  let root = p <> \"x\"\n  case s",
+            "f p s =\n  root = p <> \"x\"\n  case s",
             "    root -> root",
             "value if value == root -> root",
             "value -> value",
         ),
         (
-            "f id s =\n  let u = User(id: s, by: s)\n  case u",
+            "f id s =\n  u = User(id: s, by: s)\n  case u",
             "    User(id, ..) -> id",
             "User(id: value, ..) if value == id -> id",
             "User(id: value, ..) -> value",
@@ -229,7 +229,7 @@ fn a_guard_compares_with_values_and_never_with_effects() {
     );
     // A name of the equation wins, as everywhere else.
     runs(
-        "main!Print = 4 |> f print\nlimit = 9\nf n =\n  let limit = 3\n  case n\n    x if x > limit -> \"big\"\n    _ -> \"small\"\n",
+        "main!Print = 4 |> f print\nlimit = 9\nf n =\n  limit = 3\n  case n\n    x if x > limit -> \"big\"\n    _ -> \"small\"\n",
         "big\n",
     );
     let last = "main!Print = 4 |> f print\nlimit = 3\nf n =\n  n < 0 -> \"below\"\n  _ -> case n\n    x if x > limit -> \"big\"\n    _ -> \"small\"\n";
@@ -245,7 +245,7 @@ fn a_guard_compares_with_values_and_never_with_effects() {
         &format!("{loud}f s = case s\n  x if x == root -> \"a\"\n  _ -> \"b\"\n"),
     );
     assert!(
-        code == "T001" && message.contains("Bind its result with let"),
+        code == "T001" && message.contains("Bind its result to a name"),
         "{message}"
     );
     let (code, _, message) = refused(USER, &format!("{loud}f s = case s\n  root -> \"a\"\n"));
@@ -337,7 +337,7 @@ fn a_finished_row_keeps_what_the_author_wrote() {
     // Printing all of it and printing its start are two programs.
     let (_, _, message) = refused(
         USER,
-        "main!Print =\n  let s = \"a\"\n  print (s) <> \"!\"\n",
+        "main!Print =\n  s = \"a\"\n  print (s) <> \"!\"\n",
     );
     assert!(message.contains("write print(s) <> \"!\"\n"), "{message}");
     assert!(message.ends_with("write print(s <> \"!\")"), "{message}");
@@ -357,11 +357,11 @@ fn a_call_to_itself_that_cannot_end_is_refused() {
         "main = sum([1])\nsum xs = case xs\n  [] -> 0\n  [x, ..rest] -> x + sum(xs)\n",
         "main = sum([1])\nsum xs = case xs\n  [] -> 0\n  [x, ..rest] -> x + sum([x, ..rest])\n",
         "main = sum([1],0)\nsum xs acc = case xs\n  [] -> acc\n  [x, ..rest] -> sum(xs, acc + x)\n",
-        "main = sum([1],0)\nsum xs acc = case xs\n  [] -> acc\n  [x, ..rest] ->\n    let all = xs\n    sum(all, acc + x)\n",
+        "main = sum([1],0)\nsum xs acc = case xs\n  [] -> acc\n  [x, ..rest] ->\n    all = xs\n    sum(all, acc + x)\n",
         "main = f(3)\nf n =\n  n == 0 -> 0\n  _ -> f(n) + 1\n",
         "main = f(3)\nf n = f(n + 1)\n",
         "main = x\nx = x + 1\n",
-        "main = f(3)\nf n =\n  let m = n * 2\n  m > 9 -> 0\n  _ -> f(n)\n",
+        "main = f(3)\nf n =\n  m = n * 2\n  m > 9 -> 0\n  _ -> f(n)\n",
         "main = f(3, 1)\nf n k =\n  n > 9 -> k\n  _ -> f(n, k + 1)\n",
         "main = f(3)\nf n = n == 0 || f(n)\n",
         "main = f(Ok(1), 2)\nf r n = case r\n  Ok(v) if v > 1 -> n\n  Ok(v) -> f(Ok(v), n + 1)\n  Error(Nil) -> 0\n",
@@ -379,11 +379,11 @@ fn a_call_to_itself_that_cannot_end_is_refused() {
         "main = f([1], 3)\nf xs n = case xs\n  [] -> 0\n  [x, ..rest] if n > 0 -> 1\n  _ -> f(xs, n + 1)\n",
         "main = f(3)\nf n =\n  n == 0 -> 0\n  _ -> f(n - 1)\n",
         "main = f(3, 4)\nf a b =\n  a == b -> 0\n  _ -> f(b, a)\n",
-        "main = f([1, 2])\nf xs = case xs\n  [] -> 0\n  [x, ..rest] ->\n    let xs2 = rest\n    f(xs2)\n",
-        "main = f([1, 2])\nf xs = case xs\n  [] -> 0\n  [_, ..rest] ->\n    let xs = rest\n    f(xs)\n",
-        "main = f([1, 2], 0)\nf xs n = case xs\n  [x, ..rest] ->\n    let m = n + 1\n    case m > 3\n      True -> 0\n      False -> f(xs, m)\n  [] -> 0\n",
+        "main = f([1, 2])\nf xs = case xs\n  [] -> 0\n  [x, ..rest] ->\n    xs2 = rest\n    f(xs2)\n",
+        "main = f([1, 2])\nf xs = case xs\n  [] -> 0\n  [_, ..rest] ->\n    xs = rest\n    f(xs)\n",
+        "main = f([1, 2], 0)\nf xs n = case xs\n  [x, ..rest] ->\n    m = n + 1\n    case m > 3\n      True -> 0\n      False -> f(xs, m)\n  [] -> 0\n",
         "main = f(1, 9)\nf n top = case n >= top\n  True -> n\n  False -> f(n + 1, top)\n",
-        "main!Print = loop()\nloop!Print =\n  let _ = print(\"a\")\n  loop()\n",
+        "main!Print = loop()\nloop!Print =\n  _ = print(\"a\")\n  loop()\n",
         "main = even(4)\neven n =\n  n == 0 -> True\n  _ -> odd(n)\nodd n = even(n - 1)\n",
     ] {
         let out = checks(main);
@@ -430,9 +430,9 @@ fn every_spelling_of_a_call_that_keeps_its_value_never_ends() {
         "f(V,k) <> \"!\"",
         "V,k |> f loud",
         "V,k |> f loud loud",
-        "\n    let v = V\n    f(v,k)",
-        "\n    let v = V\n    let w = v\n    w,k |> f loud",
-        "\n    let v = V\n    let w = v\n    f(w,k)",
+        "\n    v = V\n    f(v,k)",
+        "\n    v = V\n    w = v\n    w,k |> f loud",
+        "\n    v = V\n    w = v\n    f(w,k)",
         "case k > 1\n    True -> f(V,k) <> \"!\"\n    False -> \"n\"",
         "keep(#(f(V,k),1))",
     ];
@@ -579,7 +579,7 @@ fn a_call_to_itself_that_ends_is_accepted() {
         ),
         // A binding and a stage between the value and the call.
         (
-            "f n =\n  let m = n + 1\n  m > 100 -> True\n  _ -> f(m)",
+            "f n =\n  m = n + 1\n  m > 100 -> True\n  _ -> f(m)",
             "True",
         ),
         (
@@ -627,7 +627,7 @@ fn a_value_of_the_wrong_kind_names_the_slot_that_refuses_it() {
             "show writes it as $s:d in row 2, and :d takes an Int.",
         ),
         (
-            "main!Print =\n  let a = show(1)\n  print(a)\nshow s = f\"$s\"\n",
+            "main!Print =\n  a = show(1)\n  print(a)\nshow s = f\"$s\"\n",
             "show writes it as $s in row 4, and an Int needs $s:d.",
         ),
         (
@@ -655,30 +655,30 @@ fn a_row_can_bind_before_its_value() {
     for (body, printed) in [
         // An arm of a case and a row of a decision.
         (
-            "f n = case n\n  5 ->\n    let y = n + 1\n    y * 2\n  _ -> 0\n",
+            "f n = case n\n  5 ->\n    y = n + 1\n    y * 2\n  _ -> 0\n",
             "12\n",
         ),
         (
-            "f n =\n  n > 9 -> 1\n  n > 3 ->\n    let y = n + 1\n    let z = y * 2\n    y + z\n  _ -> 0\n",
+            "f n =\n  n > 9 -> 1\n  n > 3 ->\n    y = n + 1\n    z = y * 2\n    y + z\n  _ -> 0\n",
             "18\n",
         ),
         // A value that starts with a sign does not go on with the binding.
         (
-            "f n =\n  n > 3 ->\n    let y = n + 1\n    -y\n  _ -> 0\n",
+            "f n =\n  n > 3 ->\n    y = n + 1\n    -y\n  _ -> 0\n",
             "-6\n",
         ),
         // The value and a binding can choose, at any depth.
         (
-            "f n = case n\n  5 ->\n    let y = case n\n      5 -> 1\n      _ -> 2\n    case y\n      1 ->\n        let z = y + 6\n        z * 10\n      _ -> 3\n  _ -> 0\n",
+            "f n = case n\n  5 ->\n    y = case n\n      5 -> 1\n      _ -> 2\n    case y\n      1 ->\n        z = y + 6\n        z * 10\n      _ -> 3\n  _ -> 0\n",
             "70\n",
         ),
         // A chain, a value of the module in a guard, a call to itself.
         (
-            "limit = 3\ntwice n = n * 2\nf n =\n  n > 1 ->\n    let y = n |> twice twice\n    case y\n      z if z > limit -> y |> twice twice\n      _ -> 1\n  _ -> 0\n",
+            "limit = 3\ntwice n = n * 2\nf n =\n  n > 1 ->\n    y = n |> twice twice\n    case y\n      z if z > limit -> y |> twice twice\n      _ -> 1\n  _ -> 0\n",
             "80\n",
         ),
         (
-            "f n =\n  n > 1 ->\n    let rest = f(n - 1)\n    rest + n\n  _ -> 1\n",
+            "f n =\n  n > 1 ->\n    rest = f(n - 1)\n    rest + n\n  _ -> 1\n",
             "15\n",
         ),
     ] {
@@ -687,17 +687,17 @@ fn a_row_can_bind_before_its_value() {
             printed,
         );
     }
-    let effects = "main!Print = f(5)\nf n!Print =\n  n > 1 ->\n    let _ = print(\"one\")\n    let t = \"two\" |> print\n    print(t <> \"!\")\n  _ -> print(\"three\")\n";
+    let effects = "main!Print = f(5)\nf n!Print =\n  n > 1 ->\n    _ = print(\"one\")\n    t = \"two\" |> print\n    print(t <> \"!\")\n  _ -> print(\"three\")\n";
     runs(effects, "one\ntwo\ntwo!\n");
     // The binding ends with its row, and a pattern below it cannot repeat it.
     let (code, ..) = refused(
         USER,
-        "main = f(5)\nf n =\n  n > 1 ->\n    let y = n + 1\n    y\n  _ -> y\n",
+        "main = f(5)\nf n =\n  n > 1 ->\n    y = n + 1\n    y\n  _ -> y\n",
     );
     assert_eq!(code, "T001");
     let (code, ..) = refused(
         USER,
-        "main = f(5)\nf n =\n  n > 1 ->\n    let y = n + 1\n    case n\n      y -> 1\n  _ -> 0\n",
+        "main = f(5)\nf n =\n  n > 1 ->\n    y = n + 1\n    case n\n      y -> 1\n  _ -> 0\n",
     );
     assert_eq!(code, "P012");
 }
@@ -718,7 +718,7 @@ fn a_string_that_looks_like_a_template_shows_both_programs() {
     // a String in a pattern.
     for (main, refuses) in [
         (
-            "main!Print =\n  let n = \"x\"\n  print(\"$n\" <> n)\n",
+            "main!Print =\n  n = \"x\"\n  print(\"$n\" <> n)\n",
             true,
         ),
         ("root = \"x\"\nmain!Print = print(\"$root\")\n", true),

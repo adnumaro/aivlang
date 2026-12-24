@@ -13,8 +13,8 @@ request step =
   _ -> journey.press(step)
 
 receive run Run name key value =
-  let p = request(run.step)
-  let next = journey.advance(run.model,p)
+  p = request(run.step)
+  next = journey.advance(run.model,p)
   name != p.name || key != p.key || value != p.value -> Run(model: run.model,step: 0-1)
   next != journey.at(run.step+1) -> Run(model: run.model,step: 0-1)
   _ -> Run(model: next,step: run.step+1)

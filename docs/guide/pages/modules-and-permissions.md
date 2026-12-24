@@ -105,7 +105,7 @@ imports = ["aiv/console"]
 
 ```aiv price
 total seats!Print =
-  let _ = print("Calculating")
+  _ = print("Calculating")
   seats * 8
 ```
 

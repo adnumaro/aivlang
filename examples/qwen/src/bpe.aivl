@@ -3,19 +3,19 @@ init ptr n!Machine =
   _ -> build(ptr)
 
 build ptr!Machine =
-  let mark = machine.mark()
-  let ctx = machine.alloc(32)
-  let _ = machine.store(ctx,machine.alloc(151643*8))
-  let _ = machine.store(ctx+8,clear(machine.alloc(524287*8),524287))
-  let _ = machine.store(ctx+16,clear(machine.alloc(524287*16),1048574))
-  let _ = machine.store(ctx+24,machine.alloc(512))
-  let start = ptr+3995286
+  mark = machine.mark()
+  ctx = machine.alloc(32)
+  _ = machine.store(ctx,machine.alloc(151643*8))
+  _ = machine.store(ctx+8,clear(machine.alloc(524287*8),524287))
+  _ = machine.store(ctx+16,clear(machine.alloc(524287*16),1048574))
+  _ = machine.store(ctx+24,machine.alloc(512))
+  start = ptr+3995286
   !vocab(ctx,ptr+5288,start,0) -> invalid(mark)
   !merges(ctx,start,ptr+7031645,0) -> invalid(mark)
   _ -> ctx
 
 invalid mark!Machine =
-  let _ = machine.reset(mark)
+  _ = machine.reset(mark)
   0
 
 clear ptr count!Machine =
@@ -23,7 +23,7 @@ clear ptr count!Machine =
   _ -> zero(ptr,count-1)
 
 zero ptr i!Machine =
-  let _ = machine.store(ptr+8*i,0)
+  _ = machine.store(ptr+8*i,0)
   clear(ptr,i)
 
 raw code =
@@ -55,14 +55,14 @@ escaped p stop delim dest n b!Machine =
   _ -> 0
 
 push next stop delim dest n scalar!Machine =
-  let value = raw(scalar)
+  value = raw(scalar)
   value < 0 -> 0
   machine.put(dest+8+n,value) != value -> 0
   _ -> read_word(next,stop,delim,dest,n+1)
 
 finish_word p dest n!Machine =
-  let _ = machine.store(dest,n)
-  let _ = machine.put(dest+8+n,0)
+  _ = machine.store(dest,n)
+  _ = machine.put(dest+8+n,0)
   n == 0 -> 0
   _ -> p+1
 
@@ -73,8 +73,8 @@ hash p n h!Machine =
 word_slot ctx key!Machine = find_word(ctx,key,hash(key+8,machine.load(key),0))
 
 find_word ctx key i!Machine =
-  let slot = machine.load(ctx+8)+8*i
-  let code = machine.load(slot)
+  slot = machine.load(ctx+8)+8*i
+  code = machine.load(slot)
   code == 0 || machine.str(key) == piece(ctx,code-1) -> slot
   _ -> find_word(ctx,key,(i+1)%524287)
 
@@ -83,8 +83,8 @@ piece ctx id!Machine =
   _ -> machine.load(ctx)+id*8 |> machine.load machine.str
 
 vocab ctx p stop id!Machine =
-  let scratch = machine.load(ctx+24)
-  let q = read_word(p+7,stop,34,scratch,0)
+  scratch = machine.load(ctx+24)
+  q = read_word(p+7,stop,34,scratch,0)
   p+7 >= stop || machine.byte(p+6) != 34 || q == 0 || q+9 >= stop -> False
   machine.byte(q) != 58 || !put_word(ctx,scratch,id) -> False
   _ -> read_id(ctx,q+2,stop,id,0)
@@ -98,32 +98,32 @@ read_id ctx p stop id n!Machine =
   _ -> vocab(ctx,p+2,stop,id+1)
 
 put_word ctx scratch id!Machine =
-  let n = machine.load(scratch)
-  let target = word_slot(ctx,scratch)
-  let s = machine.copy(machine.alloc(n+9),scratch,n+9)
-  let _ = machine.store(machine.load(ctx)+8*id,s)
+  n = machine.load(scratch)
+  target = word_slot(ctx,scratch)
+  s = machine.copy(machine.alloc(n+9),scratch,n+9)
+  _ = machine.store(machine.load(ctx)+8*id,s)
   id < 256 && (n != 1 || byte_id(machine.byte(s+8)) != id) -> False
   machine.load(target) != 0 -> False
   _ -> machine.store(target,id+1) > 0
 
 pair_slot ctx left right!Machine =
-  let table = machine.load(ctx+16)
+  table = machine.load(ctx+16)
   find_pair(table,left*151643+right+1,(left*1000003+right)%524287)
 
 find_pair table key i!Machine =
-  let slot = table+16*i
-  let seen = machine.load(slot)
+  slot = table+16*i
+  seen = machine.load(slot)
   seen == 0 || seen == key -> slot
   _ -> find_pair(table,key,(i+1)%524287)
 
 merges ctx p stop rank!Machine =
-  let scratch = machine.load(ctx+24)
-  let q = read_word(p+7,stop,32,scratch,0)
+  scratch = machine.load(ctx+24)
+  q = read_word(p+7,stop,32,scratch,0)
   q == 0 || machine.byte(p+6) != 34 -> False
   _ -> second(ctx,scratch,q,stop,rank)
 
 second ctx scratch q stop rank!Machine =
-  let end = read_word(q,stop,34,scratch+160,0)
+  end = read_word(q,stop,34,scratch+160,0)
   end == 0 || end+1 >= stop -> False
   !put_pair(ctx,scratch,scratch+160,rank) -> False
   rank == 151386 -> end+12 == stop && machine.byte(end) == 10
@@ -131,13 +131,13 @@ second ctx scratch q stop rank!Machine =
   _ -> merges(ctx,end+2,stop,rank+1)
 
 put_pair ctx a b rank!Machine =
-  let left = machine.load(word_slot(ctx,a)) - 1
-  let right = machine.load(word_slot(ctx,b)) - 1
-  let n = machine.load(a)
-  let m = machine.load(b)
-  let _ = machine.copy(a+8+n,b+8,m)
-  let _ = machine.store(a,n+m)
-  let merged = machine.load(word_slot(ctx,a)) - 1
+  left = machine.load(word_slot(ctx,a)) - 1
+  right = machine.load(word_slot(ctx,b)) - 1
+  n = machine.load(a)
+  m = machine.load(b)
+  _ = machine.copy(a+8+n,b+8,m)
+  _ = machine.store(a,n+m)
+  merged = machine.load(word_slot(ctx,a)) - 1
   left < 0 || right < 0 || merged < 256 -> False
   _ -> ctx,left,right |> pair_slot save_pair(left,right,rank,merged)
 
@@ -189,10 +189,10 @@ suffix p stop c!Machine =
   _ -> 0
 
 span p stop!Machine =
-  let c = nfc.scalar(p,stop)
-  let next = p+nfc.width(c)
-  let after = nfc.scalar(next,stop)
-  let contraction = contract(p,stop)
+  c = nfc.scalar(p,stop)
+  next = p+nfc.width(c)
+  after = nfc.scalar(next,stop)
+  contraction = contract(p,stop)
   contraction > 0 -> contraction
   letter(c) -> letters(next,stop)
   digit(c) -> next
@@ -201,12 +201,12 @@ span p stop!Machine =
   _ -> blanks(p,stop,p,p,0)
 
 letters p stop!Machine =
-  let c = nfc.scalar(p,stop)
+  c = nfc.scalar(p,stop)
   letter(c) -> letters(p+nfc.width(c),stop)
   _ -> p
 
 marks p stop!Machine =
-  let c = nfc.scalar(p,stop)
+  c = nfc.scalar(p,stop)
   punct(c) -> marks(p+nfc.width(c),stop)
   _ -> breaks(p,stop)
 
@@ -215,7 +215,7 @@ breaks p stop!Machine =
   _ -> p
 
 blanks p stop start last newline!Machine =
-  let c = nfc.scalar(p,stop)
+  c = nfc.scalar(p,stop)
   line(c) -> blanks(p+1,stop,start,p,p+1)
   space(c) -> blanks(p+nfc.width(c),stop,start,p,newline)
   newline > 0 -> newline
@@ -223,10 +223,10 @@ blanks p stop start last newline!Machine =
   _ -> p
 
 encode ctx text dest limit!Machine =
-  let mark = machine.mark()
-  let normalized = nfc.normalize(text)
-  let count = tokenize(ctx,normalized,dest,limit)
-  let _ = machine.reset(mark)
+  mark = machine.mark()
+  normalized = nfc.normalize(text)
+  count = tokenize(ctx,normalized,dest,limit)
+  _ = machine.reset(mark)
   count
 
 tokenize ctx normalized dest limit!Machine =
@@ -235,7 +235,7 @@ tokenize ctx normalized dest limit!Machine =
   _ -> scan_input(ctx,normalized+8,machine.load(normalized),dest,limit)
 
 scan_input ctx src n dest limit!Machine =
-  let cells = machine.alloc(n*24)
+  cells = machine.alloc(n*24)
   chunks(ctx,src,src+n,cells,dest,0,limit)
 
 chunks ctx p stop cells dest count limit!Machine =
@@ -249,9 +249,9 @@ chunk ctx p next stop cells dest count limit!Machine =
   _ -> convert(ctx,p,next,stop,cells,dest,count,limit)
 
 convert ctx p next stop cells dest count limit!Machine =
-  let head = initial(ctx,p,cells,next-p,0)
-  let _ = merge(ctx,head)
-  let offset = emit(head,dest,count,limit)
+  head = initial(ctx,p,cells,next-p,0)
+  _ = merge(ctx,head)
+  offset = emit(head,dest,count,limit)
   chunks(ctx,next,stop,cells,dest,offset,limit)
 
 initial ctx p cells n tail!Machine =
@@ -259,10 +259,10 @@ initial ctx p cells n tail!Machine =
   _ -> prepend(ctx,p,cells,n-1,tail)
 
 prepend ctx p cells index tail!Machine =
-  let cell = cells+index*24
-  let _ = machine.store(cell,byte_id(machine.byte(p+index)))
-  let _ = machine.store(cell+8,tail)
-  let _ = update(ctx,cell,tail)
+  cell = cells+index*24
+  _ = machine.store(cell,byte_id(machine.byte(p+index)))
+  _ = machine.store(cell+8,tail)
+  _ = update(ctx,cell,tail)
   initial(ctx,p,cells,index,cell)
 
 update ctx cell tail!Machine =
@@ -278,16 +278,16 @@ scan ctx first cell previous best before priority!Machine =
   _ -> consider(ctx,first,cell,previous,best,before,priority,machine.load(cell+16))
 
 consider ctx first cell previous best before priority candidate!Machine =
-  let next = machine.load(cell+8)
+  next = machine.load(cell+8)
   candidate > 0 && (best == 0 || candidate < priority) -> scan(ctx,first,next,cell,cell,previous,candidate)
   _ -> scan(ctx,first,next,cell,best,before,priority)
 
 fuse ctx first cell previous id!Machine =
-  let tail = machine.load(machine.load(cell+8)+8)
-  let _ = machine.store(cell,id)
-  let _ = machine.store(cell+8,tail)
-  let _ = update(ctx,cell,tail)
-  let _ = update(ctx,previous,cell)
+  tail = machine.load(machine.load(cell+8)+8)
+  _ = machine.store(cell,id)
+  _ = machine.store(cell+8,tail)
+  _ = update(ctx,cell,tail)
+  _ = update(ctx,previous,cell)
   merge(ctx,first)
 
 emit cell dest count limit!Machine =
@@ -296,5 +296,5 @@ emit cell dest count limit!Machine =
   _ -> write_id(cell,dest,count,limit)
 
 write_id cell dest count limit!Machine =
-  let _ = machine.store(dest+count*8,machine.load(cell))
+  _ = machine.store(dest+count*8,machine.load(cell))
   emit(machine.load(cell+8),dest,count+1,limit)

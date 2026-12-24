@@ -12,8 +12,8 @@ const PRINT: &str = "imports=['aiv/console']\ngrants=['Print']";
 const PURE: &str = "imports=[]\ngrants=[]";
 const JSON: &str = "imports=['aiv/json']\ngrants=[]";
 const NAMED: &str = r#"main!Print =
-  let other = "otra"
-  let expresion = "expresión" |> f"$other forma de $0" print
+  other = "otra"
+  expresion = "expresión" |> f"$other forma de $0" print
   print(expresion)"#;
 const POSITIONS: &str = r#""text", #("tupla", 8), 3 |> f"Reordenando posiciones:  posición 1 dentro de la tupla $1.1:d  | variable 3: $2:d | variable 1: $0" print"#;
 const EXPECTED: &str =
@@ -108,7 +108,7 @@ fn a_pure_template_yields_a_reusable_string_without_a_console() {
     let source = format!("main = {template}");
     let out = App::new(&source, PURE).command(&["check", "--json"], "");
     assert!(out.status.success(), "{out:?}");
-    let source = format!("main!Print =\n  let result = {template}\n  print(result <> result)");
+    let source = format!("main!Print =\n  result = {template}\n  print(result <> result)");
     assert_eq!(console(&source).run(""), format!("{EXPECTED}{EXPECTED}\n"));
 }
 
@@ -116,16 +116,16 @@ fn a_pure_template_yields_a_reusable_string_without_a_console() {
 fn a_reordered_template_evaluates_each_producer_once_in_source_order() {
     let src = r#"main!Print = first(),second() |> f"$1:d $0 $1:d $0" print
 first!Print =
-  let _ = print("first")
+  _ = print("first")
   "A"
 second!Print =
-  let _ = print("second")
+  _ = print("second")
   8"#;
     let expected = "first\nsecond\n8 A 8 A\n";
     assert_eq!(console(src).run(""), expected);
     let pure = src.replace(
         r#"main!Print = first(),second() |> f"$1:d $0 $1:d $0" print"#,
-        "main!Print =\n  let s = first(),second() |> f\"$1:d $0 $1:d $0\"\n  print(s)",
+        "main!Print =\n  s = first(),second() |> f\"$1:d $0 $1:d $0\"\n  print(s)",
     );
     assert_eq!(console(&pure).run(""), expected);
 }
@@ -133,12 +133,12 @@ second!Print =
 #[test]
 fn the_binding_holds_the_printed_text_and_lexical_names_shadow_globals() {
     let src = r#"main!Print =
-  let owner = "local"
-  let title = title() <> "!" |> f"$owner [$0] $0" print
+  owner = "local"
+  title = title() <> "!" |> f"$owner [$0] $0" print
   print(title <> "?")
 owner = "global"
 title!Print =
-  let _ = print("once")
+  _ = print("once")
   "Board""#;
     assert_eq!(
         console(src).run(""),
@@ -150,9 +150,9 @@ title!Print =
 #[test]
 fn an_offline_worker_never_reinterprets_dollars_or_source_in_a_title() {
     let worker = r#"main req =
-  let label = req@title("")
-  let n = req@count(0)
-  let summary = label,n |> f"$0 ($1:d) $$0"
+  label = req@title("")
+  n = req@count(0)
+  summary = label,n |> f"$0 ($1:d) $$0"
   #{label:label,summary:summary}"#;
     let titles = [
         "Opening scene",
@@ -187,7 +187,7 @@ fn a_template_cannot_grant_authority_or_suppress_effects() {
         app.reject(&[code], 1);
     }
     console(
-        "main = producer |> f\"value $0\"\nproducer!Print =\n  let _ = print(\"effect\")\n  \"input\"",
+        "main = producer |> f\"value $0\"\nproducer!Print =\n  _ = print(\"effect\")\n  \"input\"",
     )
     .reject(&["E201"], 1);
     console(&NAMED.replace("!Print", "")).reject(&["E201"], 3);
@@ -230,7 +230,7 @@ fn decimal_signs_punctuation_and_escaped_colons_are_distinct() {
     let source = r#"main!Print = "A",-8,0 |> f"$0: $1:d, $2:d. $0:3 $0\u{3a}d $$1:d $0:" print"#;
     assert_eq!(console(source).run(""), "A: -8, 0. A:3 A:d $1:d A:\n");
     let pure = r#"main!Print =
-  let s = "A",-8,0 |> f"$0: $1:d, $2:d. $0:3 $0\u{3a}d $$1:d $0:"
+  s = "A",-8,0 |> f"$0: $1:d, $2:d. $0:3 $0\u{3a}d $$1:d $0:"
   print(s)"#;
     assert_eq!(console(pure).run(""), "A: -8, 0. A:3 A:d $1:d A:\n");
 }
@@ -238,15 +238,15 @@ fn decimal_signs_punctuation_and_escaped_colons_are_distinct() {
 #[test]
 fn a_print_binding_holds_the_text_and_the_value_keeps_its_own_name() {
     let stock = r#"main!Print =
-  let stock = -8
-  let shown = stock |> f"Stock $0:d" print
-  let next = stock + 1
+  stock = -8
+  shown = stock |> f"Stock $0:d" print
+  next = stock + 1
   next |> f"Stock $0:d" print"#;
     assert_eq!(console(stock).run(""), "Stock -8\nStock -7\n");
     console(&stock.replace("stock + 1", "shown + 1")).reject(&["T001"], 4);
     let tuple = r#"main!Print =
-  let item = #("gate",8)
-  let shown = item |> f"$0.0 $0.1:d" print
+  item = #("gate",8)
+  shown = item |> f"$0.0 $0.1:d" print
   item |> f"$0.1:d $0.0" print"#;
     assert_eq!(console(tuple).run(""), "gate 8\n8 gate\n");
 }
@@ -326,13 +326,13 @@ fn missing_noncanonical_and_overflowing_indices_cannot_select_another_input() {
 #[test]
 fn remainder_concatenation_and_ordinary_print_keep_their_meanings() {
     let src = r#"main!Print =
-  let n = 17 % 5
-  let s = "A" <> "iv"
+  n = 17 % 5
+  s = "A" <> "iv"
   n == 2 -> print(f"ok $s $$")
   _ -> print("wrong")"#;
     assert_eq!(App::new(src, PRINT).run(""), "ok Aiv $\n");
     assert_eq!(
-        console("main!Print =\n  let s = \"Aiv\" |> print\n  print(s <> \"!\")").run(""),
+        console("main!Print =\n  s = \"Aiv\" |> print\n  print(s <> \"!\")").run(""),
         "Aiv\nAiv!\n"
     );
 }

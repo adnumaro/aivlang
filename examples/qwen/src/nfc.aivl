@@ -1,6 +1,6 @@
 normalize text!Machine =
-  let p = machine.ptr(text)
-  let n = machine.load(p)
+  p = machine.ptr(text)
+  n = machine.load(p)
   n > 16384 -> 0
   ascii(p+8,p+8+n) -> p
   _ -> expand(p+8,n)
@@ -11,9 +11,9 @@ ascii p stop!Machine =
   _ -> ascii(p+1,stop)
 
 expand src n!Machine =
-  let buffer = machine.alloc(8+n*32+1)
-  let start = buffer+8
-  let end = unpack(src,src+n,start)
+  buffer = machine.alloc(8+n*32+1)
+  start = buffer+8
+  end = unpack(src,src+n,start)
   end == 0 -> 0
   _ -> canonical(buffer,start,end)
 
@@ -26,14 +26,14 @@ unpack_one p stop dst c!Machine =
   _ -> unpack(p+width(c),stop,decompose(c,dst))
 
 digit p!Machine =
-  let b = machine.byte(p)
+  b = machine.byte(p)
   b == 126 -> 44
   _ -> b-48
 
 field p!Machine = digit(p)*262144+digit(p+1)*4096+digit(p+2)*64+digit(p+3)
 
 lookup text stride key pair!Machine =
-  let table = machine.ptr(text)
+  table = machine.ptr(text)
   search(table+8,stride,key,pair,0,machine.load(table)/stride)
 
 search base stride key pair lo hi!Machine =
@@ -41,8 +41,8 @@ search base stride key pair lo hi!Machine =
   _ -> midpoint(base,stride,key,pair,lo,hi,(lo+hi)/2)
 
 midpoint base stride key pair lo hi i!Machine =
-  let row = base+i*stride
-  let candidate = case pair
+  row = base+i*stride
+  candidate = case pair
     True -> field(row)*16777216+field(row+4)
     False -> field(row)
   key < candidate -> search(base,stride,key,pair,lo,i)
@@ -67,26 +67,26 @@ mapping c dst row!Machine =
   _ -> sequence(dst,field(row+4),field(row+8))
 
 sequence dst first second!Machine =
-  let after = decompose(first,dst)
+  after = decompose(first,dst)
   second == 0 -> after
   _ -> decompose(second,after)
 
 syllable index dst!Machine =
-  let p = push(dst,4352+index/588,0)
-  let q = push(p,4449+index%588/28,0)
+  p = push(dst,4352+index/588,0)
+  q = push(p,4449+index%588/28,0)
   index%28 == 0 -> q
   _ -> push(q,4519+index%28,0)
 
 push dst c k!Machine =
-  let _ = machine.store(dst,c*256+k)
+  _ = machine.store(dst,c*256+k)
   dst+8
 
 canonical buffer start end!Machine =
-  let _ = order(start,start,end,0,machine.alloc(end-start),machine.alloc(256*8))
-  let last = compose(start,end,start,0,0)
-  let finish = encode(start,last,start)
-  let _ = machine.store(buffer,finish-start)
-  let _ = machine.put(finish,0)
+  _ = order(start,start,end,0,machine.alloc(end-start),machine.alloc(256*8))
+  last = compose(start,end,start,0,0)
+  finish = encode(start,last,start)
+  _ = machine.store(buffer,finish-start)
+  _ = machine.put(finish,0)
   buffer
 
 order begin p end prev scratch counts!Machine =
@@ -103,11 +103,11 @@ run_end p end!Machine =
   _ -> run_end(p+8,end)
 
 reorder begin after end scratch counts!Machine =
-  let _ = clear(counts,256)
-  let _ = histogram(begin,after,counts)
-  let _ = offsets(counts,256,scratch)
-  let _ = scatter(begin,after,counts)
-  let _ = machine.copy(begin,scratch,after-begin)
+  _ = clear(counts,256)
+  _ = histogram(begin,after,counts)
+  _ = offsets(counts,256,scratch)
+  _ = scatter(begin,after,counts)
+  _ = machine.copy(begin,scratch,after-begin)
   order(after,after,end,0,scratch,counts)
 
 clear p left!Machine =
@@ -120,7 +120,7 @@ histogram p end counts!Machine =
   _ -> bump(p,end,counts,counts+machine.load(p)%256*8)
 
 bump p end counts cell!Machine =
-  let _ = machine.store(cell,machine.load(cell)+8)
+  _ = machine.store(cell,machine.load(cell)+8)
   histogram(p+8,end,counts)
 
 offsets p left dst!Machine =
@@ -128,7 +128,7 @@ offsets p left dst!Machine =
   _ -> offset(p,left,dst,machine.load(p))
 
 offset p left dst bytes!Machine =
-  let _ = machine.store(p,dst)
+  _ = machine.store(p,dst)
   offsets(p+8,left-1,dst+bytes)
 
 scatter p end counts!Machine =
@@ -136,9 +136,9 @@ scatter p end counts!Machine =
   _ -> place(p,end,counts,counts+machine.load(p)%256*8)
 
 place p end counts cell!Machine =
-  let dst = machine.load(cell)
-  let _ = machine.store(dst,machine.load(p))
-  let _ = machine.store(cell,dst+8)
+  dst = machine.load(cell)
+  _ = machine.store(dst,machine.load(p))
+  _ = machine.store(cell,dst+8)
   scatter(p+8,end,counts)
 
 compose p end dst starter prev!Machine =
@@ -146,8 +146,8 @@ compose p end dst starter prev!Machine =
   _ -> constituent(p,end,dst,starter,prev,machine.load(p))
 
 constituent p end dst starter prev value!Machine =
-  let k = value%256
-  let c = value/256
+  k = value%256
+  c = value/256
   starter == 0 || prev != 0 && prev >= k -> append(p,end,dst,starter,c,k)
   _ -> joined(p,end,dst,starter,prev,c,k,combine(machine.load(starter),c))
 
@@ -157,7 +157,7 @@ joined p end dst starter prev c k result!Machine =
   _ -> dst
 
 append p end dst starter c k!Machine =
-  let _ = machine.store(dst,c)
+  _ = machine.store(dst,c)
   k == 0 -> compose(p+8,end,dst+8,dst,0)
   _ -> compose(p+8,end,dst+8,starter,k)
 
@@ -182,17 +182,17 @@ write_scalar dst c!Machine =
   _ -> write_byte(dst,240+c/262144),c/4096 |> continuation tail(c)
 
 tail dst c!Machine =
-  let after = continuation(dst,c/64)
+  after = continuation(dst,c/64)
   continuation(after,c)
 
 continuation dst c!Machine = write_byte(dst,128+c%64)
 
 write_byte dst b!Machine =
-  let _ = machine.put(dst,b)
+  _ = machine.put(dst,b)
   dst+1
 
 complete text!Machine =
-  let p = machine.ptr(text)
+  p = machine.ptr(text)
   valid(p+8,p+8+machine.load(p))
 
 valid p stop!Machine =

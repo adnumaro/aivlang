@@ -9,7 +9,7 @@ box p x y w h ink!Machine =
   _ -> scan(p+4*(412*y+x),w,h,ink)
 
 scan address w rows ink!Machine =
-  let _ = span(address,w,ink)
+  _ = span(address,w,ink)
   rows == 1 -> 0
   _ -> scan(address+1648,w,rows-1,ink)
 
@@ -19,35 +19,35 @@ span address n ink!Machine =
   _ -> pair(address,n,ink)
 
 pair address n ink!Machine =
-  let word = ink - 16777216
-  let _ = machine.store(address,word * 4294967296 + word + 4294967296)
+  word = ink - 16777216
+  _ = machine.store(address,word * 4294967296 + word + 4294967296)
   span(address+8,n-2,ink)
 
 pixel address ink!Machine =
-  let _ = machine.put(address,ink%256)
-  let _ = machine.put(address+1,ink/256%256)
-  let _ = machine.put(address+2,ink/65536)
+  _ = machine.put(address,ink%256)
+  _ = machine.put(address+1,ink/256%256)
+  _ = machine.put(address+2,ink/65536)
   machine.put(address+3,255)
 
 pill p x y w h radius ink!Machine =
-  let r = smaller(radius,smaller(w,h)/2)
+  r = smaller(radius,smaller(w,h)/2)
   r < 1 -> box(p,x,y,w,h,ink)
   _ -> rounded(p,x,y,w,h,r,ink)
 
 rounded p x y w h r ink!Machine =
-  let _ = box(p,x,y+r,w,h-r*2,ink)
+  _ = box(p,x,y+r,w,h-r*2,ink)
   edge(p,x,y,w,h,r,ink,0)
 
 edge p x y w h r ink offset!Machine =
-  let d = 2*r-1-2*offset
-  let trim = inset(d,2*r,0)
-  let _ = box(p,x+trim,y+offset,w-2*trim,1,ink)
-  let _ = box(p,x+trim,y+h-1-offset,w-2*trim,1,ink)
+  d = 2*r-1-2*offset
+  trim = inset(d,2*r,0)
+  _ = box(p,x+trim,y+offset,w-2*trim,1,ink)
+  _ = box(p,x+trim,y+h-1-offset,w-2*trim,1,ink)
   offset+1 == r -> 0
   _ -> edge(p,x,y,w,h,r,ink,offset+1)
 
 inset d radius i =
-  let px = radius-1-2*i
+  px = radius-1-2*i
   d*d+px*px <= radius*radius -> i
   _ -> inset(d,radius,i+1)
 
@@ -60,13 +60,13 @@ absolute v =
   _ -> v
 
 line p x y end_x end_y thickness ink!Machine =
-  let dx = end_x-x
-  let dy = end_y-y
-  let steps = 0-smaller(0-absolute(dx),0-absolute(dy))
+  dx = end_x-x
+  dy = end_y-y
+  steps = 0-smaller(0-absolute(dx),0-absolute(dy))
   steps == 0 -> box(p,x,y,thickness,thickness,ink)
   _ -> stroke(p,x,y,dx,dy,thickness,ink,steps,0)
 
 stroke p x y dx dy w ink steps i!Machine =
-  let _ = box(p,x+dx*i/steps,y+dy*i/steps,w,w,ink)
+  _ = box(p,x+dx*i/steps,y+dy*i/steps,w,w,ink)
   i == steps -> 0
   _ -> stroke(p,x,y,dx,dy,w,ink,steps,i+1)

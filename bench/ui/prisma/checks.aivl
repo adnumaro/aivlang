@@ -1,6 +1,6 @@
 main =
-  let paper = app.start(0)
-  let space = app.start(1)
+  paper = app.start(0)
+  space = app.start(1)
   paper.night || !space.night -> "theme-failed"
   !screen(paper,412,915) -> "paper-mobile-failed"
   !screen(space,412,915) -> "space-mobile-failed"
@@ -20,15 +20,15 @@ activation space items probes = case probes
       next -> next.edition == edition && next.night == night && activation(space,items,rest)
 
 screen m w h =
-  let tree = app.view(m,w)
-  let rules = app.styles(m,w,h)
-  let items = app.draw(m,w,h)
+  tree = app.view(m,w)
+  rules = app.styles(m,w,h)
+  items = app.draw(m,w,h)
   layout.valid(tree,rules) && layout.faults(tree,rules,w,h) == [] && arranged(items,m,w,h) && inspect(items,items,m,w,h,0)
 
 arranged items m Model w h =
-  let art = panel(items,"mount")
-  let controls = panel(items,"controls")
-  let order = case w == 412
+  art = panel(items,"mount")
+  controls = panel(items,"controls")
+  order = case w == 412
     True -> art.y + art.h <= controls.y
     False -> case m.night
       True -> controls.x + controls.w <= art.x
@@ -61,7 +61,7 @@ selected m Model name key pressed = case name
 center items rect Rect = layout.hit(items,rect.x+rect.w/2,rect.y+rect.h/2)
 
 tap m w h name key =
-  let items = app.draw(m,w,h)
+  items = app.draw(m,w,h)
   case target(items,items,name,key)
     Press(name: action,key: id,value) -> app.receive(m,action,id,value)
     Miss -> m
@@ -72,28 +72,28 @@ target items all name key = case items
   [_, ..rest] -> target(rest,all,name,key)
 
 edit m w h =
-  let shape = tap(m,w,h,"form",3)
-  let color = tap(shape,w,h,"palette",4)
-  let layers = tap(color,w,h,"depth",12)
-  let changed = tap(layers,w,h,"theme",2)
-  let shallow = tap(changed,w,h,"depth",4)
-  let mixed = tap(shallow,w,h,"mix",1)
-  let restored = tap(mixed,w,h,"theme",1)
-  let edited = shape == Model(..m,form: 3) && color == Model(..shape,palette: 4) && layers == Model(..color,layers: 12)
+  shape = tap(m,w,h,"form",3)
+  color = tap(shape,w,h,"palette",4)
+  layers = tap(color,w,h,"depth",12)
+  changed = tap(layers,w,h,"theme",2)
+  shallow = tap(changed,w,h,"depth",4)
+  mixed = tap(shallow,w,h,"mix",1)
+  restored = tap(mixed,w,h,"theme",1)
+  edited = shape == Model(..m,form: 3) && color == Model(..shape,palette: 4) && layers == Model(..color,layers: 12)
   !edited || !redrawn(m,shape,color,layers,w,h) -> False
   changed != Model(..layers,night: True) || !screen(changed,w,h) -> False
   shallow != Model(..changed,layers: 4) || mixed.edition == shallow.edition || !mixed.night -> False
   _ -> restored == Model(..mixed,night: False) && screen(restored,w,h)
 
 redrawn m shape color layers w h =
-  let before = poster(m,w,h)
-  let reshaped = poster(shape,w,h)
-  let recolored = poster(color,w,h)
-  let stacked = poster(layers,w,h)
+  before = poster(m,w,h)
+  reshaped = poster(shape,w,h)
+  recolored = poster(color,w,h)
+  stacked = poster(layers,w,h)
   before != reshaped && reshaped != recolored && recolored != stacked
 
 poster m w h =
-  let items = app.draw(m,w,h)
+  items = app.draw(m,w,h)
   panels(items,panel(items,"mount"))
 
 panels items List(Item) area Rect = case items

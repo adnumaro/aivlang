@@ -18,11 +18,11 @@ grants = ["Print"]
 ```aiv
 Event = Add(id Int, seen Int, seats Int)
 main!Print =
-  let first = Add(id: 1, seen: 0, seats: 2)
-  let second = Add(id: 2, seen: 1, seats: 3)
-  let changed = Add(id: 1, seen: 0, seats: 9)
-  let late = Add(id: 3, seen: 0, seats: 1)
-  let codes = Codes(success: "ok", conflict: "conflict", stale: "stale")
+  first = Add(id: 1, seen: 0, seats: 2)
+  second = Add(id: 2, seen: 1, seats: 3)
+  changed = Add(id: 1, seen: 0, seats: 9)
+  late = Add(id: 3, seen: 0, seats: 1)
+  codes = Codes(success: "ok", conflict: "conflict", stale: "stale")
   [first, second, first, changed, late], 0, hall, gate, add, show, codes |> flow.run lines print
 hall _event = "main hall"
 gate _seats event = case event

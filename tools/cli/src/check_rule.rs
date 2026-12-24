@@ -1209,7 +1209,7 @@ fn targets(new: &Snapshot, rule: &Rule) -> Result<Vec<Target>, Diagnostic> {
             "K003",
             module,
             *offset,
-            "The check cannot follow the acting identity here. Compare it directly with == or !=, through a let name or in a named function.",
+            "The check cannot follow the acting identity here. Compare it directly with == or !=, through a name for it or in a named function.",
         ));
     }
     if rule.author.is_some() && !rule.creates && !walk.tally.contains_key(&rule.author) {

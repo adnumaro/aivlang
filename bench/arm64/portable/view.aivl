@@ -1,9 +1,9 @@
 main!Print =
-  let card = Card(label: "café",pinned: False)
-  let _ = card,Rename("  東京 🌍  ") |> update render print
-  let _ = card,Toggle |> update render print
-  let _ = card,Rename(" ") |> update render print
-  let pinned = Card(..card,pinned:True)
+  card = Card(label: "café",pinned: False)
+  _ = card,Rename("  東京 🌍  ") |> update render print
+  _ = card,Toggle |> update render print
+  _ = card,Rename(" ") |> update render print
+  pinned = Card(..card,pinned:True)
   pinned,Rename("new") |> update render print
 
 update card action = case action

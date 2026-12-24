@@ -20,8 +20,8 @@ policy = "skip"
 
 ```aiv
 main!External,Print =
-  let loud = "straße" |> gleam_string.uppercase show
-  let back = "Zoé" |> gleam_string.reverse show
+  loud = "straße" |> gleam_string.uppercase show
+  back = "Zoé" |> gleam_string.reverse show
   print(loud <> " " <> back)
 show result = case result
   Ok(text) -> text

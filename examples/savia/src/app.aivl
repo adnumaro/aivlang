@@ -15,11 +15,11 @@ snapshot model Model = Snapshot(tasks: model.tasks,next: model.next)
 resume state Snapshot today = restore(state.tasks,state.next,today)
 
 receive model name key value fields =
-  let title = field(fields,"title",value)
-  let project = field(fields,"project","")
-  let day = field(fields,"day","")
-  let priority = field(fields,"priority","")
-  let notes = field(fields,"notes","")
+  title = field(fields,"title",value)
+  project = field(fields,"project","")
+  day = field(fields,"day","")
+  priority = field(fields,"priority","")
+  notes = field(fields,"notes","")
   update(model,Event(name,key,title: title.value,project: project.number,day: day.number,priority: priority.number,notes: notes.value))
 
 plan model name key = screen.plan(model,name,key)

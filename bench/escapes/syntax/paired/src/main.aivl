@@ -1,5 +1,5 @@
 main!Print =
-  let a = twice(less(3))
+  a = twice(less(3))
   print(told(Ok(a)))
 
 twice n Int = n + n

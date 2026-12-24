@@ -94,22 +94,22 @@ aivk skeleton MODULE drafts missing equations
 aivk teach --syntax has the rules of the language on one page
 "#;
 
-pub(crate) const SYNTAX: &str = "One call is f(x). If the first argument of a call is a call too, write a chain: x,y |> first second(2) print, never print(second(first(x,y),2)). A constructor with one field is a stage like any other, as in id |> find Ok. Write a type or constructor without its module unless two modules declare it. Declare a record as Order(id String, amount Int) and alternatives as Stage = Paid | Held(String). A module without equations shares them. Beside equations, only that module builds one or looks inside, and others hold it and pass it on. Build two or more fields by name, as in Order(id, amount: total). A declaration without parameters is a value, used by name. With effects it keeps (). print(text) prints a String and gives it back. trace(value) gives the value back and logs its place, never the value. let s = \"Aiv\" |> print binds and prints. Fail with Error(\"code\") or Error(reason). A type follows its name after a space, also on an equation parameter, as in size n Int = n. Write it only where the equation needs it, as to read a field. Keep [inputs] unchanged.\nIn a pipe, name,n |> f\"$0 ($1:d)\" builds a String. Stages can follow, as in name,n |> f\"$0 ($1:d)\" print. Number inputs and tuple elements from zero. Use $1.1 for String and $1.1:d for Int. Reference every input. Each runs once in order. Any f string takes $name for a String, $name:d for an Int and $$ for a dollar, as in print(f\"total $n:d\").\n";
+pub(crate) const SYNTAX: &str = "One call is f(x). If the first argument of a call is a call too, write a chain: x,y |> first second(2) print, never print(second(first(x,y),2)). A constructor with one field is a stage like any other, as in id |> find Ok. Write a type or constructor without its module unless two modules declare it. Declare a record as Order(id String, amount Int) and alternatives as Stage = Paid | Held(String). A module without equations shares them. Beside equations, only that module builds one or looks inside, and others hold it and pass it on. Build two or more fields by name, as in Order(id, amount: total). A declaration without parameters is a value, used by name. With effects it keeps (). print(text) prints a String and gives it back. trace(value) gives the value back and logs its place, never the value. s = \"Aiv\" |> print binds and prints. Fail with Error(\"code\") or Error(reason). A type follows its name after a space, also on an equation parameter, as in size n Int = n. Write it only where the equation needs it, as to read a field. Keep [inputs] unchanged.\nIn a pipe, name,n |> f\"$0 ($1:d)\" builds a String. Stages can follow, as in name,n |> f\"$0 ($1:d)\" print. Number inputs and tuple elements from zero. Use $1.1 for String and $1.1:d for Int. Reference every input. Each runs once in order. Any f string takes $name for a String, $name:d for an Int and $$ for a dollar, as in print(f\"total $n:d\").\n";
 
 topics! {
-    layout => "Start snake_case equations in column 1. Keep a lone expression or case header on the = line. Indent let bindings and their result, Boolean rows and case arms two spaces. No comments, explicit imports or block braces.",
+    layout => "Start snake_case equations in column 1. Keep a lone expression or case header on the = line. Indent bindings, as in total = n + 1, and their result, Boolean rows and case arms two spaces. No comments, explicit imports or block braces.",
     function => "add x y = x + y",
     discover => "aivk discover MODULE.FUNCTION --from arg.field | --args arg,Int --to Bool. none = no authorized match.",
     repair => "aivk repair PROJECT lists each diagnostic with its expected contract and one action. ok:false and exit 1 mean the project still fails, as in check. On repair, run aivk repair PROJECT --base BASE --apply ID to write that edit and print the next preview. On decide, edit the sources. Never edit aiv.toml. Ask its operator for a missing entry.",
-    vote => "Start with main. Imports implicit. Use this body shape, && || !, no if:\n  let ok = case prior\n    Error(Nil) -> next.n == 1\n    Ok(old) -> old.n < next.n\n  key == \"\" -> Reject(\"key\")\n  !ok -> Reject(\"order\")\n  _ -> Commit",
+    vote => "Start with main. Imports implicit. Use this body shape, && || !, no if:\n  ok = case prior\n    Error(Nil) -> next.n == 1\n    Ok(old) -> old.n < next.n\n  key == \"\" -> Reject(\"key\")\n  !ok -> Reject(\"order\")\n  _ -> Commit",
     access => "[access]\npublish='status'\nminimum=2\nmember=['status','title']\neditor=['content']\nsql_plaintext=['status']\nOwner writes. Omitted fields owner only. Publish by id, key, version, publish:true.",
     document => "[document]\n# Review read roles. status_exp exposes status to SQL.\ntitle='member'\ncontent='editor'\nstatus='member'\nstatus_exp=true\nlocal_inbox=true\nnonempty_title=true\nnonempty_content=true\n# Nonempty accepts spaces. To reject whitespace-only values:\n# reject_blank=['title','content']",
     transaction => "main key next Item prior = Commit\nError(Nil) = absent. Return Reject(reason) to refuse.",
     entity => "infra/entities.aivl\nentity Document\n  id Id\n  title String(160) Exp\n  body String PII\nExp = SQL plaintext. PII and unmarked data omitted. PII classifies only. No private storage, access rules or audit.",
     spec => "product.toml\nrequirement='Publish reviewed drafts.'\n[publication]\nminimum=2\ndistinct=true\ncurrent=true\nauthor_vote=false\ndelivery='inbox'\nReview decisions with aivk advise . --strict.",
     identity => "[identity]\nprovider='oidc'\nlogin='provider'\naccount_key='issuer_subject'\nlink='never'\nemail='omit'\npurpose='none'\npassword='none'\ngeneric_errors=true\nrate_limit=true\nDescribe decisions only. Never include credentials.",
-    protocol => "Requires aiv/protocol in the manifest. let t = protocol.begin(next) then resolve each path once with protocol.commit(t) or protocol.cancel(t, \"reason\"). Borrow locally with protocol.borrow(t).",
-    transfer => "let owner = t moves a live protocol handle. Use only owner next. Loans and requests follow their owner. No containers, helper transfers or return.",
+    protocol => "Requires aiv/protocol in the manifest. t = protocol.begin(next) then resolve each path once with protocol.commit(t) or protocol.cancel(t, \"reason\"). Borrow locally with protocol.borrow(t).",
+    transfer => "owner = t moves a live protocol handle. Use only owner next. Loans and requests follow their owner. No containers, helper transfers or return.",
     dispatch => "aivk dispatch PROJECT --postgres NS. Use --install ROLE once as operator. Without access, add --on status=Published. --status checks the local inbox without staging or delivering.",
     ids => "id Id = UUIDv7. id Id(UUID) = UUIDv4. id Id(Incremental) = BIGINT identity. owner UserId references entity User. IDs are visible.",
     columns => "String String(n) Bool Bytes Int16 Int32 Int64 or Draft | Published. One optional suffix, Exp for SQL plaintext or PII for omitted personal data. n counts Unicode characters.",
@@ -267,7 +267,7 @@ Item(n Int, note String)
 Issue(field String)
 src/item.aivl
 main key next Item prior =
-  let ok = case prior
+  ok = case prior
     Error(Nil) -> True
     Ok(old) -> old.n < next.n && next == Item(..old, n: next.n)
   !ok -> Reject("order")
@@ -284,7 +284,7 @@ count n!Print = print(f"$n:d items")"#,
     returns => "Last expression sets return type. print(s) returns s, also at the end of a chain.",
     boolean => "flag b =\n  b -> False\n  _ -> True",
     parameter => "identity x String = x",
-    bind => "main!Print =\n  let s = \"Aiv\" |> print\n  print(s)\ntwice x =\n  let y = x + 1\n  y * 2",
+    bind => "main!Print =\n  s = \"Aiv\" |> print\n  print(s)\ntwice x =\n  y = x + 1\n  y * 2",
     variant => "Signal = Idle | Sample(Int) | Span(low Int, high Int)\nOrder(id String, total Int)",
     effect => "log s!Print = print(s)",
     string => r#"greet name = f"Hello, $name!""#,
@@ -301,7 +301,7 @@ count n!Print = print(f"$n:d items")"#,
 number v k = v,k |> json.get json.integer(-1)
 Use json.get for dynamic keys and v@key for literal fields. Missing yields null. text and integer use strict defaults."#,
     array => r#"main req =
-  let raw = req@rows
+  raw = req@rows
   json.kind(raw) == "array" && json.size(raw) > 0 -> raw |> json.items sum(0)
   _ -> #{error:"empty"}
 sum xs n = case xs
@@ -598,7 +598,7 @@ pub(crate) fn checked_card(
     match signature {
         operation::Signature::Equation(header) => writeln!(
             text,
-            "Checked signature · {header}\nBody only. Preserve types. No leading =, comments or declarations. Optional let bindings, then one expression or Boolean rows. Name constructor fields and use aligned case arms. Indent two spaces per level. Whole chains take one line, as in x,y |> f g. First matching row wins. End with a fallback.\n```\nn < 0 -> 0\n_ -> n\n```"
+            "Checked signature · {header}\nBody only. Preserve types. No leading =, comments or declarations. Optional bindings, as in total = n + 1, then one expression or Boolean rows. Name constructor fields and use aligned case arms. Indent two spaces per level. Whole chains take one line, as in x,y |> f g. First matching row wins. End with a fallback.\n```\nn < 0 -> 0\n_ -> n\n```"
         ),
         operation::Signature::Function(header) => writeln!(
             text,
@@ -972,10 +972,10 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Use infra/entities.aivl alone. Keep unrelated fields out of SQL. See aivk teach --entity --ids --columns."
         }
         "L001" => {
-            "Begin once on the current proposal with let t = protocol.begin(next). Return a bound vote."
+            "Begin once on the current proposal with t = protocol.begin(next). Return a bound vote."
         }
         "L002" => {
-            "Bind each handle directly with let. Keep it local. Pass the inspected value to helpers."
+            "Give each handle a name directly, as in t = protocol.begin(next). Keep it local. Pass the inspected value to helpers."
         }
         "L003" => {
             "Use only the current binding after a move. Resolve each handle once. After reopening a view, request a new ticket from that view."
@@ -1064,7 +1064,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Select an operation listed in [web.records] or an exported pure Bool function, both outside generated transitions."
         }
         "K003" => {
-            "Compare the acting identity directly with the author using == or !=. A let name, a record field or a named function also works. Keep the actor out of lists and text functions."
+            "Compare the acting identity directly with the author using == or !=. A name for it, a record field or a named function also works. Keep the actor out of lists and text functions."
         }
         "K004" => {
             "Reproduce the listed case and fix the rule. Keep the case file fixed. If a case contradicts the request, return it to its author."
@@ -1174,7 +1174,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Indent pattern -> result rows two spaces under case and align them. Keep each pattern on one line. Move complex arms to helpers."
         }
         "P007" => {
-            "Start equations in column 1. Keep a lone expression or case header inline. Indent let, Boolean rows ending in _ -> result and case arms two spaces. Use direct f(x) calls, x,y |> f g(2) for whole chains, constructor fields by name, declarations without parameters by name unless they have effects, True/False. List effects once, in alphabetical order, as in main!Print,Read."
+            "Start equations in column 1. Keep a lone expression or case header inline. Indent bindings such as y = x + 1, Boolean rows ending in _ -> result and case arms two spaces. Use direct f(x) calls, x,y |> f g(2) for whole chains, constructor fields by name, declarations without parameters by name unless they have effects, True/False. List effects once, in alphabetical order, as in main!Print,Read."
         }
         "P008" => {
             "Write a type or constructor without its module when one authorised module declares it. When two declare it, write module.Name at each use. A module cannot declare a name that a module in its imports declares. aivk repair rewrites every use in a module at once. Functions always keep their module."
@@ -1186,7 +1186,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "A type beside equations belongs to its module. Another module can hold a value, compare it and pass it on, but not read a field or match a constructor. Call an exported equation that reads it, as the refusal says, or export one."
         }
         "P012" => {
-            "A name in a pattern is new and takes any value. To compare with a value, name it in a guard, as in User(id, ..) if id == admin -> result. To bind, choose a name that no parameter, let, outer pattern or value of the module has."
+            "A name in a pattern is new and takes any value. To compare with a value, name it in a guard, as in User(id, ..) if id == admin -> result. To bind, choose a name that no parameter, binding, outer pattern or value of the module has."
         }
         "C010" => {
             "aivk skeleton MODULE.FUNCTION needs something that determines the equation: its header, its inputs in aiv.toml or a call to it. Name another parameter with --case. aivk skeleton MODULE drafts every equation that the module calls and lacks."
@@ -1213,7 +1213,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Object fields accept String, Int, Bool or Value. Type unresolved parameters, as in n Int. Wrap a List(Value) with json.array(xs)."
         }
         "P003" => {
-            "Write name x y = expression on one line. Indent continuation lines for case arms, leading let bindings and decisions. One guard per line, then _ -> value. Never nest rows inside a case arm."
+            "Write name x y = expression on one line. Indent continuation lines for case arms, leading bindings and decisions. One guard per line, then _ -> value. Never nest rows inside a case arm."
         }
         "P002" | "E202" | "E205" => {
             "Match the approved public contract. Queries cannot write. In equations, omit ! for pure functions and attach required effects to the header, as in main!Print = print(\"ok\")."

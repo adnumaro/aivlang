@@ -330,8 +330,8 @@ impl<'a> Reader<'a> {
         }
         match &self.tokens[range.start].1 {
             Let => self.bindings(range),
-            // `y = x + 1` lacks its let.
-            Name { .. }
+            // `y = x + 1` beside the header or an arrow.
+            Name { .. } | DiscardName { .. }
                 if matches!(self.tokens.get(range.start + 1), Some((_, Equal, _)))
                     && !self.compares(range.start + 1) =>
             {
@@ -679,11 +679,7 @@ fn result(body: Body, indent: usize) -> Option<Text> {
                 if matches!(value, Body::Bindings(..)) {
                     return None;
                 }
-                out += &format!(
-                    "\n{}let {name} ={}",
-                    " ".repeat(inside),
-                    result(value, inside)?
-                );
+                out += &format!("\n{}{name} ={}", " ".repeat(inside), result(value, inside)?);
             }
             let last = result(*last, inside)?;
             (!last.starts_with('\n'))
@@ -724,7 +720,7 @@ fn equation(body: Body) -> Option<Text> {
         Body::Bindings(bindings, last) => {
             let mut out = Text::new();
             for (name, value) in bindings {
-                out += &format!("\n  let {name} ={}", result(value, 2)?);
+                out += &format!("\n  {name} ={}", result(value, 2)?);
             }
             out + &match *last {
                 Body::Conditions(rows) => conditions(rows)?,

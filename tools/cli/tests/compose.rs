@@ -203,7 +203,7 @@ fn no_partial_output_on_failed_typing_authority_or_body_escape() {
         ("True", "C008"),
         ("1 + True", "T001"),
         (" ", "C004"),
-        ("let _ = print(\"8\")\n8", "E201"),
+        ("_ = print(\"8\")\n8", "E201"),
         ("1\nrogue = 3", "C004"),
         ("1 } fn rogue() -> Int { 3", "C004"),
     ] {
@@ -227,7 +227,7 @@ add n!Print = print(n)";
     fs::write(root.join("src/app.aivl"), commands).unwrap();
     let base = &ticket(root, "app.main")["base"];
     let main = propose(base, "app.main", "add(\"1\")");
-    let add = propose(base, "app.add", "let _ = main()\n\"2\"");
+    let add = propose(base, "app.add", "_ = main()\n\"2\"");
     success(&compose(root, &["app.main"], json!([main])));
     success(&compose(root, &["app.add"], json!([add])));
     // Both authors delegate printing to the other, leaving no reachable print.
@@ -239,7 +239,7 @@ add n!Print = print(n)";
         root.join("src/app.aivl"),
         commands.replace(
             "add n!Print = print(n)",
-            "add n String!Print =\n  let _ = main()\n  \"2\"",
+            "add n String!Print =\n  _ = main()\n  \"2\"",
         ),
     )
     .unwrap();
@@ -341,7 +341,7 @@ fn edits_cannot_specialize_an_untouched_public_function_through_mutual_recursion
         let mut config =
             "entry='app'\n[modules.app]\nexports=['main','value','keep']\n".to_string();
         let mut source =
-            "main = value(1)\nvalue n Int = n\nkeep x =\n  let _ = value(0)\n  x\n".to_string();
+            "main = value(1)\nvalue n Int = n\nkeep x =\n  _ = value(0)\n  x\n".to_string();
         let mut body = "case n\n  0 -> 0\n  _ -> keep(n)";
         let mut issue = vec!["ticket", "app.value"];
         let mut fill = vec!["fill", "app.value"];

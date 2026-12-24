@@ -120,8 +120,13 @@ impl Checker<'_> {
         Ok((site, item))
     }
     fn bind(&mut self, binding: Option<Site>, at: Site, kind: Handle) -> Result<()> {
-        let id =
-            binding.ok_or_else(|| self.error("L002", at, "Bind the handle directly with let."))?;
+        let id = binding.ok_or_else(|| {
+            self.error(
+                "L002",
+                at,
+                "Give the handle a name directly, as in t = protocol.begin(next).",
+            )
+        })?;
         if self.state.insert(id, kind).is_some() {
             return Err(self.error(
                 "L002",
@@ -413,7 +418,7 @@ impl Checker<'_> {
                 return Err(self.error(
                     "L001",
                     first.location().start,
-                    "Begin with let t = protocol.begin(next).",
+                    "Begin with t = protocol.begin(next).",
                 ));
             }
         }
@@ -503,7 +508,7 @@ impl<'s> Visit<'s> for Passive<'_, '_> {
                 _ => Some(self.checker.error(
                     "L002",
                     at,
-                    "Sequence protocol steps in let bindings, case subjects or direct expressions.",
+                    "Sequence protocol steps in bindings, case subjects or direct expressions.",
                 )),
             };
             return;

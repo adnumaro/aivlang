@@ -204,7 +204,7 @@ impl<'a> Walk<'a> {
         Rc::make_mut(&mut self.names).insert(name.to_owned(), value);
     }
 
-    /// A name for the result of an expression, as `let` and each stage of a pipe give it.
+    /// A name for the result of an expression, as a binding and each stage of a pipe give it.
     fn assign(&mut self, name: &str, expr: &'a TypedExpr) {
         let same = self.same(expr);
         let value = match local(expr).and_then(|name| self.names.get(name)) {
@@ -247,7 +247,7 @@ impl<'ast> Visit<'ast> for Walk<'ast> {
         self.names = outer;
     }
 
-    // Aiv binds one name with let.
+    // Aiv binds one name on a row.
     fn visit_typed_assignment(&mut self, assignment: &'ast TypedAssignment) {
         self.visit_typed_expr(&assignment.value);
         if let Pattern::Variable { name, .. } = &assignment.pattern {

@@ -84,7 +84,7 @@ charged payment Payment result = case result
 
 ```aiv payment
 main key next Payment prior =
-  let allowed = case prior
+  allowed = case prior
     Error(Nil) -> next.stage == Draft && next.reference == ""
     Ok(old) -> follows(old, next)
   allowed && next.amount > 0 -> Commit

@@ -18,8 +18,8 @@ routes = {1 = ["free", "held"], 2 = ["held", "free"], 3 = ["held", "sent"]}
 
 /// The same project with a shorter console module.
 const MAIN5: &str = r#"main!Print =
-  let reserved = #(6,4,0,10,9)
-  let shipped = inventory.step(reserved,3,4,10)
+  reserved = #(6,4,0,10,9)
+  shipped = inventory.step(reserved,3,4,10)
   case inventory.step(#(10,0,0,9,2),1,4,9), shipped
     #(6, 4, 0, 10, 9, 0), #(6, 0, 4, 11, 10, 0) -> print("Reserve and ship.")
     _, _ -> print("Unexpected result.")

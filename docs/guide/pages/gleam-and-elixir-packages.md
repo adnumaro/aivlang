@@ -43,9 +43,9 @@ policy = "skip"
 
 ```aiv main
 main!External,Print =
-  let total = "0.1", "0.2" |> decimal.add show
-  let street = "straße" |> gleam_string.uppercase show
-  let wrong = "one", "0.2" |> decimal.add show
+  total = "0.1", "0.2" |> decimal.add show
+  street = "straße" |> gleam_string.uppercase show
+  wrong = "one", "0.2" |> decimal.add show
   print(f"$total / $street / $wrong")
 show result = case result
   Ok(text) -> text

@@ -10,6 +10,8 @@ The chapters of this book that describe how to use Aiv are frozen at 0.3.0-dev.1
 
 **Open:** a frozen chapter falls behind the code with each version. Only the lines under its title say so, and a reader who follows a link to one of its sections does not see them. No approver has tried the [shortened review](contracts.md#long-replies) of a contract. It shows only a part of a long reply of a service, so an approver who wants the rest has to print the reply with `aivk contract show`. A call to an outside service counts as refused only if the answer has a JSON body, so a 404 with an HTML page gives the outcome `Unknown`. Nobody has decided who holds the signing keys of a real project.
 
+**Not released yet:** a name for a value inside a function is written `name = value`, without the word `let`, and a function that ends with such a line gets an error of its own.
+
 ## What runs now
 
 [Entity projections](storage.md#entity-projections) accept `PII` on a data field and reject plaintext exposure or indexing of that field. The PostgreSQL adapter checks the classification against the installed contract. The projection omits the value entirely. [Operation consent and a history of access](roadmap.md#protect-confidential-fields-and-audit-access) remain service requirements under investigation.

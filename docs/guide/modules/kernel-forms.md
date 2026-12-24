@@ -98,15 +98,15 @@ main!Print = print("Hello")
 Hello
 ```
 
-### let
+### Name
 
 Gives a name to a value. Each one has its own line, and the last line of the function is its result.
 
 ```aiv
 main!Print = 3 |> bill print
 bill seats =
-  let price = seats * 8
-  let total = price + 2
+  price = seats * 8
+  total = price + 2
   f"$total:d euros"
 ```
 
@@ -118,7 +118,7 @@ The name `_` ignores the value. Use it for a call with an effect whose result yo
 
 ```aiv
 main!Print =
-  let _ = print("Board now")
+  _ = print("Board now")
   print("Doors closing")
 ```
 
@@ -178,7 +178,7 @@ See [Patterns and guards](patterns-and-guards.md) for everything that can stand 
 
 ### Steps below an arrow
 
-A row can end with its arrow and continue below, two spaces further in, with `let` lines and a result.
+A row can end with its arrow and continue below, two spaces further in, with lines that name a value, and a result.
 
 ```aiv
 main!Print = [3, 4] |> sum show print
@@ -186,7 +186,7 @@ show n = f"$n:d"
 sum numbers = case numbers
   [] -> 0
   [n, ..rest] ->
-    let below = sum(rest)
+    below = sum(rest)
     n + below
 ```
 
@@ -216,8 +216,8 @@ A string with an `f` in front. `$name` inserts a `String`, `$name:d` an `Int` an
 
 ```aiv
 main!Print =
-  let seat = "B7"
-  let price = 8
+  seat = "B7"
+  price = 8
   print(f"Seat $seat costs $$$price:d")
 ```
 
@@ -302,7 +302,7 @@ A name, `@` and the name of the field. The value in parentheses is the default, 
 
 ```aiv
 main!Print =
-  let order = #{trip: #{town: "Lima"}, seats: 3}
+  order = #{trip: #{town: "Lima"}, seats: 3}
   order@trip@town("unknown"), order@seats(0) |> f"$0, $1:d seats" print
 ```
 

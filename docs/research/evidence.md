@@ -469,12 +469,12 @@ The [paired replay](../../tools/cli/tests/access_roles.rs) fixes each service, d
 
 | Service | Flat policy | Role lists | Flat project | Grouped project | Saved |
 |---|---:|---:|---:|---:|---:|
-| Tasks | 27 / 27 | 20 / 20 | 279 / 279 | 272 / 272 | 7 / 7 |
-| Shipments | 57 / 57 | 38 / 38 | 410 / 411 | 391 / 392 | 19 / 19 |
+| Tasks | 27 / 27 | 20 / 20 | 277 / 277 | 270 / 270 | 7 / 7 |
+| Shipments | 57 / 57 | 38 / 38 | 407 / 408 | 388 / 389 | 19 / 19 |
 | Narrative | 52 / 52 | 36 / 34 | 1,000 / 993 | 984 / 975 | 16 / 18 |
 | Documents | 52 / 52 | 36 / 34 | 632 / 623 | 616 / 605 | 16 / 18 |
 
-Removing spaces and using single quotes in both policies still saves six task tokens and eighteen shipment tokens on either encoder. The optional `teach --access` reply costs 47 / 48, and an earlier one for the flat map cost 51 / 51. Charging it once with the task changes the sum from 330 / 330 to 319 / 320. **A case that costs more** is the single `title = "member Exp"` approval. Its entire flat policy costs 13 / 13. Separate reader and SQL lists cost 15 / 16. Keep the two decisions explicit and leave existing policies readable. A blanket migration would increase some inputs.
+Removing spaces and using single quotes in both policies still saves six task tokens and eighteen shipment tokens on either encoder. The optional `teach --access` reply costs 47 / 48, and an earlier one for the flat map cost 51 / 51. Charging it once with the task changes the sum from 328 / 328 to 317 / 318. **A case that costs more** is the single `title = "member Exp"` approval. Its entire flat policy costs 13 / 13. Separate reader and SQL lists cost 15 / 16. Keep the two decisions explicit and leave existing policies readable. A blanket migration would increase some inputs.
 
 The normalized policy below counts compact JSON serialization of the compiler's access structure with no trailing newline. The other columns count complete CLI responses including the newline. These outputs are identical for both inputs. They cost context only when supplied to an author.
 
@@ -491,10 +491,10 @@ Insert `notes` as a member field while retaining its explicit owner declaration.
 
 | Input | Rejected project | Diagnostic | Repair | Total |
 |---|---:|---:|---:|---:|
-| Tasks map | 284 / 284 | 62 / 61 | 24 / 24 | 370 / 369 |
-| Tasks lists | 275 / 275 | 42 / 42 | 12 / 12 | 329 / 329 |
-| Shipments map | 415 / 416 | 62 / 61 | 54 / 54 | 531 / 531 |
-| Shipments lists | 394 / 395 | 42 / 42 | 30 / 30 | 466 / 467 |
+| Tasks map | 282 / 282 | 62 / 61 | 24 / 24 | 368 / 367 |
+| Tasks lists | 273 / 273 | 42 / 42 | 12 / 12 | 327 / 327 |
+| Shipments map | 412 / 413 | 62 / 61 | 54 / 54 | 528 / 528 |
+| Shipments lists | 391 / 392 | 42 / 42 | 30 / 30 | 463 / 464 |
 | Narrative map | 1,005 / 998 | 62 / 61 | 49 / 49 | 1,116 / 1,108 |
 | Narrative lists | 987 / 978 | 42 / 42 | 28 / 26 | 1,057 / 1,046 |
 | Documents map | 637 / 628 | 62 / 61 | 49 / 49 | 748 / 738 |
@@ -543,10 +543,10 @@ The [paired test](../../tools/cli/tests/projections.rs) keeps the service graph,
 
 | Service | Manual declarations | Selected fields | Manual project | Generated project | OpenAPI in both |
 |---|---:|---:|---:|---:|---:|
-| Tasks, 1 query, 2 fields | 14 / 14 | 11 / 11 | 282 / 282 | 279 / 279 | 1,266 / 1,209 |
-| Shipments, 2 queries, 6 and 3 fields | 47 / 47 | 35 / 34 | 422 / 424 | 410 / 411 | 2,714 / 2,571 |
+| Tasks, 1 query, 2 fields | 14 / 14 | 11 / 11 | 280 / 280 | 277 / 277 | 1,266 / 1,209 |
+| Shipments, 2 queries, 6 and 3 fields | 47 / 47 | 35 / 34 | 419 / 421 | 407 / 408 | 2,714 / 2,571 |
 
-**The hint costs more than one selection saves.** The `teach --web` response costs 49 / 48. It marks the generated parameter in the signature and names the access reminder and the inspection command. The generated task project saves 3 / 3, so the sum of hint and project is 328 / 327 against 282 / 282 for the manual project alone. **Failed attempt.** A first explanation of the generated record cost 63 / 63 and had to be cut. The [teaching test](../../tools/cli/tests/teaching.rs) holds the count of the hint. The longer `--service --encryption` lesson is a separate alternative.
+**The hint costs more than one selection saves.** The `teach --web` response costs 49 / 48. It marks the generated parameter in the signature and names the access reminder and the inspection command. The generated task project saves 3 / 3, so the sum of hint and project is 326 / 325 against 280 / 280 for the manual project alone. **Failed attempt.** A first explanation of the generated record cost 63 / 63 and had to be cut. The [teaching test](../../tools/cli/tests/teaching.rs) holds the count of the hint. The longer `--service --encryption` lesson is a separate alternative.
 
 Both pairs produced byte-identical check results, inspection reports, OpenAPI documents, operation descriptions and author guidance. Ticket text matched while the base changed. Tasks still selects only `effort` and `status`, with grant fingerprint `bda139ec…`. Shipments keeps nine member fields and one owner field. The carrier query sees six fields and tracking sees the other three. Both versions use policy `3ab2b173…`. [The BEAM probe](../../tools/cli/src/web/projection.rs) calls the generated private selectors and codecs in a test VM. It checks carrier acceptance and refusal, a nullable delivery before and after a scan and a mismatched reference. It bypasses HTTP and storage.
 
@@ -556,10 +556,10 @@ The same test inserts owner-only `notes` into the first view of each program. Bo
 
 | Service and form | Rejected project | Replacement | Visible sum |
 |---|---:|---:|---:|
-| Tasks manual | 283 / 284 | 9 / 9 | 336 / 337 |
-| Tasks generated | 282 / 282 | 11 / 11 | 337 / 337 |
-| Shipments manual | 425 / 428 | 19 / 19 | 488 / 491 |
-| Shipments generated | 413 / 414 | 23 / 22 | 480 / 480 |
+| Tasks manual | 281 / 282 | 9 / 9 | 334 / 335 |
+| Tasks generated | 280 / 280 | 11 / 11 | 335 / 335 |
+| Shipments manual | 422 / 425 | 19 / 19 | 485 / 488 |
+| Shipments generated | 410 / 411 | 23 / 22 | 477 / 477 |
 
 For the small service the generated form costs one token more. These are deterministic edits on public examples. They exclude product discussion, model reasoning, tool protocol, reviewer work and billing. The trigger for a fixed starter still costs eight tokens. No fresh author trial, latency comparison, live activation or general cost advantage follows.
 
@@ -575,7 +575,7 @@ A second packaged check keeps the selection and top-level roles fixed. It extend
 
 ## Deriving a transaction signature
 
-The [starter measurement](../../tools/cli/tests/starter.rs) concatenates the manifest, domain and application modules with their original line endings. The starter costs 278 tokens with the full signature and 272 with the derived one, in both o200k_base and cl100k_base. The table has the counts of the release that introduced the derived signature. Run `cargo test --locked --test starter count_the_request -- --nocapture`.
+The [starter measurement](../../tools/cli/tests/starter.rs) concatenates the manifest, domain and application modules with their original line endings. The starter costs 276 tokens with the full signature and 270 with the derived one, in both o200k_base and cl100k_base. The table has the counts of the release that introduced the derived signature. Run `cargo test --locked --test starter count_the_request -- --nocapture`.
 
 | Generated task service | Source tokens | Reduction from previous row |
 |---|---:|---:|
@@ -596,10 +596,10 @@ The [controlled comparison](../../tools/cli/tests/web_service.rs) replaces only 
 | Complete project | Explicit o200k | Derived o200k | Explicit cl100k | Derived cl100k |
 |---|---:|---:|---:|---:|
 | Tasks (edition 4, dev.26) | 371 | 335 | 371 | 335 |
-| Tasks | 318 | 282 | 318 | 282 |
-| Parcels | 249 | 216 | 248 | 215 |
+| Tasks | 316 | 280 | 316 | 280 |
+| Parcels | 248 | 215 | 247 | 214 |
 
-Run `cargo test --locked --test web_service compare_complete -- --nocapture`. Each count includes the manifest, domain file and service file in that order. On o200k_base the manifests alone fall from 121 to 85 and from 113 to 80. The savings across each whole application are 11.3% and 13.3%. These figures exclude tool calls, errors, reasoning and instructions. [Fresh inventory attempts](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/web/stock.md) document earlier lesson versions. Even a single lesson can cost more than the saved source tokens.
+Run `cargo test --locked --test web_service compare_complete -- --nocapture`. Each count includes the manifest, domain file and service file in that order. On o200k_base the manifests alone fall from 121 to 85 and from 113 to 80. The savings across each whole application are 11.4% and 13.3%. These figures exclude tool calls, errors, reasoning and instructions. [Fresh inventory attempts](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/web/stock.md) document earlier lesson versions. Even a single lesson can cost more than the saved source tokens.
 
 [Inventory](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/web/stock.md) provided a further small domain. Across five fresh first attempts with changing lesson budgets, one unedited program passed 23 HTTP probes and an independent count of three revisions. The [first failed delivery](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3/bench/web/stock-first) also passed after three controller corrections. The final canned lesson plus D's unedited project total 517 o200k_base tokens before the requirement, reasoning, tool protocol or any evaluation. This does not measure total spend.
 

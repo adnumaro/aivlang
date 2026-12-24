@@ -51,8 +51,8 @@ diff -u "$stage/expected" "$stage/seen"
 # A literal is refused at its line before anything runs, and only then.
 printf "entry = 'main'\n[modules.main]\nexports = ['main']\nimports = ['aiv/console','aiv/json']\ngrants = ['Print']\n" > "$stage/literal/aiv.toml"
 while IFS= read -r pattern; do
-    printf 'main!Print =\n  let ok = json.matches("a", %s)\n  ok -> print("hit")\n  _ -> print("miss")\n' "$pattern" > "$stage/literal/src/main.aivl"
+    printf 'main!Print =\n  ok = json.matches("a", %s)\n  ok -> print("hit")\n  _ -> print("miss")\n' "$pattern" > "$stage/literal/src/main.aivl"
     out=$("$kit" build "$stage/literal" --target aarch64-linux --freestanding 2>&1) && { echo "$pattern was accepted as a literal"; exit 1; }
-    case "$out" in N005*"src/main.aivl:2:30"*) ;; *) echo "$pattern: $out"; exit 1 ;; esac
+    case "$out" in N005*"src/main.aivl:2:26"*) ;; *) echo "$pattern: $out"; exit 1 ;; esac
 done < <(jq -c '.refused[][0]' "$rows")
 jq -r '"\(.supported | length) pattern forms agree and \(.refused | length) are refused, as a literal, computed and through a helper."' "$rows"

@@ -522,7 +522,7 @@ pub(super) fn check(module: &str, source: &str, ast: &TypedModule) -> Result<(),
         false => (
             vec![],
             format!(
-                "bind the result of {value}() with let above the case and name that in a guard."
+                "bind the result of {value}() to a name above the case and use that name in a guard."
             ),
         ),
     };

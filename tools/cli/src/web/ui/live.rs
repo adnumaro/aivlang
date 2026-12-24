@@ -180,11 +180,11 @@ main!Print =
   _ -> check(0)
 
 check row!Print =
-  let a = row >= 16
-  let b = row % 16 >= 8
-  let c = row % 8 >= 4
-  let d = row % 4 >= 2
-  let e = row % 2 == 1
+  a = row >= 16
+  b = row % 16 >= 8
+  c = row % 8 >= 4
+  d = row % 4 >= 2
+  e = row % 2 == 1
   row == 32 -> print("ok")
   snapshot(c, d, e) != expected_action(row % 8) -> print("snapshot")
   state(a, b, c, d, e) != expected_state(a, b, c, d, e) -> print("state")

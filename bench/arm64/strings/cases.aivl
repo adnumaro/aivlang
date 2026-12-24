@@ -1,13 +1,13 @@
 join left right = left <> right
 
 rows =
-  let composed = "é"
-  let decomposed = "é"
-  let boundary = join("e","\u{301}")
-  let emoji = join("👩","\u{200d}💻")
-  let jamo = join("\u{1100}","\u{1161}")
-  let unaligned = join("1234567",join("\u{0}🌍abcd",""))
-  let keys = json.obj([#(composed,json.str("first")),#(decomposed,json.str("second"))])
+  composed = "é"
+  decomposed = "é"
+  boundary = join("e","\u{301}")
+  emoji = join("👩","\u{200d}💻")
+  jamo = join("\u{1100}","\u{1161}")
+  unaligned = join("1234567",join("\u{0}🌍abcd",""))
+  keys = json.obj([#(composed,json.str("first")),#(decomposed,json.str("second"))])
   !same(unaligned) -> []
   composed == decomposed || boundary != decomposed -> []
   json.text(json.get(keys,composed),"") != "first" || json.text(json.get(keys,boundary),"") != "second" -> []

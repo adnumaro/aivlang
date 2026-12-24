@@ -184,13 +184,8 @@ pub(crate) fn lower(
                 ));
             }
             out.push((end, LeftBrace, end));
-            // In 'f = let x = case ...' the next binding or final value
-            // lives between the function and arm columns. On a standalone
-            // 'let x = case ...' line its column already supplies the base.
-            let inline_binding = matches!(line[0].1, Name { .. })
-                && line.windows(2).any(|p| p[0].1 == Equal && p[1].1 == Let);
             stack.push(Frame {
-                header: if inline_binding { arm - 1 } else { column },
+                header: column,
                 started: false,
                 arm,
                 depth,

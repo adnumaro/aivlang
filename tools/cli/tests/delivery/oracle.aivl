@@ -1,8 +1,8 @@
 main!Print =
-  let votes = pairs(stages,"") <> openings(stages,"") <> payload
-  let sent = requests <> refusals <> doubts(causes,"") <> settled
-  let later = lookups <> silence(causes,"")
-  let report = votes <> sent <> later
+  votes = pairs(stages,"") <> openings(stages,"") <> payload
+  sent = requests <> refusals <> doubts(causes,"") <> settled
+  later = lookups <> silence(causes,"")
+  report = votes <> sent <> later
   print(f"checked $report")
 
 stages = [Pending,domain.Unknown,Confirmed,domain.Failed]
@@ -40,23 +40,23 @@ openings xs report = case xs
   [stage, ..rest] -> openings(rest,report <> expect(accepts(record(stage,"",""),Error(Nil)) == (stage == Pending),"opening"))
 
 payload =
-  let old = Ok(sample)
-  let next = record(Confirmed,"ch_1","")
-  let order = accepts(Payment(..next, order: "order-2"),old)
-  let amount = accepts(Payment(..next, amount: 1),old)
-  let currency = accepts(Payment(..next, currency: "usd"),old)
-  let unproven = Confirmed,"","" |> record accepts(old)
-  let empty = accepts(Payment(..sample, amount: 0),Error(Nil))
+  old = Ok(sample)
+  next = record(Confirmed,"ch_1","")
+  order = accepts(Payment(..next, order: "order-2"),old)
+  amount = accepts(Payment(..next, amount: 1),old)
+  currency = accepts(Payment(..next, currency: "usd"),old)
+  unproven = Confirmed,"","" |> record accepts(old)
+  empty = accepts(Payment(..sample, amount: 0),Error(Nil))
   expect(!order && !amount && !currency,"payload") <> expect(!unproven,"unproven") <> expect(!empty,"empty")
 
 requests =
-  let charge = adapter.charge("key-1",sample) == ChargeInput(key: "key-1",amount: 1200,currency: "eur",order: "order-1",delivery: "key-1")
+  charge = adapter.charge("key-1",sample) == ChargeInput(key: "key-1",amount: 1200,currency: "eur",order: "order-1",delivery: "key-1")
   expect(charge && adapter.search("key-1",sample) == SearchInput("key-1"),"request")
 
 refusals =
-  let coded = adapter.charged(sample,Refused(status: 402,refusal: ApiError(kind: "card_error",code: Ok("card_declined")),kept: [])) == record(domain.Failed,"","card_declined")
-  let plain = adapter.charged(sample,Refused(status: 400,refusal: ApiError(kind: "invalid_request",code: Error(Nil)),kept: [])) == record(domain.Failed,"","invalid_request")
-  let unsent = adapter.charged(sample,Unsent(Tls)) == record(domain.Failed,"","not_sent")
+  coded = adapter.charged(sample,Refused(status: 402,refusal: ApiError(kind: "card_error",code: Ok("card_declined")),kept: [])) == record(domain.Failed,"","card_declined")
+  plain = adapter.charged(sample,Refused(status: 400,refusal: ApiError(kind: "invalid_request",code: Error(Nil)),kept: [])) == record(domain.Failed,"","invalid_request")
+  unsent = adapter.charged(sample,Unsent(Tls)) == record(domain.Failed,"","not_sent")
   expect(coded && plain,"refused") <> expect(unsent,"unsent")
 
 doubts xs report = case xs
@@ -64,25 +64,25 @@ doubts xs report = case xs
   [cause, ..rest] -> doubts(rest,report <> expect(adapter.charged(sample,outbound.Unknown(cause,kept: [])) == waiting,"doubt"))
 
 answer status order amount currency expected label =
-  let charge = Charge(id: "ch_1",status,amount,currency,order)
-  let sent = adapter.charged(sample,Answered(reply: charge,kept: []))
-  let found = adapter.found(waiting,Answered(reply: Page([charge]),kept: []))
+  charge = Charge(id: "ch_1",status,amount,currency,order)
+  sent = adapter.charged(sample,Answered(reply: charge,kept: []))
+  found = adapter.found(waiting,Answered(reply: Page([charge]),kept: []))
   expect(sent == expected && found == expected,label)
 
 settled =
-  let paid = answer(Succeeded,"order-1",1200,"eur",record(Confirmed,"ch_1",""),"paid")
-  let failed = answer(gateway.Failed,"order-1",1200,"eur",record(domain.Failed,"ch_1","charge_failed"),"failed")
-  let order = answer(Succeeded,"order-2",1200,"eur",waiting,"other_order")
-  let amount = answer(Succeeded,"order-1",1,"eur",waiting,"other_amount")
-  let currency = answer(Succeeded,"order-1",1200,"usd",waiting,"other_currency")
+  paid = answer(Succeeded,"order-1",1200,"eur",record(Confirmed,"ch_1",""),"paid")
+  failed = answer(gateway.Failed,"order-1",1200,"eur",record(domain.Failed,"ch_1","charge_failed"),"failed")
+  order = answer(Succeeded,"order-2",1200,"eur",waiting,"other_order")
+  amount = answer(Succeeded,"order-1",1,"eur",waiting,"other_amount")
+  currency = answer(Succeeded,"order-1",1200,"usd",waiting,"other_currency")
   paid <> failed <> order <> amount <> currency
 
 lookups =
-  let charge = Charge(id: "ch_1",status: Succeeded,amount: 1200,currency: "eur",order: "order-1")
-  let none = adapter.found(waiting,Answered(reply: Page([]),kept: [])) == waiting
-  let two = adapter.found(waiting,Answered(reply: Page([charge,charge]),kept: [])) == waiting
-  let refused = adapter.found(waiting,Refused(status: 402,refusal: ApiError(kind: "api_error",code: Error(Nil)),kept: [])) == waiting
-  let unsent = adapter.found(waiting,Unsent(Unreachable)) == waiting
+  charge = Charge(id: "ch_1",status: Succeeded,amount: 1200,currency: "eur",order: "order-1")
+  none = adapter.found(waiting,Answered(reply: Page([]),kept: [])) == waiting
+  two = adapter.found(waiting,Answered(reply: Page([charge,charge]),kept: [])) == waiting
+  refused = adapter.found(waiting,Refused(status: 402,refusal: ApiError(kind: "api_error",code: Error(Nil)),kept: [])) == waiting
+  unsent = adapter.found(waiting,Unsent(Unreachable)) == waiting
   expect(none && two,"ambiguous") <> expect(refused && unsent,"lookup")
 
 silence xs report = case xs

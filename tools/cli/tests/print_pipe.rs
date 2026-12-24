@@ -49,8 +49,8 @@ fn nested_cases_decisions_and_bindings_preserve_expression_boundaries() {
     run(
         r#"Seat = Free | Held(String)
 main!Print =
-  let ticket = "Ada" |> Held owner
-  let _ = ticket |> decorate print
+  ticket = "Ada" |> Held owner
+  _ = ticket |> decorate print
   ticket == "Ada" -> ticket |> Held display
   _ -> print("wrong")
 decorate s = "[" <> s <> "]"
@@ -90,16 +90,16 @@ fn each_input_and_stage_runs_once_from_left_to_right() {
     run(
         r#"main!Print = left(),right() |> board add("!") print
 left!Print =
-  let _ = print("first")
+  _ = print("first")
   "Lima"
 right!Print =
-  let _ = print("second")
+  _ = print("second")
   "B2"
 board town gate!Print =
-  let _ = print("third")
+  _ = print("third")
   town <> " at " <> gate
 add s suffix!Print =
-  let _ = print("fourth")
+  _ = print("fourth")
   s <> suffix"#,
         "first\nsecond\nthird\nfourth\nLima at B2!\n",
     );
@@ -109,13 +109,13 @@ add s suffix!Print =
 fn only_a_formatted_literal_interpolates() {
     run(
         r#"main!Print =
-  let s = "Aiv"
-  let _ = print(f"Hello $s, $$5" <> " + $3")
+  s = "Aiv"
+  _ = print(f"Hello $s, $$5" <> " + $3")
   print(s <> "!" <> s)"#,
         "Hello Aiv, $5 + $3\nAiv!Aiv\n",
     );
     let d = reject(
-        "main!Print =\r\n  let s = \"Aiv\"\r\n  print(f\"é $5\" <> s)\r\n",
+        "main!Print =\r\n  s = \"Aiv\"\r\n  print(f\"é $5\" <> s)\r\n",
         PRINT,
         "P004",
     );
@@ -154,7 +154,7 @@ fn reject_ambiguous_or_redundant_forms_with_a_repair() {
         "print(keep(s))",
     ] {
         reject(
-            &format!("main!Print =\n  let s = \"ok\"\n  {body}\nkeep x = x"),
+            &format!("main!Print =\n  s = \"ok\"\n  {body}\nkeep x = x"),
             PRINT,
             "P007",
         );
@@ -163,17 +163,17 @@ fn reject_ambiguous_or_redundant_forms_with_a_repair() {
 
 #[test]
 fn bind_then_print_returns_the_text_and_evaluates_the_producer_once() {
-    let short = "main!Print =\n  let s = \"Aiv\" |> print";
+    let short = "main!Print =\n  s = \"Aiv\" |> print";
     run(short, "Aiv\n");
-    run("main!Print =\n  let s = \"Aiv\"\n  print(s)", "Aiv\n");
+    run("main!Print =\n  s = \"Aiv\"\n  print(s)", "Aiv\n");
     run(
         r#"main!Print = case announce()
   "Aiv" -> print("done")
   _ -> print("lost")
 announce!Print =
-  let s = "Aiv" |> make print
+  s = "Aiv" |> make print
 make value!Print =
-  let _ = print("producing")
+  _ = print("producing")
   value"#,
         "producing\nAiv\ndone\n",
     );
@@ -182,12 +182,12 @@ make value!Print =
 #[test]
 fn the_printed_name_keeps_its_string_in_later_bindings_and_branches() {
     let program = r#"main!Print =
-  let s = produce() <> "iv" |> print
-  let board = f"[$s]" |> print
+  s = produce() <> "iv" |> print
+  board = f"[$s]" |> print
   s == "Aiv" -> print(board <> "!")
   _ -> print("wrong")
 produce!Print =
-  let _ = print("first")
+  _ = print("first")
   "A"
 s = "shadowed""#;
     run(
@@ -195,13 +195,13 @@ s = "shadowed""#;
         "first\nAiv\n[Aiv]\n[Aiv]!\n",
     );
     run(
-        "main!Print =\n  let s = \"λ $name |> print\" |> print\n  print(s)",
+        "main!Print =\n  s = \"λ $name |> print\" |> print\n  print(s)",
         "λ $name |> print\nλ $name |> print\n",
     );
     // A chain with a named stage still binds its complete result.
     run(
         r#"main!Print =
-  let saved = "Aiv" |> greet print
+  saved = "Aiv" |> greet print
   case saved
     "Aiv!" -> print("normal")
     _ -> print("lost")
@@ -212,36 +212,32 @@ greet s = s <> "!""#,
 
 #[test]
 fn bind_then_print_checks_each_source_binding_type_and_effect() {
-    let source = "main!Print =\n  let s = \"λ\" |> print";
+    let source = "main!Print =\n  s = \"λ\" |> print";
     let denied = reject(source, "grants=['Print']", "A002");
     let undeclared = reject(&source.replace("!Print", ""), PRINT, "E201");
     for d in [denied, undeclared] {
         assert_eq!(d["line"], 2, "{d}");
-        assert_eq!(d["column"], 18, "{d}");
+        assert_eq!(d["column"], 14, "{d}");
     }
     reject(source, "imports=['aiv/console']", "E301");
-    reject("main!Print =\n  let s = 1 |> print", PRINT, "T001");
+    reject("main!Print =\n  s = 1 |> print", PRINT, "T001");
     reject(
-        "main!Print =\n  let s = \"λ\" |> print\n  let _ = Ok(1)\n  s",
+        "main!Print =\n  s = \"λ\" |> print\n  _ = Ok(1)\n  s",
         PRINT,
         "T004",
     );
-    reject("main!Print =\n  let s = \"λ\"", PRINT, "P003");
-    reject(
-        "main!Print =\n  let s = \"a\",\"b\" |> print",
-        PRINT,
-        "T001",
-    );
-    for body in ["let _ = \"x\" |> print", "let x = |> print"] {
+    reject("main!Print =\n  s = \"λ\"", PRINT, "P007");
+    reject("main!Print =\n  s = \"a\",\"b\" |> print", PRINT, "T001");
+    for body in ["_ = \"x\" |> print", "x = |> print"] {
         reject(&format!("main!Print =\n  {body}"), PRINT, "P007");
     }
     let mut many = String::from("main!Print =");
     for i in 0..8 {
-        many.push_str(&format!("\n  let s{i} = \"{i}\" |> print"));
+        many.push_str(&format!("\n  s{i} = \"{i}\" |> print"));
     }
     run(&many, "0\n1\n2\n3\n4\n5\n6\n7\n");
     // Nothing here needs a limit.
-    many.push_str("\n  let s8 = \"8\" |> print\n  s8");
+    many.push_str("\n  s8 = \"8\" |> print\n  s8");
     run(&many, "0\n1\n2\n3\n4\n5\n6\n7\n8\n");
 }
 
@@ -249,7 +245,7 @@ fn bind_then_print_checks_each_source_binding_type_and_effect() {
 fn linear_calls_are_canonical_only_where_a_pipe_preserves_evaluation() {
     for row in [
         "main = owner(Held(\"Ada\"))",
-        "main =\n  let value = owner(Held(\"Ada\"))\n  value",
+        "main =\n  value = owner(Held(\"Ada\"))\n  value",
         "main =\n  1 == 1 -> owner(Held(\"Ada\"))\n  _ -> \"free\"",
         "main = case True\n  True -> owner(Held(\"Ada\"))\n  False -> \"free\"",
         "main = Held(\"Ada\") |> owner keep",
@@ -264,10 +260,10 @@ fn linear_calls_are_canonical_only_where_a_pipe_preserves_evaluation() {
     }
     run(
         r#"main!Print =
-  let pair = join(mark("A"),mark("B"))
+  pair = join(mark("A"),mark("B"))
   print(pair <> mark("!"))
 mark s!Print =
-  let _ = print(s)
+  _ = print(s)
   s
 join a b = a <> b"#,
         "A\nB\n!\nAB!\n",
@@ -280,7 +276,7 @@ fn template_syntax_is_local_and_checked_before_execution() {
     run("main!Print = \"text\" |> f\"$0\" print", "text\n");
     run("main!Print = 5 |> f\"$0:d\" print print", "5\n5\n");
     run(
-        "main!Print =\n  let n = 5,6 |> f\"$0:d/$1:d\" print\n  print(n)",
+        "main!Print =\n  n = 5,6 |> f\"$0:d/$1:d\" print\n  print(n)",
         "5/6\n5/6\n",
     );
     for source in [
@@ -316,7 +312,7 @@ fn template_syntax_is_local_and_checked_before_execution() {
 fn typed_templates_work_in_branches_and_infer_direct_inputs() {
     run(
         r#"main!Print =
-  let shown = 11 % 4 |> f"number $0:d" print
+  shown = 11 % 4 |> f"number $0:d" print
   shown == "number 3" -> 3 + 4 |> f"sum $0:d" print
   _ -> print("bad")"#,
         "number 3\nsum 7\n",
@@ -330,14 +326,14 @@ compose a n = a,n |> f"$0:$1:d""#,
     );
     run(
         r#"main!Print =
-  let aiv_input_0 = "local"
-  let value = "text", 123456789012345678901234567890 |> f"$aiv_input_0 $1:d $0"
+  aiv_input_0 = "local"
+  value = "text", 123456789012345678901234567890 |> f"$aiv_input_0 $1:d $0"
   print(value)"#,
         "local 123456789012345678901234567890 text\n",
     );
     run(
         r#"main!Print =
-  let shown = #("first", -8) |> f"$0.1:d $0.0" print
+  shown = #("first", -8) |> f"$0.1:d $0.0" print
   print(shown)"#,
         "-8 first\n-8 first\n",
     );

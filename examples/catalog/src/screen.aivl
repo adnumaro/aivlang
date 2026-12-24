@@ -1,9 +1,9 @@
 row entry Summary = Box(style: "panel", children: [Text(style: "eyebrow", value: entry.stage), Text(style: "heading", value: entry.title)])
 
 view entry Summary =
-  let title = Field(style: "field", name: "title", label: "Title", value: entry.title, hint: "Up to 200 UTF-8 bytes")
-  let stage = Select(style: "field", name: "stage", label: "Stage", value: entry.stage, options: [Option(value: "draft", label: "Draft"), Option(value: "ready", label: "Ready")])
-  let save = Action(style: "primary", label: "Save changes", name: "save", key: 0, value: "", pressed: False, children: [])
+  title = Field(style: "field", name: "title", label: "Title", value: entry.title, hint: "Up to 200 UTF-8 bytes")
+  stage = Select(style: "field", name: "stage", label: "Stage", value: entry.stage, options: [Option(value: "draft", label: "Draft"), Option(value: "ready", label: "Ready")])
+  save = Action(style: "primary", label: "Save changes", name: "save", key: 0, value: "", pressed: False, children: [])
   Box(style: "panel", children: [Text(style: "heading", value: entry.title), title, stage, save])
 
 update _entry Summary edit Edit = Summary(title: edit.title, stage: edit.stage)

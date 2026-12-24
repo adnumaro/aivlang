@@ -102,7 +102,7 @@ Lima leaves from gate 4
 
 ```aiv
 main!Print =
-  let line = "Lima" |> label print
+  line = "Lima" |> label print
   print(line <> "!")
 label town = "To " <> town
 ```

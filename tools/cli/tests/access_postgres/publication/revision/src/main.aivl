@@ -1,20 +1,20 @@
 main input =
-  let text = input@content("")
-  let a = #{key: "a",id: "early",title: "Harbour",content: "Tides " <> text}
-  let b = #{key: "b",id: "lost",title: "Reef",content: "Coral " <> text}
-  let c = #{key: "c",id: "late",title: "Cove",content: "Sand " <> text}
-  let initial = grants("initial")
-  let current = grants("renewed")
+  text = input@content("")
+  a = #{key: "a",id: "early",title: "Harbour",content: "Tides " <> text}
+  b = #{key: "b",id: "lost",title: "Reef",content: "Coral " <> text}
+  c = #{key: "c",id: "late",title: "Cove",content: "Sand " <> text}
+  initial = grants("initial")
+  current = grants("renewed")
   #{initial: initial,replaced: grants("replaced"),current: current,open: opening(a,b,c),raise: raised(a,b,c),replace: replaced(b,c),restore: restored(a,b,c),lower: lowered(a,b,c)}
 
 grants stage =
-  let original = stage == "initial"
-  let removed = stage == "replaced"
-  let readers = members(removed)
-  let writers = editors(original,removed)
-  let pair = json.array([json.str("ana"),json.str("luis")])
-  let trio = json.array([json.str("ana"),json.str("luis"),json.str("kim")])
-  let two = record(readers,writers,pair)
+  original = stage == "initial"
+  removed = stage == "replaced"
+  readers = members(removed)
+  writers = editors(original,removed)
+  pair = json.array([json.str("ana"),json.str("luis")])
+  trio = json.array([json.str("ana"),json.str("luis"),json.str("kim")])
+  two = record(readers,writers,pair)
   #{tokens: tokens(original,removed),records: #{a: two,b: record(readers,writers,trio),c: two}}
 
 tokens original removed =
@@ -34,48 +34,48 @@ editors original removed =
 record readers Value writers Value reviews Value = #{owner: "author",members: readers,editors: writers,revision: 1,approvals: reviews}
 
 opening a b c =
-  let drafts = json.array([save(a,"save-a"),save(b,"save-b"),save(c,"save-c")])
+  drafts = json.array([save(a,"save-a"),save(b,"save-b"),save(c,"save-c")])
   #{drafts: drafts,early: publish("eva",a,"commit"),inactive: publish("eva",a,"stale_directory")}
 
 raised a b c =
-  let check = json.array([publish("eva",a,"replay"),publish("eva",c,"denied"),view("eva",c,False,True)])
+  check = json.array([publish("eva",a,"replay"),publish("eva",c,"denied"),view("eva",c,False,True)])
   #{check: check,lost: publish("eva",b,"commit"),inactive: publish("eva",a,"stale_directory")}
 
 replaced b c =
-  let former = json.array([view("eva",b,True,False),publish("eva",b,"denied")])
-  let next = json.array([view("sol",b,True,True),publish("sol",b,"denied"),publish("sol",c,"denied")])
+  former = json.array([view("eva",b,True,False),publish("eva",b,"denied")])
+  next = json.array([view("sol",b,True,True),publish("sol",b,"denied"),publish("sol",c,"denied")])
   #{former: former,next: next}
 
 restored a b c =
-  let retry = json.array([publish("eva",b,"denied"),publish("sol",b,"denied"),publish("renewed",b,"replay")])
-  let check = json.array([publish("renewed",a,"replay"),publish("sol",c,"denied"),view("sol",c,False,True)])
+  retry = json.array([publish("eva",b,"denied"),publish("sol",b,"denied"),publish("renewed",b,"replay")])
+  check = json.array([publish("renewed",a,"replay"),publish("sol",c,"denied"),view("sol",c,False,True)])
   #{retry: retry,check: check}
 
 lowered a b c =
-  let retry = json.array([publish("eva",a,"denied"),publish("renewed",a,"replay"),publish("renewed",b,"replay"),publish("sol",b,"denied")])
-  let late = json.array([publish("sol",c,"commit"),publish("sol",c,"replay"),publish("renewed",c,"denied")])
-  let reads = json.array([view("author",a,True,True),view("author",b,True,True),view("author",c,True,True)])
+  retry = json.array([publish("eva",a,"denied"),publish("renewed",a,"replay"),publish("renewed",b,"replay"),publish("sol",b,"denied")])
+  late = json.array([publish("sol",c,"commit"),publish("sol",c,"replay"),publish("renewed",c,"denied")])
+  reads = json.array([view("author",a,True,True),view("author",b,True,True),view("author",c,True,True)])
   #{inactive: publish("renewed",b,"stale_directory"),retry: retry,late: late,reads: reads}
 
 save chapter id String =
-  let value = #{title: chapter@title,content: chapter@content,status: "Draft"}
-  let request = #{id: id,key: chapter@key,version: 0,value: value}
+  value = #{title: chapter@title,content: chapter@content,status: "Draft"}
+  request = #{id: id,key: chapter@key,version: 0,value: value}
   commit("author",request,1,"Draft")
 
 publish caller chapter outcome =
-  let request = #{key: chapter@key,id: chapter@id,version: 1,publish: True}
+  request = #{key: chapter@key,id: chapter@id,version: 1,publish: True}
   outcome == "commit" -> commit(caller,request,2,"Published")
   outcome == "replay" -> #{caller: caller,request: request,status: 200,outcome: "replay",body: receipt(request,2)}
   _ -> #{caller: caller,request: request,status: 403,outcome: outcome,body: #{error: "denied"}}
 
 commit caller String request version state String =
-  let append = #{revision: version,visible: #{status: state}}
+  append = #{revision: version,visible: #{status: state}}
   #{caller: caller,request: request,status: 200,outcome: "commit",body: receipt(request,version),append: append}
 
 receipt request version Int = #{commit: True,id: request@id,key: request@key,version: version}
 
 view caller String chapter published full =
-  let body = #{key: chapter@key,version: version(published),value: fields(chapter,state(published),full)}
+  body = #{key: chapter@key,version: version(published),value: fields(chapter,state(published),full)}
   #{caller: caller,request: #{key: chapter@key},status: 200,outcome: "read",body: body}
 
 fields chapter state String full =

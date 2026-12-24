@@ -24,7 +24,7 @@ const RULES: &str = "quorum count minimum = count >= minimum
 double n = n * 2
 ";
 const MAIN: &str = r#"main!Print =
-  let policy = Policy(minimum: 2, label: "two")
+  policy = Policy(minimum: 2, label: "two")
   3, policy |> allowed announce
 allowed count policy Policy = rules.quorum(count, policy.minimum)
 announce permit!Print = case permit
@@ -169,7 +169,7 @@ fn a_misspelled_name_returns_to_the_only_one_the_types_accept() {
         ("src/main.aivl", "|> allowed", "|> alowed", (3, 16)),
         ("src/main.aivl", "rules.quorum", "ruels.quorum", (4, 31)),
         ("src/main.aivl", "rules.quorum", "rules.qourum", (4, 37)),
-        ("src/main.aivl", "Policy(minimum", "Polcy(minimum", (2, 16)),
+        ("src/main.aivl", "Policy(minimum", "Polcy(minimum", (2, 12)),
     ] {
         let dir = broken(file, from, to);
         let found = repaired(dir.path(), "name");

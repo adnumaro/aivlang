@@ -18,7 +18,7 @@ imports = ["aiv/json"]
 
 ```aiv
 main order =
-  let seats = order@seats(0)
+  seats = order@seats(0)
   seats >= 1 && seats <= 8 -> #{ok: True, seats: seats}
   _ -> #{ok: False, error: "Choose between 1 and 8 seats"}
 ```

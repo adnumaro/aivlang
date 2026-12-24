@@ -28,17 +28,17 @@ update = "screen.update"
 shared = true
 multiline = ["body"]
 view page Summary =
-  let title = Field(style: "field", name: "title", label: "Page title", value: page.title, hint: "")
-  let body = Area(style: "area", name: "body", label: "Page text", value: page.body, hint: "Up to 4,096 UTF-8 bytes")
-  let options = [Option(value: "draft", label: "Draft"), Option(value: "review", label: "In review"), Option(value: "ready", label: "Ready")]
-  let stage = Select(style: "field", name: "stage", label: "Editorial stage", value: page.stage, options)
-  let progress = case page.stage
+  title = Field(style: "field", name: "title", label: "Page title", value: page.title, hint: "")
+  body = Area(style: "area", name: "body", label: "Page text", value: page.body, hint: "Up to 4,096 UTF-8 bytes")
+  options = [Option(value: "draft", label: "Draft"), Option(value: "review", label: "In review"), Option(value: "ready", label: "Ready")]
+  stage = Select(style: "field", name: "stage", label: "Editorial stage", value: page.stage, options)
+  progress = case page.stage
     "ready" -> 3
     "review" -> 2
     _ -> 1
-  let guide = Text(style: "hint", value: "Changes to separate fields can be saved together. If another writer edits the same field, compare the versions before saving again.")
-  let help = Details(label: "Editing together", children: [guide])
-  let save = Action(style: "primary", label: "Save changes", name: "save", key: 0, value: "", pressed: False, children: [])
+  guide = Text(style: "hint", value: "Changes to separate fields can be saved together. If another writer edits the same field, compare the versions before saving again.")
+  help = Details(label: "Editing together", children: [guide])
+  save = Action(style: "primary", label: "Save changes", name: "save", key: 0, value: "", pressed: False, children: [])
   Box(style: "panel", children: [Text(style: "eyebrow", value: "Shared notebook"), Text(style: "heading", value: page.title), title, body, stage, Meter(completed: progress, total: 3), help, save])
 
 update page Summary edit Edit = Summary(title: edit.title, body: edit.body, stage: edit.stage)

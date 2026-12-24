@@ -3,7 +3,7 @@
     "id": "policy-module",
     "title": "Swap the policy behind a call",
     "intro": "A verified writer wants to publish a draft. Change the rule in src/policy.aivl and run again. Both versions take a Writer and return a Bool, but only one allows this request.",
-    "source": "main!Print =\n  let actor = Writer(verified: True, editor: False)\n  actor |> decide print\n\ndecide actor =\n  policy.allow(actor) -> \"allow\"\n  _ -> \"refuse\"\n",
+    "source": "main!Print =\n  actor = Writer(verified: True, editor: False)\n  actor |> decide print\n\ndecide actor =\n  policy.allow(actor) -> \"allow\"\n  _ -> \"refuse\"\n",
     "output": "allow",
     "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"domain\", \"policy\"]\ncalls = [\"policy.allow\"]\ngrants = [\"Print\"]\n\n[modules.policy]\nexports = [\"allow\"]\nimports = [\"domain\"]\n\n[modules.domain]\nexports = []\n",
     "files": {
@@ -61,17 +61,17 @@
       {
         "id": "policy-dispatch",
         "title": "Call the selected policy",
-        "canonical": "main!Print =\n  let actor = Writer(verified: True, editor: False)\n  actor |> decide print\n\ndecide actor =\n  policy.allow(actor) -> \"allow\"\n  _ -> \"refuse\"",
+        "canonical": "main!Print =\n  actor = Writer(verified: True, editor: False)\n  actor |> decide print\n\ndecide actor =\n  policy.allow(actor) -> \"allow\"\n  _ -> \"refuse\"",
         "note": "Call the named operation directly. Ordinary helpers cannot accept and invoke an arbitrary function under this effect checker.",
         "variants": [
           {
-            "code": "main!Print =\n  let actor = Writer(verified: True, editor: False)\n  actor,policy.allow |> decide print\n\ndecide actor rule =\n  rule(actor) -> \"allow\"\n  _ -> \"refuse\"",
+            "code": "main!Print =\n  actor = Writer(verified: True, editor: False)\n  actor,policy.allow |> decide print\n\ndecide actor rule =\n  rule(actor) -> \"allow\"\n  _ -> \"refuse\"",
             "kind": "rejected",
             "note": "Passing the function itself asks the helper to make an indirect call. Special callback positions such as those in flow.run have their own rules.",
             "error": "E203"
           },
           {
-            "code": "main!Print =\n  let actor = Writer(verified: True, editor: False)\n  actor |> decide print\n\ndecide actor =\n  policy.allow(Reader(verified: True, editor: False)) -> \"allow\"\n  _ -> \"refuse\"",
+            "code": "main!Print =\n  actor = Writer(verified: True, editor: False)\n  actor |> decide print\n\ndecide actor =\n  policy.allow(Reader(verified: True, editor: False)) -> \"allow\"\n  _ -> \"refuse\"",
             "kind": "rejected",
             "note": "The call needs a Writer.",
             "error": "T001"

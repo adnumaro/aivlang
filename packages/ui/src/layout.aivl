@@ -5,9 +5,9 @@ stylesheet rules List(Rule) = case rules
   [r, ..rest] -> r.token != "" && limits(r) && !known(r.token,rest) && stylesheet(rest)
 
 limits r Rule =
-  let dimensions = extent(r.width) && extent(r.height) && extent(r.pad) && extent(r.gap) && extent(r.radius)
-  let colors = r.fill >= 0-1 && r.fill <= 16777215 && r.ink >= 0 && r.ink <= 16777215
-  let font = r.size > 0 && r.size <= 512 && r.weight >= 100 && r.weight <= 900
+  dimensions = extent(r.width) && extent(r.height) && extent(r.pad) && extent(r.gap) && extent(r.radius)
+  colors = r.fill >= 0-1 && r.fill <= 16777215 && r.ink >= 0 && r.ink <= 16777215
+  font = r.size > 0 && r.size <= 512 && r.weight >= 100 && r.weight <= 900
   dimensions && colors && font && offset(r.dx) && offset(r.dy)
 
 extent n = n >= 0 && n <= 65535
@@ -70,11 +70,11 @@ duplicate name String key Int ids = case ids
   [#(n,k), ..rest] -> name == n && key == k || duplicate(name,key,rest)
 
 project tree rules width height =
-  let pieces = plan(tree,rules,width,height)
+  pieces = plan(tree,rules,width,height)
   items(pieces)
 
 faults tree rules width height =
-  let pieces = plan(tree,rules,width,height)
+  pieces = plan(tree,rules,width,height)
   case pieces
     [] -> [Refused(refusal(tree,rules,width,height))]
     _ -> blame(pieces,thin(items(pieces),1))
@@ -119,7 +119,7 @@ plan tree rules width height =
   _ -> decide(Rect(x: 0,y: 0,w: width,h: height),tree,rules)
 
 decide canvas tree rules =
-  let graded = grade(emit(tree,style(tree,rules),canvas,rules,[]),[],canvas)
+  graded = grade(emit(tree,style(tree,rules),canvas,rules,[]),[],canvas)
   settle(quiet(graded,graded,False),[],canvas)
 
 items pieces List(Piece) = case pieces
@@ -166,8 +166,8 @@ readable parts ink before List(Piece) = case before
     False -> readable(parts,ink,rest)
 
 contrasts a b =
-  let x = bright(a)+50000
-  let y = bright(b)+50000
+  x = bright(a)+50000
+  y = bright(b)+50000
   100*larger(x,y) >= 303*smaller(x,y)
 
 bright color = (2126*light(color/65536)+7152*light(color/256%256)+722*light(color%256))/10000
@@ -193,12 +193,12 @@ settle pieces List(Piece) before canvas = case pieces
   [piece, ..rest] -> [piece, ..settle(rest,[piece, ..before],canvas)]
 
 claim piece Piece rest before canvas =
-  let box = lift(within([piece.item.rect],canvas),skip(rest,piece.own),False)
-  let glass = missing(box,firm([piece, ..rest],piece.own+1))
-  let shared = look(glass,before)
-  let top = lift(box,skip(rest,piece.own),True)
-  let open = missing(top,areas(shared))
-  let alone = piece.item.rule.fill >= 0 || piece.flaw == "" && clear(rest,piece.own,open,[piece, ..before],before,skip(rest,piece.own),canvas)
+  box = lift(within([piece.item.rect],canvas),skip(rest,piece.own),False)
+  glass = missing(box,firm([piece, ..rest],piece.own+1))
+  shared = look(glass,before)
+  top = lift(box,skip(rest,piece.own),True)
+  open = missing(top,areas(shared))
+  alone = piece.item.rule.fill >= 0 || piece.flaw == "" && clear(rest,piece.own,open,[piece, ..before],before,skip(rest,piece.own),canvas)
   award(piece,alone,open,missing(top,glass),shared,lost(piece.item.rect,box,open,canvas))
 
 award piece alone open solid shared cause =
@@ -304,10 +304,10 @@ solid item Item =
   _ -> bands(item.rect,item)
 
 bands rect Rect item Item =
-  let r = smaller(item.rule.radius,smaller(rect.w,rect.h)/2)
-  let k = r*3/10+1
-  let across = Rect(x: rect.x,y: rect.y+r,w: rect.w,h: rect.h-2*r)
-  let down = Rect(x: rect.x+r,y: rect.y,w: rect.w-2*r,h: rect.h)
+  r = smaller(item.rule.radius,smaller(rect.w,rect.h)/2)
+  k = r*3/10+1
+  across = Rect(x: rect.x,y: rect.y+r,w: rect.w,h: rect.h-2*r)
+  down = Rect(x: rect.x+r,y: rect.y,w: rect.w-2*r,h: rect.h)
   [across,down,Rect(x: rect.x+k,y: rect.y+k,w: positive(rect.w-2*k),h: positive(rect.h-2*k))]
 
 style node rules = case node
@@ -353,9 +353,9 @@ button children label rule rect rules tail = case children
   _ -> arrange(children,rule,rect,rules,tail)
 
 arrange children parent Rule rect Rect rules tail =
-  let pad = parent.pad
-  let box = Rect(x: rect.x+pad,y: rect.y+pad,w: positive(rect.w-pad*2),h: positive(rect.h-pad*2))
-  let space = along(parent.axis,box.w,box.h)
+  pad = parent.pad
+  box = Rect(x: rect.x+pad,y: rect.y+pad,w: positive(rect.w-pad*2),h: positive(rect.h-pad*2))
+  space = along(parent.axis,box.w,box.h)
   parent.axis == Layer -> layers(children,box,rules,tail)
   _ -> flow(children,parent,box,rules,measure(children,parent,rules,space+parent.gap,0),tail)
 
@@ -373,7 +373,7 @@ layers nodes box rules tail = case nodes
   [node, ..rest] -> layer(node,style(node,rules),box,rules,layers(rest,box,rules,tail))
 
 layer node r Rule box Rect rules tail =
-  let rect = Rect(x: box.x+r.dx,y: box.y+r.dy,w: fill(r.width,box.w),h: fill(r.height,box.h))
+  rect = Rect(x: box.x+r.dx,y: box.y+r.dy,w: fill(r.width,box.w),h: fill(r.height,box.h))
   emit(node,r,rect,rules,tail)
 
 along axis width height =
@@ -395,15 +395,15 @@ flow nodes parent box rules available tail = case nodes
   [node, ..rest] -> place(node,style(node,rules),rest,parent,box,rules,available,tail)
 
 place node r rest parent Rule box rules available tail =
-  let fixed = length(parent.axis,r)
-  let size = case available
+  fixed = length(parent.axis,r)
+  size = case available
     #(space,slots) if fixed == 0 && slots > 0 -> space/slots
     _ -> fixed
-  let remaining = case available
+  remaining = case available
     #(room,count) if fixed == 0 -> #(room-size,count-1)
     _ -> available
-  let rect = bounds(parent.axis,box,r,size)
-  let next = advance(parent.axis,box,size+parent.gap)
+  rect = bounds(parent.axis,box,r,size)
+  next = advance(parent.axis,box,size+parent.gap)
   emit(node,r,rect,rules,flow(rest,parent,next,rules,remaining,tail))
 
 bounds axis box Rect r Rule size =
@@ -425,8 +425,8 @@ uncover parts top = case parts
   [part, ..rest] -> split(part,overlap(part,top),uncover(rest,top))
 
 split a Rect b Rect tail =
-  let right = b.x+b.w
-  let bottom = b.y+b.h
+  right = b.x+b.w
+  bottom = b.y+b.h
   b.w == 0 || b.h == 0 -> [a, ..tail]
   _ -> keep(Rect(x: a.x,y: a.y,w: a.w,h: b.y-a.y),keep(Rect(x: a.x,y: b.y,w: b.x-a.x,h: b.h),keep(Rect(x: right,y: b.y,w: a.x+a.w-right,h: b.h),keep(Rect(x: a.x,y: bottom,w: a.w,h: a.y+a.h-bottom),tail))))
 
@@ -435,8 +435,8 @@ keep part Rect tail =
   _ -> [part, ..tail]
 
 overlap a Rect b Rect =
-  let x = larger(a.x,b.x)
-  let y = larger(a.y,b.y)
+  x = larger(a.x,b.x)
+  y = larger(a.y,b.y)
   Rect(x,y,w: positive(smaller(a.x+a.w,b.x+b.w)-x),h: positive(smaller(a.y+a.h,b.y+b.h)-y))
 
 larger a b =
@@ -452,7 +452,7 @@ within parts area = case parts
   [part, ..rest] -> keep(overlap(part,area),within(rest,area))
 
 hit items x y =
-  let apart = thin(items,1)
+  apart = thin(items,1)
   owner(apart,Rect(x,y,w: 1,h: 1))
 
 owner items List(Item) area = case items

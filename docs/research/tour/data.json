@@ -3,7 +3,7 @@
     "id": "string-templates",
     "title": "Write a ticket label",
     "intro": "Use double quotes for text. In a template, $seat inserts a String and $gate:d writes an Int. A plain string keeps its dollar sign.",
-    "source": "main!Print =\n  let seat = \"B7\"\n  let gate = 4\n  print(f\"Seat $seat, gate $gate:d\" <> \" · $5\")\n",
+    "source": "main!Print =\n  seat = \"B7\"\n  gate = 4\n  print(f\"Seat $seat, gate $gate:d\" <> \" · $5\")\n",
     "output": "Seat B7, gate 4 · $5",
     "operations": [
       {
@@ -174,7 +174,7 @@
     "id": "tuple-fields",
     "title": "Read a pair by position",
     "intro": "A tuple has a fixed number of slots. Each slot can have its own type. Positions start at zero.",
-    "source": "main!Print =\n  let seat = #(\"B\",\"north\")\n  print(seat.0)\n",
+    "source": "main!Print =\n  seat = #(\"B\",\"north\")\n  print(seat.0)\n",
     "output": "B",
     "operations": [
       {
@@ -232,7 +232,7 @@
     "id": "list-head",
     "title": "Add someone to a queue",
     "intro": "A list holds values of one type. Put a new element before ..queue and match the result with square brackets.",
-    "source": "main!Print =\n  let queue = [\"Bo\",\"Cy\"]\n  [\"Ada\", ..queue] |> first print\n\nfirst names = case names\n  [] -> \"empty\"\n  [name, ..] -> name\n",
+    "source": "main!Print =\n  queue = [\"Bo\",\"Cy\"]\n  [\"Ada\", ..queue] |> first print\n\nfirst names = case names\n  [] -> \"empty\"\n  [name, ..] -> name\n",
     "output": "Ada",
     "operations": [
       {
@@ -789,7 +789,7 @@
     "id": "dictionary",
     "title": "Look up a booking",
     "intro": "An insert returns a new dictionary. Match the lookup result to cover both a stored value and a missing key.",
-    "source": "main!Print =\n  let seats = dict.insert(dict.new,\"B7\",\"Ada\")\n  seats |> lookup print\n\nlookup seats = case dict.get(seats,\"B7\")\n  Ok(name) -> name\n  Error(_) -> \"no booking\"\n",
+    "source": "main!Print =\n  seats = dict.insert(dict.new,\"B7\",\"Ada\")\n  seats |> lookup print\n\nlookup seats = case dict.get(seats,\"B7\")\n  Ok(name) -> name\n  Error(_) -> \"no booking\"\n",
     "output": "Ada",
     "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"aiv/dict\"]\ngrants = [\"Print\"]\n",
     "operations": [
@@ -852,7 +852,7 @@
     "id": "json-objects",
     "title": "Build a JSON object",
     "intro": "Use a bare key for a simple field and quotes for a key with a hyphen. The JSON module wraps primitive values in the object.",
-    "source": "main!Print =\n  let seat = #{row: \"B\", \"seat-no\": 7}\n  let label = seat@row(\"?\")\n  print(label)\n",
+    "source": "main!Print =\n  seat = #{row: \"B\", \"seat-no\": 7}\n  label = seat@row(\"?\")\n  print(label)\n",
     "output": "B",
     "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"aiv/json\"]\ngrants = [\"Print\"]\n",
     "operations": [
@@ -937,7 +937,7 @@
     "id": "json-paths",
     "title": "Follow a nested JSON path",
     "intro": "Each @ selects another key. A raw read keeps the JSON value. Use json.kind to inspect the result.",
-    "source": "main!Print =\n  let data = #{seat: #{row: \"B\"}}\n  let value = data@seat@row\n  value |> json.kind print\n",
+    "source": "main!Print =\n  data = #{seat: #{row: \"B\"}}\n  value = data@seat@row\n  value |> json.kind print\n",
     "output": "string",
     "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"aiv/json\"]\ngrants = [\"Print\"]\n",
     "operations": [
@@ -1013,7 +1013,7 @@
     "id": "json-numbers",
     "title": "Keep numeric input strict",
     "intro": "The object contains the string \"7\". The integer fallback selects zero because a string is a different JSON type.",
-    "source": "main!Print =\n  let data = #{count: \"7\"}\n  let n = data@count(0)\n  n |> label print\n\nlabel n = case n\n  0 -> \"zero\"\n  7 -> \"seven\"\n  _ -> \"other\"\n",
+    "source": "main!Print =\n  data = #{count: \"7\"}\n  n = data@count(0)\n  n |> label print\n\nlabel n = case n\n  0 -> \"zero\"\n  7 -> \"seven\"\n  _ -> \"other\"\n",
     "output": "zero",
     "manifest": "entry = \"main\"\n\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"aiv/json\"]\ngrants = [\"Print\"]\n",
     "operations": [

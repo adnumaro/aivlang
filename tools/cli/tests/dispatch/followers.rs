@@ -201,14 +201,14 @@ impl Followers {
 // Feed real JSON responses over the worker pipe. No identity or credential enters
 // the worker. Wrong types and missing fields use failing defaults.
 const AUDIENCE: &str = r#"main r =
-  let before = r@before
-  let after = r@after
-  let audience = r@stable(False) && r@rejoined(False) && !(r@departed(True) || r@withdrawn(True) || r@late(True))
-  let isolated = !(r@elsewhere(True) || r@unknown(True) || r@early(True) || r@forged(True))
-  let denied = r@prior@matched(99) == 0 && r@prior@sent(99) == 0 && r@prior@pending(99) == 0
-  let queued = before@matched(99) == 1 && before@pending(99) == 2 && before@withdrawn(99) == 1 && before@sent(99) == 0
-  let complete = after@matched(99) == 1 && after@pending(99) == 0 && after@withdrawn(99) == 1 && after@sent(99) == 2
-  let once = r@first(99) + r@second(99) == 2 && r@rows(99) == 2 && after@inserted(99) == 0
+  before = r@before
+  after = r@after
+  audience = r@stable(False) && r@rejoined(False) && !(r@departed(True) || r@withdrawn(True) || r@late(True))
+  isolated = !(r@elsewhere(True) || r@unknown(True) || r@early(True) || r@forged(True))
+  denied = r@prior@matched(99) == 0 && r@prior@sent(99) == 0 && r@prior@pending(99) == 0
+  queued = before@matched(99) == 1 && before@pending(99) == 2 && before@withdrawn(99) == 1 && before@sent(99) == 0
+  complete = after@matched(99) == 1 && after@pending(99) == 0 && after@withdrawn(99) == 1 && after@sent(99) == 2
+  once = r@first(99) + r@second(99) == 2 && r@rows(99) == 2 && after@inserted(99) == 0
   #{ok:audience && isolated && denied && queued && complete && once}
 "#;
 
@@ -385,11 +385,11 @@ pub(super) fn blocked(tx: &mut postgres::Transaction<'_>, filter: &str) -> i32 {
 }
 
 const BARRIER: &str = r#"main r =
-  let aborted = r@aborted
-  let published = r@published
-  let empty = aborted@matched(99) == 0 && aborted@pending(99) == 0 && aborted@sent(99) == 0 && !(r@phantom(True))
-  let delivered = published@matched(99) == 1 && published@sent(99) == 1 && published@inserted(99) == 1
-  let eligible = r@existing(False) && !(r@concurrent(True)) && published@pending(99) == 0 && published@withdrawn(99) == 0
+  aborted = r@aborted
+  published = r@published
+  empty = aborted@matched(99) == 0 && aborted@pending(99) == 0 && aborted@sent(99) == 0 && !(r@phantom(True))
+  delivered = published@matched(99) == 1 && published@sent(99) == 1 && published@inserted(99) == 1
+  eligible = r@existing(False) && !(r@concurrent(True)) && published@pending(99) == 0 && published@withdrawn(99) == 0
   #{ok:empty && delivered && eligible}
 "#;
 

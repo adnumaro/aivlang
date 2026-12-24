@@ -1,9 +1,9 @@
 main!Print =
-  let least = 0 - 9223372036854775807 - 1
-  let _ = 0,42 |> f"$0:d and $1:d" print
-  let _ = least |> f"[$0:d]" print
-  let _ = 9223372036854775807 |> f"[$0:d]" print
-  let part = half(1000000)
+  least = 0 - 9223372036854775807 - 1
+  _ = 0,42 |> f"$0:d and $1:d" print
+  _ = least |> f"[$0:d]" print
+  _ = 9223372036854775807 |> f"[$0:d]" print
+  part = half(1000000)
   part |> f"$0:d" loud print
 
 half n = n / 2

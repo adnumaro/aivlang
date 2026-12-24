@@ -1,5 +1,5 @@
 main!Machine,Print =
-  let ctx = transformer.init(0)
+  ctx = transformer.init(0)
   !bounds(ctx) -> print("bounds-failed")
   !math() -> print("math-failed")
   !rope(ctx) -> print("rope-failed")
@@ -10,8 +10,8 @@ main!Machine,Print =
   _ -> print("transformer-ok")
 
 zero n!Machine =
-  let p = machine.alloc(n)
-  let _ = fill(p,n,0)
+  p = machine.alloc(n)
+  _ = fill(p,n,0)
   p
 
 fill p n word!Machine =
@@ -19,7 +19,7 @@ fill p n word!Machine =
   _ -> fill_word(p,n,word)
 
 fill_word p n word!Machine =
-  let _ = machine.store(p,word)
+  _ = machine.store(p,word)
   fill(p+8,n-8,word)
 
 bounds ctx!Machine = transformer.step(ctx,151936,0,True) < 0 && transformer.step(ctx,0,2048,True) < 0 && transformer.step(ctx,0-1,0,True) < 0
@@ -27,74 +27,74 @@ bounds ctx!Machine = transformer.step(ctx,151936,0,True) < 0 && transformer.step
 near x y = x <. y +. 0.00001 && x >. y -. 0.00001
 
 math!Machine =
-  let a = near(transformer.decay(0.0 -. 1.0),0.36787944117) && near(transformer.decay(0.0 -. 15.0),0.0000003059)
-  let b = near(transformer.silu(2.0),1.76159416) && near(transformer.silu(0.0 -. 2.0),0.0 -. 0.23840584)
+  a = near(transformer.decay(0.0 -. 1.0),0.36787944117) && near(transformer.decay(0.0 -. 15.0),0.0000003059)
+  b = near(transformer.silu(2.0),1.76159416) && near(transformer.silu(0.0 -. 2.0),0.0 -. 0.23840584)
   a && b && transformer.decay(0.0 -. 90.0) == 0.0
 
 rope ctx!Machine =
-  let q = zero(256)
-  let _ = machine.put_f32(q,1.0)
-  let _ = transformer.rotate(q,transformer.rotary(ctx)+256,32)
-  let first = near(machine.f32(q),0.54030230587) && near(machine.f32(q+128),0.841470985)
-  let last = transformer.rotary(ctx)+511*256
-  let _ = transformer.rotate(q,last,32)
-  let end = near(machine.f32(q),0.0 -. 0.99683339) && near(machine.f32(q+128),0.07951849)
+  q = zero(256)
+  _ = machine.put_f32(q,1.0)
+  _ = transformer.rotate(q,transformer.rotary(ctx)+256,32)
+  first = near(machine.f32(q),0.54030230587) && near(machine.f32(q+128),0.841470985)
+  last = transformer.rotary(ctx)+511*256
+  _ = transformer.rotate(q,last,32)
+  end = near(machine.f32(q),0.0 -. 0.99683339) && near(machine.f32(q+128),0.07951849)
   first && end && near(machine.dot_f32(q,q,64),1.0) && near(machine.f32(last+252),0.00078690237)
 
 heads ctx!Machine =
-  let q = zero(896*4)
-  let k = transformer.cache(ctx,0)
-  let _ = fill(k,3*512,0)
-  let _ = fill(k+1048576,3*512,0)
-  let _ = machine.put_f32(q,8.0)
-  let _ = machine.put_f32(k,1.0)
-  let _ = machine.put_f32(k+1024,100.0)
+  q = zero(896*4)
+  k = transformer.cache(ctx,0)
+  _ = fill(k,3*512,0)
+  _ = fill(k+1048576,3*512,0)
+  _ = machine.put_f32(q,8.0)
+  _ = machine.put_f32(k,1.0)
+  _ = machine.put_f32(k+1024,100.0)
   check_heads(q,k)
 
 check_heads q k!Machine =
-  let _ = machine.put_f32(k+1048576,1.0)
-  let _ = machine.put_f32(k+1048576+512,3.0)
-  let _ = machine.put_f32(k+1048576+512+256,9.0)
-  let dst = machine.alloc(896*4)
-  let _ = transformer.heads(dst,q,k,machine.alloc(2048*4),2,0)
-  let a = dst |> machine.f32 near(1.53788284)
-  let b = dst+6*256 |> machine.f32 near(2.0)
-  let c = dst+7*256 |> machine.f32 near(4.5)
+  _ = machine.put_f32(k+1048576,1.0)
+  _ = machine.put_f32(k+1048576+512,3.0)
+  _ = machine.put_f32(k+1048576+512+256,9.0)
+  dst = machine.alloc(896*4)
+  _ = transformer.heads(dst,q,k,machine.alloc(2048*4),2,0)
+  a = dst |> machine.f32 near(1.53788284)
+  b = dst+6*256 |> machine.f32 near(2.0)
+  c = dst+7*256 |> machine.f32 near(4.5)
   a && b && c && near(machine.f32(dst+13*256),4.5)
 
 projections ctx!Machine =
-  let x = transformer.residual(ctx)
-  let weights = machine.alloc(1792)
-  let _ = fill(weights,1792,4575727041462157184)
-  let _ = transformer.lookup(x,weights,896)
-  let _ = transformer.rms(ctx,weights)
-  let normalized = transformer.normalized(ctx)
+  x = transformer.residual(ctx)
+  weights = machine.alloc(1792)
+  _ = fill(weights,1792,4575727041462157184)
+  _ = transformer.lookup(x,weights,896)
+  _ = transformer.rms(ctx,weights)
+  normalized = transformer.normalized(ctx)
   near(machine.f32(normalized),1.0) && near(machine.f32(normalized+895*4),1.0) && mlp()
 
 mlp!Machine =
-  let x = zero(896*4)
-  let _ = machine.put_f32(x+895*4,2.0)
-  let w = zero(1792)
-  let _ = machine.store(w+1784,4575727041462157184)
-  let dst = machine.alloc(8)
-  let _ = transformer.swiglu(dst,w,w,x,1)
-  let _ = transformer.project(dst,w,x,896,1)
+  x = zero(896*4)
+  _ = machine.put_f32(x+895*4,2.0)
+  w = zero(1792)
+  _ = machine.store(w+1784,4575727041462157184)
+  dst = machine.alloc(8)
+  _ = transformer.swiglu(dst,w,w,x,1)
+  _ = transformer.project(dst,w,x,896,1)
   dst |> machine.f32 near(5.52318832)
 
 rank!Machine =
-  let x = zero(896*4)
-  let _ = machine.put_f32(x,2.0)
-  let w = zero(3*896*2)
-  let _ = machine.store(w,16256)
-  let _ = machine.store(w+1792,16384)
-  let _ = machine.store(w+1792*2,16256)
+  x = zero(896*4)
+  _ = machine.put_f32(x,2.0)
+  w = zero(3*896*2)
+  _ = machine.store(w,16256)
+  _ = machine.store(w+1792,16384)
+  _ = machine.store(w+1792*2,16256)
   transformer.argmax(w,x,151933,0,0.0,machine.alloc(151936*4)) == 151934
 
 sampling ctx!Machine =
-  let logits = zero(151936*4)
-  let top = machine.alloc(64*16)
-  let _ = machine.put_f32(logits+8,8.0)
-  let _ = machine.put_f32(logits+28,8.0)
+  logits = zero(151936*4)
+  top = machine.alloc(64*16)
+  _ = machine.put_f32(logits+8,8.0)
+  _ = machine.put_f32(logits+28,8.0)
   transformer.configure(ctx,65,1000,1000,1) || transformer.configure(ctx,2,0,1000,1) -> False
   transformer.configure(ctx,1,1000,1001,1) || transformer.configure(ctx,2,700,1,2147483647) -> False
   !transformer.configure(ctx,2,700,1000,40000) || transformer.sample(ctx,logits,top,2) != 7 -> False

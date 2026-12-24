@@ -377,7 +377,7 @@ Plain(style String, value String)";
             TYPES,
             &SCREEN.replace(
                 "form Form = ",
-                "form Form!Print =\n  let _ = print(\"unexpected\")\n  ",
+                "form Form!Print =\n  _ = print(\"unexpected\")\n  ",
             ),
             "P420",
         );

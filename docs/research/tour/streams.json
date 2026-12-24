@@ -3,7 +3,7 @@
     "id": "json-worker",
     "title": "Read one JSON line at a time",
     "intro": "A pure main that takes and returns a JSON Value can run as a worker. Feed one JSON value per line. The Kit writes each answer on its own line.",
-    "source": "main request =\n  let key = request@field(\"gate\")\n  #{found:json.has(request,key)}\n",
+    "source": "main request =\n  key = request@field(\"gate\")\n  #{found:json.has(request,key)}\n",
     "output": "{\"found\":true}\n{\"found\":false}\n{\"found\":true}",
     "operations": [
       {
@@ -79,7 +79,7 @@
     "id": "list-module",
     "title": "Count items in a JSON array",
     "intro": "The JSON module unwraps an array into a List. The list module can count its elements without inspecting their values.",
-    "source": "main row =\n  let names = json.items(row@names)\n  #{count:list.length(names)}\n",
+    "source": "main row =\n  names = json.items(row@names)\n  #{count:list.length(names)}\n",
     "output": "{\"count\":2}\n{\"count\":0}\n{\"count\":0}",
     "operations": [
       {
@@ -164,7 +164,7 @@
     "id": "text-module",
     "title": "Clean a gate code",
     "intro": "Use aiv/text for whitespace and pattern checks. This helper accepts a single uppercase letter followed by one or more digits.",
-    "source": "main!Print = \"  B12  \" |> gate print\n\ngate raw =\n  let code = text.trim(raw)\n  !text.nonblank(raw) -> \"missing\"\n  text.matches(code,\"^[A-Z][0-9]+$\") -> code\n  _ -> \"invalid\"\n",
+    "source": "main!Print = \"  B12  \" |> gate print\n\ngate raw =\n  code = text.trim(raw)\n  !text.nonblank(raw) -> \"missing\"\n  text.matches(code,\"^[A-Z][0-9]+$\") -> code\n  _ -> \"invalid\"\n",
     "output": "B12",
     "operations": [
       {
@@ -245,7 +245,7 @@
     "id": "pure-flow",
     "title": "Replay an event in memory",
     "intro": "flow.run processes a list in order. The first addition produces two and the next raises the total to five. A retry of the first event returns its saved reply.",
-    "source": "Event = Add(id Int, rev Int, by Int)\n\nmain!Print =\n  let a = Add(id: 1, rev: 0, by: 2)\n  let b = Add(id: 2, rev: 1, by: 3)\n  let events = [a,b,a]\n  let codes = Codes(success: \"ok\", conflict: \"conflict\", stale: \"stale\")\n  events,0,key,gate,add,show,codes |> flow.run join print\n\nkey _event = \"A\"\n\ngate _n event = case event\n  Add(id, rev, ..) -> Change(id, rev)\n\nadd n event _rev = case event\n  Add(by, ..) -> Ok(n + by)\n\nshow n _rev code =\n  code != \"ok\" -> code\n  n == 2 -> \"two\"\n  n == 5 -> \"five\"\n  _ -> \"unexpected\"\n\njoin rows = case rows\n  [a,b,c] -> a <> \" / \" <> b <> \" / \" <> c\n  _ -> \"unexpected\"\n",
+    "source": "Event = Add(id Int, rev Int, by Int)\n\nmain!Print =\n  a = Add(id: 1, rev: 0, by: 2)\n  b = Add(id: 2, rev: 1, by: 3)\n  events = [a,b,a]\n  codes = Codes(success: \"ok\", conflict: \"conflict\", stale: \"stale\")\n  events,0,key,gate,add,show,codes |> flow.run join print\n\nkey _event = \"A\"\n\ngate _n event = case event\n  Add(id, rev, ..) -> Change(id, rev)\n\nadd n event _rev = case event\n  Add(by, ..) -> Ok(n + by)\n\nshow n _rev code =\n  code != \"ok\" -> code\n  n == 2 -> \"two\"\n  n == 5 -> \"five\"\n  _ -> \"unexpected\"\n\njoin rows = case rows\n  [a,b,c] -> a <> \" / \" <> b <> \" / \" <> c\n  _ -> \"unexpected\"\n",
     "output": "two / five / two",
     "operations": [
       {
@@ -326,7 +326,7 @@
             "kind": "spacing"
           },
           {
-            "code": "key _event!Print =\n  let _ = print(\"seen\")\n  \"A\"",
+            "code": "key _event!Print =\n  _ = print(\"seen\")\n  \"A\"",
             "kind": "rejected",
             "error": "E207"
           }

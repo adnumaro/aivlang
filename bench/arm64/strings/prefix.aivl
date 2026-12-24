@@ -1,21 +1,21 @@
 main!Print =
-  let _ = "é💻" |> suffix print
-  let _ = "é💻" |> suffix print
-  let _ = "é" |> suffix print
-  let _ = "" |> suffix print
-  let _ = "1234567\u{0}é" <> "東\u{0}京💻" |> wide print
-  let _ = "1234567\u{0}" |> wide print
-  let _ = "1234567\u{0}ètail" |> wide print
-  let _ = bindings()
+  _ = "é💻" |> suffix print
+  _ = "é💻" |> suffix print
+  _ = "é" |> suffix print
+  _ = "" |> suffix print
+  _ = "1234567\u{0}é" <> "東\u{0}京💻" |> wide print
+  _ = "1234567\u{0}" |> wide print
+  _ = "1234567\u{0}ètail" |> wide print
+  _ = bindings()
   nested()
 
 bindings!Print =
-  let _ = "Ωx" |> discard print
-  let _ = "Ω!" |> alias print
-  let _ = "Ω?" |> alias print
-  let _ = "Ωx" |> guarded print
-  let _ = "中x" |> guarded print
-  let _ = "中y" |> guarded print
+  _ = "Ωx" |> discard print
+  _ = "Ω!" |> alias print
+  _ = "Ω?" |> alias print
+  _ = "Ωx" |> guarded print
+  _ = "中x" |> guarded print
+  _ = "中y" |> guarded print
   "💻" |> empty print
 
 suffix text = case text
@@ -45,10 +45,10 @@ empty text = case text
   _ -> "none"
 
 nested!Print =
-  let _ = ["Ωé","z🫧"] |> parts print
-  let _ = ["a\u{0}","z!"] |> parts print
-  let _ = ["Ωé","s!"] |> parts print
-  let _ = [] |> parts print
+  _ = ["Ωé","z🫧"] |> parts print
+  _ = ["a\u{0}","z!"] |> parts print
+  _ = ["Ωé","s!"] |> parts print
+  _ = [] |> parts print
   #("A!","B?") |> paired print
 
 parts items = case items

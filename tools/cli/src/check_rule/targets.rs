@@ -63,7 +63,7 @@ bool v!Print =
 int v!Print = line("." <> number(v))
 
 string s!Print =
-  let _ = s |> text.bytes number line
+  _ = s |> text.bytes number line
   line(s)
 
 number v =
@@ -398,11 +398,11 @@ impl<'a> Harness<'a> {
             return;
         }
         let (now, later) = steps.split_at(steps.len().min(7));
-        let mut now: Vec<String> = now.iter().map(|step| format!("let _ = {step}")).collect();
+        let mut now: Vec<String> = now.iter().map(|step| format!("_ = {step}")).collect();
         let next = self.function();
         if later.is_empty() {
             let last = now.pop().unwrap();
-            now.push(last.trim_start_matches("let _ = ").to_string());
+            now.push(last.trim_start_matches("_ = ").to_string());
         } else {
             now.push(format!("{next}({given})"));
         }
@@ -636,7 +636,7 @@ fn program(
     let [start, answered, end] = ["aiv_targets", "answered", "end"]
         .map(|text| harness.call(&entry, &writer, "line", &format!("\"{text}\"")));
     let body = format!(
-        "!Print =\n  let _ = {start}\n  let {answer} = {}.{name}({})\n  let _ = {answered}\n  let _ = {written}\n  {end}",
+        "!Print =\n  _ = {start}\n  {answer} = {}.{name}({})\n  _ = {answered}\n  _ = {written}\n  {end}",
         alias(module),
         arguments.join(", ")
     );

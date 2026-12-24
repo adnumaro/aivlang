@@ -1,6 +1,6 @@
 main intent state =
-  let quantity = intent@quantity(-1)
-  let stock = state@available(-1)
+  quantity = intent@quantity(-1)
+  stock = state@available(-1)
   intent@action("") != "reserve" || quantity < 1 || quantity > 200 -> Reject("invalid")
   json.kind(state@enabled) != "boolean" || stock < 0 || stock > 1000000 -> Reject("invalid")
   !state@enabled(False) -> Reject("closed")

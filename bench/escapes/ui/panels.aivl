@@ -13,6 +13,6 @@ panels n tail =
   _ -> panels(n-1,[compose.group("flat",[]), ..tail])
 
 draw m w h =
-  let page = compose.rule("page")
-  let flat = compose.rule("flat")
+  page = compose.rule("page")
+  flat = compose.rule("flat")
   layout.project(view(m,w),[Rule(..page,axis: Layer,fill: 16777215),flat],w,h)

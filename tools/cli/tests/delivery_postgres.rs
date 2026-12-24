@@ -1551,7 +1551,7 @@ fn a_vote_and_a_conclusion_may_search_a_text() {
         .swap(
             "named code kind = case code",
             &format!(
-                "both id =\n  let near = said(5651)\n  let past = said(5652)\n  f\"$id $near $past\"\n\n{}\nnamed code kind = case code",
+                "both id =\n  near = said(5651)\n  past = said(5652)\n  f\"$id $near $past\"\n\n{}\nnamed code kind = case code",
                 include_str!("delivery/fits.aivl")
             ),
         )

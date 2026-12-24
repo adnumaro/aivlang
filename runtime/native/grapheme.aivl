@@ -1,5 +1,5 @@
 extends_space c =
-  let table = machine.ptr(ranges)
+  table = machine.ptr(ranges)
   search(table+8,c,0,machine.load(table)/8)
 
 search base c lo hi =
@@ -7,7 +7,7 @@ search base c lo hi =
   _ -> probe(base,c,lo,hi,(lo+hi)/2)
 
 probe base c lo hi mid =
-  let row = base+mid*8
+  row = base+mid*8
   c < bound(row) -> search(base,c,lo,mid)
   c > bound(row+4) -> search(base,c,mid+1,hi)
   _ -> True

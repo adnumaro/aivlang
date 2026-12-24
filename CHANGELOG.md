@@ -2,6 +2,12 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+- A name for a value inside a function is written `total = price + 2`, exactly as at the top of a file. Until now it was `let total = price + 2`. Aiv has one way to write each thing, so the word `let` is refused, and the message prints the line without it: `P007 · A name needs no let. Write total = price + 2`. `let` stays reserved, so nothing can have that name. All programs, lessons and pages of this repository use the new form. The frozen chapters of the product book keep the old one.
+
+- A function whose last line only gives a name to a value has no result. The error now says so, and names the usual slip, which is `n = 1` where `n == 1` was meant.
+
 ## 0.3.0-dev.16
 
 This version freezes the chapters of the product book that describe how to use Aiv. It changes nothing in the language, the compiler or the Kit.

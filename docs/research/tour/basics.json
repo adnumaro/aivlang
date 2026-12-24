@@ -142,8 +142,8 @@
   {
     "id": "print-text",
     "title": "Print a string variable",
-    "intro": "Bind a name with let and use it on the following lines. print takes the variable directly.",
-    "source": "main!Print =\n  let s = \"Aiv\"\n  print(s)",
+    "intro": "Give a value a name with = and use it on the following lines. print takes the variable directly.",
+    "source": "main!Print =\n  s = \"Aiv\"\n  print(s)",
     "output": "Aiv",
     "operations": [
       {
@@ -184,31 +184,31 @@
       {
         "id": "terminal-print",
         "title": "Print after a binding",
-        "canonical": "let s = \"Aiv\"\n  print(s)",
-        "note": "A body can also end with a let that prints. The value of the binding is then the result.",
+        "canonical": "s = \"Aiv\"\n  print(s)",
+        "note": "A body can also end with a binding that prints. The value of the binding is then the result.",
         "variants": [
           {
-            "code": "let s = \"Aiv\" |> print",
+            "code": "s = \"Aiv\" |> print",
             "kind": "sugar",
-            "note": "The binding prints its value and keeps it. A let is the only place where print can be the single call of a pipe."
+            "note": "The binding prints its value and keeps it. A binding is the only place where print can be the single call of a pipe."
           },
           {
-            "code": "let s = \"Aiv\"\n  s |> print",
+            "code": "s = \"Aiv\"\n  s |> print",
             "kind": "rejected",
             "error": "P007",
             "note": "A pipe on its own needs at least two calls."
           },
           {
-            "code": "let s = print(\"Aiv\")",
-            "kind": "rejected",
-            "error": "P003",
-            "note": "A let with a plain call needs a result after it."
-          },
-          {
-            "code": "s = \"Aiv\"\n  print(s)",
+            "code": "s = print(\"Aiv\")",
             "kind": "rejected",
             "error": "P007",
-            "note": "A binding starts with let."
+            "note": "A binding with a plain call needs a result after it."
+          },
+          {
+            "code": "let s = \"Aiv\"\n  print(s)",
+            "kind": "rejected",
+            "error": "P007",
+            "note": "A name needs no word before it."
           }
         ]
       }
@@ -416,7 +416,7 @@
     "id": "division",
     "title": "Split into whole groups",
     "intro": "Seven items fill two groups of three with one left. The quotient and remainder answer different questions. The template prints both numbers.",
-    "source": "main!Print =\n  let full = 7 / 3\n  let left = 7 % 3\n  full,left |> f\"$0:d full, $1:d left\" print",
+    "source": "main!Print =\n  full = 7 / 3\n  left = 7 % 3\n  full,left |> f\"$0:d full, $1:d left\" print",
     "output": "2 full, 1 left",
     "operations": [
       {

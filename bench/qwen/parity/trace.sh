@@ -9,13 +9,13 @@ mkdir -p "$stage/src"
 cp examples/qwen/aiv.toml "$stage/"
 cp examples/qwen/src/{bpe,nfc,nfc_data,weights}.aivl "$stage/src/"
 sed '/^advance job ids pos token!Machine,Print =$/a\
-  let _ = #{input: token} |> machine.dump print
+  _ = #{input: token} |> machine.dump print
 /^decode job id pos count raw visible!Machine,Print =$/a\
-  let _ = #{output: id} |> machine.dump print
+  _ = #{output: id} |> machine.dump print
 ' examples/qwen/src/infer.aivl > "$stage/src/infer.aivl"
-sed -e 's/^  let best = argmax(/  let winner = argmax(/' \
-    -e '/^  let winner = argmax(/a\
-  let best = write_scores(scores,151936*4,winner)\
+sed -e 's/^  best = argmax(/  winner = argmax(/' \
+    -e '/^  winner = argmax(/a\
+  best = write_scores(scores,151936*4,winner)\
   best < 0 -> best
 ' examples/qwen/src/transformer.aivl > "$stage/src/transformer.aivl"
 cat >> "$stage/src/transformer.aivl" <<'AIV'
@@ -31,5 +31,5 @@ next_write p left result wrote!Machine =
 AIV
 test "$(grep -c '#{input: token} |> machine.dump print' "$stage/src/infer.aivl")" = 1
 test "$(grep -c '#{output: id} |> machine.dump print' "$stage/src/infer.aivl")" = 1
-test "$(grep -c 'let best = write_scores(' "$stage/src/transformer.aivl")" = 1
+test "$(grep -c '  best = write_scores(' "$stage/src/transformer.aivl")" = 1
 "$kit" build "$stage" --target aarch64-linux --freestanding

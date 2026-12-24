@@ -188,12 +188,12 @@ fn beam_keeps_equal_ids_separate_and_returns_the_written_key_and_value() {
         r#"imports = ["aiv/store", "aiv/console"]
 grants = ["Read", "Write", "Print", "Read<chapters>", "Write<chapters>", "Read<memberships>", "Write<memberships>"]"#,
         r#"main!Print,Read,Read<chapters>,Read<memberships>,Write,Write<chapters>,Write<memberships> =
-  let chapter = chapters.key("42")
-  let member = memberships.key("42")
-  let receipt = chapters.put(chapter, "live")
-  let _ = memberships.put(member, "active")
-  let _ = store.put("42", "legacy")
-  let _ = case chapters.get(chapter), memberships.get(member), store.get("42")
+  chapter = chapters.key("42")
+  member = memberships.key("42")
+  receipt = chapters.put(chapter, "live")
+  _ = memberships.put(member, "active")
+  _ = store.put("42", "legacy")
+  _ = case chapters.get(chapter), memberships.get(member), store.get("42")
     Ok(a), Ok(b), Ok(c) -> print(a <> "|" <> b <> "|" <> c)
     _, _, _ -> print("missing")
   chapters.key_of(receipt) == chapter -> receipt |> chapters.value print
@@ -228,7 +228,7 @@ fn the_publisher_cannot_issue_or_retarget_a_request_even_through_an_alias() {
         ),
         (
             r#"
-  let _ = chapters.stage("43", 7, "other")
+  _ = chapters.stage("43", 7, "other")
   chapters.commit(req)"#,
             "A010",
         ),

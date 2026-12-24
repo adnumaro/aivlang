@@ -31,8 +31,8 @@ letter n = case n
   _ -> "e"
 
 draw m w h =
-  let page = Rule(..compose.rule("page"),axis: Layer,fill: 16777215)
-  let bar = Rule(..compose.rule("next"),dx: 0,dy: 860,width: 412,height: 50,fill: 14540253)
+  page = Rule(..compose.rule("page"),axis: Layer,fill: 16777215)
+  bar = Rule(..compose.rule("next"),dx: 0,dy: 860,width: 412,height: 50,fill: 14540253)
   layout.project(view(m,w),[page,bar,compose.rule("bar"), ..rules(m.step*98,m.step*98+98)],w,h)
 
 rules n last =
@@ -40,8 +40,8 @@ rules n last =
   _ -> [cell(n,n%98), ..rules(n+1,last)]
 
 cell n at =
-  let base = n |> name compose.rule
-  let k = n/6
+  base = n |> name compose.rule
+  k = n/6
   Rule(..base,dx: at%7*58,dy: at/7*61,width: widths(k/7%5),height: heights(k/35%5),pad: k/175%3*4,size: sizes(k%7),align: aligned(k%3))
 
 aligned n = case n

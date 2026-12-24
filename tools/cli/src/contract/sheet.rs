@@ -540,7 +540,7 @@ pub fn usage(root: &Path, name: &str) -> Result<(), Diagnostic> {
             "In aiv.toml the module that calls it needs grants = [\"Http<{destination}>\"]. That brings {destination} and outbound, without an import. A function that also prints declares !Http<{destination}>,Print. aivk check says if another module shares one of these names."
         ),
         format!("{call}{names}!Http<{destination}> ="),
-        format!("  let result = {sent}"),
+        format!("  result = {sent}"),
         format!("  {call}_told(result)"),
         String::new(),
         format!("{call}_told result = case result"),

@@ -201,13 +201,13 @@ fn arguments_and_stages_run_once_in_order() {
     run(
         r#"main!Print = probe("first","a"),probe("second","b") |> join mark(">") print
 probe label value!Print =
-  let _ = print(label)
+  _ = print(label)
   value
 join a b!Print =
-  let _ = print("join")
+  _ = print("join")
   a <> b
 mark text prefix!Print =
-  let _ = print("mark")
+  _ = print("mark")
   decorate(prefix <> text)
 decorate text = text |> bang wrap
 bang text = text <> "!"

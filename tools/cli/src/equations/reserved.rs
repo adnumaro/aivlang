@@ -40,9 +40,33 @@ pub(super) fn free(source: &str, tokens: &mut [Spanned]) {
     }
 }
 
+/// Refuse a row such as `let x = 1`. In any other place the word is no name.
+fn no_let(module: &str, source: &str, tokens: &[Spanned]) -> Result<(), Diagnostic> {
+    let rows = tokens.split(|t| t.1 == Token::NewLine);
+    let written = rows.filter_map(|row| match row {
+        [(at, Token::Let, end), (next, token, _), ..]
+            if at < end
+                && *token != Token::Equal
+                && source[..*at as usize].ends_with([' ', '\t'])
+                && row.iter().any(|t| t.1 == Token::Equal) =>
+        {
+            Some((*at as usize..*next as usize, std::string::String::new()))
+        }
+        _ => None,
+    });
+    let changes: Vec<_> = written.collect();
+    let Some((first, _)) = changes.first() else {
+        return Ok(());
+    };
+    let at = first.start;
+    let why = "A name needs no let.";
+    Err(respelled("P007", module, source, at, why, changes))
+}
+
 /// Refuse a word that the author used as a name, with every use renamed.
 pub(super) fn refuse(module: &str, source: &str, tokens: &[Spanned]) -> Result<(), Diagnostic> {
     use Token::*;
+    no_let(module, source, tokens)?;
     let mut changes = Vec::new();
     let mut first: Option<(u32, std::string::String)> = None;
     let lines = declarations(source, tokens);

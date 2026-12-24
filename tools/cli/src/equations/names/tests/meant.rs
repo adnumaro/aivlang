@@ -82,7 +82,7 @@ fn put(source: &str, row: usize, text: &str) -> Text {
 fn answers(domain: &str, declared: &str, equations: &[Text]) -> Vec<Text> {
     let names: Vec<_> = (0..equations.len()).map(|i| format!("probe_{i}")).collect();
     let main = format!(
-        "{declared}main!Print = lines([{}])\nlines rows!Print = case rows\n  [] -> print(\"end\")\n  [row, ..rest] ->\n    let _ = print(row)\n    lines(rest)\n",
+        "{declared}main!Print = lines([{}])\nlines rows!Print = case rows\n  [] -> print(\"end\")\n  [row, ..rest] ->\n    _ = print(row)\n    lines(rest)\n",
         names.join(", ")
     );
     run(domain, main, equations)
@@ -90,7 +90,7 @@ fn answers(domain: &str, declared: &str, equations: &[Text]) -> Vec<Text> {
 
 /// Run equations that print, all in one program.
 fn printed(domain: &str, equations: &[Text]) -> Vec<Text> {
-    let calls = (0..equations.len()).map(|i| format!("  let _ = probe_{i}()\n"));
+    let calls = (0..equations.len()).map(|i| format!("  _ = probe_{i}()\n"));
     let main = format!(
         "main!Print =\n{}  print(\"end\")\n",
         calls.collect::<Text>()
@@ -190,10 +190,10 @@ fn cases() -> Vec<Case> {
                 let given: Vec<_> = order.iter().map(|i| FIELDS[*i]).collect();
                 let lets: Text = fields
                     .iter()
-                    .map(|i| format!("  let {} = \"{}\"\n", FIELDS[*i], letter(*i)))
+                    .map(|i| format!("  {} = \"{}\"\n", FIELDS[*i], letter(*i)))
                     .collect();
                 let read: Vec<_> = fields.iter().map(|i| format!("t.{}", FIELDS[*i])).collect();
-                let row = format!("  let t = {front}{name}({})", given.join(","));
+                let row = format!("  t = {front}{name}({})", given.join(","));
                 all.push(Case {
                     written,
                     text: format!("probe =\n{lets}{row}\n  {}\n", read.join(" <> ")),
@@ -455,7 +455,7 @@ fn old(kind: usize, dice: &mut Dice) -> Old {
             let field = dice.below(size);
             whole(
                 format!(
-                    "probe = probe_of(\"A{v}\", \"B\", \"C\", \"D\", \"X\")\nprobe_of a:String b:String c:String d:String x:String =\n  let t = domain.{}({})\n  \"[\" <> t.{} <> \"]\"\n",
+                    "probe = probe_of(\"A{v}\", \"B\", \"C\", \"D\", \"X\")\nprobe_of a:String b:String c:String d:String x:String =\n  t = domain.{}({})\n  \"[\" <> t.{} <> \"]\"\n",
                     NAMES[size],
                     given.join(", "),
                     FIELDS[field]
@@ -901,10 +901,10 @@ fn a_printed_row_is_accepted_at_its_place() {
         for guard in ["", " if n > 1", " if n > 9 || n == 4", " if n > limit"] {
             for result in [
                 format!(" {result}"),
-                format!("\n      let y = {result}\n      y"),
+                format!("\n      y = {result}\n      y"),
             ] {
                 let text = format!(
-                    "f u User n xs!Print =\n  let s = case {subject}\n    {pattern}{guard} ->{result}\n    _ -> two(xs) <> u.by\n  print(s)\ntwo xs = case xs\n  [x, ..] -> x\n  [] -> \"\"\n"
+                    "f u User n xs!Print =\n  s = case {subject}\n    {pattern}{guard} ->{result}\n    _ -> two(xs) <> u.by\n  print(s)\ntwo xs = case xs\n  [x, ..] -> x\n  [] -> \"\"\n"
                 );
                 // The type of the whole record is no String, so only one reading is left.
                 let apart = pattern.ends_with("as id") && subject == "u";
@@ -938,20 +938,20 @@ fn a_printed_row_is_accepted_at_its_place() {
             "yes",
         ),
         (
-            "f u n xs!Print = u |> g print\ng u =\n  let first = case u\n    User(id: a, ..) if a == id -> \"yes\"\n    _ -> \"no\"\n  let id = \"!\"\n  first <> id\n",
+            "f u n xs!Print = u |> g print\ng u =\n  first = case u\n    User(id: a, ..) if a == id -> \"yes\"\n    _ -> \"no\"\n  id = \"!\"\n  first <> id\n",
             "yes!",
         ),
         // A binding cannot see its own name, and a name inside a row ends with the row.
         (
-            "f u n xs!Print = u |> g print\ng u =\n  let id = case u\n    User(id: a, ..) if a == id -> \"yes\"\n    _ -> \"no\"\n  id <> \"!\"\n",
+            "f u n xs!Print = u |> g print\ng u =\n  id = case u\n    User(id: a, ..) if a == id -> \"yes\"\n    _ -> \"no\"\n  id <> \"!\"\n",
             "yes!",
         ),
         (
-            "f u n xs!Print = u,n |> g print\ng u n =\n  let first = case n\n    4 ->\n      let id = \"inner\"\n      id <> \" \"\n    _ -> \"\"\n  case u\n    User(id: a, ..) if a == id -> first <> \"yes\"\n    _ -> \"no\"\n",
+            "f u n xs!Print = u,n |> g print\ng u n =\n  first = case n\n    4 ->\n      id = \"inner\"\n      id <> \" \"\n    _ -> \"\"\n  case u\n    User(id: a, ..) if a == id -> first <> \"yes\"\n    _ -> \"no\"\n",
             "inner yes",
         ),
         (
-            "f u n xs!Print = u |> g print\ng u =\n  let id = \"other\"\n  case u\n    User(id: a, ..) if a == id -> \"yes\"\n    _ -> \"no\"\n",
+            "f u n xs!Print = u |> g print\ng u =\n  id = \"other\"\n  case u\n    User(id: a, ..) if a == id -> \"yes\"\n    _ -> \"no\"\n",
             "no",
         ),
         (
@@ -959,7 +959,7 @@ fn a_printed_row_is_accepted_at_its_place() {
             "same",
         ),
         (
-            "f u n xs!Print = n |> g print\ng n =\n  let a = case n\n    limit2 if limit2 > limit -> 1\n    _ -> 0\n  let b = case n\n    x if x > limit && a == 1 -> \"both\"\n    _ -> \"one\"\n  b\n",
+            "f u n xs!Print = n |> g print\ng n =\n  a = case n\n    limit2 if limit2 > limit -> 1\n    _ -> 0\n  b = case n\n    x if x > limit && a == 1 -> \"both\"\n    _ -> \"one\"\n  b\n",
             "both",
         ),
     ] {

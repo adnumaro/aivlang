@@ -310,7 +310,7 @@ fn a_new_body_never_fails_for_its_header() {
         "{text}"
     );
     // The other way around, the Kit restores a type that the header left out.
-    let short = "main = 1\nacross p q =\n  let sum = 1 + q\n  case p\n    Point(x, ..) -> x + sum\nlast p Point = p.y\n";
+    let short = "main = 1\nacross p q =\n  sum = 1 + q\n  case p\n    Point(x, ..) -> x + sum\nlast p Point = p.y\n";
     let dir = project(POINT, short);
     accepted(&dir);
     let body = "p.x + q";
@@ -370,7 +370,7 @@ Stage = Open(Int) | Closed(Int)
 sample = Reviewed(key: \"c1\", title: \"The Threshold\")
 retitle item title = Reviewed(..item, title)
 load!Print =
-  let key = print(\"c2\")
+  key = print(\"c2\")
   Reviewed(key, title: \"Second\")
 key item Reviewed = item.key
 title item Reviewed = item.title
@@ -393,9 +393,9 @@ count stage = case stage
     let holds = "Stage = Draft | Final
 Shelf(item Reviewed, stage Stage)
 main!Print =
-  let shelf = Shelf(item: chapter.sample, stage: Final)
-  let same = shelf.item == chapter.sample && shelf.stage == Final
-  let _ = shelf.item |> chapter.title print
+  shelf = Shelf(item: chapter.sample, stage: Final)
+  same = shelf.item == chapter.sample && shelf.stage == Final
+  _ = shelf.item |> chapter.title print
   same -> chapter.load() |> chapter.key print
   _ -> print(\"changed\")
 ";
@@ -413,17 +413,17 @@ main!Print =
     let inside = "main = inside(chapter.sample)\ninside item";
     for (main, code, message) in [
         (
-            "main =\n  let item = Reviewed(key: \"x\", title: \"Forged\")\n  chapter.title(item)\n".to_owned(),
+            "main =\n  item = Reviewed(key: \"x\", title: \"Forged\")\n  chapter.title(item)\n".to_owned(),
             "T008",
             builds,
         ),
         (
-            "main =\n  let item = chapter.Reviewed(key: \"x\", title: \"Forged\")\n  chapter.title(item)\n".to_owned(),
+            "main =\n  item = chapter.Reviewed(key: \"x\", title: \"Forged\")\n  chapter.title(item)\n".to_owned(),
             "T008",
             builds,
         ),
         (
-            "main =\n  let item = Reviewed(..chapter.sample, title: \"Forged\")\n  chapter.title(item)\n".to_owned(),
+            "main =\n  item = Reviewed(..chapter.sample, title: \"Forged\")\n  chapter.title(item)\n".to_owned(),
             "T008",
             builds,
         ),
@@ -499,7 +499,7 @@ fn an_owned_type_is_closed_in_every_position() {
         "  1 > 2 || E == E -> 1\n  _ -> 0",
         "  1 > 2 -> keep([E])\n  _ -> 0",
         "  1 > 2 -> 1\n  _ -> keep([E])",
-        "  let x = E\n  keep(x)",
+        "  x = E\n  keep(x)",
         " keep(#(E,1))",
         " keep([E])",
         " keep([#(1,[E])])",

@@ -10,7 +10,7 @@ We write the name of the type and then its fields. Each field has a name, a spac
 Order(id String, total Int)
 main!Print = Order(id: "a7", total: 30) |> label print
 label order Order =
-  let total = order.total
+  total = order.total
   f"The total is $total:d"
 ```
 

@@ -1,30 +1,30 @@
 Binding = Missing | Press(name String, key Int, value String, on Bool)
 
 main!Machine,Print =
-  let m = app.start(20807)
+  m = app.start(20807)
   machine.load(machine.stack()) > 1 -> session(m,machine.alloc(96),64)
   _ -> replay(m)
 
 replay m!Print =
-  let first = display(m,"1 / 3    Initial view")
-  let changed = activate(m,command(first,"toggle 1"))
-  let next = display(changed,"2 / 3    toggle 1")
-  let selected = activate(changed,command(next,"filter done"))
-  let final = display(selected,"3 / 3    filter done")
+  first = display(m,"1 / 3    Initial view")
+  changed = activate(m,command(first,"toggle 1"))
+  next = display(changed,"2 / 3    toggle 1")
+  selected = activate(changed,command(next,"filter done"))
+  final = display(selected,"3 / 3    filter done")
   !check(first,next,final) -> fail()
   _ -> 0
 
 fail!Print =
-  let _ = print("Native UI check failed")
+  _ = print("Native UI check failed")
   1
 
 check first next final =
-  let before = command(first,"toggle 1")
-  let after = command(next,"toggle 1")
-  let final_rows = rows(final,[])
-  let filter = command(final,"filter done")
-  let toggled = before == Press(name: "toggle",key: 1,value: "",on: False) && after == Press(name: "toggle",key: 1,value: "",on: True)
-  let filtered = selected(filter) && final_rows == [1,4,8] && command(final,"toggle 2") == Missing
+  before = command(first,"toggle 1")
+  after = command(next,"toggle 1")
+  final_rows = rows(final,[])
+  filter = command(final,"filter done")
+  toggled = before == Press(name: "toggle",key: 1,value: "",on: False) && after == Press(name: "toggle",key: 1,value: "",on: True)
+  filtered = selected(filter) && final_rows == [1,4,8] && command(final,"toggle 2") == Missing
   toggled && filtered && progress(first) == 2 && progress(next) == 3
 
 rows node tail = case node
@@ -58,8 +58,8 @@ session m buf n!Machine,Print =
   _ -> prompt(m,buf,n)
 
 prompt m buf n!Machine,Print =
-  let tree = display(m,"Commands in [brackets]    q to exit")
-  let key = line(buf,0)
+  tree = display(m,"Commands in [brackets]    q to exit")
+  key = line(buf,0)
   key == "" || key == "q" -> 0
   _ -> session(activate(m,command(tree,key)),buf,n-1)
 
@@ -78,14 +78,14 @@ read_byte buf n got!Machine =
   _ -> line(buf,n+1)
 
 finish buf n!Machine =
-  let _ = machine.store(buf,n)
-  let _ = machine.put(buf+8+n,0)
+  _ = machine.store(buf,n)
+  _ = machine.put(buf+8+n,0)
   machine.str(buf)
 
 display m label!Print =
-  let node = app.view(m)
-  let _ = print("\n──── " <> label <> " ────")
-  let _ = node |> render print
+  node = app.view(m)
+  _ = print("\n──── " <> label <> " ────")
+  _ = node |> render print
   node
 
 render node = case node
@@ -124,8 +124,8 @@ bar done total n =
   _ -> "▱" <> bar(done,total,n+1)
 
 control label name id value on children =
-  let hint = binding(name,id,value)
-  let text = case children
+  hint = binding(name,id,value)
+  text = case children
     "" -> label
     _ -> children
   name == "toggle" && on -> "[x] " <> hint
@@ -145,7 +145,7 @@ menu name value options List(Option) = case options
   [o,..rest] -> control(o.label,name,0,o.value,o.value == value,"") <> "  " <> menu(name,value,rest)
 
 binding name id value =
-  let key = token(name,id,value)
+  key = token(name,id,value)
   key == "" -> ""
   _ -> "[" <> key <> "]"
 
@@ -183,15 +183,15 @@ choose key name id value on =
 date day = calendar(1970,day)
 
 calendar year day =
-  let leap = year%4 == 0 && year%100 != 0 || year%400 == 0
-  let days = case leap
+  leap = year%4 == 0 && year%100 != 0 || year%400 == 0
+  days = case leap
     True -> 366
     False -> 365
   day >= days -> calendar(year+1,day-days)
   _ -> month(year,leap,1,day)
 
 month year leap m day =
-  let length = days_in(m,leap)
+  length = days_in(m,leap)
   day >= length -> month(year,leap,m+1,day-length)
   _ -> decimal(day+1) <> "/" <> decimal(m) <> "/" <> decimal(year)
 

@@ -1,5 +1,5 @@
 main key next Payment prior =
-  let allowed = case prior
+  allowed = case prior
     Error(Nil) -> opens(next)
     Ok(old) -> follows(old.stage,next.stage) && next == Payment(..old, stage: next.stage, reference: next.reference, reason: next.reason)
   key == "" || !allowed -> Reject("bad_transition")
@@ -7,7 +7,7 @@ main key next Payment prior =
   _ -> Commit
 
 opens p Payment =
-  let empty = p.reference == "" && p.reason == ""
+  empty = p.reference == "" && p.reason == ""
   p.stage == Pending && empty && p.order != "" && p.amount > 0 && p.currency != ""
 
 follows old next =

@@ -22,7 +22,7 @@ grants = ["Print"]
 
 ```aiv
 main!Print =
-  let order = #{id: "a7", seats: 3}
+  order = #{id: "a7", seats: 3}
   order@seats(0), order@id("") |> f"$0:d seats for $1" print
 ```
 

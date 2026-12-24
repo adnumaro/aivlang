@@ -345,7 +345,7 @@ fn compare_source_tokens_excluding_the_shared_runner() {
     for (source, expected) in [
         (
             include_str!("../../../bench/priority/oracle.aivl"),
-            (111, 107),
+            (110, 106),
         ),
         (
             include_str!("../../../bench/priority/compact.aivl"),
@@ -353,7 +353,7 @@ fn compare_source_tokens_excluding_the_shared_runner() {
         ),
         (
             include_str!("../../../bench/priority/projection.aivl"),
-            (58, 57),
+            (56, 55),
         ),
         ("offer(1,1,True,1,False)==1", (13, 11)),
     ] {

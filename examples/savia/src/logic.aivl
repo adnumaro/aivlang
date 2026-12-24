@@ -1,12 +1,12 @@
 start today =
-  let one = Task(id: 1,title: "Revisar el prototipo móvil",project: 1,day: today,priority: 1,done: False,notes: "Comprobar el flujo de registro y los estados de error.",starred: True)
-  let two = Task(id: 2,title: "Preparar la reunión de equipo",project: 2,day: today,priority: 2,done: False,notes: "Compartir el orden del día y revisar los pendientes.",starred: False)
-  let three = Task(id: 3,title: "Reservar una clase de yoga",project: 3,day: today,priority: 3,done: False,notes: "Buscar una sesión por la tarde.",starred: False)
-  let four = Task(id: 4,title: "Enviar el presupuesto",project: 2,day: today,priority: 2,done: True,notes: "",starred: False)
-  let five = Task(id: 5,title: "Actualizar la biblioteca de componentes",project: 1,day: today+1,priority: 1,done: False,notes: "Revisar colores y variantes de botones.",starred: True)
-  let six = Task(id: 6,title: "Recoger el pedido de la librería",project: 3,day: today+1,priority: 3,done: False,notes: "",starred: False)
-  let seven = Task(id: 7,title: "Planificar el próximo lanzamiento",project: 2,day: today+3,priority: 2,done: False,notes: "Coordinar diseño, contenidos y desarrollo.",starred: False)
-  let eight = Task(id: 8,title: "Organizar referencias visuales",project: 1,day: today+4,priority: 3,done: True,notes: "",starred: False)
+  one = Task(id: 1,title: "Revisar el prototipo móvil",project: 1,day: today,priority: 1,done: False,notes: "Comprobar el flujo de registro y los estados de error.",starred: True)
+  two = Task(id: 2,title: "Preparar la reunión de equipo",project: 2,day: today,priority: 2,done: False,notes: "Compartir el orden del día y revisar los pendientes.",starred: False)
+  three = Task(id: 3,title: "Reservar una clase de yoga",project: 3,day: today,priority: 3,done: False,notes: "Buscar una sesión por la tarde.",starred: False)
+  four = Task(id: 4,title: "Enviar el presupuesto",project: 2,day: today,priority: 2,done: True,notes: "",starred: False)
+  five = Task(id: 5,title: "Actualizar la biblioteca de componentes",project: 1,day: today+1,priority: 1,done: False,notes: "Revisar colores y variantes de botones.",starred: True)
+  six = Task(id: 6,title: "Recoger el pedido de la librería",project: 3,day: today+1,priority: 3,done: False,notes: "",starred: False)
+  seven = Task(id: 7,title: "Planificar el próximo lanzamiento",project: 2,day: today+3,priority: 2,done: False,notes: "Coordinar diseño, contenidos y desarrollo.",starred: False)
+  eight = Task(id: 8,title: "Organizar referencias visuales",project: 1,day: today+4,priority: 3,done: True,notes: "",starred: False)
   initial([one,two,three,four,five,six,seven,eight],9,today)
 
 initial tasks next today = Model(tasks,next,today,scope: "all",filter: "all",order: "day",editor: 0-1,notice: "",removed: [])
@@ -49,7 +49,7 @@ allows t Task filter = filter == "all" || filter == "open" && !t.done || filter 
 scoped m Model = select(m.tasks,m.scope,m.today,"all")
 
 visible m Model =
-  let rows = select(m.tasks,m.scope,m.today,m.filter)
+  rows = select(m.tasks,m.scope,m.today,m.filter)
   sort(rows,count(rows),m.order)
 
 select tasks scope today filter = case tasks
@@ -85,11 +85,11 @@ before x Task y Task order =
   _ -> x.id < y.id
 
 item m Model =
-  let project = case m.scope
+  project = case m.scope
     "p2" -> 2
     "p3" -> 3
     _ -> 1
-  let day = case m.scope
+  day = case m.scope
     "upcoming" -> m.today+1
     _ -> m.today
   find(m.tasks,m.editor,Task(id: 0,title: "",project,day,priority: 2,done: False,notes: "",starred: m.scope == "starred"))
@@ -150,10 +150,10 @@ save m Model e Event =
   _ -> store(m,e,item(m))
 
 store m Model e Event old Task =
-  let id = case m.editor
+  id = case m.editor
     0 -> m.next
     n -> n
-  let t = Task(id,title: e.title,project: e.project,day: e.day,priority: e.priority,done: old.done,notes: e.notes,starred: old.starred)
+  t = Task(id,title: e.title,project: e.project,day: e.day,priority: e.priority,done: old.done,notes: e.notes,starred: old.starred)
   m.editor == 0 -> reveal(Model(..m, tasks: [t, ..m.tasks], next: m.next+1),t,"created")
   old.id == 0 -> m
   _ -> reveal(Model(..m, tasks: replace(m.tasks,t)),t,"saved")
@@ -164,13 +164,13 @@ replace tasks List(Task) changed Task = case tasks
   [t, ..rest] -> [t, ..replace(rest,changed)]
 
 reveal m t notice =
-  let saved = Model(..m, editor: 0-1, notice, removed: [])
+  saved = Model(..m, editor: 0-1, notice, removed: [])
   !matches(t,m.scope,m.today) -> Model(..saved, scope: "all", filter: "all")
   !allows(t,m.filter) -> Model(..saved, filter: "all")
   _ -> saved
 
 remove m Model id =
-  let old = find(m.tasks,id,Task(id: 0,title: "",project: 1,day: m.today,priority: 2,done: False,notes: "",starred: False))
+  old = find(m.tasks,id,Task(id: 0,title: "",project: 1,day: m.today,priority: 2,done: False,notes: "",starred: False))
   old.id == 0 -> m
   _ -> Model(..m, tasks: without(m.tasks,id), editor: 0-1, notice: "deleted", removed: [old])
 

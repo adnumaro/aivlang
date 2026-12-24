@@ -1,4 +1,4 @@
 main input =
-  let n = input@page(0)
+  n = input@page(0)
   n >= 1 && n <= 200 -> #{read: n}
   _ -> #{error: "invalid_page"}

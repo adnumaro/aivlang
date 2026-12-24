@@ -64,7 +64,7 @@ fn count_the_request_separately_from_the_generated_program() {
         let generated = encoder.encode_ordinary(&source).len();
         let annotated = encoder.encode_ordinary(&explicit).len();
         println!("{name} new={generate} dev={start} explicit={annotated} generated={generated}");
-        assert_eq!((generate, start, annotated, generated), (8, 6, 278, 272));
+        assert_eq!((generate, start, annotated, generated), (8, 6, 276, 270));
     }
 }
 

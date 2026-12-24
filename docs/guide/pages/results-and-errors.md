@@ -88,7 +88,7 @@ Aiv refuses a program that ignores a result:
 
 ```aiv
 main!Print =
-  let _ = save("")
+  _ = save("")
   print("Saved")
 save text =
   text == "" -> Error("nothing to save")

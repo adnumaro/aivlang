@@ -25,11 +25,11 @@ show result = case result
   Ok(text) -> text
   Error(Expired) -> "too late"
 answer generation current =
-  let old = protocol.open("screen", generation)
-  let view = protocol.reopen(old)
-  let question = protocol.ask(view)
-  let result = protocol.reply(view, question, current, "applied")
-  let _ = protocol.close(view)
+  old = protocol.open("screen", generation)
+  view = protocol.reopen(old)
+  question = protocol.ask(view)
+  result = protocol.reply(view, question, current, "applied")
+  _ = protocol.close(view)
   result
 ```
 
@@ -47,8 +47,8 @@ show result = case result
   Ok(text) -> text
   Error(Expired) -> "too late"
 answer generation =
-  let view = protocol.open("screen", generation)
-  let question = protocol.ask(view)
+  view = protocol.open("screen", generation)
+  question = protocol.ask(view)
   protocol.reply(view, question, generation, "applied")
 ```
 
@@ -64,9 +64,9 @@ show result = case result
   Ok(text) -> text
   Error(Expired) -> "too late"
 answer generation =
-  let view = protocol.open("screen", generation)
-  let question = protocol.ask(view)
-  let _ = protocol.close(view)
+  view = protocol.open("screen", generation)
+  question = protocol.ask(view)
+  _ = protocol.close(view)
   protocol.reply(view, question, generation, "applied")
 ```
 
@@ -107,7 +107,7 @@ Reservation(seats Int)
 valid r Reservation = r.seats > 0 && r.seats <= 8
 
 main key next Reservation prior =
-  let t = protocol.begin(next)
+  t = protocol.begin(next)
   key != "" && protocol.inspect(t, valid) -> protocol.commit(t)
   _ -> protocol.cancel(t, "invalid")
 ```

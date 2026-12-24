@@ -94,8 +94,8 @@ fn compare(module: &str, generated: &Path, names: &[&str], explicit: &str, views
         count(&api)
     );
     let expected = match module {
-        "task" => ((282, 282), (279, 279), (14, 14), (11, 11)),
-        "shipment" => ((422, 424), (410, 411), (47, 47), (35, 34)),
+        "task" => ((280, 280), (277, 277), (14, 14), (11, 11)),
+        "shipment" => ((419, 421), (407, 408), (47, 47), (35, 34)),
         _ => unreachable!(),
     };
     assert_eq!((before, after, written, selected), expected);
@@ -250,10 +250,7 @@ fn generation_is_closed_and_cannot_be_overridden_by_the_application() {
     reject(
         MANIFEST,
         DOMAIN,
-        &SERVICE.replace(
-            "let space =",
-            "let _ = print(\"unauthorized\")\n  let space =",
-        ),
+        &SERVICE.replace("space =", "_ = print(\"unauthorized\")\n  space ="),
         "A002",
     );
 }

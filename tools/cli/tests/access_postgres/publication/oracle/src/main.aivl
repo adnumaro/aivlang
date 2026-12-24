@@ -1,11 +1,11 @@
 main scenario =
-  let id = scenario@first("")
-  let title = scenario@title("")
-  let content = scenario@content("")
-  let draft = view(7,#{status: "Draft",title: title,content: content})
-  let owner = view(8,#{status: "Published",title: title,content: content})
-  let member = view(8,#{status: "Published",title: title})
-  let history = "Draft Draft Draft Draft Draft Draft Draft Published"
+  id = scenario@first("")
+  title = scenario@title("")
+  content = scenario@content("")
+  draft = view(7,#{status: "Draft",title: title,content: content})
+  owner = view(8,#{status: "Published",title: title,content: content})
+  member = view(8,#{status: "Published",title: title})
+  history = "Draft Draft Draft Draft Draft Draft Draft Published"
   #{publish: publish(id),after: after(id),draft: draft,owner: owner,member: member,history: history}
 
 publish id = #{winner: confirm("commit",id),inactive: refusal("stale_directory"),insufficient: refusal("denied")}

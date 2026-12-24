@@ -9,6 +9,6 @@ describe result = case result
   Unknown(..) -> "unknown"
 
 rush key units!Http<shop> =
-  let r = shop.place(key,"s",units)
+  r = shop.place(key,"s",units)
   units > 5 -> "failed"
   _ -> describe(r)

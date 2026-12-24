@@ -80,8 +80,8 @@ grants=['Clock','Read','Write','Write<drafts>']"#,
                 "api",
                 r#"now!Clock = clock.now()
 save!Clock,Read,Write,Write<drafts> =
-  let _ = store.put("k", "raw")
-  let receipt = "k" |> drafts.key drafts.put("draft")
+  _ = store.put("k", "raw")
+  receipt = "k" |> drafts.key drafts.put("draft")
   #(now() > 0, store.get("k"), drafts.value(receipt))
 request = log.request("k", 1, "id")"#,
             ),

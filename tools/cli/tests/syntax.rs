@@ -89,8 +89,8 @@ fn the_new_spelling_runs() {
         r#"Range(low Int, high Int)
 State = Idle | Busy(Point)
 main!Print =
-  let y = 2
-  let domain = Point(y, x: 1)
+  y = 2
+  domain = Point(y, x: 1)
   print(shape(Circle(radius: 3, center: domain)) <> fail(Error(domain.Error(reason: "b", field: "a"))) <> wide(Range(high: 9, low: 2)))
 shape s = case s
   Empty -> "empty"
@@ -294,11 +294,7 @@ const REFUSED: &[(&str, &str, &str)] = &[
     // A constructor that escapes its call would be positional again.
     ("P009", "not a value", "main = Point"),
     ("P009", "not a value", "main = (Point)(1,2)"),
-    (
-        "P009",
-        "not a value",
-        "main =\n  let make = Point\n  make(1,2)",
-    ),
+    ("P009", "not a value", "main =\n  make = Point\n  make(1,2)"),
     ("P009", "not a value", "main = f(Point)\nf make = make(1,2)"),
     ("P009", "not a value", "main = 1,2 |> Point f\nf p = p.x"),
     // A declaration without parameters is a value unless it acts.
@@ -328,7 +324,7 @@ const REFUSED: &[(&str, &str, &str)] = &[
     (
         "P007",
         "runs them again",
-        "main!Print =\n  let _ = act\n  act()\nact!Print = print(\"a\")",
+        "main!Print =\n  _ = act\n  act()\nact!Print = print(\"a\")",
     ),
     (
         "P007",
@@ -410,7 +406,7 @@ fn a_refused_print_trace_or_failure_prints_the_line_that_replaces_it() {
         .replace("['Print']", "['Print', 'Trace']");
     let program = |row: &str| {
         format!(
-            "main!Print,Trace =\n  let s = \"s\"\n  {row}\nloud s = s <> \"!\"\nadd a b = a <> b\nfails r = case r\n  Ok(n) -> n + 1\n  Error(_) -> 0\n"
+            "main!Print,Trace =\n  s = \"s\"\n  {row}\nloud s = s <> \"!\"\nadd a b = a <> b\nfails r = case r\n  Ok(n) -> n + 1\n  Error(_) -> 0\n"
         )
     };
     for (row, line) in rows {
@@ -427,7 +423,7 @@ fn a_refused_print_trace_or_failure_prints_the_line_that_replaces_it() {
 /// The dollar can be meant as text or as the value.
 #[test]
 fn a_sigil_around_a_dollar_shows_both_rows() {
-    let source = "main!Print =\n  let s = \"s\"\n  ~p(\"Hello $s\")\n";
+    let source = "main!Print =\n  s = \"s\"\n  ~p(\"Hello $s\")\n";
     let d = refused(&project(source), "P005", "has no sigils");
     let message = d["message"].as_str().unwrap();
     for (row, shown) in [("Hello $s", "Hello s\n"), ("Hello $$s", "Hello $s\n")] {
@@ -444,10 +440,10 @@ fn a_line_with_another_fault_is_not_suggested() {
     for (row, code) in [
         (r#"print "a" print "b""#, "P007"),
         (r#""a" |>"#, "P007"),
-        (r#"let s = "a" |>"#, "P007"),
+        (r#"s = "a" |>"#, "P007"),
         (r#"~p "a" "b""#, "P005"),
     ] {
-        let dir = project(&format!("main!Print =\n  let _ = 1\n  {row}\n"));
+        let dir = project(&format!("main!Print =\n  _ = 1\n  {row}\n"));
         let d = refused(&dir, code, "");
         assert!(!d["message"].as_str().unwrap().contains("Write "), "{d}");
         let report = kit(dir.path(), &["repair"], "").stdout;
@@ -464,17 +460,17 @@ fn print_and_trace_return_their_value_everywhere() {
         .replace("'aiv/console',", "'aiv/console', 'aiv/observe',")
         .replace("['Print']", "['Print', 'Trace']");
     let source = r#"main!Print,Trace =
-  let a = "A" |> print
-  let b = print("B")
-  let c = "C" |> loud print
-  let d = 3 |> f"$0:d" print
-  let n = 20 |> twice trace
-  let m = trace(n) + 2
-  let e = ends(m) <> last()
+  a = "A" |> print
+  b = print("B")
+  c = "C" |> loud print
+  d = 3 |> f"$0:d" print
+  n = 20 |> twice trace
+  m = trace(n) + 2
+  e = ends(m) <> last()
   a <> b <> c <> d |> loud print loud print
 ends n!Print = n |> f"$0:d" print
 last!Print =
-  let s = "end" |> loud print
+  s = "end" |> loud print
 twice n = n * 2
 loud s = s <> "!"
 "#;
@@ -484,7 +480,7 @@ loud s = s <> "!"
     for source in [
         "main!Print = \"x\" |> show print\nshow print = print <> \"s\"\n",
         "main!Print = print(\"x\")\nprint s = s <> \"s\"\n",
-        "main!Print =\n  let trace = \"x\"\n  print(trace)\n",
+        "main!Print =\n  trace = \"x\"\n  print(trace)\n",
         "main!Print = \"x\" |> Ok f print\nf r = case r\n  Ok(print) -> print\n  Error(Nil) -> \"\"\n",
         "main!Print = ~p\"x\"\ntrace s = s\n",
     ] {
@@ -500,13 +496,13 @@ loud s = s <> "!"
 
 #[test]
 fn one_repair_covers_every_old_habit_of_a_module() {
-    let old = "main!Print =\n  let p = ready()\n  ~p(show(name(domain.Circle(center: p, radius: 1))))\nready = domain.Point(x: 1, y: 2)\nname s:domain.Shape = case s\n  domain.Circle(center: domain.Point(x: x, ..), ..) -> size(x)\n  _ -> \"none\"\nsize n:Int = n |> f\"$0:d\"\nshow s = s <> \"!\"\n";
+    let old = "main!Print =\n  p = ready()\n  ~p(show(name(domain.Circle(center: p, radius: 1))))\nready = domain.Point(x: 1, y: 2)\nname s:domain.Shape = case s\n  domain.Circle(center: domain.Point(x: x, ..), ..) -> size(x)\n  _ -> \"none\"\nsize n:Int = n |> f\"$0:d\"\nshow s = s <> \"!\"\n";
     let dir = project(old);
     let d = refused(&dir, "P007", "A type follows its name after a space.");
     // One refusal holds every finished row of the project.
     let rows = "Write name s = case s
 Also replace
-  2:   let p = ready
+  2:   p = ready
   3:   Circle(center: p, radius: 1) |> name show print
   4: ready = Point(x: 1, y: 2)
   6:   Circle(center: Point(x, ..), ..) -> size(x)
@@ -630,7 +626,7 @@ fn single_input_and_new_projects_read_the_one_syntax() {
 fn arguments_with_effects_run_as_written() {
     let program = |value: &str| {
         project(&format!(
-            "Pair(a Int, b Int)\nmain!Print = show(Pair(a: 1, b: 2))\nshow p Pair!Print = done({value})\ndone _p Pair!Print = print(\"done\")\nsay s n!Print =\n  let _ = print(s)\n  n\ntwice n = n * 2\n"
+            "Pair(a Int, b Int)\nmain!Print = show(Pair(a: 1, b: 2))\nshow p Pair!Print = done({value})\ndone _p Pair!Print = print(\"done\")\nsay s n!Print =\n  _ = print(s)\n  n\ntwice n = n * 2\n"
         ))
     };
     let ordered = program(r#"Pair(a: say("a",1), b: say("b",2))"#);

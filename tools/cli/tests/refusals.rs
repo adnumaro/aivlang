@@ -91,39 +91,39 @@ fn one_round(code: &str, main: &str, line: &str) {
 fn an_int_or_a_field_in_a_string_prints_its_template() {
     for (main, line) in [
         (
-            "main!Print =\n  let n = 3\n  print(f\"total $n\")",
+            "main!Print =\n  n = 3\n  print(f\"total $n\")",
             "print(f\"total $n:d\")",
         ),
         (
-            "main!Print =\n  let n = 3\n  let s = \"a\"\n  print(f\"$s has $n.\")",
+            "main!Print =\n  n = 3\n  s = \"a\"\n  print(f\"$s has $n.\")",
             "print(f\"$s has $n:d.\")",
         ),
         (
-            "main!Print =\n  let n = 3\n  let m = 4\n  print(loud(f\"$n of $m\"))",
+            "main!Print =\n  n = 3\n  m = 4\n  print(loud(f\"$n of $m\"))",
             "f\"$n:d of $m:d\" |> loud print",
         ),
-        ("main =\n  let n = 3\n  f\"total $n\"", "f\"total $n:d\""),
+        ("main =\n  n = 3\n  f\"total $n\"", "f\"total $n:d\""),
         (
-            "main!Print =\n  let n = 3\n  \"a\" |> f\"$0 $n\" print",
+            "main!Print =\n  n = 3\n  \"a\" |> f\"$0 $n\" print",
             "\"a\" |> f\"$0 $n:d\" print",
         ),
         (
-            "main!Print =\n  let o = Order(id: \"a\", total: 3)\n  print(f\"$o.id costs $o.total.\")",
+            "main!Print =\n  o = Order(id: \"a\", total: 3)\n  print(f\"$o.id costs $o.total.\")",
             "o.id,o.total |> f\"$0 costs $1:d.\" print",
         ),
         (
-            "main!Print =\n  let o = Order(id: \"a\", total: 3)\n  o.id,o.total |> f\"$0 $1\" print",
+            "main!Print =\n  o = Order(id: \"a\", total: 3)\n  o.id,o.total |> f\"$0 $1\" print",
             "o.id,o.total |> f\"$0 $1:d\" print",
         ),
         (
-            "main!Print =\n  let o = Order(id: \"a\", total: 3)\n  o.id,o.total |> f\"$0:d $1:d\" print",
+            "main!Print =\n  o = Order(id: \"a\", total: 3)\n  o.id,o.total |> f\"$0:d $1:d\" print",
             "o.id,o.total |> f\"$0 $1:d\" print",
         ),
     ] {
         one_round("T001", main, line);
     }
     // Any other text after the colon is text.
-    accepted("main!Print =\n  let host = \"h\"\n  print(f\"$host:port $host:data\")");
+    accepted("main!Print =\n  host = \"h\"\n  print(f\"$host:port $host:data\")");
     let d = refused("main!Print = print(\"total \" <> 3)");
     assert!(
         d["message"].as_str().unwrap().contains("as in f\"$n:d\""),
@@ -174,14 +174,14 @@ fn a_reserved_word_is_named_and_renamed_everywhere() {
         "test",
     ] {
         accepted(&format!(
-            "main = f(1)\nf {word} =\n  let a = {word} + 1\n  a * {word}"
+            "main = f(1)\nf {word} =\n  a = {word} + 1\n  a * {word}"
         ));
         accepted(&format!("main = {word}(1)\n{word} n = n + 1"));
     }
     one_round(
         "P003",
-        "main =\n  let type = \"a\"\n  type <> \"b\"",
-        "let type_ = \"a\"",
+        "main =\n  type = \"a\"\n  type <> \"b\"",
+        "type_ = \"a\"",
     );
     one_round("P003", "main = f(1)\nf use = use + 1", "f use_ = use_ + 1");
     one_round("P003", "type = 3\nmain = type + 1", "type_ = 3");
@@ -215,7 +215,7 @@ fn effects_and_limits_never_cost_a_second_round() {
     ] {
         one_round("P007", main, line);
     }
-    let rows: String = (0..20).map(|i| format!("  let v{i} = {i}\n")).collect();
+    let rows: String = (0..20).map(|i| format!("  v{i} = {i}\n")).collect();
     accepted(&format!("main =\n{rows}  v0 + v19"));
     let rows: String = (0..30).map(|i| format!("  n == {i} -> {i}\n")).collect();
     accepted(&format!("main = f(3)\nf n =\n{rows}  _ -> 0"));
@@ -252,7 +252,7 @@ fn a_reason_and_its_correction_are_of_one_row() {
         [
             "P007 · Write the result after its arrow, on the same row. Write Ok(n) -> f\"$n:d\" instead of rows 10-11",
             "  Also replace",
-            "    2:   let a = 3 |> less twice",
+            "    2:   a = 3 |> less twice",
             "    3:   a |> Ok told print",
             "    5: twice n = n + n",
             "  src/main.aivl:11:5",
@@ -264,7 +264,7 @@ fn a_reason_and_its_correction_are_of_one_row() {
         "",
         &[(
             "main",
-            "main = first(1) + second(2)\nfirst n Int = n + 1\nsecond n Int =\n  let m = n + 1\n  m * 2\n",
+            "main = first(1) + second(2)\nfirst n Int = n + 1\nsecond n Int =\n  m = n + 1\n  m * 2\n",
         )],
     );
     let told = message(&dir, "P010");
@@ -281,7 +281,7 @@ fn needless_annotations_come_in_one_refusal() {
         &[
             (
                 "main",
-                "main = f(1) + g(2,3)\nf x Int = x + 1\ng a Int b Int =\n  let c = a + b\n  c * 2\n",
+                "main = f(1) + g(2,3)\nf x Int = x + 1\ng a Int b Int =\n  c = a + b\n  c * 2\n",
             ),
             ("rules", "h s String = s <> \"!\"\nk n Int = n * 2\n"),
         ],
@@ -390,8 +390,8 @@ fn a_body_in_another_layout_prints_its_rows() {
             "main!Print = \"a\" |> loud print\n",
         ),
         (
-            "main!Print =\n  let s =\n    \"a\"\n    |> loud\n    |> loud\n  print(s)\n",
-            "main!Print =\n  let s = \"a\" |> loud loud\n  print(s)\n",
+            "main!Print =\n  s =\n    \"a\"\n    |> loud\n    |> loud\n  print(s)\n",
+            "main!Print =\n  s = \"a\" |> loud loud\n  print(s)\n",
         ),
         (
             "main!Print = \"a\" |> loud() |> print()\n",
@@ -525,12 +525,9 @@ fn skipped_fields_and_empty_fallbacks_print_the_short_form() {
         ("r@last(null)", "r@last", "v"),
         ("r@moves([])", "json.items(r@moves)", "json.array(v)"),
     ] {
-        let main = format!("main r =\n  let v = {read}\n  {last}\n");
+        let main = format!("main r =\n  v = {read}\n  {last}\n");
         let text = message(&project(json, &[("main", &main)]), "P004");
-        assert!(
-            text.ends_with(&format!(" Write let v = {written}")),
-            "{text}"
-        );
+        assert!(text.ends_with(&format!(" Write v = {written}")), "{text}");
     }
 }
 
@@ -554,10 +551,7 @@ fn a_sign_of_another_language_prints_the_right_one() {
     for (main, line) in [
         ("main = \"a\";", "main = \"a\""),
         ("main = 'a b' <> 'c'", "main = \"a b\" <> \"c\""),
-        (
-            "main = f(1)\nf x =\n  let y = x + 1;\n  y;",
-            "let y = x + 1",
-        ),
+        ("main = f(1)\nf x =\n  let y = x + 1;\n  y;", "y = x + 1"),
     ] {
         one_round("P001", main, line);
     }
@@ -577,10 +571,10 @@ fn a_sign_of_another_language_prints_the_right_one() {
         assert_eq!(d["code"], "P001", "{d}");
         assert!(d["message"].as_str().unwrap().contains(says), "{d}");
     }
-    let rows = "main = f(1)\nf x =\n  let y = x + 1\n  y * 2\n";
+    let rows = "main = f(1)\nf x =\n  y = x + 1\n  y * 2\n";
     for body in [
-        "  y = x + 1\n  return y * 2\n",
         "  let y = x + 1\n  return y * 2\n",
+        "  y = x + 1\n  return y * 2\n",
     ] {
         assert_eq!(rewritten(&format!("main = f(1)\nf x =\n{body}")), rows);
     }
@@ -683,7 +677,7 @@ fn a_form_of_another_language_prints_the_row_of_this_one() {
     for (from, to) in [
         (
             "main = f(1)\nf x =\n  let y: Int = x + 1\n  y\n",
-            "main = f(1)\nf x =\n  let y = x + 1\n  y\n",
+            "main = f(1)\nf x =\n  y = x + 1\n  y\n",
         ),
         (
             "main = f(1)\nfn f(x: Int) -> Int { x + 1 }\n",
@@ -691,7 +685,7 @@ fn a_form_of_another_language_prints_the_row_of_this_one() {
         ),
         (
             "main = f(1)\nfn f(x: Int) -> Int {\n  let y = x + 1\n  y\n}\n",
-            "main = f(1)\nf x =\n  let y = x + 1\n  y\n",
+            "main = f(1)\nf x =\n  y = x + 1\n  y\n",
         ),
         (
             "main = f(1)\nf n =\n  n > 2 => \"big\"\n  otherwise -> \"small\"\n",
@@ -711,12 +705,12 @@ fn a_form_of_another_language_prints_the_row_of_this_one() {
         ),
         (
             "main = f(1)\nf n = match n {\n  1 => {\n    let y = n + 1;\n    y * 2\n  },\n  _ => 0,\n}\n",
-            "main = f(1)\nf n = case n\n  1 ->\n    let y = n + 1\n    y * 2\n  _ -> 0\n",
+            "main = f(1)\nf n = case n\n  1 ->\n    y = n + 1\n    y * 2\n  _ -> 0\n",
         ),
         // The binding serves the rows below it only.
         (
-            "main = f(1)\nf n =\n  n > 9 -> 0\n  let y = n + 1\n  y > 3 -> 1\n  y > 2 -> 2\n  _ -> 3\n",
-            "main = f(1)\nf n =\n  n > 9 -> 0\n  _ ->\n    let y = n + 1\n    case y > 3\n      True -> 1\n      False -> case y > 2\n        True -> 2\n        False -> 3\n",
+            "main = f(1)\nf n =\n  n > 9 -> 0\n  y = n + 1\n  y > 3 -> 1\n  y > 2 -> 2\n  _ -> 3\n",
+            "main = f(1)\nf n =\n  n > 9 -> 0\n  _ ->\n    y = n + 1\n    case y > 3\n      True -> 1\n      False -> case y > 2\n        True -> 2\n        False -> 3\n",
         ),
         (
             "main!Print = println(\"a\")\n",
@@ -750,19 +744,19 @@ fn a_form_of_another_language_prints_the_row_of_this_one() {
         ),
         ("main = \"a", "no closing quote"),
         (
-            "main = f(1)\nf n = case n\n  1 ->\n  let y = n + 1\n  y * 2\n  _ -> 0",
+            "main = f(1)\nf n = case n\n  1 ->\n  y = n + 1\n  y * 2\n  _ -> 0",
             "Indent the bindings of a row by two spaces.",
         ),
         (
-            "main = f(1)\nf n = case n\n  1 ->\n    let y = n + 1\n  _ -> 0",
-            "needs one more row with the value",
+            "main = f(1)\nf n = case n\n  1 ->\n    y = n + 1\n  _ -> 0",
+            "A body ends with its result",
         ),
         (
-            "main = f(1)\nf n =\n  n > 1 ->\n    let y = n + 1\n    y > 2 -> 1\n    _ -> 2\n  _ -> 0",
+            "main = f(1)\nf n =\n  n > 1 ->\n    y = n + 1\n    y > 2 -> 1\n    _ -> 2\n  _ -> 0",
             "Choose with case",
         ),
         (
-            "main = f(1)\nf n =\n  n > 1 ->\n    let y = n + 1\n    y\n    y + 1\n  _ -> 0",
+            "main = f(1)\nf n =\n  n > 1 ->\n    y = n + 1\n    y\n    y + 1\n  _ -> 0",
             "so nothing follows it",
         ),
         (
@@ -811,8 +805,45 @@ fn a_word_before_a_name_goes_and_a_second_name_for_a_type_is_explained() {
     let d = refused("main = 1\ntype Receipt = Order");
     let message = d["message"].as_str().unwrap();
     assert!(message.ends_with("wrap it as Receipt(Order)."), "{d}");
-    let d = refused("main =\n  let _other = 1\n  2");
-    assert!(d["message"].as_str().unwrap().contains("let _ ="), "{d}");
+    let d = refused("main =\n  _other = 1\n  2");
+    assert!(d["message"].as_str().unwrap().contains("_ ="), "{d}");
+}
+
+/// A row in a body names a value as the top of a module does.
+#[test]
+fn a_name_in_a_body_needs_no_let() {
+    accepted("main =\n  q = \"a\"\n  q = q <> \"b\"\n  q");
+    one_round(
+        "P007",
+        "main =\n  let q = \"a\"\n  let _ = q\n  q",
+        "q = \"a\"",
+    );
+    one_round(
+        "P007",
+        "main =\n  let type = \"a\"\n  type <> \"b\"",
+        "type_ = \"a\"",
+    );
+    for (main, says) in [
+        ("main = f(1)\nf n =\n  n = 1", "or == to compare."),
+        (
+            "main = f(1)\nf n = case n\n  1 ->\n    n = 2\n  _ -> 3",
+            "A body ends with its result",
+        ),
+        ("main = f(1)\nf n = n = 1", "== compares two values."),
+        (
+            "main =\n  twice x = x * 2\n  twice(3)",
+            "A function is an equation of its own",
+        ),
+        (
+            "main =\n  #(a, b) = #(1, 2)\n  a + b",
+            "A row names one value",
+        ),
+    ] {
+        let d = refused(main);
+        assert!(d["message"].as_str().unwrap().contains(says), "{main}\n{d}");
+    }
+    // A type that goes on with = names no value.
+    accepted("Step\n  = On\n  | Off\nmain = On == Off");
 }
 
 /// Nothing else is wrong when the only equation of a module is.

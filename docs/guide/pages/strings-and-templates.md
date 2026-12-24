@@ -8,8 +8,8 @@ We can join strings with `<>`, but a template is easier to read. It has an `f` b
 
 ```aiv
 main!Print =
-  let seat = "B7"
-  let gate = 4
+  seat = "B7"
+  gate = 4
   print(f"Seat $seat, gate $gate:d")
 ```
 
@@ -21,7 +21,7 @@ Seat B7, gate 4
 
 ```aiv
 main!Print =
-  let gate = 4
+  gate = 4
   print(f"Gate $gate")
 ```
 
@@ -37,7 +37,7 @@ A template takes names, not expressions. Give the value a name first:
 
 ```aiv
 main!Print =
-  let next = seats + 1
+  next = seats + 1
   print(f"Seat $next:d")
 seats = 6
 ```
@@ -52,7 +52,7 @@ In an ordinary string the dollar is one more character. In a template, write it 
 
 ```aiv
 main!Print =
-  let seat = "B7"
+  seat = "B7"
   print("It costs $5" <> f" and $seat costs $$8")
 ```
 
@@ -64,7 +64,7 @@ What if we write a name after a dollar and forget the `f`? Aiv does not guess. I
 
 ```aiv
 main!Print =
-  let seat = "B7"
+  seat = "B7"
   print("Seat $seat")
 ```
 

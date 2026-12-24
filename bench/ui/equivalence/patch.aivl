@@ -1,5 +1,5 @@
 update old items epoch =
-  let edits = plan(old,items,epoch,0)
+  edits = plan(old,items,epoch,0)
   apply(old,edits)
 
 plan old items epoch position = case items
@@ -7,7 +7,7 @@ plan old items epoch position = case items
   [item, ..rest] -> [edit(old,item,epoch,position), ..plan(old,rest,epoch,position+1)]
 
 edit old item epoch position =
-  let before = find(old,item,position,0)
+  before = find(old,item,position,0)
   before.handle == 0 -> Set(Slot(handle: 1+epoch*100+position,item))
   before.item == item -> Keep(before.handle)
   _ -> Set(Slot(handle: before.handle,item))

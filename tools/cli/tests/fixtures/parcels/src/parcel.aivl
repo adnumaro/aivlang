@@ -7,6 +7,6 @@ validate_new next Parcel =
   _ -> Reject("invalid")
 
 quote view ParcelView request QuoteRequest =
-  let kilograms = (view.weight + 999) / 1000
+  kilograms = (view.weight + 999) / 1000
   request.rate <= 0 -> Error(FieldError("rate"))
   _ -> Ok(Quote(kilograms * request.rate))

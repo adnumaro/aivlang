@@ -65,8 +65,7 @@ fn slot(
     name = format!("{name}.{field}");
     let why = "A string takes names. Give a field to it as an input.";
     let general = || {
-        let message =
-            format!("{why} Bind it first, as in let {field} = {name}, and write ${field}.");
+        let message = format!("{why} Bind it first, as in {field} = {name}, and write ${field}.");
         Diagnostic::at("T001", module, at as u32, message)
     };
     let body = result(tokens, literal)?;
@@ -335,7 +334,7 @@ pub(crate) fn explain(
             .filter(|name| !name.is_empty())
             .unwrap_or_else(|| "It".into());
         error.message = format!(
-            "A guard compares local names and values. {name} has parameters or effects, or it calls this equation. Bind its result with let above the case."
+            "A guard compares local names and values. {name} has parameters or effects, or it calls this equation. Bind its result to a name above the case."
         ).into();
         return error;
     }
@@ -391,7 +390,7 @@ pub(crate) fn explain(
         let line = lines.iter().find(own);
         if line.is_some_and(|line| super::words::bindings(line).1.contains(name.as_str())) {
             error.message = format!(
-                "A guard reads a field of {name} alone. Inside a list, a tuple or a constructor, bind it with let above the case."
+                "A guard reads a field of {name} alone. Inside a list, a tuple or a constructor, bind it to a name above the case."
             )
             .into();
             return error;

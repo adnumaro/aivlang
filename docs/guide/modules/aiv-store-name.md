@@ -15,8 +15,8 @@ grants = ["Print", "Read<pages>", "Write<pages>"]
 
 ```aiv
 main!Print,Read<pages>,Write<pages> =
-  let key = pages.key("7")
-  let receipt = pages.put(key, "Map")
+  key = pages.key("7")
+  receipt = pages.put(key, "Map")
   print(pages.value(receipt) <> " / " <> show(pages.get(key)))
 show found = case found
   Ok(text) -> text
