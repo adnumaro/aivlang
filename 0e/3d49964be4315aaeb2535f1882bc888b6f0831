@@ -1,0 +1,104 @@
+tools/cli/src/equations/explain.rs
+  s_927dc2fa08c7af::t_1d71578d6da68b 288,291-292
+  s_927dc2fa08c7af::t_f140d92861c40e 267-287,289-290,293-308,427-461,639-646
+  s_927dc2fa08c7af::t_5d39016b0ebc5a 359-373
+tools/cli/tests/syntax_acceptance.rs
+  s_927dc2fa08c7af::t_15ba8acba016e8 315-317
+tools/cli/src/equations.rs
+  s_927dc2fa08c7af::t_cf7d10f31feba8 1013
+  s_927dc2fa08c7af::t_354eec56f27117 931,941,952-955,959-960,962-966,968-972,986,990-1008,1019,1122-1128
+  s_927dc2fa08c7af::t_0c9b00323c67a0 1010,1031-1067,1087-1089,1311-1334
+  s_927dc2fa08c7af::t_4ef571b919abbe 967
+  s_927dc2fa08c7af::t_1c60ecaa814a66 1110
+  s_927dc2fa08c7af::t_5307c551385401 10,673-680,1138-1144
+  s_927dc2fa08c7af::t_2b7188af4d255d 228-233,240,274,281-286,356-368,399,499,1193-1201,1306
+  s_927dc2fa08c7af::t_b799faece3cb11 1009
+tools/cli/tests/string_syntax.rs
+  s_927dc2fa08c7af::t_15ba8acba016e8 108-110,157
+tools/cli/src/equations/chain.rs
+  s_927dc2fa08c7af::t_2b7188af4d255d 29-33,85-99,177-182,185,203-216
+tools/cli/tests/refusals.rs
+  s_927dc2fa08c7af::t_15ba8acba016e8 729-731
+  s_927dc2fa08c7af::t_76d3faa39c3774 728
+tools/cli/src/equations/canonical.rs
+  s_927dc2fa08c7af::t_354eec56f27117 7,152-153,189-246,248-250
+  s_927dc2fa08c7af::t_5307c551385401 253
+  s_927dc2fa08c7af::t_2b7188af4d255d 3-6,25-26,294,298-320,322-323,326-327,329-353,377,410-417,452-456,463-466
+tools/cli/tests/decision_rows.rs
+  s_927dc2fa08c7af::t_15ba8acba016e8 129,216
+tools/cli/tests/field_syntax.rs
+  s_927dc2fa08c7af::t_15ba8acba016e8 138,164-167
+tools/cli/tests/syntax.rs
+  s_927dc2fa08c7af::t_15ba8acba016e8 225-229,346-347,754-759
+tools/cli/tests/meaning.rs
+  s_927dc2fa08c7af::t_0c9b00323c67a0 346
+  s_927dc2fa08c7af::t_15ba8acba016e8 338-340
+tools/cli/tests/input_contracts.rs
+  s_927dc2fa08c7af::t_15ba8acba016e8 77-80
+tools/cli/tests/corrected.rs
+  s_927dc2fa08c7af::t_3c591f10ae7777 265-360,679,698,700-701,704-709,712,715-754
+tools/cli/tests/types.rs
+  s_927dc2fa08c7af::t_15ba8acba016e8 142,182,197
+tools/cli/tests/object_syntax.rs
+  s_927dc2fa08c7af::t_15ba8acba016e8 167-168
+tools/cli/src/equations/types.rs
+  s_927dc2fa08c7af::t_f140d92861c40e 150-156,593-603
+  s_927dc2fa08c7af::t_1d71578d6da68b 7
+tools/cli/tests/rules.rs
+  s_927dc2fa08c7af::t_15ba8acba016e8 153-154,364-366,415
+  s_927dc2fa08c7af::t_3c591f10ae7777 416
+tools/cli/tests/chains.rs
+  s_927dc2fa08c7af::t_15ba8acba016e8 152-156,305
+tools/cli/src/equations/rows.rs
+  s_927dc2fa08c7af::t_5307c551385401 37
+  s_927dc2fa08c7af::t_cf7d10f31feba8 6,340-341,356-359,363-387,511,607-609,616,800-803,805,808-815,817,821-822,824,831-908,911,914-941,944-1021,1023-1028,1031-1093,1095-1111,1113,1118-1119,1156-1160,1164-1165
+  s_927dc2fa08c7af::t_07d6fc0053fbb8 54,510,610-615
+  s_927dc2fa08c7af::t_2b7188af4d255d 1145-1146,1151,1161-1163
+  s_927dc2fa08c7af::t_b4acb47eab17a3 1022
+  s_927dc2fa08c7af::t_14ca55058beff5 1029-1030
+tools/cli/src/equations/foreign.rs
+  s_927dc2fa08c7af::t_1c60ecaa814a66 15-21,23,25-46,48,50,52-63,67,71-73,77-79,84
+  s_927dc2fa08c7af::t_e50ba4102af617 295
+  s_927dc2fa08c7af::t_354eec56f27117 47,51
+  s_927dc2fa08c7af::t_07d6fc0053fbb8 152-166,174,183,198,218,275,277,279
+  s_927dc2fa08c7af::t_9e6f5435346b85 1-8,10-14,22,24,49,64-66,68-70,74-76,80-83,85-86,113-117,119-125,127-151,167-173,175-178,184-197,199-208,215-217,221-274,276,278,280-292,294,296-305,308-311
+  s_927dc2fa08c7af::t_f140d92861c40e 312-342
+  s_927dc2fa08c7af::t_2b7188af4d255d 179-182
+  s_927dc2fa08c7af::t_5307c551385401 9,87-112,118,126,219-220,293,306-307
+  s_927dc2fa08c7af::t_f4dc5052ddb8f7 209-214
+tools/cli/src/equations/names.rs
+  s_927dc2fa08c7af::t_1c60ecaa814a66 188
+  s_927dc2fa08c7af::t_354eec56f27117 5,196
+docs/research/tour/basics.json
+  s_927dc2fa08c7af::t_58395bc10619fe 42,253,258,317,322,380,442,482,550,569,592
+docs/research/tour/data.json
+  s_927dc2fa08c7af::t_595b46e2c93a17 160,190,264,275,299,325,330,390,412,431,589,710,846,862,919,930,940
+docs/research/tour/frontend.json
+  s_927dc2fa08c7af::t_f5239c6fb11671 171-172,273-274,337,605
+docs/research/tour/functions.json
+  s_927dc2fa08c7af::t_70cdbac25c00cf 64,113,118,422,435,461,484,556,643
+docs/research/tour/results.json
+  s_927dc2fa08c7af::t_37300bfc54d860 22,27,55
+docs/research/tour/server.json
+  s_927dc2fa08c7af::t_4ec7284275fbda 21-22,154-155
+docs/research/tour/types.json
+  s_927dc2fa08c7af::t_4ae43a6eda3593 76,133,216,306,310
+tools/cli/src/equations/names/tests.rs
+  s_927dc2fa08c7af::t_4aa2242472cf06 42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0e3d49964be4315aaeb2535f1882bc888b6f0831",
+  "prompts": {},
+  "sessions": {
+    "s_927dc2fa08c7af": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f7341925-8a4b-46e4-bf62-fe6dedb20a8a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
