@@ -1,0 +1,22 @@
+docs/research/roadmap.md
+  s_8f3ff5ff401ebc::t_e3f9deb66a2635 88,238-240,245,247,249,251
+docs/research/evidence.md
+  s_8f3ff5ff401ebc::t_e3f9deb66a2635 152,161-162,170,174,176-182,190-192,194,196
+  s_8f3ff5ff401ebc::t_2c51921e6506c7 189
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d86edb168b0090f78f077c35648ac261324c870a",
+  "prompts": {},
+  "sessions": {
+    "s_8f3ff5ff401ebc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d037ae46-ac74-4be1-8b72-733ce5f0ae79",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
