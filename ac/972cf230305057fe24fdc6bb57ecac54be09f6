@@ -1,0 +1,41 @@
+tools/cli/src/teach.rs
+  s_6078c3192aa5e3::t_7072c64c7ab38b 1228
+tools/cli/tests/meaning.rs
+  s_6078c3192aa5e3::t_7072c64c7ab38b 492-493
+docs/guide/pages/introduction-to-the-kit.md
+  s_6078c3192aa5e3::t_7072c64c7ab38b 59
+tools/cli/src/project.rs
+  s_6078c3192aa5e3::t_7072c64c7ab38b 1030,1045,1057
+tools/cli/tests/refusals.rs
+  s_6078c3192aa5e3::t_7072c64c7ab38b 606-607,763
+tools/cli/src/equations/names/tests/finished.rs
+  s_6078c3192aa5e3::t_7072c64c7ab38b 213,217
+CHANGELOG.md
+  s_6078c3192aa5e3::t_3b75be879ad07f 13-14
+tools/cli/src/effects.rs
+  s_6078c3192aa5e3::t_7072c64c7ab38b 480
+tools/cli/tests/corrected.rs
+  s_6078c3192aa5e3::t_7072c64c7ab38b 712,720,756,1083-1084,1178,1423
+tools/cli/tests/types.rs
+  s_6078c3192aa5e3::t_7072c64c7ab38b 442
+docs/guide/pages/effects.md
+  s_6078c3192aa5e3::t_3b75be879ad07f 165
+tools/cli/tests/teaching.rs
+  s_6078c3192aa5e3::t_3b75be879ad07f 106-107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ac972cf230305057fe24fdc6bb57ecac54be09f6",
+  "prompts": {},
+  "sessions": {
+    "s_6078c3192aa5e3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "03d07baa-62a8-44d6-b6ae-fdc57a35bafc",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
