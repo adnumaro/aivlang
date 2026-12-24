@@ -185,12 +185,13 @@ label title!Write =
   "To " <> title
 ```
 
-The build did not ask again. The Kit asks once, in the first `aivk check`, `aivk run`, `aivk build` or `aivk bundle` that accepts the program after the change. So read what that command prints, also if a script runs it for you.
+The build did not ask again. The Kit asks once, in the first `aivk check`, `aivk run`, `aivk build` or `aivk bundle` that accepts the program after the change. So read what that command prints. If a script or an editor runs `aivk check --json` for you and does not show `notices`, you never see the question.
 
 The Kit asks only about a function that was there at the last check that it accepted, and only if the header does not name the effect. It does not ask in these cases:
 
 - The function is new or has a new name.
-- The project was never checked, or somebody deleted its `build` folder.
+- The effect was already there when the Kit first accepted the project.
+- Somebody deleted the `build` folder of the project.
 - Another version of the Kit made the last check.
 - You run the program with `aivk single`, which has no project.
 
