@@ -1,0 +1,19 @@
+docs/guide/pages/aiv-toml.md
+  s_8556525fa5ece8::t_86f5d2ff38c594 158,203-218
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f4409fe8b74bc4c8151742e8d9dbdde7c98a80c5",
+  "prompts": {},
+  "sessions": {
+    "s_8556525fa5ece8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6f13f525-f57d-4936-915c-8607263f9e01",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
