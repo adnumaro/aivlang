@@ -102,7 +102,7 @@ fn single_never_adopts_project_authority_or_sibling_code() {
         ("main = helper.value()", "T001"),
         ("main = clock.now()", "T001"),
         ("main!Clock = clock.now()", "E301"),
-        ("main = Nil\nunused!Write = Nil", "E301"),
+        ("main = Nil\nunused!Abort = panic", "E301"),
         ("main!Abort = 1", "E301"),
         ("main = print(\"no\")", "E201"),
         ("main = other()\nother!Print = print(\"no\")", "E201"),
@@ -118,8 +118,11 @@ fn single_never_adopts_project_authority_or_sibling_code() {
     ] {
         reject(&dir, source.as_bytes(), code);
     }
-    let out = single(&dir, &["--check"], b"main = 42");
-    assert!(out.status.success(), "{out:?}");
+    // The Kit drops an effect that a private function names and does not have.
+    for source in ["main = 42", "main = Nil\nunused!Write = Nil"] {
+        let out = single(&dir, &["--check"], source.as_bytes());
+        assert!(out.status.success(), "{out:?}");
+    }
     assert!(!dir.path().join("build").exists());
 }
 

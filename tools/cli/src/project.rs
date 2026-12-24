@@ -408,8 +408,9 @@ fn check_target(
     corrected::check(config, sources, target, check_rules)
 }
 
-/// Refuse the annotations that the project does without under every rule. This is the last
-/// rule, so an unfinished or refused program never hears of them.
+/// Refuse the annotations that the project does without under every rule, and the effects
+/// that a private header names in vain. This is the last rule, so an unfinished or refused
+/// program never hears of them.
 fn check_rules(
     config: &str,
     sources: &mut BTreeMap<String, String>,
@@ -436,6 +437,13 @@ fn check_rules(
         for own in needless.chunk_by(|a, b| a.cut.module == b.cut.module) {
             let source = written.get(&own[0].cut.module);
             let refused = source.and_then(|source| annotations::refuse(source, own));
+            refused.into_iter().for_each(|error| held.hold(error));
+        }
+        for (name, ast) in &app.modules {
+            // The Kit writes the headers of a generated module.
+            let source = written.get(name).filter(|_| !app.policies[name].generated);
+            let refused = source
+                .and_then(|source| annotations::unused_effects(name, source, ast, &app.effects));
             refused.into_iter().for_each(|error| held.hold(error));
         }
         Ok(app)

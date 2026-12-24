@@ -2,6 +2,12 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+- A function that `aiv.toml` does not export now names exactly the effects that it has. If its header names another effect, the Kit accepts the program as before and `aivk build` takes that effect out of the header. So `label town!Clock = "To " <> town` becomes `label town = "To " <> town`. Until now the header stayed as it was, although `aivk context` showed a function without effects. The header of an exported function does not change, because other modules rely on it. An effect that is missing in a header is refused with `E201` as before. The page [Effects](docs/guide/pages/effects.md#naming-more-than-a-function-does) has an example.
+
+- `aivk single` accepts such a program too. Until now it refused it with `E301` if the effect was another one than `Print`.
+
 ## 0.3.0-dev.21
 
 This version accepts what the Kit already knew how to correct. Until now it refused many of these programs and printed the complete correction in the message, so the author only had to copy it.

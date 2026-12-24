@@ -69,6 +69,37 @@ const ACCEPTED: &[(&str, &str, &str)] = &[
         "Item(id String, size Int)\nshown = ids([Item(id: \"a\", size: 1)])\nids xs List(Item) = case xs\n  [] -> \"\"\n  [x, ..rest] -> x.id <> ids(rest)\n",
         "a",
     ),
+    // Effects that a private function names and does not have.
+    (
+        "shown = label(\"Lima\")\nlabel town !Clock = \"To \" <> town\n",
+        "shown = label(\"Lima\")\nlabel town = \"To \" <> town\n",
+        "To Lima",
+    ),
+    (
+        "shown!Print = say(\"x\")\nsay text!Clock,Print = print(text)\n",
+        "shown!Print = say(\"x\")\nsay text!Print = print(text)\n",
+        "x",
+    ),
+    (
+        "shown = ready()\nready!Clock = \"yes\"\n",
+        "shown = ready\nready = \"yes\"\n",
+        "yes",
+    ),
+    (
+        "shown!Print = greet\ngreet!Clock,Print = print(\"hi\")\n",
+        "shown!Print = greet()\ngreet!Print = print(\"hi\")\n",
+        "hi",
+    ),
+    (
+        "shown = sign(label(\"a\"))\nsign text String!Clock = text <> \"!\"\nlabel text!Trace = text\n",
+        "shown = \"a\" |> label sign\nsign text = text <> \"!\"\nlabel text = text\n",
+        "a!",
+    ),
+    (
+        "shown!Print = ping(1)\nping n!Clock,Print =\n  n == 0 -> print(\"even\")\n  _ -> pong(n - 1)\npong n!Print,Trace =\n  n == 0 -> print(\"odd\")\n  _ -> ping(n - 1)\n",
+        "shown!Print = ping(1)\nping n!Print =\n  n == 0 -> print(\"even\")\n  _ -> pong(n - 1)\npong n!Print =\n  n == 0 -> print(\"odd\")\n  _ -> ping(n - 1)\n",
+        "odd",
+    ),
     // Rows.
     (
         "shown = size(3)\nsize n =\n  n > 9 => \"big\"\n  otherwise => \"small\"\n",
@@ -1053,6 +1084,57 @@ fn a_repair_in_a_corrected_row_takes_the_correction_along() {
     prints(&dir, &["build"]);
     let left = left.replace("let ", "").replace("=>", "->");
     assert_eq!(text(&dir, "src/main.aivl"), left);
+}
+
+/// An exported header is an upper bound that its callers rely on, and a hole can still get
+/// any effect of its header.
+#[test]
+fn only_a_finished_private_header_loses_an_effect() {
+    let signs = "board town!Clock = label(town)\nlabel town!Trace = \"To \" <> town\n";
+    let main =
+        "main!Clock,Print = \"Lima\" |> both print\nboth town!Clock,Print = signs.board(town)\n";
+    let dir = project(&[("main", "\"main\"", main), ("signs", "\"board\"", signs)]);
+    assert_eq!(prints(&dir, &["run"]), "To Lima\n");
+    assert_eq!(text(&dir, "src/main.aivl"), main);
+    let built = prints(&dir, &["build"]);
+    for file in ["src/main.aivl", "src/signs.aivl"] {
+        assert!(
+            built.contains(&format!("Corrected {file} · 1 line\n")),
+            "{built}"
+        );
+    }
+    let left = main.replace("both town!Clock,Print", "both town!Clock");
+    assert_eq!(text(&dir, "src/main.aivl"), left);
+    let left = signs.replace("label town!Trace", "label town");
+    assert_eq!(text(&dir, "src/signs.aivl"), left);
+    assert!(!prints(&dir, &["build"]).contains("Corrected"));
+
+    // A store has its own name in an effect.
+    let source = "main!Read<pages> = \"7\" |> pages.key find show\nfind key!Read<pages>,Write<pages> = pages.get(key)\nshow found!Read<pages> = case found\n  Ok(text) -> text\n  Error(Nil) -> \"nothing\"\n";
+    let dir = alone(source);
+    write(
+        &dir,
+        "aiv.toml",
+        "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/store/pages\"]\ngrants = [\"Read<pages>\"]\n",
+    );
+    assert!(prints(&dir, &["build"]).contains("Corrected src/main.aivl · 2 lines\n"));
+    let left = source
+        .replace("find key!Read<pages>,Write<pages>", "find key!Read<pages>")
+        .replace("show found!Read<pages>", "show found");
+    assert_eq!(text(&dir, "src/main.aivl"), left);
+
+    // An effect that the header lacks stays the only thing that the author hears of.
+    let extra = "\"To \" <> town\nsay text!Clock = print(text)\n";
+    for (body, code) in [("?\n", "P011 · "), (extra, "E201 · Print exceeds")] {
+        let source = format!("main!Print = \"Lima\" |> label print\nlabel town!Trace = {body}");
+        let dir = alone(&source);
+        for command in ["check", "build"] {
+            let refused = refusal(&dir, command);
+            assert!(refused.starts_with(code), "{refused}");
+            assert!(!refused.contains("P007"), "{refused}");
+        }
+        assert_eq!(text(&dir, "src/main.aivl"), source);
+    }
 }
 
 /// These two work on a program that does not check yet. The lexer cannot read its files as

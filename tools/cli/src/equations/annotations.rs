@@ -1,7 +1,8 @@
 //! Aiv writes the type of a parameter only where it says something. An
-//! annotation stays if the signature of its equation needs it.
+//! annotation stays if the signature of its equation needs it. A private header
+//! names the effects that its equation has and no others.
 use super::words::respelled;
-use crate::{Diagnostic, repair::Edit};
+use crate::{Diagnostic, Effects, repair::Edit};
 use aiv_core::{
     ast::{
         Arg, Definition, Publicity, TargetedDefinition, TypedFunction, TypedModule, UntypedExpr,
@@ -257,4 +258,39 @@ pub(crate) fn refuse(source: &str, needless: &[Needless]) -> Option<Diagnostic> 
         changes.collect(),
     );
     Some(refused.known())
+}
+
+/// The private headers of a checked module that name an effect which their equation does
+/// not have. A public header is an upper bound, so it can name more.
+pub(crate) fn unused_effects(
+    module: &str,
+    source: &str,
+    ast: &TypedModule,
+    effects: &Effects,
+) -> Option<Diagnostic> {
+    let functions = ast.definitions.functions.iter();
+    let private = functions.filter(|fun| !fun.publicity.is_importable());
+    let changes: Vec<_> = private
+        .filter_map(|fun| {
+            let (span, name) = fun.name.as_ref()?;
+            let start = span.start as usize;
+            let (header, _) = source.get(start..)?.split_once('=')?;
+            let bang = header.find('!')?;
+            let own = effects.get(&format!("{module}.{name}"))?;
+            let own: Vec<_> = own.iter().map(String::as_str).collect();
+            let written: String = header[bang + 1..].split_whitespace().collect();
+            if written == own.join(",") {
+                return None;
+            }
+            // Without effects, the space before the sign goes too.
+            let (from, to) = match own.is_empty() {
+                true => (header[..bang].trim_end().len(), String::new()),
+                false => (bang, format!("!{}", own.join(","))),
+            };
+            Some((start + from..start + header.trim_end().len(), to))
+        })
+        .collect();
+    let at = changes.first()?.0.start;
+    let why = "The header of a private function names only the effects that the function has.";
+    Some(respelled("P007", module, source, at, why, changes).known())
 }

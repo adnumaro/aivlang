@@ -47,6 +47,7 @@ A few more examples:
 | You write | `aivk build` leaves |
 |---|---|
 | `ready()` for a value | `ready` |
+| `label town!Clock = "To " <> town` for a function that is not exported | `label town = "To " <> town` |
 | `print(label("Lima"))` | a [chain](chains.md) |
 | `"To " + town` with two strings | `"To " <> town` |
 | `print "Lima"` | `print("Lima")` |

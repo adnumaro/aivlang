@@ -4,6 +4,8 @@
 
 **New in this build** · The Kit now accepts most of the programs that it used to refuse with their complete correction in the message, such as an `if` with a `return` in each branch, and `aivk build` rewrites them in Aiv syntax. The [changelog](../../CHANGELOG.md) lists each change.
 
+**Unreleased work** · The header of a function that is not exported names exactly the effects that the function has. `aivk build` takes any other effect out of it, and `aivk check` and `aivk run` accept the program without a message. The page [Effects](../guide/pages/effects.md#naming-more-than-a-function-does) has an example.
+
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 
 **Start** · Run `just build`, `bin/aivk run examples/approval` and `bin/aivk advise examples/review --strict`. Read the [language tour](tour.md) or the [reference](reference.md). Before a change, read the [agent handoff](handoff.md). Use `just brief offline docs-check` with cached dependencies or `just test` with disposable PostgreSQL. The stable release is [0.2.0](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0).

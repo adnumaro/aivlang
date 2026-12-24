@@ -123,6 +123,38 @@ Map
 
 This store lives in memory and is empty again the next time the program runs. A service keeps its data in PostgreSQL.
 
+## Naming more than a function does
+
+Here `label` names `Read`, but it reads nothing:
+
+```aiv
+main!Print = "Lima" |> label print
+label town!Read = "To " <> town
+```
+
+```output
+To Lima
+```
+
+```built
+main!Print = "Lima" |> label print
+label town = "To " <> town
+```
+
+The program runs, and the second program is what `aivk build` leaves in the file. `label` is not in the `exports` of `aiv.toml`, so only its own module can call it. The Kit knows which effects such a function has, and its first line names exactly those.
+
+The first line of an exported function is a promise to the other modules, so the Kit does not shorten it. `main` is exported, and a build leaves this program as it is:
+
+```aiv
+main!Print,Read = print("Lima")
+```
+
+```output
+Lima
+```
+
+A function that calls an exported one needs every effect that the exported one names, also one that it does not use yet.
+
 ## One store for each kind of data
 
 With the grants `Read` and `Write`, a module can touch everything in the store. A name after `aiv/store/` creates a separate one, with grants of its own:
