@@ -1,0 +1,175 @@
+docs/Aiv-tour.html
+  s_d592aee6f8e30d::t_ea0b2ecd9b85d2 339,347,3823,3830-3831,4959,4967,4969-4972,9185
+docs/Aiv-tour.sha256
+  s_d592aee6f8e30d::t_ca249de77f85aa 1
+docs/Aiv.html
+  s_d592aee6f8e30d::t_d1871ef92dc1ac 11,765,807,811,813-814,841,856,878,880,926,928,930-932,991,993,1130,1165,1223,1226-1233,1454,1502,1555,1583,1672,1698,1759,1823,1826,1829,1832-1833,2457,5933,5940-5941,7069,7077,7079-7082,11295,12921,13803,13852,14238,14257,14602,14791,14802,14841,22396,22468-22483,23200,23204,23208,23266,23274,23278,23286,23290,23294,23298,23312,23316,23320,23324,23335,27374,27436,27443,27447,27450,45525-45541,53143-53173,53662-53663,54162-54368,54410-54420,93691,93700-93707,94980,97465,97481-97485,100393,100647-100655,125152,125159,125177-125180,125229,125246-125254,125609-125617,130941-130945,130949-130950,131285-131344,131366,131531,131565,131570,131574,131608,131620,131627,131632-131637,131654-131717,131728,131760-131776,131801-131811,131872,131926,131977,133379-133380,133382,133639-133677,135314-135320,135405,139277-139279,139339,148528-148530,148628-148632,150659-150662,151001-151003,151032-151037,152248,152338-152339,158048,158136-158142,158145-158151,160023-160030,163638,175127,519389-519403,524332,524449-524525,525283,525286,525291-525294,525297,525299,525310,527269,527310-527311,527327-527328,528395,528908,530543,530545,534113,595615,596770,596774,596776,596778,597658,597699-597700,597712,597738-597739,600137-600138,601121,606003-606005,606309,608841
+docs/Aiv.sha256
+  s_d592aee6f8e30d::t_db7809fe082abb 1
+docs/SHA256SUMS
+  s_d592aee6f8e30d::t_403268f1800e07 2-5,10-50,53-82
+docs/docs/access-and-roles.html
+  s_d592aee6f8e30d::t_22d539a71e14eb 70,74,201
+docs/docs/aiv-clock.html
+  s_d592aee6f8e30d::t_0142652e6f5f65 70,74
+docs/docs/aiv-console.html
+  s_d592aee6f8e30d::t_ae26a439d09463 70,74
+docs/docs/aiv-dict.html
+  s_d592aee6f8e30d::t_b9938af5661ab6 70,74
+docs/docs/aiv-external-decimal.html
+  s_d592aee6f8e30d::t_1df0039fc8f053 70,74
+docs/docs/aiv-external-gleam-string.html
+  s_d592aee6f8e30d::t_2a12f0c2572edf 70,74
+docs/docs/aiv-flow.html
+  s_d592aee6f8e30d::t_377adcf57e4cb1 70,74
+docs/docs/aiv-json.html
+  s_d592aee6f8e30d::t_3f95230586f0e7 70,74
+docs/docs/aiv-list.html
+  s_d592aee6f8e30d::t_cac715844286f8 70,74
+docs/docs/aiv-machine.html
+  s_d592aee6f8e30d::t_fcf6750c294d56 70,74
+docs/docs/aiv-observe.html
+  s_d592aee6f8e30d::t_02c775712f9c59 70,74
+docs/docs/aiv-once-name.html
+  s_d592aee6f8e30d::t_662d88679a8c27 70,74
+docs/docs/aiv-outbound.html
+  s_d592aee6f8e30d::t_b049b94f58e451 70,74
+docs/docs/aiv-privacy.html
+  s_d592aee6f8e30d::t_b2e9564f005582 70,74
+docs/docs/aiv-protocol.html
+  s_d592aee6f8e30d::t_21413fa3e746f3 70,74
+docs/docs/aiv-store-name.html
+  s_d592aee6f8e30d::t_9113831060123b 70,74
+docs/docs/aiv-store.html
+  s_d592aee6f8e30d::t_54cc01de328027 70,74
+docs/docs/aiv-text.html
+  s_d592aee6f8e30d::t_14bfaa6d3d8568 70,74
+docs/docs/aiv-toml.html
+  s_d592aee6f8e30d::t_11a3bf775d43b5 70,74
+docs/docs/aiv-tx.html
+  s_d592aee6f8e30d::t_91addcac610b3f 70,74
+docs/docs/aiv-ui-library.html
+  s_d592aee6f8e30d::t_9a2717f869dd8d 70,74
+docs/docs/aiv-ui.html
+  s_d592aee6f8e30d::t_75e7e3c0d33bc9 70,74
+docs/docs/aivk-commands.html
+  s_d592aee6f8e30d::t_ecc94a07548b8e 70,74,78
+docs/docs/basic-types.html
+  s_d592aee6f8e30d::t_ec0f84f65ddd18 70,74
+docs/docs/browser-clients.html
+  s_d592aee6f8e30d::t_1b0353cd5213c2 70,74
+docs/docs/chains.html
+  s_d592aee6f8e30d::t_b1403195449527 70,74
+docs/docs/changelog.html
+  s_d592aee6f8e30d::t_686ce3f3932e6e 70,74,78-86,89-90,97,110,115,117,125,127-129,134,136-137,140-141,147,150-151,153,155-163,165-166,168,170,172,174,176,178,180,182-200,202,204-205
+docs/docs/contracts.html
+  s_d592aee6f8e30d::t_3d6b416afa5998 70,74
+docs/docs/cost-and-authorship.html
+  s_d592aee6f8e30d::t_179b32efa90f0c 70,74
+docs/docs/decision-rows-and-case.html
+  s_d592aee6f8e30d::t_5cacdadfea5aa4 70,74
+docs/docs/decisions.html
+  s_d592aee6f8e30d::t_8737688137219d 70,74
+docs/docs/declaring-types.html
+  s_d592aee6f8e30d::t_77451d537f403e 70,74
+docs/docs/delivery-and-recovery.html
+  s_d592aee6f8e30d::t_76993419aa8e13 70,74
+docs/docs/deployment.html
+  s_d592aee6f8e30d::t_ebe2752394f76e 70,74
+docs/docs/diagnostics.html
+  s_d592aee6f8e30d::t_4a09b29ddfad30 70,74,78,130,136,143-144
+docs/docs/dictionaries.html
+  s_d592aee6f8e30d::t_3cadb0706e92cf 70,74
+docs/docs/editing-one-operation.html
+  s_d592aee6f8e30d::t_41c86c30c6fafd 70,74
+docs/docs/effects.html
+  s_d592aee6f8e30d::t_17e58a276b4768 70,74,81,145-181
+docs/docs/first-web-service.html
+  s_d592aee6f8e30d::t_65792ebe2df8ed 70,74
+docs/docs/functions.html
+  s_d592aee6f8e30d::t_aea5f411a49871 70,74
+docs/docs/gleam-and-elixir-packages.html
+  s_d592aee6f8e30d::t_c23270c9a0c5fe 70,74
+docs/docs/introduction-to-the-kit.html
+  s_d592aee6f8e30d::t_1e271120670ff5 70,74
+docs/docs/introduction.html
+  s_d592aee6f8e30d::t_b052c8b3049613 70,74,104,110,126-131,133-134,138
+docs/docs/json-and-workers.html
+  s_d592aee6f8e30d::t_59f2c37a0c0764 70,74
+docs/docs/kernel-forms.html
+  s_d592aee6f8e30d::t_53e1905e1be56b 70,74
+docs/docs/kernel.html
+  s_d592aee6f8e30d::t_002bd49bb6d678 70,74
+docs/docs/learning-on-demand.html
+  s_d592aee6f8e30d::t_d1651442a9cf18 70,74,109
+docs/docs/linux-arm64.html
+  s_d592aee6f8e30d::t_d4537fc6841dbf 70,74
+docs/docs/lists-and-documents.html
+  s_d592aee6f8e30d::t_e46c1a8895626c 70,74
+docs/docs/lists-and-tuples.html
+  s_d592aee6f8e30d::t_f6545445114e32 70,74
+docs/docs/modules-and-permissions.html
+  s_d592aee6f8e30d::t_a93982415928dc 70,74
+docs/docs/operation.html
+  s_d592aee6f8e30d::t_a14079849f85bb 70,74
+docs/docs/operators.html
+  s_d592aee6f8e30d::t_006320376e8bf4 70,74
+docs/docs/outside-services.html
+  s_d592aee6f8e30d::t_9e1c013f001ecb 70,74
+docs/docs/pattern-matching.html
+  s_d592aee6f8e30d::t_5586e61338804f 70,74
+docs/docs/patterns-and-guards.html
+  s_d592aee6f8e30d::t_56534eb9416f12 70,74
+docs/docs/records.html
+  s_d592aee6f8e30d::t_22a2a202f846f5 70,74
+docs/docs/recursion.html
+  s_d592aee6f8e30d::t_d1a9e730f384de 70,74
+docs/docs/repairing-a-project.html
+  s_d592aee6f8e30d::t_1362b0084677ab 70,74,81,105,107
+docs/docs/results-and-errors.html
+  s_d592aee6f8e30d::t_58b52d39adf5c2 70,74
+docs/docs/reviewing-a-requirement.html
+  s_d592aee6f8e30d::t_606b9fbbad58cd 70,74,90
+docs/docs/server-rendered-pages.html
+  s_d592aee6f8e30d::t_a15648f5d0a792 70,74
+docs/docs/storage-keys-and-audit.html
+  s_d592aee6f8e30d::t_77e4aa9bb1a488 70,74
+docs/docs/strings-and-templates.html
+  s_d592aee6f8e30d::t_f4cf9f98f92def 70,74
+docs/docs/syntax-reference.html
+  s_d592aee6f8e30d::t_81f2c873958de7 70,74
+docs/docs/transactions-and-votes.html
+  s_d592aee6f8e30d::t_7ba73d18b342d2 70,74
+docs/docs/trust-and-known-limits.html
+  s_d592aee6f8e30d::t_e90f9b501f59ba 70,74,81
+docs/docs/trust-and-verification.html
+  s_d592aee6f8e30d::t_6d4383bf5b2f6a 70,74
+docs/docs/what-counts-as-an-assumption.html
+  s_d592aee6f8e30d::t_002206ffbcc513 70,74
+docs/index.html
+  s_d592aee6f8e30d::t_ed9dce438a0ba4 73,104,108-112,157,162-163,167
+docs/research.html
+  s_d592aee6f8e30d::t_9c75306fe439e7 1877
+pages/README.md
+  s_d592aee6f8e30d::t_772b49f292c218 69
+pages/render.mjs
+  s_d592aee6f8e30d::t_36b1e150013889 5,7,112,166-167,171
+pages/versions.json
+  s_d592aee6f8e30d::t_3767683ae21d7a 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3c4939a4b447f7bdb71b38c71e57de0dcb36c323",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
