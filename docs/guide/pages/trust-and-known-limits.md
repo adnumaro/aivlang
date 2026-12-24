@@ -40,7 +40,7 @@ None of this says that a program does what you wanted. A rule can have the right
 - The check for ignored results has a gap. We show it in [Results and errors](results-and-errors.md).
 - A string is a string. Aiv does not know that one of them holds a password or a name, unless the type of a field in a service [says so](aiv-privacy.md).
 
-- A program that prints after its reader has closed the output fails with a stack trace of Erlang. With `aivk run`, the line `R001 · The program exited with exit status: 127.` follows. This can happen in `aivk run shop | head -1`.
+- If nobody reads the output of a program any more, as in `aivk run shop | head -1`, the program [ends at its next print](introduction-to-the-kit.md#answers-for-programs) and does nothing that comes after it. It cannot tell whether anybody read what it printed before.
 
 ### Services
 

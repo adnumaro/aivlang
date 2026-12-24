@@ -60,7 +60,11 @@ watch(Out, Entry) ->
              include_shared_binaries => true},
     {Pid, Ref} = spawn_opt(fun() -> group_leader(Out, self()), Entry:main() end,
         [monitor, {max_heap_size, Heap}]),
-    wait(Pid, Ref).
+    case wait(Pid, Ref) of
+        %% A print whose output has ended is lost, and the rule goes on.
+        "0" -> case is_process_alive(Out) of true -> "0"; false -> "failed write" end;
+        End -> End
+    end.
 
 %% Count work and not time. A busy machine must not end a rule that ends.
 wait(Pid, Ref) ->

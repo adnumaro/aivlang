@@ -316,7 +316,11 @@ listen(Port, Open, State) ->
     {L, Scheme, Host} = Open(Port, Options, State),
     Owner = case State of #ledger{} -> self(); _ -> State end,
     [spawn_link(fun() -> accept(L, Owner, Host) end) || _ <- lists:seq(1, 16)],
-    ok = file:write(standard_io, [Scheme, Host, <<"/\n">>]),
+    case file:write(standard_io, [Scheme, Host, <<"/\n">>]) of
+        ok -> ok;
+        %% Whoever fixed the port knows the address. Nobody could find another one.
+        {error, _} when Port > 0 -> ok
+    end,
     serve(State).
 
 -ifdef(AIV_HTTPS_ONLY).

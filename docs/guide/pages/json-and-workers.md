@@ -147,6 +147,8 @@ main order = #{seats: order@seats(0)}
 
 So the answers always line up with the requests. A line can also be valid JSON and not be an object, and reading a field of it gives the default.
 
+If nobody reads the answers any more, the worker ends with the status 141 at the next one.
+
 ## Where to go next
 
 You now know the language. From here you can go in four directions:

@@ -8,6 +8,12 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - `T006` no longer advises a condition where it cannot help. If a function with parameters is in the circle, the message says that a parameter has to decide about the use, as in `let a parameter of label decide whether label uses moon`. The help text of `T006` explains the three cases apart.
 
+- A program ends quietly with the status 141 when nobody reads its output any more, as in `aivk run shop | head -1` and with a built program. This holds for a program that prints and for a worker. It ends at the first print that fails, so nothing after that print happens. Until now it failed with a stack trace of Erlang, and `aivk run` added `R001`. If the output cannot be written for another reason, such as a full disk, the program says so and ends with 1. A program for Linux ARM64 ended with 141 already, and now it also does so if the process that started it ignores the signal for a closed pipe.
+
+- A service with a fixed port starts and goes on if nobody reads the line with its address. Until now it ended. With `--port 0` it still ends, because nobody could learn the port.
+
+- Two limits remain. A program cannot tell whether anybody read what the pipe had already taken, so it can end with 0 although its reader left early. A program has no way to finish its work without printing.
+
 ## 0.3.0-dev.27
 
 - Several messages of the Kit say more clearly what is wrong and what to write.

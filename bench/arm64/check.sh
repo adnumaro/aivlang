@@ -21,6 +21,19 @@ run_elf() {
 }
 compile
 test "$(run_elf)" = 'Hello from Aiv on Linux ARM64'
+# Nobody reads the output. The signal ends the program, or the failed write does if the
+# parent ignores the signal. Both are the status 141.
+unread() {
+    local script='for how in - ""; do (trap "$how" PIPE; { sleep 0.2; "$0"; echo "$?" >&2; } | true); done'
+    if [[ $(uname -sm) == 'Linux aarch64' ]]; then
+        bash -c "$script" "$stage/build/main.elf" 2>&1
+    else
+        docker run --rm --pull=never --platform linux/arm64 --network none --read-only --cpus=1 \
+            --mount "type=bind,src=$stage/build/main.elf,dst=/entry,readonly" --entrypoint /bin/bash \
+            rust@sha256:bdf548b9314415469f081d13981d641e7720fb716ca288af2006993cdf8fd819 -c "$script" /entry 2>&1
+    fi
+}
+test "$(unread)" = "$(printf '%s\n' 141 141)"
 sed -i.bak 's/"aiv\/console"/"aiv\/json","aiv\/console"/' "$stage/aiv.toml"
 for test_case in codec native; do
     cp "tools/cli/tests/fixtures/arm64/$test_case.aivl" "$stage/src/main.aivl"

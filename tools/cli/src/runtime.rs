@@ -353,6 +353,7 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
         };
         let worker = aiv_runtime::WORKER
             .replace("$args", r#"["--transaction"]"#)
+            .replace("$pipe", aiv_runtime::PIPE)
             .replace("$invoke", &call)
             .replace("$entry", entry);
         {
@@ -508,13 +509,14 @@ pub(crate) fn compile_with_admin(
         Entry::Worker => aiv_runtime::worker(&entry),
         Entry::Private | Entry::Transaction => service_wrapper(app, &entry, admin)?,
         Entry::Console => format!(
-            "-module(aiv_entry).\n-export([main/1]).\nmain([\"--transaction\"]) -> halt(64);\nmain([\"--ledger\"|_]) -> halt(64);\nmain([\"--postgres\"|_]) -> halt(64);\nmain(_) -> io:setopts([{{encoding,unicode}}]), {}'{entry}':main(), ok.\n",
+            "-module(aiv_entry).\n-export([main/1]).\nmain([\"--transaction\"]) -> halt(64);\nmain([\"--ledger\"|_]) -> halt(64);\nmain([\"--postgres\"|_]) -> halt(64);\nmain(_) -> io:setopts([{{encoding,unicode}}]), ok = console(), {}'{entry}':main(), ok.\n\n{}",
             // The client takes its credentials before the program is loaded.
             if app.outbound.is_empty() {
                 String::new()
             } else {
                 format!("ok = {}:start(), ", outbound::HOST)
-            }
+            },
+            aiv_runtime::CONSOLE
         ),
     };
     fs::write(dir.join("aiv_entry.erl"), wrapper)?;
@@ -699,13 +701,23 @@ pub fn run(app: &Checked, namespace: Option<&str>, provision: bool) -> Result<()
         };
         return Err(Diagnostic::project("P411", message));
     }
-    if !status.success() {
-        return Err(Diagnostic::project(
+    ended(status)
+}
+
+/// How a program that the Kit ran has ended. With 141 its output lost its reader, and the
+/// Kit ends the same way.
+pub(crate) fn ended(status: std::process::ExitStatus) -> Result<(), Diagnostic> {
+    match status.code() {
+        Some(0) => Ok(()),
+        Some(141) => {
+            aiv_transition::show::unread();
+            Ok(())
+        }
+        _ => Err(Diagnostic::project(
             "R001",
             format!("The program exited with {status}."),
-        ));
+        )),
     }
-    Ok(())
 }
 
 pub(crate) fn shape_id(schema: &str) -> String {

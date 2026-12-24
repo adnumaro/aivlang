@@ -106,6 +106,8 @@ When a command fails it ends with a status other than zero, so a script notices 
 
 You can pass the output to a tool that reads only a part of it, as in `aivk build shop | head -1`. If that tool closes the output before the command has printed everything, the command still finishes its work, so your files are whole. It then ends with the status 141, as other command-line tools do. A command that refuses the program still ends with 1. There is one exception to the finished work. If the Kit has a [question about a new effect](effects.md#when-a-private-function-does-not-say-it) and cannot print it, `aivk build`, `aivk bundle` and `aivk run` stop before they change a file or start the program, and the next command asks the question.
 
+A program of yours that nobody reads any more also ends with 141, but it does not finish its work. It ends at the first print that fails, also under `aivk run`. Otherwise a program that prints without an end would go on for ever. So put work that has to happen before the print. A service is different, because it goes on without a reader.
+
 ## In the other guides
 
 - [Learning the language on demand](learning-on-demand.md): ask for one topic, one function or the meaning of a message.

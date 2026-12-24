@@ -5,8 +5,19 @@
 -export([stage_once/4, commit_once/4, confirm_once/5, confirm_mismatch/1]).
 -export([observe_once/1, init/1, handle_call/3, handle_cast/2]).
 
+%% A write fails if the output is closed. The entry of a console program ends it for that,
+%% see console.hrl, so wait for it. Anywhere else the text is lost and the caller goes on.
+unread() ->
+    #{filters := Filters} = logger:get_primary_config(),
+    case lists:keymember(aiv_output, 1, Filters) of
+        true -> receive after 5000 -> halt(1) end;
+        false -> ok
+    end.
+
 println(Bin) when is_binary(Bin) ->
-    ok = io:put_chars([Bin, <<"\n">>]),
+    try ok = io:put_chars([Bin, <<"\n">>])
+    catch error:terminated -> unread()
+    end,
     nil.
 
 tap(Site, Value) ->

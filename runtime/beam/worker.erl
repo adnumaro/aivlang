@@ -5,17 +5,20 @@
 
 main($args) ->
     ok = io:setopts(standard_io, [binary, {encoding, latin1}]),
+    ok = pipe_opened(),
     loop();
 main(_) -> halt(64).
 
 $invoke
+
+$pipe
 
 loop() ->
     case file:read_line(standard_io) of
         eof -> ok;
         {error, _} -> halt(1);
         {ok, Line} ->
-            ok = file:write(standard_io, [decision(Line), $\n]),
+            ok = pipe_written(file:write(standard_io, [decision(Line), $\n])),
             loop()
     end.
 

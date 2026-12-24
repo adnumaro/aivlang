@@ -82,5 +82,6 @@ write p n =
 
 advance p n written =
   written == 0-4 -> write(p,n)
+  written == 0-32 -> halt(141)
   written <= 0 -> halt(121)
   _ -> write(p+written,n-written)

@@ -1,8 +1,10 @@
 //! The reader of a pipe can stop early, as in `aivk build | head -1`. The Kit then ends
-//! without a panic, leaves whole files and still asks what nobody could hear.
+//! without a panic, leaves whole files and still asks what nobody could hear. A program that
+//! the Kit built ends as quietly. The test with a service is in access_postgres.rs.
 use serde_json::Value;
 use std::{
     fs,
+    io::{Read, Write},
     path::Path,
     process::{Command, Stdio},
 };
@@ -183,4 +185,103 @@ fn another_write_error_has_a_message() {
         said.starts_with("IO01 · The output could not be written. "),
         "{said}"
     );
+}
+
+/// A built program. Without `reads` its reader has gone, and otherwise it goes after that
+/// many bytes. The answer is the status and what the program said on the other output.
+fn unread(command: &mut Command, input: &[u8], reads: usize) -> (Option<i32>, String) {
+    let (mut reader, writer) = std::io::pipe().unwrap();
+    if reads == 0 {
+        drop(reader);
+        reader = std::io::pipe().unwrap().0;
+    }
+    command.stdin(Stdio::piped()).stdout(writer);
+    let mut child = command.stderr(Stdio::piped()).spawn().unwrap();
+    // The command keeps a copy of the writer, which is no reader.
+    child.stdin.take().unwrap().write_all(input).unwrap();
+    if reads > 0 {
+        reader.read_exact(&mut vec![0; reads]).unwrap();
+    }
+    drop(reader);
+    let out = child.wait_with_output().unwrap();
+    (out.status.code(), String::from_utf8(out.stderr).unwrap())
+}
+
+/// A project of one module, built, and its program.
+fn program(policy: &str, main: &str) -> (TempDir, Command) {
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir(dir.path().join("src")).unwrap();
+    let modules = "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\n";
+    write(&dir, "aiv.toml", &format!("{modules}{policy}"));
+    write(&dir, "src/main.aivl", main);
+    assert!(kit(dir.path(), &["build"]).status().unwrap().success());
+    let mut run = Command::new("escript");
+    run.arg(dir.path().join("build/main.escript"));
+    (dir, run)
+}
+
+const PRINTS: &str = "imports = [\"aiv/console\"]\ngrants = [\"Print\"]\n";
+const QUIET: (Option<i32>, String) = (Some(141), String::new());
+
+#[test]
+fn a_console_program_ends_quietly_when_nobody_reads_it() {
+    let three = "main!Print =\n  _ = print(\"a\")\n  _ = print(\"b\")\n  print(\"c\")\n";
+    // This one never ends by itself.
+    let endless = "main!Print = tick(1)\ntick n!Print =\n  _ = print(\"a\")\n  tick(n + 1)\n";
+    for (main, reads) in [(three, 0), (endless, 0), (endless, 2)] {
+        let (dir, mut run) = program(PRINTS, main);
+        assert_eq!(unread(&mut run, b"", reads), QUIET, "{main}{reads}");
+        // The Kit adds nothing to it.
+        assert_eq!(unread(&mut kit(dir.path(), &["run"]), b"", reads), QUIET);
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let mut single = kit(dir.path(), &["single"]);
+    assert_eq!(unread(&mut single, three.as_bytes(), 0), QUIET);
+    // With a reader, nothing changes.
+    let (_dir, mut run) = program(PRINTS, three);
+    let out = run.output().unwrap();
+    assert!(out.status.success() && out.stderr.is_empty(), "{out:?}");
+    assert_eq!(out.stdout, b"a\nb\nc\n");
+}
+
+#[test]
+fn a_worker_ends_quietly_when_nobody_reads_it() {
+    let (dir, mut run) = program("imports = [\"aiv/json\"]\n", "main v Value = v\n");
+    let line = b"{\"a\":1}\n";
+    assert_eq!(unread(&mut run, line, 0), QUIET);
+    assert_eq!(unread(&mut kit(dir.path(), &["run"]), line, 0), QUIET);
+}
+
+/// Like a full disk, as above.
+#[cfg(unix)]
+#[test]
+fn a_program_says_why_its_output_could_not_be_written() {
+    let (dir, _) = program(PRINTS, "main!Print = print(\"a\")\n");
+    let out = Command::new("sh")
+        .args([
+            "-c",
+            "trap '' XFSZ; ulimit -f 0; exec escript build/main.escript > full",
+        ])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    let said = String::from_utf8(out.stderr).unwrap();
+    assert_eq!(out.status.code(), Some(1), "{said}");
+    assert_eq!(said, "The output could not be written: efbig\n");
+}
+
+/// Only the entry of a console program or of a worker ends it. Anywhere else the text is
+/// lost, and whoever printed goes on.
+#[test]
+fn a_print_ends_nothing_else() {
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = include_str!("../../../runtime/beam/aiv_rt.erl");
+    write(&dir, "aiv_rt.erl", runtime);
+    let probe = include_str!("fixtures/unread.escript");
+    write(&dir, "unread.escript", probe);
+    let mut run = Command::new("escript");
+    let run = run.arg("unread.escript").current_dir(dir.path());
+    let (status, said) = unread(run, b"", 0);
+    assert_eq!(status, Some(0), "{said}");
+    assert_eq!(read(&dir, "answer"), "went on");
 }

@@ -487,6 +487,11 @@ pub fn intact() -> bool {
     FAILED.get().is_none()
 }
 
+/// A program that this process ran shares its output, and the reader has gone.
+pub fn unread() {
+    let _ = FAILED.set(io::ErrorKind::BrokenPipe.into());
+}
+
 /// How the process ends. A failure of the command itself always counts first. A tool that
 /// its closed output stops has the status 141, which is 128 and the number of SIGPIPE.
 pub fn ended(succeeded: bool) -> ExitCode {

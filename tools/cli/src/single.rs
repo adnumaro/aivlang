@@ -106,11 +106,5 @@ pub fn run(
         .arg(program.canonicalize()?)
         .stdin(Stdio::null())
         .status()?;
-    if !status.success() {
-        return Err(Diagnostic::project(
-            "R001",
-            format!("The program exited with {status}."),
-        ));
-    }
-    Ok(())
+    runtime::ended(status)
 }
