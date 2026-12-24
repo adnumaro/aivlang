@@ -13,6 +13,11 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - `aiv.toml` holds no contract with an outside service. The Kit refuses the table `[outbound.NAME]` and names the form that takes its place, `contracts/outbound/NAME.aivf` with the types in `NAME.aivl`. `aivk form outbound/shop host=localhost port=8443` begins one. A test server on the same machine still needs no signature. If two inputs of a call are both a `String`, each gets a type of its own, as in `PlaceInput(key Key, sku String)`.
   - The line `samples = { replies, sha256 }` goes with the table. The seal of a contract lists each stored reply. A field that no stored reply shows is a claim that `aivk check` names, and it is no longer refused.
 
+- The queue of deliveries has a form in place of the table `[dispatch]`. `aivk form queue/payment on=stage deadline_seconds=86400 Pending.send=gateway.charge Pending.key=key Pending.request=bank.charge Pending.settle=bank.charged` fills it for the record `Payment` of `main`.
+  - Each state that asks for a call has fields of its own, and none of them comes first. In a service with roles `people` lists every state that a person may write, with the one that asks for the call.
+  - A lookup has the fields `Pending.lookup`, `Pending.lookup_key`, `Pending.lookup_request` and `Pending.lookup_settle`.
+  - The signature of an outside service covers every form of the project. The review shows what changed in one.
+
 ## 0.3.0-dev.28
 
 - `aivk check` also refuses definitions without parameters that need each other through a condition, with the code `T006`. For `tide = "tide of " <> moon` and a `moon` that uses `tide` in one of its rows it says `tide always uses moon, and moon uses tide behind a condition. A definition without parameters takes the same rows each time. So either moon never uses tide, or neither ever gives a value. Remove one of these uses.` Until now the check accepted such a program. If the row applied, the run failed with `needs_itself`. If it did not apply, the program worked, and now it needs the row taken out.

@@ -67,9 +67,9 @@ fn project(name: &str, text: String) -> String {
     match name {
         "blind" => without_lookup(text),
         "stubborn" => without_lookup(text).swap("outbound.Unknown(..) -> Payment(..p, stage: domain.Unknown)", "outbound.Unknown(..) -> Payment(..p, reason: \"again\")"),
-        "idle" => text.swap("on = \"stage=Pending\"", "on = \"stage=Parked\""),
+        "idle" => waiting(text, "Parked"),
         "renamed" => renamed(text),
-        "retry" => text.swap("deadline_seconds = 86400\n", "deadline_seconds = 86400\n\n[dispatch.also.Unknown]\nsend = { call = \"gateway.charge\", key = \"key\", request = \"adapter.charge\", settle = \"adapter.charged\" }\n"),
+        "retry" => also(text, "Pending", "Unknown"),
         _ => text,
     }
 }

@@ -24,10 +24,3 @@ read = { stage = "member", order = "member", amount = "member", currency = "memb
 
 [web]
 base = "/payments"
-
-[dispatch]
-on = "stage=Pending"
-people = ["Draft"]
-send = { call = "gateway.charge", key = "key", request = "adapter.charge", settle = "adapter.charged" }
-lookup = { call = "gateway.search", key = "delivery", request = "adapter.search", settle = "adapter.found" }
-deadline_seconds = 86400

@@ -661,7 +661,7 @@ impl Source {
 }
 
 /// The tables of aiv.toml that are contracts now, and the form that holds each.
-const MOVED: &[(&str, &str)] = &[("outbound", "outbound/NAME")];
+const MOVED: &[(&str, &str)] = &[("outbound", "outbound/NAME"), ("dispatch", "queue/RECORD")];
 
 /// What a person writes in aiv.toml. Only the Kit writes the tables of a contract,
 /// from the forms, and `manifest` reads both.

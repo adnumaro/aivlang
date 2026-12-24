@@ -9,6 +9,8 @@ use std::collections::BTreeMap;
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Delivery {
+    /// The form that says all of this, as queue/payment.
+    pub form: String,
     /// Enum field and tag of the committed record, such as "stage=Pending".
     pub on: String,
     /// Other tags of that field that a person may write in a guarded service.

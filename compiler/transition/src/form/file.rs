@@ -249,6 +249,14 @@ impl Sheet {
         self.fields(owner).iter().map(slot).collect()
     }
 
+    /// The form as a text, for whoever compares two of them.
+    pub fn listing(&self) -> String {
+        let line = |(name, _, value): (String, _, Option<&str>)| {
+            format!("{name}={}\n", value.unwrap_or("?"))
+        };
+        self.rows().into_iter().map(line).collect()
+    }
+
     /// Every name in the order of the form: its own fields, its parts, and what is
     /// not usual. An open field is there without a value.
     pub fn rows(&self) -> Vec<(String, &'static Field, Option<&str>)> {

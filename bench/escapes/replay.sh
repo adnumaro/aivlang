@@ -726,7 +726,7 @@ seal_words() {
   seal=$work/contracts/outbound/shop.seal
   body=$(tail -n +3 "$seal")
   sealed() { printf 'aiv/seal/v%s shop\n%s\n' "$version" "$1" | digest; }
-  for version in 5 4; do [ "digest $(sealed "$body")" = "$(head -1 "$seal")" ] && break; done
+  for version in 6 5 4; do [ "digest $(sealed "$body")" = "$(head -1 "$seal")" ] && break; done
   if [ "digest $(sealed "$body")" != "$(head -1 "$seal")" ]; then
     rm -r "$work"
     skip "$1 pair, words in a seal" "seal that this script can forge"

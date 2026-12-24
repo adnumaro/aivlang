@@ -14,9 +14,10 @@
 //! that nobody sealed and not a person or agent who may write both the contract
 //! and the seal. The signatures under it close that where `trust` checks them.
 use super::{
-    Basis, DIR, KIND, Lowered, OUTBOUND, Parts, Sheet,
+    Basis, DIR, Forms, KIND, Lowered, Parts, Sheet,
     evidence::{self, Sample},
-    form::Kind,
+    file,
+    form::{self, Kind, QUEUE},
     judge, quote, types,
 };
 use crate::{Diagnostic, MANIFEST, infra::identifier, runtime::shape_id};
@@ -24,7 +25,7 @@ use aiv_transition::valid_name;
 use std::{collections::BTreeMap, fmt::Write};
 
 /// Raise it when a value begins to mean something else. Then no older seal holds.
-pub const VERSION: &str = "aiv/seal/v5";
+pub const VERSION: &str = "aiv/seal/v6";
 
 /// One value or claim that rests on an approval, and where the project states it.
 #[derive(Clone, Debug, PartialEq)]
@@ -48,7 +49,7 @@ pub struct Seal {
     pub sheet: Sheet,
     /// Each type as Aiv, by its name.
     types: BTreeMap<String, String>,
-    /// What aiv.toml lets call the destination.
+    /// What aiv.toml and the queue let call the destination.
     pub project: Vec<(String, String)>,
     pub claims: Vec<String>,
     /// `written DIGEST` or `recorded DIGEST` by name.
@@ -59,23 +60,21 @@ pub struct Seal {
     pub signatures: BTreeMap<String, String>,
 }
 
-/// A word that aiv.toml gives for the queue: a name, or two around one sign.
+/// A name, or two around one sign.
 fn word(text: &str) -> bool {
     let good = |b: u8| b.is_ascii_alphanumeric() || b"_./=".contains(&b);
     (1..=200).contains(&text.len()) && text.bytes().all(good)
 }
 
-/// The authority over a destination that aiv.toml gives: which modules may
+/// The authority over a destination that lies outside its form: which modules may
 /// call it and what the queue sends. An import alone gives types and no call.
 /// Whoever approves reads each value, so one that is no name is refused here and
 /// not only by the check of the program.
-pub fn users(destination: &str, manifest: &toml::Table) -> Result<Vec<Row>, Diagnostic> {
-    let row = |name: String, value: String| Row {
-        name,
-        value,
-        file: MANIFEST.into(),
-        line: 0,
-    };
+pub fn users(
+    destination: &str,
+    manifest: &toml::Table,
+    forms: &Forms,
+) -> Result<Vec<Row>, Diagnostic> {
     let mut rows = Vec::new();
     let grant = format!("Http<{destination}>");
     let modules = manifest.get("modules").and_then(|m| m.as_table());
@@ -92,117 +91,74 @@ pub fn users(destination: &str, manifest: &toml::Table) -> Result<Vec<Row>, Diag
             .flatten()
             .any(|g| g.as_str() == Some(&grant))
         {
-            rows.push(row(format!("modules.{module}.grants"), grant.clone()));
+            rows.push(Row {
+                name: format!("modules.{module}.grants"),
+                value: grant.clone(),
+                file: MANIFEST.into(),
+                line: 0,
+            });
         }
     }
-    let dispatch = manifest.get("dispatch");
-    let text = |of: Option<&toml::Value>, name: &str| -> Result<String, Diagnostic> {
-        let found = of.and_then(|of| of.get(name));
-        let found = found.map(|value| match value {
-            toml::Value::String(text) => text.clone(),
-            value => value.to_string(),
-        });
-        let found = found.unwrap_or_default();
-        word(&found).then(|| found.clone()).ok_or_else(|| {
-            let found = quote(&found);
-            let why = format!("{MANIFEST} · dispatch · {name} takes a name and has {found}.");
-            Diagnostic::project("N201", why)
-        })
-    };
-    let mut routes = vec![("dispatch".to_owned(), dispatch)];
-    let also = dispatch.and_then(|d| d.get("also"));
-    for (tag, route) in also.and_then(|also| also.as_table()).into_iter().flatten() {
-        if !types::nominal(tag) {
-            let why = format!(
-                "{MANIFEST} · dispatch.also takes a tag and has {}.",
-                quote(tag)
-            );
-            return Err(Diagnostic::project("N201", why));
-        }
-        routes.push((format!("dispatch.also.{tag}"), Some(route)));
-    }
-    let mut queued = Vec::new();
-    let steps = routes
-        .iter()
-        .flat_map(|(name, route)| ["send", "lookup"].map(|step| (name, *route, step)));
-    for (name, route, step) in steps {
-        let Some(exchange) = route.and_then(|route| route.get(step)) else {
-            continue;
+    for (whole, sheet) in forms.iter().filter(|(_, sheet)| *sheet.kind() == QUEUE) {
+        let row = |name: String, value: String| Row {
+            name: format!("{whole}.{name}"),
+            value,
+            file: format!("{DIR}/{whole}.{}", file::AIVF),
+            line: 0,
         };
-        let call = exchange.get("call").and_then(|call| call.as_str());
-        if call.and_then(|call| call.split('.').next()) == Some(destination) {
-            let own = Some(exchange);
-            let (call, key) = (text(own, "call")?, text(own, "key")?);
-            let value = format!("{call} key {key} request {}", text(own, "request")?);
-            queued.push(row(format!("{name}.{step}"), value));
-        }
-    }
-    if !queued.is_empty() {
-        rows.push(row("dispatch.on".into(), text(dispatch, "on")?));
-        if dispatch.is_some_and(|d| d.get("deadline_seconds").is_some()) {
-            let seconds = text(dispatch, "deadline_seconds")?;
-            rows.push(row("dispatch.deadline_seconds".into(), seconds));
-        }
-        // What a person may write beside the tags that ask for a call.
-        let people = dispatch.and_then(|d| d.get("people")?.as_array());
-        if let Some(people) = people.filter(|people| !people.is_empty()) {
-            let tags: Vec<_> = people
-                .iter()
-                .map(|tag| tag.as_str().unwrap_or(""))
-                .collect();
-            if let Some(odd) = tags.iter().find(|tag| !types::nominal(tag)) {
-                let why = format!(
-                    "{MANIFEST} · dispatch.people takes tags and has {}.",
-                    quote(odd)
-                );
-                return Err(Diagnostic::project("N201", why));
+        let get = |name: &str| sheet.get(name).unwrap_or("?");
+        let mut queued = Vec::new();
+        for state in sheet.parts() {
+            for (step, before) in [("send", ""), ("lookup", "lookup_")] {
+                let own = |field: &str| get(&format!("{state}.{field}")).to_owned();
+                let call = own(step);
+                if call.split('.').next() == Some(destination) {
+                    let (key, request) = (own(&format!("{before}key")), own(&format!("{before}request")));
+                    let value = format!("{call} key {key} request {request}");
+                    queued.push(row(format!("{state}.{step}"), value));
+                }
             }
-            rows.push(row("dispatch.people".into(), tags.join(" ")));
+        }
+        if !queued.is_empty() {
+            let about = ["on", "deadline_seconds", "people"];
+            let about = about.map(|name| row(name.into(), get(name).into()));
+            rows.extend(about.into_iter().chain(queued));
         }
     }
-    rows.extend(queued);
     Ok(rows)
 }
 
 /// Whether `users` could have made this row.
 fn granted(destination: &str, name: &str, value: &str) -> bool {
+    if let Some(rest) = name.strip_prefix("modules.") {
+        let module = rest.strip_suffix(".grants");
+        return module.is_some_and(valid_name) && value == format!("Http<{destination}>");
+    }
     let own = |call: &str| {
         call.split_once('.')
             .is_some_and(|(of, _)| of == destination)
     };
-    match name.strip_prefix("modules.") {
-        Some(rest) => {
-            let module = rest.strip_suffix(".grants");
-            module.is_some_and(valid_name) && value == format!("Http<{destination}>")
+    let Some((whole, name)) = name.split_once('.') else {
+        return false;
+    };
+    if form::find(whole).is_none_or(|(kind, _)| *kind != QUEUE) {
+        return false;
+    }
+    match (name.split_once('.'), &value.split(' ').collect::<Vec<_>>()[..]) {
+        (None, _) => value == "?" || QUEUE.judge(name, value).is_ok_and(|same| same == value),
+        (Some((state, "send" | "lookup")), [call, "key", key, "request", request]) => {
+            let open = |text: &str| text == "?" || word(text);
+            form::nominal(state) && own(call) && word(call) && open(key) && open(request)
         }
-        None => match (name, &value.split(' ').collect::<Vec<_>>()[..]) {
-            ("dispatch.on" | "dispatch.deadline_seconds", [one]) => word(one),
-            ("dispatch.people", tags) => tags.iter().all(|tag| types::nominal(tag)),
-            (_, [call, "key", key, "request", request]) => {
-                let step = name.strip_prefix("dispatch.").unwrap_or("");
-                let also = step
-                    .strip_prefix("also.")
-                    .and_then(|own| own.split_once('.'));
-                let step = match also {
-                    Some((tag, step)) if types::nominal(tag) => step,
-                    _ => step,
-                };
-                matches!(step, "send" | "lookup")
-                    && own(call)
-                    && word(call)
-                    && word(key)
-                    && word(request)
-            }
-            _ => false,
-        },
+        _ => false,
     }
 }
 
 /// A file of a program, as `program` names it.
 fn file(name: &str) -> bool {
-    let client = format!("{DIR}/{OUTBOUND}/");
+    let contracts = format!("{DIR}/");
     let tail = |start: &str| name.strip_prefix(start).is_some_and(word);
-    name == MANIFEST || tail("src/") || tail("infra/") || tail(&client)
+    name == MANIFEST || tail("src/") || tail("infra/") || tail(&contracts)
 }
 
 fn hex(text: &str, size: usize) -> bool {
@@ -444,10 +400,7 @@ pub fn listed(sample: &Sample) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{
-        file,
-        form::{self, Field},
-    };
+    use super::form::{Field, find};
     use super::*;
 
     const FORM: &[u8] = include_bytes!("../../tests/contracts/outbound/gateway.aivf");
@@ -476,7 +429,7 @@ mod tests {
         assert_eq!(
             (VERSION, &*shape_id(&table)),
             (
-                "aiv/seal/v5",
+                "aiv/seal/v6",
                 "322d008c9ca878d636f71af302b943ad3e9abcb580b8b46a9e12e47f875a4687"
             ),
             "The definition of a form is not the one of this version of the seal. If a value means something else now, raise VERSION, and every seal is signed again. If none does, write the new digest here."
@@ -554,8 +507,8 @@ mod tests {
             Seal::read("gateway", &format!("digest {digest}\n\n{rest}")).is_some()
         };
         assert!(forged("  port=8443\n", "  port=9000\n"));
-        let more = "  dispatch.on stage=Pending\n  dispatch.people Draft Held\n  dispatch.also.Paid.send gateway.charge key key request adapter.pay\n";
-        assert!(forged("  dispatch.on stage=Pending\n", more));
+        let more = "  queue/payment.on stage\n  queue/payment.Paid.send gateway.charge key key request adapter.pay\n";
+        assert!(forged("  queue/payment.on stage\n", more));
         let zero = "0".repeat(64);
         let signed = format!("\nprogram\n  aiv.toml {zero}\n\nsignatures\n  alice {zero}{zero}\n");
         let last = SEAL.lines().last().unwrap();
@@ -572,23 +525,24 @@ mod tests {
             ("  Ticket(String)", "  Ticket(Float)"),
             ("  Ticket(String)", "   Ticket(String)"),
             (
-                "  dispatch.on stage=Pending\n",
-                "  dispatch.on stage=Pending and approved\n",
+                "  queue/payment.on stage\n",
+                "  queue/payment.on stage and approved\n",
             ),
             (
-                "  dispatch.on stage=Pending\n",
+                "  queue/payment.on stage\n",
                 "  modules.a.grants everything\n",
             ),
             (
-                "  dispatch.on stage=Pending\n",
+                "  queue/payment.on stage\n",
                 "  modules.a b.grants Http<gateway>\n",
             ),
             ("send gateway.charge key key", "send other.charge key key"),
-            ("  dispatch.send ", "  dispatch.also.paid.send "),
-            ("  dispatch.send ", "  dispatch.also.Paid.settle "),
+            ("  queue/payment.Pending.send ", "  queue/payment.paid.send "),
+            ("  queue/payment.Pending.send ", "  queue/payment.Paid.settle "),
+            ("  queue/payment.Pending.send ", "  other/payment.Pending.send "),
             (
-                "  dispatch.on stage=Pending\n",
-                "  dispatch.people Draft as\n",
+                "  queue/payment.people none\n",
+                "  queue/payment.people Draft as\n",
             ),
             ("  Status.failed\n", "  Status.failed as you know\n"),
             (
@@ -617,29 +571,36 @@ mod tests {
     /// that a person may write.
     #[test]
     fn a_seal_names_every_call_of_the_queue() {
-        let rows = |text: &str| users("shop", &text.parse().unwrap());
-        let step = |call: &str| format!("{{call='{call}',key='key',request='a.b',settle='a.c'}}");
-        let (pay, find, other) = (step("shop.pay"), step("shop.find"), step("bank.pay"));
-        let queue = |tag: &str, people: &str| {
-            format!(
-                "[dispatch]\non='stage=Pending'\npeople=['Draft','{people}']\nsend={other}\n[dispatch.also.{tag}]\nsend={pay}\nlookup={find}\n"
-            )
-        };
-        let found = rows(&queue("Paid", "Held"))
-            .ok()
-            .expect("the queue's calls");
+        let (kind, _) = find("queue/order").unwrap();
+        let mut sheet = Sheet::new(kind);
+        for (name, value) in [
+            ("on", "stage"),
+            ("people", "Pending, Draft, Held"),
+            ("Pending.send", "bank.pay"),
+            ("Paid.send", "shop.pay"),
+            ("Paid.key", "key"),
+            ("Paid.request", "a.b"),
+            ("Paid.lookup", "shop.find"),
+        ] {
+            assert!(sheet.set(name, value).is_ok(), "{name}={value}");
+        }
+        let forms = Forms::from([("queue/order".to_owned(), sheet)]);
+        let found = users("shop", &toml::Table::new(), &forms).ok().unwrap();
         let found: Vec<_> = found.iter().map(Row::text).collect();
         assert_eq!(
             found,
             [
-                "dispatch.on stage=Pending",
-                "dispatch.people Draft Held",
-                "dispatch.also.Paid.send shop.pay key key request a.b",
-                "dispatch.also.Paid.lookup shop.find key key request a.b",
+                "queue/order.on stage",
+                "queue/order.deadline_seconds ?",
+                "queue/order.people Draft, Held, Pending",
+                "queue/order.Paid.send shop.pay key key request a.b",
+                "queue/order.Paid.lookup shop.find key none request none",
             ]
         );
-        assert!(rows(&queue("'x y'", "Held")).is_err());
-        assert!(rows(&queue("Paid", "Held as")).is_err());
+        for text in found {
+            let (name, value) = text.split_once(' ').unwrap();
+            assert!(granted("shop", name, value), "{text}");
+        }
     }
 
     #[test]
@@ -653,7 +614,7 @@ mod tests {
             ("port", "  port=8443"),
             ("charge.path", "  charge.path="),
             ("ChargeInput.amount", "  ChargeInput("),
-            ("dispatch.on", "  dispatch.on stage"),
+            ("queue/payment.on", "  queue/payment.on stage"),
         ] {
             assert!(line(seal.line(name)).starts_with(start), "{name}");
         }

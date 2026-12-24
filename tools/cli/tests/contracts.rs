@@ -19,6 +19,7 @@ const KIT: &str = env!("CARGO_BIN_EXE_aivk");
 const FORM: &str = "contracts/outbound/gateway.aivf";
 const TYPES: &str = "contracts/outbound/gateway.aivl";
 const SEAL: &str = "contracts/outbound/gateway.seal";
+const QUEUE: &str = "contracts/queue/payment.aivf";
 const SAMPLES: &str = "samples/gateway.toml";
 
 macro_rules! files {
@@ -48,26 +49,30 @@ const FILES: [(&str, &str); 7] = files![
 
 /// Its form. Only the Kit writes one, so the tests change it through the Kit.
 const FORMS: &[u8] = include_bytes!("contracts/outbound/gateway.aivf");
+const QUEUED: &[u8] = include_bytes!("../../../examples/gateway/contracts/queue/payment.aivf");
 
 fn project() -> TempDir {
     let dir = tempdir().unwrap();
-    for name in ["src", "samples", "contracts/outbound"] {
+    for name in ["src", "samples", "contracts/outbound", "contracts/queue"] {
         fs::create_dir_all(dir.path().join(name)).unwrap();
     }
     for (file, text) in FILES {
         fs::write(dir.path().join(file), text).unwrap();
     }
     fs::write(dir.path().join(FORM), FORMS).unwrap();
+    fs::write(dir.path().join(QUEUE), QUEUED).unwrap();
     dir
 }
 
 /// Fill fields as an author does, in one command.
 #[track_caller]
 fn set(root: &Path, values: &[&str]) {
-    let out = kit(
-        &[&["form", "outbound/gateway"], values, &["--project"]].concat(),
-        root,
-    );
+    set_in(root, "outbound/gateway", values);
+}
+
+#[track_caller]
+fn set_in(root: &Path, form: &str, values: &[&str]) {
+    let out = kit(&[&["form", form], values, &["--project"]].concat(), root);
     assert!(out.status.success(), "{values:?} {out:?}");
 }
 
@@ -81,8 +86,10 @@ fn listed(root: &Path) -> String {
 /// Change a text, or fill the fields that `to` names, with | between them.
 #[track_caller]
 fn edit(root: &Path, file: &str, from: &str, to: &str) {
-    if file == FORM {
-        return set(root, &to.split('|').collect::<Vec<_>>());
+    for (own, form) in [(FORM, "outbound/gateway"), (QUEUE, "queue/payment")] {
+        if file == own {
+            return set_in(root, form, &to.split('|').collect::<Vec<_>>());
+        }
     }
     let text = fs::read_to_string(root.join(file)).unwrap();
     let changed = text.replacen(from, to, 1);
@@ -201,7 +208,7 @@ fn a_new_form_does_not_build_until_it_is_filled() {
         ("a.b.c", "Name a form by its folder and its name, as outbound/gateway."),
         ("outbound/Gateway", "Name a form"),
         ("gateway", "aivk form outbound/gateway is one."),
-        ("inbound/gateway", "The folders are outbound."),
+        ("inbound/gateway", "The folders are outbound"),
         (FORM, "This one is outbound/gateway."),
         ("outbound/gateway.Charge", "gateway.aivl declares no Charge."),
     ] {
@@ -2056,6 +2063,8 @@ fn the_example_of_a_call_checks_as_it_stands() {
         }
         fs::remove_dir_all(root.join("src")).unwrap();
         fs::create_dir(root.join("src")).unwrap();
+        // A console program has no queue.
+        let _ = fs::remove_dir_all(root.join("contracts/queue"));
         fs::write(root.join("aiv.toml"), manifest).unwrap();
         let main = format!(
             "main!Http<gateway>,Print =\n  result = {call}({given})\n  print(result)\n\n{program}"
@@ -2580,18 +2589,18 @@ fn a_change_of_authority_waits_for_an_approval() {
             "ChargeInput",
         ),
         (
-            "aiv.toml",
-            "stage=Pending",
-            "stage=Unknown",
+            QUEUE,
+            "",
+            "Pending.lookup=none|Pending.lookup_key=none|Pending.lookup_request=none|Pending.lookup_settle=none",
             None,
-            "dispatch.on",
+            "queue/payment.Pending.lookup",
         ),
         (
-            "aiv.toml",
-            "deadline_seconds = 86400",
-            "deadline_seconds = 60",
+            QUEUE,
+            "",
+            "deadline_seconds=60",
             None,
-            "dispatch.deadline_seconds",
+            "queue/payment.deadline_seconds",
         ),
         // One more module that may call the provider.
         (
@@ -2612,6 +2621,11 @@ fn a_change_of_authority_waits_for_an_approval() {
             edit(dir.path(), SAMPLES, "2026-11-01", "2026-12-01");
         }
         let issue = issue(dir.path(), "U006");
+        // Nothing states the lookup any more, except the seal.
+        let (file, line) = match field {
+            "queue/payment.Pending.lookup" => (SEAL, issue["details"]["line"].as_u64()),
+            _ => (file, line),
+        };
         assert_eq!(
             issue["details"],
             json!({"file":file,"line":line,"field":field}),
@@ -3015,7 +3029,7 @@ fn an_approval_covers_the_program_that_runs() {
     let first = operator.sign(root, "alice");
     let size = fs::metadata(root.join("src/adapter.aivl")).unwrap().len();
     let named = format!(
-        "\nThe program. Open each of these files:\n  aiv.toml · {} bytes\n  src/adapter.aivl · {size} bytes\n",
+        "\nThe program. Open each of these files:\n  aiv.toml · {} bytes\n  contracts/queue/payment.aivf · aivk form queue/payment lists it.\n  src/adapter.aivl · {size} bytes\n",
         FILES[0].1.len()
     );
     assert!(first.contains(&named), "{first}");
@@ -3025,7 +3039,7 @@ fn an_approval_covers_the_program_that_runs() {
     );
     // The approver reads what the signature is about, and what it is not.
     assert!(
-        first.contains("\nDecide from this text and from the files that it tells you to open. An approval covers this contract with its samples, aiv.toml, src/ and infra/. It does not cover "),
+        first.contains("\nDecide from this text and from the files that it tells you to open. An approval covers this contract with its samples, aiv.toml, every other form in contracts/, src/ and infra/. It does not cover "),
         "{first}"
     );
     held(operator.run(root, &SEND), "N103");
@@ -3265,7 +3279,7 @@ fn no_text_of_a_project_writes_the_words_of_the_kit() {
         assert!(text.contains(from), "{from}");
         fs::write(root.join(file), text.replace(from, to)).unwrap();
     }
-    let places: [(&str, Plant); 16] = [
+    let places: [(&str, Plant); 13] = [
         ("a form", |r, x| fs::write(r.join(FORM), x).unwrap()),
         ("a file", |r, x| {
             let name = format!("contracts/outbound/a{}.aivf", x.replace('/', "_"));
@@ -3319,31 +3333,12 @@ fn no_text_of_a_project_writes_the_words_of_the_kit() {
             let status = format!("\"status\":{}", toml(x));
             edit(r, SAMPLES, "\"status\":\"succeeded\"", &status);
         }),
-        ("dispatch.on", |r, x| {
-            edit(
-                r,
-                "aiv.toml",
-                "\"stage=Pending\"",
-                &toml(&format!("stage={x}")),
-            )
-        }),
-        ("dispatch.send", |r, x| {
-            edit(
-                r,
-                "aiv.toml",
-                "key = \"key\"",
-                &format!("key = {}", toml(x)),
-            )
-        }),
-        ("a deadline", |r, x| {
-            edit(r, "aiv.toml", "= 86400", &format!("= {}", toml(x)))
-        }),
         ("a module", |r, x| {
             let module = format!(
-                "[modules.{}]\ngrants = [\"Http<gateway>\"]\n\n[dispatch]",
+                "[modules.{}]\ngrants = [\"Http<gateway>\"]\n\n[encryption]",
                 toml(x)
             );
-            edit(r, "aiv.toml", "[dispatch]", &module);
+            edit(r, "aiv.toml", "[encryption]", &module);
         }),
     ];
     let key = operator.file("alice");
@@ -3874,7 +3869,7 @@ fn aiv_toml_holds_no_contract_and_the_folder_holds_only_contracts() {
 fn the_example_rests_on_its_recordings() {
     let dir = tempdir().unwrap();
     let example = Path::new("../../examples/gateway");
-    for folder in ["", "src", "samples", "contracts/outbound"] {
+    for folder in ["", "src", "samples", "contracts/outbound", "contracts/queue"] {
         fs::create_dir_all(dir.path().join(folder)).unwrap();
         for entry in fs::read_dir(example.join(folder)).unwrap() {
             let entry = entry.unwrap();

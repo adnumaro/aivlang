@@ -11,7 +11,7 @@ use super::{
     FORM, Fault, Held, KIND, OUTBOUND, Parts, Problem, Sheet, TYPES, complete, evidence,
     evidence::Survey,
     file, files, fill,
-    form::{self, Kind},
+    form::{self, Kind, lower::Forms},
     hold, judge, place, problem, regular, report, say, say_lines,
     seal::Seal,
     types::{self, Decl, Item},
@@ -148,6 +148,9 @@ pub fn overview(root: &Path) -> Result<(), Diagnostic> {
         let faults = judge(&name, &parts).faults;
         left(&format!("{OUTBOUND}/{name}"), &sheet, &faults, false, true);
     }
+    for (name, sheet) in Forms::read(root)?.iter() {
+        left(name, sheet, &[], false, true);
+    }
     for kind in form::KINDS {
         say(format!(
             "aivk form {}/NAME · {}",
@@ -158,7 +161,10 @@ pub fn overview(root: &Path) -> Result<(), Diagnostic> {
 }
 
 pub fn sheet(root: &Path, whole: &str, given: &[String], remove: bool) -> Result<(), Diagnostic> {
-    let (_, destination, part) = named(whole)?;
+    let (kind, destination, part) = named(whole)?;
+    if *kind != KIND {
+        return other(root, kind, whole, given, remove);
+    }
     // Whoever only reads waits for nobody. A file changes all at once.
     let writes = remove || given.iter().any(|text| text.contains('='));
     let held = writes.then(|| hold(root)).transpose()?;
@@ -211,6 +217,116 @@ pub fn sheet(root: &Path, whole: &str, given: &[String], remove: bool) -> Result
             .map_err(|why| report(&[Fault::wrong(&place(destination, FORM), why)]))?;
     }
     Ok(())
+}
+
+/// The same for every form that needs no types and no recordings to be judged.
+fn other(
+    root: &Path,
+    kind: &'static Kind,
+    whole: &str,
+    given: &[String],
+    remove: bool,
+) -> Result<(), Diagnostic> {
+    let (own, part) = whole.split_once('.').map_or((whole, None), |(own, part)| (own, Some(part)));
+    let (_, name) = form::find(own).expect("a name that was judged");
+    let at = kind.place(name, FORM);
+    let writes = remove || given.iter().any(|text| text.contains('='));
+    let held = writes.then(|| hold(root)).transpose()?;
+    let before = form::store::sheet(root, kind, name)?;
+    let mut sheet = before.clone().unwrap_or(Sheet::new(kind));
+    let word = kind.part.word;
+    if let (Some(held), true) = (&held, remove) {
+        if !(given.is_empty() && part.is_some_and(|part| sheet.remove(part))) {
+            return Err(wrong(format!(
+                "Name one {word} to remove, as aivk form {own}.NAME --remove. To take the whole form out, remove the file {at}."
+            )));
+        }
+        held.put(&at, file::write(name, &sheet))?;
+        say(format!("{whole} · removed."));
+        return Ok(());
+    }
+    if let Some(held) = &held {
+        if part.is_some() {
+            return Err(wrong(format!(
+                "A value has its whole name. Write aivk form {own} {}=..",
+                kind.part.example
+            )));
+        }
+        let mut taken = take(&mut sheet, given, &at);
+        let fits = (kind.fits)(&sheet).into_iter();
+        taken.refused.extend(fits.map(|why| Fault::wrong(&at, why)));
+        if !taken.refused.is_empty() {
+            say(format!(
+                "{own} · Nothing was written. Correct what is wrong, and give every value again."
+            ));
+            return Err(report(&taken.refused));
+        }
+        if before.as_ref() != Some(&sheet) {
+            held.put(&at, file::write(name, &sheet))?;
+        }
+        left(own, &sheet, &[], true, true);
+        first(kind, own, &sheet);
+        return Ok(());
+    }
+    if !given.is_empty() {
+        for asked in given {
+            let asked = asked.split(" · ").next().unwrap_or(asked);
+            about(kind, asked, &sheet).map_err(|why| report(&[Fault::wrong(&at, why)]))?;
+        }
+        return Ok(());
+    }
+    if let Some(part) = part {
+        sheet.add(part);
+    }
+    let mine = |name: &str| part.is_none_or(|part| kind.owner(name) == part);
+    list(&sheet, mine, &BTreeMap::new(), &BTreeMap::new());
+    let rows = sheet.rows();
+    let open = rows.iter().find(|(name, _, value)| value.is_none() && mine(name));
+    if let Some((open, ..)) = open {
+        say(format!(
+            "Fill in one command: aivk form {own} {open}=.. Ask about a field: aivk form {own} {open}."
+        ));
+    }
+    first(kind, own, &sheet);
+    Ok(())
+}
+
+/// How somebody names the first part of a form that needs one.
+fn first(kind: &Kind, whole: &str, sheet: &Sheet) {
+    let needs = kind.part.fields.iter().any(|field| field.start == "?");
+    if needs && sheet.parts().is_empty() {
+        let (word, example) = (kind.part.word, kind.part.example);
+        say(format!(
+            "No {word} yet. Give one a name: aivk form {whole} {example}=.."
+        ));
+    }
+}
+
+/// What one field is about, in the words of the Kit.
+fn about(kind: &Kind, name: &str, sheet: &Sheet) -> Result<(), Problem> {
+    let Some(field) = kind.about(name) else {
+        return kind.judge(name, "none").map(|_| ());
+    };
+    tell(name, field, field.example, sheet.get(name));
+    Ok(())
+}
+
+fn tell(name: &str, field: &form::Field, example: &str, now: Option<&str>) {
+    say(format!("{name} · {}", field.takes()));
+    say(format!("Details: {}", field.details));
+    let rule = field.whole_rule();
+    if !rule.is_empty() {
+        say(format!("Rule: {rule}"));
+    }
+    say(format!("Example: {name}={example}"));
+    if let Some(now) = now {
+        say(format!("Now: {name}={now}"));
+    }
+    if field.lists() {
+        say(format!(
+            "One entry: {name}+=ENTRY adds it and {name}-=ENTRY takes it out."
+        ));
+    }
 }
 
 /// The fields of a destination with its calls, or of one call.
@@ -270,19 +386,7 @@ fn details(name: &str, sheet: &Sheet, decls: &[Decl]) -> Result<(), Problem> {
         "inputs" => input_type(owner),
         _ => field.example.into(),
     };
-    say(format!("{name} · {}", field.takes()));
-    say(format!("Details: {}", field.details));
-    let rule = field.whole_rule();
-    if !rule.is_empty() {
-        say(format!("Rule: {rule}"));
-    }
-    say(format!("Example: {name}={example}"));
-    if let Some(now) = now {
-        say(format!("Now: {name}={now}"));
-    }
-    if field.lists() {
-        say(format!("One entry: {name}+=ENTRY adds it and {name}-=ENTRY takes it out."));
-    }
+    tell(name, field, &example, now.as_deref());
     Ok(())
 }
 
@@ -312,20 +416,26 @@ fn pasted<'a>(text: &'a str, sheet: &Sheet) -> Option<(&'a str, &'a str)> {
         return Some((whole, "")).filter(|_| whole == text);
     };
     let open = value == "?" || value.starts_with("? ");
-    let known = KIND.about(own).is_some() && sheet.get(own).is_none();
+    let known = sheet.kind().about(own).is_some() && sheet.get(own).is_none();
     Some((own, value)).filter(|_| !(open && known))
 }
 
-/// Fill in what somebody gives.
-fn give(held: &Held, name: &str, mut parts: Parts, given: &[String]) -> Result<(), Diagnostic> {
-    let at = place(name, FORM);
-    let before = parts.sheet.take();
-    let mut sheet = before.clone().unwrap_or_default();
+/// What became of the values of one command.
+struct Taken<'a> {
+    refused: Vec<Fault>,
+    /// Values that a name says already.
+    usual: Vec<String>,
+    /// The names that somebody gave.
+    seen: BTreeSet<&'a str>,
+}
+
+/// Put the values of a command into a sheet, each judged by itself.
+fn take<'a>(sheet: &mut Sheet, given: &'a [String], at: &str) -> Taken<'a> {
     let mut refused = Vec::new();
     let mut usual = Vec::new();
     let mut seen = BTreeSet::new();
     for text in given {
-        let Some((own, value)) = pasted(text, &sheet) else {
+        let Some((own, value)) = pasted(text, sheet) else {
             continue;
         };
         // One entry of a list changes without the others: keep+=etag keep-=x-lag.
@@ -343,9 +453,26 @@ fn give(held: &Held, name: &str, mut parts: Parts, given: &[String]) -> Result<(
         match set {
             Ok(()) if sheet.get(own).is_none() => usual.push(format!("{own}={value}")),
             Ok(()) => {}
-            Err(why) => refused.push(Fault::wrong(&at, why)),
+            Err(why) => refused.push(Fault::wrong(at, why)),
         }
     }
+    Taken {
+        refused,
+        usual,
+        seen,
+    }
+}
+
+/// Fill in what somebody gives.
+fn give(held: &Held, name: &str, mut parts: Parts, given: &[String]) -> Result<(), Diagnostic> {
+    let at = place(name, FORM);
+    let before = parts.sheet.take();
+    let mut sheet = before.clone().unwrap_or_default();
+    let Taken {
+        mut refused,
+        usual,
+        seen,
+    } = take(&mut sheet, given, &at);
     parts.sheet = Some(sheet);
     let mut judged = judge(name, &parts);
     let mut sheet = parts.sheet.take().unwrap_or_default();

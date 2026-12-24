@@ -6,7 +6,7 @@
 //! the seal as they are from the project. What the Kit did not write and nobody
 //! judged, such as a line of a program or a reply, is quoted and never cut.
 use super::{
-    DIR, Lowered, OUTBOUND, Program, Read, TYPES, evidence::Sample, place, reads, reply::Replies,
+    DIR, FORM, Lowered, OUTBOUND, Program, Read, TYPES, evidence::Sample, place, reads, reply::Replies,
     seal::Row, seal::Seal, seal::listed, store::Kept, types, types::Written,
 };
 use crate::MANIFEST;
@@ -372,6 +372,9 @@ fn files(
     for (file, how) in before.moved(&program.digests) {
         let shown = Name(&file);
         let client = file.strip_prefix(&format!("{DIR}/{OUTBOUND}/"));
+        // A form is no text that somebody can open.
+        let form = file.strip_prefix(&format!("{DIR}/"));
+        let form = form.and_then(|own| own.strip_suffix(&format!(".{FORM}")));
         let size = program.texts.get(&file).map_or(0, String::len);
         let old = before.program.get(&file);
         let old = old.and_then(|digest| Some((kept?.text(digest)?, kept?.file(digest))));
@@ -389,6 +392,10 @@ fn files(
             ))),
             (None, "gone") => out.push(shown!["  ", shown, " · gone"]),
             (None, _) if kept.is_none() => out.push(line(format!("  {file} · {how}"))),
+            (None, _) if form.is_some() && old.is_none() => {
+                let form = form.expect("just asked");
+                out.push(line(format!("  {file} · aivk form {form} lists it.")));
+            }
             (None, _) if before.program.is_empty() => {
                 out.push(shown!["  ", shown, " · ", size, " bytes"]);
             }

@@ -627,11 +627,6 @@ fn an_answer_without_a_delivery_goes_through_every_installation() {
         (true, "lost"),
     ] {
         let mut served = Served::start("checkout", "/payments", |text| text, None);
-        let renamed = |text: String| {
-            text.swap("calls.charge]", "calls.pay]")
-                .swap("gateway.charge\"", "gateway.pay\"")
-                .swap("ChargeInput", "PayInput")
-        };
         let second = served.trial.copy("checkout", "second", retry);
         let third = served.trial.copy("checkout", "third", renamed);
         served.decide("p1", "twin-1");
@@ -829,7 +824,7 @@ fn an_installation_sees_a_decision_with_the_id_of_a_conclusion() {
 
 /// Another queue, with the same call for a second tag.
 fn retry(text: String) -> String {
-    text.swap("deadline_seconds = 86400\n", "deadline_seconds = 86400\n\n[dispatch.also.Failed]\nsend = { call = \"gateway.charge\", key = \"key\", request = \"adapter.charge\", settle = \"adapter.charged\" }\n")
+    also(text, "Pending", "Failed")
 }
 
 /// The operator asks for the past, and the past contains a payment that was
@@ -1068,11 +1063,7 @@ fn two_replies_that_were_cut_off_are_two_answers() {
 #[test]
 fn a_pass_of_a_former_queue_sends_nothing_from_the_next_one() {
     let mut served = Served::start("checkout", "/payments", |text| text, None);
-    let renamed = served.trial.copy("checkout", "renamed", |text| {
-        text.swap("calls.charge]", "calls.pay]")
-            .swap("gateway.charge\"", "gateway.pay\"")
-            .swap("ChargeInput", "PayInput")
-    });
+    let renamed = served.trial.copy("checkout", "renamed", renamed);
     served.decide("p1", "good-1");
     let line = "execute(Args,Reader,Ns,Seal,Selection,Writer,Schema)";
     let (path, pause) = served.trial.paused_host(line);
@@ -1093,9 +1084,9 @@ fn a_pass_of_a_former_queue_sends_nothing_from_the_next_one() {
 #[test]
 fn a_pass_does_not_take_the_next_page_to_another_queue() {
     let mut served = Served::start("feed", "/feeds", |text| text, None);
-    let next = served.trial.copy("feed", "next", |text| {
-        text.swap("deadline_seconds = 3600\n", "deadline_seconds = 3600\n\n[dispatch.also.Partial]\nsend = { call = \"library.page\", key = \"key\", request = \"reading.ask\", settle = \"reading.took\" }\n")
-    });
+    let next = served
+        .trial
+        .copy("feed", "next", |text| also(text, "Reading", "Partial"));
     for (version, stage) in [(0, "Idle"), (1, "Reading")] {
         let value = json!({"stage":stage,"source":"long-3","cursor":"first","titles":[]});
         assert_eq!(served.put("p1", version, value).0, 200);
@@ -1122,7 +1113,7 @@ fn a_pass_does_not_take_the_next_page_to_another_queue() {
 fn a_remark_after_the_note_does_not_decide_again() {
     let mut served = Served::start("checkout", "/payments", without_lookup, None);
     let again = served.trial.copy("checkout", "again", |text| {
-        retry(without_lookup(text)).swap("[dispatch.also.Failed]", "[dispatch.also.Unknown]")
+        also(without_lookup(text), "Pending", "Unknown")
     });
     served.decide("p1", "lost-1");
     let report = served.pass();

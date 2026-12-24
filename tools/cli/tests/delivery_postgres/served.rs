@@ -462,7 +462,7 @@ fn an_answer_after_the_closure_returns_to_the_review() {
     for (replaced, renew) in [(false, false), (true, false), (true, true)] {
         let mut served = Served::with(without_lookup);
         let idle = served.trial.copy("checkout", "idle", |text| {
-            without_lookup(text).swap("on = \"stage=Pending\"", "on = \"stage=Failed\"")
+            waiting(without_lookup(text), "Failed")
         });
         served.decide("p1", "good-1");
         let (path, pause) = served.trial.paused_host("Kind = element(1,Outcome),");
@@ -506,7 +506,7 @@ fn an_answer_after_the_closure_returns_to_the_review() {
         // The delivery is closed, so it does not hold up another queue. The
         // answer goes along, and there it stays until a person closes it.
         let both = served.trial.copy("checkout", "both", |text| {
-            text.swap("on = \"stage=Pending\"", "on = \"stage=Confirmed\"")
+            waiting(text, "Confirmed")
         });
         served.trial.installs(&both, &["--include-history"]);
         next = both;
@@ -526,7 +526,7 @@ fn seed_102_an_answer_that_was_seen_and_closed_does_not_return() {
     for (order, replaced) in [("good-1", false), ("good-1", true), ("twin-1", false)] {
         let mut served = Served::new();
         let idle = served.trial.copy("checkout", "idle", |text| {
-            text.swap("on = \"stage=Pending\"", "on = \"stage=Failed\"")
+            waiting(text, "Failed")
         });
         served.decide("p1", order);
         let (path, pause) = served.trial.paused_host("Kind = element(1,Outcome),");
@@ -982,15 +982,16 @@ fn a_button_on_a_page_decides_and_the_page_shows_the_answer() {
 fn a_second_call_is_open_to_people_only_when_the_operator_says_so() {
     let retry = |people: &'static str| {
         move |text: String| {
-            text.swap("Confirmed | Failed", "Confirmed | Failed | Retrying")
+            let text = text
+                .swap("Confirmed | Failed", "Confirmed | Failed | Retrying")
                 .swap("  Failed -> False", "  Failed -> next.stage == Retrying\n  Retrying -> True")
-                .swap("people = [\"Draft\"]", people)
-                .swap("deadline_seconds = 86400\n", "deadline_seconds = 86400\n\n[dispatch.also.Retrying]\nsend = { call = \"gateway.charge\", key = \"key\", request = \"adapter.charge\", settle = \"adapter.charged\" }\n")
+                .swap("people=Draft, Pending", people);
+            also(text, "Pending", "Retrying")
         }
     };
     for (people, code) in [
-        ("people = [\"Draft\"]", 403),
-        ("people = [\"Draft\", \"Retrying\"]", 200),
+        ("people=Draft, Pending", 403),
+        ("people=Draft, Pending, Retrying", 200),
     ] {
         let mut served = Served::with(retry(people));
         served.decide("p1", "declined-1");

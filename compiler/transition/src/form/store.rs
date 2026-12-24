@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 Aiv contributors
+
+//! The files of the contracts of a project. A form that this Kit did not write, a
+//! link and a file that nobody expects are refused here, for every command.
+use super::{DIR, KINDS, Kind, file, quote};
+use crate::Diagnostic;
+use std::{
+    fs,
+    io::Read,
+    path::{Path, PathBuf},
+};
+
+fn refuse(file: &str, why: &str) -> Diagnostic {
+    Diagnostic::project("U000", format!("{file} · {why}"))
+}
+
+/// The place of a file that the Kit reads or writes itself. A link on the way
+/// could lead out of the project.
+pub fn own(root: &Path, file: &str) -> Result<PathBuf, Diagnostic> {
+    let mut path = root.to_path_buf();
+    for part in file.split('/') {
+        path.push(part);
+        if path.is_symlink() {
+            let why = "A symbolic link lies on the way to this file. Put a real one there.";
+            return Err(refuse(file, why));
+        }
+    }
+    Ok(path)
+}
+
+/// The one way to read a file of a contract: a regular file under its own name,
+/// and no larger than such a file can be. A pipe would never end.
+pub fn open(root: &Path, file: &str) -> Result<Option<Vec<u8>>, Diagnostic> {
+    regular(&own(root, file)?, file)
+}
+
+/// The size of a file that a contract can have, in MiB. A recording is at most one,
+/// and a file has many.
+pub fn most(file: &str) -> u64 {
+    if file.starts_with("samples/") { 64 } else { 1 }
+}
+
+pub fn regular(path: &Path, file: &str) -> Result<Option<Vec<u8>>, Diagnostic> {
+    let most = most(file) << 20;
+    let refuse = |why: &str| Err(refuse(file, why));
+    match fs::symlink_metadata(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return refuse(&e.to_string()),
+        Ok(found) if !found.is_file() => return refuse("Expected a regular file."),
+        Ok(_) => {}
+    }
+    let mut bytes = Vec::new();
+    let read = fs::File::open(path).and_then(|file| file.take(most + 1).read_to_end(&mut bytes));
+    match read {
+        Err(e) => refuse(&e.to_string()),
+        Ok(_) if bytes.len() as u64 > most => refuse("This file is too large for a contract."),
+        Ok(_) => Ok(Some(bytes)),
+    }
+}
+
+pub fn text(root: &Path, file: &str) -> Result<Option<String>, Diagnostic> {
+    let bytes = open(root, file)?.map(String::from_utf8).transpose();
+    bytes.map_err(|_| refuse(file, "This is no UTF-8 text."))
+}
+
+/// The entries of a folder: the name of each and whether it is a folder itself.
+fn entries(root: &Path, folder: &str) -> Result<Vec<(String, bool)>, Diagnostic> {
+    let io = |e: std::io::Error| refuse(folder, &e.to_string());
+    let dir = own(root, folder)?;
+    if !dir.try_exists().map_err(io)? {
+        return Ok(Vec::new());
+    }
+    if !dir.is_dir() {
+        return Err(refuse(folder, "Expected a regular directory."));
+    }
+    let mut found = Vec::new();
+    for entry in fs::read_dir(dir).map_err(io)? {
+        let entry = entry.map_err(io)?;
+        let name = entry.file_name().to_string_lossy().to_string();
+        let ty = entry.file_type().map_err(io)?;
+        if name == ".DS_Store" && ty.is_file() {
+            continue;
+        }
+        if !ty.is_file() && !ty.is_dir() {
+            return Err(misplaced(folder, &name));
+        }
+        found.push((name, ty.is_dir()));
+    }
+    found.sort();
+    Ok(found)
+}
+
+fn misplaced(folder: &str, file: &str) -> Diagnostic {
+    let word = |c: u8| c.is_ascii_alphanumeric() || b"._-/".contains(&c);
+    let at = match file.len() <= 72 && file.bytes().all(word) {
+        true => format!("{folder}/{file}"),
+        false => format!("{folder}/ · {}", quote(file)),
+    };
+    let own = folder.strip_prefix(DIR).unwrap_or("").trim_start_matches('/');
+    let own = own.split('/').next().unwrap_or("");
+    let why = match KINDS.iter().find(|kind| kind.folder == own) {
+        None => {
+            let folders: Vec<_> = KINDS.iter().map(|kind| kind.folder).collect();
+            format!("{DIR}/ holds the folders {}.", folders.join(", "))
+        }
+        Some(kind) => {
+            let files = [&[file::AIVF], kind.beside].concat();
+            let files: Vec<_> = files.iter().map(|end| format!("NAME.{end}")).collect();
+            format!(
+                "{DIR}/{own}/ holds {}, where NAME has at most 48 lowercase letters, digits and _ and is no word of the language. aivk form {own}/NAME writes the first.",
+                files.join(", ")
+            )
+        }
+    };
+    Diagnostic::project(
+        "U000",
+        format!("{at} · {why} Nothing else is a contract."),
+    )
+}
+
+/// The folders under contracts/ are the kinds of forms and nothing else.
+fn folders(root: &Path) -> Result<Vec<&'static Kind>, Diagnostic> {
+    let mut found = Vec::new();
+    for (name, folder) in entries(root, DIR)? {
+        let kind = KINDS.iter().find(|kind| folder && kind.folder == name);
+        found.push(*kind.ok_or_else(|| misplaced(DIR, &name))?);
+    }
+    Ok(found)
+}
+
+/// The names in the folder of a kind, each with the files that it has there.
+pub fn names(root: &Path, kind: &Kind) -> Result<Vec<(String, String)>, Diagnostic> {
+    fn walk(
+        root: &Path,
+        kind: &Kind,
+        folder: &str,
+        before: &str,
+        found: &mut Vec<(String, String)>,
+    ) -> Result<(), Diagnostic> {
+        for (file, inner) in entries(root, folder)? {
+            if inner && (kind.named)(&format!("{before}{file}/a")) {
+                let next = format!("{before}{file}/");
+                walk(root, kind, &format!("{folder}/{file}"), &next, found)?;
+                continue;
+            }
+            let known = |end: &str| end == file::AIVF || kind.beside.contains(&end);
+            match file.split_once('.') {
+                Some((own, end)) if !inner && known(end) => {
+                    let name = format!("{before}{own}");
+                    if !(kind.named)(&name) {
+                        return Err(misplaced(folder, &file));
+                    }
+                    found.push((name, end.to_owned()));
+                }
+                _ => return Err(misplaced(folder, &file)),
+            }
+        }
+        Ok(())
+    }
+    folders(root)?;
+    let mut found = Vec::new();
+    let folder = format!("{DIR}/{}", kind.folder);
+    walk(root, kind, &folder, "", &mut found)?;
+    Ok(found)
+}
+
+/// One form of a project. None if there is no such file.
+pub fn sheet(root: &Path, kind: &Kind, name: &str) -> Result<Option<file::Sheet>, Diagnostic> {
+    let at = kind.place(name, file::AIVF);
+    match open(root, &at)?.map(|bytes| file::read(&bytes)) {
+        None => Ok(None),
+        Some(Some((own, sheet))) if own == name && sheet.kind() == kind => Ok(Some(sheet)),
+        Some(_) => Err(damaged(kind, name, "")),
+    }
+}
+
+/// The file has no value that the Kit believes. `given` has those of a seal.
+pub fn damaged(kind: &Kind, name: &str, given: &str) -> Diagnostic {
+    let whole = format!("{}/{name}", kind.folder);
+    refuse(
+        &kind.place(name, file::AIVF),
+        &format!(
+            "This is no form that this Kit writes. Take it back from git, or remove it and fill it again with aivk form {whole}{given}"
+        ),
+    )
+}

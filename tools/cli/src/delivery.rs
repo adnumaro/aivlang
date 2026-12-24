@@ -1,7 +1,11 @@
 //! Bind a queued call to its checked program. The program is pure. It builds
 //! the request from a committed record and reads the outcome that the host saw.
 //! The dispatcher runs both operations in a separate process without credentials.
-use aiv_transition::show::{Message};
+use aiv_transition::{
+    form::text_of,
+    show::{Message, Name, Shown},
+    shown,
+};
 use crate::{Diagnostic, operation::InterfaceType as Ty, outbound, project::Checked};
 #[cfg(feature = "server")]
 use aiv_core::ast::TypedModule;
@@ -166,20 +170,26 @@ pub(crate) fn program(app: &Checked, delivery: &Delivery) -> BTreeMap<String, Ty
 fn exchange(app: &Checked, role: &str, exchange: &Exchange, state: &Ty) -> Result<(), Diagnostic> {
     let (destination, module, call) = target(app, &exchange.call).ok_or_else(|| {
         invalid(format!(
-            "dispatch.{role}.call must name a call of a form in contracts/outbound, as gateway.charge."
+            "{role} has to name a call of a form in contracts/outbound, as gateway.charge."
         ))
     })?;
     let spec = &destination.calls[&call];
+    // The other fields of a lookup say so in their names.
+    let own = |field: &str| match role.strip_suffix(".send") {
+        Some(state) => format!("{state}.{field}"),
+        None => format!("{role}_{field}"),
+    };
     if role.ends_with("lookup") && spec.method != "GET" {
         return Err(invalid(format!(
-            "dispatch.{role}.call must use GET. A lookup never changes the provider."
+            "{role} has to name a call with GET. A lookup never changes the provider."
         )));
     }
     let shapes = destination.shapes().expect("validated types");
     let template = spec.template(&shapes).expect("validated template");
     if position(&template, &exchange.key).is_none() {
         return Err(invalid(format!(
-            "dispatch.{role}.key must name a String input of {}. The host writes the delivery's own key there.",
+            "{} has to name a String input of {}. The host writes the delivery's own key there.",
+            own("key"),
             exchange.call
         )));
     }
@@ -204,7 +214,8 @@ fn exchange(app: &Checked, role: &str, exchange: &Exchange, state: &Ty) -> Resul
     });
     if !request {
         return Err(invalid(format!(
-            "dispatch.{role}.request must name an exported pure operation (String, T) -> {input}. T is the record of {}.main. The text identifies the delivery.",
+            "{} has to name an exported pure operation (String, T) -> {input}. T is the record of {}.main. The text identifies the delivery.",
+            own("request"),
             app.entry
         )));
     }
@@ -220,7 +231,8 @@ fn exchange(app: &Checked, role: &str, exchange: &Exchange, state: &Ty) -> Resul
     });
     if !settle {
         return Err(invalid(format!(
-            "dispatch.{role}.settle must name an exported pure operation (T, outbound.Outcome({}, {})) -> T. T is the record of {}.main.",
+            "{} has to name an exported pure operation (T, outbound.Outcome({}, {})) -> T. T is the record of {}.main.",
+            own("settle"),
             spec.reply,
             destination.error.as_deref().unwrap_or("Nil"),
             app.entry
@@ -228,15 +240,25 @@ fn exchange(app: &Checked, role: &str, exchange: &Exchange, state: &Ty) -> Resul
     }
     for (part, key) in [("request", &exchange.request), ("settle", &exchange.settle)] {
         reach(app, key)
-            .map_err(|way| invalid(format!("dispatch.{role}.{part} must be pure. {way}")))?;
+            .map_err(|way| invalid(format!("{} has to be pure. {way}", own(part))))?;
     }
     Ok(())
 }
 
 pub(crate) fn check(app: &Checked, delivery: &Delivery) -> Result<(), Diagnostic> {
+    fits(app, delivery).map_err(|why| match why.code.as_str() {
+        "N201" => {
+            let file = format!("contracts/{}.aivf", delivery.form);
+            invalid(shown![Name(&file), " · ", Shown::from(&why.message)])
+        }
+        _ => why,
+    })
+}
+
+fn fits(app: &Checked, delivery: &Delivery) -> Result<(), Diagnostic> {
     if app.vote_shape.is_none() || !app.canonical {
         return Err(invalid(
-            "[dispatch] requires a typed transaction main(String, T, Result(T, Nil)), or main(T) -> Bool with [access].",
+            "A queue requires a typed transaction main(String, T, Result(T, Nil)), or main(T) -> Bool with [access].",
         ));
     }
     if app
@@ -245,17 +267,17 @@ pub(crate) fn check(app: &Checked, delivery: &Delivery) -> Result<(), Diagnostic
         .is_some_and(|gate| gate.policy.publish.is_some())
     {
         return Err(invalid(
-            "A namespace has one queue. Omit publish and minimum from [access], or omit [dispatch].",
+            "A namespace has one queue. Omit publish and minimum from [access], or take the form of the queue out.",
         ));
     }
     if !(1..=2_592_000).contains(&delivery.deadline_seconds) {
         return Err(invalid(
-            "Set dispatch.deadline_seconds from 1 to 2592000. A person takes over an unknown delivery after it.",
+            "deadline_seconds takes 1 to 2592000. A person takes over an unknown delivery after it.",
         ));
     }
     if selector(app, &delivery.on).is_none() {
         return Err(invalid(
-            "Set dispatch.on to field=Tag with a top-level enum of the committed record.",
+            "`on` names a field of the committed record whose type is a set of states, and each state of the form is one of them.",
         ));
     }
     // Without [access] every client of the ledger is trusted and may write any tag.
@@ -263,7 +285,7 @@ pub(crate) fn check(app: &Checked, delivery: &Delivery) -> Result<(), Diagnostic
     for tag in delivery.also.keys() {
         if tag == asked || selector(app, &format!("{field}={tag}")).is_none() {
             return Err(invalid(format!(
-                "dispatch.also names other tags of {field}. Each one asks for its own call."
+                "{field} has no state {tag}. Each state of the form asks for its own call."
             )));
         }
     }
@@ -274,7 +296,7 @@ pub(crate) fn check(app: &Checked, delivery: &Delivery) -> Result<(), Diagnostic
             || selector(app, &format!("{field}={tag}")).is_none()
         {
             return Err(invalid(format!(
-                "dispatch.people lists other tags of {field} that a person may write in a service with [access]. Each tag appears once. {asked} is always allowed."
+                "people names states of {field} that a person may write in a service with [access], and {tag} is none, or this service has no roles."
             )));
         }
     }
@@ -282,12 +304,17 @@ pub(crate) fn check(app: &Checked, delivery: &Delivery) -> Result<(), Diagnostic
     // A guarded rule may judge the record alone.
     let record = usize::from(main.arguments.len() != 1);
     let state = Ty::of(&main.arguments[record].type_, &mut BTreeMap::new());
+    if let Ty::Named(_, _, record, _) = &state
+        && delivery.form != format!("queue/{}", text_of(record))
+    {
+        return Err(invalid(format!(
+            "{record} is the record of {}.main, so its queue is queue/{}. Give this form that name.",
+            app.entry,
+            text_of(record)
+        )));
+    }
     for (tag, send, lookup) in delivery.routes() {
-        let place = if tag == asked {
-            String::new()
-        } else {
-            format!("also.{tag}.")
-        };
+        let place = format!("{tag}.");
         exchange(app, &format!("{place}send"), send, &state)?;
         if let Some(lookup) = lookup {
             exchange(app, &format!("{place}lookup"), lookup, &state)?;
@@ -309,7 +336,7 @@ pub(crate) fn served(web: &aiv_transition::Web) -> Result<(), Diagnostic> {
     ];
     match extra.iter().find(|(_, used)| *used) {
         Some((name, _)) => Err(invalid(format!(
-            "[dispatch] works with a [web] service of independent records. Omit web.{name}. Its commits keep rules between records that the queue does not apply."
+            "The queue works with a [web] service of independent records. Omit web.{name}. Its commits keep rules between records that the queue does not apply."
         ))),
         None => Ok(()),
     }

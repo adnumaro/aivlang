@@ -198,6 +198,5 @@ P401 · Transactions and protected replies require [encryption] cipher, key_id, 
 
 | Table | Says |
 |---|---|
-| `dispatch` | which decisions the [queue of deliveries](delivery-and-recovery.md) sends, and where |
 | `external` | with `policy`, how strictly to check the published warnings about the Gleam and Elixir packages that Aiv can use: `strict`, `warn` or `skip` |
 | `transitions` | for a function that moves amounts between balances, the names of its balances, of its other numbers and of its inputs. The command `aivc` compiles such a function to a native program. The repository has one in `examples/transfer` |

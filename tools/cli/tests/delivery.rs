@@ -30,6 +30,10 @@ fn project(manifest: &str, files: &[(&str, &str)]) -> TempDir {
         Path::new("../../examples/payments/contracts"),
         &dir.path().join("contracts"),
     );
+    // A console program has no queue.
+    if !manifest.contains("[postgres]") {
+        fs::remove_dir_all(dir.path().join("contracts/queue")).unwrap();
+    }
     fs::write(dir.path().join("aiv.toml"), manifest).unwrap();
     for (name, source) in files {
         fs::write(dir.path().join(format!("src/{name}.aivl")), source).unwrap();
@@ -236,40 +240,72 @@ fn the_queue_only_accepts_an_approved_call_and_pure_operations() {
     );
     assert!(kit(dir.path(), &["build"]).status.success());
 
-    for (from, to) in [
-        ("on = \"stage=Pending\"", "on = \"stage=Missing\""),
-        ("on = \"stage=Pending\"", "on = \"order=Pending\""),
-        ("call = \"gateway.charge\"", "call = \"gateway.refund\""),
-        ("call = \"gateway.charge\"", "call = \"other.charge\""),
+    let payments = || {
+        project(
+            MANIFEST,
+            &[
+                ("domain", DOMAIN),
+                ("payment", PAYMENT),
+                ("adapter", ADAPTER),
+            ],
+        )
+    };
+    for (value, field) in [
+        ("on=order", "`on` names a field"),
+        ("Pending.send=gateway.refund", "Pending.send"),
+        ("Pending.send=other.charge", "Pending.send"),
         // A lookup can never change the provider.
-        (
-            "call = \"gateway.search\", key = \"delivery\", request = \"adapter.search\", settle = \"adapter.found\"",
-            "call = \"gateway.charge\", key = \"key\", request = \"adapter.charge\", settle = \"adapter.charged\"",
-        ),
-        (
-            "request = \"adapter.charge\"",
-            "request = \"adapter.search\"",
-        ),
-        (
-            "request = \"adapter.charge\"",
-            "request = \"adapter.settle\"",
-        ),
-        ("settle = \"adapter.charged\"", "settle = \"adapter.found\""),
-        // A call that nobody settles is not an exchange.
-        (", settle = \"adapter.charged\" }", " }"),
-        (
-            "settle = \"adapter.charged\"",
-            "settle = \"adapter.failed\"",
-        ),
+        ("Pending.lookup=gateway.charge", "Pending.lookup"),
+        ("Pending.request=adapter.search", "Pending.request"),
+        ("Pending.request=adapter.settle", "Pending.request"),
+        ("Pending.settle=adapter.found", "Pending.settle"),
+        ("Pending.settle=adapter.failed", "Pending.settle"),
         // The operator names the input that carries the delivery's own key.
-        ("key = \"key\", ", ""),
-        ("key = \"key\", ", "key = \"amount\", "),
-        ("key = \"key\", ", "key = \"missing\", "),
-        ("deadline_seconds = 86400", "deadline_seconds = 0"),
-        ("deadline_seconds = 86400\n", ""),
+        ("Pending.key=amount", "Pending.key"),
+        ("Pending.key=missing", "Pending.key"),
+        ("Pending.lookup_key=missing", "Pending.lookup_key"),
     ] {
-        refused(&swap(MANIFEST, from, to), ADAPTER, "N201");
+        let dir = payments();
+        projects::fill(dir.path(), "queue/payment", &[value]);
+        let out = kit(dir.path(), &["check"]);
+        let said = String::from_utf8(out.stderr).unwrap();
+        let start = format!("N201 · contracts/queue/payment.aivf · {field}");
+        assert!(!out.status.success() && said.starts_with(&start), "{value} {said}");
     }
+    // Without roles there is no person to tell from the queue.
+    let dir = payments();
+    projects::fill(dir.path(), "queue/payment", &["people=Pending"]);
+    let why = refusal(dir.path(), "U003");
+    assert!(why.contains("people · This program has no roles"), "{why}");
+    // A state that the record does not have, and a queue without any state.
+    let dir = payments();
+    let whole = projects::listing(dir.path(), "queue/payment");
+    projects::refill(
+        dir.path(),
+        "queue/payment",
+        &whole.replace("Pending.", "Missing."),
+    );
+    let said = String::from_utf8(kit(dir.path(), &["check"]).stderr).unwrap();
+    assert!(said.contains("`on` names a field"), "{said}");
+    let form = ["form", "queue/payment.Missing", "--remove", "--project"];
+    assert!(kit(dir.path(), &form).status.success());
+    let said = String::from_utf8(kit(dir.path(), &["check"]).stderr).unwrap();
+    let why = "U001 · contracts/queue/payment.aivf · No state yet. Give one its call, as aivk form queue/payment Pending.send=shop.place.";
+    assert!(said.starts_with(why), "{said}");
+    // The lookup has four fields, and the form takes all or none of them.
+    let dir = payments();
+    let args = ["form", "queue/payment", "Pending.lookup=none", "--project"];
+    let said = String::from_utf8(kit(dir.path(), &args).stderr).unwrap();
+    assert!(said.contains("Pending.lookup_key · Give lookup"), "{said}");
+    // A queue is about the record of main, and a program has one.
+    let queue = dir.path().join("contracts/queue");
+    projects::fill(dir.path(), "queue/order", &whole.lines().collect::<Vec<_>>());
+    let said = String::from_utf8(kit(dir.path(), &["check"]).stderr).unwrap();
+    let why = "U002 · contracts/queue/payment.aivf · A program has one form in contracts/queue/, and queue/order is there already.";
+    assert!(said.starts_with(why), "{said}");
+    fs::remove_file(queue.join("payment.aivf")).unwrap();
+    let said = String::from_utf8(kit(dir.path(), &["check"]).stderr).unwrap();
+    assert!(said.contains("its queue is queue/payment"), "{said}");
     // A program that ignores the outcome does not have the required type.
     let blind = swap(
         ADAPTER,
@@ -289,6 +325,9 @@ fn the_queue_only_accepts_an_approved_call_and_pure_operations() {
         "imports = [\"aiv/outbound/gateway\", \"aiv/external/decimal\", \"domain\"]\ngrants = [\"External\"]",
     );
     refused(&external, ADAPTER, "X105");
+    // The storage key can never become a provider credential.
+    let key = swap(MANIFEST, "\"AIV_PAYMENTS_KEY\"", "\"GATEWAY_KEY\"");
+    refused(&key, ADAPTER, "U003");
 }
 
 /// Values that a dispatcher holds. The process that starts the child keeps all
@@ -341,7 +380,7 @@ fn checkout() -> TempDir {
 }
 
 fn served(manifest: &str) -> TempDir {
-    project(
+    let dir = project(
         manifest,
         &[
             (
@@ -357,7 +396,16 @@ fn served(manifest: &str) -> TempDir {
                 include_str!("../../../examples/checkout/src/adapter.aivl"),
             ),
         ],
-    )
+    );
+    asked(dir.path(), &[]);
+    dir
+}
+
+/// The queue of the service, where a person may write a draft and ask.
+fn asked(root: &Path, values: &[&str]) {
+    let form = "contracts/queue/payment.aivf";
+    fs::copy(Path::new("../../examples/checkout").join(form), root.join(form)).unwrap();
+    projects::fill(root, "queue/payment", values);
 }
 
 const CHECKOUT: &str = include_str!("../../../examples/checkout/aiv.toml");
@@ -366,66 +414,59 @@ const CHECKOUT: &str = include_str!("../../../examples/checkout/aiv.toml");
 /// Each refusal names the setting. None of them is discovered later.
 #[test]
 fn check_names_each_setting_that_a_served_queue_cannot_have() {
-    let policy = |manifest: &str| {
-        let out = kit(served(manifest).path(), &["inspect", "--json"]);
+    let policy = |people: &str| {
+        let dir = served(CHECKOUT);
+        projects::fill(dir.path(), "queue/payment", &[people]);
+        let out = kit(dir.path(), &["inspect", "--json"]);
         assert!(out.status.success(), "{out:?}");
         let report: Value = serde_json::from_slice(&out.stdout).unwrap();
         report["access"]["policy"].clone()
     };
     // Who may write an outcome is part of what an operator activates.
-    let closed = swap(CHECKOUT, "people = [\"Draft\"]\n", "");
-    assert_ne!(policy(CHECKOUT), policy(&closed));
-    let refused = |manifest: &str, words: &str| {
-        let out = kit(served(manifest).path(), &["check", "--json"]);
-        assert!(!out.status.success(), "{words}");
-        let issue: Value = serde_json::from_slice(&out.stderr).unwrap();
-        assert_eq!(issue["code"], "N201", "{issue}");
-        assert!(
-            issue["message"].as_str().unwrap().contains(words),
-            "{issue}"
-        );
+    assert_ne!(policy("people=Draft,Pending"), policy("people=Pending"));
+    let said = |dir: &TempDir| {
+        let out = kit(dir.path(), &["check"]);
+        String::from_utf8([out.stdout, out.stderr].concat()).unwrap()
     };
-    for people in ["[\"Pending\"]", "[\"Drafted\"]", "[\"Draft\", \"Draft\"]"] {
-        refused(
-            &swap(
-                CHECKOUT,
-                "people = [\"Draft\"]",
-                &format!("people = {people}"),
-            ),
-            "dispatch.people",
-        );
-    }
-    let also = |tag: &str, call: &str| {
-        swap(
-            CHECKOUT,
-            "deadline_seconds = 86400\n",
-            &format!(
-                "deadline_seconds = 86400\n\n[dispatch.also.{tag}]\nsend = {{ call = \"{call}\", key = \"key\", request = \"adapter.charge\", settle = \"adapter.charged\" }}\n"
-            ),
-        )
+    let refused = |values: &[&str], words: &str| {
+        let dir = served(CHECKOUT);
+        projects::fill(dir.path(), "queue/payment", values);
+        let said = said(&dir);
+        assert!(said.contains(words), "{values:?} {said}");
+        assert!(said.contains(" · contracts/queue/payment.aivf · "), "{said}");
     };
-    assert_eq!(
-        kit(
-            served(&also("Unknown", "gateway.charge")).path(),
-            &["check"]
-        )
-        .status
-        .code(),
-        Some(0)
-    );
+    refused(&["people=Drafted,Pending"], "Drafted is none");
+    // Somebody has to be able to ask for the call.
     refused(
-        &also("Pending", "gateway.charge"),
-        "dispatch.also names other tags of stage",
+        &["people=Draft"],
+        "Add it, as aivk form queue/payment people+=Pending.",
     );
-    refused(
-        &also("Paid", "gateway.charge"),
-        "dispatch.also names other tags of stage",
+    let also = |state: &str, call: &str| {
+        [
+            format!("{state}.send={call}"),
+            format!("{state}.key=key"),
+            format!("{state}.request=adapter.charge"),
+            format!("{state}.settle=adapter.charged"),
+        ]
+    };
+    let more = |state: &str, call: &str, words: &str| {
+        let values = also(state, call);
+        refused(&values.each_ref().map(String::as_str), words);
+    };
+    let dir = served(CHECKOUT);
+    let values = also("Unknown", "gateway.charge");
+    projects::fill(
+        dir.path(),
+        "queue/payment",
+        &values.each_ref().map(String::as_str),
     );
+    assert!(kit(dir.path(), &["check"]).status.success());
+    more("Paid", "gateway.charge", "stage has no state Paid");
     // A record with a second field of its own tags. One queue asks through one
     // field, so a record cannot wait for two calls at a time.
     let two = project(
         &swap(
-            &also("Shipping", "gateway.charge"),
+            CHECKOUT,
             "read = { ",
             "read = { parcel = \"member\", ",
         ),
@@ -448,23 +489,11 @@ fn check_names_each_setting_that_a_served_queue_cannot_have() {
             ),
         ],
     );
-    let out = kit(two.path(), &["check", "--json"]);
-    let issue: Value = serde_json::from_slice(&out.stderr).unwrap();
-    assert!(
-        issue["message"]
-            .as_str()
-            .unwrap()
-            .starts_with("dispatch.also names other tags of stage"),
-        "{issue}"
-    );
-    refused(
-        &also("Unknown", "gateway.refund"),
-        "dispatch.also.Unknown.send.call",
-    );
-    refused(
-        &also("Unknown", "gateway.search"),
-        "dispatch.also.Unknown.send.key",
-    );
+    let values = also("Shipping", "gateway.charge");
+    asked(two.path(), &values.each_ref().map(String::as_str));
+    assert!(said(&two).contains("stage has no state Shipping"));
+    more("Unknown", "gateway.refund", "Unknown.send");
+    more("Unknown", "gateway.search", "Unknown.key");
     let web = "base = \"/payments\"\n";
     for (name, value) in [
         ("owned", "collection = true\nowned = 3\n"),
@@ -518,31 +547,13 @@ fn check_names_each_setting_that_a_served_queue_cannot_have() {
             ),
         ],
     );
+    projects::fill(dir.path(), "queue/payment", &["people=Open,Pending"]);
     let out = kit(dir.path(), &["check"]);
     let said = String::from_utf8(out.stderr).unwrap();
     assert!(
-        said.starts_with("N201 · A namespace has one queue."),
+        said.starts_with("N201 · contracts/queue/payment.aivf · A namespace has one queue."),
         "{said}"
     );
-    // Without [access] there is no person to tell from the queue.
-    let plain = swap(
-        MANIFEST,
-        "on = \"stage=Pending\"\n",
-        "on = \"stage=Pending\"\npeople = [\"Failed\"]\n",
-    );
-    let out = kit(
-        project(
-            &plain,
-            &[
-                ("domain", DOMAIN),
-                ("payment", PAYMENT),
-                ("adapter", ADAPTER),
-            ],
-        )
-        .path(),
-        &["check"],
-    );
-    assert!(String::from_utf8(out.stderr).unwrap().starts_with("N201 "));
 }
 
 /// Everything that `aivk dispatch` prepares for its host, in the directory
@@ -850,7 +861,7 @@ fn an_operation_that_acts_is_refused_with_the_way_to_the_effect() {
     assert!(!out.status.success(), "{out:?}");
     let why = String::from_utf8(out.stderr).unwrap();
     assert!(
-        why.starts_with("N201 · dispatch.send.request must be pure. adapter.charge reaches Print: adapter.charge → util.same → util.told.\n"),
+        why.starts_with("N201 · contracts/queue/payment.aivf · Pending.request has to be pure. adapter.charge reaches Print: adapter.charge → util.same → util.told.\n"),
         "{why}"
     );
 }

@@ -38,7 +38,7 @@ fn project() -> TempDir {
     let dir = tempdir().unwrap();
     let root = dir.path();
     let example = Path::new("../../examples/gateway");
-    for folder in ["src", "contracts/outbound"] {
+    for folder in ["src", "contracts/outbound", "contracts/queue"] {
         fs::create_dir_all(root.join(folder)).unwrap();
         for entry in fs::read_dir(example.join(folder)).unwrap() {
             let entry = entry.unwrap();

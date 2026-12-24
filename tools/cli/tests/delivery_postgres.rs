@@ -5,6 +5,7 @@
 //! All payments, credentials and certificates are synthetic.
 use postgres::{Client, NoTls};
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
     fs::{self, File},
@@ -71,8 +72,33 @@ fn renamed(text: String) -> String {
         .fold(text, |text, field| {
             text.swap(&format!("\ncharge.{field}="), &format!("\npay.{field}="))
         })
-        .swap("gateway.charge\"", "gateway.pay\"")
+        .swap("=gateway.charge\n", "=gateway.pay\n")
         .swap("ChargeInput", "PayInput")
+}
+
+/// Another state of the queue asks for the call that `from` asks for.
+fn also(text: String, from: &str, state: &str) -> String {
+    let own = |line: &str| match line.strip_prefix(&format!("{from}.")) {
+        Some(rest) if !rest.starts_with("lookup") => format!("{line}\n{state}.{rest}\n"),
+        _ => format!("{line}\n"),
+    };
+    text.swap(&format!("\n{from}.send="), &format!("\n{from}.send="));
+    text.lines().map(own).collect()
+}
+
+/// The queue waits in another state.
+fn waiting(text: String, state: &str) -> String {
+    let fields = ["send", "key", "request", "settle"];
+    let lookup = fields.map(|field| match field {
+        "send" => "lookup".to_owned(),
+        field => format!("lookup_{field}"),
+    });
+    let all = fields.map(str::to_owned).into_iter().chain(lookup);
+    let text = all.fold(text, |text, field| {
+        let named = |state: &str| format!("\n{state}.{field}=");
+        text.replace(&named("Pending"), &named(state))
+    });
+    text.replace("\npeople=Draft, Pending\n", &format!("\npeople=Draft, {state}\n"))
 }
 
 fn random() -> String {
@@ -352,9 +378,7 @@ impl Trial {
     /// Without a lookup every unknown delivery stays visible.
     /// The same program under another selector is another queue.
     fn another_queue(&self) -> PathBuf {
-        self.variant("next", |text| {
-        text.swap("deadline_seconds = 86400\n", "deadline_seconds = 86400\n\n[dispatch.also.Failed]\nsend = { call = \"gateway.charge\", key = \"key\", request = \"adapter.charge\", settle = \"adapter.charged\" }\n")
-    })
+        self.variant("next", |text| also(text, "Pending", "Failed"))
     }
 
     fn blind(&self) -> PathBuf {
@@ -543,7 +567,7 @@ impl Pause {
 
 fn without_lookup(text: String) -> String {
     text.lines()
-        .filter(|line| !line.starts_with("lookup = "))
+        .filter(|line| !line.contains(".lookup"))
         .map(|line| format!("{line}\n"))
         .collect()
 }
@@ -809,7 +833,7 @@ fn an_unanswered_delivery_is_escalated_after_its_deadline() {
     let mut trial = Trial::new();
     trial.commit(&[("p1", "unrecorded-1")]);
     let app = trial.variant("hour", |text| {
-        text.swap("deadline_seconds = 86400", "deadline_seconds = 3600")
+        text.swap("deadline_seconds=86400", "deadline_seconds=3600")
     });
     // Move the start of the attempt back. How long the passes take on this
     // machine then says nothing about the deadline.
@@ -1156,7 +1180,7 @@ fn a_closed_delivery_stays_closed_when_its_tag_comes_back() {
             )
         });
         let without = trial.variant("without", |text| {
-            text.swap("on = \"stage=Pending\"", "on = \"stage=Failed\"")
+            waiting(text, "Failed")
         });
         trial.commit(&[("p1", "lost-1")]);
         let report = trial.dispatch(&stubborn);
@@ -1190,7 +1214,7 @@ fn seed_103_a_waiting_payment_is_not_left_behind_without_the_former_key() {
     let mut trial = Trial::new();
     let app = trial.dir.path().join("app");
     let without = trial.variant("without", |text| {
-        text.swap("on = \"stage=Pending\"", "on = \"stage=Failed\"")
+        waiting(text, "Failed")
     });
     // One was sent, one is unknown, one is closed and one waits.
     trial.commit(&[("p1", "good-1"), ("p2", "lost-2"), ("p3", "lost-3")]);
@@ -1530,7 +1554,7 @@ fn an_entry_that_also_holds_the_operations_is_delivered() {
     let one = trial.variant("one", |text| {
         text.swap("[modules.payment]\nimports = [\"aiv/tx\", \"domain\"]\nexports = [\"main\"]\n", "[modules.payment]\nimports = [\"aiv/outbound/gateway\", \"aiv/tx\", \"domain\"]\nexports = [\"charge\", \"charged\", \"found\", \"main\", \"search\"]\n")
         .swap("[modules.adapter]\nimports = [\"aiv/outbound/gateway\", \"domain\"]\nexports = [\"charge\", \"charged\", \"search\", \"found\"]\n", "")
-        .swap("\"adapter.", "\"payment.")
+        .swap("=adapter.", "=payment.")
     });
     let adapter = fs::read_to_string(one.join("src/adapter.aivl")).unwrap();
     fs::remove_file(one.join("src/adapter.aivl")).unwrap();
@@ -1744,9 +1768,12 @@ fn contract_files_deliver_what_their_seal_approves() {
     let manifest = fs::read_to_string(example.join("aiv.toml")).unwrap();
     let role = format!("{:?}", trial.service);
     let manifest = manifest.replacen("\"aiv_payments\"", &role, 1)
-        .swap("imports = [\"aiv/outbound/gateway\", \"domain\"]\nexports = [\"charge\",", "imports = [\"aiv/outbound/gateway\", \"aiv/outbound/warehouse\", \"domain\"]\nexports = [\"ship\", \"shipped\", \"charge\",")
-        + "\n[dispatch.also.Shipping]\nsend = { call = \"warehouse.place\", key = \"key\", request = \"adapter.ship\", settle = \"adapter.shipped\" }\n";
+        .swap("imports = [\"aiv/outbound/gateway\", \"domain\"]\nexports = [\"charge\",", "imports = [\"aiv/outbound/gateway\", \"aiv/outbound/warehouse\", \"domain\"]\nexports = [\"ship\", \"shipped\", \"charge\",");
     fs::write(root.join("aiv.toml"), manifest).unwrap();
+    let queue = "contracts/queue/payment.aivf";
+    fs::create_dir(root.join("contracts/queue")).unwrap();
+    fs::copy(example.join(queue), root.join(queue)).unwrap();
+    projects::fill(&root, "queue/payment", &routes::SHIPS);
     // Only the Kit writes a form.
     let form = Command::new(KIT)
         .args(["form", "outbound/gateway", "timeout_ms=20000"])
@@ -1907,7 +1934,7 @@ shipped p result Outcome(Parcel,Nil) = case result
     for name in ["gateway", "warehouse"] {
         let review = done(contract(&["seal", name]).arg(&root).arg("--key").arg(&key));
         // The approver reads what each tag asks for.
-        let also = "dispatch.also.Shipping.send warehouse.place key key request adapter.ship";
+        let also = "queue/payment.Shipping.send warehouse.place key key request adapter.ship";
         assert_eq!(review.contains(also), name == "warehouse", "{review}");
         let expect = review.split("--expect ").last().unwrap().trim();
         done(

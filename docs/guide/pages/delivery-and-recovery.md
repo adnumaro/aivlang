@@ -33,12 +33,6 @@ member = ["stage", "amount"]
 
 [web]
 base = "/payments"
-
-[dispatch]
-on = "stage=Pending"
-people = ["Draft"]
-send = { call = "gateway.charge", key = "key", request = "bank.charge", settle = "bank.charged" }
-deadline_seconds = 86400
 ```
 
 The bank is described in [a contract](contracts.md) called `gateway`, with one call:
@@ -61,7 +55,21 @@ outbound/gateway · 10 of 10 filled.
 outbound/gateway · 17 of 17 filled.
 ```
 
-The table `dispatch` connects the two steps. A payment whose `stage` is `Pending` is waiting. `send` names the call, the function that builds the request and the one that reads the outcome.
+Another form connects the two steps, the *queue*. It has the name of the record, `payment`. Each state that asks for a call has fields of its own, with the name of the state in front:
+
+```run
+cd shop
+aivk form queue/payment on=stage deadline_seconds=86400 people=Draft,Pending
+aivk form queue/payment Pending.send=gateway.charge Pending.key=key Pending.request=bank.charge Pending.settle=bank.charged
+```
+
+```output
+queue/payment · 3 of 3 filled.
+No state yet. Give one a name: aivk form queue/payment Pending.send=..
+queue/payment · 11 of 11 filled.
+```
+
+A payment whose `stage` is `Pending` is waiting. `send` names the call, `request` the function that builds the request and `settle` the one that reads the outcome. `key` names the input in which the queue puts the key of the delivery.
 
 ```aiv shop
 Stage = Draft | Pending | Paid | Failed | Unclear
@@ -105,7 +113,7 @@ Advisory · gateway · Your part is done. Until an operator reviews and signs, i
 OK · 3 modules · 4 functions · types, architecture, and effects · no recorded reply for gateway.charge 200, gateway.charge 402
 ```
 
-`people = ["Draft"]` says which stages a person may write, besides asking for the payment. Only the queue can write `Paid`. Otherwise somebody could mark a payment as paid without paying.
+`people=Draft,Pending` says which stages a person may write. Only the queue can write `Paid`. Otherwise somebody could mark a payment as paid without paying.
 
 ## Running it
 
@@ -127,7 +135,7 @@ Just before the first byte leaves, the queue notes in the database that it is se
 - If the command stops before the note, nothing has left, and the next run sends the request.
 - If it stops after the note, nobody can know whether the request arrived. The delivery becomes `unknown`, and the queue never sends it again.
 
-An unknown delivery can be settled by asking. If the service has a call that searches, `lookup` in the table names it, and each run uses it until there is an answer. After `deadline_seconds`, a person has to look.
+An unknown delivery can be settled by asking. If the service has a call that searches, `Pending.lookup` in the form names it, and each run uses it until there is an answer. After `deadline_seconds`, a person has to look.
 
 ## What the queue promises
 

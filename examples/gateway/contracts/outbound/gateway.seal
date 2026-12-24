@@ -1,4 +1,4 @@
-digest acc90d6a227c5ac7deb5be4f038cbe899591d96006c65c3689ee3ba3cc32bfbc
+digest 0a0d626509779f205579559cf91e4234842a0348ddfa6028052e0e5391e86390
 
 authority
   host=localhost
@@ -48,10 +48,11 @@ types
   Ticket(String)
 
 project
-  dispatch.on stage=Pending
-  dispatch.deadline_seconds 86400
-  dispatch.send gateway.charge key key request adapter.charge
-  dispatch.lookup gateway.search key delivery request adapter.search
+  queue/payment.on stage
+  queue/payment.deadline_seconds 86400
+  queue/payment.people none
+  queue/payment.Pending.send gateway.charge key key request adapter.charge
+  queue/payment.Pending.lookup gateway.search key delivery request adapter.search
 
 claims
   Status.failed

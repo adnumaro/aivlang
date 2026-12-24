@@ -1,6 +1,14 @@
 //! One queue, several approved calls. A record waits for one of them at a time.
 use super::*;
 
+/// The state that asks for a shipment, as the form of the queue lists it.
+pub const SHIPS: [&str; 4] = [
+    "Shipping.send=warehouse.place",
+    "Shipping.key=key",
+    "Shipping.request=adapter.ship",
+    "Shipping.settle=adapter.shipped",
+];
+
 /// The payments example with a second destination that ships what was paid.
 fn shop(text: String) -> String {
     text.swap("Stage = Pending | Unknown | Confirmed | Failed", "Stage = Pending | Unknown | Confirmed | Failed | Shipping | Shipped | Lost")
@@ -8,7 +16,7 @@ fn shop(text: String) -> String {
     .swap("follows old next =\n", "follows old next = case old\n  Confirmed -> next == Shipping\n  Shipping -> next == Shipped || next == Lost\n  Shipped -> False\n  Lost -> False\n  _ -> pays(old,next)\n\npays old next =\n")
     .swap("search key _p Payment", "ship key p Payment = PlaceInput(key: Key(key),order: Slip(p.order),units: 1)\n\nshipped p result Outcome(Parcel,Nil) = case result\n  Answered(reply: Parcel(id, ..), ..) -> Payment(..p, stage: Shipped, reason: id)\n  Refused(..) -> Payment(..p, stage: Lost)\n  Unsent(_) -> Payment(..p, stage: Lost)\n  outbound.Unknown(..) -> Payment(..p, stage: Lost)\n\nsearch key _p Payment")
     .swap("imports = [\"aiv/outbound/gateway\", \"domain\"]\nexports = [\"charge\",", "imports = [\"aiv/outbound/gateway\", \"aiv/outbound/warehouse\", \"domain\"]\nexports = [\"ship\", \"shipped\", \"charge\",")
-    .swap("deadline_seconds = 86400\n", "deadline_seconds = 86400\n\n[dispatch.also.Shipping]\nsend = { call = \"warehouse.place\", key = \"key\", request = \"adapter.ship\", settle = \"adapter.shipped\" }\n")
+    .swap("Pending.settle=adapter.charged\n", &format!("Pending.settle=adapter.charged\n{}\n", SHIPS.join("\n")))
 }
 
 /// The second destination, at the port of the first.
@@ -112,34 +120,37 @@ fn another_call_under_a_tag_needs_another_queue() {
     let shop = Shop::new();
     shop.trial.commit(&[("p1", "good-1")]);
     shop.pass();
-    let path = shop.app.join("aiv.toml");
-    let text = fs::read_to_string(&path).unwrap();
-    let route = text.find("[dispatch.also.Shipping]").unwrap();
-    let end = route + text[route..].find("\n\n").unwrap();
-    let mut single = text.clone();
-    single.replace_range(route..end, "");
+    let path = shop.app.join("contracts/queue/payment.aivf");
+    let whole = fs::read(&path).unwrap();
+    let text = projects::listing(&shop.app, "queue/payment");
+    let single: String = text
+        .lines()
+        .filter(|line| !line.starts_with("Shipping."))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    let same = text
+        .replace("=warehouse.place\n", "=gateway.charge\n")
+        .replace("=adapter.ship\n", "=adapter.charge\n")
+        .replace("=adapter.shipped\n", "=adapter.charged\n");
     // The program without that route, and with the first call under both tags.
-    for other in [
-        single.clone(),
-        text.swap("send = { call = \"warehouse.place\", key = \"key\", request = \"adapter.ship\", settle = \"adapter.shipped\" }", "send = { call = \"gateway.charge\", key = \"key\", request = \"adapter.charge\", settle = \"adapter.charged\" }"),
-    ] {
-        fs::write(&path, other).unwrap();
+    for other in [single.clone(), same] {
+        projects::refill(&shop.app, "queue/payment", &other);
         let mut command = shop.trial.command("dispatch", &shop.app);
         command.env("WAREHOUSE_KEY", SECOND);
         let out = shop.trial.quiet(command.output().unwrap());
         assert!(!out.status.success());
         assert!(out.stderr.starts_with(b"Q502 "), "{out:?}");
     }
-    fs::write(&path, &text).unwrap();
+    fs::write(&path, &whole).unwrap();
     assert_eq!(counts(&shop.pass()), BTreeMap::from([("sent", 1)]));
     // A decision for the call that goes away. No later queue would send it.
     shop.ship("p1", "good-1");
-    fs::write(&path, &single).unwrap();
+    projects::refill(&shop.app, "queue/payment", &single);
     let refused = shop.trial.forgets(&shop.app, &["--include-history"]);
     assert!(refused.contains("\"p1\" is removed\n"), "{refused}");
-    fs::write(&path, &text).unwrap();
+    fs::write(&path, &whole).unwrap();
     assert_eq!(counts(&shop.pass())["claims"], 1);
-    fs::write(&path, &single).unwrap();
+    projects::refill(&shop.app, "queue/payment", &single);
     assert_eq!(shop.trial.installs(&shop.app, &[])["skipped"], 1);
     assert_eq!(counts(&shop.pass()), BTreeMap::from([("cancelled", 1)]));
 }

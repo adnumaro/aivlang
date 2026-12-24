@@ -9,13 +9,15 @@
 //! A form is a file `contracts/FOLDER/NAME.aivf`. The folder says which kind of form
 //! it is, so no line of a file can say another one.
 pub mod file;
+pub mod lower;
 pub mod merge;
+pub mod store;
 
 use crate::{
     body_place, dns_name, fixed_headers, header_name, header_text, input_type, kept_headers,
     path_fault, request_header, rule, service_name,
     show::{Foreign, Message, Name, Shown},
-    shown, text_name, type_name,
+    shown, text_name, type_name, valid_name,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -97,6 +99,10 @@ pub struct Kind {
     pub placed: fn(&str) -> Option<usize>,
     /// What such a name says as long as nobody gives a value for it.
     pub said: fn(&str) -> Option<String>,
+    /// The other files that a form of this kind can have beside it, by their ends.
+    pub beside: &'static [&'static str],
+    /// What does not go together in one form, although each value is one.
+    pub fits: fn(&file::Sheet) -> Vec<Problem>,
 }
 
 /// The same fields again for each part that the author names, as a call.
@@ -110,6 +116,14 @@ pub struct Part {
     pub example: &'static str,
 }
 
+/// A kind of form that has no parts.
+const WHOLE: Part = Part {
+    fields: &[],
+    named: |_| false,
+    word: "",
+    example: "",
+};
+
 /// The kind of a folder. A test makes others of the same folder.
 impl PartialEq for Kind {
     fn eq(&self, other: &Self) -> bool {
@@ -118,7 +132,7 @@ impl PartialEq for Kind {
 }
 
 /// Every kind of form that the Kit defines.
-pub static KINDS: &[&Kind] = &[&OUTBOUND];
+pub static KINDS: &[&Kind] = &[&OUTBOUND, &QUEUE];
 
 /// The kind of a form and its own name, from the name that a command takes, as
 /// outbound/gateway.
@@ -363,6 +377,171 @@ pub static OUTBOUND: Kind = Kind {
     named: plain,
     placed: titled,
     said,
+    beside: &["aivl", "seal"],
+    // The types have a part in it, so `aivk` judges the whole of it.
+    fits: |_| Vec::new(),
+};
+
+/// A kind of form that says nothing about names of somebody else, stands alone and
+/// has no rule between two values. Each one below changes what is different.
+const PLAIN: Kind = Kind {
+    folder: "",
+    about: "",
+    fields: &[],
+    part: WHOLE,
+    places: &[],
+    named: plain,
+    placed: |_| None,
+    said: |_| None,
+    beside: &[],
+    fits: |_| Vec::new(),
+};
+
+/// A field with a rule of its own. It starts as a hole, or with the value that
+/// grants least.
+const fn field(
+    name: &'static str,
+    accepts: &'static str,
+    start: &'static str,
+    take: Take,
+    rule: &'static str,
+) -> Field {
+    Field {
+        name,
+        accepts,
+        start,
+        take,
+        rule,
+        sealed: true,
+        needs: "",
+        details: "",
+        example: "",
+    }
+}
+
+/// `module.function` of the project, or `service.call`.
+fn operation(name: &str) -> bool {
+    name.split_once('.')
+        .is_some_and(|(module, own)| valid_name(module) && service_name(own))
+}
+
+const NONE: &str = "none";
+
+/// The calls that wait in the database until something sends them.
+pub static QUEUE: Kind = Kind {
+    folder: "queue",
+    about: "the calls that a record asks for, one for each state",
+    fields: &[
+        field(
+            "on",
+            "field",
+            "?",
+            Take::One(service_name),
+            "Name a field of the record whose type is a set of states.",
+        )
+        .told(
+            "The field that says what a record waits for. A record waits for one call at a time.",
+            "stage",
+        ),
+        field(
+            "deadline_seconds",
+            "1..2592000",
+            "?",
+            Take::Number,
+            "After it a person takes over a delivery that nobody knows anything about.",
+        )
+        .told(
+            "How long the lookup may ask about an unknown delivery before a person has to look.",
+            "86400",
+        ),
+        field(
+            "people",
+            "State, .. | none",
+            NONE,
+            Take::Each(nominal),
+            "Name states of the field in `on`. Every other one records an outcome, and only the queue writes it.",
+        )
+        .told(
+            "The states that a person may write in a service with roles, with the one that asks for the call. Without roles every client is trusted, and it stays none.",
+            "Draft, Pending",
+        ),
+    ],
+    part: Part {
+        fields: &[
+            field(
+                "send",
+                "service.call",
+                "?",
+                Take::One(operation),
+                "Name a call of a form in contracts/outbound.",
+            )
+            .told(
+                "The call that a record in this state asks for. One decision sends it once at most.",
+                "gateway.charge",
+            ),
+            field(
+                "key",
+                "input",
+                "?",
+                Take::One(service_name),
+                "Name an input of the call that is a text.",
+            )
+            .told(
+                "The input in which the host puts the key of the delivery. The provider sees by it that two requests are one.",
+                "key",
+            ),
+            field("request", "module.function", "?", Take::One(operation), "It is a pure function of the project.").told(
+                "The function that builds the request from the key and the record: (String, Payment) -> ChargeInput.",
+                "adapter.charge",
+            ),
+            field("settle", "module.function", "?", Take::One(operation), "It is a pure function of the project.").told(
+                "The function that says what the record is after the outcome: (Payment, Outcome(Charge, Problem)) -> Payment.",
+                "adapter.charged",
+            ),
+            field(
+                "lookup",
+                "service.call | none",
+                NONE,
+                Take::One(operation),
+                "Name a call with GET, which changes nothing.",
+            )
+            .told(
+                "A call that asks the provider about a delivery of which nobody knows the outcome. Each pass makes it until there is an answer.",
+                "gateway.search",
+            ),
+            field("lookup_key", "input | none", NONE, Take::One(service_name), "Name an input of the lookup that is a text.").told(
+                "The input of the lookup in which the host puts the key of the delivery.",
+                "delivery",
+            ),
+            field("lookup_request", "module.function | none", NONE, Take::One(operation), "It is a pure function of the project.").told(
+                "The function that builds the request of the lookup.",
+                "adapter.search",
+            ),
+            field("lookup_settle", "module.function | none", NONE, Take::One(operation), "It is a pure function of the project.").told(
+                "The function that says what the record is after the answer to the lookup.",
+                "adapter.found",
+            ),
+        ],
+        named: nominal,
+        word: "state",
+        example: "Pending.send",
+    },
+    fits: |sheet| {
+        let mut found = Vec::new();
+        for state in sheet.parts() {
+            let own = |field: &str| sheet.get(&format!("{state}.{field}"));
+            let asks = own("lookup") != Some(NONE);
+            for field in ["lookup_key", "lookup_request", "lookup_settle"] {
+                if asks != (own(field) != Some(NONE)) {
+                    let name = format!("{state}.{field}");
+                    let why = format!("Give lookup, lookup_key, lookup_request and lookup_settle together, or none of them. {state}.lookup is {}.", own("lookup").unwrap_or("open"));
+                    found.push(problem("U003", 0, &name, why));
+                }
+            }
+        }
+        found
+    },
+    ..PLAIN
 };
 
 const SERVICE: &[Field] = &[
@@ -637,6 +816,12 @@ pub fn placed(text: &str) -> Option<Place> {
     }
 }
 
+/// Nobody has given a value for this name.
+pub fn still_open(name: &str, field: &Field) -> Problem {
+    let why = format!("Still open. It takes {}", field.takes());
+    problem("U001", 0, name, why)
+}
+
 /// A field of a definition and the value that somebody gave it.
 pub struct Slot<'a> {
     /// As a reader names it: host, or charge.path.
@@ -656,8 +841,7 @@ impl<'a> Slot<'a> {
     }
 
     pub fn open(&self) -> Problem {
-        let why = format!("Still open. It takes {}", self.field.takes());
-        problem("U001", 0, &self.name, why)
+        still_open(&self.name, self.field)
     }
 
     /// A word that stands for no entry or for every one.

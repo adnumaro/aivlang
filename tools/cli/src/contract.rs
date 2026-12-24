@@ -23,7 +23,9 @@ use aiv_transition::{
     form::{
         self, DIR, OUTBOUND as KIND, Problem, Res,
         file::{self, Sheet},
+        lower::{Forms, Wrong},
         problem, quote,
+        store::{most, open, own, regular, text},
     },
     input_type,
     show::{self, Message, Name, Shown},
@@ -39,7 +41,6 @@ pub use sheet::{beside, overview, sheet, shown, usage};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
-    io::Read as _,
     path::{Path, PathBuf},
 };
 use store::Kept;
@@ -157,57 +158,6 @@ fn place(name: &str, extension: &str) -> String {
     KIND.place(name, extension)
 }
 
-/// The place of a file that the Kit reads or writes itself. A link on the way
-/// could lead out of the project.
-fn own(root: &Path, file: &str) -> Result<PathBuf, Diagnostic> {
-    let mut path = root.to_path_buf();
-    for part in file.split('/') {
-        path.push(part);
-        if path.is_symlink() {
-            let why = format!(
-                "{file} · A symbolic link lies on the way to this file. Put a real one there."
-            );
-            return Err(Diagnostic::project("U000", why));
-        }
-    }
-    Ok(path)
-}
-
-/// The one way to read a file of a contract: a regular file under its own name,
-/// and no larger than such a file can be. A pipe would never end.
-fn open(root: &Path, file: &str) -> Result<Option<Vec<u8>>, Diagnostic> {
-    regular(&own(root, file)?, file)
-}
-
-/// The size of a file that a contract can have, in MiB. A recording is at most one,
-/// and a file has many.
-fn most(file: &str) -> u64 {
-    if file.starts_with("samples/") { 64 } else { 1 }
-}
-
-fn regular(path: &Path, file: &str) -> Result<Option<Vec<u8>>, Diagnostic> {
-    let most = most(file) << 20;
-    let refuse = |why: &str| Err(Diagnostic::project("U000", format!("{file} · {why}")));
-    match fs::symlink_metadata(path) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return refuse(&e.to_string()),
-        Ok(found) if !found.is_file() => return refuse("Expected a regular file."),
-        Ok(_) => {}
-    }
-    let mut bytes = Vec::new();
-    let read = fs::File::open(path).and_then(|file| file.take(most + 1).read_to_end(&mut bytes));
-    match read {
-        Err(e) => refuse(&e.to_string()),
-        Ok(_) if bytes.len() as u64 > most => refuse("This file is too large for a contract."),
-        Ok(_) => Ok(Some(bytes)),
-    }
-}
-
-fn text(root: &Path, file: &str) -> Result<Option<String>, Diagnostic> {
-    let bytes = open(root, file)?.map(String::from_utf8).transpose();
-    bytes.map_err(|_| Diagnostic::project("U000", format!("{file} · This is no UTF-8 text.")))
-}
-
 /// aiv.toml, for a command that does not check the whole project.
 fn manifest(root: &Path) -> Result<String, Diagnostic> {
     let why = || Diagnostic::project("A000", "Expected a regular aiv.toml file.");
@@ -296,58 +246,12 @@ impl Beside {
     }
 }
 
-/// The files of a folder. Each is a regular one, so nothing else may lie there.
-fn scan(root: &Path, folder: &str) -> Result<Vec<String>, Diagnostic> {
-    let dir = root.join(folder);
-    let mut found = Vec::new();
-    if dir.is_symlink() || (dir.exists() && !dir.is_dir()) {
-        return Err(Diagnostic::project(
-            "U000",
-            format!("Expected a regular {folder}/ directory."),
-        ));
-    }
-    if !dir.try_exists()? {
-        return Ok(found);
-    }
-    let mut entries: Vec<_> = fs::read_dir(dir)?.collect::<Result<_, _>>()?;
-    entries.sort_by_key(|entry| entry.file_name());
-    for entry in entries {
-        let file = entry.file_name().to_string_lossy().to_string();
-        let ty = entry.file_type()?;
-        let inner = format!("{folder}/{file}");
-        if file == ".DS_Store" && ty.is_file()
-            || ty.is_dir() && inner == format!("{DIR}/{OUTBOUND}")
-        {
-            continue;
-        }
-        if !ty.is_file() || folder == DIR {
-            return Err(misplaced(folder, &file));
-        }
-        found.push(file);
-    }
-    Ok(found)
-}
-
-fn misplaced(folder: &str, file: &str) -> Diagnostic {
-    let word = |c: u8| c.is_ascii_alphanumeric() || b"._-".contains(&c);
-    let at = match file.len() <= 72 && file.bytes().all(word) {
-        true => format!("{folder}/{file}"),
-        false => format!("{folder}/ · {}", quote(file)),
-    };
-    Diagnostic::project(
-        "U000",
-        format!(
-            "{at} · {DIR}/{OUTBOUND}/ holds NAME.{FORM}, NAME.{TYPES} and NAME.{SEAL}, where NAME has at most 48 lowercase letters, digits and _ and is no word of the language. Nothing else is a contract. aivk form {OUTBOUND}/NAME writes the first."
-        ),
-    )
-}
-
 /// The files of one destination, as they are now.
 fn files(root: &Path, name: &str, manifest: &str) -> Result<Parts, Diagnostic> {
     let at = place(name, FORM);
     let sheet = match open(root, &at)?.map(|bytes| file::read(&bytes)) {
         None => None,
-        Some(Some((inside, sheet))) if inside == name => Some(sheet),
+        Some(Some((inside, sheet))) if inside == name && *sheet.kind() == KIND => Some(sheet),
         Some(_) => {
             let seal = text(root, &place(name, SEAL)).ok().flatten();
             let seal = seal.and_then(|text| Seal::read(name, &text));
@@ -364,15 +268,8 @@ fn files(root: &Path, name: &str, manifest: &str) -> Result<Parts, Diagnostic> {
 }
 
 fn load(root: &Path, manifest: &str) -> Result<BTreeMap<String, Parts>, Diagnostic> {
-    scan(root, DIR)?;
-    let folder = format!("{DIR}/{OUTBOUND}");
-    let mut names = BTreeSet::new();
-    for file in scan(root, &folder)? {
-        match file.split_once('.') {
-            Some((name, FORM | TYPES | SEAL)) if form::plain(name) => names.insert(name.to_owned()),
-            _ => return Err(misplaced(&folder, &file)),
-        };
-    }
+    let names = form::store::names(root, &KIND)?.into_iter().map(|(name, _)| name);
+    let names: BTreeSet<_> = names.collect();
     let one = |name: String| Ok((name.clone(), files(root, &name, manifest)?));
     names.into_iter().map(one).collect()
 }
@@ -570,6 +467,7 @@ fn reads(name: &str, lowered: &Lowered) -> Vec<Read> {
 pub struct Contracts {
     root: PathBuf,
     manifest: String,
+    forms: Forms,
     parts: BTreeMap<String, Parts>,
 }
 
@@ -577,7 +475,7 @@ pub struct Contracts {
 /// compares projects compares aiv.toml too.
 impl PartialEq for Contracts {
     fn eq(&self, other: &Self) -> bool {
-        self.parts == other.parts
+        self.parts == other.parts && self.forms == other.forms
     }
 }
 
@@ -585,6 +483,7 @@ impl Contracts {
     pub fn read(root: &Path, manifest: String) -> Result<Self, Diagnostic> {
         Ok(Self {
             root: root.into(),
+            forms: Forms::read(root)?,
             parts: load(root, &manifest)?,
             manifest,
         })
@@ -597,8 +496,15 @@ impl Contracts {
     pub fn config(&self, judged: bool) -> Result<String, Diagnostic> {
         let mut config = self.manifest.clone();
         aiv_transition::configuration(&config)?;
+        let tables = self.forms.tables(roles(&config)).map_err(|wrong| {
+            let fault = |wrong: Wrong| match wrong.open {
+                true => Fault::open(&wrong.file, wrong.problem),
+                false => Fault::wrong(&wrong.file, wrong.problem),
+            };
+            report(&wrong.into_iter().map(fault).collect::<Vec<_>>())
+        })?;
         for (name, parts) in self.parts.iter().filter(|_| judged) {
-            Basis::of(&self.manifest, name, parts)?;
+            Basis::of(self, name, parts)?;
         }
         let mut destinations = BTreeMap::new();
         for (name, parts) in &self.parts {
@@ -607,11 +513,17 @@ impl Contracts {
             destination.samples = parts.samples.as_deref().map(crate::runtime::shape_id);
             destinations.insert(name, destination);
         }
-        if !destinations.is_empty() {
-            let tables = toml::to_string(&BTreeMap::from([("outbound", destinations)]))
-                .map_err(|e| Diagnostic::project("U000", format!("{DIR}/ · {e}")))?;
+        let written = |tables: Result<String, toml::ser::Error>| {
+            tables.map_err(|e| Diagnostic::project("U000", format!("{DIR}/ · {e}")))
+        };
+        if !tables.is_empty() {
             config.push('\n');
-            config.push_str(&tables);
+            config.push_str(&written(toml::to_string(&tables))?);
+        }
+        if !destinations.is_empty() {
+            let tables = BTreeMap::from([("outbound", destinations)]);
+            config.push('\n');
+            config.push_str(&written(toml::to_string(&tables))?);
         }
         Ok(config)
     }
@@ -624,9 +536,9 @@ impl Contracts {
         }
         let trust = Trust::here(&self.root)?;
         let mut standings = BTreeMap::new();
-        let program = program(&self.manifest, &app.files, &app.outbound);
+        let program = program(&self.manifest, &self.forms, &app.files, &app.outbound);
         for (name, parts) in &self.parts {
-            let basis = Basis::read(&self.manifest, name, parts, false)?;
+            let basis = Basis::read(self, name, parts, false)?;
             let mut unsealed = Vec::new();
             let approval = match standing(name, parts, &basis) {
                 Ok(seal) => {
@@ -862,16 +774,31 @@ fn standing(name: &str, parts: &Parts, basis: &Basis) -> Result<Seal, Diagnostic
     Err(refusal(lost))
 }
 
+/// The file of a form by its whole name.
+fn written(whole: &str) -> String {
+    format!("{DIR}/{whole}.{FORM}")
+}
+
+/// Whether people reach the records of a program with a role.
+fn roles(manifest: &str) -> bool {
+    let manifest = manifest.parse::<toml::Table>().unwrap_or_default();
+    manifest.contains_key("access")
+}
+
 /// What runs, file by file. A contract counts by the client that the Kit makes
 /// from it, so a claim that a recording proves changes nothing here.
 fn program(
     manifest: &str,
+    forms: &Forms,
     files: &BTreeMap<String, String>,
     destinations: &BTreeMap<String, Destination>,
 ) -> BTreeMap<String, String> {
     let digest = crate::runtime::shape_id;
     let mut program = files.clone();
     program.insert(MANIFEST.into(), digest(manifest));
+    // A form is no text, so a reader and the digest have its listing.
+    let form = |(name, sheet): (&str, &Sheet)| (written(name), digest(&sheet.listing()));
+    program.extend(forms.iter().map(form));
     for (name, destination) in destinations {
         let mut destination = destination.clone();
         destination.samples = None;
@@ -1025,7 +952,7 @@ fn named(root: &Path, name: &str) -> Result<Parts, Diagnostic> {
 /// What a destination needs an approval for, and its samples.
 struct Basis {
     lowered: Lowered,
-    /// What aiv.toml lets call it.
+    /// What aiv.toml and the queue let call it.
     project: Vec<Row>,
     /// All that an approver reads about the contract.
     said: Said,
@@ -1040,19 +967,19 @@ struct Basis {
 impl Basis {
     /// The state of a contract that may still have holes.
     fn draft(root: &Path, name: &str, parts: &Parts) -> Result<Self, Diagnostic> {
-        Self::read(&manifest(root)?, name, parts, true)
+        Self::read(&Contracts::read(root, manifest(root)?)?, name, parts, true)
     }
 
     /// The state of one that can build, by its files and by its recordings.
-    fn of(manifest: &str, name: &str, parts: &Parts) -> Result<Self, Diagnostic> {
-        let basis = Self::read(manifest, name, parts, false)?;
+    fn of(all: &Contracts, name: &str, parts: &Parts) -> Result<Self, Diagnostic> {
+        let basis = Self::read(all, name, parts, false)?;
         match basis.faults.is_empty() {
             true => Ok(basis),
             false => Err(report(&basis.faults)),
         }
     }
 
-    fn read(manifest: &str, name: &str, parts: &Parts, open: bool) -> Result<Self, Diagnostic> {
+    fn read(all: &Contracts, name: &str, parts: &Parts, open: bool) -> Result<Self, Diagnostic> {
         let judged = judge(name, parts);
         let mut faults = judged.faults;
         let contradicted = |fault: &Fault| fault.problem.code == "U005";
@@ -1070,10 +997,11 @@ impl Basis {
         if let Some(why) = judged.unread {
             return Err(why);
         }
-        let manifest: toml::Table = manifest
+        let manifest: toml::Table = all
+            .manifest
             .parse()
             .map_err(|_| Diagnostic::project("A001", format!("{MANIFEST} · Invalid TOML.")))?;
-        let project = seal::users(name, &manifest)?;
+        let project = seal::users(name, &manifest, &all.forms)?;
         let source = parts.types.as_deref().unwrap_or("");
         Ok(Self {
             said: Said::of(name, &lowered, &project, source),
@@ -1103,16 +1031,22 @@ fn current(root: &Path) -> Result<Program, Diagnostic> {
     let mut files = crate::project::files(&sources);
     files.extend(crate::infra::files(&infra));
     let mut destinations = BTreeMap::new();
-    for (name, parts) in load(root, &manifest)? {
-        let lowered = draft(&name, &parts)?;
-        destinations.insert(name, lowered.destination);
+    let all = Contracts::read(root, manifest.clone())?;
+    for (name, parts) in &all.parts {
+        let lowered = draft(name, parts)?;
+        destinations.insert(name.clone(), lowered.destination);
     }
-    let digests = program(&manifest, &files, &destinations);
+    let digests = program(&manifest, &all.forms, &files, &destinations);
+    let forms = all.forms.iter();
+    let forms = forms.map(|(name, sheet)| (written(name), sheet.listing()));
     let own = sources.into_iter();
     let own = own.map(|(name, text)| (crate::project::file(&name), text));
     let infra = infra.into_iter();
     let infra = infra.map(|(name, text)| (format!("infra/{name}"), text));
-    let texts = own.chain(infra).chain([(MANIFEST.into(), manifest)]);
+    let texts = own
+        .chain(infra)
+        .chain(forms)
+        .chain([(MANIFEST.into(), manifest)]);
     Ok(Program {
         texts: texts.collect(),
         digests,
@@ -1242,7 +1176,7 @@ fn seal(
 }
 
 /// The closed list of what an approval is about.
-const COVERS: &str = "Decide from this text and from the files that it tells you to open. An approval covers this contract with its samples, aiv.toml, src/ and infra/. It does not cover the Kit, OTP, a credential, the database, or how long it holds: an older approval stays valid.";
+const COVERS: &str = "Decide from this text and from the files that it tells you to open. An approval covers this contract with its samples, aiv.toml, every other form in contracts/, src/ and infra/. It does not cover the Kit, OTP, a credential, the database, or how long it holds: an older approval stays valid.";
 
 /// Whether this approver signed this seal with its program.
 fn approves(trust: &Trust, seal: &Seal, by: &str) -> Result<bool, Diagnostic> {
@@ -1818,12 +1752,13 @@ reply = "Page"
     fn a_file_that_changes_after_it_was_read_changes_nothing() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path();
-        for folder in ["src", "contracts/outbound"] {
+        for folder in ["src", "contracts/outbound", "contracts/queue"] {
             fs::create_dir_all(root.join(folder)).unwrap();
         }
         let example = Path::new("../../examples/gateway");
         for file in [
             "aiv.toml",
+            "contracts/queue/payment.aivf",
             "src/adapter.aivl",
             "src/domain.aivl",
             "src/payment.aivl",

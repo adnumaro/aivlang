@@ -24,10 +24,3 @@ read = { stage = "member", source = "member", cursor = "owner", titles = "member
 
 [web]
 base = "/feeds"
-
-[dispatch]
-on = "stage=Reading"
-people = ["Idle"]
-send = { call = "library.page", key = "key", request = "reading.ask", settle = "reading.took" }
-lookup = { call = "library.page", key = "key", request = "reading.ask", settle = "reading.took" }
-deadline_seconds = 3600

@@ -94,7 +94,7 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
         if opts.on.as_ref().is_some_and(|on| *on != delivery.on) || opts.followers.is_some() {
             return Err(Diagnostic::project(
                 "Q501",
-                "Omit --on and --followers. This project declares its selector and destination in [dispatch].",
+                "Omit --on and --followers. The form in contracts/queue/ says what this project sends and where.",
             ));
         }
         delivery.on.clone()
@@ -119,7 +119,7 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
     if (opts.include_history || opts.unread_to_review) && app.dispatch.is_none() {
         return Err(Diagnostic::project(
             "Q501",
-            "Use --include-history and --unread-to-review only with [dispatch]. A local inbox always covers the whole history.",
+            "Use --include-history and --unread-to-review only with a form in contracts/queue/. A local inbox always covers the whole history.",
         ));
     }
     if app.mode != Entry::Transaction || app.vote_shape.is_none() || selector(app, &on).is_none() {

@@ -748,6 +748,8 @@ fn the_kit_records_a_provider_that_nobody_described() {
     ] {
         fs::copy(example.join(file), root.join(file)).unwrap();
     }
+    let forms = "contracts/queue";
+    projects::copy(&example.join(forms), &root.join(forms));
     // This author calls the kind of an error by another name.
     let adapter = root.join("src/adapter.aivl");
     let code = fs::read_to_string(&adapter).unwrap();
