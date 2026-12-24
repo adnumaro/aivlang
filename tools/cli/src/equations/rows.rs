@@ -913,7 +913,7 @@ impl<'a> Plain<'a> {
     }
 
     /// Whether the author chooses with `if` or with `a ? b : c`.
-    fn choices(mut self) -> bool {
+    fn choices(&self) -> bool {
         use Token::*;
         let start = |i: usize| {
             let before = self.tokens[..i].iter().rfind(|t| t.1 != NewLine);
@@ -923,9 +923,7 @@ impl<'a> Plain<'a> {
         };
         let ternary = |i: usize| i > 0 && ends(&self.tokens[i - 1].1) && self.condition(i);
         let mut all = self.tokens.iter().enumerate();
-        let found = all.any(|(i, t)| t.1 == If && start(i) || t.1 == Todo && ternary(i));
-        self.found.clear();
-        found
+        all.any(|(i, t)| t.1 == If && start(i) || t.1 == Todo && ternary(i))
     }
 
     /// The normal form, and how many cases hold their rows in braces.

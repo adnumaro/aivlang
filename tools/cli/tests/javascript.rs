@@ -236,7 +236,7 @@ fn types_spelling_and_effects_are_checked_before_publishing() {
     let root = dir.path();
     for (body, code) in [
         ("main = Model(True)", "T001"),
-        ("main = true", "P007"),
+        ("main = f\"{x}\"", "P007"),
         ("main!Print = 1", "J001"),
         ("main = 9007199254740993", "J002"),
     ] {
