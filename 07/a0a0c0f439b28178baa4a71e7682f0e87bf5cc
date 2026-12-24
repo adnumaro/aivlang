@@ -1,0 +1,69 @@
+docs/guide/modules/kernel.md
+  s_927dc2fa08c7af::t_531b2b8fedbb6b 5
+pages/render.mjs
+  s_927dc2fa08c7af::t_531b2b8fedbb6b 5,7,166-167,171
+docs/research/roadmap.md
+  s_927dc2fa08c7af::t_531b2b8fedbb6b 3
+pages/versions.json
+  s_927dc2fa08c7af::t_531b2b8fedbb6b 2
+docs/research/tour/evidence.json
+  s_927dc2fa08c7af::t_531b2b8fedbb6b 2-3,562-563,565,567,577,729,740,756,767,1310,1320,1334,1360,1861,1903,1916,1926,1998,2001,2599,2602,2609,2650,2653,2660,2832,3171,3235,3238,3245,3255,3293,3304,3314,3324,3328,3338,3341,3348,3358,3374,3388,3398,3408,3450,3460,3470,3503,3555,3558,3565,3620,3630,3722,3878,3888,3898,3921,3931,3947,3957,3970,3980,4301,4312,4323,4326,4483,5194,5205,5216,5248,5259,5311,5322,5355,5366,5388,5391,5398,5408,5472,5483,5770
+docs/guide/live.json
+  s_927dc2fa08c7af::t_531b2b8fedbb6b 2-16
+docs/research/README.md
+  s_927dc2fa08c7af::t_531b2b8fedbb6b 32
+docs/research/tour.md
+  s_927dc2fa08c7af::t_531b2b8fedbb6b 3
+docs/research/Aiv.sha256
+  s_927dc2fa08c7af::t_531b2b8fedbb6b 1
+docs/research/current.md
+  s_927dc2fa08c7af::t_531b2b8fedbb6b 3,5,7
+README.md
+  s_927dc2fa08c7af::t_531b2b8fedbb6b 5
+docs/research/tour/adapter-evidence.json
+  s_927dc2fa08c7af::t_531b2b8fedbb6b 2-3
+docs/research/Aiv-tour.sha256
+  s_927dc2fa08c7af::t_531b2b8fedbb6b 1
+tools/cli/tests/terms.rs
+  s_927dc2fa08c7af::t_531b2b8fedbb6b 467-470
+docs/guide/modules/kernel-forms.md
+  s_927dc2fa08c7af::t_531b2b8fedbb6b 181
+docs/research/handoff.md
+  s_927dc2fa08c7af::t_531b2b8fedbb6b 28
+Cargo.toml
+  s_927dc2fa08c7af::t_531b2b8fedbb6b 8
+docs/guide/pages/functions.md
+  s_927dc2fa08c7af::t_531b2b8fedbb6b 83
+docs/research/portal/pack.mjs
+  s_927dc2fa08c7af::t_531b2b8fedbb6b 250-251,256
+docs/research/tour/native-evidence.json
+  s_927dc2fa08c7af::t_531b2b8fedbb6b 2
+docs/research/status.md
+  s_927dc2fa08c7af::t_531b2b8fedbb6b 3,7,9,11
+  s_927dc2fa08c7af::t_8d86c735ee2208 13,91
+packages/postgres/README.md
+  s_927dc2fa08c7af::t_531b2b8fedbb6b 3
+CHANGELOG.md
+  s_927dc2fa08c7af::t_531b2b8fedbb6b 13,15-18
+  s_927dc2fa08c7af::t_c248835beb4874 19-25
+pages/README.md
+  s_927dc2fa08c7af::t_531b2b8fedbb6b 69
+Cargo.lock
+  s_927dc2fa08c7af::t_b72a891f7ea11c 108,112,116,174,182,186,194,198,202,206,220,224,228,232,243
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "07a0a0c0f439b28178baa4a71e7682f0e87bf5cc",
+  "prompts": {},
+  "sessions": {
+    "s_927dc2fa08c7af": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f7341925-8a4b-46e4-bf62-fe6dedb20a8a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
