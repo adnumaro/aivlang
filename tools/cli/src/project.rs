@@ -838,7 +838,15 @@ fn settle(config: &str, done: &Corrections, target: Target, mut first: Diagnosti
     let row = crate::position(source, at).0;
     let row_of = |fault: &Fault| crate::position(&after[&fault.module], fault.at).0;
     // A row with another fault that no rewrite settles. The Kit refuses it, so do not suggest it.
-    let same = |fault: &&Fault| fault.module == module && row_of(fault) == row;
+    let same = |fault: &&Fault| {
+        // One rewrite can write this row and the row of the fault.
+        let row_at = |at: usize| crate::position(source, at).0;
+        let both = |at: &std::ops::Range<usize>| {
+            at.contains(&fault.at) && (row_at(at.start)..=row_at(at.end)).contains(&row)
+        };
+        let mut own = named.iter().filter(|(own, _)| *own == module);
+        fault.module == module && (row_of(fault) == row || own.any(|(_, at)| both(at)))
+    };
     if certain && let Some(i) = faults.iter().position(|fault| same(&fault)) {
         let fault = faults.remove(i);
         first.cause = None;

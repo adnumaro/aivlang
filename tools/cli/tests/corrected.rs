@@ -715,7 +715,7 @@ fn a_correction_that_leaves_its_row_wrong_is_refused_as_before() {
         ),
         (
             "main!Print = print(\"a\")\nf n =\n  n => 3 -> 1\n  _ -> 2\n",
-            "P003 · A row has -> before its result.",
+            "P003 · A row has -> before its result.\n  Then T001 in this row\n",
         ),
         // The call has an Int that is no number in the source, so no line helps.
         (
@@ -864,6 +864,10 @@ fn what_the_author_has_to_settle_stays_a_refusal() {
         (
             "main!Print = print(\"a\")\nf a b =\n  if a > 9 { return 0 }\n  a > 1 ->\n      b > 1 -> 1\n    _ -> 2\n  _ -> 4\n",
             "P007 · ",
+        ),
+        (
+            "main!Print = print(\"a\")\nf n =\n  n > 1 -> 3 -> 1\n  _ -> 2\n",
+            "P003 · Write one condition -> result per line.\n  Then T001 in this row\n    Expected Int and found Bool.\n",
         ),
         // Patterns below two parameters, and a constructor of another type.
         (
