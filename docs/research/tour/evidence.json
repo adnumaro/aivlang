@@ -1,6 +1,6 @@
 {
-  "version": "0.3.0-dev.19",
-  "fingerprint": "412b5061672491133e50851c81a4d011aadf570ce54e6d5b089eb46f5da7123b",
+  "version": "0.3.0-dev.20",
+  "fingerprint": "84a84765aeed8e85fb0b7ead51f2bb3c2fc805cb5dd197b21479650d3c8df300",
   "reference": {
     "api": {
       "available": {
@@ -361,15 +361,7 @@
       "stdout": "ok\n"
     },
     "print-literal/5": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 20,
-        "file": "<stdin>",
-        "hint": "See aivk teach --error P007 for the layout of a source.",
-        "line": 1,
-        "message": "Omit f on a plain string.",
-        "ok": false
-      }
+      "stdout": "ok\n"
     },
     "print-literal/6": {
       "stdout": "ok\n"
@@ -492,25 +484,10 @@
       "stdout": "yes\n"
     },
     "true-value/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 19,
-        "file": "<stdin>",
-        "hint": "See aivk teach --error P007 for the layout of a source.",
-        "line": 1,
-        "message": "Write Boolean values and patterns as True or False.",
-        "ok": false
-      }
+      "stdout": "yes\n"
     },
     "true-value/2": {
-      "diagnostic": {
-        "code": "T001",
-        "column": 19,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "Unknown variable\nDid you mean `True`?\nThe custom type variant constructor `TRUE` is not in scope here.",
-        "ok": false
-      }
+      "stdout": "yes\n"
     },
     "true-value/3": {
       "stdout": "no\n"
@@ -533,7 +510,7 @@
         "column": 5,
         "file": "<stdin>",
         "line": 2,
-        "message": "+ takes two Int values, and +. two Float values. Write 2.0 +. 3 *. 4 == 14.0 -> print(\"fourteen\")\nThen T001 at 2: Type mismatch\n  Use * instead\n  The *. operator can only be used on Floats.",
+        "message": "+ takes two Int values, and +. two Float values.\nThen T001 in this row\n  Type mismatch\n  Use * instead\n  The *. operator can only be used on Floats.",
         "ok": false
       }
     },
@@ -541,24 +518,10 @@
       "stdout": "fourteen\n"
     },
     "equality/1": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 13,
-        "file": "<stdin>",
-        "line": 2,
-        "message": "= cannot stand here. Write 2 + 3 * 4 == 14 -> print(\"fourteen\")",
-        "ok": false
-      }
+      "stdout": "fourteen\n"
     },
     "equality/2": {
-      "diagnostic": {
-        "code": "P001",
-        "column": 13,
-        "file": "<stdin>",
-        "line": 2,
-        "message": "= means nothing in an equation.",
-        "ok": false
-      }
+      "stdout": "fourteen\n"
     },
     "equality/3": {
       "stdout": "other\n"
@@ -585,15 +548,7 @@
       "stdout": "equal\n"
     },
     "integer-literal/6": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 3,
-        "file": "<stdin>",
-        "hint": "Run aivk teach --error P003 for equation syntax.",
-        "line": 2,
-        "message": "+ cannot stand here.",
-        "ok": false
-      }
+      "stdout": "equal\n"
     },
     "integer-literal/7": {
       "stdout": "equal\n"
@@ -632,15 +587,7 @@
       "stdout": "2 full, 1 left\n"
     },
     "remainder/1": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 12,
-        "file": "<stdin>",
-        "hint": "Run aivk teach --error P003 for equation syntax.",
-        "line": 3,
-        "message": "rem cannot stand here.",
-        "ok": false
-      }
+      "stdout": "2 full, 1 left\n"
     },
     "remainder/2": {
       "diagnostic": {
@@ -666,15 +613,7 @@
       "stdout": "enough\n"
     },
     "float-literal/3": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 5,
-        "file": "<stdin>",
-        "hint": "Run aivk teach --error P003 for equation syntax.",
-        "line": 2,
-        "message": "e cannot stand here.",
-        "ok": false
-      }
+      "stdout": "enough\n"
     },
     "float-literal/4": {
       "stdout": "short\n"
@@ -698,14 +637,7 @@
       "stdout": "yes\n"
     },
     "negation/1": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 7,
-        "file": "<stdin>",
-        "line": 2,
-        "message": "2 cannot stand here. Write !(2 != 2) && (False || True) -> print(\"yes\")",
-        "ok": false
-      }
+      "stdout": "yes\n"
     },
     "negation/2": {
       "diagnostic": {
@@ -718,14 +650,7 @@
       }
     },
     "and/0": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 13,
-        "file": "<stdin>",
-        "line": 2,
-        "message": "and cannot stand here. Write !(2 != 2) && (False || True) -> print(\"yes\")",
-        "ok": false
-      }
+      "stdout": "yes\n"
     },
     "and/1": {
       "diagnostic": {
@@ -741,14 +666,7 @@
       "stdout": "yes\n"
     },
     "or/1": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 23,
-        "file": "<stdin>",
-        "line": 2,
-        "message": "or cannot stand here. Write !(2 != 2) && (False || True) -> print(\"yes\")",
-        "ok": false
-      }
+      "stdout": "yes\n"
     },
     "or/2": {
       "stdout": "no\n"
@@ -781,15 +699,7 @@
       "stdout": "[To Lima]\n"
     },
     "chain-stage/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 35,
-        "file": "<stdin>",
-        "hint": "See aivk teach --error P007 for the layout of a source.",
-        "line": 1,
-        "message": "Attach fixed arguments to a later stage, as in x |> first next(2,limit). Use only numbers, strings, Booleans or variables.",
-        "ok": false
-      }
+      "stdout": "[To Lima]\n"
     },
     "chain-stage/2": {
       "stdout": "[To Lima]\n"
@@ -815,26 +725,10 @@
       "stdout": "[A3]\n"
     },
     "fixed-arguments/0": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 35,
-        "file": "<stdin>",
-        "hint": "See aivk teach --error P007 for the layout of a source.",
-        "line": 1,
-        "message": "Attach fixed arguments to a later stage, as in x |> first next(2,limit). Use only numbers, strings, Booleans or variables.",
-        "ok": false
-      }
+      "stdout": "[A3]\n"
     },
     "fixed-arguments/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 34,
-        "file": "<stdin>",
-        "hint": "See aivk teach --error P007 for the layout of a source.",
-        "line": 1,
-        "message": "Attach fixed arguments to a later stage, as in x |> first next(2,limit). Use only numbers, strings, Booleans or variables.",
-        "ok": false
-      }
+      "stdout": "[A3]\n"
     },
     "fixed-arguments/2": {
       "diagnostic": {
@@ -967,7 +861,7 @@
         "column": 26,
         "file": "<stdin>",
         "line": 3,
-        "message": "Expected String and found Int. Write sign town Int = \"To \" <> f\"$town:d\"\nThen T001 at 1: This stage gets another type than it takes. sign writes it as $town:d, and :d takes an Int.",
+        "message": "Expected String and found Int. A template writes an Int, as in f\"$n:d\".",
         "ok": false
       }
     },
@@ -1014,14 +908,7 @@
       }
     },
     "return-expression/0": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 10,
-        "file": "<stdin>",
-        "line": 6,
-        "message": "line cannot stand here. Write line <> \" \" <> line",
-        "ok": false
-      }
+      "stdout": "[Gate B2] [Gate B2]\n"
     },
     "return-expression/1": {
       "stdout": "[Gate B2] [Gate B2]\n"
@@ -1030,14 +917,7 @@
       "stdout": "[Gate B2] [Gate B2]\n"
     },
     "return-expression/3": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 3,
-        "file": "<stdin>",
-        "line": 6,
-        "message": "Use indented case arms or leading bindings. Braces in equations are for #{...} only. Write line <> \" \" <> line",
-        "ok": false
-      }
+      "stdout": "[Gate B2] [Gate B2]\n"
     },
     "decision-rows": {
       "stdout": "Board\n"
@@ -1046,15 +926,7 @@
       "stdout": "Board\n"
     },
     "condition-row/1": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 3,
-        "file": "<stdin>",
-        "hint": "Use Boolean rows ending in _ -> result. For patterns see aivk teach --matching.",
-        "line": 4,
-        "message": "There is no if. Write one row for each condition, as in x > 1 -> \"a\", and end with _ -> for the rest.",
-        "ok": false
-      }
+      "stdout": "Board\n"
     },
     "condition-row/2": {
       "stdout": "Board\n"
@@ -1071,15 +943,7 @@
       }
     },
     "final-row/0": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 3,
-        "file": "<stdin>",
-        "hint": "Use Boolean rows ending in _ -> result. For patterns see aivk teach --matching.",
-        "line": 6,
-        "message": "A literal Boolean is not a decision condition. Use '_' for the fallback.",
-        "ok": false
-      }
+      "stdout": "Board\n"
     },
     "final-row/1": {
       "stdout": "Board\n"
@@ -1109,15 +973,7 @@
       "stdout": "Enter\n"
     },
     "choose-boolean/4": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 30,
-        "file": "<stdin>",
-        "hint": "Use Boolean rows ending in _ -> result. For patterns see aivk teach --matching.",
-        "line": 3,
-        "message": "There is no if. Write one row for each condition, as in x > 1 -> \"a\", and end with _ -> for the rest.",
-        "ok": false
-      }
+      "stdout": "Enter\n"
     },
     "choose-boolean/5": {
       "stdout": "Enter\n"
@@ -1165,15 +1021,7 @@
       "stdout": "[To Lima]\n"
     },
     "branch-composition/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 19,
-        "file": "<stdin>",
-        "hint": "See aivk teach --error P007 for the layout of a source.",
-        "line": 4,
-        "message": "Use one complete, single-line equation: result x y = x,y |> first second.",
-        "ok": false
-      }
+      "stdout": "[To Lima]\n"
     },
     "branch-composition/2": {
       "diagnostic": {
@@ -1220,14 +1068,7 @@
       "stdout": "Next: Lima at B2\n"
     },
     "typed-call/3": {
-      "diagnostic": {
-        "code": "T001",
-        "column": 38,
-        "file": "<stdin>",
-        "line": 1,
-        "message": "Unexpected labelled argument\nThis argument has been given a label but the function does\nnot expect any. Please remove the label `town`.",
-        "ok": false
-      }
+      "stdout": "Next: Lima at B2\n"
     },
     "typed-call/4": {
       "stdout": "Next: Lima at 2\n"
@@ -1247,19 +1088,12 @@
         "column": 21,
         "file": "<stdin>",
         "line": 1,
-        "message": "Expected Int and found Float.\nThen T001 at 4: Expected Float and found Int.",
+        "message": "Expected Int and found Float.\nThen T001 at 4: Expected Float and found Int. Only a number in the source becomes a Float.",
         "ok": false
       }
     },
     "scalar-annotations/3": {
-      "diagnostic": {
-        "code": "T001",
-        "column": 14,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "Unknown type\nDid you mean `Bool`?\nThe type `Boolean` is not defined or imported in this module.",
-        "ok": false
-      }
+      "stdout": "reduced\n"
     },
     "mixed-call/0": {
       "stdout": "reduced\n"
@@ -1310,15 +1144,7 @@
       "stdout": "C\n"
     },
     "pair-annotation/3": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 11,
-        "file": "<stdin>",
-        "hint": "Run aivk teach --error P003 for equation syntax.",
-        "line": 3,
-        "message": "A type follows the name of its parameter, as in total n Int.",
-        "ok": false
-      }
+      "stdout": "C\n"
     },
     "pair-annotation/4": {
       "diagnostic": {
@@ -1393,26 +1219,10 @@
       "stdout": "Lima\n"
     },
     "generic-list/3": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 14,
-        "file": "<stdin>",
-        "hint": "Run aivk teach --error P003 for equation syntax.",
-        "line": 6,
-        "message": "Write the arguments of a type in parentheses, as in List(String).",
-        "ok": false
-      }
+      "stdout": "Lima\n"
     },
     "generic-list/4": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 10,
-        "file": "<stdin>",
-        "hint": "Run aivk teach --error P003 for equation syntax.",
-        "line": 6,
-        "message": "Write the arguments of a type in parentheses, as in List(String).",
-        "ok": false
-      }
+      "stdout": "Lima\n"
     },
     "generic-list/5": {
       "diagnostic": {
@@ -1797,25 +1607,10 @@
       "stdout": "Error missing / Hello Ada\n"
     },
     "new-error/1": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 23,
-        "file": "<stdin>",
-        "hint": "Run aivk teach --error P003 for equation syntax.",
-        "line": 8,
-        "message": "\"missing\" cannot stand here.",
-        "ok": false
-      }
+      "stdout": "Error missing / Hello Ada\n"
     },
     "new-error/2": {
-      "diagnostic": {
-        "code": "T001",
-        "column": 17,
-        "file": "<stdin>",
-        "line": 8,
-        "message": "Unknown variable\nDid you mean `Error`?\nThe custom type variant constructor `Err` is not in scope here.",
-        "ok": false
-      }
+      "stdout": "Error missing / Hello Ada\n"
     },
     "new-error/3": {
       "stdout": "Hello missing / Hello Ada\n"
@@ -1827,14 +1622,7 @@
       "stdout": "Error missing / Hello Ada\n"
     },
     "match-error/2": {
-      "diagnostic": {
-        "code": "T001",
-        "column": 3,
-        "file": "<stdin>",
-        "line": 5,
-        "message": "Unknown variable\nDid you mean `Error`?\nThe custom type variant constructor `Err` is not in scope here.",
-        "ok": false
-      }
+      "stdout": "Error missing / Hello Ada\n"
     },
     "match-error/3": {
       "diagnostic": {
@@ -1968,15 +1756,7 @@
       "stdout": "shorter or longer\n"
     },
     "unicode-source/2": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 14,
-        "file": "src/main.aivl",
-        "hint": "See aivk teach --error P007 for the layout of a source.",
-        "line": 1,
-        "message": "Omit f on a plain string.",
-        "ok": false
-      }
+      "stdout": "four\n"
     },
     "tuple-fields": {
       "stdout": "B\n"
@@ -1988,15 +1768,7 @@
       "stdout": "B\n"
     },
     "tuple-make/2": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 14,
-        "file": "<stdin>",
-        "hint": "Run aivk teach --error P003 for equation syntax.",
-        "line": 2,
-        "message": ", cannot stand here.",
-        "ok": false
-      }
+      "stdout": "B\n"
     },
     "tuple-read/0": {
       "stdout": "north\n"
@@ -2038,15 +1810,7 @@
       "stdout": "Ada\n"
     },
     "list-prepend/1": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 13,
-        "file": "<stdin>",
-        "hint": "Run aivk teach --error P003 for equation syntax.",
-        "line": 3,
-        "message": ". cannot stand here.",
-        "ok": false
-      }
+      "stdout": "Ada\n"
     },
     "list-prepend/2": {
       "diagnostic": {
@@ -2059,14 +1823,7 @@
       }
     },
     "list-prepend/3": {
-      "diagnostic": {
-        "code": "P001",
-        "column": 11,
-        "file": "<stdin>",
-        "line": 3,
-        "message": "No sign joins two Lists. [x, ..rest] puts one element before a List.",
-        "ok": false
-      }
+      "stdout": "Ada\n"
     },
     "list-first/0": {
       "stdout": "Ada\n"
@@ -2082,15 +1839,7 @@
       }
     },
     "list-first/2": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 12,
-        "file": "<stdin>",
-        "hint": "Run aivk teach --error P003 for equation syntax.",
-        "line": 7,
-        "message": ". cannot stand here.",
-        "ok": false
-      }
+      "stdout": "Ada\n"
     },
     "list-recursion": {
       "stdout": "ABC\n"
@@ -2099,26 +1848,10 @@
       "stdout": "ABC\n"
     },
     "list-tail/1": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 9,
-        "file": "<stdin>",
-        "hint": "Run aivk teach --error P003 for equation syntax.",
-        "line": 5,
-        "message": ". cannot stand here.",
-        "ok": false
-      }
+      "stdout": "ABC\n"
     },
     "list-tail/2": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 6,
-        "file": "<stdin>",
-        "hint": "Run aivk teach --error P003 for equation syntax.",
-        "line": 5,
-        "message": "| cannot stand here.",
-        "ok": false
-      }
+      "stdout": "ABC\n"
     },
     "list-tail/3": {
       "diagnostic": {
@@ -2156,15 +1889,7 @@
       "stdout": "front front back unknown\n"
     },
     "pattern-choice/2": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 5,
-        "file": "<stdin>",
-        "hint": "Run aivk teach --error P003 for equation syntax.",
-        "line": 7,
-        "message": "|| cannot stand here.",
-        "ok": false
-      }
+      "stdout": "front front back unknown\n"
     },
     "pattern-guard/0": {
       "stdout": "front front back unknown\n"
@@ -2173,15 +1898,7 @@
       "stdout": "front front back unknown\n"
     },
     "pattern-guard/2": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 5,
-        "file": "<stdin>",
-        "hint": "Run aivk teach --error P003 for equation syntax.",
-        "line": 8,
-        "message": "when cannot stand here.",
-        "ok": false
-      }
+      "stdout": "front front back unknown\n"
     },
     "pattern-guard/3": {
       "diagnostic": {
@@ -2194,14 +1911,7 @@
       }
     },
     "case-layout/0": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 24,
-        "file": "<stdin>",
-        "line": 6,
-        "message": "Use indented case arms or leading bindings. Braces in equations are for #{...} only. Write section row = case row\nAlso replace\n  10: (remove)",
-        "ok": false
-      }
+      "stdout": "front front back unknown\n"
     },
     "case-layout/1": {
       "diagnostic": {
@@ -2321,15 +2031,7 @@
       }
     },
     "variant-match/3": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 8,
-        "file": "<stdin>",
-        "hint": "Run aivk teach --error P003 for equation syntax.",
-        "line": 7,
-        "message": "name cannot stand here.",
-        "ok": false
-      }
+      "stdout": "Ada\n"
     },
     "print-constructor/0": {
       "stdout": "Ada\n"
@@ -2414,14 +2116,7 @@
       }
     },
     "record-construct/6": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 18,
-        "file": "src/main.aivl",
-        "line": 1,
-        "message": "Use indented case arms or leading bindings. Braces in equations are for #{...} only. Write main!Print = Seat(row: \"B\", number: 7) |> row print",
-        "ok": false
-      }
+      "stdout": "B\n"
     },
     "record-field/0": {
       "diagnostic": {
@@ -2525,15 +2220,7 @@
       "stdout": "B\n"
     },
     "json-build/3": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 12,
-        "file": "src/main.aivl",
-        "hint": "See aivk teach --error P007 for the layout of a source.",
-        "line": 2,
-        "message": "Use a bare identifier for this object key.",
-        "ok": false
-      }
+      "stdout": "B\n"
     },
     "json-build/4": {
       "diagnostic": {
@@ -2556,15 +2243,7 @@
       }
     },
     "json-build/6": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 10,
-        "file": "src/main.aivl",
-        "hint": "See aivk teach --error P007 for the layout of a source.",
-        "line": 2,
-        "message": "Use indented case arms or leading bindings. Braces in equations are for #{...} only.",
-        "ok": false
-      }
+      "stdout": "B\n"
     },
     "json-string/0": {
       "stdout": "B\n"
@@ -2599,28 +2278,13 @@
       "stdout": "string\n"
     },
     "json-nested/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 20,
-        "file": "src/main.aivl",
-        "hint": "See aivk teach --error P007 for the layout of a source.",
-        "line": 3,
-        "message": "Read a literal JSON field with row@field. Use json.get for dynamic keys.",
-        "ok": false
-      }
+      "stdout": "string\n"
     },
     "json-nested/2": {
       "stdout": "null\n"
     },
     "json-nested/3": {
-      "diagnostic": {
-        "code": "P004",
-        "column": 16,
-        "file": "src/main.aivl",
-        "line": 3,
-        "message": "Write the field without spaces, as in req@id.",
-        "ok": false
-      }
+      "stdout": "string\n"
     },
     "json-nested/4": {
       "diagnostic": {
@@ -2633,14 +2297,7 @@
       }
     },
     "json-nested/5": {
-      "diagnostic": {
-        "code": "P004",
-        "column": 20,
-        "file": "src/main.aivl",
-        "line": 3,
-        "message": "Expected a field name after '@'.",
-        "ok": false
-      }
+      "stdout": "string\n"
     },
     "json-kind/0": {
       "stdout": "string\n"
@@ -2764,7 +2421,7 @@
         "column": 22,
         "file": "src/main.aivl",
         "line": 2,
-        "message": "A field without a fallback gives its value, or null if it is absent. Write names = json.items(json.items(row@names))\nThen T001 at 2: Expected Value and found List(Value).",
+        "message": "A field without a fallback gives its value, or null if it is absent.\nThen T001 in this row\n  Expected Value and found List(Value).",
         "ok": false
       }
     },
@@ -2865,7 +2522,7 @@
         "column": 8,
         "file": "src/main.aivl",
         "line": 6,
-        "message": "Unknown record field\nThis field does not exist\nThe value being accessed has this type:\n\n    String\n\nIt does not have any fields.\n\nGleam is not object oriented, so if you are trying to call a method on this\nvalue you may want to use the function syntax instead.\n\n    matches(value)",
+        "message": "Unknown record field\nThis field does not exist\nThe value being accessed has this type:\n\n    String\n\nIt does not have any fields.\nA value has no methods. Give it to a function, as in f(x).",
         "ok": false
       }
     },
@@ -3239,15 +2896,7 @@
       "stdout": "fits\n"
     },
     "contract-header/0": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 6,
-        "file": "src/main.aivl",
-        "hint": "See aivk teach --error P007 for the layout of a source.",
-        "line": 6,
-        "message": "This parameter already has a type in [inputs]. Write its name only.",
-        "ok": false
-      }
+      "stdout": "fits\n"
     },
     "contract-header/1": {
       "diagnostic": {
@@ -3339,14 +2988,11 @@
       ]
     },
     "commit-write/0": {
-      "diagnostic": {
-        "code": "T001",
-        "column": 8,
-        "file": "src/main.aivl",
-        "line": 3,
-        "message": "Type mismatch\nThis value is being called as a function but its type is:\n\n    Decision",
-        "ok": false
-      }
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}"
+      ]
     },
     "commit-write/1": {
       "diagnostic": {
@@ -4453,15 +4099,15 @@
       }
     },
     "primary-action/1": {
-      "diagnostic": {
-        "code": "P007",
-        "column": 92,
-        "file": "src/main.aivl",
-        "hint": "See aivk teach --error P007 for the layout of a source.",
-        "line": 3,
-        "message": "Write Boolean values and patterns as True or False.",
-        "ok": false
-      }
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
     },
     "primary-action/2": {
       "checked": true,
@@ -4572,14 +4218,15 @@
       ]
     },
     "menu-vote/1": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 25,
-        "file": "src/page.aivl",
-        "line": 2,
-        "message": "and cannot stand here. Write next.stage != \"draft\" && next.stage != \"ready\" -> Reject(\"unknown_stage\")",
-        "ok": false
-      }
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
     },
     "ui-feedback": {
       "checked": true,
@@ -4625,14 +4272,15 @@
       }
     },
     "empty-node/0": {
-      "diagnostic": {
-        "code": "T001",
-        "column": 16,
-        "file": "src/main.aivl",
-        "line": 11,
-        "message": "Type mismatch\nThis value is being called as a function but its type is:\n\n    Node",
-        "ok": false
-      }
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
     },
     "empty-node/1": {
       "diagnostic": {
@@ -4893,14 +4541,7 @@
       "stdout": "850 ms / off\n"
     },
     "autosave-conditions/2": {
-      "diagnostic": {
-        "code": "P003",
-        "column": 40,
-        "file": "<stdin>",
-        "line": 7,
-        "message": "review cannot stand here. Write enabled && connected && dirty && !review && !busy -> 850",
-        "ok": false
-      }
+      "stdout": "850 ms / off\n"
     },
     "autosave-idle/0": {
       "diagnostic": {

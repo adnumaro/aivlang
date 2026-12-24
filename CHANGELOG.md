@@ -2,19 +2,21 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.0-dev.20
 
-- The Kit accepts forms of other languages that can mean only one thing in Aiv, and `aivk build` writes them as Aiv does. Until now it refused each of them. The page [Syntax reference](docs/guide/pages/syntax-reference.md#forms-of-other-languages) lists them. Among others these are `and`, `or`, `not`, `true` and `false`, `n = 1` and `n === 1` as a condition, `match` and `switch`, `[x | rest]` and `[x, ...rest]`, `Order { id: "a" }`, `Err("missing")` and `Error "missing"`, `List<String>`, and `("a", 1)` for a tuple.
+This version accepts more code that is written in the style of another language.
+
+- The Kit accepts forms of other languages that can mean only one thing in Aiv, and `aivk build` rewrites them in Aiv syntax. Until now it refused each of them. The page [Syntax reference](docs/guide/pages/syntax-reference.md#forms-of-other-languages) lists them. Among others these are `and`, `or`, `not`, `true` and `false`, `n = 1` and `n === 1` as a condition, `match` and `switch`, `[x | rest]` and `[x, ...rest]`, `Order { id: "a" }`, `Err("missing")` and `Error "missing"`, `List<String>`, and `("a", 1)` for a tuple.
 
   An `if` over several lines is accepted when it has its `else`, and so is `n > 1 ? "a" : "b"`. A `return` is accepted in the last line of a function. In a list, `[..["Ada", "Bo"], "Cy"]` becomes `["Ada", "Bo", "Cy"]`.
 
 - `aivk build` takes comments and import lines away, because the program is the same without them. A `//` after a value stays refused when the rest of the line can be a number or a name of the program. In Python `n // 2` divides, so the Kit cannot tell which one the author meant.
 
-- `show(5)` is accepted also when `show` puts its value into a template, as in `f"total $n"`. The correction is always at the place where the wrong type is, so the call becomes `show("5")` and the function stays as it is.
+- `show(5)` is now also accepted when `show` puts its value into a template, as in `f"total $n"`. The Kit corrects the value that has the wrong type. The call becomes `show("5")`, and the function does not change.
 
-- A name that the module gives to something else stays a name. If a function has a parameter `and`, the Kit does not read it as `&&`.
+- If a module already uses one of these words as a name, the word stays a name. If a function has a parameter `and`, the Kit does not read it as `&&`.
 
-- These forms stay refused because they can mean two things: `div` and `mod`, which round a negative number in two ways, `&`, which can join conditions or bits, an `if` without `else`, and a `return` before the last line or in a branch.
+- These forms stay refused. `div` and `mod` can round a negative number in two ways. `&` can join conditions or bits. An `if` without `else` does not say what the other result is. A `return` before the last line leaves the rest of the function, and Aiv has no such step. A `return` in a branch is refused too.
 
 - A message prints a line to write only if the Kit accepts that line. For `gate * 1.5` with an `Int` called `gate`, 0.3.0-dev.19 printed `gate *. 1.5`, which it refused too. Now the message says that only a number in the source becomes a `Float`.
 

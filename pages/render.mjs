@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.19',
+  version: '0.3.0-dev.20',
   status: 'Development build',
-  notesDigest: '34c31c48bc0784e7ca62828c233bc5ac3f582625838368fd0f6eafe86e01a335'
+  notesDigest: '36948877943b101af2bf677ae9c4c0748d9d73f9e8b4dbd35eff3bc232d3d947'
 }
 
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -163,12 +163,12 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>An Int where a Float or a String is expected</h3>
-        <p>The Kit accepts a whole number where a <code>Float</code> or a <code>String</code> is expected, because nothing gets lost. <code>2 * 1.5</code> runs, and <code>aivk build</code> writes <code>2.0 *. 1.5</code> into the file. <code>board("Lima", 2)</code> runs, and a build writes <code>board("Lima", "2")</code> if <code>board</code> takes a string there. A <code>Float</code> never becomes an <code>Int</code>, and a <code>String</code> never becomes a number. The Kit refuses such a program.</p>
+        <h3>Forms of other languages</h3>
+        <p>The Kit accepts a form of another language when it can mean only one thing in Aiv. <code>and</code>, <code>match</code>, an <code>if</code> over several lines with its <code>else</code>, <code>[x, ...rest]</code> and <code>("a", 1)</code> run, and <code>aivk build</code> rewrites each of them in Aiv syntax. A build also takes comments and import lines away, because the program is the same without them. A form that can mean two things stays refused. One is <code>n // 2</code>, where the end of the line is a comment in one language and a division in another.</p>
       </div>
       <div>
         <h3>Limits</h3>
-        <p>The checker does not notice an <code>Int</code> that somebody passed by mistake where a <code>String</code> belongs. The next build writes the conversion into the file. An <code>Int</code> that is not a number in the source does not become a <code>Float</code>, so <code>gate * 1.5</code> stays refused, and an <code>Int</code> inside a list is not converted. No AI agent has tried this version, so nobody has measured whether it saves an agent any attempts at correcting a program.</p>
+        <p>A build takes the comments out of a file, and the Kit keeps no copy of them. <code>div</code>, <code>mod</code> and <code>&amp;</code> stay refused, because each can mean two things. An <code>if</code> without <code>else</code> stays refused, because the other result is missing. A <code>return</code> before the last line stays refused, because Aiv has no such step. No AI agent has tried this version, so nobody has measured whether it saves an agent any attempts at correcting a program.</p>
       </div>
     </div>
   </div>
