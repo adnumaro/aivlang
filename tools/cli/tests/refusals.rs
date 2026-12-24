@@ -232,6 +232,76 @@ fn message(dir: &TempDir, code: &str) -> String {
     d["message"].as_str().unwrap().to_owned()
 }
 
+/// A name of a module that exists is an import that is missing. The message says which one.
+#[test]
+fn a_module_that_exists_and_is_not_imported_is_named() {
+    let add = |path: &str| {
+        format!("main does not import {path}. An operator adds it to imports of main in aiv.toml.")
+    };
+    let price = ("price", "total seats Int = seats * 8\nhalf n Int = n / 2\n");
+    let own = "[modules.price]\nexports = [\"total\"]\n";
+    let old = format!("{own}[modules.\"old/price\"]\nexports = [\"total\"]\n");
+    let circle = format!("{own}imports = [\"main\"]\n");
+    for (manifest, main, says) in [
+        ("", "dict.size(dict.new)", add("aiv/dict")),
+        ("", "list.length([1])", add("aiv/list")),
+        ("", "clock.now()", add("aiv/clock")),
+        (own, "price.total(1)", add("price")),
+        (&old, "price.total(1)", add("old/price or price")),
+        (
+            own,
+            "price.half(1)",
+            "main does not import price, and price exports no half.".into(),
+        ),
+        (
+            &circle,
+            "price.total(1)",
+            "price depends on main, so main cannot import it.".into(),
+        ),
+        (
+            "",
+            "nowhere.total(1)",
+            "main has no module nowhere. It imports none.".into(),
+        ),
+    ] {
+        let dir = project(manifest, &[("main", &format!("main = {main}\n")), price]);
+        if manifest.is_empty() {
+            fs::remove_file(dir.path().join("src/price.aivl")).unwrap();
+        }
+        if manifest.contains("old/") {
+            fs::create_dir(dir.path().join("src/old")).unwrap();
+            fs::write(dir.path().join("src/old/price.aivl"), price.1).unwrap();
+        }
+        assert_eq!(message(&dir, "T001"), says, "{main}");
+    }
+}
+
+#[test]
+fn a_wrong_module_of_the_library_lists_the_ones_that_exist() {
+    let import = |path: &str| {
+        let imports = format!("imports = [\"{path}\"]\n");
+        let dir = project(&imports, &[("main", "main = 1\n")]);
+        String::from_utf8(kit(dir.path(), &["check"], "").stderr).unwrap()
+    };
+    let text = import("aiv/nothing");
+    let (_, listed) = text.lines().next().unwrap().split_once("It has ").unwrap();
+    let (listed, stores) = listed.split_once(", and ").unwrap();
+    assert_eq!(
+        stores,
+        "aiv/store/NAME or aiv/once/NAME for a store that you name."
+    );
+    let listed: Vec<_> = listed.split(", ").collect();
+    for path in ["aiv/dict", "aiv/flow", "aiv/json", "aiv/ui"] {
+        assert!(listed.contains(&path), "{text}");
+    }
+    for path in listed
+        .into_iter()
+        .chain(["aiv/store/pages", "aiv/once/pages"])
+    {
+        assert!(!import(path).starts_with("A005"), "{path}");
+    }
+}
+
 /// The first line gives a reason and a correction, and both are of the row that the
 /// place names. The rows that the Kit corrects itself are not there.
 #[test]
@@ -555,7 +625,8 @@ fn a_sign_of_another_language_prints_the_right_one() {
     let d = refused("main = list.map([1],f)\nf x = x");
     let says = d["message"].as_str().unwrap();
     assert!(
-        says.starts_with("main has no module list.") && says.contains("case xs"),
+        says.starts_with("main does not import aiv/list, and aiv/list exports no map.")
+            && says.contains("case xs"),
         "{d}"
     );
 }

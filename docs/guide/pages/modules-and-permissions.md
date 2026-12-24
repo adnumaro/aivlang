@@ -53,6 +53,35 @@ T001 · Use of private value
 
 In every guide so far the source had no import lines, and there are none here either. The imports are all in `aiv.toml`. To know what the parts of a program may do, we read one file.
 
+If an import is missing, Aiv names the module:
+
+```toml
+entry = "main"
+
+[modules.main]
+exports = ["main"]
+imports = ["aiv/console"]
+grants = ["Print"]
+
+[modules.price]
+exports = ["total"]
+```
+
+```aiv price
+total seats = seats * 8
+```
+
+```aiv
+main!Print = 3 |> price.total label print
+label n = f"$n:d euros"
+```
+
+```output
+T001 · main does not import price. An operator adds it to imports of main in aiv.toml.
+```
+
+The operator is the person who decides what a program may do. The modules of Aiv need an entry too, so the same message comes for `dict.new` without `aiv/dict`.
+
 ## Allowing some calls
 
 A module can import another one and still not be allowed to call everything in it. `calls` lists the operations that it may use. The functions of Aiv's own modules, such as `print`, do not have to be in the list:

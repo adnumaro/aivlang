@@ -8,7 +8,7 @@ use crate::{
     outbound::{self, Destinations},
     project::{self, Held},
     repair::{Edit, Evidence, Known, Reading},
-    resources, runtime,
+    resources,
 };
 use aiv_core::{
     ast::{Definition, UntypedModule},
@@ -119,13 +119,8 @@ fn declared(ast: &UntypedModule, private: bool) -> Names {
 }
 
 fn library(path: &str, destinations: &Destinations) -> Option<Cow<'static, str>> {
-    let shared = [("aiv/flow", project::FLOW), ("aiv/dict", project::DICT)];
-    if let Some((_, source)) = shared
-        .iter()
-        .chain(runtime::BUILTINS)
-        .find(|(name, _)| *name == path)
-    {
-        return Some((*source).into());
+    if let Some((_, source)) = project::library().find(|(name, _)| *name == path) {
+        return Some(source.into());
     }
     if let Some(name) = path.strip_prefix(outbound::PREFIX) {
         return Some(outbound::source(name, destinations.get(name)?).into());

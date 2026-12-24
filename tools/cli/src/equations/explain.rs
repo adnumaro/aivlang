@@ -1,9 +1,9 @@
 //! The checker of the core says what is wrong in its own words. Aiv says what to
 //! write, and prints the line when only one is possible.
 use super::{Spanned, Token, declarations, fit, names::Index, pipes, scan, words::respelled};
-use crate::{Diagnostic, Policy, repair::Evidence};
+use crate::{Diagnostic, Policy, project, repair::Evidence};
 use aiv_transition::show::Message;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 type Text = std::string::String;
 
@@ -433,14 +433,60 @@ pub(crate) fn unsure<'a>(
     found
 }
 
+fn last(path: &str) -> &str {
+    path.rsplit('/').next().unwrap_or(path)
+}
+
+/// Why `name.member` fails although a module of this name exists, and whether an import is enough.
+fn beyond(
+    policies: &BTreeMap<String, Policy>,
+    module: &str,
+    name: &str,
+    member: &str,
+) -> Option<(Text, bool)> {
+    let library =
+        project::library().map(|(path, source)| (path, source.contains(&format!("fn {member}("))));
+    let own = policies
+        .iter()
+        .filter(|(path, _)| *path != module && !path.starts_with("aiv/"));
+    let own = own.map(|(path, policy)| (path.as_str(), policy.exports.contains(member)));
+    // Exports list functions. A public type needs no entry.
+    let ty = member.starts_with(|c: char| c.is_ascii_uppercase());
+    let (has, lacks): (Vec<_>, Vec<_>) = library
+        .chain(own)
+        .filter(|(path, _)| last(path) == name)
+        .partition(|(_, has)| *has || ty);
+    let (back, has): (Vec<_>, Vec<_>) = has
+        .into_iter()
+        .partition(|(path, _)| project::reaches(policies, path, module));
+    let paths = |found: &[(&str, bool)]| {
+        let paths: Vec<_> = found.iter().map(|(path, _)| *path).collect();
+        paths.join(" or ")
+    };
+    if !has.is_empty() {
+        return Some((project::unimported(module, &paths(&has)), true));
+    }
+    if !back.is_empty() {
+        let why = format!(
+            "{} depends on {module}, so {module} cannot import it.",
+            paths(&back)
+        );
+        return Some((why, false));
+    }
+    let lacks = (!lacks.is_empty()).then(|| paths(&lacks))?;
+    let why = format!("{module} does not import {lacks}, and {lacks} exports no {member}.");
+    Some((why, false))
+}
+
 /// `narrow` tells that a Float of this program has 32 bits.
 pub(crate) fn explain(
     mut error: Diagnostic,
     source: &str,
     index: &Index,
-    policy: &Policy,
+    policies: &BTreeMap<String, Policy>,
     narrow: bool,
 ) -> Diagnostic {
+    let policy = &policies[&error.module];
     let Ok(mut tokens) = scan(&error.module, source) else {
         return error;
     };
@@ -566,8 +612,8 @@ pub(crate) fn explain(
         && let Some(path) = index.elsewhere(&name)
     {
         error.message = format!(
-            "{path} declares {name}, and {0} does not import {path}. An operator adds it to imports of {0} in aiv.toml.",
-            error.module
+            "{path} declares {name}, and {}",
+            project::unimported(&error.module, path)
         )
         .into();
         return error;
@@ -593,11 +639,13 @@ pub(crate) fn explain(
             .into();
             return error;
         }
-        let known: Vec<_> = policy
-            .imports
-            .iter()
-            .map(|path| path.rsplit('/').next().unwrap_or(path))
-            .collect();
+        let member = tokens.iter().find(|t| t.0 as usize > at + name.len());
+        let member = match member {
+            Some((_, Token::Name { name } | Token::UpName { name }, _)) => name.as_str(),
+            _ => "",
+        };
+        let beyond = beyond(policies, &error.module, name, member);
+        let known: Vec<_> = policy.imports.iter().map(|path| last(path)).collect();
         let known = match known.is_empty() {
             true => "It imports none".to_owned(),
             false => format!("It has {}", known.join(", ")),
@@ -607,7 +655,12 @@ pub(crate) fn explain(
             "list" => " An equation goes through a list with case xs, [] and [x, ..rest].",
             _ => "",
         };
-        error.message = format!("{} has no module {name}. {known}.{instead}", error.module).into();
+        error.message = match beyond {
+            Some((why, true)) => why,
+            Some((why, false)) => format!("{why}{instead}"),
+            None => format!("{} has no module {name}. {known}.{instead}", error.module),
+        }
+        .into();
         return error;
     }
     if let Some(name) = crate::repair::unknown_value(&error)

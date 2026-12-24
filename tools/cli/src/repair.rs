@@ -563,9 +563,8 @@ impl Project {
         let Some(policy) = modules.get(module) else {
             return Vec::new();
         };
-        let kit = runtime::BUILTINS.iter().map(|(name, _)| *name);
-        kit.chain(["aiv/dict", "aiv/flow"])
-            .chain(modules.keys().map(String::as_str))
+        let kit = project::library().map(|(name, _)| name);
+        kit.chain(modules.keys().map(String::as_str))
             .filter(|path| *path != module && !policy.imports.contains(*path) && accept(path))
             .map(|path| owned(&["modules", module, "imports", path]))
             .collect()
@@ -930,8 +929,7 @@ fn homes(
     let imports = &modules.get(&d.module)?.imports;
     // A type or constructor stands without its module, so only the approval is missing.
     let bare = name.starts_with(|c: char| c.is_ascii_uppercase());
-    let kit = runtime::BUILTINS.iter().copied();
-    let kit = kit.chain([("aiv/dict", project::DICT), ("aiv/flow", project::FLOW)]);
+    let kit = project::library();
     let kit = kit.filter(|(_, source)| source.contains(&format!("fn {name}(")));
     let own_modules =
         project.done.text.iter().filter(|(module, source)| {

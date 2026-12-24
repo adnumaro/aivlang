@@ -1,7 +1,11 @@
 //! Resolve small, read-only call inventories in the target operation's scope.
 mod typed;
 
-use crate::{Diagnostic, context, describe, operation::InterfaceType as Ty, project::Checked};
+use crate::{
+    Diagnostic, context, describe,
+    operation::InterfaceType as Ty,
+    project::{self, Checked},
+};
 use aiv_core::{
     ast::{TypedFunction, TypedModule},
     parse::lexer::string_to_keyword,
@@ -269,6 +273,23 @@ pub(crate) fn show(
     let scope = Scope::new(app, caller, fun, equation);
     let filter = typed::Filter::new(&scope, query)?;
     let interface = context::interface(app, caller, false)?;
+    let written = |spelling: &str, ty: &type_::Type, effects: &BTreeSet<String>| {
+        let signature = Printer::new(&app.modules[caller].names).print_type(ty);
+        let sig = signature.strip_prefix("fn").unwrap_or(&signature);
+        let sig = if app.canonical && effects.is_empty() {
+            sig.strip_prefix("()").unwrap_or(sig)
+        } else {
+            sig
+        };
+        let mut text = format!("{spelling}{sig}")
+            .replace(", ", ",")
+            .replace(" -> ", "->");
+        if !effects.is_empty() {
+            text.push('!');
+            text.push_str(&effects.iter().cloned().collect::<Vec<_>>().join(","));
+        }
+        text
+    };
     let mut matches = BTreeMap::new();
     for (key, info) in interface.local.into_iter().chain(interface.available) {
         if key == operation || !info.effects.is_subset(&app.effects[operation]) {
@@ -310,24 +331,9 @@ pub(crate) fn show(
         let ast = scope.module(path).expect("checked dependency");
         let ty = &ast.type_info.values[member].type_;
         let mut emit = |ty: &type_::Type| {
-            if !filter.matches_call(ty, &key) {
-                return;
+            if filter.matches_call(ty, &key) {
+                matches.insert(written(&spelling, ty, &info.effects), key.clone());
             }
-            let signature = Printer::new(&app.modules[caller].names).print_type(ty);
-            let sig = signature.strip_prefix("fn").unwrap_or(&signature);
-            let sig = if app.canonical && info.effects.is_empty() {
-                sig.strip_prefix("()").unwrap_or(sig)
-            } else {
-                sig
-            };
-            let mut text = format!("{spelling}{sig}")
-                .replace(", ", ",")
-                .replace(" -> ", "->");
-            if !info.effects.is_empty() {
-                text.push('!');
-                text.push_str(&info.effects.iter().cloned().collect::<Vec<_>>().join(","));
-            }
-            matches.insert(text, key.clone());
         };
         // Its generic implementation has a stricter call-site rule (T003).
         if key == "aiv/json.value" {
@@ -351,12 +357,51 @@ pub(crate) fn show(
     {
         matches.insert(template, "template".into());
     }
+    // Another module of the project can have the function that this one does not import yet.
+    let mut elsewhere = Vec::new();
+    if let Some(name) = query.name.as_deref()
+        && matches.is_empty()
+        && !constructor
+    {
+        let (qualifier, member) = name.split_once('.').unwrap_or(("", name));
+        for (path, policy) in &app.policies {
+            let last = path.rsplit('/').next().unwrap_or(path);
+            let key = format!("{path}.{member}");
+            if path != caller
+                && !app.policies[caller].imports.contains(path)
+                && (qualifier.is_empty() || qualifier == last)
+                && policy.exports.contains(member)
+                && let Some(effects) = app.effects.get(&key)
+                && effects.is_subset(&app.effects[operation])
+                && !project::reaches(&app.policies, path, caller)
+                && let Some(ast) = app.modules.get(path)
+                && let Some(value) = ast.type_info.values.get(member)
+                && filter.matches(&value.type_)
+            {
+                elsewhere.push((path.as_str(), written(&key, &value.type_, effects)));
+            }
+        }
+    }
     if machine {
         let functions: Vec<_> = matches
             .iter()
             .map(|(signature, key)| serde_json::json!({"operation":crate::effects::public_name(key),"signature":signature}))
             .collect();
-        show::json(&serde_json::json!({"ok":true,"operation":operation,"functions":functions}));
+        let mut report = serde_json::json!({"ok":true,"operation":operation,"functions":functions});
+        if !elsewhere.is_empty() {
+            report["elsewhere"] = elsewhere
+                .iter()
+                .map(|(path, signature)| serde_json::json!({"module":path,"signature":signature,"message":project::unimported(caller, path)}))
+                .collect();
+        }
+        show::json(&report);
+    } else if !elsewhere.is_empty() {
+        for (_, signature) in &elsewhere {
+            show::say(Name(signature).into());
+        }
+        let paths: Vec<_> = elsewhere.iter().map(|(path, _)| *path).collect();
+        let help = project::unimported(caller, &paths.join(" or "));
+        show::say(Name(&help).into());
     } else if matches.is_empty() {
         show::say("none".into());
     } else {

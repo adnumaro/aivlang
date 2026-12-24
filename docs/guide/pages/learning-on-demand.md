@@ -2,7 +2,7 @@
 
 In this guide we ask the Kit about the language and about a program. No model has been trained on Aiv, so an agent learns it while it works. It does not have to read all of this documentation first. It asks for the part that it needs.
 
-We use this small shop. The module `price` calculates, and `main` writes the bill:
+We use this small shop. The module `price` calculates, and `main` writes the bill. Nobody uses the module `tax` yet:
 
 ```toml
 entry = "main"
@@ -14,6 +14,9 @@ grants = ["Print"]
 
 [modules.price]
 exports = ["discount", "total"]
+
+[modules.tax]
+exports = ["add"]
 ```
 
 ```aiv price
@@ -21,6 +24,10 @@ total seats = seats * 8
 discount total member =
   member && total > 20 -> total - 5
   _ -> total
+```
+
+```aiv tax
+add total = total + total / 5
 ```
 
 ```aiv main
@@ -114,7 +121,20 @@ aivk discover main.bill shop --args String
 none
 ```
 
-The search compares types. It cannot know what a function means, so read its name and its body before you use it.
+If you know the name, ask for it with `--name`. Without a match in `main` and its imports, this looks in the other modules of the project too, and says what is missing:
+
+```run
+aivk discover main.bill shop --name add
+```
+
+```output
+tax.add(Int)->Int
+main does not import tax. An operator adds it to imports of main in aiv.toml.
+```
+
+It does not name a function that `bill` could not call even then, because it is private, because it has an effect that `bill` lacks or because its module uses `main`.
+
+A search by type cannot know what a function means, so read its name and its body before you use it.
 
 ## What is there
 

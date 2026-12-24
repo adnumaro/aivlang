@@ -74,7 +74,7 @@ fn wrong_key_or_value_private_constructor_and_missing_permission_fail() {
     }
     let refusal = run(&["check"], "main = dict.size(dict.new)", "", false);
     assert!(
-        refusal.starts_with("T001 · main has no module dict."),
+        refusal.starts_with("T001 · main does not import aiv/dict. An operator adds it to imports of main in aiv.toml."),
         "{refusal}"
     );
 }

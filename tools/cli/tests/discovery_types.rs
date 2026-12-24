@@ -301,6 +301,64 @@ fn constructors_report_order_without_revealing_an_opaque_representation() {
     );
 }
 
+/// A name that no import gives is looked up in the rest of the project.
+#[test]
+fn a_function_of_a_module_that_is_not_imported_is_found_by_its_name() {
+    let dir = project(
+        "main = 0\nlabel n Int = n",
+        "imports=['near']\n[modules.near]\nexports=['size']\n[modules.price]\nexports=['size','total']
+[modules.'old/price']\nexports=['total','loud']\nimports=['aiv/console']\ngrants=['Print']\n[modules.back]\nexports=['turn']\nimports=['app']",
+    );
+    fs::create_dir(dir.path().join("src/old")).unwrap();
+    for (module, source) in [
+        ("near", "size n Int = n"),
+        (
+            "price",
+            "size n Int = n\ntotal seats Int = seats * 8\nhidden n Int = n",
+        ),
+        (
+            "old/price",
+            "total name String = name\nloud!Print = print(\"a\")",
+        ),
+        ("back", "turn n Int = n"),
+    ] {
+        fs::write(dir.path().join(format!("src/{module}.aivl")), source).unwrap();
+    }
+    let add = |path: &str| {
+        format!("app does not import {path}. An operator adds it to imports of app in aiv.toml.")
+    };
+    let find = |flags: &[&str], found: &[&str]| expect(&dir, "app.label", flags, found);
+    find(
+        &["--name", "total"],
+        &[
+            "old/price.total(String)->String",
+            "price.total(Int)->Int",
+            &add("old/price or price"),
+        ],
+    );
+    find(
+        &["--name", "price.total", "--args", "Int"],
+        &["price.total(Int)->Int", &add("price")],
+    );
+    // What the module can call already comes first and alone.
+    find(&["--name", "size"], &["near.size(Int)->Int"]);
+    // Private, with an effect that label lacks, back in a circle, and nowhere.
+    for name in ["hidden", "loud", "turn", "nothing"] {
+        find(&["--name", name], &["none"]);
+    }
+    let out = discover(
+        &dir,
+        "app.label",
+        &["--name", "total", "--to", "Int", "--json"],
+    );
+    let found: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(found["functions"], json!([]));
+    assert_eq!(
+        found["elsewhere"],
+        json!([{"module":"price","signature":"price.total(Int)->Int","message":add("price")}])
+    );
+}
+
 #[test]
 fn nullary_and_record_error_constructors_are_verified_in_the_callers_scope() {
     let query = |name: &str, args: &str| {

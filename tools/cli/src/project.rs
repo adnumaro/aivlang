@@ -133,6 +133,39 @@ pub enum Profile<'a> {
 pub const FLOW: &str = aiv_standard::FLOW;
 pub const DICT: &str = aiv_collections::DICT;
 
+/// Every module of Aiv that an application can import by a fixed name, with its source.
+pub(crate) fn library() -> impl Iterator<Item = (&'static str, &'static str)> {
+    let words = |name| runtime::WORDS.iter().find(move |(word, _)| *word == name);
+    runtime::BUILTINS
+        .iter()
+        .map(move |builtin| *words(builtin.0).unwrap_or(builtin))
+        .chain([("aiv/dict", DICT), ("aiv/flow", FLOW)])
+}
+
+/// What to do when `module` needs `path`. Every message that says it takes it from here.
+pub(crate) fn unimported(module: &str, path: &str) -> String {
+    format!(
+        "{module} does not import {path}. An operator adds it to imports of {module} in {MANIFEST}."
+    )
+}
+
+/// Whether `from` imports `to`, itself or through other modules.
+pub(crate) fn reaches(policies: &BTreeMap<String, Policy>, from: &str, to: &str) -> bool {
+    let mut seen = BTreeSet::new();
+    let mut pending = vec![from];
+    while let Some(path) = pending.pop() {
+        if path == to {
+            return true;
+        }
+        if seen.insert(path)
+            && let Some(policy) = policies.get(path)
+        {
+            pending.extend(policy.imports.iter().map(String::as_str));
+        }
+    }
+    false
+}
+
 fn scan(
     base: &Path,
     path: &Path,
@@ -1522,9 +1555,8 @@ fn infer_modules(
                     match dep.strip_prefix("aiv/") {
                         // Nobody outside the Kit can add one of its modules.
                         Some(_) if !is_gleam => {
-                            let library = runtime::BUILTINS.iter().map(|(name, _)| *name);
-                            let library: Vec<_> =
-                                library.filter(|n| !n.contains("internal")).collect();
+                            let library: BTreeSet<_> = library().map(|(name, _)| name).collect();
+                            let library = Vec::from_iter(library).join(", ");
                             let text = match dep.as_str() {
                                 "aiv/int" | "aiv/string" => {
                                     " A template writes an Int, as in f\"$n:d\"."
@@ -1532,8 +1564,9 @@ fn infer_modules(
                                 _ => "",
                             };
                             format!(
-                                "The Kit has no module {dep}.{text} It has {}.",
-                                library.join(", ")
+                                "The Kit has no module {dep}.{text} It has {library}, and {}NAME or {}NAME for a store that you name.",
+                                resources::PREFIX,
+                                once::PREFIX
                             )
                         }
                         _ => format!("Import grant {name} → {dep} has no target module."),
@@ -1612,7 +1645,7 @@ fn infer_modules(
     )
     .map_err(
         |error| match (policies.get(&error.module), sources.get(&error.module)) {
-            (Some(policy), Some(source)) if !is_gleam => {
+            (Some(_), Some(source)) if !is_gleam => {
                 // Every place that the types show at once. A call can come before the equation
                 // that needs the correction.
                 let others = error.cause.as_ref().map(|cause| &cause.others);
@@ -1623,7 +1656,7 @@ fn infer_modules(
                         error.message = crate::equations::explain::NUMBERS.into();
                         return error;
                     }
-                    crate::equations::explain::explain(error, source, &names, policy, narrow)
+                    crate::equations::explain::explain(error, source, &names, &policies, narrow)
                 };
                 let known = Held::all(|held| {
                     let known = all.map(|error| explain(error.copy()));

@@ -64,7 +64,7 @@ fn restricted_call_sites_do_not_open_the_general_callback_boundary() {
         unapproved["message"]
             .as_str()
             .unwrap()
-            .contains("main has no module flow. It has console."),
+            .contains("main does not import aiv/flow. An operator adds it"),
         "{unapproved}"
     );
     check(

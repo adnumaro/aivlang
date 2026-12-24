@@ -23,6 +23,10 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - Three messages are clearer. `Also T001 in row 3:` is now `Also T001 on line 3:`, because the number is a line of the file and not a row of a decision. The question `E208` ends with `If it is not intended, remove the call`, where it said `If it is not`. The help text of `E208` says that the message shows the calls that lead to the effect, and the other functions that now have it.
 - `just targets-check` runs every unit test of the native Kit. Until now no recipe ran them, and one of them failed unseen: six private headers in `bench/arm64/pattern/sweep` named an effect that their functions do not have, so a build rewrote them. The headers are corrected, and the program that the bench builds is the same, byte for byte.
 - `just cold-check` also runs in a working copy that lies inside another checkout of this repository. Cargo took the outer checkout for the workspace of the comparison and stopped.
+- Three answers of the Kit say that a module exists when only the import is missing, and all three say what to write.
+  - `T001` for `dict.new` without the import is now `main does not import aiv/dict. An operator adds it to imports of main in aiv.toml.` The same holds for a module of the project. Until now it said `main has no module dict.` If the module exists and exports no such function, the message says that, and if the import would close a circle, it says that too.
+  - `aivk discover MODULE.FUNCTION --name NAME` also looks in the modules of the project that this one does not import, when nothing else matches. It prints the signature and the missing import. Until now it printed `none`. With `--json` these answers stand under `elsewhere`.
+  - `A005` for a wrong module of Aiv lists every module that a project can import. `aiv/dict`, `aiv/flow` and the stores were missing.
 
 ## 0.3.0-dev.27
 
