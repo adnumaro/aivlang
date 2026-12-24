@@ -941,7 +941,11 @@ fn settle(config: &str, done: &Corrections, target: Target, mut first: Diagnosti
             known: Known::No,
         });
     };
-    if certain && changed(row) {
+    // A line has no spaces before it, so it says nothing about a row that only moves.
+    let old = crate::position(before, first.offset as usize).0;
+    let moves = before.lines().nth(old - 1).is_some_and(|old| old.trim() == line);
+    let alone = before.lines().count() == source.lines().count();
+    if certain && changed(row) && !(moves && alone) {
         first.message = first.message.more(finished);
     }
     if more {
@@ -971,8 +975,12 @@ fn settle(config: &str, done: &Corrections, target: Target, mut first: Diagnosti
         }
         rows.retain(|edit| !asks(edit));
     }
+    let contract = match moves && alone {
+        true => json!({"here":"aivk repair writes the row."}),
+        false => json!({"line":line}),
+    };
     first.because(Evidence::Edits {
-        contract: json!({"line":line}),
+        contract,
         options: vec![(String::new(), rows)],
         known: Known::No,
     })
