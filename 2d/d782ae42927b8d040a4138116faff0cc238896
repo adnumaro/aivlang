@@ -1,0 +1,21 @@
+tools/cli/tests/terms.rs
+  s_27c6fb9add026e::t_e3aba0d82088da 467-470
+docs/research/portal/pack.mjs
+  s_27c6fb9add026e::t_e3aba0d82088da 250-251,256
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2dd782ae42927b8d040a4138116faff0cc238896",
+  "prompts": {},
+  "sessions": {
+    "s_27c6fb9add026e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "25a59ff0-11ba-4a33-9011-9068f5112026",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
