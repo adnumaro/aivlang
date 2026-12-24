@@ -15,7 +15,7 @@ aivk new shop --web
 ```
 
 ```output
-Created a task service. Inside the project, run aivk prepare then aivk dev. Use aivk inspect --web for the API.
+Created a task service. Inside the project, run aivk prepare then aivk dev. Use aivk inspect --web for the API. Its lessons: aivk teach --syntax --library --service --access --encryption --starter
 ```
 
 The project has three files. `src/domain.aivl` holds only types:

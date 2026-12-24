@@ -60,11 +60,11 @@ fn index_only_lists_selectors_without_loading_a_project() {
     let dir = tempfile::tempdir().unwrap();
     let intro = success(dir.path(), &["teach"]);
     assert_eq!(teaching(dir.path(), &["teach", "--json"], None), intro);
-    // The first program an author reads stays short.
-    assert!(intro.lines().count() < 14, "{intro}");
+    // Every author pays for these lines at every start.
+    let size = tiktoken_rs::o200k_base_singleton().encode_ordinary(&intro).len();
+    assert!(size <= 330, "{size} {intro}");
     // An author who has not read the rules meets them as refusals.
-    assert!(intro.contains("aivk teach --syntax has the rules of the language"));
-    assert!(intro.contains("--TOPIC: syntax "));
+    assert!(intro.contains("aivk teach --syntax --library:\nevery program: syntax library · "));
     let rules = success(dir.path(), &["teach", "--syntax"]);
     let chain = "One call is f(x). If the first argument of a call is a call too, write a chain: ";
     assert!(rules.starts_with(chain), "{rules}");
@@ -86,6 +86,25 @@ fn index_only_lists_selectors_without_loading_a_project() {
     ] {
         assert!(intro.contains(required), "{intro}");
     }
+    // Each lesson has one place, and each name in the list has a lesson.
+    let mut listed = Vec::new();
+    for line in intro.lines().skip_while(|line| !line.starts_with("every program: ")) {
+        let (_, names) = line.split_once(": ").unwrap();
+        listed.extend(names.split_whitespace().filter(|name| *name != "·"));
+    }
+    listed.sort();
+    let help = success(dir.path(), &["teach", "--help"]);
+    let flags = help.lines().filter_map(|line| line.trim_start().strip_prefix("--"));
+    let mut lessons: Vec<_> = flags
+        .map(|flag| flag.split([' ', '[']).next().unwrap())
+        .filter(|name| !["error", "reference", "bootstrap", "gleam", "json"].contains(name))
+        .collect();
+    lessons.sort();
+    let names: Vec<_> = listed.iter().map(|name| name.split('[').next().unwrap()).collect();
+    assert_eq!(names, lessons);
+    let (_, parts) = intro.split_once("records[=").unwrap();
+    let parts = format!("--records={}", parts.split_once(']').unwrap().0);
+    assert_eq!(success(dir.path(), &["teach", &parts]), success(dir.path(), &["teach", "--records"]));
     let matching = success(dir.path(), &["teach", "--matching"]);
     assert_eq!(matching, "first xs = case xs\n  [] -> 0\n  [x, .._] -> x\n");
     assert!(success(dir.path(), &["teach", "--error", "P006"]).contains("align"));
@@ -515,11 +534,18 @@ fn new_installs_one_bootstrap_and_leaves_existing_instructions_alone() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     let bootstrap = success(root, &["teach", "--bootstrap"]);
-    assert!(bootstrap.contains("aivk teach"));
+    assert!(bootstrap.starts_with("Learn Aiv from `aivk teach` before you open its documentation."));
+    // Every call of every author in this project carries the text.
+    let size = tiktoken_rs::o200k_base_singleton().encode_ordinary(&bootstrap).len();
+    assert!(size <= 130, "{size}");
     assert!(bootstrap.contains("aivk fill"));
     assert!(bootstrap.contains("aivk discover MODULE.FUNCTION --from arg"));
     assert!(fs::read_dir(root).unwrap().next().is_none());
-    success(root, &["new", "sample"]);
+    let created = success(root, &["new", "sample"]);
+    assert_eq!(
+        created,
+        "Created project in sample. aivk teach names the lessons for each kind of program.\n"
+    );
     let app = root.join("sample");
     let agents = app.join("AGENTS.md");
     assert_eq!(fs::read_to_string(&agents).unwrap(), bootstrap);

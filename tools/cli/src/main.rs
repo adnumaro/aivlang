@@ -279,7 +279,7 @@ enum Action {
         #[arg(long)]
         json: bool,
     },
-    /// Print compiler-matched guidance. Select an operation for a compact task card.
+    /// Learn Aiv from short lessons. Alone it names those for each kind of program. Name an operation for a compact task card.
     Teach {
         #[arg(conflicts_with_all = ["error", "bootstrap"])]
         operation: Option<String>,
@@ -626,7 +626,11 @@ fn create(path: &Path) -> Result<(), Diagnostic> {
     for file in ["CLAUDE.md", "GEMINI.md"] {
         fs::write(path.join(file), "@AGENTS.md\n")?;
     }
-    show::whole(shown!["Created project in ", at(path)]);
+    show::whole(shown![
+        "Created project in ",
+        at(path),
+        ". aivk teach names the lessons for each kind of program."
+    ]);
     Ok(())
 }
 

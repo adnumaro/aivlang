@@ -1,6 +1,6 @@
 //! A checked web service without local credentials or generated host code.
 use crate::{Diagnostic, MANIFEST, project, teach};
-use aiv_transition::show;
+use aiv_transition::{show::{self, Name}, shown};
 use std::{fs, io::Write, path::Path};
 
 const WEB: &str = r#"[encryption]
@@ -82,22 +82,26 @@ const COMMON: &[(&str, &str)] = &[
 ];
 
 pub(crate) fn web(path: &Path, profile: Profile) -> Result<(), Diagnostic> {
-    let (files, message) = match profile {
+    let (files, kinds, message) = match profile {
         Profile::Tasks => (
             FILES,
+            &["a web service"][..],
             "Created a task service. Inside the project, run aivk prepare then aivk dev. Use aivk inspect --web for the API.",
         ),
         Profile::Records => (
             RECORDS,
-            "Created a record service. Inside the project, run aivk prepare then aivk dev. For the rules, use aivk teach --records=context or aivk inspect --web.",
+            &["records with roles"][..],
+            "Created a record service. Inside the project, run aivk prepare then aivk dev. Use aivk inspect --web for the API.",
         ),
         Profile::Ui => (
             EDITOR,
+            &["a web service", "a page that the server draws"][..],
             "Created a server-rendered Aiv UI editor. Inside the project, run aivk prepare --plan to confirm the server Kit needs no optional components. Review the routes with aivk inspect --web. Serving requires HTTPS, PostgreSQL and active grants.",
         ),
     };
     install(path, files)?;
-    show::say(message.into());
+    let lessons = teach::first(kinds);
+    show::say(shown![message, " Its lessons: ", Name(&lessons)]);
     Ok(())
 }
 

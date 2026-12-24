@@ -34,6 +34,10 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - `aivk teach` answers the topics that it knows and names the others in its last line, as in `There is no lesson --imports. aivk teach lists them all.` Until now one unknown name or choice refused the whole request. With `--json` the others stand under `unknown`. A topic with an unknown choice, as in `--loops=while`, is answered as a whole. `--branch` can stand beside `--conditions` and `--loops`.
 
+- `aivk teach` lists its lessons by kind of program, such as one that reads JSON or one that calls an outside service. In each line the lessons to read first stand before the others. Until now it was one list of 85 names.
+
+- `aivk new` says where to learn. For `--web`, `--records` and `--ui` it prints the request for the lessons of that kind of program. The `AGENTS.md` of a new project begins with the same advice.
+
 ## 0.3.0-dev.27
 
 - Several messages of the Kit say more clearly what is wrong and what to write.

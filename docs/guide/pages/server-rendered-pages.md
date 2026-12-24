@@ -10,7 +10,7 @@ aivk check shop
 ```
 
 ```output
-Created a server-rendered Aiv UI editor. Inside the project, run aivk prepare --plan to confirm the server Kit needs no optional components. Review the routes with aivk inspect --web. Serving requires HTTPS, PostgreSQL and active grants.
+Created a server-rendered Aiv UI editor. Inside the project, run aivk prepare --plan to confirm the server Kit needs no optional components. Review the routes with aivk inspect --web. Serving requires HTTPS, PostgreSQL and active grants. Its lessons: aivk teach --syntax --library --service --access --encryption --starter --ui
 OK · 3 modules · 3 functions · types, architecture, and effects
 ```
 

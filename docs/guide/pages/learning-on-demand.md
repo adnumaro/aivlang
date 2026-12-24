@@ -64,7 +64,24 @@ greet name = f"Hello, $name!"
 There is no lesson --number. aivk teach lists them all.
 ```
 
-`aivk teach` without a topic lists them all. `aivk teach --syntax` prints the rules of the whole syntax on one screen.
+`aivk teach` without a topic lists them all, by kind of program. A program that reads JSON, for example, has the line `JSON input: worker field array · decode items object kind size presence batch`. Ask for the names before the dot first, together with those of the first line:
+
+```run
+aivk teach --syntax --library --worker --field --array
+```
+
+```output
+One call is f(x). …
+...
+sum xs n = case xs
+  [] -> #{total:n}
+  [x, ..rest] -> step(rest,n,x@value(-1))
+step rest n v =
+  v < 0 -> #{error:"invalid"}
+  _ -> sum(rest,n+v)
+```
+
+`--syntax` has the rules of the whole syntax on one screen, and `--library` the modules that come with Aiv.
 
 These lessons are part of `aivk`, so they always describe the version that you are using.
 

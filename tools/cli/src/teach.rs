@@ -17,7 +17,7 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 const TRACE: &str = "trace(a)->a\n";
 const TEMPLATE: &str = "name,n |> f\"$0 $1:d\" builds a String, and stages such as print can follow. Inputs and tuple indices start at zero. Use :d only and always for Int.\n";
 
-pub const BOOTSTRAP: &str = "Keep the policy and tests fixed. Use `aivk teach MODULE.FUNCTION` for rules and `aivk discover MODULE.FUNCTION --from arg` for calls. Pipe the body to `aivk fill MODULE.FUNCTION` before editing. Use `aivk teach --error CODE` for failures. Test with `aivk check`, `aivk run` and, for a rule about who may act, `aivk check-rule --cases FILE`.\n";
+pub const BOOTSTRAP: &str = "Learn Aiv from `aivk teach` before you open its documentation. It names the lessons for each kind of program. Keep the policy and tests fixed. Use `aivk teach MODULE.FUNCTION` for rules and `aivk discover MODULE.FUNCTION --from arg` for calls. Pipe the body to `aivk fill MODULE.FUNCTION` before editing. Use `aivk teach --error CODE` for failures. Test with `aivk check`, `aivk run` and, for a rule about who may act, `aivk check-rule --cases FILE`.\n";
 
 // Define each selector and its example together. Clap validates the entire
 // request before we print anything, even when only the last filter is invalid.
@@ -76,24 +76,56 @@ macro_rules! topics {
                 Ok(Some(card))
             }
         }
-        /// The first program, and then the topics.
-        pub fn intro() -> String {
-            let topics = concat!("--syntax --library ", $("--", stringify!($name), " ",)+
-                $("--", stringify!($group), "[=", stringify!($($choice),+), "] ",)+
-                "MODULE.FUNCTION --error CODE\n").replace(", ",",");
-            // Every author pays for these lines at every start. A program shows what no
-            // refusal can, and the topics need no dashes to be read.
-            let topics = topics.replace("--", "");
-            let topics: Vec<_> = topics
-                .split_whitespace()
-                .map(|topic| match topic.split_once('[') {
-                    Some((name, _)) if name != "records" => name,
-                    _ => topic,
-                })
-                .collect();
-            format!("{FIRST}aivk teach --TOPIC: {}\n", topics.join(" "))
-        }
     };
+}
+
+/// Every lesson once, by the kind of program that needs it: what to read before the first
+/// line, and what to ask for when it comes up.
+const KINDS: &[(&str, &str, &str)] = &[
+    (
+        "every program",
+        "syntax library",
+        "layout function call pipe bind parameter returns constructor payload variant conditions loops matching branch fallback logic matches boolean string text dict print trace effect failure single discover repair",
+    ),
+    ("JSON input", "worker field array", "decode items object kind size presence batch"),
+    ("an outside service", "contract alternatives approval", "outbound queue"),
+    (
+        "a web service",
+        "service access encryption starter",
+        "web transaction vote collection related documents collaborate document identity privacy protocol transfer bundle",
+    ),
+    ("a page that the server draws", "ui", ""),
+    (
+        "records with roles",
+        "records[=start,types,context,capacity,clock,request,batch,evolve]",
+        "",
+    ),
+    (
+        "a running service",
+        "postgres provision",
+        "grants audit migrate dispatch crypto evidence shards rebalance repartition",
+    ),
+    ("a reviewed rule", "rule", "decide policy invariants witness expect spec"),
+    ("database tables", "entity", "ids columns"),
+    ("an Elixir or Gleam package", "beam", ""),
+];
+
+/// The first program, and then the lessons.
+pub fn intro() -> String {
+    let mut text = FIRST.to_owned();
+    for (kind, first, more) in KINDS {
+        let more = if more.is_empty() { "" } else { &format!(" · {more}") };
+        writeln!(text, "{kind}: {first}{more}").unwrap();
+    }
+    text
+}
+
+/// The request for the lessons that a program of these kinds needs first.
+pub(crate) fn first(kinds: &[&str]) -> String {
+    let kinds = KINDS.iter().filter(|(kind, ..)| *kind == "every program" || kinds.contains(kind));
+    let topics = kinds.flat_map(|(_, first, _)| first.split(' '));
+    let topics = topics.map(|topic| topic.split('[').next().unwrap_or(topic));
+    topics.fold("aivk teach".into(), |text, topic| text + " --" + topic)
 }
 
 /// Take the topics and choices that no lesson has out of the arguments of `aivk teach`, so
@@ -153,7 +185,8 @@ ratio a b =
   b == 0 -> Error("zero")
   _ -> Ok(a / b)
 aivk skeleton MODULE drafts missing equations
-aivk teach --syntax has the rules of the language on one page
+aivk teach MODULE.FUNCTION prepares one function, and aivk teach --error CODE explains a message.
+The lessons, by kind of program. Ask for those before the dot in one request, as in aivk teach --syntax --library:
 "#;
 
 pub(crate) const SYNTAX: &str = "One call is f(x). If the first argument of a call is a call too, write a chain: x,y |> first second(2) print, never print(second(first(x,y),2)). A constructor with one field is a stage like any other, as in id |> find Ok. Write a type or constructor without its module unless two modules declare it. Declare a record as Order(id String, amount Int) and alternatives as Stage = Paid | Held(String). A module without equations shares them. Beside equations, only that module builds one or looks inside, and others hold it and pass it on. Build two or more fields by name, as in Order(id, amount: total). A declaration without parameters is a value, used by name. With effects it keeps (). print(text) prints a String and gives it back. trace(value) gives the value back and logs its place, never the value. s = \"Aiv\" |> print binds and prints. Fail with Error(\"code\") or Error(reason). A type follows its name after a space, also on an equation parameter, as in size n Int = n. Write it only where the equation needs it, as to read a field. Keep [inputs] unchanged.\nIn a pipe, name,n |> f\"$0 ($1:d)\" builds a String. Stages can follow, as in name,n |> f\"$0 ($1:d)\" print. Number inputs and tuple elements from zero. Use $1.1 for String and $1.1:d for Int. Reference every input. Each runs once in order. Any f string takes $name for a String, $name:d for an Int and $$ for a dollar, as in print(f\"total $n:d\").\n";

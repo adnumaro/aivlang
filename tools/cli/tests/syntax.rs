@@ -878,17 +878,19 @@ fn cards_discovery_and_messages_use_the_project_spelling() {
 fn every_lesson_shows_the_one_syntax() {
     let dir = tempdir().unwrap();
     let teach = |args: &[&str]| success(kit(dir.path(), &[&["teach"], args].concat(), ""));
-    // The first thing an author reads is a program that runs, and then the topics.
+    // The first thing an author reads is a program that runs, and then the lessons by kind.
     let first = teach(&[]);
-    let (program, topics) = first.split_once("aivk teach --TOPIC: ").unwrap();
-    let (program, _) = program.split_once("aivk skeleton ").unwrap();
+    let (program, _) = first.split_once("aivk skeleton ").unwrap();
+    let kinds = first.lines().skip_while(|line| !line.starts_with("every program: "));
+    let topics: Vec<_> = kinds
+        .flat_map(|line| line.split_once(": ").unwrap().1.split_whitespace())
+        .filter(|topic| *topic != "·")
+        .collect();
+    assert!(topics.len() > 80, "{topics:?}");
     let out = kit(dir.path(), &["single"], program);
     assert_eq!(success(out), "a7 late by 3 days\n");
-    for topic in topics.split_whitespace() {
+    for topic in topics {
         let topic = topic.split('[').next().unwrap();
-        if matches!(topic, "MODULE.FUNCTION" | "error" | "--error" | "CODE") {
-            continue;
-        }
         let card = teach(&[&format!("--{topic}")]);
         // A place in a form, as Datum.Quantity.amount, is an argument and no source.
         let source = card.lines().filter(|line| !line.starts_with("aivk form "));
