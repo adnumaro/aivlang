@@ -84,7 +84,7 @@ Example: charge.path=/v1/orders/{id}?page={page}
 Now: charge.path=/v1/charges
 ```
 
-If a part of the path changes from call to call, write a name in braces there. The program then gives that value as an input. If a part never changes, write it into the path itself, as in `/v1/reports/Report:Daily`. The approver then reads it in the contract, and the program cannot ask for anything else. The host sends such a text as it stands, except a `|`, which goes out as `%7C`.
+If a part of the path changes from call to call, write a name in braces there. The program then gives that value as an input. If a part never changes, write it into the path itself, as in `/v1/reports/Report:Daily`. The approver then reads it in the contract, and the program cannot ask for anything else. The host sends a fixed part as it stands, except that a `|` goes out as `%7C`.
 
 A `%` is refused, because the host already encodes what needs it:
 

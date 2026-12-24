@@ -2,6 +2,16 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.3.0-dev.16
+
+This version freezes the chapters of the product book that describe how to use Aiv. It changes nothing in the language, the compiler or the Kit.
+
+- 33 chapters of the [product book](docs/research/README.md) say under their title that they are frozen at 0.3.0-dev.15, and name the page of the [documentation](docs/guide/pages/introduction.md) that describes the current version. Apart from the two parts named below, they get no more changes. From now on a change in what Aiv does is described in the documentation and no longer in these chapters.
+- Two parts of frozen chapters stay current, because tests compare them with the code. One is the list of types that the host cannot send, in the chapter on [contracts](docs/research/contracts.md). The host is the part of the Kit that talks to an outside service. The other is the table of the fixed numbers of the delivery queue, [What is beyond each number](docs/research/outbound.md#what-is-beyond-each-number), in the chapter on calls to outside services.
+- The other parts of the book are still updated: evidence, decisions, ideas, the roadmap, the summary, the status, the language tour and the rule for publishing.
+- On the website the addresses `Aiv.html` and `Aiv-tour.html` without an anchor now open the documentation. A link with an anchor opens the book or the language tour as before.
+- The guide on [contracts](docs/guide/pages/contracts.md) says that a `|` in a fixed path goes out as `%7C`. The guide on [access](docs/guide/pages/access-and-roles.md) mentions the issuer, an optional program. With it the service answers only while a second person agrees.
+
 ## 0.3.0-dev.15
 
 This version makes the review of a contract short enough to read, and lets a fixed text with `:`, `,`, `@` or `|` stand in the path of a call. Both follow from the [trial with outside services](docs/research/evidence.md#nine-authors-and-three-outside-services).

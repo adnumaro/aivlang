@@ -27,9 +27,9 @@ Start with [Aiv today](current.md) or run `just brief` from the repository root.
 | Who approves what a program may send? | [Contracts](contracts.md), [gateway example](../../examples/gateway/contracts/outbound/gateway.seal) |
 | Does it work on real tasks? | [Applications](evidence.md), [authors](../../bench/cold/README.md), [earlier measurements](measurements.md), [verification](changelog.md) |
 
-The [documentation](../guide/pages/introduction.md) says what the current version does. Most chapters under Build and Run are frozen at an earlier version, and their first lines name it. The others are current.
+The [documentation](../guide/pages/introduction.md) says what the current version does. Most chapters under Build and Run are frozen at an earlier version. The first lines of each name that version and the page of the documentation to read instead. The others are current.
 
-Use `just chapters` to list the chapters and `just chapter changelog 0.3.0-dev.15` to read one version. Run `just docs-check` after editing. The interactive page embeds the Markdown, project sources, tests, results and historical exhibits. Its source inventory excludes build output, credentials and private applications.
+Use `just chapters` to list the chapters and `just chapter changelog 0.3.0-dev.16` to read one version. Run `just docs-check` after editing. The interactive page embeds the Markdown, project sources, tests, results and historical exhibits. Its source inventory excludes build output, credentials and private applications.
 
 ## Research history
 

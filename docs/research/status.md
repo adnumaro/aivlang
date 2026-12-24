@@ -1,16 +1,14 @@
 # Delivery status
 
-**Aiv 0.3.0-dev.15.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
+**Aiv 0.3.0-dev.16.** This inventory separates default guarantees, opt-in experiments and intended outcomes. The [roadmap](roadmap.md) defines the exit tests. The [changelog](../../CHANGELOG.md) records each version.
 
 The Kit generates [finite decision functions](reference.md#generate-a-finite-decision) and enforces separately supplied invariants. The dispatch tests check [ownership after transfer](dispatch.md#transfer-and-recovery-under-load). The [operator record](evidence.md#collect-a-record) remains a point check. Use `just acceptance` for local checks and `just dispatch-load` for bounded interruptions on PostgreSQL. Read the changelog entry of a published binary with `just chapter changelog VERSION` before comparing it to a local one.
 
-## New in 0.3.0-dev.15
+## New in 0.3.0-dev.16
 
-The review of a [contract](contracts.md#long-replies) is short enough to read. For a reply of a service over 600 characters the review shows the digest, which the signature covers, and a part of the values that the program reads. A value is cut after 80 characters, a list shows its first three items, and one reply gets about 2,000 characters. Each cut is marked, and `aivk contract show` prints one reply in full. In the [trial with outside services](evidence.md#nine-authors-and-three-outside-services) one review was about 40,000 tokens long, and an approver skipped the reply in it.
+The chapters of this book that describe how to use Aiv are frozen at 0.3.0-dev.15. Each of the 33 says so under its title and names the page of the [documentation](../guide/pages/introduction.md) that describes the current version. From now on a change in what Aiv does is described in the documentation, and these chapters stay as they are. Two parts of them stay current, because tests compare them with the code: the list of types that the host cannot send, in the chapter on [contracts](contracts.md), and the table of the fixed numbers of the delivery queue, [What is beyond each number](outbound.md#what-is-beyond-each-number). This version changes nothing in the language, the compiler or the Kit.
 
-A fixed text with `:`, `,`, `@` or `|` can stand in the path of a call, where the approver sees it. Until now such a text had to be an input, and the contract then allowed any text in its place. `%` stays refused.
-
-**Open:** no approver has tried the shortened review. It shows only a part of a long reply, so an approver who wants the rest has to print the reply. A refusal needs a JSON body, so a 404 with an HTML page arrives as `Unknown`. Nobody has decided who holds the signing keys of a real project. Many chapters of this book describe the same features as the [documentation](../guide/pages/introduction.md). For what Aiv does, the documentation is the one to trust.
+**Open:** a frozen chapter falls behind the code with each version. Only the lines under its title say so, and a reader who follows a link to one of its sections does not see them. No approver has tried the [shortened review](contracts.md#long-replies) of a contract. It shows only a part of a long reply of a service, so an approver who wants the rest has to print the reply with `aivk contract show`. A call to an outside service counts as refused only if the answer has a JSON body, so a 404 with an HTML page gives the outcome `Unknown`. Nobody has decided who holds the signing keys of a real project.
 
 ## What runs now
 
@@ -128,7 +126,7 @@ Run `just publication-check` for the [issuer cutoff](issuer.md), [publication ra
 | [Repair](reference.md#repair-a-failing-project) | One prechecked source edit, refused without writes if the project changed | The intent behind a missing name, names inside text |
 | [Rule check](records.md#check-the-rule-with-independent-cases) | Supplied cases on the compiled rule, removed and inverted actor comparisons, settings against an approved copy | Conditions that no case reaches, whether the cases match what the operator meant |
 | [Request reading](ideas.md#read-a-request-before-implementing-it) | A reason for every row, no row that never decides, the same decisions for equivalent spellings of one rule | Whether a cited sentence supports its row, whether the replies were written independently |
-| [Contracts](contracts.md) | The Kit builds no program with the address of a real service unless a trusted key signed its contract and sources. It lists each statement about the service that no stored reply confirms | An older approval that is restored, limits on values, a process of the same account, a real provider |
+| [Contracts](contracts.md) | The Kit builds no program with the address of a real service unless a trusted key signed its contract and sources. It lists each statement about the service that no stored reply confirms. Its review shows a long reply by its digest and a part of its values, and marks each cut | An older approval that is restored, limits on values, a process of the same account, a real provider |
 | [Outbound calls](outbound.md) | Approved destination and request template, bounded time and size, `Unknown` visible on every path, one send per delivery, recorded replies compared with the declaration | Provider behavior beyond the recorded samples, inbound events, schedules and escalation notices |
 
 ## Still unproven
