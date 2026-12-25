@@ -110,7 +110,7 @@ Ask a manager
 A division by zero gives zero in a guard too:
 
 ```aiv
-main!Print = share(9, 0) |> print
+main!Print = 9, 0 |> share print
 share seats tables = case seats
   n if n / tables > 4 -> "Too many"
   _ -> "Fine"

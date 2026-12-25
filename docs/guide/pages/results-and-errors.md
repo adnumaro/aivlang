@@ -136,8 +136,8 @@ aivk form modules/main exports=main imports=aiv/console grants=Print,Abort
 ```
 
 ```aiv main
-main!Print,Abort = 0 |> half print
-half n Int!Abort =
+main!Abort,Print = 0 |> half print
+half n!Abort =
   n > 0 -> "half"
   _ -> panic as "Nothing to divide"
 ```
