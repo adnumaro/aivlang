@@ -322,3 +322,16 @@ fn verifier_rejects_mixed_collection_requests() {
         assert_eq!(out.status.code(), Some(2));
     }
 }
+
+/// Whatever the next build reads is no place for a report.
+#[test]
+#[ignore = "audit: C9 a report lands among the contracts"]
+fn a_report_does_not_land_among_the_contracts_or_the_samples() {
+    let dir = project();
+    let root = dir.path();
+    fs::create_dir(root.join("samples")).unwrap();
+    for path in ["contracts/record.json", "contracts/modules/record.json", "samples/record.json"] {
+        let answer = read(root, &["evidence", "--out", path], false);
+        assert_eq!(answer["code"], "V001", "{path}");
+    }
+}
