@@ -1,0 +1,45 @@
+CHANGELOG.md
+  s_8556525fa5ece8::t_3ee54faacedab5 42-43
+compiler/transition/src/form.rs
+  s_8556525fa5ece8::t_a4a6f667aae202 87-88,90-95
+compiler/transition/src/form/store.rs
+  s_8556525fa5ece8::t_d57f4b785d36d4 6,105,126-128,179-182,213-226
+docs/guide/pages/access-and-roles.md
+  s_8556525fa5ece8::t_14dac31d0d3207 232-249,251-262,265-288
+tools/cli/src/contract.rs
+  s_8556525fa5ece8::t_7957853f2316fb 7,690-695,698-699,767-770,786-793,806-808,854-857,875-881,1339,1356-1366,1389,1392-1393,1929
+tools/cli/src/contract/approve.rs
+  s_8556525fa5ece8::t_720f7a4588971a 1-244
+tools/cli/src/contract/merge.rs
+  s_8556525fa5ece8::t_e161d512d6d6a4 8-9
+tools/cli/src/contract/sheet.rs
+  s_8556525fa5ece8::t_e05b7f3757dc45 14
+tools/cli/src/contract/trust.rs
+  s_8556525fa5ece8::t_e3d75a34e1e1a5 189-194
+tools/cli/src/main.rs
+  s_8556525fa5ece8::t_521ce7fd9fbde3 414,416-417,858-865,962-965
+tools/cli/src/teach.rs
+  s_8556525fa5ece8::t_e20f1116666606 867,882
+tools/cli/tests/contract_review.rs
+  s_8556525fa5ece8::t_c91aca17c6384c 178-184
+tools/cli/tests/contracts.rs
+  s_8556525fa5ece8::t_7ced6459dd1c11 2832-2838
+tools/cli/tests/project_seal.rs
+  s_8556525fa5ece8::t_7edfed0e78cb1d 1-201,203-206
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "734f287320af97d88a8b5c9357feb1e7912533ea",
+  "prompts": {},
+  "sessions": {
+    "s_8556525fa5ece8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6f13f525-f57d-4936-915c-8607263f9e01",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
