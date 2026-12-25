@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.31',
+  version: '0.3.0-dev.32',
   status: 'Development build',
-  notesDigest: '3e46b1c7633ef65df5da01f5f96901355dec70c95ad99d4e9241dd737f6a4b28'
+  notesDigest: 'd84cc2acccff3c61416f7afcad4ef016bb6976636a0afd94f4f8dcde9639b86a'
 }
 
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -163,12 +163,12 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>What the audit found, corrected</h3>
-        <p>Six agents read the code of 0.3.0-dev.29, each one area of it, and reported 56 findings. 0.3.0-dev.30 corrected four of them. This version corrects 49 more, each with a test. Three of them gave a wrong result without a refusal. A build could rewrite the text <code>f"$&#123;seat&#125;s"</code> so that the program showed the value of another name. A line that ended with <code>// price.each</code> lost that end, because the Kit took it for a comment. And a condition that divided by zero counted as false on the Erlang VM and on Linux ARM64, although the documentation says that such a division gives zero on every target. Among the others: sixteen connections that sent nothing kept a web service busy, the request id of one person could block another person, a merge of two branches could drop a restriction of a form without a word, and one code of a message stood both for a request that was never sent and for one that may have left.</p>
+        <h3>A long decision builds in seconds</h3>
+        <p>A decision is a function written as rows, and each row has a condition and a result. In a measurement with one shape of decision, a build of 2,000 rows took 35 seconds in 0.3.0-dev.31 and takes 1.5 now, and 4,900 rows take 5.4 seconds. The Kit, the command-line tool of Aiv, was not slow itself. It writes Erlang, and each row became a <code>case</code> inside the row before, indented 8 columns further. So the spaces of all rows together grew with the square of the number of rows, to 80 MB for 2,000 rows, and the compiler of Erlang needed almost all the time of a build to read them. The Kit now writes at most 80 columns of indentation. For the same reason the JavaScript of a decision with 4,900 rows went from 168 MB to 3 MB.</p>
       </div>
       <div>
         <h3>Limits</h3>
-        <p>The agent that found a fault also corrected it, and nobody reviewed the corrections a second time. Two findings wait for a new design. All forms of a project have one signature, which conflicts in git when two branches were signed. And no command reuses the work of an earlier one, so a project of 601 modules takes 25 seconds to build. One finding is now a stated limit: deep recursion ends differently on each target. The corrections leave limits of their own, and the page of known limits names them. A decision with thousands of rows takes minutes to build, and each run of the delivery queue reads the whole history of a service. A service of 0.3.0-dev.30 cannot go on with its database. No trial with authors has used the forms yet, so nothing shows that they lead to fewer failed attempts.</p>
+        <p>The limit of 80 columns removes most of the spaces and not their cause: each row of a decision is still a <code>case</code> inside the row before. So from about 2,000 rows on, the time of a build grows faster than the rows. The JavaScript has about 630 bytes for each row. And for Linux ARM64 the Kit refuses a decision with 510 or more rows that each compare a number. No command reuses the work of an earlier one, so each <code>aivk run</code> builds the program again. The limits of 0.3.0-dev.31 still hold. Among them: the agent that found a fault in the audit of that version also corrected it, and nobody else reviewed the corrections. Nobody outside the project has audited Aiv.</p>
       </div>
     </div>
   </div>
