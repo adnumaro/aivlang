@@ -32,6 +32,7 @@ A replay runs saved answers. It makes no model call and is not a new trial. Revi
 | Does a guarded service refuse, retry and store as declared? | `just observe`, see [the observer](observer/README.md) |
 | Do two browsers see the same live document? | `just live-check`, see [the live editor](live/README.md) |
 | What does an HTTP request to PostgreSQL cost? | `just postgres-bench` with a dedicated database |
+| How many statements does each guarded request send, with the people in a file or in the database? | `bash bench/grants/run.sh` starts its own disposable database |
 
 `just --list` shows the other checks, such as the ones for ARM64, Qwen, Savia and Aiv UI.
 
