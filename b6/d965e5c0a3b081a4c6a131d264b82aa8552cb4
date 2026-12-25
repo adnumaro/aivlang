@@ -1,0 +1,33 @@
+docs/guide/pages/delivery-and-recovery.md
+  s_d592aee6f8e30d::t_dedecbf8fa065c 140-142
+  s_d592aee6f8e30d::t_c1595271c57271 140-142
+packages/server/delivery.hrl
+  s_d592aee6f8e30d::t_35deaa6ce11a22 100-103,105-111,113-119,122-141
+  s_d592aee6f8e30d::t_4ab7152ae7a3f6 100-103,105-111,113-119,122-140
+  s_d592aee6f8e30d::t_faa7c01bd5d475 141
+runtime/beam/dispatch.escript
+  s_d592aee6f8e30d::t_d6a5763d0b8885 267,299
+  s_d592aee6f8e30d::t_4ab7152ae7a3f6 267,299
+tools/cli/tests/delivery_postgres.rs
+  s_d592aee6f8e30d::t_11c71056216840 719-761
+  s_d592aee6f8e30d::t_f981c95c9cbe3d 719-761
+tools/cli/tests/delivery_postgres/review.rs
+  s_d592aee6f8e30d::t_e0a290982d75bc 602-605
+  s_d592aee6f8e30d::t_335fdec77eeba9 602-605
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b6d965e5c0a3b081a4c6a131d264b82aa8552cb4",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
