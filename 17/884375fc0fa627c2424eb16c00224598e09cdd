@@ -1,0 +1,26 @@
+tools/cli/tests/corrected.rs
+  s_d592aee6f8e30d::t_16012cf2a05718 1624,1626,1632-1633,1636-1656
+  s_d592aee6f8e30d::t_f887ad9952fd39 1657-1659
+tools/cli/src/equations/foreign.rs
+  s_d592aee6f8e30d::t_1fbb31ae8a4157 47-48,56,60-66,77-78
+  s_d592aee6f8e30d::t_7fd367d7d15e4c 72,74-76,79
+  s_d592aee6f8e30d::t_ab79fe9f2c1cef 67-68,71,80-81
+docs/guide/pages/syntax-reference.md
+  s_d592aee6f8e30d::t_99d081991b04f3 133
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "17884375fc0fa627c2424eb16c00224598e09cdd",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
