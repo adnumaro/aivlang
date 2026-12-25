@@ -1,5 +1,6 @@
 tools/cli/tests/project_seal.rs
   s_d592aee6f8e30d::t_7124d7072d84c8 343,345-360,362-380
+  s_d592aee6f8e30d::t_e6c8ae8bc39cb3 401-434
 tools/cli/src/contract/approve.rs
   s_d592aee6f8e30d::t_219063a8e432f1 102
   s_d592aee6f8e30d::t_7124d7072d84c8 8,11,13,77-78,95-101,103-126
@@ -7,6 +8,10 @@ compiler/transition/src/form/store.rs
   s_d592aee6f8e30d::t_7124d7072d84c8 182,218-220,226-230
 tools/cli/src/contract/seal.rs
   s_d592aee6f8e30d::t_7124d7072d84c8 148
+docs/guide/pages/access-and-roles.md
+  s_d592aee6f8e30d::t_e6c8ae8bc39cb3 290
+tools/cli/src/contract.rs
+  s_d592aee6f8e30d::t_e6c8ae8bc39cb3 952-956,971,1208-1209,1217
 ---
 {
   "schema_version": "authorship/3.0.0",
