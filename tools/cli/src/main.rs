@@ -244,7 +244,7 @@ enum Action {
         #[arg(default_value = ".")]
         path: PathBuf,
         #[arg(long)]
-        baseline: PathBuf,
+        against: PathBuf,
         #[arg(long)]
         json: bool,
     },
@@ -698,9 +698,9 @@ fn execute(
         CheckTargets(opts) => return check_rule::targets::run(opts, sources),
         Impact {
             path,
-            baseline,
+            against,
             json,
-        } => return impact::run(path, baseline, *json),
+        } => return impact::run(path, against, *json),
         Protocol { path, json } => return protocol::run(path, *json, sources),
         #[cfg(feature = "server")]
         Dispatch(opts) => &opts.db.path,

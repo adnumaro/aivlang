@@ -81,7 +81,7 @@ const CONSOLE: &[Step] = &[
     ("ticket", &["main.allow"], "", "ok"),
     ("fill", &["main.allow"], "paid", "ok"),
     ("inspect", &["--json"], "", "ok"),
-    ("impact", &["--baseline", "."], "", "ok"),
+    ("impact", &["--against", "."], "", "ok"),
     ("protocol", &[], "", "L001"),
     ("repair", &[], "", "ok"),
     ("generate", &[], "", "I000"),

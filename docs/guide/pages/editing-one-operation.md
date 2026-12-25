@@ -129,7 +129,7 @@ discount total member =
 ```
 
 ```run
-aivk impact shop --baseline before
+aivk impact shop --against before
 ```
 
 ```output

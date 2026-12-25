@@ -112,7 +112,7 @@ fn nothing_with_a_hole_is_built_or_run() {
         vec!["inspect", "--json"],
         vec!["prepare", "--plan"],
         vec!["generate", "."],
-        vec!["impact", ".", "--baseline", "."],
+        vec!["impact", ".", "--against", "."],
         vec!["witness", "main.label"],
     ];
     #[cfg(feature = "server")]

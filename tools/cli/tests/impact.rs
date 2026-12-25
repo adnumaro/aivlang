@@ -27,7 +27,7 @@ fn basic(source: &str) -> TempDir {
 
 fn command(old: &Path, new: &Path, json: bool) -> Output {
     let mut cmd = Command::new(KIT);
-    cmd.arg("impact").arg(new).arg("--baseline").arg(old);
+    cmd.arg("impact").arg(new).arg("--against").arg(old);
     if json {
         cmd.arg("--json");
     }
