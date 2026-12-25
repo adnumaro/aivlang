@@ -87,6 +87,8 @@ If you fill in `aivk form pages/pages row=screen.row`, the service also shows a 
 
 The page can show and edit records that exist. To create one you need the JSON interface of the service. A form has up to 16 fields, and all of them are strings. There is no editor for rich text.
 
+A link to a page works from the pages of the same service, from a bookmark and in the address bar. If somebody follows it from another website, the browser says so and the service answers `{"error":"invalid"}`.
+
 The tests run it in Chromium and in no other browser.
 
 @checks just editor-check, just rows-check, just live-check, tools/cli/tests/live_browser.rs
