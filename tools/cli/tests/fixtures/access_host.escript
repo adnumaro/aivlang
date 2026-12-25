@@ -9,6 +9,7 @@
 -include("../../../../packages/server/access.hrl").
 -include("../../../../packages/server/seal.hrl").
 
+main([Path,"kept"]) -> kept(Path);
 main([Path]) ->
     process_flag(sensitive,true),
     {ok,#file_info{uid=Uid}} = file:read_file_info(Path),
@@ -20,6 +21,46 @@ main([Path]) ->
     Rows = [group(Source,People,Tokens,Owner,Mask,Drafts,Keys)
             || Owner <- People, Mask <- lists:seq(0,31)],
     ok = file:write(standard_io,Rows).
+
+%% The policy is asked for once each time that the file is read and decoded.
+kept(Path) ->
+    {ok,#file_info{uid=Uid}} = file:read_file_info(Path),
+    Look = fun() ->
+        put(reads,0),
+        {_,_,#{<<"doc">>:=#{<<"owner">>:=Owner}}} = gate_directory({Path,Uid},<<"example">>),
+        {Owner,erase(reads)}
+    end,
+    Write = fun(File,Owner) ->
+        ok = file:write_file(File,json:encode(#{
+            <<"namespace">>=><<"example">>,<<"policy">>=><<"sample">>,<<"tokens">>=>#{},
+            <<"records">>=>#{<<"doc">>=>#{<<"owner">>=>Owner}}})),
+        ok = file:change_mode(File,8#600)
+    end,
+    Settle = fun() -> timer:sleep(3000) end,
+    %% A file that has just changed is read each time.
+    Write(Path,<<"a">>),
+    [{<<"a">>,1},{<<"a">>,1}] = [Look(),Look()],
+    Settle(),
+    [{<<"a">>,1},{<<"a">>,0},{<<"a">>,0}] = [Look(),Look(),Look()],
+    %% The same length in the same file, and then another file in its place.
+    Write(Path,<<"b">>),
+    [{<<"b">>,1},{<<"b">>,1}] = [Look(),Look()],
+    Settle(),
+    [{<<"b">>,1},{<<"b">>,0}] = [Look(),Look()],
+    Write(Path ++ ".next",<<"c">>),
+    ok = file:rename(Path ++ ".next",Path),
+    [{<<"c">>,1},{<<"c">>,1}] = [Look(),Look()],
+    Settle(),
+    [{<<"c">>,1},{<<"c">>,0}] = [Look(),Look()],
+    %% What was kept does not outlive the file or its protection.
+    Refused = fun() -> refused = try Look() catch error:_ -> refused end end,
+    ok = file:change_mode(Path,8#644),
+    Refused(),
+    ok = file:change_mode(Path,8#600),
+    {<<"c">>,1} = Look(),
+    ok = file:delete(Path),
+    Refused(),
+    ok = file:write(standard_io,<<"kept">>).
 
 group({File,_}=Source,People,Tokens,Owner,Mask,Drafts,Keys) ->
     Voters = [P || {P,I} <- lists:zip(People,lists:seq(0,4)), Mask band (1 bsl I) =/= 0],
@@ -105,7 +146,9 @@ invoke(#{<<"intent">>:=Command,<<"state">>:=Previous}) ->
     false = maps:is_key(<<"actor">>,Previous),
     #{<<"commit">>=>true}.
 
-gate_policy() -> {<<"sample">>,<<"status">>,2,#{}}.
+gate_policy() ->
+    case get(reads) of undefined -> ok; N -> put(reads,N+1) end,
+    {<<"sample">>,<<"status">>,2,#{}}.
 token(P) -> binary:encode_hex(crypto:hash(sha256,P),lowercase).
 aiv_shape() -> <<"offline-access-v2">>.
 key(Cipher) ->

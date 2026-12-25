@@ -42,9 +42,28 @@ gate_check(Name) ->
         end
     catch _:_ -> halt(1) end.
 
+%% A request asks twice, and the file seldom changes. Keep what it said while
+%% its stamp is the same. A stamp counts whole seconds, so a file that changed
+%% a moment ago can change again under the same one. Keep only a settled file.
 gate_directory(Source,Ns) ->
+    Stamp = snapshot_stamp(Source),
+    Name = {Source,Ns,Stamp},
+    case persistent_term:get(aiv_directory,none) of
+        {Name,Directory} -> Directory;
+        _ ->
+            Now = erlang:system_time(second),
+            Directory = gate_read_directory(Source,Ns,Stamp),
+            case Stamp of
+                #file_info{ctime=Changed} when Changed < Now-1 ->
+                    persistent_term:put(aiv_directory,{Name,Directory});
+                _ -> ok
+            end,
+            Directory
+    end.
+
+gate_read_directory(Source,Ns,Stamp) ->
     {Policy,_,_,_} = gate_policy(),
-    Bytes = snapshot(Source),
+    Bytes = snapshot(Source,Stamp),
     #{<<"namespace">> := Ns, <<"policy">> := Policy} = Map = decode(Bytes),
     Hash = binary:encode_hex(crypto:hash(sha256,Bytes),lowercase),
     case Map of

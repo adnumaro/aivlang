@@ -29,16 +29,22 @@ effective_uid() ->
 
 %% Replace the directory file atomically. Check the named file and the
 %% opened descriptor before decoding. The operator controls the parent path.
-snapshot({Path, Uid}) ->
+snapshot(Source) -> snapshot(Source, snapshot_stamp(Source)).
+
+%% Checking the owner, the mode and the parents costs little. Whoever keeps
+%% what a file said has to repeat it for each use.
+snapshot_stamp({Path, Uid}) ->
     directories(filename:dirname(Path)),
     {ok, Before} = file:read_link_info(Path, [{time, posix}]),
     #file_info{type = regular, uid = Uid, mode = Mode, size = Size, links = 1} = Before,
     8#600 = Mode band 8#7777,
     true = Size > 0 andalso Size =< 1048576,
+    stamp(Before).
+
+snapshot({Path, _}, #file_info{size = Size} = Stamp) ->
     {ok, Handle} = file:open(Path, [read, binary, raw]),
     try
         {ok, Opened} = file:read_file_info(Handle, [{time, posix}]),
-        Stamp = stamp(Before),
         Stamp = stamp(Opened),
         {ok, Bytes} = file:read(Handle, Size + 1),
         Size = byte_size(Bytes),
