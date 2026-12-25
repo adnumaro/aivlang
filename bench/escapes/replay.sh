@@ -1291,7 +1291,7 @@ if printf 'main!Print = print("a")\n' | "$kit" single --check >/dev/null 2>&1; t
     *) still "E8 syntax/dollar" "$(printf '%s' "$out" | grep -m1 'For the value')" ;;
   esac
   case "$("$kit" teach 2>&1)" in
-    *"--TOPIC: syntax "*) closed "A4 aivk teach" ;;
+    *"every program: syntax "*) closed "A4 aivk teach" ;;
     *) still "A4 aivk teach" "it does not list --syntax" ;;
   esac
   # The Kit corrects these rows. If it asks for one, the reason, its place and its correction
