@@ -30,7 +30,7 @@ pub fn install(
                 return Err(Diagnostic::project(
                     "A010",
                     format!(
-                        "{module} imports {dep}. List the allowed operations in calls, or use calls = [] for types only."
+                        "{module} imports {dep}, and calls=any does not cover it. Name what it may call, as aivk form modules/{module} calls={dep}.request, or give calls=none for its types alone."
                     ),
                 ));
             }

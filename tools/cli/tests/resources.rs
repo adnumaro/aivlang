@@ -358,3 +358,18 @@ calls = ["aiv/once/members.commit", "aiv/once/members.confirm"]"#,
         );
     }
 }
+
+/// A conditional store is named in calls, and the message has a command that a form takes.
+#[test]
+fn the_message_about_a_conditional_store_can_be_followed() {
+    let dir = project(r#"imports = ["aiv/once/chapters"]"#, "main = 7");
+    let error = report(&dir, &["check"], Some("A010"));
+    let said = error["message"].as_str().unwrap();
+    let start = said.find("aivk form modules/main ").expect(said);
+    let command = said[start..].split(", or give ").next().unwrap();
+    assert_eq!(command, "aivk form modules/main calls=aiv/once/chapters.request");
+    for values in ["calls=aiv/once/chapters.request", "calls=none"] {
+        projects::fill(dir.path(), "modules/main", &[values]);
+        report(&dir, &["check"], None);
+    }
+}
