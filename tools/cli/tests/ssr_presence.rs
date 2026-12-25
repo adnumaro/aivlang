@@ -90,7 +90,8 @@ main([Case]) ->
     catch _:_ -> halt(1) end.
 
 session() ->
-    {ok, Id, _} = ssr_sessions_new(binary:copy(<<"a">>, 64)),
+    Person = crypto:hash(sha256, integer_to_binary(erlang:unique_integer())),
+    {ok, Id, _} = ssr_sessions_new(binary:encode_hex(Person, lowercase)),
     Id.
 
 publish(Id, N) -> ssr_presence_put(Id, <<"note">>, 1, 2, <<"body">>, N, N + 2).

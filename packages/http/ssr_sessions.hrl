@@ -1,5 +1,9 @@
 %% One private owner per dedicated listener VM. Only this process holds
 %% the session map and its ordered expiry index. Reads never extend a lease.
+%% A token has a share of the sessions. One more sign-in ends its oldest.
+-define(SSR_SESSIONS, 1024).
+-define(SSR_SESSION_SHARE, 16).
+
 ssr_sessions_start() ->
     ssr_sessions_start(fun() -> erlang:monotonic_time(millisecond) end).
 
@@ -96,10 +100,16 @@ ssr_sessions_apply({get, Id}, true, _, Sessions, Index) ->
     end,
     {Reply, Sessions, Index};
 ssr_sessions_apply({new, Digest}, true, Now, Sessions, Index)
-  when map_size(Sessions) < 1024, is_binary(Digest), byte_size(Digest) =:= 64 ->
-    case re:run(Digest, <<"\\A[0-9a-f]{64}\\z">>, [{capture, none}]) of
-        match -> ssr_sessions_insert(Digest, Now, Sessions, Index);
-        nomatch -> {full, Sessions, Index}
+  when is_binary(Digest), byte_size(Digest) =:= 64 ->
+    Valid = re:run(Digest, <<"\\A[0-9a-f]{64}\\z">>, [{capture, none}]) =:= match,
+    Own = [{Until, Id} || Id := {Until, D, _} <- Sessions, D =:= Digest],
+    case Valid andalso length(Own) >= ?SSR_SESSION_SHARE of
+        true ->
+            {_, Oldest} = Key = lists:min(Own),
+            ssr_sessions_insert(Digest, Now, maps:remove(Oldest, Sessions), gb_sets:delete(Key, Index));
+        false when Valid, map_size(Sessions) < ?SSR_SESSIONS ->
+            ssr_sessions_insert(Digest, Now, Sessions, Index);
+        false -> {full, Sessions, Index}
     end;
 ssr_sessions_apply(_, _, _, Sessions, Index) ->
     {unavailable, Sessions, Index}.

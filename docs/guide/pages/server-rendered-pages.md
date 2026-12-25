@@ -60,7 +60,7 @@ aivk inspect shop --json | jq -c '.web.ui | {path, transport, shared}'
 
 The service needs HTTPS for a page, even on your own machine. It takes care of the rest of what a form needs:
 
-- a page to sign in with a token, and a session that ends when the service stops
+- a page to sign in with a token, and a session that ends after 15 minutes or when the service stops. A token has up to 16 sessions, and one more ends the oldest. Somebody with two tokens has 16 for each
 - a hidden value in each form, so that another website cannot send it
 - the version that the person saw. If somebody has saved another one since then, both are shown and nothing is lost
 - the stylesheet
@@ -75,7 +75,7 @@ It prints the address, and the files with the tokens of the owner and of an edit
 
 ## Working together
 
-With `shared = true`, editors can change the fields that members can read. The page also loads a small script that the service brings along. Then the page shows the changes of other people without reloading, and where their cursors are. Without the script, the form still works.
+With `shared = true`, editors can change the fields that members can read. The page also loads a small script that the service brings along. Then the page shows the changes of other people without reloading, and where their cursors are. Without the script, the form still works. The changes reach up to 8 pages for each token, and one more ends the oldest connection.
 
 When two people save different fields, both changes stay. When they save the same field, the second one sees the original, their own text and the saved one, and decides.
 

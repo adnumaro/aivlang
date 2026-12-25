@@ -21,7 +21,7 @@ http_request(Socket, Owner, Host, Request) ->
     case Reply of
         {stream, _, _, _, _} ->
             web_admission(live_handoff(Socket, Reply), Kind, Start);
-        {ssr_stream, _} ->
+        {ssr_stream, _, _} ->
             web_admission(?UI_STREAM(Socket, Reply), Kind, Start);
         _ ->
             Code = case Status of {405, _} -> 405; _ -> Status end,

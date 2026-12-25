@@ -43,7 +43,7 @@ ssr_sync(Kind, Key, Owner, Host, Headers, Body) ->
             %% Never retain the socket, headers, form or the first database
             %% result in the polling closure. Each poll rechecks authority.
             Poll = fun(Last) -> ssr_poll(Read, Session, Host, Path, Key, Last) end,
-            {200, {ssr_stream, Poll}};
+            {200, {ssr_stream, Digest, Poll}};
         {cursor, {ok, Version, Projection, true, Epoch}} ->
             ssr_cursor(Form, Id, Key, Epoch, Version, Projection);
         {cursor, _} -> ssr_error(403)

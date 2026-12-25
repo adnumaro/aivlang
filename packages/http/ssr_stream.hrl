@@ -1,12 +1,14 @@
 %% One admission process per HTTPS listener VM. Call ssr_stream_start/0
 %% once at listener startup. After checking the POST, return the reply
-%% {ssr_stream, Poll}. Only the new socket owner receives the closure.
+%% {ssr_stream, Digest, Poll}. Only the new socket owner receives the closure.
+%% The digest names whose share of the streams this one takes.
 %%
 %% Poll(LastVersion) revalidates the session and grants on every call.
 %% Start at 0. Return {ok, Version, PublicSnapshot}, denied or unavailable.
 %% The snapshot is already safe for this recipient. Keep credentials,
 %% private fields and database leases out of it. Reconnect for a fresh view.
 -define(SSR_STREAM_LIMIT, 32).
+-define(SSR_STREAM_SHARE, 8).
 -define(SSR_STREAM_LIFETIME, 60000).
 
 ssr_stream_start() ->
@@ -26,13 +28,15 @@ ssr_stream_start() ->
 
 %% Reserve before spawning. A stalled poll or send cannot postpone the
 %% deadline. Keep the slot occupied until the worker has actually exited.
+%% One stream beyond the share of a token ends its oldest.
 ssr_stream_slots(Owner, Slots) ->
     receive
         {'DOWN', Owner, process, _, _} -> exit(shutdown);
-        {'$gen_call', {Caller, _} = From, {open, Until}}
-          when is_pid(Caller), node(Caller) =:= node(), is_integer(Until) ->
+        {'$gen_call', {Caller, _} = From, {open, Until, Digest}}
+          when is_pid(Caller), node(Caller) =:= node(), is_integer(Until), is_binary(Digest) ->
+            Free = ssr_stream_share(Digest, Slots),
             Now = erlang:monotonic_time(millisecond),
-            case map_size(Slots) < ?SSR_STREAM_LIMIT andalso Now < Until of
+            case map_size(Free) < ?SSR_STREAM_LIMIT andalso Now < Until of
                 true ->
                     Ticket = make_ref(),
                     End = Now + ?SSR_STREAM_LIFETIME,
@@ -41,26 +45,39 @@ ssr_stream_slots(Owner, Slots) ->
                                                error_logger => false}}]),
                     Timer = erlang:start_timer(?SSR_STREAM_LIFETIME, self(), Worker),
                     gen_server:reply(From, {ok, Worker, Ticket}),
-                    ssr_stream_slots(Owner, Slots#{Worker => Timer});
+                    Order = erlang:unique_integer([monotonic]),
+                    ssr_stream_slots(Owner, Free#{Worker => {Timer, Order, binary:copy(Digest)}});
                 false ->
                     gen_server:reply(From, full),
-                    ssr_stream_slots(Owner, Slots)
+                    ssr_stream_slots(Owner, Free)
             end;
-        {timeout, Timer, Worker} when map_get(Worker, Slots) =:= Timer ->
+        {timeout, Timer, Worker} when element(1, map_get(Worker, Slots)) =:= Timer ->
             exit(Worker, kill),
             ssr_stream_slots(Owner, Slots);
         {'EXIT', Worker, _} when is_map_key(Worker, Slots) ->
-            {Timer, Next} = maps:take(Worker, Slots),
+            {{Timer, _, _}, Next} = maps:take(Worker, Slots),
             erlang:cancel_timer(Timer),
             ssr_stream_slots(Owner, Next);
         _ -> ssr_stream_slots(Owner, Slots)
     end.
 
+ssr_stream_share(Digest, Slots) ->
+    Own = [{Order, Worker} || Worker := {_, Order, D} <- Slots, D =:= Digest],
+    case length(Own) >= ?SSR_STREAM_SHARE of
+        false -> Slots;
+        true ->
+            {_, Oldest} = lists:min(Own),
+            {{Timer, _, _}, Rest} = maps:take(Oldest, Slots),
+            erlang:cancel_timer(Timer),
+            exit(Oldest, kill),
+            receive {'EXIT', Oldest, _} -> Rest end
+    end.
+
 %% The reader closes the socket on every result except handed_off.
 %% Do not call Poll, write a success response or wait for a client here.
-ssr_stream_handoff({ssl, Socket} = Transport, {ssr_stream, Poll}) when is_function(Poll, 1) ->
+ssr_stream_handoff({ssl, Socket} = Transport, {ssr_stream, Digest, Poll}) when is_function(Poll, 1) ->
     Until = erlang:monotonic_time(millisecond) + 500,
-    Admission = try gen_server:call(aiv_ssr_streams, {open, Until}, 500)
+    Admission = try gen_server:call(aiv_ssr_streams, {open, Until, Digest}, 500)
                 catch exit:_ -> full end,
     case Admission of
         {ok, Worker, Ticket} ->
