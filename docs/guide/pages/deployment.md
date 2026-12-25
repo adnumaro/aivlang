@@ -18,7 +18,7 @@ The result is `build/shop/app.escript`. Copy it to the machine that runs the ser
 ./app.escript --check
 ```
 
-`aivk bundle` and `aivk deploy` first search the project for private names that should not be published. They want to know where the list of those names is, in the variable `AIV_PRIVATE_TERMS`. `aivk teach --error P429` explains it. The person who operates the project decides about that list, and not the agent that writes the program.
+`aivk bundle` and `aivk deploy` first search the project for private names that should not be published, and so does `aivk evidence`, which writes a record of the project for the operator. They want to know where the list of those names is, in the variable `AIV_PRIVATE_TERMS`. `aivk teach --error P429` explains it. The person who operates the project decides about that list, and not the agent that writes the program.
 
 ## What the service needs
 
