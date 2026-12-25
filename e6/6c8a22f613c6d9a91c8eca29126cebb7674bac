@@ -1,0 +1,27 @@
+tools/cli/tests/worker.rs
+  s_d592aee6f8e30d::t_b5389a09f78534 281,283-284,286-295,297-304
+  s_d592aee6f8e30d::t_665386f24d474a 305-312
+docs/guide/pages/json-and-workers.md
+  s_d592aee6f8e30d::t_88d170b7987ba9 144
+runtime/beam/worker.erl
+  s_d592aee6f8e30d::t_b5389a09f78534 31-32,34-35,43-48
+  s_d592aee6f8e30d::t_24299742f87f5f 49
+tools/cli/tests/target_edges.rs
+  s_d592aee6f8e30d::t_f696b623378bd1 156-160,184-186,209-215
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e66c8a22f613c6d9a91c8eca29126cebb7674bac",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
