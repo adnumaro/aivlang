@@ -1,0 +1,95 @@
+docs/guide/pages/lists-and-documents.md
+  s_d7e74acac0c60d::t_2c4b500991035c 48,139
+compiler/transition/src/form/store.rs
+  s_8556525fa5ece8::t_ef3717504fc05b 111-113
+tools/cli/tests/form_files.rs
+  s_8556525fa5ece8::t_ef3717504fc05b 260-277
+docs/research/current.md
+  s_8556525fa5ece8::t_7d9ca126f82d02 7-8
+compiler/transition/src/form/kinds.rs
+  s_8556525fa5ece8::t_ef0c9a41d26550 32,47,61,115,123,138,145,179,183,187,191,199,217,219,224,298,326,342,369-370,448,461,478,525,551
+tools/cli/src/contract/sheet.rs
+  s_8556525fa5ece8::t_0f9f5fedf9c0e1 129-130,138-141,288-295,306-307,332-333
+  s_8556525fa5ece8::t_f34acd029f319d 123-124,187,189-191,317-318,345,469,471-478,715,764-767,771-773,776,785
+  s_8556525fa5ece8::t_ef3717504fc05b 169,173
+  s_8556525fa5ece8::t_09c52397c63414 470
+  s_8556525fa5ece8::t_6339e320e6ac5b 11,323-326,370-392,394-408,410-468
+  s_8556525fa5ece8::t_4f4fe60fccf16a 393
+  s_8556525fa5ece8::t_239ced8b1e90b5 409
+docs/research/status.md
+  s_8556525fa5ece8::t_b99119058bae52 12
+  s_8556525fa5ece8::t_971c09ebe9f28c 11,13
+docs/research/tour/evidence.json
+  s_d7e74acac0c60d::t_f51a522cfee201 3150
+  s_8556525fa5ece8::t_ca22e1d9a4c1cd 3337
+compiler/transition/src/form.rs
+  s_8556525fa5ece8::t_09a7ac60e382c3 760-763
+  s_8556525fa5ece8::t_024bf3b0a4e8d5 838-840
+  s_8556525fa5ece8::t_ef0c9a41d26550 428,460,668-680
+  s_8556525fa5ece8::t_dc5c0e7bf9d432 279
+  s_8556525fa5ece8::t_ef3717504fc05b 262-266,270-278
+tools/cli/src/teach.rs
+  s_8556525fa5ece8::t_7051a488fb79d6 20
+docs/guide/pages/delivery-and-recovery.md
+  s_d7e74acac0c60d::t_04a176ffbe5c47 56
+docs/guide/pages/access-and-roles.md
+  s_8556525fa5ece8::t_5fb2fb492e3166 279
+  s_d7e74acac0c60d::t_a697063d03be8a 70,211
+  s_8556525fa5ece8::t_09a7ac60e382c3 286
+tools/cli/src/contract.rs
+  s_8556525fa5ece8::t_024bf3b0a4e8d5 84-88,91,93-94,111-113,117,119-123,135-136
+  s_8556525fa5ece8::t_f684eb01ec99dd 1890-1891,1906
+tools/cli/src/contract/fill.rs
+  s_8556525fa5ece8::t_6339e320e6ac5b 343
+compiler/transition/src/show.rs
+  s_8556525fa5ece8::t_cc7f1c2a528b22 583-584
+  s_8556525fa5ece8::t_024bf3b0a4e8d5 562-563,565-572,578-582
+compiler/transition/src/form/lower.rs
+  s_8556525fa5ece8::t_ef0c9a41d26550 525
+  s_8556525fa5ece8::t_07bd4bac3c6a95 433-440,460,523,551
+  s_8556525fa5ece8::t_6339e320e6ac5b 82-90
+docs/guide/pages/deployment.md
+  s_d7e74acac0c60d::t_d1c09c9f646f44 111
+tools/cli/tests/form_merge.rs
+  s_8556525fa5ece8::t_ce0ad7cd44a0d7 136-138
+tools/cli/tests/form_answers.rs
+  s_8556525fa5ece8::t_09a7ac60e382c3 140
+  s_8556525fa5ece8::t_e260ac42109a94 89-96
+  s_8556525fa5ece8::t_8c894df5e93663 1-88,97-139,141-232,234-246
+  s_8556525fa5ece8::t_07bd4bac3c6a95 233
+CHANGELOG.md
+  s_8556525fa5ece8::t_3d3148683d9972 5-7,13-22
+  s_8556525fa5ece8::t_09a7ac60e382c3 8-12
+docs/guide/pages/introduction-to-the-kit.md
+  s_8556525fa5ece8::t_808a059d32274d 28
+docs/guide/live.json
+  s_8556525fa5ece8::t_99c72cf3ff8b5a 5-7
+docs/guide/pages/contracts.md
+  s_8556525fa5ece8::t_97a17f04f292cd 328
+docs/research/tour/native-evidence.json
+  s_8556525fa5ece8::t_ca22e1d9a4c1cd 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d3df1c80b8f980797a50128da3d3f6a0dfa33fc7",
+  "prompts": {},
+  "sessions": {
+    "s_8556525fa5ece8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6f13f525-f57d-4936-915c-8607263f9e01",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": null
+    },
+    "s_d7e74acac0c60d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0227a959-7fb4-4369-a0b3-78d631893bc1",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": null
+    }
+  }
+}
