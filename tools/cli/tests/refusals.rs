@@ -274,6 +274,8 @@ fn a_module_that_exists_and_is_not_imported_is_named() {
         let out = kit(dir.path(), &["check", "--json"], "");
         let d: Value = serde_json::from_slice(&out.stderr).unwrap();
         assert_eq!(d["message"], says, "{main}");
+        let enough = says.starts_with("main does not import") && !says.contains("exports no");
+        assert_eq!(d["code"], if enough { "A002" } else { "T001" }, "{main}");
         // One module is missing, and an import is enough: the command follows.
         let path = says.strip_prefix("main does not import ").and_then(|path| path.strip_suffix('.'));
         let path = path.filter(|path| !path.contains(' '));

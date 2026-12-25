@@ -622,6 +622,7 @@ pub(crate) fn explain(
         && let Some(path) = index.elsewhere(&name)
     {
         let module = error.module.clone();
+        error.code = "A002".into();
         error.message =
             format!("{path} declares {name}, and {}", project::unimported(&module, path)).into();
         return error.importing(&["modules", &module, "imports", path]);
@@ -671,6 +672,8 @@ pub(crate) fn explain(
             error.message = format!("{why}{instead}").into();
             return error;
         }
+        // An import is all that is missing.
+        error.code = "A002".into();
         error.message = why.into();
         let module = error.module.clone();
         return match &enough[..] {

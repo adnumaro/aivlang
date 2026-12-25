@@ -71,7 +71,7 @@ label n = f"$n:d euros"
 ```
 
 ```output
-T001 · main does not import price.
+A002 · main does not import price.
   src/main.aivl:1:19
   | main!Print = 3 |> price.total label print
   |                   ^

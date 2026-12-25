@@ -255,7 +255,7 @@ fn a_call_never_obtains_its_own_approval() {
 #[test]
 fn a_missing_approval_names_its_manifest_entry_and_writes_nothing() {
     for (form, value, command, code) in [
-        ("main", "imports-=rules", "main imports+=rules", "T001"),
+        ("main", "imports-=rules", "main imports+=rules", "A002"),
         ("main", "imports-=aiv/console", "main imports+=aiv/console", "A002"),
         ("main", "exports-=main", "main exports+=main", "A009"),
         ("rules", "exports=none", "rules exports+=quorum", "T001"),
@@ -287,7 +287,7 @@ fn a_missing_approval_names_its_manifest_entry_and_writes_nothing() {
         "3, policy |> allowed announce",
         "announce(decimal.add(\"1\", \"2\"))",
     );
-    let found = decides(dir.path(), "T001");
+    let found = decides(dir.path(), "A002");
     assert_eq!(
         found["expected"],
         json!({"commands":["aivk form modules/main imports+=aiv/external/decimal"]})
@@ -298,7 +298,7 @@ fn a_missing_approval_names_its_manifest_entry_and_writes_nothing() {
     fs::create_dir(root.join("src/old")).unwrap();
     write(root, "src/old/rules.aivl", RULES);
     projects::fill(root, "modules/old/rules", &["exports=quorum"]);
-    let found = decides(root, "T001");
+    let found = decides(root, "A002");
     let both = ["old/rules", "rules"].map(|own| format!("aivk form modules/main imports+={own}"));
     assert_eq!(found["expected"]["commands"], json!(both));
 
@@ -568,7 +568,7 @@ fn a_name_that_exists_elsewhere_is_never_replaced_by_a_neighbour() {
     );
     projects::fill(root, "modules/main", &["imports+=causal"]);
     projects::fill(root, "modules/causal", &["exports=contract"]);
-    let found = decides(root, "T001");
+    let found = decides(root, "A002");
     let import = "aivk form modules/main imports+=casual";
     assert_eq!(found["expected"], json!({"commands":[import]}));
 
