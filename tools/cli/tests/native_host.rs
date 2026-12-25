@@ -223,6 +223,25 @@ fn malformed_frames_cannot_write_or_bypass_the_voter() {
     assert_eq!(app.ask(write("a", 0, 3)), receipt("a", 1));
 }
 
+/// The time to write a number grows with the square of its length.
+#[test]
+fn a_long_integer_is_no_request() {
+    let dir = build(VOTER);
+    let mut app = Host::start(&dir, &[]);
+    let with = |id: &str, version: u64, digits: &str| {
+        let next = write(id, version, 1).to_string();
+        next.replace(r#""amount":1"#, &format!(r#""amount":{digits}"#))
+    };
+    let nines = "9".repeat(2466);
+    app.send(&with("long", 0, &"9".repeat(1_000_000)));
+    assert_eq!(app.receive(), r#"{"error":"invalid"}"#);
+    app.send(&with("a", 0, &nines));
+    assert_eq!(
+        serde_json::from_str::<Value>(&app.receive()).unwrap(),
+        receipt("a", 1)
+    );
+}
+
 #[test]
 fn kill_before_install_and_after_install_without_reading_acknowledgement() {
     let dir = build(VOTER);

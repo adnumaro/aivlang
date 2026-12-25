@@ -163,7 +163,9 @@ parse(Bytes) when byte_size(Bytes) =< ?MAX_FRAME ->
         {Input, _, Rest} = json:decode(Bytes, ok, #{
             object_start => fun(_) -> #{} end,
             object_push => fun field/3,
-            object_finish => fun(M, Prev) -> {M, Prev} end
+            object_finish => fun(M, Prev) -> {M, Prev} end,
+            %% The same bound as decode in identity.hrl.
+            integer => fun(Digits) when byte_size(Digits) =< 2468 -> binary_to_integer(Digits) end
         }),
         <<>> = string:trim(Rest, both, " \r\n\t"),
         case Input of
