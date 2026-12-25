@@ -100,7 +100,7 @@ fn pointer(file: &Path, mark: &str) -> std::io::Result<PathBuf> {
 /// The tree itself and every place that belongs to a repository around it: the
 /// checkout, the common Git directory, the main checkout and each linked worktree.
 /// `seen` holds the directories that an earlier path has looked at.
-fn homes(path: &Path, seen: &mut BTreeSet<PathBuf>) -> std::io::Result<Vec<PathBuf>> {
+pub(crate) fn homes(path: &Path, seen: &mut BTreeSet<PathBuf>) -> std::io::Result<Vec<PathBuf>> {
     let path = path.canonicalize()?;
     let mut homes = vec![path.clone()];
     for dir in path.ancestors().filter(|dir| dir.is_dir()) {

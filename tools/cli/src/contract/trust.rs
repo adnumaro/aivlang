@@ -10,7 +10,7 @@ use aiv_transition::{
 };
 use serde_json::{Value, json};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs,
     io::Write,
     path::{Path, PathBuf},
@@ -58,6 +58,23 @@ fn reach(root: &Path) -> Result<PathBuf, Diagnostic> {
     Ok(repositories.last().unwrap_or(&root).into())
 }
 
+/// Whether only this account and the one of the system can put another file in the place
+/// of this one. Whoever can write a folder can rename what lies in it, except where the
+/// folder keeps each file for its owner, as /tmp does.
+#[cfg(unix)]
+fn alone(file: &Path) -> Result<bool, Diagnostic> {
+    use std::os::unix::fs::MetadataExt;
+    let own = tempfile::tempfile()?.metadata()?.uid();
+    for (n, place) in file.ancestors().enumerate() {
+        let meta = place.metadata()?;
+        let shared = n > 0 && meta.mode() & 0o022 != 0 && meta.mode() & 0o1000 == 0;
+        if shared || ![0, own].contains(&meta.uid()) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 /// A regular file under one name, outside the repository of the project.
 /// `forbidden` are the mode bits that would let somebody else read or change
 /// it. Nothing here can tell who runs as the same account.
@@ -84,6 +101,20 @@ fn outside(root: &Path, file: &Path, forbidden: u32) -> Result<PathBuf, Diagnost
     if file.starts_with(reach(root)?) {
         return Err(refuse(
             "It lies inside the project or its repository, where an author can write.",
+        ));
+    }
+    // A worktree lies beside the main checkout, and the same author writes in both.
+    let homes = crate::terms::homes(root, &mut BTreeSet::new());
+    let homes = homes.map_err(|_| refuse("Nobody can say which folders belong to the repository of the project. Repair its .git."))?;
+    if homes.iter().any(|home| file.starts_with(home)) {
+        return Err(refuse(
+            "It lies in another checkout of the repository of the project, where an author can write.",
+        ));
+    }
+    #[cfg(unix)]
+    if !alone(&file)? {
+        return Err(refuse(
+            "Another account owns the file or a folder on its way, or can write in one, so it can put another file there.",
         ));
     }
     Ok(file)

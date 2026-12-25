@@ -202,7 +202,7 @@ aivk build shop
 U006 · contracts/outbound/gateway.seal · Nobody has approved what gateway may send. An operator does.
 ```
 
-The variable `AIV_TRUST_FILE` says where that file is. The next command does not sign yet. It shows everything that the signature would cover:
+The variable `AIV_TRUST_FILE` says where that file is. It lies outside every checkout of the project, and nobody else can write it or a folder on its way. Otherwise the Kit refuses it. The same holds for the private key. The next command does not sign yet. It shows everything that the signature would cover:
 
 ```run
 AIV_TRUST_FILE=$PWD/trust.txt aivk contract seal gateway shop --key alice.key

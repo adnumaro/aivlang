@@ -382,14 +382,49 @@ fn a_comment_beside_a_form_is_no_line_of_the_review() {
 
 #[cfg(unix)]
 #[test]
-#[ignore = "audit: C7 another account can replace the trust file"]
 fn a_trust_file_in_a_folder_that_everybody_can_write_is_refused() {
     use std::os::unix::fs::PermissionsExt;
     let desk = Desk::new("tasks", 1);
     desk.sign("alice");
-    let open = fs::Permissions::from_mode(0o777);
-    fs::set_permissions(desk.keys.path(), open).unwrap();
-    desk.refused(&["build"], "Other accounts can reach");
+    let mode = |mode| {
+        fs::set_permissions(desk.keys.path(), fs::Permissions::from_mode(mode)).unwrap();
+    };
+    for open in [0o777, 0o770] {
+        mode(open);
+        desk.refused(&["build"], "so it can put another file there");
+    }
+    // In such a folder only the owner of a file can replace it.
+    mode(0o1777);
+    desk.good(&["build"]);
+}
+
+/// Two checkouts of one repository have one author, wherever they lie.
+#[test]
+fn a_trust_file_in_another_checkout_of_the_repository_is_refused() {
+    let desk = Desk::new("tasks", 1);
+    let main = tempdir().unwrap();
+    let git = |args: &[&str]| {
+        let mut git = Command::new("git");
+        for (name, value) in [("GIT_CONFIG_GLOBAL", "/dev/null"), ("GIT_CONFIG_SYSTEM", "/dev/null")] {
+            git.env(name, value);
+        }
+        for role in ["AUTHOR", "COMMITTER"] {
+            git.env(format!("GIT_{role}_NAME"), "a").env(format!("GIT_{role}_EMAIL"), "a@example.test");
+        }
+        let out = git.current_dir(main.path()).args(args).output().unwrap();
+        assert!(out.status.success(), "{args:?} {out:?}");
+    };
+    git(&["init", "-q", "-b", "main"]);
+    git(&["commit", "-q", "--allow-empty", "-m", "Start"]);
+    let linked = tempdir().unwrap();
+    let project = linked.path().join("project");
+    git(&["worktree", "add", "-q", "--detach", project.to_str().unwrap()]);
+    projects::copy(desk.root(), &project);
+    let trust = main.path().join("trust");
+    fs::copy(desk.keys.path().join("trust"), &trust).unwrap();
+    let out = Command::new(KIT).args(["check"]).current_dir(&project).env("AIV_TRUST_FILE", &trust).output().unwrap();
+    let said = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
+    assert!(!out.status.success() && said.contains("in another checkout of the repository"), "{said}");
 }
 
 /// One holder is one approval, and a signature is for the project that the operator names.
