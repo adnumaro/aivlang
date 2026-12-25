@@ -2,7 +2,7 @@
 
 In this guide we decide who can read, write and find each record. The rules are in [forms](contracts.md), so a person can approve them without reading the program. Who has which role is in [a file of its own](#where-people-come-from).
 
-A contract about [a service outside](contracts.md) needs a signature. These rules describe our own service, and a person confirms them when they [activate the roles](#where-people-come-from).
+A contract about [a service outside](contracts.md) needs a signature. These rules describe our own service. A person confirms them when they [activate the roles](#where-people-come-from), and an operator can also [ask for a signature](#signing-the-rules).
 
 ## Three roles
 
@@ -108,7 +108,7 @@ T001 · Unknown record field
 ...
 ```
 
-The form does not let us give the draft to that function either, because every query is open to members:
+We cannot give the draft to that function either. Every query is open to members, so `aivk check` refuses it:
 
 ```run
 cd shop
@@ -231,7 +231,7 @@ The repository also has an optional program, the *issuer*, with which a second p
 
 ## Signing the rules
 
-A form is no text, so a review of the repository cannot show that a field went from the owner to every member. If an operator names the keys that count, as for [an outside service](contracts.md#signing), the Kit asks for a signature under these forms too. It is one signature for the whole project. Alice creates her keys, and the operator writes the public one down. `PUBLIC` stands for the key that the first command prints:
+A form is not a text file, so a pull request does not show by itself that a field went from the owner to every member. If an operator names the keys that count, as for [an outside service](contracts.md#signing), the Kit asks for a signature under these forms too. It is one signature for the whole project. Alice is the approver: she creates her keys, and the operator writes the public one down. One person can be both. `PUBLIC` stands for the key that the first command prints:
 
 ```run
 aivk contract key alice --key alice.key
@@ -247,7 +247,7 @@ project shop
 approver alice PUBLIC
 ```
 
-`aivk contract seal` without the name of a service shows what the forms grant, a line for each value. A field that belongs to the owner alone grants nothing, so it is not there. The last line says which modules the rule may use:
+`aivk contract seal` without the name of a service shows what the forms grant, a line for each value. A field that belongs to the owner alone grants nothing, so it is not there. The line of `modules/chapter` says which modules the rule may use:
 
 ```run
 AIV_TRUST_FILE=$PWD/trust.txt aivk contract seal shop --key alice.key

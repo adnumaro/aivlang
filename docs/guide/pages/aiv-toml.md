@@ -55,7 +55,7 @@ P401 · Transactions and protected replies require [encryption] cipher, key_id, 
 
 ## Forms in contracts
 
-What a module may do, who sees what, what a program offers and what it calls outside are contracts. Each of them has a form in the folder `contracts`, and only the command `aivk form` writes one. `aivk form` without a name lists the forms of a project and what is still open in them.
+What a module may do, who sees what, what a program offers and what it calls outside are contracts. Each of them has a form in the folder `contracts`, and only the Kit writes one, mostly with the command `aivk form`. `aivk form` without a name lists the forms of a project and what is still open in them.
 
 The file of a form holds the names of its fields and their values. If a later version of the Kit has other fields, it says so with the code `U012`, and `aivk form NAME --update` writes the form with the new fields. It keeps every value that still has a field.
 
@@ -63,7 +63,7 @@ The file of a form holds the names of its fields and their values. If a later ve
 |---|---|
 | [`modules/MODULE`](modules-and-permissions.md) | what a module may use and do, and what others may use of it |
 | [`access/RECORD`](access-and-roles.md) | who may read each field of a record, and how many people approve a publication |
-| [`web/NAME`](first-web-service.md) | that the program answers under this address, and whether it lists its records |
+| [`web/NAME`](first-web-service.md) | that the program answers under the address `/NAME`, and whether it lists its records |
 | [`queries/NAME`](access-and-roles.md) | a function that the service offers, and the fields that it reads |
 | [`collections/NAME`](lists-and-documents.md) | a list inside a record, with its size and who changes it |
 | [`records/NAME`](records.md) | child records that only operations of the program create and change |

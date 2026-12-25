@@ -155,6 +155,6 @@ Inside a string, `\"` is a quote, `\\` a backslash, `\n` a line break, `\r` a ca
 |---|---|
 | `aiv.toml` | the module in which the program starts and other [settings](aiv-toml.md) |
 | `src/NAME.aivl` | the module `NAME` |
-| `contracts/modules/NAME.aivf` | what the module `NAME` may use and do. Only `aivk form` writes it |
+| `contracts/modules/NAME.aivf` | what the module `NAME` may use and do. Only the Kit writes it, with `aivk form` |
 
 A program of a single file needs only that file if you run it with `bin/aivk single`.

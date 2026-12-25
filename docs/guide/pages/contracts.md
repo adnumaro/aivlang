@@ -21,7 +21,7 @@ So the description lives in files of its own, in the folder `contracts`. Another
 
 ## Filling in the form
 
-The first file is a form. Only the Kit writes it, so an author cannot invent a field or misspell one. `aivk form` takes the folder and the name of the form, then the folder of the project, and shows what is missing. We call our service `gateway`, so its form is `outbound/gateway`:
+The first file is a form. Only the Kit writes it, so an author cannot invent a field or misspell one. `aivk form` takes the folder and the name of the form, then the folder of the project, and shows what is missing. The folder of the project can also stand after `--project`. We call our service `gateway`, so its form is `outbound/gateway`:
 
 ```forms
 aivk form modules/main exports=main imports=aiv/console grants=Print
@@ -301,7 +301,7 @@ The Kit does not build the program until the approver has seen the difference an
 
 ## Two branches change one form
 
-A form is no text, so git cannot merge two versions of it. The Kit can. Here a copy of our project becomes a repository, and two branches change the form of `gateway`. A `+=` adds an entry to a list and a `-=` takes one out, so nobody has to type the others:
+A form is not a text file, so git cannot merge two versions of it by itself. The Kit can. Here a copy of our project becomes a repository, and two branches change the form of `gateway`. A `+=` adds an entry to a list and a `-=` takes one out, so nobody has to type the others:
 
 ```run
 cp -r shop team

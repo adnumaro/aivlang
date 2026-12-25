@@ -339,7 +339,7 @@ left!Read = case store.get("seats")
 
 In a program for [the browser](browser-clients.md) or for [Linux ARM64](linux-arm64.md), a definition without parameters and without effects is computed once too. The first use computes the value, and the program keeps it until the page closes or the program ends. That includes a list or a record that is written out, because these targets would build it again at each use. Values that need each other give the same message there. JavaScript has it in an `Error`, and a program for Linux ARM64 prints it and ends with the status 117.
 
-There is one exception. If the form of a module grants `Machine`, a program for Linux ARM64 keeps no value and computes it at each use. It has no message for values that need each other. It uses up its stack and crashes. Such a program can [give back memory](aiv-machine.md#reset) that a kept value still needs. The grant exists only for that target.
+There is one exception. If the form of a module grants `Machine`, a program for Linux ARM64 keeps no value and computes it at each use. Such a program has no message for values that need each other: it uses up its stack and crashes. Such a program can [give back memory](aiv-machine.md#reset) that a kept value still needs. The grant exists only for that target.
 
 ## In short
 

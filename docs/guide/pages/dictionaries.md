@@ -12,7 +12,7 @@ This command creates a project in a new folder:
 bin/aivk new shop
 ```
 
-The source goes in `shop/src/main.aivl`. A *form* says what the program may use, and only the command `aivk form` writes one. We run it in the folder `shop` and add `aiv/dict` to the imports:
+The source goes in `shop/src/main.aivl`. A *form* says what the program may use, and only the Kit writes one, with the command `aivk form`. We run it in the folder `shop` and add `aiv/dict` to the imports:
 
 ```forms
 aivk form modules/main exports=main imports=aiv/console,aiv/dict grants=Print

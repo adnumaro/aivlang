@@ -2,21 +2,21 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.0-dev.29
 
 - A form is named by its folder and its name. The command for the service `gateway` is `aivk form outbound/gateway`, and it was `aivk form gateway`. The name of a call or a type follows as before, as in `aivk form outbound/gateway.charge`. `aivk form` without a name lists every form of the project with what is still open. A form that an earlier Kit wrote has to be filled again.
 
-- `aivk form --merge` settles every form that git could not merge. Different fields merge, and a list merges entry by entry: an entry that one branch added is in, and one that a branch took out is out. If two branches gave one field two values, the command names both and the field stays open. A clone that has `git config merge.aiv.driver "aivk form --merge %O %A %B"` and the line `*.aivf merge=aiv` in `.gitattributes` does it inside `git merge`.
+- `aivk form --merge` merges the forms that git could not merge. Different fields merge, and a list merges entry by entry: an entry that one branch added is in, and one that a branch took out is out. If two branches gave one field two values, the command names both and the field stays open. A clone that has `git config merge.aiv.driver "aivk form --merge %O %A %B"` and the line `*.aivf diff=aiv merge=aiv` in `.gitattributes` does it inside `git merge`.
 
 - A list in a form changes by one entry. `aivk form outbound/gateway charge.refuse+=409` adds one and `charge.refuse-=409` takes one out.
 
-- `aiv.toml` holds no contract with an outside service. The Kit refuses the table `[outbound.NAME]` and names the form that takes its place, `contracts/outbound/NAME.aivf` with the types in `NAME.aivl`. `aivk form outbound/shop host=localhost port=8443` begins one. A test server on the same machine still needs no signature. If two inputs of a call are both a `String`, each gets a type of its own, as in `PlaceInput(key Key, sku String)`.
+- `aiv.toml` holds no contract with an outside service. The Kit refuses the table `[outbound.NAME]` and names the form that takes its place, `contracts/outbound/NAME.aivf` with the types in `NAME.aivl`. `aivk form outbound/shop host=localhost port=8443` begins one. A test server on the same machine still needs no signature. If two inputs of a call are both a `String`, one of them needs a type of its own, as in `PlaceInput(key Key, sku String)`, because inputs go by position.
   - The line `samples = { replies, sha256 }` goes with the table. The seal of a contract lists each stored reply. A field that no stored reply shows is a claim that `aivk check` names, and it is no longer refused.
 
 - The queue of deliveries has a form in place of the table `[dispatch]`. `aivk form queue/payment on=stage deadline_seconds=86400 Pending.send=gateway.charge Pending.key=key Pending.request=bank.charge Pending.settle=bank.charged` fills it for the record `Payment` of `main`.
-  - Each state that asks for a call has fields of its own, and none of them comes first. In a service with roles `people` lists every state that a person may write, with the one that asks for the call.
+  - Each state that asks for a call has fields of its own, and the order of the states means nothing. In a service with roles, `people` lists every state that a person may write, including the one that asks for the call.
   - A lookup has the fields `Pending.lookup`, `Pending.lookup_key`, `Pending.lookup_request` and `Pending.lookup_settle`.
-  - The signature of an outside service covers every form of the project. The review shows what changed in one.
+  - The signature of an outside service also covers the other forms of the project, and its review shows them. If one of them changes, the service needs that signature again.
 
 - Who reads a field and what a web service offers are contracts with forms, and `aiv.toml` holds none of it. The Kit refuses `[access]`, `[web]` and `[encryption.visible]` and names the form that takes the place of each.
   - `aivk form access/page title=member content=editor` names the lowest reader of each field of the record `Page`. Without a value the form lists every field, and one that nobody mentions belongs to the owner. The fields that SQL sees in plain text are a list of their own, as in `sql.plaintext=status`. A publication is `publish.field=status publish.minimum=2`.
@@ -24,27 +24,27 @@ This is the canonical version history for the language, compiler, Kit and runtim
   - `aivk form queries/length operation=page.length reads=title` offers a function. `reads` names the fields that the function gets, and the Kit makes their type unless the program declares one.
   - `aivk form collections/nodes limit=64 write=editor refs='flow flows'`, `aivk form records/tasks create=project.create` and `aivk form pages/pages view=screen.view update=screen.update` hold what the tables with these names held. A list says `document=true` and `rooms=true` in its own form.
   - `aivk form visible/books columns=id,title` names the columns that SQL may show.
-  - The short entry `web.service` is gone, so every project names `entry`. The servers of a service with several of them are `shards` and `rebalance` under `[postgres]`, and `compatibility` stands under `[ui]`.
+  - The short entry `web.service` is gone, so every project names `entry`. The settings of a service with several servers are `shards` and `rebalance` under `[postgres]`, and `compatibility` stands under `[ui]`.
   - `aivk check-rule` names a changed setting by its form, as in `records/tasks.write`.
 
-- A function that moves amounts between balances has a form in place of the table `[transitions]`. `aivk form transitions/inventory balances=free,held,sent` says which numbers are balances, and `contracts/transitions/inventory.aivl` has all of them, as `State(free Int, held Int, sent Int, revision Int)` and `StepInput(action Int, qty Int)`. A contract that fixes the move adds `amount=qty by=action routes='1 free->held'`. `aivc` reads the same files.
+- A function that moves amounts between balances has a form in place of the table `[transitions]`. `aivk form transitions/inventory balances=free,held,sent` says which numbers are balances, and `contracts/transitions/inventory.aivl` has the types of the state and of the inputs, as `State(free Int, held Int, sent Int, revision Int)` and `StepInput(action Int, qty Int)`. A contract can also fix the move itself. `amount=qty by=action routes='1 free->held'` says that the input `qty` is the amount, and that it moves from `free` to `held` when the input `action` is 1. `aivc` reads the same files.
 
 - What a module may use and do has a form, and `aiv.toml` keeps only settings: `entry`, `[encryption]`, `[postgres]` and `[ui]`. The Kit refuses `[modules]`, `[intent]`, `[inputs]` and `[external]`. For a module it names the command with the values that the table had.
-  - `aivk form modules/main exports=main imports=aiv/console,price calls=price.total grants=Print` is the form of `src/main.aivl`. `aivk new` writes the first one. A source without a form may do nothing.
+  - `aivk form modules/main exports=main imports=aiv/console,price calls=price.total grants=Print` is the form of `src/main.aivl`. `aivk new` writes the first one. A source without a form is not allowed to do anything.
   - A module that says nothing about `calls` may call no function of another module of the project. Until now it could call each one that its imports export, and `calls=any` still says that.
   - Each refusal about a permission ends with the command that would give it, as in `If the contract should allow it: aivk form modules/main calls+=price.discount`. This holds for a module that is not imported, a function that is not exported, a call that is not listed, an effect without its grant and a source without a form. With `--json` it is the field `command`. `aivk repair` gives the same commands in `expected.commands`, in place of `manifest` and `value`. `aivk discover --name` and `aivk teach --library=dict` print the command for a missing import.
   - `bill.goal`, `bill.params` and `bill.via` in the form say what the function `bill` is for and what it has to call.
   - The types of the parameters that a contract fixes stand beside the form, in `contracts/modules/main.aivl`, as `FitsInput(party Party, room Room)` for the function `fits`.
   - `advisories=warn` in the form of a module that uses Gleam or Elixir packages takes the place of `policy` under `[external]`.
-  - In a project of Gleam sources, `main.effects=Print` takes the place of the table `effects`. An exported function without it is pure, and the code `E202` no longer asks for an empty list.
-  - The installer of Aiv UI copies the form of each module beside its source and no longer changes `aiv.toml`.
+  - In a project of Gleam sources, `main.effects=Print` takes the place of the table `effects`. An exported function without it has to be pure, and the Kit no longer asks for an empty list there with the code `E202`.
+  - The installer of Aiv UI copies the source of each module and fills its form, and no longer changes `aiv.toml`.
 
 - One signature covers every form that is not of an outside service. `aivk contract seal --key FILE` without a name shows what the forms grant, a line for each value, and writes the lines and the signature into `contracts/project.seal`. That file is text, so a pull request shows that `access/page draft` went from `editor` to `member`. `aivk build`, `aivk run`, `aivk bundle` and `aivk serve` ask for it only where `AIV_TRUST_FILE` is set. If a form is damaged, the message has the command with the approved values.
 
 - If a form is still open, the message has the command that fills it, as in `Fill it with aivk form collections/books limit=..`
 
-- A file of a form holds its name, and the name and the value of each field. What a field takes and what it is for is no longer in it, so a Kit with other words changes no form and no signature. The forms of 0.3.0-dev.28 are not read. Take them out of `contracts/outbound` and fill them again, as in `aivk form outbound/gateway host=localhost port=8443`.
-  - If another version of the Kit wrote a form for other fields, the message `U012` names what differs, and `aivk form outbound/gateway --update` writes the form with the fields of now. It keeps each value that still has a field and says which values are lost.
+- A file of a form holds its name, and the name and the value of each field. What a field takes and what it is for is no longer in it, so a new version of the Kit can change its explanations without changing a form or a signature. The forms of 0.3.0-dev.28 are not read. Take them out of `contracts/outbound` and fill them again, as in `aivk form outbound/gateway host=localhost port=8443`.
+  - If another version of the Kit wrote a form for other fields, the message `U012` names what differs, and `aivk form outbound/gateway --update` writes the form with the current fields. It keeps each value that still has a field and says which values are lost.
 
 ## 0.3.0-dev.28
 

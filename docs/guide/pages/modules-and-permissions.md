@@ -6,7 +6,7 @@ In this guide we divide a program into modules and decide what each one may use,
 
 Each file under `src` is a module, and its name is the path of the file. `src/price.aivl` is the module `price`, and `src/shop/order.aivl` is `shop/order`.
 
-Each module has a form, `contracts/modules/NAME.aivf`. There we say what it offers to the others and what it uses. Only the command `aivk form` writes a form, and we run it in the folder of the project:
+Each module has a form, `contracts/modules/NAME.aivf`. There we say what it offers to the others and what it uses. Only the Kit writes a form. The command for it is `aivk form`, and we run it in the folder of the project:
 
 ```forms
 aivk form modules/main exports=main imports=aiv/console,price calls=price.total grants=Print
@@ -50,7 +50,7 @@ T001 · Use of private value
 
 The last line is the command that would allow it, with the real names. `+=` adds one entry to a list and keeps the others, and `-=` takes one out. Aiv never runs the command by itself. Whether `each` should be public is a decision, so somebody has to make it.
 
-A file without a form may do nothing, and Aiv refuses the project until it has one. The message names that command too.
+A file without a form is not allowed to do anything, and Aiv refuses the project until it has one. The message names that command too.
 
 In every guide so far the source had no import lines, and there are none here either. The imports are in the forms. `aivk form modules/main` shows what the module `main` may do.
 
@@ -78,7 +78,7 @@ T001 · main does not import price.
   If the contract should allow it: aivk form modules/main imports+=price
 ```
 
-The operator is the person who decides what a program may do, so the command is theirs. The modules of Aiv need an entry too, so the same message comes for `dict.new` without `aiv/dict`.
+The operator is the person who decides what a program may do, so the command is theirs. Aiv's own modules have to be in `imports` too, so `dict.new` without `aiv/dict` gives the same message.
 
 ## Allowing some calls
 
