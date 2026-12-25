@@ -1,0 +1,62 @@
+tools/cli/src/operation.rs
+  s_d592aee6f8e30d::t_a4de78ec68c9f9 9-10,37-45,58-65,429,491
+compiler/transition/src/native/tests.rs
+  s_d592aee6f8e30d::t_a4de78ec68c9f9 54
+tools/cli/src/skeleton.rs
+  s_d592aee6f8e30d::t_a4de78ec68c9f9 323
+compiler/transition/src/runner.cpp
+  s_d592aee6f8e30d::t_a4de78ec68c9f9 18,23,29
+tools/cli/src/single.rs
+  s_d592aee6f8e30d::t_a4de78ec68c9f9 72,77
+tools/cli/tests/single.rs
+  s_d592aee6f8e30d::t_a4de78ec68c9f9 132,137
+compiler/transition/src/outbound.rs
+  s_d592aee6f8e30d::t_a4de78ec68c9f9 984,1005,1007,1009,1029,1038,1045,1051
+docs/guide/pages/learning-on-demand.md
+  s_d592aee6f8e30d::t_a4de78ec68c9f9 47,55
+tools/cli/src/context.rs
+  s_d592aee6f8e30d::t_a4de78ec68c9f9 200
+tools/cli/src/teach.rs
+  s_d592aee6f8e30d::t_5aa632567e578e 1020-1022
+  s_d592aee6f8e30d::t_a4de78ec68c9f9 640,804,909-912,933-937,1009-1012,1015,1287,1326-1335
+compiler/transition/src/native.rs
+  s_d592aee6f8e30d::t_a4de78ec68c9f9 13
+compiler/transition/src/manifest.rs
+  s_d592aee6f8e30d::t_a4de78ec68c9f9 597
+tools/cli/src/outbound.rs
+  s_d592aee6f8e30d::t_a4de78ec68c9f9 93
+tools/cli/src/describe.rs
+  s_d592aee6f8e30d::t_a4de78ec68c9f9 2,102-106,119
+compiler/transition/src/witness.rs
+  s_d592aee6f8e30d::t_a4de78ec68c9f9 341
+tools/cli/tests/description.rs
+  s_d592aee6f8e30d::t_a4de78ec68c9f9 95-97
+compiler/transition/tests/cli.rs
+  s_d592aee6f8e30d::t_a4de78ec68c9f9 112
+tools/cli/tests/repair_catalog.rs
+  s_d592aee6f8e30d::t_a4de78ec68c9f9 20,81
+tools/cli/src/main.rs
+  s_d592aee6f8e30d::t_a4de78ec68c9f9 246,471,764,771-778
+compiler/transition/src/main.rs
+  s_d592aee6f8e30d::t_a4de78ec68c9f9 89,91
+tools/cli/tests/teaching.rs
+  s_d592aee6f8e30d::t_a4de78ec68c9f9 457
+  s_d592aee6f8e30d::t_5aa632567e578e 473-476,482-487,492-516
+  s_d592aee6f8e30d::t_b7a6c61ce6112b 517-518
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "53df5140bd373a2d3934d32ba392522818d4249a",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
