@@ -1,0 +1,28 @@
+tools/cli/tests/cli.rs
+  s_d592aee6f8e30d::t_16012cf2a05718 318,320-332,335-338
+  s_d592aee6f8e30d::t_084df3e34890ab 333
+  s_d592aee6f8e30d::t_f21b109baed63b 334
+tools/cli/src/equations.rs
+  s_d592aee6f8e30d::t_bad7cb625b5d13 1242-1251,1258-1266,1272-1283,1379-1381
+  s_d592aee6f8e30d::t_8a3704019b94b0 1254-1257,1267-1271
+  s_d592aee6f8e30d::t_b5e59b4dd893d1 1252-1253
+tools/cli/src/main.rs
+  s_d592aee6f8e30d::t_bad7cb625b5d13 1265-1268,1270-1275
+  s_d592aee6f8e30d::t_cb3698aff7b396 17-18,64,625-628,725-728,753-757,780-784,855-857,949-953,1106-1113,1123-1126,1176-1182,1192-1201,1217-1218
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9ea04d0568013596c24e6acf367c72882bd59732",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
