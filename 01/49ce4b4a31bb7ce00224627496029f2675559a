@@ -1,11 +1,15 @@
 packages/server/access.hrl
   s_d592aee6f8e30d::t_c2eadf7f503169 45-47,49-64,66
+  s_d592aee6f8e30d::t_05281f288aee17 45-47,49-64,66
 packages/server/identity.hrl
   s_d592aee6f8e30d::t_acf44ccb038973 32-36,42-44
+  s_d592aee6f8e30d::t_05281f288aee17 32-36,42-44
 tools/cli/tests/access_offline.rs
   s_d592aee6f8e30d::t_24b75717e7f3ec 64-85
+  s_d592aee6f8e30d::t_e4bdb88b4bd1f8 64-85
 tools/cli/tests/fixtures/access_host.escript
   s_d592aee6f8e30d::t_2093916db26376 12,25-64,149-151
+  s_d592aee6f8e30d::t_e4bdb88b4bd1f8 12,25-64,149-151
 ---
 {
   "schema_version": "authorship/3.0.0",
