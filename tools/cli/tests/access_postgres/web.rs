@@ -13,6 +13,8 @@ mod query;
 mod records;
 #[path = "related.rs"]
 mod related;
+#[path = "request_ids.rs"]
+mod request_ids;
 #[path = "transport.rs"]
 mod transport;
 
