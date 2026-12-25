@@ -3,6 +3,7 @@ entry = "reserve"
 [modules.reserve]
 exports = ["main"]
 imports = ["aiv/protocol", "domain"]
+calls = []
 
 [modules.domain]
 exports = []

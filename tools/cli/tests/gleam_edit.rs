@@ -67,7 +67,7 @@ fn gleam_focus_exposes_one_typed_public_function_and_its_policy() {
     assert!(out.status.success(), "{out:?}");
     assert_eq!(
         serde_json::from_slice::<Value>(&out.stdout).unwrap(),
-        json!({"operation":"app.main","source":"pub fn main() -> Int { 42 }","grants":["Print"],"effects":[],"imports":[],"calls":null})
+        json!({"operation":"app.main","source":"pub fn main() -> Int { 42 }","grants":["Print"],"effects":[],"imports":[],"calls":[]})
     );
     rejected(edit(dir.path(), &["focus", "app.hidden"], None), "C002");
     let untyped = project(POLICY, "pub fn main() -> List(_) { [1] }");

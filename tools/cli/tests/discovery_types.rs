@@ -55,8 +55,10 @@ remote_id user domain.User = user.id
 local_id user staff.User = user.id
 increment n = n + 1",
         "imports=['domain','staff','vault']
+calls=['any']
 [modules.domain]
 imports=['vault']
+calls=['any']
 [modules.staff]
 [modules.vault]
 exports=['issue']",
@@ -107,7 +109,7 @@ fn unqualified_type_imports_accept_the_name_printed_in_the_signature() {
     let dir = project(
         "main = 0
 identify user Person = user.id",
-        "imports=['domain']\n[modules.domain]\n[modules.staff]",
+        "imports=['domain']\ncalls=[]\n[modules.domain]\n[modules.staff]",
     );
     fs::write(dir.path().join("src/domain.aivl"), "Person(id Int)").unwrap();
     fs::write(dir.path().join("src/staff.aivl"), "User(id Int)").unwrap();
@@ -303,8 +305,8 @@ fn constructors_report_order_without_revealing_an_opaque_representation() {
 fn a_function_of_a_module_that_is_not_imported_is_found_by_its_name() {
     let dir = project(
         "main = 0\nlabel n Int = n",
-        "imports=['near']\n[modules.near]\nexports=['size']\n[modules.price]\nexports=['size','total']
-[modules.'old/price']\nexports=['total','loud']\nimports=['aiv/console']\ngrants=['Print']\n[modules.back]\nexports=['turn']\nimports=['app']",
+        "imports=['near']\ncalls=['any']\n[modules.near]\nexports=['size']\n[modules.price]\nexports=['size','total']
+[modules.'old/price']\nexports=['total','loud']\nimports=['aiv/console']\ngrants=['Print']\n[modules.back]\nexports=['turn']\nimports=['app']\ncalls=['any']",
     );
     fs::create_dir(dir.path().join("src/old")).unwrap();
     for (module, source) in [

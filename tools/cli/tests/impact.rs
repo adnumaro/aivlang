@@ -85,7 +85,7 @@ fn contracts_and_unassigned_bytes_expand_the_review() {
 
 #[test]
 fn private_edits_and_cycles_use_resolved_names() {
-    let manifest = "entry=\"main\"\n[modules.main]\nimports=[\"rules\"]\nexports=[\"main\"]\n[modules.rules]\nexports=[\"run\"]\n";
+    let manifest = "entry=\"main\"\n[modules.main]\nimports=[\"rules\"]\ncalls=[\"any\"]\nexports=[\"main\"]\n[modules.rules]\nexports=[\"run\"]\n";
     let main = "main = rules.run(4) + cutoff\ncutoff = 0\n";
     let rules = "cutoff = 3\nwalk n =\n  n > cutoff -> walk(n - 1)\n  _ -> n\nrun n = walk(n)\n";
     let old = project(manifest, &[("main", main), ("rules", rules)]);
@@ -356,9 +356,11 @@ fn graph(rules: &str) -> TempDir {
 [modules.main]
 exports = ["main"]
 imports = ["aiv/json","domain","review"]
+calls = ["any"]
 [modules.review]
 exports = {}
 imports = ["domain"]
+calls = []
 [modules.domain]
 exports = []
 "#,

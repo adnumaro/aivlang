@@ -13,6 +13,7 @@ pub(super) fn pool(f: &Fixture) -> PathBuf {
 [modules.pool]
 exports = ["main", "create", "change"]
 imports = ["domain"]
+calls = []
 
 [modules.domain]
 exports = []

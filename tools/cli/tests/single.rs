@@ -97,7 +97,7 @@ fn single_never_adopts_project_authority_or_sibling_code() {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("src/helper.aivl"), "value = 7").unwrap();
-    projects::modules(&dir.path(), &"entry='main'\n[modules.main]\nexports=['main']\nimports=['helper','aiv/clock']\ngrants=['Clock']\n[modules.helper]\nexports=['value']\n");
+    projects::modules(&dir.path(), &"entry='main'\n[modules.main]\nexports=['main']\nimports=['helper','aiv/clock']\ncalls=['any']\ngrants=['Clock']\n[modules.helper]\nexports=['value']\n");
     for (source, code) in [
         ("main = helper.value()", "T001"),
         ("main = clock.now()", "A002"),

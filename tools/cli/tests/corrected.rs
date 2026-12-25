@@ -497,7 +497,7 @@ fn project(modules: &[(&str, &str, &str)]) -> TempDir {
         let imports = ["aiv/console", "aiv/json"].iter().chain(own);
         let imports: Vec<_> = imports.map(|name| format!("{name:?}")).collect();
         manifest += &format!(
-            "[modules.{name}]\nexports = [{exports}]\nimports = [{}]\ngrants = [\"Print\"]\n",
+            "[modules.{name}]\nexports = [{exports}]\nimports = [{}]\ncalls = [\"any\"]\ngrants = [\"Print\"]\n",
             imports.join(", ")
         );
         write(&dir, &format!("src/{name}.aivl"), text);

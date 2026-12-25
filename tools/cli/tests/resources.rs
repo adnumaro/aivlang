@@ -262,7 +262,11 @@ fn the_publisher_cannot_issue_or_retarget_a_request_even_through_an_alias() {
 #[test]
 fn conditional_stores_require_explicit_calls_and_exclude_raw_access() {
     for (policy, code) in [
-        (r#"imports = ["aiv/once/chapters"]"#, "A010"),
+        (
+            r#"imports = ["aiv/once/chapters"]
+calls = ["any"]"#,
+            "A010",
+        ),
         (
             r#"imports = ["aiv/once/chapters"]
 calls = ["aiv/once/chapters.commit_once"]"#,
@@ -362,7 +366,10 @@ calls = ["aiv/once/members.commit", "aiv/once/members.confirm"]"#,
 /// A conditional store is named in calls, and the message has a command that a form takes.
 #[test]
 fn the_message_about_a_conditional_store_can_be_followed() {
-    let dir = project(r#"imports = ["aiv/once/chapters"]"#, "main = 7");
+    let dir = project(
+        "imports = [\"aiv/once/chapters\"]\ncalls = [\"any\"]",
+        "main = 7",
+    );
     let error = report(&dir, &["check"], Some("A010"));
     let said = error["message"].as_str().unwrap();
     let start = said.find("aivk form modules/main ").expect(said);

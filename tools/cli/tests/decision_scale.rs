@@ -20,7 +20,7 @@ fn success(cmd: &mut Command) -> String {
 }
 
 fn fixture(root: &Path, unrelated: usize) -> Vec<(String, String)> {
-    let mut manifest = "entry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\n[modules.domain]\nexports=[]\n".to_string();
+    let mut manifest = "entry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\ncalls=[]\n[modules.domain]\nexports=[]\n".to_string();
     let mut files = vec![
         ("src/main.aivl".into(), format!("{HEADER}{OLD}{TAIL}")),
         (

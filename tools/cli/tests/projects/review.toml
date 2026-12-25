@@ -3,6 +3,7 @@ entry = "review"
 [modules.review]
 exports = ["main"]
 imports = ["domain", "aiv/protocol"]
+calls = []
 
 [modules.domain]
 exports = []

@@ -3,6 +3,7 @@ entry = "task"
 [modules.task]
 exports = ["main", "estimate"]
 imports = ["aiv/tx", "domain"]
+calls = []
 
 [modules.domain]
 exports = []

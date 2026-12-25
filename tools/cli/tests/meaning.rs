@@ -14,7 +14,7 @@ fn project(modules: &[(&str, &str)]) -> TempDir {
     for (name, source) in modules {
         let policy = match *name {
             "main" => {
-                "exports = ['main']\nimports = ['aiv/console', 'domain']\ngrants = ['Print']\n"
+                "exports = ['main']\nimports = ['aiv/console', 'domain']\ncalls = ['any']\ngrants = ['Print']\n"
             }
             _ => "",
         };

@@ -13,6 +13,7 @@ const POLICY: &str = "entry = 'main'
 [modules.main]
 exports = ['main']
 imports = ['aiv/console', 'domain']
+calls = []
 grants = ['Print']
 [modules.domain]
 exports = []
@@ -662,6 +663,7 @@ const TWO: &str = "entry = 'main'
 [modules.main]
 exports = ['main']
 imports = ['domain', 'legacy']
+calls = []
 [modules.domain]
 exports = []
 [modules.legacy]
@@ -738,9 +740,11 @@ fn type_modules_and_shared_last_segments_need_no_import_line() {
 [modules.main]
 exports = ['main']
 imports = ['aiv/console', 'billing/types', 'orders/types']
+calls = []
 grants = ['Print']
 [modules.'billing/types']
 imports = ['orders/types']
+calls = []
 [modules.'orders/types']
 ";
     let orders = "Order(id String, units Int)\n";
@@ -771,7 +775,7 @@ imports = ['orders/types']
     refused(&dir, "P008", "Order is declared here and in orders/types");
     // Two declarations that no spelling can tell apart.
     let policy = policy.replace(
-        "[modules.'billing/types']\nimports = ['orders/types']\n",
+        "[modules.'billing/types']\nimports = ['orders/types']\ncalls = []\n",
         "[modules.'billing/types']\n",
     );
     let sources = [

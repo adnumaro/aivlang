@@ -3,6 +3,7 @@ entry = "main"
 [modules.main]
 exports = ["main", "username"]
 imports = ["domain", "aiv/console"]
+calls = []
 grants = ["Print"]
 
 [modules.domain]

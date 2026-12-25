@@ -15,7 +15,7 @@ fn project(source: &str, imports: &str) -> TempDir {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("src/main.aivl"), source).unwrap();
-    projects::modules(&dir.path(), &format!("entry='main'\n[modules.main]\nexports=['main']\nimports={imports}\n"));
+    projects::modules(&dir.path(), &format!("entry='main'\n[modules.main]\nexports=['main']\nimports={imports}\ncalls=[]\n"));
     dir
 }
 

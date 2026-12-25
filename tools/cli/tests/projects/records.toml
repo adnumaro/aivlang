@@ -3,6 +3,7 @@ entry = "project"
 [modules.project]
 exports = ["main", "create", "edit", "approve"]
 imports = ["domain"]
+calls = []
 
 [modules.domain]
 exports = []

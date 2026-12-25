@@ -90,7 +90,7 @@ impl Fixture {
         fs::write(project.path().join("src/main.aivl"), VOTER).unwrap();
         fs::write(project.path().join("src/domain.aivl"), CHAPTER).unwrap();
         let manifest = format!(
-            "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/tx','domain']\n[modules.domain]\n[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_SECRET'\n[postgres]\nrole='{service}'\n{access}"
+            "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/tx','domain']\ncalls=[]\n[modules.domain]\n[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_SECRET'\n[postgres]\nrole='{service}'\n{access}"
         );
         projects::manifest(project.path(), &manifest);
         let f = Self {

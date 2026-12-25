@@ -131,6 +131,7 @@ second n!Print = case n
 
 const TWO_MODULES: &str = r#"
 imports = ["printer"]
+calls = ["any"]
 [modules.printer]
 imports = ["aiv/console"]
 exports = ["say"]
@@ -164,7 +165,7 @@ fn returning_an_operation_in_a_tuple_cannot_bypass_grants() {
 #[test]
 fn cycles_between_modules_fail_before_codegen() {
     let dir = project(
-        "imports = [\"other\"]\n[modules.other]\nexports = [\"go\"]\nimports = [\"main\"]",
+        "imports = [\"other\"]\ncalls = [\"any\"]\n[modules.other]\nexports = [\"go\"]\nimports = [\"main\"]\ncalls = [\"any\"]",
         "main = other.go",
     );
     module(&dir, "other", "go = main.main");

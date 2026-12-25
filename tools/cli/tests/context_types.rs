@@ -20,6 +20,7 @@ calls = []
 exports = ["issue"]
 [modules.base]
 imports = ["deep"]
+calls = ["any"]
 [modules.deep]
 "#);
     for (module, source) in [

@@ -120,7 +120,7 @@ fn harness() -> (TempDir, Vec<String>) {
         imports.push(name);
         manifest += &format!("[modules.{name}]\nexports=['offer']\n");
     }
-    manifest += &format!("[modules.judge]\nexports=['main']\nimports={imports:?}\n");
+    manifest += &format!("[modules.judge]\nexports=['main']\nimports={imports:?}\ncalls=['any']\n");
     projects::modules(&dir.path(), &manifest);
     (dir, bodies.keys().cloned().collect())
 }

@@ -70,7 +70,7 @@ fn an_imported_constructor_is_a_stage_without_its_module() {
 owner seat = case seat
   Free -> "available"
   Held(name) -> name"#,
-        "imports=['domain','aiv/console']\ngrants=['Print']\n[modules.domain]\nexports=[]",
+        "imports=['domain','aiv/console']\ncalls=[]\ngrants=['Print']\n[modules.domain]\nexports=[]",
     );
     fs::write(
         dir.path().join("src/domain.aivl"),

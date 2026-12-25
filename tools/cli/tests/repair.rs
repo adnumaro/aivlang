@@ -20,6 +20,7 @@ const POLICY: &str = r#"entry = "main"
 [modules.main]
 exports = ["main", "allowed"]
 imports = ["domain", "rules", "aiv/console"]
+calls = ["any"]
 grants = ["Print"]
 
 [modules.rules] # reviewed
@@ -227,7 +228,7 @@ fn guarded(call: &str) -> tempfile::TempDir {
     write(
         root,
         "aiv.toml",
-        "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"rules\"]\n[modules.rules]\nexports = [\"safe\"]\nimports = [\"aiv/console\"]\ngrants = [\"Print\"]\n",
+        "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"rules\"]\ncalls = [\"any\"]\n[modules.rules]\nexports = [\"safe\"]\nimports = [\"aiv/console\"]\ngrants = [\"Print\"]\n",
     );
     write(
         root,
@@ -725,7 +726,7 @@ fn a_repair_marks_a_failure_it_reveals_or_causes() {
     write(
         root,
         "aiv.toml",
-        "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"domain\", \"rules\"]\n[modules.rules]\nexports = [\"limit\"]\nimports = [\"domain\"]\n[modules.domain]\n",
+        "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"domain\", \"rules\"]\ncalls = [\"any\"]\n[modules.rules]\nexports = [\"limit\"]\nimports = [\"domain\"]\ncalls = []\n[modules.domain]\n",
     );
     write(root, "src/domain.aivl", "Policy(label String)\n");
     write(

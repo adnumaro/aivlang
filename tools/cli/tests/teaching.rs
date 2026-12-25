@@ -280,7 +280,7 @@ fn the_web_hint_stays_short() {
 /// The configuration of a program about the record Project, which `main` judges.
 fn record_service(root: &Path) {
     let encryption = success(root, &["teach", "--encryption"]);
-    let modules = "entry='project'\n[modules.project]\nexports=['main']\nimports=['domain']\n[modules.domain]\nexports=[]\n";
+    let modules = "entry='project'\n[modules.project]\nexports=['main']\nimports=['domain']\ncalls=[]\n[modules.domain]\nexports=[]\n";
     fs::create_dir(root.join("src")).unwrap();
     projects::modules(&root, &format!("{modules}{encryption}"));
 }

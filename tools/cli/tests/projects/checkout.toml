@@ -5,10 +5,12 @@ exports = []
 
 [modules.payment]
 imports = ["aiv/tx", "domain"]
+calls = []
 exports = ["main"]
 
 [modules.adapter]
 imports = ["aiv/outbound/gateway", "domain"]
+calls = []
 exports = ["charge", "charged", "search", "found"]
 
 [encryption]

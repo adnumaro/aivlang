@@ -13,6 +13,7 @@ const POLICY: &str = "entry = 'main'
 [modules.main]
 exports = ['main', 'across']
 imports = ['aiv/console', 'domain']
+calls = []
 grants = ['Print']
 [modules.domain]
 ";
@@ -366,7 +367,7 @@ count stage = case stage
   Open(n) -> n
   Closed(n) -> n
 ";
-    let policy = "entry = 'main'\n[modules.main]\nexports = ['main']\nimports = ['aiv/console', 'chapter']\ngrants = ['Print']\n[modules.chapter]\nexports = ['sample', 'retitle', 'load', 'key', 'title', 'open', 'count']\nimports = ['aiv/console']\ngrants = ['Print']\n";
+    let policy = "entry = 'main'\n[modules.main]\nexports = ['main']\nimports = ['aiv/console', 'chapter']\ncalls = ['any']\ngrants = ['Print']\n[modules.chapter]\nexports = ['sample', 'retitle', 'load', 'key', 'title', 'open', 'count']\nimports = ['aiv/console']\ngrants = ['Print']\n";
     let project = |main: &str| {
         let dir = tempfile::tempdir().unwrap();
         fs::create_dir(dir.path().join("src")).unwrap();
@@ -516,7 +517,7 @@ fn an_owned_type_is_closed_in_every_position() {
         fs::create_dir(dir.path().join("src")).unwrap();
         let (policy, source) = match outside {
             true => (
-                "entry='main'\n[modules.main]\nexports=['main']\nimports=['chapter']\n[modules.chapter]\nexports=['sample','stage','key','count']\n",
+                "entry='main'\n[modules.main]\nexports=['main']\nimports=['chapter']\ncalls=['any']\n[modules.chapter]\nexports=['sample','stage','key','count']\n",
                 format!("{HELP}{main}"),
             ),
             false => (

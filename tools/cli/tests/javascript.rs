@@ -11,6 +11,7 @@ const CLIENT: &str = "entry='app'
 [modules.app]
 exports=['main']
 imports=['shared/domain']
+calls=[]
 [modules.'shared/domain']
 exports=[]
 ";
@@ -156,6 +157,7 @@ fn link_multiline_runtime_imports_without_changing_user_paths_or_strings() {
 [modules.app]
 exports=['main']
 imports=['nested/helpers/aiv_runtime']
+calls=['any']
 [modules.'nested/helpers/aiv_runtime']
 exports=['literal']
 ");
@@ -330,7 +332,7 @@ fn a_client_computes_a_value_once() {
     let dir = tempdir().unwrap();
     let root = dir.path();
     fs::create_dir_all(root.join("src/shared")).unwrap();
-    projects::modules(&root, &"entry='app'\n[modules.app]\nexports=['main','value','delete','pair','nothing','deep','title','of','tide']\nimports=['shared/seats']\n[modules.'shared/seats']\nexports=['all']\n");
+    projects::modules(&root, &"entry='app'\n[modules.app]\nexports=['main','value','delete','pair','nothing','deep','title','of','tide']\nimports=['shared/seats']\ncalls=['any']\n[modules.'shared/seats']\nexports=['all']\n");
     fs::write(
         root.join("src/shared/seats.aivl"),
         "all = count(1000, [])\ncount n acc = case n\n  0 -> acc\n  _ -> count(n - 1, [n, ..acc])\n",

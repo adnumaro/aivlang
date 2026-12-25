@@ -219,8 +219,7 @@ fn words(value: &Value) -> String {
     if all.is_empty() { "none".into() } else { all.join(", ") }
 }
 
-/// What each module may do, and what its functions are for. Without calls a module may
-/// call each function that its imports export.
+/// What each module may do, and what its functions are for.
 fn owned(all: &mut Table) -> (Vec<(String, Values)>, Vec<(String, String)>) {
     let mut take = |name: &str| match all.remove(name) {
         Some(Value::Table(own)) => own,
@@ -235,10 +234,17 @@ fn owned(all: &mut Table) -> (Vec<(String, Values)>, Vec<(String, String)>) {
         for (name, value) in policy.iter().filter(|(name, _)| *name != "effects") {
             values.push((name.clone(), words(value)));
         }
-        for (name, start) in [("exports", "none"), ("calls", "any")] {
-            if !policy.contains_key(name) {
-                values.push((name.into(), start.into()));
-            }
+        if !policy.contains_key("exports") {
+            values.push(("exports".into(), "none".into()));
+        }
+        // A form that says nothing about calls allows none, and so does this one. A test
+        // whose module uses another one of the project says what it may call.
+        let used = policy.get("imports").and_then(Value::as_array).into_iter().flatten();
+        let mut used = used.filter_map(Value::as_str);
+        // A form refuses any other name by itself.
+        let used = used.find(|path| form::module(path) && !path.starts_with("aiv/"));
+        if let (Some(used), None) = (used, policy.get("calls")) {
+            panic!("[modules.{module}] imports {used}. Write its calls, as calls = [\"{used}.total\"], [\"any\"] or [].");
         }
         let grants = policy.get("grants").map(words).unwrap_or_default();
         if let Some(policy) = external.get("policy").filter(|_| grants.contains("External")) {

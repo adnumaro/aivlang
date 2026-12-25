@@ -8,6 +8,7 @@ const POLICY: &str = r#"entry = "main"
 [modules.main]
 exports = ["main", "allowed"]
 imports = ["domain"]
+calls = []
 [modules."domain"]
 exports = []
 "#;

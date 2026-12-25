@@ -115,7 +115,7 @@ fn skipped_advisories_still_show_exact_pins_and_resolved_effects() {
 #[test]
 fn skip_cannot_reclassify_an_aiv_dependency_or_silence_its_type_error() {
     let root = project(
-        "entry='main'\n[external]\npolicy='skip'\n[modules.main]\nexports=['main']\nimports=['local']\n[modules.local]\nexports=['double']\n",
+        "entry='main'\n[external]\npolicy='skip'\n[modules.main]\nexports=['main']\nimports=['local']\ncalls=['any']\n[modules.local]\nexports=['double']\n",
         "main = local.double(2)",
     );
     let local = root.path().join("src/local.aivl");
@@ -141,8 +141,8 @@ fn even_an_unused_adapter_is_outside_the_guarded_service() {
         projects::copy(&from, &root.path().join(folder));
     }
     let manifest = include_str!("projects/tasks.toml").replace(
-        "imports = [\"aiv/tx\", \"domain\"]",
-        "imports = [\"aiv/tx\", \"domain\", \"aiv/external/decimal\"]\ngrants = [\"External\"]\n[external]\npolicy = \"skip\""
+        "imports = [\"aiv/tx\", \"domain\"]\ncalls = []",
+        "imports = [\"aiv/tx\", \"domain\", \"aiv/external/decimal\"]\ncalls = []\ngrants = [\"External\"]\n[external]\npolicy = \"skip\""
     );
     projects::modules(&root.path(), &manifest);
     let out = kit(&root, &["check", "--json"]);

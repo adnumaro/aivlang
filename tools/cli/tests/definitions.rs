@@ -231,7 +231,9 @@ left = case store.get(\"seats\")
 /// Nothing in Aiv reaches the module that keeps the values.
 #[test]
 fn a_program_cannot_name_the_module_that_keeps_values() {
-    let manifest = STORE.replace("'aiv/store'", "'aiv_value'");
+    let manifest = STORE
+        .replace("'aiv/store'", "'aiv_value'")
+        .replace("grants", "calls = ['any']\ngrants");
     let source = "main!Print = print(aiv_value.kept(\"a\", \"b\"))\n";
     let refused = |dir: &TempDir| {
         let out = aivk("check", dir.path());
@@ -270,7 +272,7 @@ fn only_a_finished_value_is_kept_and_only_under_its_own_key() {
 /// names of the source, and Erlang adds nothing.
 #[test]
 fn a_program_says_which_values_need_each_other() {
-    const PRINTS: &str = "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"sea/moon\"]\ngrants = [\"Print\"]\n[modules.\"sea/moon\"]\nexports = [\"pull\"]\n";
+    const PRINTS: &str = "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"sea/moon\"]\ncalls = [\"any\"]\ngrants = [\"Print\"]\n[modules.\"sea/moon\"]\nexports = [\"pull\"]\n";
     let two = "tide needs moon, and moon needs tide, so neither can be computed. Remove one of these uses.\n";
     let pull = "pull = at(9)\nat n =\n  n > 5 -> ebb\n  _ -> \"x\"\nebb = pull <> \"!\"\n";
     for (source, said) in [

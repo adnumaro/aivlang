@@ -153,6 +153,7 @@ fn otp_names_do_not_change_source_identities_or_redirect_external_calls() {
 [modules.queue]
 exports=["main"]
 imports=["erlang","maps","json","aivapp/queue","aiv/console"]
+calls=["any"]
 grants=["Print"]
 [modules.erlang]
 exports=["count"]

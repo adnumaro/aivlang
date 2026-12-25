@@ -153,15 +153,18 @@ fn implicit_imports_never_open_cycles_or_ambiguous_paths() {
 [modules.app]
 exports=['main']
 imports=['left/math','right/math','endpoint']
+calls=['any']
 [modules.'left/math']
 exports=['left']
 [modules.'right/math']
 exports=['right']
 [modules.bridge]
 imports=['app']
+calls=['any']
 exports=['load']
 [modules.endpoint]
 imports=['bridge']
+calls=['any']
 exports=['result']",
         &[
             ("app", "main = 0"),

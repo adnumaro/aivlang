@@ -440,9 +440,9 @@ fn operation_cards_include_resolved_callbacks_once_without_strengthening_intent(
 #[test]
 fn callback_spelling_names_its_module_and_grants_still_apply() {
     let manifest = TX_MANIFEST.replace(
-        "imports = [\"aiv/protocol\", \"domain\"]",
+        "imports = [\"aiv/protocol\", \"domain\"]\ncalls = []",
         "imports = [\"aiv/protocol\", \"domain\", \"aiv/tx\", \"review\"]\ncalls = ['review.valid']",
-    ) + "\n[modules.review]\nimports = ['domain']\nexports = ['valid']\n";
+    ) + "\n[modules.review]\nimports = ['domain']\ncalls = []\nexports = ['valid']\n";
     let dir = fixture(
         &manifest,
         "main key String next prior Result(Reservation,Nil) =

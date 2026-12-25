@@ -44,6 +44,10 @@ fn run(root: &Path, main: &str, cases: &[Value]) -> Vec<Value> {
         let generated: toml::Table =
             toml::from_str(&projects::joined(&service)).unwrap();
         manifest["modules"]["main"]["imports"] = vec!["aiv/json", "domain", "review"].into();
+        manifest["modules"]["main"]
+            .as_table_mut()
+            .unwrap()
+            .insert("calls".into(), vec!["any"].into());
         manifest.insert("inputs".into(), generated["inputs"].clone());
         for name in ["review", "domain"] {
             manifest["modules"]

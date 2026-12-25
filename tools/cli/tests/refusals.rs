@@ -255,7 +255,7 @@ fn a_module_that_exists_and_is_not_imported_is_named() {
     let price = ("price", "total seats Int = seats * 8\nhalf n Int = n / 2\n");
     let own = "[modules.price]\nexports = [\"total\"]\n";
     let old = format!("{own}[modules.\"old/price\"]\nexports = [\"total\"]\n");
-    let circle = format!("{own}imports = [\"main\"]\n");
+    let circle = format!("{own}imports = [\"main\"]\ncalls = [\"any\"]\n");
     for (manifest, main, says) in [
         ("", "dict.size(dict.new)", add("aiv/dict")),
         ("", "list.length([1])", add("aiv/list")),
@@ -349,7 +349,7 @@ fn a_reason_and_its_correction_are_of_one_row() {
 #[test]
 fn needless_annotations_go() {
     let dir = project(
-        "imports = [\"rules\"]\n[modules.rules]\nexports = [\"h\", \"k\"]\n",
+        "imports = [\"rules\"]\ncalls = [\"any\"]\n[modules.rules]\nexports = [\"h\", \"k\"]\n",
         &[
             (
                 "main",
@@ -379,7 +379,7 @@ fn first_line(dir: &TempDir, code: &str) -> String {
 fn a_type_beside_an_equation_that_nobody_can_call_names_the_move() {
     let types = "Order(id String, units Int)\ndouble n = n * 2\n";
     let main = "main = total(Order(id: \"a\", units: 3))\ntotal o Order = o.units\n";
-    let alone = "imports = [\"domain\"]\n[modules.domain]\n";
+    let alone = "imports = [\"domain\"]\ncalls = [\"any\"]\n[modules.domain]\n";
     let dir = project(alone, &[("main", main), ("domain", types)]);
     assert_eq!(
         first_line(&dir, "P008"),
@@ -396,7 +396,7 @@ fn a_type_beside_an_equation_that_nobody_can_call_names_the_move() {
     );
     assert!(kit(moved.path(), &["check"], "").status.success());
     // With an export the type belongs to its module, and no export gives one.
-    let shared = "imports = [\"domain\"]\n[modules.domain]\nexports = [\"double\"]\n";
+    let shared = "imports = [\"domain\"]\ncalls = [\"any\"]\n[modules.domain]\nexports = [\"double\"]\n";
     let dir = project(shared, &[("main", main), ("domain", types)]);
     assert_eq!(
         first_line(&dir, "T008"),

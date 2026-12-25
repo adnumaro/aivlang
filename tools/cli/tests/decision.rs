@@ -256,7 +256,7 @@ fn mixed_inputs_preserve_neighbors_and_obligations_detect_inherited_errors() {
     let review_file = dir.path().join("delta.json");
     let op = "main.visible";
     fs::create_dir_all(root.join("src")).unwrap();
-    projects::modules(&root, &"entry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\n[modules.domain]\nexports=[]\n");
+    projects::modules(&root, &"entry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\ncalls=[]\n[modules.domain]\nexports=[]\n");
     fs::write(
         root.join("src/domain.aivl"),
         "Role = Guest | Member | Editor\n",
@@ -398,7 +398,7 @@ fn check_boolean_match(key: &str, domain: &str, role: &str, generated: &str, fir
     let file = dir.path().join("delta.json");
     let op = "main.visible";
     fs::create_dir_all(root.join("src")).unwrap();
-    projects::modules(&root, &format!("{key}entry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\n[modules.domain]\nexports=[]\n"));
+    projects::modules(&root, &format!("{key}entry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\ncalls=[]\n[modules.domain]\nexports=[]\n"));
     fs::write(root.join("src/domain.aivl"), format!("{domain}\n")).unwrap();
     fs::write(
         root.join("src/main.aivl"),

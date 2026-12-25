@@ -63,7 +63,7 @@ fn context_is_one_public_declaration_and_its_policy() {
     let view: Value = serde_json::from_str(&s).unwrap();
     assert_eq!(
         view,
-        json!({"operation":"app.main","source":"main = 42","grants":["Print"],"effects":[],"calls":null,"imports":["aiv/console"]})
+        json!({"operation":"app.main","source":"main = 42","grants":["Print"],"effects":[],"calls":[],"imports":["aiv/console"]})
     );
     for name in ["app.secret", "app.missing", "main", "aiv/console.println"] {
         reject(SOURCE, name, None, "C002");

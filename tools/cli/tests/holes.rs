@@ -14,6 +14,7 @@ const POLICY: &str = "entry = \"main\"
 [modules.main]
 exports = [\"main\", \"label\"]
 imports = [\"aiv/console\", \"domain\"]
+calls = []
 grants = [\"Print\"]
 [modules.domain]
 ";
@@ -277,6 +278,7 @@ fn a_skeleton_follows_the_contracts_of_the_manifest() {
 [modules.main]
 exports = [\"main\", \"allowed\"]
 imports = [\"domain\"]
+calls = []
 [modules.domain]
 [inputs]
 \"main.allowed\" = [\"chapter:domain.Chapter\", \"policy:domain.Policy\"]

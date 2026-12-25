@@ -265,7 +265,7 @@ to!Print =
 
 #[test]
 fn a_field_projection_keeps_the_private_producer_in_the_emitted_module() {
-    let policy = "exports=['main']\nimports=['aiv/console','domain']\ngrants=['Print']\n[modules.domain]\nexports=[]";
+    let policy = "exports=['main']\nimports=['aiv/console','domain']\ncalls=[]\ngrants=['Print']\n[modules.domain]\nexports=[]";
     let src = "main!Print = print(ready.name)\nready = Seat(\"local\")";
     App::new(src, policy).module("domain", DOMAIN).run("local");
     let src = "main = ready().name\nready!Print =\n  _ = print(\"effect\")\n  Seat(\"local\")";
@@ -276,7 +276,7 @@ fn a_field_projection_keeps_the_private_producer_in_the_emitted_module() {
 
 #[test]
 fn module_resolution_must_precede_implicit_invocation() {
-    let calls = "exports=['main']\nimports=['aiv/console','port']\ngrants=['Print']\n[modules.port]\nexports=['ready']";
+    let calls = "exports=['main']\nimports=['aiv/console','port']\ncalls=['any']\ngrants=['Print']\n[modules.port]\nexports=['ready']";
     App::new("main!Print = print(port.ready)\nready = \"local\"", calls)
         .module("port", "ready = \"remote\"")
         .run("remote");
@@ -294,7 +294,7 @@ fn module_resolution_must_precede_implicit_invocation() {
 
 #[test]
 fn annotations_resolve_records_without_weakening_nominal_types() {
-    let policy = "exports=['main','label']\nimports=['aiv/console','domain']\ngrants=['Print']\n[modules.domain]\nexports=[]";
+    let policy = "exports=['main','label']\nimports=['aiv/console','domain']\ncalls=[]\ngrants=['Print']\n[modules.domain]\nexports=[]";
     let program = |ty: &str| {
         format!(
             "main!Print =\n  seat = Seat(\"A\")\n  seat |> label print\nlabel seat{ty} = seat.name\nname = \"other\""

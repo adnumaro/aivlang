@@ -1264,7 +1264,7 @@ fn the_compiler_reads_the_types_of_a_contract() {
     let mut met = BTreeSet::new();
     let dir = project();
     let root = dir.path();
-    let policy = format!("{MANIFEST}\n[modules.data]\nexports = []\nimports = [\"main\"]\n");
+    let policy = format!("{MANIFEST}\n[modules.data]\nexports = []\nimports = [\"main\"]\ncalls = [\"any\"]\n");
     projects::modules(&root, &policy);
     complete(root, &ONE);
     let own = "Reply(id String)\n";
@@ -1326,7 +1326,7 @@ fn the_compiler_reads_the_types_of_a_contract() {
         // Without this module the manifest names one that is not there.
         projects::modules(&root, &MANIFEST);
         let judged = check(root);
-        projects::modules(&root, &format!("{MANIFEST}\n[modules.data]\nexports = []\nimports = [\"main\"]\n"));
+        projects::modules(&root, &format!("{MANIFEST}\n[modules.data]\nexports = []\nimports = [\"main\"]\ncalls = [\"any\"]\n"));
         fs::write(root.join(FORM), form).unwrap();
         let compiler = module["code"].as_str().unwrap();
         let told = format!("{text}\n{compiler} {:?}", judged.lines);

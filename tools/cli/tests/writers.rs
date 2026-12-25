@@ -13,6 +13,7 @@ const POLICY: &str = "entry = 'main'
 [modules.main]
 exports = ['main', 'size', 'label', 'sum', 'show', 'next']
 imports = ['aiv/console', 'domain']
+calls = []
 grants = ['Print']
 [modules.domain]
 ";

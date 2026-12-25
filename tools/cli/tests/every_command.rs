@@ -16,6 +16,7 @@ const POLICY: &str = "entry = 'main'
 [modules.main]
 exports = ['main', 'allow']
 imports = ['aiv/console', 'domain']
+calls = []
 grants = ['Print']
 [modules.domain]
 exports = []

@@ -209,7 +209,7 @@ const DOMAIN: &str = "Role = TeamLead | Admin | Reader\nStage = InReview | Draft
 
 fn finite(domain: &str, rule: &str) -> TempDir {
     let dir = project(rule);
-    let manifest = MANIFEST.replace("\"aiv/observe\"", "\"aiv/observe\", \"domain\", \"other\"");
+    let manifest = MANIFEST.replace("\"aiv/observe\"", "\"aiv/observe\", \"domain\", \"other\"").replace("grants", "calls = []\ngrants");
     projects::modules(&dir.path(), &format!("{manifest}\n[modules.domain]\nexports=[]\n[modules.other]\nexports=[]\n"));
     fs::write(dir.path().join("src/domain.aivl"), domain).unwrap();
     fs::write(

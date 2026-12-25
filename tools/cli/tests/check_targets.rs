@@ -209,7 +209,7 @@ mod native {
         std::fs::create_dir(project.path().join("src")).unwrap();
         projects::modules(
             project.path(),
-            "entry = 'app'\n[modules.app]\nexports = ['main']\nimports = ['aiv/console']\ngrants = ['Print']\n[modules.rule]\nexports = ['fits']\nimports = ['domain']\n[modules.domain]\n",
+            "entry = 'app'\n[modules.app]\nexports = ['main']\nimports = ['aiv/console']\ngrants = ['Print']\n[modules.rule]\nexports = ['fits']\nimports = ['domain']\ncalls = []\n[modules.domain]\n",
         );
         write("src/app.aivl", "main!Print = print(\"never started\")\n").unwrap();
         write(

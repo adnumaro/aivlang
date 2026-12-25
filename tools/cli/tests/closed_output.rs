@@ -16,6 +16,7 @@ const POLICY: &str = r#"entry = "main"
 [modules.main]
 exports = ["main"]
 imports = ["aiv/console", "aiv/observe", "note"]
+calls = ["any"]
 grants = ["Print", "Trace"]
 [modules.note]
 exports = ["text"]

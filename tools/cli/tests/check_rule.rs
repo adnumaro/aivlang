@@ -10,7 +10,7 @@ const EXPENSES: &str = include_str!("fixtures/rule_expenses.json");
 const INVERTED: &str = include_str!("fixtures/expenses/inverted.aivl");
 const SENSIBLE: &str = include_str!("fixtures/expenses/sensible.aivl");
 const PEOPLE: &str = include_str!("fixtures/expenses/people.aivl");
-const RULE: &str = "entry = 'app'\n[modules.app]\nexports = ['main']\nimports = ['aiv/console']\ngrants = ['Print']\n[modules.rule]\nexports = ['main']\nimports = ['domain']\n[modules.domain]\nexports = []\n";
+const RULE: &str = "entry = 'app'\n[modules.app]\nexports = ['main']\nimports = ['aiv/console']\ngrants = ['Print']\n[modules.rule]\nexports = ['main']\nimports = ['domain']\ncalls = []\n[modules.domain]\nexports = []\n";
 
 fn project(manifest: &str, files: &[(&str, &str)]) -> TempDir {
     let dir = tempfile::tempdir().unwrap();
@@ -383,7 +383,7 @@ fn a_decision_keeps_the_comparisons_of_the_approved_one() {
 /// virtual machine, and there the value has to be the approved one.
 #[test]
 fn a_value_that_is_computed_once_is_computed_again_for_the_approved_text() {
-    let manifest = RULE.replace("['domain']", "['domain', 'limits']")
+    let manifest = RULE.replace("['domain']\ncalls = []", "['domain', 'limits']\ncalls = ['limits.most']")
         + "[modules.limits]\nexports = ['most']\n";
     let rule = sensible("who.name == expense.author", "").replace("1000", "limits.most");
     let with = |steps: u32| {
@@ -1034,8 +1034,8 @@ mod records {
                 "modules/project.imports",
             ),
             (
-                "imports = [\"domain\"]",
-                "imports = [\"domain\"]\ncalls = []",
+                "calls = []",
+                "calls = [\"any\"]",
                 "modules/project.calls",
             ),
             (

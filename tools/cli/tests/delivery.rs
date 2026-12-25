@@ -63,7 +63,7 @@ fn swap(text: &str, from: &str, to: &str) -> String {
 fn judge(payment: &str, adapter: &str) -> String {
     let (head, _) = MANIFEST.split_once("[encryption]").unwrap();
     let manifest = swap(head, "entry = \"payment\"", "entry = \"oracle\"")
-        + "[modules.oracle]\nexports = ['main']\ngrants = ['Print']\nimports = ['aiv/console', 'aiv/tx', 'aiv/outbound/gateway', 'domain', 'payment', 'adapter']\n";
+        + "[modules.oracle]\nexports = ['main']\ngrants = ['Print']\nimports = ['aiv/console', 'aiv/tx', 'aiv/outbound/gateway', 'domain', 'payment', 'adapter']\ncalls = ['any']\n";
     // The entry of a console program gets no types from the host.
     let payment = swap(
         payment,
@@ -731,7 +731,7 @@ fn the_child_computes_the_request_of_the_checked_program() {
 fn a_pure_operation_may_use_the_library_and_other_modules() {
     let charge =
         "ChargeInput(key: Ticket(key),amount: p.amount,currency: p.currency,order: Order(p.order),delivery: Ticket(key))";
-    let imports = "imports = [\"aiv/outbound/gateway\", \"domain\"]";
+    let imports = "imports = [\"aiv/outbound/gateway\", \"domain\"]\ncalls = []";
     assert!(ADAPTER.contains(charge) && MANIFEST.contains(imports));
     let adapter = ADAPTER.replace(
         charge,
@@ -739,7 +739,7 @@ fn a_pure_operation_may_use_the_library_and_other_modules() {
     );
     let manifest = MANIFEST.replace(
         imports,
-        "imports = [\"aiv/flow\", \"aiv/outbound/gateway\", \"aiv/text\", \"domain\", \"sums\"]",
+        "imports = [\"aiv/flow\", \"aiv/outbound/gateway\", \"aiv/text\", \"domain\", \"sums\"]\ncalls = [\"any\"]",
     ) + "\n[modules.sums]\nimports = [\"aiv/flow\"]\nexports = [\"add\", \"gate\", \"part\", \"show\"]\n";
     let sums = "part _n Int = \"all\"\n\ngate _sum Int n Int = Change(n,0)\n\nadd sum n _revision Int = Ok(sum + n)\n\nshow sum Int _revision Int _status Int = sum\n";
     let dir = project(
@@ -870,13 +870,13 @@ fn an_operation_that_acts_is_refused_with_the_way_to_the_effect() {
 
 /// The example, with an amount that comes from the module util.
 fn with_util(util: &str, amount: &str, effect: &str) -> TempDir {
-    let imports = "imports = [\"aiv/outbound/gateway\", \"domain\"]";
+    let imports = "imports = [\"aiv/outbound/gateway\", \"domain\"]\ncalls = []";
     let call = "charge key p Payment = ChargeInput(key: Ticket(key),amount: p.amount,";
     assert!(MANIFEST.contains(imports) && ADAPTER.contains(call));
     project(
         &(MANIFEST.replace(
             imports,
-            "imports = [\"aiv/outbound/gateway\", \"domain\", \"util\"]",
+            "imports = [\"aiv/outbound/gateway\", \"domain\", \"util\"]\ncalls = [\"any\"]",
         ) + "\n[modules.util]\nimports = [\"aiv/console\"]\nexports = [\"loud\", \"same\"]\ngrants = [\"Print\"]\n"),
         &[
             ("domain", DOMAIN),
@@ -985,8 +985,8 @@ const FITS: &str = include_str!("delivery/fits.aivl");
 fn an_operation_may_search_a_text_in_the_child() {
     let manifest = swap(
         MANIFEST,
-        "[modules.adapter]\nimports = [\"aiv/outbound/gateway\", \"domain\"]",
-        "[modules.adapter]\nimports = [\"aiv/json\", \"aiv/outbound/gateway\", \"aiv/text\", \"domain\"]",
+        "[modules.adapter]\nimports = [\"aiv/outbound/gateway\", \"domain\"]\ncalls = []",
+        "[modules.adapter]\nimports = [\"aiv/json\", \"aiv/outbound/gateway\", \"aiv/text\", \"domain\"]\ncalls = []",
     );
     let with = |from: &str, to: &str, more: &str| {
         project(

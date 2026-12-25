@@ -54,6 +54,7 @@ fn gleam_cards_use_the_checked_sidecar_and_qualified_alias() {
     let manifest = r#"entry='app'
 [modules.app]
 imports=['math']
+calls=['any']
 exports=['main']
 grants=['Print']
 [modules.app.effects]
@@ -160,7 +161,7 @@ fn compact_syntax_errors_have_targeted_reference_cards() {
 #[test]
 fn scoped_parameter_fields_follow_typed_reads_and_shadowing() {
     let dir = project(
-        "entry='app'\n[modules.app]\nexports=['main','inspect']\nimports=['data']\n[modules.data]\nexports=[]",
+        "entry='app'\n[modules.app]\nexports=['main','inspect']\nimports=['data']\ncalls=['any']\n[modules.data]\nexports=[]",
         &[
             (
                 "data.aivl",

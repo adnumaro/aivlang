@@ -12,7 +12,7 @@ use tempfile::{TempDir, tempdir};
 
 const PRINT: &str = "imports=['aiv/console']\ngrants=['Print']";
 const JSON: &str = "imports=['aiv/json']";
-const DOMAIN: &str = "imports=['domain','aiv/console','aiv/observe']\ngrants=['Print','Trace']\n[modules.domain]\nexports=[]";
+const DOMAIN: &str = "imports=['domain','aiv/console','aiv/observe']\ncalls=[]\ngrants=['Print','Trace']\n[modules.domain]\nexports=[]";
 
 /// `policy` follows the exports of main. Other files come as pairs.
 fn project(source: &str, policy: &str, others: &[(&str, &str)]) -> TempDir {
@@ -81,7 +81,7 @@ fn a_name_reaches_only_what_the_policy_authorizes() {
     accept(&project("main = math.add(3,4)", policy, &math));
     reject(&project("main = math.sub(3,4)", policy, &math), "A010");
     reject(&project("main = math.secret", policy, &math), "T001");
-    let two = "imports=['one/math','two/math']\n[modules.'one/math']\nexports=['add']\n[modules.'two/math']\nexports=['add']";
+    let two = "imports=['one/math','two/math']\ncalls=['any']\n[modules.'one/math']\nexports=['add']\n[modules.'two/math']\nexports=['add']";
     let both = [("one/math", "add a b = a + b"), ("two/math", "add a b = a")];
     let d = reject(&project("main = math.add(3,4)", two, &both), "P003");
     assert_eq!(place(&d), (1, 8));
@@ -276,7 +276,7 @@ fn a_result_cannot_disappear_between_two_effects() {
 
 #[test]
 fn a_type_beside_equations_stays_in_its_module() {
-    let policy = "imports=['signals']\n[modules.signals]\nexports=['score']";
+    let policy = "imports=['signals']\ncalls=['any']\n[modules.signals]\nexports=['score']";
     let signals = "Signal = Idle | Sample(name String)\nscore n Int = n\n";
     let files = [("signals", signals)];
     accept(&project("main = signals.score(1)", policy, &files));
