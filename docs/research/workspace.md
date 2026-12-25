@@ -112,6 +112,8 @@ cargo test --release --locked --offline -p aivlang --no-default-features --featu
 
 ## Checks that fetch files
 
+`just offline` runs every suite that needs neither a socket nor a database. It leaves out the test files that its recipe names and the tests of the [HTTP listener](../../packages/postgres/src/http.rs) of the PostgreSQL package, which open loopback sockets. `just test` runs all of them.
+
 `just offline`, `just acceptance` and `just docs-check` fetch nothing. These checks and tools can.
 
 | Command | Files | From | When |

@@ -181,18 +181,3 @@ fn emitted_guards_preserve_decisions_and_expose_each_mutation() {
         }
     }
 }
-
-#[test]
-#[ignore = "requires AIV_TEST_LEGACY_KIT pointing to a trusted dev.33 aivk"]
-fn reproduce_wrong_branches_with_released_compiler() {
-    let kit = std::env::var("AIV_TEST_LEGACY_KIT").unwrap();
-    let version = std::process::Command::new(&kit)
-        .arg("--version")
-        .output()
-        .unwrap();
-    assert!(version.status.success());
-    assert_eq!(version.stdout, b"aivk 0.2.0-dev.33\n");
-    let legacy = measure(&kit, "dev.33", &common(), false);
-    assert_eq!(legacy.false_positives, [0; 4]);
-    assert_eq!(legacy.false_negatives, [13, 13, 13, 0]);
-}

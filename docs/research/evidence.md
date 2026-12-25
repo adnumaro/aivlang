@@ -249,7 +249,7 @@ In a [two-version trial](../../tools/cli/tests/access_postgres/records_guard.rs)
 
 ### Reproduce the comparison
 
-Run `just guard-check` with cached dependencies and OTP. The [four predicates](../../bench/guards/src/main.aivl) consume JSON in a compiled Aiv worker. The [test harness](../../tools/cli/tests/guard_behavior.rs) derives expected matches from Unicode scalar sequences independently of the Aiv emitter. It checks every result, including denied matches. An incomplete reply or compilation failure also fails the test, even for an intentionally wrong program. To include the original compiler, set `AIV_TEST_LEGACY_KIT` to an absolute path of a trusted 0.2.0-dev.33 `aivk` and run `cargo test --locked --offline --test guard_behavior -- --include-ignored --nocapture`.
+Run `just guard-check` with cached dependencies and OTP. The [four predicates](../../bench/guards/src/main.aivl) consume JSON in a compiled Aiv worker. The [test harness](../../tools/cli/tests/guard_behavior.rs) derives expected matches from Unicode scalar sequences independently of the Aiv emitter. It checks every result, including denied matches. An incomplete reply or compilation failure also fails the test, even for an intentionally wrong program.
 
 | Run | Expected matches | Missed matches | Unexpected matches |
 |---|---:|---:|---:|

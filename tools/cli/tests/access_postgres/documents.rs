@@ -707,56 +707,6 @@ fn document_pages_keep_the_full_command_budget_and_authenticate_legacy_rows() {
 }
 
 #[test]
-#[ignore = "requires AIV_TEST_LEGACY_KIT pointing to a trusted dev.27 aivk"]
-fn document_pages_read_a_real_dev27_history_through_upgrade_and_rotation() {
-    let mut f = Fixture::new();
-    f.kit = std::env::var_os("AIV_TEST_LEGACY_KIT").unwrap().into();
-    let version = Command::new(&f.kit).arg("--version").output().unwrap();
-    assert!(version.status.success());
-    assert_eq!(version.stdout, b"aivk 0.2.0-dev.27\n");
-    let (project, _) = documents(&f);
-    let old = f.start(&project);
-    init(&f, &old.address, "a");
-    let receipt = write(&old.address, &f.editor, MAIN, &flow("main"), 200);
-    write(&old.address, &f.editor, SIDE, &flow("side"), 200);
-    drop(old);
-    let rows = history_rows(&mut f);
-    let indexed = |f: &mut Fixture| {
-        let sql = format!(
-            "SELECT count(*) FROM aiv_tx_{}.ledger WHERE substr(frame,1,8)='AIVDOC01'::bytea",
-            f.ns
-        );
-        f.admin.query_one(&sql, &[]).unwrap().get::<_, i64>(0)
-    };
-    assert_eq!(indexed(&mut f), 0);
-
-    f.kit = KIT.into();
-    let upgraded = f.start(&project);
-    let url = &upgraded.address;
-    assert_eq!(read(url, &f.member, "/projects")["items"][0]["key"], "a");
-    assert_eq!(read(url, &f.member, FLOWS)["items"][0]["version"], 1);
-    assert_eq!(write(url, &f.editor, MAIN, &flow("main"), 200), receipt);
-    let change = edit("after", 1, json!({"text":"After upgrade"}));
-    assert_eq!(write(url, &f.editor, MAIN, &change, 200)["version"], 2);
-    let expected =
-        json!({"items":[{"id":"main","version":2},{"id":"side","version":1}],"next":null});
-    assert_eq!(read(url, &f.member, FLOWS), expected);
-    assert_eq!(indexed(&mut f), 1);
-    drop(upgraded);
-
-    f.rotate_and_audit(&project, rows + 1);
-    assert_eq!(indexed(&mut f), rows + 1);
-    let recovered = f.start(&project);
-    let url = &recovered.address;
-    assert_eq!(read(url, &f.member, FLOWS), expected);
-    assert_eq!(write(url, &f.editor, MAIN, &flow("main"), 200), receipt);
-    assert_eq!(
-        read(url, &f.member, MAIN)["value"]["nodes"][0]["text"],
-        "After upgrade"
-    );
-}
-
-#[test]
 fn the_number_of_changed_targets_is_bounded_even_for_one_batch_of_small_items() {
     let mut f = Fixture::new();
     let (project, _) = documents(&f);

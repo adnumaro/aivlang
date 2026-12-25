@@ -47,7 +47,7 @@ match-check part="time":
 # the cached Linux ARM64 image.
 targets-check: native-kit
     {{ CARGO }} test --locked --offline -p aivlang --no-default-features --features native --bin aivk
-    {{ CARGO }} test --locked --offline -p aivlang --no-default-features --features native --test check_targets --test kit_sources
+    {{ CARGO }} test --locked --offline -p aivlang --no-default-features --features native --test arm64 --test check_targets --test kit_sources --test prepare
     bash bench/arm64/targets/check.sh
 
 # Compare portable Aiv strings on OTP and Linux ARM64. NFC stays opt-in.
@@ -217,7 +217,8 @@ offline:
     #!/bin/sh
     set -eu
     export INSTA_UPDATE=no
-    {{ CARGO }} test --workspace --locked --offline --exclude aivlang
+    # These tests of the PostgreSQL package open loopback sockets. `just test` runs them.
+    {{ CARGO }} test --workspace --locked --offline --exclude aivlang -- --skip http::tests
     set -- --lib --bins
     for file in tools/cli/tests/*.rs; do
         name=$(basename "$file" .rs)
@@ -228,6 +229,19 @@ offline:
     done
     {{ CARGO }} test -p aivlang --locked --offline "$@"
     {{ CARGO }} test -p aivlang --locked --offline --no-default-features --features javascript --test javascript --test kit_sources --test prepare
+
+# Replay every recorded escape on the server and the native Kit. It prints the last line of each,
+# with the count of open cases, and passes. Needs OTP and the cached Linux ARM64 image.
+escapes: build native-kit
+    #!/bin/sh
+    set -eu
+    for kit in bin/aivk bin/native/aivk; do
+        status=0
+        report=$(AIVK="$kit" sh bench/escapes/replay.sh) || status=$?
+        # 1 says that a case is open. Anything above it says that the replay did not run.
+        if [ "$status" -gt 1 ]; then exit "$status"; fi
+        echo "$kit · $(printf '%s\n' "$report" | tail -n 1)"
+    done
 
 # Compare two decisions with independent references over 36,049 inputs.
 cold-check: build

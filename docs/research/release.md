@@ -25,14 +25,19 @@ Build all readers and writers from the same revision before accepting new public
 Before the repository layout changed, `b4d4294` passed 4,419 tests with 38 ignored. The Kit and transition accounted for 715 passes, the inherited compiler core and supporting crates for 3,704. Recheck the exact candidate from a clean checkout and record its counts separately.
 
 ```sh
-just build
+just build console-kit native-kit javascript-kit
 just workspace-check console-test
 just aiv-check acceptance offline
-just cold-check
+just targets-check javascript-check
+just cold-check escapes
+just guide-check guide-live
 just docs docs-check test
-just publication-check external-check
+just delivery-check publication-check external-check
 just observe
+just push-check UPSTREAM
 ```
+
+`targets-check` runs the tests of the native Kit and compares both targets, and `javascript-check` selects a browser client. `offline` compiles neither the native Kit nor its tests. `escapes` prints one line for each Kit, as `133 closed, 4 open, 1 groups skipped`, and passes with open cases. Compare both lines with those of the version before: a release closes cases or adds new ones, and an old case that opens again stops it. `guide-live` is for a new version, and `push-check` for the push itself.
 
 `cold-check` compares two decisions with independent references. The old author trials [replay from their tag](../../bench/README.md#replay-an-old-trial). The [PostgreSQL runner](../../packages/postgres/test.sh) needs a disposable database for the workspace suite. The separate public calibration uses Docker. Follow the [observer protocol](../../bench/observer/README.md) to freeze the artifact before revealing independently held cases. Keep release authority separate from the author. Check the [book inventory](README.md) for private data and attach the generated HTML and matching checksum to the GitHub release.
 

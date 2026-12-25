@@ -587,7 +587,7 @@ fn a_pass_that_sleeps_through_an_installation_stages_nothing() {
 /// `AIV_HISTORY=10000 cargo test … -- --ignored --exact sequence::sequence_cost --nocapture`.
 /// Half of the history are decisions that an earlier queue may have sent.
 #[test]
-#[ignore]
+#[ignore = "timing only, AIV_HISTORY sets the number of records"]
 fn sequence_cost() {
     let rows: u64 = std::env::var("AIV_HISTORY").map_or(1000, |n| n.parse().unwrap());
     let served = feed(|text| text.swap("sequence=5", "sequence=100"));

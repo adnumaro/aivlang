@@ -2003,7 +2003,7 @@ shipped p result Outcome(Parcel,Nil) = case result
 }
 
 #[test]
-#[ignore]
+#[ignore = "timing only, prints the time of a pass with one and with more workers"]
 fn delivery_pass_cost() {
     let trial = Trial::new();
     let app = trial.dir.path().join("app");
@@ -2088,7 +2088,7 @@ fn a_failing_sample_stops_the_pass_before_anything_is_sent() {
 /// What the comparison adds to a pass with nothing to deliver.
 /// Run with `-- --ignored --exact sample_comparison_cost --nocapture`.
 #[test]
-#[ignore]
+#[ignore = "timing only, prints the time of a check with and without samples"]
 fn sample_comparison_cost() {
     let trial = Trial::new();
     let app = trial.dir.path().join("app");
