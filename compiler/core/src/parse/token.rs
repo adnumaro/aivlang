@@ -10,7 +10,7 @@ use ecow::EcoString;
 
 use crate::parse::LiteralFloatValue;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Token {
     Name {
         name: EcoString,

@@ -9,7 +9,10 @@ mod untyped;
 mod tests;
 pub mod visit;
 
-pub use self::typed::{InvalidExpression, TypedExpr};
+pub use self::typed::{
+    DecisionRows, InvalidExpression, LookupTable, TypedExpr, decision_row, decision_rows,
+    lookup_table,
+};
 pub use self::untyped::{FunctionLiteralKind, UntypedExpr};
 
 pub use self::constant::{Constant, TypedConstant, UntypedConstant};

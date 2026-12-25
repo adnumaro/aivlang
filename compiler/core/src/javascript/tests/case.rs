@@ -3,22 +3,125 @@
 
 use crate::assert_js;
 
-/// A browser downloads this text. With an indentation for every level, a decision of 4,900
-/// rows was a file of 168 MB.
+/// The JavaScript of a module. A thread of a test has too little stack for a module with some
+/// thousand levels.
+fn javascript(source: String) -> String {
+    let compile = move || crate::javascript::tests::compile_js(&source, vec![]);
+    let thread = std::thread::Builder::new().stack_size(256 << 20);
+    thread.spawn(compile).unwrap().join().unwrap()
+}
+
+/// The rows of a decision as the frontend hands them over: each row is a case on its
+/// condition, and the next row is what its False clause holds.
+fn rows(conditions: &[String], results: impl Fn(usize) -> String, otherwise: &str) -> String {
+    let rows: String = conditions
+        .iter()
+        .enumerate()
+        .map(|(n, condition)| format!("case {condition} {{\n True -> {}\n False -> ", results(n)))
+        .collect();
+    format!("{rows}{otherwise}{}", "\n}".repeat(conditions.len()))
+}
+
+fn numbered(n: usize) -> String {
+    n.to_string()
+}
+
+fn deepest_indentation(text: &str) -> Option<usize> {
+    text.lines()
+        .map(|line| line.len() - line.trim_start().len())
+        .max()
+}
+
+/// A browser downloads this text. With an indentation for every level, cases inside cases
+/// grow with the square of the levels.
 #[test]
 fn deep_cases_are_indented_up_to_a_limit() {
     let levels = 60;
-    let rows: String = (0..levels)
-        .map(|n| format!("case x == {n} {{\n True -> {n}\n False -> "))
+    let cases: String = (0..levels)
+        .map(|n| format!("case x {{\n {n} -> {n}\n _ -> "))
         .collect();
-    let source = format!("pub fn go(x) {{\n{rows}-1{}\n}}\n", "\n}".repeat(levels));
-    // A thread of a test has too little stack for a module this deep.
-    let compile = move || crate::javascript::tests::compile_js(&source, vec![]);
-    let thread = std::thread::Builder::new().stack_size(256 << 20);
-    let javascript = thread.spawn(compile).unwrap().join().unwrap();
-    let deepest = javascript.lines().map(|line| line.len() - line.trim_start().len()).max();
-    assert_eq!(deepest, Some(80));
+    let javascript = javascript(format!(
+        "pub fn go(x) {{\n{cases}-1{}\n}}\n",
+        "\n}".repeat(levels)
+    ));
+    assert_eq!(deepest_indentation(&javascript), Some(80));
     assert!(javascript.len() < 100_000, "{} bytes", javascript.len());
+}
+
+#[test]
+fn rows_that_compare_one_value_switch_on_it() {
+    let conditions: Vec<String> = (0..3).map(|n| format!("x == {n}")).collect();
+    let rows = rows(&conditions, numbered, "-1");
+    let javascript = javascript(format!("pub fn go(x) {{\n{rows}\n}}\n"));
+    assert!(javascript.contains("switch (x) {"), "{javascript}");
+    assert!(
+        javascript.contains("    case 2: {\n      return 2;\n    }"),
+        "{javascript}"
+    );
+    assert!(
+        javascript.contains("    default: {\n      return -1;\n    }"),
+        "{javascript}"
+    );
+    assert!(!javascript.contains("break;"), "{javascript}");
+}
+
+#[test]
+fn rows_with_other_conditions_are_the_cases_of_one_switch() {
+    let conditions = ["x > 9".to_string(), "y == \"a\"".into(), "x > 1".into()];
+    let rows = rows(&conditions, numbered, "-1");
+    let javascript = javascript(format!("pub fn go(x, y) {{\n{rows}\n}}\n"));
+    assert!(javascript.contains("switch (true) {"), "{javascript}");
+    assert!(
+        javascript.contains("    case y === \"a\": {\n      return 1;\n    }"),
+        "{javascript}"
+    );
+    assert_eq!(javascript.matches("switch (").count(), 1, "{javascript}");
+}
+
+/// Node 22 cannot call a function whose rows are 1,700 blocks inside each other, and 4,100
+/// rows are too many for it as `else if`. The cases of a switch are side by side.
+#[test]
+fn a_table_of_3000_rows_is_not_nested() {
+    let conditions: Vec<String> = (0..3000).map(|n| format!("x == {n}")).collect();
+    let rows = rows(&conditions, numbered, "-1");
+    let javascript = javascript(format!("pub fn go(x) {{\n{rows}\n}}\n"));
+    assert_eq!(deepest_indentation(&javascript), Some(6));
+    assert!(javascript.len() < 200_000, "{} bytes", javascript.len());
+}
+
+/// A row that calls its own function again does not return: the loop around the rows runs
+/// once more. Without a break it would run on into the next row.
+#[test]
+fn a_row_that_calls_its_own_function_again_breaks() {
+    let conditions = ["n > 9".to_string(), "n > 0".into()];
+    let calls = |n: usize| ["go(n - 2, total)", "go(n - 1, total + 1)"][n].to_string();
+    let rows = rows(&conditions, calls, "total");
+    let javascript = javascript(format!("pub fn go(n, total) {{\n{rows}\n}}\n"));
+    assert!(javascript.contains("while (true) {"), "{javascript}");
+    assert_eq!(javascript.matches("break;").count(), 2, "{javascript}");
+    assert!(
+        javascript.contains("default: {\n        return total;"),
+        "{javascript}"
+    );
+}
+
+/// Rows that give a value to a name do not return either.
+#[test]
+fn rows_that_give_a_value_to_a_name_break() {
+    let conditions = ["x > 9".to_string(), "x > 1".into()];
+    let rows = rows(&conditions, numbered, "-1");
+    let javascript = javascript(format!("pub fn go(x) {{\n let y = {rows}\n y + 1\n}}\n"));
+    assert!(javascript.contains("switch (true) {"), "{javascript}");
+    assert_eq!(javascript.matches("break;").count(), 2, "{javascript}");
+    assert!(javascript.contains("return y + 1;"), "{javascript}");
+}
+
+#[test]
+fn one_row_alone_is_an_if() {
+    let javascript =
+        javascript("pub fn go(x) {\n case x == 0 {\n True -> 1\n False -> 2\n }\n}\n".into());
+    assert!(javascript.contains("if ("), "{javascript}");
+    assert!(!javascript.contains("switch"), "{javascript}");
 }
 
 #[test]

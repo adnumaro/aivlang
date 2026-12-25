@@ -76,6 +76,41 @@ band prefix used limit =
     );
 }
 
+/// The Kit builds rows that compare one value with numbers or texts as one table, and a row
+/// with another condition stays between two tables. The answers are those of the rows read
+/// from the top.
+#[test]
+fn rows_that_compare_one_value_answer_like_rows_read_from_the_top() {
+    run(
+        r#"main!Print = print(name("b", 9) <> name("x", 9) <> name("x", 2) <> name("d", 0) <> name("a", 0) <> name("x", 0) <> digit(0) <> digit(2) <> digit(7))
+name code String, n Int =
+  code == "a" -> "A"
+  code == "b" -> "B"
+  n > 3 -> "big"
+  n > 1 -> "mid"
+  code == "c" -> "C"
+  code == "d" -> "D"
+  _ -> "?"
+digit n Int =
+  n == 0 -> "zero"
+  n == 1 -> "one"
+  n == 2 -> "two"
+  _ -> "many""#,
+        "BbigmidDA?zerotwomany\n",
+    );
+}
+
+/// 2,000 rows are 2,000 cases inside each other for the type checker, and one table for the
+/// Erlang compiler.
+#[test]
+fn a_decision_with_2000_rows_runs() {
+    let rows: String = (0..2000).map(|n| format!("  n == {n} -> \"{n}\"\n")).collect();
+    run(
+        &format!("main!Print = print(digits(0) <> digits(1999) <> digits(2000))\ndigits n Int =\n{rows}  _ -> \"none\""),
+        "01999none\n",
+    );
+}
+
 #[test]
 fn later_guards_and_nonmatching_results_never_run() {
     run(

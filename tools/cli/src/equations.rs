@@ -27,7 +27,7 @@ use aiv_core::{
 };
 use aiv_frontend::{declarations, lower_expressions};
 use aiv_transition::{limit, show::Message};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 fn error(module: &str, at: u32, message: impl Into<Message>) -> Diagnostic {
     Diagnostic::at("P003", module, at, message)
@@ -317,7 +317,8 @@ fn expression(
         })
         .filter(|line| !line.is_empty())
         .peekable();
-    let mut guards: Vec<&[Spanned]> = Vec::new();
+    // A set, so that a decision with thousands of rows is not compared row against row.
+    let mut guards: HashSet<Vec<&Token>> = HashSet::new();
     while let Some(line) = rows.next() {
         let start = line[0].0;
         let positions = arrows(module, line)?;
@@ -381,13 +382,9 @@ fn expression(
                 false => error(module, start, why),
             });
         }
-        if guards
-            .iter()
-            .any(|prior| prior.iter().map(|t| &t.1).eq(guard.iter().map(|t| &t.1)))
-        {
+        if !guards.insert(guard.iter().map(|t| &t.1).collect()) {
             return Err(error(module, start, "Repeated decision condition."));
         }
-        guards.push(guard);
         out.push((start, Case, start));
         grouped(out, guard);
         out.push((arrow, LeftBrace, arrow));

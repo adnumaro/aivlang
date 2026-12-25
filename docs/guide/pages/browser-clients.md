@@ -118,7 +118,7 @@ A function can call itself as its last step without end, as in a loop. Any other
 
 Everybody who opens the page can read the whole client, including its private functions and constants. Do not put anything secret in it.
 
-The Kit does not make the JavaScript small. A decision has about 630 bytes for each row, most of them spaces, so one with 4,900 rows is a file of 3 MB.
+The Kit does not make the JavaScript small. In a measurement, a decision with 4,900 rows such as `x == 1 -> "1"` was a file of 214 kB.
 
 ## A complete page
 
