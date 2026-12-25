@@ -1,0 +1,63 @@
+packages/server/access.hrl
+  s_d592aee6f8e30d::t_3555ff2cb52c1f 429-430
+docs/guide/pages/access-and-roles.md
+  s_d592aee6f8e30d::t_a79c870c93dd5f 287
+  s_d592aee6f8e30d::t_72b29ae8769adb 268
+  s_d592aee6f8e30d::t_f3efffe3af8d93 259,262,269,272-273,276,281-286,288-291
+  s_d592aee6f8e30d::t_80079de8ed135a 292
+tools/cli/tests/people_postgres/keys.rs
+  s_d592aee6f8e30d::t_c18c1c1ff4f634 1-317,322-393
+  s_d592aee6f8e30d::t_f3efffe3af8d93 318-321
+tools/cli/tests/people_postgres/service.rs
+  s_d592aee6f8e30d::t_c18c1c1ff4f634 22,26,31-32,34-36,39,59-64,67,78,82,86,91,96-97,101-113,128,134,140,151,157,174,180,213,219,228,236,245,255,259,424,426-429
+  s_d592aee6f8e30d::t_a948ee19b0978a 471
+  s_d592aee6f8e30d::t_f3efffe3af8d93 682
+docs/guide/pages/trust-and-known-limits.md
+  s_d592aee6f8e30d::t_f3efffe3af8d93 61-62
+tools/cli/src/main.rs
+  s_d592aee6f8e30d::t_3555ff2cb52c1f 236-240,246,567,1035-1037,1088-1091,1094
+bench/README.md
+  s_d592aee6f8e30d::t_d43b3e58eea2b1 36
+bench/keys/run.sh
+  s_d592aee6f8e30d::t_d43b3e58eea2b1 1-51,53-78
+  s_d592aee6f8e30d::t_5dabb1636dcc84 52
+tools/cli/src/teach.rs
+  s_d592aee6f8e30d::t_f3efffe3af8d93 227
+tools/cli/src/runtime.rs
+  s_d592aee6f8e30d::t_3555ff2cb52c1f 502
+packages/server/postgres.hrl
+  s_d592aee6f8e30d::t_3555ff2cb52c1f 425-429,563,565,576-577,579,581-585
+bench/keys/rows.escript
+  s_d592aee6f8e30d::t_d43b3e58eea2b1 1-62
+packages/server/maintenance.hrl
+  s_d592aee6f8e30d::t_3555ff2cb52c1f 10,16,24-26
+  s_d592aee6f8e30d::t_72b29ae8769adb 27
+  s_d592aee6f8e30d::t_f3e1a8c69ff2c2 28
+packages/server/people.hrl
+  s_d592aee6f8e30d::t_3555ff2cb52c1f 41-43,45,98-100,104-109,235,244,257,267,364-366,368-383,387,389,393-394,396-404,406-439,442-456,467,473-475,482-543,545-551,557-561
+  s_d592aee6f8e30d::t_c18c1c1ff4f634 384-386,388,390-392
+  s_d592aee6f8e30d::t_5dabb1636dcc84 440-441,457-466,468-472,476-481
+docs/guide/pages/storage-keys-and-audit.md
+  s_d592aee6f8e30d::t_f3efffe3af8d93 25-34,56
+tools/cli/src/database/live.rs
+  s_d592aee6f8e30d::t_a79c870c93dd5f 430-438
+  s_d592aee6f8e30d::t_3555ff2cb52c1f 423-429,439-441,729,777-824,1001-1005,1234,1263,1272
+tools/cli/tests/people_postgres.rs
+  s_d592aee6f8e30d::t_c18c1c1ff4f634 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ee6e07cf8d5ee5b98af081ca8261c027c06d5e8e",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
