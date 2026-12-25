@@ -1549,24 +1549,75 @@ fn a_correction_keeps_the_branch_and_the_order_of_the_author() {
     }
 }
 
-/// `${seat}s` is the value of seat and an s, or a refusal, and never the value of seats.
+/// `${seat}s` is the value of seat and an s, and never the value of seats.
 #[test]
-#[ignore = "audit: braces of a template join the next letters"]
 fn a_template_with_braces_never_shows_another_name() {
-    let cases = [
+    let line = |header: &str, text: &str, rest: &str| {
+        format!("main!Print = \"seat\", \"all\" |> line print\nline {header} = {text}\n{rest}")
+    };
+    for (header, before, after, rest, printed) in [
         (
-            "main!Print = \"seat\", \"all\" |> line print\nline seat seats = f\"${seat}s: ${seats}\"\n",
-            "all: all",
+            "seat seats",
+            r#"f"${seat}s: ${seats}""#,
+            r#"f"$seat" <> f"s: $seats""#,
+            "",
+            "seats: all\n",
         ),
         (
-            "main!Print = \"seat\" |> line print\nline seat = f\"${seat}s left\"\nseats = \"other\"\n",
-            "other left",
+            "seat _",
+            r#"f"${seat}s left""#,
+            r#"f"$seat" <> "s left""#,
+            "seats = \"other\"\n",
+            "seats left\n",
         ),
-    ];
-    for (source, wrong) in cases {
-        let out = kit(alone(source).path(), &["run"]);
-        let shown = String::from_utf8(out.stdout).unwrap();
-        assert!(!shown.contains(wrong), "{source}{shown}");
+        (
+            "n n0",
+            r#"f"${n}0${n0}""#,
+            r#"f"$n" <> f"0$n0""#,
+            "",
+            "seat0all\n",
+        ),
+        ("n _", r#"f"${n}:d""#, r#"f"$n" <> ":d""#, "", "seat:d\n"),
+        (
+            "n _",
+            r#"f"${n}.txt""#,
+            r#"f"$n" <> ".txt""#,
+            "",
+            "seat.txt\n",
+        ),
+        (
+            "n m",
+            r#"f"${n}: ${m}!""#,
+            r#"f"$n: $m!""#,
+            "",
+            "seat: all!\n",
+        ),
+        // A value of the module is a name too, and \u{a} is a character.
+        (
+            "n _",
+            r#"f"\u{a}${a}s $n""#,
+            r#"f"\u{a}$a" <> f"s $n""#,
+            "a = \"x\"\n",
+            "\nxs seat\n",
+        ),
+    ] {
+        let dir = alone(&line(header, before, rest));
+        both(&dir, printed);
+        assert_eq!(text(&dir, "src/main.aivl"), line(header, after, rest));
+    }
+    // No operator can stand in a stage or in the guard of a pattern.
+    let place = r#"P003 · What follows ${seat} would belong to that name here. Join them in a row above, as in text = f"$seat" <> "s", and use text here."#;
+    let dollar = "P003 · A template names a value as $seat. Two dollars write one";
+    for (text, says) in [
+        (r#""a" |> f"$0 ${seat}s""#, place),
+        (
+            "case seat\n  a if a == f\"${seat}s\" -> a\n  _ -> \"\"",
+            place,
+        ),
+        (r#"f"$${seat}""#, dollar),
+    ] {
+        let said = refusal(&alone(&line("seat _", text, "")), "check");
+        assert!(said.starts_with(says), "{text}\n{said}");
     }
 }
 
@@ -1594,7 +1645,6 @@ fn fields_with_their_names_can_stand_in_any_order() {
 
 /// The braces can be text or the value of seats, also if seats is no parameter.
 #[test]
-#[ignore = "audit: braces around a value of the module are printed"]
 fn braces_around_a_value_of_the_module_are_a_question_too() {
     let row = |name: &str| {
         format!("main!Print = \"9\" |> line print\nline n = f\"{{{name}}} of $n\"\nseats = \"3\"\n")

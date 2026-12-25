@@ -71,6 +71,101 @@ enum Asks {
     Text,
 }
 
+/// What the braces of a template need.
+enum Braces {
+    None,
+    /// The reason and the expression that says the same.
+    Written(std::string::String, std::string::String),
+    Asks(std::string::String),
+}
+
+/// Whether `<>` can join two parts in place of the template at `i`. The stages of a chain
+/// and the guard of a pattern take no operator there.
+fn movable(line: &[Spanned], i: usize) -> bool {
+    use Token::*;
+    let row = line[..i].iter().rev().take_while(|t| t.1 != NewLine);
+    let last = row.into_iter().find(|t| matches!(t.1, Pipe | If | RArrow));
+    !matches!(last, Some((_, Pipe | If, _)))
+}
+
+/// Python writes {name} in a template and JavaScript ${name}. `text` has its quotes.
+fn braces(text: &str, known: impl Fn(&str) -> bool, movable: bool) -> Braces {
+    let part = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let first = |name: &str| known(name.split('.').next().unwrap_or(name));
+    // A name or a field of it, and no other expression.
+    let plain = |name: &str| {
+        let word = |word: &str| {
+            word.starts_with(|c: char| c == '_' || c.is_ascii_lowercase()) && word.chars().all(part)
+        };
+        name.split('.').count() < 3 && name.split('.').all(word)
+    };
+    let mut parts = Vec::new();
+    let mut own = std::string::String::new();
+    let mut cursor = 1;
+    let mut why = None;
+    let mut joins = None;
+    for (open, _) in text.match_indices('{') {
+        let before = &text[..open];
+        let Some(close) = text[open..].find('}').map(|close| open + close) else {
+            continue;
+        };
+        let name = &text[open + 1..close];
+        // `\u{41}` is a character.
+        if !first(name) || before.ends_with("\\u") {
+            continue;
+        }
+        let says = format!("A template names a value as ${name}.");
+        match before.len() - before.trim_end_matches('$').len() {
+            0 => {
+                return Braces::Asks(format!(
+                    "{says} A String without f keeps {{{name}}} as text."
+                ));
+            }
+            1 if plain(name) => {}
+            // The lowering refuses it.
+            1 => continue,
+            _ => {
+                return Braces::Asks(format!(
+                    "{says} Two dollars write one, so $$${name} is a dollar and the value. A String without f keeps ${{{name}}} as text."
+                ));
+            }
+        }
+        why.get_or_insert(says);
+        own += &text[cursor..open - 1];
+        own += &format!("${name}");
+        cursor = close + 1;
+        // Without the braces these letters would belong to the name or say how to write it.
+        let rest = &text[cursor..];
+        let field = rest
+            .strip_prefix('.')
+            .is_some_and(|rest| rest.starts_with(part));
+        if rest.starts_with(part) || rest.starts_with(":d") || field {
+            let next = rest.split(['$', '{']).next().unwrap_or_default();
+            joins.get_or_insert((name, next.trim_end_matches('"')));
+            parts.push(std::mem::take(&mut own));
+        }
+    }
+    let Some(why) = why else {
+        return Braces::None;
+    };
+    own += &text[cursor..text.len() - 1];
+    parts.push(own);
+    let written = parts.iter().map(|part| {
+        let text = part.replace("$$", "");
+        match text.contains('$') {
+            true => format!("f\"{part}\""),
+            false => format!("\"{}\"", part.replace("$$", "$")),
+        }
+    });
+    let written = written.collect::<Vec<_>>().join(" <> ");
+    match joins {
+        Some((name, next)) if !movable => Braces::Asks(format!(
+            "What follows ${{{name}}} would belong to that name here. Join them in a row above, as in text = f\"${name}\" <> \"{next}\", and use text here."
+        )),
+        _ => Braces::Written(why, written),
+    }
+}
+
 /// Refuse the signs and words of other languages, and a reserved word that the author used
 /// as a name, with every use renamed. The Kit knows what the first ones mean. A name, a hole
 /// and a brace in a template are for the author.
@@ -82,6 +177,7 @@ pub(super) fn refuse(module: &str, source: &str, tokens: &[Spanned]) -> Result<(
     let mut known = Vec::new();
     let mut sure: Option<(u32, std::string::String)> = None;
     let lines = declarations(source, tokens);
+    let values = super::patterns::values(&lines);
     let own = |word: &str| {
         lines
             .iter()
@@ -109,19 +205,16 @@ pub(super) fn refuse(module: &str, source: &str, tokens: &[Spanned]) -> Result<(
             let template = matches!(token.1, String { .. })
                 && i > 0
                 && matches!(&line[i - 1], (_, Name { name }, stop) if name == "f" && *stop == token.0);
-            for (open, _) in source[at..end].match_indices('{').filter(|_| template) {
-                let open = at + open;
-                let Some(close) = source[open..end].find('}').map(|close| open + close) else {
-                    continue;
-                };
-                let name = &source[open + 1..close];
-                if bound.contains(name.split('.').next().unwrap_or(name)) {
-                    let why = format!("A template names a value as ${name}.");
-                    if source[..open].ends_with('$') {
+            if template {
+                let known_name = |name: &str| bound.contains(name) || values.contains(name);
+                let start = line[i - 1].0 as usize;
+                match braces(&source[at..end], known_name, movable(line, i)) {
+                    Braces::None => {}
+                    Braces::Written(why, text) => {
                         sure.get_or_insert((token.0, why));
-                        known.push((open - 1..close + 1, format!("${name}")));
-                    } else {
-                        let why = format!("{why} A String without f keeps {{{name}}} as text.");
+                        known.push((start..end, text));
+                    }
+                    Braces::Asks(why) => {
                         first.get_or_insert((token.0, why, Asks::Text));
                     }
                 }
