@@ -1,0 +1,25 @@
+CHANGELOG.md
+  s_d592aee6f8e30d::t_d1804dfcce010f 5-108
+docs/guide/pages/trust-and-known-limits.md
+  s_d592aee6f8e30d::t_a074e6961a07ca 5,42-43,51,53,72-74
+docs/research/current.md
+  s_d592aee6f8e30d::t_818fad0899a7f3 7-8
+docs/research/status.md
+  s_d592aee6f8e30d::t_07bb7b41b66f32 11-12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c04e2656d5ec3d101f2e33e5084beea42946c824",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
