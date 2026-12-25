@@ -72,6 +72,7 @@ docker run --rm --platform linux/arm64 -v "$PWD/shop/build:/app" postgres:19-alp
 
 ```output
 Built Linux ARM64 · shop/build/main.elf
+A number got too large. An Int on ARM64 has 64 bits.
 status 123
 ```
 

@@ -185,5 +185,26 @@ fn arm64_stops_for_a_number_in_a_text_that_does_not_fit() {
         assert_eq!(String::from_utf8_lossy(&out.stdout), expected, "{text}");
         let status = if printed.is_some() { 0 } else { 123 };
         assert_eq!(out.status.code(), Some(status), "{text}");
+        let why = if printed.is_some() { "" } else { TOO_LARGE };
+        assert_eq!(String::from_utf8_lossy(&out.stderr), why, "{text}");
+    }
+}
+
+#[cfg(feature = "native")]
+const TOO_LARGE: &str = "A number got too large. An Int on ARM64 has 64 bits.\n";
+
+/// A result that does not fit has a message, for each kind of number.
+#[cfg(feature = "native")]
+#[test]
+#[ignore = "needs Linux ARM64 or Docker, run by bench/arm64/targets/check.sh"]
+fn arm64_says_that_a_number_got_too_large() {
+    for more in ["next 9_223_372_036_854_775_807", "grow 1.0e308"] {
+        let (name, value) = more.split_once(' ').unwrap();
+        let source = format!("main!Print =\n  _ = print(\"first\")\n  {name}({value}) |> print\nanswers = 1\nnext n = case n + 1\n  0 -> \"\"\n  _ -> \"more\"\ngrow x = case x *. 10.0 >. 1.0\n  True -> \"more\"\n  False -> \"\"\n");
+        let dir = project(&source, "imports = [\"aiv/console\"]\ngrants = [\"Print\"]\n");
+        let out = elf(dir.path()).output().unwrap();
+        assert_eq!(out.status.code(), Some(123), "{out:?}");
+        assert_eq!(out.stdout, b"first\n");
+        assert_eq!(String::from_utf8_lossy(&out.stderr), TOO_LARGE);
     }
 }

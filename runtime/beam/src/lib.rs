@@ -45,6 +45,8 @@ pub const PIPE: &str = "pipe_opened() -> ok.\npipe_written(Result) -> Result.";
 const QUIET_PIPE: &str = "pipe_opened() -> console().\npipe_written({error, terminated}) -> receive after 5000 -> halt(1) end;\npipe_written(Result) -> Result.\n";
 /// Ends a program that nobody reads any more.
 pub const CONSOLE: &str = include_str!("../console.hrl");
+/// Says in one line why a console program failed.
+pub const FAILURE: &str = include_str!("../failure.hrl");
 
 /// Build a plain JSON worker without any storage or listener code.
 pub fn worker(entry: &str) -> String {

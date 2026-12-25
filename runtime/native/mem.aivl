@@ -15,10 +15,13 @@ reserve p n =
   _ = machine.store(machine.base,p+n)
   p
 
-full =
-  note = machine.ptr("Out of memory. An Aiv process on ARM64 can hold 128 MiB.\n")
-  _ = machine.sys(64,2,note+8,machine.load(note),0,0,0)
-  halt(120)
+full = stop("Out of memory. An Aiv process on ARM64 can hold 128 MiB.\n",120)
+
+overflow = stop("A number got too large. An Int on ARM64 has 64 bits.\n",123)
+
+stop note code =
+  _ = say(note)
+  halt(code)
 
 halt code = machine.sys(94,code,0,0,0,0,0)
 

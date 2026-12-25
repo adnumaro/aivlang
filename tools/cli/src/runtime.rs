@@ -509,14 +509,15 @@ pub(crate) fn compile_with_admin(
         Entry::Worker => aiv_runtime::worker(&entry),
         Entry::Private | Entry::Transaction => service_wrapper(app, &entry, admin)?,
         Entry::Console => format!(
-            "-module(aiv_entry).\n-export([main/1]).\nmain([\"--transaction\"]) -> halt(64);\nmain([\"--ledger\"|_]) -> halt(64);\nmain([\"--postgres\"|_]) -> halt(64);\nmain(_) -> io:setopts([{{encoding,unicode}}]), ok = console(), {}\n    try '{entry}':main() of _ -> ok\n    %% The program has said it (aiv_value.erl).\n    catch error:{{needs_itself,_}} -> halt(1) end.\n\n{}",
+            "-module(aiv_entry).\n-export([main/1]).\nmain([\"--transaction\"]) -> halt(64);\nmain([\"--ledger\"|_]) -> halt(64);\nmain([\"--postgres\"|_]) -> halt(64);\nmain(_) -> io:setopts([{{encoding,unicode}}]), ok = console(), {}\n    try '{entry}':main() of _ -> ok\n    %% The program has said it (aiv_value.erl).\n    catch error:{{needs_itself,_}} -> halt(1);\n        _:Reason:Stack -> failed(Reason, Stack) end.\n\n{}\n{}",
             // The client takes its credentials before the program is loaded.
             if app.outbound.is_empty() {
                 String::new()
             } else {
                 format!("ok = {}:start(), ", outbound::HOST)
             },
-            aiv_runtime::CONSOLE
+            aiv_runtime::CONSOLE,
+            aiv_runtime::FAILURE
         ),
     };
     fs::write(dir.join("aiv_entry.erl"), wrapper)?;

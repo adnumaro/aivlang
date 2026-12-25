@@ -299,7 +299,7 @@ pub(super) fn program(app: &Checked, lib: &Checked) -> Result<String> {
         assembly.push_str("mov x0,#0\n");
     }
     assembly.push_str("b rt_3_mem_halt\n.Lbad:\nmov x0,#122\nb rt_3_mem_halt\n");
-    assembly.push_str(".Loverflow:\nmov x0,#123\nb rt_3_mem_halt\n");
+    assembly.push_str(".Loverflow:\nb rt_3_mem_overflow\n");
     // Kept by the layout pass only for programs that call these reductions.
     for mixed in [false, true] {
         let mut kernel = Code::default();

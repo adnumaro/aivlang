@@ -129,6 +129,30 @@ half n =
 E301 · main.half uses panic, and the contract of main does not grant Abort.
 ```
 
+With the permission, the program prints where it stopped and ends with the status 1:
+
+```forms
+aivk form modules/main exports=main imports=aiv/console grants=Print,Abort
+```
+
+```aiv main
+main!Print,Abort = 0 |> half print
+half n Int!Abort =
+  n > 0 -> "half"
+  _ -> panic as "Nothing to divide"
+```
+
+```run
+aivk build shop
+escript shop/build/main.escript; echo "status $?"
+```
+
+```output
+Built · …
+main.half stopped with panic in src/main.aivl, line 4: Nothing to divide
+status 1
+```
+
 Use `Error` for everything that can happen while the program is used.
 
 ## Mistakes that are not failures

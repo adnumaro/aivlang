@@ -106,6 +106,34 @@ f receive div maybe query self end = receive <> div <> maybe <> query <> self <>
     );
 }
 
+/// One line in the names of the source, and nothing about Erlang.
+#[test]
+fn a_program_that_fails_says_what_failed_and_ends_with_1() {
+    let head = "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\", \"sea/tide\"]\ngrants = [\"Print\"]\n[modules.\"sea/tide\"]\nexports = [\"rise\", \"high\", \"stop\"]\ngrants = [\"Abort\"]\n";
+    let tide = "rise x =\n  y = x *. 10.0\n  y >. 1.0 -> \"high\"\n  _ -> \"low\"\nhigh = rise(1.0e308)\nstop n Int!Abort = case n\n  0 -> \"calm\"\n  1 -> panic\n  _ -> panic as \"No tide in 京都\"\n";
+    for (last, said) in [
+        ("tide.rise(1.0e308)", "sea/tide.rise failed because a Float got too large."),
+        ("tide.high", "sea/tide.high failed because a Float got too large."),
+        ("tide.stop(1)", "sea/tide.stop stopped with panic in src/sea/tide.aivl, line 8."),
+        ("tide.stop(2)", "sea/tide.stop stopped with panic in src/sea/tide.aivl, line 9: No tide in 京都"),
+    ] {
+        let dir = tempdir().unwrap();
+        fs::create_dir_all(dir.path().join("src/sea")).unwrap();
+        projects::write(dir.path(), "aiv.toml", head);
+        projects::write(dir.path(), "src/sea/tide.aivl", tide);
+        let main = format!("main!Print,Abort =\n  _ = print(\"first\")\n  print({last})\n");
+        projects::write(dir.path(), "src/main.aivl", &main);
+        let out = Command::new(CLI).arg("build").arg(dir.path()).output();
+        assert!(out.as_ref().unwrap().status.success(), "{out:?}");
+        let mut run = Command::new("escript");
+        let out = run.arg(dir.path().join("build/main.escript")).output();
+        let out = out.unwrap();
+        assert_eq!(String::from_utf8_lossy(&out.stderr), format!("{said}\n"));
+        assert_eq!(out.stdout, b"first\n");
+        assert_eq!(out.status.code(), Some(1));
+    }
+}
+
 /// An atom of Erlang has at most 255 characters.
 #[test]
 #[ignore = "audit: LONG NAMES REACH ERLC"]

@@ -121,7 +121,7 @@ The program computes the value in a process of its own, and not in the one that 
 
 ## When a value fails
 
-If the code of a value fails, every process that waits for the value gets the same failure. The program keeps nothing, and the next use starts again. The list of calls that Erlang prints with the failure ends at the definition. It does not show who used the value.
+If the code of a value fails, every process that waits for the value gets the same failure. The program keeps nothing, and the next use starts again. The message of a console program names the definition or a function that it needed. It does not say who used the value.
 
 The process that computes can also be ended from outside, for example because it needs more memory than it may use. That is no failure of the code. Each process that waits then has the value computed once more, and it fails if that computation is ended too.
 

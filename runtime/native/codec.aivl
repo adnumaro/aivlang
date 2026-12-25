@@ -280,7 +280,7 @@ int v fallback =
 
 checked number v fallback =
   number != 0 -> integer(number,fallback)
-  all_digits(tail(v)+8,limit(tail(v))) -> mem.halt(123)
+  all_digits(tail(v)+8,limit(tail(v))) -> mem.overflow
   _ -> fallback
 
 all_digits p stop =
