@@ -607,7 +607,7 @@ const CALL: &[Field] = &[
         "accept",
         "200..299, ..",
         "?",
-        "List each status that means the call was answered, once.",
+        "List each status that means the call was answered, once. Leave out 204 and 205, which have no body.",
     )
     .told(
         "With one of these the call was answered. The program reads outbound.Answered. A status in neither list is outbound.Unknown.",

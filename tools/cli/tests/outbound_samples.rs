@@ -166,24 +166,26 @@ fn both_examples_carry_samples_that_pass() {
     );
 }
 
-/// The form offers every status from 200 to 299, and HTTP gives 204 no body.
+/// HTTP gives a 204 no body, so the reply could never be an answer.
 #[test]
-#[ignore = "audit: an accepted 204 always arrives as Unknown"]
-fn an_accepted_status_without_a_body_can_be_an_answer() {
-    let contract = Contract {
-        form: &["place.accept=204"],
-        ..SHOP
-    };
-    let dir = project(
-        &contract,
-        &[("shop.toml", &one("place", "Answered", 204, ""))],
-    );
-    let out = Command::new(KIT)
-        .args(["check", "--json"])
-        .arg(dir.path())
-        .output()
-        .unwrap();
-    assert!(out.status.success(), "{out:?}");
+fn a_status_without_a_body_is_no_answer() {
+    let dir = project(&SHOP, &[]);
+    for statuses in ["204", "200, 205"] {
+        let out = Command::new(KIT)
+            .args(["form", "outbound/shop"])
+            .arg(format!("place.accept={statuses}"))
+            .arg("--project")
+            .arg(dir.path())
+            .output()
+            .unwrap();
+        assert!(!out.status.success(), "{out:?}");
+        let said = [out.stdout, out.stderr].concat();
+        let said = String::from_utf8_lossy(&said);
+        assert!(
+            said.contains("place.accept · HTTP gives 204 and 205 no body"),
+            "{said}"
+        );
+    }
 }
 
 /// A project without samples needs no OTP for it, and the report names the

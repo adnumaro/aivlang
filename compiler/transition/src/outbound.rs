@@ -267,6 +267,7 @@ pub mod rule {
     pub const BODILESS: &str = "This call sends no body. An input goes into the path or a header.";
     pub const RECORD: &str = "Name a record of the destination's types.";
     pub const STATUS: &str = "List each status once across accept and refuse.";
+    pub const BODILESS_ANSWER: &str = "HTTP gives 204 and 205 no body, and an answer is read from its body. Without the status here such a reply is outbound.Unknown.";
     pub const ERROR: &str =
         "A call lists refuse, so name the record that a refusal carries, as error=Problem.";
     pub const TEXTS: &str = "Another constructor of this type has this text.";
@@ -906,16 +907,23 @@ impl Call {
         }
     }
 
-    fn statuses(&self) -> Option<&'static str> {
+    /// The key at fault and its rule.
+    fn statuses(&self) -> Option<(&'static str, &'static str)> {
         let within = |list: &[u16], low, high| list.iter().all(|s| (low..=high).contains(s));
         let distinct: BTreeSet<_> = self.accept.iter().chain(&self.refuse).collect();
         if self.accept.is_empty()
             || !within(&self.accept, 200, 299)
             || !within(&self.refuse, 400, 599)
         {
-            return Some(rule::VALUE);
+            return Some(("refuse", rule::VALUE));
         }
-        (distinct.len() != self.accept.len() + self.refuse.len()).then_some(rule::STATUS)
+        // A form without this value stands for every success. Nobody lists those.
+        let open = self.accept.iter().copied().eq(200..=299);
+        if !open && self.accept.iter().any(|s| matches!(s, 204 | 205)) {
+            return Some(("accept", rule::BODILESS_ANSWER));
+        }
+        (distinct.len() != self.accept.len() + self.refuse.len())
+            .then_some(("refuse", rule::STATUS))
     }
 }
 
@@ -969,8 +977,8 @@ impl Destination {
         }
         for (call, spec) in &d.calls {
             spec.placed(call, &d.fixed, &shapes, &mut found);
-            let refuse = At::Call(call.clone(), "refuse");
-            found.extend(spec.statuses().map(|why| Fault::new(refuse, why)));
+            let fault = spec.statuses();
+            found.extend(fault.map(|(key, why)| Fault::new(At::Call(call.clone(), key), why)));
         }
         let refuses = d.calls.values().any(|call| !call.refuse.is_empty());
         if refuses && d.error.is_none() {
@@ -986,7 +994,7 @@ impl Destination {
         let row = |row: Option<usize>| row.map_or(String::new(), |row| format!(".{row}"));
         let statuses = |call: &str| {
             format!(
-                "Invalid statuses for {call}. List accept from 200 to 299 (default 200) and refuse from 400 to 599, each once. Declare error for the body of a refusal."
+                "Invalid statuses for {call}. List accept from 200 to 299 without 204 and 205 (default 200) and refuse from 400 to 599, each once. Declare error for the body of a refusal."
             )
         };
         let (key, advice) = match &at {
@@ -1022,7 +1030,7 @@ impl Destination {
             }
             At::Type(name, at) => (format!("types.{name}{}", row(*at)), TYPES.into()),
             At::Case(name, i, at) => (format!("choices.{name}.{i}{}", row(*at)), TYPES.into()),
-            At::Call(call, "refuse") => (format!("calls.{call}.accept"), statuses(call)),
+            At::Call(call, "accept" | "refuse") => (format!("calls.{call}.accept"), statuses(call)),
             At::Call(call, _) | At::Input(call, _) | At::Piece(call, _) => (
                 format!("calls.{call}"),
                 format!(
@@ -1153,6 +1161,7 @@ mod tests {
             ("[402]", "[402]\nsequence = 0"),
             ("[402]", "[402]\nsequence = 1001"),
             ("[402]", "[402]\naccept = [302]"),
+            ("[402]", "[402]\naccept = [200, 204]"),
         ] {
             let source = PAYMENTS.replacen(from, to, 1);
             assert_ne!(source, PAYMENTS, "{from}");
