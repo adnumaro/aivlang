@@ -1,0 +1,24 @@
+docs/guide/pages/linux-arm64.md
+  s_d592aee6f8e30d::t_218d2a4146f84d 58
+tools/cli/src/arm64/mod.rs
+  s_d592aee6f8e30d::t_1bd968df7f5320 124
+tools/cli/tests/arm64.rs
+  s_d592aee6f8e30d::t_218d2a4146f84d 404,407-408
+  s_d592aee6f8e30d::t_1bd968df7f5320 403,405-406,409-412
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f91350b9c75392e6c90aa8459e6719d55246e8c6",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

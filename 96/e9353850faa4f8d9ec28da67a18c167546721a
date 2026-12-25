@@ -1,0 +1,30 @@
+bench/arm64/targets/floats/src/rule.aivl
+  s_d592aee6f8e30d::t_136d4894006653 21,23-24
+bench/arm64/targets/check.sh
+  s_d592aee6f8e30d::t_136d4894006653 122-124
+compiler/core/src/erlang.rs
+  s_d592aee6f8e30d::t_c3159494ad1112 3193-3206,3266-3352,3701-3706
+  s_d592aee6f8e30d::t_6261e0c416786d 3707-3708
+tools/cli/src/arm64/emit.rs
+  s_d592aee6f8e30d::t_c3159494ad1112 1047-1051,1053-1056,1115-1121
+tools/cli/tests/target_edges.rs
+  s_d592aee6f8e30d::t_4970dd9e165a65 1-143
+docs/guide/pages/patterns-and-guards.md
+  s_d592aee6f8e30d::t_6becb8d22a7d2e 110-122
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "96e9353850faa4f8d9ec28da67a18c167546721a",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

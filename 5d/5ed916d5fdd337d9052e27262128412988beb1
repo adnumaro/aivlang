@@ -1,0 +1,28 @@
+tools/cli/tests/arm64.rs
+  s_d592aee6f8e30d::t_a04780a4c4ba3f 386-411,413-424
+  s_d592aee6f8e30d::t_58a0b2271b7ea6 412
+tools/cli/tests/beam.rs
+  s_d592aee6f8e30d::t_276bfad6b470e8 74-145
+tools/cli/tests/worker.rs
+  s_d592aee6f8e30d::t_58a0b2271b7ea6 289-290,292,294,296
+  s_d592aee6f8e30d::t_276bfad6b470e8 280-288,291,293,295,297-298
+tools/cli/tests/javascript.rs
+  s_d592aee6f8e30d::t_276bfad6b470e8 377,407-489
+  s_d592aee6f8e30d::t_cee5ad8f3d7e30 406
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5d5ed916d5fdd337d9052e27262128412988beb1",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
