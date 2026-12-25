@@ -2688,6 +2688,11 @@ fn format_float(number: f64) -> String {
 
 const INDENT: usize = 4;
 
+/// The deepest indentation that is written. The rows of a decision nest, so without a limit
+/// the text of a decision grows with the square of its rows. 2,000 rows were 80 MB, and erlc
+/// needed half a minute to read them.
+const MAX_INDENTATION: usize = 80;
+
 impl ErlangSourceBuilder {
     /// This has to be called before generating any new top level form: those
     /// are specs like `-spec`, `-type`, `-opaque`, doc attributes like
@@ -3417,7 +3422,7 @@ impl ErlangSourceBuilder {
         } else {
             self.code.push_str(";\n\n");
         }
-        self.code.push_str(&" ".repeat(self.indentation))
+        self.push_indentation()
     }
 
     fn new_map_field(&mut self) {
@@ -3432,7 +3437,7 @@ impl ErlangSourceBuilder {
         } else {
             self.code.push_str(",\n")
         }
-        self.code.push_str(&" ".repeat(self.indentation))
+        self.push_indentation()
     }
 
     fn new_clause_guard(&mut self) {
@@ -3721,7 +3726,7 @@ impl ErlangSourceBuilder {
     }
 
     fn push_indentation(&mut self) {
-        for _ in 0..self.indentation {
+        for _ in 0..self.indentation.min(MAX_INDENTATION) {
             self.code.push(' ');
         }
     }

@@ -3,6 +3,24 @@
 
 use crate::assert_js;
 
+/// A browser downloads this text. With an indentation for every level, a decision of 4,900
+/// rows was a file of 168 MB.
+#[test]
+fn deep_cases_are_indented_up_to_a_limit() {
+    let levels = 60;
+    let rows: String = (0..levels)
+        .map(|n| format!("case x == {n} {{\n True -> {n}\n False -> "))
+        .collect();
+    let source = format!("pub fn go(x) {{\n{rows}-1{}\n}}\n", "\n}".repeat(levels));
+    // A thread of a test has too little stack for a module this deep.
+    let compile = move || crate::javascript::tests::compile_js(&source, vec![]);
+    let thread = std::thread::Builder::new().stack_size(256 << 20);
+    let javascript = thread.spawn(compile).unwrap().join().unwrap();
+    let deepest = javascript.lines().map(|line| line.len() - line.trim_start().len()).max();
+    assert_eq!(deepest, Some(80));
+    assert!(javascript.len() < 100_000, "{} bytes", javascript.len());
+}
+
 #[test]
 fn case_on_error() {
     assert_js!(

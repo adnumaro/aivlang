@@ -3,6 +3,24 @@
 
 use crate::assert_erl;
 
+/// Rows of a decision become cases inside cases. With an indentation for every level, the
+/// text grows with the square of the rows, and erlc needs minutes to read it.
+#[test]
+fn deep_cases_are_indented_up_to_a_limit() {
+    let levels = 60;
+    let rows: String = (0..levels)
+        .map(|n| format!("case x == {n} {{\n True -> {n}\n False -> "))
+        .collect();
+    let source = format!("pub fn go(x) {{\n{rows}-1{}\n}}\n", "\n}".repeat(levels));
+    // A thread of a test has too little stack for a module this deep.
+    let compile = move || crate::erlang::tests::compile_test_project(&source, "/root/project/test/my/mod.gleam", vec![]);
+    let thread = std::thread::Builder::new().stack_size(256 << 20);
+    let erlang = thread.spawn(compile).unwrap().join().unwrap();
+    let deepest = erlang.lines().map(|line| line.len() - line.trim_start().len()).max();
+    assert_eq!(deepest, Some(80));
+    assert!(erlang.len() < 100_000, "{} bytes", erlang.len());
+}
+
 // https://github.com/gleam-lang/gleam/issues/1675
 #[test]
 fn alternative_pattern_variable_rewriting() {
