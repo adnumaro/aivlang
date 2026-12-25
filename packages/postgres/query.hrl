@@ -8,38 +8,78 @@
 -define(AIV_PG_BIND, 17 * 1024 * 1024).
 -define(AIV_PG_ROW, 3 * 1024 * 1024).
 
-aiv_pg_query(Conn, Sql, Params) ->
+%% Statements that one connection remembers. Later ones, and longer ones,
+%% are parsed on every use instead of growing the memory of the connection.
+-define(AIV_PG_KNOWN, 64).
+-define(AIV_PG_KNOWN_SQL, 16384).
+
+%% Known maps the complete text of each statement that this connection has
+%% prepared to its name and parameter types. It must die with the connection.
+%% A known statement costs one round trip. Any other costs two, and is
+%% prepared under a name only when the caller gives it a label.
+aiv_pg_query(Conn, Known, Label, Sql, Params) ->
     try
         true = is_binary(Sql) andalso byte_size(Sql) > 0 andalso byte_size(Sql) =< 1048576,
         nomatch = binary:match(Sql, <<0>>),
         Count = length(Params),
         true = Count =< 32,
         true = lists:sum([length(A) || A <- Params, is_list(A)]) =< ?AIV_PG_ITEMS,
-        %% Infer parameter types in the actual statement context. Describe
-        %% the unnamed statement before choosing any binary encodings.
-        ok = aiv_pg_send(Conn, [
-            aiv_pg_query_msg($P, [0, Sql, <<0,0:16>>]),
-            aiv_pg_query_msg($D, <<$S,0>>),
-            aiv_pg_query_msg($H, <<>>)
-        ]),
-        {$1, <<>>} = aiv_pg_query_recv(Conn),
-        {$t, <<Count:16, Types/binary>>} = aiv_pg_query_recv(Conn),
-        Arguments = aiv_pg_query_args(Types, Params),
-        Columns = case aiv_pg_query_recv(Conn) of
-            {$n, <<>>} -> [];
-            {$T, <<N:16, Description/binary>>} when N =< 32 ->
-                aiv_pg_query_columns(N, Description)
+        {Name, Types, Next} = case Known of
+            #{Sql := {Old, Seen}} -> {Old, Seen, Known};
+            _ ->
+                New = aiv_pg_query_name(Known, Label, Sql),
+                Described = aiv_pg_query_parse(Conn, New, Sql),
+                {New, Described, case New of
+                    <<>> -> Known;
+                    _ -> Known#{Sql => {New, Described}}
+                end}
         end,
+        Arguments = aiv_pg_query_args(Types, Params),
         %% One binary format code applies to all parameters, another to
         %% every result column. Execute the unnamed portal once, then Sync.
+        %% Describe the portal every time instead of remembering columns. A
+        %% prepared FETCH keeps the columns of the cursor it was parsed with.
         ok = aiv_pg_send(Conn, [
-            aiv_pg_query_msg($B, [<<0,0,1:16,1:16,Count:16>>, Arguments, <<1:16,1:16>>]),
+            aiv_pg_query_msg($B, [<<0>>, Name, <<0,1:16,1:16,Count:16>>, Arguments, <<1:16,1:16>>]),
+            aiv_pg_query_msg($D, <<$P,0>>),
             aiv_pg_query_msg($E, <<0,0:32>>),
             aiv_pg_query_msg($S, <<>>)
         ]),
         {$2, <<>>} = aiv_pg_query_recv(Conn),
-        aiv_pg_query_rows(Conn, Sql, Columns, [], 0, 16 * ?AIV_PG_ROW)
+        Columns = aiv_pg_query_described(Conn, 1),
+        {aiv_pg_query_rows(Conn, Sql, Columns, [], 0, 16 * ?AIV_PG_ROW), Next}
     catch _:_ -> error(aiv_pg_query_failed) end.
+
+%% The digest covers the complete text, so another text gets another name.
+%% PostgreSQL keeps 63 bytes of a name.
+aiv_pg_query_name(Known, Label, Sql) when is_binary(Label),
+        map_size(Known) < ?AIV_PG_KNOWN, byte_size(Sql) =< ?AIV_PG_KNOWN_SQL ->
+    <<Digest:16/binary, _/binary>> = crypto:hash(sha256, Sql),
+    Name = <<Label/binary, $_, (binary:encode_hex(Digest, lowercase))/binary>>,
+    aiv_pg_name(Name);
+aiv_pg_query_name(_, _, _) -> <<>>.
+
+%% Infer parameter types in the actual statement context. Describe the
+%% statement before choosing any binary encodings, and refuse unsupported
+%% columns before anything runs.
+aiv_pg_query_parse(Conn, Name, Sql) ->
+    ok = aiv_pg_send(Conn, [
+        aiv_pg_query_msg($P, [Name, 0, Sql, <<0,0:16>>]),
+        aiv_pg_query_msg($D, [$S, Name, 0]),
+        aiv_pg_query_msg($H, <<>>)
+    ]),
+    {$1, <<>>} = aiv_pg_query_recv(Conn),
+    {$t, <<Count:16, Types/binary>>} = aiv_pg_query_recv(Conn),
+    true = Count =< 32 andalso byte_size(Types) =:= Count * 4,
+    _ = aiv_pg_query_described(Conn, 0),
+    Types.
+
+aiv_pg_query_described(Conn, Format) ->
+    case aiv_pg_query_recv(Conn) of
+        {$n, <<>>} -> [];
+        {$T, <<N:16, Description/binary>>} when N =< 32 ->
+            aiv_pg_query_columns(N, Description, Format)
+    end.
 
 aiv_pg_query_msg(Tag, Body) ->
     Size = iolist_size(Body) + 4,
@@ -120,13 +160,14 @@ aiv_pg_query_text(V) when is_binary(V), byte_size(V) =< ?AIV_PG_FIELD ->
     V = unicode:characters_to_binary(V),
     V.
 
-%% Statement Describe always reports format 0. Bind selects format 1.
-aiv_pg_query_columns(0, <<>>) -> [];
-aiv_pg_query_columns(N, Description) when N > 0 ->
-    [Name, <<_:32,_:16,Oid:32,_:16,_:32,0:16,Rest/binary>>] =
+%% Statement Describe always reports format 0. Bind selects format 1, and
+%% the portal reports it.
+aiv_pg_query_columns(0, <<>>, _) -> [];
+aiv_pg_query_columns(N, Description, Format) when N > 0 ->
+    [Name, <<_:32,_:16,Oid:32,_:16,_:32,Format:16,Rest/binary>>] =
         binary:split(Description, <<0>>),
     true = byte_size(Name) =< 63,
-    [aiv_pg_query_type(Oid) | aiv_pg_query_columns(N - 1, Rest)].
+    [aiv_pg_query_type(Oid) | aiv_pg_query_columns(N - 1, Rest, Format)].
 
 %% Keep the existing sixteen-row byte budget while admitting larger sets
 %% of small lock, routing, subscription and dispatch rows. Charge a minimum

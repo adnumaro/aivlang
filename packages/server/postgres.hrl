@@ -78,20 +78,26 @@ pg_driver(Options) ->
 %% in the caller. Only an acknowledged COMMIT can return a successful value.
 pg_transaction(Pool, Fun, [{timeout, Timeout}]) ->
     pg_borrow(Pool, Timeout, fun(Conn) ->
-        _ = pg_execute(Conn, <<"BEGIN">>, [], more),
+        _ = pg_execute(Conn, <<"aiv_begin">>, <<"BEGIN">>, [], more),
         Result = Fun(Conn),
-        _ = pg_execute(Conn, <<"COMMIT">>, [], done),
+        _ = pg_execute(Conn, <<"aiv_commit">>, <<"COMMIT">>, [], done),
         {ok, Result}
     end).
 
-%% Standalone reads and dispatch writes borrow a single autocommit statement.
-pg_query(_, Sql, _) when Sql =:= <<"BEGIN">>; Sql =:= <<"COMMIT">>; Sql =:= <<"ROLLBACK">> ->
-    error(aiv_pg_query_failed);
-pg_query({aiv_pg, _, Timeout} = Pool, Sql, Params) ->
-    pg_borrow(Pool, Timeout, fun(Conn) -> pg_execute(Conn, Sql, Params, done) end);
-pg_query(Conn, Sql, Params) -> pg_execute(Conn, Sql, Params, more).
+%% Parse this text on every use. Operator commands take this way: most of
+%% their statements run once, and their arrays need a plan for their size.
+pg_query(Conn, Sql, Params) -> pg_run(Conn, none, Sql, Params).
 
-pg_cached(Conn, _Name, Sql, Params) -> pg_query(Conn, Sql, Params).
+%% Prepare this text once on each connection. Use it for the statements that
+%% requests repeat. The name only labels the statement in PostgreSQL.
+pg_cached(Conn, Name, Sql, Params) -> pg_run(Conn, Name, Sql, Params).
+
+%% Standalone reads and dispatch writes borrow a single autocommit statement.
+pg_run(_, _, Sql, _) when Sql =:= <<"BEGIN">>; Sql =:= <<"COMMIT">>; Sql =:= <<"ROLLBACK">> ->
+    error(aiv_pg_query_failed);
+pg_run({aiv_pg, _, Timeout} = Pool, Name, Sql, Params) ->
+    pg_borrow(Pool, Timeout, fun(Conn) -> pg_execute(Conn, Name, Sql, Params, done) end);
+pg_run(Conn, Name, Sql, Params) -> pg_execute(Conn, Name, Sql, Params, more).
 
 pg_borrow({aiv_pg, Pool, _}, Timeout, Fun) ->
     Now = erlang:monotonic_time(millisecond),
@@ -113,12 +119,12 @@ pg_borrow({aiv_pg, Pool, _}, Timeout, Fun) ->
         erlang:raise(Class, Reason, Stack)
     end.
 
-pg_execute({pg_lease, Worker, Ref, Deadline}, Sql, Params, Mode) ->
+pg_execute({pg_lease, Worker, Ref, Deadline}, Name, Sql, Params, Mode) ->
     Wait = case Deadline of
         infinity -> 60000;
         _ -> Deadline - erlang:monotonic_time(millisecond)
     end,
-    pg_call(Worker, {run, Ref, Sql, Params, Mode}, Wait).
+    pg_call(Worker, {run, Ref, Name, Sql, Params, Mode}, Wait).
 
 pg_call(Pid, Request, Wait) when Wait > 0 ->
     try gen_server:call(Pid, Request, Wait) of
@@ -204,8 +210,8 @@ pg_idle(Options, Previous) ->
             %% The first query monitors this worker directly, so an open
             %% failure wakes the borrower even if no socket ever existed.
             gen_server:reply(From, {ok, self()}),
-            Conn = pg_socket(Previous, Options, Deadline),
-            pg_serve(Options, Conn, Pid, Ref);
+            {Conn, Known} = pg_socket(Previous, Options, Deadline),
+            pg_serve(Options, Conn, Known, Pid, Ref);
         {'$gen_call', From, _} ->
             gen_server:reply(From, failed),
             pg_idle(Options, Previous)
@@ -213,28 +219,29 @@ pg_idle(Options, Previous) ->
 
 %% Only probe a passive socket before the first statement of a new lease.
 %% A closed socket or unexpected pending data requires a new connection.
-%% Once a statement starts there is no reconnect or retry.
-pg_socket(none, Options, Deadline) -> aiv_pg_open(Options, Deadline);
-pg_socket({Transport, Socket, _} = Conn, Options, Deadline) ->
+%% Once a statement starts there is no reconnect or retry. The prepared
+%% statements belong to the connection, so a new one starts without any.
+pg_socket(none, Options, Deadline) -> {aiv_pg_open(Options, Deadline), #{}};
+pg_socket({{Transport, Socket, _} = Conn, Known}, Options, Deadline) ->
     case Transport:recv(Socket, 0, 0) of
-        {error, timeout} -> setelement(3, Conn, Deadline);
+        {error, timeout} -> {setelement(3, Conn, Deadline), Known};
         _ ->
             aiv_pg_close(Conn),
-            aiv_pg_open(Options, Deadline)
+            pg_socket(none, Options, Deadline)
     end.
 
-pg_serve(Options, Conn, Pid, Ref) ->
+pg_serve(Options, Conn, Known, Pid, Ref) ->
     receive
-        {'$gen_call', {Pid, _} = From, {run, Ref, Sql, Params, Mode}} ->
-            Result = aiv_pg_query(Conn, Sql, Params),
+        {'$gen_call', {Pid, _} = From, {run, Ref, Name, Sql, Params, Mode}} ->
+            {Result, Next} = aiv_pg_query(Conn, Known, Name, Sql, Params),
             gen_server:reply(From, Result),
             case Mode of
-                done -> pg_idle(Options, Conn);
-                more -> pg_serve(Options, Conn, Pid, Ref)
+                done -> pg_idle(Options, {Conn, Next});
+                more -> pg_serve(Options, Conn, Next, Pid, Ref)
             end;
         {'$gen_call', From, _} ->
             gen_server:reply(From, failed),
-            pg_serve(Options, Conn, Pid, Ref)
+            pg_serve(Options, Conn, Known, Pid, Ref)
     end.
 
 %% Only literal loopback endpoints work without a trust file. With one,
@@ -330,7 +337,7 @@ pg_start(Conn, Ns, {Schema, _} = Storage) ->
 %% A write can span multiple snapshots. Acquire the lock before checking
 %% the contract and keep it through commit so migration cannot interleave.
 pg_authorize(Conn, {Schema, _} = Storage) ->
-    pg_query(Conn, <<"LOCK TABLE ", Schema/binary, ".contract IN ACCESS SHARE MODE">>, []),
+    pg_cached(Conn, <<"aiv_contract_lock">>, <<"LOCK TABLE ", Schema/binary, ".contract IN ACCESS SHARE MODE">>, []),
     pg_service(Conn, Storage, <<"read committed">>).
 
 -ifdef(AIV_GATED).
@@ -342,14 +349,14 @@ pg_authorize(Conn, {Schema, Seal}, Fingerprint) ->
         {issuer,Id,_,Hash} ->
             %% Enforce the budget on the primary, even when the caller
             %% disappears. Issuer changes take the exclusive counterpart.
-            pg_query(Conn, <<"SET LOCAL transaction_timeout = '2s'">>, []),
-            pg_query(Conn, <<"SET LOCAL statement_timeout = '1500ms'">>, []),
-            pg_query(Conn, <<"SELECT pg_catalog.pg_advisory_xact_lock_shared("
+            pg_cached(Conn, <<"aiv_total_time">>, <<"SET LOCAL transaction_timeout = '2s'">>, []),
+            pg_cached(Conn, <<"aiv_statement_time">>, <<"SET LOCAL statement_timeout = '1500ms'">>, []),
+            pg_cached(Conn, <<"aiv_issuer_lock">>, <<"SELECT pg_catalog.pg_advisory_xact_lock_shared("
                              "1095325210,pg_catalog.hashtext($1))">>,[Ns]),
             {Hash,Id};
         Hash -> {Hash,nil}
     end,
-    pg_query(Conn, <<"LOCK TABLE ", Schema/binary, ".contract IN ACCESS SHARE MODE">>, []),
+    pg_cached(Conn, <<"aiv_contract_lock">>, <<"LOCK TABLE ", Schema/binary, ".contract IN ACCESS SHARE MODE">>, []),
     #{rows := [Row]} = pg_cached(Conn, <<"aiv_grant">>, <<
         "SELECT ", (pg_contract_fields())/binary, ", grant_epoch, grant_digest, "
         "(SELECT CASE WHEN marker LIKE 'aiv/issuer/1/%' AND owner_matches "

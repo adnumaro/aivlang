@@ -484,7 +484,7 @@ gate_probe(Conn,S,Ns,Id,Serial,Hash) ->
     <<Hi:32,Lo:32,_/binary>> = crypto:hash(sha256,[<<"aiv/issuer/1",0>>,Ns,Challenge]),
     ok = gen_tcp:send(S,Challenge),
     {ok,<<Pid:32>>} = gen_tcp:recv(S,4,300),
-    #{rows := [[true]]} = pg_query(Conn,<<
+    #{rows := [[true]]} = pg_cached(Conn,<<"aiv_issuer_probe">>,<<
         "SELECT EXISTS (SELECT FROM pg_catalog.pg_locks l "
         "JOIN pg_catalog.pg_stat_activity a ON a.pid=l.pid AND a.datid=l.database "
         "WHERE l.locktype='advisory' AND l.granted AND l.mode='ExclusiveLock' "

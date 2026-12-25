@@ -15,6 +15,8 @@ main([Phase]) ->
 run("plain") ->
     Options = pg_options("DATABASE"),
     check(Options, false, 1),
+    one_wait(Options),
+    prepared(Options),
     refuse([{password,<<"incorrect">>} | Options], aiv_pg_unavailable),
     refuse([{password,<<"é"/utf8>>} | Options], aiv_pg_password_encoding),
     refuse([{username,<<"a",0,"b">>} | Options], aiv_pg_unavailable),
@@ -118,6 +120,107 @@ check(Options, Secure, Id) ->
     {ok,#{rows := [[Id]]}} = Tx(fun(C) ->
         pg_query(C, <<"SELECT id FROM public.receipts WHERE id=$1">>, [Id])
     end).
+
+%% Count the writes on the socket. Each one is followed by one wait.
+one_wait(Options) ->
+    {gen_tcp,Socket,_} = Conn = aiv_pg_open(Options, infinity),
+    Sent = fun() -> {ok,[{send_cnt,N}]} = inet:getstat(Socket,[send_cnt]), N end,
+    Run = fun({Label,Sql,Params,Writes}, Known) ->
+        Before = Sent(),
+        {_, Next} = aiv_pg_query(Conn, Known, Label, Sql, Params),
+        Writes = Sent() - Before,
+        Next
+    end,
+    Select = <<"SELECT id FROM public.receipts WHERE id=$1">>,
+    Request = fun(Writes) -> [{<<"begin">>,<<"BEGIN">>,[],Writes},
+        {<<"limit">>,<<"SET LOCAL statement_timeout = '1500ms'">>,[],Writes},
+        {<<"read">>,Select,[1],Writes}, {<<"commit">>,<<"COMMIT">>,[],Writes}] end,
+    Known = lists:foldl(Run, #{}, Request(2)),
+    Known = lists:foldl(Run, Known, Request(1) ++ Request(1)),
+    %% A text without a label is parsed on every use and not remembered.
+    #{} = Empty = lists:foldl(Run, #{}, [{none,Select,[1],2},{none,Select,[1],2}]),
+    0 = map_size(Empty),
+    aiv_pg_close(Conn).
+
+prepared(Options) ->
+    Pool = pg_driver([{pool_size,1}|Options]),
+    Admin = pg_driver([{pool_size,1}|pg_options("DDL_DATABASE")]),
+    Redeploy = fun(Change) ->
+        #{num_rows := 1} = pg_query(Admin, <<"SELECT public.redeploy($1)">>, [Change])
+    end,
+    Backend = fun() ->
+        #{rows := [[Pid]]} = pg_query(Pool, <<"SELECT pg_backend_pid()">>, []), Pid
+    end,
+    Get = fun(Sql, Params) -> maps:get(rows, pg_cached(Pool, <<"probe">>, Sql, Params)) end,
+    Refused = fun(Sql, Params) ->
+        try Get(Sql, Params) of _ -> error(stale_statement_accepted)
+        catch error:aiv_pg_query_failed -> ok end
+    end,
+    %% One label can carry several texts. Each has a statement of its own.
+    First = Backend(),
+    [[[7]],[[7]],[[7]]] = [Get(<<"SELECT $1::int4">>, [7]) || _ <- [1,2,3]],
+    [[8]] = Get(<<"SELECT $1::int4 + 1">>, [7]),
+    [[7]] = Get(<<"SELECT $1::int4">>, [7]),
+    #{rows := [[<<"SELECT $1::int4">>,4],[<<"SELECT $1::int4 + 1">>,1]]} = pg_query(Pool, <<
+        "SELECT statement, generic_plans + custom_plans FROM pg_catalog.pg_prepared_statements "
+        "WHERE name LIKE 'probe%' ORDER BY statement">>, []),
+    %% A prepared FETCH serves another cursor with other columns.
+    Page = fun(Select) ->
+        {ok,Rows} = pg_transaction(Pool, fun(C) ->
+            pg_cached(C, <<"page">>, <<"DECLARE probe CURSOR FOR ",Select/binary>>, []),
+            #{rows := Rows} = pg_cached(C, <<"rows">>, <<"FETCH FORWARD 8 FROM probe">>, []),
+            Rows
+        end, [{timeout,5000}]),
+        Rows
+    end,
+    [[1]] = Page(<<"SELECT 1::int4">>),
+    [[<<"a">>,true]] = Page(<<"SELECT 'a'::text, true">>),
+    [[1]] = Page(<<"SELECT 1::int4">>),
+    %% A deployment replaces a table and a function below live statements.
+    Table = fun(Type, Value) -> Redeploy(<<
+        "DROP TABLE IF EXISTS public.changing; CREATE TABLE public.changing(v ",Type/binary,"); "
+        "INSERT INTO public.changing VALUES (",Value/binary,"); "
+        "GRANT SELECT ON public.changing TO writer">>) end,
+    Function = fun(Type, Value) -> Redeploy(<<
+        "DROP FUNCTION IF EXISTS public.changing_value(); CREATE FUNCTION public.changing_value() "
+        "RETURNS ",Type/binary," LANGUAGE sql STABLE AS 'SELECT ",Value/binary,"'">>) end,
+    lists:foreach(fun({Replace, Read}) ->
+        Replace(<<"int4">>, <<"5">>),
+        %% Enough uses for PostgreSQL to keep one generic plan.
+        [[[5]] = Get(Read, []) || _ <- lists:seq(1,8)],
+        Pid = Backend(),
+        Replace(<<"int4">>, <<"6">>),
+        [[6]] = Get(Read, []),
+        Pid = Backend(),
+        Replace(<<"text">>, <<"7::text">>),
+        Refused(Read, []),
+        [[<<"7">>]] = Get(Read, []),
+        true = Backend() =/= Pid
+    end, [{Table, <<"SELECT v FROM public.changing">>},
+          {Function, <<"SELECT public.changing_value()">>}]),
+    %% The type of a parameter no longer fits the column that it is compared with.
+    Table(<<"int4">>, <<"5">>),
+    Match = <<"SELECT true FROM public.changing WHERE v = $1">>,
+    [[true]] = Get(Match, [5]),
+    Table(<<"text">>, <<"7::text">>),
+    Refused(Match, [5]),
+    [[true]] = Get(Match, [<<"7">>]),
+    %% A statement that fails while running leaves with its connection.
+    Divide = <<"SELECT 10 / $1::int4">>,
+    [[5]] = Get(Divide, [2]),
+    Refused(Divide, [0]),
+    [[2]] = Get(Divide, [5]),
+    %% Above the bound a statement still works, and nothing more is kept.
+    Last = Backend(),
+    true = Last =/= First,
+    Many = [{<<"SELECT $1::int4 + ",(integer_to_binary(N))/binary>>, N} || N <- lists:seq(1,100)],
+    Each = fun() -> [[[M]] = Get(Sql, [0]) || {Sql,M} <- Many] end,
+    Each(), Each(),
+    Long = <<"SELECT 1 /*",(binary:copy(<<"x">>,16384))/binary,"*/">>,
+    [[1]] = Get(Long, []),
+    #{rows := [[64]]} = pg_query(Pool,
+        <<"SELECT count(*) FROM pg_catalog.pg_prepared_statements WHERE name <> ''">>, []),
+    Last = Backend().
 
 %% The importer and followers installer issue each DDL command separately.
 %% Exercise the real completion tags under a distinct, non-superuser login.

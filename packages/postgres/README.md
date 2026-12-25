@@ -43,6 +43,17 @@ limit, a 3 MiB row limit and a 48 MiB cumulative result budget also apply.
 The history audit fetches successive batches. A lost commit response leaves
 the outcome uncertain. The driver never retries a write.
 
+A statement that requests repeat goes through `pg_cached` and is prepared
+once on each connection. Its first use costs two round trips. Every later
+one sends Bind, Describe, Execute and Sync in one write and costs one. The
+connection remembers the complete text and its parameter types. It asks for
+the columns on every use. The name of the statement contains a digest of the
+text. A connection remembers up to 64 statements of up to 16 KiB and parses
+any other on every use. When a table or a function changes so that a prepared
+statement returns other types, PostgreSQL refuses the statement, the request
+fails, and the pool opens a new connection. `pg_query` parses on every use.
+Operator commands use it for statements that run once.
+
 ## Verification
 
 Run `just editor-check` with Docker, OpenSSL and OTP 29. It uses disposable

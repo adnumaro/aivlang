@@ -122,7 +122,11 @@ fn scram_parameters_transactions_and_verified_tls() {
     db.provision(
         br"\getenv pw ROLE_SECRET
         CREATE ROLE installer LOGIN NOINHERIT PASSWORD :'pw';
-        GRANT CREATE ON DATABASE postgres TO installer;",
+        GRANT CREATE ON DATABASE postgres TO installer;
+        CREATE FUNCTION public.redeploy(change text) RETURNS void
+            LANGUAGE plpgsql SECURITY DEFINER AS 'BEGIN EXECUTE change; END';
+        REVOKE ALL ON FUNCTION public.redeploy(text) FROM PUBLIC;
+        GRANT EXECUTE ON FUNCTION public.redeploy(text) TO installer;",
         &operator,
     );
     db.provision(

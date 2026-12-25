@@ -274,7 +274,7 @@ web_page_keys(Keys, Limit, StorageKey, {postgres,Conn,{Schema,Seal}} = Live) ->
     %% Send only keyed indexes in byte-sorted key order. Select the latest
     %% request per existing key in one snapshot, then load at most Limit+1
     %% frames. The catalog check binds ledger column order including visible.
-    pg_query(Conn, <<
+    pg_cached(Conn, <<"aiv_page">>, <<
         "DECLARE aiv_web_page NO SCROLL CURSOR FOR "
         "WITH page AS MATERIALIZED ("
         "SELECT g.ord, latest.request_id FROM pg_catalog.unnest($1::bytea[]) "
@@ -286,7 +286,7 @@ web_page_keys(Keys, Limit, StorageKey, {postgres,Conn,{Schema,Seal}} = Live) ->
         ".ledger AS l USING (request_id) ORDER BY page.ord"
     >>, [Indexes, Limit + 1]),
     Rows = web_fetch(Live, list_to_tuple(Pairs), []),
-    pg_query(Conn, <<"CLOSE aiv_web_page">>, []),
+    pg_cached(Conn, <<"aiv_page_close">>, <<"CLOSE aiv_web_page">>, []),
     {Items, Next} = case length(Rows) of
         Count when Count > Limit ->
             {Page, [_]} = lists:split(Limit, Rows),
@@ -298,7 +298,7 @@ web_page_keys(Keys, Limit, StorageKey, {postgres,Conn,{Schema,Seal}} = Live) ->
 %% Keep a small batch of ciphertexts in memory. Authenticate the lookahead
 %% too, since its existence determines whether we disclose a cursor.
 web_fetch({postgres, Conn, _} = Live, Keys, Acc) ->
-    case pg_query(Conn, <<"FETCH FORWARD 8 FROM aiv_web_page">>, []) of
+    case pg_cached(Conn, <<"aiv_page_rows">>, <<"FETCH FORWARD 8 FROM aiv_web_page">>, []) of
         #{rows := []} -> lists:reverse(Acc);
         #{rows := Rows} ->
             Next = lists:foldl(fun([Pos|Frame], Items) ->
