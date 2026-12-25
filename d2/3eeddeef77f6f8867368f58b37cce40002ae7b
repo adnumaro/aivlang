@@ -1,0 +1,43 @@
+bench/escapes/README.md
+  s_8556525fa5ece8::t_a52d4cdd1593b8 25,181
+bench/escapes/replay.sh
+  s_8556525fa5ece8::t_e14f34fa461b20 1177
+bench/observer/policy.json
+  s_8556525fa5ece8::t_20942fc0ff708d 22,24
+docs/research/escapes.md
+  s_8556525fa5ece8::t_bff9bf21ed84d1 20,270,276
+tools/cli/src/database/live.rs
+  s_8556525fa5ece8::t_58a38298553501 880,929-942,945,948-962
+tools/cli/src/project.rs
+  s_8556525fa5ece8::t_d0fd176eb22ea0 1606-1610
+tools/cli/tests/access_postgres/query.rs
+  s_8556525fa5ece8::t_e6a899e14969dc 5-7
+tools/cli/tests/delivery_postgres.rs
+  s_8556525fa5ece8::t_7962cdd7c89911 1555,1558,1583-1584,1587-1588,1770-1775,1951-1959
+tools/cli/tests/delivery_postgres/routes.rs
+  s_8556525fa5ece8::t_c845fa7b612aac 18
+tools/cli/tests/delivery_postgres/served.rs
+  s_8556525fa5ece8::t_d215108ef698e5 44-45,337-338,846,939
+tools/cli/tests/infra_http.rs
+  s_8556525fa5ece8::t_6455caaefdd0fb 3,31
+tools/cli/tests/outbound_tls.rs
+  s_8556525fa5ece8::t_3962ecfededbb5 291-297,300-301,759-761,1165-1166,1170-1171
+tools/cli/tests/shards/support.rs
+  s_8556525fa5ece8::t_0ea39c536af63d 168
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d23eeddeef77f6f8867368f58b37cce40002ae7b",
+  "prompts": {},
+  "sessions": {
+    "s_8556525fa5ece8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6f13f525-f57d-4936-915c-8607263f9e01",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
