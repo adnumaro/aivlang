@@ -60,6 +60,42 @@ fn define(labels: &mut BTreeMap<String, u64>, key: &str, address: u64) -> Result
     Ok(())
 }
 
+/// The label that a branch goes to.
+fn target(line: &str) -> Option<&str> {
+    let (op, args) = line.split_once(' ')?;
+    (matches!(op, "b" | "bl" | "cbz" | "cbnz") || op.starts_with("b."))
+        .then(|| args.rsplit(',').next().unwrap_or(args))
+}
+
+/// Say which function is too large, in the names of its source.
+fn too_far(line: &str, pc: u64, functions: &BTreeMap<String, u64>) -> String {
+    if line.starts_with("b ") || line.starts_with("bl ") {
+        return "The program has more than 128 MiB of code, and a call cannot reach further on ARM64."
+            .into();
+    }
+    let symbol = functions
+        .iter()
+        .filter(|(_, at)| **at <= pc)
+        .max_by_key(|(_, at)| **at)
+        .map_or("", |(name, _)| name);
+    format!(
+        "The function {} has more than 1 MiB of code, and a condition cannot skip more than that on ARM64. Divide it into smaller functions.",
+        source_name(symbol)
+    )
+}
+
+/// `aiv_11_shop$ticket_price` is the function price of the module shop/ticket.
+fn source_name(symbol: &str) -> String {
+    let split = || {
+        let (length, rest) = symbol.strip_prefix("aiv_")?.split_once('_')?;
+        let (module, name) = rest.split_at_checked(length.parse().ok()?)?;
+        let name = name.strip_prefix('_')?;
+        let name = name.strip_suffix(".compute").unwrap_or(name);
+        Some(format!("{}.{name}", module.replace('$', "/")))
+    };
+    split().unwrap_or_else(|| symbol.to_owned())
+}
+
 pub(super) fn assemble(source: &str) -> Result<Vec<u8>, String> {
     let all = sections(source)?;
     let live = reachable(&all)?;
@@ -132,8 +168,13 @@ pub(super) fn assemble(source: &str) -> Result<Vec<u8>, String> {
     let mut text = Vec::with_capacity(text_bytes as usize);
     for line in instructions {
         let pc = elf::TEXT + text.len() as u64;
-        let word = encode::instruction(line, pc, &labels)
-            .map_err(|e| format!("At {pc:#x}, {line} · {e}"))?;
+        let word = encode::instruction(line, pc, &labels).map_err(|e| {
+            let far = target(line).is_some_and(|label| labels.contains_key(label));
+            match far {
+                true => too_far(line, pc, &functions),
+                false => format!("At {pc:#x}, {line} · {e}"),
+            }
+        })?;
         text.extend_from_slice(&word.to_le_bytes());
     }
     elf::executable(&text, &data, bss, &functions)

@@ -57,4 +57,20 @@ ret
             assert_eq!(assemble(&source).unwrap_err(), format!("Missing {section}"));
         }
     }
+
+    #[test]
+    fn a_function_too_large_for_its_branches_is_named() {
+        let large = |name: &str, count: usize| {
+            let body = "ret\n".repeat(count);
+            PROGRAM.replace("greet", name).replace(
+                "ret\n.section .rodata",
+                &format!("cbz x0,.L9\n{body}.L9:\nret\n.section .rodata"),
+            )
+        };
+        assert!(assemble(&large("aiv_11_shop$ticket_price", 1000)).is_ok());
+        assert_eq!(
+            assemble(&large("aiv_11_shop$ticket_price", 1 << 18)).unwrap_err(),
+            "The function shop/ticket.price has more than 1 MiB of code, and a condition cannot skip more than that on ARM64. Divide it into smaller functions."
+        );
+    }
 }

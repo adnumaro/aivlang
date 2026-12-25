@@ -384,10 +384,9 @@ fn a_private_term_that_only_the_output_holds_is_refused() {
     assert_eq!(left(project.path()), 0);
 }
 
-/// Every function shares one place that stops the program, and a conditional branch of
-/// this processor reaches 1 MiB.
+/// A conditional branch of this processor reaches 1 MiB. So no check may depend on a place
+/// outside its own function.
 #[test]
-#[ignore = "audit: PROGRAM OVER 1 MIB ON ARM64"]
 fn a_program_with_more_than_a_mebibyte_of_code_builds() {
     let mut source = String::from("main!Print = f0(1) |> show print\nshow n = f\"$n:d\"\n");
     for i in 0..7000 {

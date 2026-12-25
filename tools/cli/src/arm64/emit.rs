@@ -359,11 +359,21 @@ pub(super) fn program(app: &Checked, lib: &Checked) -> Result<String> {
                 } else {
                     label
                 };
+                // A conditional branch reaches 1 MiB and `b` 128. So a check that fails goes to
+                // the end of its own function first.
+                let mut stops = String::new();
+                for place in [".Lbad", ".Loverflow"] {
+                    if c.code.contains(place) {
+                        let near = c.label();
+                        c.code = c.code.replace(place, &near);
+                        writeln!(stops, "{near}:\nb {place}").unwrap();
+                    }
+                }
                 let size = (c.high * 8).next_multiple_of(16);
                 if size > 4080 {
                     return Err(error(format!("Stack frame too large in {module}.{name}")));
                 }
-                writeln!(assembly,".section .text.{label},\"ax\",@progbits\n.p2align 2\n.global {label}\n.type {label},%function\n{label}:\nstp x29,x30,[sp,#-16]!\nmov x29,sp\nsub sp,sp,#{size}\n{}mov sp,x29\nldp x29,x30,[sp],#16\nret\n.size {label},.-{label}\n{}",c.code,c.literals).unwrap();
+                writeln!(assembly,".section .text.{label},\"ax\",@progbits\n.p2align 2\n.global {label}\n.type {label},%function\n{label}:\nstp x29,x30,[sp,#-16]!\nmov x29,sp\nsub sp,sp,#{size}\n{}mov sp,x29\nldp x29,x30,[sp],#16\nret\n{stops}.size {label},.-{label}\n{}",c.code,c.literals).unwrap();
                 serial = c.serial;
             }
         }

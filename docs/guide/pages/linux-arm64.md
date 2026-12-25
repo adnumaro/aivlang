@@ -54,6 +54,7 @@ Hello, Ada!
 - An integer has 64 bits. A result that does not fit stops the program, while on Erlang it can grow without limit. A longer number that `json.int` finds in a string stops it too.
 - A program has 128 MiB of memory and does not give any of it back while it runs, unless it has the grant `Machine` and [resets the memory itself](aiv-machine.md#reset). A long loop that makes strings uses it up, and the program stops with a message. A definition without parameters and without effects takes its memory once, because the program [computes it once](what-is-computed-and-when.md#on-the-other-targets). With the grant `Machine` it is computed at each use.
 - `text.matches` knows only some regular expressions. The Kit refuses the others if they are in the source, and the program stops if they appear while it runs.
+- One function can have at most 1 MiB of code. The Kit names one that is larger.
 - There are no services and no Gleam or Elixir packages.
 
 Here a sum passes the limit:
