@@ -659,7 +659,13 @@ impl Contracts {
     pub fn verdict(&self, app: &crate::project::Checked) -> Result<Verdict, Diagnostic> {
         // Another manifest makes another program, and nobody signed for it.
         if app.manifest_hash != crate::runtime::shape_id(&self.config(false)?) {
-            return Ok(Verdict::default());
+            // A program that has no project of its own is never handed over.
+            let whole = !self.root.as_os_str().is_empty();
+            let why = "The program was checked with other contracts than those of its project. Run the command again.";
+            return Ok(Verdict {
+                unapproved: whole.then(|| Diagnostic::project("U006", why)),
+                ..Verdict::default()
+            });
         }
         let trust = Trust::here(&self.root)?;
         let mut standings = BTreeMap::new();
@@ -1984,6 +1990,9 @@ reply = "Page"
         let app = crate::project::check_config(&other, &mut sources, &beside);
         let app = app.ok().expect("a program");
         assert!(app.contracts.may("gateway") == May::Nothing);
+        // No command hands it over, also where nobody asks for a signature.
+        assert_eq!(app.contracts.granted().unwrap_err().code, "U006");
+        assert!(app.contracts.release().is_err() && !app.contracts.signable());
     }
 
     /// The client is made from one verdict, so this holds for every artifact.
