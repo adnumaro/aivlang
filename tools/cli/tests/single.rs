@@ -77,7 +77,7 @@ fn single_input_keeps_the_console_ceiling() {
     assert!(output.status.success(), "{output:?}");
     assert_eq!(output.stdout, b"All aboard\n");
     for (source, code) in [
-        ("main = clock.now", "T001"),
+        ("main = clock.now", "A002"),
         ("main!Clock = clock.now", "E301"),
         ("main = ready()\nready!Print = print(\"no\")", "E201"),
         ("main = todo", "P003"),
@@ -100,7 +100,7 @@ fn single_never_adopts_project_authority_or_sibling_code() {
     projects::modules(&dir.path(), &"entry='main'\n[modules.main]\nexports=['main']\nimports=['helper','aiv/clock']\ngrants=['Clock']\n[modules.helper]\nexports=['value']\n");
     for (source, code) in [
         ("main = helper.value()", "T001"),
-        ("main = clock.now()", "T001"),
+        ("main = clock.now()", "A002"),
         ("main!Clock = clock.now()", "E301"),
         ("main = Nil\nunused!Abort = panic", "E301"),
         ("main!Abort = 1", "E301"),

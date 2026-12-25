@@ -134,7 +134,7 @@ fn vote_types_never_come_from_argument_names_fields_or_extra_authority() {
         &simple,
         "P003",
     );
-    error(&config.replace(", \"domain\"", ""), DOMAIN, &simple, "T001");
+    error(&config.replace(", \"domain\"", ""), DOMAIN, &simple, "A002");
     error(
         config,
         &format!("{DOMAIN}\nAlias = Task"),
