@@ -277,24 +277,62 @@ fn parameters_in_another_order_wait_for_an_approval() {
     desk.good(&["build"]);
 }
 
-/// The database gets its plain columns from the forms, before anything is served.
+/// The database gets its plain columns and its roles from the forms, before anything is
+/// served. No database is there, so a command that asks for no approval fails later.
 #[test]
-#[ignore = "audit: C3 some commands hand over a program that nobody approved"]
 fn a_policy_that_nobody_approved_is_not_deployed() {
     let desk = Desk::new("tasks", 1);
     desk.sign("alice");
-    projects::fill(desk.root(), "access/task", &["sql.plaintext=title"]);
     let list = desk.keys.path().join("terms");
     fs::write(&list, "invented-name\n").unwrap();
-    let out = Command::new(KIT)
-        .args(["deploy", "--postgres", "app", "--dry-run"])
-        .current_dir(desk.root())
-        .env("AIV_TRUST_FILE", desk.keys.path().join("trust"))
-        .env("AIV_PRIVATE_TERMS", &list)
-        .output()
-        .unwrap();
-    let said = String::from_utf8_lossy(&[out.stdout, out.stderr].concat()).into_owned();
-    assert!(!out.status.success() && said.contains("U006"), "{said}");
+    let kit = |args: &[&str]| {
+        let mut command = Command::new(KIT);
+        command.args(args).current_dir(desk.root()).stdin(Stdio::null());
+        for name in ["AIV_DATABASE_URL", "AIV_ADMIN_DATABASE_URL", "AIV_IDENTITY_FILE"] {
+            command.env_remove(name);
+        }
+        command.env("AIV_TRUST_FILE", desk.keys.path().join("trust"));
+        let out = command.env("AIV_PRIVATE_TERMS", &list).output().unwrap();
+        let said = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
+        (out.status.success(), said)
+    };
+    let review = ["deploy", "--postgres", "app", "--dry-run"];
+    let (ok, said) = kit(&review);
+    assert!(ok, "{said}");
+    projects::fill(desk.root(), "access/task", &["sql.plaintext=title"]);
+    let why = "U006 · contracts/project.seal · The forms are not as they were approved:\n  + access/task sql.plaintext=title\n";
+    let old = desk.root().join("aiv.toml").to_str().unwrap().to_owned();
+    for args in [
+        &review[..],
+        &["deploy", "--postgres", "app"],
+        &["migrate", "--postgres", "app", "--from", &old],
+        &["grants", "--postgres", "app", "--expect", "0"],
+        &["rebalance", "--postgres", "app"],
+        &["provision", "--postgres", "app"],
+    ] {
+        let (ok, said) = kit(args);
+        assert!(!ok && said.starts_with(why), "{args:?} {said}");
+    }
+    // Whoever looks, or stops every request, needs no approval.
+    for args in [
+        &["audit", "--postgres", "app"][..],
+        &["grants", "--postgres", "app", "--expect", "0", "--disable"],
+    ] {
+        let (ok, said) = kit(args);
+        assert!(!ok && !said.contains("U006"), "{args:?} {said}");
+    }
+}
+
+#[test]
+fn plans_that_nobody_approved_are_not_written() {
+    let desk = Desk::new("hello", 1);
+    let plan = "[[table]]\nname = \"notes\"\nprimary = \"id\"\ncolumns = [\"Int id\", \"String title\"]\n";
+    projects::write(desk.root(), "infra/storage.toml", plan);
+    projects::fill(desk.root(), "visible/notes", &["columns=id, title"]);
+    desk.refused(&["generate"], "Nobody has approved the forms of this project.");
+    assert!(!desk.root().join("build/aiv_infra").exists());
+    desk.sign("alice");
+    desk.good(&["generate"]);
 }
 
 /// The seal of a service refuses a line that the Kit could not have written. This one

@@ -884,6 +884,16 @@ impl Verdict {
     }
 }
 
+/// Whether this environment lets a project go out, for a command whose program was not
+/// read together with its contracts, such as one in Gleam.
+pub fn permitted(root: &Path) -> Result<(), Diagnostic> {
+    let trust = Trust::here(root)?;
+    match approve::judge(root, &Forms::read(root)?, trust.as_ref())? {
+        Some(Err(why)) => Err(why),
+        _ => Ok(()),
+    }
+}
+
 /// The seal, when it says what the contracts say now.
 fn standing(name: &str, parts: &Parts, basis: &Basis) -> Result<Seal, Diagnostic> {
     let seal = approved(name, parts)?;

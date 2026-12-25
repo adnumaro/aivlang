@@ -374,3 +374,32 @@ console.log("ok");
     let code = fs::read_to_string(root.join("build/js/app.mjs")).unwrap();
     assert_eq!(code.matches("$once = ").count(), 8, "{code}");
 }
+
+/// Whoever gets the client gets what the forms grant, so an environment that trusts keys
+/// asks for their approval here too.
+#[cfg(feature = "javascript")]
+#[test]
+fn a_client_that_nobody_approved_is_not_built() {
+    let dir = client();
+    let keys = tempdir().unwrap();
+    let (key, trust) = (keys.path().join("alice"), keys.path().join("trust"));
+    let kit = |args: &[&str]| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_aivk"));
+        command.args(args).arg("--key").arg(&key).current_dir(dir.path());
+        let out = command.env("AIV_TRUST_FILE", &trust).output().unwrap();
+        assert!(out.status.success(), "{out:?}");
+        let said = String::from_utf8(out.stdout).unwrap();
+        said.trim_end().rsplit(' ').next().unwrap().to_owned()
+    };
+    let public = kit(&["contract", "key", "alice"]);
+    fs::write(&trust, format!("project shop\napprover alice {public}\n")).unwrap();
+    let trusted = || build(dir.path()).env("AIV_TRUST_FILE", &trust).output().unwrap();
+    refused(trusted(), "Nobody has approved the forms of this project.");
+    assert!(!dir.path().join("build/js").exists());
+    let expect = kit(&["contract", "seal"]);
+    kit(&["contract", "seal", "--expect", &expect]);
+    // The approval is checked by OTP, so this build needs a path.
+    let path = std::env::var_os("PATH").unwrap();
+    let out = build(dir.path()).env("AIV_TRUST_FILE", &trust).env("PATH", path).output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+}

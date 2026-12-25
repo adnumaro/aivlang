@@ -717,6 +717,7 @@ fn execute(
                         "Declare contracts in infra/ first.",
                     ));
                 }
+                contract::permitted(path)?;
                 bundle.publish(path)?;
             }
             show::json(&json!({"ok":true,"entry":app.entry,"modules":app.modules.len(),
@@ -916,6 +917,7 @@ fn execute(
                 "Omit --freestanding for JavaScript.",
             ));
         }
+        contract::permitted(root)?;
         let dest = javascript::build(root, sources)?;
         show::whole(shown!["Built JavaScript · ", at(&dest)]);
         return Ok(());
@@ -959,8 +961,18 @@ fn execute(
         }
         return Err(unsigned);
     }
-    // A service calls nobody, so only its own contracts keep it from starting.
-    if matches!(cmd, Serve { .. }) {
+    // A service calls nobody, so only its own contracts keep it from starting. The others
+    // carry the same contracts into a database. Whoever looks, or stops all requests,
+    // needs no approval.
+    if matches!(
+        cmd,
+        Serve { .. }
+            | Deploy { .. }
+            | Migrate { .. }
+            | Grants { disable: false, .. }
+            | Rebalance { .. }
+            | Provision { .. }
+    ) {
         app.contracts.granted()?;
     }
     if matches!(
