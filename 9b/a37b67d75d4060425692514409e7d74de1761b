@@ -1,0 +1,51 @@
+CHANGELOG.md
+  s_8556525fa5ece8::t_baef383ff5aa08 68-69
+compiler/transition/src/form.rs
+  s_8556525fa5ece8::t_91ecd87fb6d596 147
+compiler/transition/src/form/kinds.rs
+  s_8556525fa5ece8::t_e57fc360042294 213-272
+compiler/transition/src/form/lower.rs
+  s_8556525fa5ece8::t_62d72c7936307c 8-9,17-21,23,33-46,49,55,61,64-69,73-78,164-189,383-494
+compiler/transition/src/main.rs
+  s_8556525fa5ece8::t_366ad3886e5a60 6,106-111
+compiler/transition/src/manifest.rs
+  s_8556525fa5ece8::t_52b68f6648537d 478
+compiler/transition/tests/cli.rs
+  s_8556525fa5ece8::t_ba3b9fb13f5792 25-33,78-97
+docs/guide/pages/aiv-toml.md
+  s_8556525fa5ece8::t_43e15a60138951 218
+docs/research/portal/tour-guide.mjs
+  s_8556525fa5ece8::t_6a076c1c2bedc6 1,88-89
+docs/research/tour/native-model.mjs
+  s_8556525fa5ece8::t_59c9369028decf 8
+docs/research/tour/native.json
+  s_8556525fa5ece8::t_b678c17cbaad47 4-6
+docs/research/tour/native.mjs
+  s_8556525fa5ece8::t_1a64e46e063a70 4,7,27-31
+examples/transfer/contracts/transitions/inventory.aivl
+  s_8556525fa5ece8::t_18024556fdb0e0 1-2
+packaging/linux/Dockerfile.dockerignore
+  s_8556525fa5ece8::t_f3ffe6e1599450 60
+tools/cli/tests/compose.rs
+  s_8556525fa5ece8::t_78588ea6383523 262,264-266
+tools/cli/tests/impact.rs
+  s_8556525fa5ece8::t_d3699d5cf8a190 12-13,163-165
+tools/cli/tests/transitions.rs
+  s_8556525fa5ece8::t_1e532be95caa3a 11-20,32,35-37,150-162,167-206,215,217,245-254,256-259
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9ba37b67d75d4060425692514409e7d74de1761b",
+  "prompts": {},
+  "sessions": {
+    "s_8556525fa5ece8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6f13f525-f57d-4936-915c-8607263f9e01",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
