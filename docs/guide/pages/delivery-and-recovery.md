@@ -130,6 +130,14 @@ Nothing runs the second command by itself. Use the scheduler of your system.
 
 The command prints a report. If something needs a person, it is in the report, with what the service answered and a *ticket*, the code of that delivery. When the person has settled it, they close it with `aivk dispatch shop --postgres payments --cancel TICKET`.
 
+## How long a run takes
+
+The stored decisions are the queue, so each run reads them first. It opens every version of every record of the service, also of the records that ask for nothing. Then it sends.
+
+Behind 100,000 versions of small records, this reading took 17 to 20 seconds on a busy machine. A run has ten minutes for it. When they are over, it stops with `Q502` and has sent nothing, and the next run begins at the start again. At the speed that we measured, that happens at about three million versions. We calculated this number and have not tried it. It depends on the machine and on the size of the records.
+
+So count the versions of a service that grows, for example with `aivk audit --deep`, and look at how long its runs take. There is no way yet to read only what is new.
+
 ## If something stops
 
 Just before the first byte leaves, the queue notes in the database that it is sending. That note is what makes the rest possible:
@@ -161,5 +169,7 @@ A test makes up orders of events, such as a crash or a change of mind at a bad m
 ## Telling the readers
 
 There is another kind of delivery, for a service that [publishes with approvals](access-and-roles.md#approving-a-publication). Readers can follow a chapter and get a notice in an inbox of the service for each new publication. It uses the same command, with `--followers`. The notice stays inside the service, and nothing goes out by mail.
+
+This command also reads the whole history, and it has one minute. At the same speed that is enough for about 300,000 versions. This number is calculated too.
 
 @checks just delivery-check, just dispatch-load, tools/cli/tests/contracts.rs, just publication-check, tools/cli/tests/delivery.rs

@@ -574,7 +574,7 @@ execute([Action,Capacity,Concurrency],Reader,Ns,Seal,Selection,Writer,S) ->
     end,
     #{staged := Staged} = Scan,
     Report = maps:merge(maps:remove(open,Scan),maps:remove(followed,Done)),
-    maps:merge(Report#{staged:=Staged+maps:get(followed,Done,0)},late(Selection,Writer,S,status(Writer,S))).
+    maps:merge(Report#{staged:=Staged+maps:get(followed,Done,0)},tx(Writer,fun(Queue) -> late(Selection,Queue,S,status(Queue,S)) end)).
 
 %% A person closes a delivery, and with it the decision that it belongs to. No
 %% request of that decision leaves after this. The scan lock keeps a pass from
@@ -752,14 +752,16 @@ reconcile_queue(Queue,S,Read,Limit,Epoch,Late) ->
         >>,[Available]),
         ?OPEN(Queue,S,Late,#{scanned=>Read,matched=>Matched,staged=>Added,backlog=>Matched-Existing-Added}).
 
+%% The scan of this pass has compared each job with its receipt. Its requests
+%% have left since, so nothing here may take longer with each delivery that
+%% ever ended than it takes to count them.
 status(Pool,S) ->
-    #{rows := [[Pending,Active,Sent,Cancelled,Dead,Sending,Refused,Unknown,Escalated,Sent,true]]} = pg_query(Pool, <<
+    #{rows := [[Pending,Active,Sent,Cancelled,Dead,Sending,Refused,Unknown,Escalated,Sent]]} = pg_query(Pool, <<
         "SELECT count(*) FILTER(WHERE state='pending'),count(*) FILTER(WHERE state='active'),"
         "count(*) FILTER(WHERE state='sent'),count(*) FILTER(WHERE state='cancelled'),"
         "count(*) FILTER(WHERE state='dead'),count(*) FILTER(WHERE state='sending'),"
         "count(*) FILTER(WHERE state='refused'),count(*) FILTER(WHERE state='unknown'),"
-        "count(*) FILTER(WHERE state='escalated'),(SELECT count(*) FROM ",S/binary,".inbox),",
-        (receipt_pairs(S))/binary," "
+        "count(*) FILTER(WHERE state='escalated'),(SELECT count(*) FROM ",S/binary,".inbox) "
         "FROM ",S/binary,".jobs"
     >>,[]),
     #{rows := Tickets} = pg_query(Pool, <<

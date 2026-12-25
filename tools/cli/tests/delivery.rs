@@ -1329,6 +1329,19 @@ fn every_state_that_needs_a_person_has_an_end() {
     }
 }
 
+/// The report comes after the requests have left. When it compared every job
+/// with its receipt again, a million finished deliveries took longer than one
+/// statement may, and the review of that pass was lost.
+#[test]
+fn the_report_of_a_pass_compares_no_finished_deliveries() {
+    let host = include_str!("../../../runtime/beam/dispatch.escript");
+    let (_, report) = host.split_once("\nstatus(Pool,S) ->\n").unwrap();
+    assert!(!report.contains("JOIN") && !report.contains("receipt_pairs"));
+    // The scan does, in the transaction that may take ten minutes.
+    let (_, scan) = host.split_once("\nreconcile_queue(Queue,S,Read,Limit,Epoch,Late) ->\n").unwrap();
+    assert!(scan.split_once("\nstatus(").unwrap().0.contains("(receipt_pairs(S))"));
+}
+
 /// Every number of the queue's code, and the row of the book that says what is
 /// beyond it. `None` is a number that bounds nothing.
 const NUMBERS: [(u64, Option<&str>); 24] = [
