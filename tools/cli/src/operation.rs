@@ -6,7 +6,8 @@ use aiv_core::{
     parse::{Token, lexer::make_open_equation_tokenizer},
     type_::{Type, TypeVar, printer::Printer},
 };
-use aiv_transition::show::{self, Message};
+use aiv_transition::show::{self, Message, Name};
+use aiv_transition::shown;
 use serde_json::json;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Read};
@@ -33,6 +34,15 @@ pub(crate) struct Selection<'a> {
     equation: Option<&'a TypedFunction>,
 }
 
+/// Every command that takes a module or a function says the same about one that is not there.
+pub(crate) fn no_module(module: &str) -> Diagnostic {
+    Diagnostic::project("C002", shown!["The project has no module ", Name(module), "."])
+}
+
+pub(crate) fn no_function(module: &str, name: &str) -> Diagnostic {
+    Diagnostic::project("C002", shown![Name(module), " has no function ", Name(name), "."])
+}
+
 fn target<'a>(
     app: &'a project::Checked,
     module: &'a str,
@@ -45,13 +55,14 @@ fn target<'a>(
             "Choose a public application function as module.function.",
         )
     };
-    let ast = app.modules.get(module).ok_or_else(absent)?;
-    let fun = ast
-        .definitions
-        .functions
-        .iter()
-        .find(|f| f.publicity.is_public() && f.name.as_ref().is_some_and(|(_, n)| n == name))
-        .ok_or_else(absent)?;
+    let ast = app.modules.get(module).ok_or_else(|| no_module(module))?;
+    let mut all = ast.definitions.functions.iter();
+    let fun = all
+        .find(|f| f.name.as_ref().is_some_and(|(_, n)| n == name))
+        .ok_or_else(|| no_function(module, name))?;
+    if !fun.publicity.is_public() {
+        return Err(absent());
+    }
     // The parser sees generated source for transitions. Its offsets do not
     // belong to the original file, which contains only the editable body.
     if app.transitions.contains_key(&format!("{module}.{name}")) {
@@ -415,7 +426,7 @@ fn deliver(export: bool, operation: &str, source: &str) {
     }
 }
 
-fn split(operation: &str) -> Result<(&str, &str), Diagnostic> {
+pub(crate) fn split(operation: &str) -> Result<(&str, &str), Diagnostic> {
     operation.rsplit_once('.').ok_or_else(|| {
         Diagnostic::project(
             "C002",
@@ -478,7 +489,7 @@ pub(crate) fn select<'a>(
     let (module, name) = split(op)?;
     let source = sources
         .get(module)
-        .ok_or_else(|| Diagnostic::project("C002", "Unknown application module."))?;
+        .ok_or_else(|| no_module(module))?;
     target(app, module, name, source)
 }
 

@@ -197,10 +197,7 @@ pub(crate) fn interface(
     include_types: bool,
 ) -> Result<Interface, Diagnostic> {
     let Some(policy) = app.policies.get(module) else {
-        return Err(Diagnostic::project(
-            "C001",
-            format!("Module {module} does not exist."),
-        ));
+        return Err(crate::operation::no_module(module));
     };
     let mut local = BTreeMap::new();
     let mut available = BTreeMap::new();

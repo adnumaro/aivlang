@@ -338,7 +338,7 @@ inputs = ["id", "expected", "op", "qty"]
             (
                 BASE,
                 "move qty by op invalid 4 short 5\n9223372036854775808: shipped -> returned",
-                "N001",
+                "R012",
             ),
         ] {
             let err = ledger()

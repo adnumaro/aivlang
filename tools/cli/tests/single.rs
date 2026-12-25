@@ -129,12 +129,12 @@ fn single_never_adopts_project_authority_or_sibling_code() {
 #[test]
 fn stdin_limits_and_diagnostics_are_deterministic() {
     let dir = tempdir().unwrap();
-    reject(&dir, &[255, b'!'], "P003");
+    reject(&dir, &[255, b'!'], "IO03");
     let mut input = b"main = 1".to_vec();
     input.resize(64 * 1024, b' ');
     assert!(single(&dir, &["--check"], &input).status.success());
     input.push(b' ');
-    reject(&dir, &input, "P003");
+    reject(&dir, &input, "IO03");
     let d = reject(&dir, "main = x\nx = #(\"ñλ\", 1 + True)".as_bytes(), "T001");
     assert_eq!(d["line"], 2);
     assert_eq!(d["column"], 17);

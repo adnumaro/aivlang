@@ -92,7 +92,9 @@ fn orphaned_or_invalid_properties_stop_the_build() {
         let said = String::from_utf8(out.stderr).unwrap();
         assert!(!out.status.success() && said.starts_with(code), "{value} {said}");
     }
-    assert_eq!(ask("", &["describe", "main.none"], false)["code"], "D001");
+    let missing = ask("", &["describe", "main.none"], false);
+    assert_eq!(missing["code"], "C002");
+    assert_eq!(missing["message"], "main has no function none.");
     assert_eq!(
         ask(
             "[intent.'main.main']\nvia='main.greeting'",

@@ -454,7 +454,7 @@ fn cards_compose_in_one_checked_module() {
 fn an_unknown_topic_is_named_and_the_others_are_answered() {
     let dir = tempfile::tempdir().unwrap();
     let ask = |flags: &[&str]| success(dir.path(), &[&["teach"], flags].concat());
-    let missing = |names: &str| format!("There is no lesson {names}. aivk teach lists them all.\n");
+    let missing = |names: &str| format!("C001 · There is no lesson {names}. aivk teach lists them all.\n");
     // Authors in a trial asked for names such as imports, fields and case.
     for (asked, known, names) in [
         (
@@ -470,16 +470,50 @@ fn an_unknown_topic_is_named_and_the_others_are_answered() {
         (&["--library=int"], &["--library"], "--library=int"),
         (&["--unknown"], &[], "--unknown"),
     ] {
-        assert_eq!(ask(asked), ask(known) + &missing(names), "{asked:?}");
+        let out = run(dir.path(), &[&["teach"], asked].concat());
+        assert!(!out.status.success(), "{asked:?}");
+        assert_eq!(String::from_utf8(out.stdout).unwrap(), ask(known), "{asked:?}");
+        assert_eq!(String::from_utf8(out.stderr).unwrap(), missing(names), "{asked:?}");
     }
     // These two were refused together.
     for other in ["--conditions=guard", "--loops"] {
         assert_eq!(ask(&["--branch", other]), ask(&["--branch"]) + &ask(&[other]));
     }
-    let report: Value =
-        serde_json::from_str(&ask(&["--bind", "--imports", "--json"])).unwrap();
+    let out = run(dir.path(), &["teach", "--bind", "--imports", "--json"]);
+    assert!(!out.status.success());
+    let error: Value = serde_json::from_slice(&out.stderr).unwrap();
+    assert_eq!(error["code"], "C001");
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(report["ok"], false);
     assert_eq!(report["markdown"], ask(&["--bind"]));
     assert_eq!(report["unknown"], serde_json::json!(["--imports"]));
+}
+
+/// Each command that takes a module or a function says the same about one that is not there.
+#[test]
+fn a_missing_module_or_function_has_one_code() {
+    let dir = project("main = 1\n");
+    for command in ["ticket", "focus", "describe", "teach", "skeleton", "discover"] {
+        let args = match command {
+            "discover" => &["--from", "x"][..],
+            _ => &[],
+        };
+        let said = |target: &str| {
+            let out = run(dir.path(), &[&[command, target, "."], args].concat());
+            assert!(!out.status.success(), "{command} {target}");
+            let text = String::from_utf8(out.stderr).unwrap();
+            assert!(text.contains("C002"), "{command} {target} {text}");
+            text
+        };
+        assert!(said("nowhere.total").contains("The project has no module nowhere."));
+        // A skeleton is for a function that is not there yet.
+        if command != "skeleton" {
+            assert!(said("app.total").contains("app has no function total."));
+        }
+    }
+    let out = run(dir.path(), &["context", "nowhere", "."]);
+    let text = String::from_utf8(out.stderr).unwrap();
+    assert!(text.starts_with("C002 · The project has no module nowhere."), "{text}");
 }
 
 #[test]
@@ -804,7 +838,6 @@ fn named_lessons(dir: &Path, found: &mut std::collections::BTreeSet<String>) {
 }
 
 #[test]
-#[ignore = "audit: a text names a lesson that does not exist"]
 fn every_lesson_that_a_text_of_the_kit_names_exists() {
     let mut names = std::collections::BTreeSet::new();
     named_lessons(Path::new("src"), &mut names);

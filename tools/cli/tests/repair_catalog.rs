@@ -17,7 +17,7 @@ fn collect_codes(dir: &Path, codes: &mut BTreeSet<String>) {
                 Some("rs" | "cpp")
             )
         {
-            // Rust uses standalone literals. The C++ runner embeds the code in "N003 · ...".
+            // Rust uses standalone literals. The C++ runner embeds the code in "R014 · ...".
             let source = fs::read_to_string(path).unwrap();
             for literal in source.split('"') {
                 let code = literal.split_once(" · ").map_or(literal, |(id, _)| id);
@@ -78,7 +78,7 @@ fn each_diagnostic_has_a_short_project_independent_repair() {
     let mut codes = BTreeSet::new();
     collect_codes(Path::new("../../compiler/transition/src"), &mut codes);
     // Guard both literal formats before adding identifiers from the Kit itself.
-    for code in ["R010", "N003", "N004"] {
+    for code in ["R010", "R014", "N004"] {
         assert!(codes.contains(code), "missed transition diagnostic {code}");
     }
     let mut frontend = BTreeSet::new();
@@ -158,7 +158,6 @@ fn unknown_diagnostics_and_partial_rule_names_still_fail_closed() {
 }
 
 #[test]
-#[ignore = "audit: an explained code that nothing prints"]
 fn each_explained_diagnostic_is_printed_by_some_source() {
     // The explanations are the arms of one match in teach.rs, and those of a finding are in advice.rs.
     let explained = fs::read_to_string("src/teach.rs").unwrap();
@@ -185,7 +184,6 @@ fn each_explained_diagnostic_is_printed_by_some_source() {
 }
 
 #[test]
-#[ignore = "audit: codes with two meanings and one explanation"]
 fn an_explanation_is_about_what_the_kit_refused() {
     let root = tempfile::tempdir().unwrap();
     fs::create_dir(root.path().join("src")).unwrap();

@@ -109,7 +109,7 @@ fn invalid_sources_never_emit_a_partial_header() {
         ),
         (
             "move qty by action invalid 10 short 12\n1: free -> held\nset revision = revision + 9223372036854775808",
-            "N001",
+            "R012",
         ),
         (
             "move qty by action invalid 10 short 12\n1: free -> held\nset held = 0",

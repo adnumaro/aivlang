@@ -44,7 +44,7 @@ abs n =
   _ -> n
 ```
 
-If there is no lesson with one of the names, you still get the others, and the last line says which one is missing:
+If there is no lesson with one of the names, you still get the others. The last line says which one is missing, and the command fails:
 
 ```run
 aivk teach --string --number
@@ -52,7 +52,7 @@ aivk teach --string --number
 
 ```output
 greet name = f"Hello, $name!"
-There is no lesson --number. aivk teach lists them all.
+C001 · There is no lesson --number. aivk teach lists them all.
 ```
 
 `aivk teach` without a topic lists them all, by kind of program. A program that reads JSON, for example, has the line `JSON input: worker field array · decode items object kind size presence batch`. Ask first for the names before the dot, together with `--syntax` and `--library`, which the first line of the list names for every program:

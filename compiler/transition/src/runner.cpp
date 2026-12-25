@@ -15,18 +15,18 @@ int main() {
         std::int64_t row[aiv_input_count], result[aiv_output_count];
         for (auto& field : row) {
             if (!(input >> field)) {
-                std::cerr << "N003 · Expected a full row of signed 64-bit integers.\n";
+                std::cerr << "R014 · Expected a full row of signed 64-bit integers.\n";
                 return 2;
             }
             const auto next = input.peek();
             if (next != std::char_traits<char>::eof() && !std::isspace(static_cast<unsigned char>(next))) {
-                std::cerr << "N003 · Separate fields with whitespace.\n";
+                std::cerr << "R014 · Separate fields with whitespace.\n";
                 return 2;
             }
         }
         input >> std::ws;
         if (!input.eof()) {
-            std::cerr << "N003 · Unexpected trailing input.\n";
+            std::cerr << "R014 · Unexpected trailing input.\n";
             return 2;
         }
         if (!aiv_step(row, result)) {

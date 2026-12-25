@@ -320,7 +320,7 @@ fn write(
         None => (target, None),
     };
     if !sources.contains_key(module) {
-        return Err(Diagnostic::project("C002", "Unknown application module."));
+        return Err(crate::operation::no_module(module));
     }
     let mut operations = manifest.transitions.keys();
     if operations.any(|op| op.split_once('.').is_some_and(|(own, _)| own == module)) {

@@ -637,7 +637,7 @@ pub(crate) fn checked_card(
     }
     let source = sources
         .get(module)
-        .ok_or_else(|| Diagnostic::project("C002", "Unknown application module."))?;
+        .ok_or_else(|| operation::no_module(module))?;
     let signature = operation::signature(app, module, name, source)?;
     if !reference {
         return scoped(app, op, &signature, is_gleam);
@@ -801,6 +801,7 @@ pub fn hint(code: &str, message: &str) -> Option<&'static str> {
         "N104" => Some(
             "A sample is a recording. Correct the declaration and keep the sample. See aivk teach --error N104.",
         ),
+        "C002" => Some("aivk inspect PROJECT lists the modules and their functions."),
         "D001" => Some("Check the operation, parameter and required call in the intent contract."),
         "T001"
             if message.contains("List(#(String, Value))")
@@ -905,10 +906,16 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "X107" => {
             "Run aivk prepare PROJECT --plan. Check the trusted Kit directory and required build tools. Repair an invalid installation separately before retrying."
         }
-        "A000" | "A001" | "A004" | "A005" => {
+        "A000" => {
+            "aiv.toml holds entry, [encryption], [postgres] and [ui], and nothing else. Write entry = \"main\" for a program that starts in src/main.aivl. Put each text in quotes. A contract is a form in contracts/, and aivk form lists and fills them. See aivk teach --service --encryption for a service."
+        }
+        "A001" | "A004" | "A005" => {
             "Check the names of the sources and their forms in contracts/modules/. Aiv uses .aivl and checked Gleam uses .gleam."
         }
-        "A002" | "A010" | "E301" => {
+        "A002" => {
+            "The form of a module lists each module that it uses, also those of Aiv, such as aiv/json. If the program should use this one, run aivk form modules/main imports+=aiv/json with the names of the message. Otherwise call something that the module already imports. aivk context MODULE lists it. If the other module lacks the function too, an import is not enough and the message has T001."
+        }
+        "A010" | "E301" => {
             "Use an allowed operation from aivk context MODULE, or change the contract with the command above if it should allow more."
         }
         "A003" => {
@@ -926,8 +933,11 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "B001" | "B002" | "B003" => {
             "Check the Erlang toolchain and a writable, non-symlink build directory."
         }
-        "C001" | "C002" => {
-            "Use aivk inspect --json to identify a public application function. Use its full module path."
+        "C001" => {
+            "aivk teach alone lists the lessons, and each has the name of an option, as --syntax. After --error write a code as a message begins with it, as T001."
+        }
+        "C002" => {
+            "Name a module of src/ by its path, as shop/order, and a function as shop/order.total. aivk inspect PROJECT lists both. Only a public function can be edited or have a lesson. aivk describe takes a private one too."
         }
         "C003" => {
             "Provide every parameter type and the return type explicitly. Inferred holes cannot fix an editing boundary."
@@ -999,14 +1009,19 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Bound integer literals, inputs and intermediate results to ±9007199254740991 for JavaScript. Use BEAM for unrestricted integers."
         }
         "N001" => {
-            "Use decimal constants up to 9223372036854775807 or choose BEAM for larger integers."
+            "Machine and aiv/machine are for a console program on Linux ARM64: main without parameters, and no service, transition, infra/ or package. Build it with a Kit from just native-kit, as aivk build PROJECT --target aarch64-linux --freestanding. For a program on OTP, take Machine and aiv/machine out."
         }
-        "N002" => "Check that clang++ can compile C++23 and that the output path is writable.",
+        "N002" => {
+            "The runtime for Linux ARM64 that the Kit holds does not compile. Your program is not the cause. Rebuild the Kit if somebody changed it, or report the message."
+        }
         "N003" => {
-            "Supply one row per line with whitespace between all fields. Use signed 64-bit integers."
+            "The program uses something that Linux ARM64 does not have, and the message names it. Int is a signed 64-bit number there, a function has at most 16 parameters and a comparison needs a concrete type. Change that part, or build the program for OTP."
         }
         "N004" => {
             "Inspect the failing input. Native execution rejects overflowing intermediates. Use BEAM for unrestricted integers."
+        }
+        "N009" => {
+            "Divide the function that the message names into smaller ones. If it names an instruction, the Kit is at fault. Report it with the source."
         }
         "N005" => {
             r"ARM64 accepts the Supported patterns of docs/research/arm64.md and no others. Write [[:digit:]] as [0-9], \w as [A-Za-z0-9_], a{2,} as aaa*, a{,2} as a{0,2} and (ab){2} as (ab)(ab). Escape a literal ], { or }. Drop a lazy ? after a quantifier, which cannot change a Bool. Use OTP for lookaround, possessive quantifiers and backreferences."
@@ -1272,11 +1287,11 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "P003" => {
             "Write name x y = expression on one line. Indent continuation lines for case arms, leading bindings and decisions. One guard per line, then _ -> value. Never nest rows inside a case arm."
         }
-        "P002" | "E202" | "E205" => {
+        "P002" | "E202" => {
             "Match the approved public contract. Queries cannot write. In equations, omit ! for pure functions and attach required effects to the header, as in main!Print = print(\"ok\")."
         }
         "T001" | "T002" => {
-            "Compare argument order and result types with the checked interface. Verify every case branch returns the same type. Preview fixes with aivk repair PROJECT."
+            "Compare argument order and result types with the checked interface. Verify every case branch returns the same type. Preview fixes with aivk repair PROJECT. If the message says that a module is not imported, that module lacks the function too. Correct the name, or write and export the function before you import the module."
         }
         "E201" => {
             "An exported function has an effect that its header does not name. If that is intended, name it in its header, as in main!Print = print(text). If not, remove the last call of the path in the message. The path starts at the exported function, and its last call is where the effect comes from. If the path ends with the words \"public contract\" or \"conditional store\", that is the call to the function before them. aivk fill changes only the body, so with it, use an operation without that effect."
@@ -1311,6 +1326,16 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Write VALUE: SOURCE -> DESTINATION. Use each numeric label once and two distinct balance names."
         }
         "R008" => "Set each metadata field at most once. Only move may change balances.",
+        "R012" => {
+            "aivc compiles to signed 64-bit integers. Use constants up to 9223372036854775807, or keep the function on OTP."
+        }
+        "R013" => "Check that clang++ can compile C++23 and that the output path is writable.",
+        "R014" => {
+            "Give the compiled function one row per line with whitespace between all fields. Use signed 64-bit integers."
+        }
+        "IO03" => {
+            "aivk single reads one program of at most 65536 bytes as UTF-8 text. For a larger one make a project with aivk new and put it into src/."
+        }
         _ => {
             return crate::advice::repair(code)
                 .map(|action| format!("Aiv Kit {VERSION} · {code}\n{action}\n"))

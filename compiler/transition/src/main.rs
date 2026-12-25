@@ -86,9 +86,9 @@ fn build(header: &str, output: &Path) -> Result<(), Diagnostic> {
         .arg("-o")
         .arg(&target)
         .status()
-        .map_err(|e| Diagnostic::project("N002", format!("Could not launch clang++ · {e}")))?;
+        .map_err(|e| Diagnostic::project("R013", format!("Could not launch clang++ · {e}")))?;
     if !status.success() {
-        return Err(Diagnostic::project("N002", "The native toolchain failed."));
+        return Err(Diagnostic::project("R013", "The native toolchain failed."));
     }
     target.persist_noclobber(output).map_err(|e| io(e.error))?;
     Ok(())

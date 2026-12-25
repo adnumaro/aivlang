@@ -605,7 +605,7 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
     {
         return Err(Diagnostic::project(
             "X101",
-            "Use strict, warn or skip for external.policy.",
+            "Use strict, warn or skip for advisories, as aivk form modules/MODULE advisories=strict.",
         ));
     }
     super::outbound::validate(&m.outbound)?;

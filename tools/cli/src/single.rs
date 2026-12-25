@@ -69,12 +69,12 @@ pub fn run(
         .read_to_end(&mut bytes)?;
     if bytes.len() > LIMIT {
         return Err(Diagnostic::project(
-            "P003",
+            "IO03",
             format!("Single input exceeds {LIMIT} bytes."),
         ));
     }
     let source = String::from_utf8(bytes)
-        .map_err(|_| Diagnostic::project("P003", "Single input must be UTF-8."))?;
+        .map_err(|_| Diagnostic::project("IO03", "Single input must be UTF-8."))?;
     sources.insert("main".into(), source);
     let mut corrected = sources.clone();
     let checked = project::check_config(CONFIG, &mut corrected, &Default::default());

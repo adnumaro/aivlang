@@ -90,7 +90,7 @@ pub fn validate(
             return Err(Diagnostic::project(
                 "N101",
                 format!(
-                    "outbound.{name} · Set secret_env to a dedicated uppercase environment variable name outside AIV_ and ERL_. Never include a credential in a project."
+                    "outbound/{name} · Set secret_env to a dedicated uppercase environment variable name outside AIV_ and ERL_. Never include a credential in a project."
                 ),
             ));
         }

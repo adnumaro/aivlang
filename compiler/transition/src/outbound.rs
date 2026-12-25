@@ -989,7 +989,7 @@ impl Destination {
 
     /// The first of them: the key at fault and the advice of the manifest.
     pub fn fault(&self) -> Option<(String, String)> {
-        const TYPES: &str = "Invalid [outbound.name.types]. Declare a record as Charge = ['id:String', 'code:String?@error.code'] or a closed set as Status = ['paid', 'failed']. Use String, Int, Bool, List(T) and other declared types. Keep constructors distinct and references acyclic.";
+        const TYPES: &str = "Declare each type in contracts/outbound/NAME.aivl, a record as Charge(id String, code String) and a closed set as Status = Paid | Failed. Use String, Int, Bool, List(T) and other declared types. Keep constructors distinct and references acyclic.";
         let Fault { at, why, .. } = self.faults().into_iter().next()?;
         let row = |row: Option<usize>| row.map_or(String::new(), |row| format!(".{row}"));
         let statuses = |call: &str| {
@@ -1010,11 +1010,11 @@ impl Destination {
                         "Set host to one lowercase DNS name. Omit the scheme, port, path, credentials, wildcards and numeric addresses."
                     }
                     "test_loopback" => {
-                        "Set test_loopback = true with host = \"localhost\", for a test double on this machine, and with no other host."
+                        "Set test_loopback=true with host=localhost, for a test double on this machine, and with no other host."
                     }
-                    "error" => "Set error to a record declared in [outbound.name.types].",
+                    "error" => "Set error to a record declared in contracts/outbound/NAME.aivl.",
                     "body" | "fixed" | "keep" => {
-                        "Use body = \"json\" or \"form\". In fixed and keep use lowercase header names, at most 16 and 8. The host owns framing, cookies and authorization."
+                        "Use body=json or body=form. In fixed and keep use lowercase header names, at most 16 and 8. The host owns framing, cookies and authorization."
                     }
                     _ => {
                         "Set timeout_ms from 1 to 60000 and max_bytes from 1 to 1048576. Omit port for 443."
@@ -1034,7 +1034,7 @@ impl Destination {
             At::Call(call, _) | At::Input(call, _) | At::Piece(call, _) => (
                 format!("calls.{call}"),
                 format!(
-                    "Invalid template for {call}. Use GET, POST, PUT, PATCH or DELETE and an absolute path. Declare inputs as ['name:String'] with String, Int, Bool or a closed set, and reply as a declared record. Place each input once, as a String in {{name}} or a header, or in the body of a POST, PUT or PATCH."
+                    "Invalid template for {call}. Use GET, POST, PUT, PATCH or DELETE and an absolute path. Declare the inputs in contracts/outbound/NAME.aivl with String, Int, Bool or a closed set, and reply as a declared record. Place each input once, as a String in {{name}} or a header, or in the body of a POST, PUT or PATCH."
                 ),
             ),
         };
@@ -1043,20 +1043,20 @@ impl Destination {
 }
 
 const CALLS: &str =
-    "Declare 1 to 32 calls with distinct lowercase names in [outbound.name.calls.name].";
+    "Give 1 to 32 calls with distinct lowercase names, as aivk form outbound/NAME charge.method=POST.";
 
 pub(crate) fn validate(destinations: &BTreeMap<String, Destination>) -> Result<(), Diagnostic> {
     for (name, d) in destinations {
         if !service_name(name) {
             return Err(Diagnostic::project(
                 "N101",
-                "Name each [outbound.name] with one lowercase identifier.",
+                "Name each form in contracts/outbound/ with one lowercase identifier.",
             ));
         }
         if let Some((_, message)) = d.fault() {
             return Err(Diagnostic::project(
                 "N101",
-                format!("outbound.{name} · {message}"),
+                format!("outbound/{name} · {message}"),
             ));
         }
     }

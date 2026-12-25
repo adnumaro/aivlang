@@ -1,5 +1,5 @@
 //! Describe resolved calls without guessing product intent from source text.
-use crate::{Diagnostic, effects::function_name, project::Checked};
+use crate::{Diagnostic, effects::function_name, operation, project::Checked};
 use aiv_core::{
     ast::{
         AssignmentKind, TypedAssignment, TypedExpr, TypedFunction,
@@ -99,20 +99,11 @@ pub(crate) fn written_calls(fun: &TypedFunction) -> BTreeMap<String, String> {
 }
 
 pub(crate) fn find<'a>(app: &'a Checked, key: &str) -> Result<&'a TypedFunction, Diagnostic> {
-    if let Some((module, name)) = key.split_once('.')
-        && let Some(ast) = app.modules.get(module)
-        && let Some(fun) = ast
-            .definitions
-            .functions
-            .iter()
-            .find(|f| f.name.as_ref().is_some_and(|(_, n)| n == name))
-    {
-        return Ok(fun);
-    }
-    Err(Diagnostic::project(
-        "D001",
-        format!("Unknown application operation {key:?}. Use module.function."),
-    ))
+    let (module, name) = operation::split(key)?;
+    let ast = app.modules.get(module).ok_or_else(|| operation::no_module(module))?;
+    let mut all = ast.definitions.functions.iter();
+    all.find(|f| f.name.as_ref().is_some_and(|(_, n)| n == name))
+        .ok_or_else(|| operation::no_function(module, name))
 }
 
 fn source_calls(fun: &TypedFunction) -> BTreeSet<String> {
@@ -124,8 +115,8 @@ fn source_calls(fun: &TypedFunction) -> BTreeSet<String> {
 
 pub fn validate(app: &Checked) -> Result<(), Diagnostic> {
     for (key, intent) in &app.intent {
-        let fun = find(app, key)?;
         let error = |message: String| Diagnostic::project("D001", format!("{key} · {message}"));
+        let fun = find(app, key).map_err(|_| error("The module has no such function.".into()))?;
         if intent.goal.is_none() && intent.params.is_empty() && intent.via.is_none() {
             return Err(error(
                 "Remove empty intent or declare goal, params or via.".into(),

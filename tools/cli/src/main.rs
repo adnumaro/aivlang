@@ -243,6 +243,7 @@ enum Action {
     Impact {
         #[arg(default_value = ".")]
         path: PathBuf,
+        /// The project before the change.
         #[arg(long)]
         against: PathBuf,
         #[arg(long)]
@@ -467,7 +468,7 @@ enum Action {
         /// Emit the checked OpenAPI document for the guarded HTTP listener.
         #[arg(long, conflicts_with = "crypto")]
         web: bool,
-        /// List every recorded provider reply with its outcome, and the manifest line that approves them.
+        /// List every recorded provider reply with its outcome, and the command with which an operator approves them.
         #[arg(long, conflicts_with_all = ["crypto", "web", "json"])]
         samples: bool,
         #[arg(long)]
@@ -769,21 +770,25 @@ fn execute(
                 teach::intro()
             };
             if *json {
-                let mut answer = json!({"ok":true,"version":env!("CARGO_PKG_VERSION"),"operation":operation,"markdown":card});
+                let mut answer = json!({"ok":topic.unknown.is_empty(),"version":env!("CARGO_PKG_VERSION"),"operation":operation,"markdown":card});
                 if !topic.unknown.is_empty() {
                     answer["unknown"] = json!(topic.unknown);
                 }
                 show::json(&answer);
             } else {
                 show::page(&card);
-                if !topic.unknown.is_empty() {
-                    let unknown = topic.unknown.iter().map(|name| Name(name).into());
-                    show::say(shown![
+            }
+            // The author still gets the lessons that there are.
+            if !topic.unknown.is_empty() {
+                let unknown = topic.unknown.iter().map(|name| Name(name).into());
+                return Err(Diagnostic::project(
+                    "C001",
+                    shown![
                         "There is no lesson ",
                         Shown::list(unknown, ", "),
                         ". aivk teach lists them all."
-                    ]);
-                }
+                    ],
+                ));
             }
             return Ok(());
         }
