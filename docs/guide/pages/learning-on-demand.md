@@ -64,7 +64,7 @@ greet name = f"Hello, $name!"
 There is no lesson --number. aivk teach lists them all.
 ```
 
-`aivk teach` without a topic lists them all, by kind of program. A program that reads JSON, for example, has the line `JSON input: worker field array · decode items object kind size presence batch`. Ask for the names before the dot first, together with those of the first line:
+`aivk teach` without a topic lists them all, by kind of program. A program that reads JSON, for example, has the line `JSON input: worker field array · decode items object kind size presence batch`. Ask first for the names before the dot, together with `--syntax` and `--library`, which the first line of the list names for every program:
 
 ```run
 aivk teach --syntax --library --worker --field --array
@@ -180,7 +180,7 @@ tax.add(Int)->Int
 main does not import tax. An operator adds it to imports of main in aiv.toml.
 ```
 
-It does not name a function that `bill` could not call even then, because it is private, because it has an effect that `bill` lacks or because its module uses `main`.
+It leaves out a function that `bill` could not call even with the import: a private one, one with an effect that `bill` lacks, or one whose module uses `main`.
 
 A search by type cannot know what a function means, so read its name and its body before you use it.
 

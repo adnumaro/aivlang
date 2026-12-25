@@ -1,6 +1,6 @@
 # Aiv roadmap
 
-**Current development build · 0.3.0-dev.27.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Each exit test applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
+**Current development build · 0.3.0-dev.28.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Each exit test applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
 
 [Review the 0.2 evidence](release.md) before starting a new [autonomous change](#0-3-autonomous-changes). The [workspace split](workspace.md) separates toolchain and application dependencies.
 
@@ -85,7 +85,7 @@ The original [publication requirements](specification.md) still govern the test.
 
 Each development build carries one checked piece and the small corrections that belong to the same code. A correction does not wait for a piece that is late. It goes out alone, and the piece takes the next number.
 
-**Lessons that are enough.** An author should work from [the answers of the Kit](#what-an-author-needs-from-the-kit) and leave the documents closed. The lesson on contracts waits until every contract has its form, or it would be written twice. The rules of a trial must name the Kit alone. Then run a trial with the documents and without them.
+**Lessons that are enough.** An author should work from [the answers of the Kit](#what-an-author-needs-from-the-kit) and leave the documents closed. The lesson on contracts waits until every contract has its form, or it would be written twice. Then run a trial with two groups. The rules of one name the Kit alone, and those of the other also name the documents.
 
 **Every contract out of `aiv.toml`.** `aiv.toml` still holds contracts beside configuration: what a module may import and do, who reads each field of a record, what a service offers, and in which state of a record the queue sends a call to an outside service. The contract for an outside service already has [a form of its own](contracts.md), which only the Kit writes. Give every other contract a form that fits it, and leave only configuration in `aiv.toml`.
 
@@ -97,7 +97,7 @@ Use one application for these trials. Freeze the manifest, projections, trusted 
 
 **Two writers and a picture.** `just live-check` covers live updates, an offline draft and explicit resolution of one field. Still open: one writer replaces a picture while the other edits text offline, and both changes survive in both browsers. Repeat with optional local CSS and verify the same behavior without it.
 
-**State.** `aivk repair`, `aivk check-rule`, `[web.ui] row` and `aivk reading` were checked by replay and by reviewers in separate sessions. None was tried with a fresh author, so their cost per accepted delivery is not measured. Outbound calls and contracts were tried: [nine authors](evidence.md#nine-authors-and-three-outside-services) delivered one program with three outside services, and an accepted delivery in Aiv cost about five times the input tokens of one in TypeScript. A quarter to a third of an Aiv author's input went into learning, most of it into documents of the repository and not into the lessons of the Kit. [Five causes](evidence.md#why-the-authors-read-documents-and-not-lessons) are counted. Next: [what an author needs from the Kit](#what-an-author-needs-from-the-kit), so that it does not read the chapters. `aivk check-rule` still needs a trial where one author writes the rule and another writes the cases. A project without an approved copy gets variants for the actor comparison only. The [review record](escapes.md) keeps the cases found on the way and proposes what could prevent each pattern.
+**State.** `aivk repair`, `aivk check-rule`, `[web.ui] row` and `aivk reading` were checked by replay and by reviewers in separate sessions. None was tried with a fresh author, so their cost per accepted delivery is not measured. Outbound calls and contracts were tried: [nine authors](evidence.md#nine-authors-and-three-outside-services) delivered one program with three outside services, and an accepted delivery in Aiv cost about five times the input tokens of one in TypeScript. A quarter to a third of an Aiv author's input went into learning, most of it into documents of the repository and not into the lessons of the Kit. The book gives [five causes that we see](evidence.md#why-the-authors-read-documents-and-not-lessons), with counts. Next: [what an author needs from the Kit](#what-an-author-needs-from-the-kit), so that it does not read the chapters. `aivk check-rule` still needs a trial where one author writes the rule and another writes the cases. A project without an approved copy gets variants for the actor comparison only. The [review record](escapes.md) keeps the cases found on the way and proposes what could prevent each pattern.
 
 **Later.** Share control definitions with a native client only after the same inputs produce equivalent actions, validation and accessible labels on both targets.
 
@@ -235,18 +235,18 @@ Keep every deterministic check in the Kit. Use an agent only for the remainder. 
 
 #### What an author needs from the Kit
 
-An author should get what it needs from the Kit and leave the documents closed. [Nine authors](evidence.md#why-the-authors-read-documents-and-not-lessons) did not: documents were 23.1 % of their input. `aivk teach` names the lessons for each kind of program, lists the functions of Aiv by module and answers the topics that it knows beside an unknown one, and `T001`, `A005` and `aivk discover --name` name a module that is not imported, but no author has worked with any of this yet.
+An author should get what it needs from the Kit and leave the documents closed. [Nine authors](evidence.md#why-the-authors-read-documents-and-not-lessons) did not: documents were 23.1 % of their input. `aivk teach` names the lessons for each kind of program, lists the functions of Aiv by module and answers the topics that it knows beside an unknown one, and `T001` and `aivk discover --name` name a module that is not imported. `A005` lists every module that a project can import. No author has worked with any of this yet.
 
-Two changes are left with a share that was counted. "At most" is the share of the reading of documents that each one could remove. The shares overlap.
+Two changes remain for which we could count the possible gain. The column "At most" says how much of the reading of documents each one could remove. The two shares overlap.
 
 | Change | Belongs to | At most | Counted reason |
 |---|---|---|---|
-| The rules of an author name the Kit alone, and no document lies in its folder | Conditions of a trial | 100 % | All nine opened the README that their rules named, and the rest followed from it |
+| The rules of an author name the Kit alone, and no document lies in its folder | Conditions of a trial | 100 % | All nine opened the README that their rules named, and most other documents are linked from it |
 | The lesson on contracts goes from the permission of a module to the finished call, and it comes before the one for a local test server | Lessons | 48.1 % | The two chapters on services. All authors had read the lessons first, so expect much less than this |
 
-Two [needs without an answer](evidence.md#what-the-kit-answers-today) have no share. No lesson shows the entry of a module in `aiv.toml`, and `aivk discover` finds a function by its types only in modules that are imported. The second one grows with an application.
+Two [needs without an answer](evidence.md#what-the-kit-answers-today) have no share. No lesson shows the entry of a module in `aiv.toml`, and `aivk discover` finds a function by its types only in modules that are imported. The second need grows with the number of modules of an application.
 
-`aivk teach` does not print the rules of the syntax itself, because it would grow from 321 to about 675 tokens and save no step: an author asks for more lessons right after it. Longer diagnostics would remove little, because only 2.1 % of the input for documents was read after an author's first attempt.
+`aivk teach` does not print the rules of the syntax itself, because it would grow from 321 to about 675 tokens and save no step: an author asks for more lessons right after it. Longer diagnostics would remove little, because 94.9 % of the tokens of documents were read before an author's first attempt.
 
 **Measure.** Give two groups the same task and Kit, one with the documents and one without. Compare accepted deliveries, failed attempts and all input, and count again what each author reads. Record each question that the Kit refused or answered with `none`. If authors without the documents deliver less often, the lessons lack something, and that record says what.
 

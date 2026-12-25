@@ -2,7 +2,7 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.0-dev.28
 
 - `aivk check` also refuses definitions without parameters that need each other through a condition, with the code `T006`. For `tide = "tide of " <> moon` and a `moon` that uses `tide` in one of its rows it says `tide always uses moon, and moon uses tide behind a condition. A definition without parameters takes the same rows each time. So either moon never uses tide, or neither ever gives a value. Remove one of these uses.` Until now the check accepted such a program. If the row applied, the run failed with `needs_itself`. If it did not apply, the program worked, and now it needs the row taken out.
 
@@ -12,18 +12,23 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - A service with a fixed port starts and goes on if nobody reads the line with its address. Until now it ended. With `--port 0` it still ends, because nobody could learn the port.
 
-- Two limits remain. A program cannot tell whether anybody read what the pipe had already taken, so it can end with 0 although its reader left early. A program has no way to finish its work without printing.
+- Two limits remain. A program cannot tell whether anybody read what the pipe had already taken, so it can end with 0 although its reader left early. A program that prints cannot go on and finish its work after its reader has left.
 
 - If values need each other when the program runs, the program says it in one sentence, as in `tide needs moon, and moon needs tide, so neither can be computed. Remove one of these uses.` It names every value of the circle.
   - A console program ends with the status 1, and `aivk run` adds `R001` as for any failed program. Until now Erlang printed `{needs_itself,aivapp@@main,tide}` and a list of calls, and the status was 127.
   - A worker, a service and a dispatcher write the sentence to their error output. The line, the request or the delivery fails as before, and they go on. Until now they gave no reason.
-  - JavaScript throws an `Error` with the sentence, where it threw `Maximum call stack size exceeded`. The code that keeps a value is in a new file, `aiv-value.mjs`.
-  - A program for Linux ARM64 prints the sentence and ends with the status 117, where it crashed with 139. With the `Machine` grant it keeps no values, so it still crashes.
+  - JavaScript throws an `Error` with the sentence, where it threw `Maximum call stack size exceeded`. A definition without parameters and effects is computed once and kept, and the code for this is in a new file, `aiv-value.mjs`.
+  - A program for Linux ARM64 prints the sentence and ends with the status 117, where it crashed with 139. If `aiv.toml` gives the program the `Machine` grant, it computes such a definition at each use, so it still crashes.
 
 - Three messages are clearer. `Also T001 in row 3:` is now `Also T001 on line 3:`, because the number is a line of the file and not a row of a decision. The question `E208` ends with `If it is not intended, remove the call`, where it said `If it is not`. The help text of `E208` says that the message shows the calls that lead to the effect, and the other functions that now have it.
+
 - `just targets-check` runs every unit test of the native Kit. Until now no recipe ran them, and one of them failed unseen: six private headers in `bench/arm64/pattern/sweep` named an effect that their functions do not have, so a build rewrote them. The headers are corrected, and the program that the bench builds is the same, byte for byte.
-- `just cold-check` also runs in a working copy that lies inside another checkout of this repository. Cargo took the outer checkout for the workspace of the comparison and stopped.
-- Three answers of the Kit say that a module exists when only the import is missing, and all three say what to write.
+
+- `just cold-check` compares two decisions with independent references. It now also runs in a working copy that lies inside another checkout of this repository. Until now Cargo took the outer checkout for its workspace and stopped.
+
+- The unit tests of the Kit no longer ask the package registry. One of them checks every example, and the example with external packages has the policy `strict`. So the test asked hex.pm, and it failed whenever the registry did not answer within ten seconds.
+
+- Two answers of the Kit say that a module exists when only its import is missing, and a third lists the modules that exist. All three say what to write.
   - `T001` for `dict.new` without the import is now `main does not import aiv/dict. An operator adds it to imports of main in aiv.toml.` The same holds for a module of the project. Until now it said `main has no module dict.` If the module exists and exports no such function, the message says that, and if the import would close a circle, it says that too.
   - `aivk discover MODULE.FUNCTION --name NAME` also looks in the modules of the project that this one does not import, when nothing else matches. It prints the signature and the missing import. Until now it printed `none`. With `--json` these answers stand under `elsewhere`.
   - `A005` for a wrong module of Aiv lists every module that a project can import. `aiv/dict`, `aiv/flow` and the stores were missing.
@@ -38,9 +43,9 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - `aivk new` says where to learn. For `--web`, `--records` and `--ui` it prints the request for the lessons of that kind of program. The `AGENTS.md` of a new project begins with the same advice.
 
-- `tools/cli/tests/needs.rs` keeps 26 needs, each with the command of the Kit that answers it and the words that the answer must hold. Most of them come from the authors of a trial, who looked for the answer in the documentation. The Kit of 0.3.0-dev.26 answers 18 of the 26. The test also limits how many tokens the lessons for each kind of program may cost.
+- `tools/cli/tests/needs.rs` keeps 26 needs, each with the command of the Kit that answers it and the words that the answer must hold. Most of them come from the authors of earlier trials, who looked for the answer in the documentation. The Kit of 0.3.0-dev.26 answered 18 of the 26, and this one answers all of them. The test also limits how many tokens the lessons for each kind of program may cost.
 
-- The product book says [why nine authors read the documents of the repository and not only the lessons of the Kit](docs/research/evidence.md#why-the-authors-read-documents-and-not-lessons), with counts, and what the Kit answers today to each of their needs. The [roadmap](docs/research/roadmap.md#what-an-author-needs-from-the-kit) ranks the changes that follow. No lesson and no command has changed.
+- The product book says [why nine authors read the documents of the repository and not only the lessons of the Kit](docs/research/evidence.md#why-the-authors-read-documents-and-not-lessons), with counts, and what the Kit answers today to each of their needs. The [roadmap](docs/research/roadmap.md#what-an-author-needs-from-the-kit) says what is left to do.
 
 ## 0.3.0-dev.27
 

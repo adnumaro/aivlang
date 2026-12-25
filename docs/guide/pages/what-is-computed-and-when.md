@@ -191,7 +191,7 @@ tide needs moon, and moon needs tide, so neither can be computed. Remove one of 
 R001 · The program exited with exit status: 1.
 ```
 
-Such a circle shows only when the program runs. The message names every value of the circle, and `pick` is missing because it is a function. If one of the values stands in another module than `main`, each name has its module before it, as in `price.fares`.
+Such a circle shows only when the program runs. The message names every value of the circle, and `pick` is missing because it is a function. If one of the values is in a module other than `main`, each name has its module before it, as in `price.fares`.
 
 A worker writes the message too, answers that line with an empty one and goes on with the next. A service refuses the request as after any other failure and goes on, and the message is in its error output.
 
