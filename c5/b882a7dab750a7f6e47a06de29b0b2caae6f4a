@@ -1,0 +1,89 @@
+docs/research/evidence.md
+  s_8f3ff5ff401ebc::t_471442c4963b17 184-185
+CHANGELOG.md
+  s_8556525fa5ece8::t_1071416a9d4917 50-51
+Cargo.lock
+  s_8556525fa5ece8::t_aacf7130c92077 234,238
+bench/escapes/README.md
+  s_8556525fa5ece8::t_7435d83e45c014 126-128,149-150,156
+bench/escapes/replay.sh
+  s_8556525fa5ece8::t_b885bb5b68491b 217,603,605,608-610,621,623,686,702,792,807,854-856,867,883,888,896,906,910,920,925,935,937-938,947,949,957,972,974-975,981-983,1010,1012,1225,1230-1237,1241-1242,1244
+compiler/transition/Cargo.toml
+  s_8556525fa5ece8::t_bf0589c4c8345c 20-21
+compiler/transition/src/form.rs
+  s_8556525fa5ece8::t_5b0d3c03bbd66d 1-6,8-17,21-233,236,241-242,264-266,296,316,325-340,342,434,509,541-558,561,563,565,570-571,573-574,577-579,583,588-597,600-611,637-642,645,674,701,759
+compiler/transition/src/form/file.rs
+  s_8556525fa5ece8::t_defb991e62815d 1-5,19-20,38,40-42,47,49-55,57,59,62,66-82,89-91,97,105-106,108-109,111-112,116-121,135-137,144-150,152-160,162,169-178,182,194,197-199,214,228-239,241-243,250-253,262-263,267-268,274-277,283,288,453,484,505,525-526
+compiler/transition/src/lib.rs
+  s_8556525fa5ece8::t_3c1a3032270071 8,26
+compiler/transition/src/outbound.rs
+  s_8556525fa5ece8::t_38e727196108eb 410-424
+compiler/transition/src/show.rs
+  s_8556525fa5ece8::t_856cf052c1e749 747,749-750
+docs/guide/pages/contracts.md
+  s_8556525fa5ece8::t_e179a381c60147 24,40,54,60-61,65-67,76,92,96,157,272,277
+docs/guide/pages/delivery-and-recovery.md
+  s_8556525fa5ece8::t_6767bf62379816 55-56,60-61
+docs/guide/pages/outside-services.md
+  s_8556525fa5ece8::t_ac9a2d4242389b 35-36,40-42
+tools/cli/src/contract.rs
+  s_8556525fa5ece8::t_9a0f322177b65f 21-28,36,155,265,342,1392,1396-1405,1414,1522,1548-1549,1554-1555,1565-1566,1653,1663-1664,1668-1672,1674-1675,1682,1690
+tools/cli/src/contract/evidence.rs
+  s_8556525fa5ece8::t_e8cb8ed0bb6577 818,897,1005
+tools/cli/src/contract/fill.rs
+  s_8556525fa5ece8::t_99d43ca6d31038 9,60,93,222,318,343
+tools/cli/src/contract/judge.rs
+  s_8556525fa5ece8::t_a719fffbc30d1e 9,11,13,118,157-158,160,174
+tools/cli/src/contract/review.rs
+  s_8556525fa5ece8::t_27d907baac45ff 157,328,387
+tools/cli/src/contract/seal.rs
+  s_8556525fa5ece8::t_b18de9158b0d1a 17,19-20,344-348,361,453,463-468,474,523-540
+tools/cli/src/contract/sheet.rs
+  s_8556525fa5ece8::t_c880f5273606cf 11,13-15,98,101,103,117-121,123-154,157-161,170,181,185,202,231-234,236,238,241,243,251,253,312,364,371,378,380,421-424,432,434,438,440,491,510-512,517,689,691
+tools/cli/src/contract/types.rs
+  s_8556525fa5ece8::t_da30820c91d2f9 8-13,22,390
+tools/cli/src/main.rs
+  s_8556525fa5ece8::t_99b2e11ec82662 381,817,821-823,825-826
+tools/cli/src/outbound.rs
+  s_8556525fa5ece8::t_513ae35216d614 10-12
+tools/cli/src/teach.rs
+  s_8556525fa5ece8::t_e36c34c3d8a0ff 311,315,323,330,334,884,887,890,896,899
+tools/cli/tests/contract_review.rs
+  s_8556525fa5ece8::t_c572c74182feda 89,182,1094,1103,1108,1143,1154,1171,1186
+tools/cli/tests/contract_stories.rs
+  s_8556525fa5ece8::t_17b7bd96888d14 467,607,611,634,655,682,694,708,742,744-750,753,763,790,832,839,873,930,943,948-952,957,1017-1019,1122,1129-1131,1159-1160,1248,1324,1954,2115,2122,2421,2431,2438,2458-2459,2474,2485,2492,2501,2525,2534,2544,2561
+tools/cli/tests/contracts.rs
+  s_8556525fa5ece8::t_465f1be74d17db 68,201-206,324,367,369,374,408,411,424,426,432,443,462,495,497,771,797,833,850,858,917,926,952,1369,1388,1461,1578,1620,1776,1785,1787,1792,1794-1795,1798,1814,1819-1820,1825-1830,1833,1839,1849,1898,1900,1904,1913,1934,1963,1968,1987,1989,1995,1998,2004,2009,2028,2040,2079,2146,2159,2191,2193,2197,2210-2211,2239,2292,2328,2345,2516,2726,3495,3498,3508-3509,3543,3902,3993,3998-4002,4122,4157,4160,4164,4178,4184-4189,4237,4243,4251
+tools/cli/tests/delivery_postgres.rs
+  s_8556525fa5ece8::t_566749a4dde727 1730,1756,1806
+tools/cli/tests/every_command.rs
+  s_8556525fa5ece8::t_de559eb30862a7 93
+tools/cli/tests/needs.rs
+  s_8556525fa5ece8::t_6f1007d9e811fe 100,104,109,114,125,134,202
+tools/cli/tests/outbound_tls.rs
+  s_8556525fa5ece8::t_1291861a23fbcc 98,825,921
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c5b882a7dab750a7f6e47a06de29b0b2caae6f4a",
+  "prompts": {},
+  "sessions": {
+    "s_8556525fa5ece8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6f13f525-f57d-4936-915c-8607263f9e01",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_8f3ff5ff401ebc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d037ae46-ac74-4be1-8b72-733ce5f0ae79",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
