@@ -1,0 +1,19 @@
+tools/cli/src/project.rs
+  s_d592aee6f8e30d::t_6a42b9230a1f81 150-153,370-374,391-392,394-397,510,1186-1188,1191-1192,1194-1196,1205,1210-1314,1352-1355,1707-1709,2003-2052
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6924d518b59e20c490012455b7806989efae7185",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "unknown"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

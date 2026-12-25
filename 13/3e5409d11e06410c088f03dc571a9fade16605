@@ -1,0 +1,28 @@
+docs/guide/pages/modules-and-permissions.md
+  s_d592aee6f8e30d::t_b6425549801bde 74
+tools/cli/tests/refusals.rs
+  s_d592aee6f8e30d::t_b6425549801bde 277-278
+tools/cli/src/equations/explain.rs
+  s_d592aee6f8e30d::t_b6425549801bde 625,675-676
+tools/cli/tests/repair.rs
+  s_d592aee6f8e30d::t_2f859b7f43ffac 290
+  s_d592aee6f8e30d::t_50efd3cc7aaa54 258,571
+tools/cli/tests/dict.rs
+  s_d592aee6f8e30d::t_b6425549801bde 78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "133e5409d11e06410c088f03dc571a9fade16605",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
