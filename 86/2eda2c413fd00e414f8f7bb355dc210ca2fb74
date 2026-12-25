@@ -1,0 +1,22 @@
+bench/grants/run.sh
+  s_d592aee6f8e30d::t_a511bbe6ace81a 1-30,32-136
+  s_d592aee6f8e30d::t_5f76f21ceabd58 31
+bench/README.md
+  s_d592aee6f8e30d::t_a839d825afa6e6 35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "862eda2c413fd00e414f8f7bb355dc210ca2fb74",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
