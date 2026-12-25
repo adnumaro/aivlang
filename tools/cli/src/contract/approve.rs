@@ -25,7 +25,7 @@ pub const FILE: &str = "contracts/project.seal";
 #[derive(Default)]
 struct Approval {
     rows: Vec<String>,
-    /// The types beside the forms, each line with the form in front.
+    /// The declarations beside the forms, each with the form in front.
     types: Vec<String>,
     signatures: BTreeMap<String, String>,
 }
@@ -35,7 +35,7 @@ impl Approval {
     /// address, or it keeps everybody but the owner out. Then only what differs from the
     /// value that grants nothing. A new field of the Kit starts with that value, so it
     /// takes no approval away.
-    fn of(forms: &Forms) -> Self {
+    fn of(forms: &Forms) -> Result<Self, Diagnostic> {
         let mut rows = Vec::new();
         for (whole, sheet) in forms.iter() {
             rows.push(whole.to_owned());
@@ -46,16 +46,13 @@ impl Approval {
                 }
             }
         }
-        let line = |(whole, text): (&str, &str)| -> Vec<String> {
-            let lines = text.lines().map(str::trim).filter(|line| !line.is_empty());
-            lines.map(|line| format!("{whole} {line}")).collect()
-        };
+        let types = forms.declared()?.into_iter();
         rows.sort();
-        Self {
+        Ok(Self {
             rows,
-            types: forms.types().flat_map(line).collect(),
+            types: types.map(|(whole, own)| format!("{whole} {own}")).collect(),
             signatures: BTreeMap::new(),
-        }
+        })
     }
 
     fn body(&self) -> String {
@@ -137,7 +134,7 @@ pub fn judge(
     forms: &Forms,
     trust: Option<&Trust>,
 ) -> Result<Option<Result<Vec<String>, Diagnostic>>, Diagnostic> {
-    let now = Approval::of(forms);
+    let now = Approval::of(forms)?;
     let Some(trust) = trust.filter(|_| !(now.rows.is_empty() && now.types.is_empty())) else {
         return Ok(None);
     };
@@ -150,8 +147,9 @@ pub fn judge(
         }
         Err(why) => return Ok(Some(Err(why))),
     };
-    let changes = now.changes(&old);
-    if !changes.is_empty() {
+    // The signature is of the whole text, so the whole text has to be the same.
+    if now.digest() != old.digest() {
+        let changes = now.changes(&old);
         const SHOWN: usize = 12;
         let mut lines = vec![shown![FILE, " · The forms are not as they were approved:"]];
         lines.extend(changes.iter().take(SHOWN).map(|line| Name(line.trim_start()).into()));
@@ -180,7 +178,7 @@ pub fn seal(root: &Path, key: Option<&Path>, expect: Option<&str>) -> Result<(),
     // Two approvers can sign at the same time, and each adds a signature.
     let held = hold(root)?;
     let forms = Forms::read(root)?;
-    let mut new = Approval::of(&forms);
+    let mut new = Approval::of(&forms)?;
     let old = sealed(root).ok().flatten();
     // An approval is of one text. Another text loses it.
     if let Some(old) = old.as_ref().filter(|old| old.digest() == new.digest()) {

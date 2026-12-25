@@ -247,7 +247,6 @@ fn roles_that_somebody_took_away_wait_for_an_approval() {
 
 /// The order of the parameters is what the types beside a form are for.
 #[test]
-#[ignore = "audit: C2 the order of the lines of a type is not compared"]
 fn parameters_in_another_order_wait_for_an_approval() {
     let desk = Desk::new("hello", 1);
     let write = |file: &str, text: &str| fs::write(desk.root().join(file), text).unwrap();
@@ -267,7 +266,15 @@ fn parameters_in_another_order_wait_for_an_approval() {
     desk.good(&["build"]);
     main("Price(8), Order(3)", "price order");
     write(types, "TotalInput(\nprice Price\n,\norder Order\n)\n");
-    desk.refused(&["build"], "contracts/project.seal");
+    let before = "  - modules/main TotalInput(order Order, price Price)\n";
+    let after = "  + modules/main TotalInput(price Price, order Order)\n";
+    desk.refused(&["build"], &format!("{before}{after}"));
+    let review = desk.good(&["contract", "seal", "--key", &desk.key("alice")]);
+    assert!(review.contains(&format!("{before}{after}")), "{review}");
+    // Blanks and comments change nothing that somebody approved.
+    main("Order(3), Price(8)", "order price");
+    write(types, "// The seats and what one costs.\nTotalInput(order Order, price Price)\n");
+    desk.good(&["build"]);
 }
 
 /// The database gets its plain columns from the forms, before anything is served.

@@ -247,7 +247,7 @@ project shop
 approver alice PUBLIC
 ```
 
-`aivk contract seal` without the name of a service shows each form, and under it what it grants, a line for each value. A form that somebody adds or removes needs an approval too. A field that belongs to the owner alone grants nothing, so it has no line. The line of `modules/chapter` says which modules the rule may use:
+`aivk contract seal` without the name of a service shows each form, and under it what it grants, a line for each value. A form that somebody adds or removes needs an approval too. A field that belongs to the owner alone grants nothing, so it has no line. The [types beside a form](aiv-toml.md#parameters) are in the review too, each on one line with its fields in their order. The line of `modules/chapter` says which modules the rule may use:
 
 ```run
 AIV_TRUST_FILE=$PWD/trust.txt aivk contract seal shop --key alice.key

@@ -84,6 +84,26 @@ impl Forms {
         self.1.iter().map(|(name, text)| (name.as_str(), text.as_str()))
     }
 
+    /// Each declaration of those types on one line, with the form that it belongs to. The
+    /// fields keep their order, because a call takes them by position. The order of the
+    /// declarations, the blanks and the comments say nothing, so they are not here.
+    pub fn declared(&self) -> Result<Vec<(&str, String)>, Diagnostic> {
+        let mut all = Vec::new();
+        for (whole, text) in self.types() {
+            let shown = "Write each declaration as Name(field Type, field Type).";
+            let found = records(text, shown, typed).map_err(|problem| {
+                let file = format!("{}/{whole}.{TYPES}", super::DIR);
+                Diagnostic::from(Wrong { file, problem, open: false })
+            })?;
+            all.extend(found.into_iter().map(|(name, _, fields)| {
+                let fields: Vec<_> = fields.iter().map(|(own, of)| format!("{own} {of}")).collect();
+                (whole, format!("{name}({})", fields.join(", ")))
+            }));
+        }
+        all.sort();
+        Ok(all)
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = (&str, &Sheet)> {
         self.0.iter().map(|(name, sheet)| (name.as_str(), sheet))
     }
@@ -493,19 +513,21 @@ fn module(sheet: &Sheet) -> (Table, Table) {
     (own, intent)
 }
 
+/// The name of a type, alone or with its module.
+fn typed(own: &str) -> bool {
+    let own = own.split_once('.').map_or(own, |(module, own)| match super::module(module) {
+        true => own,
+        false => "",
+    });
+    super::nominal(own)
+}
+
 /// The parameters of functions whose types the contract fixes, from the types beside
 /// the form of the module: FitsInput(party Party, room Room) is about `fits`.
 fn inputs(text: &str) -> Result<Table, Problem> {
     let shown = "Write the parameters of a function fits as FitsInput(party Party, room Room), each with the name of a type of the project.";
-    let named = |own: &str| {
-        let own = own.split_once('.').map_or(own, |(module, own)| match super::module(module) {
-            true => own,
-            false => "",
-        });
-        super::nominal(own)
-    };
     let mut found = Table::new();
-    for (name, line, fields) in records(text, shown, named)? {
+    for (name, line, fields) in records(text, shown, typed)? {
         let function = name.strip_suffix("Input").map(super::text_of);
         let function = function.filter(|own| super::service_name(own) && crate::input_type(own) == name);
         let Some(function) = function else {
