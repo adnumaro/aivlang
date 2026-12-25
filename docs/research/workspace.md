@@ -70,7 +70,7 @@ The [root manifest](../../Cargo.toml) is a virtual workspace. Its default member
 | [compiler/hexpm](../../compiler/hexpm/Cargo.toml) | Hex package client library, used by the core for package metadata and versions |
 | [compiler/pretty-arena](../../compiler/pretty-arena/Cargo.toml) | Document layout for generated code and printed types |
 | [compiler/src-span](../../compiler/src-span/Cargo.toml) | Source spans and line numbers |
-| [compiler/transition](../../compiler/transition/Cargo.toml) | Checked transition plans, shared diagnostics and standalone transition tooling |
+| [compiler/transition](../../compiler/transition/Cargo.toml) | What `aiv.toml` and the forms in `contracts/` can hold, how the Kit reads and writes a form, the calls to outside services, the shared diagnostics, and the transition plans with their tool `aivc` |
 | [backends/beam](../../backends/beam/Cargo.toml) | Erlang generation support |
 | [backends/javascript](../../backends/javascript/Cargo.toml) | Optional Rust library for client module emission and prelude linking |
 | [backends/native](../../backends/native/Cargo.toml) | Optional ARM64 encoder, instruction layout and static ELF writer |
