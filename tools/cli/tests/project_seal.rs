@@ -398,6 +398,40 @@ fn a_trust_file_in_a_folder_that_everybody_can_write_is_refused() {
     desk.good(&["build"]);
 }
 
+/// An approval has no end, and the guide says so.
+#[test]
+fn an_older_approval_stays_valid_for_the_older_forms() {
+    let desk = Desk::new("tasks", 1);
+    desk.sign("alice");
+    let files = ["contracts/access/task.aivf", SEAL].map(|file| desk.root().join(file));
+    let old = files.each_ref().map(|file| fs::read(file).unwrap());
+    projects::fill(desk.root(), "access/task", &["effort=owner"]);
+    desk.sign("alice");
+    for (file, bytes) in files.iter().zip(old) {
+        fs::write(file, bytes).unwrap();
+    }
+    desk.good(&["build"]);
+}
+
+/// The approval of a service is of the whole program, with the types beside each form.
+#[test]
+fn the_approval_of_a_service_covers_the_types_beside_other_forms() {
+    let desk = Desk::new("payments", 1);
+    let types = desk.root().join("contracts/modules/adapter.aivl");
+    fs::write(&types, "ChargedInput(payment Payment)\n").unwrap();
+    let key = desk.key("alice");
+    let args = ["contract", "seal", "gateway", "--key", &key];
+    let review = || desk.good(&args);
+    let first = review();
+    assert!(first.contains("\n  contracts/modules/adapter.aivl · 30 bytes\n"), "{first}");
+    let expect = first.trim_end().rsplit(' ').next().unwrap();
+    desk.good(&[&args[..], &["--expect", expect]].concat());
+    fs::write(&types, "ChargedInput(payment domain.Payment)\n").unwrap();
+    let again = review();
+    let lines = "contracts/modules/adapter.aivl · changed\n    - 1 \"ChargedInput(payment Payment)\"\n    + 1 \"ChargedInput(payment domain.Payment)\"\n";
+    assert!(again.contains(lines), "{again}");
+}
+
 /// Each branch changes another form and has its own approval. Git merges the forms and not
 /// the seal, and no signature is of what comes out.
 #[test]

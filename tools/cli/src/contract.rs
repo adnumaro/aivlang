@@ -949,6 +949,11 @@ fn written(whole: &str) -> String {
     format!("{DIR}/{whole}.{FORM}")
 }
 
+/// The file of the types beside a form.
+fn beside_form(whole: &str) -> String {
+    format!("{DIR}/{whole}.{TYPES}")
+}
+
 /// What runs, file by file. A contract counts by the client that the Kit makes
 /// from it, so a claim that a recording proves changes nothing here.
 fn program(
@@ -963,6 +968,7 @@ fn program(
     // A form is no text, so a reader and the digest have its listing.
     let form = |(name, sheet): (&str, &Sheet)| (written(name), digest(&sheet.listing()));
     program.extend(forms.iter().map(form));
+    program.extend(forms.types().map(|(name, text)| (beside_form(name), digest(text))));
     for (name, destination) in destinations {
         let mut destination = destination.clone();
         destination.samples = None;
@@ -1199,6 +1205,8 @@ fn current(root: &Path) -> Result<Program, Diagnostic> {
     let digests = program(&manifest, &all.forms, &files, &destinations);
     let forms = all.forms.iter();
     let forms = forms.map(|(name, sheet)| (written(name), sheet.listing()));
+    let types = all.forms.types();
+    let types = types.map(|(name, text)| (beside_form(name), text.to_owned()));
     let own = sources.into_iter();
     let own = own.map(|(name, text)| (crate::project::file(&name), text));
     let infra = infra.into_iter();
@@ -1206,6 +1214,7 @@ fn current(root: &Path) -> Result<Program, Diagnostic> {
     let texts = own
         .chain(infra)
         .chain(forms)
+        .chain(types)
         .chain([(MANIFEST.into(), manifest)]);
     Ok(Program {
         texts: texts.collect(),
