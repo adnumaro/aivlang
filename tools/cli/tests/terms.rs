@@ -550,3 +550,21 @@ fn the_book_and_the_site_ask_the_kit() {
         refused(&node(Some(&terms), args), &["just build"]);
     }
 }
+
+/// A line of some megabytes, a name that is no UTF-8 and a zero byte hide nothing.
+#[test]
+fn a_long_line_and_an_odd_name_are_searched() {
+    let (_keep, terms) = list(TERM);
+    let dir = tempdir().unwrap();
+    let search = || kit(Some(&terms), dir.path(), &["check-private", "."]);
+    fs::write(dir.path().join("long"), format!("{}{TERM}", "x\0".repeat(2 << 20))).unwrap();
+    refused(&search(), &["P428", "in 1 place", "long:1 · "]);
+    fs::remove_file(dir.path().join("long")).unwrap();
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::ffi::OsStringExt;
+        let name = [b"\xff", TERM.as_bytes()].concat();
+        fs::write(dir.path().join(std::ffi::OsString::from_vec(name)), "").unwrap();
+        refused(&search(), &["P428", "of the path itself"]);
+    }
+}

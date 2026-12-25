@@ -261,3 +261,37 @@ fn a_push_without_a_search_is_refused() {
     accepted(&linked);
     accepted(&push(Path::new("../lists/list.txt")));
 }
+
+/// Tools that rewrite a history leave replacements behind. Git reads through them and
+/// sends the original.
+#[test]
+#[ignore = "audit: C5 a replaced commit is not searched"]
+fn a_replaced_commit_is_searched_as_it_is_sent() {
+    let it = Repository::new();
+    it.branch("replaced");
+    it.commit("a", TERM, "Add");
+    it.git(&["tag", "original"]);
+    it.branch("rewritten");
+    it.commit("a", "clean", "Add");
+    it.git(&["replace", "original", "rewritten"]);
+    let out = it.push(&["replaced"]);
+    let mut sent = it.command("git", &["--no-replace-objects", "--git-dir", "../remote", "cat-file", "-p", "replaced:a"]);
+    let sent = sent.output().unwrap();
+    assert_ne!(sent.stdout, TERM.as_bytes(), "{out:?}");
+    refused(&out, "/files/a:1 · ");
+}
+
+/// A form is no text for Git and for an editor. Its values are.
+#[test]
+fn a_term_in_a_form_is_refused() {
+    let it = Repository::new();
+    it.branch("form");
+    let project = it.at("work");
+    fs::write(project.join("aiv.toml"), "entry = \"main\"\n").unwrap();
+    let mut kit = it.command(env!("CARGO_BIN_EXE_aivk"), &["form", "outbound/gateway"]);
+    let out = kit.arg(format!("host={TERM}.example.test")).output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    it.git(&["add", "-A"]);
+    it.git(&["commit", "-q", "-m", "Add"]);
+    both(&it, "form", "contracts/outbound/gateway.aivf:");
+}
