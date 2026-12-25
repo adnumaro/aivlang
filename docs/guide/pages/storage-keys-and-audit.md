@@ -24,14 +24,16 @@ Without the key nobody can read the records, not even you. Keep a copy apart fro
 
 `aivk migrate` changes the key or the cipher. It writes the whole history again, in one step, so plan a pause. With [the people in the database](access-and-roles.md#people-in-the-database), it also seals every token, every role and the history of the roles again.
 
-First put the new `key_id` and the name of its variable into `aiv.toml`, and keep a copy of the file from before. Both keys have to be in their variables:
+First keep a copy of `aiv.toml` as it is, here `previous.toml`. Then put the new `key_id` and the name of the environment variable with the new key into its `[encryption]` part, for example `key_id = "v2"` and `key_env = "AIV_SHOP_KEY_2"`. Both keys have to be in their environment variables:
 
 ```sh
 aivk migrate shop --postgres shop --from previous.toml
 aivk audit shop --postgres shop --deep
 ```
 
-Everything changes together or nothing does. If the command is stopped before its end, the old key still works. While it runs, the service refuses the requests. Afterwards a service that still has the old key is refused, so start it again with the new one. The roles stay active, and nobody has to run `aivk grants` again.
+Everything changes together or nothing does. If the command is stopped before its end, the old key still works: run the command again, or put the old `aiv.toml` back. While the command runs, the service keeps running and refuses every request. Afterwards a service that still runs with the old key goes on refusing them, so start it again with the new one. With the people in the database, the roles stay active and nobody has to run `aivk grants` again.
+
+Keep the old key for as long as you keep a backup from before the change, because only the old key opens it.
 
 ## Different logins
 

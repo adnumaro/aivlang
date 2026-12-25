@@ -2,6 +2,44 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.3.0-dev.38
+
+In this version `aivk migrate` changes the key of a service that keeps its people in the database. Until now such a service kept its first key, and a leak of that key had no repair. A service is a program that Aiv builds from a project and that keeps its records in PostgreSQL. Each record has an owner and can have editors and members. These are the roles. A namespace is the part of a database that belongs to one service. A service encrypts its records with a key that its operator keeps. A service with its people in the database also makes a seal with that key for each token and each role, and it ignores a row whose seal does not fit. A token is the secret that a person sends with each request.
+
+- `aivk migrate PROJECT --postgres NAME --from OLD.toml` changes the key or the cipher of a namespace that keeps its people in the database, as it already did for one that keeps them in a file. `OLD.toml` is the `aiv.toml` from before the change. The command encrypts every version of every record again and seals every token, every role and every row of the history of the roles again. All of it is one transaction, so everything changes or nothing does. If the command is stopped before its end, the old key still works: run the command again, or put the old `aiv.toml` back.
+
+- After the change the tokens and the roles work as before, and a write that a client sends again still gets its first answer. Nobody has to run `aivk grants` again, and `aivk people add` and `aivk people remove` work at once. Keep the old key for as long as you keep a backup from before the change, because only the old key opens it.
+
+- While the command runs, the service keeps running and refuses every request. Afterwards a service that still runs with the old key goes on refusing them, so the operator starts it again with the new one. A write that began before the change and would end after it writes nothing.
+
+- A client that is reading a list in pages has to start again after the change. An answer with a page has the field `next`, which says where the following page starts. The service answers a `next` from before the change with status 400 and `{"error":"position"}`.
+
+- A new key ends the use of old copies of rows. Somebody who can change the tables and has an old copy of a row can put back a token or a role that was removed. After a change of the key the service no longer accepts a copy made before it, because its seal was made with the old key. A row that somebody put back before the change is sealed again like every other one. Whoever has the old key can still read what was copied before the change.
+
+- `aivk people list PROJECT --postgres NAME` is new. It prints a line for each person who has a token or records of their own, with the name, the number of tokens and the number of records. The [documentation](docs/guide/pages/access-and-roles.md#after-a-leak) says what to do if somebody could have the key or a copy of the tables: change the key, take away the tokens of every name on that list that you do not know, replace every other token, and only then start the service again.
+
+- For such a namespace, `aivk migrate` now names each row whose seal does not fit, up to a hundred at a time, and changes nothing while one is there. `aivk audit --deep` names them too, except the rows of the history of the roles, which its login cannot read. Each row is named as the condition that finds it, for example `tokens WHERE token='\x3f…'`. A token or a role with such a seal gives no right. The operator deletes the row in PostgreSQL, with the login that deploys the namespace, and runs the command again. The [documentation](docs/guide/pages/access-and-roles.md#people-in-the-database) shows the statement. A named row of `ledger` is a version of a record, and removing it loses that version.
+
+- The AI agent that leads the work of the project took the times in the table below, one run each, with `bash bench/keys/run.sh`. It used the `tasks` example and PostgreSQL 19 in a container, on one computer with 10 processor cores. Each line is one run of `aivk migrate` and one transaction, and each record had one version. The agent that wrote the change had measured 55 to 56, 31 and 425 seconds before. The tokens, the roles and their history go to the database a thousand rows at a time. Each version of a record goes alone, in a round trip of its own, as it does in a namespace with the file. So a version of a record takes about 15 times as long as a row of the roles or of their history. The [evidence](docs/research/evidence.md#people-and-roles-as-rows-of-the-database) has the same table.
+
+| Namespace | Time of `aivk migrate` | Tables before | Tables after | Write-ahead log |
+|---|---|---|---|---|
+| 1,000,000 roles, 1,000,000 rows of their history and 10,000 tokens | 54 seconds | 677 MB | 1,369 MB | 1,886 MB |
+| 100,000 records and 10,000 tokens | 32 seconds | 65 MB | 129 MB | 145 MB |
+| 1,000,000 records and 10,000 tokens | 395 seconds | 596 MB | 1,192 MB | 7,557 MB |
+
+- No source has to change. The change touches no table and no function in the database, so a namespace that 0.3.0-dev.37 deployed needs no new deployment. Nobody has changed the key of a namespace in use: the tests and the measurement made their own.
+
+- While `aivk migrate` runs, the service keeps running and refuses every request. With the people in the database and PostgreSQL on the same computer, a million roles with their history took 54 seconds, 100,000 records 32 seconds and a million records six and a half minutes. Each record had one version. Each version of a record needs a round trip to the database of its own. So with the database on another computer, each millisecond of the way there and back adds about 17 minutes for a million versions. That is arithmetic, and nobody has measured it. A namespace with the file converts its records with the same code. Nobody has timed one since an earlier measurement, in which 100,000 versions of small records took almost two minutes.
+
+- Before a change of the key, make sure that the database has room for a second copy of the tables. They need about twice their space until PostgreSQL uses the place of the old rows again. The change of a million records also wrote 7.4 GB of write-ahead log. How much of it stays on the disk depends on the checkpoints, the archive and the replicas of the installation.
+
+- `aivk migrate` seals the tokens and the roles again as they are. So a role that somebody made with a leaked key stays, and no command finds it. The owner of a record sees it in the list of the people of the record and can take it away. A token that somebody added with a leaked key stays too, until the operator replaces the tokens of that person. After a leak the key needs a new value. Another `key_id` for the same value does not help.
+
+- `aivk audit --deep` does not open the history of the roles, because the login that it uses cannot read that table. A row of the history that does not open shows only when `aivk migrate` stops and names it.
+
+- An AI agent wrote this change, and the AI agent that leads the work of the project read it once. Nobody else reviewed its security.
+
 ## 0.3.0-dev.37
 
 In this version a web service can keep its people and their roles in PostgreSQL. Until now they were in a file, which an operator replaced and activated for each new person. A service is a program that Aiv builds from a project and that keeps its records in PostgreSQL. Each record has an owner and can have editors and members. These are the roles. A namespace is the part of a database that belongs to one service. A form is a file in a project that states rules, for example who may read a record. A person approves it. The Kit is `aivk`, the command-line tool of Aiv.
