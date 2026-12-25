@@ -245,7 +245,7 @@ The [compiler](../../compiler/core/src/erlang.rs) substitutes the literal value 
 
 The [policy check](../../tools/cli/tests/records_compiler.rs) uses a marker produced by that same emission step. A record rule can acquire a different identity with byte-identical application code. Ordinary concatenation and using an alias in an equality comparison keep the previous fingerprint. The marker covers emitted code, even when a particular input never reaches that branch.
 
-In a [two-version trial](../../tools/cli/tests/access_postgres/records_guard.rs) on PostgreSQL 19, dev.33 accepted a title starting with X. Before activation the corrected listener had no write authority. After activation the previous listener was denied, a new request with the forbidden title failed, and a valid title received position two. The original request still recovered its original receipt and stored value. The deep audit counted exactly seven history rows at grant epoch two. This tests the record profile. Other services need a separate rollout review.
+In a [two-version trial](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.30/tools/cli/tests/access_postgres/records_guard.rs) on PostgreSQL 19, dev.33 accepted a title starting with X. Before activation the corrected listener had no write authority. After activation the previous listener was denied, a new request with the forbidden title failed, and a valid title received position two. The original request still recovered its original receipt and stored value. The deep audit counted exactly seven history rows at grant epoch two. This tests the record profile. Other services need a separate rollout review.
 
 ### Reproduce the comparison
 

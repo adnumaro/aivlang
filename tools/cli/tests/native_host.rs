@@ -65,7 +65,9 @@ fn build_for(source: &str, storage: Option<(&str, &str)>) -> TempDir {
     if source.starts_with("Row(") {
         let (record, equations) = source.split_once('\n').unwrap();
         fs::write(root.join("src/domain.aivl"), record).unwrap();
-        manifest = manifest.replace("'aiv/tx'", "'aiv/tx','domain'") + "[modules.domain]\n";
+        manifest = manifest.replace("'aiv/tx'", "'aiv/tx','domain'")
+            // The voter uses only the type of the record and calls nothing in its module.
+            + "calls=[]\n[modules.domain]\n";
         voter = equations;
     }
     fs::write(root.join("src/main.aivl"), voter).unwrap();

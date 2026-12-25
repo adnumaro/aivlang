@@ -165,7 +165,6 @@ fn an_integer_of_a_record_has_as_many_digits_as_the_queue_accepts() {
     };
     let nines = "9".repeat(2466);
     let commit = json!({"commit":true});
-    let invalid = json!({"reject":"invalid_record"});
     assert_eq!(
         probe(
             &dir,
@@ -176,7 +175,9 @@ fn an_integer_of_a_record_has_as_many_digits_as_the_queue_accepts() {
                 with(&format!("-1{nines}")),
             ]
         ),
-        [commit.clone(), commit, invalid.clone(), invalid]
+        // The host reads a frame as a worker does. A worker answers a number of more than
+        // 8,192 bits with a blank frame, before anything checks the types of the record.
+        [commit.clone(), commit, Value::Null, Value::Null]
     );
 }
 
