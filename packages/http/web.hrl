@@ -68,7 +68,7 @@ web_api(Owner, {Method, Path, Headers, Bytes}) ->
             true = byte_size(Json) =< ?MAX_FRAME,
             dispatch(Owner, ?HTTP_BODY(Headers, Json))
     end,
-    Route = web_route(Path),
+    Route = web_shared(web_route(Path), Owner),
     {Status, Result} = web_handle(Route, Method, Headers, Body, Call),
     Reply = case Result of
         {stream, Root, Room, Snapshot} ->
@@ -142,12 +142,17 @@ web_resource(Key, [Name, Id | Tail]) ->
     end;
 web_resource(_, _) -> missing.
 
-%% Only a form that says who may share gives a record this address.
-web_people(Key, Params) ->
-    case web_share() of
-        none -> missing;
-        _ -> {people, Key, Params}
-    end.
+web_people(Key, Params) -> {people, Key, Params}.
+
+%% The form says who may share. With the people in the database somebody can also
+%% leave a record that an earlier form let others share.
+web_shared({people, _, _} = Route, Owner) ->
+    case web_share() =/= none orelse element(1, Owner) =:= people of
+        true -> Route;
+        false -> missing
+    end;
+web_shared(Route, _) -> Route.
+
 
 web_handle(missing, _, _, _, _) -> web_missing();
 web_handle({record_op, _Key, _Route}, _Method, _Headers, _Body, _Call) ->

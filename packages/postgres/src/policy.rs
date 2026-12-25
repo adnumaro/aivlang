@@ -349,6 +349,8 @@ pub struct GrantState {
     pub epoch: i64,
     pub split_fenced: bool,
     digest: String,
+    /// With the people in the database: who may share, and how many records a person owns.
+    rules: Option<(String, i32)>,
 }
 
 impl GrantState {
@@ -357,11 +359,20 @@ impl GrantState {
             epoch,
             digest,
             split_fenced: false,
+            rules: None,
         }
     }
 
     pub fn enabled(&self) -> bool {
         !self.split_fenced && self.epoch > 0 && !self.digest.is_empty()
+    }
+
+    /// The two rules beside the digest of these forms are the ones of the forms.
+    pub fn keeps(&self, forms: &Forms<'_>) -> bool {
+        self.digest != forms.digest
+            || self.rules.as_ref().is_some_and(|(share, owned)| {
+                (share.as_str(), *owned) == (forms.share, forms.owned)
+            })
     }
 
     pub fn matches(&self, fingerprint: &str) -> bool {
@@ -411,6 +422,11 @@ pub fn audit_state(db: &mut Client, plan: &Plan<'_>) -> Result<Audit, String> {
         let row = tx.query_one(&query, &[]).map_err(failure)?;
         let mut state = GrantState::new(row.get(0), row.get(1));
         state.split_fenced = row.get(2);
+        if plan.people {
+            let query = format!("SELECT share, owned FROM {schema}.contract WHERE singleton");
+            let row = tx.query_one(&query, &[]).map_err(failure)?;
+            state.rules = Some((row.get(0), row.get(1)));
+        }
         Some(state)
     } else {
         None

@@ -52,7 +52,7 @@ aivk audit shop --postgres shop --deep
 
 The service itself refuses to work if the tables do not have the rules that it expects.
 
-An audit looks at one moment. It does not repeat the decisions, so it cannot tell whether a rule was right. An administrator of PostgreSQL stands above all this. They can remove the last versions or bring back an old copy, and the audit alone would not notice.
+An audit looks at one moment. It does not repeat the decisions, so it cannot tell whether a rule was right. An administrator of PostgreSQL stands above all this. They can remove the last versions or bring back an old copy, and the audit alone would not notice. That also undoes [the removal of a token or a role](access-and-roles.md#people-in-the-database) that is in the database.
 
 ## A table that others can read
 

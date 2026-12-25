@@ -103,10 +103,16 @@ aiv_pg_startup(Options) ->
     [{search_path, <<"pg_catalog,pg_temp">>},
      {default_transaction_isolation, <<"read committed">>},
      {synchronous_commit, <<"on">>}] = proplists:get_value(parameters, Options),
+    %% With a limit PostgreSQL ends every statement of this connection itself.
+    Timeout = case proplists:get_value(statement_limit, Options) of
+        undefined -> <<>>;
+        Limit when is_integer(Limit), Limit > 0 ->
+            <<"statement_timeout",0,(integer_to_binary(Limit))/binary,0>>
+    end,
     Body = <<3:16,0:16, "user",0,User/binary,0, "database",0,Database/binary,0,
              "client_encoding",0,"UTF8",0, "search_path",0,"pg_catalog,pg_temp",0,
              "default_transaction_isolation",0,"read committed",0,
-             "synchronous_commit",0,"on",0,0>>,
+             "synchronous_commit",0,"on",0,Timeout/binary,0>>,
     <<(byte_size(Body) + 4):32, Body/binary>>.
 
 aiv_pg_scram(Conn, Password) ->

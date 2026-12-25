@@ -98,20 +98,20 @@ pub(super) struct Function {
     pub body: String,
 }
 
-/// A wait ends before the client gives up after five seconds, so that nothing
-/// commits for a client that has gone.
-pub(super) const SETTINGS: [(&str, &str); 3] = [
+/// The connection limits the whole statement, with every wait of a function in it.
+/// A limit for each wait here would add up.
+pub(super) const SETTINGS: [(&str, &str); 2] = [
     ("search_path", "pg_catalog, pg_temp"),
     ("row_security", "on"),
-    ("lock_timeout", "4s"),
 ];
 
 pub(super) fn functions(schema: &str) -> [Function; 3] {
-    // The connection sets both settings. A commit is as durable as they say when
+    // The connection sets these settings. A commit is as durable as they say when
     // the statement ends, so a function can only refuse other ones.
     let open = "k.singleton AND k.people = 'rows' AND k.proof = a_proof
       AND k.grant_epoch > 0 AND k.grant_digest <> '' AND k.grant_digest = a_policy
       AND current_setting('synchronous_commit') = 'on'
+      AND current_setting('statement_timeout') <> '0'
       AND current_setting('transaction_isolation') = 'read committed'";
     let token = "t.token = sha256(a_token) AND t.sealed = a_token_sealed";
     let grant = "g.person = t.person AND g.entity_key = a_entity AND g.sealed = a_grant_sealed";
@@ -142,7 +142,7 @@ pub(super) fn functions(schema: &str) -> [Function; 3] {
         // The count in the row of the person costs the same for any number of records.
         Function {
             name: "create_record",
-            arguments: "a_proof text, a_policy text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_request bytea, a_frame bytea, a_sealed bytea, a_history bytea",
+            arguments: "a_proof text, a_policy text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_request bytea, a_frame bytea, a_sealed bytea, a_history bytea, a_most integer",
             result: "boolean",
             language: "plpgsql",
             body: format!(
@@ -152,7 +152,8 @@ BEGIN
   SELECT o.person INTO p FROM {schema}.contract k, {schema}.tokens t, {schema}.people o
     WHERE {open}
       AND {token}
-      AND o.person = t.person AND o.owned < k.owned
+      AND k.owned = a_most
+      AND o.person = t.person AND o.owned < a_most
     FOR NO KEY UPDATE OF o FOR KEY SHARE OF t;
   IF NOT FOUND THEN RETURN false; END IF;
   INSERT INTO {schema}.ledger (request_id, entity_key, revision, frame)
@@ -168,36 +169,52 @@ END "
             ),
         },
         // Somebody gives only roles below their own, and changes only people below
-        // them. It never says whether the service knows the other person.
+        // them. Whoever does not own the record can leave it. The function never says
+        // whether the service knows the other person.
         Function {
             name: "share",
-            arguments: "a_proof text, a_policy text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_grant_sealed bytea, a_person bytea, a_role smallint, a_sealed bytea, a_history bytea",
+            arguments: "a_proof text, a_policy text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_grant_sealed bytea, a_person bytea, a_role smallint, a_sealed bytea, a_history bytea, a_share text",
             result: "boolean",
             language: "plpgsql",
             body: format!(
                 "
 DECLARE p bytea; mine smallint; had smallint;
 BEGIN
-  SELECT g.person, g.role INTO p, mine FROM {schema}.contract k, {schema}.tokens t, {schema}.grants g
+  SELECT t.person INTO p FROM {schema}.contract k, {schema}.tokens t
     WHERE {open}
       AND {token}
-      AND {grant}
-      AND g.role >= CASE k.share WHEN 'owner' THEN 3 WHEN 'editor' THEN 2 ELSE 4 END
-    FOR SHARE OF g FOR KEY SHARE OF t;
-  IF NOT FOUND OR a_person = p OR a_role < 0 OR a_role >= mine THEN RETURN false; END IF;
-  SELECT g.role INTO had FROM {schema}.grants g
-    WHERE g.entity_key = a_entity AND g.person = a_person FOR UPDATE;
-  IF had >= mine THEN RETURN false; END IF;
-  IF a_role = 0 THEN
-    DELETE FROM {schema}.grants g WHERE g.entity_key = a_entity AND g.person = a_person;
-    IF NOT FOUND THEN RETURN true; END IF;
-  ELSE
-    INSERT INTO {schema}.grants AS g (entity_key, person, role, seq, sealed)
-      VALUES (a_entity, a_person, a_role, nextval('{schema}.{SEQUENCE}'), a_sealed)
-      ON CONFLICT (entity_key, person) DO UPDATE SET role = EXCLUDED.role, sealed = EXCLUDED.sealed
-        WHERE g.role < mine;
+      AND k.share = a_share
+    FOR KEY SHARE OF t;
+  IF NOT FOUND THEN RETURN false; END IF;
+  IF a_person = p THEN
+    IF a_role <> 0 THEN RETURN false; END IF;
+    DELETE FROM {schema}.grants g WHERE g.person = p AND g.entity_key = a_entity
+      AND g.sealed = a_grant_sealed AND g.role < 3;
     IF NOT FOUND THEN RETURN false; END IF;
-    IF had = a_role THEN RETURN true; END IF;
+  ELSE
+    SELECT g.role INTO mine FROM {schema}.grants g
+      WHERE g.person = p AND g.entity_key = a_entity AND g.sealed = a_grant_sealed
+        AND g.role >= CASE a_share WHEN 'owner' THEN 3 WHEN 'editor' THEN 2 ELSE 4 END
+      FOR SHARE;
+    IF NOT FOUND OR a_role < 0 OR a_role >= mine THEN RETURN false; END IF;
+    SELECT g.role INTO had FROM {schema}.grants g
+      WHERE g.entity_key = a_entity AND g.person = a_person FOR UPDATE;
+    IF had >= mine THEN RETURN false; END IF;
+    IF a_role = 0 THEN
+      DELETE FROM {schema}.grants g
+        WHERE g.entity_key = a_entity AND g.person = a_person AND g.role < mine;
+      IF NOT FOUND THEN
+        RETURN NOT EXISTS (SELECT FROM {schema}.grants g
+          WHERE g.entity_key = a_entity AND g.person = a_person);
+      END IF;
+    ELSE
+      INSERT INTO {schema}.grants AS g (entity_key, person, role, seq, sealed)
+        VALUES (a_entity, a_person, a_role, nextval('{schema}.{SEQUENCE}'), a_sealed)
+        ON CONFLICT (entity_key, person) DO UPDATE SET role = EXCLUDED.role, sealed = EXCLUDED.sealed
+          WHERE g.role < mine;
+      IF NOT FOUND THEN RETURN false; END IF;
+      IF had = a_role THEN RETURN true; END IF;
+    END IF;
   END IF;
   INSERT INTO {schema}.{HISTORY} (at, entity_key, person, role, actor, sealed)
     VALUES (now(), a_entity, a_person, a_role, p, a_history);

@@ -43,7 +43,7 @@ pg_open(Name) ->
     Ns = pg_namespace(Name),
     Pool = pg_connect("AIV_DATABASE_URL"),
     {ok, Storage} = pg_transaction(Pool, fun(Conn) -> pg_begin(Conn, Ns) end, [{timeout, 5000}]),
-    {postgres, Pool, Storage}.
+    {postgres, pg_requests(Pool, Storage), Storage}.
 -endif.
 
 pg_connect(Env) -> pg_connect(Env, Env =:= "AIV_DATABASE_URL").
@@ -230,7 +230,11 @@ pg_socket({{Transport, Socket, _} = Conn, Known}, Options, Deadline) ->
 pg_serve(Options, Conn, Known, Pid, Ref) ->
     receive
         {'$gen_call', {Pid, _} = From, {run, Ref, Name, Sql, Params, Mode}} ->
-            {Result, Next} = aiv_pg_query(Conn, Known, Name, Sql, Params),
+            {Result, Next} = case proplists:get_value(statement_limit, Options) of
+                undefined -> aiv_pg_query(Conn, Known, Name, Sql, Params);
+                Limit -> pg_limited(Limit, Conn, Known, Name, Sql, Params)
+            end,
+
             gen_server:reply(From, Result),
             case Mode of
                 done -> pg_idle(Options, {Conn, Next});
@@ -240,6 +244,27 @@ pg_serve(Options, Conn, Known, Pid, Ref) ->
             gen_server:reply(From, failed),
             pg_serve(Options, Conn, Known, Pid, Ref)
     end.
+
+%% PostgreSQL ends a statement of this connection Limit milliseconds after it
+%% arrives. Send one that could write only while more than that is left for the
+%% answer. So this side never gives up while the statement can still commit. The
+%% margin is for the network and for the write of the commit.
+%% Preparing changes nothing. It can take a while, so look again after it.
+-define(AIV_PG_MARGIN, 1000).
+pg_limited(Limit, Conn, Known, Name, Sql, Params) ->
+    ok = pg_time_for(Limit, Conn),
+    case Known of
+        #{Sql := _} -> aiv_pg_query(Conn, Known, Name, Sql, Params);
+        _ ->
+            <<_, _/binary>> = Stored = aiv_pg_query_name(Known, Name, Sql),
+            Ready = Known#{Sql => {Stored, aiv_pg_query_parse(Conn, Stored, Sql)}},
+            ok = pg_time_for(Limit, Conn),
+            aiv_pg_query(Conn, Ready, Name, Sql, Params)
+    end.
+
+pg_time_for(Limit, {_, _, Deadline}) ->
+    true = Deadline - erlang:monotonic_time(millisecond) > Limit + ?AIV_PG_MARGIN,
+    ok.
 
 %% Only literal loopback endpoints work without a trust file. With one,
 %% every pool connection (including reconnects) verifies its DNS name.

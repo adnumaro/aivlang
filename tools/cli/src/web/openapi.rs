@@ -166,7 +166,7 @@ fn people(record: &Value, role: &str) -> Value {
         object(json!({"key":record,"person":person,"role":given})),
     );
     post["description"] = json!(
-        "Give a person a role on this record, or take it back with none. The caller gives only roles below their own. The answer is the same for a name that the service does not know. Repeating a request changes nothing."
+        "Give a person a role on this record, or take it back with none. The caller gives only roles below their own. A caller who is not the owner can always give up their own role with none. The answer is the same for a name that the service does not know. Repeating a request changes nothing."
     );
     for op in [&mut get, &mut post] {
         op["x-aiv-share"] = json!(role);

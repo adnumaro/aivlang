@@ -432,7 +432,7 @@ gate_attempt(Prepare, State) ->
         _:_ -> gate_refusal(State,unavailable)
     end.
 
-gate_authorized(Digest, Action, {people,Ns,Db}) -> Action(people,Ns,Digest,Db);
+gate_authorized(Digest, Action, {people,Ns,Db}) -> Action(people,Ns,Digest,people_timed(Db));
 gate_authorized(Digest, Intent, {guarded,Source,Ns,Db}) ->
     Directory = gate_directory(Source,Ns),
     gate_route(Intent,{Source,Ns,Digest,Directory},Db).

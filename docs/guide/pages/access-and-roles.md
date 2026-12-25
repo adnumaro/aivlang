@@ -217,9 +217,11 @@ curl -q --config $second_owner $url/KEY
 {"error":"denied"}
 ```
 
-An owner gives the roles `editor` and `member`. With `share.by=editor`, editors can share too, but they give only the role `member`, and they change only members. Nobody changes their own role, and a record keeps its owner. In this kind of service only the owner writes a record, and an editor reads more fields than a member.
+An owner gives the roles `editor` and `member`. With `share.by=editor`, editors can share too, but they give only the role `member`, and they change only members. Nobody gives themselves another role, and a record keeps its owner. Everybody else can leave a record: they send their own name with the role `none`, whatever `share.by` says. In this kind of service only the owner writes a record, and an editor reads more fields than a member.
 
 The answer is the same for a name that the service does not know. So an owner cannot find out who uses the service, and also does not notice a wrong name. A role can come first: the person has it as soon as somebody adds them.
+
+Sharing has no limit of its own. Whoever may share can add any number of names, and each change adds a row to the history in the database.
 
 A change of a role counts from the next request.
 
@@ -256,11 +258,20 @@ printf %s "$TOKEN" | shasum -a 256 | aivk people remove bob shop --postgres shop
 aivk people remove bob shop --postgres shop
 ```
 
-To change a token, add the new one and then remove the old one. The last command removes every token of the person. A token is 64 hexadecimal digits, and the service stops accepting it as soon as the command ends.
+To change a token, add the new one and then remove the old one. The last command removes every token of the person. If there was nothing to remove, for example after a wrong name, `aivk people remove` fails. A token is 64 hexadecimal digits, and the service stops accepting it as soon as the command ends.
 
 A name is permanent. The records and the roles of a person stay when their tokens go. Whoever is added later under the same name has all of them, so never give a used name to somebody else.
 
 The database learns more in this mode: which rows belong to the same person, with which role, and when a role changed. The names of people and records are encrypted. Each row that gives a right also has a seal, made with the key of the service. The service ignores a row whose seal does not fit, for example one that somebody copied to another record. `aivk audit --deep` finds such a row.
+
+A seal does not say when it was made. Somebody who can change the tables and has an old copy of a row can put it back: a token that the operator removed, or a role that the owner took away. The seal fits, so the revocation is undone, and `aivk audit --deep` still passes. They can also set back the count of the records that a person owns, and the person can then create more. They cannot change `share.by` or `owned` that way. The service compares both with its own forms and refuses every request if they differ, and `aivk audit` reports it.
+
+Two more things are the operator's to protect:
+
+- **The key.** The key of such a namespace cannot be replaced yet. If it leaks, there is no repair inside the namespace.
+- **The log of PostgreSQL.** The service never sends a token, but it sends a value made from it. Somebody who reads that value in a log with the parameters of the statements, and also has the password of the service login, can repeat what the person sent. Keep the logging of parameters off.
+
+PostgreSQL ends each statement of a request after 1.5 seconds, and the service sends one only while at least 2.5 of the 5 seconds of the request are left. So a change that the service has refused does not happen later. Only if the connection breaks, or PostgreSQL needs more than a second to write or to answer, can the change be there although the answer was a refusal. Then send the same request again. It changes nothing twice.
 
 Services with a page, a publication, collections, a queue, several databases or records with operations of their own read their people from a file. The Kit says so if a form asks for more than the file can do:
 

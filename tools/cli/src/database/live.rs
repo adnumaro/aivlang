@@ -487,7 +487,15 @@ fn audit_catalog(
             "Could not confirm a PostgreSQL primary.",
         ));
     }
-    let audit = db_policy::audit_state(db, plan).map_err(|e| Diagnostic::project("P404", e))?;
+    let mut audit = db_policy::audit_state(db, plan).map_err(|e| Diagnostic::project("P404", e))?;
+    if plan.people
+        && let Some(state) = &audit.grants
+        && !state.keeps(&activation(app)?)
+    {
+        audit.issues.push(
+            "The database has another share.by or another owned than the active forms.".into(),
+        );
+    }
     reject(audit.issues)?;
     Ok(audit.grants)
 }
@@ -738,6 +746,14 @@ impl Target {
                 let token = digest.map(|_| token.as_slice());
                 let removed =
                     db_policy::remove_tokens(&mut db, plan, index, token).map_err(failed)?;
+                if removed == 0 {
+                    return Err(people_needed(match change {
+                        People::RemoveAll(_) => {
+                            format!("Nothing was removed. {person} has no token here.")
+                        }
+                        _ => format!("Nothing was removed. {person} does not have this token."),
+                    }));
+                }
                 report["removed"] = json!(removed);
             }
             show::json(&report);

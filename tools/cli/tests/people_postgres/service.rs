@@ -11,7 +11,7 @@ use std::{
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tempfile::{TempDir, tempdir};
 
@@ -504,8 +504,8 @@ fn a_waiting_request_gets_the_answer_of_the_closed_service() {
     app.activate(1);
     assert_eq!(host.get("alice", &format!("/{key}"))["version"], 1);
 
-    // Behind a lock that stays, the client gives up after five seconds, and what
-    // it asked for does not happen later.
+    // Behind a lock that stays, PostgreSQL ends the statement, and what it asked for
+    // does not happen later.
     let mut change = blocker.transaction().unwrap();
     change.batch_execute(&lock).unwrap();
     host.denied("alice", "PUT", &format!("/{key}"), &done("end", "one"));
@@ -559,12 +559,10 @@ fn the_same_request_at_once_has_one_receipt() {
     });
     assert_eq!(app.space.one::<i64>("SELECT count(*) FROM $S.ledger"), 2);
     assert_eq!(app.space.one::<i32>("SELECT owned FROM $S.people"), 1);
-    // Without share.by nobody finds an address for sharing.
-    assert_eq!(
-        host.ask("alice", "GET", &format!("{path}/people"), &Value::Null)
-            .0,
-        404
-    );
+    // Without share.by nobody sees who has a record or shares it.
+    host.denied("alice", "GET", &format!("{path}/people"), &Value::Null);
+    let body = json!({"person":"bob","role":"member"});
+    host.denied("alice", "POST", &format!("{path}/people"), &body);
 }
 
 #[test]
@@ -612,6 +610,15 @@ fn an_operator_changes_the_tokens_of_a_person() {
     // The name is permanent, so the records are there again.
     app.add("alice", "third");
     assert_eq!(host.keys("third"), [key.as_str()]);
+    // Nothing to remove is a failure, so that nobody believes that a token is gone.
+    for (name, options) in [("alcie", &[][..]), ("alice", &["--one-token"])] {
+        let remove = &mut app.command(&["people", "remove", name]);
+        let (ok, out, err) = app.told(remove.args(options), Some(&line));
+        assert!(
+            !ok && out.is_empty() && err.contains("P430 · Nothing was removed"),
+            "{err}"
+        );
+    }
     for input in ["", "secret", &digest.to_uppercase(), &digest[1..]] {
         let (ok, out, err) = app.told(&mut app.command(&["people", "add", "bob"]), Some(input));
         assert!(!ok && out.is_empty() && err.contains("SHA-256"), "{err}");
@@ -665,4 +672,124 @@ fn a_namespace_never_mixes_the_file_and_the_rows() {
         None,
     );
     assert!(!ok && out.is_empty());
+}
+
+fn locked(schema: &str, table: &str, row: &str) -> (Client, String) {
+    let url = std::env::var("AIV_TEST_DATABASE_URL").unwrap();
+    let client = Client::connect(&url, NoTls).unwrap();
+    let sql = format!("SELECT 1 FROM {schema}.{table} WHERE {row} FOR UPDATE");
+    (client, sql)
+}
+
+#[test]
+fn nothing_commits_after_the_service_has_refused() {
+    let mut app = App::new("owner", "5", &["alice", "bob"]);
+    let host = app.serve();
+    let key = host.create("alice", "one");
+    host.share("alice", &key, "bob", "member");
+    let (schema, people) = (app.schema(), format!("/{key}/people"));
+    let state = "SELECT string_agg(role::text, ',' ORDER BY seq) FROM $S.grants";
+    // Two waits of 1.1 seconds. Each is shorter than the limit, and both are not.
+    let owner = "person = (SELECT person FROM $S.grants WHERE role = 3)".replace("$S", &schema);
+    let (mut first, token) = locked(&schema, "tokens", &owner);
+    let (mut second, grant) = locked(&schema, "grants", "role = 1");
+    let mut first = first.transaction().unwrap();
+    let mut second = second.transaction().unwrap();
+    first.execute(&token, &[]).unwrap();
+    second.execute(&grant, &[]).unwrap();
+    thread::scope(|scope| {
+        let start = Instant::now();
+        let body = json!({"person":"bob","role":"editor"});
+        let (host, people) = (&host, &people);
+        let asked = scope.spawn(move || {
+            host.denied("alice", "POST", people, &body);
+            start.elapsed()
+        });
+        waiting(&mut app.space, 1);
+        thread::sleep(Duration::from_millis(1100));
+        first.commit().unwrap();
+        waiting(&mut app.space, 1);
+        let took = asked.join().unwrap();
+        assert!(took > Duration::from_millis(1400), "{took:?}");
+        assert!(took < Duration::from_millis(3500), "{took:?}");
+    });
+    waiting(&mut app.space, 0);
+    second.commit().unwrap();
+    thread::sleep(Duration::from_millis(300));
+    assert_eq!(app.space.one::<String>(state), "3,1");
+    host.share("alice", &key, "bob", "editor");
+    assert_eq!(app.space.one::<String>(state), "3,2");
+}
+
+#[test]
+fn a_request_that_waited_for_a_connection_is_not_sent_too_late() {
+    let mut app = App::new("none", "50", &["alice"]);
+    let host = app.serve();
+    host.create("alice", "first");
+    let (mut blocker, token) = locked(&app.schema(), "tokens", "true");
+    let mut hold = blocker.transaction().unwrap();
+    hold.execute(&token, &[]).unwrap();
+    // Each creation waits for the row of the token until PostgreSQL ends it. With four
+    // connections the last of them get one after 4.5 of their 5 seconds. Sent then,
+    // they would still wait when the lock goes, and commit after their refusal.
+    thread::scope(|scope| {
+        let host = &host;
+        for n in 0..16 {
+            scope.spawn(move || host.denied("alice", "POST", "", &creation(&format!("n{n}"))));
+        }
+        thread::sleep(Duration::from_millis(5400));
+        hold.commit().unwrap();
+    });
+    thread::sleep(Duration::from_millis(1000));
+    assert_eq!(app.space.one::<i64>("SELECT count(*) FROM $S.ledger"), 1);
+    host.create("alice", "n1");
+}
+
+#[test]
+fn the_rules_come_from_the_forms_and_not_from_the_table() {
+    let mut app = App::new("owner", "1", &["alice", "bob"]);
+    let host = app.serve();
+    let key = host.create("alice", "one");
+    host.share("alice", &key, "bob", "editor");
+    let give = json!({"person":"eve","role":"member"});
+    for (change, back) in [
+        ("share = 'editor'", "share = 'owner'"),
+        ("owned = 9", "owned = 1"),
+    ] {
+        app.space.run(&format!("UPDATE $S.contract SET {change}"));
+        host.denied("bob", "POST", &format!("/{key}/people"), &give);
+        host.denied("alice", "POST", "", &creation("two"));
+        host.denied("alice", "GET", "", &Value::Null);
+        app.refused(
+            &mut app.kit("audit"),
+            "P404",
+            "another share.by or another owned",
+        );
+        app.space.run(&format!("UPDATE $S.contract SET {back}"));
+        assert_eq!(host.keys("bob"), [key.as_str()]);
+    }
+    app.ok(app.kit("audit").arg("--json"), None);
+}
+
+#[test]
+fn a_person_leaves_a_record_whatever_the_form_says() {
+    let app = App::new("owner", "5", &["alice", "bob", "carol"]);
+    let host = app.serve();
+    let key = host.create("alice", "one");
+    host.share("alice", &key, "bob", "editor");
+    host.share("alice", &key, "carol", "member");
+    host.share("bob", &key, "bob", "none");
+    assert!(host.keys("bob").is_empty());
+    let people = format!("/{key}/people");
+    let leave = |name: &str| json!({"person":name,"role":"none"});
+    host.denied("bob", "POST", &people, &leave("bob"));
+    host.denied("alice", "POST", &people, &leave("alice"));
+    host.denied("carol", "POST", &people, &leave("alice"));
+    drop(host);
+    projects::fill(app.project(), "access/task", &["share.by=none"]);
+    app.activate(1);
+    let host = app.serve();
+    assert_eq!(host.keys("carol"), [key.as_str()]);
+    host.share("carol", &key, "carol", "none");
+    assert!(host.keys("carol").is_empty());
 }

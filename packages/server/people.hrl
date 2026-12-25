@@ -15,6 +15,25 @@ pg_storage(Conn, Ns) ->
     end,
     {pg_schema(Ns), Seal}.
 
+%% The start needs the time of a whole audit. The requests get connections on which
+%% PostgreSQL ends each statement.
+-define(PEOPLE_LIMIT, 1500).
+-define(PEOPLE_REQUEST, 5000).
+pg_requests({aiv_pg, First, _}, {_, #{people := true}}) ->
+    true = unlink(First),
+    true = exit(First, kill),
+    pg_driver([{statement_limit, ?PEOPLE_LIMIT} | pg_options("AIV_DATABASE_URL")]);
+pg_requests(Pool, _) -> Pool.
+
+%% All statements of a request share its time, with the wait for a connection.
+people_timed({postgres, Pool, Storage}) ->
+    {postgres, {Pool, erlang:monotonic_time(millisecond) + ?PEOPLE_REQUEST}, Storage}.
+
+people_query({{aiv_pg, Pool, _}, Deadline}, Name, Sql, Params) ->
+    Left = Deadline - erlang:monotonic_time(millisecond),
+    true = Left > ?PEOPLE_LIMIT,
+    pg_cached({aiv_pg, Pool, Left}, Name, Sql, Params).
+
 pg_policy(Ns, #{people := true}) -> pg_people_query(Ns);
 pg_policy(Ns, _) -> pg_policy_query(Ns).
 
@@ -82,6 +101,17 @@ people_after(Seal, Bound, Position, First) ->
         _ -> throw(aiv_invalid)
     catch error:badarg -> throw(aiv_invalid) end.
 
+%% Step along the index, one row at a time from the position. PostgreSQL expects few
+%% grants when most records or people have few. It could then read and sort all of
+%% them, also where there are many. For a single next row the index always wins.
+people_walk_sql(Schema, First, Next, By, From, Limit) ->
+    Row = <<"SELECT g.entity_key, g.person, g.role, g.seq, g.sealed FROM ",
+            Schema/binary, ".grants AS g WHERE ">>,
+    One = <<" ORDER BY g.", By/binary, " LIMIT 1">>,
+    <<"WITH RECURSIVE w AS ((", Row/binary, First/binary, " AND g.", By/binary, ">", From/binary, One/binary,
+      ") UNION ALL SELECT n.* FROM w CROSS JOIN LATERAL (", Row/binary, Next/binary,
+      " AND g.", By/binary, ">w.", By/binary, One/binary, ") AS n) SELECT * FROM w LIMIT ", Limit/binary>>.
+
 people_role(1) -> member;
 people_role(2) -> editor;
 people_role(3) -> owner.
@@ -101,18 +131,21 @@ people_latest(Schema) ->
 
 people_select({postgres, Pool, {Schema, Seal}}, Digest, Name, Fields, Joins, Params) ->
     Token = people_token(Seal, Digest),
-    #{rows := [First | _] = Rows} = pg_cached(Pool, Name, <<
+    #{rows := [First | _] = Rows} = people_query(Pool, Name, <<
         "SELECT ", (pg_contract_fields())/binary,
+        ", pg_catalog.current_setting('statement_timeout'), share, k.owned"
         ", grant_epoch, grant_digest, people, t.person, t.sealed", Fields/binary,
         (people_from(Schema))/binary, Joins/binary
     >>, [Token | Params]),
     {_, _, _, Role} = aiv_storage(),
-    {Role, [Epoch, Active, <<"rows">>, Person, Sealed | _]} =
+    {Role, [Timeout, Share, Most, Epoch, Active, <<"rows">>, Person, Sealed | _]} =
         pg_check_binding(Seal, <<"read committed">>, First),
+    Timeout = <<(integer_to_binary(?PEOPLE_LIMIT))/binary, "ms">>,
     {Policy, _, _, _} = gate_policy(),
     case Active of
         <<>> -> throw(aiv_denied);
-        Policy when Epoch > 0 -> ok;
+        %% The forms of this program say both rules. Another row is no authority.
+        Policy when Epoch > 0 -> {Share, Most} = {atom_to_binary(web_share()), web_owned()};
         _ -> throw(aiv_stale_directory)
     end,
     gate_require(Person =/= nil),
@@ -120,7 +153,7 @@ people_select({postgres, Pool, {Schema, Seal}}, Digest, Name, Fields, Joins, Par
     case people_unseal(Seal, <<"token">>, [Stored, Person], Sealed) of
         {Digest, Subject} ->
             Self = #{name => Subject, person => Person, sealed => Sealed, token => Token},
-            {Self, [lists:nthtail(13, Row) || Row <- Rows]};
+            {Self, [lists:nthtail(16, Row) || Row <- Rows]};
         _ -> throw(aiv_denied)
     end.
 
@@ -179,10 +212,10 @@ people_apply({create, Id, Value}, Ns, Digest, {postgres, _, {Schema, Seal}} = Li
         ok ->
             [Index, Entity, 1, Frame] = people_frame(Seal, Bound),
             Done = people_call(Live, Self, <<"aiv_people_create">>,
-                <<Schema/binary, ".create_record($1,$2,$3,$4,$5,$6,$7,$8,$9)">>,
+                <<Schema/binary, ".create_record($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)">>,
                 [Entity, Index, Frame,
                  people_seal(Seal, <<"grant">>, [Entity, Person, 3], Key, Subject),
-                 people_change(Seal, Key, Entity, Self, Subject, Person, 3)]),
+                 people_change(Seal, Key, Entity, Self, Subject, Person, 3), web_owned()]),
             case Done of
                 true -> {receipt(Command), commit};
                 false -> people_again(Live, Digest, Command, Bound, aiv_denied)
@@ -194,18 +227,19 @@ people_apply({create, Id, Value}, Ns, Digest, {postgres, _, {Schema, Seal}} = Li
 people_apply({collection, After, Limit}, _, Digest, {postgres, _, {Schema, Seal}} = Live) ->
     <<From:64>> = people_after(Seal, <<"list">>, After, <<0:64>>),
     {#{name := Subject, person := Person}, Rows} = people_select(Live, Digest, <<"aiv_people_list">>,
-        <<", m.entity_key, m.role, m.seq, m.sealed, m.revision">>,
-        <<" LEFT JOIN LATERAL (SELECT g.entity_key, g.role, g.seq, g.sealed, l.revision FROM ",
-          Schema/binary, ".grants AS g CROSS JOIN LATERAL (SELECT revision FROM ", Schema/binary,
-          ".ledger WHERE entity_key=g.entity_key ORDER BY revision DESC LIMIT 1) AS l "
-          "WHERE g.person=t.person AND g.seq>$2 ORDER BY g.seq LIMIT $3) AS m ON true ORDER BY m.seq">>,
+        <<", m.entity_key, m.role, m.seq, m.sealed, l.revision">>,
+        <<" LEFT JOIN LATERAL (", (people_walk_sql(Schema, <<"g.person=t.person">>, <<"g.person=w.person">>,
+                                                   <<"seq">>, <<"$2">>, <<"$3">>))/binary,
+          ") AS m ON true LEFT JOIN LATERAL (SELECT revision FROM ", Schema/binary,
+          ".ledger WHERE entity_key=m.entity_key ORDER BY revision DESC LIMIT 1) AS l ON true "
+          "ORDER BY m.seq">>,
         [From, Limit + 1]),
     {Page, Next} = people_page(Rows, Limit, fun([_, _, Seq | _]) ->
         people_position(Seal, <<"list">>, <<Seq:64>>)
     end),
     Items = lists:flatmap(fun([Entity, Number, _, Sealed, Revision]) ->
         case people_unseal(Seal, <<"grant">>, [Entity, Person, Number], Sealed) of
-            {Key, Subject} -> [#{<<"key">> => Key, <<"version">> => Revision}];
+            {Key, Subject} when Revision =/= nil -> [#{<<"key">> => Key, <<"version">> => Revision}];
             _ -> []
         end
     end, Page),
@@ -215,10 +249,10 @@ people_apply({people, Key, After, Limit}, _, Digest, {postgres, _, {Schema, Seal
     From = people_after(Seal, Entity, After, <<0:256>>),
     {Self, [[Number, Sealed | _] | _] = Rows} = people_select(Live, Digest, <<"aiv_people_of">>,
         <<", g.role, g.sealed, m.person, m.role, m.sealed">>,
-        <<(people_grant(Schema))/binary,
-          " LEFT JOIN LATERAL (SELECT person, role, sealed FROM ", Schema/binary,
-          ".grants WHERE entity_key=g.entity_key AND person>$3 ORDER BY person LIMIT $4) "
-          "AS m ON true ORDER BY m.person">>,
+        <<(people_grant(Schema))/binary, " LEFT JOIN LATERAL (",
+          (people_walk_sql(Schema, <<"g.entity_key=$2">>, <<"g.entity_key=$2">>,
+                           <<"person">>, <<"$3">>, <<"$4">>))/binary,
+          ") AS m ON true ORDER BY m.person">>,
         [Entity, From, Limit + 1]),
     #{role := Role} = people_mine(Seal, Key, Self, Number, Sealed),
     gate_require(people_shares(Role)),
@@ -247,10 +281,10 @@ people_apply({share, Key, Subject, Given}, _, Digest, {postgres, _, {Schema, Sea
     end,
     %% The function checks the rule. Its refusal tells nothing about the person.
     gate_require(people_call(Live, Self, <<"aiv_people_share">>,
-        <<Schema/binary, ".share($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)">>,
+        <<Schema/binary, ".share($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)">>,
         [Entity, Grant, Person, Role,
          people_seal(Seal, <<"grant">>, [Entity, Person, Role], Key, Subject),
-         people_change(Seal, Key, Entity, Self, Subject, Person, Role)])),
+         people_change(Seal, Key, Entity, Self, Subject, Person, Role), atom_to_binary(web_share())])),
     {#{<<"key">> => Key, <<"person">> => Subject, <<"role">> => Given}, commit};
 people_apply(_, _, _, _) -> throw(aiv_invalid).
 
@@ -308,8 +342,8 @@ people_again(Live, Digest, #{<<"key">> := Key} = Command, #{<<"id">> := Request}
 %% token that it opened. A row that changed since then stops the call.
 people_call({postgres, Pool, {_, #{proof := Proof}}}, #{token := Token, sealed := Sealed}, Name, Call, Params) ->
     {Policy, _, _, _} = gate_policy(),
-    #{rows := [[Done]]} = pg_cached(Pool, Name, <<"SELECT ", Call/binary>>,
-                                    [Proof, Policy, Token, Sealed | Params]),
+    #{rows := [[Done]]} = people_query(Pool, Name, <<"SELECT ", Call/binary>>,
+                                       [Proof, Policy, Token, Sealed | Params]),
     Done.
 
 people_page([[nil | _]], _, _) -> {[], null};
@@ -342,6 +376,8 @@ people_fetch(Conn, Check) ->
 -else.
 pg_storage(_Conn, Ns) -> {pg_schema(Ns), pg_keys(Ns, aiv_storage())}.
 pg_policy(Ns, _) -> pg_policy_query(Ns).
+pg_requests(Pool, _) -> Pool.
+people_timed(Db) -> Db.
 people_verify(_, _) -> ok.
 people_apply(_, _, _, _) -> throw(aiv_invalid).
 -endif.

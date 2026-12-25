@@ -21,6 +21,8 @@ pub(super) struct Space {
     pub(super) admin: Client,
     endpoint: String,
     pub(super) ns: String,
+    share: &'static str,
+    owned: i32,
 }
 
 impl Drop for Space {
@@ -62,11 +64,14 @@ impl Space {
             endpoint: endpoint.into(),
             admin,
             ns,
+            share: "none",
+            owned: 0,
         }
     }
 
-    fn new(share: &str, owned: i32) -> Self {
-        let space = Self::empty();
+    fn new(share: &'static str, owned: i32) -> Self {
+        let mut space = Self::empty();
+        (space.share, space.owned) = (share, owned);
         let role = space.role();
         let plan = space.plan(&role, true);
         let mut db = space.deployer();
@@ -113,10 +118,15 @@ impl Space {
     }
 
     fn service(&self) -> Service {
+        let mut db = self.login("serve");
+        // The functions refuse a connection without a limit for its statements.
+        db.batch_execute("SET statement_timeout = '4s'").unwrap();
         Service {
-            db: self.login("serve"),
+            db,
             schema: format!("aiv_tx_{}", self.ns),
             proof: PROOF,
+            share: self.share,
+            owned: self.owned,
         }
     }
 
@@ -162,13 +172,15 @@ struct Service {
     db: Client,
     schema: String,
     proof: &'static str,
+    share: &'static str,
+    owned: i32,
 }
 
 impl Service {
     /// Each person has a token with their own name here.
     fn create(&mut self, name: &str, record: &str) -> bool {
         let sql = format!(
-            "SELECT {}.create_record($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+            "SELECT {}.create_record($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
             self.schema
         );
         self.db
@@ -184,6 +196,7 @@ impl Service {
                     &seal("frame"),
                     &seal(&format!("{record} {name}")),
                     &seal("history"),
+                    &self.owned,
                 ],
             )
             .unwrap()
@@ -203,7 +216,7 @@ impl Service {
         token: &[u8],
     ) -> bool {
         let sql = format!(
-            "SELECT {}.share($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+            "SELECT {}.share($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
             self.schema
         );
         self.db
@@ -220,6 +233,7 @@ impl Service {
                     &role,
                     &seal(&format!("{record} {person}")),
                     &seal("history"),
+                    &self.share,
                 ],
             )
             .unwrap()
@@ -381,6 +395,9 @@ fn only_the_form_and_the_own_role_say_who_may_share() {
         owned: 5,
     };
     policy::activate_people(&mut space.deployer(), &space.plan(&role, true), 1, &forms).unwrap();
+    // The service names the rule of its forms, and another one in the table stops it.
+    assert!(!service.share("alice", "one", "bob", 2));
+    service.share = "editor";
     assert!(service.share("alice", "one", "bob", 2));
     assert!(service.share("alice", "one", "frank", 2));
     assert!(service.share("bob", "one", "dora", 0));
@@ -396,7 +413,70 @@ fn only_the_form_and_the_own_role_say_who_may_share() {
         owned: 5,
     };
     policy::activate_people(&mut space.deployer(), &space.plan(&role, true), 2, &forms).unwrap();
+    service.share = "none";
     assert!(!service.share("alice", "one", "dora", 1));
+}
+
+#[test]
+fn whoever_does_not_own_a_record_can_leave_it() {
+    let mut space = Space::new("owner", 5);
+    for name in ["alice", "bob", "carol"] {
+        space.add(name, name);
+    }
+    let mut service = space.service();
+    assert!(service.create("alice", "one"));
+    assert!(service.share("alice", "one", "bob", 2));
+    assert!(service.share("alice", "one", "carol", 1));
+    assert!(!service.share("bob", "one", "bob", 1));
+    assert!(service.share("bob", "one", "bob", 0));
+    assert!(!service.share("bob", "one", "bob", 0));
+    assert!(!service.share("alice", "one", "alice", 0));
+    // Also when the form lets nobody share any more.
+    space.run("UPDATE $S.contract SET share = 'none'");
+    service.share = "none";
+    assert!(service.share("carol", "one", "carol", 0));
+    assert_eq!(space.one::<i64>("SELECT count(*) FROM $S.grants"), 1);
+    assert_eq!(
+        space.one::<i64>("SELECT count(*) FROM $S.grant_history WHERE role = 0 AND actor = person"),
+        2
+    );
+}
+
+#[test]
+fn an_editor_removes_no_grant_that_an_owner_has_just_given() {
+    let mut space = Space::new("editor", 5);
+    for name in ["alice", "bob"] {
+        space.add(name, name);
+    }
+    let mut service = space.service();
+    assert!(service.create("alice", "one"));
+    assert!(service.share("alice", "one", "bob", 2));
+    for (role, removed) in [(2i16, false), (1, true)] {
+        // The lock lets the function look for a row, and holds what removes it.
+        let schema = service.schema.clone();
+        let url = std::env::var("AIV_TEST_DATABASE_URL").unwrap();
+        let mut blocker = Client::connect(&url, NoTls).unwrap();
+        let mut owner = blocker.transaction().unwrap();
+        owner
+            .batch_execute(&format!("LOCK TABLE {schema}.grants IN SHARE MODE"))
+            .unwrap();
+        let answer = thread::scope(|scope| {
+            let editor = scope.spawn(|| service.share("bob", "one", "carol", 0));
+            waiting(&mut space, 1);
+            owner
+                .execute(
+                    &format!("INSERT INTO {schema}.grants VALUES ($1, $2, $3, 100, $4)"),
+                    &[&hash("one"), &hash("carol"), &role, &seal("one carol")],
+                )
+                .unwrap();
+            owner.commit().unwrap();
+            editor.join().unwrap()
+        });
+        assert_eq!(answer, removed);
+        let left: i64 = space.one("SELECT count(*) FROM $S.grants WHERE seq = 100");
+        assert_eq!(left, i64::from(!removed));
+        space.run("DELETE FROM $S.grants WHERE seq = 100");
+    }
 }
 
 #[test]
@@ -434,6 +514,16 @@ fn a_write_needs_the_next_number_and_a_new_request() {
     service
         .db
         .batch_execute("RESET synchronous_commit")
+        .unwrap();
+    // Neither does one on which a statement has no end.
+    service
+        .db
+        .batch_execute("SET statement_timeout = 0")
+        .unwrap();
+    assert_eq!(service.write("alice", "one", "r3", 3), None);
+    service
+        .db
+        .batch_execute("SET statement_timeout = '4s'")
         .unwrap();
     assert_eq!(service.write("alice", "one", "r3", 3), Some(3));
     assert_eq!(space.one::<i64>("SELECT count(*) FROM $S.ledger"), 3);
@@ -605,7 +695,7 @@ fn the_limit_of_records_holds_for_two_creations_at_once() {
     assert!(!service.create("alice", "one"));
     let mut first = space.service();
     let sql = format!(
-        "SELECT {}.create_record($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+        "SELECT {}.create_record($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
         first.schema
     );
     let mut tx = first.db.transaction().unwrap();
@@ -622,6 +712,7 @@ fn the_limit_of_records_holds_for_two_creations_at_once() {
                 &seal("frame"),
                 &seal("two alice"),
                 &seal("history"),
+                &2i32,
             ],
         )
         .unwrap()
