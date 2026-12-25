@@ -2,6 +2,26 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.3.0-dev.34
+
+This version makes `aivk check` faster for a module whose equations name the type of a parameter. The Kit is `aivk`, the command-line tool of Aiv, and an equation is a function. An annotation is a type written after the name of a parameter, as `Int` in `f x Int = x + 1`. To infer an equation is to work out its types, and an equation needs an annotation if its types are different without it. The Kit removes an annotation that its equation does not need, so every check asks, for each annotation, whether the equation needs it. A decision is an equation written as rows, and each row has a condition and a result. Each time is the shortest of three runs on one computer, with modules made for the measurement.
+
+- Each annotation now costs one more inference of its equation. Before, the Kit inferred the whole module again as many times as the largest number of annotations in one equation. It made a copy of every equation without its first annotation and inferred the module with those copies, then did the same for the second annotation, and so on. The type checker now infers the copies in the same pass as the module, after its equations. A module with a decision of 4,900 rows and one more equation with three annotations took 0.38 seconds to check and now takes 0.14, as long as the decision alone. A module of 3,000 equations of three rows, each with three annotations that it needs, took 1.00 seconds and now takes 0.53. Without annotations it takes 0.16.
+
+- `aivk check` does less work when it finds an annotation to remove. Before, the Kit inferred the module once more without the annotation, then checked the whole project without it, and then checked the corrected project again. It now skips the extra inference unless an equation loses two annotations or is one of several equations that use each other, and it never repeats the check of the corrected project. For a decision of 4,900 rows written as `f x Int =`, the check went from 0.65 seconds to 0.36. After a build has removed the annotation, a check takes 0.14.
+
+- So the first check and the first build of a project with such an annotation are shorter. The project that 0.3.0-dev.33 measured has that decision and the call `print(f(1))`, which a build writes as `1 |> f print`. Its first `aivk check` went from 1.00 seconds to 0.55 and its first `aivk build` from 1.70 to 1.24. A second build takes 0.82 seconds in both versions.
+
+- The Kit is expected to remove the same annotations as before. The tests that say which annotations stay and which go pass unchanged, and two are new: equations that use each other, and a module of 300 equations with two annotations each. Nothing else compared the two versions.
+
+- The change is in the type checker that Aiv inherited from Gleam. It can now infer functions after a module without adding them to it (`infer_module_with_probes` in `compiler/core/src/analyse.rs`). It infers them in a copy of what it knows about the module, so the module, its warnings and its errors stay as they are.
+
+- `sh bench/annotations/run.sh` repeats the measurement of the modules. The [evidence](docs/research/evidence.md#the-cost-of-a-type-annotation) has the tables.
+
+- An annotation that its equation needs still costs one more inference of that equation on every check. The Kit keeps nothing between two commands, so it cannot know that it asked before.
+
+- Each kind of correction that a build makes still costs at least one more check of the whole project. Without the annotation, the first check of the project above takes 0.27 seconds because of the call `print(f(1))`, against 0.14 after a build.
+
 ## 0.3.0-dev.33
 
 This version no longer writes the rows of a long decision one inside another, with one exception in Erlang. A decision is a function written as rows, and each row has a condition and a result. The Kit is `aivk`, the command-line tool of Aiv. It writes Erlang or JavaScript from a program, and `erlc` is the Erlang compiler. Each time is a single run on one computer, with decisions made for the measurement.

@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.33',
+  version: '0.3.0-dev.34',
   status: 'Development build',
-  notesDigest: '3cb0665c2265e0cebbb1849b15b3a03d90a3a552a9b777038d6ce8917c25a626'
+  notesDigest: 'e76a6533a867c8021435f1b8ad1d67aaa14a8248932c70414bf495b6593b7789'
 }
 
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -163,12 +163,12 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>Long decisions build faster and run in Node</h3>
-        <p>A decision is a function written as rows, and each row has a condition and a result. The Kit, the command-line tool of Aiv, wrote each row inside the row before it. Rows that test whether one value equals a number or a text, such as <code>x == 1</code>, are now one <code>case</code> in Erlang, with a clause for each row. For 4,900 such rows the Erlang compiler needed 3.3 seconds before and needs 0.4 now, and the first build of the program went from 5.4 seconds to 1.7. In JavaScript the rows are now the cases of one <code>switch</code>. Before, Node 22 failed with a stack overflow when it called a function with more than about 1,650 rows, and the project had not tested that. Each time is a single run on one computer, with decisions made for the measurement.</p>
+        <h3>Type annotations cost less to check</h3>
+        <p>An equation of Aiv is a function, and it can name the type of a parameter, as in <code>f x Int = x + 1</code>. The Kit, the command-line tool of Aiv, removes such an annotation if the equation has the same types without it, so every check asks that, for each annotation. To answer, the Kit inferred the types of the whole module again, once for the first annotation of every equation, once for the second, and so on. It now infers a copy of the equation without the annotation, in the same pass as the module. A decision is an equation written as rows, each with a condition and a result. A module with a decision of 4,900 rows and one more equation with three annotations took 0.38 seconds to check and now takes 0.14. A module of 3,000 equations of three rows with three annotations each took 1.00 seconds and now takes 0.53. The first check of a project with an annotation to remove and a call that a build rewrites went from 1.00 seconds to 0.55. Each time is the shortest of three runs on one computer, with modules made for the measurement.</p>
       </div>
       <div>
         <h3>Limits</h3>
-        <p>In Erlang, rows with any other condition, such as <code>x &gt; 1</code>, are still one inside another, and 4,900 of them build in 3.9 seconds. In JavaScript the engine tries such rows from the top. The type checker still reads every decision as one <code>case</code> inside another for each row, so the time of <code>aivk check</code> grows faster than the number of rows, and the Kit refuses a decision with about 5,000 rows. When it builds for Linux ARM64, the Kit refuses a decision with 510 or more rows such as <code>x == 1</code>. The Kit does not keep the built program, so each <code>aivk run</code> builds it again. The limits in the notes of 0.3.0-dev.31 still hold. Among them: each fault that the audit of that version found was corrected by the agent that found it, and nobody else reviewed the corrections. Nobody outside the project has audited Aiv.</p>
+        <p>An annotation that its equation needs still costs one more inference of that equation on every check, because the Kit keeps nothing between two commands. In Erlang, the rows of a decision with a condition such as <code>x &gt; 1</code> are still one inside another, and 4,900 of them take 3.0 seconds to build. In JavaScript, such rows are tried one by one from the first, so a late row takes longer to reach. The type checker still reads every decision as one <code>case</code> inside another for each row, so the time of <code>aivk check</code> grows faster than the number of rows, and the Kit refuses a decision with about 5,000 rows or more. When it builds for Linux ARM64, the Kit refuses a decision with 510 or more rows such as <code>x == 1</code>. The Kit does not keep the built program, so each <code>aivk run</code> builds it again. The limits in the notes of 0.3.0-dev.31 still hold. Among them: each fault that the audit of that version found was corrected by the agent that found it, and nobody else reviewed the corrections. Nobody outside the project has audited Aiv.</p>
       </div>
     </div>
   </div>

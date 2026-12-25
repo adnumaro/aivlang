@@ -1,8 +1,8 @@
 # Aiv today
 
-**0.3.0-dev.33 · 25 December 2026**
+**0.3.0-dev.34 · 25 December 2026**
 
-**New in this build** · The Kit no longer writes the rows of a long [decision](../guide/pages/decision-rows-and-case.md) one inside another: rows such as `x == 1` are one `case` in Erlang, and the rows of every decision are the cases of one `switch` in JavaScript. In a measurement with 4,900 such rows, a single run on one computer, the first `aivk build` went from 5.4 seconds to 1.7. Node 22 can now call the function, which failed above about 1,650 rows before. The [measurement](evidence.md#building-a-long-decision) has the numbers. The [changelog](../../CHANGELOG.md) lists each change.
+**New in this build** · `aivk check` is faster for a module whose equations (its functions) name the [type of a parameter](../guide/pages/functions.md#types), as in `f x Int = x + 1`. The Kit removes such an annotation if the equation has the same types without it, so every check asks that. It no longer works out the types of the whole module again to ask. It still does so once in some cases, after it has found an annotation to remove. In a measurement on one computer, a module with a [decision](../guide/pages/decision-rows-and-case.md) of 4,900 rows and one more equation with three annotations took 0.38 seconds to check and now takes 0.14. The [measurement](evidence.md#the-cost-of-a-type-annotation) has the numbers. The [changelog](../../CHANGELOG.md) lists each change.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 
