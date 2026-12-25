@@ -330,6 +330,8 @@ Different fields merge. A list merges entry by entry: what one branch added is i
 
 In a list such as `approve project.approve, edit project.edit`, the first word names the entry. If one branch takes `approve` out and the other gives it another function, somebody has to decide that too.
 
+If each branch had its own approval, no signature fits the merged project. `aivk form --merge` then writes the seal of the merged forms without a signature and says which command an operator uses to review and sign it. The program does not build where keys are trusted until then.
+
 A clone can also let git call the Kit by itself. That takes one line in the file `.gitattributes` of the project, `*.aivf diff=aiv merge=aiv`, and two commands in each clone:
 
 ```sh

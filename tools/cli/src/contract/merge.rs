@@ -4,9 +4,9 @@
 //!
 //!     git config merge.aiv.driver "aivk form --merge %O %A %B"
 use super::{
-    FORM, Fault, Sheet, file,
+    Basis, FORM, Fault, KIND, SEAL, Seal, Sheet, approve, file,
     form::{DIR, argument, find, merge as merging},
-    hold, problem, report, say,
+    hold, named, problem, report, say,
 };
 use crate::Diagnostic;
 use std::{
@@ -162,6 +162,29 @@ impl Merged {
 
 const MERGED: &str = "aivk-merged";
 
+/// A seal of a merged project, which nobody has signed yet: each side approved something
+/// else. `aivk contract seal` writes the same text. None if the one that lies there is of
+/// the project as it is now, as after somebody signed again.
+fn sealed(root: &Path, service: Option<&str>) -> Result<Option<String>, Diagnostic> {
+    let Some(name) = service else {
+        return approve::unsigned(root);
+    };
+    let parts = named(root, name)?;
+    let now = Seal::new(name, &parts, &Basis::draft(root, name, &parts)?);
+    let old = parts.seal.as_ref().and_then(|text| Seal::read(name, text));
+    Ok((!old.is_some_and(|old| old.digest == now.digest)).then(|| now.text()))
+}
+
+/// The service whose seal has this name, or nothing for the seal of the project.
+fn service(file: &str) -> Option<Option<&str>> {
+    if file == approve::FILE {
+        return Some(None);
+    }
+    let own = file.strip_prefix(&format!("{DIR}/"))?.strip_suffix(&format!(".{SEAL}"))?;
+    let (kind, name) = find(own)?;
+    (*kind == KIND).then_some(Some(name))
+}
+
 /// Settle what waits in the index of git, whoever left it there.
 pub fn merge(root: &Path, files: &[PathBuf]) -> Result<(), Diagnostic> {
     if !files.is_empty() {
@@ -172,6 +195,7 @@ pub fn merge(root: &Path, files: &[PathBuf]) -> Result<(), Diagnostic> {
     let mut merged = Merged::read(root)?;
     let mut waiting = BTreeMap::<String, [Option<Vec<u8>>; 3]>::new();
     let mut marks = BTreeMap::<String, String>::new();
+    let mut seals = BTreeSet::<String>::new();
     for entry in listed.split(|b| *b == 0).filter(|entry| !entry.is_empty()) {
         // MODE HASH STAGE<tab>FILE
         let entry = String::from_utf8_lossy(entry);
@@ -182,6 +206,10 @@ pub fn merge(root: &Path, files: &[PathBuf]) -> Result<(), Diagnostic> {
         let (Some(hash), Some(stage)) = (words.next(), words.next()) else {
             continue;
         };
+        if service(file).is_some() {
+            seals.insert(file.to_owned());
+            continue;
+        }
         let own = file.strip_prefix(&format!("{DIR}/"));
         let own = own.and_then(|own| own.strip_suffix(&format!(".{FORM}")));
         if own.and_then(find).is_none() {
@@ -232,14 +260,38 @@ pub fn merge(root: &Path, files: &[PathBuf]) -> Result<(), Diagnostic> {
     if !waiting.is_empty() {
         merged.write()?;
     }
-    if waiting.is_empty() {
+    // A seal is of the forms as they are after all of them were merged.
+    let (mut signs, mut unread) = (Vec::new(), None);
+    for file in &seals {
+        match sealed(root, service(file).expect("just asked")) {
+            Ok(text) => {
+                if let Some(text) = text {
+                    held.put(file, text)?;
+                    signs.push(service(file).flatten());
+                }
+                done.push(file.as_str());
+            }
+            Err(why) => unread = Some(why),
+        }
+    }
+    if waiting.is_empty() && seals.is_empty() {
         say("No form waits for a merge.");
+    }
+    for service in signs {
+        let (file, name) = match service {
+            Some(name) => (KIND.place(name, SEAL), format!(" {name}")),
+            None => (approve::FILE.into(), String::new()),
+        };
+        say(format!(
+            "{file} · Each branch had its own approval, and neither is of the merged forms. An operator reviews and signs again with aivk contract seal{name} --key FILE."
+        ));
     }
     if !done.is_empty() {
         say(format!("Merged. Now git add {}", done.join(" ")));
     }
-    match faults.is_empty() {
-        true => Ok(()),
-        false => Err(report(&faults)),
+    match (faults.is_empty(), unread) {
+        (false, _) => Err(report(&faults)),
+        (true, Some(why)) => Err(why),
+        (true, None) => Ok(()),
     }
 }

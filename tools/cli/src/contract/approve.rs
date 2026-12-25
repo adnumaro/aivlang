@@ -204,6 +204,14 @@ pub fn judge(
     Ok(Some(Ok(by)))
 }
 
+/// The seal of the forms as they are now, without a signature. None if the one that lies
+/// there is of the same forms.
+pub fn unsigned(root: &Path) -> Result<Option<String>, Diagnostic> {
+    let now = Approval::of(&Forms::read(root)?)?;
+    let same = sealed(root).ok().flatten().is_some_and(|old| old.digest() == now.digest());
+    Ok((!same).then(|| now.text()))
+}
+
 const COVERS: &str = "Decide from this text. An approval covers what these lines grant and nothing of src/, so another program under the same contracts needs no new one. It does not cover the Kit, a credential, the database, or how long it holds: an older approval stays valid.";
 
 /// Write what the forms grant, or review and sign it with a key.

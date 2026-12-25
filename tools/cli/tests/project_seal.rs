@@ -398,6 +398,78 @@ fn a_trust_file_in_a_folder_that_everybody_can_write_is_refused() {
     desk.good(&["build"]);
 }
 
+/// Each branch changes another form and has its own approval. Git merges the forms and not
+/// the seal, and no signature is of what comes out.
+#[test]
+fn a_merge_of_two_approvals_waits_for_a_new_one() {
+    let desk = Desk::new("tasks", 1);
+    let git = |args: &[&str]| {
+        let mut git = Command::new("git");
+        for (name, value) in [("GIT_CONFIG_GLOBAL", "/dev/null"), ("GIT_CONFIG_SYSTEM", "/dev/null")] {
+            git.env(name, value);
+        }
+        for role in ["AUTHOR", "COMMITTER"] {
+            git.env(format!("GIT_{role}_NAME"), "a").env(format!("GIT_{role}_EMAIL"), "a@example.test");
+        }
+        git.current_dir(desk.root()).args(args).output().unwrap().status.success()
+    };
+    desk.sign("alice");
+    fs::write(desk.root().join(".gitignore"), "/build/\n").unwrap();
+    assert!(git(&["init", "-q", "-b", "main"]) && git(&["add", "-A"]) && git(&["commit", "-qm", "Start"]));
+    for (branch, form, value) in [("other", "web/tasks", "list=true"), ("main", "access/task", "notes=member")] {
+        assert!(branch == "main" && git(&["checkout", "-q", "main"]) || git(&["checkout", "-qb", branch]));
+        projects::fill(desk.root(), form, &[value]);
+        desk.sign("alice");
+        assert!(git(&["commit", "-qam", "Change"]));
+    }
+    assert!(!git(&["merge", "-q", "--no-edit", "other"]));
+    let said = desk.good(&["form", "--merge"]);
+    let again = "contracts/project.seal · Each branch had its own approval, and neither is of the merged forms. An operator reviews and signs again with aivk contract seal --key FILE.\nMerged. Now git add contracts/project.seal\n";
+    assert_eq!(said, again);
+    let text = fs::read_to_string(desk.root().join(SEAL)).unwrap();
+    for row in ["  access/task notes=member\n", "  web/tasks list=true\n"] {
+        assert!(text.contains(row), "{text}");
+    }
+    desk.refused(&["build"], "0 of 1 approvals");
+    // Alice sees both changes, or what her last approval did not have.
+    let review = desk.sign("alice");
+    assert!(review.contains("\n  + web/tasks list=true\n"), "{review}");
+    desk.good(&["build"]);
+    // The command again takes no signature away.
+    assert_eq!(desk.good(&["form", "--merge"]), "Merged. Now git add contracts/project.seal\n");
+    desk.good(&["build"]);
+    assert!(git(&["add", "-A"]) && git(&["commit", "-qm", "Merged"]));
+    assert_eq!(desk.good(&["form", "--merge"]), "No form waits for a merge.\n");
+}
+
+/// The same for the seal of a service outside, which each branch wrote for its own form.
+#[test]
+fn a_merge_of_two_seals_of_a_service_waits_for_a_new_one() {
+    let desk = Desk::new("payments", 1);
+    let git = |args: &[&str]| {
+        let mut git = Command::new("git");
+        git.env("GIT_CONFIG_GLOBAL", "/dev/null").env("GIT_CONFIG_SYSTEM", "/dev/null");
+        for role in ["AUTHOR", "COMMITTER"] {
+            git.env(format!("GIT_{role}_NAME"), "a").env(format!("GIT_{role}_EMAIL"), "a@example.test");
+        }
+        git.current_dir(desk.root()).args(args).output().unwrap().status.success()
+    };
+    desk.good(&["contract", "seal", "gateway"]);
+    assert!(git(&["init", "-q", "-b", "main"]) && git(&["add", "-A"]) && git(&["commit", "-qm", "Start"]));
+    for (branch, value) in [("other", "port=9001"), ("main", "timeout_ms=5000")] {
+        assert!(branch == "main" && git(&["checkout", "-q", "main"]) || git(&["checkout", "-qb", branch]));
+        projects::fill(desk.root(), "outbound/gateway", &[value]);
+        desk.good(&["contract", "seal", "gateway"]);
+        assert!(git(&["commit", "-qam", "Change"]));
+    }
+    assert!(!git(&["merge", "-q", "--no-edit", "other"]));
+    let said = desk.good(&["form", "--merge"]);
+    assert!(said.contains("signs again with aivk contract seal gateway --key FILE.\nMerged. Now git add contracts/outbound/gateway.aivf contracts/outbound/gateway.seal\n"), "{said}");
+    let text = fs::read_to_string(desk.root().join("contracts/outbound/gateway.seal")).unwrap();
+    assert!(text.contains("  port=9001\n") && text.contains("  timeout_ms=5000\n"), "{text}");
+    assert!(desk.good(&["contract", "seal", "gateway"]).starts_with("Unchanged"));
+}
+
 /// Two checkouts of one repository have one author, wherever they lie.
 #[test]
 fn a_trust_file_in_another_checkout_of_the_repository_is_refused() {
