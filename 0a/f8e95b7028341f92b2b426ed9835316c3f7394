@@ -1,0 +1,26 @@
+packages/server/delivery.hrl
+  s_d592aee6f8e30d::t_2be5f538e19874 433,778-781,830,832,839-841
+  s_d592aee6f8e30d::t_8e52e01da1c6a4 433,778-781,830,832,839-841
+runtime/beam/dispatch.escript
+  s_d592aee6f8e30d::t_5496d9d1149a73 178-179,181,184-188,346,348
+  s_d592aee6f8e30d::t_8e52e01da1c6a4 178-179,181,184-188,346,348
+tools/cli/tests/delivery_postgres/review.rs
+  s_d592aee6f8e30d::t_dad0fc0843a259 585-604
+  s_d592aee6f8e30d::t_0ce4fa3c074017 585-604
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0af8e95b7028341f92b2b426ed9835316c3f7394",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

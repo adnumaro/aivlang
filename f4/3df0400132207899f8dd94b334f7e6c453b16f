@@ -1,0 +1,55 @@
+bench/observer/indices.escript
+  s_d592aee6f8e30d::t_1164537ee7d75c 20-26
+  s_d592aee6f8e30d::t_884cf7da6f3e1a 20-26
+bench/observer/policy.json
+  s_d592aee6f8e30d::t_4651bbfac476fb 14
+  s_d592aee6f8e30d::t_a29d8bf4772879 14
+docs/guide/pages/records.md
+  s_d592aee6f8e30d::t_9c8b8c01acfff2 117
+  s_d592aee6f8e30d::t_884cf7da6f3e1a 117
+docs/guide/pages/transactions-and-votes.md
+  s_d592aee6f8e30d::t_0099c12a334cab 84-85
+  s_d592aee6f8e30d::t_884cf7da6f3e1a 84-85
+packages/server/access.hrl
+  s_d592aee6f8e30d::t_d188b4a0b38ce1 163-167,255-256,259,272,387
+  s_d592aee6f8e30d::t_053e18353c08c9 163-167,255-256,259,272,387
+  s_d592aee6f8e30d::t_c2eadf7f503169 45-47,49-64,66
+  s_d592aee6f8e30d::t_05281f288aee17 45-47,49-64,66
+tools/cli/src/access.rs
+  s_d592aee6f8e30d::t_3da3387785dd5e 154,158
+  s_d592aee6f8e30d::t_053e18353c08c9 154,158
+tools/cli/tests/access_postgres/request_ids.rs
+  s_d592aee6f8e30d::t_e7bae22683ff0f 24-25,42-64
+  s_d592aee6f8e30d::t_884cf7da6f3e1a 24-25,42-64
+tools/cli/tests/delivery_postgres/review.rs
+  s_d592aee6f8e30d::t_3419bcda4b532c 765-766
+  s_d592aee6f8e30d::t_1065da7cf93957 765-766
+tools/cli/tests/observer/target.rs
+  s_d592aee6f8e30d::t_53e7e66f50dcc9 31,41-44,71
+  s_d592aee6f8e30d::t_884cf7da6f3e1a 31,41-44,71
+packages/server/identity.hrl
+  s_d592aee6f8e30d::t_acf44ccb038973 32-36,42-44
+  s_d592aee6f8e30d::t_05281f288aee17 32-36,42-44
+tools/cli/tests/access_offline.rs
+  s_d592aee6f8e30d::t_24b75717e7f3ec 64-85
+  s_d592aee6f8e30d::t_e4bdb88b4bd1f8 64-85
+tools/cli/tests/fixtures/access_host.escript
+  s_d592aee6f8e30d::t_2093916db26376 12,25-64,149-151
+  s_d592aee6f8e30d::t_e4bdb88b4bd1f8 12,25-64,149-151
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f43df0400132207899f8dd94b334f7e6c453b16f",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
