@@ -5,7 +5,10 @@ decode(Bytes) ->
             false = maps:is_key(Key, Acc),
             Acc#{Key => Value}
         end,
-        object_finish => fun(M, Prev) -> {M, Prev} end
+        object_finish => fun(M, Prev) -> {M, Prev} end,
+        %% No integer of a record needs more digits and a sign. Refuse a longer
+        %% one before anything has to write it back.
+        integer => fun(Digits) when byte_size(Digits) =< 2468 -> binary_to_integer(Digits) end
     }),
     <<>> = string:trim(Rest, both, " \r\n\t"),
     Input.

@@ -23,7 +23,9 @@ typed_invoke(#{<<"intent">> := #{<<"id">> := Id, <<"key">> := Key, <<"version">>
 
 decode_record({nullable, _}, null) -> {error, nil};
 decode_record({nullable, T}, V) -> {ok, decode_record(T, V)};
-decode_record(int, N) when is_integer(N) -> N;
+%% Writing a number in decimal takes the square of its length. Take no longer
+%% one than the queue does, see delivery_short.
+decode_record(int, N) when is_integer(N), (N bsr 8192 =:= 0 orelse N bsr 8192 =:= -1) -> N;
 decode_record(string, S) when is_binary(S) -> S;
 decode_record(bool, B) when is_boolean(B) -> B;
 decode_record({list, T}, L) when is_list(L) -> [decode_record(T, E) || E <- L];

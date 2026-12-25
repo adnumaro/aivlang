@@ -151,6 +151,35 @@ fn positional_vote_types_reach_the_packaged_transaction_without_access_or_web() 
     assert_eq!(check(&dir).unwrap()["ok"], true);
 }
 
+/// The time to write a number grows with the square of its length, so one
+/// request with a million digits would hold the service for half a minute.
+#[cfg(feature = "server")]
+#[test]
+fn an_integer_of_a_record_has_as_many_digits_as_the_queue_accepts() {
+    let dir = fixture(
+        "Data(n Int)",
+        "main id value Data previous =\n  id != \"r\" -> Reject(\"key\")\n  _ -> Commit",
+    );
+    let with = |digits: &str| {
+        frame(0, &json!({"n":"HERE"}), &json!({})).replace("\"HERE\"", digits)
+    };
+    let nines = "9".repeat(2466);
+    let commit = json!({"commit":true});
+    let invalid = json!({"reject":"invalid_record"});
+    assert_eq!(
+        probe(
+            &dir,
+            &[
+                with(&nines),
+                with(&format!("-{nines}")),
+                with(&format!("1{nines}")),
+                with(&format!("-1{nines}")),
+            ]
+        ),
+        [commit.clone(), commit, invalid.clone(), invalid]
+    );
+}
+
 #[cfg(feature = "server")]
 #[test]
 fn booking_votes_follow_the_aiv_rule_and_cannot_replace_the_write() {

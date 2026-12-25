@@ -387,3 +387,50 @@ fn activated_defaults_apply_even_to_untouched_projects_and_cannot_be_replaced() 
         );
     }
 }
+
+/// A number with a million digits takes OTP half a minute to write. The service
+/// refuses it while it reads the request. A rule can also make a long number of
+/// two short ones, and nobody could change that record any more.
+#[test]
+fn a_long_integer_does_not_hold_the_service_and_is_not_stored() {
+    let f = Fixture::new();
+    let (project, _) = records_with(&f, |path| {
+        projects::edit(
+            path,
+            "src/domain.aivl",
+            "Task(title String, approved Bool)",
+            "Task(title String, approved Bool, size Int)",
+        );
+        projects::edit(
+            path,
+            "src/domain.aivl",
+            "\nTitle(title String)",
+            "\nTitle(title String, size Int)",
+        );
+        projects::edit(
+            path,
+            "src/project.aivl",
+            "approved: False",
+            "approved: False, size: input.size * input.size",
+        );
+    });
+    let host = launch(&f, &project, 300);
+    let url = &host.address;
+    let long = "9".repeat(1_000_000);
+    let huge = format!(
+        r#"{{"id":"huge","version":0,"value":{{"archived":false,"quota":{long},"closes_at":4102444800}}}}"#
+    );
+    // The reader of the answer waits for eight seconds.
+    request(url, &f.owner, "PUT", "/projects/a", &huge, 400);
+    parent(url, &f, "a", 0, 2, false);
+    let create = |digits: usize| {
+        let size = "9".repeat(digits);
+        format!(r#"{{"id":"square","input":{{"title":"Square","size":{size}}}}}"#)
+    };
+    request(url, &f.editor, "POST", TASKS, &create(2000), 403);
+    let made = request(url, &f.editor, "POST", TASKS, &create(1000), 200);
+    assert_eq!(
+        (&made["position"], &made["version"]),
+        (&json!(1), &json!(1))
+    );
+}
