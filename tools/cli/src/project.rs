@@ -332,7 +332,7 @@ pub fn config(root: &Path) -> Result<String, Diagnostic> {
     read(root)?.config(true)
 }
 
-fn read(root: &Path) -> Result<crate::contract::Contracts, Diagnostic> {
+pub(crate) fn read(root: &Path) -> Result<crate::contract::Contracts, Diagnostic> {
     let file = root.join(MANIFEST);
     if file.is_symlink() || !file.is_file() {
         return Err(Diagnostic::project(

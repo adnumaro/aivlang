@@ -437,6 +437,7 @@ pub(crate) fn beside(root: &Path, is_gleam: bool) -> Result<project::Beside, Dia
     if is_gleam {
         Ok(project::Beside {
             infra: crate::infra::inputs(root)?,
+            contracts: project::read(root)?,
             ..Default::default()
         })
     } else {

@@ -174,4 +174,4 @@ Called by main.main
 Declared {"goal":"Write the amount that a group pays","params":{"seats":"people in the group"},"via":"main.total"}
 ```
 
-`effects` is for the sources in [Gleam](gleam-and-elixir-packages.md). It lists what an exported function does, and without it the function has to be pure. In an Aiv source the header says that.
+`effects` is for the sources in [Gleam](gleam-and-elixir-packages.md). It lists what an exported function does, and without it the function has to be pure. In an Aiv source the header says that. A project in Gleam has the same `aiv.toml`, and no other forms than those of its modules and `visible/TABLE`. `aivk check-gleam` checks it, and `aivk generate --gleam` makes the plan of its tables.

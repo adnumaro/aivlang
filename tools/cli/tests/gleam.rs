@@ -307,3 +307,81 @@ exports=['size']
     projects::modules(&path, &sidecar.replace("exports=['size']", "exports=[]"));
     check(path, Some("A006"));
 }
+
+/// Run `aivk generate --gleam`, and give the report or the refusal.
+fn generate(root: &Path) -> (bool, Value) {
+    let out = Command::new(env!("CARGO_BIN_EXE_aivk"))
+        .args(["generate", "--gleam"])
+        .arg(root)
+        .output()
+        .unwrap();
+    let text = if out.status.success() { &out.stdout } else { &out.stderr };
+    (out.status.success(), serde_json::from_slice(text).unwrap())
+}
+
+/// aiv.toml has the same settings as for a program in Aiv, and the columns that SQL can
+/// see are in a form.
+#[test]
+fn a_storage_table_beside_gleam_sources_becomes_a_plan() {
+    let dir = project("pub fn main() { Nil }", POLICY);
+    let root = dir.path();
+    fs::create_dir(root.join("infra")).unwrap();
+    let table = "[[table]]\nname = \"books\"\nprimary = \"id\"\ncolumns = [\"String id title\"]\n";
+    fs::write(root.join("infra/storage.toml"), table).unwrap();
+    let (good, refused) = generate(root);
+    assert!(!good && refused["code"] == "P401", "{refused}");
+    projects::fill(root, "visible/books", &["columns=id"]);
+    let (good, refused) = generate(root);
+    assert!(!good && refused["code"] == "P401", "{refused}");
+    projects::fill(root, "visible/books", &["columns=id,title"]);
+    let (good, report) = generate(root);
+    assert!(good, "{report}");
+    assert_eq!(report["infrastructure"]["tables"]["books"]["title"], "String", "{report}");
+    let plan = |file: &str| fs::read_to_string(root.join("build/aiv_infra").join(file)).unwrap();
+    assert!(plan("schema.sql").contains("CREATE TABLE \"books\""), "{}", plan("schema.sql"));
+    // The plan is of this aiv.toml and of these forms, so a program can load it.
+    let manifest: Value = serde_json::from_str(&plan("manifest.json")).unwrap();
+    assert_eq!(manifest["visible"].as_object().unwrap().len(), 1, "{manifest}");
+    #[cfg(feature = "server")]
+    {
+        assert!(aivlang::Plans::load(root).is_ok());
+        projects::fill(root, "visible/books", &["columns=title"]);
+        assert!(aivlang::Plans::load(root).is_err());
+    }
+}
+
+/// A setting means the same as for a program in Aiv, a value of [encryption] is never
+/// repeated, and a form that only an Aiv program can have is refused.
+#[test]
+fn a_program_in_gleam_reads_the_settings_and_no_form_of_a_service() {
+    let config = |more: &str| format!("entry = \"app\"\n{more}");
+    let sealed = "[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_KEY\"\n[postgres]\nrole = \"aiv_app\"\n";
+    let dir = project(RESERVATION, POLICY);
+    let root = dir.path();
+    projects::fill(root, "modules/app", &["imports=aiv/json, aiv/tx"]);
+    fs::create_dir(root.join("src/aiv")).unwrap();
+    fs::write(root.join("src/aiv/json.gleam"), include_str!("../../../packages/json/json.gleam")).unwrap();
+    fs::write(root.join("src/aiv/tx.gleam"), include_str!("../../../packages/core/tx.gleam")).unwrap();
+    for more in ["", sealed, "[ui]\ncompatibility = \"modern\"\n"] {
+        fs::write(root.join("aiv.toml"), config(more)).unwrap();
+        check(root, None);
+    }
+    for (more, code) in [
+        ("[modules.app]\nexports = [\"main\"]\n", "A000"),
+        ("[web]\nbase = \"/app\"\n", "A000"),
+        ("[ui]\ncompatibility = \"old\"\n", "A000"),
+        ("color = \"red\"\n", "A000"),
+        ("[encryption]\ncipher = \"none\"\nkey_id = \"v1\"\nkey_env = \"AIV_KEY\"\n[postgres]\nrole = \"aiv_app\"\n", "P401"),
+        ("[postgres]\nrole = \"aiv_app\"\nshards = [\"east\", \"west\"]\n", "H001"),
+        ("[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey = \"pasted-secret\"\n", "A000"),
+    ] {
+        fs::write(root.join("aiv.toml"), config(more)).unwrap();
+        let refused = check(root, Some(code));
+        assert!(!refused.to_string().contains("pasted-secret"), "{refused}");
+    }
+    fs::write(root.join("aiv.toml"), config("")).unwrap();
+    projects::fill(root, "transitions/pool", &["balances=free, held"]);
+    fs::write(root.join("contracts/transitions/pool.aivl"), "State(free Int, held Int)\nStepInput(qty Int)\n").unwrap();
+    let refused = check(root, Some("A000"));
+    assert!(refused["message"].as_str().unwrap().contains("contracts/visible/"), "{refused}");
+}
