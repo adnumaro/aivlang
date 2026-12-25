@@ -114,6 +114,8 @@ It cannot check the numbers that appear while the program runs. If a sum can gro
 
 Every other number behaves as on Erlang. A `Float` that gets too large throws an `Error`, and `0.0` and `-0.0` are two values. A program that needs this has one more file, `aiv-number.mjs`.
 
+A function can call itself as its last step without end, as in a loop. Any other call that waits for another one needs room on the stack of JavaScript, also when two functions call each other as their last step. In Node.js 22, two functions that do this 100,000 times stop with a `RangeError`, and on Erlang they end.
+
 Everybody who opens the page can read the whole client, including its private functions and constants. Do not put anything secret in it.
 
 ## A complete page

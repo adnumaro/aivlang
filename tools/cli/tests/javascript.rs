@@ -472,7 +472,7 @@ assert.equal(app.times(large, 1), large);
 /// A function that ends in a call of another one needs no stack on Erlang.
 #[cfg(feature = "javascript")]
 #[test]
-#[ignore = "audit: DEEP RECURSION IN JAVASCRIPT"]
+#[ignore = "the guide on browser clients states this limit"]
 fn two_functions_that_call_each_other_last_can_go_on() {
     node(
         "main even odd",
