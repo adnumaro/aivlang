@@ -50,6 +50,8 @@ fn checked(path: &Path) -> Result<(Checked, String), Diagnostic> {
     }
     let mut sources = project::load(path)?;
     let app = project::check(path, &mut sources)?;
+    // It carries the records from the forms of one project to those of the other.
+    app.contracts.granted()?;
     let pin = runtime::shape_id(&serde_json::to_string(&(&app.manifest_hash, &sources)).unwrap());
     Ok((app, pin))
 }

@@ -323,6 +323,22 @@ fn a_policy_that_nobody_approved_is_not_deployed() {
     }
 }
 
+/// Each of the two projects needs its own approval. With both the command goes on, and
+/// refuses this pair for its layout.
+#[test]
+fn records_move_only_between_two_approved_projects() {
+    let desk = Desk::new("tasks", 1);
+    let other = desk.root().join("other");
+    projects::place("tasks", &other);
+    let args = ["repartition", ".", "other", "--postgres", "app", "--into", "docs", "--expect", "0"];
+    let none = "Nobody has approved the forms of this project.";
+    desk.refused(&args, none);
+    desk.sign("alice");
+    desk.refused(&args, none);
+    fs::copy(desk.root().join(SEAL), other.join(SEAL)).unwrap();
+    desk.refused(&args, "P426");
+}
+
 #[test]
 fn plans_that_nobody_approved_are_not_written() {
     let desk = Desk::new("hello", 1);
