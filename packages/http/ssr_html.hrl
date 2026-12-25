@@ -39,6 +39,24 @@ ssr_ui_step({Required, Nodes, Bytes}) when Nodes > 0 ->
 ssr_ui_string(Bin, {Required, Nodes, Bytes}) when byte_size(Bin) =< Bytes ->
     {ssr_escape(Bin), {Required, Nodes, Bytes - byte_size(Bin)}}.
 
+%% Stored text of any length and with any character. Past the limit it is cut,
+%% and U+FFFD stands for a control character, so no value can close the page.
+ssr_ui_excerpt(Bin, Whole, Cut, State) ->
+    ssr_ui_string(ssr_excerpt(Bin, Whole, Cut), State).
+
+ssr_excerpt(Bin, Whole, Cut) when is_binary(Bin) ->
+    Text = case byte_size(Bin) =< Whole of
+        true -> Bin;
+        false ->
+            Start = case unicode:characters_to_binary(binary:part(Bin, 0, Cut)) of
+                {incomplete, Before, _} -> Before;
+                All when is_binary(All) -> All
+            end,
+            <<Start/binary, "…"/utf8>>
+    end,
+    re:replace(Text, <<"[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]">>, <<16#FFFD/utf8>>,
+               [global, {return, binary}]).
+
 ssr_ui_label(Bin, State) ->
     {Safe, Next} = ssr_ui_string(Bin, State),
     false = string:trim(Bin) =:= <<>>,
@@ -94,21 +112,31 @@ ssr_ui_render({text, Style, Value}, _, State) ->
         <<"heading">> -> {<<"<h1 class=\"heading\" dir=\"auto\">">>, <<"</h1>">>};
         <<"hint">> -> {<<"<p class=\"hint\" dir=\"auto\">">>, <<"</p>">>}
     end,
-    {Text, Next} = ssr_ui_string(Value, State),
+    %% A row that does not fit shows its key. A page has nothing else to show, so
+    %% one text takes at most half of what is left and leaves room for the rest.
+    {Text, Next} = case State of
+        {Rules, _, _} when is_map_key(row, Rules) -> ssr_ui_string(Value, State);
+        {_, _, Bytes} -> ssr_ui_excerpt(Value, Bytes div 2, Bytes div 4, State)
+    end,
     {[Open, Text, Close], Next};
 ssr_ui_render({field, <<"field">>, Name, Label, Value, Hint}, _, State) ->
-    ok = ssr_ui_input(Value),
-    ssr_ui_entry(field, Name, Label, Value, Hint, State);
-ssr_ui_render({area, <<"area">>, Name, Label, Value, Hint}, _, State)
-        when is_binary(Value), byte_size(Value) =< 4096 ->
-    %% Stored multiline text uses LF. Reject lossy browser normalization.
-    nomatch = binary:match(Value, [<<"\t">>, <<"\r">>]),
-    ssr_ui_entry(area, Name, Label, Value, Hint, State);
-ssr_ui_render({select, <<"field">>, Name, Label, Value, Options}, _, State)
-        when is_binary(Value), byte_size(Value) =< 131072 ->
-    {Start, S1} = ssr_ui_control(Name, Label, false, Value, State),
-    {Items, Next} = ssr_ui_options(Options, Value, S1, #{}, []),
-    {[Start, <<"<select">>, ssr_ui_attrs(Name), <<">">>, Items, <<"</select></div>">>], Next};
+    case ssr_carries(field, Value) of
+        true -> ssr_ui_entry(field, Name, Label, Value, Hint, State);
+        false -> ssr_ui_kept(Name, Label, false, Value, State)
+    end;
+ssr_ui_render({area, <<"area">>, Name, Label, Value, Hint}, _, State) ->
+    case ssr_carries(area, Value) of
+        true -> ssr_ui_entry(area, Name, Label, Value, Hint, State);
+        false -> ssr_ui_kept(Name, Label, true, Value, State)
+    end;
+ssr_ui_render({select, <<"field">>, Name, Label, Value, Options}, _, State) when is_binary(Value) ->
+    case lists:keymember(Value, 2, Options) of
+        true ->
+            {Start, S1} = ssr_ui_control(Name, Label, false, Value, State),
+            {Items, Next} = ssr_ui_options(Options, Value, S1, #{}, []),
+            {[Start, <<"<select">>, ssr_ui_attrs(Name), <<">">>, Items, <<"</select></div>">>], Next};
+        false -> ssr_ui_kept(Name, Label, false, Value, State)
+    end;
 ssr_ui_render({action, <<"primary">>, Label, <<"save">>, 0, <<>>, false, []}, _, State) ->
     {Required, Nodes, Bytes} = State,
     {Writable, Left} = maps:take(save, Required),
@@ -119,12 +147,42 @@ ssr_ui_render({action, <<"primary">>, Label, <<"save">>, 0, <<>>, false, []}, _,
         false -> {[], Next}
     end.
 
+%% What a form can send back unchanged. A browser drops line breaks from one
+%% line, stored text in several lines uses LF, and ssr_byte takes no controls.
+ssr_carries(_, Value) when is_binary(Value), byte_size(Value) > 4096 -> false;
+ssr_carries(Kind, Value) when is_binary(Value) ->
+    Refused = case Kind of
+        field -> <<"[\\x00-\\x1F\\x7F]">>;
+        area -> <<"[\\x00-\\x09\\x0B-\\x1F\\x7F]">>
+    end,
+    re:run(Value, Refused, [{capture, none}]) =:= nomatch.
+
+%% The inputs that a view shows as text, with their values. The form has no
+%% control for them, so ssr_complete takes them from the stored record.
+ssr_kept({box, _, Children}) -> lists:flatmap(fun ssr_kept/1, Children);
+ssr_kept({details, _, Children}) -> lists:flatmap(fun ssr_kept/1, Children);
+ssr_kept({select, _, Name, _, Value, Options}) ->
+    [{Name, Value} || not lists:keymember(Value, 2, Options)];
+ssr_kept({Kind, _, Name, _, Value, _}) when Kind =:= field; Kind =:= area ->
+    [{Name, Value} || not ssr_carries(Kind, Value)];
+ssr_kept(_) -> [].
+
+ssr_ui_kept(Name, Label, Multiline, Value, State) ->
+    {Text, S1} = ssr_ui_permit(Name, Label, Multiline, Value, State),
+    {Shown, Next} = ssr_ui_excerpt(Value, 4096, 4096, S1),
+    {[<<"<div class=\"field\" role=\"group\" aria-labelledby=\"ui-label-">>, Name, <<"\"><strong id=\"ui-label-">>,
+      Name, <<"\" dir=\"auto\">">>, Text, <<"</strong><pre class=\"kept\" dir=\"auto\">\n">>, Shown,
+      <<"</pre><small>This form cannot hold this value. Saving leaves it as it is.</small></div>">>], Next}.
+
 %% Shared forms must show the exact projection they will reconcile against.
-ssr_ui_control(Name, Label, Multiline, Value, {Required, Nodes, Bytes})
+ssr_ui_permit(Name, Label, Multiline, Value, {Required, Nodes, Bytes})
         when is_binary(Name), byte_size(Name) =< 64 ->
     {{Multiline, Expected}, Left} = maps:take(Name, Required),
     true = Expected =:= any orelse Value =:= Expected,
-    {Text, Next} = ssr_ui_label(Label, {Left, Nodes, Bytes}),
+    ssr_ui_label(Label, {Left, Nodes, Bytes}).
+
+ssr_ui_control(Name, Label, Multiline, Value, State) ->
+    {Text, Next} = ssr_ui_permit(Name, Label, Multiline, Value, State),
     {[<<"<div class=\"field\"><label for=\"ui-field-">>, Name, <<"\" dir=\"auto\">">>,
       Text, <<"</label>">>], Next}.
 
@@ -146,10 +204,6 @@ ssr_ui_entry(Kind, Name, Label, Value, Hint, State) ->
     end,
     {[Start, Control, Note, <<"</div>">>], Next}.
 
-ssr_ui_input(Value) when byte_size(Value) =< 4096 ->
-    nomatch = binary:match(Value, [<<"\t">>, <<"\n">>, <<"\r">>]),
-    ok.
-
 ssr_ui_attrs(Name) ->
     [<<" id=\"ui-field-">>, Name, <<"\" name=\"">>, Name, <<"\" dir=\"auto\"">>].
 
@@ -158,7 +212,7 @@ ssr_ui_options([], Value, State, Seen, Acc) when is_map_key(Value, Seen) ->
 ssr_ui_options([{option, Key, Label} | Rest], Value, State, Seen, Acc)
         when is_binary(Key), byte_size(Key) =< 131072, not is_map_key(Key, Seen) ->
     {Safe, S1} = ssr_ui_string(Key, ssr_ui_step(State)),
-    ok = ssr_ui_input(Key),
+    true = ssr_carries(field, Key),
     {Text, Next} = ssr_ui_label(Label, S1),
     Selected = case Key =:= Value of true -> <<" selected">>; false -> <<>> end,
     Item = [<<"<option value=\"">>, Safe, <<"\"">>, Selected, <<">">>, Text, <<"</option>">>],
@@ -384,7 +438,7 @@ ssr_css() ->
     meter::-webkit-meter-bar { background: #e2eeea; border: 0 }
     meter::-webkit-meter-optimum-value { background: var(--accent) }
     meter::-moz-meter-bar { background: var(--accent) }
-    label { display: block; font-size: .925rem; font-weight: 650 }
+    label, .field > strong { display: block; font-size: .925rem; font-weight: 650 }
     input:not([type=hidden]), textarea, select {
       display: block;
       width: 100%;
@@ -573,7 +627,7 @@ ssr_css() ->
       margin-block: 1rem;
     }
     .comparison > * { min-width: 0 }
-    .comparison pre {
+    .comparison pre, .kept {
       margin: .4rem 0 0;
       padding: .85rem;
       border: 1px solid var(--edge);

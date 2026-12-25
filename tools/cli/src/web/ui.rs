@@ -730,6 +730,42 @@ row entry Summary = case entry.title
         );
     }
 
+    /// An owner can store text through the JSON interface that no form can send.
+    #[cfg(feature = "server")]
+    #[test]
+    fn saving_a_page_keeps_the_values_that_its_form_cannot_hold() {
+        let root = std::path::Path::new("../../examples/editor");
+        let mut sources = project::load(root).unwrap();
+        // This update changes even a field that the person could not edit.
+        let screen = sources.get_mut("screen").unwrap();
+        *screen = screen.replace("title: edit.title,", "title: edit.title <> \"!\",");
+        let app = project::check(root, &mut sources).unwrap();
+        run_host(
+            &app,
+            r#"
+            persistent_term:put(aiv_browser_hash, <<"hash">>),
+            Stored = #{<<"title">> => <<"one\ttwo">>, <<"body">> => <<"text">>, <<"stage">> => <<"gone">>},
+            {200, {ui, live_html, [], Page}} = aiv_entry:ssr_editor(<<"localhost">>, <<"/pages/a/ui">>,
+                <<"secret">>, 3, Stored, [], true, []),
+            Html = iolist_to_binary(Page),
+            2 = length(binary:matches(Html, <<"class=\"kept\"">>)),
+            nomatch = binary:match(Html, [<<" name=\"title\"">>, <<" name=\"stage\"">>]),
+            {_,_} = binary:match(Html, <<" name=\"body\"">>),
+            %% The browser sends the only field that has a control.
+            Form = #{<<"body">> => <<"new">>},
+            {Given, Kept} = aiv_entry:ssr_complete(Stored, Form),
+            Given = maps:merge(Stored, Form),
+            Given = aiv_entry:ssr_apply(Stored, Given, Kept),
+            %% A field with a control cannot be absent.
+            refused = try aiv_entry:ssr_complete(Stored, #{}) catch _:_ -> refused end,
+            %% The update still decides about a field that the person sent.
+            Plain = Stored#{<<"title">> => <<"one">>, <<"stage">> => <<"draft">>},
+            {Plain, None} = aiv_entry:ssr_complete(Plain, Plain),
+            #{<<"title">> := <<"one!">>} = aiv_entry:ssr_apply(Plain, Plain, None),
+            "#,
+        );
+    }
+
     #[cfg(feature = "server")]
     #[test]
     fn generated_page_dispatch_projects_reads_and_writes_without_a_listener() {

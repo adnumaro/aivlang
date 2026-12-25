@@ -87,6 +87,8 @@ If you fill in `aivk form pages/pages row=screen.row`, the service also shows a 
 
 The page can show and edit records that exist. To create one you need the JSON interface of the service. A form has up to 16 fields, and all of them are strings. There is no editor for rich text.
 
+A field of the form holds up to 4,096 bytes. Only a field in `multiline` can have line breaks, and none can have a tab. The JSON interface can store such a value. The page then shows it as text that nobody can edit there, and saving the page leaves it as it is. A choice that is not among the options of a `Select` is shown in the same way.
+
 A link to a page works from the pages of the same service, from a bookmark and in the address bar. If somebody follows it from another website, the browser says so and the service answers `{"error":"invalid"}`.
 
 The tests run it in Chromium and in no other browser.

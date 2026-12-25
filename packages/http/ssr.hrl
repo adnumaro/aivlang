@@ -283,11 +283,35 @@ ssr_post(_, _, _, _, _) -> ssr_error(405).
 
 ssr_writable(Role) -> Role =:= owner orelse (ssr_shared() andalso Role =:= editor).
 
-ssr_apply(Original, Fields) ->
+%% A form has no control for a value that it cannot hold. Render the view of the
+%% revision that the person saw, take those values from there and refuse a form
+%% that lacks anything else.
+ssr_complete(Original, Fields) ->
+    case ssr_inputs() -- maps:keys(Fields) of
+        [] -> {Fields, #{}};
+        Missing ->
+            Kept = ssr_worker(fun() -> maps:from_list(ssr_kept(ssr_view(Original))) end),
+            gate_require(Missing -- maps:keys(Kept) =:= []),
+            Left = maps:with(Missing, Kept),
+            {maps:merge(Fields, Left), Left}
+    end.
+
+%% The update may trim or change its input. A field that nobody could edit stays.
+%% An input can have another name than the field whose value it shows.
+ssr_apply(Original, Fields, Kept) ->
     ssr_worker(fun() ->
-        Updated = ssr_update(Original, Fields),
-        true = iolist_size(json:encode(Updated)) =< ?MAX_FRAME,
-        maps:with(ssr_fields(), Updated)
+        Updated = maps:with(ssr_fields(), ssr_update(Original, Fields)),
+        Inputs = ssr_inputs(),
+        Result = maps:map(fun(Name, Value) ->
+            Stored = maps:get(Name, Original),
+            Same = case Kept of
+                #{Name := Stored} -> true;
+                _ -> not lists:member(Name, Inputs) andalso lists:member(Stored, maps:values(Kept))
+            end,
+            case Same of true -> Stored; false -> Value end
+        end, Updated),
+        true = iolist_size(json:encode(Result)) =< ?MAX_FRAME,
+        Result
     end).
 
 ssr_changed(Original, Fields) ->
@@ -304,7 +328,8 @@ ssr_change(Key, Request, Actor, Base, Current, Stored, Fields, Live) ->
                 true -> Saved;
                 false -> maps:with(Names, pg_revision(Key, Base, Live))
             end,
-            Local = ssr_apply(Original, Fields),
+            {Given, Kept} = ssr_complete(Original, Fields),
+            Local = ssr_apply(Original, Given, Kept),
             Changed = ssr_changed(Original, Local),
             Proposal = maps:merge(Saved, Changed),
             %% Check intervening versions too. Changing a field and then
@@ -312,15 +337,15 @@ ssr_change(Key, Request, Actor, Base, Current, Stored, Fields, Live) ->
             Touched = maps:with(maps:keys(Changed), Original),
             Safe = Current =:= Base orelse
                 (map_size(Changed) > 0 andalso Current - Base =< web_edit_window()
-                 andalso Local =:= Fields
+                 andalso Local =:= Given
                  andalso ssr_unchanged(Key, Base, Current, Touched, Saved, Live)
-                 andalso ssr_apply(Saved, Proposal) =:= Proposal),
+                 andalso ssr_apply(Saved, Proposal, Kept) =:= Proposal),
             case Safe of
                 false ->
                     %% The next POST runs the application update. Preserve
                     %% raw input here so transformations never run twice.
-                    Draft = maps:merge(Saved, ssr_changed(Original, Fields)),
-                    {{review, Current, Original, Fields, Saved, Draft}, conflict};
+                    Draft = maps:merge(Saved, ssr_changed(Original, Given)),
+                    {{review, Current, Original, Given, Saved, Draft}, conflict};
                 true ->
                     %% The latest full record stays inside the transaction.
                     %% Neither the submitted form nor the projection can
@@ -354,7 +379,7 @@ ssr_review(Path, Base, Latest, Original, Local, Saved) ->
 
 ssr_cell(Label, Value) ->
     [<<"<div><strong>">>, Label, <<"</strong><pre dir=\"auto\">\n">>,
-     ssr_escape(Value), <<"</pre></div>">>].
+     ssr_escape(ssr_excerpt(Value, 4096, 4096)), <<"</pre></div>">>].
 
 ssr_read(Owner, Digest, Key) ->
     Read = gate_action(iolist_to_binary(json:encode(#{<<"key">> => Key}))),

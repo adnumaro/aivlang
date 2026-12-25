@@ -6,7 +6,7 @@ fn check(cases: &str) {
     let setup = r#"
 {ok, Forms} = epp:parse_file("../../packages/http/ssr_html.hrl", [], []),
 Header = [{attribute,1,module,ssr_test},
-          {attribute,1,export,[{ssr_html,5},{ssr_item,1},{ssr_css,0},{ssr_escape,1}]}],
+          {attribute,1,export,[{ssr_html,5},{ssr_kept,1},{ssr_item,1},{ssr_css,0},{ssr_escape,1}]}],
 {ok, ssr_test, Beam, []} = compile:forms(Header ++ Forms, [binary,return_errors,return_warnings,warnings_as_errors]),
 {module, ssr_test} = code:load_binary(ssr_test, "ssr_test.erl", Beam),
 Render = fun(Node, Specs) ->
@@ -82,7 +82,7 @@ nomatch = binary:match(Html, [<<"<img">>, <<"<script">>, <<"<form">>, <<"<link">
 }
 
 #[test]
-fn associates_labels_and_hints_and_refuses_lossy_field_values() {
+fn associates_labels_and_hints() {
     check(
         r#"
 Html = Render(Panel([Field, Save]), Only),
@@ -93,8 +93,6 @@ Html = Render(Panel([Field, Save]), Only),
 {_,_} = binary:match(Html, <<"<small id=\"ui-hint-title\"">>),
 Plain = Render(Panel([setelement(6, Field, <<>>), Save]), Only),
 nomatch = binary:match(Plain, [<<"aria-describedby">>, <<"<small">>]),
-lists:foreach(fun(Value) -> Reject(Panel([setelement(5, Field, Value), Save]), Only) end,
-              [<<"one\ntwo">>, <<"tab\t">>, <<"end\r">>, binary:copy(<<"x">>,4097)]),
 "#,
     );
 }
@@ -116,6 +114,47 @@ _ = Render(Panel([Area, Save]), {Only, Only, Value, true}),
 Select = {select, <<"field">>, <<"title">>, <<"Title">>, <<"a">>, [{option, <<"a">>, <<"A">>}]},
 Reject(Panel([Select, Save]), {Only, Only}),
 Reject(Panel([Select, Save]), {Only, [], Value, true}),
+"#,
+    );
+}
+
+/// The JSON interface stores any text. The page stays open and has no control
+/// for a value that a browser could not send back unchanged.
+#[test]
+fn a_value_that_no_control_can_hold_is_shown_as_text() {
+    check(
+        r#"
+Fixed = fun(Node, Specs) ->
+    Html = Render(Panel([Node, Save]), Specs),
+    {_,_} = binary:match(Html, <<"<pre class=\"kept\" dir=\"auto\">\n">>),
+    {_,_} = binary:match(Html, <<"Saving leaves it as it is.">>),
+    nomatch = binary:match(Html, [<<" name=\"title\"">>, <<"<label">>]),
+    Html
+end,
+With = fun(Value) -> setelement(5, Field, Value) end,
+[Fixed(With(Value), Only) || Value <- [<<"one\ntwo">>, <<"tab\t">>, <<"end\r">>, <<127>>]],
+{_,_} = binary:match(Fixed(With(<<"<b>", 0>>), Only), <<"&lt;b&gt;", 16#FFFD/utf8, "</pre>">>),
+%% A long text is cut between two characters.
+Long = Fixed(With(<<"x", (binary:copy(<<"é"/utf8>>, 5000))/binary>>), Only),
+{_,_} = binary:match(Long, <<"\nx", (binary:copy(<<"é"/utf8>>, 2047))/binary, "…</pre>"/utf8>>),
+Area = {area, <<"area">>, <<"title">>, <<"Title">>, <<"one\ntwo">>, <<>>},
+{_,_} = binary:match(Render(Panel([Area, Save]), {Only, Only}), <<"<textarea">>),
+_ = Fixed(setelement(5, Area, <<"one\r\ntwo">>), {Only, Only}),
+Pick = {select, <<"field">>, <<"title">>, <<"Title">>, <<"gone">>, [{option, <<"a">>, <<"A">>}]},
+_ = Fixed(Pick, Only),
+_ = Fixed(setelement(6, Pick, []), Only),
+%% The value still has to be the one of the record, and the control is still used up.
+Reject(Panel([With(<<"\t">>), With(<<"\t">>), Save]), Only),
+try ssr_test:ssr_html(Panel([With(<<"\t">>), Save]), Only, [], #{<<"title">> => <<"x">>}, true) of
+    _ -> error(unexpected_acceptance)
+catch error:bad_ssr_node -> ok end,
+
+%% A heading often shows the same value. It cannot use up the page either.
+Heading = fun(Value) -> Render(Panel([{text, <<"heading">>, Value}, Field, Save]), Only) end,
+{_,_} = binary:match(Heading(<<"a", 1, "b">>), <<">a", 16#FFFD/utf8, "b</h1>">>),
+Huge = Heading(binary:copy(<<"y">>, 1000000)),
+true = byte_size(Huge) < 40000,
+{_,_} = binary:match(Huge, <<"y…</h1>"/utf8>>),
 "#,
     );
 }
@@ -142,7 +181,7 @@ nomatch = binary:match(Html, [<<"<b>">>, <<"<input">>, <<" value=">>]),
 Limit = binary:copy(<<16#1F33F/utf8>>, 1024),
 {_,_} = binary:match(Render(Area(Limit), {Only, Only}), <<">\n",Limit/binary,"</textarea>">>),
 lists:foreach(fun(Value) -> Reject(Area(Value), {Only, Only}) end,
-              [<<Limit/binary,10>>, <<"\r\n">>, <<"a\rb">>, <<"\t">>, <<0>>, <<255>>, []]),
+              [<<255>>, []]),
 "#,
     );
 }
@@ -253,10 +292,10 @@ fn rejects_unsupported_nodes_malformed_text_and_ambiguous_options() {
 Reject({box, <<"panel extra">>, [Save]}, []),
 Reject(Panel([Save | invalid]), []),
 Bad = [{icon, <<"help">>}, {text, <<"raw">>, <<"<b>">>}, [empty],
-       {text, <<"heading">>, <<1>>}],
+       {text, <<"heading">>, <<255>>}],
 lists:foreach(fun(Node) -> Reject(Panel([Node, Save]), []) end, Bad),
 Invalid = [setelement(2, Field, <<"plain">>), setelement(4, Field, <<" ">>),
-           setelement(5, Field, <<0>>), setelement(5, Field, <<255,255>>),
+           setelement(5, Field, <<255,255>>), setelement(5, Field, text),
            setelement(6, Field, [<<"txt">>])],
 lists:foreach(fun(Node) -> Reject(Panel([Node, Save]), Only) end, Invalid),
 Option = {option, <<"a">>, <<"A">>},
@@ -264,9 +303,8 @@ Pick = {select, <<"field">>, <<"title">>, <<"Title">>, <<"a">>, [Option]},
 _ = Render(Panel([Pick, Save]), Only),
 Reject(Panel([{select, <<"field">>, <<"title">>, <<"a">>, [Option]}, Save]), Only),
 Reject(Panel([Pick, Field, Save]), Only),
-Reject(Panel([setelement(5, Pick, <<"missing">>), Save]), Only),
 lists:foreach(fun(Options) -> Reject(Panel([setelement(6, Pick, Options), Save]), Only) end,
-    [[], [Option | invalid], [Option, {option, <<"a">>, <<"Other">>}],
+    [[Option | invalid], [Option, {option, <<"a">>, <<"Other">>}],
      [Option, {option, <<"\r">>, <<"A">>}], [Option, {option, <<"b">>, <<>>}]]),
 "#,
     );
@@ -295,7 +333,7 @@ end,
 _ = Render(Pick(253), Only),
 Reject(Pick(254), Only),
 %% The four bytes of Save share the same 128 KiB source budget.
-Big = fun(N) -> Panel([{text, <<"hint">>, binary:copy(<<"\"">>, N)}, Save]) end,
+Big = fun(N) -> Panel([{details, binary:copy(<<"\"">>, N), []}, Save]) end,
 Large = Render(Big(131068), []),
 true = byte_size(Large) < 1048576,
 Reject(Big(131069), []),
@@ -320,7 +358,7 @@ _ = Render(Options(251), Only),
 Reject(Options(252), Only),
 Area = {area, <<"area">>, <<"title">>, <<"T">>, binary:copy(<<"a">>,4096), <<"H">>},
 Page = fun(N) ->
-    Panel([Group([Area, {meter, 1, 20}]), {text, <<"hint">>, binary:copy(<<"x">>,N)}, Save])
+    Panel([Group([Area, {meter, 1, 20}]), {details, binary:copy(<<"x">>,N), []}, Save])
 end,
 %% D, T, H, 1, 20 and Save take ten bytes beyond the area's value.
 Remaining = 131072 - 4096 - 10,
