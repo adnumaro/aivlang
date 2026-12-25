@@ -1,0 +1,111 @@
+tools/cli/tests/delivery.rs
+  s_d592aee6f8e30d::t_e608fec273ca11 734,742,873,879
+  s_d592aee6f8e30d::t_4aaeeed5249742 66,988-989
+tools/cli/tests/teaching.rs
+  s_d592aee6f8e30d::t_4aaeeed5249742 283
+tools/cli/tests/projects/payments.toml
+  s_d592aee6f8e30d::t_4aaeeed5249742 8,13
+tools/cli/tests/access_postgres/records_units.rs
+  s_d592aee6f8e30d::t_4aaeeed5249742 16
+tools/cli/tests/contract_stories.rs
+  s_d592aee6f8e30d::t_4aaeeed5249742 1267,1329
+tools/cli/tests/every_command.rs
+  s_d592aee6f8e30d::t_4aaeeed5249742 19
+tools/cli/tests/context_types.rs
+  s_d592aee6f8e30d::t_4aaeeed5249742 23
+tools/cli/tests/syntax.rs
+  s_d592aee6f8e30d::t_4aaeeed5249742 16,666,743,747,778
+tools/cli/tests/closed_output.rs
+  s_d592aee6f8e30d::t_4aaeeed5249742 19
+tools/cli/tests/corrected.rs
+  s_d592aee6f8e30d::t_e608fec273ca11 500
+tools/cli/tests/projects/mod.rs
+  s_d592aee6f8e30d::t_5aa632567e578e 222,237-245
+tools/cli/tests/projects/checkout.toml
+  s_d592aee6f8e30d::t_4aaeeed5249742 8,13
+tools/cli/tests/check_rule.rs
+  s_d592aee6f8e30d::t_4aaeeed5249742 13
+  s_d592aee6f8e30d::t_e608fec273ca11 1037-1038
+tools/cli/tests/cli.rs
+  s_d592aee6f8e30d::t_4aaeeed5249742 167
+tools/cli/tests/meaning.rs
+  s_d592aee6f8e30d::t_e608fec273ca11 17
+tools/cli/tests/check_targets.rs
+  s_d592aee6f8e30d::t_4aaeeed5249742 212
+tools/cli/tests/discovery_types.rs
+  s_d592aee6f8e30d::t_e608fec273ca11 58,112,308
+  s_d592aee6f8e30d::t_4aaeeed5249742 61,309
+tools/cli/tests/rules.rs
+  s_d592aee6f8e30d::t_e608fec273ca11 15,84,279
+tools/cli/tests/refusals.rs
+  s_d592aee6f8e30d::t_e608fec273ca11 243,337,367,384
+tools/cli/tests/projects/approval.toml
+  s_d592aee6f8e30d::t_4aaeeed5249742 6
+tools/cli/tests/types.rs
+  s_d592aee6f8e30d::t_4aaeeed5249742 16,370,520
+tools/cli/tests/single.rs
+  s_d592aee6f8e30d::t_4aaeeed5249742 100
+tools/cli/tests/projects/booking.toml
+  s_d592aee6f8e30d::t_4aaeeed5249742 6
+tools/cli/tests/dispatch.rs
+  s_d592aee6f8e30d::t_4aaeeed5249742 93
+tools/cli/tests/holes.rs
+  s_d592aee6f8e30d::t_4aaeeed5249742 17,281
+tools/cli/tests/print_pipe.rs
+  s_d592aee6f8e30d::t_e608fec273ca11 73
+tools/cli/tests/decision.rs
+  s_d592aee6f8e30d::t_4aaeeed5249742 259,401
+tools/cli/tests/javascript.rs
+  s_d592aee6f8e30d::t_4aaeeed5249742 14,160,335
+tools/cli/tests/projects/protocol.toml
+  s_d592aee6f8e30d::t_4aaeeed5249742 6
+tools/cli/tests/discovery_policy.rs
+  s_d592aee6f8e30d::t_4aaeeed5249742 156,163,167
+tools/cli/tests/definitions.rs
+  s_d592aee6f8e30d::t_4aaeeed5249742 273
+tools/cli/tests/decision_scale.rs
+  s_d592aee6f8e30d::t_4aaeeed5249742 23
+tools/cli/tests/input_contracts.rs
+  s_d592aee6f8e30d::t_4aaeeed5249742 11
+tools/cli/tests/projects/review.toml
+  s_d592aee6f8e30d::t_4aaeeed5249742 6
+tools/cli/tests/package.rs
+  s_d592aee6f8e30d::t_4aaeeed5249742 156
+tools/cli/tests/scoped.rs
+  s_d592aee6f8e30d::t_4aaeeed5249742 57,164
+tools/cli/tests/impact.rs
+  s_d592aee6f8e30d::t_4aaeeed5249742 88,359,363
+tools/cli/tests/writers.rs
+  s_d592aee6f8e30d::t_4aaeeed5249742 16
+tools/cli/tests/syntax_acceptance.rs
+  s_d592aee6f8e30d::t_e608fec273ca11 268,297
+tools/cli/tests/projects/errors.toml
+  s_d592aee6f8e30d::t_4aaeeed5249742 6
+tools/cli/tests/external.rs
+  s_d592aee6f8e30d::t_e608fec273ca11 144-145
+  s_d592aee6f8e30d::t_4aaeeed5249742 118
+tools/cli/tests/protocol.rs
+  s_d592aee6f8e30d::t_4aaeeed5249742 445
+tools/cli/tests/projects/tasks.toml
+  s_d592aee6f8e30d::t_4aaeeed5249742 6
+tools/cli/tests/repair.rs
+  s_d592aee6f8e30d::t_4aaeeed5249742 23,231,729
+tools/cli/tests/projects/records.toml
+  s_d592aee6f8e30d::t_4aaeeed5249742 6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fba8a89820664d8693e73b5e6cac53474e51aa44",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
