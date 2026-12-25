@@ -37,6 +37,7 @@ tools/cli/tests/repair_catalog.rs
   s_d592aee6f8e30d::t_a4de78ec68c9f9 20,81
 tools/cli/src/main.rs
   s_d592aee6f8e30d::t_a4de78ec68c9f9 246,471,773,780-785,791
+  s_d592aee6f8e30d::t_5e638031601fa3 786
 compiler/transition/src/main.rs
   s_d592aee6f8e30d::t_a4de78ec68c9f9 89,91
 tools/cli/tests/teaching.rs
