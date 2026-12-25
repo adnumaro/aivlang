@@ -1,0 +1,19 @@
+tools/cli/src/contract/seal.rs
+  s_7ae6494680f9b5::t_135c5f08d7bcb5 417
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2872ba0beffa1ac8e335c2a75a08e18ecf30133c",
+  "prompts": {},
+  "sessions": {
+    "s_7ae6494680f9b5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_7ae6494680f9b5",
+        "model": "unknown"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
