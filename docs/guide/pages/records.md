@@ -114,7 +114,7 @@ curl -q --config $editor $url/tasks/KEY
 {"created":…,"key":"…","position":1,"value":{"approved":true,"title":"Final"},"version":3}
 ```
 
-Both sent a request called `ok`. They do not get in each other's way, because each person has their own.
+Both sent a request called `ok`. They do not get in each other's way, because each person has their own. For one person, an `id` counts once in a project, for the project and all its tasks together.
 
 ## A limit that holds
 

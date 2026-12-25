@@ -28,6 +28,7 @@ impl Targets {
                     request["id"].as_str().ok_or(Error::Invalid)?,
                     request["key"].as_str().ok_or(Error::Invalid)?,
                     request["version"].as_i64().ok_or(Error::Invalid)?,
+                    step.actor.as_str(),
                 ));
             }
         }
@@ -37,7 +38,10 @@ impl Targets {
 
         // Send only the necessary fields once, before observing the case.
         // Never put credentials in arguments, the environment or diagnostics.
-        let pairs: Vec<_> = writes.iter().map(|&(id, key, _)| (id, key)).collect();
+        let pairs: Vec<_> = writes
+            .iter()
+            .map(|&(id, key, _, person)| (id, key, person))
+            .collect();
         let mut input = serde_json::to_vec(&(namespace, shape, root, pairs))
             .map_err(|_| Error::Inconclusive)?;
         input.push(b'\n');
@@ -64,7 +68,7 @@ impl Targets {
             writes
                 .into_iter()
                 .zip(indices)
-                .map(|((id, key, version), &indices)| Target {
+                .map(|((id, key, version, _), &indices)| Target {
                     id: id.into(),
                     key: key.into(),
                     version,
@@ -129,7 +133,7 @@ mod tests {
         // Public all-zero test key. Pin the four raw PostgreSQL indices in input order.
         assert_eq!(
             fingerprint(&[first.indices.as_slice(), second.indices.as_slice()].concat()),
-            "195a5790e28d016485f5604b9ed17351ceca379dd9b8f76895b43299a12e2963"
+            "be14c11ab4b8b307b6da58c70accbc1eb23162a3c1f0032b508341c895dcfbb4"
         );
         let mut before = Rows::new();
         append(&mut before, first);

@@ -17,8 +17,13 @@ main([]) ->
                  Shape/binary, 0, "aes-256-gcm", 0, "v1", 1>>,
         Lookup = crypto:mac(hmac, sha256, Root, Info),
         %% Two fixed-size bytea values per pair in the original order.
-        Encode = fun([Id, Key]) ->
-            [crypto:mac(hmac, sha256, Lookup, [<<"request">>, 0, Id]),
+        %% The ledger knows a person by their reference on one record, and a
+        %% request by that reference and the ID that the person chose.
+        Hash = fun(Parts) -> binary:encode_hex(crypto:hash(sha256, Parts), lowercase) end,
+        Encode = fun([Id, Key, Person]) ->
+            Actor = Hash([<<"aiv/access/2/actor">>, 0, Namespace, 0, Key, 0, Person]),
+            Request = Hash([<<"aiv/access/2/request">>, 0, Actor, 0, Id]),
+            [crypto:mac(hmac, sha256, Lookup, [<<"request">>, 0, Request]),
              crypto:mac(hmac, sha256, Lookup, [<<"entity">>, 0, Key])]
         end,
         ok = file:write(standard_io, lists:map(Encode, Pairs))

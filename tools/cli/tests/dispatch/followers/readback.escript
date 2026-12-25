@@ -13,7 +13,7 @@ main([]) ->
         ok = logger:set_primary_config(level, none),
         ok = io:setopts(standard_io, [binary, {encoding, latin1}]),
         #{<<"ns">> := Ns, <<"shape">> := Shape, <<"ledger">> := Rows,
-          <<"readers">> := Readers} = decode(io:get_line(standard_io, "")),
+          <<"readers">> := Readers, <<"requests">> := Requests} = decode(io:get_line(standard_io, "")),
         Seal = seal_keys(<<"postgres", Ns/binary>>,
                          {<<"aes-256-gcm">>, <<"v1">>, "AIV_SECRET", unused}, Shape),
         <<Key:32/binary>> = binary:decode_hex(list_to_binary(os:getenv("AIV_FOLLOWERS_KEY"))),
@@ -26,8 +26,12 @@ main([]) ->
         Events = lists:foldl(fun([I, K, V, F], Acc) ->
             Row = [binary:decode_hex(I), binary:decode_hex(K), V, binary:decode_hex(F)],
             {Command, Bytes} = open_frame(Seal, 0, Row),
-            #{<<"key">> := Chapter, <<"id">> := Request,
+            #{<<"key">> := Chapter, <<"id">> := Stored, <<"actor">> := Actor,
               <<"value">> := #{<<"status">> := Status}} = Command,
+            %% The ledger has a digest of the editor and the ID that they chose.
+            Chosen = maps:get(Chapter, Requests),
+            Digest = crypto:hash(sha256, [<<"aiv/access/2/request">>, 0, Actor, 0, Chosen]),
+            Request = case binary:encode_hex(Digest, lowercase) of Stored -> Chosen; _ -> Stored end,
             unique(Chapter, #{chapter => Ref(<<"chapter">>, Chapter),
                               publication => Ref(<<"event">>, Bytes),
                               request => Request, revision => V, status => Status,

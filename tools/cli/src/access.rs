@@ -151,18 +151,14 @@ impl Gate {
     }
 
     pub fn report(&self) -> Value {
-        let mut report = json!({"policy":self.digest,"vote":if self.unary {"predicate"}else{"decision"},"read":self.roles,"sql_plaintext":self.exposed,"write":"owner","publish":self.policy.publish,"minimum":self.policy.minimum,"identity":"operator_directory","delivery":"filtered","writer":"sealed_per_revision","receipts":"same_actor"});
+        let mut report = json!({"policy":self.digest,"vote":if self.unary {"predicate"}else{"decision"},"read":self.roles,"sql_plaintext":self.exposed,"write":"owner","publish":self.policy.publish,"minimum":self.policy.minimum,"identity":"operator_directory","delivery":"filtered","writer":"sealed_per_revision","receipts":"same_actor","request_ids":"per_actor_and_record"});
         if self.owned.is_some() {
             report["identity"] = json!("operator_owners");
             report["delivery"] = json!("owner_only");
+            report["request_ids"] = json!("per_owner");
         }
         if self.related.is_some() {
             report["collection_writes"] = json!("contracts/collections");
-            report["request_ids"] = json!(if self.owned.is_some() {
-                "per_owner"
-            } else {
-                "per_actor_and_record"
-            });
             if self.documents {
                 report["document_request_ids"] = json!("per_actor_project_and_document");
             }

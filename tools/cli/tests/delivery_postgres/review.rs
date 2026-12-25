@@ -762,7 +762,8 @@ fn conclusion(kind: &str, ticket: &str) -> String {
 }
 
 /// A new decision is always sent, whatever id it has. The id of a conclusion
-/// means something only in a revision of the queue.
+/// means something only in a revision of the queue. A person may even use the
+/// one of a note that the queue has written, because their ids are their own.
 #[test]
 fn a_decision_with_the_id_of_a_conclusion_is_a_decision() {
     for kind in ["random", "answered", "lookup", "refused", "unknown"] {
@@ -780,11 +781,6 @@ fn a_decision_with_the_id_of_a_conclusion_is_a_decision() {
             _ => conclusion(kind, &ticket),
         };
         let (code, reply) = served.write("p1", &id, version, payment("Pending", "good-2"));
-        if kind == "unknown" {
-            // The queue has already used that id for its note.
-            assert_eq!(code, 403, "{reply}");
-            continue;
-        }
         assert_eq!(code, 200, "{reply}");
         served.pass();
         served.pass();

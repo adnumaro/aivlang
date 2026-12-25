@@ -21,10 +21,9 @@ fn two_owners(f: &Fixture) -> Host {
     f.start(&project)
 }
 
-/// The guide asks for a new id for each new request. Nobody can know which ids
-/// other people have used, and the refusal does not say that the id is taken.
+/// Nobody can know which ids other people have used. So an id counts for one
+/// person on one record, and there it still brings back its first receipt.
 #[test]
-#[ignore = "audit: request ids are shared by everybody"]
 fn a_request_id_of_one_person_does_not_block_another() {
     let f = Fixture::new();
     let host = two_owners(&f);
@@ -39,8 +38,30 @@ fn a_request_id_of_one_person_does_not_block_another() {
     };
     put(&f.owner, "/tasks/a", &create("create"));
     put(&f.editor, "/tasks/b", &create("mine"));
-    // The same change under an id that nobody has used is accepted.
     put(&f.editor, "/tasks/b", &finish("create"));
+    // Alice may use her own id again on another record of hers.
+    put(&f.owner, "/tasks/c", &create("create"));
+    // On the same record it is a retry, and another change cannot take it.
+    let first = request(
+        &host.address,
+        &f.owner,
+        "PUT",
+        "/tasks/a",
+        &create("create"),
+        200,
+    );
+    assert_eq!(
+        (&first["id"], &first["version"]),
+        (&json!("create"), &json!(1))
+    );
+    request(
+        &host.address,
+        &f.owner,
+        "PUT",
+        "/tasks/a",
+        &finish("create"),
+        403,
+    );
 }
 
 /// Each stored version is bound to its row. Somebody who can write to the

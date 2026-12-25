@@ -756,8 +756,9 @@ fn a_withdrawal_before_the_first_byte_stops_the_call() {
 }
 
 /// The provider sees the ticket of a call, and the id of a conclusion follows
-/// from it. Somebody who knows both can write that id first. It does not count
-/// as the queue's word, and it cannot make a delivery look finished.
+/// from it. Somebody who knows both can use that id first. The service keeps
+/// the ids of people apart, so it neither counts as the queue's word nor stands
+/// in the way of the conclusion.
 #[test]
 fn nobody_can_sign_as_the_queue() {
     let mut served = Served::new();
@@ -776,15 +777,8 @@ fn nobody_can_sign_as_the_queue() {
     let body = json!({"id": id, "version": 0, "value": payment("Draft", "good-2")});
     let (code, _) = served.call(&served.owner, "PUT", "/payments/p2", &body.to_string());
     assert_eq!(code, 200);
-    // The lookup finds the charge, but its conclusion cannot be stored. The
-    // delivery stays unknown and visible, and a person gets it in the end.
-    assert_eq!(counts(&served.pass()), BTreeMap::from([("unknown", 1)]));
-    served
-        .trial
-        .queue()
-        .batch_execute("UPDATE ownership SET started=started-interval '2 days'")
-        .unwrap();
-    assert_eq!(counts(&served.pass()), BTreeMap::from([("escalated", 1)]));
+    assert_eq!(counts(&served.pass()), BTreeMap::from([("sent", 1)]));
+    assert_eq!(served.get("p1")["value"]["reference"], "ch_lost-1");
     assert_eq!(served.trial.seen()["attempts lost-1"], 1);
 }
 

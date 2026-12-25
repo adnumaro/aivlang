@@ -11,6 +11,7 @@
       "title": "member"
     },
     "receipts": "same_actor",
+    "request_ids": "per_actor_and_record",
     "sql_plaintext": ["status"],
     "vote": "decision",
     "write": "owner",

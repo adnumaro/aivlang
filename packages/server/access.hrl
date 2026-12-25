@@ -141,6 +141,11 @@ gate_role(Actor,Grant) ->
 gate_ref(Ns,Key,Actor) ->
     binary:encode_hex(crypto:hash(sha256,[<<"aiv/access/2/actor">>,0,Ns,0,Key,0,Actor]),lowercase).
 
+%% People choose their request IDs without knowing those of anybody else. An
+%% actor belongs to one record, so an ID only has to be new for that person there.
+gate_request(Actor,Id) ->
+    binary:encode_hex(crypto:hash(sha256,[<<"aiv/access/2/request">>,0,Actor,0,Id]),lowercase).
+
 %% Only open_frame may decode this storage representation. The wire parser
 %% and the vote continue to accept exactly the four application fields.
 gate_stored(Bytes) ->
@@ -228,10 +233,11 @@ gate_parse(Bytes) when byte_size(Bytes) =< ?MAX_FRAME ->
 gate_publish({Publisher,editor,Grant},Ns,Key,Id,V,{postgres,Conn,Storage}=Live) ->
     {_,Field,Minimum,_} = gate_policy(),
     gate_require(Field =/= <<>>),
-    case prior(Id,Key,Live) of
+    StoredId = gate_request(Publisher,Id),
+    case prior(StoredId,Key,Live) of
         #{<<"key">> := Key, <<"version">> := V, <<"actor">> := Publisher, <<"publication">> := Field,
           <<"value">> := #{Field := <<"Published">>}} = Saved ->
-            {receipt(Saved),replay};
+            {receipt(Saved#{<<"id">> := Id}),replay};
         none ->
             %% pg_prior locked the request and document. Open the author
             %% and the value from one authenticated version of that row.
@@ -244,7 +250,7 @@ gate_publish({Publisher,editor,Grant},Ns,Key,Id,V,{postgres,Conn,Storage}=Live) 
             Next = Previous#{Field := <<"Published">>},
             Command = #{<<"id">> => Id, <<"key">> => Key, <<"version">> => V, <<"value">> => Next},
             ok = gate_vote(Command,Previous),
-            _ = gate_persist(Command#{<<"actor">> => Publisher, <<"publication">> => Field},Live),
+            _ = gate_persist(Command#{<<"id">> := StoredId, <<"actor">> => Publisher, <<"publication">> => Field},Live),
             {receipt(Command),commit};
         _ -> throw(aiv_denied)
     end;
@@ -271,15 +277,6 @@ gate_unpatch(Stored) -> Stored.
 
 gate_integrity(#{<<"value">> := Value}) -> related_validate(Value, web_collections()).
 gate_emit(Command, Previous, Live) -> live_commit(Command, Previous, Live).
-
-%% Shared projects have independent actors issuing both replacements and
-%% batches. Keep pre-existing services on their original request namespace.
-gate_request(Actor, Id) ->
-    case map_size(web_collections()) of
-        0 -> Id;
-        _ -> binary:encode_hex(crypto:hash(sha256,
-                 [<<"aiv/related/v1/request">>, 0, Actor, 0, Id]), lowercase)
-    end.
 
 gate_bindings(Map) ->
     case web_owned() of
@@ -323,7 +320,6 @@ gate_web_action(Bytes) ->
 gate_unpatch(Stored) -> Stored.
 gate_integrity(_) -> ok.
 gate_emit(_,_,_) -> ok.
-gate_request(_,Id) -> Id.
 gate_bindings(Map) -> gate_records(Map).
 gate_action(Bytes) -> gate_record(Bytes).
 -endif.
@@ -369,7 +365,7 @@ gate_asks(_,_) -> ok.
 -endif.
 
 %% The caller sees its original request ID. Storage additionally binds
-%% authorship and, for private collections, a subject-scoped request ID.
+%% authorship and an ID that belongs to the actor.
 gate_write(Role,Command,Bound,Live) ->
     gate_writer(Role,Command),
     case check(Bound,Live) of

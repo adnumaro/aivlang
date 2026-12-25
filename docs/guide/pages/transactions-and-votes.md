@@ -81,6 +81,8 @@ curl -q --config $owner $url
 
 We get the receipt of the first time, and the task is still at version 2. The service did not vote again or store anything new. So use a new `id` for a new request, and keep it when you repeat one.
 
+The `id` has to be new only for you and this record. Another person can use the same one, and so can you for another task. In a service where [each person creates their own records](access-and-roles.md#finding-records), it has to be new among all your records.
+
 ## Who does what
 
 | The program | The service |
