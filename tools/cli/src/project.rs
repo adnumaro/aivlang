@@ -13,7 +13,7 @@ use aiv_core::{
     ast::{TypedModule, UntypedModule},
     build::Target,
 };
-use aiv_transition::{Manifest, Schema, manifest, show::Message, valid_name};
+use aiv_transition::{Manifest, Schema, manifest, reserved_module, show::Message, valid_name};
 use serde_json::json;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -208,17 +208,9 @@ fn scan(
             .to_str()
             .unwrap_or("")
             .replace(std::path::MAIN_SEPARATOR, "/");
-        if !valid_name(&name)
-            || name == "aiv"
-            || (name.starts_with("aiv/") && !(extension == gleam::EXT && gleam::supported(&name)))
-            || name == "aiv_rt"
-            || name == "aiv_json"
-            || name == "aiv_search"
-            || name == "aiv_value"
-            || name == "aiv_entry"
-            || name == "aiv_bridge"
-            || name == "gleam"
-        {
+        // Gleam compiles its own copy of a library.
+        let copy = extension == gleam::EXT && gleam::supported(&name);
+        if !valid_name(&name) || reserved_module(&name) && !copy {
             return Err(Diagnostic::project(
                 "A004",
                 format!("Invalid or reserved module name · {}", file.display()),

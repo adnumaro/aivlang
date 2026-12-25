@@ -18,7 +18,7 @@ use expression::{Boolean, Integer};
 use lexer::{Spanned, Token};
 pub use manifest::{
     Access, Encryption, Intent, Manifest, Policy, Postgres, Records, Seal, Ui, UiCompatibility,
-    Web, configuration, manifest, service_name, valid_name,
+    Web, configuration, manifest, reserved_module, service_name, valid_name,
 };
 pub use outbound::{
     At, Call, Case, Choice, Destination, Fault, Field, Kind, Piece, Shape,

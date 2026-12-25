@@ -223,3 +223,25 @@ fn rejects_both_deep_input_and_deep_generated_trees() {
         reject(&format!("{TRANSFER}set epoch = {term}"), "R004");
     }
 }
+
+/// The Kit puts these modules beside those of a program, so a transition has none of
+/// their names either.
+#[test]
+fn no_module_of_a_project_has_a_name_of_the_kit() {
+    let config = |name: &str| {
+        format!(
+            "entry='task'\n[modules.task]\nexports=['main']\n[modules.\"{name}\"]\nexports=['step']\n[transitions.\"{name}.step\"]\nbalances=['free','queued']\nmetadata=[]\ninputs=['units']\n"
+        )
+    };
+    for name in [
+        "aiv", "aiv/tx", "aiv/anything", "gleam", "aiv_entry", "aiv_rt", "aiv_json", "aiv_search",
+        "aiv_value", "aiv_bridge",
+    ] {
+        assert!(reserved_module(name), "{name}");
+        manifest_error(&config(name), "R010");
+    }
+    for name in ["pool", "aiv_bridges", "shop/aiv_rt", "gleam/pool"] {
+        assert!(!reserved_module(name), "{name}");
+        assert!(manifest(&config(name)).is_ok(), "{name}");
+    }
+}

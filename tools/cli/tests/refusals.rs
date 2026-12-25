@@ -233,6 +233,21 @@ fn message(dir: &TempDir, code: &str) -> String {
     d["message"].as_str().unwrap().to_owned()
 }
 
+/// The same names as in compiler/transition, where a transition is a module too.
+#[test]
+fn a_file_with_the_name_of_a_module_of_the_kit_is_refused() {
+    for name in [
+        "aiv", "aiv/tx", "aiv/anything", "gleam", "aiv_entry", "aiv_rt", "aiv_json", "aiv_search",
+        "aiv_value", "aiv_bridge",
+    ] {
+        let dir = project("", &[("main", "main = 1\n")]);
+        fs::create_dir_all(dir.path().join("src/aiv")).unwrap();
+        fs::write(dir.path().join(format!("src/{name}.aivl")), "x = 1\n").unwrap();
+        let said = message(&dir, "A004");
+        assert!(said.starts_with("Invalid or reserved module name") && said.contains(name), "{said}");
+    }
+}
+
 /// A name of a module that exists is an import that is missing. The message says which one.
 #[test]
 fn a_module_that_exists_and_is_not_imported_is_named() {

@@ -293,6 +293,17 @@ struct WebSource {
     reads: BTreeMap<String, Vec<String>>,
 }
 
+/// The modules that the Kit puts beside those of a program. A module of a project with
+/// one of these names would take its place.
+const RESERVED: [&str; 8] = [
+    "aiv", "gleam", "aiv_entry", "aiv_rt", "aiv_json", "aiv_search", "aiv_value", "aiv_bridge",
+];
+
+/// A name that no module of a project can have.
+pub fn reserved_module(name: &str) -> bool {
+    RESERVED.contains(&name) || name.starts_with("aiv/")
+}
+
 /// A name of a destination, a call or a field. No word of the language is one.
 pub fn service_name(name: &str) -> bool {
     name.len() <= 64 && valid_name(name) && !name.contains('/') && !super::lexer::reserved(name)
@@ -619,8 +630,7 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
             // erlc flattens the module name and needs room for its .bea# temporary.
             || module.len() > 250
             || module.split('/').any(super::lexer::reserved)
-            || module.starts_with("aiv/")
-            || matches!(module, "aiv" | "gleam" | "aiv_entry" | "aiv_rt" | "aiv_json" | "aiv_search" | "aiv_value")
+            || reserved_module(module)
             || module == m.entry
             || policy.exports.len() != 1
             || !policy.exports.contains(name)
