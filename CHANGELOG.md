@@ -2,6 +2,30 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.3.0-dev.35
+
+This version makes `aivk build`, `aivk run` and `aivk bundle` faster for a program with many modules. The Kit is `aivk`, the command-line tool of Aiv. To build a program, the Kit writes one Erlang file for each module, compiles those files and packs the result. An equation is a function. Each time below is the shortest of three runs on one computer with 10 processor cores, while other work ran on it, with projects made for the measurement.
+
+- The Kit compiles the modules in parallel, as many at a time as the computer has processor cores. Before, it started `erlc` once with all files, and `erlc` compiles one file after another. That was about four fifths of a build in the measured projects. For a project of 300 modules with 100 equations each, `aivk build` went from 17.9 seconds to 4.7 and `aivk run` from 18.8 to 5.6. With 100 modules a build went from 6.2 seconds to 1.8, and with 30 modules from 2.1 to 0.8.
+
+- In every project that was compared, the compiled modules have the same bytes as before. A test compares them with those of `erlc +deterministic`, the command that the Kit used before, for three examples of the repository. For the three projects above and the project with long decisions below, every file of the packed program was the same before and after.
+
+- Compiling needs more memory, because several modules are being compiled at once. For the 300 modules it went from 73 MB to 227. A decision is an equation written as rows. Ten modules that each have a decision of 3,000 rows such as `x > 1` compiled in 2.5 seconds instead of 11.6 and needed 672 MB instead of 204. More processor cores mean more modules compiled at once, so a build should need more memory on a computer with more cores. Only a computer with 10 cores was measured.
+
+- `ERL_FLAGS="+S 1:1"` makes the Kit compile one module at a time again. The 100 modules then needed 95 MB. This has no effect in a project with a user interface or with external packages, because the Kit does not pass that variable on there.
+
+- If a module does not compile, the Kit compiles the files once more, one after another as `erlc` does, so the error for a module that does not compile (`B002`) has the same text in every run. Compared with earlier versions, that text begins with `escript` instead of `erlc`, because `escript` is the program that the Kit starts. A build that fails this way takes longer than before.
+
+- The Kit no longer starts `erlc`. It still needs `escript` on the path.
+
+- `sh bench/modules/run.sh` repeats the measurement of the times. The [evidence](docs/research/evidence.md#compiling-the-modules-in-parallel) has the tables.
+
+- On a computer whose processor cores are busy, the gain is smaller. With the Kit of this version, a build of the 300 modules took 13.7 seconds while two test suites used all cores of the computer, and 4.9 seconds later, when it was quieter.
+
+- Every build still compiles all modules again, because the Kit does not keep the compiled modules of an earlier build. `aivk check` takes as long as before, 1.9 seconds for the 300 modules. A project of one to three modules builds as fast as before.
+
+- The measurement ran with Erlang/OTP 29 only. When a module does not compile, the Kit calls `erl_compile`, the module of OTP that `erlc` itself uses. OTP does not document it, so another version of OTP could change it, and the text of a failed build could then change or be missing. A test compares that text with the text of `erlc` and would find such a change.
+
 ## 0.3.0-dev.34
 
 This version makes `aivk check` faster for a module whose equations name the type of a parameter. The Kit is `aivk`, the command-line tool of Aiv, and an equation is a function. An annotation is a type written after the name of a parameter, as `Int` in `f x Int = x + 1`. To infer an equation is to work out its types, and an equation needs an annotation if its types are different without it. The Kit removes an annotation that its equation does not need, so every check asks, for each annotation, whether the equation needs it. A decision is an equation written as rows, and each row has a condition and a result. Each time is the shortest of three runs on one computer, with modules made for the measurement.

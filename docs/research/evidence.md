@@ -987,7 +987,31 @@ The measurement ran on 25 December 2026 on an Apple computer with 10 cores, with
 
 With the call and without the annotation, the first check takes 0.27 seconds in both versions. So of the 0.55 seconds of the first check, 0.14 seconds is the check itself and the rest is the two corrections.
 
-**What stays.** An annotation that its equation needs costs one more inference of that equation on every check, because the Kit keeps nothing between two commands and cannot know that it asked before. With three such annotations in each of 3,000 equations the check takes 0.53 seconds against 0.16. Each kind of correction that a build makes costs at least one more check of the whole project, because the Kit corrects one kind and checks again. These are modules made for the measurement. The largest example of the repository has 89 equations and checks in 0.02 seconds.
+**What stays.** An annotation that its equation needs costs one more inference of that equation on every check, because the Kit does not remember the answer of an earlier check. With three such annotations in each of 3,000 equations the check takes 0.53 seconds against 0.16. Each kind of correction that a build makes costs at least one more check of the whole project, because the Kit corrects one kind and checks again. These are modules made for the measurement. The largest example of the repository has 89 equations and checks in 0.02 seconds.
+
+## Compiling the modules in parallel
+
+The Kit is `aivk`, the command-line tool of Aiv, and an equation is a function. To build a program, the Kit writes one Erlang file for each module, compiles the files and packs the result.
+
+**How 0.3.0-dev.34 compiled.** The Kit started `erlc` once with all files, and `erlc` compiles one file after another on one processor core. In separate runs of the three projects below, `erlc` took 1.8 of the 2.3 seconds of `aivk build`, 5.6 of 6.7 and 16.3 of 19.1.
+
+**How 0.3.0-dev.35 compiles.** The Kit starts one Erlang VM with a script that compiles as many files at a time as the VM has schedulers, which is the number of processor cores unless `ERL_FLAGS` says otherwise. If a file does not compile, the script compiles the files once more, one after another, so that the text of the error is the same in every run.
+
+The measurement ran on 25 December 2026 on an Apple computer with 10 cores and Erlang/OTP 29, while other work ran on it. `sh bench/modules/run.sh` makes the projects and repeats the times, and the environment variable `AIVK` names the Kit. Each module has 100 equations of three lines, and module k calls module k-1 and module k/2. Each time is the shortest of three runs. The memory is the largest that the VM that compiles held in a single run, read with `/usr/bin/time -l`. No script repeats the memory.
+
+| Modules | `aivk build`, dev.34 | dev.35 | `aivk run`, dev.34 | dev.35 | Memory, dev.34 | dev.35 |
+|---|---|---|---|---|---|---|
+| 30 | 2.14 s | 0.83 s | 2.27 s | 0.97 s | 68 MB | 212 MB |
+| 100 | 6.19 s | 1.78 s | 6.37 s | 2.02 s | 74 MB | 219 MB |
+| 300 | 17.91 s | 4.70 s | 18.77 s | 5.62 s | 73 MB | 227 MB |
+
+`aivk check` takes the same time in both versions: 0.18, 0.65 and 1.94 seconds for the three sizes. A project of one to three modules builds in the same time: the difference is no larger than between two runs of the same version.
+
+A decision is an equation written as rows, and each row has a condition and a result. Ten modules that each have a decision of 3,000 rows such as `x > 1` compiled in 2.50 seconds instead of 11.62, and the VM held 672 MB instead of 204. This is the compilation alone, without the rest of the build. With `ERL_FLAGS="+S 1:1"` the VM compiles one file at a time, and the 100 modules needed 95 MB. This has no effect in a project with a user interface or with external packages, because the Kit does not pass the variable on there.
+
+**The same bytes.** A test compiles three examples of the repository both ways and compares each compiled module with that of `erlc +deterministic`, the command that the Kit used before. For the four projects above, every file of the packed program was the same in both versions.
+
+**What stays.** Every build compiles all modules again, because the Kit does not keep the compiled modules of an earlier build. More processor cores mean more modules compiled at once, so a build should need more memory on a computer with more cores. Only a computer with 10 cores was measured. On a computer whose cores are busy, the gain is smaller. With the Kit of the release, a build of the 300 modules took 13.67 seconds and a run 22.69 while two test suites used all cores of the computer. Later, when it was quieter, they took 4.91 and 5.76. These are projects made for the measurement. The largest example of the repository has 6 modules.
 
 ## Public evidence and its limits
 

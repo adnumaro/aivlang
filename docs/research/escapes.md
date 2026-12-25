@@ -250,7 +250,7 @@ S16 came from the question that S14 left: what else can stop a command? Two ques
 | `targets.escript` and the ARM64 programs | `aivk check-targets` | 512 MB for each case on OTP | 10 minutes in all | Ends at once |
 | `curl` | The Hex checks and `aivk prepare` | 1 MiB of reply | 10 and 60 seconds | Goes on until then |
 | The compiled comparisons of `aivk reading` | `aivk reading` | None | None. They hold comparisons only and always end | Not measured |
-| `erlc`, `package.escript`, `link.escript`, `crypto_check.escript`, `docker` | `build`, `run`, `inspect --crypto` and the local database | None | None. Their input is written by the Kit | Not measured |
+| `compile.escript`, `package.escript`, `link.escript`, `crypto_check.escript`, `docker` | `build`, `run`, `inspect --crypto` and the local database | None | None. Their input is written by the Kit | Not measured |
 | The program of the author | `aivk run`, `aivk dispatch` | None | None | Not measured |
 
 `cases`, `witness` and `apply` were run with a rule that never ends, one that grows a list and one that grows a text. `cases` and `witness` ended all three with their own refusal, and no run passed 110 MB. **`apply` is open:** its limit does not count texts, and a rule that doubles one took more than 3 GB before its second was over. The rule has to be in the deployed program for that.

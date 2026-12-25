@@ -1,8 +1,8 @@
 # Aiv today
 
-**0.3.0-dev.34 · 25 December 2026**
+**0.3.0-dev.35 · 25 December 2026**
 
-**New in this build** · `aivk check` is faster for a module whose equations (its functions) name the [type of a parameter](../guide/pages/functions.md#types), as in `f x Int = x + 1`. The Kit removes such an annotation if the equation has the same types without it, so every check asks that. It no longer works out the types of the whole module again to ask. It still does so once in some cases, after it has found an annotation to remove. In a measurement on one computer, a module with a [decision](../guide/pages/decision-rows-and-case.md) of 4,900 rows and one more equation with three annotations took 0.38 seconds to check and now takes 0.14. The [measurement](evidence.md#the-cost-of-a-type-annotation) has the numbers. The [changelog](../../CHANGELOG.md) lists each change.
+**New in this build** · `aivk build`, `aivk run` and `aivk bundle` are faster for a program with many modules. To build a program, the Kit writes one Erlang file for each module and compiles them, and it now compiles them in parallel, as many at a time as the computer has processor cores. On a computer with 10 cores, a build of 300 modules with 100 equations each went from 17.9 seconds to 4.7. In every project that was compared, the compiled modules have the same bytes as before. Compiling needs more memory. The [measurement](evidence.md#compiling-the-modules-in-parallel) has the numbers. The [changelog](../../CHANGELOG.md) lists each change.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 

@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.34',
+  version: '0.3.0-dev.35',
   status: 'Development build',
-  notesDigest: 'e76a6533a867c8021435f1b8ad1d67aaa14a8248932c70414bf495b6593b7789'
+  notesDigest: '79cd2dc08902e5c058d2732777bcee425e058da0bdd24c07b97d9d2741339023'
 }
 
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -163,12 +163,12 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>Type annotations cost less to check</h3>
-        <p>An equation of Aiv is a function, and it can name the type of a parameter, as in <code>f x Int = x + 1</code>. The Kit, the command-line tool of Aiv, removes such an annotation if the equation has the same types without it, so every check asks that, for each annotation. To answer, the Kit inferred the types of the whole module again, once for the first annotation of every equation, once for the second, and so on. It now infers a copy of the equation without the annotation, in the same pass as the module. A decision is an equation written as rows, each with a condition and a result. A module with a decision of 4,900 rows and one more equation with three annotations took 0.38 seconds to check and now takes 0.14. A module of 3,000 equations of three rows with three annotations each took 1.00 seconds and now takes 0.53. The first check of a project with an annotation to remove and a call that a build rewrites went from 1.00 seconds to 0.55. Each time is the shortest of three runs on one computer, with modules made for the measurement.</p>
+        <h3>Programs with many modules build faster</h3>
+        <p>To build a program, the Kit, the command-line tool of Aiv, writes one Erlang file for each module and compiles them. It now compiles them in parallel, as many at a time as the computer has processor cores. Before, it compiled one file after another, and that was about four fifths of a build in the measured projects. On a computer with 10 cores, <code>aivk build</code> for a project of 300 modules with 100 functions each went from 17.9 seconds to 4.7. With 100 modules it went from 6.2 seconds to 1.8, and with 30 modules from 2.1 to 0.8. In every project that was compared, the compiled modules have the same bytes as before. Each time is the shortest of three runs on one computer, while other work ran on it, with projects made for the measurement.</p>
       </div>
       <div>
         <h3>Limits</h3>
-        <p>An annotation that its equation needs still costs one more inference of that equation on every check, because the Kit keeps nothing between two commands. In Erlang, the rows of a decision with a condition such as <code>x &gt; 1</code> are still one inside another, and 4,900 of them take 3.0 seconds to build. In JavaScript, such rows are tried one by one from the first, so a late row takes longer to reach. The type checker still reads every decision as one <code>case</code> inside another for each row, so the time of <code>aivk check</code> grows faster than the number of rows, and the Kit refuses a decision with about 5,000 rows or more. When it builds for Linux ARM64, the Kit refuses a decision with 510 or more rows such as <code>x == 1</code>. The Kit does not keep the built program, so each <code>aivk run</code> builds it again. The limits in the notes of 0.3.0-dev.31 still hold. Among them: each fault that the audit of that version found was corrected by the agent that found it, and nobody else reviewed the corrections. Nobody outside the project has audited Aiv.</p>
+        <p>Every build compiles all modules of a program again, because the Kit does not keep the compiled modules of an earlier build, and each <code>aivk run</code> builds the program. Compiling now needs more memory: 227 MB instead of 73 for a project of 300 modules on a computer with 10 cores. A type annotation that its equation needs still costs one more inference of that equation on every check. In Erlang, the rows of a decision with a condition such as <code>x &gt; 1</code> are still one inside another, and 4,900 of them take 3.0 seconds to build. The type checker still reads every decision as one <code>case</code> inside another for each row, so the time of <code>aivk check</code> grows faster than the number of rows, and the Kit refuses a decision with about 5,000 rows or more. When it builds for Linux ARM64, the Kit refuses a decision with 510 or more rows such as <code>x == 1</code>. The limits in the notes of 0.3.0-dev.31 still hold. Among them: each fault that the audit of that version found was corrected by the agent that found it, and nobody else reviewed the corrections. Nobody outside the project has audited Aiv.</p>
       </div>
     </div>
   </div>
