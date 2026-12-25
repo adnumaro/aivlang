@@ -1,0 +1,50 @@
+tools/cli/tests/delivery_postgres.rs
+  s_d592aee6f8e30d::t_912facef2ca521 262-263,269,271,273,277
+bench/uses/README.md
+  s_d592aee6f8e30d::t_912facef2ca521 7
+runtime/beam/src/lib.rs
+  s_d592aee6f8e30d::t_912facef2ca521 36
+tools/cli/src/repartition.rs
+  s_d592aee6f8e30d::t_912facef2ca521 92,113
+bench/escapes/replay.sh
+  s_d592aee6f8e30d::t_912facef2ca521 73-74,85-86
+bench/uses/run.sh
+  s_d592aee6f8e30d::t_912facef2ca521 13,15-16,18
+tools/cli/src/runtime.rs
+  s_d592aee6f8e30d::t_d8783541fc5657 929-943
+  s_d592aee6f8e30d::t_d39d5cf0cbef73 151-155,855-927
+  s_d592aee6f8e30d::t_912facef2ca521 149-150,156-160,548,560,928
+tools/cli/tests/storage_policy.rs
+  s_d592aee6f8e30d::t_912facef2ca521 139,145-147,172
+tools/cli/tests/outbound.rs
+  s_d592aee6f8e30d::t_912facef2ca521 382-384,398
+bench/uses/places.sh
+  s_d592aee6f8e30d::t_912facef2ca521 11,13-14,16
+docs/guide/pages/introduction.md
+  s_d592aee6f8e30d::t_912facef2ca521 65
+bench/modules/run.sh
+  s_d592aee6f8e30d::t_e354e5247ecfac 1-64
+tools/cli/tests/delivery/fault.rs
+  s_d592aee6f8e30d::t_912facef2ca521 2-3,21-22,28,30,32,36
+runtime/beam/compile.escript
+  s_d592aee6f8e30d::t_912facef2ca521 1-36
+tools/cli/tests/delivery.rs
+  s_d592aee6f8e30d::t_912facef2ca521 942-943,951,954,958
+  s_d592aee6f8e30d::t_d39d5cf0cbef73 953
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5c92251d75e415e0e34a856f5407bfe7d620e665",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
