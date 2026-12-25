@@ -1,0 +1,21 @@
+bench/observer/policy.json
+  s_d592aee6f8e30d::t_a29d8bf4772879 14
+tools/cli/tests/delivery_postgres/review.rs
+  s_d592aee6f8e30d::t_1065da7cf93957 788-789
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "52cfde53bcb9c6a828b3f2c1ed8f3d29f102edcb",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
