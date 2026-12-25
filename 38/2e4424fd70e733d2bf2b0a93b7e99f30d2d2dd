@@ -1,0 +1,47 @@
+tools/cli/tests/contract_review.rs
+  s_81531d3fe3474e::t_b4638db1b66189 177-183
+tools/cli/src/contract.rs
+  s_81531d3fe3474e::t_468bd1d3341250 7,655-660,663-664,732-735,751-758,771-773,819-822,840-846,1308,1325-1335,1358,1361-1362,1894
+tools/cli/tests/contracts.rs
+  s_81531d3fe3474e::t_b15e50a0ab570d 2818-2824
+tools/cli/src/contract/trust.rs
+  s_81531d3fe3474e::t_9bccdfee43285f 189-194
+compiler/transition/src/form.rs
+  s_81531d3fe3474e::t_296b7b3928265c 87-95
+tools/cli/src/main.rs
+  s_81531d3fe3474e::t_525b91841b4819 404,406-407,845-852,949-952
+tools/cli/src/teach.rs
+  s_81531d3fe3474e::t_d7900696865f3a 870,885
+tools/cli/src/contract/approve.rs
+  s_81531d3fe3474e::t_bc799a1f9f9fb4 1-244
+docs/guide/pages/access-and-roles.md
+  s_81531d3fe3474e::t_337d4973caf7d3 236-291
+compiler/transition/src/form/store.rs
+  s_81531d3fe3474e::t_c629362c1e16f6 6,105,126-128,177-180,184-197
+tools/cli/src/contract/merge.rs
+  s_81531d3fe3474e::t_fbf2297fa12738 8-9
+tools/cli/src/contract/sheet.rs
+  s_81531d3fe3474e::t_0f2986cf7d75a8 14
+CHANGELOG.md
+  s_81531d3fe3474e::t_27333024731cf0 32-33
+tools/cli/tests/project_seal.rs
+  s_81531d3fe3474e::t_a8ab0359159b86 1-206
+tools/cli/tests/delivery_postgres.rs
+  s_81531d3fe3474e::t_ced0744c07f6b9 1948-1956
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "382e4424fd70e733d2bf2b0a93b7e99f30d2d2dd",
+  "prompts": {},
+  "sessions": {
+    "s_81531d3fe3474e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_81531d3fe3474e",
+        "model": "unknown"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
