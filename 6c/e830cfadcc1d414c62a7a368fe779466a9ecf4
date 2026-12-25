@@ -1,0 +1,85 @@
+tools/cli/src/contract/merge.rs
+  s_d592aee6f8e30d::t_3e41e69d3bd1e2 20-24,63,73,96,245
+tools/cli/tests/form_merge.rs
+  s_d592aee6f8e30d::t_ece28f779a35d8 155,183,248,339
+tools/cli/tests/every_command.rs
+  s_d592aee6f8e30d::t_ece28f779a35d8 96
+tools/cli/tests/form_answers.rs
+  s_d592aee6f8e30d::t_ece28f779a35d8 36,44,133,244
+tools/cli/tests/transitions.rs
+  s_d592aee6f8e30d::t_ece28f779a35d8 197,252
+compiler/transition/src/form/kinds.rs
+  s_d592aee6f8e30d::t_3e41e69d3bd1e2 66-67,91,210,352,407,577
+compiler/transition/tests/cli.rs
+  s_d592aee6f8e30d::t_2fa46f357385b2 94
+tools/cli/src/contract.rs
+  s_d592aee6f8e30d::t_3e41e69d3bd1e2 493,669,820,1003,1008,1014-1015,1017-1018,1026,1070-1074,1079-1082,1086,1131,1295,1314,1386,1392,1405,1410-1411,1418,1430,1701-1702,1711-1712,2006
+  s_d592aee6f8e30d::t_2fa46f357385b2 1694-1696,1854,1922
+  s_d592aee6f8e30d::t_6925edb5b55d98 65-66,74,76-77,80,83
+  s_d592aee6f8e30d::t_1ce1fc394c3f26 137-138
+tools/cli/tests/repair_catalog.rs
+  s_d592aee6f8e30d::t_4bd132eb96a1c2 209-228
+tools/cli/tests/web.rs
+  s_d592aee6f8e30d::t_ece28f779a35d8 293,298
+tools/cli/tests/delivery.rs
+  s_d592aee6f8e30d::t_ece28f779a35d8 280,306
+  s_d592aee6f8e30d::t_4bd132eb96a1c2 332
+tools/cli/tests/projects/mod.rs
+  s_d592aee6f8e30d::t_ece28f779a35d8 186
+tools/cli/src/contract/sheet.rs
+  s_d592aee6f8e30d::t_3e41e69d3bd1e2 27,34,408-409,657,1036
+tools/cli/tests/records_compiler.rs
+  s_d592aee6f8e30d::t_ece28f779a35d8 244,399
+tools/cli/src/contract/trust.rs
+  s_d592aee6f8e30d::t_3e41e69d3bd1e2 23,25-29,33-42,317
+tools/cli/src/contract/record.rs
+  s_d592aee6f8e30d::t_3cd9f0bb6df361 230-256
+  s_d592aee6f8e30d::t_3e41e69d3bd1e2 46-51,183,191,201-202,228-229,257-263
+tools/cli/tests/outbound_tls.rs
+  s_d592aee6f8e30d::t_4bd132eb96a1c2 961
+tools/cli/src/contract/approve.rs
+  s_d592aee6f8e30d::t_3e41e69d3bd1e2 159,249
+tools/cli/src/teach.rs
+  s_d592aee6f8e30d::t_ece28f779a35d8 859
+  s_d592aee6f8e30d::t_3e41e69d3bd1e2 850,853,856,868,880,883,888-926
+compiler/transition/src/form/lower.rs
+  s_d592aee6f8e30d::t_3e41e69d3bd1e2 167,171,181,252,276,474,490,549,565,568,590,638,648
+tools/cli/tests/web_service.rs
+  s_d592aee6f8e30d::t_ece28f779a35d8 212
+tools/cli/tests/related.rs
+  s_d592aee6f8e30d::t_ece28f779a35d8 299
+  s_d592aee6f8e30d::t_4bd132eb96a1c2 288-289
+tools/cli/tests/input_contracts.rs
+  s_d592aee6f8e30d::t_ece28f779a35d8 38
+tools/cli/tests/contract_review.rs
+  s_d592aee6f8e30d::t_4bd132eb96a1c2 713,727,749
+docs/guide/pages/contracts.md
+  s_d592aee6f8e30d::t_ece28f779a35d8 202
+tools/cli/src/contract/judge.rs
+  s_d592aee6f8e30d::t_3e41e69d3bd1e2 128,142,156,180,373,384-389,441,528,621,779
+  s_d592aee6f8e30d::t_4bd132eb96a1c2 136
+bench/escapes/replay.sh
+  s_d592aee6f8e30d::t_4bd132eb96a1c2 946-947
+tools/cli/tests/contracts.rs
+  s_d592aee6f8e30d::t_4bd132eb96a1c2 216,273,276,1374,1384,1757,1770,2727-2728,2745-2746,3843,3910,3916-3919,3921,3924-3926,3997,3999
+  s_d592aee6f8e30d::t_1ce1fc394c3f26 270
+  s_d592aee6f8e30d::t_6925edb5b55d98 267-269
+tools/cli/src/contract/reply.rs
+  s_d592aee6f8e30d::t_3e41e69d3bd1e2 433
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6ce830cfadcc1d414c62a7a368fe779466a9ecf4",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
