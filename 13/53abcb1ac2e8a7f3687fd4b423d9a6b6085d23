@@ -1,0 +1,25 @@
+backends/beam/src/lib.rs
+  s_d592aee6f8e30d::t_5197aa54a8904c 2691-2695,3425,3440,3729
+compiler/core/src/erlang/tests/case.rs
+  s_d592aee6f8e30d::t_59c8f703a8b566 6-23
+compiler/core/src/javascript/tests/case.rs
+  s_d592aee6f8e30d::t_eab21620c7f499 6-23
+compiler/pretty-arena/src/lib.rs
+  s_d592aee6f8e30d::t_ae204f058f63b8 1184-1188,1217,1244,1270
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1353abcb1ac2e8a7f3687fd4b423d9a6b6085d23",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
