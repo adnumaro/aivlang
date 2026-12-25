@@ -276,7 +276,16 @@ digits p stop negative strict =
 int v fallback =
   tag(v) != 3 -> integer(v,fallback)
   head(tail(v)) > 128 -> fallback
-  _ -> tail(v)+8,limit(tail(v)),False |> signed_number integer(fallback)
+  _ -> tail(v)+8,limit(tail(v)),False |> signed_number checked(v,fallback)
+
+checked number v fallback =
+  number != 0 -> integer(number,fallback)
+  all_digits(tail(v)+8,limit(tail(v))) -> mem.halt(123)
+  _ -> fallback
+
+all_digits p stop =
+  p < stop && (machine.byte(p) == 43 || machine.byte(p) == 45) -> p+1 < stop && next_digit(p+1,stop) == stop
+  _ -> p < stop && next_digit(p,stop) == stop
 
 next_digit p stop =
   p >= stop || !decimal_byte(machine.byte(p)) -> p

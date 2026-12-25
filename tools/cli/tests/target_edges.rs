@@ -62,21 +62,23 @@ fn in_javascript(program: &Program) {
 #[cfg(feature = "native")]
 fn on_arm64(program: &Program) {
     let dir = printing(program.source);
-    build(
-        dir.path(),
-        &["--target", "aarch64-linux", "--freestanding"],
-    );
-    let mut run = if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
-        Command::new(dir.path().join("build/main.elf"))
+    assert_eq!(said(&mut elf(dir.path())).trim_end(), program.answers);
+}
+
+/// Builds a project for ARM64, and the command that runs it.
+#[cfg(feature = "native")]
+fn elf(root: &Path) -> Command {
+    build(root, &["--target", "aarch64-linux", "--freestanding"]);
+    if cfg!(all(target_os = "linux", target_arch = "aarch64")) {
+        Command::new(root.join("build/main.elf"))
     } else {
-        let folder = format!("{}:/work:ro", dir.path().join("build").display());
+        let folder = format!("{}:/work:ro", root.join("build").display());
         let mut docker = Command::new("docker");
         docker.args(["run", "--rm", "--pull=never", "--platform", "linux/arm64"]);
         docker.args(["--network", "none", "--volume", &folder]);
         docker.args(["--entrypoint", "/work/main.elf", "postgres:19-alpine"]);
         docker
-    };
-    assert_eq!(said(&mut run).trim_end(), program.answers);
+    }
 }
 
 /// A division by zero gives zero in a row of a decision and in the condition of a `case`,
@@ -139,5 +141,32 @@ fn a_division_by_zero_gives_zero_in_every_condition() {
 fn arm64_gives_the_same_answers() {
     for program in [&DIVISIONS] {
         on_arm64(program);
+    }
+}
+
+/// Erlang reads any whole number in a text. ARM64 stops for one of more than 64 bits, and only
+/// text that is no number gets the fallback.
+#[cfg(feature = "native")]
+#[test]
+#[ignore = "needs Linux ARM64 or Docker, run by bench/arm64/targets/check.sh"]
+fn arm64_stops_for_a_number_in_a_text_that_does_not_fit() {
+    for (text, printed) in [
+        ("9223372036854775807", Some("9223372036854775807")),
+        ("-9223372036854775808", Some("-9223372036854775808")),
+        ("9223372036854775808", None),
+        ("-9223372036854775809", None),
+        ("+99999999999999999999", None),
+        ("99999999999999999999x", Some("5")),
+        ("-", Some("5")),
+        ("", Some("5")),
+    ] {
+        let source = format!("main!Print = json.int(json.str(\"{text}\"), 5) |> show print\nanswers = 1\nshow n = f\"$n:d\"\n");
+        let contract = "imports = [\"aiv/console\", \"aiv/json\"]\ngrants = [\"Print\"]\n";
+        let dir = project(&source, contract);
+        let out = elf(dir.path()).output().unwrap();
+        let expected = printed.map(|text| format!("{text}\n")).unwrap_or_default();
+        assert_eq!(String::from_utf8_lossy(&out.stdout), expected, "{text}");
+        let status = if printed.is_some() { 0 } else { 123 };
+        assert_eq!(out.status.code(), Some(status), "{text}");
     }
 }
