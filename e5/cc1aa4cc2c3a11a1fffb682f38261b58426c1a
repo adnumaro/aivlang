@@ -1,0 +1,34 @@
+packages/http/ssr_sync.hrl
+  s_d592aee6f8e30d::t_73ddc6ae7b58e4 29,36
+packages/http/web.hrl
+  s_d592aee6f8e30d::t_73ddc6ae7b58e4 14,16,46,48-49,52,55-56,65-67
+  s_d592aee6f8e30d::t_65c6dc107c4f38 314
+packages/server/ledger.hrl
+  s_d592aee6f8e30d::t_73ddc6ae7b58e4 7-13,317-318,326-333,366-391,393,395-402,413,420,422-423,429,431-432,446-450,452-465,485,487
+tools/cli/tests/access_postgres/transport.rs
+  s_d592aee6f8e30d::t_73ddc6ae7b58e4 264,331,336,343
+tools/cli/tests/native_host.rs
+  s_d592aee6f8e30d::t_73ddc6ae7b58e4 385-386,392-402,412,414-416
+packages/http/ssr.hrl
+  s_d592aee6f8e30d::t_73ddc6ae7b58e4 39,52,60,213,220,234,237,242,245-246,249,282,405
+packages/http/tests/templates.rs
+  s_d592aee6f8e30d::t_73ddc6ae7b58e4 37
+packages/http/ssr_stream.hrl
+  s_d592aee6f8e30d::t_1c769c8e54019e 59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e5cc1aa4cc2c3a11a1fffb682f38261b58426c1a",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
