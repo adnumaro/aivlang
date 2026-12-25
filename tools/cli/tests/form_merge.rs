@@ -240,7 +240,6 @@ fn driven(form: &str, versions: [&[&str]; 3]) -> (bool, String, String) {
 
 /// One branch took an operation away while the other gave it another function.
 #[test]
-#[ignore = "audit: C4 a merge brings back an entry that a branch took out"]
 fn a_removed_pair_does_not_come_back_without_a_word() {
     let base = ["create=p.create", "update=approve p.approve, edit p.edit"];
     let ours = ["create=p.create", "update=edit p.edit"];
@@ -251,7 +250,6 @@ fn a_removed_pair_does_not_come_back_without_a_word() {
 
 /// Both branches added the form, so neither value is older than the other.
 #[test]
-#[ignore = "audit: C4 the wider of two new forms wins"]
 fn two_new_forms_with_two_values_wait_for_somebody() {
     let ours = ["create=p.create", "write=owner"];
     let theirs = ["create=p.create", "write=editor"];
