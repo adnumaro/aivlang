@@ -97,23 +97,47 @@ delivery_round(State,Pool,S,Workers,Limit,Sources,Before) ->
     Recalled = [{Ticket,delivery_round_step(fun() ->
         delivery_recall(State,Pool,S,maps:get(Ticket,Sources),Ticket,Owner,Result,Sealed)
     end)} || [Ticket,Owner,Result,Sealed] <- Kept],
+    %% An outage can leave thousands of them. Each pass takes as many as it may
+    %% send, first those that have waited longest since they were sent or asked
+    %% about. So one that the provider never settles does not hold up the others,
+    %% and a second pass takes the next ones.
     #{rows := Unknown} = pg_query(Pool, <<
-        "SELECT j.ticket,j.owner,o.started+$2::bigint*interval '1 second'<=clock_timestamp() "
-        "FROM ",S/binary,".jobs j JOIN ",S/binary,".ownership o USING(ticket,attempt,owner) "
-        "WHERE j.state='unknown' AND j.ticket=ANY($1) ORDER BY j.ticket"
-    >>,[maps:keys(Sources),Deadline]),
-    Found = lists:map(fun([Ticket,Owner,Late]) ->
+        "WITH turn AS (SELECT j.ticket,o.started FROM ",S/binary,".jobs j JOIN ",S/binary,".ownership o USING(ticket,attempt,owner) "
+        "WHERE j.state='unknown' AND j.ticket=ANY($1) ORDER BY coalesce(j.asked,o.started),j.ticket LIMIT $3 "
+        "FOR UPDATE OF j SKIP LOCKED) "
+        "UPDATE ",S/binary,".jobs j SET asked=clock_timestamp() FROM turn t WHERE j.ticket=t.ticket "
+        "RETURNING j.ticket,j.owner,t.started+$2::bigint*interval '1 second'<=clock_timestamp()"
+    >>,[maps:keys(Sources),Deadline,Limit]),
+    Found = delivery_each(Workers,Unknown,fun([Ticket,Owner,Late]) ->
         Source = maps:get(Ticket,Sources),
-        {Ticket,delivery_round_step(fun() ->
-            case delivery_kept(fun() -> delivery_resolve(State,Pool,S,Source,Ticket,Owner,Late) end) of
-                %% The deadline also ends a delivery whose conclusion nobody can compute.
-                kept when Late -> delivery_finish(Pool,S,Source,Ticket,Owner,<<"escalated">>,[]), none;
-                {unstored,One} -> exit({unstored,One});
-                Next -> Next
-            end
-        end)}
-    end,Unknown),
+        case delivery_kept(fun() -> delivery_resolve(State,Pool,S,Source,Ticket,Owner,Late) end) of
+            %% The deadline also ends a delivery whose conclusion nobody can compute.
+            kept when Late -> delivery_finish(Pool,S,Source,Ticket,Owner,<<"escalated">>,[]), none;
+            {unstored,One} -> exit({unstored,One});
+            Next -> Next
+        end
+    end),
     {[Each || {_,Next} = Each <- Sent ++ Recalled ++ Found, Next =/= none],Report}.
+
+%% A few at a time, each in a process of its own. Each one may have an answer in
+%% hand, so all of a group end before the pass gives up.
+delivery_each(_,[],_) -> [];
+delivery_each(Workers,Items,Fun) ->
+    {Group,Rest} = lists:split(min(Workers,length(Items)),Items),
+    Watch = [begin
+        {_,Ref} = spawn_monitor(fun() ->
+            process_flag(sensitive,true),
+            exit({done,delivery_kept(fun() -> Fun(Item) end)})
+        end),
+        {hd(Item),Ref}
+    end || Item <- Group],
+    Results = [{Ticket,receive
+        {'DOWN',Ref,process,_,{done,Next}} -> Next;
+        {'DOWN',Ref,process,_,_} -> kept
+    end} || {Ticket,Ref} <- Watch],
+    Lost = [One || {_,{unstored,One}} <- Results],
+    Lost =:= [] orelse delivery_unstored(Lost),
+    [{Ticket,case Next of kept -> none; _ -> Next end} || {Ticket,Next} <- Results] ++ delivery_each(Workers,Rest,Fun).
 
 %% One step for one delivery. Its failure is its own.
 delivery_round_step(Fun) ->

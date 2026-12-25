@@ -137,7 +137,9 @@ Just before the first byte leaves, the queue notes in the database that it is se
 - If the command stops before the note, nothing has left, and the next run sends the request.
 - If it stops after the note, nobody can know whether the request arrived. The delivery becomes `unknown`, and the queue never sends it again.
 
-An unknown delivery can be settled by asking. If the service has a call that searches, `Pending.lookup` in the form names it, and each run uses it until there is an answer. After `deadline_seconds`, a person has to look.
+An unknown delivery can be settled by asking. If the service has a call that searches, `Pending.lookup` in the form names it, and the next runs use it until there is an answer. After `deadline_seconds`, a person has to look.
+
+A long failure of the service can leave many unknown deliveries. Each run asks about 64 of them at most, two at a time, and starts with those that have waited longest since they were sent or last asked about. The options `--limit` and `--workers` change the two numbers, for these questions as for the requests. With more unknown deliveries than that, a delivery whose deadline has passed can wait a few runs before the report says that a person has to look.
 
 ## What the queue promises
 

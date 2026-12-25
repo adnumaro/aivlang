@@ -264,7 +264,7 @@ install(Admin,Ns,Seal,S,Service,Sender,Proof,Mode,[Selector,Calls],Selection,[Ke
               "ticket bytea PRIMARY KEY CHECK(octet_length(ticket)=32),"
               "state text NOT NULL DEFAULT 'pending' CHECK(state IN ",(among([State || {State,_,_,_} <- states()]))/binary,"),"
               "attempt smallint NOT NULL DEFAULT 0 CHECK(attempt BETWEEN 0 AND 3),"
-              "owner bytea, expires timestamptz,"
+              "owner bytea, expires timestamptz, asked timestamptz,"
               "commit bytea, root bytea, source bytea, revision bigint,"
               "CHECK((state IN ('active','sending'))=(expires IS NOT NULL)),"
               "CHECK(owner IS NULL OR octet_length(owner)=16))">>,
@@ -296,7 +296,7 @@ install(Admin,Ns,Seal,S,Service,Sender,Proof,Mode,[Selector,Calls],Selection,[Ke
             <<"REVOKE ALL ON ALL TABLES IN SCHEMA ",S/binary," FROM PUBLIC">>,
             <<"GRANT USAGE ON SCHEMA ",S/binary," TO ",Role/binary>>,
             <<"GRANT SELECT ON ALL TABLES IN SCHEMA ",S/binary," TO ",Role/binary>>,
-            <<"GRANT INSERT(ticket,commit,root,source,revision,state), UPDATE(state,attempt,owner,expires) ON ",
+            <<"GRANT INSERT(ticket,commit,root,source,revision,state), UPDATE(state,attempt,owner,expires,asked) ON ",
               S/binary,".jobs TO ",Role/binary>>,
             <<"GRANT INSERT(ticket,attempt,owner) ON ",S/binary,".ownership TO ",Role/binary>>,
             <<"GRANT INSERT(ticket,owner) ON ",S/binary,".inbox TO ",Role/binary>> |

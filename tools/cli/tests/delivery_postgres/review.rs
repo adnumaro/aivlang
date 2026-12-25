@@ -599,7 +599,10 @@ fn an_answer_opens_only_in_its_own_row() {
     assert_eq!(moved, 2);
     let report = served.pass();
     assert_eq!(review(&report), [("p1", "escalated"); 2]);
-    assert!(rows(&report).iter().all(|row| row["answer"].is_null()), "{report}");
+    assert!(
+        rows(&report).iter().all(|row| row["answer"].is_null()),
+        "{report}"
+    );
 }
 
 /// The record has its charge, and another dispatch key took over the queue. The

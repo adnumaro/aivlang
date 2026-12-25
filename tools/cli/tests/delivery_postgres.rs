@@ -716,6 +716,49 @@ fn a_lost_reply_stays_unknown_until_a_lookup_settles_it() {
     );
 }
 
+/// An outage can leave thousands of unknown deliveries, and a lookup of each
+/// can take as long as a call. So a pass asks about as many as it may send. Two
+/// that the provider never settles come back at the end and not at the front.
+#[test]
+fn unknown_deliveries_take_turns_within_the_limit_of_a_pass() {
+    let mut trial = Trial::new();
+    trial.commit(&[
+        ("p1", "unrecorded-1"),
+        ("p2", "unrecorded-2"),
+        ("p3", "lost-3"),
+    ]);
+    let sent = trial.dispatch(&trial.blind());
+    assert_eq!(
+        counts(&sent),
+        BTreeMap::from([("claims", 3), ("unknown", 3)])
+    );
+    let last = trial.seen_ticket("lost-3");
+    trial
+        .queue()
+        .batch_execute(&format!(
+            "UPDATE jobs SET asked=NULL;
+             UPDATE ownership SET started=started-interval '10 minutes' WHERE encode(ticket,'hex')<>'{last}'"
+        ))
+        .unwrap();
+    let app = trial.dir.path().join("app");
+    for (lookups, open) in [
+        (2, BTreeMap::from([("unknown", 3)])),
+        (4, BTreeMap::from([("sent", 1), ("unknown", 2)])),
+        (6, BTreeMap::from([("sent", 1), ("unknown", 2)])),
+    ] {
+        let mut pass = trial.command("dispatch", &app);
+        pass.args(["--limit", "2"]);
+        let report = trial.report(pass.spawn().unwrap());
+        assert_eq!(counts(&report), open);
+        assert_eq!(trial.seen()["lookups"], lookups);
+    }
+    // The limit does not hide what still needs a person.
+    assert_eq!(
+        review(&trial.dispatch(&app)),
+        [("p1", "unknown"), ("p2", "unknown")]
+    );
+}
+
 #[test]
 fn a_killed_dispatcher_never_sends_twice() {
     let mut trial = Trial::new();
