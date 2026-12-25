@@ -414,7 +414,7 @@ mod tests {
             (VERSION, &*shape_id(&table)),
             (
                 "aiv/seal/v6",
-                "322d008c9ca878d636f71af302b943ad3e9abcb580b8b46a9e12e47f875a4687"
+                "7097313eb3435540dee89bea30ad336a2b5b8feece961ec697b9c5266c3a5d64"
             ),
             "The definition of a form is not the one of this version of the seal. If a value means something else now, raise VERSION, and every seal is signed again. If none does, write the new digest here."
         );
