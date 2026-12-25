@@ -1,0 +1,25 @@
+tools/cli/src/contract/approve.rs
+  s_d592aee6f8e30d::t_13c422b5ccdfcb 207-214
+tools/cli/tests/project_seal.rs
+  s_d592aee6f8e30d::t_13c422b5ccdfcb 401-472
+tools/cli/src/contract/merge.rs
+  s_d592aee6f8e30d::t_13c422b5ccdfcb 7,9,165-187,198,209-212,263-277,280-288,292-295
+docs/guide/pages/contracts.md
+  s_d592aee6f8e30d::t_13c422b5ccdfcb 333-334
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5199fe0164d79dfadb383b2e2a0860c2f4fadad5",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
