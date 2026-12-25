@@ -70,7 +70,7 @@
 <main id="main">
 <section class="hero wrap" aria-labelledby="headline">
   <div>
-    <p class="label">0.3.0-dev.27</p>
+    <p class="label">0.3.0-dev.28</p>
     <h1 id="headline">A language for<br><em>coding agents.</em></h1>
     <p class="description">Aiv is an experimental programming language. It tests whether an agent can turn a requirement into a verified change with less work.</p>
     <div class="buttons">
@@ -154,17 +154,17 @@
     </div>
     <div class="release">
       <div class="release-id">
-        <h3>0.3.0-dev.27</h3>
+        <h3>0.3.0-dev.28</h3>
         <span>Development build</span>
-        <time datetime="2026-12-24">24 Dec 2026</time>
+        <time datetime="2026-12-25">25 Dec 2026</time>
       </div>
       <div>
-        <h3>Messages that say what to write</h3>
-        <p>The Kit is <code>aivk</code>, the command-line tool of Aiv. Several of its messages now say what is wrong and what to write. If a value of the wrong type goes into a function in a chain, the message names both types and what can change. If the Kit cannot rewrite an <code>if</code>, the message says why. <code>aivk check</code> now refuses definitions without effects that always use each other, such as <code>tide = &quot;tide of &quot; &lt;&gt; moon</code> beside <code>moon = &quot;moon of &quot; &lt;&gt; tide</code>. We also measured what it would cost to count the calls of a function while a program runs. With one process, the cheapest way made the rules of three examples take 1.3 to 2.3 times as long, so Aiv does not count them.</p>
+        <h3>Lessons for each kind of program</h3>
+        <p>The Kit is <code>aivk</code>, the command-line tool of Aiv. <code>aivk teach</code> now lists its lessons by kind of program, such as one that reads JSON or one that calls an outside service. <code>aivk teach --library</code> lists the functions that Aiv brings, by module. Nine authors of earlier trials had read the documents of the repository beside the lessons, and the book now gives the reasons that we see. A program ends quietly when nobody reads its output any more, as under <code>| head -1</code>. <code>aivk check</code> also refuses values that need each other through a condition. If values need each other only when the program runs, the program names them in one sentence.</p>
       </div>
       <div>
         <h3>Limits</h3>
-        <p>The check does not follow a use that stands behind a condition. Two values that need each other through one are accepted, and the program fails with <code>needs_itself</code> when it runs. Nothing reports a function with parameters that computes the same result many times. A built program that prints after its reader has closed the output, as under <code>| head -1</code>, still fails with a stack trace of Erlang.</p>
+        <p>No author has worked with the new lessons yet, so nothing shows that they replace the documents. Two values that need each other through a function with parameters are still accepted, and the program fails when it runs. Two functions that pass the same value to each other behind a condition are accepted too, and never end. A program cannot tell whether anybody read what the pipe had already taken. <code>aiv.toml</code> still holds contracts beside configuration.</p>
       </div>
     </div>
   </div>

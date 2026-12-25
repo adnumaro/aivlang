@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.27',
+  version: '0.3.0-dev.28',
   status: 'Development build',
-  notesDigest: '1e0cf15f5c77c2c542b9e58471e1da1f49e0f3ca22990e7924ee1b85f95c3e89'
+  notesDigest: '15d7c465de785da9d6b6187d56e149fa6f2d3877732822b93f455d0e6be7300d'
 }
 
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -163,12 +163,12 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>Messages that say what to write</h3>
-        <p>The Kit is <code>aivk</code>, the command-line tool of Aiv. Several of its messages now say what is wrong and what to write. If a value of the wrong type goes into a function in a chain, the message names both types and what can change. If the Kit cannot rewrite an <code>if</code>, the message says why. <code>aivk check</code> now refuses definitions without effects that always use each other, such as <code>tide = &quot;tide of &quot; &lt;&gt; moon</code> beside <code>moon = &quot;moon of &quot; &lt;&gt; tide</code>. We also measured what it would cost to count the calls of a function while a program runs. With one process, the cheapest way made the rules of three examples take 1.3 to 2.3 times as long, so Aiv does not count them.</p>
+        <h3>Lessons for each kind of program</h3>
+        <p>The Kit is <code>aivk</code>, the command-line tool of Aiv. <code>aivk teach</code> now lists its lessons by kind of program, such as one that reads JSON or one that calls an outside service. <code>aivk teach --library</code> lists the functions that Aiv brings, by module. Nine authors of earlier trials had read the documents of the repository beside the lessons, and the book now gives the reasons that we see. A program ends quietly when nobody reads its output any more, as under <code>| head -1</code>. <code>aivk check</code> also refuses values that need each other through a condition. If values need each other only when the program runs, the program names them in one sentence.</p>
       </div>
       <div>
         <h3>Limits</h3>
-        <p>The check does not follow a use that stands behind a condition. Two values that need each other through one are accepted, and the program fails with <code>needs_itself</code> when it runs. Nothing reports a function with parameters that computes the same result many times. A built program that prints after its reader has closed the output, as under <code>| head -1</code>, still fails with a stack trace of Erlang.</p>
+        <p>No author has worked with the new lessons yet, so nothing shows that they replace the documents. Two values that need each other through a function with parameters are still accepted, and the program fails when it runs. Two functions that pass the same value to each other behind a condition are accepted too, and never end. A program cannot tell whether anybody read what the pipe had already taken. <code>aiv.toml</code> still holds contracts beside configuration.</p>
       </div>
     </div>
   </div>
