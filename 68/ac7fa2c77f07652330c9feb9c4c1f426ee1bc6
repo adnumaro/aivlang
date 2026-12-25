@@ -1,0 +1,24 @@
+tools/cli/tests/project_seal.rs
+  s_d592aee6f8e30d::t_c67730ed605a77 402,416-434
+  s_d592aee6f8e30d::t_fa39511e611648 401,403-415
+tools/cli/src/contract.rs
+  s_d592aee6f8e30d::t_c67730ed605a77 946-950,965,1202-1203,1211
+docs/guide/pages/access-and-roles.md
+  s_d592aee6f8e30d::t_c67730ed605a77 290
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "68ac7fa2c77f07652330c9feb9c4c1f426ee1bc6",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
