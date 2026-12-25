@@ -1,0 +1,21 @@
+tools/cli/tests/delivery.rs
+  s_d592aee6f8e30d::t_c050bcf3f928c7 1332-1344
+runtime/beam/dispatch.escript
+  s_d592aee6f8e30d::t_90a942de9a7080 577,755-757,759,764
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "eb9d8a3f7de5cf241ffa9c03cddedd7846930bd5",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "unknown"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
