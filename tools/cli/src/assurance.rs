@@ -355,6 +355,9 @@ fn passed(controls: &Value) -> bool {
         && matches!(status("inbox"), Some("pass" | "not_requested"))
 }
 
+/// The folders of a project that a build reads.
+const INPUTS: [&str; 4] = ["src", "infra", "contracts", "samples"];
+
 fn save(root: &Path, path: &Path, bytes: &[u8]) -> io::Result<()> {
     let dir = path
         .parent()
@@ -371,9 +374,9 @@ fn save(root: &Path, path: &Path, bytes: &[u8]) -> io::Result<()> {
         if (dir == project
             && matches!(
                 name.as_str(),
-                "aiv.toml" | "product.toml" | "decision.json" | "src" | "infra"
-            ))
-            || ["src", "infra"].iter().any(|d| {
+                "aiv.toml" | "product.toml" | "decision.json"
+            ) || dir == project && INPUTS.contains(&name.as_str()))
+            || INPUTS.iter().any(|d| {
                 project
                     .join(d)
                     .canonicalize()
