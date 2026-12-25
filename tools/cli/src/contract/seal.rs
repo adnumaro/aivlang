@@ -145,7 +145,7 @@ fn file(name: &str) -> bool {
     name == MANIFEST || tail("src/") || tail("infra/") || tail(&contracts)
 }
 
-fn hex(text: &str, size: usize) -> bool {
+pub fn hex(text: &str, size: usize) -> bool {
     text.len() == size && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 

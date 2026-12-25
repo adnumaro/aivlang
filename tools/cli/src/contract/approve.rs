@@ -5,11 +5,12 @@
 //! in src/ needs no new signature. An environment without a trust file asks for none.
 use super::{
     hold, say,
+    seal::hex,
     trust::{self, Key, Role, Trust},
 };
-use crate::{Diagnostic, runtime::shape_id};
+use crate::{Diagnostic, infra::identifier, runtime::shape_id};
 use aiv_transition::{
-    form::{lower::Forms, store},
+    form::{self, OUTBOUND, lower::Forms, store},
     show::{self, Message, Name},
     shown,
 };
@@ -73,7 +74,8 @@ impl Approval {
         format!("digest {}\n{}\nsignatures\n{signed}", self.digest(), self.body())
     }
 
-    /// Only a text that this Kit writes. After an edit by hand it is none.
+    /// Only a text that this Kit writes for values that a form can have. After an edit by
+    /// hand it is none, and no line of it can hold a sentence.
     fn read(text: &str) -> Option<Self> {
         let mut parts = text.split("\n\n").skip(1).map(|part| {
             let lines = part.lines().skip(1).map(|line| line.strip_prefix("  "));
@@ -90,7 +92,38 @@ impl Approval {
             types,
             signatures: signed.collect::<Option<_>>()?,
         };
-        (own.text() == text).then_some(own)
+        (own.text() == text && own.plain()).then_some(own)
+    }
+
+    /// The digest has no key, so whoever writes the project can compute it for any line.
+    fn plain(&self) -> bool {
+        let row = |row: &String| {
+            let (whole, value) = row.split_once(' ').unwrap_or((row, ""));
+            let Some((kind, _)) = form::find(whole).filter(|(kind, _)| **kind != OUTBOUND) else {
+                return false;
+            };
+            if whole == row {
+                return true;
+            }
+            value.split_once('=').is_some_and(|(name, value)| {
+                let sealed = kind.about(name).is_some_and(|field| field.sealed);
+                let same = || kind.judge(name, value).is_ok_and(|same| same == value);
+                sealed && (value == "?" || same())
+            })
+        };
+        let declared = |row: &String| {
+            row.split_once(' ').is_some_and(|(whole, own)| {
+                let one = Forms::default().beside(whole, own);
+                form::find(whole).is_some() && one.declared().is_ok_and(|all| all == [(whole, own.to_owned())])
+            })
+        };
+        let ordered = |rows: &[String]| rows.is_sorted_by(|a, b| a < b);
+        let signed = |(name, by): (&String, &String)| identifier(name) && hex(by, 128);
+        ordered(&self.rows)
+            && ordered(&self.types)
+            && self.rows.iter().all(row)
+            && self.types.iter().all(declared)
+            && self.signatures.iter().all(signed)
     }
 
     /// The lines that one of the two has and the other has not.

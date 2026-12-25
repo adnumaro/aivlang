@@ -179,7 +179,7 @@ pub fn sheet(root: &Path, kind: &Kind, name: &str) -> Result<Option<file::Sheet>
         }
         Some(_) => {
             let whole = format!("{}/{name}", kind.folder);
-            Err(damaged(kind, name, &approved(root, &whole)))
+            Err(damaged(kind, name, &approved(root, kind, &whole)))
         }
     }
 }
@@ -215,14 +215,19 @@ pub fn fitting(kind: &Kind, found: file::Found) -> Result<file::Sheet, Diagnosti
 /// outside. It lies beside their folders.
 pub const APPROVED: &str = "project.seal";
 
-/// What that text has of one form, as a command gives it.
-fn approved(root: &Path, whole: &str) -> String {
+/// What that text has of one form, as a command gives it. Nobody has looked at its
+/// signatures here, so each value is judged like one that somebody types.
+fn approved(root: &Path, kind: &Kind, whole: &str) -> String {
     let text = text(root, &format!("{DIR}/{APPROVED}")).ok().flatten();
     let text = text.unwrap_or_default();
     let rows = text.lines().skip_while(|line| *line != "approved").skip(1);
     let rows = rows.take_while(|line| !line.is_empty());
     let own = rows.filter_map(|line| line.trim_start().strip_prefix(whole)?.strip_prefix(' '));
-    own.map(|row| format!(" {}", argument(row))).collect()
+    let value = |row: &&str| {
+        let given = row.split_once('=');
+        given.is_some_and(|(name, value)| kind.judge(name, value).is_ok_and(|same| same == value))
+    };
+    own.filter(value).map(|row| format!(" {}", argument(row))).collect()
 }
 
 /// The file has no value that the Kit believes. `given` has those of a seal.
