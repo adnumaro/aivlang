@@ -265,7 +265,6 @@ fn a_push_without_a_search_is_refused() {
 /// Tools that rewrite a history leave replacements behind. Git reads through them and
 /// sends the original.
 #[test]
-#[ignore = "audit: C5 a replaced commit is not searched"]
 fn a_replaced_commit_is_searched_as_it_is_sent() {
     let it = Repository::new();
     it.branch("replaced");

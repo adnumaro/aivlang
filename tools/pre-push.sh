@@ -9,6 +9,8 @@
 set -eu
 umask 077
 export LC_ALL=C
+# Git sends an object as it is, also one that refs/replace shows as another.
+export GIT_NO_REPLACE_OBJECTS=1
 # Every way out but the last line refuses. The messages of Git can hold a name, so
 # they are not shown.
 said=
