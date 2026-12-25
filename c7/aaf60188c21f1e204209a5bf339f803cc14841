@@ -1,0 +1,31 @@
+packages/server/ledger.hrl
+  s_d592aee6f8e30d::t_732e0f92d512ed 166-168
+  s_e9673b1fc151af::t_296bd9a45356dc 166-168
+tools/cli/tests/native_host.rs
+  s_d592aee6f8e30d::t_bc93e345457eaa 226-244
+  s_e9673b1fc151af::t_d5ec09a62571f3 226-244
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c7aaf60188c21f1e204209a5bf339f803cc14841",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_e9673b1fc151af": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_e9673b1fc151af",
+        "model": "unknown"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

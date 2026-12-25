@@ -1,0 +1,33 @@
+docs/guide/pages/server-rendered-pages.md
+  s_d592aee6f8e30d::t_2ff02a57bf9f5c 63,78
+  s_d592aee6f8e30d::t_f97958db0d6076 63
+packages/http/ssr_sessions.hrl
+  s_d592aee6f8e30d::t_5b7528c3ac5dbb 3-6,103-112
+packages/http/ssr_stream.hrl
+  s_d592aee6f8e30d::t_410c3fdb58135a 3-4,11,31,35-37,39,48-49,52,54,58,64-75,78,80
+packages/http/ssr_sync.hrl
+  s_d592aee6f8e30d::t_0c6ed8c63b826a 46
+packages/http/web.hrl
+  s_d592aee6f8e30d::t_581f4bc32b777d 24
+tools/cli/tests/ssr_presence.rs
+  s_d592aee6f8e30d::t_7a3362f66507ba 93-94
+  s_d592aee6f8e30d::t_807bcef4a41a38 93-94
+tools/cli/tests/ssr_sessions.rs
+  s_d592aee6f8e30d::t_809598d3b1dc5c 58-99,182-183,185-186,196,203,212,218,220-233,251
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ab81053b352c681fcf0a92fdcd50c3681b7f1e4f",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
