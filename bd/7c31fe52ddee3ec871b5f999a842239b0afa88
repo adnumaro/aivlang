@@ -1,0 +1,61 @@
+CHANGELOG.md
+  s_d592aee6f8e30d::t_68f4c20697d239 5-24
+Cargo.lock
+  s_d592aee6f8e30d::t_9bff1cabae92e0 108,112,116,174,182,186,194,198,202,206,220,224,228,232,245
+Cargo.toml
+  s_d592aee6f8e30d::t_ca2e15061de3bb 8
+README.md
+  s_d592aee6f8e30d::t_3b75a7948da771 5
+docs/guide/pages/trust-and-known-limits.md
+  s_d592aee6f8e30d::t_beb9ae973abba0 54-56
+docs/research/README.md
+  s_d592aee6f8e30d::t_dc57ba39ce4702 32
+docs/research/current.md
+  s_d592aee6f8e30d::t_d270e571b66b16 3,5
+docs/research/evidence.md
+  s_d592aee6f8e30d::t_e7f566ee3996fb 1016-1047
+docs/research/handoff.md
+  s_d592aee6f8e30d::t_e1242f13b01cbc 28
+docs/research/roadmap.md
+  s_d592aee6f8e30d::t_70a50ada4bbfc8 3
+docs/research/status.md
+  s_d592aee6f8e30d::t_1c80f072f782ca 3,7,9,11
+docs/research/tour.md
+  s_d592aee6f8e30d::t_5dc67ffaecaec4 3
+packages/postgres/README.md
+  s_d592aee6f8e30d::t_1fd09a7f56f511 3
+pages/README.md
+  s_d592aee6f8e30d::t_81d82a22f413ed 69
+pages/render.mjs
+  s_d592aee6f8e30d::t_59c5bfbd308c35 5,7,166-167,171
+pages/versions.json
+  s_d592aee6f8e30d::t_1fdad817645b86 2
+docs/guide/live.json
+  s_d592aee6f8e30d::t_de532356c2431d 2-16
+docs/research/Aiv-tour.sha256
+  s_d592aee6f8e30d::t_ca08e9a154e9f8 1
+docs/research/Aiv.sha256
+  s_d592aee6f8e30d::t_fdbec36169bbd1 1
+docs/research/tour/adapter-evidence.json
+  s_d592aee6f8e30d::t_2b3b0013d2194e 2
+docs/research/tour/evidence.json
+  s_d592aee6f8e30d::t_f6b57ffe1b2f8b 2-3
+docs/research/tour/native-evidence.json
+  s_d592aee6f8e30d::t_8c62c9bc18e5ba 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bd7c31fe52ddee3ec871b5f999a842239b0afa88",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
