@@ -1,0 +1,25 @@
+tools/cli/src/effects.rs
+  s_d592aee6f8e30d::t_cebf3c297d7233 157-184,210,212,324-329,393-396,399-401,614-616,618-625,627
+  s_d592aee6f8e30d::t_992795ce4690c4 204-207
+  s_d592aee6f8e30d::t_7dfb7aea8ec61f 606-613
+  s_d592aee6f8e30d::t_230307d2bfb676 112-113,185-188,208-209,211,213,397-398,402,572-577,626,628-629,674,712
+tools/cli/tests/gleam.rs
+  s_d592aee6f8e30d::t_16012cf2a05718 157,270-271,283,285-307
+  s_d592aee6f8e30d::t_f4ce6d33eaf885 155-156,158,308
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ab5dede1adeb60c9319115f241df672000369c78",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
