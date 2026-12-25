@@ -50,6 +50,12 @@ fn timeout_refuses_admission_and_preserves_a_queued_revocation() {
     exercise("timeout");
 }
 
+#[test]
+#[ignore = "audit: one person can take every session"]
+fn one_person_leaves_sessions_for_others() {
+    exercise("share");
+}
+
 const PROBE: &str = r#"
 main([Case]) ->
     process_flag(sensitive, true),
@@ -59,7 +65,8 @@ main([Case]) ->
             "lifetime" -> lifetime(Digest);
             "expiry" -> expiry(Digest);
             "capacity" -> capacity(Digest);
-            "timeout" -> timeout(Digest)
+            "timeout" -> timeout(Digest);
+            "share" -> share(Digest)
         end,
         io:put_chars("ok\n")
     catch _:_ -> halt(1) end.
@@ -162,6 +169,13 @@ capacity(Digest) ->
     fill(Digest, 1023),
     full = ssr_sessions_new(Digest),
     {ok, Digest, LaterKey} = ssr_sessions_get(Later),
+    ok.
+
+share(Digest) ->
+    ok = ssr_sessions_start(),
+    [ssr_sessions_new(Digest) || _ <- lists:seq(1, 1024)],
+    Other = binary:encode_hex(crypto:hash(sha256, <<"other">>), lowercase),
+    {ok, _, _} = ssr_sessions_new(Other),
     ok.
 
 timeout(Digest) ->

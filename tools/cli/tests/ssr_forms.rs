@@ -86,3 +86,33 @@ reject(Body, Names) ->
     assert!(output.status.success(), "{output:?}");
     assert_eq!(output.stdout, b"ok\n");
 }
+
+/// The page shows a field of up to 4,096 bytes. A browser writes each byte of an
+/// accented letter as three characters, so two such fields take 24,576.
+#[test]
+#[ignore = "audit: a form that the page shows can be too large to save"]
+fn a_form_with_two_full_fields_can_be_saved() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = [
+        "#!/usr/bin/env escript\n-mode(compile).",
+        include_str!("../../../packages/http/ssr_form.hrl"),
+        r#"
+main([]) ->
+    Wire = binary:copy(<<"%C3%A9">>, 2048),
+    Text = binary:copy(<<"é"/utf8>>, 2048),
+    #{<<"title">> := Text, <<"body">> := Text} =
+        ssr_decode(<<"title=", Wire/binary, "&body=", Wire/binary>>, [<<"title">>, <<"body">>]),
+    io:put_chars("ok\n").
+"#,
+    ]
+    .join("\n");
+    fs::write(dir.path().join("forms.escript"), source).unwrap();
+    let output = aivlang::beam_command("escript", &[])
+        .current_dir(dir.path())
+        .env("ERL_FLAGS", "+S 1:1 +A 1")
+        .arg("forms.escript")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(output.stdout, b"ok\n");
+}

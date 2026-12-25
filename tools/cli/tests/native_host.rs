@@ -382,6 +382,27 @@ fn http_concurrent_retries_competing_writes_and_timeout_recovery() {
     assert_eq!(app.ask(write("a", 0, 1)), receipt("a", 1));
 }
 
+/// Nobody needs a token to open a connection and say nothing.
+#[test]
+#[ignore = "audit: 16 silent connections stop a service"]
+fn silent_connections_do_not_delay_a_request() {
+    let dir = build(VOTER);
+    let mut app = Host::start(&dir, &["--port", "0"]);
+    let host = app.address();
+    let silent: Vec<_> = (0..16)
+        .map(|_| TcpStream::connect(&host).unwrap())
+        .collect();
+    thread::sleep(Duration::from_millis(200));
+    let start = Instant::now();
+    post(&host, &read(), "", 200);
+    assert!(
+        start.elapsed() < Duration::from_secs(2),
+        "{:?}",
+        start.elapsed()
+    );
+    drop(silent);
+}
+
 fn competing_clients(hosts: &[&str]) {
     let responses = race(hosts, &vec![write("a", 0, 1); 48]);
     assert!(
