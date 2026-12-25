@@ -350,6 +350,23 @@ fn a_storage_table_beside_gleam_sources_becomes_a_plan() {
     }
 }
 
+/// The entities say themselves what SQL can see, so they need no form and stand alone.
+#[test]
+fn entities_beside_gleam_sources_become_a_plan() {
+    let dir = project("pub fn main() { Nil }", POLICY);
+    let root = dir.path();
+    fs::create_dir(root.join("infra")).unwrap();
+    let entities = "entity Book\n  id Id\n  title String(160) Exp\n  note String\n";
+    fs::write(root.join("infra/entities.aivl"), entities).unwrap();
+    let (good, report) = generate(root);
+    assert!(good, "{report}");
+    let schema = fs::read_to_string(root.join("build/aiv_infra/schema.sql")).unwrap();
+    assert!(schema.contains("\"title\" TEXT") && !schema.contains("note"), "{schema}");
+    projects::fill(root, "visible/book", &["columns=id,title"]);
+    let (good, refused) = generate(root);
+    assert!(!good && refused["code"] == "I007", "{refused}");
+}
+
 /// A setting means the same as for a program in Aiv, a value of [encryption] is never
 /// repeated, and a form that only an Aiv program can have is refused.
 #[test]

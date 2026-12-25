@@ -155,5 +155,6 @@ pub fn check_config(
     if manifest.encryption.is_some() || manifest.postgres.is_some() {
         app.storage = crate::database::storage(&app.mode, manifest.encryption, manifest.postgres, false)?;
     }
+    app.manifest_hash = runtime::shape_id(config);
     Ok(app)
 }
