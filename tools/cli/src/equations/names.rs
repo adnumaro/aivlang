@@ -2,7 +2,9 @@
 //! exactly one authorised module declares it. A value with two or more fields is
 //! built and matched by field name. Both rules insert zero-width tokens only, so
 //! every later pass sees the tree of a program with every module written out.
-use super::{Diagnostic, Policy, Spanned, Token, canonical, declarations, foreign, reserved, scan, types};
+use super::{
+    Diagnostic, Policy, Spanned, Token, canonical, declarations, foreign, reserved, scan, types,
+};
 use crate::{
     inputs, once,
     outbound::{self, Destinations},
@@ -818,7 +820,16 @@ pub(super) fn lower(
                     continue;
                 }
                 let labelled = module == Module::Stays;
-                by_name(tokens, i, name, fields, labelled, &mut before, &mut issues);
+                by_name(
+                    source,
+                    tokens,
+                    i,
+                    name,
+                    fields,
+                    labelled,
+                    &mut before,
+                    &mut issues,
+                );
             }
             _ => {}
         }
@@ -936,9 +947,7 @@ pub(super) fn readings(
     let mut by_field: Vec<(usize, String)> = kept()
         .filter_map(|(value, arg)| {
             let (name, text) = match value {
-                Value::Bare(name) if stays && !whole => {
-                    (name, format!("{name}: {name}"))
-                }
+                Value::Bare(name) if stays && !whole => (name, format!("{name}: {name}")),
                 Value::Bare(name) | Value::Labelled(name) => (name, text(arg).to_owned()),
                 _ => return None,
             };
@@ -967,7 +976,9 @@ pub(super) fn readings(
 
 /// A swap of two values must not compile, so position never carries meaning. After a
 /// module that stays, a label can repeat its name to say that the field is meant.
+#[allow(clippy::too_many_arguments)]
 fn by_name(
+    source: &str,
     tokens: &[Spanned],
     i: usize,
     name: &str,
@@ -1057,10 +1068,19 @@ fn by_name(
     }
     let mut seen = BTreeSet::new();
     let mut rest = skips;
+    // Each value as the row needs it, with the place of its field.
+    let mut written: Vec<(Option<usize>, String)> = Vec::new();
+    let mut needless: Vec<(Range<usize>, &str)> = Vec::new();
+    let end = |arg: &Range<usize>| tokens[arg.end - 1].2 as usize;
+    let inside = args
+        .first()
+        .zip(args.last())
+        .map(|(first, last)| start(first)..end(last));
     for (k, range) in args.into_iter().enumerate() {
         if skipped(&range) {
             continue;
         }
+        let mut text = source[start(&range)..end(&range)].to_owned();
         let arg = &tokens[range.clone()];
         let Some(&(at, ..)) = arg.first() else {
             continue;
@@ -1080,13 +1100,8 @@ fn by_name(
                     [(_, Name { .. }, _)] if labelled && open && !at_home(field, k) => {}
                     [] | [(_, Name { .. }, _)] => {
                         let end = value.last().map_or(*after, |t| t.2);
-                        refuse(
-                            at,
-                            format!(
-                                "A variable with the name of its field needs no label. Write {field} once."
-                            ),
-                            Some((at as usize..end as usize, field.to_string())),
-                        );
+                        needless.push((at as usize..end as usize, field.as_str()));
+                        text = field.to_string();
                     }
                     _ => {}
                 }
@@ -1106,6 +1121,7 @@ fn by_name(
             refuse(at, format!("{label} occurs twice."), None);
             return;
         }
+        written.push((fields.iter().position(|(own, _)| own == label), text));
     }
     let missing: Vec<_> = fields
         .iter()
@@ -1121,6 +1137,25 @@ fn by_name(
             ),
             None,
         );
+    }
+    let why = |field: &str| {
+        format!("A variable with the name of its field needs no label. Write {field} once.")
+    };
+    // Without its label a name in another place could mean the field there. The labels say
+    // which one is meant, so the values go to their places in the same rewrite.
+    let moved = !rest && !written.is_sorted_by_key(|(place, _)| *place);
+    if let (Some((at, field)), true, Some(inside)) = (needless.first(), moved, inside) {
+        written.sort_by_key(|(place, _)| *place);
+        let values: Vec<_> = written.into_iter().map(|(_, text)| text).collect();
+        refuse(
+            at.start as u32,
+            why(field),
+            Some((inside, values.join(", "))),
+        );
+        return;
+    }
+    for (at, field) in needless {
+        refuse(at.start as u32, why(field), Some((at, field.to_owned())));
     }
 }
 
@@ -1183,7 +1218,18 @@ fn refuse(module: &str, source: &str, issues: &[Issue]) -> Diagnostic {
         false => Known::No,
     };
     let options: Vec<(String, Vec<Edit>)> = if first.edit.is_some() {
-        let edits = alike.filter_map(|issue| issue.edit.clone());
+        let edits: Vec<_> = alike.filter_map(|issue| issue.edit.clone()).collect();
+        // A value inside a rewrite that moves it comes up again in the next check.
+        let inner = |(at, _): &Cut| {
+            let wider = |(other, _): &Cut| {
+                let holds = other.start <= at.start && at.end <= other.end;
+                // What is added at an end of another rewrite stands beside it.
+                let beside = at.is_empty() && (at.start == other.start || at.end == other.end);
+                other != at && holds && !beside
+            };
+            edits.iter().any(wider)
+        };
+        let edits = edits.iter().filter(|cut| !inner(cut)).cloned();
         vec![(String::new(), edits.map(|(at, to)| edit(at, to)).collect())]
     } else {
         let owners = first.owners.iter();

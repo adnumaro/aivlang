@@ -1661,10 +1661,39 @@ fn a_division_of_another_language_is_no_comment() {
 
 /// Each value has the name of its field, so the order says nothing.
 #[test]
-#[ignore = "audit: labels in another order are refused"]
 fn fields_with_their_names_can_stand_in_any_order() {
-    let source = "Pair(a String, b String)\nmain!Print = make(\"1\", \"2\") |> show print\nmake b a = Pair(b: b, a: a)\nshow p Pair = p.a <> p.b\n";
-    both(&alone(source), "21\n");
+    let types = "Pair(a String, b String)\nTrio(a String, b String, c Pair)\n";
+    let make = |value: &str| {
+        format!(
+            "{types}main!Print = \"1\", \"2\" |> make show print\nmake b a = {value}\nshow x = {SHOW}\n"
+        )
+    };
+    const SHOW: &str = "case x\n  Trio(a, b, c: Pair(a: d, b: e)) -> a <> b <> d <> e";
+    for (before, after) in [
+        (
+            "Trio(c: Pair(b: b, a: a), b: b, a: a)",
+            "Trio(a, b, c: Pair(a, b))",
+        ),
+        (
+            "Trio(b: b, a, c: Pair(a, b: b))",
+            "Trio(a, b, c: Pair(a, b))",
+        ),
+        (
+            "Trio(b: b, c: Pair(a: b, b: a), a: a)",
+            "Trio(a, b, c: Pair(a: b, b: a))",
+        ),
+    ] {
+        let dir = alone(&make(before));
+        both(
+            &dir,
+            if after.contains("a: b") {
+                "2112\n"
+            } else {
+                "2121\n"
+            },
+        );
+        assert_eq!(text(&dir, "src/main.aivl"), make(after));
+    }
 }
 
 /// The braces can be text or the value of seats, also if seats is no parameter.
