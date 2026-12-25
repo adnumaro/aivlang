@@ -1,0 +1,23 @@
+packages/http/ssr.hrl
+  s_d592aee6f8e30d::t_ac3f1931ca9c7f 249,405-407,409
+packages/http/ssr_form.hrl
+  s_d592aee6f8e30d::t_30c5cd8ee135c6 3,5-8,10-17,19,32,34-35
+tools/cli/tests/ssr_forms.rs
+  s_d592aee6f8e30d::t_eaf17da2eb8cae 58-59,62-71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4a496c173a1869fb9dd5f2ae0ff2fb75b23ab620",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
