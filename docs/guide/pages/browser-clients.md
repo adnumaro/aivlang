@@ -118,6 +118,8 @@ A function can call itself as its last step without end, as in a loop. Any other
 
 Everybody who opens the page can read the whole client, including its private functions and constants. Do not put anything secret in it.
 
+The Kit does not make the JavaScript small. A decision has about 630 bytes for each row, most of them spaces, so one with 4,900 rows is a file of 3 MB.
+
 ## A complete page
 
 The folder `examples/savia` of the repository has a task list that runs in the browser without a server. Its model, its view and its rules are in Aiv. A small adapter turns the view into HTML and stores the tasks in the browser. `just savia` builds it as a single file, and needs Node.js and npm.

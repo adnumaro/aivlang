@@ -1,6 +1,6 @@
 # What the trials establish
 
-These are development observations from builds up to 0.3.0-dev.2. There are two exceptions. The [trial with outside services](#nine-authors-and-three-outside-services) used 0.3.0-dev.12, and the measurement of [counting the uses of a function](#counting-the-uses-of-a-function) used 0.3.0-dev.26. Service timings from 0.2.0 and earlier say nothing about the speed of the current version. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate 0.2.0-dev.15 builds. Their measurements predate the final change to draft authorship. Token counts of Aiv programs on this page belong to the syntax of the release that each section names. Today the same programs have [one syntax](reference.md#functions-and-decisions) and other counts.
+These are development observations from builds up to 0.3.0-dev.2. There are three exceptions. The [trial with outside services](#nine-authors-and-three-outside-services) used 0.3.0-dev.12, the measurement of [counting the uses of a function](#counting-the-uses-of-a-function) used 0.3.0-dev.26, and the one of [building a long decision](#building-a-long-decision) used 0.3.0-dev.31 and 0.3.0-dev.32. Service timings from 0.2.0 and earlier say nothing about the speed of the current version. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate 0.2.0-dev.15 builds. Their measurements predate the final change to draft authorship. Token counts of Aiv programs on this page belong to the syntax of the release that each section names. Today the same programs have [one syntax](reference.md#functions-and-decisions) and other counts.
 
 ## Which objectives have evidence
 
@@ -872,6 +872,32 @@ A loop in Aiv is a function that calls itself. One step takes 4 to 13 ns in thes
 To find these calls the program has to compare arguments, which costs more than the count. With a hash of the arguments of every call, the programs ran 45 to 4,141 times as slow. The cheapest sample ran them 1.4 to 22 times as slow.
 
 These are four examples and one program made for the purpose. No service ran with its database, and no JavaScript client or program for Linux ARM64 was measured.
+
+## Building a long decision
+
+The audit of 0.3.0-dev.29 reported that a decision with thousands of rows takes minutes to build. This measurement looked for the cause. 0.3.0-dev.32 limits the spaces that made the build slow, and each row is still a `case` inside the row before. `sh bench/rows/run.sh` repeats the table. The environment variables `AIVK` and `AIVK_JS` name the Kit for the Erlang VM and the one that writes JavaScript.
+
+It ran on 25 December 2026 with OTP 29.0.6 on an Apple computer with 10 cores, whose load was between 2 and 4. Each time is one pass. The decision is `f x Int =` with one row `x == N -> "N"` for each number and a last row `_ -> ""`, which the count of rows leaves out. The module exports `f`, so the compiler cannot know its argument. An equation can have 5,000 levels, and each row is one, so 4,900 rows are close to the longest decision that the Kit accepts. `main.mjs` is the JavaScript that `aivk build --target javascript` writes for the same decision.
+
+| Rows | `aivk check`, 0.3.0-dev.32 | `aivk build`, 0.3.0-dev.31 | `aivk build`, 0.3.0-dev.32 | `main.mjs`, 0.3.0-dev.31 | `main.mjs`, 0.3.0-dev.32 |
+|---|---|---|---|---|---|
+| 100 | 0.01 s | 0.50 s | 0.48 s | 74,575 bytes | 48,589 bytes |
+| 500 | 0.06 s | 0.77 s | 0.60 s | 1,784,975 bytes | 297,789 bytes |
+| 1,000 | 0.15 s | 3.12 s | 0.87 s | 7,072,975 bytes | 609,289 bytes |
+| 1,500 | 0.25 s | 12.0 s | 1.14 s | 15,862,975 bytes | 922,789 bytes |
+| 2,000 | 0.41 s | 35.0 s | 1.51 s | 28,152,975 bytes | 1,236,289 bytes |
+| 3,000 | 0.73 s | 168.4 s | 2.66 s | 63,232,975 bytes | 1,863,289 bytes |
+| 4,900 | 1.67 s | not measured | 5.35 s | 168,454,975 bytes | 3,054,589 bytes |
+
+**Where the time went.** This part used the same decision in a module that does not export `f`. There only `main` calls it, with the number 1. 0.3.0-dev.31 built it with 2,000 rows in 34.6 seconds. The Kit had written 80,146,093 bytes of Erlang for it, and `erlc`, the compiler of Erlang, needed 32.8 seconds to compile that file alone. Each row was a `case` inside the row before, and each level was indented 8 columns further. So row 2,000 started in column 16,000, and the spaces of all rows together grew with the square of the number of rows. `erlc` compiled the same file without the spaces at the start of each line, 98,077 bytes, in 0.22 seconds, and the two compiled files were identical. With `f` exported, as in the table, it compiled the file without the spaces in 0.78 seconds.
+
+**The change.** The Kit writes at most 80 columns of indentation into Erlang and into JavaScript. No recorded snapshot of generated code was indented deeper than 68 columns, so none changed.
+
+**What stays.** Each row is still a `case` inside the row before. For 4,900 rows `aivk check` takes 1.67 s, four times as long as for 2,000 rows. `erlc` takes 3.3 of the 5.35 s of the build, and `erlc +time` shows the time of each pass. Four of them are 1.4 seconds for `core_fold_after_inlining`, 0.85 for `ssa_opt_dead`, 0.34 for `core_to_ssa` and 0.08 for reading the text. The first of them runs because the Kit sets the option `inline` for every module. Without that option `erlc` compiled the same file in 1.9 seconds. For comparison, `elixirc` of Elixir 1.19.5 needed 1.0 second in all for a module with a `cond` of 4,000 clauses, which has the same shape. Elixir gives the compiler of Erlang a syntax tree and no text, and it does not set `inline`.
+
+The JavaScript has about 630 bytes for each row, most of them spaces. `aivk build --target aarch64-linux --freestanding` builds the decision with 509 rows and refuses it with 510 or more: `N003 · Stack frame too large in main.f`. A function may use 4,080 bytes of stack for its own values there. Each `aivk run` builds the program again.
+
+These are decisions of one shape, made for the measurement. At 100 rows both versions take the same time, and no source file under `examples` has more than 127 rows in all its decisions together.
 
 ## Public evidence and its limits
 

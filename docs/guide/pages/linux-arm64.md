@@ -56,6 +56,7 @@ Hello, Ada!
 - `text.matches` knows only some regular expressions. The Kit refuses the others if they are in the source, and the program stops if they appear while it runs.
 - Calls that wait for the result of another call need the stack of the system. With the usual 8 MiB of Linux, a function that waits for itself 100,000 times ends, and one that does it 400,000 times stops the program with the status 139 and no message. On Erlang both end. A call that is the last step of a function takes no room.
 - The Kit refuses a single function that is too large, with more than 1 MiB of code, and names it.
+- The Kit also refuses a function whose own values need more than 4,080 bytes of stack: `N003 · Stack frame too large in main.f`, where `main.f` is the function `f` of the module `main`. A decision with 510 rows that each compare a number got this answer, and one with 509 rows was built.
 - There are no services and no Gleam or Elixir packages.
 
 Here a sum passes the limit:

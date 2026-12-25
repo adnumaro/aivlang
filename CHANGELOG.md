@@ -2,6 +2,18 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.3.0-dev.32
+
+This version makes the build of a long decision fast. A decision is a function written as rows, and each row has a condition and a result. The Kit is `aivk`, the command-line tool of Aiv.
+
+- A decision with thousands of rows builds in seconds. For one with 2,000 rows `aivk build` took 35 seconds and now takes 1.5. One with 4,900 rows takes 5.4 seconds. The numbers are from a measurement with one shape of decision, up to 4,900 rows. The Kit writes Erlang, and `erlc`, the compiler of Erlang, makes the program from it. Each row of a decision became a `case` inside the row before and was indented 8 columns further. So the spaces of all rows together grew with the square of the number of rows, to 80 MB for 2,000 rows, and `erlc` needed almost all the time of a build to read them. The Kit now writes at most 80 columns of indentation. The [measurement](docs/research/evidence.md#building-a-long-decision) has the numbers, and `sh bench/rows/run.sh` repeats it.
+
+- The JavaScript of a long decision is smaller for the same reason. For 4,900 rows `main.mjs`, the generated JavaScript, was 168 MB and is now 3 MB. It still has about 630 bytes for each row, most of them spaces.
+
+- From about 2,000 rows on, the time of a build still grows faster than the rows, because each row is still a `case` inside the row before. For 4,900 rows `aivk check` alone takes 1.7 seconds, and `erlc` takes 3.3 of the 5.4 seconds of a build. `erlc` spends 1.4 of its 3.3 seconds on the option `inline`, which the Kit sets for every module.
+
+- The guide for Linux ARM64 states a limit that was there before this version. A function may use 4,080 bytes of stack for its own values, and the Kit refuses a decision with 510 or more rows that each compare a number: `N003 · Stack frame too large in main.f`. Here `main.f` is the function `f` of the module `main`.
+
 ## 0.3.0-dev.31
 
 This version corrects what the audit of 0.3.0-dev.29 found and 0.3.0-dev.30 left open. Six agents read the code of 0.3.0-dev.29, each one area, and reported 56 findings. 0.3.0-dev.30 corrected four of them, and this version corrects 49 more, each with a test. One of the last three is now a stated limit, and two wait for a new design. The Kit is `aivk`, the command-line tool of Aiv.
