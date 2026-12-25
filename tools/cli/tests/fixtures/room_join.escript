@@ -24,7 +24,23 @@ main([]) ->
     open(adjacent, continuous, 3),
     Broker ! expire,
     expect(delayed, closed),
-    [expect(Tag, 5) || Tag <- [fresh, normal, valid, adjacent]].
+    [expect(Tag, 5) || Tag <- [fresh, normal, valid, adjacent]],
+    share().
+
+%% Four streams of the first token are left. It can hold eight.
+share() ->
+    open(other, {second, continuous}, 5),
+    [open(Tag, continuous, 5) || Tag <- [five, six, seven, eight]],
+    [true = is_process_alive(get(Tag)) || Tag <- [fresh, eight, other]],
+    Ends = fun(Oldest, Newest) ->
+        Ref = monitor(process, get(Oldest)),
+        open(Newest, continuous, 5),
+        receive {'DOWN', Ref, process, _, killed} -> ok after 1000 -> error({still_open, Oldest}) end
+    end,
+    %% It is the only one in its room, and the others share theirs.
+    Ends(fresh, nine),
+    Ends(normal, ten),
+    [true = is_process_alive(get(Tag)) || Tag <- [valid, adjacent, five, six, seven, eight, nine, ten, other]].
 
 %% The real listener must wait for the broker after one packet. It must
 %% reject an oversized frame from its header, before asking for the body.
@@ -59,8 +75,9 @@ recv(Parent, Size, _) ->
     Parent ! {read, self(), Size},
     receive {frame, Bytes} -> {ok, Bytes} after 1000 -> {error, timeout} end.
 
-open(Tag, Room, Version) ->
-    Read = live_reader(Room, Room, {events, project, flows, Room}),
+open(Tag, Room, Version) when is_atom(Room) -> open(Tag, {first, Room}, Version);
+open(Tag, {Token, Room}, Version) ->
+    Read = live_reader(Room, {Token, Room}, {events, project, flows, Room}),
     Snapshot = #{<<"version">> => Version, <<"self">> => Tag},
     handed_off = live_handoff({?MODULE, {self(), Tag}}, {stream, project, Room, Snapshot, Read}),
     expect(Tag, Version).
@@ -71,7 +88,7 @@ expect(Tag, Want) ->
         {Tag, Other} -> error({Tag, expected, Want, got, Other})
     after 3000 -> error({timeout, Tag, Want}) end.
 
-controlling_process(_, _) -> ok.
+controlling_process({_, Tag}, Worker) -> put(Tag, Worker), ok.
 send(_, <<"HTTP/1.1 ", _/binary>>) -> ok;
 send({To, Tag}, [_, #{<<"version">> := V, <<"self">> := Tag}, _]) ->
     To ! {Tag, V}, ok.
@@ -80,8 +97,8 @@ close_socket({_, {To, Tag}}) -> To ! {Tag, closed}, ok.
 
 %% The real reader checks intervening revisions against this short history.
 doc_room_key(_, _, Room) -> Room.
-gate_input({Room, {presence, project, flows, Room, read}}) ->
-    {<<"reader">>, {project, fun(_, _, _, _) ->
+gate_input({{Token, Room}, {presence, project, flows, Room, read}}) ->
+    {atom_to_binary(Token), {project, fun(_, _, _, _) ->
         {{project, Room, #{<<"version">> => 5, <<"self">> => reader}}, read}
     end}}.
 gate_authorized(Digest, {project, Check}, Room) -> Check(unused, unused, Digest, Room).

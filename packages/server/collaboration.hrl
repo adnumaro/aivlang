@@ -1,4 +1,8 @@
 -ifdef(AIV_ROOMS).
+%% Live streams of one host, and how many of them one token can hold.
+-define(LIVE_STREAMS, 128).
+-define(LIVE_SHARE, 8).
+
 %% A room is one declared item within one guarded root. Nothing in a URL
 %% or message body chooses an actor, tenant, epoch or notification channel.
 live_route(Kind, Key, Name, Id) ->
@@ -261,42 +265,64 @@ live_broker(Channels, Streams, Rooms) ->
             live_expire(),
             erlang:send_after(1000, self(), expire),
             {Streams, maps:map(fun live_wake/2, Rooms)};
-        {'$gen_call', From, {watch, Pid, Root, Room, {_, Opened} = Read}} when map_size(Streams) < 128 ->
-            Mon = monitor(process, Pid),
-            {Relay, Root, Since, Count, Status} = case maps:find(Room, Rooms) of
-                {ok, Group} -> Group;
-                error ->
-                    Worker = spawn(fun() ->
-                        process_flag(sensitive, true),
-                        live_relay(Root, Room, Read, #{})
-                    end),
-                    {Worker, Root, Opened, 0, ready}
-            end,
-            Relay ! {join, Mon, Pid},
-            gen_server:reply(From, {ok, Mon, Relay, Since}),
-            {Streams#{Mon => {Room, Relay}}, Rooms#{Room => {Relay, Root, Since, Count + 1, Status}}};
-        {'$gen_call', From, {watch, _, _, _, _}} ->
-            gen_server:reply(From, full),
-            {Streams, Rooms};
+        {'$gen_call', From, {watch, Pid, Digest, Root, Room, Read}} ->
+            {Kept, Open} = live_share(Digest, Streams, Rooms),
+            case map_size(Kept) < ?LIVE_STREAMS of
+                true ->
+                    Mon = monitor(process, Pid),
+                    {Relay, Root, Since, Count, Status} = live_group(Root, Room, Read, Open),
+                    Relay ! {join, Mon, Pid},
+                    gen_server:reply(From, {ok, Mon, Relay, Since}),
+                    Order = erlang:unique_integer([monotonic]),
+                    {Kept#{Mon => {Room, Relay, Pid, Order, binary:copy(Digest)}},
+                     Open#{Room => {Relay, Root, Since, Count + 1, Status}}};
+                false ->
+                    gen_server:reply(From, full),
+                    {Kept, Open}
+            end;
         {ready, Room, Relay} ->
             case maps:find(Room, Rooms) of
                 {ok, {Relay, Root, Since, Count, _}} ->
                     {Streams, Rooms#{Room := {Relay, Root, Since, Count, ready}}};
                 _ -> {Streams, Rooms}
             end;
-        {'DOWN', Mon, process, _, _} ->
-            {{Room, Relay}, Rest} = maps:take(Mon, Streams),
-            case maps:find(Room, Rooms) of
-                {ok, {Relay, _, _, 1, _}} ->
-                    Relay ! stop,
-                    {Rest, maps:remove(Room, Rooms)};
-                {ok, {Relay, Root, Since, Count, Status}} ->
-                    Relay ! {leave, Mon},
-                    {Rest, Rooms#{Room := {Relay, Root, Since, Count - 1, Status}}};
-                _ -> {Rest, Rooms}
-            end
+        {'DOWN', Mon, process, _, _} -> live_left(Mon, Streams, Rooms)
     end,
     live_broker(Channels, Next, Active).
+
+live_group(_, Room, _, Rooms) when is_map_key(Room, Rooms) -> maps:get(Room, Rooms);
+live_group(Root, Room, {_, Opened} = Read, _) ->
+    Relay = spawn(fun() ->
+        process_flag(sensitive, true),
+        live_relay(Root, Room, Read, #{})
+    end),
+    {Relay, Root, Opened, 0, ready}.
+
+live_left(Mon, Streams, Rooms) ->
+    {{Room, Relay, _, _, _}, Rest} = maps:take(Mon, Streams),
+    case maps:find(Room, Rooms) of
+        {ok, {Relay, _, _, 1, _}} ->
+            Relay ! stop,
+            {Rest, maps:remove(Room, Rooms)};
+        {ok, {Relay, Root, Since, Count, Status}} ->
+            Relay ! {leave, Mon},
+            {Rest, Rooms#{Room := {Relay, Root, Since, Count - 1, Status}}};
+        _ -> {Rest, Rooms}
+    end.
+
+%% Without a share, one person with a loop could take the streams of everybody.
+%% One stream more than the share ends the oldest of the same token. Its worker
+%% owns the socket, so the connection ends with it, also in the middle of a send.
+live_share(Digest, Streams, Rooms) ->
+    Own = [{Order, Mon, Pid} || Mon := {_, _, Pid, Order, D} <- Streams, D =:= Digest],
+    case length(Own) < ?LIVE_SHARE of
+        true -> {Streams, Rooms};
+        false ->
+            {_, Mon, Pid} = lists:min(Own),
+            exit(Pid, kill),
+            demonitor(Mon, [flush]),
+            live_left(Mon, Streams, Rooms)
+    end.
 
 live_wake(_, {Relay, Root, Since, Count, ready}) ->
     Relay ! changed,
@@ -430,11 +456,12 @@ live_peers(Root, Room, V) ->
 %% Keep the credential digest of an admitted reader, never its raw bearer.
 %% The root and room include the active grant epoch. All readers receive
 %% identical public room data within that epoch. A change cuts the stream.
+%% The digest also names whose share of the streams this one takes.
 live_reader(Owner, Headers, {events, Key, Name, Id}) ->
     Physical = doc_room_key(Key, Name, Id),
     {Token, {Key, Action}} = gate_input(?HTTP_BODY(Headers, {presence, Key, Name, Id, read})),
     Digest = binary:encode_hex(crypto:hash(sha256, Token), lowercase),
-    fun(Previous) ->
+    {Digest, fun(Previous) ->
         Start = erlang:monotonic_time(microsecond),
         Check = fun(Directory, Ns, TokenDigest, Live) ->
             {{_, _, #{<<"version">> := Current}}, read} = Result = Action(Directory, Ns, TokenDigest, Live),
@@ -452,7 +479,7 @@ live_reader(Owner, Headers, {events, Key, Name, Id}) ->
                 request_trace(transaction, outcome, refresh, 200, Start),
                 Result
         catch _:_ -> denied end
-    end.
+    end}.
 
 %% Authorization and decryption happen once per refresh. Replace the
 %% initiating reader's identity with each recipient's own room identity.
@@ -489,7 +516,7 @@ live_relay(Root, Room, {Fetch, Version} = Read, Members) ->
 
 %% Transfer socket ownership to a monitored stream worker. A subscriber
 %% never occupies an HTTP acceptor or holds a database connection while idle.
-live_handoff({Transport, Handle} = Socket, {stream, Root, Room, Snapshot, Read}) ->
+live_handoff({Transport, Handle} = Socket, {stream, Root, Room, Snapshot, {Digest, Read}}) ->
     Opened = maps:get(<<"version">>, Snapshot),
     Worker = spawn(fun() ->
         process_flag(sensitive, true),
@@ -517,7 +544,7 @@ live_handoff({Transport, Handle} = Socket, {stream, Root, Room, Snapshot, Read})
         after 3000 -> ok end
     end),
     Reader = {Read, Opened},
-    try gen_server:call(aiv_live, {watch, Worker, Root, Room, Reader}, 1000) of
+    try gen_server:call(aiv_live, {watch, Worker, Digest, Root, Room, Reader}, 1000) of
         {ok, Mon, Relay, Since} ->
             case Transport:controlling_process(Handle, Worker) of
                 ok -> Worker ! {start, Mon, Relay, Since}, handed_off;

@@ -192,7 +192,7 @@ curl -q --config $editor $url/columns/todo/changes --data '{"id": "rename", "ver
 
 The answer has the current version, so the program of the editor can read it and ask what to do.
 
-Each document also has a room. A client that listens to `$url/columns/todo/events` hears about each new version, and learns who else is there and where their cursor is.
+Each document also has a room. A client that listens to `$url/columns/todo/events` hears about each new version, and learns who else is there and where their cursor is. One token can have eight of these connections open. If a client opens one more with it, the service closes the oldest.
 
 ## Which one to choose
 
