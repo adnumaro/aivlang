@@ -3190,6 +3190,20 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
                 location,
                 ..
             } => {
+                if matches!(
+                    operator,
+                    BinOp::DivInt | BinOp::RemainderInt | BinOp::DivFloat
+                ) && !is_non_zero_guard(right)
+                {
+                    return self.clause_guard_division(
+                        builder,
+                        *location,
+                        *operator,
+                        left,
+                        right,
+                        assignments,
+                    );
+                }
                 let operator = match operator {
                     BinOp::Or => "orelse",
                     BinOp::And => "andalso",
@@ -3247,6 +3261,93 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
                 }
             }
         }
+    }
+
+    /// A division by zero gives zero, but an error in a guard makes the clause
+    /// fail, and a guard has no `case` to look at the divisor first. So the
+    /// divisor of the generated operation is never zero:
+    ///
+    /// ```erl
+    /// L rem max(abs(R), 1)
+    /// (L div max(abs(R), 1)) * min(max(R, -1), 1)
+    /// map_get(R == 0.0, #{true => R, false =>
+    ///     L / map_get(R == 0.0, #{true => 1.0, false => R})})
+    /// ```
+    ///
+    /// The remainder has the sign of its left side. A Float needs the exact
+    /// quotient and the sign of its zero, so nothing may multiply it.
+    fn clause_guard_division<Output>(
+        &mut self,
+        builder: &mut impl ErlangBuilder<Output>,
+        location: SrcSpan,
+        operator: BinOp,
+        left: &'a TypedClauseGuard,
+        right: &'a TypedClauseGuard,
+        assignments: &HashMap<EcoString, AliasedLiteral>,
+    ) {
+        if operator == BinOp::DivFloat {
+            if let ClauseGuard::Constant(_) = right {
+                // Only a zero that is written out gets here, and it has no sign.
+                return builder.float_expression(location, 0.0);
+            }
+            let result = self.start_guard_zero_choice(builder, location, right, assignments);
+            self.clause_guard(builder, right, assignments);
+            builder.map_field(location);
+            builder.atom_expression(location, "false");
+            builder.binary_operator(location, "/");
+            self.clause_guard(builder, left, assignments);
+            let divisor = self.start_guard_zero_choice(builder, location, right, assignments);
+            builder.float_expression(location, 1.0);
+            builder.map_field(location);
+            builder.atom_expression(location, "false");
+            self.clause_guard(builder, right, assignments);
+            builder.end_map(divisor.1);
+            builder.end_call(divisor.0);
+            builder.end_map(result.1);
+            builder.end_call(result.0);
+            return;
+        }
+
+        let whole = operator == BinOp::DivInt;
+        if whole {
+            builder.binary_operator(location, "*");
+        }
+        builder.binary_operator(location, if whole { "div" } else { "rem" });
+        self.clause_guard(builder, left, assignments);
+        let max = builder.start_remote_call(location, ErlangModuleName::erlang(), "max");
+        let abs = builder.start_remote_call(location, ErlangModuleName::erlang(), "abs");
+        self.clause_guard(builder, right, assignments);
+        builder.end_call(abs);
+        builder.int_expression(location, 1.into());
+        builder.end_call(max);
+        if whole {
+            let min = builder.start_remote_call(location, ErlangModuleName::erlang(), "min");
+            let max = builder.start_remote_call(location, ErlangModuleName::erlang(), "max");
+            self.clause_guard(builder, right, assignments);
+            builder.int_expression(location, (-1).into());
+            builder.end_call(max);
+            builder.int_expression(location, 1.into());
+            builder.end_call(min);
+        }
+    }
+
+    /// `map_get(Divisor == 0.0, #{true => `
+    fn start_guard_zero_choice<Output, Builder: ErlangBuilder<Output>>(
+        &mut self,
+        builder: &mut Builder,
+        location: SrcSpan,
+        divisor: &'a TypedClauseGuard,
+        assignments: &HashMap<EcoString, AliasedLiteral>,
+    ) -> (Builder::Call, Builder::Map) {
+        let call = builder.start_remote_call(location, ErlangModuleName::erlang(), "map_get");
+        // Unlike =:=, this holds for a zero of either sign.
+        builder.binary_operator(location, "==");
+        self.clause_guard(builder, divisor, assignments);
+        builder.float_expression(location, 0.0);
+        let map = builder.start_map(location);
+        builder.map_field(location);
+        builder.atom_expression(location, "true");
+        (call, map)
     }
 
     fn clause_guard_tuple_index<Output>(
@@ -3595,6 +3696,14 @@ enum HowToDivide {
     /// ```
     ///
     MatchOnRight { is_left_hand_side_pure: bool },
+}
+
+fn is_non_zero_guard(guard: &TypedClauseGuard) -> bool {
+    match guard {
+        ClauseGuard::Constant(Constant::Int { int_value, .. }) => int_value != &BigInt::ZERO,
+        ClauseGuard::Constant(Constant::Float { float_value, .. }) => float_value.value() != 0.0,
+        _ => false,
+    }
 }
 
 fn how_to_divide(left: &TypedExpr, right: &TypedExpr) -> HowToDivide {

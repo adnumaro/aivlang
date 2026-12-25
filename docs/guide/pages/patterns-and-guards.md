@@ -107,6 +107,19 @@ review result Result(Order, Nil) = case result
 Ask a manager
 ```
 
+A division by zero gives zero in a guard too:
+
+```aiv
+main!Print = share(9, 0) |> print
+share seats tables = case seats
+  n if n / tables > 4 -> "Too many"
+  _ -> "Fine"
+```
+
+```output
+Fine
+```
+
 It cannot call a function that takes values. Calculate the result first and give it a name:
 
 ```aiv

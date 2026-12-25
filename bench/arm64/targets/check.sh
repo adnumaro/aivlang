@@ -119,6 +119,9 @@ status=0
 test "$status" = 1
 test "$(jq -r .code "$stage/refused")" = N005
 
+# One program answers the same on each target.
+"${CARGO:-cargo}" test --locked --offline -p aivlang --no-default-features --features native --test target_edges -- --include-ignored
+
 # No pattern gets another answer than on OTP. The matrix holds every form that
 # the list in docs/research/arm64.md names, and the sweep forms that nobody did.
 # A rule without the Machine grant computes with the Float of OTP.

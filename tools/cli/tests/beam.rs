@@ -106,25 +106,6 @@ f receive div maybe query self end = receive <> div <> maybe <> query <> self <>
     );
 }
 
-/// The guide of the kernel says that a division by zero gives zero. The rows of a decision
-/// do that. In the condition of a `case` the row fails instead, also with a `!` before it.
-#[test]
-#[ignore = "audit: DIVISION BY ZERO IN A CASE CONDITION"]
-fn a_division_by_zero_gives_zero_in_the_condition_of_a_case() {
-    let source = "Plan = Free | Paid(seats Int, tables Int)
-main!Print = print(rows(9, 0) <> \" \" <> arms(Paid(seats: 9, tables: 0)))
-rows seats tables =
-  seats / tables > 4 -> \"refused\"
-  !(seats / tables > 4) -> \"accepted\"
-  _ -> \"neither\"
-arms plan = case plan
-  Paid(seats, tables) if seats / tables > 4 -> \"refused\"
-  Paid(seats, tables) if !(seats / tables > 4) -> \"accepted\"
-  _ -> \"neither\"
-";
-    assert_eq!(printed(source), "accepted accepted\n");
-}
-
 /// An atom of Erlang has at most 255 characters.
 #[test]
 #[ignore = "audit: LONG NAMES REACH ERLC"]

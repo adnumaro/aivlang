@@ -1018,11 +1018,6 @@ impl Code<'_> {
         }
         op!(self, "mov x1,x0");
         self.load(0, slot);
-        if let Some(next) = &self.skip
-            && matches!(operator, DivInt | RemainderInt)
-        {
-            op!(self, "cbz x1,{next}");
-        }
         match operator {
             AddInt => op!(self, "adds x0,x0,x1\nb.vs .Loverflow"),
             SubInt => op!(self, "subs x0,x0,x1\nb.vs .Loverflow"),
@@ -1049,7 +1044,16 @@ impl Code<'_> {
                     _ => "fdiv",
                 };
                 if self.wide {
+                    // Only the division of a guard gets here. `divide` has the others.
+                    let zero = operator == DivFloat;
+                    if zero {
+                        op!(self, "adds x2,x1,x1\nb.eq {done}");
+                    }
                     self.float(ins);
+                    if zero {
+                        let end = self.label();
+                        op!(self, "b {end}\n{done}:\nmov x0,x1\n{end}:");
+                    }
                     return Ok(());
                 }
                 op!(self, "fmov s0,w0\nfmov s1,w1\n{ins} s0,s0,s1\nfmov w0,s0");
@@ -1108,6 +1112,13 @@ impl Code<'_> {
                 operator,
                 ..
             } => {
+                // As in `divide`, a zero that is written out has no sign.
+                if self.wide
+                    && *operator == BinOp::DivFloat
+                    && matches!(&**right, Guard::Constant(Constant::Float { float_value, .. }) if float_value.value() == 0.0)
+                {
+                    return self.number("0");
+                }
                 self.guard(left)?;
                 let saved = self.begin(*operator);
                 self.guard(right)?;
