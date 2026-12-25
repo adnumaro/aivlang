@@ -100,7 +100,7 @@ impl Forms {
         let mut all = Vec::new();
         for (whole, text) in self.types() {
             let shown = "Write each declaration as Name(field Type, field Type).";
-            let found = records(text, shown, typed).map_err(|problem| {
+            let found = records(text, shown, super::own_name, typed).map_err(|problem| {
                 let file = format!("{}/{whole}.{TYPES}", super::DIR);
                 Diagnostic::from(Wrong { file, problem, open: false })
             })?;
@@ -450,8 +450,14 @@ fn access(name: &str, sheet: &Sheet) -> Table {
 /// of each field.
 type Record = (String, usize, Vec<(String, String)>);
 
-/// `shown` is what such a file looks like, for whoever wrote another one.
-fn records(text: &str, shown: &'static str, type_: fn(&str) -> bool) -> Result<Vec<Record>, Problem> {
+/// `shown` is what such a file looks like, for whoever wrote another one. `named` and
+/// `type_` say what the name of a field and its type can be.
+fn records(
+    text: &str,
+    shown: &'static str,
+    named: fn(&str) -> bool,
+    type_: fn(&str) -> bool,
+) -> Result<Vec<Record>, Problem> {
     let mut found = Vec::new();
     let mut rest = text;
     loop {
@@ -471,7 +477,7 @@ fn records(text: &str, shown: &'static str, type_: fn(&str) -> bool) -> Result<V
         let field = |text: &str| {
             let (own, of) = text.trim().split_once(' ')?;
             let of = of.trim();
-            (super::own_name(own) && type_(of)).then(|| (own.to_owned(), of.to_owned()))
+            (named(own) && type_(of)).then(|| (own.to_owned(), of.to_owned()))
         };
         let fields = fields.split(',').map(field).collect::<Option<Vec<_>>>();
         if !super::nominal(name) || found.iter().any(|(known, ..): &Record| known == name) {
@@ -536,7 +542,7 @@ fn typed(own: &str) -> bool {
 fn inputs(text: &str) -> Result<Table, Problem> {
     let shown = "Write the parameters of a function fits as FitsInput(party Party, room Room), each with the name of a type of the project.";
     let mut found = Table::new();
-    for (name, line, fields) in records(text, shown, typed)? {
+    for (name, line, fields) in records(text, shown, super::own_name, typed)? {
         let function = name.strip_suffix("Input").map(super::text_of);
         let function = function.filter(|own| super::own_name(own) && crate::input_type(own) == name);
         let Some(function) = function else {
@@ -564,7 +570,7 @@ fn transition(
     let mut state = None;
     let mut input = None;
     let shown = "Write each record as State(free Int, held Int), with its name in front and Int fields alone.";
-    let records = records(types, shown, |own| own == "Int");
+    let records = records(types, shown, super::service_name, |own| own == "Int");
     for (name, line, fields) in records.map_err(|problem| (TYPES, problem))? {
         let fields: Vec<_> = fields.into_iter().map(|(name, _)| name).collect();
         let function = name.strip_suffix("Input").map(super::text_of);

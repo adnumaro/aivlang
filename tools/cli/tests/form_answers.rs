@@ -230,7 +230,7 @@ fn a_program_with_words_of_another_language_as_names_has_its_forms() {
     for (form, values) in [
         ("modules/domain", &["exports=none"][..]),
         ("modules/desk", &["exports=auto,main", "imports=aiv/tx,domain", "auto.goal=Answer"]),
-        ("access/case", &["test=member", "implement=member"]),
+        ("access/case", &["test=member", "implement=member", "macro=member"]),
         ("web/import", &["list=true"]),
         ("collections/macro", &["limit=8", "write=editor"]),
         ("queries/derive", &["operation=desk.auto", "reads=implement"]),
