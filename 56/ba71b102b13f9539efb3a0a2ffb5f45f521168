@@ -1,0 +1,23 @@
+docs/guide/pages/outside-services.md
+  s_9842821c7aa6f7::t_de20fedb1ac1cd 46
+packages/outbound/client.hrl
+  s_9842821c7aa6f7::t_7e1ecfaa8b3a4b 203,235-246
+tools/cli/tests/outbound.rs
+  s_9842821c7aa6f7::t_1a92d08b3bd556 454-455
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "56ba71b102b13f9539efb3a0a2ffb5f45f521168",
+  "prompts": {},
+  "sessions": {
+    "s_9842821c7aa6f7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_9842821c7aa6f7",
+        "model": "unknown"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
