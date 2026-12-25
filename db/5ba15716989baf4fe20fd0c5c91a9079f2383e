@@ -1,0 +1,29 @@
+tools/cli/src/gleam.rs
+  s_8556525fa5ece8::t_d05bfbd081c7b1 3,61-86,91,94-95,148-149,153-158
+  s_8556525fa5ece8::t_52141bdaca8eed 4
+tools/cli/src/operation.rs
+  s_8556525fa5ece8::t_52141bdaca8eed 440
+tools/cli/tests/gleam.rs
+  s_8556525fa5ece8::t_9ed482afb0feee 285
+  s_8556525fa5ece8::t_52141bdaca8eed 266-284,286-343
+tools/cli/src/project.rs
+  s_8556525fa5ece8::t_52141bdaca8eed 332
+docs/guide/pages/aiv-toml.md
+  s_8556525fa5ece8::t_67650395ccaf12 177
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "db5ba15716989baf4fe20fd0c5c91a9079f2383e",
+  "prompts": {},
+  "sessions": {
+    "s_8556525fa5ece8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6f13f525-f57d-4936-915c-8607263f9e01",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
