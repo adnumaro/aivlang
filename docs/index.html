@@ -70,7 +70,7 @@
 <main id="main">
 <section class="hero wrap" aria-labelledby="headline">
   <div>
-    <p class="label">0.3.0-dev.32</p>
+    <p class="label">0.3.0-dev.33</p>
     <h1 id="headline">A language for<br><em>coding agents.</em></h1>
     <p class="description">Aiv is an experimental programming language. It tests whether an agent can turn a requirement into a verified change with less work.</p>
     <div class="buttons">
@@ -154,17 +154,17 @@
     </div>
     <div class="release">
       <div class="release-id">
-        <h3>0.3.0-dev.32</h3>
+        <h3>0.3.0-dev.33</h3>
         <span>Development build</span>
         <time datetime="2026-12-25">25 Dec 2026</time>
       </div>
       <div>
-        <h3>A long decision builds in seconds</h3>
-        <p>A decision is a function written as rows, and each row has a condition and a result. In a measurement with one shape of decision, a build of 2,000 rows took 35 seconds in 0.3.0-dev.31 and takes 1.5 now, and 4,900 rows take 5.4 seconds. The Kit, the command-line tool of Aiv, was not slow itself. It writes Erlang, and each row became a <code>case</code> inside the row before, indented 8 columns further. So the spaces of all rows together grew with the square of the number of rows, to 80 MB for 2,000 rows, and the compiler of Erlang needed almost all the time of a build to read them. The Kit now writes at most 80 columns of indentation. For the same reason the JavaScript of a decision with 4,900 rows went from 168 MB to 3 MB.</p>
+        <h3>Long decisions build faster and run in Node</h3>
+        <p>A decision is a function written as rows, and each row has a condition and a result. The Kit, the command-line tool of Aiv, wrote each row inside the row before it. Rows that test whether one value equals a number or a text, such as <code>x == 1</code>, are now one <code>case</code> in Erlang, with a clause for each row. For 4,900 such rows the Erlang compiler needed 3.3 seconds before and needs 0.4 now, and the first build of the program went from 5.4 seconds to 1.7. In JavaScript the rows are now the cases of one <code>switch</code>. Before, Node 22 failed with a stack overflow when it called a function with more than about 1,650 rows, and the project had not tested that. Each time is a single run on one computer, with decisions made for the measurement.</p>
       </div>
       <div>
         <h3>Limits</h3>
-        <p>The limit of 80 columns removes most of the spaces and not their cause: each row of a decision is still a <code>case</code> inside the row before. So from about 2,000 rows on, the time of a build grows faster than the rows. The JavaScript has about 630 bytes for each row. And for Linux ARM64 the Kit refuses a decision with 510 or more rows that each compare a number. No command reuses the work of an earlier one, so each <code>aivk run</code> builds the program again. The limits of 0.3.0-dev.31 still hold. Among them: the agent that found a fault in the audit of that version also corrected it, and nobody else reviewed the corrections. Nobody outside the project has audited Aiv.</p>
+        <p>In Erlang, rows with any other condition, such as <code>x &gt; 1</code>, are still one inside another, and 4,900 of them build in 3.9 seconds. In JavaScript the engine tries such rows from the top. The type checker still reads every decision as one <code>case</code> inside another for each row, so the time of <code>aivk check</code> grows faster than the number of rows, and the Kit refuses a decision with about 5,000 rows. When it builds for Linux ARM64, the Kit refuses a decision with 510 or more rows such as <code>x == 1</code>. The Kit does not keep the built program, so each <code>aivk run</code> builds it again. The limits in the notes of 0.3.0-dev.31 still hold. Among them: each fault that the audit of that version found was corrected by the agent that found it, and nobody else reviewed the corrections. Nobody outside the project has audited Aiv.</p>
       </div>
     </div>
   </div>
