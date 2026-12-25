@@ -265,3 +265,64 @@ fn a_rejected_program_has_source_positions_and_effect_trace() {
             .contains("main.main → main.remember → aiv/store.put")
     );
 }
+
+#[test]
+fn no_unusual_way_to_use_an_operation_passes_the_contract() {
+    let price = "each = 8\ntotal n = n * each\n";
+    let policy = |calls: &str| {
+        format!(
+            "imports = [\"aiv/console\", \"price\"]\ncalls = [{calls}]\n[modules.price]\nexports = [\"each\", \"total\"]\n"
+        )
+    };
+    for (calls, main, code) in [
+        // Without the grant.
+        ("", "main = print(\"x\")", "E301"),
+        (
+            "",
+            "main = go(1)\ngo n = case n\n  1 -> \"a\"\n  _ -> print(\"x\")\n",
+            "E301",
+        ),
+        // As a value, in a record, and as a parameter.
+        ("", "main =\n  p = print\n  p(\"x\")\n", "E203"),
+        (
+            "",
+            "Box(run fn(String) -> String)\nmain = Box(print).run(\"x\")\n",
+            "E203",
+        ),
+        ("", "main = go(print)\ngo f = f(\"x\")\n", "E203"),
+        // Calls of another module: a value, a guard, a stage and a helper.
+        ("", "main = price.each", "A010"),
+        (
+            "\"price.total\"",
+            "main = f(8)\nf n = case n\n  x if x == price.each -> 1\n  _ -> price.total(n)\n",
+            "A010",
+        ),
+        (
+            "\"price.each\"",
+            "main = 3 |> price.total f\nf n = n + price.each\n",
+            "A010",
+        ),
+        (
+            "\"price.total\"",
+            "main = price.total(1)\nunused = price.each\n",
+            "A010",
+        ),
+    ] {
+        let dir = project(&policy(calls), main);
+        module(&dir, "price", price);
+        let report = result(dir.path(), false);
+        assert_eq!(report["code"], code, "{main}\n{report}");
+    }
+}
+
+/// Many rows are a long program and not a deep one. The Kit ends with a signal here.
+#[test]
+#[ignore = "audit: many rows overflow the stack"]
+fn a_decision_with_many_rows_ends_without_a_crash() {
+    let rows: String = (0..3000)
+        .map(|n| format!("  x == {n} -> \"{n}\"\n"))
+        .collect();
+    let main = format!("main!Print = 1 |> f print\nf x =\n{rows}  _ -> \"\"\n");
+    let out = check(project(CONSOLE, &main).path());
+    assert!(out.status.code().is_some(), "{out:?}");
+}

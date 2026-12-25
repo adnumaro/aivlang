@@ -263,3 +263,27 @@ fn unknown_builtin_and_non_gleam_files_are_rejected() {
         check(path, Some("A004"));
     }
 }
+
+/// `exports` names what other modules can use, and `calls` what this one can. A public
+/// constant is neither.
+#[test]
+#[ignore = "audit: a public constant passes exports and calls"]
+fn a_public_constant_needs_an_export_and_a_call() {
+    let sidecar = "\
+entry='app'
+[modules.app]
+imports=['lib']
+exports=['main']
+calls=[]
+[modules.app.effects]
+main=[]
+[modules.lib]
+exports=['run']
+[modules.lib.effects]
+run=[]
+";
+    let dir = project("import lib\npub fn main() { lib.hidden }\n", sidecar);
+    let lib = "pub const hidden = 7\npub fn run() { 1 }\n";
+    fs::write(dir.path().join("src/lib.gleam"), lib).unwrap();
+    check(dir.path(), Some("A006"));
+}

@@ -1511,3 +1511,94 @@ fn a_program_from_stdin_is_corrected_too() {
         "{err}"
     );
 }
+
+/// What a program prints before and after the build that writes its corrections.
+#[track_caller]
+fn both(dir: &TempDir, expected: &str) {
+    assert_eq!(noticed(dir, &["run"])[0], expected);
+    noticed(dir, &["build"]);
+    assert_eq!(noticed(dir, &["run"])[0], expected);
+}
+
+#[test]
+fn a_correction_keeps_the_branch_and_the_order_of_the_author() {
+    let cases = [
+        // The else belongs to the nearest if.
+        (
+            "main!Print = print(f(7, 1))\nf n m = if n > 5 then if m > 2 then \"a\" else \"b\" else \"c\"\n",
+            "b\n",
+        ),
+        (
+            "main!Print = print(f(4))\nf n =\n  if n > 5 { return \"big\" } else if n > 3 { return \"mid\" }\n  return \"small\"\n",
+            "mid\n",
+        ),
+        // not denies the whole comparison and only one side of and.
+        (
+            "main!Print = print(f(False, False))\nf a b =\n  not a and b -> \"T\"\n  _ -> \"F\"\n",
+            "F\n",
+        ),
+        // Inputs run from left to right.
+        (
+            "main!Print = print(pair(a(), wrap(b())))\npair x y = x <> y\nwrap x = \"(\" <> x <> \")\"\na!Print = print(\"a\")\nb!Print = print(\"b\")\n",
+            "a\nb\na(b)\n",
+        ),
+        ("main!Print = print(0xff)\n", "255\n"),
+    ];
+    for (source, expected) in cases {
+        both(&alone(source), expected);
+    }
+}
+
+/// `${seat}s` is the value of seat and an s, or a refusal, and never the value of seats.
+#[test]
+#[ignore = "audit: braces of a template join the next letters"]
+fn a_template_with_braces_never_shows_another_name() {
+    let cases = [
+        (
+            "main!Print = \"seat\", \"all\" |> line print\nline seat seats = f\"${seat}s: ${seats}\"\n",
+            "all: all",
+        ),
+        (
+            "main!Print = \"seat\" |> line print\nline seat = f\"${seat}s left\"\nseats = \"other\"\n",
+            "other left",
+        ),
+    ];
+    for (source, wrong) in cases {
+        let out = kit(alone(source).path(), &["run"]);
+        let shown = String::from_utf8(out.stdout).unwrap();
+        assert!(!shown.contains(wrong), "{source}{shown}");
+    }
+}
+
+/// In Python these divide. The name after // is in another module, so this one has it once.
+#[test]
+#[ignore = "audit: a division by a name of another module is cut as a comment"]
+fn a_division_by_a_name_of_another_module_is_no_comment() {
+    let source = "main!Print = 24 |> share show print\nshare total = total // price.each\nshow n = f\"$n:d\"\n";
+    let dir = project(&[
+        ("main", "\"main\"", source),
+        ("price", "\"each\"", "each = 8\n"),
+    ]);
+    assert!(refusal(&dir, "run").starts_with("P007 · // starts a comment"));
+    refusal(&dir, "build");
+    assert_eq!(text(&dir, "src/main.aivl"), source);
+}
+
+/// Each value has the name of its field, so the order says nothing.
+#[test]
+#[ignore = "audit: labels in another order are refused"]
+fn fields_with_their_names_can_stand_in_any_order() {
+    let source = "Pair(a String, b String)\nmain!Print = make(\"1\", \"2\") |> show print\nmake b a = Pair(b: b, a: a)\nshow p Pair = p.a <> p.b\n";
+    both(&alone(source), "21\n");
+}
+
+/// The braces can be text or the value of seats, also if seats is no parameter.
+#[test]
+#[ignore = "audit: braces around a value of the module are printed"]
+fn braces_around_a_value_of_the_module_are_a_question_too() {
+    let row = |name: &str| {
+        format!("main!Print = \"9\" |> line print\nline n = f\"{{{name}}} of $n\"\nseats = \"3\"\n")
+    };
+    assert!(refusal(&alone(&row("n")), "check").starts_with("P003 · A template names a value"));
+    assert!(refusal(&alone(&row("seats")), "check").starts_with("P003 · A template names a value"));
+}
