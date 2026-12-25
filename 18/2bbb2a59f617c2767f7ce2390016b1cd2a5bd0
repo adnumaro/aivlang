@@ -1,0 +1,25 @@
+tools/cli/tests/form_files.rs
+  s_d592aee6f8e30d::t_9b8a71a6e47bda 260-278
+tools/cli/tests/kit_sources.rs
+  s_d592aee6f8e30d::t_9b8a71a6e47bda 180-235
+tools/cli/tests/repair_catalog.rs
+  s_d592aee6f8e30d::t_9b8a71a6e47bda 159-210
+tools/cli/tests/teaching.rs
+  s_d592aee6f8e30d::t_9b8a71a6e47bda 789-820
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "182bbb2a59f617c2767f7ce2390016b1cd2a5bd0",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
