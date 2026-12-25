@@ -1,0 +1,47 @@
+CHANGELOG.md
+  s_8556525fa5ece8::t_574767d55eddf0 36-38
+bench/escapes/replay.sh
+  s_8556525fa5ece8::t_18f740a409954d 596-597,671-672,690,1192-1193,1198-1201
+compiler/transition/src/form.rs
+  s_8556525fa5ece8::t_073d51e7a7e48b 224,644-650
+compiler/transition/src/form/file.rs
+  s_8556525fa5ece8::t_1eb3969bb72ef2 4-8,15-17,20,24,305,310-312,315,317,319-320,328-356,358-365,367-374,377-400,530-531,546,593-594,603,616,618,620-624,628,631-657
+compiler/transition/src/form/kinds.rs
+  s_8556525fa5ece8::t_60119a8f45f0ed 6-9
+compiler/transition/src/form/store.rs
+  s_8556525fa5ece8::t_5f809afa376963 174,176-178,186-212
+docs/guide/pages/aiv-toml.md
+  s_8556525fa5ece8::t_d5e224f7e95819 207-208
+docs/research/roadmap.md
+  s_8556525fa5ece8::t_8026ef6c9144b9 306
+tools/cli/src/contract.rs
+  s_8556525fa5ece8::t_d815ab6f7f5282 42,268,270-272
+tools/cli/src/contract/sheet.rs
+  s_8556525fa5ece8::t_0b06d242ac40be 20,83-87,96-126
+tools/cli/src/main.rs
+  s_8556525fa5ece8::t_62fb8d368c3920 395-397,823,832
+tools/cli/src/teach.rs
+  s_8556525fa5ece8::t_4c268197ce835f 887-889
+tools/cli/tests/contract_stories.rs
+  s_8556525fa5ece8::t_489f10bcb19817 466,507-508,511,606,608,613,766-795,804,807,819,1319-1321
+tools/cli/tests/contracts.rs
+  s_8556525fa5ece8::t_31aa27c75c225b 919-920,923-924,1434,2250-2259,2265-2267,2270-2272,2286,2299,2315-2316,3437-3443
+tools/cli/tests/form_files.rs
+  s_8556525fa5ece8::t_5d5e2e2439445b 51,68-73,83,105,108-109,124-126,130,133-134,136-146,158-198
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "693407c02c5a93bb896ca31be5cd4f4395b377b1",
+  "prompts": {},
+  "sessions": {
+    "s_8556525fa5ece8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6f13f525-f57d-4936-915c-8607263f9e01",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
