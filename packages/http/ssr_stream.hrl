@@ -56,7 +56,7 @@ ssr_stream_slots(Owner, Slots) ->
         _ -> ssr_stream_slots(Owner, Slots)
     end.
 
-%% The acceptor closes the socket on every result except handed_off.
+%% The reader closes the socket on every result except handed_off.
 %% Do not call Poll, write a success response or wait for a client here.
 ssr_stream_handoff({ssl, Socket} = Transport, {ssr_stream, Poll}) when is_function(Poll, 1) ->
     Until = erlang:monotonic_time(millisecond) + 500,

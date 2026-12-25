@@ -36,7 +36,7 @@ ssr_route(Path) ->
         _ -> api
     end.
 
-ssr_request(Route, {ssl, _} = Socket, Owner, Host, Deadline, Method, Headers) ->
+ssr_request(Route, {ssl, _}, Owner, Host, Method, Headers, Body) ->
     process_flag(sensitive, true),
     {Status, Reply} = try
         false = maps:is_key(<<"authorization">>, Headers),
@@ -49,7 +49,7 @@ ssr_request(Route, {ssl, _} = Socket, Owner, Host, Deadline, Method, Headers) ->
                 %% checked Host and any supplied Origin against its identity.
                 <<"https://",Host/binary>> = maps:get(<<"origin">>, Headers),
                 <<"same-origin">> = maps:get(<<"sec-fetch-site">>, Headers, <<"same-origin">>),
-                ssr_post(Route, Owner, Host, Headers, Socket, Deadline);
+                ssr_post(Route, Owner, Host, Headers, Body);
             _ -> ssr_error(405)
         end
     catch
@@ -57,7 +57,7 @@ ssr_request(Route, {ssl, _} = Socket, Owner, Host, Deadline, Method, Headers) ->
         _:_ -> ssr_error(400)
     end,
     {ui, Status, Reply, Method =:= 'HEAD'};
-ssr_request(_, _, _, _, _, Method, _) ->
+ssr_request(_, _, _, _, Method, _, _) ->
     {ui, 404, #{<<"error">> => <<"missing">>}, Method =:= 'HEAD'}.
 
 ssr_get(browser, _, _, _) ->
@@ -210,14 +210,14 @@ ssr_login(Host, Key) ->
           "pattern=\"[0-9a-f]{64}\"></label><button type=\"submit\">Continue</button></form>">>
     ]).
 
-ssr_post({login, Key}, Owner, Host, Headers, Socket, Deadline) ->
+ssr_post({login, Key}, Owner, Host, Headers, Body) ->
     Path = ssr_path(Key),
     missing = ssr_session(Headers),
     Ticket = ssr_get_cookie(?SSR_LOGIN, Headers),
     <<Start:64/signed, _:24/binary>> = binary:decode_hex(Ticket),
     Age = erlang:monotonic_time(second) - Start,
     true = Age >= 0 andalso Age =< 300,
-    Form = ssr_form(Headers, Socket, Deadline, [<<"token">>]),
+    Form = ssr_form(Headers, Body, [<<"token">>]),
     ssr_verify(Form, persistent_term:get(aiv_login_key), Host, Path, Ticket),
     Token = maps:get(<<"token">>, Form),
     match = hex(Token),
@@ -231,22 +231,22 @@ ssr_post({login, Key}, Owner, Host, Headers, Socket, Deadline) ->
             ssr_redirect(ssr_home(Key), [ssr_cookie(?SSR_SESSION, Id, 900), ssr_cookie(?SSR_LOGIN, <<>>, 0)]);
         full -> ssr_error(503)
     end;
-ssr_post({logout, Key}, _, Host, Headers, Socket, Deadline) ->
+ssr_post({logout, Key}, _, Host, Headers, Body) ->
     Path = ssr_path(Key),
     {Id, _, Secret} = ssr_require(Headers),
-    Form = ssr_form(Headers, Socket, Deadline, []),
+    Form = ssr_form(Headers, Body, []),
     ssr_verify(Form, Secret, Host, Path, <<"logout">>),
     ok = ssr_sessions_drop(Id),
     case ssr_shared() of true -> ssr_presence_drop(Id); false -> ok end,
     ssr_redirect(ssr_home(Key), ssr_cookie(?SSR_SESSION, <<>>, 0));
-ssr_post({Kind, Key}, Owner, Host, Headers, Socket, Deadline)
+ssr_post({Kind, Key}, Owner, Host, Headers, Body)
         when Kind =:= live orelse Kind =:= cursor ->
     true = ssr_shared(),
-    ssr_sync(Kind, Key, Owner, Host, Headers, Socket, Deadline);
-ssr_post({page, Key}, Owner, Host, Headers, Socket, Deadline) ->
+    ssr_sync(Kind, Key, Owner, Host, Headers, Body);
+ssr_post({page, Key}, Owner, Host, Headers, Body) ->
     Path = ssr_path(Key),
     {Id, Digest, Secret} = ssr_require(Headers),
-    Form = ssr_form(Headers, Socket, Deadline, [<<"version">>|ssr_inputs()]),
+    Form = ssr_form(Headers, Body, [<<"version">>|ssr_inputs()]),
     Version = maps:get(<<"version">>, Form),
     true = byte_size(Version) =< 19,
     ssr_verify(Form, Secret, Host, Path, Version),
@@ -279,7 +279,7 @@ ssr_post({page, Key}, Owner, Host, Headers, Socket, Deadline) ->
         {409, _} -> ssr_error(409);
         _ -> ssr_error(403)
     end;
-ssr_post(_, _, _, _, _, _) -> ssr_error(405).
+ssr_post(_, _, _, _, _) -> ssr_error(405).
 
 ssr_writable(Role) -> Role =:= owner orelse (ssr_shared() andalso Role =:= editor).
 
@@ -402,15 +402,8 @@ ssr_worker(Fun, Limit) ->
         throw({ui, 503})
     end.
 
-ssr_form(Headers, Socket, Deadline, Names) ->
-    #{<<"content-length">> := Size, <<"content-type">> := Type} = Headers,
+ssr_form(#{<<"content-type">> := Type}, Bytes, Names) ->
     <<"application/x-www-form-urlencoded">> = string:lowercase(Type),
-    true = byte_size(Size) =< 5,
-    N = binary_to_integer(Size),
-    Size = integer_to_binary(N),
-    true = N > 0 andalso N =< 16384,
-    ok = raw_body(Socket),
-    Bytes = recv(Socket, N, Deadline),
     All = [<<"csrf">>|Names],
     case Names of
         [<<"version">>|_] -> ssr_decode(Bytes, All, ssr_multiline());

@@ -26,14 +26,14 @@ ssr_live_bar(Host, Path, Secret, Writable) ->
 
 %% Stream and cursor commands are separate POSTs. No bearer credential,
 %% grant identifier, session token or CSRF token is accepted in a URL.
-ssr_sync(Kind, Key, Owner, Host, Headers, Socket, Deadline) ->
+ssr_sync(Kind, Key, Owner, Host, Headers, Body) ->
     Path = ssr_path(Key),
     {Id, Digest, Secret} = Session = ssr_require(Headers),
     Names = case Kind of
         live -> [];
         cursor -> [<<"version">>, <<"field">>, <<"start">>, <<"end">>]
     end,
-    Form = ssr_form(Headers, Socket, Deadline, Names),
+    Form = ssr_form(Headers, Body, Names),
     ssr_verify(Form, Secret, Host, Path, atom_to_binary(Kind)),
     Read = ssr_live_reader(Owner, Id, Digest, Secret, Key),
     case {Kind, Read()} of

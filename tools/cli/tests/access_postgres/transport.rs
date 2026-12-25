@@ -261,7 +261,7 @@ fn no_http(address: &str, request: &str) {
             start.elapsed().as_millis()
         );
         assert!(
-            start.elapsed() >= Duration::from_secs(4),
+            start.elapsed() >= Duration::from_secs(2),
             "handshake closed immediately"
         );
     }
@@ -328,19 +328,19 @@ fn verify_https(bundled: bool) {
         400,
     );
 
-    // Exceed the acceptor count before checking that HTTPS still works.
+    // Exceed the number of turns before checking that HTTPS still works.
     for _ in 0..17 {
         no_http(addr, &format!("GET {TASK} HTTP/1.1\r\n{host_header}\r\n"));
     }
     no_http(addr, "");
-    // A completed handshake gets a separate, bounded HTTP read deadline.
+    // The handshake and the head of the request share one deadline.
     let start = Instant::now();
     send(&format!("GET {TASK} HTTP/1.1\r\n{host_header}"), 400);
     eprintln!(
         "Incomplete HTTPS request refused in {} ms",
         start.elapsed().as_millis()
     );
-    assert!(start.elapsed() >= Duration::from_secs(4));
+    assert!(start.elapsed() >= Duration::from_secs(2));
     assert!(
         get(&format!("{host_header}{member}"), 200)
             == json!({

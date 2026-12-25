@@ -382,15 +382,24 @@ fn http_concurrent_retries_competing_writes_and_timeout_recovery() {
     assert_eq!(app.ask(write("a", 0, 1)), receipt("a", 1));
 }
 
-/// Nobody needs a token to open a connection and say nothing.
+/// Nobody needs a token to open a connection and say nothing, or to announce a
+/// body that never comes. There are 16 turns and more of these clients.
 #[test]
-#[ignore = "audit: 16 silent connections stop a service"]
 fn silent_connections_do_not_delay_a_request() {
     let dir = build(VOTER);
     let mut app = Host::start(&dir, &["--port", "0"]);
     let host = app.address();
-    let silent: Vec<_> = (0..16)
-        .map(|_| TcpStream::connect(&host).unwrap())
+    let head = format!(
+        "POST / HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/json\r\nContent-Length: 9\r\n\r\n"
+    );
+    let silent: Vec<_> = (0..80)
+        .map(|i| {
+            let mut socket = TcpStream::connect(&host).unwrap();
+            if i % 2 == 0 {
+                socket.write_all(head.as_bytes()).unwrap();
+            }
+            socket
+        })
         .collect();
     thread::sleep(Duration::from_millis(200));
     let start = Instant::now();
@@ -400,7 +409,11 @@ fn silent_connections_do_not_delay_a_request() {
         "{:?}",
         start.elapsed()
     );
+    // Their places come back, and every turn does.
     drop(silent);
+    for _ in 0..40 {
+        post(&host, &read(), "", 200);
+    }
 }
 
 fn competing_clients(hosts: &[&str]) {

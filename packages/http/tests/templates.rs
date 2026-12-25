@@ -34,7 +34,7 @@ fn inventory_matches_the_package_sources_exactly() {
 #[test]
 fn web_routes_require_the_guarded_host_and_keep_the_codec_hooks() {
     assert!(WEB.contains("-ifndef(AIV_GATED).\n-error("));
-    assert!(WEB.contains("http_request(Socket, Owner, Host, Deadline) ->"));
+    assert!(WEB.contains("http_request(Socket, Owner, Host, Request) ->"));
     assert!(WEB_CODEC.contains("web_project("));
     assert!(WEB_CODEC.contains("web_encode("));
 }

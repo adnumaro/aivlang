@@ -11,9 +11,9 @@
 -define(UI_STREAM(_Socket, _Reply), error(invalid_reply)).
 -endif.
 
-http_request(Socket, Owner, Host, Deadline) ->
+http_request(Socket, Owner, Host, Request) ->
     Start = erlang:monotonic_time(microsecond),
-    {Kind, Status, Reply, Head} = try web_dispatch(Socket, Owner, Host, Deadline)
+    {Kind, Status, Reply, Head} = try web_request(Owner, Host, Socket, Request)
         catch _:_ -> {invalid, 400, #{<<"error">> => <<"invalid">>}, false}
     end,
     %% An authorized read may still lead to a missing record, a malformed
@@ -42,24 +42,18 @@ web_admission(Result, Kind, Start) ->
 -define(RECORD_CALL(Action,Headers,Body,Call), web_missing()).
 -endif.
 
-web_dispatch(Socket, Owner, Host, Deadline) ->
-    {http_request, Method, {abs_path, Path}, {1,1}} = recv(Socket, 0, Deadline),
-    Headers = http_headers(Socket, Host, Deadline),
-    web_request(Socket, Owner, Host, Deadline, Method, Path, Headers).
-
 -ifdef(AIV_SSR).
-web_request(Socket, Owner, Host, Deadline, Method, Path, Headers) ->
+web_request(Owner, Host, Socket, {Method, Path, Headers, Bytes} = Request) ->
     case ssr_route(Path) of
-        api -> web_api(Socket, Owner, Deadline, Method, Path, Headers);
-        Route -> ssr_request(Route, Socket, Owner, Host, Deadline, Method, Headers)
+        api -> web_api(Owner, Request);
+        Route -> ssr_request(Route, Socket, Owner, Host, Method, Headers, Bytes)
     end.
 -else.
-web_request(Socket, Owner, _, Deadline, Method, Path, Headers) ->
-    web_api(Socket, Owner, Deadline, Method, Path, Headers).
+web_request(Owner, _, _, Request) -> web_api(Owner, Request).
 -endif.
 
-web_api(Socket, Owner, Deadline, Method, Path, Headers) ->
-    Body = fun() -> decode(json_body(Socket, Deadline, Headers)) end,
+web_api(Owner, {Method, Path, Headers, Bytes}) ->
+    Body = fun() -> decode(json_body(Headers, Bytes)) end,
     Call = fun
         ({record_op,_,_} = Action) -> dispatch(Owner, ?HTTP_BODY(Headers, Action));
         ({collection,_,_} = Page) -> dispatch(Owner, ?HTTP_BODY(Headers, Page));
@@ -68,9 +62,9 @@ web_api(Socket, Owner, Deadline, Method, Path, Headers) ->
         ({document,_,_,_} = Operation) -> dispatch(Owner, ?HTTP_BODY(Headers, Operation));
         ({presence,_,_,_,_} = Presence) -> dispatch(Owner, ?HTTP_BODY(Headers, Presence));
         (Command) ->
-            Bytes = iolist_to_binary(json:encode(Command)),
-            true = byte_size(Bytes) =< ?MAX_FRAME,
-            dispatch(Owner, ?HTTP_BODY(Headers, Bytes))
+            Json = iolist_to_binary(json:encode(Command)),
+            true = byte_size(Json) =< ?MAX_FRAME,
+            dispatch(Owner, ?HTTP_BODY(Headers, Json))
     end,
     Route = web_route(Path),
     {Status, Result} = web_handle(Route, Method, Headers, Body, Call),
@@ -317,7 +311,7 @@ web_fetch({postgres, Conn, _} = Live, Keys, Acc) ->
 
 %% Hold no database locks while running the pure query. Give the worker
 %% only the filtered snapshot and ordinary input. Encode and bound the whole
-%% reply before passing it back to the acceptor.
+%% reply before passing it back to the reader.
 web_evaluate(Name, Key, V, Value, Request) ->
     {Pid, Ref} = spawn_opt(fun() ->
         process_flag(sensitive, true),

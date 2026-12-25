@@ -4,6 +4,13 @@
 -include_lib("kernel/include/file.hrl").
 -define(MAX_FRAME, 1048576).
 -define(LOCAL, {127,0,0,1}).
+%% Connections that the host reads at once, and requests that it answers at once.
+-define(READERS, 128).
+-define(TURNS, 16).
+%% Milliseconds from the accept to the end of the head, with the TLS handshake,
+%% and to the end of the body.
+-define(HEAD_TIME, 3000).
+-define(BODY_TIME, 5000).
 -ifdef(AIV_GATED).
 -define(INIT_GUARD(State), gate_start(State)).
 -define(TRANSACT(Input,State), gate_transact(Input,State)).
@@ -307,7 +314,8 @@ pipe(State) ->
     end.
 
 %% Files have one serialized owner. PostgreSQL serializes conflicting votes
-%% across all processes. A fixed number of acceptors bounds the queue.
+%% across all processes. A client that sends nothing holds a reader, never one
+%% of the few turns. The backlog holds whoever finds every reader taken.
 listen(Port, Open, State) ->
     Options = [
         binary, {active, false}, {reuseaddr, true}, {backlog, 128},
@@ -315,7 +323,14 @@ listen(Port, Open, State) ->
     ],
     {L, Scheme, Host} = Open(Port, Options, State),
     Owner = case State of #ledger{} -> self(); _ -> State end,
-    [spawn_link(fun() -> accept(L, Owner, Host) end) || _ <- lists:seq(1, 16)],
+    Main = self(),
+    spawn_link(fun() ->
+        process_flag(trap_exit, true),
+        Pool = self(),
+        Reader = fun() -> spawn_link(fun() -> accept(L, Owner, Host, Pool) end) end,
+        [Reader() || _ <- lists:seq(1, ?READERS)],
+        readers(Main, Reader, #{}, queue:new())
+    end),
     case file:write(standard_io, [Scheme, Host, <<"/\n">>]) of
         ok -> ok;
         %% Whoever fixed the port knows the address. Nobody could find another one.
@@ -348,12 +363,43 @@ serve(State) ->
             serve(Next)
     end.
 
-accept(L, Owner, Host) ->
+%% Each reader takes one connection and ends. The end of a reader returns its
+%% turn, however it ended, and starts the next one.
+readers(Main, Reader, Busy, Waiting) ->
+    receive
+        {turn, Pid} when map_size(Busy) < ?TURNS ->
+            Pid ! {turn, self()},
+            readers(Main, Reader, Busy#{Pid => true}, Waiting);
+        {turn, Pid} ->
+            readers(Main, Reader, Busy, queue:in(Pid, Waiting));
+        {'EXIT', Main, Reason} -> exit(Reason);
+        {'EXIT', _, listener_unavailable} -> exit(listener_unavailable);
+        {'EXIT', Pid, _} ->
+            Reader(),
+            case maps:take(Pid, Busy) of
+                error -> readers(Main, Reader, Busy, queue:delete(Pid, Waiting));
+                {_, Rest} ->
+                    case queue:out(Waiting) of
+                        {empty, _} -> readers(Main, Reader, Rest, Waiting);
+                        {{value, Next}, Others} ->
+                            Next ! {turn, self()},
+                            readers(Main, Reader, Rest#{Next => true}, Others)
+                    end
+            end
+    end.
+
+accept(L, Owner, Host, Pool) ->
     case accept_socket(L) of
-        {ok, Socket} ->
+        {ok, Socket, Start} ->
             try
-                Deadline = erlang:monotonic_time(millisecond) + 5000,
-                case http_request(Socket, Owner, Host, Deadline) of
+                Request = try http_read(Socket, Host, Start) catch _:_ -> invalid end,
+                case Request of
+                    invalid -> ok;
+                    _ ->
+                        Pool ! {turn, self()},
+                        receive {turn, Pool} -> ok end
+                end,
+                case http_request(Socket, Owner, Host, Request) of
                     handed_off -> ok;
                     _ -> close_socket(Socket)
                 end
@@ -364,26 +410,26 @@ accept(L, Owner, Host) ->
                 close_socket(Socket)
             end;
         rejected -> ok
-    end,
-    accept(L, Owner, Host).
+    end.
 
 accept_socket({Transport, L}) ->
     Accepted = case Transport of
         gen_tcp -> gen_tcp:accept(L);
         ssl -> ssl:transport_accept(L)
     end,
+    Start = erlang:monotonic_time(millisecond),
     case Accepted of
-        {ok, S} when Transport =:= gen_tcp -> {ok, {gen_tcp, S}};
-        {ok, S} -> handshake(S);
+        {ok, S} when Transport =:= gen_tcp -> {ok, {gen_tcp, S}, Start};
+        {ok, S} -> handshake(S, Start);
         {error, econnaborted} -> rejected;
         {error, econnreset} -> rejected;
         {error, _} -> exit(listener_unavailable)
     end.
 
-handshake(S) ->
+handshake(S, Start) ->
     %% A failed handshake is never an HTTP connection, even for an error reply.
-    try ssl:handshake(S, 5000) of
-        {ok, Tls} -> {ok, {ssl, Tls}};
+    try ssl:handshake(S, ?HEAD_TIME) of
+        {ok, Tls} -> {ok, {ssl, Tls}, Start};
         {error, _} -> close_socket({ssl, S}), rejected
     catch _:_ -> close_socket({ssl, S}), rejected end.
 
@@ -397,12 +443,26 @@ recv({Transport, Socket}, Count, Deadline) ->
     {ok, Packet} = Transport:recv(Socket, Count, Remaining),
     Packet.
 
--ifndef(AIV_WEB).
-http_request(Socket, Owner, Host, Deadline) ->
-    {http_request, 'POST', {abs_path, <<"/">>}, {1,1}} = recv(Socket, 0, Deadline),
+%% The whole request, before it has a turn. A route decides later whether it
+%% wants this method, type and size.
+http_read(Socket, Host, Start) ->
+    Deadline = Start + ?HEAD_TIME,
+    {http_request, Method, {abs_path, Path}, {1,1}} = recv(Socket, 0, Deadline),
     Headers = http_headers(Socket, Host, Deadline),
-    Bytes = json_body(Socket, Deadline, Headers),
-    {Code, Reply} = dispatch(Owner, ?HTTP_BODY(Headers, Bytes)),
+    {Method, Path, Headers, http_body(Socket, Headers, Start + ?BODY_TIME)}.
+
+http_body(Socket, #{<<"content-length">> := Size}, Deadline) when Size =/= <<"0">> ->
+    true = byte_size(Size) =< 7,
+    N = binary_to_integer(Size),
+    Size = integer_to_binary(N),
+    true = N > 0 andalso N =< ?MAX_FRAME,
+    ok = raw_body(Socket),
+    recv(Socket, N, Deadline);
+http_body(_, _, _) -> <<>>.
+
+-ifndef(AIV_WEB).
+http_request(Socket, Owner, _, {'POST', <<"/">>, Headers, Body}) ->
+    {Code, Reply} = dispatch(Owner, ?HTTP_BODY(Headers, json_body(Headers, Body))),
     respond(Socket, Code, Reply).
 -endif.
 
@@ -422,15 +482,9 @@ http_headers(Socket, Host, Deadline) ->
     end,
     Headers.
 
-json_body(Socket, Deadline, Headers) ->
-    #{<<"content-type">> := Type, <<"content-length">> := Size} = Headers,
+json_body(#{<<"content-type">> := Type}, Body) when Body =/= <<>> ->
     <<"application/json">> = string:lowercase(Type),
-    true = byte_size(Size) =< 7,
-    N = binary_to_integer(Size),
-    Size = integer_to_binary(N),
-    true = N > 0 andalso N =< ?MAX_FRAME,
-    ok = raw_body(Socket),
-    recv(Socket, N, Deadline).
+    Body.
 
 raw_body({gen_tcp, S}) -> inet:setopts(S, [{packet, raw}]);
 raw_body({ssl, S}) -> ssl:setopts(S, [{packet, raw}]).
