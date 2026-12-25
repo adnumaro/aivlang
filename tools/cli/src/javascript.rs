@@ -13,6 +13,8 @@ type Result<T> = std::result::Result<T, Diagnostic>;
 
 pub(super) fn build(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<PathBuf> {
     let app = project::check_client(root, sources)?;
+    // The forms that this build reads are the ones that somebody has to have approved.
+    app.contracts.granted()?;
     let dir = root.join("build");
     let dest = dir.join("js");
     if dir.is_symlink() || dest.is_symlink() {

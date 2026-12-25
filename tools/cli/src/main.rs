@@ -917,7 +917,6 @@ fn execute(
                 "Omit --freestanding for JavaScript.",
             ));
         }
-        contract::permitted(root)?;
         let dest = javascript::build(root, sources)?;
         show::whole(shown!["Built JavaScript · ", at(&dest)]);
         return Ok(());
