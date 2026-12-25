@@ -1,6 +1,6 @@
 # What the trials establish
 
-These are development observations from builds up to 0.3.0-dev.2. There are three exceptions. The [trial with outside services](#nine-authors-and-three-outside-services) used 0.3.0-dev.12, the measurement of [counting the uses of a function](#counting-the-uses-of-a-function) used 0.3.0-dev.26, and the one of [building a long decision](#building-a-long-decision) used 0.3.0-dev.31 and 0.3.0-dev.32. Service timings from 0.2.0 and earlier say nothing about the speed of the current version. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate 0.2.0-dev.15 builds. Their measurements predate the final change to draft authorship. Token counts of Aiv programs on this page belong to the syntax of the release that each section names. Today the same programs have [one syntax](reference.md#functions-and-decisions) and other counts.
+These are development observations from builds up to 0.3.0-dev.2. There are three exceptions. The [trial with outside services](#nine-authors-and-three-outside-services) used 0.3.0-dev.12, the measurement of [counting the uses of a function](#counting-the-uses-of-a-function) used 0.3.0-dev.26, and the one of [building a long decision](#building-a-long-decision) used 0.3.0-dev.31, 0.3.0-dev.32 and 0.3.0-dev.33. Service timings from 0.2.0 and earlier say nothing about the speed of the current version. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate 0.2.0-dev.15 builds. Their measurements predate the final change to draft authorship. Token counts of Aiv programs on this page belong to the syntax of the release that each section names. Today the same programs have [one syntax](reference.md#functions-and-decisions) and other counts.
 
 ## Which objectives have evidence
 
@@ -875,7 +875,7 @@ These are four examples and one program made for the purpose. No service ran wit
 
 ## Building a long decision
 
-The audit of 0.3.0-dev.29 reported that a decision with thousands of rows takes minutes to build. This measurement looked for the cause. 0.3.0-dev.32 limits the spaces that made the build slow, and each row is still a `case` inside the row before. `sh bench/rows/run.sh` repeats the table. The environment variables `AIVK` and `AIVK_JS` name the Kit for the Erlang VM and the one that writes JavaScript.
+The audit of 0.3.0-dev.29 reported that a decision with thousands of rows takes minutes to build. This measurement looked for the cause. 0.3.0-dev.32 limited the spaces that made the build slow, and 0.3.0-dev.33 no longer writes the rows one inside another. The two measurements follow in that order. `sh bench/rows/run.sh` repeats the tables of rows. The environment variables `AIVK` and `AIVK_JS` name the Kit for the Erlang VM and the one that writes JavaScript.
 
 It ran on 25 December 2026 with OTP 29.0.6 on an Apple computer with 10 cores, whose load was between 2 and 4. Each time is one pass. The decision is `f x Int =` with one row `x == N -> "N"` for each number and a last row `_ -> ""`, which the count of rows leaves out. The module exports `f`, so the compiler cannot know its argument. An equation can have 5,000 levels, and each row is one, so 4,900 rows are close to the longest decision that the Kit accepts. `main.mjs` is the JavaScript that `aivk build --target javascript` writes for the same decision.
 
@@ -893,11 +893,68 @@ It ran on 25 December 2026 with OTP 29.0.6 on an Apple computer with 10 cores, w
 
 **The change.** The Kit writes at most 80 columns of indentation into Erlang and into JavaScript. No recorded snapshot of generated code was indented deeper than 68 columns, so none changed.
 
-**What stays.** Each row is still a `case` inside the row before. For 4,900 rows `aivk check` takes 1.67 s, four times as long as for 2,000 rows. `erlc` takes 3.3 of the 5.35 s of the build, and `erlc +time` shows the time of each pass. Four of them are 1.4 seconds for `core_fold_after_inlining`, 0.85 for `ssa_opt_dead`, 0.34 for `core_to_ssa` and 0.08 for reading the text. The first of them runs because the Kit sets the option `inline` for every module. Without that option `erlc` compiled the same file in 1.9 seconds. For comparison, `elixirc` of Elixir 1.19.5 needed 1.0 second in all for a module with a `cond` of 4,000 clauses, which has the same shape. Elixir gives the compiler of Erlang a syntax tree and no text, and it does not set `inline`.
+**What stayed in 0.3.0-dev.32.** Each row was still a `case` inside the row before. For 4,900 rows `aivk check` took 1.67 s, four times as long as for 2,000 rows. `erlc` took 3.3 of the 5.35 s of the build, and `erlc +time` shows the time of each pass. Four of them are 1.4 seconds for `core_fold_after_inlining`, 0.85 for `ssa_opt_dead`, 0.34 for `core_to_ssa` and 0.08 for reading the text. The first of them runs because the Kit sets the option `inline` for every module. Without that option `erlc` compiled the same file in 1.9 seconds. For comparison, `elixirc` of Elixir 1.19.5 needed 1.0 second in all for a module with a `cond` of 4,000 clauses, which has the same shape. Elixir gives the compiler of Erlang a syntax tree and no text, and it does not set `inline`.
 
-The JavaScript has about 630 bytes for each row, most of them spaces. `aivk build --target aarch64-linux --freestanding` builds the decision with 509 rows and refuses it with 510 or more: `N003 · Stack frame too large in main.f`. A function may use 4,080 bytes of stack for its own values there. Each `aivk run` builds the program again.
+The JavaScript had about 630 bytes for each row, most of them spaces. `aivk build --target aarch64-linux --freestanding` builds the decision with 509 rows and refuses it with 510 or more: `N003 · Stack frame too large in main.f`. A function may use 4,080 bytes of stack for its own values there.
 
-These are decisions of one shape, made for the measurement. At 100 rows both versions take the same time, and no source file under `examples` has more than 127 rows in all its decisions together.
+**Rows no longer inside each other.** 0.3.0-dev.33 changes the form in which the rows reach `erlc` and a JavaScript engine. In Erlang, two or more rows, one after another, that test whether the same value equals an `Int` or a `String`, such as `x == 0`, are one `case` on that value with a clause for each row. A row with any other condition ends that `case`, and the rows after it can start a new one. Rows with other conditions, such as `x > 0`, are a `case` inside the row before, as they were. In JavaScript the rows of a decision are the cases of one `switch`. It is a `switch` on the value where the rows test whether one value equals a number or a text, and a `switch` on `true` with a condition in each case where they do not. The Kit also keeps the conditions of a decision in a set. Before, it compared each condition with all conditions before it to find one that repeats. A profile of `aivk check` for 4,900 rows had 59 of every 100 samples of the thread that does the work in that comparison. The check became faster by 40 of every 100, and nobody has looked for the reason of the difference.
+
+The second measurement ran on the same day and computer, with OTP 29.0.6 and Node 22.15.1, while the load average of the computer was between 3 and 7. Each time is one pass. Each project is new, so `aivk check` and `aivk build` run in it for the first time. The first table has decisions with one row `x == N -> "N"` for each number from 0 and a last row `_ -> ""`, which the count of rows leaves out. The second has rows with another condition, `x > N -> "N"`, from the largest number down. `ROW=above sh bench/rows/run.sh` measures the second kind. `main.mjs` is the JavaScript file that the Kit writes, and its columns give the size of the file. The columns for Node say whether Node could call the function once.
+
+Rows that test whether one value equals a number, `x == N`:
+
+| Rows | `aivk check`, dev.32 | `aivk check`, dev.33 | `aivk build`, dev.32 | `aivk build`, dev.33 | `main.mjs`, dev.32 | `main.mjs`, dev.33 | Node, dev.32 | Node, dev.33 |
+|---|---|---|---|---|---|---|---|---|
+| 100 | 0.01 s | 0.01 s | 0.48 s | 0.46 s | 48,589 bytes | 4,249 bytes | runs | runs |
+| 500 | 0.06 s | 0.05 s | 0.57 s | 0.50 s | 297,789 bytes | 21,049 bytes | runs | runs |
+| 1,000 | 0.14 s | 0.11 s | 0.80 s | 0.59 s | 609,289 bytes | 42,049 bytes | runs | runs |
+| 2,000 | 0.38 s | 0.28 s | 1.46 s | 0.80 s | 1,236,289 bytes | 86,049 bytes | fails | runs |
+| 3,000 | 0.73 s | 0.49 s | 2.55 s | 1.06 s | 1,863,289 bytes | 130,049 bytes | fails | runs |
+| 4,900 | 1.68 s | 1.00 s | 5.40 s | 1.73 s | 3,054,589 bytes | 213,649 bytes | fails | runs |
+
+Rows with another condition, `x > N`:
+
+| Rows | `aivk check`, dev.32 | `aivk check`, dev.33 | `aivk build`, dev.32 | `aivk build`, dev.33 | `main.mjs`, dev.32 | `main.mjs`, dev.33 | Node, dev.32 | Node, dev.33 |
+|---|---|---|---|---|---|---|---|---|
+| 100 | 0.01 s | 0.01 s | 0.47 s | 0.46 s | 48,389 bytes | 4,652 bytes | runs | runs |
+| 500 | 0.06 s | 0.05 s | 0.56 s | 0.56 s | 296,789 bytes | 23,052 bytes | runs | runs |
+| 1,000 | 0.14 s | 0.11 s | 0.77 s | 0.74 s | 607,289 bytes | 46,052 bytes | runs | runs |
+| 2,000 | 0.39 s | 0.27 s | 1.36 s | 1.24 s | 1,232,289 bytes | 94,052 bytes | fails | runs |
+| 3,000 | 0.73 s | 0.48 s | 2.28 s | 2.11 s | 1,857,289 bytes | 142,052 bytes | fails | runs |
+| 4,900 | 1.67 s | 1.00 s | 4.59 s | 3.91 s | 3,044,789 bytes | 233,252 bytes | fails | runs |
+
+**The first build and later ones.** The source of the measurement names the type of the parameter, `f x Int =`, and the Kit can infer that type. To find out that the annotation can go, the Kit checks the module again without it, and the first `aivk build` removes it from the source. So a later check or build of the same project has less to do. These are the times for 4,900 rows. To repeat them, run `aivk check` after the first build and `aivk build` a second time in the same project. The script does not make the rows that compare a text.
+
+| Rows | Version | First check | First build | Check after it | Second build |
+|---|---|---|---|---|---|
+| `x == N -> "N"` | 0.3.0-dev.32 | 1.65 s | 5.37 s | 0.30 s | 3.98 s |
+| `x == N -> "N"` | 0.3.0-dev.33 | 1.00 s | 1.68 s | 0.14 s | 0.82 s |
+| `x == "kN" -> "N"` | 0.3.0-dev.32 | 1.65 s | 4.60 s | 0.30 s | 3.25 s |
+| `x == "kN" -> "N"` | 0.3.0-dev.33 | 1.01 s | 2.31 s | 0.14 s | 1.43 s |
+| `x > N -> "N"` | 0.3.0-dev.32 | 1.65 s | 4.58 s | 0.30 s | 3.27 s |
+| `x > N -> "N"` | 0.3.0-dev.33 | 0.99 s | 3.97 s | 0.14 s | 3.05 s |
+
+With 0.3.0-dev.33 a check after the first build took 0.04 seconds for 2,000 rows `x == N` and 0.14 for 4,900. That is 3.5 times as long for 2.45 times the rows.
+
+**Three forms for `erlc`.** The same 4,900 rows `x == N` were written by hand in three forms and compiled with `erlc` alone, once with the options that the Kit sets and once without `inline`. These are not the files that the Kit writes, so their times differ from the times of the Kit's files below.
+
+| Form | With `inline` | Without `inline` |
+|---|---|---|
+| A `case` inside another for each row | 3.62 s | 2.06 s |
+| One `if` with a clause for each row | 1.41 s | 1.50 s |
+| One `case` on the value | 0.42 s | 0.40 s |
+
+`erlc` made one `select_val`, its instruction for a lookup, from each of the three forms, and the three compiled files had the same size within 8 bytes. The Kit does not write the second form. It would serve rows with a condition that Erlang allows in a guard, such as `x > N`.
+
+The program of the tables has the decision `f` and a function `main` that prints `f(1)`. For 4,900 rows, `erlc` compiled the Erlang that 0.3.0-dev.32 writes for it in 3.30 seconds and the Erlang of 0.3.0-dev.33 in 0.40. The compiled instructions of `f` are the same in both, with one `select_val`. Those of `main` differ. From the old form `erlc` had worked out the answer of `f(1)` and put it into `main`. From the new form `main` calls `f`.
+
+**The option `inline`.** The Kit sets it for every module. With one `case` inside another for each row it costs `erlc` 1.56 of the 3.62 seconds in the table of the three forms. To see what it gives, a program with a loop of 300 million rounds, where each round calls two functions of one line, was compiled with and without it. With the option the loop took 0.67, 0.94 and 0.67 seconds, and without it 1.37 seconds three times. So the option stays.
+
+**JavaScript in Node.** In the JavaScript of 0.3.0-dev.32 each row is a block inside the block of the row before it. Node 22.15.1 loaded the file, and the first call of the function failed with `RangeError: Maximum call stack size exceeded`. It ran with 1,637 rows and failed with 1,675. With the rows written as `else if` it ran with 4,037 rows and failed with 4,075. The cases of a `switch` are not inside each other, and 4,900 rows ran. With the `switch` on the value a call took about 0.02 microseconds, whichever row answered: 200,000 calls in 4 milliseconds. With the `switch` on `true`, a call that the first row answers took about as long. A call that reached the last row `_` took 78 microseconds, because the engine tries the 4,900 conditions from the top.
+
+**What stays.** For the type checker the rows are still one `case` inside another. Each row opens a scope, and in the profile the type checker goes through the open scopes for every use of a value. That is the time that grows faster than the rows in the check after the first build. The nesting is also why the Kit refuses a decision with about 5,000 rows (error `P003`): each row counts as one level, and an equation may have 5,000. `aivk build --target aarch64-linux --freestanding` still refuses the decision of the first table with 510 or more rows (error `N003`). A source with a type annotation that the Kit can infer is checked several times, and that made the first check 7 times as long as a later one. Rows with another condition are still one `case` inside another in Erlang. The Kit does not keep the built program, so each `aivk run` builds it again: for the 4,900 rows `x == N` it answered after 0.94 seconds.
+
+These are decisions of three shapes, made for the measurement. At 100 rows all three versions take the same time, and no source file under `examples` has more than 127 rows in all its decisions together.
 
 ## Public evidence and its limits
 

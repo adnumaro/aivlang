@@ -2,6 +2,24 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.3.0-dev.33
+
+This version no longer writes the rows of a long decision one inside another, with one exception in Erlang. A decision is a function written as rows, and each row has a condition and a result. The Kit is `aivk`, the command-line tool of Aiv. It writes Erlang or JavaScript from a program, and `erlc` is the Erlang compiler. Each time is a single run on one computer, with decisions made for the measurement.
+
+- Rows that test whether one value equals a number or a text are one `case` in Erlang. Such rows are `x == 0 -> "zero"` and `x == 1 -> "one"`, with an `Int` or a `String` after `==`. Two or more of them, one after another, are now one `case` on `x` with a clause for each row. Before, each row was a `case` inside the row before it. A row with any other condition ends that `case`, and the rows after it can start a new one. For a decision with 4,900 rows that compare a number, `erlc` made the same lookup from both forms. It needed 3.3 seconds for the old form and 0.4 for the new one. The first `aivk build` of that decision went from 5.4 seconds to 1.7, and a later build of the same project from 4.0 to 0.8. With rows that compare a text the first build went from 4.6 seconds to 2.3. The [measurement](docs/research/evidence.md#building-a-long-decision) has the numbers, and `sh bench/rows/run.sh` repeats its two large tables.
+
+- A decision with thousands of rows runs in JavaScript. Its rows are now the cases of one `switch`. Before, each row was a block inside the block of the row before it, and Node 22 failed with `RangeError: Maximum call stack size exceeded` when it called a function with more than about 1,650 such rows. 0.3.0-dev.32 measured the size of that JavaScript and did not run it. For 4,900 rows the file went from 3 MB to 214 kB. Where the rows test whether one value equals a number or a text, the `switch` is on that value: Node answered 200,000 calls of such a decision with 4,900 rows in 4 milliseconds.
+
+- `aivk check` is faster for a long decision. To find a condition that repeats, the Kit compared each condition with all conditions before it. It now keeps them in a set. For 4,900 rows the first check of a project went from 1.7 seconds to 1.0, and a check after the first build from 0.30 to 0.14.
+
+- The Kit keeps the option `inline` of `erlc` for every module. 0.3.0-dev.32 measured what the option costs `erlc`, and this version measured what it gives. A loop of 300 million rounds that calls two functions of one line took 0.67, 0.94 and 0.67 seconds in three runs with the option, and 1.37 seconds in each of three runs without it. For the 4,900 rows written as one `case` the option made no clear difference to `erlc`: 0.42 seconds with it and 0.40 without.
+
+- In Erlang, rows with any other condition, such as `x > 1`, are still a `case` inside the row before. The first build of 4,900 of them went from 4.6 seconds to 3.9. In JavaScript the engine tries such rows from the top: a call that reached the last row `_` of 4,900 rows took 78 microseconds in Node.
+
+- The first check and the first build of a project can take much longer than later ones. The decisions of the measurement name a type that the Kit can infer, `f x Int =`. The Kit checks the module again without such an annotation, and the first build removes it from the source. With the annotation a check of the 4,900 rows took 1.0 second, and without it 0.14.
+
+- The type checker still reads a decision as one `case` inside another for each row. So the time of `aivk check` grows faster than the number of rows: after the first build it took 0.04 seconds for 2,000 rows and 0.14 for 4,900. The Kit still refuses a decision with about 5,000 rows (error `P003`). When it builds for Linux ARM64, it still refuses a decision with 510 or more rows such as `x == 1` (error `N003`).
+
 ## 0.3.0-dev.32
 
 This version makes the build of a long decision fast. A decision is a function written as rows, and each row has a condition and a result. The Kit is `aivk`, the command-line tool of Aiv.

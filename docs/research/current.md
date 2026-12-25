@@ -1,8 +1,8 @@
 # Aiv today
 
-**0.3.0-dev.32 · 25 December 2026**
+**0.3.0-dev.33 · 25 December 2026**
 
-**New in this build** · A [decision](../guide/pages/decision-rows-and-case.md) with thousands of rows builds in seconds: in a measurement with one shape of decision, `aivk build` took 35 seconds for 2,000 rows and takes 1.5. The Kit writes at most 80 columns of indentation into the Erlang and the JavaScript that it generates, and the [measurement](evidence.md#building-a-long-decision) shows where the time went. The [changelog](../../CHANGELOG.md) lists each change.
+**New in this build** · The Kit no longer writes the rows of a long [decision](../guide/pages/decision-rows-and-case.md) one inside another: rows such as `x == 1` are one `case` in Erlang, and the rows of every decision are the cases of one `switch` in JavaScript. In a measurement with 4,900 such rows, a single run on one computer, the first `aivk build` went from 5.4 seconds to 1.7. Node 22 can now call the function, which failed above about 1,650 rows before. The [measurement](evidence.md#building-a-long-decision) has the numbers. The [changelog](../../CHANGELOG.md) lists each change.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 
