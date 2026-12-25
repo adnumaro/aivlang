@@ -1,0 +1,75 @@
+CHANGELOG.md
+  s_d592aee6f8e30d::t_e7f2cb2f5b92ff 5,9,13,17,19,27,30,33,39-40,46-47
+Cargo.lock
+  s_d592aee6f8e30d::t_352f73b0422b3f 108,112,116,174,182,186,194,198,202,206,220,224,228,232,245
+Cargo.toml
+  s_d592aee6f8e30d::t_47a5e5c429f617 8
+README.md
+  s_d592aee6f8e30d::t_65c956479eed9e 5
+docs/guide/pages/access-and-roles.md
+  s_d592aee6f8e30d::t_dc69b0148c39b8 5,111,234,250
+docs/guide/pages/aiv-toml.md
+  s_d592aee6f8e30d::t_46661b02b5a55c 58,66
+docs/guide/pages/contracts.md
+  s_d592aee6f8e30d::t_f4e504971cec1d 24,304
+docs/guide/pages/dictionaries.md
+  s_d592aee6f8e30d::t_4d90babe819f3e 15
+docs/guide/pages/modules-and-permissions.md
+  s_d592aee6f8e30d::t_716b176a59e10d 9,53,81
+docs/guide/pages/storage-keys-and-audit.md
+  s_d592aee6f8e30d::t_c4b95ba1e02f69 16
+docs/guide/pages/syntax-reference.md
+  s_d592aee6f8e30d::t_737a87ab197447 158
+docs/guide/pages/transactions-and-votes.md
+  s_d592aee6f8e30d::t_3508323b3ce600 34
+docs/guide/pages/what-is-computed-and-when.md
+  s_d592aee6f8e30d::t_3f4cfafa9ce91c 342
+docs/research/README.md
+  s_d592aee6f8e30d::t_267acaf36d7250 32
+docs/research/current.md
+  s_d592aee6f8e30d::t_a72bebf08af70a 3,5
+docs/research/handoff.md
+  s_d592aee6f8e30d::t_3ea5b135097369 28
+docs/research/roadmap.md
+  s_d592aee6f8e30d::t_4465fffcd8f763 3
+docs/research/status.md
+  s_d592aee6f8e30d::t_6b38c8a8c7758a 3,7,9,11
+docs/research/tour.md
+  s_d592aee6f8e30d::t_c5c64cad41aee7 3
+packages/postgres/README.md
+  s_d592aee6f8e30d::t_f7e380fc587585 3
+pages/README.md
+  s_d592aee6f8e30d::t_637109fdfb392a 69
+pages/render.mjs
+  s_d592aee6f8e30d::t_3d9d4fd8e0d9e4 5,7,166-167,171
+pages/versions.json
+  s_d592aee6f8e30d::t_e81bd9f4d2d85d 2
+docs/guide/live.json
+  s_d592aee6f8e30d::t_a798511b586e82 2-16
+docs/research/Aiv-tour.sha256
+  s_d592aee6f8e30d::t_e8327ae9c06121 1
+docs/research/Aiv.sha256
+  s_d592aee6f8e30d::t_17d8f05e64943c 1
+docs/research/tour/adapter-evidence.json
+  s_d592aee6f8e30d::t_21dfa6c78f24ac 2
+docs/research/tour/evidence.json
+  s_d592aee6f8e30d::t_0e6de67e026944 2-3
+docs/research/tour/native-evidence.json
+  s_d592aee6f8e30d::t_e5d5393f061c9c 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4894c08e8a30839bfc35132bb87e8611158d069a",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
