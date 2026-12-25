@@ -136,17 +136,15 @@ if [ "${2-}" = "--key-check" ]; then
   echo checked > "$bin/key_seen"
 else
   test -z "${BOOKING_PRIVATE_KEY+x}"
-  echo checked > "$bin/$tool.seen"
+  echo checked > "$bin/${1##*/}.seen"
 fi
 PATH=${PATH#*:}
 export PATH
 exec "$tool" "$@"
 "#;
-    for tool in ["erlc", "escript"] {
-        let path = dir.path().join(tool);
-        fs::write(&path, wrapper).unwrap();
-        fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
-    }
+    let path = dir.path().join("escript");
+    fs::write(&path, wrapper).unwrap();
+    fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
     let out = kit(&dir, "audit")
         .args(["--postgres", "example", "--json"])
         .env(
@@ -171,7 +169,7 @@ exec "$tool" "$@"
         serde_json::from_slice::<Value>(&out.stderr).unwrap()["code"],
         "P402"
     );
-    for name in ["erlc.seen", "escript.seen", "key_seen"] {
+    for name in ["compile.escript.seen", "package.escript.seen", "key_seen"] {
         assert!(dir.path().join(name).is_file(), "{name}");
     }
 }

@@ -259,22 +259,22 @@ impl Trial {
     /// A PATH whose compiler changes one line of the generated dispatcher first.
     /// It fails if the line is not there, so that no test loses its stop.
     fn changed_host(&self, name: &str, path: &str, line: &str, with: &str) -> String {
-        let erlc = std::env::split_paths(path)
-            .map(|folder| folder.join("erlc"))
+        let escript = std::env::split_paths(path)
+            .map(|folder| folder.join("escript"))
             .find(|file| file.is_file())
             .unwrap();
         let bin = self.dir.path().join(name);
         fs::create_dir(&bin).unwrap();
         fs::write(
-            bin.join("erlc"),
+            bin.join("escript"),
             format!(
-                "#!/bin/sh\nif [ -f aiv_entry.erl ]; then\n  sed -i.whole 's|{line}|{with}|' aiv_entry.erl\n  \
+                "#!/bin/sh\nif [ \"$1\" = compile.escript ] && [ -f aiv_entry.erl ]; then\n  sed -i.whole 's|{line}|{with}|' aiv_entry.erl\n  \
                  grep -qF -- '{with}' aiv_entry.erl || exit 9\nfi\nexec '{}' \"$@\"\n",
-                erlc.display()
+                escript.display()
             ),
         )
         .unwrap();
-        fs::set_permissions(bin.join("erlc"), fs::Permissions::from_mode(0o755)).unwrap();
+        fs::set_permissions(bin.join("escript"), fs::Permissions::from_mode(0o755)).unwrap();
         format!("{}:{path}", bin.display())
     }
 

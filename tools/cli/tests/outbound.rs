@@ -379,7 +379,9 @@ fn a_faulty_module_finds_no_credential_in_a_console_program() {
             .map(|folder| folder.join("escript"))
             .find(|file| file.is_file())
             .unwrap();
-        let shim = dir.path().join("planted/escript");
+        let bin = dir.path().join("unchecked");
+        fs::create_dir(&bin).unwrap();
+        let shim = bin.join("escript");
         fs::write(
             &shim,
             format!(
@@ -393,7 +395,7 @@ fn a_faulty_module_finds_no_credential_in_a_console_program() {
             .arg("run")
             .arg(dir.path())
             .env("SHOP_TOKEN", SECRET)
-            .env("PATH", path)
+            .env("PATH", format!("{}:{path}", bin.display()))
             .output()
             .unwrap();
         assert!(out.status.success(), "{out:?}");

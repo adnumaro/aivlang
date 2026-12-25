@@ -89,7 +89,7 @@ fn old_name(name: &str) -> String {
 }
 
 fn compile_old(app: &Checked, dir: &Path) -> Result<(), Diagnostic> {
-    let mut files = vec!["+deterministic".into()];
+    let mut files = Vec::new();
     for (name, module) in &app.modules {
         let file = format!("{}.erl", old_name(name));
         let code = aiv_core::erlang::module_with_names(
@@ -110,7 +110,7 @@ fn compile_old(app: &Checked, dir: &Path) -> Result<(), Diagnostic> {
             backend::generate(module, &app.effects),
         )?;
     }
-    runtime::tool(app, "erlc", dir, &files)
+    runtime::compile_erlang(app, dir, &files)
 }
 
 impl Args {

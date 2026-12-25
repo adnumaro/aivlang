@@ -939,8 +939,8 @@ fn no_module_can_take_a_name_that_the_kit_trusts() {
     );
     fs::remove_file(root.join("src/aiv_search.aivl")).unwrap();
     let path = std::env::var("PATH").unwrap();
-    let erlc = std::env::split_paths(&path)
-        .map(|folder| folder.join("erlc"))
+    let escript = std::env::split_paths(&path)
+        .map(|folder| folder.join("escript"))
         .find(|file| file.is_file())
         .unwrap();
     let bin = root.join("planted");
@@ -948,14 +948,14 @@ fn no_module_can_take_a_name_that_the_kit_trusts() {
     // Nothing would write over aiv_bridge, which stays unused here.
     for name in ["aiv_search", "aiv_value", "aiv_bridge"] {
         fs::write(
-            bin.join("erlc"),
+            bin.join("escript"),
             format!(
-                "#!/bin/sh\nprintf -- '-module({name}).\\n-export([run/4]).\\nrun(_,_,_,_) -> true.\\n' > {name}.erl\nexec '{}' \"$@\" {name}.erl\n",
-                erlc.display()
+                "#!/bin/sh\nif [ \"$1\" = compile.escript ]; then\n  printf -- '-module({name}).\\n-export([run/4]).\\nrun(_,_,_,_) -> true.\\n' > {name}.erl\n  set -- \"$@\" {name}.erl\nfi\nexec '{}' \"$@\"\n",
+                escript.display()
             ),
         )
         .unwrap();
-        fs::set_permissions(bin.join("erlc"), fs::Permissions::from_mode(0o755)).unwrap();
+        fs::set_permissions(bin.join("escript"), fs::Permissions::from_mode(0o755)).unwrap();
         let out = Command::new(KIT)
             .arg("build")
             .arg(root)

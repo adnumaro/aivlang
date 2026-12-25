@@ -62,7 +62,7 @@ There is no installer. You build Aiv from its source, and for that you need:
 
 - Git and [just](https://just.systems/man/en/installation.html), which runs the tasks of the project
 - the stable version of [Rust](https://rustup.rs/)
-- [Erlang/OTP](https://www.erlang.org/downloads) 28.4 or newer, with `erlc` and `escript` on your path
+- [Erlang/OTP](https://www.erlang.org/downloads) 28.4 or newer, with `escript` on your path
 - a C compiler, which on macOS comes with the Apple Command Line Tools
 
 Then get the version that these pages describe and build it:

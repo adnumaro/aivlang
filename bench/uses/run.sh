@@ -10,12 +10,12 @@ trap 'rm -rf "$work"' EXIT
 # Keep the Erlang that the Kit gives to the Erlang compiler. The Kit itself does not change.
 # The Kit starts it with an environment of its own, so the folder is written in the script.
 mkdir "$work/bin" "$work/kept"
-cat > "$work/bin/erlc" <<END
+cat > "$work/bin/escript" <<END
 #!/bin/sh
-cp ./aivapp@@*.erl '$work/kept'
-exec '$(command -v erlc)' "\$@"
+if [ "\$1" = compile.escript ]; then cp ./aivapp@@*.erl '$work/kept'; fi
+exec '$(command -v escript)' "\$@"
 END
-chmod +x "$work/bin/erlc"
+chmod +x "$work/bin/escript"
 keep() {
     mkdir -p "$work/$1/erl"
     PATH="$work/bin:$PATH" "$aivk" build "$2" > "$work/$1/log" 2>&1 || true

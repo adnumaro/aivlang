@@ -8,12 +8,12 @@ aivk=${AIVK:-$root/bin/aivk}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/bin" "$work/kept"
-cat > "$work/bin/erlc" <<END
+cat > "$work/bin/escript" <<END
 #!/bin/sh
-cp ./aivapp@@*.erl '$work/kept'
-exec '$(command -v erlc)' "\$@"
+if [ "\$1" = compile.escript ]; then cp ./aivapp@@*.erl '$work/kept'; fi
+exec '$(command -v escript)' "\$@"
 END
-chmod +x "$work/bin/erlc"
+chmod +x "$work/bin/escript"
 # The programs for Linux ARM64 give no Erlang, because they need aiv/machine. A module of the
 # same name takes its place here. The program never runs, and the count leaves out every
 # function whose header names an effect.

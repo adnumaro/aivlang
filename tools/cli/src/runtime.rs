@@ -146,6 +146,18 @@ pub(crate) fn tool(
     beam(program, plain, dir, args)
 }
 
+/// Compile the Erlang files of a program in `dir`, side by side in one VM. When this
+/// returns, each of them has its .beam beside it, with the bytes of `erlc +deterministic`.
+pub(crate) fn compile_erlang(
+    app: &Checked,
+    dir: &Path,
+    files: &[String],
+) -> Result<(), Diagnostic> {
+    fs::write(dir.join("compile.escript"), aiv_runtime::COMPILE)?;
+    let args = [&["compile.escript".to_owned()], files].concat();
+    tool(app, "escript", dir, &args)
+}
+
 /// The output of a tool whose standard input is a pipe that nobody writes to. The
 /// system closes it when the Kit ends, also after SIGKILL. A script that waits for
 /// that does not outlive the Kit.
@@ -533,7 +545,7 @@ pub(crate) fn compile_with_admin(
         .map(|delivery| crate::delivery::program(app, delivery));
     #[cfg(not(feature = "server"))]
     let sliced = None;
-    let mut files = vec!["+deterministic".into(), "aiv_entry.erl".into()];
+    let mut files = vec!["aiv_entry.erl".into()];
     for (name, module) in sliced.as_ref().unwrap_or(&app.modules) {
         let file = format!("{}.erl", backend::beam_name(&module.name));
         if let Some(web) = &app.web
@@ -545,7 +557,7 @@ pub(crate) fn compile_with_admin(
         }
         files.push(file);
     }
-    tool(app, "erlc", dir, &files)?;
+    compile_erlang(app, dir, &files)?;
     // The packager trusts a few modules by name, and only the Kit adds those
     // from here on. So the compiler may leave nothing but what it was given.
     // Repartitioning has compiled the former program into this folder.
@@ -837,6 +849,95 @@ fn postgres_hosts_always_embed_the_client_but_only_ui_selects_browser_code() {
             aiv_http::SSR,
         ] {
             assert_eq!(host.contains(fragment), ui, "{name}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod compiling {
+    use super::*;
+    use crate::project;
+
+    fn example(name: &str) -> Checked {
+        let root = Path::new("../../examples").join(name);
+        project::check(&root, &mut project::load(&root).unwrap()).unwrap()
+    }
+
+    /// What `erlc +deterministic` answers for the same files, as `beam` starts it.
+    fn erlc(dir: &Path, args: &[&str]) -> Output {
+        let mut command = aivlang::beam_command("erlc", &[]);
+        command.env_remove("ERL_LIBS").current_dir(dir);
+        command.arg("+deterministic").args(args).output().unwrap()
+    }
+
+    #[test]
+    fn modules_compiled_side_by_side_have_the_bytes_of_erlc() {
+        for name in [
+            #[cfg(feature = "server")]
+            "checkout",
+            "savia",
+            "values",
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let app = example(name);
+            compile(&app, dir.path()).unwrap();
+            let mut names = vec!["aiv_entry".to_owned()];
+            names.extend(app.modules.values().map(|m| backend::beam_name(&m.name)));
+            let files: Vec<_> = names.iter().map(|name| format!("{name}.erl")).collect();
+            fs::create_dir(dir.path().join("serial")).unwrap();
+            let mut args = vec!["-o", "serial"];
+            args.extend(files.iter().map(String::as_str));
+            let out = erlc(dir.path(), &args);
+            assert!(out.status.success(), "{out:?}");
+            for module in names {
+                let file = format!("{module}.beam");
+                assert!(
+                    fs::read(dir.path().join(&file)).unwrap()
+                        == fs::read(dir.path().join("serial").join(&file)).unwrap(),
+                    "{name}: {file}"
+                );
+            }
+        }
+    }
+
+    /// Several modules fail, and the slowest of them is the first in the list. The text is
+    /// that of erlc, which stops there: the warning of the module before it and its error.
+    #[test]
+    fn modules_that_fail_leave_the_text_of_erlc() {
+        let dir = tempfile::tempdir().unwrap();
+        let write = |name: &str, body: &str| {
+            let text = format!("-module({name}).\n-export([f/0]).\n{body}\n");
+            fs::write(dir.path().join(format!("{name}.erl")), text).unwrap();
+        };
+        write("good", "f() -> ok.\nunused() -> ok.");
+        let long: String = (0..3000).map(|n| format!("g({n}) -> {n};\n")).collect();
+        write(
+            "slow",
+            &format!("f() -> g(1).\n{long}g(_) -> <<\"né 日\"/utf8>>, X."),
+        );
+        write("quick", "f() -> Y.");
+        write("wrong", "f( -> ok.");
+        let files = ["good.erl", "slow.erl", "quick.erl", "wrong.erl"];
+        let expected = erlc(dir.path(), &files);
+        assert!(!expected.status.success());
+        let text = [expected.stdout, expected.stderr].concat();
+        let text = String::from_utf8_lossy(&text).into_owned();
+        assert!(
+            text.contains("good.erl:4") && text.contains("slow.erl:"),
+            "{text}"
+        );
+        assert!(
+            !text.contains("quick.erl") && !text.contains("wrong.erl"),
+            "{text}"
+        );
+        let expected = Diagnostic::project(
+            "B002",
+            Message::framed(shown![Name("escript"), " · "], &text),
+        );
+        let app = example("values");
+        for _ in 0..3 {
+            let said = compile_erlang(&app, dir.path(), &files.map(String::from)).unwrap_err();
+            assert_eq!(format!("{said:?}"), format!("{expected:?}"));
         }
     }
 }

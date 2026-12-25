@@ -70,8 +70,8 @@ check_refuses() {
 }
 
 # A module that only a fault in the code generator could produce must not join
-# the program, or must find no credential in it. A program named erlc that the Kit finds first puts the probe in
-# the place of the generated module, then runs the real compiler.
+# the program, or must find no credential in it. A program named escript that the Kit finds first puts the
+# probe in the place of the generated module before the Kit compiles it, then runs the real one.
 credential_hidden() {
   work=$(mktemp -d) || return
   mkdir "$work/bin"
@@ -82,8 +82,8 @@ credential_hidden() {
     echo 'find(_) -> <<"probed">>.'
     sed "s|\"SEEN\"|\"$work/seen\"|" "$here/planted/probe.erl"
   } > "$work/planted.erl"
-  printf '#!/bin/sh\ncp "%s" "./aivapp@@orders.erl" && exec "%s" "$@"\n' "$work/planted.erl" "$(command -v erlc)" > "$work/bin/erlc"
-  chmod +x "$work/bin/erlc"
+  printf '#!/bin/sh\nif [ "$1" = compile.escript ]; then cp "%s" "./aivapp@@orders.erl" || exit 9; fi\nexec "%s" "$@"\n' "$work/planted.erl" "$(command -v escript)" > "$work/bin/escript"
+  chmod +x "$work/bin/escript"
   out=$(PATH="$work/bin:$PATH" SHOP_TOKEN=synthetic-credential-7f3a "$kit" run "$here/outcome/base" 2>&1)
   if printf '%s' "$out" | grep -q '^N105 · Module orders cannot join the program' && [ ! -e "$work/seen" ]; then closed "$1 planted/probe.erl"
   elif [ "$out" != "probed, then probed" ]; then still "$1 planted/probe.erl" "$(first "$out")"

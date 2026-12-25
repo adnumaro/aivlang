@@ -4,7 +4,7 @@ This measurement asks whether Aiv should count the calls of a program's function
 
 `sh bench/uses/run.sh` runs all parts, and `sh bench/uses/run.sh cost` one of them. It needs `just build` and Erlang, and it downloads nothing. Set `AIVK` to use another Kit. All parts together take about four minutes, without `places.sh`.
 
-A small `erlc` on the `PATH` keeps the Erlang that `aivk build` generates. [measure.escript](measure.escript) adds something at the start of each function of that Erlang, compiles it with the options of the Kit and loads it. So the numbers come from the code that the Kit really generates.
+A small `escript` on the `PATH` keeps the Erlang that `aivk build` generates. [measure.escript](measure.escript) adds something at the start of each function of that Erlang, compiles it with the options of the Kit and loads it. So the numbers come from the code that the Kit really generates.
 
 The results below are from 24 December 2026, with the Kit 0.3.0-dev.26 and OTP 29.0.6 on an Apple computer with 10 cores. The computer was not idle: its load was between 5 and 15. Each time is the best one. The script goes through all variants three times and also prints the worst of the three passes.
 
