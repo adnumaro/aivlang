@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.32',
+  version: '0.3.0-dev.35',
   status: 'Development build',
-  notesDigest: 'd84cc2acccff3c61416f7afcad4ef016bb6976636a0afd94f4f8dcde9639b86a'
+  notesDigest: '79cd2dc08902e5c058d2732777bcee425e058da0bdd24c07b97d9d2741339023'
 }
 
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -163,12 +163,12 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>A long decision builds in seconds</h3>
-        <p>A decision is a function written as rows, and each row has a condition and a result. In a measurement with one shape of decision, a build of 2,000 rows took 35 seconds in 0.3.0-dev.31 and takes 1.5 now, and 4,900 rows take 5.4 seconds. The Kit, the command-line tool of Aiv, was not slow itself. It writes Erlang, and each row became a <code>case</code> inside the row before, indented 8 columns further. So the spaces of all rows together grew with the square of the number of rows, to 80 MB for 2,000 rows, and the compiler of Erlang needed almost all the time of a build to read them. The Kit now writes at most 80 columns of indentation. For the same reason the JavaScript of a decision with 4,900 rows went from 168 MB to 3 MB.</p>
+        <h3>Programs with many modules build faster</h3>
+        <p>To build a program, the Kit, the command-line tool of Aiv, writes one Erlang file for each module and compiles them. It now compiles them in parallel, as many at a time as the computer has processor cores. Before, it compiled one file after another, and that was about four fifths of a build in the measured projects. On a computer with 10 cores, <code>aivk build</code> for a project of 300 modules with 100 functions each went from 17.9 seconds to 4.7. With 100 modules it went from 6.2 seconds to 1.8, and with 30 modules from 2.1 to 0.8. In every project that was compared, the compiled modules have the same bytes as before. Each time is the shortest of three runs on one computer, while other work ran on it, with projects made for the measurement.</p>
       </div>
       <div>
         <h3>Limits</h3>
-        <p>The limit of 80 columns removes most of the spaces and not their cause: each row of a decision is still a <code>case</code> inside the row before. So from about 2,000 rows on, the time of a build grows faster than the rows. The JavaScript has about 630 bytes for each row. And for Linux ARM64 the Kit refuses a decision with 510 or more rows that each compare a number. No command reuses the work of an earlier one, so each <code>aivk run</code> builds the program again. The limits of 0.3.0-dev.31 still hold. Among them: the agent that found a fault in the audit of that version also corrected it, and nobody else reviewed the corrections. Nobody outside the project has audited Aiv.</p>
+        <p>Every build compiles all modules of a program again, because the Kit does not keep the compiled modules of an earlier build, and each <code>aivk run</code> builds the program. Compiling now needs more memory: 227 MB instead of 73 for a project of 300 modules on a computer with 10 cores. A type annotation that its equation needs still costs one more inference of that equation on every check. In Erlang, the rows of a decision with a condition such as <code>x &gt; 1</code> are still one inside another, and 4,900 of them take 3.0 seconds to build. The type checker still reads every decision as one <code>case</code> inside another for each row, so the time of <code>aivk check</code> grows faster than the number of rows, and the Kit refuses a decision with about 5,000 rows or more. When it builds for Linux ARM64, the Kit refuses a decision with 510 or more rows such as <code>x == 1</code>. The limits in the notes of 0.3.0-dev.31 still hold. Among them: each fault that the audit of that version found was corrected by the agent that found it, and nobody else reviewed the corrections. Nobody outside the project has audited Aiv.</p>
       </div>
     </div>
   </div>
