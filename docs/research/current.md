@@ -1,8 +1,8 @@
 # Aiv today
 
-**0.3.0-dev.36 · 25 December 2026**
+**0.3.0-dev.37 · 25 December 2026**
 
-**New in this build** · A service waits once, instead of twice, for a statement that it has sent to PostgreSQL before on the same connection. Many requests send the same statements, and a service now prepares each of them only once on each connection. On a connection that has sent the statements before, a write to a record that only some people may use takes 8 round trips to the database instead of 16, and a read 5 instead of 10. A request sends as many statements as before. The [measurement](evidence.md#one-round-trip-for-a-repeated-statement) has the numbers. The [changelog](../../CHANGELOG.md) lists each change.
+**New in this build** · A web service can keep its people and their roles in PostgreSQL, where an operator adds a person with `aivk people add` and no file. People can share a record, if the new field `share.by` of the access form says so. A read of a record sends 1 statement to the database instead of 5, and a write 2 instead of 8. It is for a service in which each person creates their own records, and the key of such a namespace cannot be replaced yet. The [measurement](evidence.md#people-and-roles-as-rows-of-the-database) has the numbers. The [changelog](../../CHANGELOG.md) lists each change.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 

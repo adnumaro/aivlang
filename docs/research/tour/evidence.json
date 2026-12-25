@@ -1,6 +1,6 @@
 {
-  "version": "0.3.0-dev.36",
-  "fingerprint": "b53061b1a830e775d92a1f69e861e47392f437de575b3d7b6a8a6990a003a35c",
+  "version": "0.3.0-dev.37",
+  "fingerprint": "8f97eff8889ea542798068c1ef5001601a68d3d4765f7e7b3763eb928fe277d8",
   "reference": {
     "api": {
       "available": {
@@ -3379,14 +3379,14 @@
       "diagnostic": {
         "ok": false,
         "code": "U003",
-        "message": "contracts/web/notes.aivf · owned · This value is not accepted. owned takes 1..64 | none. It goes with list=true."
+        "message": "contracts/web/notes.aivf · owned · This value is not accepted. owned takes 1..1000000 | none. It goes with list=true."
       }
     },
     "postgres-private-limit/2": {
       "diagnostic": {
         "ok": false,
         "code": "U003",
-        "message": "contracts/web/notes.aivf · owned · This value is not accepted. owned takes 1..64 | none. It goes with list=true."
+        "message": "contracts/web/notes.aivf · owned · This value is not accepted. owned takes 1..1000000 | none. It goes with list=true."
       }
     },
     "postgres-private-route/0": {

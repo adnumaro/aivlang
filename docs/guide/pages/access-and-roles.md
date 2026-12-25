@@ -217,7 +217,7 @@ curl -q --config $second_owner $url/KEY
 {"error":"denied"}
 ```
 
-An owner gives the roles `editor` and `member`. With `share.by=editor`, editors can share too, but they give only the role `member`, and they change only members. Nobody gives themselves another role, and a record keeps its owner. Everybody else can leave a record: they send their own name with the role `none`, whatever `share.by` says. In this kind of service only the owner writes a record, and an editor reads more fields than a member.
+An owner gives the roles `editor` and `member`. With `share.by=editor`, editors can share too, but they give only the role `member`, and they change only members. Nobody can give themselves another role, and the owner of a record never changes. Everybody but the owner can leave a record: they send their own name with the role `none`, whatever `share.by` says. In this kind of service only the owner writes a record, and an editor reads more fields than a member.
 
 The answer is the same for a name that the service does not know. So an owner cannot find out who uses the service, and also does not notice a wrong name. A role can come first: the person has it as soon as somebody adds them.
 
@@ -271,7 +271,7 @@ Two more things are the operator's to protect:
 - **The key.** The key of such a namespace cannot be replaced yet. If it leaks, there is no repair inside the namespace.
 - **The log of PostgreSQL.** The service never sends a token, but it sends a value made from it. Somebody who reads that value in a log with the parameters of the statements, and also has the password of the service login, can repeat what the person sent. Keep the logging of parameters off.
 
-PostgreSQL ends each statement of a request after 1.5 seconds, and the service sends one only while at least 2.5 of the 5 seconds of the request are left. So a change that the service has refused does not happen later. Only if the connection breaks, or PostgreSQL needs more than a second to write or to answer, can the change be there although the answer was a refusal. Then send the same request again. It changes nothing twice.
+PostgreSQL ends each statement of a request after 1.5 seconds, and the service sends one only while at least 2.5 of the 5 seconds of the request are left. So a change that the service has refused does not happen later. Only if the connection breaks, or PostgreSQL needs more than a second to write or to answer, can the change be there although the answer was a refusal. Then send the same request again. It changes nothing a second time.
 
 Services with a page, a publication, collections, a queue, several databases or records with operations of their own read their people from a file. The Kit says so if a form asks for more than the file can do:
 

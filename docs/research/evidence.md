@@ -1045,6 +1045,43 @@ No script of the repository repeats the counts or the times, and the proxy is no
 
 **Limits.** A request sends as many statements as before. Nobody measured a database on another computer, where each round trip takes longer. If somebody changes a table or a function while the service runs, so that a prepared statement returns other types, PostgreSQL refuses the statement. The request fails, and the service opens a new connection for the next one. A service has four connections, so up to four requests can fail after such a change. Before this version, none failed. A change that keeps the types does not make a request fail. A test replaces a table and a function both ways. PostgreSQL can keep the plan of a prepared statement, and it makes a new plan when it has counted the rows of the table again. Keep autovacuum on, as it is by default, because autovacuum counts them. In one trial in `psql` with autovacuum off, a table grew from 20 rows to 200,000, and a prepared lookup took 15 ms. After `ANALYZE`, the command that makes PostgreSQL count the rows again, it took 0.02 ms. Nobody tried that with autovacuum on. Nobody has tried a service behind a connection pooler such as PgBouncer. A pooler can give a service another database connection, where its prepared statements do not exist. So connect the service to PostgreSQL directly.
 
+## People and roles as rows of the database
+
+A service is a program that Aiv builds from a project and that keeps its records in PostgreSQL. Each record has an owner and can have editors and members. These are the roles. A namespace is the part of a database that belongs to one service.
+
+**With the file.** An operator keeps a file with the people, their tokens and their roles on each record, and activates it with `aivk grants`. For each request the service takes a lock, reads the contract of the namespace and its own grants, and then reads or writes the record, each in a statement of its own inside one transaction.
+
+**With the people in the database.** The namespace has tables for the people, their tokens and their roles. The statement that reads a record also finds the person of the token and their role on that record, and it returns nothing without them. A write is a function that checks the same in the step in which it writes, and it holds the role against a removal until it ends. The service login can only read the tables and call the three functions that `aivk deploy` installs. Each row that gives a right has a seal made with the key of the service, and the service ignores a row whose seal does not fit.
+
+The counts were made on 25 December 2026 with `bash bench/grants/run.sh`, which is in the repository, with the `tasks` example and PostgreSQL 19 on the same computer. Each statement took one round trip, on a connection that had already sent it.
+
+| Request | Statements with the file | With the people in the database |
+|---|---|---|
+| Read a record | 5 | 1 |
+| Write a record | 8 | 2 |
+| Send a write again | 6 | 1 |
+| Create a record | 8 | 2 |
+| List 20 records | 10 | 1 |
+| Share a record, or take a role back | not possible | 2 |
+| List the people of a record | not possible | 1 |
+
+The script also sends requests over HTTP, 200 reads and 18 writes in a run, and gives the median time of each of three runs. Other work ran on the computer at the same time.
+
+| Median of a request | With the file | With the people in the database |
+|---|---|---|
+| Read | 3.9 to 7.2 ms | 1.5 to 2.0 ms |
+| Write | 8.4, 9.8 and 64.2 ms | 4.5 to 5.9 ms |
+
+A median of 18 writes moves easily. Nobody repeated the run of 64.2 ms, so nobody knows whether the other work caused it.
+
+**With many people.** A page of a list steps along an index, one row at a time. In a table with 100,000 people on one record and 100,000 records with three people each, a page of 20 people of the large record read 90 buffers and took 0.5 ms. That was one statement in `psql`, not a request to a service. A person's list of records steps along its index in the same way.
+
+**A request and its time.** A request has 5 seconds. PostgreSQL ends each of its statements after 1.5 seconds, and the service sends a statement only while at least 2.5 seconds are left. So the service does not normally give up while a statement can still write. The limits below name the two exceptions.
+
+**What the review found.** One reader who had not written the code reviewed the security of the change before publication and found two faults. An editor may remove only members. But when an editor removed a person who had no role on the record, and the owner made that person an editor at the same moment, the removal took the new role away. In 25 seconds an editor removed 28 roles that the owner had given. And a change could happen after the service had refused the request, because each wait inside the database had a limit of its own and the waits added up. One change was written 6.6 seconds after its request. Both are corrected, and `tools/cli/tests/people_postgres` has a test that repeats each. The faults were in the functions of the database and in the host of the service, which are written in SQL and Erlang, so the checks of Aiv, which read Aiv sources, did not see them. The same review led to four more changes: a list of the people of a record no longer reads all of them, a person can leave a record, `aivk people remove` fails if it removed nothing, and the service refuses a namespace whose row says another `share.by` or another limit of records than its forms. The review was one pass, and only the lead of the project has read the corrections.
+
+**Limits.** Only a web service in which people create their own records can keep its people in the database. In such a service only the owner writes a record: an editor cannot change it and reads more fields than a member. Services with a page, a publication, collections, a queue, several databases or records with operations of their own use the file. A namespace cannot change from one to the other. To move a service to the database, deploy a new namespace. No command moves the records of one namespace to another. The key of a namespace with its people in the database cannot be replaced yet. If it leaks, the only repair is a new namespace with a new key, and no command moves the records to it. Somebody who can change the tables and has an old copy of a row can put back a token or a role that was removed. `aivk audit --deep` does not notice. They can also set back the count of the records that a person owns, and that person can then create more than the limit. Sharing has no limit of its own. Whoever may share a record can add any number of names, and each change adds a row to the history in the database. Somebody who has the password of the service login and reads the log of PostgreSQL with the parameters of the statements can repeat what a person sent. Keep the logging of parameters off. If the connection to the database breaks, or PostgreSQL needs more than a second to write or to answer, a change can be there although the service refused the request. Send the same request again: it changes nothing a second time. Nobody measured a database on another computer. Nobody tried a service with many people: only single statements were tried, in `psql`, with 100,000 people on one record.
+
 ## Public evidence and its limits
 
 | Claim | Reproducible evidence | Boundary |

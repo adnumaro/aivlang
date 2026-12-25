@@ -1,6 +1,6 @@
 # PostgreSQL for Aiv
 
-Aiv 0.3.0-dev.36 embeds its PostgreSQL protocol 3.0 client in every generated
+Aiv 0.3.0-dev.37 embeds its PostgreSQL protocol 3.0 client in every generated
 BEAM database service, including collections, publication, documents, rooms
 and sharded deployments. Use the server Kit and OTP 29. A service needs no
 other database library. The Kit uses its [Rust client](src/endpoint.rs) for

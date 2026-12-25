@@ -2,6 +2,52 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.3.0-dev.37
+
+In this version a web service can keep its people and their roles in PostgreSQL. Until now they were in a file, which an operator replaced and activated for each new person. A service is a program that Aiv builds from a project and that keeps its records in PostgreSQL. Each record has an owner and can have editors and members. These are the roles. A namespace is the part of a database that belongs to one service. A form is a file in a project that states rules, for example who may read a record. A person approves it. The Kit is `aivk`, the command-line tool of Aiv.
+
+- `aivk deploy --postgres NAME --people-in-database` deploys a new namespace that keeps its people in the database. It is for a web service in which each person creates their own records. The field `owned` in the form of the service says how many records each person may have. `aivk grants` then activates the forms without a file. An existing namespace cannot change from the file to the database or back.
+
+- A new person needs no file and no activation. `aivk people add PERSON` reads the SHA-256 of a token from its input, and a person can have several tokens. `aivk people remove PERSON` removes them all, and with `--one-token` only the one that it reads. It fails if it removed nothing.
+
+- People can share a record. The form `access/NAME` has the new field `share.by`, with `none`, `owner` or `editor`. Without it nobody shares, as before. A record then has the address `/NAME/{key}/people`: a `POST` with a person and a role gives the role, the role `none` takes it back, and a `GET` lists the people of the record. An owner gives the roles editor and member. An editor gives only the role member and changes only members. The owner of a record never changes. Everybody but the owner can leave it.
+
+- `owned` goes up to 1,000,000 records for each person in such a namespace. With the file it stays at 64.
+
+- A request sends fewer statements to the database, because the statement that reads or writes a record also checks the token and the role. The [evidence](docs/research/evidence.md#people-and-roles-as-rows-of-the-database) says how they were counted.
+
+| Request | Statements with the file | With the people in the database |
+|---|---|---|
+| Read a record | 5 | 1 |
+| Write a record | 8 | 2 |
+| Send a write again | 6 | 1 |
+| Create a record | 8 | 2 |
+| List 20 records | 10 | 1 |
+| Share a record, or take a role back | not possible | 2 |
+| List the people of a record | not possible | 1 |
+
+- Requests went over HTTP to a database on the same computer, in three runs of 200 reads and 18 writes each. The median time of a read was 3.9 to 7.2 ms with the file and 1.5 to 2.0 ms with the people in the database. That of a write with the file was 8.4 and 9.8 ms in two runs and 64.2 ms in the other, and with the people in the database it was 4.5 to 5.9 ms. Other work ran on the computer at the same time. `bash bench/grants/run.sh` repeats the counts and the times.
+
+- The service login can only read the tables and call three functions that `aivk deploy` installs. Each row that gives a right has a seal made with the key of the service, and the service ignores a row whose seal does not fit. `aivk audit --deep` opens every seal.
+
+- PostgreSQL ends each statement of such a request after 1.5 seconds, and the service sends a statement only while at least 2.5 of the 5 seconds of the request are left. This keeps a refused change from happening later, with two exceptions. If the connection to the database breaks, or PostgreSQL needs more than a second to write or to answer, a change can be there although the service refused the request. Send the same request again: it changes nothing a second time.
+
+- One review of the security of this change found two faults before publication, and both are corrected. An editor may remove only members. But when an editor removed a person who had no role on the record, and the owner made that person an editor at the same moment, the removal took the new role away. And a change could happen after the service had refused the request, because each wait inside the database had a limit of its own and the waits added up. A test repeats each of the two. Only the lead of the project has read the corrections.
+
+- No source has to change. An access form without `share.by` counts as `none`, and a namespace that uses the file needs no new deployment. Both were tried with the `tasks` example and not with a namespace in use.
+
+- Only a web service in which people create their own records can keep its people in the database. In such a service only the owner writes a record: an editor cannot change it and reads more fields than a member. Services with a page, a publication, collections, a queue, several databases or records with operations of their own use the file. A namespace cannot change from one to the other. To move a service to the database, deploy a new namespace. No command moves the records of one namespace to another.
+
+- The key of a namespace with its people in the database cannot be replaced yet. If it leaks, the only repair is a new namespace with a new key, and no command moves the records to it.
+
+- Somebody who can change the tables and has an old copy of a row can put back a token or a role that was removed. `aivk audit --deep` does not notice. They can also set back the count of the records that a person owns, and that person can then create more than the limit.
+
+- Sharing has no limit of its own. Whoever may share a record can add any number of names, and each change adds a row to the history in the database. The name of a person is permanent. Whoever is added later under a used name has its records and roles.
+
+- Somebody who has the password of the service login and reads the log of PostgreSQL with the parameters of the statements can repeat what a person sent. Keep the logging of parameters off.
+
+- Nobody measured a database on another computer. Nobody tried a service with many people: only single statements were tried, in `psql`, with 100,000 people on one record.
+
 ## 0.3.0-dev.36
 
 In this version a service waits once for a statement that it has sent to PostgreSQL before on the same connection. Until now it waited twice for every statement. A service is a program that Aiv builds from a project and that keeps its records in PostgreSQL. In a round trip, the service sends something to the database and waits for the answer. The Kit is `aivk`, the command-line tool of Aiv.
