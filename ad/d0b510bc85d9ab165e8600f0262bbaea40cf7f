@@ -1,0 +1,52 @@
+backends/javascript/src/number.mjs
+  s_d592aee6f8e30d::t_c7044b4f3de6be 1-44
+docs/guide/pages/browser-clients.md
+  s_d592aee6f8e30d::t_fd00a2fbff442a 115-116
+backends/javascript/src/lib.rs
+  s_d592aee6f8e30d::t_c7044b4f3de6be 49,61-76,86-88
+  s_d592aee6f8e30d::t_4b3784c61bf814 89
+compiler/core/src/exhaustiveness.rs
+  s_d592aee6f8e30d::t_8e2019f0fe0f7e 600,751,807-826
+  s_d592aee6f8e30d::t_b4f8b162ccf514 2701
+tools/cli/tests/javascript.rs
+  s_d592aee6f8e30d::t_c4c7cbbefff01b 460-468
+tools/cli/src/javascript.rs
+  s_d592aee6f8e30d::t_c7044b4f3de6be 32,42,50-51
+  s_d592aee6f8e30d::t_e4c4e8bb9f1cb8 52
+tools/cli/tests/target_edges.rs
+  s_d592aee6f8e30d::t_c4c7cbbefff01b 131-176,188
+compiler/core/src/javascript/decision.rs
+  s_d592aee6f8e30d::t_c7044b4f3de6be 1517-1523
+  s_d592aee6f8e30d::t_8e2019f0fe0f7e 1516
+  s_d592aee6f8e30d::t_5f1f88a70d0e3c 1514-1515
+compiler/core/src/javascript/expression.rs
+  s_d592aee6f8e30d::t_c7044b4f3de6be 513-518,2088-2162,2534-2538,3187,3189-3191,3340-3378,3384-3388,3478-3482,4021-4059
+  s_d592aee6f8e30d::t_8e2019f0fe0f7e 3188,3379-3383
+  s_d592aee6f8e30d::t_8bb53bcc8a7553 4060
+tools/cli/src/arm64/emit.rs
+  s_d592aee6f8e30d::t_c4c7cbbefff01b 1176-1184
+compiler/core/src/javascript.rs
+  s_d592aee6f8e30d::t_c7044b4f3de6be 1377-1390,1606-1607
+backends/javascript/README.md
+  s_d592aee6f8e30d::t_c7044b4f3de6be 7
+docs/guide/modules/kernel.md
+  s_d592aee6f8e30d::t_6b75c4bc7476d2 301,304
+docs/guide/pages/patterns-and-guards.md
+  s_d592aee6f8e30d::t_82cdfc6e0d8530 123-124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "add0b510bc85d9ab165e8600f0262bbaea40cf7f",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

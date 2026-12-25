@@ -1,0 +1,23 @@
+docs/guide/pages/linux-arm64.md
+  s_d592aee6f8e30d::t_fd00a2fbff442a 57
+docs/guide/pages/browser-clients.md
+  s_d592aee6f8e30d::t_fd00a2fbff442a 117-118
+tools/cli/tests/javascript.rs
+  s_d592aee6f8e30d::t_c4c7cbbefff01b 475
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5f07f41b5ec322db01f805a45fa4a8a5b0db0508",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
