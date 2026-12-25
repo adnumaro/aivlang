@@ -1621,18 +1621,42 @@ fn a_template_with_braces_never_shows_another_name() {
     }
 }
 
-/// In Python these divide. The name after // is in another module, so this one has it once.
+/// In Python these divide, whatever the names after the sign are.
 #[test]
-#[ignore = "audit: a division by a name of another module is cut as a comment"]
-fn a_division_by_a_name_of_another_module_is_no_comment() {
+fn a_division_of_another_language_is_no_comment() {
     let source = "main!Print = 24 |> share show print\nshare total = total // price.each\nshow n = f\"$n:d\"\n";
     let dir = project(&[
         ("main", "\"main\"", source),
         ("price", "\"each\"", "each = 8\n"),
     ]);
-    assert!(refusal(&dir, "run").starts_with("P007 · // starts a comment"));
+    let said = "P007 · // starts a comment, and Aiv has none.";
+    assert!(refusal(&dir, "run").starts_with(said));
     refusal(&dir, "build");
     assert_eq!(text(&dir, "src/main.aivl"), source);
+    let share = |rest: &str| {
+        format!(
+            "main!Print = 24 |> share show print\nshare n =\n  m = n {rest}\n  m\nshow n = f\"$n:d\"\n"
+        )
+    };
+    for division in [
+        "// cuont",
+        "// list.length(xs)",
+        "// (a + b)",
+        "// 2 if n > 0 else 1",
+        "// size and ready",
+        "// -2",
+    ] {
+        let said_here = refusal(&alone(&share(division)), "check");
+        assert!(said_here.starts_with(said), "{division}\n{said_here}");
+    }
+    for comment in ["// half of it", "// half.", "// price: each", "// ---"] {
+        let dir = alone(&share(comment));
+        both(&dir, "24\n");
+        assert_eq!(
+            text(&dir, "src/main.aivl"),
+            share("").replace("n \n", "n\n")
+        );
+    }
 }
 
 /// Each value has the name of its field, so the order says nothing.

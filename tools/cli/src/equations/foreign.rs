@@ -44,7 +44,8 @@ fn comments(module: &str, source: &str, tokens: &[Spanned]) -> Option<Diagnostic
 const DIVIDES: &str = "// starts a comment, and Aiv has none. / divides two Int values.";
 
 /// `n // 2` divides in Python, and nothing else tells it from a comment. So a comment after a
-/// value is one for certain only if its text is no expression with names of this module.
+/// value is one for certain only if its text is no expression, whatever names it has. The
+/// value of a String cannot be divided.
 fn divides(source: &str, tokens: &[Spanned], i: usize) -> bool {
     use Token::*;
     let (at, CommentNormal, end) = &tokens[i] else {
@@ -52,19 +53,32 @@ fn divides(source: &str, tokens: &[Spanned], i: usize) -> bool {
     };
     let value = i
         .checked_sub(1)
-        .is_some_and(|i| super::rows::ends(&tokens[i].1));
+        .is_some_and(|i| !matches!(tokens[i].1, String { .. }) && super::rows::ends(&tokens[i].1));
     let Ok(text) = scan("", &source[*at as usize..*end as usize]) else {
         return false;
     };
+    // `n // size and ready` and `n // 2 if n > 0 else 1` go on after the division.
+    let joins = |t: &Spanned| match &t.1 {
+        If | Else => true,
+        Name { name } => matches!(
+            name.as_str(),
+            "and" | "or" | "not" | "rem" | "mod" | "div" | "then"
+        ),
+        _ => false,
+    };
     let apart = |pair: &[Spanned]| {
         let call = pair[1].1 == LeftParen && pair[0].2 == pair[1].0;
-        super::rows::ends(&pair[0].1) && super::rows::starts(&pair[1].1) && !call
+        let ends = super::rows::ends(&pair[0].1) && !joins(&pair[0]);
+        ends && super::rows::starts(&pair[1].1) && !joins(&pair[1]) && !call
     };
-    let known = |t: &Spanned| match &t.1 {
-        Name { .. } | UpName { .. } => tokens.iter().any(|other| other.1 == t.1),
-        _ => true,
-    };
-    value && !text.is_empty() && !text.windows(2).any(apart) && text.iter().all(known)
+    let starts = text
+        .first()
+        .is_some_and(|t| super::rows::starts(&t.1) || matches!(t.1, Minus));
+    // `// price: each` and `// half.` are no expressions, and neither is a line of signs.
+    let ends = text.last().is_some_and(|t| t.1 != Dot);
+    let holds = text.iter().any(|t| super::rows::ends(&t.1));
+    let colon = text.iter().any(|t| t.1 == Colon);
+    value && starts && ends && holds && !colon && !text.windows(2).any(apart)
 }
 
 /// A row that only imports a module does nothing. Each name finds its module.

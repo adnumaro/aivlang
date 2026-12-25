@@ -130,7 +130,7 @@ status minutes late =
 return_to place = "Go to the " <> place
 ```
 
-Other forms stay refused. Most of them can mean two things. `n mod 3` and `n div 3` round a negative number in different ways, depending on the language. `a & b` can join conditions or bits. In `n // 2` the end of the line can be a comment or a division. In `f"/orders/{id}"` the braces can be text or the value of `id`, and so can the braces after two dollars in `f"$${price}"`. An `if` with neither an `else` nor a `return` does not say what the other result is. A `return` inside the value of a name, as in `total = if n > 1 { return 0 } else { n }`, would skip the lines below it, and Aiv has no way to leave a function early from there.
+Other forms stay refused. Most of them can mean two things. `n mod 3` and `n div 3` round a negative number in different ways, depending on the language. `a & b` can join conditions or bits. In `n // 2` and `n // count` the end of the line can be a comment or a division. In `f"/orders/{id}"` the braces can be text or the value of `id`, and so can the braces after two dollars in `f"$${price}"`. An `if` with neither an `else` nor a `return` does not say what the other result is. A `return` inside the value of a name, as in `total = if n > 1 { return 0 } else { n }`, would skip the lines below it, and Aiv has no way to leave a function early from there.
 
 ## Literals
 
