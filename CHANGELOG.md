@@ -95,6 +95,10 @@ This version corrects what the audit of 0.3.0-dev.29 found and 0.3.0-dev.30 left
   - `aivc` has codes of its own: `R012` for a number that is too large, `R013` for a fault of clang++ and `R014` for a wrong input row. `N001` to `N003` are only about Linux ARM64.
   - `aivk single` says `IO03` for a program that is too large or that is not UTF-8.
   - The explanation of `A000` is about `aiv.toml`. `E205`, which nothing printed, is gone.
+  - Each code about a form, from `U000` to `U025`, has one meaning, and `aivk teach --error` explains it for every kind of form. Fourteen of them are new, because one code stood for several things.
+  - `aivk contract record` says `U010` if nothing was sent, and `U024` if the request may have left. Repeating a call after `U024` can charge twice. Both were `U010`.
+  - A missing approval is `U011` for the project and for an outside service, and the message names the command that signs. `U006` says only that the forms are not as they were approved.
+  - A wrong `aiv.toml` is always `A000`. One place said `A001`.
 
 - `aivk teach` prints the lessons that it has and then fails with `C001` if one of the lessons you asked for does not exist.
 
