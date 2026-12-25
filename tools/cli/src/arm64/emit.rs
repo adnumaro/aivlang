@@ -1173,6 +1173,15 @@ impl Code<'_> {
                 self.load(1, slot);
                 op!(self, "cmp x0,x1\nb.ne {next}");
             }
+            Pattern::Float { value, .. } => {
+                self.decimal(value)?;
+                self.load(1, slot);
+                if self.wide {
+                    op!(self, "cmp x0,x1\nb.ne {next}");
+                } else {
+                    op!(self, "fmov s0,w0\nfmov s1,w1\nfcmp s0,s1\nb.ne {next}");
+                }
+            }
             Pattern::String { value, .. } => {
                 self.literal(value)?;
                 self.load(1, slot);

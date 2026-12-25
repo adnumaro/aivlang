@@ -128,6 +128,52 @@ nested a b c = case a
     answers: "aarannp00 npn00 0qnt0 yyn 009",
 };
 
+/// A zero with a sign is another Float than one without, also in a pattern and inside a list
+/// or a record. An Int has only one zero. A row does not apply if its condition makes a Float
+/// too large.
+const ZEROS: Program = Program {
+    source: r#"answers = alone <> " " <> patterns <> " " <> inside <> " " <> whole <> " " <> large
+Share(part Float, name String)
+yes b = case b
+  True -> "y"
+  False -> "n"
+zero n = case n
+  0 -> 0.0
+  _ -> -0.0
+alone = yes(zero(1) == 0.0) <> yes(zero(0) == 0.0) <> yes(zero(1) != 0.0) <> yes(zero(1) == -0.0) <> yes(zero(0) *. -1.0 == zero(1)) <> yes(zero(1) >=. 0.0) <> yes(1.0 /. zero(1) == zero(1)) <> yes(1.0 /. zero(1) == 0.0)
+patterns = sign(zero(0)) <> sign(zero(1)) <> sign(0.5) <> plain(zero(1)) <> plain(zero(0)) <> guarded(zero(1)) <> guarded(zero(0))
+sign x = case x
+  0.0 -> "0"
+  -0.0 -> "-"
+  _ -> "x"
+plain x = case x
+  0.0 -> "0"
+  _ -> "x"
+guarded x = case x
+  y if y == 0.0 -> "0"
+  y if y == -0.0 -> "-"
+  _ -> "x"
+inside = yes([zero(0)] == [zero(1)]) <> yes([zero(1)] == [zero(1)]) <> yes(Share(part: zero(1), name: "a") == Share(part: 0.0, name: "a")) <> yes(Share(part: 0.5, name: "a") == Share(part: 0.5, name: "a")) <> yes([1, 2] == [1, 2, 3])
+whole = yes([times(0, -3)] == [0]) <> yes([over(-1, 2)] == [0]) <> yes([rest(-4, 2)] == [0]) <> yes([-times(0, 1)] == [0]) <> yes([times(-2, 3)] == [-6])
+times a b = a * b
+over a b = a / b
+rest a b = a % b
+large = grown(1.0e200) <> grown(2.0) <> grown(0.5)
+grown a = case a
+  x if x *. x >. 1.0 -> "g"
+  x if x >. 1.0 -> "l"
+  _ -> "s"
+"#,
+    answers: "nyyyyyyn 0-xx0-0 nynyn yyyyy lgs",
+};
+
+#[test]
+fn a_zero_with_a_sign_is_another_float() {
+    on_erlang(&ZEROS);
+    #[cfg(feature = "javascript")]
+    in_javascript(&ZEROS);
+}
+
 #[test]
 fn a_division_by_zero_gives_zero_in_every_condition() {
     on_erlang(&DIVISIONS);
@@ -139,7 +185,7 @@ fn a_division_by_zero_gives_zero_in_every_condition() {
 #[test]
 #[ignore = "needs Linux ARM64 or Docker, run by bench/arm64/targets/check.sh"]
 fn arm64_gives_the_same_answers() {
-    for program in [&DIVISIONS] {
+    for program in [&DIVISIONS, &ZEROS] {
         on_arm64(program);
     }
 }

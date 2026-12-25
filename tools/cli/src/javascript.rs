@@ -29,6 +29,7 @@ pub(super) fn build(root: &Path, sources: &mut BTreeMap<String, String>) -> Resu
     fs::write(next.join(javascript::RUNTIME), javascript::PRELUDE)?;
     fs::write(next.join("LICENCE"), javascript::LICENCE)?;
     let mut keeps = false;
+    let mut computes = false;
     for (name, module) in &app.modules {
         let kept = backend::values(module, &app.effects);
         keeps |= !kept.is_empty();
@@ -38,12 +39,16 @@ pub(super) fn build(root: &Path, sources: &mut BTreeMap<String, String>) -> Resu
             let error = Diagnostic::at("J002", name, error.offset, why);
             app.corrections.refused(error, sources)
         })?;
+        computes |= output.contains(javascript::NUMBER);
         let path = next.join(format!("{name}.mjs"));
         fs::create_dir_all(path.parent().expect("module has an output directory"))?;
         fs::write(path, output)?;
     }
     if keeps {
         fs::write(next.join(javascript::VALUE), javascript::VALUES)?;
+    }
+    if computes {
+        fs::write(next.join(javascript::NUMBER), javascript::NUMBERS)?;
     }
     app.corrections.write(root)?;
     terms::directory(&next, "build/js")?;

@@ -298,9 +298,10 @@ Dividing by zero does not fail. It gives zero, and so does the remainder. Check 
 
 ### Arithmetic with Float
 
-These operators end in a point. Dividing by zero gives zero here too.
+These operators end in a point. Dividing by zero gives zero here too. `0.0` and `-0.0` are two values, also in a pattern.
 
 ```values
+0.0 != -0.0
 2.5 +. 0.5 == 3.0
 2.5 -. 1.0 == 1.5
 2.5 *. 2.0 == 5.0

@@ -510,7 +510,12 @@ impl<'module, 'a, 'doc> Generator<'module, 'a, 'doc> {
             }
 
             TypedExpr::NegateInt { value, .. } => {
-                self.negate_with(arena, MINUS_SPACE_DOCUMENT, value)
+                let negated = self.negate_with(arena, MINUS_SPACE_DOCUMENT, value);
+                if self.tracker.erlang_numbers {
+                    docvec![arena, "$int(", negated, CLOSE_PAREN_DOCUMENT]
+                } else {
+                    negated
+                }
             }
 
             TypedExpr::Echo {
@@ -2081,6 +2086,81 @@ impl<'module, 'a, 'doc> Generator<'module, 'a, 'doc> {
         left: &'a TypedExpr,
         right: &'a TypedExpr,
     ) -> Document<'a, 'doc> {
+        if self.tracker.erlang_numbers
+            && let Some(document) = self.erlang_number(arena, *name, left, right)
+        {
+            return document;
+        }
+        self.plain_bin_op(arena, name, left, right)
+    }
+
+    /// See `module_with_erlang_numbers`.
+    fn erlang_number(
+        &mut self,
+        arena: &'doc DocumentArena<'a, 'doc>,
+        name: BinOp,
+        left: &'a TypedExpr,
+        right: &'a TypedExpr,
+    ) -> Option<Document<'a, 'doc>> {
+        let positive = |e: &TypedExpr| matches!(e, TypedExpr::Int { int_value, .. } if int_value > &BigInt::ZERO);
+        Some(match name {
+            BinOp::MultInt if positive(left) || positive(right) => return None,
+            BinOp::MultInt | BinOp::DivInt | BinOp::RemainderInt => {
+                let result = self.plain_bin_op(arena, &name, left, right);
+                docvec![arena, "$int(", result, CLOSE_PAREN_DOCUMENT]
+            }
+            BinOp::DivFloat if !right.is_non_zero_compile_time_number() => {
+                let left = self.not_in_tail_position(Some(Ordering::Strict), |this| {
+                    this.wrap_expression(arena, left)
+                });
+                // A zero that is written out has no sign here, as on Erlang.
+                let right = if right.is_zero_compile_time_number() {
+                    "0.0".to_doc(arena)
+                } else {
+                    self.not_in_tail_position(Some(Ordering::Strict), |this| {
+                        this.wrap_expression(arena, right)
+                    })
+                };
+                docvec![arena, "$divide", wrap_arguments(arena, [left, right])]
+            }
+            BinOp::AddFloat | BinOp::SubFloat | BinOp::MultFloat | BinOp::DivFloat => {
+                let result = self.plain_bin_op(arena, &name, left, right);
+                docvec![arena, "$finite(", result, CLOSE_PAREN_DOCUMENT]
+            }
+            BinOp::Eq | BinOp::NotEq if left.type_().is_float() => {
+                let left = self.not_in_tail_position(Some(Ordering::Strict), |this| {
+                    this.wrap_expression(arena, left)
+                });
+                let right = self.not_in_tail_position(Some(Ordering::Strict), |this| {
+                    this.wrap_expression(arena, right)
+                });
+                same_float(arena, name == BinOp::Eq, left, right)
+            }
+            BinOp::And
+            | BinOp::Or
+            | BinOp::Eq
+            | BinOp::NotEq
+            | BinOp::LtInt
+            | BinOp::LtEqInt
+            | BinOp::LtFloat
+            | BinOp::LtEqFloat
+            | BinOp::GtEqInt
+            | BinOp::GtInt
+            | BinOp::GtEqFloat
+            | BinOp::GtFloat
+            | BinOp::AddInt
+            | BinOp::SubInt
+            | BinOp::Concatenate => return None,
+        })
+    }
+
+    fn plain_bin_op(
+        &mut self,
+        arena: &'doc DocumentArena<'a, 'doc>,
+        name: &BinOp,
+        left: &'a TypedExpr,
+        right: &'a TypedExpr,
+    ) -> Document<'a, 'doc> {
         match name {
             BinOp::And => self.print_bin_op(arena, left, right, "&&"),
             BinOp::Or => self.print_bin_op(arena, left, right, "||"),
@@ -2451,10 +2531,13 @@ impl<'module, 'a, 'doc> Generator<'module, 'a, 'doc> {
         left: Document<'a, 'doc>,
         right: Document<'a, 'doc>,
     ) -> Document<'a, 'doc> {
+        let arguments = wrap_arguments(arena, [left, right]);
+        if self.tracker.erlang_numbers {
+            let name = if should_be_equal { "$equal" } else { "!$equal" };
+            return docvec![arena, name, arguments];
+        }
         // Record that we need to import the prelude's isEqual function into the module
         self.tracker.object_equality_used = true;
-        // Construct the call
-        let arguments = wrap_arguments(arena, [left, right]);
         let operator = if should_be_equal {
             IS_EQUAL_DOCUMENT
         } else {
@@ -3101,6 +3184,11 @@ impl<'module, 'a, 'doc> Generator<'module, 'a, 'doc> {
                 operator,
                 ..
             } => {
+                if self.tracker.erlang_numbers
+                    && let Some(document) = self.erlang_guard_number(arena, *operator, left, right)
+                {
+                    return document;
+                }
                 let operator = match operator {
                     BinOp::Eq if is_js_scalar(left.type_()) => TRIPLE_EQUAL_DOCUMENT,
                     BinOp::NotEq if is_js_scalar(left.type_()) => {
@@ -3249,6 +3337,55 @@ impl<'module, 'a, 'doc> Generator<'module, 'a, 'doc> {
         }
     }
 
+    /// See `module_with_erlang_numbers`.
+    fn erlang_guard_number(
+        &mut self,
+        arena: &'doc DocumentArena<'a, 'doc>,
+        operator: BinOp,
+        left: &'a TypedClauseGuard,
+        right: &'a TypedClauseGuard,
+    ) -> Option<Document<'a, 'doc>> {
+        let symbol = match operator {
+            BinOp::MultInt | BinOp::MultFloat => " * ",
+            BinOp::AddFloat => " + ",
+            BinOp::SubFloat => " - ",
+            BinOp::DivInt => {
+                self.tracker.int_division_used = true;
+                "divideInt"
+            }
+            BinOp::RemainderInt => {
+                self.tracker.int_remainder_used = true;
+                "remainderInt"
+            }
+            BinOp::DivFloat => "$divide",
+            BinOp::Eq | BinOp::NotEq if left.type_().is_float() => "",
+            _ => return None,
+        };
+        let written_zero = matches!(right, ClauseGuard::Constant(Constant::Float { float_value, .. }) if float_value.value() == 0.0);
+        let left = self.wrapped_guard(arena, left);
+        let right = if operator == BinOp::DivFloat && written_zero {
+            "0.0".to_doc(arena)
+        } else {
+            self.wrapped_guard(arena, right)
+        };
+        Some(match operator {
+            BinOp::Eq | BinOp::NotEq => same_float(arena, operator == BinOp::Eq, left, right),
+            BinOp::DivFloat => docvec![arena, symbol, wrap_arguments(arena, [left, right])],
+            BinOp::DivInt | BinOp::RemainderInt => {
+                let result = docvec![arena, symbol, wrap_arguments(arena, [left, right])];
+                docvec![arena, "$int(", result, CLOSE_PAREN_DOCUMENT]
+            }
+            _ => {
+                let name = if operator == BinOp::MultInt {
+                    "$int("
+                } else {
+                    "$finite("
+                };
+                docvec![arena, name, left, symbol, right, CLOSE_PAREN_DOCUMENT]
+            }
+        })
+    }
+
     fn singleton_variant_guard_equality(
         &mut self,
         arena: &'doc DocumentArena<'a, 'doc>,
@@ -3338,6 +3475,11 @@ impl<'module, 'a, 'doc> Generator<'module, 'a, 'doc> {
         arena: &'doc DocumentArena<'a, 'doc>,
         guard: &'a TypedClauseGuard,
     ) -> Document<'a, 'doc> {
+        // Where a Float gets too large in a condition, the row does not apply.
+        if self.tracker.erlang_numbers && computes_float(guard) {
+            let guard = self.guard_expression(arena, guard);
+            return docvec![arena, "$holds(() => ", guard, CLOSE_PAREN_DOCUMENT];
+        }
         match guard {
             ClauseGuard::BinaryOperator {
                 operator: BinOp::Or,
@@ -3873,6 +4015,46 @@ impl BinOp {
             | BinOp::Concatenate => true,
             BinOp::MultInt => false,
         }
+    }
+}
+
+/// Unlike `===`, this tells a zero with a sign from one without.
+fn same_float<'a, 'doc>(
+    arena: &'doc DocumentArena<'a, 'doc>,
+    should_be_equal: bool,
+    left: Document<'a, 'doc>,
+    right: Document<'a, 'doc>,
+) -> Document<'a, 'doc> {
+    let name = if should_be_equal {
+        "globalThis.Object.is"
+    } else {
+        "!globalThis.Object.is"
+    };
+    docvec![arena, name, wrap_arguments(arena, [left, right])]
+}
+
+fn computes_float(guard: &TypedClauseGuard) -> bool {
+    match guard {
+        ClauseGuard::Block { value, .. } => computes_float(value),
+        ClauseGuard::Not { expression, .. } => computes_float(expression),
+        ClauseGuard::TupleIndex { tuple, .. } => computes_float(tuple),
+        ClauseGuard::FieldAccess { container, .. } => computes_float(container),
+        ClauseGuard::BinaryOperator {
+            operator,
+            left,
+            right,
+            ..
+        } => {
+            matches!(
+                operator,
+                BinOp::AddFloat | BinOp::SubFloat | BinOp::MultFloat | BinOp::DivFloat
+            ) || computes_float(left)
+                || computes_float(right)
+        }
+        ClauseGuard::Var { .. }
+        | ClauseGuard::ModuleSelect { .. }
+        | ClauseGuard::Constant(_)
+        | ClauseGuard::Invalid { .. } => false,
     }
 }
 

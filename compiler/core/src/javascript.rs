@@ -1374,9 +1374,22 @@ pub struct ModuleConfig<'a> {
 }
 
 pub fn module(config: ModuleConfig<'_>) -> (String, Option<SourceMap>) {
+    generate(Generator::new(config))
+}
+
+/// Numbers behave as on the Erlang virtual machine. A Float that gets too large stops the
+/// program, a zero with a sign is another value than one without, and an Int has no such
+/// zero. The host links the functions that this needs: `$int`, `$finite`, `$divide`,
+/// `$equal` and `$holds`.
+pub fn module_with_erlang_numbers(config: ModuleConfig<'_>) -> (String, Option<SourceMap>) {
+    let mut generator = Generator::new(config);
+    generator.tracker.erlang_numbers = true;
+    generate(generator)
+}
+
+fn generate(mut generator: Generator<'_>) -> (String, Option<SourceMap>) {
     let (output, sourcemap_builder) = {
         let arena = DocumentArena::new();
-        let mut generator = Generator::new(config);
         let document = generator.compile(&arena).to_pretty_string(80);
         let builder = generator.source_map_builder;
         (document, builder)
@@ -1590,6 +1603,8 @@ fn maybe_escape_property(label: &str) -> EcoString {
 
 #[derive(Debug, Default)]
 pub(crate) struct UsageTracker {
+    /// Not a use but a choice of the host, see `module_with_erlang_numbers`.
+    pub erlang_numbers: bool,
     pub ok_used: bool,
     pub to_list_used: bool,
     pub list_empty_class_used: bool,

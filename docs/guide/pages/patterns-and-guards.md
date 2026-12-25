@@ -120,6 +120,8 @@ share seats tables = case seats
 Fine
 ```
 
+A row does not apply if its guard makes a `Float` too large.
+
 It cannot call a function that takes values. Calculate the result first and give it a name:
 
 ```aiv

@@ -597,6 +597,7 @@ impl Pattern {
             },
             Pattern::Float { float_value, .. } => RuntimeCheckKind::Float {
                 float_value: *float_value,
+                negative: float_value.value().is_sign_negative(),
             },
             Pattern::String { value } => RuntimeCheckKind::String {
                 value: value.clone(),
@@ -747,6 +748,7 @@ impl RuntimeCheck {
             },
             RuntimeCheck::Float { float_value, .. } => RuntimeCheckKind::Float {
                 float_value: *float_value,
+                negative: float_value.value().is_sign_negative(),
             },
             RuntimeCheck::String { value } => RuntimeCheckKind::String {
                 value: value.clone(),
@@ -802,12 +804,26 @@ impl RuntimeCheck {
 
 #[derive(Eq, PartialEq, Clone, Hash, Debug)]
 pub enum RuntimeCheckKind {
-    Int { int_value: BigInt },
-    Float { float_value: LiteralFloatValue },
-    String { value: EcoString },
-    StringPrefix { prefix: EcoString },
-    Tuple { size: usize },
-    Variant { index: usize },
+    Int {
+        int_value: BigInt,
+    },
+    Float {
+        float_value: LiteralFloatValue,
+        /// `0.0` and `-0.0` compare as equal, and a pattern tells them apart.
+        negative: bool,
+    },
+    String {
+        value: EcoString,
+    },
+    StringPrefix {
+        prefix: EcoString,
+    },
+    Tuple {
+        size: usize,
+    },
+    Variant {
+        index: usize,
+    },
     EmptyList,
     NonEmptyList,
 }
@@ -2682,7 +2698,7 @@ impl<'a> Compiler<'a> {
     ) -> RuntimeCheck {
         match (kind, branch_mode) {
             (RuntimeCheckKind::Int { int_value }, _) => RuntimeCheck::Int { int_value },
-            (RuntimeCheckKind::Float { float_value }, _) => RuntimeCheck::Float { float_value },
+            (RuntimeCheckKind::Float { float_value, .. }, _) => RuntimeCheck::Float { float_value },
             (RuntimeCheckKind::String { value }, _) => RuntimeCheck::String { value },
             (RuntimeCheckKind::StringPrefix { prefix }, _) => RuntimeCheck::StringPrefix {
                 prefix,

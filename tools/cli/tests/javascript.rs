@@ -452,27 +452,20 @@ assert.equal(app.text(), "a\"b\\n ${x} ` \\u{41}A\u2028'");
     );
 }
 
-/// On Erlang and ARM64 a negative zero is another value than zero.
-#[cfg(feature = "javascript")]
-#[test]
-#[ignore = "audit: NEGATIVE ZERO IN JAVASCRIPT"]
-fn a_negative_zero_differs_from_zero_as_on_the_other_targets() {
-    node(
-        "main same",
-        "main = Nil\nsame n = n *. -1.0 == 0.0\n",
-        "assert.equal(app.same(0), false);\n",
-    );
-}
-
 /// Erlang fails and ARM64 stops where a Float gets too large.
 #[cfg(feature = "javascript")]
 #[test]
-#[ignore = "audit: INFINITE FLOATS IN JAVASCRIPT"]
 fn a_float_that_gets_too_large_stops_the_program_as_on_the_other_targets() {
     node(
-        "main large",
-        "main = Nil\nlarge n = n *. 10.0 >. 1.0\n",
-        "assert.throws(() => app.large(1e308));\n",
+        "main times plus minus over",
+        "main = Nil\ntimes a b = a *. b\nplus a b = a +. b\nminus a b = a -. b\nover a b = a /. b\n",
+        "const large = 1.7976931348623157e308, message = \"A Float got too large.\";
+assert.throws(() => app.times(large, 2), { message });
+assert.throws(() => app.plus(large, large), { message });
+assert.throws(() => app.minus(-large, large), { message });
+assert.throws(() => app.over(large, 0.5), { message });
+assert.equal(app.times(large, 1), large);
+",
     );
 }
 

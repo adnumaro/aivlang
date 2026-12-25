@@ -46,7 +46,7 @@ pub fn emit(
         }
     }
     let source = source.into();
-    let (output, _) = javascript::module(ModuleConfig {
+    let (output, _) = javascript::module_with_erlang_numbers(ModuleConfig {
         module,
         line_numbers: &module.type_info.line_numbers,
         src: &source,
@@ -58,14 +58,22 @@ pub fn emit(
         kept,
     });
 
-    let linked = link_runtime(&module.name, &output);
-    Ok(match kept.is_empty() {
-        true => linked,
-        false => format!(
-            "import {{ once as $once }} from \"{}{VALUE}\";\n{linked}",
-            root(&module.name)
-        ),
-    })
+    let root = root(&module.name);
+    let mut linked = link_runtime(&module.name, &output);
+    let numbers = ["int", "finite", "divide", "holds", "equal"];
+    let used: Vec<_> = numbers
+        .iter()
+        .filter(|name| output.contains(&format!("${name}(")))
+        .map(|name| format!("{name} as ${name}"))
+        .collect();
+    if !used.is_empty() {
+        let used = used.join(", ");
+        linked = format!("import {{ {used} }} from \"{root}{NUMBER}\";\n{linked}");
+    }
+    if !kept.is_empty() {
+        linked = format!("import {{ once as $once }} from \"{root}{VALUE}\";\n{linked}");
+    }
+    Ok(linked)
 }
 
 /// A hyphen keeps the runtime filename distinct from all Aiv module names.
@@ -74,6 +82,10 @@ pub const RUNTIME: &str = "aiv-runtime.mjs";
 /// A module that keeps a value imports this file.
 pub const VALUE: &str = "aiv-value.mjs";
 pub const VALUES: &str = include_str!("value.mjs");
+
+/// A module that computes with numbers or compares structures can import this file.
+pub const NUMBER: &str = "aiv-number.mjs";
+pub const NUMBERS: &str = include_str!("number.mjs");
 
 fn root(name: &str) -> String {
     match name.matches('/').count() {

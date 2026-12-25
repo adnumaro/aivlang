@@ -1513,6 +1513,16 @@ impl<'generator, 'module, 'a, 'doc> Variables<'generator, 'module, 'a, 'doc> {
             }
             RuntimeCheck::Float {
                 float_value: expected,
+            } if expected.value() == 0.0 && self.expression_generator.tracker.erlang_numbers => {
+                let zero = if expected.value().is_sign_negative() {
+                    ", -0.0)"
+                } else {
+                    ", 0.0)"
+                };
+                docvec![arena, "globalThis.Object.is(", value, zero]
+            }
+            RuntimeCheck::Float {
+                float_value: expected,
             } => docvec![
                 arena,
                 value,
