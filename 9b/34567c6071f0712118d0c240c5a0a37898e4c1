@@ -1,0 +1,41 @@
+compiler/core/src/parse/token.rs
+  s_d592aee6f8e30d::t_ea0c01599b4f1e 13
+tools/cli/src/equations.rs
+  s_d592aee6f8e30d::t_ea0c01599b4f1e 30,320-321,385
+bench/rows/run.sh
+  s_d592aee6f8e30d::t_444b018d1e9fed 2-5,15-19,29,31,41,49-53,58
+compiler/core/src/ast.rs
+  s_d592aee6f8e30d::t_3639296081d876 12-15
+compiler/core/src/ast/typed.rs
+  s_d592aee6f8e30d::t_88c030c42313a1 237-403,405-424
+compiler/core/src/erlang.rs
+  s_d592aee6f8e30d::t_922aaad139c4af 2321-2324,2388-2454,2497,2500
+compiler/core/src/erlang/tests/case.rs
+  s_d592aee6f8e30d::t_c98dd140c104ad 6-39,43-44,46-50,54-124
+compiler/core/src/javascript/decision.rs
+  s_d592aee6f8e30d::t_5558ec27f0f1db 9,41-44,109-193
+compiler/core/src/javascript/tests/case.rs
+  s_d592aee6f8e30d::t_f7d87baf038d9d 6-36,40-41,43-47,51-126
+docs/guide/pages/browser-clients.md
+  s_d592aee6f8e30d::t_844c73ece7ec9c 121
+docs/guide/pages/trust-and-known-limits.md
+  s_d592aee6f8e30d::t_2b3436fb48d48a 42
+tools/cli/tests/decision_rows.rs
+  s_d592aee6f8e30d::t_bb8a8cd992c1bd 79-113
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9b34567c6071f0712118d0c240c5a0a37898e4c1",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
