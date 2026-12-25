@@ -2,6 +2,24 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+This version closes the four known defects of the forms in 0.3.0-dev.29.
+
+- `aivk form` says at once if a value names a state or a call that does not exist. `aivk form queue/payment Pending.send=gateway.nothing` writes the value and ends with the refusal that `aivk check` would print, because the form of `gateway` has no such call. The same holds for every other form that the program contradicts. The Kit says nothing about a form, a module or a record that is not there yet, nor about a field that is still open.
+
+- `aivk check` lists several open fields of a form one by one, each on its own line with a whole sentence. A second kind of problem begins at the margin with its code. Until now only the first field had a sentence, and the second code stood under the first.
+
+- The folder of a project can stand after the name of every form, as in `aivk form access/project doc notes=member`. Until now a form of `access` took `doc` for a field of the record. A word that is no field of the record is now refused with `U002` and the fields that exist.
+
+- `aivk form` counts the fields of an access form as its listing shows them. For `access/project` it said `3 of 3`, although the form lists twelve.
+
+- A record, a field, a list, a route or a module can have a name such as `case`, `test` or `import`, and its form takes it. For a record `Case`, 0.3.0-dev.29 refused `aivk form access/case` with `U000`, so the program could give nobody a role. Only services and transitions keep these words for themselves.
+
+- `aivk form modules/main grants` names the effects that a module can have. It named a lesson that does not exist.
+
+- The instructions of a new project say `Do not change contracts/ or the tests.` The sentence before could be read as an order to repair them.
+
 ## 0.3.0-dev.29
 
 - A form is named by its folder and its name. The command for the service `gateway` is `aivk form outbound/gateway`, and it was `aivk form gateway`. The name of a call or a type follows as before, as in `aivk form outbound/gateway.charge`. `aivk form` without a name lists every form of the project with what is still open. A form that an earlier Kit wrote has to be filled again.

@@ -133,6 +133,9 @@ fn git_calls_the_command_once_a_clone_says_so() {
     assert!(!merged && said.contains("Choose: aivk form outbound/gateway port=9003"), "{said}");
     let waits = good(root, "git", &["ls-files", "--unmerged"]);
     assert!(waits.contains(FORM), "{waits}");
+    // Git still has both versions, so whoever comes later can read the choice again.
+    let (ok, again) = run(root, KIT, &["form", "--merge"]);
+    assert!(!ok && again.contains("Choose: aivk form outbound/gateway port=9003 or aivk form outbound/gateway port=9002"), "{again}");
 }
 
 /// Two values for one field are somebody's decision. The field is open until it is

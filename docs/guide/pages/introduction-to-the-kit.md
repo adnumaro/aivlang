@@ -25,7 +25,7 @@ cat shop/AGENTS.md
 ```
 
 ```output
-Learn Aiv from `aivk teach` before you open its documentation. It names the lessons for each kind of program. Keep contracts/ and the tests fixed. Use `aivk teach MODULE.FUNCTION` for rules and `aivk discover MODULE.FUNCTION --from arg` for calls. Pipe the body to `aivk fill MODULE.FUNCTION` before editing. Use `aivk teach --error CODE` for failures. Test with `aivk check`, `aivk run` and, for a rule about who may act, `aivk check-rule --cases FILE`.
+Learn Aiv from `aivk teach` before you open its documentation. It names the lessons for each kind of program. Do not change contracts/ or the tests. Use `aivk teach MODULE.FUNCTION` for rules and `aivk discover MODULE.FUNCTION --from arg` for calls. Pipe the body to `aivk fill MODULE.FUNCTION` before editing. Use `aivk teach --error CODE` for failures. Test with `aivk check`, `aivk run` and, for a rule about who may act, `aivk check-rule --cases FILE`.
 ```
 
 `CLAUDE.md` and `GEMINI.md` point to that file, for the agents that look there first.

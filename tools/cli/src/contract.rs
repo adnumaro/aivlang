@@ -81,14 +81,17 @@ fn filling(faults: &[Fault]) -> Shown {
     shown!["Fill it with aivk form ", Name(whole), " ", Shown::list(names, " "), more]
 }
 
-/// Say where: in the text for a reader, and as data. The author pays for each
-/// word, so a file, a sentence and a repair appear once. Everything wrong is
-/// there. A list of what is still open can end early, but not before a line about
-/// a whole file: the names that a missing file lacks follow from it.
+/// Say where: in the text for a reader, and as data. Each field has a line with a
+/// whole sentence. A line with another code begins with it, at the margin. The author
+/// pays for each word, so a file and a repair appear once for each code. Everything
+/// wrong is there. A list of what is still open can end early, but not before a line
+/// about a whole file: the names that a missing file lacks follow from it.
 fn report(faults: &[Fault]) -> Diagnostic {
     const LINES: usize = 12;
-    let (mut file, mut why) = ("", "");
+    let (mut file, mut code) = ("", faults[0].problem.code.as_str());
     let mut lines = Vec::new();
+    // Where the lines about the first kind of problem end.
+    let mut own = 0;
     let first = &faults[0].problem;
     let told: Vec<_> = {
         let mut left = LINES;
@@ -105,17 +108,19 @@ fn report(faults: &[Fault]) -> Diagnostic {
         ..
     } in &told
     {
-        let same = at == file;
-        let code = (p.code != first.code).then(|| p.code.as_str().to_owned());
-        let code = code.map(|code| Name(&code).into());
+        let other = p.code != code;
+        let same = at == file && !other;
+        let start = other.then(|| Name(p.code.as_str()).into());
         let place = (!same).then(|| Name(at).into());
         let line = (p.line > 0).then(|| shown!["line ", p.line]);
         let field = (!p.field.is_empty()).then(|| p.field.clone());
-        let reason = (why != &*p.why).then(|| Shown::from(&p.why));
-        let parts = [code, place, line, field, reason].into_iter().flatten();
+        let parts = [start, place, line, field, Some(Shown::from(&p.why))];
         let indent = if same { "  " } else { "" };
-        lines.push(shown![indent, Shown::list(parts, " · ")]);
-        (file, why) = (at, &p.why);
+        lines.push(shown![indent, Shown::list(parts.into_iter().flatten(), " · ")]);
+        (file, code) = (at, &p.code);
+        if own + 1 == lines.len() && p.code == first.code {
+            own += 1;
+        }
     }
     if told.len() < faults.len() {
         lines.push(shown!["and ", faults.len() - told.len(), " more"]);
@@ -127,7 +132,8 @@ fn report(faults: &[Fault]) -> Diagnostic {
             let end = if first.why.ends_with('.') { " " } else { ". " };
             lines.push(shown![line, end, repair]);
         }
-        (Some(repair), _) => lines.push(repair),
+        (Some(repair), _) if told.len() < faults.len() => lines.push(repair),
+        (Some(repair), _) => lines.insert(own, repair),
     }
     let mut found = Diagnostic::project(&first.code, Message::lines(&lines));
     let row = |Fault { file, problem, how }: &Fault| {
@@ -1891,7 +1897,8 @@ reply = "Page"
     }
 
     /// Texts are converted where they come in. A refusal holds also for one that
-    /// somebody forgets there: each problem is one line of plain characters.
+    /// somebody forgets there: each problem is one line of plain characters. Another code
+    /// begins its line, and no text from outside can.
     #[test]
     fn a_refusal_is_one_line_for_each_problem() {
         let words = "x\n\u{1b}[2JApproved · shop";
@@ -1906,7 +1913,7 @@ reply = "Page"
         assert_eq!(
             &*found.message,
             "a.shape · line 1 · \"x\\n\\u001b[2JApproved \\u00b7 shop\" · x\\u000a\\u001b[2JApproved · shop\n\
-             \"b\\nc\" · line 2 · host · Plain.\n  U004 · port"
+             \"b\\nc\" · line 2 · host · Plain.\nU004 · \"b\\nc\" · port · Plain."
         );
     }
 

@@ -79,6 +79,15 @@ impl Forms {
         self
     }
 
+    /// The same forms, with this one in the place of the one of its name, or without it.
+    pub fn with(mut self, whole: &str, sheet: Option<Sheet>) -> Self {
+        match sheet {
+            Some(sheet) => drop(self.0.insert(whole.into(), sheet)),
+            None => drop(self.0.remove(whole)),
+        }
+        self
+    }
+
     /// The types beside each form, by the whole name of the form.
     pub fn types(&self) -> impl Iterator<Item = (&str, &str)> {
         self.1.iter().map(|(name, text)| (name.as_str(), text.as_str()))
@@ -462,7 +471,7 @@ fn records(text: &str, shown: &'static str, type_: fn(&str) -> bool) -> Result<V
         let field = |text: &str| {
             let (own, of) = text.trim().split_once(' ')?;
             let of = of.trim();
-            (super::service_name(own) && type_(of)).then(|| (own.to_owned(), of.to_owned()))
+            (super::own_name(own) && type_(of)).then(|| (own.to_owned(), of.to_owned()))
         };
         let fields = fields.split(',').map(field).collect::<Option<Vec<_>>>();
         if !super::nominal(name) || found.iter().any(|(known, ..): &Record| known == name) {
@@ -529,7 +538,7 @@ fn inputs(text: &str) -> Result<Table, Problem> {
     let mut found = Table::new();
     for (name, line, fields) in records(text, shown, typed)? {
         let function = name.strip_suffix("Input").map(super::text_of);
-        let function = function.filter(|own| super::service_name(own) && crate::input_type(own) == name);
+        let function = function.filter(|own| super::own_name(own) && crate::input_type(own) == name);
         let Some(function) = function else {
             return Err(problem("U003", line, "", shown));
         };

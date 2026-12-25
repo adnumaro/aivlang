@@ -3334,7 +3334,7 @@
       "diagnostic": {
         "ok": false,
         "code": "U003",
-        "message": "contracts/access/ticket.aivf · open · This value is not accepted. read takes owner | editor | member."
+        "message": "contracts/access/ticket.aivf · open · This value is not accepted. open takes owner | editor | member."
       }
     },
     "postgres-sql-exposure/0": {

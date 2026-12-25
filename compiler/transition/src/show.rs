@@ -559,17 +559,27 @@ pub fn exact(source: &str) {
     put(io::stdout(), source);
 }
 
-/// The further lines of a message are indented. Only the Kit starts a line at
-/// the margin.
+/// The further lines of a message are indented, but for one that has a code of its own.
+/// Only the Kit starts a line at the margin.
 pub fn refusal(code: &str, message: &Message, hint: Option<&'static str>) {
-    warn(crate::shown![
-        Name(code),
-        " · ",
-        Shown(message.0.replace('\n', "\n  "))
-    ]);
+    let line = |line: &str| match coded(line) {
+        true => line.to_owned(),
+        false => format!("  {line}"),
+    };
+    let mut lines = message.0.split('\n');
+    let first = lines.next().unwrap_or_default().to_owned();
+    let all: Vec<_> = std::iter::once(first).chain(lines.map(line)).collect();
+    warn(crate::shown![Name(code), " · ", Shown(all.join("\n"))]);
     if let Some(hint) = hint {
         warn(crate::shown!["  ", hint]);
     }
+}
+
+/// Whether a line begins as a refusal does, as `U003 · `.
+fn coded(line: &str) -> bool {
+    let code = line.split_once(" · ").map_or("", |(code, _)| code);
+    let digits = code.trim_start_matches(|c: char| c.is_ascii_uppercase());
+    code.len() == digits.len() + 1 && digits.len() == 3 && digits.bytes().all(|b| b.is_ascii_digit())
 }
 
 /// A line of a source file under its place, with the column marked. Of a long

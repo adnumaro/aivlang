@@ -29,7 +29,7 @@ pub static ACCESS: Kind = Kind {
             "publish.field",
             "field | none",
             NONE,
-            Take::One(service_name),
+            Take::One(own_name),
             "Name a field whose type has the states Draft and Published and no other.",
         )
         .told(
@@ -44,7 +44,7 @@ pub static ACCESS: Kind = Kind {
             "sql.plaintext",
             "field, .. | none",
             NONE,
-            Take::Each(service_name),
+            Take::Each(own_name),
             "Name fields that hold a text, a number, a truth value or one of a set of states.",
         )
         .told(
@@ -58,7 +58,7 @@ pub static ACCESS: Kind = Kind {
             "member",
         ),
     ],
-    placed: |name| service_name(name).then_some(0),
+    placed: |name| own_name(name).then_some(0),
     said: |_| Some("owner".into()),
     fits: |sheet| {
         let given = |name: &str| sheet.get(name) != Some(NONE);
@@ -112,7 +112,7 @@ pub static QUERIES: Kind = Kind {
             "reads",
             "field, ..",
             "?",
-            Take::Each(service_name),
+            Take::Each(own_name),
             "Name fields that a member may read.",
         )
         .told(
@@ -120,7 +120,7 @@ pub static QUERIES: Kind = Kind {
             "title",
         ),
     ],
-    named: |name| plain(name) && !matches!(name, "main" | "publish"),
+    named: |name| short(name) && !matches!(name, "main" | "publish"),
     ..PLAIN
 };
 
@@ -135,14 +135,14 @@ pub static COLLECTIONS: Kind = Kind {
             "refs",
             "field list, .. | none",
             NONE,
-            Take::Pairs(service_name, service_name),
+            Take::Pairs(own_name, own_name),
             "Write a field of the item and the list whose id it holds, as speaker sheets.",
         )
         .told(
             "The fields of an item that hold the id of an item of another list. The service refuses an id that is not there.",
             "flow flows, speaker sheets",
         ),
-        field("within", "field | none", NONE, Take::One(service_name), "Name a field from refs.").told(
+        field("within", "field | none", NONE, Take::One(own_name), "Name a field from refs.").told(
             "The reference to the document that owns the item, if several could.",
             "scene",
         ),
@@ -176,19 +176,19 @@ pub static RECORDS: Kind = Kind {
             "update",
             "name module.function, .. | none",
             NONE,
-            Take::Pairs(|name| service_name(name) && name != "create", operation),
+            Take::Pairs(|name| own_name(name) && name != "create", operation),
             "Write the name of the route and an exported pure function (context, parent, item, input) -> Result(item, Nil).",
         )
         .told("The operations that change a record.", "approve project.approve, edit project.edit"),
-        field("capacity", "field | none", NONE, Take::One(service_name), "Name a field of the parent that is an Int.").told(
+        field("capacity", "field | none", NONE, Take::One(own_name), "Name a field of the parent that is an Int.").told(
             "The field of the parent that says how many records it can have.",
             "quota",
         ),
-        field("units", "field | none", NONE, Take::One(service_name), "Name a field of the record that is an Int. It goes with capacity.").told(
+        field("units", "field | none", NONE, Take::One(own_name), "Name a field of the record that is an Int. It goes with capacity.").told(
             "The field of a record that says how much of the capacity it takes. Without it each record takes one.",
             "seats",
         ),
-        field("nullable", "field, .. | none", NONE, Take::Each(service_name), "Name fields whose type is Result(T, Nil).").told(
+        field("nullable", "field, .. | none", NONE, Take::Each(own_name), "Name fields whose type is Result(T, Nil).").told(
             "Fields that stored records do not have yet. They read as Error(Nil).",
             "due",
         ),
@@ -196,7 +196,7 @@ pub static RECORDS: Kind = Kind {
             "defaults",
             "field value, .. | none",
             NONE,
-            Take::Pairs(service_name, literal),
+            Take::Pairs(own_name, literal),
             "Write a number, true, false or a text in quotes.",
         )
         .told("The value of a field that stored records do not have yet.", "effort 1, tag \"none\""),
@@ -214,15 +214,14 @@ pub static RECORDS: Kind = Kind {
     ..PLAIN
 };
 
-/// A name as src/ has it, with its folders.
+/// A name as src/ has it, with its folders. Every module that the Kit accepts has a form.
 pub fn module(name: &str) -> bool {
-    let free = |part: &str| !crate::lexer::reserved(part);
-    name.len() <= 400 && valid_name(name) && name.split('/').all(free)
+    name.len() <= 400 && valid_name(name)
 }
 
 /// A function of a module.
 fn function(name: &str) -> bool {
-    name.len() <= 200 && valid_name(name) && !name.contains('/')
+    name.len() <= 200 && own_name(name)
 }
 
 /// A function of another module, or of one of the Kit.
@@ -296,7 +295,7 @@ pub static MODULES: Kind = Kind {
             "Name effects as a header does, as Print or Http<shop>.",
         )
         .told(
-            "What the functions of this module may do besides giving a value. aivk teach --effects lists the effects.",
+            "What the functions of this module may do besides giving a value. They are Print, Trace, Clock, Abort, Read, Write, External and Machine, and Http<service>, Read<store> and Write<store> for one by its name.",
             "Print",
         ),
         field("advisories", "strict | warn | skip", "strict", Take::Word, "").told(
@@ -324,7 +323,7 @@ pub static MODULES: Kind = Kind {
                 "params",
                 "name \"sentence\", .. | none",
                 NONE,
-                Take::Pairs(service_name, sentence),
+                Take::Pairs(own_name, sentence),
                 "Write the name of each parameter and what it is in quotation marks.",
             ))
             .told("What each parameter means.", "seats \"people in the group\""),
@@ -340,7 +339,7 @@ pub static MODULES: Kind = Kind {
                 "Print",
             ),
         ],
-        named: service_name,
+        named: own_name,
         word: "function",
         example: "bill.goal",
     },
@@ -367,7 +366,8 @@ const fn shown(mut field: Field) -> Field {
 /// which numbers it knows, so the form only says what they are.
 pub static TRANSITIONS: Kind = Kind {
     folder: "transitions",
-    named: module,
+    // The language of a transition keeps some words, as `test`, for itself.
+    named: |name| module(name) && !name.split('/').any(crate::lexer::reserved),
     about: "which numbers a function may move between balances, for the module of that name",
     fields: &[
         field(
@@ -445,7 +445,7 @@ pub static PAGES: Kind = Kind {
             "screen.row",
         ),
         field("shared", TRUTH, "false", Take::Word, "").told("true lets an editor send the form. Without it only the owner can.", "true"),
-        field("multiline", "input, .. | none", NONE, Take::Each(service_name), "Name inputs of the form.").told(
+        field("multiline", "input, .. | none", NONE, Take::Each(own_name), "Name inputs of the form.").told(
             "The inputs that take more than one line of text.",
             "body",
         ),
@@ -458,7 +458,7 @@ pub static VISIBLE: Kind = Kind {
     folder: "visible",
     about: "the columns of a table of infra/ that the database holds in plain text",
     fields: &[
-        field("columns", "column, ..", "?", Take::Each(service_name), "Name every column of the table. There is no wildcard.").told(
+        field("columns", "column, ..", "?", Take::Each(own_name), "Name every column of the table. There is no wildcard.").told(
             "A table of infra/storage.toml is not encrypted, and this names what anybody with the database can read.",
             "id, title",
         ),
@@ -475,7 +475,7 @@ pub static QUEUE: Kind = Kind {
             "on",
             "field",
             "?",
-            Take::One(service_name),
+            Take::One(own_name),
             "Name a field of the record whose type is a set of states.",
         )
         .told(
@@ -522,7 +522,7 @@ pub static QUEUE: Kind = Kind {
                 "key",
                 "input",
                 "?",
-                Take::One(service_name),
+                Take::One(own_name),
                 "Name an input of the call that is a text.",
             )
             .told(
@@ -548,7 +548,7 @@ pub static QUEUE: Kind = Kind {
                 "A call that asks the provider about a delivery of which nobody knows the outcome. Each pass makes it until there is an answer.",
                 "gateway.search",
             ),
-            field("lookup_key", "input | none", NONE, Take::One(service_name), "Name an input of the lookup that is a text.").told(
+            field("lookup_key", "input | none", NONE, Take::One(own_name), "Name an input of the lookup that is a text.").told(
                 "The input of the lookup in which the host puts the key of the delivery.",
                 "delivery",
             ),

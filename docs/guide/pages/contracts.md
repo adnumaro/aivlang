@@ -326,7 +326,7 @@ max_bytes=4096
 charge.refuse=402, 409, 422
 ```
 
-Different fields merge. A list merges entry by entry: what one branch added is in it, and what one branch took out is not. If two branches give one field two values, somebody has to decide. Then the command names both values, and the field stays open until one of them is filled in.
+Different fields merge. A list merges entry by entry: what one branch added is in it, and what one branch took out is not. If two branches give one field two values, somebody has to decide. Then the command names both values, and the field stays open until one of them is filled in. As long as git waits for the merge, `aivk form --merge` names them again.
 
 A clone can also let git call the Kit by itself. That takes one line in the file `.gitattributes` of the project, `*.aivf diff=aiv merge=aiv`, and two commands in each clone:
 

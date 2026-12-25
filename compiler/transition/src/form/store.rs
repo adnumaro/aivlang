@@ -108,8 +108,9 @@ fn misplaced(folder: &str, file: &str) -> Diagnostic {
             let files = [&[file::AIVF], kind.beside].concat();
             let files: Vec<_> = files.iter().map(|end| format!("NAME.{end}")).collect();
             format!(
-                "{DIR}/{own}/ holds {}, where NAME has at most 48 lowercase letters, digits and _ and is no word of the language. aivk form {own}/NAME writes the first.",
-                files.join(", ")
+                "{DIR}/{own}/ holds {}, where NAME {}. aivk form {own}/NAME writes the first.",
+                files.join(", "),
+                kind.naming()
             )
         }
     };

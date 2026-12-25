@@ -340,6 +340,6 @@ pub fn fill(root: &Path, name: &str, new: Option<&str>) -> Result<(), Diagnostic
             claims.join(", ")
         ));
     }
-    sheet::left(&format!("outbound/{name}"), sheet, &judged.faults, false, false);
+    sheet::left(&format!("outbound/{name}"), sheet, 0, &judged.faults, false, false);
     Ok(())
 }

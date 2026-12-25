@@ -8,7 +8,7 @@
 //! nothing does: a command that fails has changed no file. What is still open is no
 //! failure.
 use super::{
-    FORM, Fault, Held, KIND, OUTBOUND, Parts, Problem, Sheet, TYPES, complete, evidence,
+    Contracts, FORM, Fault, Held, KIND, OUTBOUND, Parts, Problem, Sheet, TYPES, complete, evidence,
     evidence::Survey,
     file, files, fill,
     form::{self, ACCESS, Kind, argument, lower::Forms},
@@ -120,13 +120,14 @@ pub fn update(root: &Path, whole: &str) -> Result<(), Diagnostic> {
     };
     held.put(&at, file::write(name, &found.sheet))?;
     lost(&found);
-    left(whole, &found.sheet, &[], true, true);
+    let silent = alone(root, whole, &found.sheet).map_or(0, |all| all.len());
+    left(whole, &found.sheet, silent, &[], true, true);
     Ok(())
 }
 
 /// The project and what is left of the words. `aivk contract` takes a project by its
-/// place, so this command does too. No name of a field is a folder, and a folder that
-/// is no project is a mistake.
+/// place, so this command does too. A folder with an aiv.toml is a project, also if its
+/// name could be one of a field. Another folder in its place is a mistake.
 pub fn beside(
     project: Option<&Path>,
     form: Option<&str>,
@@ -134,8 +135,10 @@ pub fn beside(
 ) -> Result<(PathBuf, Vec<String>), Diagnostic> {
     let kind = form.and_then(|name| form::find(name.split('.').next()?));
     let folder = |word: &&String| {
-        let name = word.contains('=') || kind.is_some_and(|(kind, _)| kind.about(word).is_some());
-        !name && (word.contains('/') || Path::new(word).is_dir())
+        let field = || kind.is_some_and(|(kind, _)| kind.about(word).is_some());
+        let path = Path::new(word);
+        !word.contains('=')
+            && (path.join(MANIFEST).is_file() || !field() && (word.contains('/') || path.is_dir()))
     };
     let (folders, mut rest): (Vec<_>, Vec<_>) = words.iter().partition(folder);
     let root = match (project, &folders[..]) {
@@ -163,10 +166,11 @@ fn named(whole: &str) -> Result<(&'static Kind, &str, Option<&str>), Diagnostic>
     let file = whole.strip_prefix("contracts/").unwrap_or(whole);
     let file = file.rsplit_once('.').map_or(file, |(file, _)| file);
     let folders: Vec<_> = form::KINDS.iter().map(|kind| kind.folder).collect();
+    let kind = own.split_once('/').and_then(|(folder, _)| form::KINDS.iter().find(|kind| kind.folder == folder));
     let why = match own.split_once('/') {
         _ if form::find(file).is_some() && file != own => format!("This one is {file}."),
         None if form::plain(own) => format!("aivk form {OUTBOUND}/{whole} is one."),
-        Some((folder, _)) if folders.contains(&folder) => "A name has at most 48 lowercase letters, digits and _ and is no word of the language. For a part of it add a call, as outbound/gateway.charge, or a type, as outbound/gateway.Charge.".into(),
+        _ if let Some(kind) = kind => format!("A name in contracts/{}/ {}. For a part of it add a call, as outbound/gateway.charge, or a type, as outbound/gateway.Charge.", kind.folder, kind.naming()),
         _ => format!("The folders are {}.", folders.join(", ")),
     };
     Err(wrong(format!(
@@ -180,10 +184,11 @@ pub fn overview(root: &Path) -> Result<(), Diagnostic> {
     for (name, parts) in super::load(root, &manifest)? {
         let sheet = parts.sheet.clone().unwrap_or_default();
         let faults = judge(&name, &parts).faults;
-        left(&format!("{OUTBOUND}/{name}"), &sheet, &faults, false, true);
+        left(&format!("{OUTBOUND}/{name}"), &sheet, 0, &faults, false, true);
     }
-    for (name, sheet) in Forms::read(root)?.iter() {
-        left(name, sheet, &[], false, true);
+    for (whole, sheet) in Forms::read(root)?.iter() {
+        let silent = alone(root, whole, sheet).map_or(0, |all| all.len());
+        left(whole, sheet, silent, &[], false, true);
     }
     for kind in form::KINDS {
         say(format!(
@@ -280,6 +285,14 @@ fn other(
         return Ok(());
     }
     let fields = (*kind == ACCESS).then(|| recorded(root, name)).flatten();
+    // The program says which fields there are, as soon as it declares them.
+    let strange = |own: &str| {
+        let fields = fields.as_ref().filter(|fields| {
+            kind.is_place(own) && !fields.iter().any(|known| known == own)
+        })?;
+        let why = format!("The record has no such field. It has {}.", fields.join(", "));
+        Some(problem("U002", 0, own, why))
+    };
     if let Some(held) = &held {
         if part.is_some() {
             return Err(wrong(format!(
@@ -290,15 +303,8 @@ fn other(
         let mut taken = take(&mut sheet, given, &at);
         let fits = (kind.fits)(&sheet).into_iter();
         taken.refused.extend(fits.map(|why| Fault::wrong(&at, why)));
-        // The program says which fields there are, as soon as it declares them.
-        if let Some(fields) = &fields {
-            let named = sheet.places().keys().filter(|own| !fields.contains(own));
-            let why = |own: &String| {
-                let why = format!("The record has no such field. It has {}.", fields.join(", "));
-                Fault::wrong(&at, problem("U002", 0, own, why))
-            };
-            taken.refused.extend(named.map(why));
-        }
+        let named = sheet.places().keys().filter_map(|own| strange(own));
+        taken.refused.extend(named.map(|why| Fault::wrong(&at, why)));
         if !taken.refused.is_empty() {
             say(format!(
                 "{own} · Nothing was written. Correct what is wrong, and give every value again."
@@ -308,20 +314,23 @@ fn other(
         if before.as_ref() != Some(&sheet) {
             held.put(&at, file::write(name, &sheet))?;
         }
-        left(own, &sheet, &[], true, true);
+        let alone = alone(root, own, &sheet).unwrap_or_default();
+        left(own, &sheet, alone.len(), &[], true, true);
         first(kind, own, &sheet);
-        let alone = fields.iter().flatten();
-        let alone: Vec<_> = alone.filter(|own| !sheet.places().contains_key(*own)).collect();
         if !alone.is_empty() {
-            let alone: Vec<_> = alone.iter().map(|own| own.as_str()).collect();
             say(format!("Only the owner reads {}.", alone.join(", ")));
+        }
+        if let Some((why, sources)) = foreseen(root, own, &sheet, before) {
+            say("Written, and aivk check refuses it:");
+            why.report(&sources, false, crate::EXT, false);
         }
         return Ok(());
     }
     if !given.is_empty() {
         for asked in given {
             let asked = asked.split(" · ").next().unwrap_or(asked);
-            about(kind, asked, &sheet).map_err(|why| report(&[Fault::wrong(&at, why)]))?;
+            let told = strange(asked).map_or_else(|| about(kind, asked, &sheet), Err);
+            told.map_err(|why| report(&[Fault::wrong(&at, why)]))?;
         }
         return Ok(());
     }
@@ -333,7 +342,7 @@ fn other(
     if *kind == ACCESS {
         match fields {
             Some(fields) => {
-                for own in fields.iter().filter(|own| !sheet.places().contains_key(*own)) {
+                for own in alone(root, own, &sheet).unwrap_or_default() {
                     say(format!("{own}=owner"));
                 }
                 say(format!(
@@ -356,6 +365,115 @@ fn other(
     }
     first(kind, own, &sheet);
     Ok(())
+}
+
+/// What a check says about a form that somebody filled, with the sources of the project.
+/// It says nothing about what is not there yet: a field without a value, a form or a
+/// module that the values name, or a record that nobody declares.
+fn foreseen(
+    root: &Path,
+    whole: &str,
+    sheet: &Sheet,
+    before: Option<Sheet>,
+) -> Option<(Diagnostic, BTreeMap<String, String>)> {
+    let sources = crate::project::load(root).ok()?;
+    let contracts = Contracts::read(root, super::manifest(root).ok()?).ok()?;
+    // Such a program asks hex.pm about its packages, and only a check does that.
+    let external = |(_, own): (&str, &Sheet)| own.get("grants").is_some_and(|all| all.contains("External"));
+    if sources.is_empty() || contracts.forms.iter().any(external) {
+        return None;
+    }
+    // An example takes the place of a value that nobody gave. What a check says about
+    // that value or its field is nobody's mistake.
+    let (mut trial, mut open) = (sheet.clone(), BTreeSet::new());
+    for (name, field, _) in sheet.rows().into_iter().filter(|(.., value)| value.is_none()) {
+        let value = if field.accepts.contains("none") { "none" } else { field.example };
+        trial.set(&name, value).ok()?;
+        open.extend([name, value.to_owned()]);
+        open.remove("none");
+    }
+    let about_open = |text: &str| {
+        let word = |c: char| c.is_ascii_alphanumeric() || "_./".contains(c);
+        text.split(|c| !word(c)).any(|own| open.contains(own.trim_end_matches('.')))
+    };
+    let contracts = |sheet: Option<Sheet>| Contracts {
+        forms: contracts.forms.clone().with(whole, sheet),
+        ..contracts.clone()
+    };
+    let now = contracts(Some(trial));
+    let (_, name) = form::find(whole)?;
+    let at = sheet.kind().place(name, FORM);
+    if let Err(wrong) = now.forms.tables() {
+        let own = wrong.into_iter().filter(|one| {
+            // What is missing has the code U001, and it can still come.
+            one.file == at && !one.open && one.problem.code != "U001" && !about_open(one.problem.field.as_str())
+        });
+        let own: Vec<_> = own.map(|one| Fault::wrong(&one.file, one.problem)).collect();
+        return (!own.is_empty()).then(|| (report(&own), sources));
+    }
+    if !settled(sheet, name, &now, &sources) {
+        return None;
+    }
+    let check = |contracts: &Contracts| {
+        let mut sources = sources.clone();
+        let config = contracts.config(false).ok()?;
+        let app = crate::project::check_config(&config, &mut sources, &Default::default());
+        Some((app.err(), sources))
+    };
+    let (Some(why), sources) = check(&now)? else {
+        return None;
+    };
+    let said = format!("{} {}", &*why.message, why.allowing().unwrap_or_default());
+    let named = said.split([' ', ',']).filter_map(|word| {
+        let word = word.strip_prefix("contracts/").unwrap_or(word);
+        let word = word.trim_end_matches('.').trim_end_matches(".aivf");
+        form::find(word).map(|(kind, own)| (word, kind, own))
+    });
+    let named: Vec<_> = named.collect();
+    // It asks for a form that somebody has yet to fill.
+    let there = |whole: &str, kind: &Kind, own: &str| match *kind == KIND {
+        true => now.parts.contains_key(own),
+        false => now.forms.iter().any(|(known, _)| known == whole),
+    };
+    if !named.iter().all(|(whole, kind, own)| there(whole, kind, own)) {
+        return None;
+    }
+    let ours = named.iter().any(|(word, ..)| *word == whole);
+    // A project that was fine before has this fill to thank for it.
+    let fine = || matches!(check(&contracts(before)), Some((None, _)));
+    (!about_open(&said) && (ours || fine())).then_some((why, sources))
+}
+
+/// Whether everything is there that the values of a form name.
+fn settled(sheet: &Sheet, name: &str, contracts: &Contracts, sources: &BTreeMap<String, String>) -> bool {
+    let folder = sheet.kind().folder;
+    if ["modules", "transitions"].contains(&folder) && !sources.contains_key(name) {
+        return false;
+    }
+    let module = |own: &str| own.starts_with("aiv/") || sources.contains_key(own);
+    let list = |own: &str| contracts.forms.iter().any(|(whole, _)| whole.strip_prefix("collections/") == Some(own));
+    sheet.rows().iter().all(|(_, field, value)| {
+        let entries = form::split(value.unwrap_or("none"), ',').unwrap_or_default();
+        entries.iter().filter(|own| !["none", "any"].contains(own)).all(|own| {
+            let own = own.split(' ').next_back().unwrap_or(own);
+            let of = own.rsplit_once('.').map(|(of, _)| of);
+            match field.name {
+                "imports" => module(own),
+                "refs" => list(own),
+                _ if field.accepts.contains("module.function") => of.is_none_or(module),
+                _ if field.accepts.contains("service.call") => of.is_none_or(|of| contracts.parts.contains_key(of)),
+                _ => true,
+            }
+        })
+    })
+}
+
+/// The fields of a record that its form does not mention, so the owner alone reads them.
+/// None for another form, or if nothing declares the record yet.
+fn alone(root: &Path, whole: &str, sheet: &Sheet) -> Option<Vec<String>> {
+    let name = whole.strip_prefix(ACCESS.folder)?.strip_prefix('/')?;
+    let fields = recorded(root, name)?.into_iter();
+    Some(fields.filter(|own| !sheet.places().contains_key(own)).collect())
 }
 
 /// The fields of the record that a form is about, in their order. A module that
@@ -594,7 +712,7 @@ fn give(held: &Held, name: &str, mut parts: Parts, given: &[String]) -> Result<(
     if before.as_ref() != Some(&sheet) {
         held.put(&at, file::write(name, &sheet))?;
     }
-    left(&format!("{OUTBOUND}/{name}"), &sheet, &judged.faults, true, true);
+    left(&format!("{OUTBOUND}/{name}"), &sheet, 0, &judged.faults, true, true);
     dropped(&gone);
     for own in usual {
         say(format!(
@@ -643,19 +761,19 @@ pub fn dropped(gone: &[String]) {
     }
 }
 
-/// How many fields of the form have a value that somebody gave, as its listing has
-/// them, and which have none. `tell` says what each of those takes. Without `all` a
-/// form where nothing is left is not named.
-pub fn left(whole: &str, sheet: &Sheet, faults: &[Fault], tell: bool, all: bool) {
+/// How many fields the listing of a form has, and which of them have no value. `tell`
+/// says what each of those takes. Without `all` a form where nothing is left is not
+/// named. `silent` counts the fields that no value mentions and the listing has.
+pub fn left(whole: &str, sheet: &Sheet, silent: usize, faults: &[Fault], tell: bool, all: bool) {
     let name = whole.split_once('/').map_or(whole, |(_, name)| name);
     let waits = unanswered(name, sheet, faults);
     let rows = sheet.rows();
-    let fields = rows
-        .iter()
-        .filter(|(name, _, value)| value.is_none() || !sheet.places().contains_key(name));
+    // The names of a type of a service are listed with the type.
+    let typed = |name: &String| *sheet.kind() == KIND && sheet.places().contains_key(name);
+    let fields = rows.iter().filter(|(name, _, value)| value.is_none() || !typed(name));
     let (open, filled): (Vec<_>, Vec<_>) =
         fields.partition(|(name, _, value)| value.is_none() || waits.contains_key(name));
-    let count = open.len() + filled.len();
+    let count = open.len() + filled.len() + silent;
     let left: Vec<_> = open.iter().map(|(name, ..)| name.as_str()).collect();
     if left.is_empty() && !all {
         return;
@@ -664,7 +782,7 @@ pub fn left(whole: &str, sheet: &Sheet, faults: &[Fault], tell: bool, all: bool)
         true => format!("{whole} · {count} of {count} filled."),
         false => format!(
             "{whole} · {} of {count} filled · left: {}",
-            filled.len(),
+            filled.len() + silent,
             left.join(", ")
         ),
     });

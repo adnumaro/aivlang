@@ -67,7 +67,7 @@ aivk form access/page title=member draft=editor
 ```
 
 ```output
-access/page · 3 of 3 filled.
+access/page · 6 of 6 filled.
 Only the owner reads notes.
 ```
 
@@ -208,7 +208,7 @@ aivk inspect shop --web | jq -c '.paths | keys'
 ```
 
 ```output
-access/chapter · 3 of 3 filled.
+access/chapter · 6 of 6 filled.
 web/chapters · 2 of 2 filled.
 OK · 2 modules · 1 function · types, architecture, and effects
 ["/chapters/{key}","/chapters/{key}/publish"]
@@ -280,13 +280,13 @@ AIV_TRUST_FILE=$PWD/trust.txt aivk build shop
 
 ```output
 Signed contracts/project.seal · alice …
-access/chapter · 3 of 3 filled.
+access/chapter · 6 of 6 filled.
 U006 · contracts/project.seal · The forms are not as they were approved:
   - access/chapter content=editor
   + access/chapter content=member
   Undo what you did not mean. An operator reviews the forms with aivk contract seal --key FILE.
 ```
 
-The signature is about the forms and not about the program, so a change of the source needs no new one. Without `AIV_TRUST_FILE` the Kit asks for no signature here. An operator sets that variable where the program is built, deployed and started. Then `aivk build`, `bundle`, `run`, `serve`, `generate`, `deploy`, `migrate`, `grants`, `rebalance`, `provision` and `dispatch` stop without an approval. `aivk audit` and `aivk grants --disable` never ask for one, so an operator can always look and stop the service. The seal also helps if an editor has damaged a form: the message then has the command that fills it again with the approved values.
+The signature is about the forms and not about the program, so a change of the source needs no new one. Every change of a form needs one, also a change that takes a right away, and so does a form that somebody adds or removes. Without `AIV_TRUST_FILE` the Kit asks for no signature here. An operator sets that variable where the program is built, deployed and started. Then `aivk build`, `bundle`, `run`, `serve`, `generate`, `deploy`, `migrate`, `grants`, `rebalance`, `provision` and `dispatch` stop without an approval. `aivk audit` and `aivk grants --disable` never ask for one, so an operator can always look and stop the service. The seal also helps if an editor has damaged a form: the message then has the command that fills it again with the approved values.
 
 @checks tools/cli/tests/access_offline.rs, tools/cli/tests/access_roles.rs, tools/cli/tests/project_seal.rs, just publication-check

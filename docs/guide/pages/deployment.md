@@ -108,7 +108,7 @@ cd ..
 ```
 
 ```output
-access/board · 3 of 3 filled.
+access/board · 5 of 5 filled.
 web/boards · 2 of 2 filled.
 collections/columns · 6 of 6 filled.
 ```

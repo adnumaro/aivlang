@@ -17,7 +17,7 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 const TRACE: &str = "trace(a)->a\n";
 const TEMPLATE: &str = "name,n |> f\"$0 $1:d\" builds a String, and stages such as print can follow. Inputs and tuple indices start at zero. Use :d only and always for Int.\n";
 
-pub const BOOTSTRAP: &str = "Learn Aiv from `aivk teach` before you open its documentation. It names the lessons for each kind of program. Keep contracts/ and the tests fixed. Use `aivk teach MODULE.FUNCTION` for rules and `aivk discover MODULE.FUNCTION --from arg` for calls. Pipe the body to `aivk fill MODULE.FUNCTION` before editing. Use `aivk teach --error CODE` for failures. Test with `aivk check`, `aivk run` and, for a rule about who may act, `aivk check-rule --cases FILE`.\n";
+pub const BOOTSTRAP: &str = "Learn Aiv from `aivk teach` before you open its documentation. It names the lessons for each kind of program. Do not change contracts/ or the tests. Use `aivk teach MODULE.FUNCTION` for rules and `aivk discover MODULE.FUNCTION --from arg` for calls. Pipe the body to `aivk fill MODULE.FUNCTION` before editing. Use `aivk teach --error CODE` for failures. Test with `aivk check`, `aivk run` and, for a rule about who may act, `aivk check-rule --cases FILE`.\n";
 
 // Define each selector and its example together. Clap validates the entire
 // request before we print anything, even when only the last filter is invalid.

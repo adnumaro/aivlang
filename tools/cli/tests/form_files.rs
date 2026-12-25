@@ -257,3 +257,21 @@ fn the_kit_lists_and_fills_each_kind_of_form() {
         }
     }
 }
+
+/// A module whose name the transition language reserves, as src/test.aivl. The refusal names
+/// the command that fills its form, so that command has to work.
+#[test]
+fn every_module_name_that_the_kit_accepts_can_have_a_form() {
+    for name in ["test", "derive", "shop/test"] {
+        let dir = projects::example("hello");
+        let source = dir.path().join(format!("src/{name}.aivl"));
+        fs::create_dir_all(source.parent().unwrap()).unwrap();
+        fs::write(source, "x = 1\n").unwrap();
+        let out = Command::new(KIT).args(["check", "--json"]).arg(dir.path()).output().unwrap();
+        let error: Value = serde_json::from_slice(&out.stderr).unwrap();
+        assert_eq!(error["code"], "A001", "{error}");
+        let message = format!("aivk form modules/{name} exports=none");
+        assert!(error.to_string().contains(&message), "{error}");
+        projects::command(dir.path(), &message);
+    }
+}

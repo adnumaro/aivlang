@@ -259,10 +259,23 @@ impl Kind {
             let word = self.part.word;
             format!("There is no such field. The fields of a {word} are {fields}.")
         } else {
-            let word = self.part.word;
-            format!("This is no name for a {word}. It has at most 48 lowercase letters, digits and _, and is no word of the language.")
+            let Part { word, example, .. } = self.part;
+            match *self == OUTBOUND {
+                true => format!("This is no name for a {word}. It has at most 48 lowercase letters, digits and _, and is no word of the language."),
+                false => format!("This is no name for a {word}. Write one as in {example}."),
+            }
         };
         problem("U002", 0, name, why)
+    }
+
+    /// What the name of such a form is, for whoever gave another one.
+    pub fn naming(&self) -> &'static str {
+        match self.folder {
+            "outbound" => "has at most 48 lowercase letters, digits and _ and is no word of the language",
+            "modules" => "is the path of a module under src/, as shop/order",
+            "transitions" => "is the path of a module under src/, as shop/order, and has no word that a transition keeps for itself, as test",
+            _ => "has at most 48 lowercase letters, digits and _",
+        }
     }
 }
 
@@ -412,7 +425,7 @@ const PLAIN: Kind = Kind {
     fields: &[],
     part: WHOLE,
     places: &[],
-    named: plain,
+    named: short,
     placed: |_| None,
     said: |_| None,
     beside: &[],
@@ -444,7 +457,7 @@ const fn field(
 /// `module.function` of the project, or `service.call`.
 fn operation(name: &str) -> bool {
     name.split_once('.')
-        .is_some_and(|(module, own)| valid_name(module) && service_name(own))
+        .is_some_and(|(module, own)| valid_name(module) && own_name(own))
 }
 
 const NONE: &str = "none";
@@ -652,7 +665,19 @@ fn plain_text(value: &str, speech: bool) -> bool {
     value.trim() == value && !value.is_empty() && value.chars().all(plain)
 }
 
-/// A name of a destination or of a call.
+/// A name that a program gives to a field, a function or a list. A record can be a
+/// `Case` and a field a `test`, so no word is kept back here.
+fn own_name(name: &str) -> bool {
+    valid_name(name) && !name.contains('/')
+}
+
+/// The name of a form that is about something of the program.
+fn short(name: &str) -> bool {
+    name.len() <= 48 && own_name(name)
+}
+
+/// A name of a destination or of a call. It becomes a module and a function, so no word
+/// of the language is one.
 pub fn plain(name: &str) -> bool {
     name.len() <= 48 && service_name(name)
 }
@@ -732,7 +757,10 @@ pub fn placed(text: &str) -> Option<Place> {
 
 /// Nobody has given a value for this name.
 pub fn still_open(name: &str, field: &Field) -> Problem {
-    let why = format!("Still open. It takes {}", field.takes());
+    let takes = field.takes();
+    // Two dots are part of what it takes, so a third would say something else.
+    let end = if takes.ends_with("..") { " as its value." } else { "." };
+    let why = format!("Still open. It takes {takes}{end}");
     problem("U001", 0, name, why)
 }
 
@@ -807,7 +835,9 @@ impl<'a> Slot<'a> {
     /// What the field takes and why, without its value.
     fn rule(&self) -> String {
         let Field { name, rule, .. } = self.field;
-        format!("{name} takes {}. {rule}", self.field.accepts)
+        // A field that the program declares has its own name, and no other says which.
+        let name = if self.name.contains('.') { name } else { self.name.as_str() };
+        format!("{name} takes {}. {rule}", self.field.accepts).trim_end().into()
     }
 
     /// One value by the rule of its field. A refusal points at the item and the
