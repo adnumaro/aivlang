@@ -178,7 +178,7 @@ pub(super) fn expand(
                 let first = first.start + 2 * usize::from(marks(&rest[first.clone()]));
                 let text = match first < last.end {
                     true => format!(
-                        ",{}",
+                        ", {}",
                         &source[rest[first].0 as usize..rest[last.end - 1].2 as usize]
                     ),
                     false => "".into(),

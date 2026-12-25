@@ -595,11 +595,11 @@ fn arguments_of_the_first_stage_move_before_the_pipe() {
     let dir = |row: &str| format!("{join}{row}\n");
     assert_eq!(
         rewritten(&dir("\"a\" |> join(\"b\") print")),
-        dir("\"a\",\"b\" |> join print")
+        dir("\"a\", \"b\" |> join print")
     );
     assert_eq!(
         rewritten(&dir("\"a\" |> join(\"b\") |> print")),
-        dir("\"a\",\"b\" |> join print")
+        dir("\"a\", \"b\" |> join print")
     );
 }
 

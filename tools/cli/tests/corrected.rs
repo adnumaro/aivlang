@@ -186,7 +186,7 @@ const ACCEPTED: &[(&str, &str, &str)] = &[
     ),
     (
         "shown = \"a\" |> join (\"b\") |> twice\ntwice s = s <> s\njoin a b = a <> b\n",
-        "shown = \"a\",\"b\" |> join twice\ntwice s = s <> s\njoin a b = a <> b\n",
+        "shown = \"a\", \"b\" |> join twice\ntwice s = s <> s\njoin a b = a <> b\n",
         "abab",
     ),
     (

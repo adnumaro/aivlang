@@ -142,7 +142,7 @@ fn fixed_arguments_have_one_spelling_and_a_complete_source_span() {
         reject(&program(body), "", "P007");
     }
     for (body, chain) in [
-        ("1 |> add(2) inc", "1,2 |> add inc"),
+        ("1 |> add(2) inc", "1, 2 |> add inc"),
         ("add(inc(1),2)", "1 |> inc add(2)"),
         ("add(inc(1),-2)", "1 |> inc add(-2)"),
         ("1 |> inc add(2,)", "1 |> inc add(2)"),
