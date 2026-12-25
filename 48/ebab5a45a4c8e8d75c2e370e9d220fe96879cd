@@ -1,0 +1,65 @@
+CHANGELOG.md
+  s_d592aee6f8e30d::t_0626cc54393787 5,15,20-21,24,26-31,46,48
+Cargo.lock
+  s_d592aee6f8e30d::t_ce6635c3462469 108,112,116,174,182,186,194,198,202,206,220,224,228,232,243
+Cargo.toml
+  s_d592aee6f8e30d::t_219157afbedf11 8
+README.md
+  s_d592aee6f8e30d::t_43df3ec322054b 5
+docs/guide/pages/introduction-to-the-kit.md
+  s_d592aee6f8e30d::t_35992afec5f532 109
+docs/guide/pages/learning-on-demand.md
+  s_d592aee6f8e30d::t_9939b148ea2ef6 67,183
+docs/guide/pages/what-is-computed-and-when.md
+  s_d592aee6f8e30d::t_19abbc354b851c 194
+docs/research/Aiv.sha256
+  s_d592aee6f8e30d::t_ee5ddd335d593d 1
+docs/research/README.md
+  s_d592aee6f8e30d::t_73a2cb739958a0 32
+docs/research/current.md
+  s_d592aee6f8e30d::t_7e66a37ad0ef4a 3,5
+docs/research/evidence.md
+  s_d592aee6f8e30d::t_dcf6f18d1f0918 158,160-161,164,192
+docs/research/handoff.md
+  s_d592aee6f8e30d::t_d12232b6818e99 28
+docs/research/roadmap.md
+  s_d592aee6f8e30d::t_2ebc0a09f7ae03 3,88,100,238,240,244,247,249
+docs/research/status.md
+  s_d592aee6f8e30d::t_b3623772d6e0c9 3,7,9,11
+docs/research/tour.md
+  s_d592aee6f8e30d::t_d68b2fd013439f 3
+packages/postgres/README.md
+  s_d592aee6f8e30d::t_bb58fd326adc6c 3
+pages/README.md
+  s_d592aee6f8e30d::t_495df25fbb0a4a 69
+pages/render.mjs
+  s_d592aee6f8e30d::t_00a1df5cb2db79 5,7,166-167,171
+pages/versions.json
+  s_d592aee6f8e30d::t_9f5520f9e30623 2
+docs/guide/live.json
+  s_d592aee6f8e30d::t_52dc3cc77cea2b 2-16
+docs/research/Aiv-tour.sha256
+  s_d592aee6f8e30d::t_f9459f866de84b 1
+docs/research/tour/adapter-evidence.json
+  s_d592aee6f8e30d::t_49519fc512b01a 2
+docs/research/tour/evidence.json
+  s_d592aee6f8e30d::t_f69c1be9e0fc79 2-3
+docs/research/tour/native-evidence.json
+  s_d592aee6f8e30d::t_1585591169c41e 2
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "48ebab5a45a4c8e8d75c2e370e9d220fe96879cd",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
