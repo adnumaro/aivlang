@@ -134,7 +134,7 @@ The command prints a report. If something needs a person, it is in the report, w
 
 The stored decisions are the queue, so each run reads them first. It opens every version of every record of the service, also of the records that ask for nothing. Then it sends.
 
-Behind 100,000 versions of small records, this reading took 17 to 20 seconds on a busy machine. A run has ten minutes for it. When they are over, it stops with `Q502` and has sent nothing, and the next run begins at the start again. At the speed that we measured, that happens at about three million versions. We calculated this number and have not tried it. It depends on the machine and on the size of the records.
+With 100,000 versions of small records, this reading took 17 to 20 seconds on a busy machine. A run has ten minutes for it. When they are over, it stops with `Q502` and has sent nothing, and the next run begins at the start again. At the speed that we measured, that happens at about three million versions. We calculated this number and have not tried it. It depends on the machine and on the size of the records.
 
 So count the versions of a service that grows, for example with `aivk audit --deep`, and look at how long its runs take. There is no way yet to read only what is new.
 

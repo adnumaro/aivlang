@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.30',
+  version: '0.3.0-dev.31',
   status: 'Development build',
-  notesDigest: '7f3c60dc74e0afe12bc7dfdc1da327a97ebb1c828fa48fd4ee45e9dff3601c68'
+  notesDigest: '3e46b1c7633ef65df5da01f5f96901355dec70c95ad99d4e9241dd737f6a4b28'
 }
 
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -163,12 +163,12 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>An approval that lists each form</h3>
-        <p>An operator can sign the forms of a project, and the Kit then builds only with the forms that were signed. An audit of 0.3.0-dev.29 found three gaps in that. A form whose fields all had the value they start with left no line in the signed text. So somebody could add a web service after the signature, or remove a form that keeps a record to its owner, and the program still built as approved. Two fields of a type that belongs to a form could change places. And seven commands, <code>aivk deploy</code> among them, did not ask for the signature. Now the signed text has a line for each form of the project and keeps the fields in their order, and the seven commands ask. Each outside service keeps a signature of its own. A signature made with 0.3.0-dev.29 has to be made again. <code>aivk form</code> also says at once if a value contradicts the program or another form.</p>
+        <h3>What the audit found, corrected</h3>
+        <p>Six agents read the code of 0.3.0-dev.29, each one area of it, and reported 56 findings. 0.3.0-dev.30 corrected four of them. This version corrects 49 more, each with a test. Three of them gave a wrong result without a refusal. A build could rewrite the text <code>f"$&#123;seat&#125;s"</code> so that the program showed the value of another name. A line that ended with <code>// price.each</code> lost that end, because the Kit took it for a comment. And a condition that divided by zero counted as false on the Erlang VM and on Linux ARM64, although the documentation says that such a division gives zero on every target. Among the others: sixteen connections that sent nothing kept a web service busy, the request id of one person could block another person, a merge of two branches could drop a restriction of a form without a word, and one code of a message stood both for a request that was never sent and for one that may have left.</p>
       </div>
       <div>
         <h3>Limits</h3>
-        <p>The audit reported 56 findings, and this version corrects four of them. The corrections of the others are being written for the next version. The three open findings of high weight give a wrong result without a refusal, and the notes of this version describe them: in two cases the Kit misreads a line and the build then rewrites it, and a condition that divides by zero counts as false on the Erlang VM and on Linux ARM64. No author has worked with the forms yet, so nothing shows that they save attempts. The Kit asks for the signature only where an operator has set a trust file, which lists the keys that may sign.</p>
+        <p>The agent that found a fault also corrected it, and nobody reviewed the corrections a second time. Two findings wait for a new design. All forms of a project have one signature, which conflicts in git when two branches were signed. And no command reuses the work of an earlier one, so a project of 601 modules takes 25 seconds to build. One finding is now a stated limit: deep recursion ends differently on each target. The corrections leave limits of their own, and the page of known limits names them. A decision with thousands of rows takes minutes to build, and each run of the delivery queue reads the whole history of a service. A service of 0.3.0-dev.30 cannot go on with its database. No trial with authors has used the forms yet, so nothing shows that they lead to fewer failed attempts.</p>
       </div>
     </div>
   </div>

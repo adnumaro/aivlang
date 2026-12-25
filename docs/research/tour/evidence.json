@@ -1,6 +1,6 @@
 {
-  "version": "0.3.0-dev.30",
-  "fingerprint": "c25fb3a485fa9069f6bfc573157634c2cc89643906b3bd1e4782bd8b01700644",
+  "version": "0.3.0-dev.31",
+  "fingerprint": "ee17fb980693ff2a1999d15a607b8f6bc38d3a3109d37b3159d8627c0f0f8a80",
   "reference": {
     "api": {
       "available": {
@@ -3146,7 +3146,7 @@
     "resource-path/0": {
       "diagnostic": {
         "ok": false,
-        "code": "U000",
+        "code": "U013",
         "message": "Name a form by its folder and its name, as outbound/gateway. A name in contracts/web/ has at most 48 lowercase letters, digits and _. For a part of it add a call, as outbound/gateway.charge, or a type, as outbound/gateway.Charge."
       }
     },
@@ -3208,7 +3208,7 @@
       "diagnostic": {
         "ok": false,
         "code": "U003",
-        "message": "contracts/access/page.aivf · publish.minimum · This value is not accepted. publish.minimum takes 1..64 | none. It goes with publish.field.\n    publish.minimum · Give the number of approvals with publish.field, or neither of them."
+        "message": "contracts/access/page.aivf · publish.minimum · This value is not accepted. publish.minimum takes 1..64 | none. It goes with publish.field.\nU018 · contracts/access/page.aivf · publish.minimum · Give the number of approvals with publish.field, or neither of them."
       }
     },
     "minimum-review/1": {
@@ -3401,7 +3401,7 @@
     "postgres-private-route/1": {
       "diagnostic": {
         "ok": false,
-        "code": "U003",
+        "code": "U018",
         "message": "contracts/web/notes.aivf · owned · Give list=true with it. A person finds their own records in the list."
       }
     },

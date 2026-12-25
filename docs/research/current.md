@@ -1,10 +1,8 @@
 # Aiv today
 
-**0.3.0-dev.30 · 25 December 2026**
+**0.3.0-dev.31 · 25 December 2026**
 
-**New in this build** · An approval of the forms covers [which forms there are](../guide/pages/access-and-roles.md#signing-the-rules). Where a trust file is set, `aivk deploy` and six other commands ask for it, as `aivk build` did. `aivk form` ends with the refusal that `aivk check` would print if a value contradicts the program or another form. `aivk check` has a sentence for each field that is still open. The [changelog](../../CHANGELOG.md) lists each change.
-
-**Unreleased work** · What the audit of 0.3.0-dev.29 found is corrected. A [text template](../guide/pages/strings-and-templates.md#templates) with a name in braces keeps its value, a division of another language is no longer removed as a comment, and a division by zero in a condition gives zero on every target. Connections that send nothing no longer stop a [service](../guide/pages/trust-and-known-limits.md#services), and each token has a share of the sessions and the live pages. `aivk form --merge` leaves a field open where two branches do not agree. Each code of a message has one meaning.
+**New in this build** · What the audit of 0.3.0-dev.29 found is corrected. A [text template](../guide/pages/strings-and-templates.md#templates) with a name in braces keeps its value, a division of another language is no longer removed as a comment, and a division by zero in a condition gives zero on every target. Sixteen connections that send nothing no longer stop a [service](../guide/pages/trust-and-known-limits.md#services), and each token has a share of the sessions and the live pages. `aivk form --merge` leaves a field open where two branches do not agree. Each code of a message has one meaning. The [changelog](../../CHANGELOG.md) lists each change.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 

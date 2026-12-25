@@ -2,15 +2,15 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.0-dev.31
 
-This version corrects what the audit of 0.3.0-dev.29 found and 0.3.0-dev.30 left open. Six agents read the code of 0.3.0-dev.29, each one area, and each corrected its own findings with a test.
+This version corrects what the audit of 0.3.0-dev.29 found and 0.3.0-dev.30 left open. Six agents read the code of 0.3.0-dev.29, each one area, and reported 56 findings. 0.3.0-dev.30 corrected four of them, and this version corrects 49 more, each with a test. One of the last three is now a stated limit, and two wait for a new design. The Kit is `aivk`, the command-line tool of Aiv.
 
 - A text template with a name in braces and text after it keeps its value. `f"${seat}s"` is written `f"$seat" <> "s"` by a build. In 0.3.0-dev.30 a build could write `f"$seats"`, and the program showed the value of `seats`. The Kit still asks about three shapes and changes nothing: a template in a stage of a chain, one in the guard of a pattern, and `f"$${price}"`, which can mean a dollar sign before the value or plain text.
 
-- `f"{seats}"` is a question also when `seats` is a value of the module, and not only when it is a parameter.
+- The Kit also asks what `f"{seats}"` means when `seats` is a value of the module, and not only when it is a parameter.
 
-- The Kit no longer takes `// price.each` or `// count` after a value for a comment of another language. In 0.3.0-dev.30 a build removed it, so `share total = total // price.each` lost its end and returned `total`. Now the line is refused, because the text can be a division of another language. A comment that is one word after a value, as in `n // half`, is refused for the same reason.
+- The Kit no longer takes `// price.each` or `// count` after a value for a comment of another language. In 0.3.0-dev.30 a build removed it, so `share total = total // price.each` lost its end and returned `total`. Now the line is refused, because `//` is a division in some languages and starts a comment in others, and the Kit cannot tell which one is meant. A comment that is one word after a value, as in `n // half`, is refused for the same reason.
 
 - `Pair(b: b, a: a)` is accepted, and a build writes `Pair(a, b)`. Fields with their names can stand in any order.
 
@@ -18,7 +18,7 @@ This version corrects what the audit of 0.3.0-dev.29 found and 0.3.0-dev.30 left
 
 - A build writes a space between the inputs that it moves before a pipe.
 
-- An equation can have 5,000 rows, operators and nested parentheses together. A longer one gets `P003` with its place. In 0.3.0-dev.30 the Kit crashed on such an equation.
+- One equation can have 5,000 levels. Each row of a decision, each operator and each nested parenthesis is a level. A deeper one gets `P003` with its place. In 0.3.0-dev.30 the Kit crashed at 3,000 rows.
 
 - A refusal in a module of thousands of rows needs far less memory.
 
@@ -32,11 +32,11 @@ This version corrects what the audit of 0.3.0-dev.29 found and 0.3.0-dev.30 left
 
 - A Linux ARM64 program can have more than 1 MiB of code. If a single function is too large, the Kit names it with the new code `N009`.
 
-- A Linux ARM64 program that ends has the status 0 whatever `main` returns, unless it has the grant `Machine`.
+- A Linux ARM64 program that ends without a failure has the status 0 whatever `main` returns, unless it has the grant `Machine`.
 
-- A console program that fails says in one line which function failed and why, and ends with the status 1. It ended with 127. On Linux ARM64 the status 123 has a message.
+- A console program that fails says in one line which function failed and why, and ends with the status 1. It ended with 127. On Linux ARM64, a program that stops because a number got too large says so before it ends with the status 123.
 
-- A worker answers with an empty line if an integer has more than 8,192 bits, or if anything but JSON white space follows the value.
+- A worker, a program that answers one JSON value for each line of its input, answers with an empty line if an integer has more than 8,192 bits, or if anything but JSON white space follows the value.
 
 - In a browser client, a `Float` that gets too large stops the program as on the other targets, and `0.0` and `-0.0` are two values. A client that needs this gets the new file `aiv-number.mjs`.
 
@@ -74,11 +74,11 @@ This version corrects what the audit of 0.3.0-dev.29 found and 0.3.0-dev.30 left
 
 - A request id has to be new only for the same person on the same record. Another person can use the same one. In 0.3.0-dev.30 the request id of one person could block another person, in a service with roles and without collections. A person can also send the id that the queue uses for its own note: the service stores a digest of the person together with the id, so no id of a person can be taken for one of the queue.
 
-- An answer that the queue keeps opens only in its own row and column.
+- An answer that the queue keeps can be read only in the row and the column where it was written. It was bound to its delivery alone, so somebody who could write to the tables of the queue could put one answer in the place of another.
 
-- `aivk dispatch` asks about unknown deliveries within `--limit` and `--workers`, and starts with those that have waited longest. After a long failure of an outside service it asked about every one of them, one at a time.
+- `aivk dispatch` asks about deliveries whose result is unknown within `--limit` and `--workers`, and starts with those that have waited longest. After a long failure of an outside service it asked about every one of them, one at a time.
 
-- The report of `aivk dispatch` stays short behind many finished deliveries. With a million of them its query took 11.1 seconds, and it takes 0.09 seconds now.
+- The report of `aivk dispatch` stays fast with many finished deliveries. With a million of them its query took 11.1 seconds, and it takes 0.09 seconds now.
 
 - A service reads its list of people again only when the file has changed.
 
@@ -86,9 +86,9 @@ This version corrects what the audit of 0.3.0-dev.29 found and 0.3.0-dev.30 left
 
 - One token can hold eight live connections to rooms in each running service. One more ends the oldest.
 
-- A service of 0.3.0-dev.30 cannot go on with its database. The queue has a new column and a request id is stored in a new form, so a service starts with a new namespace.
+- A service of 0.3.0-dev.30 cannot go on with its namespace, the part of the database that belongs to it. The queue has a new column and a request id is stored in a new form. Deploy the service with a new name after `--postgres`. This version has nothing that carries the records over.
 
-- Connections that send nothing no longer stop a service. A service reads up to 128 requests at once and answers 16 of them. The TLS handshake and the head of a request have three seconds together. In 0.3.0-dev.30 sixteen silent connections were enough to keep everybody else waiting.
+- Sixteen connections that send nothing no longer stop a service. A service reads up to 128 requests at once and answers 16 of them. The TLS handshake and the head of a request have three seconds together. In 0.3.0-dev.30 they were enough to keep everybody else waiting. More than 128 of them still are.
 
 - `aivk serve` for generated reads survives connections that a client resets. It gives the head of a request eight seconds in all, and it answers only requests for the address that it printed.
 
@@ -96,7 +96,7 @@ This version corrects what the audit of 0.3.0-dev.29 found and 0.3.0-dev.30 left
 
 - A page can be saved with every field full, also with accented text and line breaks.
 
-- A page opens whatever text its record holds. It shows a value that no control of the form can hold as plain text, and saving the page leaves that value as it is.
+- A page can be opened whatever text its record holds. It shows a value that no control of the form can hold as plain text, and saving the page leaves that value as it is.
 
 - The form of a call refuses 204 and 205 in `accept`, because such an answer has no body to read.
 
@@ -106,11 +106,11 @@ This version corrects what the audit of 0.3.0-dev.29 found and 0.3.0-dev.30 left
 
 - Each code of a message has one meaning, and `aivk teach --error` explains that one.
   - `aivk context`, `ticket`, `focus`, `skeleton`, `describe`, `discover` and `teach` say `C002` for a module or a function that does not exist, and name it. They used `C001`, `C002` and `D001` for the same thing.
-  - `aivc` has codes of its own: `R012` for a number that is too large, `R013` for a fault of clang++ and `R014` for a wrong input row. `N001` to `N003` are only about Linux ARM64.
+  - `aivc`, the compiler of functions that move amounts between balances, has codes of its own: `R012` for a number that is too large, `R013` for a fault of clang++ and `R014` for a wrong input row. `N001` to `N003` are only about Linux ARM64.
   - `aivk single` says `IO03` for a program that is too large or that is not UTF-8.
   - The explanation of `A000` is about `aiv.toml`. `E205`, which nothing printed, is gone.
   - Each code about a form, from `U000` to `U025`, has one meaning, and `aivk teach --error` explains it for every kind of form. Fourteen of them are new, because one code stood for several things.
-  - `aivk contract record` says `U010` if nothing was sent, and `U024` if the request may have left. Repeating a call after `U024` can charge twice. Both were `U010`.
+  - `aivk contract record` says `U010` if nothing was sent, and `U024` if the request may have left. If you repeat a call after `U024`, the outside service can carry it out twice, for example charge a customer twice. Both were `U010`.
   - A missing approval is `U011` for the project and for an outside service, and the message names the command that signs. `U006` says only that the forms are not as they were approved.
   - A wrong `aiv.toml` is always `A000`. One place said `A001`.
 
@@ -118,7 +118,7 @@ This version corrects what the audit of 0.3.0-dev.29 found and 0.3.0-dev.30 left
 
 - `aivk impact` takes the project before the change with `--against`, as `witness` and `check-rule` do. `--baseline` is gone.
 
-- Two Kits that differ only in the HTTPS client for outside services, in `aiv/ui` or in its browser scripts have different identities. So a ticket or an approved revision from one does not fit the other.
+- Two builds of the Kit that differ only in the HTTPS client for outside services, in `aiv/ui` or in its browser scripts count as two different Kits. So a ticket or an approved revision from one does not fit the other.
 
 - Messages about outside services name forms. Some still named tables that `aiv.toml` had before 0.3.0-dev.29.
 

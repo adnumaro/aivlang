@@ -2,7 +2,7 @@
 
 This page collects what Aiv does not check for you. Read it before you depend on a program.
 
-> **No independent security audit.** Six agents of the project read the code of 0.3.0-dev.29 for faults, and 0.3.0-dev.30 and 0.3.0-dev.31 correct what they found. Nobody outside the project has audited Aiv. Use it with data that you can afford to lose or to see published.
+> **No independent security audit.** Six agents of the project read the code of 0.3.0-dev.29 for faults, and 0.3.0-dev.30 and 0.3.0-dev.31 correct 53 of the 56 faults that they found. Nobody outside the project has audited Aiv. Use it only with data that you can afford to lose or to see published.
 
 ## What Aiv checks
 
@@ -39,8 +39,8 @@ None of this says that a program does what you wanted. A rule can have the right
 - A program keeps the value of a definition without parameters and without effects until it ends, and the first use waits for it. If its computation never ends, every use waits, and one processor core stays busy until the program ends. This happens in the first run that uses the value. A function with parameters computes its result in each call, and nothing reports one that computes the same result many times. A program for Linux ARM64 with the grant `Machine` computes such a value again at each use. [What is computed and when](what-is-computed-and-when.md#what-it-costs) has the costs.
 - The check for ignored results has a gap. We show it in [Results and errors](results-and-errors.md).
 - A string is a string. Aiv does not know that one of them holds a password or a name, unless the type of a field in a service [says so](aiv-privacy.md).
-- A decision with thousands of rows passes `aivk check` in about a second and takes minutes to build. On a busy computer, the first run of one with 1,000 rows took 29 seconds, and the build of one with 4,900 rows was stopped after 170 seconds.
-- A comment of one word after a value, as in `n // half`, is refused, because the text can be a division in another language.
+- A decision with thousands of rows passes `aivk check` in about a second and takes minutes to build. On a busy computer, the first `aivk run` of a decision with 1,000 rows, which builds it, took 29 seconds. The same command was stopped after 170 seconds for one with 4,900 rows.
+- A comment of one word after a value, as in `n // half`, is refused, because `//` is a division in some languages and the Kit cannot tell which one is meant.
 
 - If nobody reads the output of a program any more, as in `aivk run shop | head -1`, the program [ends at its next print](introduction-to-the-kit.md#answers-for-programs) and does nothing that comes after it. It cannot tell whether anybody read what it printed before.
 
@@ -55,7 +55,7 @@ None of this says that a program does what you wanted. A rule can have the right
 - A new person needs a new file and `aivk grants`. So does a new record, unless people create their own. Between replacing the file and activating it, the service refuses every request.
 - Each run of `aivk dispatch` [reads the whole history](delivery-and-recovery.md#how-long-a-run-takes) of the service and has ten minutes for it. There is no way yet to read only what is new.
 - `aivk migrate` stops the service while it writes the history again. 100,000 versions of small records took almost two minutes.
-- `aivk rebalance` reads the whole history of both servers for each project that it moves, and has five minutes for each step. Behind a long history a move cannot finish.
+- `aivk rebalance` reads the whole history of both servers for each project that it moves, and has five minutes for each step. If reading the history takes longer than that, the move does not finish.
 
 ### Data and keys
 

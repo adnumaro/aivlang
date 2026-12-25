@@ -2,7 +2,7 @@
 
 Aiv is an experimental programming language for software that an AI agent writes from the requirements of a person. It has static types and runs on the Erlang virtual machine. Its compiler checks which modules may call each other, and what each function may do besides computing a value, such as printing or writing to a database.
 
-**Aiv 0.3.0-dev.30** is a development build. It changes often, and a new version can refuse a program that an older one accepted. The stable release is [0.2.0](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0).
+**Aiv 0.3.0-dev.31** is a development build. It changes often, and a new version can refuse a program that an older one accepted. The stable release is [0.2.0](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0).
 
 **Not audited.** Aiv has had no security audit. Use it only with data that you can afford to lose. Read [what you trust and the known limits](docs/guide/pages/trust-and-known-limits.md) first.
 
