@@ -1,0 +1,40 @@
+bench/annotations/run.sh
+  s_d592aee6f8e30d::t_9c2f07a1f705a6 1-55
+  s_d592aee6f8e30d::t_811d10c8bca231 56-59
+compiler/core/src/analyse.rs
+  s_d592aee6f8e30d::t_3feddd48139bd0 183-200,218-219,223-241,268-269,356,360-362,384-387,586-618
+compiler/core/src/reference.rs
+  s_d592aee6f8e30d::t_366bfd7723ae7d 309
+compiler/core/src/type_/environment.rs
+  s_d592aee6f8e30d::t_84006faf65da9e 49,121
+compiler/core/src/type_/error.rs
+  s_d592aee6f8e30d::t_8a83be63cd89d3 57-62
+docs/guide/pages/trust-and-known-limits.md
+  s_d592aee6f8e30d::t_bf0b266001728b 42
+tools/cli/src/backend.rs
+  s_d592aee6f8e30d::t_1c7c3b9b09b2d9 189,202,205-207,209-211,213-214
+tools/cli/src/corrected.rs
+  s_d592aee6f8e30d::t_c9bf82548364f8 70,74-76
+tools/cli/src/equations/annotations.rs
+  s_d592aee6f8e30d::t_fef8e4d2431b69 7,9-10,15,85-92,95,98-99,101,108,126-127,129-149,152-154,157-166,179-181
+tools/cli/src/project.rs
+  s_d592aee6f8e30d::t_a4e423a4062020 19,494-512,522-530,543-558
+tools/cli/tests/types.rs
+  s_d592aee6f8e30d::t_932037b71976a4 282-320
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3da1e9512a0d6aa74c37c605e1c2f45598a8e7ff",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
