@@ -31,6 +31,7 @@ const COMMON: &[&str] = &[
     "tools/cli/src/runner.cpp",
     "packages/json/aiv_json.erl",
     "packages/json/aiv_search.erl",
+    "packages/outbound/client.hrl",
     "packages/core/protocol.gleam",
     "packages/collections/src/lib.rs",
     "runtime/beam/aiv_value.erl",
@@ -123,7 +124,7 @@ fn each_kit_tracks_only_its_enabled_packages() {
         write(root, path, "baseline");
     }
     for path in [
-        "packages/ui/src/ui.aivl",
+        "packages/ui/src/layout.aivl",
         "packages/ui/web/project.mjs",
         "runtime/surface/pack.mjs",
     ] {
@@ -207,7 +208,6 @@ fn embedded(root: &Path, dir: &str, found: &mut Vec<String>) {
 }
 
 #[test]
-#[ignore = "audit: the identity of the Kit misses embedded files"]
 fn the_identity_covers_every_file_that_the_kit_embeds() {
     let sources = Path::new("../..");
     let mut files = Vec::new();

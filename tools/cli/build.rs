@@ -9,6 +9,11 @@ pub(crate) const FILES: &[&str] = &[
     "tools/cli/build.rs",
     "tools/cli/Cargo.toml",
     "packages/adapters/install.sh",
+    "packages/ui/src/browser.mjs",
+    "packages/ui/src/cursors.mjs",
+    "packages/ui/src/draft.mjs",
+    "packages/ui/src/live.aivl",
+    "packages/ui/src/ui.aivl",
     "examples/hello/aiv.toml",
     "examples/hello/src/main.aivl",
     "examples/equations/src/main.aivl",
@@ -90,6 +95,7 @@ pub(crate) fn fingerprint_for(
         "packages/collections",
         "packages/core",
         "packages/json",
+        "packages/outbound",
         "runtime/beam",
     ] {
         watch(dir);
@@ -122,7 +128,7 @@ pub(crate) fn fingerprint_for(
     }
     paths.sort_unstable();
     let mut hash = Sha256::new();
-    hash.update(b"Aiv Kit sources v4\0");
+    hash.update(b"Aiv Kit sources v5\0");
     hash.update([u8::from(server), u8::from(javascript), u8::from(native)]);
     for path in paths {
         if FILES.contains(&path.as_str()) {

@@ -86,7 +86,7 @@ The [root manifest](../../Cargo.toml) is a virtual workspace. Its default member
 | [packages/ui](../../packages/ui/INSTALL.md) | Standalone source library with optional browser and native adapters |
 | [tools/cli](../../tools/cli/Cargo.toml) | Project checks, effect analysis, planning, generation, commands and integration tests |
 
-The [build identity](../../tools/cli/build.rs) includes compiler inputs and the selected `server`, `native` and `javascript` features. The [identity tests](../../tools/cli/tests/kit_sources.rs) change server, native and JavaScript sources independently across eight feature combinations. Each change affects only Kits that enable the corresponding feature. The UI library and browser packers stay outside the compiler fingerprint. Refresh scoped approvals when changing profiles.
+The [build identity](../../tools/cli/build.rs) includes compiler inputs and the selected `server`, `native` and `javascript` features. The [identity tests](../../tools/cli/tests/kit_sources.rs) change server, native and JavaScript sources independently across eight feature combinations. Each change affects only Kits that enable the corresponding feature. The identity covers each file that a Kit embeds, such as the HTTPS client for outside services, the module `aiv/ui` and the browser scripts of a shared form. The rest of the UI library and the browser packers stay outside it. Refresh scoped approvals when changing profiles.
 
 ## Check the boundary
 
