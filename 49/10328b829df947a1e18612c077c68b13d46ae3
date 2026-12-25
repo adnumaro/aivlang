@@ -1,0 +1,61 @@
+CHANGELOG.md
+  s_d592aee6f8e30d::t_a0d33d40fc63b7 5,7,11,13,21,35,37,39,77,79,81,89,91,99,109,113,121
+Cargo.lock
+  s_d592aee6f8e30d::t_3115802b9079e3 108,112,116,174,182,186,194,198,202,206,220,224,228,232,245
+Cargo.toml
+  s_d592aee6f8e30d::t_2dcf83a25f2c32 8
+README.md
+  s_d592aee6f8e30d::t_8c6dc6bd2b353d 5
+docs/guide/pages/delivery-and-recovery.md
+  s_d592aee6f8e30d::t_d9dae434e0d831 137
+docs/guide/pages/trust-and-known-limits.md
+  s_d592aee6f8e30d::t_1ba0eefd35b379 5,42-43,58
+docs/research/Aiv-tour.sha256
+  s_d592aee6f8e30d::t_ac9e1c138ff470 1
+docs/research/Aiv.sha256
+  s_d592aee6f8e30d::t_55ab3fa958e18f 1
+docs/research/README.md
+  s_d592aee6f8e30d::t_c0ab31bbb5d13e 32
+docs/research/current.md
+  s_d592aee6f8e30d::t_ea3c241bea0aba 3,5
+docs/research/handoff.md
+  s_d592aee6f8e30d::t_3a443ef4ed3951 28
+docs/research/roadmap.md
+  s_d592aee6f8e30d::t_651232f1b41418 3
+docs/research/status.md
+  s_d592aee6f8e30d::t_beb6e70e61a61e 3,7,9
+docs/research/tour.md
+  s_d592aee6f8e30d::t_990283c4c9beee 3
+packages/postgres/README.md
+  s_d592aee6f8e30d::t_6dd8f1b3cf2037 3
+pages/README.md
+  s_d592aee6f8e30d::t_d7846eaf4b815d 69
+pages/render.mjs
+  s_d592aee6f8e30d::t_78e0d72b2fb391 5,7,166-167,171
+pages/versions.json
+  s_d592aee6f8e30d::t_815cbff26045ad 2
+docs/guide/live.json
+  s_d592aee6f8e30d::t_a1718d0eb00001 2-16
+docs/research/tour/adapter-evidence.json
+  s_d592aee6f8e30d::t_35b4fabaac5576 2-3
+docs/research/tour/evidence.json
+  s_d592aee6f8e30d::t_3282b89a438685 2-3,3149,3211,3404
+docs/research/tour/native-evidence.json
+  s_d592aee6f8e30d::t_f43b9e3f09cbf0 2-3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4910328b829df947a1e18612c077c68b13d46ae3",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
