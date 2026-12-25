@@ -186,7 +186,7 @@ pub(crate) fn infer(
             );
             return Err(Diagnostic::at("T001", name, offset as u32, why));
         }
-        let analyse = |ast| {
+        let analyse = |ast, probes| {
             let analyzer = ModuleAnalyzerConstructor::<()> {
                 target,
                 ids: &ids,
@@ -199,20 +199,19 @@ pub(crate) fn infer(
                 package_config: &config,
             };
             let lines = LineNumbers::new(source);
-            analyzer.infer_module_with_implicit_nullaries(ast, lines, path(name), aiv)
+            analyzer.infer_module_with_probes(ast, lines, path(name), aiv, probes)
         };
         let written = aiv.then(|| ast.clone());
-        let outcome = analyse(ast);
+        // What each equation is without one of its annotations is inferred with the module.
+        let (probes, places) = written.as_ref().map(annotations::probes).unwrap_or_default();
+        let (outcome, probed) = analyse(ast, probes);
         if let (Some(written), Outcome::Ok(module)) = (&written, &outcome) {
-            // The place of an error tells which equation needs its annotation.
-            let offset = |error: TypeError| report(name, source, &Default::default(), error).offset;
-            let places = annotations::redundant(written, module, |ast| match analyse(ast) {
-                Outcome::Ok(module) => Some((module, vec![])),
-                Outcome::PartialFailure(module, errors) => {
-                    Some((module, errors.into_iter().map(offset).collect()))
-                }
+            let again = |ast| match analyse(ast, vec![]).0 {
+                Outcome::Ok(module) => Some((module, false)),
+                Outcome::PartialFailure(module, _) => Some((module, true)),
                 Outcome::TotalFailure(_) => None,
-            });
+            };
+            let places = annotations::redundant(written, module, &places, &probed, again);
             needless.extend(annotations::needless(name, source, written, &places));
         }
         let bare = bare.and_then(|bare| bare.get(name));

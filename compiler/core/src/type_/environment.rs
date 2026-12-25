@@ -46,7 +46,7 @@ pub struct UnqualifiedImport {
     pub has_alias: bool,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Environment<'a> {
     pub current_package: EcoString,
     pub(crate) implicit_nullaries: bool,
@@ -118,7 +118,7 @@ pub struct Environment<'a> {
     pub dev_dependencies: &'a HashSet<EcoString>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct VariableUsage {
     origin: VariableOrigin,
     location: SrcSpan,

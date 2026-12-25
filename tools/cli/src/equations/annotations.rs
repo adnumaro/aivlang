@@ -4,13 +4,15 @@
 use super::words::respelled;
 use crate::{Diagnostic, Effects, repair::Edit};
 use aiv_core::{
+    analyse::Probes,
     ast::{
-        Arg, Definition, Publicity, TargetedDefinition, TypedFunction, TypedModule, UntypedExpr,
-        UntypedFunction, UntypedModule,
+        Arg, Definition, Publicity, TypedFunction, TypedModule, UntypedExpr, UntypedFunction,
+        UntypedModule,
     },
     ast_folder::{PatternFolder, TypeAstFolder, UntypedConstantFolder, UntypedExprFolder},
     type_::printer::Printer,
 };
+use std::collections::{HashMap, HashSet};
 
 /// An equation and the place of one of its parameters.
 type Place = (String, usize);
@@ -80,44 +82,30 @@ pub(crate) fn missing(module: &TypedModule) -> Vec<(usize, String)> {
     found
 }
 
-/// Every annotation that says nothing. Canonical source costs one inference for the
-/// first annotation of all its equations, one for the second, and so on. `infer` gives
-/// the module and the offset of each error.
-pub(crate) fn redundant(
-    ast: &UntypedModule,
-    checked: &TypedModule,
-    infer: impl Fn(UntypedModule) -> Option<(TypedModule, Vec<u32>)>,
-) -> Vec<Place> {
-    let same = |module: &TypedModule, copy: &str, name: &str| {
-        let pair = find(module, copy).zip(find(checked, name));
-        pair.is_some_and(|(new, old)| signature(module, new) == signature(checked, old))
-    };
-    let annotated: Vec<(&UntypedFunction, &str, Vec<usize>)> = functions(ast)
-        .filter_map(|fun| {
+/// A copy of an equation for each annotation that its author wrote, without that
+/// annotation, and the place that each copy leaves out. The first annotation of every
+/// equation comes first, then the second, and so on. A copy is private and calls itself,
+/// so that a caller still sees the signature that the equation had.
+pub(crate) fn probes(ast: &UntypedModule) -> (Vec<UntypedFunction>, Vec<Place>) {
+    let named = functions(ast).filter_map(|fun| Some((fun, fun.name.as_ref()?.1.as_str())));
+    let annotated: Vec<(&UntypedFunction, &str, Vec<usize>)> = named
+        .map(|(fun, name)| {
             let places = fun.arguments.iter().enumerate();
             let places = places.filter(|(_, arg)| written(arg)).map(|(i, _)| i);
-            let name = fun.name.as_ref()?.1.as_str();
-            // A hole says nothing about the parameters yet.
-            let places = match find(checked, name).is_some_and(crate::holes::open) {
-                true => vec![],
-                false => places.collect(),
-            };
-            Some((fun, name, places))
+            (fun, name, places.collect())
         })
         .collect();
+    let named = functions(ast).filter_map(|fun| fun.name.as_ref());
+    let mut taken: HashSet<String> = named.map(|(_, name)| name.to_string()).collect();
     let rounds = annotated.iter().map(|(.., places)| places.len()).max();
-    let mut found: Vec<Place> = Vec::new();
+    let (mut copies, mut left) = (Vec::new(), Vec::new());
     for round in 0..rounds.unwrap_or(0) {
-        // Infer a copy of each equation beside the original, so that a caller still
-        // sees the signature that it had.
-        let mut probe = ast.clone();
-        let mut copies = Vec::new();
         for (fun, name, places) in &annotated {
             let Some(&place) = places.get(round) else {
                 continue;
             };
             let mut copy = format!("{name}_probe");
-            while annotated.iter().any(|(_, name, _)| *name == copy) {
+            while !taken.insert(copy.clone()) {
                 copy.push('0');
             }
             let mut folder = Rename {
@@ -135,22 +123,46 @@ pub(crate) fn redundant(
             if let Some((_, own)) = &mut next.name {
                 *own = copy.as_str().into();
             }
-            probe.definitions.push(TargetedDefinition {
-                definition: Definition::Function(next),
-                target: None,
-            });
-            copies.push((*fun, *name, copy, place));
+            copies.push(next);
+            left.push(((*name).to_string(), place));
         }
-        let Some((module, errors)) = infer(probe) else {
+    }
+    (copies, left)
+}
+
+/// Every annotation that says nothing. `probed` is what the copies of `probes` were when
+/// they were inferred with the module, so canonical source costs no other inference.
+/// `infer` gives a module and tells whether it has an error.
+pub(crate) fn redundant(
+    ast: &UntypedModule,
+    checked: &TypedModule,
+    places: &[Place],
+    probed: &Probes,
+    infer: impl Fn(UntypedModule) -> Option<(TypedModule, bool)>,
+) -> Vec<Place> {
+    let same = |module: &TypedModule, name: &str| {
+        let pair = find(module, name).zip(find(checked, name));
+        pair.is_some_and(|(new, old)| signature(module, new) == signature(checked, old))
+    };
+    let mut found: Vec<Place> = Vec::new();
+    for ((name, place), copy) in places.iter().zip(&probed.functions) {
+        let Some(old) = find(checked, name) else {
             continue;
         };
-        for (fun, name, copy, place) in copies {
-            let body = fun.full_location();
-            let fails = errors.iter().any(|at| body.contains(*at));
-            if !fails && same(&module, &copy, name) {
-                found.push((name.into(), place));
-            }
+        // A hole says nothing about the parameters yet.
+        if !crate::holes::open(old) && !copy.fails && copy.signature == signature(checked, old) {
+            found.push((name.clone(), *place));
         }
+    }
+    // A copy with one annotation less is its equation without the annotations that go, if
+    // no other one of that equation goes and no equation that it uses also uses it. Its
+    // signature is the same, so every other equation is what it was.
+    let mut each: HashMap<&str, usize> = HashMap::new();
+    for (name, _) in &found {
+        *each.entry(name).or_default() += 1;
+    }
+    if each.iter().all(|(name, count)| *count == 1 && !probed.cycles.contains(*name)) {
+        return found;
     }
     // Two of them can lean on each other. Then only one goes.
     let without = |places: &[Place]| {
@@ -164,11 +176,9 @@ pub(crate) fn redundant(
                 }
             }
         }
-        infer(next).is_some_and(|(module, errors)| {
-            errors.is_empty()
-                && annotated
-                    .iter()
-                    .all(|(_, name, _)| same(&module, name, name))
+        infer(next).is_some_and(|(module, fails)| {
+            let mut named = functions(ast).filter_map(|fun| fun.name.as_ref());
+            !fails && named.all(|(_, name)| same(&module, name))
         })
     };
     if found.is_empty() || without(&found) {

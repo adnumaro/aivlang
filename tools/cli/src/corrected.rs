@@ -67,12 +67,13 @@ fn accept(
     sources: &mut Sources,
     rules: impl Fn(&mut Sources) -> Result<Checked, Diagnostic>,
 ) -> Result<Checked, (Corrections, Diagnostic)> {
-    match rounds(config, sources, &rules, true) {
+    let checked = match rounds(config, sources, &rules, true) {
         // A likely correction left its row wrong, so its author decides.
         Err(None) => rounds(config, sources, &rules, false),
         checked => checked,
-    }
-    .map_err(|failed| failed.expect("only a likely correction can be in doubt"))
+    };
+    super::forget_cut();
+    checked.map_err(|failed| failed.expect("only a likely correction can be in doubt"))
 }
 
 /// Nothing if a likely correction is in doubt. Without `trust` those are refusals.

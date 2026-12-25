@@ -16,6 +16,7 @@ use aiv_core::{
 use aiv_transition::{Manifest, Schema, manifest, reserved_module, show::Message, valid_name};
 use serde_json::json;
 use std::{
+    cell::RefCell,
     collections::{BTreeMap, BTreeSet},
     fs,
     path::Path,
@@ -490,6 +491,25 @@ fn check_target(
     corrected::check(config, sources, target, check_rules)
 }
 
+/// The check of a text without its needless annotations. The correction of P010 asks for
+/// that text next, so the same check is not made twice.
+struct Cut {
+    config: String,
+    target: Target,
+    before: BTreeMap<String, String>,
+    after: BTreeMap<String, String>,
+    app: Checked,
+}
+
+thread_local! {
+    static CUT: RefCell<Option<Cut>> = const { RefCell::new(None) };
+}
+
+/// A kept check serves the corrections of one command and no later one.
+fn forget_cut() {
+    drop(CUT.with(|cut| cut.borrow_mut().take()));
+}
+
 /// Refuse the annotations that the project does without under every rule, and find the
 /// private headers that name other effects than their functions have. This is the last rule,
 /// so an unfinished or refused program never hears of them.
@@ -499,7 +519,15 @@ fn check_rules(
     target: Target,
 ) -> Result<Checked, Diagnostic> {
     let written = sources.clone();
-    let mut app = check_once(config, sources, target).map_err(|error| importable(error, config))?;
+    let cut = CUT.with(|cut| cut.borrow_mut().take());
+    let same = |cut: &Cut| cut.config == config && cut.target == target && cut.before == written;
+    let mut app = match cut.filter(same) {
+        Some(cut) => {
+            *sources = cut.after;
+            cut.app
+        }
+        None => check_once(config, sources, target).map_err(|error| importable(error, config))?,
+    };
     let needless = std::mem::take(&mut app.needless);
     if !app.holes.is_empty() {
         return Ok(app);
@@ -512,7 +540,22 @@ fn check_rules(
                 cut.apply(source);
             }
         }
-        check_once(config, &mut next, target).is_ok()
+        let before = next.clone();
+        let app = check_once(config, &mut next, target);
+        let passes = app.is_ok();
+        // After a text that fails, the last one that passed is still the one to correct to.
+        if let Ok(app) = app {
+            let (config, after) = (config.into(), next);
+            let cut = Cut {
+                config,
+                target,
+                before,
+                after,
+                app,
+            };
+            CUT.with(|kept| *kept.borrow_mut() = Some(cut));
+        }
+        passes
     };
     let needless = annotations::removable(needless, checks);
     Held::all(|held| {

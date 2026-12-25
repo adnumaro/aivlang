@@ -279,6 +279,45 @@ fn an_annotation_that_changes_no_signature_goes() {
     assert!(!message.contains("annotation"), "{message}");
 }
 
+/// What the Kit learns about one equation holds beside what it learns about the others.
+#[test]
+fn annotations_of_several_equations_go_in_one_build() {
+    for (written, corrected) in [
+        // The caller keeps the type of the equation that it calls.
+        ("f n Int = g(n)\ng n Int = n * 2", "f n = g(n)\ng n = n * 2"),
+        // Two equations that call each other, and neither needs its annotation.
+        (
+            "f n Int = case n > 0\n  True -> g(n - 1)\n  False -> 0\ng n Int = f(n)",
+            "f n = case n > 0\n  True -> g(n - 1)\n  False -> 0\ng n = f(n)",
+        ),
+        // A type that stays open is the same one without the annotation.
+        ("f a b Int = #(a, b + 1)", "f a b = #(a, b + 1)"),
+        // The name of another equation is no name that the Kit takes to ask.
+        ("f x Int = x + 1\nf_probe y = y", "f x = x + 1\nf_probe y = y"),
+        ("f_probe y = y\nf x Int = x + 1", "f_probe y = y\nf x = x + 1"),
+    ] {
+        let dir = project(POINT, &format!("{MAIN}{written}\n"));
+        let main = built(&dir, "src/main.aivl");
+        assert_eq!(main, format!("{MAIN}{corrected}\n"), "{written}");
+    }
+}
+
+/// Each equation of a long module loses the annotation that says nothing and keeps the
+/// one that its signature needs.
+#[test]
+fn a_module_with_300_annotated_equations_keeps_what_each_needs() {
+    let equations = |first: &str| {
+        let equation = |n| format!("f{n} a{first} b #(Int, Int) = a + b.0 + {n}\n");
+        (0..300).map(equation).collect::<String>()
+    };
+    let dir = project(POINT, &format!("{MAIN}{}", equations(" Int")));
+    let main = built(&dir, "src/main.aivl");
+    assert_eq!(main, format!("{MAIN}{}", equations("")));
+    // Nothing is left to correct.
+    accepted(&dir);
+    assert_eq!(built(&dir, "src/main.aivl"), main);
+}
+
 /// A scoped author writes a body and cannot touch the header.
 #[test]
 fn a_new_body_never_fails_for_its_header() {
