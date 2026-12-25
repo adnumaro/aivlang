@@ -106,6 +106,47 @@ pub(crate) fn finish_parse(
 /// The typed modules, and the annotations that their equations do without.
 pub(crate) type Inferred = (BTreeMap<String, TypedModule>, Vec<annotations::Needless>);
 
+/// An atom of Erlang has at most 255 characters. The compiler writes `_` before each capital
+/// letter of an alternative, and a number after the name of a variable.
+const LONGEST: usize = 240;
+
+fn size(word: &str) -> usize {
+    word.len() + word.bytes().skip(1).filter(u8::is_ascii_uppercase).count()
+}
+
+/// The first name that would not fit in an atom, and where it is. A field of a JSON value,
+/// as in `order@seats`, is a string.
+fn too_long(source: &str) -> Option<(usize, &str)> {
+    let bytes = source.as_bytes();
+    let mut at = 0;
+    while at < bytes.len() {
+        let start = at;
+        let letter = |at: usize| {
+            let byte = bytes.get(at);
+            byte.is_some_and(|b| b.is_ascii_alphanumeric() || *b == b'_')
+        };
+        if bytes[at] == b'"' {
+            at += 1;
+            while at < bytes.len() && bytes[at] != b'"' {
+                at += if bytes[at] == b'\\' { 2 } else { 1 };
+            }
+            at += 1;
+        } else if letter(at) {
+            while letter(at) {
+                at += 1;
+            }
+            let word = &source[start..at];
+            let field = start > 0 && bytes[start - 1] == b'@';
+            if size(word) > LONGEST && !field && !bytes[start].is_ascii_digit() {
+                return Some((start, word));
+            }
+        } else {
+            at += 1;
+        }
+    }
+    None
+}
+
 /// `bare` selects Aiv: names without a module and declarations without ().
 pub(crate) fn infer(
     order: &[String],
@@ -137,6 +178,14 @@ pub(crate) fn infer(
             .get(name)
             .ok_or_else(|| Diagnostic::at("T002", name, 0, "Missing module source"))?;
         let aiv = bare.is_some() && !name.starts_with("aiv/");
+        if let Some((offset, word)) = too_long(source).filter(|_| aiv) {
+            let size = size(word);
+            let start = &word[..24];
+            let why = format!(
+                "The name that starts with {start} takes {size} characters in Erlang, and a name can take at most {LONGEST}. Choose a shorter one."
+            );
+            return Err(Diagnostic::at("T001", name, offset as u32, why));
+        }
         let analyse = |ast| {
             let analyzer = ModuleAnalyzerConstructor::<()> {
                 target,

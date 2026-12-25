@@ -40,6 +40,8 @@ With a `case` inside another one, or beside a name for a value, only the spaces 
 | a module | the path of its file under `src`, without the extension | `shop/order` |
 | something you do not use | starts with `_` | `_rest` |
 
+A name can have at most 240 characters. In a type or an alternative, each capital letter after the first counts twice.
+
 Aiv suggests the right name when it can:
 
 ```aiv

@@ -134,21 +134,43 @@ fn a_program_that_fails_says_what_failed_and_ends_with_1() {
     }
 }
 
-/// An atom of Erlang has at most 255 characters.
+/// An atom of Erlang has at most 255 characters. The Kit says so in the source.
 #[test]
-#[ignore = "audit: LONG NAMES REACH ERLC"]
-fn a_name_too_long_for_erlang_builds_or_is_refused_in_the_source() {
+fn a_name_too_long_for_erlang_is_refused_where_it_stands() {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
-    let name = "a".repeat(256);
     projects::write(
         dir.path(),
         "aiv.toml",
         "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/console\"]\ngrants = [\"Print\"]\n",
     );
-    let source = format!("main!Print = print({name}(\"x\"))\n{name} s = s <> \"b\"\n");
-    projects::write(dir.path(), "src/main.aivl", &source);
-    let out = Command::new(CLI).arg("build").arg(dir.path()).output();
-    let said = String::from_utf8(out.unwrap().stderr).unwrap();
-    assert!(!said.contains("erlc"), "{said}");
+    let name = |letter: &str, length: usize| letter.repeat(length);
+    let alternative = |length| format!("A{}", name("a", length - 1));
+    let sources = |length| {
+        [
+            format!("main!Print = print({0}(\"x\"))\n{0} s = s <> \"b\"\n", name("a", length)),
+            format!("main!Print = print(join(\"x\"))\njoin {0} = {0} <> \"b\"\n", name("b", length)),
+            format!("Kind = {0} | Other\nmain!Print = print(say({0}) <> say(Other))\nsay kind Kind = case kind\n  {0} -> \"x\"\n  Other -> \"b\"\n", alternative(length)),
+        ]
+    };
+    let build = |source: &str| {
+        projects::write(dir.path(), "src/main.aivl", source);
+        let out = Command::new(CLI).arg("build").arg(dir.path()).output();
+        out.unwrap()
+    };
+    for source in sources(240) {
+        let out = build(&source);
+        assert!(out.status.success(), "{out:?}");
+        assert_eq!(run(dir.path()), "xb\n");
+    }
+    for source in sources(241) {
+        let said = String::from_utf8(build(&source).stderr).unwrap();
+        let why = "takes 241 characters in Erlang, and a name can take at most 240. Choose a shorter one.";
+        assert!(said.starts_with("T001 · ") && said.contains(why), "{said}");
+        assert!(said.contains("src/main.aivl:"), "{said}");
+    }
+    // The capitals count twice, because Erlang gets an underscore before each.
+    let said = build(&format!("Kind = {}\nmain!Print = print(\"x\")\n", name("A", 130)));
+    let said = String::from_utf8(said.stderr).unwrap();
+    assert!(said.contains("takes 259 characters in Erlang"), "{said}");
 }
