@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.28',
+  version: '0.3.0-dev.29',
   status: 'Development build',
-  notesDigest: '15d7c465de785da9d6b6187d56e149fa6f2d3877732822b93f455d0e6be7300d'
+  notesDigest: '923d0b066db710f2b224bf677d5e078ac368b5fbfe2be8547c02e7cf6503882a'
 }
 
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -163,12 +163,12 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>Lessons for each kind of program</h3>
-        <p>The Kit is <code>aivk</code>, the command-line tool of Aiv. <code>aivk teach</code> now lists its lessons by kind of program, such as one that reads JSON or one that calls an outside service. <code>aivk teach --library</code> lists the functions that Aiv brings, by module. Nine authors of earlier trials had read the documents of the repository beside the lessons, and the book now gives the reasons that we see. A program ends quietly when nobody reads its output any more, as under <code>| head -1</code>. <code>aivk check</code> also refuses values that need each other through a condition. If values need each other only when the program runs, the program names them in one sentence.</p>
+        <h3>Contracts in forms of their own</h3>
+        <p>A contract says what a part of a program may do: which modules it uses, who reads a field of a record, what a web service offers, and which service outside the program it calls. Until now most contracts stood in <code>aiv.toml</code> beside the settings. Each now has a form in the folder <code>contracts</code>. Only the Kit writes a form, mostly with the command <code>aivk form</code>, so an author fills in values and cannot add a field or take one out. <code>aiv.toml</code> keeps the settings alone. When the Kit refuses a permission, its message ends with the command that would give it. <code>aivk form --merge</code> merges a form that two branches changed, and a field to which both gave a different value stays open. One signature covers all forms of a project except those of outside services, which keep their own.</p>
       </div>
       <div>
         <h3>Limits</h3>
-        <p>No author has worked with the new lessons yet, so nothing shows that they replace the documents. Two values that need each other through a function with parameters are still accepted, and the program fails when it runs. Two functions that pass the same value to each other behind a condition are accepted too, and never end. A program cannot tell whether anybody read what the pipe had already taken. <code>aiv.toml</code> still holds contracts beside configuration.</p>
+        <p>No author has worked with the new forms yet, so nothing shows that they save attempts. A project written for 0.3.0-dev.28 has to state its contracts again: the Kit refuses the old tables and names the form that takes the place of each, and it does not read a form that the earlier Kit wrote. The Kit asks for the signature only where an operator has set a trust file, which lists the keys that may sign. The files under <code>infra</code> still hold contracts as text.</p>
       </div>
     </div>
   </div>
