@@ -80,8 +80,9 @@ serve() {
 # Median of the total time that curl reports, in milliseconds.
 median() { sort -n | awk '{a[NR]=$1} END {printf "%.1f", 1000 * a[int((NR + 1) / 2)]}'; }
 
-# The log has a line for the parse and one for the execution of each statement. The client
-# waits once for each of them.
+# The log has a line for the execution of each statement, and one for the parse if the
+# connection did not know it. The client waits once for each of them. Every kind of request
+# has run once before, as in a service that has been running for a while.
 count() {
     local name=$1 from parse execute
     shift
@@ -115,6 +116,12 @@ for mode in file rows; do
     sql -c 'ALTER SYSTEM SET log_min_duration_statement = 0' -c 'SELECT pg_reload_conf()' >/dev/null
     sleep 0.5
     ask "$url/$key" >/dev/null
+    ask "$url?limit=20" >/dev/null
+    if [ "$mode" = rows ]; then
+        ask "$url/$key/people" --data '{"person":"bob","role":"member"}' >/dev/null
+        ask "$url/$key/people" >/dev/null
+        ask "$url/$key/people" --data '{"person":"bob","role":"none"}' >/dev/null
+    fi
     count read ask "$url/$key"
     count write ask -X PUT "$url/$key" --data "$(value w1 Done | jq -c '.version=1')"
     count "write, repeated" ask -X PUT "$url/$key" --data "$(value w1 Done | jq -c '.version=1')"
