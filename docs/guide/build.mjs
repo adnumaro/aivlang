@@ -210,7 +210,8 @@ function example(blocks, i) {
 for (const page of written) {
   const {body} = renderCurrent(page.text, href => {
     if (/^https:\/\//.test(href) || href === '../research.html') return href;
-    const [, id, anchor] = href.match(/^([a-z0-9-]*)(?:\.md)?(?:#(.+))?$/) ?? [];
+    const [found, id, anchor] = href.match(/^([a-z0-9-]*)(?:\.md)?(?:#(.+))?$/) ?? [];
+    if (!found) problems.push(`${page.id} links to ${href}, which is no page. Use PAGE.md or an https address`);
     page.links = [...page.links ?? [], [id || page.id, anchor, href]];
     return (id && id !== page.id ? id + '.html' : '') + (anchor ? '#' + anchor : '');
   }, 'x');
