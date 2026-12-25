@@ -1,0 +1,31 @@
+bench/observer/indices.escript
+  s_d592aee6f8e30d::t_884cf7da6f3e1a 20-26
+packages/server/access.hrl
+  s_d592aee6f8e30d::t_053e18353c08c9 144-148,236-237,240,253,368
+tools/cli/tests/access_postgres/request_ids.rs
+  s_d592aee6f8e30d::t_884cf7da6f3e1a 24-25,42-64
+docs/guide/pages/records.md
+  s_d592aee6f8e30d::t_884cf7da6f3e1a 117
+tools/cli/tests/observer/target.rs
+  s_d592aee6f8e30d::t_884cf7da6f3e1a 31,41-44,71
+docs/guide/pages/transactions-and-votes.md
+  s_d592aee6f8e30d::t_884cf7da6f3e1a 84-85
+tools/cli/src/access.rs
+  s_d592aee6f8e30d::t_053e18353c08c9 154,158
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ab6340fd1829aa87b15d9b5163278a25e7b4524b",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
