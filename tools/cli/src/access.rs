@@ -9,7 +9,7 @@ pub(crate) struct Gate {
     pub policy: Access,
     pub digest: String,
     pub unary: bool,
-    pub owned: Option<u8>,
+    pub owned: Option<u32>,
     pub related: Option<String>,
     pub documents: bool,
     pub exposed: Vec<String>,
@@ -155,6 +155,10 @@ impl Gate {
         if self.owned.is_some() {
             report["identity"] = json!("operator_owners");
             report["delivery"] = json!("owner_only");
+            if let Some(role) = &self.policy.share {
+                report["delivery"] = json!("filtered");
+                report["share"] = json!(role);
+            }
             report["request_ids"] = json!("per_owner");
         }
         if self.related.is_some() {

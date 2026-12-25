@@ -51,6 +51,7 @@ const COVERED: &[&str] = &[
     "dev PROJECT",
     "deploy PROJECT --postgres pay --dry-run",
     "grants PROJECT --postgres pay --expect 1",
+    "people remove bob PROJECT --postgres pay",
     "migrate PROJECT --postgres pay --from FILE",
     "rebalance PROJECT --postgres pay",
     "placement PROJECT --postgres pay --key k",

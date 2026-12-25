@@ -1465,6 +1465,18 @@ fn check_once(
             }
             app.web = Some(crate::web::check(app, web, rule)?);
         }
+        if let Some(gate) = &app.gate
+            && gate.policy.share.is_some()
+            && !crate::web::people(app)
+        {
+            return Err(Diagnostic::project(
+                "P430",
+                format!(
+                    "contracts/{}.aivf · share.by goes with a web service in which people create their own records, as aivk form web/tasks list=true owned=100. It cannot have a page, a collection, a queue or records with operations of their own.",
+                    gate.policy.form
+                ),
+            ));
+        }
         app.manifest_hash = runtime::shape_id(config);
         app.external = crate::external::validate(
             app,

@@ -1,6 +1,6 @@
 # Access and roles
 
-In this guide we decide who can read, write and find each record. The rules are in [forms](contracts.md), so a person can approve them without reading the program. Who has which role is in [a file of its own](#where-people-come-from).
+In this guide we decide who can read, write and find each record. The rules are in [forms](contracts.md), so a person can approve them without reading the program. Who has which role is in [a file of its own or in the database](#where-people-come-from).
 
 A contract about [a service outside](contracts.md) needs a signature. These rules describe our own service. A person confirms them when they [activate the roles](#where-people-come-from), and an operator can also [ask for a signature](#signing-the-rules).
 
@@ -53,6 +53,7 @@ aivk form access/page
 publish.field=none
 publish.minimum=none
 sql.plaintext=none
+share.by=none
 title=owner
 draft=owner
 notes=owner
@@ -67,7 +68,7 @@ aivk form access/page title=member draft=editor
 ```
 
 ```output
-access/page · 6 of 6 filled.
+access/page · 7 of 7 filled.
 Only the owner reads notes.
 ```
 
@@ -162,11 +163,126 @@ curl -q --config $second_owner $url/KEY
 
 The second person does not see the record in the list, and cannot read it even with its key. The refusal is the same as for a key that does not exist.
 
+`next` says where the following page starts, or `null` if there is none. Send its value back as `after`, without reading anything into it.
+
+## Sharing a record
+
+In the service of the last section each record has one reader for ever. With `share.by` in the form of access, its owner can let other people in:
+
+```run
+aivk form access/task share.by=owner --project shop
+```
+
+```output
+access/task · 8 of 8 filled.
+Only the owner reads notes.
+```
+
+Now each record has the address `people`. The owner creates a task and gives the second person the role of a member. Here the names of the two people are `owner` and `second_owner`:
+
+```live
+cd shop
+curl -q --config $owner $url --data '{"id": "a", "value": {"title": "First", "status": "Open", "effort": 9, "notes": "Mine"}}'
+```
+
+```output
+{"commit":true,"id":"a","key":"….01","version":1}
+```
+
+```live
+cd shop
+curl -q --config $owner $url/KEY/people --data '{"person": "second_owner", "role": "member"}'
+curl -q --config $second_owner $url/KEY
+curl -q --config $second_owner $url/KEY/people
+```
+
+```output
+{"key":"….01","person":"second_owner","role":"member"}
+{"key":"….01","value":{"effort":9,"status":"Open","title":"First"},"version":1}
+{"error":"denied"}
+```
+
+The member reads the fields that are for members, so the notes are missing. They cannot see who else has the record. The owner can, and takes the role back with `none`:
+
+```live
+cd shop
+curl -q --config $owner $url/KEY/people --data '{"person": "second_owner", "role": "none"}'
+curl -q --config $owner $url/KEY/people
+curl -q --config $second_owner $url/KEY
+```
+
+```output
+{"key":"….01","person":"second_owner","role":"none"}
+{"items":[{"person":"owner","role":"owner"}],"next":null}
+{"error":"denied"}
+```
+
+An owner gives the roles `editor` and `member`. With `share.by=editor`, editors can share too, but they give only the role `member`, and they change only members. Nobody changes their own role, and a record keeps its owner. In this kind of service only the owner writes a record, and an editor reads more fields than a member.
+
+The answer is the same for a name that the service does not know. So an owner cannot find out who uses the service, and also does not notice a wrong name. A role can come first: the person has it as soon as somebody adds them.
+
+A change of a role counts from the next request.
+
+Sharing needs [the people in the database](#people-in-the-database). `aivk dev` does that by itself.
+
 ## Where people come from
 
-`aivk dev` invents its people. In a real service, an operator keeps a private file, the *directory*. It links the fingerprint of each token to a person, and each person to their roles.
+`aivk dev` invents its people. In a real service there are two places for them, a file or the database. A service uses one of them and never both.
+
+### People in a file
+
+An operator keeps a private file, the *directory*. It links the fingerprint of each token to a person, and each person to their roles.
 
 The database holds the fingerprint of that file. If the file and the database do not agree, every request is refused. So a change of roles takes two steps: the operator puts the new file in place, and activates it with `aivk grants`. The same command can switch off all access at once. `aivk teach --grants` explains the steps.
+
+### People in the database
+
+A web service with `owned` in its form can keep its people in PostgreSQL instead. Then nobody replaces a file for a new person or a new record, and people can share. It also raises the limit of `owned` from 64 to 1,000,000 records for each person.
+
+The operator chooses this with the first deployment. An existing namespace, the part of the database that belongs to a service, cannot change its mode:
+
+```sh
+aivk deploy shop --postgres shop --people-in-database
+aivk grants shop --postgres shop --expect 0
+```
+
+`aivk grants` reads no file here. It activates the forms of the project, so a person still confirms each change of who can see what. With `--disable` it closes the service.
+
+A person is a name and one or more tokens. The operator adds a token with its SHA-256, which the command reads from its input:
+
+```sh
+printf %s "$TOKEN" | shasum -a 256 | aivk people add bob shop --postgres shop
+printf %s "$TOKEN" | shasum -a 256 | aivk people remove bob shop --postgres shop --one-token
+aivk people remove bob shop --postgres shop
+```
+
+To change a token, add the new one and then remove the old one. The last command removes every token of the person. A token is 64 hexadecimal digits, and the service stops accepting it as soon as the command ends.
+
+A name is permanent. The records and the roles of a person stay when their tokens go. Whoever is added later under the same name has all of them, so never give a used name to somebody else.
+
+The database learns more in this mode: which rows belong to the same person, with which role, and when a role changed. The names of people and records are encrypted. Each row that gives a right also has a seal, made with the key of the service. The service ignores a row whose seal does not fit, for example one that somebody copied to another record. `aivk audit --deep` finds such a row.
+
+Services with a page, a publication, collections, a queue, several databases or records with operations of their own read their people from a file. The Kit says so if a form asks for more than the file can do:
+
+```run
+cd shop
+aivk form web/tasks owned=100
+aivk grants --postgres shop --expect 0
+aivk form web/tasks owned=2
+aivk form access/task share.by=none
+cd ..
+```
+
+```output
+web/tasks · 2 of 2 filled.
+P430 · share.by=owner needs the people in the database. Deploy a new namespace with aivk deploy --postgres NAME --people-in-database.
+...
+web/tasks · 2 of 2 filled.
+access/task · 8 of 8 filled.
+Only the owner reads notes.
+```
+
+### Who a person is
 
 Aiv does not check passwords, and it does not offer a page to sign up. Who a person is, and how they get their token, is up to you.
 
@@ -208,7 +324,7 @@ aivk inspect shop --web | jq -c '.paths | keys'
 ```
 
 ```output
-access/chapter · 6 of 6 filled.
+access/chapter · 7 of 7 filled.
 web/chapters · 2 of 2 filled.
 OK · 2 modules · 1 function · types, architecture, and effects
 ["/chapters/{key}","/chapters/{key}/publish"]
@@ -280,7 +396,7 @@ AIV_TRUST_FILE=$PWD/trust.txt aivk build shop
 
 ```output
 Signed contracts/project.seal · alice …
-access/chapter · 6 of 6 filled.
+access/chapter · 7 of 7 filled.
 U006 · contracts/project.seal · The forms are not as they were approved:
   - access/chapter content=editor
   + access/chapter content=member
@@ -289,4 +405,4 @@ U006 · contracts/project.seal · The forms are not as they were approved:
 
 The signature is about the forms and not about the program, so a change of the source needs no new one. Every change of a form needs one, also a change that takes a right away, and so does a form that somebody adds or removes. The approval also has no end: an older one stays valid. If an author puts back old forms with the seal that was signed for them, the Kit accepts both. Whoever takes a permission away has to look at the forms that are deployed. Without `AIV_TRUST_FILE` the Kit asks for no signature here. An operator sets that variable where the program is built, deployed and started. Then `aivk build`, `bundle`, `run`, `serve`, `generate`, `deploy`, `migrate`, `grants`, `rebalance`, `repartition`, `provision` and `dispatch` refuse to go on if the approval is missing or does not fit the forms. `aivk audit` and `aivk grants --disable` never ask for one, so an operator can always look and stop the service. The seal also helps if an editor has damaged a form: the message then has the command that fills it again with the values of the seal. The next build compares them with the signature.
 
-@checks tools/cli/tests/access_offline.rs, tools/cli/tests/access_roles.rs, tools/cli/tests/project_seal.rs, just publication-check
+@checks tools/cli/tests/access_offline.rs, tools/cli/tests/access_roles.rs, tools/cli/tests/project_seal.rs, tools/cli/tests/people_postgres.rs, just publication-check

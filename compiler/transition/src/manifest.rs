@@ -75,6 +75,9 @@ pub struct Access {
     pub form: String,
     pub publish: Option<String>,
     pub minimum: Option<u8>,
+    /// The lowest role that may share a record.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub share: Option<String>,
     #[serde(default)]
     pub read: BTreeMap<String, String>,
 }
@@ -180,7 +183,7 @@ pub struct Web {
     #[serde(default)]
     pub collection: bool,
     /// Maximum host-assigned records per preauthorized owner.
-    pub owned: Option<u8>,
+    pub owned: Option<u32>,
     #[serde(default)]
     pub collections: BTreeMap<String, Collection>,
     /// Each item of these lists gets an independent revision and transaction.
@@ -283,7 +286,7 @@ struct WebSource {
     records: Option<BTreeMap<String, Records>>,
     #[serde(default)]
     collection: bool,
-    owned: Option<u8>,
+    owned: Option<u32>,
     collections: Option<BTreeMap<String, Collection>>,
     documents: Option<Vec<String>>,
     collaborate: Option<Vec<String>>,
@@ -313,7 +316,7 @@ pub fn service_name(name: &str) -> bool {
 fn select_collections(
     field: &str,
     names: Option<Vec<String>>,
-    owned: Option<u8>,
+    owned: Option<u32>,
 ) -> Result<BTreeSet<String>, Diagnostic> {
     match names {
         Some(names) if owned.is_some() => Err(Diagnostic::project(

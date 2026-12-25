@@ -216,6 +216,34 @@ enum BuildTarget {
 }
 
 #[derive(Subcommand)]
+enum PeopleChange {
+    /// Read the SHA-256 of a token from the input and give that token to the person.
+    Add {
+        /// A name is permanent. Whoever gets it again has its grants.
+        name: String,
+        #[command(flatten)]
+        db: database::Target,
+    },
+    /// Remove every token of the person. Their records and grants stay.
+    Remove {
+        name: String,
+        #[command(flatten)]
+        db: database::Target,
+        /// Remove only the token whose SHA-256 is in the input.
+        #[arg(long)]
+        one_token: bool,
+    },
+}
+
+impl PeopleChange {
+    fn db(&self) -> &database::Target {
+        match self {
+            Self::Add { db, .. } | Self::Remove { db, .. } => db,
+        }
+    }
+}
+
+#[derive(Subcommand)]
 enum Action {
     /// Review business decisions before writing code. Use --strict to fail on warnings.
     Advise(advice::Args),
@@ -527,8 +555,16 @@ enum Action {
         /// Upgrade a stopped pre-epoch guarded ledger. Grants start disabled.
         #[arg(long, conflicts_with = "dry_run")]
         upgrade_access: bool,
+        /// Keep the people and their grants in this new namespace, and not in the file of the operator.
+        #[arg(long, conflicts_with = "upgrade_access")]
+        people_in_database: bool,
     },
-    /// Activate a validated private grant directory or disable all guarded requests.
+    /// Add or remove a person of a namespace that keeps its people in the database.
+    People {
+        #[command(subcommand)]
+        change: PeopleChange,
+    },
+    /// Activate the validated grant directory, or the forms if the people are in the database. Or disable all guarded requests.
     Grants {
         #[command(flatten)]
         db: database::Target,
@@ -896,6 +932,7 @@ fn execute(
         | Audit { db, .. }
         | Migrate { db, .. }
         | Provision { db } => &db.path,
+        People { change } => &change.db().path,
         Discover { path, .. }
         | Describe { path, .. }
         | Run { path, .. }
@@ -990,6 +1027,7 @@ fn execute(
             | Deploy { .. }
             | Migrate { .. }
             | Grants { disable: false, .. }
+            | People { .. }
             | Rebalance { .. }
             | Provision { .. }
     ) {
@@ -1014,6 +1052,7 @@ fn execute(
         Deploy { .. }
             | Rebalance { .. }
             | Grants { .. }
+            | People { .. }
             | Audit { .. }
             | Migrate { .. }
             | Dispatch(_)
@@ -1036,7 +1075,24 @@ fn execute(
             db,
             dry_run,
             upgrade_access,
-        } => db.deploy(&app, *dry_run, *upgrade_access)?,
+            people_in_database,
+        } => db.deploy(&app, *dry_run, *upgrade_access, *people_in_database)?,
+        #[cfg(feature = "server")]
+        People { change } => {
+            let own = match change {
+                PeopleChange::Add { name, .. } => {
+                    database::People::Add(name, database::token_fingerprint()?)
+                }
+                PeopleChange::Remove {
+                    name,
+                    one_token: true,
+                    ..
+                } => database::People::Remove(name, database::token_fingerprint()?),
+                PeopleChange::Remove { name, .. } => database::People::RemoveAll(name),
+            };
+            change.db().people(&app, &own)?
+        }
+
         #[cfg(feature = "server")]
         Grants {
             db,
@@ -1148,6 +1204,7 @@ fn execute(
         | Rebalance { .. }
         | Placement { .. }
         | Grants { .. }
+        | People { .. }
         | Audit { .. }
         | Migrate { .. }
         | Provision { .. }

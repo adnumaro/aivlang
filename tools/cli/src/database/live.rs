@@ -69,6 +69,13 @@ pub(crate) fn policy_template(
     let token = format!("aiv_tx_{placeholder}");
     let query =
         db_policy::guard(placeholder, role, read_only, projected, guarded, people).map_err(invalid)?;
+    let embed = |sql: &str| {
+        let escaped = sql
+            .replace('\\', "\\\\")
+            .replace('"', "\\\"")
+            .replace('\n', "\\n");
+        format!("binary:replace(<<\"{escaped}\"/utf8>>, <<\"{token}\">>, pg_schema(Ns), [global])")
+    };
     let plan = Plan {
         namespace: placeholder,
         read_only,
@@ -81,14 +88,11 @@ pub(crate) fn policy_template(
         key_id: "",
         proof: "",
     };
+    // An import of old history has no people in the database.
+    if people {
+        return Ok(format!("pg_people_query(Ns) -> {}.", embed(&query)));
+    }
     let statements = db_policy::import_sql(&plan).map_err(invalid)?;
-    let embed = |sql: &str| {
-        let escaped = sql
-            .replace('\\', "\\\\")
-            .replace('"', "\\\"")
-            .replace('\n', "\\n");
-        format!("binary:replace(<<\"{escaped}\"/utf8>>, <<\"{token}\">>, pg_schema(Ns), [global])")
-    };
     let import = statements
         .iter()
         .map(|sql| {
@@ -109,6 +113,8 @@ pub(crate) fn policy_template(
 /// Expose only the verified count and grant status outside the database check.
 pub(crate) struct Observation {
     pub history_rows: Option<u64>,
+    /// They are rows of the namespace.
+    pub people: bool,
     pub split_fenced: bool,
     pub grants: Option<(i64, bool)>,
 }
@@ -180,7 +186,94 @@ fn host(app: &Checked, program: &Path, seal: &Seal, args: &[&str]) -> Result<Vec
 }
 
 fn host_with(program: &Path, seal: &Seal, args: &[&str], mode: HostInputs<'_>) -> Result<Vec<u8>> {
-    let key_check = args[0] == "--key-check";
+    host_input(program, seal, args, mode, None)
+}
+
+/// What an operator changes about one person. A token is its SHA-256.
+pub(crate) enum People<'a> {
+    Add(&'a str, String),
+    Remove(&'a str, String),
+    RemoveAll(&'a str),
+}
+
+impl People<'_> {
+    fn person(&self) -> &str {
+        match self {
+            Self::Add(name, _) | Self::Remove(name, _) | Self::RemoveAll(name) => name,
+        }
+    }
+}
+
+/// The fingerprint of a token, as `shasum -a 256` writes it, from the input.
+pub(crate) fn token_fingerprint() -> Result<String> {
+    use std::io::Read;
+    let mut text = String::new();
+    let read = std::io::stdin().take(256).read_to_string(&mut text);
+    let digest = text.split_ascii_whitespace().next().unwrap_or_default();
+    let hex = |c: u8| c.is_ascii_digit() || (b'a'..=b'f').contains(&c);
+    if read.is_err() || digest.len() != 64 || !digest.bytes().all(hex) {
+        return Err(people_needed(
+            "Give the SHA-256 of the token in the input, as 64 lowercase hex digits. Never give the token itself.",
+        ));
+    }
+    Ok(digest.to_owned())
+}
+
+fn people_needed(why: impl Into<Message>) -> Diagnostic {
+    Diagnostic::project("P430", why)
+}
+
+/// What an operator activates: these forms, with the two rules that the database checks.
+fn activation(app: &Checked) -> Result<db_policy::Forms<'_>> {
+    let gate = app.gate.as_ref().ok_or_else(unconfirmed_directory)?;
+    Ok(db_policy::Forms {
+        digest: &gate.digest,
+        share: gate.policy.share.as_deref().unwrap_or("none"),
+        owned: gate.owned.unwrap_or_default() as i32,
+    })
+}
+
+fn person_row(
+    program: &Path,
+    seal: &Seal,
+    plan: &Plan<'_>,
+    person: &str,
+    digest: &str,
+) -> Result<[Vec<u8>; 3]> {
+    let args = ["--people-row", plan.namespace, person];
+    sealed_row(&host_input(
+        program,
+        seal,
+        &args,
+        HostInputs::Operator,
+        Some(digest),
+    )?)
+}
+
+fn sealed_row(bytes: &[u8]) -> Result<[Vec<u8>; 3]> {
+    let bad = || Diagnostic::project("P403", "The host did not seal the row of this person.");
+    let row: Value = serde_json::from_slice(bytes).map_err(|_| bad())?;
+    let field = |name: &str| -> Option<Vec<u8>> {
+        let text = row[name].as_str()?.as_bytes();
+        let digit = |c: u8| (c as char).to_digit(16).map(|n| n as u8);
+        text.chunks(2)
+            .map(|pair| Some(digit(pair[0])? << 4 | digit(*pair.get(1)?)?))
+            .collect()
+    };
+    match (field("token"), field("person"), field("sealed")) {
+        (Some(token), Some(person), Some(sealed)) => Ok([token, person, sealed]),
+        _ => Err(bad()),
+    }
+}
+
+fn host_input(
+    program: &Path,
+    seal: &Seal,
+    args: &[&str],
+    mode: HostInputs<'_>,
+    input: Option<&str>,
+) -> Result<Vec<u8>> {
+    let key_check = matches!(args[0], "--key-check" | "--people-check" | "--people-row");
     let error = || {
         if args[0] == "--record-activate" {
             Diagnostic::project(
@@ -218,7 +311,7 @@ fn host_with(program: &Path, seal: &Seal, args: &[&str], mode: HostInputs<'_>) -
         ["--record-activate", _, _] => {
             inputs.extend(["AIV_ADMIN_DATABASE_URL", "AIV_IDENTITY_FILE"])
         }
-        ["--key-check", _] => (),
+        ["--key-check" | "--people-check", _] | ["--people-row", _, _] => (),
         ["--verify", _] => inputs.push("AIV_DATABASE_URL"),
         ["--import-v1", _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
         ["--migrate", _, _, _, previous] => inputs.extend(["AIV_ADMIN_DATABASE_URL", *previous]),
@@ -243,9 +336,20 @@ fn host_with(program: &Path, seal: &Seal, args: &[&str], mode: HostInputs<'_>) -
     let output = cmd
         .arg(program)
         .args(args)
-        .stdin(Stdio::null())
+        .stdin(if input.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
+        .stdout(Stdio::piped())
         .stderr(Stdio::null())
-        .output()
+        .spawn()
+        .and_then(|mut child| {
+            if let (Some(mut pipe), Some(line)) = (child.stdin.take(), input) {
+                std::io::Write::write_all(&mut pipe, format!("{line}\n").as_bytes())?;
+            }
+            child.wait_with_output()
+        })
         .map_err(|_| error())?;
     if !output.status.success() {
         return Err(error());
@@ -498,7 +602,7 @@ impl Target {
             HostInputs::Local(identity.as_os_str()),
         )?)?;
         let shape = runtime::contract_shape(app);
-        let plan = self.plan(app, &shape, check_proof(&proof)?)?;
+        let plan = self.plan(app, &shape, check_proof(&proof)?, false)?;
         let mut client = connect_with_roots(true, role, db.admin_url(), None)?;
         db_policy::deploy(&mut client, &plan).map_err(|e| Diagnostic::project("P407", e))?;
         db_policy::activate(&mut client, &plan, 0, &digest).map_err(|_| unconfirmed_directory())?;
@@ -511,7 +615,13 @@ impl Target {
         Ok(())
     }
 
-    fn plan<'a>(&'a self, app: &'a Checked, shape: &'a str, proof: &'a str) -> Result<Plan<'a>> {
+    fn plan<'a>(
+        &'a self,
+        app: &'a Checked,
+        shape: &'a str,
+        proof: &'a str,
+        people: bool,
+    ) -> Result<Plan<'a>> {
         let (seal, role) = contract(app)?;
         if !name(&self.postgres) {
             return Err(invalid(
@@ -523,7 +633,7 @@ impl Target {
             read_only: app.mode == Entry::Private,
             projected: app.projected(),
             guarded: app.gate.is_some(),
-            people: false,
+            people,
             role,
             shape,
             cipher: &seal.cipher,
@@ -535,24 +645,149 @@ impl Target {
     fn execute<T>(
         &self,
         app: &Checked,
+        people: bool,
         run: impl FnOnce(&Path, &Plan<'_>) -> Result<T>,
     ) -> Result<T> {
         selected_primary(app)?;
-        let shape = runtime::contract_shape(app);
-        self.plan(app, &shape, "")?;
+        let (shape, check) = if people {
+            (runtime::people_shape(app), "--people-check")
+        } else {
+            (runtime::contract_shape(app), "--key-check")
+        };
+        self.plan(app, &shape, "", people)?;
         let temp = tempfile::tempdir()?;
         let program = runtime::compile(app, temp.path())?;
-        let bytes = host(
-            app,
-            &program,
-            contract(app)?.0,
-            &["--key-check", &self.postgres],
-        )?;
+        let bytes = host(app, &program, contract(app)?.0, &[check, &self.postgres])?;
         let proof = check_proof(&bytes)?;
-        run(&program, &self.plan(app, &shape, proof)?)
+        run(&program, &self.plan(app, &shape, proof, people)?)
     }
 
-    pub fn deploy(&self, app: &Checked, dry: bool, upgrade: bool) -> Result<()> {
+    /// Where the installed namespace has its people. Without an answer the file mode
+    /// goes on, and its own checks say what is wrong.
+    fn installed_people(&self, app: &Checked, admin: bool) -> Result<bool> {
+        if !crate::web::people(app) || !name(&self.postgres) {
+            return Ok(false);
+        }
+        match connect(admin, contract(app)?.1) {
+            Ok(mut db) => db_policy::namespace_people(&mut db, &self.postgres)
+                .map_err(|e| Diagnostic::project("P404", e)),
+            Err(_) => Ok(false),
+        }
+    }
+
+    /// A file cannot say these things, so a form must not promise them.
+    fn fits_file(&self, app: &Checked) -> Result<()> {
+        match crate::web::needs_people(app) {
+            None => Ok(()),
+            Some(needs) => Err(people_needed(format!(
+                "{needs} needs the people in the database. Deploy a new namespace with aivk deploy --postgres NAME --people-in-database."
+            ))),
+        }
+    }
+
+    /// Add a token of a person, or remove one or all of them. The host seals the row,
+    /// and the deployment login writes it.
+    pub(crate) fn people(&self, app: &Checked, change: &People<'_>) -> Result<()> {
+        let person = change.person();
+        if person.is_empty()
+            || person.len() > 128
+            || !person
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || b"._:-".contains(&c))
+        {
+            return Err(people_needed(
+                "A name has 1 to 128 ASCII letters, digits, dots, underscores, colons or hyphens.",
+            ));
+        }
+        if !self.installed_people(app, true)? {
+            // Say first what a wrong login or namespace is.
+            connect(true, contract(app)?.1)?;
+            return Err(people_needed(
+                "This namespace has no people in the database. Deploy a new one with --people-in-database, or change the file of the operator.",
+            ));
+        }
+        self.execute(app, true, |program, plan| {
+            let seal = contract(app)?.0;
+            let mut db = connect(true, plan.role)?;
+            let (row, digest) = match change {
+                People::RemoveAll(_) => (
+                    person_row(program, seal, plan, person, &"0".repeat(64))?,
+                    None,
+                ),
+                People::Add(_, digest) | People::Remove(_, digest) => (
+                    person_row(program, seal, plan, person, digest)?,
+                    Some(digest),
+                ),
+            };
+            let [token, index, sealed] = &row;
+            let failed = |e| Diagnostic::project("P407", e);
+            let mut report = json!({"ok":true,"namespace":plan.namespace,"person":person});
+            if matches!(change, People::Add(..)) {
+                let token = db_policy::Token {
+                    token,
+                    person: index,
+                    sealed,
+                };
+                if !db_policy::add_token(&mut db, plan, &token).map_err(failed)? {
+                    return Err(people_needed(
+                        "Another person has this token. Give each person tokens of their own.",
+                    ));
+                }
+                report["added"] = json!(1);
+            } else {
+                let token = digest.map(|_| token.as_slice());
+                let removed =
+                    db_policy::remove_tokens(&mut db, plan, index, token).map_err(failed)?;
+                report["removed"] = json!(removed);
+            }
+            show::json(&report);
+            Ok(())
+        })
+    }
+
+    /// The database of `aivk dev`, with two people.
+    pub(crate) fn prepare_dev_people(
+        &self,
+        app: &Checked,
+        program: &Path,
+        db: &crate::devdb::DevDb,
+        key: &str,
+        people: &[(&str, String)],
+    ) -> Result<()> {
+        let (seal, role) = contract(app)?;
+        let ask = |args: &[&str], input: Option<&str>| {
+            host_input(program, seal, args, HostInputs::Local(key.as_ref()), input)
+        };
+        let proof = ask(&["--people-check", &self.postgres], None)?;
+        let shape = runtime::people_shape(app);
+        let plan = self.plan(app, &shape, check_proof(&proof)?, true)?;
+        let mut client = connect_with_roots(true, role, db.admin_url(), None)?;
+        let failed = |e| Diagnostic::project("P407", e);
+        db_policy::deploy(&mut client, &plan).map_err(failed)?;
+        db_policy::activate_people(&mut client, &plan, 0, &activation(app)?).map_err(failed)?;
+        for (person, digest) in people {
+            let row = ask(&["--people-row", &self.postgres, person], Some(digest))?;
+            let [token, person, sealed] = &sealed_row(&row)?;
+            let row = db_policy::Token {
+                token,
+                person,
+                sealed,
+            };
+            db_policy::add_token(&mut client, &plan, &row).map_err(failed)?;
+        }
+        Ok(())
+    }
+
+    pub fn deploy(&self, app: &Checked, dry: bool, upgrade: bool, people: bool) -> Result<()> {
+        if people && !crate::web::people(app) {
+            return Err(people_needed(
+                "--people-in-database needs a web service in which people create their own records, with owned in its form. Services with a page, a publication, a collection, a queue, shards or records of their own operations read their people from the file of the operator.",
+            ));
+        }
+        if !people {
+            self.fits_file(app)?;
+        }
+
         let issuer = std::env::var_os("AIV_ISSUER_ROLE");
         let issuer = issuer
             .as_deref()
@@ -577,10 +812,10 @@ impl Target {
             ));
         }
         if dry {
-            show::page(&db_policy::sql(&self.plan(app, "", "")?).map_err(invalid)?);
+            show::page(&db_policy::sql(&self.plan(app, "", "", people)?).map_err(invalid)?);
             return Ok(());
         }
-        self.execute(app, |_, plan| {
+        self.execute(app, people, |_, plan| {
             let mut db = connect(true, plan.role)?;
             if upgrade {
                 db_policy::upgrade_access(&mut db, plan, &runtime::storage_shape(app))
@@ -588,13 +823,14 @@ impl Target {
                 db_policy::deploy_with_issuer(&mut db, plan, issuer)
             }
             .map_err(|e| Diagnostic::project("P407", e))?;
-            show::json(&node_report(
-                    app,
-                    json!({
-                        "ok": true, "namespace": plan.namespace, "role": plan.role,
-                        "cipher": plan.cipher, "key_id": plan.key_id,
-                    })
-                )?);
+            let mut report = json!({
+                "ok": true, "namespace": plan.namespace, "role": plan.role,
+                "cipher": plan.cipher, "key_id": plan.key_id,
+            });
+            if people {
+                report["people"] = json!("database");
+            }
+            show::json(&node_report(app, report)?);
             Ok(())
         })
     }
@@ -606,7 +842,23 @@ impl Target {
                 "Use a guarded ledger and its current nonnegative grant epoch.",
             ));
         }
-        self.execute(app, |program, plan| {
+        let people = self.installed_people(app, true)?;
+        if !people && !disable {
+            self.fits_file(app)?;
+        }
+        self.execute(app, people, |program, plan| {
+            if people && !disable {
+                let mut db = connect(true, plan.role)?;
+                let epoch = db_policy::activate_people(&mut db, plan, expect, &activation(app)?)
+                    .map_err(|_| {
+                        Diagnostic::project(
+                            "P421",
+                            "Grant change unconfirmed. Audit the binding and epoch before retrying.",
+                        )
+                    })?;
+                show::json(&json!({"ok":true,"namespace":plan.namespace,"epoch":epoch,"enabled":true}));
+                return Ok(());
+            }
             if !disable && app.web.as_ref().is_some_and(|web| web.records.is_some()) {
                 let summary = host(
                     app,
@@ -653,18 +905,28 @@ impl Target {
         if active && app.gate.is_none() {
             return Err(unconfirmed_directory());
         }
-        self.execute(app, |program, plan| {
+        let people = self.installed_people(app, false)?;
+        self.execute(app, people, |program, plan| {
             let seal = contract(app)?.0;
             let mut db = connect(false, plan.role)?;
+            // Without a file, the forms of the project are what an operator activates.
+            let approved = || match people {
+                true => Ok(app
+                    .gate
+                    .as_ref()
+                    .map_or(String::new(), |gate| gate.digest.clone())),
+                false => directory_fingerprint(program, seal, plan.namespace),
+            };
             let (grants, history_rows) = audit_samples(
                 || audit_catalog(app, &mut db, plan),
-                active.then_some(|| directory_fingerprint(program, seal, plan.namespace)),
+                active.then_some(approved),
                 || {
                     deep.then(|| count(&host(app, program, seal, &["--verify", plan.namespace])?))
                         .transpose()
                 },
             )?;
             Ok(Observation {
+                people,
                 history_rows,
                 split_fenced: grants.as_ref().is_some_and(|state| state.split_fenced),
                 grants: grants.map(|state| (state.epoch, state.enabled())),
@@ -679,7 +941,7 @@ impl Target {
             return Err(invalid("Cluster observation requires postgres.shards."));
         }
         let shape = runtime::contract_shape(app);
-        self.plan(app, &shape, "")?;
+        self.plan(app, &shape, "", false)?;
         let temp = tempfile::tempdir()?;
         let owners = app.movable() && active;
         let program = if owners {
@@ -691,7 +953,7 @@ impl Target {
         let ns = &self.postgres;
         let mut nodes = Vec::new();
         let catalog = |db: &mut Client, proof: &str| -> Result<_> {
-            audit_catalog(app, db, &self.plan(app, &shape, proof)?)?
+            audit_catalog(app, db, &self.plan(app, &shape, proof, false)?)?
                 .ok_or_else(unconfirmed_directory)
         };
         for id in app.shards() {
@@ -808,6 +1070,7 @@ impl Target {
             return Ok(());
         }
         let Observation {
+            people,
             history_rows,
             split_fenced,
             grants,
@@ -823,11 +1086,19 @@ impl Target {
             if let Some((epoch, enabled)) = grants {
                 report["grants"] = json!({"epoch":epoch,"enabled":enabled});
             }
+            if people {
+                report["people"] = json!("database");
+            }
             if split_fenced {
                 report["split_fenced"] = json!(true);
             }
             if active {
-                report["active_directory_match"] = json!(true);
+                let name = if people {
+                    "active_forms_match"
+                } else {
+                    "active_directory_match"
+                };
+                report[name] = json!(true);
             }
             show::json(&node_report(app, report)?);
         } else {
@@ -860,7 +1131,10 @@ impl Target {
                 show::say("Repartition fence · grant changes blocked".into());
             }
             if active {
-                show::say("Private identity file matches active grants.".into());
+                show::say(match people {
+                    true => "The active forms are the ones of this project.".into(),
+                    false => "Private identity file matches active grants.".into(),
+                });
             }
             if let Some(n) = history_rows {
                 show::say(shown!["Verified ", n, " authenticated frames and revision continuity."]);
@@ -875,6 +1149,11 @@ impl Target {
         let (new, role) = contract(app)?;
         if (app.mode == Entry::Private || app.gate.is_some()) && from.is_none() {
             return Err(invalid("Protected histories have no plaintext v1 format."));
+        }
+        if self.installed_people(app, true)? {
+            return Err(people_needed(
+                "aivk migrate cannot change the key of a namespace with its people in the database yet. Keep its key and its cipher.",
+            ));
         }
         let old = if let Some(path) = from {
             if path.is_symlink() || !path.is_file() {
@@ -904,7 +1183,7 @@ impl Target {
         } else {
             None
         };
-        self.execute(app, |program, plan| {
+        self.execute(app, false, |program, plan| {
             let mut db = connect(true, plan.role)?;
             let out = if let Some(ref prior) = old {
                 host(app, program, new, &[

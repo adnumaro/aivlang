@@ -58,6 +58,8 @@ web_api(Owner, {Method, Path, Headers, Bytes}) ->
         ({record_op,_,_} = Action) -> dispatch(Owner, ?HTTP_BODY(Headers, Action));
         ({collection,_,_} = Page) -> dispatch(Owner, ?HTTP_BODY(Headers, Page));
         ({create,_,_} = Create) -> dispatch(Owner, ?HTTP_BODY(Headers, Create));
+        ({people,_,_,_} = People) -> dispatch(Owner, ?HTTP_BODY(Headers, People));
+        ({share,_,_,_} = Share) -> dispatch(Owner, ?HTTP_BODY(Headers, Share));
         ({changes,_,_,_,_} = Changes) -> dispatch(Owner, ?HTTP_BODY(Headers, Changes));
         ({document,_,_,_} = Operation) -> dispatch(Owner, ?HTTP_BODY(Headers, Operation));
         ({presence,_,_,_,_} = Presence) -> dispatch(Owner, ?HTTP_BODY(Headers, Presence));
@@ -122,6 +124,9 @@ web_resource(Key, [<<"publish">>]) ->
         {_, <<>>, _, _} -> missing;
         _ -> {publish, Key}
     end;
+web_resource(Key, [<<"people">>]) -> web_people(Key, []);
+web_resource(Key, [<<"people?", Query/binary>>]) ->
+    web_people(Key, binary:split(Query, <<"&">>, [global]));
 web_resource(Key, [Name]) ->
     case web_query_name(Name) of
         true -> {query, Key, Name};
@@ -136,6 +141,13 @@ web_resource(Key, [Name, Id | Tail]) ->
         false -> missing
     end;
 web_resource(_, _) -> missing.
+
+%% Only a form that says who may share gives a record this address.
+web_people(Key, Params) ->
+    case web_share() of
+        none -> missing;
+        _ -> {people, Key, Params}
+    end.
 
 web_handle(missing, _, _, _, _) -> web_missing();
 web_handle({record_op, _Key, _Route}, _Method, _Headers, _Body, _Call) ->
@@ -164,6 +176,19 @@ web_handle({Kind, Key, Name, Arg}, Method, Headers, _, Call)
             related_read(Key, Name, Kind, Arg, Call);
         _ -> {{405, <<"GET">>}, #{<<"error">> => <<"method">>}}
     end;
+web_handle({people, Key, Args}, 'GET', Headers, _, Call) ->
+    <<"0">> = maps:get(<<"content-length">>, Headers, <<"0">>),
+    Params = lists:foldl(fun web_param/2, #{}, Args),
+    Call({people, Key, maps:get('after', Params, <<>>),
+          maps:get(limit, Params, web_collection_default())});
+web_handle({people, Key, []}, 'POST', _, Body, Call) ->
+    #{<<"person">> := Person, <<"role">> := Role} = Input = Body(),
+    2 = map_size(Input),
+    match = identifier(Person),
+    true = lists:member(Role, [<<"none">>, <<"member">>, <<"editor">>]),
+    Call({share, Key, Person, Role});
+web_handle({people, _, _}, _, _, _, _) ->
+    {{405, <<"GET, POST">>}, #{<<"error">> => <<"method">>}};
 web_handle({collection, Args}, 'GET', Headers, _, Call) ->
     <<"0">> = maps:get(<<"content-length">>, Headers, <<"0">>),
     Params = lists:foldl(fun web_param/2, #{}, Args),

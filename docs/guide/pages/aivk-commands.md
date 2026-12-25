@@ -28,7 +28,7 @@ This page lists every command of the Kit that `just build` makes. The Kit for [L
 
 These commands need a Kit that was built for services, which is what `just build` does.
 
-@commands dev serve bundle deploy audit migrate grants provision dispatch evidence
+@commands dev serve bundle deploy audit migrate grants people provision dispatch evidence
 
 ## Several databases
 

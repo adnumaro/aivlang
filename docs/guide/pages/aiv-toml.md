@@ -62,7 +62,7 @@ The file of a form holds the names of its fields and their values. If a later ve
 | Form | Says |
 |---|---|
 | [`modules/MODULE`](modules-and-permissions.md) | what a module may use and do, and what others may use of it |
-| [`access/RECORD`](access-and-roles.md) | who may read each field of a record, and how many people approve a publication |
+| [`access/RECORD`](access-and-roles.md) | who may read each field of a record, who may share it, and how many people approve a publication |
 | [`web/NAME`](first-web-service.md) | that the program answers under the address `/NAME`, and whether it lists its records |
 | [`queries/NAME`](access-and-roles.md) | a function that the service offers, and the fields that it reads |
 | [`collections/NAME`](lists-and-documents.md) | a list inside a record, with its size and who changes it |

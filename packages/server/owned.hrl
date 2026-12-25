@@ -14,9 +14,12 @@ owned_action(Payload, Quota) ->
         {create,_,_} -> Payload;
         {collection,_,_} -> Payload;
         {changes,_,_,_,_} -> Payload;
+        {people,_,_,_} -> Payload;
+        {share,_,_,_} -> Payload;
         Bytes -> parse(Bytes)
     end,
-    fun({_,Tokens,{owners,Set}}, Ns, Digest, Live) ->
+    fun(people, Ns, Digest, Live) -> people_apply(Intent, Ns, Digest, Live);
+       ({_,Tokens,{owners,Set}}, Ns, Digest, Live) ->
         Subject = gate_lookup(Digest, Tokens),
         gate_require(sets:is_element(Subject, Set)),
         Prefix = owned_hash(<<"keys">>, Ns, Subject, <<>>),

@@ -17,7 +17,7 @@ So the description lives in files of its own, in the folder `contracts`. Another
 | Which services outside does the program call, with what and for what? | a contract, in `contracts/outbound` |
 | What may each module use and do? | [the form of the module](modules-and-permissions.md), in `contracts/modules` |
 | Who can read and write the records of our own service? | [its forms](access-and-roles.md), such as those in `contracts/access` |
-| Who has which role? | [the directory of the operator](access-and-roles.md#where-people-come-from) |
+| Who has which role? | [the directory of the operator, or the database](access-and-roles.md#where-people-come-from) |
 
 ## Filling in the form
 

@@ -170,7 +170,8 @@ fn owned_openapi_has_host_assigned_keys_and_exact_creation_receipts() {
         page["properties"]["items"]["items"]["properties"]["key"],
         *key
     );
-    assert_eq!(page["properties"]["next"]["anyOf"][0], *key);
+    // A position is no key. With the people in the database it says nothing.
+    assert_eq!(page["properties"]["next"]["anyOf"][0]["pattern"], "^[A-Za-z0-9._:-]{1,128}$");
     assert_eq!(page["properties"]["items"]["maxItems"], 2);
     // The exclusive lower bound can still be an arbitrary valid web key.
     assert_ne!(collection["get"]["parameters"][1]["schema"], *key);

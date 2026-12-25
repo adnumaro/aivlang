@@ -279,16 +279,36 @@ pub(crate) fn contract_shape(app: &Checked) -> String {
     }
 }
 
+/// The records of a namespace with its people in the database. Its keys follow from
+/// this shape too. The limit of records is no part of it, so that it can change.
+#[cfg(feature = "server")]
+pub(crate) fn people_shape(app: &Checked) -> String {
+    shape_id(&format!(
+        "aiv/people v1 {}",
+        app.vote_shape.as_ref().expect("a typed transaction")
+    ))
+}
+
 #[cfg(feature = "server")]
 pub(crate) fn storage_host(app: &Checked) -> Result<String, Diagnostic> {
     let (seal, role) = crate::database::contract(app)?;
-    let mut policy = crate::database::policy_template(
-        role,
-        app.mode == Entry::Private,
-        app.projected(),
-        app.gate.is_some(),
-        false,
-    )?;
+    let template = |people| {
+        crate::database::policy_template(
+            role,
+            app.mode == Entry::Private,
+            app.projected(),
+            app.gate.is_some(),
+            people,
+        )
+    };
+    let mut policy = template(false)?;
+    if crate::web::people(app) {
+        policy.push_str(&format!(
+            "\n-define(AIV_PEOPLE,true).\n{}\naiv_people_shape() -> <<\"{}\">>.\n",
+            template(true)?,
+            people_shape(app)
+        ));
+    }
     policy.push_str(&format!(
         "\naiv_contract_shape() -> <<\"{}\">>.\n",
         contract_shape(app)
@@ -305,13 +325,14 @@ pub(crate) fn storage_host(app: &Checked) -> Result<String, Diagnostic> {
         policy.push_str(&format!("\n-define(AIV_PROJECTED, [{keys}]).\n"));
     }
     Ok(format!(
-        "{policy}\naiv_storage() -> {{<<\"{}\">>,<<\"{}\">>,\"{}\",<<\"{role}\">>}}.\n{}\n{}\n{}\n{}\n{}",
+        "{policy}\naiv_storage() -> {{<<\"{}\">>,<<\"{}\">>,\"{}\",<<\"{role}\">>}}.\n{}\n{}\n{}\n{}\n{}\n{}",
         seal.cipher,
         seal.key_id,
         seal.key_env,
         aiv_postgres::CONNECT,
         aiv_postgres::QUERY,
         aiv_server::POSTGRES,
+        aiv_server::PEOPLE,
         aiv_server::SEAL,
         aiv_server::MAINTENANCE
     ))
@@ -477,8 +498,13 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                 } else {
                     ""
                 };
+                let people = if crate::web::people(app) {
+                    "main([\"--people-check\",Name]) -> people_check(Name);\nmain([\"--people-row\",Name,Person]) -> people_row(Name,Person);\n"
+                } else {
+                    ""
+                };
                 format!(
-                    "{start}{record_grants}main([\"--grant-check\",Name]) -> gate_check(Name);\n"
+                    "{start}{record_grants}{people}main([\"--grant-check\",Name]) -> gate_check(Name);\n"
                 )
             } else {
                 format!(

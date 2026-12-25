@@ -42,7 +42,7 @@ All of them need `just build` and Erlang. A new version, or a change in an examp
 | `forms` | The `aivk form` commands that fill the forms of that project. Without a `toml` block before it, the project starts in `main` |
 | `aiv NAME` | The module `NAME` of that project. `aiv contracts/modules/NAME` holds the types beside the form of a module |
 | `run` | Commands that run in order, in one folder for the whole page. The project is in `shop`, and `aiv main` writes its entry. `$AIV` is the repository. `BASE`, `ID`, `REVISION`, `DIGEST` and `PUBLIC` take their value from the answer before |
-| `live` | The same as `run`, while `aivk dev shop` serves the project on a disposable PostgreSQL. `$url`, `$owner` and the other names come from its answer. `KEY` is the last key in the answer before |
+| `live` | The same as `run`, while `aivk dev shop` serves the project on a disposable PostgreSQL. `$url`, `$owner` and the other names come from its answer. `KEY` is the last key in the answer before. After a `run` block that changes a form the service starts again, with an empty database |
 | `json FILE`, `text FILE`, `toml FILE` | A file that the commands use |
 | `sh` | A command for the reader. Nothing runs it |
 

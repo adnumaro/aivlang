@@ -1,0 +1,668 @@
+//! A service whose people are in the database: what it answers, and what it does
+//! with rows that it did not seal.
+use super::rows::{Space, waiting};
+use crate::projects;
+use postgres::{Client, NoTls};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::{
+    io::{BufRead, BufReader, Read, Write},
+    net::TcpStream,
+    path::{Path, PathBuf},
+    process::{Child, Command, Stdio},
+    thread,
+    time::Duration,
+};
+use tempfile::{TempDir, tempdir};
+
+const KIT: &str = env!("CARGO_BIN_EXE_aivk");
+const KEY: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+const NOBODY: &str = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
+
+fn token(name: &str) -> String {
+    hex(name.as_bytes())
+}
+
+fn hex(bytes: &[u8]) -> String {
+    let digest = Sha256::digest(bytes);
+    digest.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+struct App {
+    space: Space,
+    root: TempDir,
+}
+
+struct Host(Child, String);
+
+impl Drop for Host {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+impl App {
+    fn placed(share: &str, owned: &str) -> Self {
+        let (space, root) = (Space::empty(), tempdir().unwrap());
+        projects::place("tasks", root.path());
+        projects::edit(root.path(), "aiv.toml", "aiv_tasks", &space.role());
+        projects::fill(
+            root.path(),
+            "web/tasks",
+            &["list=true", &format!("owned={owned}")],
+        );
+        projects::fill(root.path(), "access/task", &[&format!("share.by={share}")]);
+        Self { space, root }
+    }
+
+    fn new(share: &str, owned: &str, people: &[&str]) -> Self {
+        let app = Self::placed(share, owned);
+        let done = app.ok(app.kit("deploy").arg("--people-in-database"), None);
+        assert_eq!(done["people"], "database");
+        app.activate(0);
+        for name in people {
+            app.add(name, name);
+        }
+        app
+    }
+
+    fn project(&self) -> &Path {
+        self.root.path()
+    }
+
+    fn kit(&self, action: &str) -> Command {
+        self.command(&[action])
+    }
+
+    fn command(&self, action: &[&str]) -> Command {
+        let mut command = Command::new(KIT);
+        command.args(action).arg(self.project());
+        command
+            .args(["--postgres", &self.space.ns])
+            .env("AIV_TASKS_KEY", KEY)
+            .env("AIV_PRIVATE_TERMS", "none")
+            .env("ERL_FLAGS", "+S 1:1 +A 1")
+            .env_remove("AIV_IDENTITY_FILE")
+            .env_remove("AIV_TEST_DATABASE_URL")
+            .env("AIV_DATABASE_URL", self.space.url("serve"))
+            .env("AIV_ADMIN_DATABASE_URL", self.space.url("deploy"));
+        command
+    }
+
+    fn told(&self, command: &mut Command, input: Option<&str>) -> (bool, String, String) {
+        let mut child = command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut pipe = child.stdin.take().unwrap();
+        let _ = pipe.write_all(input.unwrap_or_default().as_bytes());
+        drop(pipe);
+        let out = child.wait_with_output().unwrap();
+        let text = |bytes: Vec<u8>| String::from_utf8(bytes).unwrap();
+        (out.status.success(), text(out.stdout), text(out.stderr))
+    }
+
+    fn ok(&self, command: &mut Command, input: Option<&str>) -> Value {
+        let (ok, out, err) = self.told(command, input);
+        assert!(ok, "{err}");
+        serde_json::from_str(&out).unwrap()
+    }
+
+    fn refused(&self, command: &mut Command, code: &str, part: &str) {
+        let (ok, out, err) = self.told(command, None);
+        assert!(!ok && out.is_empty(), "{out}");
+        assert!(err.contains(code) && err.contains(part), "{err}");
+    }
+
+    fn activate(&self, expect: u32) {
+        let done = self.ok(
+            self.kit("grants").args(["--expect", &expect.to_string()]),
+            None,
+        );
+        assert_eq!(
+            done,
+            json!({"ok":true,"namespace":self.space.ns,"epoch":expect + 1,"enabled":true})
+        );
+    }
+
+    fn add(&self, person: &str, secret: &str) {
+        let digest = hex(token(secret).as_bytes());
+        let done = self.ok(&mut self.command(&["people", "add", person]), Some(&digest));
+        assert_eq!(done["added"], 1);
+    }
+
+    fn serve(&self) -> Host {
+        let mut child = self
+            .kit("serve")
+            .args(["--port", "0"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut line = String::new();
+        BufReader::new(child.stdout.take().unwrap())
+            .read_line(&mut line)
+            .unwrap();
+        let address = line.trim().strip_prefix("http://").expect("an address");
+        let address = address.trim_end_matches('/').to_owned();
+        Host(child, address)
+    }
+
+    fn schema(&self) -> String {
+        format!("aiv_tx_{}", self.space.ns)
+    }
+}
+
+impl Host {
+    fn ask(&self, name: &str, method: &str, path: &str, body: &Value) -> (u16, Value) {
+        let secret = if name == "nobody" {
+            NOBODY.into()
+        } else {
+            token(name)
+        };
+        let mut socket = TcpStream::connect(&self.1).unwrap();
+        socket
+            .set_read_timeout(Some(Duration::from_secs(9)))
+            .unwrap();
+        let body = if body.is_null() {
+            String::new()
+        } else {
+            body.to_string()
+        };
+        let mut head = format!(
+            "{method} /tasks{path} HTTP/1.1\r\nHost: {}\r\nAuthorization: Bearer {secret}\r\n",
+            self.1
+        );
+        if !body.is_empty() {
+            head += &format!(
+                "Content-Type: application/json\r\nContent-Length: {}\r\n",
+                body.len()
+            );
+        }
+        write!(socket, "{head}\r\n{body}").unwrap();
+        let mut answer = String::new();
+        socket.read_to_string(&mut answer).unwrap();
+        let (head, body) = answer.split_once("\r\n\r\n").unwrap();
+        let code = head.split(' ').nth(1).unwrap().parse().unwrap();
+        (code, serde_json::from_str(body).unwrap())
+    }
+
+    fn get(&self, name: &str, path: &str) -> Value {
+        let (code, value) = self.ask(name, "GET", path, &Value::Null);
+        assert_eq!(code, 200, "{name} {path}");
+        value
+    }
+
+    fn denied(&self, name: &str, method: &str, path: &str, body: &Value) {
+        let answer = self.ask(name, method, path, body);
+        assert_eq!(
+            answer,
+            (403, json!({"error":"denied"})),
+            "{name} {method} {path} {body}"
+        );
+    }
+
+    fn create(&self, name: &str, id: &str) -> String {
+        let (code, value) = self.ask(name, "POST", "", &creation(id));
+        assert_eq!(code, 200, "{name} {id}");
+        let key = value["key"].as_str().unwrap().to_owned();
+        assert_eq!(value, json!({"commit":true,"id":id,"key":key,"version":1}));
+        key
+    }
+
+    fn share(&self, name: &str, key: &str, person: &str, role: &str) {
+        let body = json!({"person":person,"role":role});
+        let answer = self.ask(name, "POST", &format!("/{key}/people"), &body);
+        assert_eq!(
+            answer,
+            (200, json!({"key":key,"person":person,"role":role}))
+        );
+    }
+
+    fn keys(&self, name: &str) -> Vec<String> {
+        let page = self.get(name, "");
+        let items = page["items"].as_array().unwrap();
+        items
+            .iter()
+            .map(|item| item["key"].as_str().unwrap().into())
+            .collect()
+    }
+}
+
+fn creation(id: &str) -> Value {
+    json!({"id":id,"value":{"title":format!("Task {id}"),"status":"Open","effort":9,"notes":"Mine"}})
+}
+
+fn done(id: &str, of: &str) -> Value {
+    json!({"id":id,"version":1,"value":{"title":format!("Task {of}"),"status":"Done","effort":9,"notes":"Mine"}})
+}
+
+#[test]
+fn a_person_creates_reads_writes_and_shares_a_record() {
+    let app = App::new("owner", "5", &["alice", "bob"]);
+    let host = app.serve();
+    assert_eq!(host.get("alice", ""), json!({"items":[],"next":null}));
+    let key = host.create("alice", "one");
+    assert_eq!(host.create("alice", "one"), key);
+    assert_ne!(host.create("bob", "one"), key);
+    let path = format!("/{key}");
+    let people = format!("/{key}/people");
+    assert_eq!(
+        host.get("alice", &path),
+        json!({"key":key,"version":1,"value":creation("one")["value"]})
+    );
+    assert_eq!(
+        host.get("alice", ""),
+        json!({"items":[{"key":key,"version":1}],"next":null})
+    );
+    // The same refusal for a stranger, an unknown token and a record that is not there.
+    let missing = format!("/{}", key.replace(['a', '1'], "0"));
+    for (name, path) in [("bob", &path), ("nobody", &path), ("alice", &missing)] {
+        host.denied(name, "GET", path, &Value::Null);
+    }
+    host.denied("nobody", "GET", "", &Value::Null);
+    host.denied("nobody", "POST", "", &creation("two"));
+    let mut bad = creation("bad");
+    bad["value"]["title"] = json!("");
+    host.denied("alice", "POST", "", &bad);
+
+    // Sharing gives the fields of the role and no right to write or to share.
+    host.share("alice", &key, "bob", "member");
+    let seen = host.get("bob", &path);
+    assert_eq!(seen["value"].get("notes"), None);
+    assert_eq!(seen["value"]["title"], "Task one");
+    assert_eq!(host.keys("bob").len(), 2);
+    host.denied("bob", "PUT", &path, &done("take", "one"));
+    host.denied("bob", "GET", &people, &Value::Null);
+    host.denied(
+        "bob",
+        "POST",
+        &people,
+        &json!({"person":"carol","role":"member"}),
+    );
+    host.denied(
+        "bob",
+        "POST",
+        &people,
+        &json!({"person":"bob","role":"editor"}),
+    );
+    // Nobody learns which names the service knows, and a grant can come first.
+    host.share("alice", &key, "carol", "editor");
+    host.share("alice", &key, "dora", "none");
+    app.add("carol", "carol");
+    assert_eq!(host.get("carol", &path)["version"], 1);
+    let mut all = host.get("alice", &people);
+    let items = all["items"].as_array_mut().unwrap();
+    items.sort_by_key(|item| item["person"].to_string());
+    assert_eq!(
+        all,
+        json!({"items":[{"person":"alice","role":"owner"},{"person":"bob","role":"member"},
+            {"person":"carol","role":"editor"}],"next":null})
+    );
+    // One page after the other gives each person once.
+    let mut after = String::new();
+    let mut found = Vec::new();
+    loop {
+        let page = host.get("alice", &format!("{people}?limit=1{after}"));
+        found.push(page["items"][0]["person"].as_str().unwrap().to_owned());
+        let Some(next) = page["next"].as_str() else {
+            break;
+        };
+        after = format!("&after={next}");
+    }
+    found.sort();
+    assert_eq!(found, ["alice", "bob", "carol"]);
+    for body in [
+        json!({"person":"bob","role":"owner"}),
+        json!({"person":"bob"}),
+        json!({"person":"not a name","role":"member"}),
+        json!({"person":"bob","role":"member","more":1}),
+    ] {
+        assert_eq!(host.ask("alice", "POST", &people, &body).0, 400, "{body}");
+    }
+    host.denied(
+        "alice",
+        "POST",
+        &people,
+        &json!({"person":"alice","role":"none"}),
+    );
+    assert_eq!(host.ask("alice", "PUT", &people, &json!({"a":1})).0, 405);
+
+    // A write, its repetition and a number that is not the next one.
+    let receipt = json!({"commit":true,"id":"end","key":key,"version":2});
+    for _ in 0..2 {
+        assert_eq!(
+            host.ask("alice", "PUT", &path, &done("end", "one")),
+            (200, receipt.clone())
+        );
+    }
+    host.denied("alice", "PUT", &path, &done("late", "one"));
+    let mut other = done("end", "one");
+    other["value"]["notes"] = json!("Other");
+    host.denied("alice", "PUT", &path, &other);
+    let (code, answer) = host.ask(
+        "bob",
+        "POST",
+        &format!("{path}/estimate"),
+        &json!({"hours_per_day":4}),
+    );
+    assert_eq!((code, &answer["value"]["completed"]), (200, &json!(true)));
+
+    host.share("alice", &key, "bob", "none");
+    host.denied("bob", "GET", &path, &Value::Null);
+    host.denied(
+        "bob",
+        "POST",
+        &format!("{path}/estimate"),
+        &json!({"hours_per_day":4}),
+    );
+    assert_eq!(host.keys("bob").len(), 1);
+    let report = app.ok(
+        app.kit("audit").args(["--json", "--deep", "--active"]),
+        None,
+    );
+    assert_eq!(report["people"], "database");
+    assert_eq!(report["active_forms_match"], true);
+    assert_eq!(report["history_rows"], 3);
+}
+
+#[test]
+fn a_list_goes_on_after_a_revocation_and_its_position_tells_nothing() {
+    let app = App::new("owner", "9", &["alice", "bob"]);
+    let host = app.serve();
+    let keys: Vec<_> = (0..5)
+        .map(|n| host.create("alice", &n.to_string()))
+        .collect();
+    for key in &keys {
+        host.share("alice", key, "bob", "member");
+    }
+    let page = host.get("bob", "?limit=2");
+    let own = |page: &Value| -> Vec<String> {
+        let items = page["items"].as_array().unwrap();
+        items
+            .iter()
+            .map(|item| item["key"].as_str().unwrap().into())
+            .collect()
+    };
+    assert_eq!(own(&page), keys[..2]);
+    let next = page["next"].as_str().unwrap();
+    assert!(next.len() == 72 && !keys.iter().any(|key| next == key));
+    assert_ne!(host.get("bob", "?limit=2")["next"], next);
+    // The record at the end of the page is not Bob's any more.
+    host.share("alice", &keys[1], "bob", "none");
+    let page = host.get("bob", &format!("?limit=2&after={next}"));
+    assert_eq!(own(&page), keys[2..4]);
+    let page = host.get("bob", &format!("?after={}", page["next"].as_str().unwrap()));
+    assert_eq!(
+        (own(&page), &page["next"]),
+        (keys[4..].to_vec(), &Value::Null)
+    );
+    let broken = next.replace(&next[..1], if next.starts_with('0') { "1" } else { "0" });
+    for after in [&keys[0], "abc", &broken] {
+        host.denied("bob", "GET", &format!("?after={after}"), &Value::Null);
+    }
+}
+
+#[test]
+fn a_row_with_a_foreign_seal_is_no_row() {
+    let mut app = App::new("editor", "9", &["alice", "bob", "eve"]);
+    let host = app.serve();
+    let (first, second) = (host.create("alice", "one"), host.create("alice", "two"));
+    host.share("alice", &first, "eve", "member");
+    let eve = host.create("eve", "own");
+    let deny = |name: &str| {
+        host.denied(name, "GET", &format!("/{second}"), &Value::Null);
+        host.denied(
+            name,
+            "POST",
+            &format!("/{second}/people"),
+            &json!({"person":"bob","role":"member"}),
+        );
+    };
+    // Alice's row under the name of Eve, and Eve's own seal on another record.
+    for sealed in [
+        "(SELECT sealed FROM $S.grants WHERE entity_key = r.entity_key AND role = 3)",
+        "(SELECT sealed FROM $S.grants WHERE person = e.person AND role = 3)",
+        "decode(repeat('ab', 64), 'hex')",
+    ] {
+        app.space.run(&format!(
+            "WITH e AS (SELECT person FROM $S.grants WHERE role = 1),
+                  r AS (SELECT entity_key FROM $S.grants g WHERE role = 3
+                        AND NOT EXISTS (SELECT FROM $S.grants h, e WHERE h.entity_key = g.entity_key AND h.person = e.person))
+             INSERT INTO $S.grants (entity_key, person, role, seq, sealed)
+             SELECT r.entity_key, e.person, 2, 1000, {sealed} FROM e, r"
+        ));
+        deny("eve");
+        let mut keys = host.keys("eve");
+        keys.sort();
+        let mut own = vec![first.clone(), eve.clone()];
+        own.sort();
+        assert_eq!(keys, own);
+        app.refused(
+            app.kit("audit").arg("--deep"),
+            "P404",
+            "History verification failed",
+        );
+        app.space.run("DELETE FROM $S.grants WHERE seq = 1000");
+    }
+    // A higher number in the own row does not make Eve an editor.
+    app.space
+        .run("UPDATE $S.grants SET role = 2 WHERE role = 1");
+    host.denied("eve", "GET", &format!("/{first}"), &Value::Null);
+    app.space
+        .run("UPDATE $S.grants SET role = 1 WHERE role = 2");
+    assert_eq!(host.get("eve", &format!("/{first}"))["version"], 1);
+    // Eve's token on the person of Alice opens nothing, with either seal.
+    let alice = "(SELECT person FROM $S.grants WHERE role = 3 GROUP BY person HAVING count(*) = 2)";
+    let mine = "(SELECT person FROM $S.grants WHERE role = 1)";
+    app.space.run(&format!(
+        "CREATE TABLE $S.kept AS SELECT * FROM $S.tokens;
+         UPDATE $S.tokens SET person = {alice} WHERE person = {mine}"
+    ));
+    host.denied("eve", "GET", &format!("/{second}"), &Value::Null);
+    host.denied("eve", "POST", "", &creation("as-alice"));
+    host.denied(
+        "eve",
+        "POST",
+        &format!("/{second}/people"),
+        &json!({"person":"eve","role":"editor"}),
+    );
+    app.space.run(&format!(
+        "UPDATE $S.tokens SET sealed = (SELECT sealed FROM $S.kept WHERE person = {alice})"
+    ));
+    host.denied("eve", "GET", &format!("/{second}"), &Value::Null);
+}
+
+#[test]
+fn a_waiting_request_gets_the_answer_of_the_closed_service() {
+    let mut app = App::new("owner", "5", &["alice"]);
+    let host = app.serve();
+    let key = host.create("alice", "one");
+    let schema = app.schema();
+    let mut blocker =
+        Client::connect(&std::env::var("AIV_TEST_DATABASE_URL").unwrap(), NoTls).unwrap();
+    let mut change = blocker.transaction().unwrap();
+    let lock = format!("LOCK TABLE {schema}.contract IN ACCESS EXCLUSIVE MODE");
+    change.batch_execute(&lock).unwrap();
+    thread::scope(|scope| {
+        let read = scope.spawn(|| host.denied("alice", "GET", &format!("/{key}"), &Value::Null));
+        let write =
+            scope.spawn(|| host.denied("alice", "PUT", &format!("/{key}"), &done("end", "one")));
+        waiting(&mut app.space, 2);
+        change
+            .batch_execute(&format!("UPDATE {schema}.contract SET grant_digest = ''"))
+            .unwrap();
+        change.commit().unwrap();
+        read.join().unwrap();
+        write.join().unwrap();
+    });
+    let rows = "SELECT count(*) FROM $S.ledger";
+    assert_eq!(app.space.one::<i64>(rows), 1);
+    app.activate(1);
+    assert_eq!(host.get("alice", &format!("/{key}"))["version"], 1);
+
+    // Behind a lock that stays, the client gives up after five seconds, and what
+    // it asked for does not happen later.
+    let mut change = blocker.transaction().unwrap();
+    change.batch_execute(&lock).unwrap();
+    host.denied("alice", "PUT", &format!("/{key}"), &done("end", "one"));
+    change.commit().unwrap();
+    thread::sleep(Duration::from_millis(300));
+    assert_eq!(app.space.one::<i64>(rows), 1);
+    assert_eq!(
+        host.ask("alice", "PUT", &format!("/{key}"), &done("end", "one"))
+            .0,
+        200
+    );
+
+    // The operator closes everything with the same command as before.
+    let closed = app.ok(app.kit("grants").args(["--expect", "2", "--disable"]), None);
+    assert_eq!(closed["enabled"], false);
+    host.denied("alice", "GET", "", &Value::Null);
+    // Another form is another service until somebody activates it.
+    projects::fill(app.project(), "access/task", &["share.by=editor"]);
+    app.activate(3);
+    host.denied("alice", "GET", "", &Value::Null);
+    drop(host);
+    assert_eq!(app.serve().keys("alice"), [key]);
+}
+
+#[test]
+fn the_same_request_at_once_has_one_receipt() {
+    let mut app = App::new("none", "5", &["alice"]);
+    let host = app.serve();
+    let schema = app.schema();
+    let mut blocker =
+        Client::connect(&std::env::var("AIV_TEST_DATABASE_URL").unwrap(), NoTls).unwrap();
+    let mut together = |app: &mut App, send: &(dyn Fn() -> (u16, Value) + Sync)| {
+        let mut hold = blocker.transaction().unwrap();
+        hold.batch_execute(&format!("LOCK TABLE {schema}.ledger IN SHARE MODE"))
+            .unwrap();
+        thread::scope(|scope| {
+            let both = [scope.spawn(send), scope.spawn(send)];
+            waiting(&mut app.space, 2);
+            hold.commit().unwrap();
+            let [a, b] = both.map(|one| one.join().unwrap());
+            assert_eq!((a.0, &a), (200, &b));
+            a.1["key"].as_str().unwrap().to_owned()
+        })
+    };
+    let key = together(&mut app, &|| {
+        host.ask("alice", "POST", "", &creation("one"))
+    });
+    let path = format!("/{key}");
+    together(&mut app, &|| {
+        host.ask("alice", "PUT", &path, &done("end", "one"))
+    });
+    assert_eq!(app.space.one::<i64>("SELECT count(*) FROM $S.ledger"), 2);
+    assert_eq!(app.space.one::<i32>("SELECT owned FROM $S.people"), 1);
+    // Without share.by nobody finds an address for sharing.
+    assert_eq!(
+        host.ask("alice", "GET", &format!("{path}/people"), &Value::Null)
+            .0,
+        404
+    );
+}
+
+#[test]
+fn a_person_can_own_more_records_than_the_file_allows() {
+    let mut app = App::new("none", "65", &["alice"]);
+    let host = app.serve();
+    for n in 0..65 {
+        host.create("alice", &n.to_string());
+    }
+    host.denied("alice", "POST", "", &creation("more"));
+    // At the limit a repetition still has its receipt.
+    host.create("alice", "3");
+    drop(host);
+    // The operator raises the limit without another namespace.
+    projects::fill(app.project(), "web/tasks", &["owned=1000000"]);
+    app.activate(1);
+    let host = app.serve();
+    host.create("alice", "more");
+    assert_eq!(app.space.one::<i32>("SELECT owned FROM $S.people"), 66);
+}
+
+#[test]
+fn an_operator_changes_the_tokens_of_a_person() {
+    let app = App::new("none", "5", &["alice"]);
+    let host = app.serve();
+    let key = host.create("alice", "one");
+    app.add("alice", "second");
+    assert_eq!(host.keys("second"), [key.as_str()]);
+    let digest = hex(token("alice").as_bytes());
+    let line = format!("{digest}  -\n");
+    let taken = &mut app.command(&["people", "add", "bob"]);
+    let (ok, _, err) = app.told(taken, Some(&line));
+    assert!(
+        !ok && err.contains("P430") && err.contains("Another person has this token"),
+        "{err}"
+    );
+    let one = &mut app.command(&["people", "remove", "alice"]);
+    assert_eq!(app.ok(one.arg("--one-token"), Some(&line))["removed"], 1);
+    host.denied("alice", "GET", "", &Value::Null);
+    // The same request with another token of the person is the same request.
+    assert_eq!(host.create("second", "one"), key);
+    let all = &mut app.command(&["people", "remove", "alice"]);
+    assert_eq!(app.ok(all, None)["removed"], 1);
+    host.denied("second", "GET", "", &Value::Null);
+    // The name is permanent, so the records are there again.
+    app.add("alice", "third");
+    assert_eq!(host.keys("third"), [key.as_str()]);
+    for input in ["", "secret", &digest.to_uppercase(), &digest[1..]] {
+        let (ok, out, err) = app.told(&mut app.command(&["people", "add", "bob"]), Some(input));
+        assert!(!ok && out.is_empty() && err.contains("SHA-256"), "{err}");
+    }
+}
+
+#[test]
+fn a_namespace_never_mixes_the_file_and_the_rows() {
+    // A form that only the database can keep names the option that it needs.
+    for (share, owned) in [("owner", "5"), ("none", "65")] {
+        let app = App::placed(share, owned);
+        for dry in [&[][..], &["--dry-run"]] {
+            app.refused(app.kit("deploy").args(dry), "P430", "--people-in-database");
+        }
+    }
+    let file = App::placed("none", "5");
+    file.ok(&mut file.kit("deploy"), None);
+    file.refused(
+        file.kit("deploy").arg("--people-in-database"),
+        "P407",
+        "Choose a new namespace",
+    );
+    file.refused(
+        &mut file.command(&["people", "remove", "bob"]),
+        "P430",
+        "no people in the database",
+    );
+    projects::fill(file.project(), "access/task", &["share.by=owner"]);
+    file.refused(
+        file.kit("grants").args(["--expect", "0"]),
+        "P430",
+        "--people-in-database",
+    );
+
+    let rows = App::new("none", "5", &["alice"]);
+    rows.refused(&mut rows.kit("deploy"), "P407", "--people-in-database");
+    let previous: PathBuf = rows.project().join("previous.toml");
+    std::fs::copy(rows.project().join("aiv.toml"), &previous).unwrap();
+    projects::edit(rows.project(), "aiv.toml", "\"v1\"", "\"v2\"");
+    rows.refused(
+        rows.kit("migrate").arg("--from").arg(&previous),
+        "P430",
+        "cannot change the key",
+    );
+    projects::edit(rows.project(), "aiv.toml", "\"v2\"", "\"v1\"");
+    // A file beside the rows would say something that nobody reads.
+    let (ok, out, _) = rows.told(
+        rows.kit("serve")
+            .args(["--port", "0"])
+            .env("AIV_IDENTITY_FILE", &previous),
+        None,
+    );
+    assert!(!ok && out.is_empty());
+}

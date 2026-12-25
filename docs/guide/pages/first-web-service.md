@@ -42,6 +42,7 @@ aivk form access/task --project shop
 publish.field=none
 publish.minimum=none
 sql.plaintext=none
+share.by=none
 effort=member
 status=member
 title=member

@@ -20,6 +20,11 @@ gate_source() ->
     absolute = filename:pathtype(Path),
     {Path, effective_uid()}.
 
+%% The people of this namespace are rows. Refuse a file, so that nobody believes
+%% that it says who may do what.
+gate_start({postgres,_,{<<"aiv_tx_",Ns/binary>>,#{people := true}}}=Db) ->
+    false = os:getenv("AIV_IDENTITY_FILE"),
+    {people,Ns,Db};
 gate_start({postgres,_,{<<"aiv_tx_",Ns/binary>>,_}}=Db) -> gate_start(Ns,Db);
 gate_start({shards,Ns,_}=Db) -> gate_start(Ns,Db).
 
@@ -427,6 +432,7 @@ gate_attempt(Prepare, State) ->
         _:_ -> gate_refusal(State,unavailable)
     end.
 
+gate_authorized(Digest, Action, {people,Ns,Db}) -> Action(people,Ns,Digest,Db);
 gate_authorized(Digest, Intent, {guarded,Source,Ns,Db}) ->
     Directory = gate_directory(Source,Ns),
     gate_route(Intent,{Source,Ns,Digest,Directory},Db).

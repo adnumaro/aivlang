@@ -41,11 +41,8 @@ pg_keys(Ns, Policy) -> seal_keys(<<"postgres", Ns/binary>>, Policy).
 
 pg_open(Name) ->
     Ns = pg_namespace(Name),
-    Storage = {pg_schema(Ns), pg_keys(Ns, aiv_storage())},
     Pool = pg_connect("AIV_DATABASE_URL"),
-    {ok, ok} = pg_transaction(Pool, fun(Conn) ->
-        pg_start(Conn, Ns, Storage)
-    end, [{timeout, 5000}]),
+    {ok, Storage} = pg_transaction(Pool, fun(Conn) -> pg_begin(Conn, Ns) end, [{timeout, 5000}]),
     {postgres, Pool, Storage}.
 -endif.
 
@@ -291,8 +288,8 @@ pg_options(Env) ->
 
 %% The wire client binds values to the checked statement on every call.
 
-pg_binding(#{cipher := Cipher, key_id := KeyId, proof := Proof}) ->
-    [aiv_contract_shape(), Cipher, KeyId, Proof].
+pg_binding(#{cipher := Cipher, key_id := KeyId, proof := Proof} = Seal) ->
+    [maps:get(contract_shape, Seal, aiv_contract_shape()), Cipher, KeyId, Proof].
 
 %% The pool configures durability and default isolation on every connection,
 %% including reconnects. Verify the effective settings in the same round trip.
@@ -319,20 +316,33 @@ pg_contract(Conn, Schema, Seal, Isolation) ->
     {Role, []} = pg_check_binding(Seal, Isolation, Row),
     Role.
 
-pg_audit(Conn, Ns) ->
+pg_audit(Conn, Ns) -> pg_check_policy(Conn, pg_policy_query(Ns)).
+
+pg_check_policy(Conn, Policy) ->
     pg_query(Conn, <<"SET LOCAL search_path = pg_catalog, pg_temp">>, []),
     pg_query(Conn, <<"SET LOCAL quote_all_identifiers = off">>, []),
     pg_query(Conn, <<"SET LOCAL row_security = on">>, []),
-    #{rows := [[true]]} = pg_query(Conn, pg_policy_query(Ns), []),
+    #{rows := [[true]]} = pg_query(Conn, Policy, []),
     ok.
 
 pg_start(Conn, Ns, {Schema, _} = Storage) ->
+    pg_snapshot(Conn, Schema),
+    pg_audit(Conn, Ns),
+    pg_service(Conn, Storage, <<"repeatable read">>).
+
+%% The namespace says where its people are. Its policy and its keys follow.
+pg_begin(Conn, Ns) ->
+    pg_snapshot(Conn, pg_schema(Ns)),
+    {_, Seal} = Storage = pg_storage(Conn, Ns),
+    pg_check_policy(Conn, pg_policy(Ns, Seal)),
+    pg_service(Conn, Storage, <<"repeatable read">>),
+    Storage.
+
+pg_snapshot(Conn, Schema) ->
     pg_query(Conn, <<"SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY">>, []),
     pg_query(Conn, <<
         "LOCK TABLE ", Schema/binary, ".contract, ", Schema/binary, ".ledger IN ACCESS SHARE MODE"
-    >>, []),
-    pg_audit(Conn, Ns),
-    pg_service(Conn, Storage, <<"repeatable read">>).
+    >>, []).
 
 %% A write can span multiple snapshots. Acquire the lock before checking
 %% the contract and keep it through commit so migration cannot interleave.
@@ -384,10 +394,10 @@ pg_service(Conn, {Schema, Seal}, Isolation) ->
 
 pg_verify(Ns) ->
     Schema = pg_schema(Ns),
-    Seal = pg_keys(Ns, aiv_storage()),
     Pool = pg_connect("AIV_DATABASE_URL"),
     {ok, Count} = pg_transaction(Pool, fun(Conn) ->
-        pg_start(Conn, Ns, {Schema, Seal}),
+        {Schema, Seal} = Storage = pg_begin(Conn, Ns),
+        ok = people_verify(Conn, Storage),
         pg_cursor(Conn, Schema),
         N = pg_walk(Conn, Seal, fun(_, _, _) -> ok end),
         pg_count(Conn, Schema, N)

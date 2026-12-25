@@ -103,7 +103,7 @@ const KINDS: &[(&str, &str, &str)] = &[
     (
         "a running service",
         "postgres provision",
-        "grants audit migrate dispatch crypto evidence shards rebalance repartition",
+        "grants people audit migrate dispatch crypto evidence shards rebalance repartition",
     ),
     ("a reviewed rule", "rule", "decide policy invariants witness expect spec"),
     ("database tables", "entity", "ids columns"),
@@ -224,6 +224,7 @@ For each operation with both identities, include one action allowed for one acto
     policy => "operation='visible'\ninputs=['role:Role','paused:Bool']\nallow=[{role='Editor',paused=false}]\ndefault=false\n[types]\nRole=['Guest','Editor']",
     invariants => "Separate TOML for decide --invariants FILE. Omitted inputs match all.\nmust_deny=[{paused=true}]\nmust_allow=[{role='Editor',paused=false}]",
     expect => r#"Reviewer JSON for witness --expect FILE. {"baseline_base":"TICKET_BASE","operation":"main.allow","parameters":["owner","member"],"allow":[[false,true]],"deny":[]}. Every listed row must flip in that direction. All others must stay unchanged."#,
+    people => "Operator only, for a web service with owned. aivk deploy PROJECT --postgres NS --people-in-database, then aivk grants PROJECT --postgres NS --expect 0 without a file.\nprintf %s \"$TOKEN\" | shasum -a 256 | aivk people add bob PROJECT --postgres NS\naivk people remove bob PROJECT --postgres NS. With --one-token it reads the SHA-256 of that token.\nA name is permanent. With share.by, GET /base/{key}/people lists who has a record and POST {\"person\":\"bob\",\"role\":\"editor\"} shares it. Roles: editor, member, none.",
     grants => "Operator only. Read grants.epoch from audit. Set AIV_IDENTITY_FILE to the reviewed 0600 file. aivk grants PROJECT --postgres NS --expect N. Add --disable to deny all.",
     migrate => "Back up first. Stop writers. Supply old and new keys. aivk migrate PROJECT --postgres NS --from OLD.toml. Audit --deep before restart.",
     call => "add(2,3)",
@@ -1230,6 +1231,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "P426" => {
             "Check both layouts, votes, disabled grant epochs and keys. Rollback requires the exact original copy. Audit both namespaces before retrying. See aivk teach --repartition."
+        }
+        "P430" => {
+            "The people of a service are in one place, the file of the operator or the database. Only a new namespace deployed with --people-in-database can share records or give a person more than 64. See aivk teach --people."
         }
         "P428" => {
             "Remove each private term at the named place, or rename the file. The number is a line of the operator's list. Never change the list to pass, and never publish what the search refused."

@@ -164,7 +164,12 @@ export async function play({steps, kit: other = 'packages'}, check, live = false
         writeFileSync(join(place, path), (path.endsWith('.aivl') ? code : copied(code)) + '\n');
         continue;
       }
+      // Another form is another service, so it starts again after the change.
       if (rest.live) service ??= await serve(place);
+      else if (/\baivk form\b.*=/.test(command)) {
+        await service?.stop();
+        service = null;
+      }
       const setup = `aivk() { '${kits[other]}' "$@"; }\ncurl() { command curl -s "$@" && echo; }\n${rest.live ? service.names : ''}`;
       const {out} = await start('sh', ['-c', `${setup}{ ${copied(command)}\n} 2>&1`], '', place);
       for (const [, name, value] of out.matchAll(/"(base|id|revision|key)": ?"([^"]+)"/g)) last[name.toUpperCase()] = value;

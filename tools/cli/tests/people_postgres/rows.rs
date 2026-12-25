@@ -17,10 +17,10 @@ fn hash(text: &str) -> Vec<u8> {
     Sha256::digest(text.as_bytes()).to_vec()
 }
 
-struct Space {
-    admin: Client,
+pub(super) struct Space {
+    pub(super) admin: Client,
     endpoint: String,
-    ns: String,
+    pub(super) ns: String,
 }
 
 impl Drop for Space {
@@ -39,7 +39,7 @@ impl Drop for Space {
 
 impl Space {
     // Two rights on one database cannot change at once, so the tests take turns.
-    fn empty() -> Self {
+    pub(super) fn empty() -> Self {
         let url = std::env::var("AIV_TEST_DATABASE_URL").unwrap();
         let (_, endpoint) = url.split_once('@').unwrap();
         assert!(endpoint.starts_with("127.0.0.1:") || endpoint.starts_with("localhost:"));
@@ -80,7 +80,7 @@ impl Space {
         space
     }
 
-    fn role(&self) -> String {
+    pub(super) fn role(&self) -> String {
         format!("serve_{}", self.ns)
     }
 
@@ -99,10 +99,13 @@ impl Space {
         }
     }
 
-    fn login(&self, kind: &str) -> Client {
+    pub(super) fn url(&self, kind: &str) -> String {
         let (ns, endpoint) = (&self.ns, &self.endpoint);
-        let url = format!("postgresql://{kind}_{ns}:{}@{endpoint}", &ns[1..]);
-        Client::connect(&url, NoTls).unwrap()
+        format!("postgresql://{kind}_{ns}:{}@{endpoint}", &ns[1..])
+    }
+
+    fn login(&self, kind: &str) -> Client {
+        Client::connect(&self.url(kind), NoTls).unwrap()
     }
 
     fn deployer(&self) -> Client {
@@ -135,12 +138,12 @@ impl Space {
         policy::audit(&mut self.deployer(), &self.plan(&role, true)).unwrap()
     }
 
-    fn one<T: postgres::types::FromSqlOwned>(&mut self, sql: &str) -> T {
+    pub(super) fn one<T: postgres::types::FromSqlOwned>(&mut self, sql: &str) -> T {
         let sql = sql.replace("$S", &format!("aiv_tx_{}", self.ns));
         self.admin.query_one(&sql, &[]).unwrap().get(0)
     }
 
-    fn run(&mut self, sql: &str) {
+    pub(super) fn run(&mut self, sql: &str) {
         let sql = sql.replace("$S", &format!("aiv_tx_{}", self.ns));
         self.admin.batch_execute(&sql).unwrap();
     }
@@ -269,7 +272,7 @@ fn write(schema: &str) -> String {
 }
 
 /// Wait until somebody in this database waits for a lock.
-fn waiting(space: &mut Space, wanted: i64) {
+pub(super) fn waiting(space: &mut Space, wanted: i64) {
     let role = space.ns.clone();
     let start = Instant::now();
     loop {

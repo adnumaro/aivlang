@@ -13,7 +13,7 @@ type Result<T> = std::result::Result<T, Diagnostic>;
 #[cfg(feature = "server")]
 mod live;
 #[cfg(feature = "server")]
-pub(crate) use live::{policy_template, probe_cipher};
+pub(crate) use live::{People, policy_template, probe_cipher, token_fingerprint};
 
 pub(crate) enum Storage {
     Transaction(Seal, String, bool),

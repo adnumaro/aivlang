@@ -26,7 +26,7 @@ The result is `build/shop/app.escript`. Copy it to the machine that runs the ser
 |---|---|---|
 | the address of the database, with the service login | `AIV_DATABASE_URL` | the operator |
 | the encryption key | the one that `aiv.toml` names | the operator |
-| the directory of people and roles | `AIV_IDENTITY_FILE` | the operator |
+| the directory of people and roles, unless [they are in the database](access-and-roles.md#people-in-the-database) | `AIV_IDENTITY_FILE` | the operator |
 | the certificate authority of the database, if it is on another machine | `AIV_PG_CA_FILE` | the operator |
 
 None of them belongs in the project. The files can be read only by the user that runs the service.
@@ -35,7 +35,7 @@ None of them belongs in the project. The files can be read only by the user that
 
 1. Create the two logins in PostgreSQL, for deployment and for the service.
 2. Run `aivk deploy` with the deployment login. It creates the tables. All access is still closed.
-3. Write the directory of people and activate it with `aivk grants`. Now the service can answer.
+3. Write the directory of people and activate it with `aivk grants`. With the people in the database, run `aivk grants` without a file and add each person with `aivk people add`. Now the service can answer.
 4. Check with `aivk audit`, using the service login.
 5. Start the service.
 
@@ -64,7 +64,7 @@ The connection to a database on another machine has to be encrypted as well, and
 
 ## Changing the program
 
-If only the functions change, replace the file and start the new version. When a form changes that says who can read or do something, the directory has to be activated again for the new version. Until then the new service refuses every request. That is on purpose: a person confirms each change of who can see what.
+If only the functions change, replace the file and start the new version. When a form changes that says who can read or do something, the operator has to run `aivk grants` again for the new version. Until then the new service refuses every request. That is on purpose: a person confirms each change of who can see what.
 
 If the shape of the records changes, the new version needs tables of its own. There is no general way to change stored records while the service runs.
 
@@ -108,7 +108,7 @@ cd ..
 ```
 
 ```output
-access/board · 5 of 5 filled.
+access/board · 6 of 6 filled.
 web/boards · 2 of 2 filled.
 collections/columns · 6 of 6 filled.
 ```

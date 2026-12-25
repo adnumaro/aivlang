@@ -12,6 +12,7 @@ The database does learn some things:
 - which rows belong to the same record, without knowing which record it is
 - the name of the key, but not the key
 - the fields that the form of [access](access-and-roles.md) lists in `sql.plaintext`. Without that list, every field is encrypted
+- with [the people in the database](access-and-roles.md#people-in-the-database), which rows belong to the same person, with which role, and when a role changed
 
 A project with a transaction does not compile without the encryption, as we saw in [aiv.toml](aiv-toml.md#settings).
 
@@ -21,7 +22,7 @@ A project with a transaction does not compile without the encryption, as we saw 
 
 Without the key nobody can read the records, not even you. Keep a copy apart from the backups of the database.
 
-`aivk migrate` changes the key or the cipher. It writes the whole history again, in one step, so plan a pause.
+`aivk migrate` changes the key or the cipher. It writes the whole history again, in one step, so plan a pause. It refuses a namespace with [the people in the database](access-and-roles.md#people-in-the-database). Such a namespace keeps its first key.
 
 ## Different logins
 
@@ -29,6 +30,8 @@ Two logins of the database keep two kinds of work apart:
 
 - The **deployment** login creates the tables and activates the roles. It is for a person, and only for that moment.
 - The **service** login can add rows and read them. It cannot change a row, delete one or change the rules of the tables.
+
+With the people in the database, the service login cannot even add a row by itself. It reads the tables and calls three functions that `aivk deploy` installs: one writes a version, one creates a record and one shares it. Each function checks the token and the role in the same step in which it writes.
 
 ```sh
 aivk deploy shop --postgres shop
@@ -41,7 +44,7 @@ The name after `--postgres` is the *namespace*, the part of the database that be
 
 ## Checking
 
-`aivk audit` compares what is installed with what the project says: roles, permissions, tables, columns and policies. With `--deep` it also opens every version of every record, which needs the key:
+`aivk audit` compares what is installed with what the project says: roles, permissions, tables, columns, policies and functions. With `--deep` it also opens every version of every record and the seal of every person and role, which needs the key:
 
 ```sh
 aivk audit shop --postgres shop --deep
@@ -110,4 +113,4 @@ This part is young. The Kit generates the tables, and does not yet have a comman
 
 There is a small kind of program for one purpose: a person asks for the email address that the service keeps about them. The rule can refuse, and it can never show the address to anybody else. The module [aiv/privacy](aiv-privacy.md) describes it.
 
-@checks just test, tools/cli/tests/entity_contract.rs, tools/cli/tests/seal_lookup.rs, tools/cli/tests/privacy.rs
+@checks just test, tools/cli/tests/entity_contract.rs, tools/cli/tests/seal_lookup.rs, tools/cli/tests/privacy.rs, tools/cli/tests/people_postgres.rs

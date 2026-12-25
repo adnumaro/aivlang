@@ -45,7 +45,7 @@ cd ..
 ```
 
 ```output
-access/board · 6 of 6 filled.
+access/board · 7 of 7 filled.
 web/boards · 2 of 2 filled.
 collections/columns · 6 of 6 filled.
 collections/cards · 6 of 6 filled.
@@ -136,7 +136,7 @@ cd ..
 ```
 
 ```output
-access/board · 6 of 6 filled.
+access/board · 7 of 7 filled.
 web/boards · 2 of 2 filled.
 collections/columns · 6 of 6 filled.
 collections/cards · 6 of 6 filled.

@@ -443,6 +443,9 @@ fn access(name: &str, sheet: &Sheet) -> Table {
         all.insert("publish".into(), field.into());
         all.insert("minimum".into(), number(sheet, "publish.minimum"));
     }
+    if let Some(role) = sheet.get("share.by").filter(|role| *role != "none") {
+        all.insert("share".into(), role.into());
+    }
     all
 }
 

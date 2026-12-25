@@ -23,6 +23,31 @@ const ROOM_MAX_PEERS: usize = 64;
 const EDIT_WINDOW: usize = 16;
 const DOCUMENT_MAX_TARGETS: usize = 64;
 const DOCUMENT_MAX_USES: usize = 1024;
+/// The slots of a person whose records the file of the operator names.
+pub(crate) const OWNED_IN_FILE: u32 = 64;
+
+/// Whether the people of this service can be in the database. A record comes into
+/// being there only when a person creates it.
+pub(crate) fn people(app: &Checked) -> bool {
+    app.dispatch.is_none()
+        && !runtime::has_ui(app)
+        && app.shards().is_empty()
+        && app
+            .gate
+            .as_ref()
+            .is_some_and(|gate| gate.owned.is_some() && gate.related.is_none() && !gate.documents)
+}
+
+/// What only a namespace with its people in the database can do for this service.
+#[cfg(feature = "server")]
+pub(crate) fn needs_people(app: &Checked) -> Option<String> {
+    let gate = app.gate.as_ref()?;
+    match (&gate.policy.share, gate.owned) {
+        (Some(role), _) => Some(format!("share.by={role}")),
+        (None, Some(most)) if most > OWNED_IN_FILE => Some(format!("owned={most}")),
+        _ => None,
+    }
+}
 
 pub(crate) struct Service {
     pub records: Option<String>,
@@ -215,6 +240,11 @@ pub(crate) fn check(
             }
         }
     }
+    if related.is_some() && config.owned.is_some_and(|most| most > OWNED_IN_FILE) {
+        return Err(invalid(
+            "A service with forms in contracts/collections/ reads its people from a file, and owned is at most 64 there.",
+        ));
+    }
     let visible: BTreeMap<_, _> = state_fields
         .into_iter()
         .filter(|(k, _)| gate.can_read("member", k))
@@ -226,9 +256,9 @@ pub(crate) fn check(
     let mut calls = String::new();
     let mut selectors = String::new();
     for (name, operation) in &config.post {
-        if !segment(name) || name == "publish" {
+        if !segment(name) || matches!(name.as_str(), "publish" | "people") {
             return Err(invalid(
-                "Use a lowercase route name of up to 64 characters. Reserve publish for the approved publication policy.",
+                "Use a lowercase route name of up to 64 characters. The names publish and people are for the service.",
             ));
         }
         let missing = || {
@@ -350,6 +380,13 @@ pub(crate) fn check(
             "key":"host","request_ids":"per_owner"});
     }
     dispatch.push_str(&owned);
+    let share = gate.policy.share.as_deref().unwrap_or("none");
+    writeln!(dispatch, "web_share() -> {share}.").unwrap();
+    if share != "none" {
+        report["get"] = json!("filtered");
+        report["people"] = json!({"path":format!("{base}/{{key}}/people"),"share":share,
+            "list":"GET","change":"POST","roles":["editor","member","none"]});
+    }
     let collections = related::dispatch(&config);
     if related.is_some() {
         authority.push_str(&collections);

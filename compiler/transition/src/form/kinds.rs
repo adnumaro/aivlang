@@ -23,7 +23,7 @@ fn literal(text: &str) -> bool {
 /// Who may read each field of the record that a program decides about.
 pub static ACCESS: Kind = Kind {
     folder: "access",
-    about: "who may read each field of a record, and how many people approve it",
+    about: "who may read each field of a record, who may share it, and how many people approve it",
     fields: &[
         field(
             "publish.field",
@@ -50,6 +50,10 @@ pub static ACCESS: Kind = Kind {
         .told(
             "The fields that the database holds as they are, so that a report can read them. Every other field is encrypted.",
             "status",
+        ),
+        field("share.by", "none | editor | owner", NONE, Take::Word, "").told(
+            "The lowest role that may give a record to other people and take it back. With it the service has the route people. An owner gives the roles editor and member, and an editor gives member. It goes with owned in the form of the web service, and the people have to be in the database.",
+            "owner",
         ),
     ],
     places: &[
@@ -80,8 +84,8 @@ pub static WEB: Kind = Kind {
             "true lets a person list the keys of the records that they may read. Without it they have to know a key.",
             "true",
         ),
-        field("owned", "1..64 | none", NONE, Take::Number, "It goes with list=true.").told(
-            "Each person creates records of their own, up to this number, and nobody else sees them.",
+        field("owned", "1..1000000 | none", NONE, Take::Number, "It goes with list=true.").told(
+            "Each person creates records of their own, up to this number. Nobody else sees them unless share.by in the form of access lets somebody share one. More than 64 need the people in the database.",
             "2",
         ),
     ],
@@ -120,7 +124,7 @@ pub static QUERIES: Kind = Kind {
             "title",
         ),
     ],
-    named: |name| short(name) && !matches!(name, "main" | "publish"),
+    named: |name| short(name) && !matches!(name, "main" | "publish" | "people"),
     ..PLAIN
 };
 

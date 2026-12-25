@@ -3,6 +3,9 @@
 //! itself, and what a service answers.
 #![cfg(unix)]
 
+mod projects;
+
 mod people_postgres {
     mod rows;
+    mod service;
 }

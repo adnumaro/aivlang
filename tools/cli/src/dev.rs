@@ -120,6 +120,18 @@ fn identity(dir: &Path, policy: &str, clients: Clients) -> Result<Value> {
     Ok(paths)
 }
 
+/// The same two people as rows, for a service that needs them there.
+fn residents(dir: &Path) -> Result<(Value, Vec<(&'static str, String)>)> {
+    let mut paths = json!({});
+    let mut people = Vec::new();
+    for name in ["owner", "second_owner"] {
+        let path = dir.join(format!("{name}.curl"));
+        people.push((name, credential(&path)?));
+        paths[name] = json!(path);
+    }
+    Ok((paths, people))
+}
+
 struct Server(Child);
 impl Drop for Server {
     fn drop(&mut self) {
@@ -230,8 +242,11 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
     } else {
         format!("{base}/demo")
     };
-    let paths = identity(&dir, &gate.digest, clients)?;
     let file = dir.join("identity.json");
+    let (paths, people) = match crate::web::needs_people(&app) {
+        Some(_) => residents(&dir).map(|(paths, people)| (paths, Some(people)))?,
+        None => (identity(&dir, &gate.digest, clients)?, None),
+    };
     let key = devdb::random_hex(32)?;
     if stopped() {
         return Ok(());
@@ -242,7 +257,10 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
             path: root.to_owned(),
             postgres: NAMESPACE.into(),
         };
-        target.prepare_dev(&app, &program, &db, &key, &file)?;
+        match &people {
+            Some(people) => target.prepare_dev_people(&app, &program, &db, &key, people)?,
+            None => target.prepare_dev(&app, &program, &db, &key, &file)?,
+        }
         if stopped() {
             return Ok(());
         }
@@ -251,10 +269,12 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
             .args(["--postgres", NAMESPACE, "--port", "0"])
             .current_dir(&dir)
             .env("AIV_DATABASE_URL", db.service_url())
-            .env("AIV_IDENTITY_FILE", &file)
             .env(&seal.key_env, key)
             .stdin(Stdio::null())
             .stdout(Stdio::piped());
+        if people.is_none() {
+            cmd.env("AIV_IDENTITY_FILE", &file);
+        }
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
         serve(Server(cmd.spawn()?), &route, paths)
