@@ -1,0 +1,23 @@
+tools/cli/src/equations/names.rs
+  s_d592aee6f8e30d::t_868014ba2e96ad 823-832,950,979,981,1071-1078,1083,1103-1104,1124,1141-1146
+  s_d592aee6f8e30d::t_54e4c700ef9a2a 5-7,1147-1159,1221-1228
+tools/cli/tests/corrected.rs
+  s_d592aee6f8e30d::t_16012cf2a05718 1665-1667
+  s_d592aee6f8e30d::t_d60147d2790760 1668-1696
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "246a84e61d85b2d1d39dd13759d71467536cbeeb",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
