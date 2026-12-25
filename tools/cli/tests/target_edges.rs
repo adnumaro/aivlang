@@ -153,7 +153,11 @@ fn arm64_ends_with_the_number_of_main_only_with_the_grant() {
     for (source, contract, status) in [
         ("main = 3", "", 0),
         ("main = #(3, \"a\")", "", 0),
-        ("main!Machine = machine.sys(172, 0, 0, 0, 0, 0, 0) * 0 + 3", machine, 3),
+        (
+            "main!Machine = machine.sys(172, 0, 0, 0, 0, 0, 0) * 0 + 3",
+            machine,
+            3,
+        ),
     ] {
         let dir = project(&format!("{source}\nanswers = 1\n"), contract);
         let out = elf(dir.path()).output().unwrap();
@@ -177,7 +181,9 @@ fn arm64_stops_for_a_number_in_a_text_that_does_not_fit() {
         ("-", Some("5")),
         ("", Some("5")),
     ] {
-        let source = format!("main!Print = json.int(json.str(\"{text}\"), 5) |> show print\nanswers = 1\nshow n = f\"$n:d\"\n");
+        let source = format!(
+            "main!Print = json.int(json.str(\"{text}\"), 5) |> show print\nanswers = 1\nshow n = f\"$n:d\"\n"
+        );
         let contract = "imports = [\"aiv/console\", \"aiv/json\"]\ngrants = [\"Print\"]\n";
         let dir = project(&source, contract);
         let out = elf(dir.path()).output().unwrap();
@@ -200,8 +206,13 @@ const TOO_LARGE: &str = "A number got too large. An Int on ARM64 has 64 bits.\n"
 fn arm64_says_that_a_number_got_too_large() {
     for more in ["next 9_223_372_036_854_775_807", "grow 1.0e308"] {
         let (name, value) = more.split_once(' ').unwrap();
-        let source = format!("main!Print =\n  _ = print(\"first\")\n  {name}({value}) |> print\nanswers = 1\nnext n = case n + 1\n  0 -> \"\"\n  _ -> \"more\"\ngrow x = case x *. 10.0 >. 1.0\n  True -> \"more\"\n  False -> \"\"\n");
-        let dir = project(&source, "imports = [\"aiv/console\"]\ngrants = [\"Print\"]\n");
+        let source = format!(
+            "main!Print =\n  _ = print(\"first\")\n  {name}({value}) |> print\nanswers = 1\nnext n = case n + 1\n  0 -> \"\"\n  _ -> \"more\"\ngrow x = case x *. 10.0 >. 1.0\n  True -> \"more\"\n  False -> \"\"\n"
+        );
+        let dir = project(
+            &source,
+            "imports = [\"aiv/console\"]\ngrants = [\"Print\"]\n",
+        );
         let out = elf(dir.path()).output().unwrap();
         assert_eq!(out.status.code(), Some(123), "{out:?}");
         assert_eq!(out.stdout, b"first\n");

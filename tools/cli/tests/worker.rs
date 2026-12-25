@@ -278,21 +278,36 @@ fn value_helpers_keep_types_and_unicode_distinct() {
     );
 }
 
-/// A line of one megabyte is accepted, and all of it can be one number.
+/// A number has at most 8192 bits. Writing one that fills a line would take half a minute.
 #[test]
-#[ignore = "audit: LONG INTEGERS STALL A WORKER"]
-fn a_long_integer_does_not_hold_a_worker_for_seconds() {
-    let dir = configured(
-        "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/json\"]\n",
-        IDENTITY,
-    );
-    let number = format!("{}\n", "7".repeat(1_000_000));
-    fs::write(dir.path().join("line"), &number).unwrap();
+fn a_long_integer_does_not_hold_a_worker() {
+    let dir = project(IDENTITY);
     let mut run = build(dir.path());
-    run.stdin(fs::File::open(dir.path().join("line")).unwrap());
-    let start = std::time::Instant::now();
+    let long = |digits| "7".repeat(digits);
+    let input = format!(
+        "{}\n-{}\n[{}]\n{{\"n\":{}}}\n1\n",
+        long(2466),
+        long(2466),
+        long(2467),
+        long(1_000_000)
+    );
+    fs::write(dir.path().join("lines"), input).unwrap();
+    run.stdin(fs::File::open(dir.path().join("lines")).unwrap());
     let out = run.output().unwrap();
-    let took = start.elapsed();
-    assert!(out.status.success() && out.stdout == number.as_bytes());
-    assert!(took.as_secs() < 5, "{took:?}");
+    let expected = format!("{}\n-{}\n\n\n1\n", long(2466), long(2466));
+    assert!(
+        out.status.success() && out.stdout == expected.as_bytes(),
+        "{out:?}"
+    );
+}
+
+/// JSON has four characters of white space. The services refuse the others too.
+#[test]
+fn only_json_white_space_may_follow_a_value() {
+    let dir = project(IDENTITY);
+    let mut program = build(dir.path());
+    assert_eq!(
+        lines(&mut program, "1 \t\r\n2\u{b}\n3\u{2028}\n".as_bytes()),
+        vec![json!(1), json!({"blank":true}), json!({"blank":true})]
+    );
 }

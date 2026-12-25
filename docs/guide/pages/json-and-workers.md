@@ -141,7 +141,7 @@ main order = #{seats: order@seats(0)}
 {"seats":3}
 ```
 
-So the answers always line up with the requests. A line can also be valid JSON and not be an object, and reading a field of it gives the default.
+So the answers always line up with the requests. A line also gets an empty answer if it has more than 1 MiB, an object with the same field twice, or an integer of more than 8192 bits, which is about 2466 digits. A line can also be valid JSON and not be an object, and reading a field of it gives the default.
 
 If nobody reads the answers any more, the worker ends with the status 141 at the next one.
 
