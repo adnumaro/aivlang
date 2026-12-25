@@ -1,0 +1,21 @@
+docs/guide/pages/editing-one-operation.md
+  s_d592aee6f8e30d::t_a4de78ec68c9f9 132
+tools/cli/tests/verdicts.rs
+  s_d592aee6f8e30d::t_a4de78ec68c9f9 38-39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f46fb7a10e364111c90c435666fc05e0991cd66f",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
