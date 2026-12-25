@@ -246,7 +246,7 @@ ssr_post({Kind, Key}, Owner, Host, Headers, Body)
 ssr_post({page, Key}, Owner, Host, Headers, Body) ->
     Path = ssr_path(Key),
     {Id, Digest, Secret} = ssr_require(Headers),
-    Form = ssr_form(Headers, Body, [<<"version">>|ssr_inputs()]),
+    Form = ssr_form(Headers, Body, [<<"version">>|ssr_inputs()], ssr_multiline(), ssr_inputs()),
     Version = maps:get(<<"version">>, Form),
     true = byte_size(Version) =< 19,
     ssr_verify(Form, Secret, Host, Path, Version),
@@ -402,13 +402,11 @@ ssr_worker(Fun, Limit) ->
         throw({ui, 503})
     end.
 
-ssr_form(#{<<"content-type">> := Type}, Bytes, Names) ->
+ssr_form(Headers, Bytes, Names) -> ssr_form(Headers, Bytes, Names, [], []).
+
+ssr_form(#{<<"content-type">> := Type}, Bytes, Names, Areas, Optional) ->
     <<"application/x-www-form-urlencoded">> = string:lowercase(Type),
-    All = [<<"csrf">>|Names],
-    case Names of
-        [<<"version">>|_] -> ssr_decode(Bytes, All, ssr_multiline());
-        _ -> ssr_decode(Bytes, All)
-    end.
+    ssr_decode(Bytes, [<<"csrf">>|Names], Areas, Optional).
 
 %% Forms on the list post below the ui segment. The page itself is the base.
 ssr_home({list, <<>>}) -> web_base();

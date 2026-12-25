@@ -1,12 +1,18 @@
 %% One closed browser encoding. No query string, nested keys, implicit
 %% defaults, URL decoding of field names or last-value-wins behavior.
-ssr_decode(Body, Names) -> ssr_decode(Body, Names, []).
-
-ssr_decode(Body, Names, Areas) when is_binary(Body), byte_size(Body) =< 16384,
+%% Only an optional name may be absent. The caller decides what that means.
+ssr_decode(Body, Names, Areas, Optional) when is_binary(Body),
                              length(Names) >= 1, length(Names) =< 18 ->
-    ssr_pairs(Body, Names, Areas, #{}).
+    true = byte_size(Body) =< lists:sum([ssr_wire(Name, Areas) || Name <- Names]),
+    ssr_pairs(Body, Names, Areas, Optional, #{}).
 
-ssr_pairs(Bytes, Remaining, Areas, Acc) when Remaining =/= [] ->
+%% The longest form of a full value: three characters for each byte, and twice
+%% that for a line break, which a browser sends as two.
+ssr_wire(Name, Areas) ->
+    Longest = case lists:member(Name, Areas) of true -> 6; false -> 3 end,
+    byte_size(Name) + 2 + 4096 * Longest.
+
+ssr_pairs(Bytes, Remaining, Areas, Optional, Acc) when Remaining =/= [] ->
     [Pair | Tail] = binary:split(Bytes, <<"&">>),
     [Name, Raw] = binary:split(Pair, <<"=">>),
     true = lists:member(Name, Remaining),
@@ -19,9 +25,10 @@ ssr_pairs(Bytes, Remaining, Areas, Acc) when Remaining =/= [] ->
     true = byte_size(Value) =< 4096,
     Value = unicode:characters_to_binary(Value, utf8, utf8),
     Next = Acc#{Name => Value},
+    Left = lists:delete(Name, Remaining),
     case Tail of
-        [] when Remaining =:= [Name] -> Next;
-        [Rest] -> ssr_pairs(Rest, lists:delete(Name, Remaining), Areas, Next)
+        [] -> [] = Left -- Optional, Next;
+        [Rest] -> ssr_pairs(Rest, Left, Areas, Optional, Next)
     end.
 
 %% Bounded by decoded byte count, including bytes in multibyte characters.

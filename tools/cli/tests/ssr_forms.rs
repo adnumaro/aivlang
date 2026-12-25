@@ -9,6 +9,8 @@ fn ssr_forms_accept_only_the_declared_fields_and_decode_values_once() {
         "#!/usr/bin/env escript\n-mode(compile).\n-define(AIV_SSR, true).",
         include_str!("../../../packages/http/ssr_form.hrl"),
         r#"
+ssr_decode(Body, Names) -> ssr_decode(Body, Names, [], []).
+
 main([]) ->
     Title = [<<"title">>],
     Fields = [<<"title">>, <<"version">>, <<"csrf">>],
@@ -40,9 +42,9 @@ main([]) ->
     Areas = [<<"body">>],
     PairNames = Title ++ Areas,
     #{<<"body">> := <<"one\ntwo\nthree">>} =
-        ssr_decode(<<"title=x&body=one%0D%0Atwo%0Athree">>, PairNames, Areas),
+        ssr_decode(<<"title=x&body=one%0D%0Atwo%0Athree">>, PairNames, Areas, []),
     [begin
-        try ssr_decode(Bad, PairNames, Areas) of
+        try ssr_decode(Bad, PairNames, Areas, []) of
             _ -> error(unexpected_multiline)
         catch _:_ -> ok end
     end || Bad <- [<<"title=x&body=one%0Dtwo">>, <<"title=x%0A&body=ok">>,
@@ -55,12 +57,20 @@ main([]) ->
     reject(<<"title=", Utf8/binary, "x">>, Title),
     Pair = [<<"a">>, <<"b">>],
     A = binary:copy(<<"%41">>, 4096),
-    B = binary:copy(<<"b">>, 4091),
-    Limit = <<"a=", A/binary, "&b=", B/binary>>,
-    16384 = byte_size(Limit),
-    #{<<"a">> := Decoded, <<"b">> := B} = ssr_decode(Limit, Pair),
+    Limit = <<"a=", A/binary, "&b=", A/binary>>,
+    #{<<"a">> := Decoded, <<"b">> := Decoded} = ssr_decode(Limit, Pair),
     4096 = byte_size(Decoded),
     reject(<<Limit/binary, "b">>, Pair),
+    reject(binary:copy(<<"a">>, 24583), Pair),
+    %% A line break takes six characters on the way and one byte afterwards.
+    Lines = binary:copy(<<"%0D%0A">>, 4096),
+    Breaks = binary:copy(<<"\n">>, 4096),
+    #{<<"body">> := Breaks} = ssr_decode(<<"body=", Lines/binary>>, Areas, Areas, []),
+
+    %% Only a name that the caller lists may be absent.
+    Partial = #{<<"title">> => <<"x">>},
+    Partial = ssr_decode(<<"title=x">>, PairNames, Areas, Areas),
+    refused = try ssr_decode(<<"body=x">>, PairNames, Areas, Areas) catch _:_ -> refused end,
 
     Names = [<<"n", (integer_to_binary(I))/binary>> || I <- lists:seq(1, 18)],
     Full = iolist_to_binary(lists:join(<<"&">>, [[K, <<"=x">>] || K <- Names])),
@@ -90,13 +100,14 @@ reject(Body, Names) ->
 /// The page shows a field of up to 4,096 bytes. A browser writes each byte of an
 /// accented letter as three characters, so two such fields take 24,576.
 #[test]
-#[ignore = "audit: a form that the page shows can be too large to save"]
 fn a_form_with_two_full_fields_can_be_saved() {
     let dir = tempfile::tempdir().unwrap();
     let source = [
         "#!/usr/bin/env escript\n-mode(compile).",
         include_str!("../../../packages/http/ssr_form.hrl"),
         r#"
+ssr_decode(Body, Names) -> ssr_decode(Body, Names, [], []).
+
 main([]) ->
     Wire = binary:copy(<<"%C3%A9">>, 2048),
     Text = binary:copy(<<"é"/utf8>>, 2048),
