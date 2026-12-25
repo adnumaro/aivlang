@@ -233,12 +233,17 @@ enum PeopleChange {
         #[arg(long)]
         one_token: bool,
     },
+    /// Print a line for each person with a token or records: the name, the tokens and the records.
+    List {
+        #[command(flatten)]
+        db: database::Target,
+    },
 }
 
 impl PeopleChange {
     fn db(&self) -> &database::Target {
         match self {
-            Self::Add { db, .. } | Self::Remove { db, .. } => db,
+            Self::Add { db, .. } | Self::Remove { db, .. } | Self::List { db } => db,
         }
     }
 }
@@ -559,7 +564,7 @@ enum Action {
         #[arg(long, conflicts_with = "upgrade_access")]
         people_in_database: bool,
     },
-    /// Add or remove a person of a namespace that keeps its people in the database.
+    /// List, add or remove the people of a namespace that keeps its people in the database.
     People {
         #[command(subcommand)]
         change: PeopleChange,
@@ -1027,7 +1032,9 @@ fn execute(
             | Deploy { .. }
             | Migrate { .. }
             | Grants { disable: false, .. }
-            | People { .. }
+            | People {
+                change: PeopleChange::Add { .. } | PeopleChange::Remove { .. }
+            }
             | Rebalance { .. }
             | Provision { .. }
     ) {
@@ -1078,8 +1085,13 @@ fn execute(
             people_in_database,
         } => db.deploy(&app, *dry_run, *upgrade_access, *people_in_database)?,
         #[cfg(feature = "server")]
+        People {
+            change: PeopleChange::List { db },
+        } => db.list_people(&app)?,
+        #[cfg(feature = "server")]
         People { change } => {
             let own = match change {
+                PeopleChange::List { .. } => unreachable!("listed above"),
                 PeopleChange::Add { name, .. } => {
                     database::People::Add(name, database::token_fingerprint()?)
                 }

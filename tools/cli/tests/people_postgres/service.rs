@@ -19,21 +19,24 @@ const KIT: &str = env!("CARGO_BIN_EXE_aivk");
 const KEY: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 const NOBODY: &str = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
 
-fn token(name: &str) -> String {
+pub(super) fn token(name: &str) -> String {
     hex(name.as_bytes())
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub(super) fn hex(bytes: &[u8]) -> String {
     let digest = Sha256::digest(bytes);
     digest.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-struct App {
-    space: Space,
+pub(super) struct App {
+    pub(super) space: Space,
     root: TempDir,
+    pub(super) key: String,
+    /// Another way to the database, for a test that stands between both.
+    pub(super) through: Option<u16>,
 }
 
-struct Host(Child, String);
+pub(super) struct Host(Child, String);
 
 impl Drop for Host {
     fn drop(&mut self) {
@@ -53,10 +56,15 @@ impl App {
             &["list=true", &format!("owned={owned}")],
         );
         projects::fill(root.path(), "access/task", &[&format!("share.by={share}")]);
-        Self { space, root }
+        Self {
+            space,
+            root,
+            key: KEY.into(),
+            through: None,
+        }
     }
 
-    fn new(share: &str, owned: &str, people: &[&str]) -> Self {
+    pub(super) fn new(share: &str, owned: &str, people: &[&str]) -> Self {
         let app = Self::placed(share, owned);
         let done = app.ok(app.kit("deploy").arg("--people-in-database"), None);
         assert_eq!(done["people"], "database");
@@ -67,30 +75,42 @@ impl App {
         app
     }
 
-    fn project(&self) -> &Path {
+    pub(super) fn project(&self) -> &Path {
         self.root.path()
     }
 
-    fn kit(&self, action: &str) -> Command {
+    pub(super) fn kit(&self, action: &str) -> Command {
         self.command(&[action])
     }
 
-    fn command(&self, action: &[&str]) -> Command {
+    pub(super) fn command(&self, action: &[&str]) -> Command {
         let mut command = Command::new(KIT);
         command.args(action).arg(self.project());
         command
             .args(["--postgres", &self.space.ns])
-            .env("AIV_TASKS_KEY", KEY)
+            .env("AIV_TASKS_KEY", &self.key)
             .env("AIV_PRIVATE_TERMS", "none")
             .env("ERL_FLAGS", "+S 1:1 +A 1")
             .env_remove("AIV_IDENTITY_FILE")
             .env_remove("AIV_TEST_DATABASE_URL")
-            .env("AIV_DATABASE_URL", self.space.url("serve"))
-            .env("AIV_ADMIN_DATABASE_URL", self.space.url("deploy"));
+            .env("AIV_DATABASE_URL", self.url("serve"))
+            .env("AIV_ADMIN_DATABASE_URL", self.url("deploy"));
         command
     }
 
-    fn told(&self, command: &mut Command, input: Option<&str>) -> (bool, String, String) {
+    fn url(&self, kind: &str) -> String {
+        let url = self.space.url(kind);
+        let Some(port) = self.through else { return url };
+        let (login, place) = url.split_once('@').unwrap();
+        let (_, db) = place.split_once('/').unwrap();
+        format!("{login}@127.0.0.1:{port}/{db}")
+    }
+
+    pub(super) fn told(
+        &self,
+        command: &mut Command,
+        input: Option<&str>,
+    ) -> (bool, String, String) {
         let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -105,19 +125,19 @@ impl App {
         (out.status.success(), text(out.stdout), text(out.stderr))
     }
 
-    fn ok(&self, command: &mut Command, input: Option<&str>) -> Value {
+    pub(super) fn ok(&self, command: &mut Command, input: Option<&str>) -> Value {
         let (ok, out, err) = self.told(command, input);
         assert!(ok, "{err}");
         serde_json::from_str(&out).unwrap()
     }
 
-    fn refused(&self, command: &mut Command, code: &str, part: &str) {
+    pub(super) fn refused(&self, command: &mut Command, code: &str, part: &str) {
         let (ok, out, err) = self.told(command, None);
         assert!(!ok && out.is_empty(), "{out}");
         assert!(err.contains(code) && err.contains(part), "{err}");
     }
 
-    fn activate(&self, expect: u32) {
+    pub(super) fn activate(&self, expect: u32) {
         let done = self.ok(
             self.kit("grants").args(["--expect", &expect.to_string()]),
             None,
@@ -128,13 +148,13 @@ impl App {
         );
     }
 
-    fn add(&self, person: &str, secret: &str) {
+    pub(super) fn add(&self, person: &str, secret: &str) {
         let digest = hex(token(secret).as_bytes());
         let done = self.ok(&mut self.command(&["people", "add", person]), Some(&digest));
         assert_eq!(done["added"], 1);
     }
 
-    fn serve(&self) -> Host {
+    pub(super) fn serve(&self) -> Host {
         let mut child = self
             .kit("serve")
             .args(["--port", "0"])
@@ -151,13 +171,13 @@ impl App {
         Host(child, address)
     }
 
-    fn schema(&self) -> String {
+    pub(super) fn schema(&self) -> String {
         format!("aiv_tx_{}", self.space.ns)
     }
 }
 
 impl Host {
-    fn ask(&self, name: &str, method: &str, path: &str, body: &Value) -> (u16, Value) {
+    pub(super) fn ask(&self, name: &str, method: &str, path: &str, body: &Value) -> (u16, Value) {
         let secret = if name == "nobody" {
             NOBODY.into()
         } else {
@@ -190,13 +210,13 @@ impl Host {
         (code, serde_json::from_str(body).unwrap())
     }
 
-    fn get(&self, name: &str, path: &str) -> Value {
+    pub(super) fn get(&self, name: &str, path: &str) -> Value {
         let (code, value) = self.ask(name, "GET", path, &Value::Null);
         assert_eq!(code, 200, "{name} {path}");
         value
     }
 
-    fn denied(&self, name: &str, method: &str, path: &str, body: &Value) {
+    pub(super) fn denied(&self, name: &str, method: &str, path: &str, body: &Value) {
         let answer = self.ask(name, method, path, body);
         assert_eq!(
             answer,
@@ -205,7 +225,7 @@ impl Host {
         );
     }
 
-    fn create(&self, name: &str, id: &str) -> String {
+    pub(super) fn create(&self, name: &str, id: &str) -> String {
         let (code, value) = self.ask(name, "POST", "", &creation(id));
         assert_eq!(code, 200, "{name} {id}");
         let key = value["key"].as_str().unwrap().to_owned();
@@ -213,7 +233,7 @@ impl Host {
         key
     }
 
-    fn share(&self, name: &str, key: &str, person: &str, role: &str) {
+    pub(super) fn share(&self, name: &str, key: &str, person: &str, role: &str) {
         let body = json!({"person":person,"role":role});
         let answer = self.ask(name, "POST", &format!("/{key}/people"), &body);
         assert_eq!(
@@ -222,7 +242,7 @@ impl Host {
         );
     }
 
-    fn keys(&self, name: &str) -> Vec<String> {
+    pub(super) fn keys(&self, name: &str) -> Vec<String> {
         let page = self.get(name, "");
         let items = page["items"].as_array().unwrap();
         items
@@ -232,11 +252,11 @@ impl Host {
     }
 }
 
-fn creation(id: &str) -> Value {
+pub(super) fn creation(id: &str) -> Value {
     json!({"id":id,"value":{"title":format!("Task {id}"),"status":"Open","effort":9,"notes":"Mine"}})
 }
 
-fn done(id: &str, of: &str) -> Value {
+pub(super) fn done(id: &str, of: &str) -> Value {
     json!({"id":id,"version":1,"value":{"title":format!("Task {of}"),"status":"Done","effort":9,"notes":"Mine"}})
 }
 
@@ -401,8 +421,12 @@ fn a_list_goes_on_after_a_revocation_and_its_position_tells_nothing() {
         (keys[4..].to_vec(), &Value::Null)
     );
     let broken = next.replace(&next[..1], if next.starts_with('0') { "1" } else { "0" });
+    // Somebody with the list learns that the position is unknown, and nobody else does.
     for after in [&keys[0], "abc", &broken] {
-        host.denied("bob", "GET", &format!("?after={after}"), &Value::Null);
+        let path = format!("?after={after}");
+        let unknown = (400, json!({"error":"position"}));
+        assert_eq!(host.ask("bob", "GET", &path, &Value::Null), unknown);
+        host.denied("nobody", "GET", &path, &Value::Null);
     }
 }
 
@@ -444,7 +468,7 @@ fn a_row_with_a_foreign_seal_is_no_row() {
         app.refused(
             app.kit("audit").arg("--deep"),
             "P404",
-            "History verification failed",
+            "grants WHERE entity_key",
         );
         app.space.run("DELETE FROM $S.grants WHERE seq = 1000");
     }
@@ -655,15 +679,7 @@ fn a_namespace_never_mixes_the_file_and_the_rows() {
 
     let rows = App::new("none", "5", &["alice"]);
     rows.refused(&mut rows.kit("deploy"), "P407", "--people-in-database");
-    let previous: PathBuf = rows.project().join("previous.toml");
-    std::fs::copy(rows.project().join("aiv.toml"), &previous).unwrap();
-    projects::edit(rows.project(), "aiv.toml", "\"v1\"", "\"v2\"");
-    rows.refused(
-        rows.kit("migrate").arg("--from").arg(&previous),
-        "P430",
-        "cannot change the key",
-    );
-    projects::edit(rows.project(), "aiv.toml", "\"v2\"", "\"v1\"");
+    let previous: PathBuf = rows.project().join("aiv.toml");
     // A file beside the rows would say something that nobody reads.
     let (ok, out, _) = rows.told(
         rows.kit("serve")

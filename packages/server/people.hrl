@@ -38,9 +38,11 @@ pg_policy(Ns, #{people := true}) -> pg_people_query(Ns);
 pg_policy(Ns, _) -> pg_policy_query(Ns).
 
 %% The limit of records is no part of this shape, so an operator can change it.
-people_keys(Ns) ->
+people_keys(Ns) -> people_keys(Ns, aiv_storage()).
+
+people_keys(Ns, Policy) ->
     Shape = aiv_people_shape(),
-    Seal = seal_keys(<<"postgres", Ns/binary>>, aiv_storage(), Shape),
+    Seal = seal_keys(<<"postgres", Ns/binary>>, Policy, Shape),
     Seal#{people => true, contract_shape => Shape}.
 
 people_check(Name) ->
@@ -93,13 +95,18 @@ people_decrypt(_, _, _, _) -> error.
 people_position(Seal, Bound, Bytes) ->
     binary:encode_hex(seal_original(Seal, people_aad(Seal, <<"position">>, Bound), Bytes), lowercase).
 
-people_after(_, _, <<>>, First) -> First;
+%% A position of another key opens nothing. Ask for the first page anyway, and say
+%% so only to somebody who may see that page.
+people_after(_, _, <<>>, First) -> {known, First};
 people_after(Seal, Bound, Position, First) ->
     Size = byte_size(First),
     try people_decrypt(Seal, <<"position">>, Bound, binary:decode_hex(Position)) of
-        <<Bytes:Size/binary>> -> Bytes;
-        _ -> throw(aiv_invalid)
-    catch error:badarg -> throw(aiv_invalid) end.
+        <<Bytes:Size/binary>> -> {known, Bytes};
+        _ -> {unknown, First}
+    catch error:badarg -> {unknown, First} end.
+
+people_position_known(known) -> ok;
+people_position_known(unknown) -> throw(aiv_position).
 
 %% Step along the index, one row at a time from the position. PostgreSQL expects few
 %% grants when most records or people have few. It could then read and sort all of
@@ -225,7 +232,7 @@ people_apply({create, Id, Value}, Ns, Digest, {postgres, _, {Schema, Seal}} = Li
         people_again(Live, Digest, Command, Bound, Refusal)
     end;
 people_apply({collection, After, Limit}, _, Digest, {postgres, _, {Schema, Seal}} = Live) ->
-    <<From:64>> = people_after(Seal, <<"list">>, After, <<0:64>>),
+    {Known, <<From:64>>} = people_after(Seal, <<"list">>, After, <<0:64>>),
     {#{name := Subject, person := Person}, Rows} = people_select(Live, Digest, <<"aiv_people_list">>,
         <<", m.entity_key, m.role, m.seq, m.sealed, l.revision">>,
         <<" LEFT JOIN LATERAL (", (people_walk_sql(Schema, <<"g.person=t.person">>, <<"g.person=w.person">>,
@@ -234,6 +241,7 @@ people_apply({collection, After, Limit}, _, Digest, {postgres, _, {Schema, Seal}
           ".ledger WHERE entity_key=m.entity_key ORDER BY revision DESC LIMIT 1) AS l ON true "
           "ORDER BY m.seq">>,
         [From, Limit + 1]),
+    people_position_known(Known),
     {Page, Next} = people_page(Rows, Limit, fun([_, _, Seq | _]) ->
         people_position(Seal, <<"list">>, <<Seq:64>>)
     end),
@@ -246,7 +254,7 @@ people_apply({collection, After, Limit}, _, Digest, {postgres, _, {Schema, Seal}
     {#{<<"items">> => Items, <<"next">> => Next}, read};
 people_apply({people, Key, After, Limit}, _, Digest, {postgres, _, {Schema, Seal}} = Live) ->
     Entity = seal_index(Seal, <<"entity">>, Key),
-    From = people_after(Seal, Entity, After, <<0:256>>),
+    {Known, From} = people_after(Seal, Entity, After, <<0:256>>),
     {Self, [[Number, Sealed | _] | _] = Rows} = people_select(Live, Digest, <<"aiv_people_of">>,
         <<", g.role, g.sealed, m.person, m.role, m.sealed">>,
         <<(people_grant(Schema))/binary, " LEFT JOIN LATERAL (",
@@ -256,6 +264,7 @@ people_apply({people, Key, After, Limit}, _, Digest, {postgres, _, {Schema, Seal
         [Entity, From, Limit + 1]),
     #{role := Role} = people_mine(Seal, Key, Self, Number, Sealed),
     gate_require(people_shares(Role)),
+    people_position_known(Known),
     {Page, Next} = people_page([Row || [_, _ | Row] <- Rows], Limit, fun([Person | _]) ->
         people_position(Seal, Entity, Person)
     end),
@@ -352,32 +361,203 @@ people_page(Rows, Limit, Position) when length(Rows) > Limit ->
     {Page, Position(lists:last(Page))};
 people_page(Rows, _, _) -> {Rows, null}.
 
-%% An audit opens the seal of every token and every grant.
+%% The rows whose seal does not open, each as the condition that finds it. They
+%% give no right. The service login cannot read the history of the grants.
+-define(PEOPLE_NAMED, 100).
 people_verify(Conn, {Schema, #{people := true} = Seal}) ->
-    people_walk(Conn, <<"token, person, sealed FROM ", Schema/binary, ".tokens">>,
-        fun([Token, Person, Sealed]) ->
-            {_, _} = people_unseal(Seal, <<"token">>, [Token, Person], Sealed)
-        end),
-    people_walk(Conn, <<"entity_key, person, role, sealed FROM ", Schema/binary, ".grants">>,
-        fun([Entity, Person, Role, Sealed]) ->
-            {_, _} = people_unseal(Seal, <<"grant">>, [Entity, Person, Role], Sealed)
-        end);
-people_verify(_, _) -> ok.
+    lists:append([people_unread(Conn, Schema, Table, Seal) || Table <- [<<"tokens">>, <<"grants">>]]);
+people_verify(_, _) -> [].
 
-people_walk(Conn, From, Check) ->
+people_unread(Conn, Schema, Table, Seal) ->
+    people_walk(Conn, 1000, <<(people_columns(Table))/binary, " FROM ", Schema/binary, ".", Table/binary>>,
+        fun(Rows, Bad) -> Bad ++ [people_where(Table, Row) || Row <- Rows, people_open(Table, Seal, Row) =:= invalid] end, []).
+
+%% Only a record that does not open stops the walk over the records. Name it then.
+people_unread_records(Conn, Schema, [#{people := true} | _] = Seals) ->
+    people_walk(Conn, 16, <<?AIV_COLUMNS " FROM ", Schema/binary, ".ledger">>, fun(Rows, Bad) ->
+        Bad ++ [people_where(<<"ledger">>, Row) || Row <- Rows, not lists:any(fun(Seal) ->
+            try pg_auth_frame(Seal, Row) of _ -> true catch _:_ -> false end
+        end, Seals)]
+    end, []);
+people_unread_records(_, _, _) -> [].
+
+people_records(Conn, Schema, Seals, [], Walk) ->
+    try Walk() catch error:Reason:Stack ->
+        case people_unread_records(Conn, Schema, Seals) of
+            [] -> erlang:raise(error, Reason, Stack);
+            Bad -> throw({aiv_unreadable, Bad})
+        end
+    end;
+people_records(Conn, Schema, Seals, Bad, _) ->
+    throw({aiv_unreadable, Bad ++ people_unread_records(Conn, Schema, Seals)}).
+
+people_walk(Conn, Size, From, Visit, Acc) ->
     pg_query(Conn, <<"DECLARE aiv_people NO SCROLL CURSOR FOR SELECT ", From/binary>>, []),
-    people_fetch(Conn, Check).
+    people_fetch(Conn, <<"FETCH FORWARD ", (integer_to_binary(Size))/binary, " FROM aiv_people">>, Visit, Acc).
 
-people_fetch(Conn, Check) ->
-    case pg_query(Conn, <<"FETCH FORWARD 1000 FROM aiv_people">>, []) of
-        #{rows := []} -> pg_query(Conn, <<"CLOSE aiv_people">>, []), ok;
-        #{rows := Rows} -> lists:foreach(Check, Rows), people_fetch(Conn, Check)
+people_fetch(Conn, Fetch, Visit, Acc) ->
+    case pg_query(Conn, Fetch, []) of
+        #{rows := Rows} when Rows =:= []; is_list(Acc), length(Acc) >= ?PEOPLE_NAMED ->
+            pg_query(Conn, <<"CLOSE aiv_people">>, []),
+            Acc;
+        #{rows := Rows} -> people_fetch(Conn, Fetch, Visit, Visit(Rows, Acc))
     end.
+
+people_columns(<<"tokens">>) -> <<"token, person, sealed">>;
+people_columns(<<"grants">>) -> <<"entity_key, person, role, sealed">>;
+people_columns(<<"grant_history">>) -> <<"at::text, entity_key, person, role, actor, sealed">>.
+
+people_open(<<"tokens">>, Seal, [Token, Person, Sealed]) ->
+    people_unseal(Seal, <<"token">>, [Token, Person], Sealed);
+people_open(<<"grants">>, Seal, [Entity, Person, Role, Sealed]) ->
+    people_unseal(Seal, <<"grant">>, [Entity, Person, Role], Sealed);
+people_open(<<"grant_history">>, Seal, [_, Entity, Person, Role, Actor, Sealed]) ->
+    people_unseal(Seal, <<"history">>, [Entity, Person, Role, Actor], Sealed).
+
+people_where(Table, Row) ->
+    Names = case Table of
+        <<"tokens">> -> [<<"token">>];
+        <<"grants">> -> [<<"entity_key">>, <<"person">>];
+        <<"grant_history">> -> [<<"at">>, <<"entity_key">>, <<"person">>];
+        <<"ledger">> -> [<<"request_id">>]
+    end,
+    Tests = [[Name, <<"='">>, case Name of
+                 <<"at">> -> Value;
+                 _ -> [<<"\\x">>, binary:encode_hex(Value, lowercase)]
+             end, <<"'">>] || {Name, Value} <- lists:zip(Names, lists:sublist(Row, length(Names)))],
+    iolist_to_binary([Table, <<" WHERE ">>, lists:join(<<" AND ">>, Tests)]).
+
+%% The old key made every index and every seal of these rows. Open each one with it
+%% and seal it with the new one. The caller holds all tables until its commit.
+pg_old_keys(#{people := true}, Ns, Policy) -> people_keys(Ns, Policy);
+pg_old_keys(_, Ns, Policy) -> pg_keys(Ns, Policy).
+
+people_tables(Schema, #{people := true}) ->
+    [[<<", ">>, Schema, $., Table] || Table <- [<<"people">>, <<"tokens">>, <<"grants">>, <<"grant_history">>]];
+people_tables(_, _) -> [].
+
+people_rotate(Conn, Schema, Old, #{people := true} = New) ->
+    %% Each batch finds its rows by an index or by their place. Another join would read
+    %% the whole table for every batch.
+    pg_query(Conn, <<"SET LOCAL enable_hashjoin = off">>, []),
+    pg_query(Conn, <<"SET LOCAL enable_mergejoin = off">>, []),
+    #{rows := Parts} = pg_query(Conn, <<
+        "SELECT c.relname FROM pg_catalog.pg_inherits i JOIN pg_catalog.pg_class c ON c.oid=i.inhrelid "
+        "JOIN pg_catalog.pg_class h ON h.oid=i.inhparent JOIN pg_catalog.pg_namespace n ON n.oid=h.relnamespace "
+        "WHERE n.nspname=$1 AND h.relname='grant_history' ORDER BY c.relname"
+    >>, [Schema]),
+    Bad = lists:append([people_reseal(Conn, Schema, Kind, Table, Old, New) || {Kind, Table} <-
+        [{<<"tokens">>, <<"tokens">>}, {<<"grants">>, <<"grants">>}
+         | [{<<"grant_history">>, Part} || [Part] <- Parts]]]),
+    lists:foreach(fun(First) -> people_count(Conn, Schema, First) end, lists:seq(0, 255)),
+    Bad;
+people_rotate(_, _, _, _) -> [].
+
+people_reseal(Conn, Schema, Kind, Table, Old, New) ->
+    %% The old values that find a row, and the new ones. A partition of the history has
+    %% no key, and no policy that would keep PostgreSQL from going straight to a place.
+    {Place, Find, Set, Count} = case Kind of
+        <<"tokens">> -> {fun([Token | _]) -> [Token] end, <<"t.token=x.a">>,
+                         <<"token=x.b, person=x.c, sealed=x.d">>, 4};
+        <<"grants">> -> {fun([Entity, Person | _]) -> [Entity, Person] end,
+                         <<"t.entity_key=x.a AND t.person=x.b">>,
+                         <<"entity_key=x.c, person=x.d, sealed=x.e">>, 5};
+        <<"grant_history">> -> {none, <<"t.ctid=x.a::tid">>,
+                                <<"entity_key=x.b, person=x.c, sealed=x.d, actor=x.e">>, 5}
+    end,
+    Letters = lists:sublist([<<"a">>, <<"b">>, <<"c">>, <<"d">>, <<"e">>], Count),
+    Types = [case {Place, N} of {none, 1} -> <<"text">>; _ -> <<"bytea">> end || N <- lists:seq(1, Count)],
+    Arrays = [[<<"unnest($">>, integer_to_binary(N), <<"::">>, Type, <<"[])">>] || {N, Type} <- lists:enumerate(Types)],
+    Update = iolist_to_binary([<<"UPDATE ">>, Schema, $., Table, <<" AS t SET ">>, Set, <<" FROM ROWS FROM (">>,
+        lists:join($,, Arrays), <<") AS x(">>, lists:join($,, Letters), <<") WHERE ">>, Find]),
+    From = <<"ctid::text, ", (people_columns(Kind))/binary, " FROM ", Schema/binary, ".", Table/binary>>,
+    people_walk(Conn, 1000, From, fun(Rows, Bad) ->
+        {Good, Unread} = lists:partition(fun({_, _, Open}) -> Open =/= invalid end,
+            [{At, Row, people_open(Kind, Old, Row)} || [At | Row] <- Rows]),
+        Next = [case Place of none -> [At]; _ -> Place(Row) end ++ people_renew(Kind, New, Row, Open)
+                || {At, Row, Open} <- Good],
+        Size = length(Next),
+        #{num_rows := Size} = pg_query(Conn, Update,
+            [[lists:nth(N, Values) || Values <- Next] || N <- lists:seq(1, Count)]),
+        Bad ++ [people_where(Kind, Row) || {_, Row, _} <- Unread]
+    end, []).
+
+people_renew(<<"tokens">>, New, _, {Digest, Subject}) ->
+    Token = crypto:hash(sha256, people_token(New, Digest)),
+    Person = people_index(New, Subject),
+    [Token, Person, people_seal(New, <<"token">>, [Token, Person], Digest, Subject)];
+people_renew(<<"grants">>, New, [_, _, Role, _], {Key, Subject}) ->
+    Entity = seal_index(New, <<"entity">>, Key),
+    Person = people_index(New, Subject),
+    [Entity, Person, people_seal(New, <<"grant">>, [Entity, Person, Role], Key, Subject)];
+people_renew(<<"grant_history">>, New, [_, _, _, Role, _, _], {Key, Names}) ->
+    [Subject, Actor] = binary:split(Names, <<0>>),
+    Entity = seal_index(New, <<"entity">>, Key),
+    [Person, Index] = [people_index(New, Name) || Name <- [Subject, Actor]],
+    [Entity, Person, people_seal(New, <<"history">>, [Entity, Person, Role, Index], Key, Names), Index].
+
+%% A row of a person holds an index and a count, and no name. The new tokens and
+%% the records say both. A part at a time keeps each statement short.
+people_count(Conn, Schema, First) ->
+    Range = [<<First, 0:248>>, <<First, -1:248>>],
+    pg_query(Conn, <<"DELETE FROM ", Schema/binary, ".people WHERE person>=$1 AND person<=$2">>, Range),
+    pg_query(Conn, <<
+        "INSERT INTO ", Schema/binary, ".people (person, owned) "
+        "SELECT x.person, pg_catalog.sum(x.n)::integer FROM ("
+        "SELECT person, 0 AS n FROM ", Schema/binary, ".tokens WHERE person>=$1 AND person<=$2 "
+        "UNION ALL SELECT person, 1 FROM ", Schema/binary, ".grants "
+        "WHERE person>=$1 AND person<=$2 AND role=3) AS x GROUP BY x.person"
+    >>, Range).
+
+%% One line for each person who has a token or records. The name comes from a token
+%% or from a grant, because the row of a person has none.
+people_list(Name) ->
+    seal_admin(fun() ->
+        Ns = pg_namespace(Name),
+        Schema = pg_schema(Ns),
+        Pool = pg_connect("AIV_ADMIN_DATABASE_URL"),
+        {ok, ok} = pg_transaction(Pool, fun(Conn) ->
+            pg_snapshot(Conn, Schema),
+            {_, Seal} = pg_storage(Conn, Ns),
+            pg_check_policy(Conn, pg_policy(Ns, Seal)),
+            _ = pg_contract(Conn, Schema, Seal, <<"repeatable read">>),
+            people_list(Conn, Schema, Seal, <<0:256>>)
+        end, [{timeout, infinity}]),
+        <<>>
+    end).
+
+people_list(Conn, Schema, Seal, After) ->
+    #{rows := Rows} = pg_query(Conn, <<
+        "SELECT p.person, p.owned, (SELECT pg_catalog.count(*) FROM ", Schema/binary, ".tokens AS c "
+        "WHERE c.person=p.person), t.token, t.sealed, g.entity_key, g.role, g.sealed "
+        "FROM (SELECT person, owned FROM ", Schema/binary, ".people WHERE person>$1 "
+        "ORDER BY person LIMIT 500) AS p "
+        "LEFT JOIN LATERAL (SELECT token, sealed FROM ", Schema/binary, ".tokens "
+        "WHERE person=p.person LIMIT 1) AS t ON true "
+        "LEFT JOIN LATERAL (SELECT entity_key, role, sealed FROM ", Schema/binary, ".grants "
+        "WHERE person=p.person ORDER BY seq LIMIT 1) AS g ON true ORDER BY p.person"
+    >>, [After]),
+    ok = file:write(standard_io, [people_line(Seal, Row) || Row <- Rows]),
+    case Rows of
+        [] -> ok;
+        _ -> people_list(Conn, Schema, Seal, hd(lists:last(Rows)))
+    end.
+
+people_line(Seal, [Person, Owned, Tokens, Token, Sealed, Entity, Role, Grant]) ->
+    Found = [Subject || {_, Subject} <- [
+        Token =/= nil andalso people_unseal(Seal, <<"token">>, [Token, Person], Sealed),
+        Entity =/= nil andalso people_unseal(Seal, <<"grant">>, [Entity, Person, Role], Grant)]],
+    Subject = case Found of [First | _] -> First; [] -> null end,
+    [encode_reply(#{<<"person">> => Subject, <<"tokens">> => Tokens, <<"records">> => Owned}), $\n].
 -else.
 pg_storage(_Conn, Ns) -> {pg_schema(Ns), pg_keys(Ns, aiv_storage())}.
 pg_policy(Ns, _) -> pg_policy_query(Ns).
 pg_requests(Pool, _) -> Pool.
 people_timed(Db) -> Db.
-people_verify(_, _) -> ok.
+people_verify(_, _) -> [].
+people_records(_, _, _, [], Walk) -> Walk().
+pg_old_keys(_, Ns, Policy) -> pg_keys(Ns, Policy).
+people_tables(_, _) -> [].
+people_rotate(_, _, _, _) -> [].
 people_apply(_, _, _, _) -> throw(aiv_invalid).
 -endif.

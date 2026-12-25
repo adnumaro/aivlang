@@ -499,7 +499,7 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                     ""
                 };
                 let people = if crate::web::people(app) {
-                    "main([\"--people-check\",Name]) -> people_check(Name);\nmain([\"--people-row\",Name,Person]) -> people_row(Name,Person);\n"
+                    "main([\"--people-check\",Name]) -> people_check(Name);\nmain([\"--people-row\",Name,Person]) -> people_row(Name,Person);\nmain([\"--people-list\",Name]) -> people_list(Name);\n"
                 } else {
                     ""
                 };

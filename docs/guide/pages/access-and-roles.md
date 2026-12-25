@@ -256,22 +256,39 @@ A person is a name and one or more tokens. The operator adds a token with its SH
 printf %s "$TOKEN" | shasum -a 256 | aivk people add bob shop --postgres shop
 printf %s "$TOKEN" | shasum -a 256 | aivk people remove bob shop --postgres shop --one-token
 aivk people remove bob shop --postgres shop
+aivk people list shop --postgres shop
 ```
 
-To change a token, add the new one and then remove the old one. The last command removes every token of the person. If there was nothing to remove, for example after a wrong name, `aivk people remove` fails. A token is 64 hexadecimal digits, and the service stops accepting it as soon as the command ends.
+To change a token, add the new one and then remove the old one. The last command removes every token of the person. If there was nothing to remove, for example after a wrong name, `aivk people remove` fails. `aivk people list` prints a line for each person who has a token or records of their own, with the number of both. A token is 64 hexadecimal digits, and the service stops accepting it as soon as the command ends.
 
 A name is permanent. The records and the roles of a person stay when their tokens go. Whoever is added later under the same name has all of them, so never give a used name to somebody else.
 
 The database learns more in this mode: which rows belong to the same person, with which role, and when a role changed. The names of people and records are encrypted. Each row that gives a right also has a seal, made with the key of the service. The service ignores a row whose seal does not fit, for example one that somebody copied to another record. `aivk audit --deep` finds such a row.
 
+A row with a seal that does not fit gives no right, so removing it takes nothing from anybody. `aivk audit --deep` and `aivk migrate` name each one, up to a hundred at a time, as the condition that finds it, such as `tokens WHERE token='\x3f…'`. Remove it with the deployment login, with `DELETE FROM aiv_tx_shop.` before that line. The audit runs with the service login, which cannot read the history of the roles, so only `aivk migrate` names rows of `grant_history`. A line that starts with `ledger` is a version of a record. If it was a real one, removing it loses that version, so look for it in a backup first.
+
 A seal does not say when it was made. Somebody who can change the tables and has an old copy of a row can put it back: a token that the operator removed, or a role that the owner took away. The seal fits, so the revocation is undone, and `aivk audit --deep` still passes. They can also set back the count of the records that a person owns, and the person can then create more. They cannot change `share.by` or `owned` that way. The service compares both with its own forms and refuses every request if they differ, and `aivk audit` reports it.
+
+[Another key](storage-keys-and-audit.md#the-key) makes all old copies useless. A row that somebody put back before the change is sealed again like every other one.
 
 Two more things are the operator's to protect:
 
-- **The key.** The key of such a namespace cannot be replaced yet. If it leaks, there is no repair inside the namespace.
+- **The key.** Whoever has it and can change the tables can make rows with a seal that fits. [After a leak](#after-a-leak) says what to do.
 - **The log of PostgreSQL.** The service never sends a token, but it sends a value made from it. Somebody who reads that value in a log with the parameters of the statements, and also has the password of the service login, can repeat what the person sent. Keep the logging of parameters off.
 
 PostgreSQL ends each statement of a request after 1.5 seconds, and the service sends one only while at least 2.5 of the 5 seconds of the request are left. So a change that the service has refused does not happen later. Only if the connection breaks, or PostgreSQL needs more than a second to write or to answer, can the change be there although the answer was a refusal. Then send the same request again. It changes nothing a second time.
+
+#### After a leak
+
+If somebody could have the key or a copy of the tables:
+
+1. Change the key with `aivk migrate`. After a leak of the key, take a new value for it, because another `key_id` alone does not help.
+2. Read `aivk people list` and remove every name that you do not know.
+3. Replace every token. `aivk people remove` with only a name takes away all tokens of a person, also one that you do not know. Then add a new one.
+
+A role that somebody made with the leaked key is still there. No command finds it. The owner of a record sees it in the list of its people and can take it away.
+
+A client that is reading a list in pages has to start again after the change. The service answers with status 400 and `{"error":"position"}` to a `next` from before.
 
 Services with a page, a publication, collections, a queue, several databases or records with operations of their own read their people from a file. The Kit says so if a form asks for more than the file can do:
 

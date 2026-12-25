@@ -426,6 +426,8 @@ gate_attempt(Prepare, State) ->
         {Status,Result,State,Outcome}
     catch
         throw:aiv_invalid -> gate_refusal(State,invalid);
+        %% The caller may see the list. Only its place in it is unknown.
+        throw:aiv_position -> {400,#{<<"error">> => <<"position">>},State,invalid};
         throw:aiv_denied -> gate_refusal(State,denied);
         throw:aiv_rejected -> gate_refusal(State,reject);
         throw:aiv_stale_directory -> gate_refusal(State,stale_directory);

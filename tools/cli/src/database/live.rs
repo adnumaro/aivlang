@@ -420,6 +420,25 @@ fn audit_samples(
     Ok((grants, rows))
 }
 
+/// The host names each row that does not open, as the condition that finds it.
+fn readable(bytes: &[u8], code: &str, why: &'static str) -> Result<()> {
+    let report: Value = serde_json::from_slice(bytes).unwrap_or_default();
+    let Some(rows) = report["unreadable"].as_array() else {
+        return Ok(());
+    };
+    let rows: Vec<_> = rows.iter().filter_map(Value::as_str).collect();
+    let mut found = Diagnostic::project(
+        code,
+        Message::framed(why.into(), &format!("\n{}", rows.join("\n"))),
+    );
+    found.issues = Some(
+        rows.iter()
+            .map(|row| Message::from(row.to_string()))
+            .collect(),
+    );
+    Err(found)
+}
+
 fn count(bytes: &[u8]) -> Result<u64> {
     serde_json::from_slice::<Value>(bytes)
         .ok()
@@ -707,13 +726,7 @@ impl Target {
                 "A name has 1 to 128 ASCII letters, digits, dots, underscores, colons or hyphens.",
             ));
         }
-        if !self.installed_people(app, true)? {
-            // Say first what a wrong login or namespace is.
-            connect(true, contract(app)?.1)?;
-            return Err(people_needed(
-                "This namespace has no people in the database. Deploy a new one with --people-in-database, or change the file of the operator.",
-            ));
-        }
+        self.with_people(app)?;
         self.execute(app, true, |program, plan| {
             let seal = contract(app)?.0;
             let mut db = connect(true, plan.role)?;
@@ -759,6 +772,54 @@ impl Target {
             show::json(&report);
             Ok(())
         })
+    }
+
+    /// A line for each person who has a token or records.
+    pub(crate) fn list_people(&self, app: &Checked) -> Result<()> {
+        self.with_people(app)?;
+        self.execute(app, true, |program, plan| {
+            let failed = || {
+                Diagnostic::project(
+                    "P404",
+                    "The list of people is not complete. Check the key and the deployment login.",
+                )
+            };
+            let mut child =
+                runtime::service_command(&[&contract(app)?.0.key_env, "AIV_ADMIN_DATABASE_URL"])
+                    .arg(program)
+                    .args(["--people-list", plan.namespace])
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::piped())
+                    .stderr(Stdio::null())
+                    .spawn()?;
+            let lines = std::io::BufReader::new(child.stdout.take().expect("piped stdout"));
+            for line in std::io::BufRead::lines(lines) {
+                let line = line?;
+                if !line.is_empty() {
+                    show::json(&serde_json::from_str(&line).map_err(|_| failed())?);
+                }
+                if !show::intact() {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Ok(());
+                }
+            }
+            match child.wait()?.success() {
+                true => Ok(()),
+                false => Err(failed()),
+            }
+        })
+    }
+
+    fn with_people(&self, app: &Checked) -> Result<()> {
+        if self.installed_people(app, true)? {
+            return Ok(());
+        }
+        // Say first what a wrong login or namespace is.
+        connect(true, contract(app)?.1)?;
+        Err(people_needed(
+            "This namespace has no people in the database. Deploy a new one with --people-in-database, or change the file of the operator.",
+        ))
     }
 
     /// The database of `aivk dev`, with two people.
@@ -937,7 +998,11 @@ impl Target {
                 || audit_catalog(app, &mut db, plan),
                 active.then_some(approved),
                 || {
-                    deep.then(|| count(&host(app, program, seal, &["--verify", plan.namespace])?))
+                    deep.then(|| {
+                        let out = host(app, program, seal, &["--verify", plan.namespace])?;
+                        readable(&out, "P404", "These rows do not open with the key:")?;
+                        count(&out)
+                    })
                         .transpose()
                 },
             )?;
@@ -1166,11 +1231,7 @@ impl Target {
         if (app.mode == Entry::Private || app.gate.is_some()) && from.is_none() {
             return Err(invalid("Protected histories have no plaintext v1 format."));
         }
-        if self.installed_people(app, true)? {
-            return Err(people_needed(
-                "aivk migrate cannot change the key of a namespace with its people in the database yet. Keep its key and its cipher.",
-            ));
-        }
+        let people = self.installed_people(app, true)?;
         let old = if let Some(path) = from {
             if path.is_symlink() || !path.is_file() {
                 return Err(invalid("--from requires the previous regular aiv.toml."));
@@ -1199,7 +1260,7 @@ impl Target {
         } else {
             None
         };
-        self.execute(app, false, |program, plan| {
+        self.execute(app, people, |program, plan| {
             let mut db = connect(true, plan.role)?;
             let out = if let Some(ref prior) = old {
                 host(app, program, new, &[
@@ -1208,6 +1269,7 @@ impl Target {
             } else {
                 host(app, program, new, &["--import-v1", plan.namespace])?
             };
+            readable(&out, "P405", "Nothing was changed. These rows do not open with the old key:")?;
             let rows = count(&out)?;
             let issues = db_policy::audit(&mut db, plan).map_err(|_| {
                 Diagnostic::project("P406", "Commit confirmed. Post-migration catalog verification failed. Run audit before serving.")

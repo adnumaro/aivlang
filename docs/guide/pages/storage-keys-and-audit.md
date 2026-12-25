@@ -22,7 +22,16 @@ A project with a transaction does not compile without the encryption, as we saw 
 
 Without the key nobody can read the records, not even you. Keep a copy apart from the backups of the database.
 
-`aivk migrate` changes the key or the cipher. It writes the whole history again, in one step, so plan a pause. It refuses a namespace with [the people in the database](access-and-roles.md#people-in-the-database). Such a namespace keeps its first key.
+`aivk migrate` changes the key or the cipher. It writes the whole history again, in one step, so plan a pause. With [the people in the database](access-and-roles.md#people-in-the-database), it also seals every token, every role and the history of the roles again.
+
+First put the new `key_id` and the name of its variable into `aiv.toml`, and keep a copy of the file from before. Both keys have to be in their variables:
+
+```sh
+aivk migrate shop --postgres shop --from previous.toml
+aivk audit shop --postgres shop --deep
+```
+
+Everything changes together or nothing does. If the command is stopped before its end, the old key still works. While it runs, the service refuses the requests. Afterwards a service that still has the old key is refused, so start it again with the new one. The roles stay active, and nobody has to run `aivk grants` again.
 
 ## Different logins
 
@@ -44,7 +53,7 @@ The name after `--postgres` is the *namespace*, the part of the database that be
 
 ## Checking
 
-`aivk audit` compares what is installed with what the project says: roles, permissions, tables, columns, policies and functions. With `--deep` it also opens every version of every record and the seal of every person and role, which needs the key:
+`aivk audit` compares what is installed with what the project says: roles, permissions, tables, columns, policies and functions. With `--deep` it also opens every version of every record and the seal of every token and role, which needs the key:
 
 ```sh
 aivk audit shop --postgres shop --deep

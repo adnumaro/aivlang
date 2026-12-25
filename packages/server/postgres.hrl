@@ -422,9 +422,11 @@ pg_verify(Ns) ->
     Pool = pg_connect("AIV_DATABASE_URL"),
     {ok, Count} = pg_transaction(Pool, fun(Conn) ->
         {Schema, Seal} = Storage = pg_begin(Conn, Ns),
-        ok = people_verify(Conn, Storage),
-        pg_cursor(Conn, Schema),
-        N = pg_walk(Conn, Seal, fun(_, _, _) -> ok end),
+        Bad = people_verify(Conn, Storage),
+        N = people_records(Conn, Schema, [Seal], Bad, fun() ->
+            pg_cursor(Conn, Schema),
+            pg_walk(Conn, Seal, fun(_, _, _) -> ok end)
+        end),
         pg_count(Conn, Schema, N)
     end, [{timeout, infinity}]),
     Count.
@@ -545,7 +547,6 @@ pg_insert(Conn, {Schema, Seal}, Command, Bytes) ->
 %% Administrative path. DDL for a new namespace, history conversion, index
 %% changes and the contract are committed together or rolled back together.
 pg_migrate(Ns, Operation) ->
-    New = pg_keys(Ns, aiv_storage()),
     Schema = pg_schema(Ns),
     Pool = pg_connect("AIV_ADMIN_DATABASE_URL"),
     {ok, Count} = pg_transaction(Pool, fun(Conn) ->
@@ -559,8 +560,9 @@ pg_migrate(Ns, Operation) ->
             pg_query(Conn, <<"SELECT CURRENT_USER::text, SESSION_USER::text">>, []),
         {_, _, _, Role} = aiv_storage(),
         true = Admin =/= Role,
+        {_, New} = pg_storage(Conn, Ns),
         N = case Operation of
-            {rotate, Policy} -> pg_rotate(Conn, Ns, Schema, pg_keys(Ns, Policy), New);
+            {rotate, Policy} -> pg_rotate(Conn, Ns, Schema, pg_old_keys(New, Ns, Policy), New);
             import -> pg_import(Conn, Ns, Schema, New)
         end,
         Admin = pg_contract(Conn, Schema, New, <<"read committed">>),
@@ -571,12 +573,16 @@ pg_migrate(Ns, Operation) ->
 pg_rotate(Conn, Ns, Schema, Old, New) ->
     true = maps:with([cipher, key_id], Old) =/= maps:with([cipher, key_id], New),
     pg_query(Conn, <<
-        "LOCK TABLE ", Schema/binary, ".contract, ", Schema/binary, ".ledger IN ACCESS EXCLUSIVE MODE"
+        "LOCK TABLE ", Schema/binary, ".contract, ", Schema/binary, ".ledger",
+        (iolist_to_binary(people_tables(Schema, New)))/binary, " IN ACCESS EXCLUSIVE MODE"
     >>, []),
-    pg_audit(Conn, Ns),
+    pg_check_policy(Conn, pg_policy(Ns, New)),
     pg_contract(Conn, Schema, Old, <<"read committed">>),
-    pg_cursor(Conn, Schema),
-    N = pg_convert(Conn, Schema, Old, New),
+    Bad = people_rotate(Conn, Schema, Old, New),
+    N = people_records(Conn, Schema, [Old, New], Bad, fun() ->
+        pg_cursor(Conn, Schema),
+        pg_convert(Conn, Schema, Old, New)
+    end),
     #{num_rows := 1} = pg_query(Conn, <<
         "UPDATE ", Schema/binary, ".contract SET shape=$1, cipher=$2, key_id=$3, proof=$4 "
         "WHERE singleton"
