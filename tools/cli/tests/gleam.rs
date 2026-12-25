@@ -152,7 +152,10 @@ fn sidecar_has_exactly_one_valid_contract_per_public_function() {
         // A function without a contract is pure.
         (POLICY.replace("main=[]", ""), None),
         (format!("{POLICY}other=['Print']\n"), Some("A000")),
-        (POLICY.replace("main=[]", "main=['Unexpected']"), Some("A000")),
+        (
+            POLICY.replace("main=[]", "main=['Unexpected']"),
+            Some("A000"),
+        ),
         (format!("edition=2\n{POLICY}"), Some("A000")),
     ] {
         check(project(source, &config).path(), code);
@@ -264,10 +267,9 @@ fn unknown_builtin_and_non_gleam_files_are_rejected() {
     }
 }
 
-/// `exports` names what other modules can use, and `calls` what this one can. A public
-/// constant is neither.
+/// `exports` names what other modules can use, and `calls` what this one can. Both hold for
+/// a constant too, wherever it stands.
 #[test]
-#[ignore = "audit: a public constant passes exports and calls"]
 fn a_public_constant_needs_an_export_and_a_call() {
     let sidecar = "\
 entry='app'
@@ -278,12 +280,30 @@ calls=[]
 [modules.app.effects]
 main=[]
 [modules.lib]
-exports=['run']
-[modules.lib.effects]
-run=[]
+exports=['size']
 ";
-    let dir = project("import lib\npub fn main() { lib.hidden }\n", sidecar);
-    let lib = "pub const hidden = 7\npub fn run() { 1 }\n";
-    fs::write(dir.path().join("src/lib.gleam"), lib).unwrap();
-    check(dir.path(), Some("A006"));
+    let dir = project("import lib\npub fn main() { lib.size }\n", sidecar);
+    let path = dir.path();
+    fs::write(path.join("src/lib.gleam"), "pub const size = 8\n").unwrap();
+    let write = |source: &str| fs::write(path.join("src/app.gleam"), source).unwrap();
+    for source in [
+        "import lib\npub fn main() { lib.size }\n",
+        "import lib.{size}\npub fn main() { size }\n",
+        "import lib\npub fn main() { case 8 { n if n == lib.size -> 1 _ -> 0 } }\n",
+        "import lib.{size}\npub fn main() { case 8 { n if n == size -> 1 _ -> 0 } }\n",
+        "import lib.{size}\npub fn main() { case <<1>> { <<n:size(size)>> -> n _ -> 0 } }\n",
+        "import lib\nconst own = lib.size\npub fn main() { own }\n",
+        "import lib.{size}\nconst own = #(size, 1)\npub fn main() { own.1 }\n",
+    ] {
+        projects::modules(&path, sidecar);
+        write(source);
+        let refused = check(path, Some("A010"));
+        let command = "aivk form modules/app calls+=lib.size";
+        assert_eq!(refused["command"], command, "{source}");
+        projects::modules(&path, &sidecar.replace("calls=[]", "calls=['lib.size']"));
+        check(path, None);
+    }
+    write("pub fn main() { 1 }\n");
+    projects::modules(&path, &sidecar.replace("exports=['size']", "exports=[]"));
+    check(path, Some("A006"));
 }

@@ -109,6 +109,8 @@ struct Body {
     calls: Vec<(String, u32)>,
     // A named callback is also an ordinary edge for visibility and effects.
     callbacks: Vec<(String, u32)>,
+    /// The constants of a module, with their places. A contract allows them as it does calls.
+    constants: Vec<(String, u32)>,
     unsupported: Option<(u32, String)>,
     invalid_json: Option<u32>,
     // Each binding site identifies its statement, even through shadowing.
@@ -152,6 +154,38 @@ impl Body {
         }
     }
 
+    fn constant(&mut self, variant: &ValueConstructorVariant, at: u32) {
+        if let ValueConstructorVariant::ModuleConstant { module, name, .. } = variant {
+            self.constants.push((format!("{module}.{name}"), at));
+        }
+    }
+
+    /// The first operation of another module that its contract does not list.
+    fn unlisted(&self, key: &str, module: &str, policy: &Policy) -> Result<(), Diagnostic> {
+        let Some(allowed) = &policy.calls else {
+            return Ok(());
+        };
+        let used = |callee: &str| match callee.split_once('.') {
+            Some((from, _)) => from != module && !allowed.contains(callee),
+            None => false,
+        };
+        // The libraries of Aiv need no entry, and their constants stand in no form.
+        let constants = self
+            .constants
+            .iter()
+            .filter(|(c, _)| !c.starts_with("aiv/"));
+        let mut all = self.calls.iter().chain(constants);
+        let Some((callee, at)) = all.find(|(callee, _)| used(callee)) else {
+            return Ok(());
+        };
+        let message = format!(
+            "{key} calls {callee}, and the contract of {module} does not allow that call. It allows {}.",
+            crate::project::allowed(allowed)
+        );
+        let refused = Diagnostic::at("A010", module, *at, message);
+        Err(refused.unapproved(&["modules", module, "calls", callee]))
+    }
+
     fn reject(&mut self, offset: u32, message: impl Into<String>) {
         self.unsupported
             .get_or_insert_with(|| (offset, message.into()));
@@ -166,6 +200,16 @@ impl<'ast> Visit<'ast> for Body {
         } = guard
         {
             self.use_binding(definition_location.start);
+        }
+        if let TypedClauseGuard::ModuleSelect {
+            module_name,
+            label,
+            location,
+            ..
+        } = guard
+        {
+            let name = format!("{module_name}.{label}");
+            self.constants.push((name, location.start));
         }
         visit::visit_typed_clause_guard(self, guard);
     }
@@ -277,6 +321,12 @@ impl<'ast> Visit<'ast> for Body {
                 at,
                 "Closures and callbacks require an effect contract. Use a direct call.",
             ),
+            TypedExpr::ModuleSelect {
+                constructor: ModuleValueConstructor::Constant { .. },
+                module_name,
+                label,
+                ..
+            } => self.constants.push((format!("{module_name}.{label}"), at)),
             TypedExpr::Var { .. } | TypedExpr::ModuleSelect { .. } => {
                 if let Some(name) = function_name(expr) {
                     self.reject(
@@ -340,7 +390,16 @@ impl<'ast> Visit<'ast> for Body {
                     "A constant must be pure and defined.",
                 );
             }
-            _ => visit::visit_typed_constant(self, constant),
+            _ => {
+                if let Constant::Var {
+                    constructor: Some(value),
+                    ..
+                } = constant
+                {
+                    self.constant(&value.variant, constant.location().start);
+                }
+                visit::visit_typed_constant(self, constant);
+            }
         }
     }
 }
@@ -510,6 +569,12 @@ pub(crate) fn public_name(key: &str) -> &str {
     }
 }
 
+fn unexported(key: &str, module: &str, at: u32) -> Diagnostic {
+    let name = key.rsplit('.').next().unwrap_or(key);
+    let message = format!("{key} is public and the contract of {module} does not export it.");
+    Diagnostic::at("A006", module, at, message).unapproved(&["modules", module, "exports", name])
+}
+
 pub fn analyze(
     modules: &BTreeMap<String, TypedModule>,
     policies: &BTreeMap<String, Policy>,
@@ -538,12 +603,30 @@ pub fn analyze(
             Diagnostic::at("A001", module, 0, "The module has no architecture policy.")
         })?;
         let mut missing = policy.exports.clone();
-        let mut constants = Body::default();
-        for constant in &ast.definitions.constants {
-            constants.visit_typed_module_constant(constant);
+        // A constant that an import names can stand where no pass can tell its module.
+        let mut named = Body::default();
+        for import in &ast.definitions.imports {
+            let own = modules.get(import.module.as_str());
+            let constants = own.map_or(&[][..], |own| &own.definitions.constants);
+            for value in &import.unqualified_values {
+                if constants.iter().any(|constant| constant.name == value.name) {
+                    let name = format!("{}.{}", import.module, value.name);
+                    named.constants.push((name, value.location.start));
+                }
+            }
         }
-        if let Some((at, why)) = constants.unsupported {
-            return Err(Diagnostic::at("E203", module, at, why));
+        named.unlisted(module, module, policy)?;
+        for constant in &ast.definitions.constants {
+            let key = format!("{module}.{}", constant.name);
+            if constant.publicity.is_importable() && !missing.remove(constant.name.as_str()) {
+                return Err(unexported(&key, module, constant.name_location.start));
+            }
+            let mut body = Body::default();
+            body.visit_typed_module_constant(constant);
+            if let Some((at, why)) = body.unsupported {
+                return Err(Diagnostic::at("E203", module, at, why));
+            }
+            body.unlisted(&key, module, policy)?;
         }
         for fun in &ast.definitions.functions {
             let Some((span, name)) = &fun.name else {
@@ -588,13 +671,7 @@ pub fn analyze(
             }
             let public = fun.publicity.is_importable();
             if public && !missing.remove(name.as_str()) {
-                return Err(Diagnostic::at(
-                    "A006",
-                    module,
-                    span.start,
-                    format!("{key} is public and the contract of {module} does not export it."),
-                )
-                .unapproved(&["modules", module, "exports", name]));
+                return Err(unexported(&key, module, span.start));
             }
             if public && !annotations.contains_key(&key) {
                 return Err(Diagnostic::at(
@@ -632,24 +709,7 @@ pub fn analyze(
                     "JSON fields require a concrete String, Int, Bool or json.Value. Annotate unresolved parameters or construct an explicit JSON value.",
                 ));
             }
-            if let Some(allowed) = &policy.calls {
-                for (callee, at) in &body.calls {
-                    if callee.split_once('.').is_some_and(|(m, _)| m != module)
-                        && !allowed.contains(callee)
-                    {
-                        return Err(Diagnostic::at(
-                            "A010",
-                            module,
-                            *at,
-                            format!(
-                                "{key} calls {callee}, and the contract of {module} does not allow that call. It allows {}.",
-                                crate::project::allowed(allowed)
-                            ),
-                        )
-                        .unapproved(&["modules", module, "calls", callee]));
-                    }
-                }
-            }
+            body.unlisted(&key, module, policy)?;
             for (effect, origin, at) in &body.direct {
                 if !policy.grants.contains(effect) {
                     return Err(Diagnostic::at(
