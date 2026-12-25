@@ -8,6 +8,7 @@ tools/cli/tests/worker.rs
   s_d592aee6f8e30d::t_276bfad6b470e8 280-288,291,293,295,297-298
 tools/cli/tests/javascript.rs
   s_d592aee6f8e30d::t_276bfad6b470e8 377,407-489
+  s_d592aee6f8e30d::t_cee5ad8f3d7e30 406
 ---
 {
   "schema_version": "authorship/3.0.0",
