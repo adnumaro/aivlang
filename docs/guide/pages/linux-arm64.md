@@ -55,7 +55,7 @@ Hello, Ada!
 - A program has 128 MiB of memory and does not give any of it back while it runs, unless it has the grant `Machine` and [resets the memory itself](aiv-machine.md#reset). A long loop that makes strings uses it up, and the program stops with a message. A definition without parameters and without effects takes its memory once, because the program [computes it once](what-is-computed-and-when.md#on-the-other-targets). With the grant `Machine` it is computed at each use.
 - `text.matches` knows only some regular expressions. The Kit refuses the others if they are in the source, and the program stops if they appear while it runs.
 - Calls that wait for the result of another call need the stack of the system. With the usual 8 MiB of Linux, a function that waits for itself 100,000 times ends, and one that does it 400,000 times stops the program with the status 139 and no message. On Erlang both end. A call that is the last step of a function takes no room.
-- One function can have at most 1 MiB of code. The Kit names one that is larger.
+- The Kit refuses a single function that is too large, with more than 1 MiB of code, and names it.
 - There are no services and no Gleam or Elixir packages.
 
 Here a sum passes the limit:

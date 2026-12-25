@@ -400,3 +400,13 @@ fn a_program_with_more_than_a_mebibyte_of_code_builds() {
     let out = out.unwrap();
     assert!(out.status.success(), "{out:?}");
 }
+
+/// A single function can still be too large for a check at its start to reach its end.
+#[test]
+fn a_function_with_more_than_a_mebibyte_of_code_is_refused_by_its_name() {
+    let rows: String = (0..24_000).map(|i| format!("  {i} -> n + {i}\n")).collect();
+    let source = format!("main!Print = 7 |> pick show print\nshow n = f\"$n:d\"\npick n = case n\n{rows}  _ -> 0\n");
+    let project = example(&source, false);
+    let why = rejects(&project, FLAGS, "N009 · The function main.pick has more than 1 MiB of code");
+    assert!(why.contains("Divide it into smaller functions."), "{why}");
+}

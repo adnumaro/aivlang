@@ -121,7 +121,7 @@ pub(super) fn build(root: &Path, app: &Checked) -> Result<PathBuf> {
     fs::create_dir_all(&dir)?;
     let tmp = tempfile::tempdir_in(&dir)?;
     let work = tmp.path();
-    let bytes = aiv_native::assemble(&assembly).map_err(|err| Diagnostic::project("N004", err))?;
+    let bytes = aiv_native::assemble(&assembly).map_err(|err| Diagnostic::project("N009", err))?;
     fs::write(work.join("program.s"), assembly)?;
     fs::write(work.join("program"), bytes)?;
     #[cfg(unix)]
