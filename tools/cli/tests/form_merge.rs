@@ -213,3 +213,102 @@ fn a_list_changes_by_one_entry() {
     let (ok, said) = form("accept+=1");
     assert!(!ok && said.contains("There is no such field."), "{said}");
 }
+
+/// The form that git gets from its driver for three versions, each with these values.
+#[track_caller]
+fn driven(form: &str, versions: [&[&str]; 3]) -> (bool, String, String) {
+    let dir = project();
+    let root = dir.path();
+    let file = root.join(format!("contracts/{form}.aivf"));
+    let mut names = Vec::new();
+    for (name, values) in ["base", "ours", "theirs"].into_iter().zip(versions) {
+        let _ = fs::remove_file(&file);
+        // Git gives an empty file for a form that both sides added.
+        let bytes = match values {
+            [] => Vec::new(),
+            values => {
+                good(root, KIT, &[&["form", form], values].concat());
+                fs::read(&file).unwrap()
+            }
+        };
+        fs::write(root.join(name), bytes).unwrap();
+        names.push(name);
+    }
+    let (merged, said) = run(root, KIT, &[&["form", "--merge"], &names[..]].concat());
+    (merged, said, good(root, KIT, &["form", "--file", "ours"]))
+}
+
+/// One branch took an operation away while the other gave it another function.
+#[test]
+#[ignore = "audit: C4 a merge brings back an entry that a branch took out"]
+fn a_removed_pair_does_not_come_back_without_a_word() {
+    let base = ["create=p.create", "update=approve p.approve, edit p.edit"];
+    let ours = ["create=p.create", "update=edit p.edit"];
+    let theirs = ["create=p.create", "update=approve p.approve_all, edit p.edit"];
+    let (merged, said, listed) = driven("records/tasks", [&base, &ours, &theirs]);
+    assert!(!merged && said.contains("U001"), "{said}{listed}");
+}
+
+/// Both branches added the form, so neither value is older than the other.
+#[test]
+#[ignore = "audit: C4 the wider of two new forms wins"]
+fn two_new_forms_with_two_values_wait_for_somebody() {
+    let ours = ["create=p.create", "write=owner"];
+    let theirs = ["create=p.create", "write=editor"];
+    let (merged, said, listed) = driven("records/tasks", [&[], &ours, &theirs]);
+    assert!(!merged && said.contains("write"), "{said}{listed}");
+}
+
+#[test]
+#[ignore = "audit: C8 a second merge drops the value that somebody chose"]
+fn a_second_merge_keeps_what_somebody_chose() {
+    let dir = project();
+    let root = dir.path();
+    let port = |port: &'static str| ["form", "outbound/gateway", port];
+    branches(root, &port("port=9001"), &port("port=9002"));
+    assert!(!run(root, KIT, &["form", "--merge"]).0);
+    good(root, KIT, &port("port=9002"));
+    run(root, KIT, &["form", "--merge"]);
+    has(root, &["port=9002"]);
+}
+
+/// Git hands the files over, and each of them has to be a form of one name.
+#[test]
+fn the_driver_writes_nothing_for_files_that_are_no_versions_of_one_form() {
+    let dir = project();
+    let root = dir.path();
+    fs::write(root.join("text"), "a note\n").unwrap();
+    fs::copy(root.join(FORM), root.join("own")).unwrap();
+    fs::copy(root.join("contracts/modules/domain.aivf"), root.join("other")).unwrap();
+    for files in [["own", "text", "own"], ["own", "own", "text"], ["text", "own", "own"], ["own", "own", "other"]] {
+        let before = fs::read(root.join(files[1])).unwrap();
+        let (ok, said) = run(root, KIT, &[&["form", "--merge"], &files[..]].concat());
+        assert!(!ok && said.starts_with("U000"), "{files:?} {said}");
+        assert_eq!(fs::read(root.join(files[1])).unwrap(), before, "{files:?}");
+    }
+}
+
+/// No name and no link leads the command out of the project.
+#[cfg(unix)]
+#[test]
+fn a_form_stays_in_its_folder() {
+    use std::os::unix::fs::symlink;
+    let dir = project();
+    let root = dir.path();
+    let outside = tempdir().unwrap();
+    for name in ["../x", "web/../../x", "/web/x", "web/a b", "web/a\nb", "modules/a/../b", "modules//a"] {
+        let (ok, said) = run(root, KIT, &["form", name, "list=false"]);
+        assert!(!ok && said.starts_with("U000"), "{name:?} {said}");
+    }
+    symlink(outside.path(), root.join("contracts/web")).unwrap();
+    let (ok, said) = run(root, KIT, &["form", "web/x", "list=false"]);
+    assert!(!ok && said.contains("symbolic link"), "{said}");
+    fs::remove_file(root.join("contracts/web")).unwrap();
+    // The Kit writes a new file and gives it its name, so a link there leads nowhere.
+    let victim = outside.path().join("victim");
+    fs::write(&victim, "kept").unwrap();
+    symlink(&victim, root.join(".aivk-unfinished")).unwrap();
+    good(root, KIT, &["form", "web/x", "list=false"]);
+    assert_eq!(fs::read_to_string(&victim).unwrap(), "kept");
+    assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 1);
+}
