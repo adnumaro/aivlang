@@ -2,9 +2,15 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.0-dev.30
 
-This version closes the four known defects of the forms in 0.3.0-dev.29.
+This version closes three gaps in the approval of forms that an audit of 0.3.0-dev.29 found, and the four known defects of the forms in that version.
+
+- An approval covers which forms there are. In 0.3.0-dev.29 the seal of a project listed only the values that differ from the value a field starts with. A form with only such values left no line, so an author could add or remove it after the signature and `aivk build` still said `Approved`. A new form of `web` was built that way, and so was a project whose form of `access` somebody had removed. The seal now has a line for each form, and the build stops with `U006` and `+ web/tasks` or `- access/task` until an operator signs again. A seal that 0.3.0-dev.29 wrote needs one new signature.
+
+- An approval covers the order of the fields of a type that belongs to a form. Such a type is in a file beside the form, with the name of the form and the ending `.aivl`. The Kit compared the approved lines and the lines of the project without their order, so two fields of an input could change places after the signature. Now the whole approved text has to be the same, and a review shows each of these types as a declaration with its fields in their order.
+
+- `aivk deploy`, `migrate`, `grants`, `rebalance`, `provision`, `generate` and `aivk build --target javascript` ask for the approval of the forms where a trust file is set. In 0.3.0-dev.29 only `build`, `bundle`, `run`, `serve` and `dispatch` asked. `aivk audit` and `aivk grants --disable` never ask, so an operator can always look and stop a service.
 
 - `aivk form` says at once if a value names a state or a call that does not exist. `aivk form queue/payment Pending.send=gateway.nothing` writes the value and ends with the refusal that `aivk check` would print, because the form of `gateway` has no such call. The same holds for every other form that the program contradicts. The Kit says nothing about a form, a module or a record that is not there yet, nor about a field that is still open.
 
@@ -14,7 +20,8 @@ This version closes the four known defects of the forms in 0.3.0-dev.29.
 
 - `aivk form` counts the fields of an access form as its listing shows them. For `access/project` it said `3 of 3`, although the form lists twelve.
 
-- A record, a field, a list, a route or a module can have a name such as `case`, `test` or `import`, and its form takes it. For a record `Case`, 0.3.0-dev.29 refused `aivk form access/case` with `U000`, so the program could give nobody a role. Only services and transitions keep these words for themselves.
+- A record, a field, a list or a route can have a name such as `case`, `test` or `import`, and its form takes it. For a record `Case`, 0.3.0-dev.29 refused `aivk form access/case` with `U000`, so the program could give nobody a role. An outside service or a transition still cannot have such a name.
+  - For a module such as `src/test.aivl`, the command that `A001` names works now. `aivk check` then refuses the module itself with `T001`, because no module can have such a word as its name.
 
 - `aivk form modules/main grants` names the effects that a module can have. It named a lesson that does not exist.
 

@@ -1,6 +1,6 @@
 {
-  "version": "0.3.0-dev.29",
-  "fingerprint": "5d9f386cdaf36f84ce34d5fc6aeefd38530b7bbc436b381f148fb71d928ac7ea",
+  "version": "0.3.0-dev.30",
+  "fingerprint": "c25fb3a485fa9069f6bfc573157634c2cc89643906b3bd1e4782bd8b01700644",
   "reference": {
     "api": {
       "available": {
@@ -3147,7 +3147,7 @@
       "diagnostic": {
         "ok": false,
         "code": "U000",
-        "message": "Name a form by its folder and its name, as outbound/gateway. A name has at most 48 lowercase letters, digits and _ and is no word of the language. For a part of it add a call, as outbound/gateway.charge, or a type, as outbound/gateway.Charge."
+        "message": "Name a form by its folder and its name, as outbound/gateway. A name in contracts/web/ has at most 48 lowercase letters, digits and _. For a part of it add a call, as outbound/gateway.charge, or a type, as outbound/gateway.Charge."
       }
     },
     "resource-path/1": {

@@ -247,7 +247,7 @@ project shop
 approver alice PUBLIC
 ```
 
-`aivk contract seal` without the name of a service shows each form, and under it what it grants, a line for each value. A form that somebody adds or removes needs an approval too. A field that belongs to the owner alone grants nothing, so it has no line. The [types beside a form](aiv-toml.md#parameters) are in the review too, each on one line with its fields in their order. The line of `modules/chapter` says which modules the rule may use:
+`aivk contract seal` without the name of a service shows each form, and under it what it grants, a line for each value. A field that belongs to the owner alone grants nothing, so it has no line. A form whose values are all the ones it starts with has only its own line. The [types beside a form](aiv-toml.md#parameters) are in the review too, each on one line with its fields in their order. The line of `modules/chapter` says which modules the rule may use:
 
 ```run
 AIV_TRUST_FILE=$PWD/trust.txt aivk contract seal shop --key alice.key
@@ -287,6 +287,6 @@ U006 · contracts/project.seal · The forms are not as they were approved:
   Undo what you did not mean. An operator reviews the forms with aivk contract seal --key FILE.
 ```
 
-The signature is about the forms and not about the program, so a change of the source needs no new one. Every change of a form needs one, also a change that takes a right away, and so does a form that somebody adds or removes. Without `AIV_TRUST_FILE` the Kit asks for no signature here. An operator sets that variable where the program is built, deployed and started. Then `aivk build`, `bundle`, `run`, `serve`, `generate`, `deploy`, `migrate`, `grants`, `rebalance`, `provision` and `dispatch` stop without an approval. `aivk audit` and `aivk grants --disable` never ask for one, so an operator can always look and stop the service. The seal also helps if an editor has damaged a form: the message then has the command that fills it again with the approved values.
+The signature is about the forms and not about the program, so a change of the source needs no new one. Every change of a form needs one, also a change that takes a right away, and so does a form that somebody adds or removes. Without `AIV_TRUST_FILE` the Kit asks for no signature here. An operator sets that variable where the program is built, deployed and started. Then `aivk build`, `bundle`, `run`, `serve`, `generate`, `deploy`, `migrate`, `grants`, `rebalance`, `provision` and `dispatch` refuse to go on if the approval is missing or does not fit the forms. `aivk audit` and `aivk grants --disable` never ask for one, so an operator can always look and stop the service. The seal also helps if an editor has damaged a form: the message then has the command that fills it again with the approved values.
 
 @checks tools/cli/tests/access_offline.rs, tools/cli/tests/access_roles.rs, tools/cli/tests/project_seal.rs, just publication-check

@@ -1,10 +1,8 @@
 # Aiv today
 
-**0.3.0-dev.29 · 25 December 2026**
+**0.3.0-dev.30 · 25 December 2026**
 
-**New in this build** · What a module may do, who reads a field, what a web service offers and which service outside a program calls are contracts. Each of them has a form in the folder `contracts` that only the Kit writes, and `aiv.toml` keeps [the settings](../guide/pages/aiv-toml.md). A refusal about a permission [names the command](../guide/pages/modules-and-permissions.md) that would give it. Two versions of a form [merge field by field](../guide/pages/contracts.md#two-branches-change-one-form). The [changelog](../../CHANGELOG.md) lists each change.
-
-**Unreleased work** · `aivk form` ends with the refusal that `aivk check` would print if a value contradicts the program or another form. `aivk check` has a sentence for each field that is still open.
+**New in this build** · An approval of the forms covers [which forms there are](../guide/pages/access-and-roles.md#signing-the-rules). Where a trust file is set, `aivk deploy` and six other commands ask for it, as `aivk build` did. `aivk form` ends with the refusal that `aivk check` would print if a value contradicts the program or another form. `aivk check` has a sentence for each field that is still open. The [changelog](../../CHANGELOG.md) lists each change.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 
