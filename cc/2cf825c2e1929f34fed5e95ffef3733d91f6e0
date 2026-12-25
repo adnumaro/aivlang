@@ -1,0 +1,34 @@
+docs/guide/pages/outside-services.md
+  s_d592aee6f8e30d::t_c1a4a3cce24c39 46
+  s_9842821c7aa6f7::t_de20fedb1ac1cd 46
+packages/outbound/client.hrl
+  s_d592aee6f8e30d::t_99638dfa4711c5 203,235-246
+  s_9842821c7aa6f7::t_7e1ecfaa8b3a4b 203,235-246
+tools/cli/tests/outbound.rs
+  s_d592aee6f8e30d::t_d10a912913afaf 454-455
+  s_9842821c7aa6f7::t_1a92d08b3bd556 454-455
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cc2cf825c2e1929f34fed5e95ffef3733d91f6e0",
+  "prompts": {},
+  "sessions": {
+    "s_9842821c7aa6f7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_9842821c7aa6f7",
+        "model": "unknown"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}

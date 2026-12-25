@@ -1,0 +1,22 @@
+tools/cli/tests/outbound.rs
+  s_d592aee6f8e30d::t_b8b98fbdc86010 415-462,472,474
+tools/cli/tests/outbound_samples.rs
+  s_d592aee6f8e30d::t_b8b98fbdc86010 169-185,188
+  s_d592aee6f8e30d::t_ea343b6ac011e5 186-187,722,883,1133
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "88055a8152d889906eba0b5180326504ba29c913",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
