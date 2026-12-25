@@ -147,7 +147,10 @@ pub(crate) const ALLOW: &str = "If the contract should allow it: ";
 
 /// How a module gets its imports. Every text of the Kit that says it takes it from here.
 pub(crate) fn approve(module: &str, paths: &[&str]) -> String {
-    let entries: Vec<_> = paths.iter().map(|path| format!(" imports+={path}")).collect();
+    let entries: Vec<_> = paths
+        .iter()
+        .map(|path| format!(" imports+={path}"))
+        .collect();
     format!("aivk form modules/{module}{}", entries.concat())
 }
 
@@ -364,7 +367,11 @@ pub(crate) fn destinations(config: &str) -> Option<crate::outbound::Destinations
 pub(crate) fn allowed(names: &BTreeSet<String>) -> String {
     match names.is_empty() {
         true => "nothing".into(),
-        false => names.iter().map(String::as_str).collect::<Vec<_>>().join(", "),
+        false => names
+            .iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .join(", "),
     }
 }
 
@@ -381,9 +388,13 @@ fn used(module: &str, entry: &str, sources: &BTreeMap<String, String>) -> String
             let name = &rest[..rest.find(|c| !word(c)).unwrap_or(rest.len())];
             let defined = own.lines().any(|line| {
                 let line = line.strip_prefix("pub fn ").unwrap_or(line);
-                line.strip_prefix(name).is_some_and(|rest| !rest.starts_with(word))
+                line.strip_prefix(name)
+                    .is_some_and(|rest| !rest.starts_with(word))
             });
-            if name.starts_with(|c: char| c.is_ascii_lowercase()) && defined && !text[..at].ends_with(word) {
+            if name.starts_with(|c: char| c.is_ascii_lowercase())
+                && defined
+                && !text[..at].ends_with(word)
+            {
                 names.insert(name);
             }
         }
@@ -496,8 +507,7 @@ fn check_rules(
     target: Target,
 ) -> Result<Checked, Diagnostic> {
     let written = sources.clone();
-    let mut app =
-        check_once(config, sources, target).map_err(|error| importable(error, config))?;
+    let mut app = check_once(config, sources, target).map_err(|error| importable(error, config))?;
     let needless = std::mem::take(&mut app.needless);
     if !app.holes.is_empty() {
         return Ok(app);
@@ -1173,33 +1183,17 @@ fn broken_promise(written: &BTreeMap<String, String>, app: &Checked) -> Vec<Mess
 
 /// Each group of rows that changes, counted from zero, and what replaces it.
 fn changes<'a>(before: &'a str, after: &'a str) -> Vec<(std::ops::Range<usize>, Vec<&'a str>)> {
+    if before == after {
+        return Vec::new();
+    }
     let old: Vec<_> = before.lines().collect();
     let new: Vec<_> = after.lines().collect();
-    // The longest common part tells which rows stay.
-    let mut common = vec![vec![0usize; new.len() + 1]; old.len() + 1];
-    for i in (0..old.len()).rev() {
-        for j in (0..new.len()).rev() {
-            common[i][j] = match old[i] == new[j] {
-                true => common[i + 1][j + 1] + 1,
-                false => common[i + 1][j].max(common[i][j + 1]),
-            };
-        }
-    }
-    let (mut i, mut j) = (0, 0);
+    let mut same = Same::default();
+    same.between((0, &old), (0, &new), true);
     let mut found: Vec<(std::ops::Range<usize>, Vec<&str>)> = Vec::new();
-    while i < old.len() || j < new.len() {
-        let start = (i, j);
-        while i < old.len() || j < new.len() {
-            if i < old.len() && j < new.len() && old[i] == new[j] {
-                break;
-            }
-            if i < old.len() && common[i + 1][j] >= common[i][j] {
-                i += 1;
-            } else {
-                j += 1;
-            }
-        }
-        let (rows, text) = (start.0..i, &new[start.1..j]);
+    let (mut i, mut j) = (0, 0);
+    for (row, other) in same.rows.into_iter().chain([(old.len(), new.len())]) {
+        let (rows, text) = (i..row, &new[j..other]);
         match rows.len() == text.len() {
             // As many rows as before replace each other one by one.
             true => found.extend(
@@ -1208,11 +1202,114 @@ fn changes<'a>(before: &'a str, after: &'a str) -> Vec<(std::ops::Range<usize>, 
             ),
             false => found.push((rows, text.to_vec())),
         }
-        while i < old.len() && j < new.len() && old[i] == new[j] {
-            (i, j) = (i + 1, j + 1);
-        }
+        (i, j) = (row + 1, other + 1);
     }
     found
+}
+
+/// The rows that two texts share, in order.
+#[derive(Default)]
+struct Same {
+    rows: Vec<(usize, usize)>,
+    /// How many pairs of rows a table compared.
+    #[cfg(test)]
+    pairs: usize,
+}
+
+impl Same {
+    // A table compares each row of one part with each row of the other. A larger part is cut
+    // at the rows that it has once, so the work grows with the rows and not with their square.
+    const TABLE: usize = 250_000;
+
+    /// `cut` tells whether a part that is too large can still be cut.
+    fn between(&mut self, old: (usize, &[&str]), new: (usize, &[&str]), cut: bool) {
+        let ((i, old), (j, new)) = (old, new);
+        let same = |(a, b): &(&&str, &&str)| a == b;
+        let head = old.iter().zip(new).take_while(same).count();
+        let (old, new) = (&old[head..], &new[head..]);
+        let tail = old.iter().rev().zip(new.iter().rev());
+        let tail = tail.take_while(same).count();
+        let (rest, more) = (&old[..old.len() - tail], &new[..new.len() - tail]);
+        self.rows.extend((0..head).map(|n| (i + n, j + n)));
+        let (i, j) = (i + head, j + head);
+        if rest.len() * more.len() <= Self::TABLE {
+            self.table((i, rest), (j, more));
+        } else if cut {
+            let (mut a, mut b) = (0, 0);
+            for (row, other) in once(rest, more) {
+                self.between((i + a, &rest[a..row]), (j + b, &more[b..other]), false);
+                self.rows.push((i + row, j + other));
+                (a, b) = (row + 1, other + 1);
+            }
+            self.between((i + a, &rest[a..]), (j + b, &more[b..]), false);
+        }
+        let ends = (0..tail).map(|n| (i + rest.len() + n, j + more.len() + n));
+        self.rows.extend(ends);
+    }
+
+    /// The longest common part tells which rows stay.
+    fn table(&mut self, (start, old): (usize, &[&str]), (other, new): (usize, &[&str])) {
+        #[cfg(test)]
+        {
+            self.pairs += old.len() * new.len();
+        }
+        if old.is_empty() || new.is_empty() {
+            return;
+        }
+        let mut common = vec![vec![0usize; new.len() + 1]; old.len() + 1];
+        for i in (0..old.len()).rev() {
+            for j in (0..new.len()).rev() {
+                common[i][j] = match old[i] == new[j] {
+                    true => common[i + 1][j + 1] + 1,
+                    false => common[i + 1][j].max(common[i][j + 1]),
+                };
+            }
+        }
+        let (mut i, mut j) = (0, 0);
+        while i < old.len() && j < new.len() {
+            if old[i] == new[j] {
+                self.rows.push((start + i, other + j));
+                (i, j) = (i + 1, j + 1);
+            } else if common[i + 1][j] >= common[i][j] {
+                i += 1;
+            } else {
+                j += 1;
+            }
+        }
+    }
+}
+
+/// The rows that each text has exactly once, as many as keep their order in both.
+fn once(old: &[&str], new: &[&str]) -> Vec<(usize, usize)> {
+    let places = |rows: &[&str]| {
+        let mut found = std::collections::HashMap::new();
+        for (at, row) in rows.iter().enumerate() {
+            let place = found.entry(row.to_string());
+            place.and_modify(|place| *place = None).or_insert(Some(at));
+        }
+        found
+    };
+    let (own, others) = (places(old), places(new));
+    let both = old.iter().enumerate().filter_map(|(at, row)| {
+        own.get(*row).copied().flatten()?;
+        Some((at, others.get(*row).copied().flatten()?))
+    });
+    let both: Vec<_> = both.collect();
+    // The last row of the shortest way of each length, and what stands before each row.
+    let mut ways: Vec<usize> = Vec::new();
+    let mut before: Vec<Option<usize>> = Vec::with_capacity(both.len());
+    for (n, (_, other)) in both.iter().enumerate() {
+        let length = ways.partition_point(|way| both[*way].1 < *other);
+        before.push(length.checked_sub(1).map(|length| ways[length]));
+        match ways.get_mut(length) {
+            Some(way) => *way = n,
+            None => ways.push(n),
+        }
+    }
+    let way = std::iter::successors(ways.last().copied(), |n| before[*n]);
+    let mut kept: Vec<_> = way.map(|n| both[n]).collect();
+    kept.reverse();
+    kept
 }
 
 /// The rows that differ, from the last one. If a rewrite joined rows, the edit covers
@@ -1252,7 +1349,10 @@ fn importable(error: Diagnostic, config: &str) -> Diagnostic {
     let Some(name) = crate::repair::unknown_module(&error).map(str::to_owned) else {
         return error;
     };
-    let Ok(Manifest { modules, outbound, .. }) = manifest(config) else {
+    let Ok(Manifest {
+        modules, outbound, ..
+    }) = manifest(config)
+    else {
         return error;
     };
     let module = error.module.clone();
@@ -1604,7 +1704,9 @@ fn infer_modules(
     }
     if !policies.contains_key(&entry) {
         let why = match valid_name(&entry) {
-            true => format!("The program starts in {entry}, and src/{entry}.{EXT} does not exist or has no form."),
+            true => format!(
+                "The program starts in {entry}, and src/{entry}.{EXT} does not exist or has no form."
+            ),
             false => format!("The entry {entry:?} in {MANIFEST} is no name of a module."),
         };
         return Err(Diagnostic::project("A005", why).declared(
@@ -1897,4 +1999,54 @@ fn infer_modules(
         transitions: BTreeMap::new(),
         intent: BTreeMap::new(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Same, changes};
+
+    fn module(rows: usize) -> Vec<String> {
+        (0..rows).map(|n| format!("v{n} n = n + {n}")).collect()
+    }
+
+    #[test]
+    fn changes_name_the_rows_that_differ() {
+        let before = "a\nb\nc\nd\n";
+        assert!(changes(before, before).is_empty());
+        assert_eq!(
+            changes(before, "a\nx\nc\ny\n"),
+            [(1..2, vec!["x"]), (3..4, vec!["y"])]
+        );
+        assert_eq!(changes(before, "a\nd\n"), [(1..3, vec![])]);
+        assert_eq!(
+            changes(before, "a\nb\nx\ny\nc\nd\n"),
+            [(2..2, vec!["x", "y"])]
+        );
+        assert_eq!(changes("", "a\n"), [(0..0, vec!["a"])]);
+    }
+
+    /// The first and the last row change, so nothing at the ends is the same.
+    #[test]
+    fn the_work_for_changes_grows_with_the_rows() {
+        for rows in [2_000, 20_000] {
+            let old = module(rows);
+            let mut new = old.clone();
+            new[0] = "first".into();
+            new[rows / 2] = "middle\nmore".into();
+            new[rows - 1] = "last".into();
+            let (before, after) = (old.join("\n"), new.join("\n"));
+            let (from, to): (Vec<_>, Vec<_>) = (before.lines().collect(), after.lines().collect());
+            let mut same = Same::default();
+            same.between((0, &from), (0, &to), true);
+            assert!(same.pairs <= 1_000 * rows, "{} for {rows}", same.pairs);
+            let found = changes(&before, &after);
+            let half = rows / 2;
+            let wanted = [
+                (0..1, vec!["first"]),
+                (half..half + 1, vec!["middle", "more"]),
+                (rows - 1..rows, vec!["last"]),
+            ];
+            assert_eq!(found, wanted);
+        }
+    }
 }
