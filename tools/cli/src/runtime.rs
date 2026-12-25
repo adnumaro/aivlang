@@ -287,6 +287,7 @@ pub(crate) fn storage_host(app: &Checked) -> Result<String, Diagnostic> {
         app.mode == Entry::Private,
         app.projected(),
         app.gate.is_some(),
+        false,
     )?;
     policy.push_str(&format!(
         "\naiv_contract_shape() -> <<\"{}\">>.\n",

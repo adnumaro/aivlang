@@ -1,7 +1,7 @@
 //! One read-only query shared by deployment, live audit and v1 import.
 //! Return only fixed findings. Database object names and definitions may
 //! themselves contain untrusted or private data.
-use super::{KEYS, OWNER, TABLES, service};
+use super::{OWNER, people, service};
 
 /// Match both directions, including duplicate rows. Casting names to text
 /// avoids truncating definitions to PostgreSQL's identifier length.
@@ -22,19 +22,15 @@ pub(super) fn issues(
     read_only: bool,
     projected: bool,
     guarded: bool,
+    rows: bool,
 ) -> String {
     let mut columns = vec![];
     let mut constraints = vec![];
     let mut indexes = vec![];
-    for &(table, fields) in TABLES {
-        for (i, (column, ty, check)) in fields
-            .iter()
-            .copied()
-            .chain(super::projections(projected && table == "ledger"))
-            .chain(super::grants(guarded && table == "contract"))
-            .enumerate()
-        {
-            let collation = if ty == "text" { "C" } else { "" };
+    let tables: Vec<_> = super::tables(projected, guarded, rows).collect();
+    for (table, fields) in &tables {
+        for (i, (column, ty, check)) in fields.iter().enumerate() {
+            let collation = if *ty == "text" { "C" } else { "" };
             columns.push(format!(
                 "('{table}', {}, '{column}', '{ty}', '{collation}')",
                 i + 1
@@ -44,7 +40,7 @@ pub(super) fn issues(
             ));
         }
     }
-    for &(table, name, key) in KEYS {
+    for &(table, name, key) in super::keys(rows) {
         constraints.push(format!("('{table}', '{name}', '{key}')"));
         let (_, fields) = key.split_once('(').unwrap();
         indexes.push(format!(
@@ -52,7 +48,36 @@ pub(super) fn issues(
         ));
     }
 
+    if rows {
+        let own = people::indexes(schema);
+        indexes.extend(own.into_iter().map(|index| format!("('{index}')")));
+    }
+    let named = |all: Vec<&str>| {
+        let all: Vec<_> = all.iter().map(|name| format!("('{name}')")).collect();
+        all.join(", ")
+    };
+    let all_tables = named(tables.iter().map(|(name, _)| *name).collect());
+    let read_tables = named(
+        tables
+            .iter()
+            .map(|(name, _)| *name)
+            .filter(|name| super::readable(name))
+            .collect(),
+    );
+    let sequences = usize::from(rows);
+    let relation_count = tables.len() + indexes.len() + sequences;
     let column_count = columns.len();
+    // A partition of the history has its own check. In the other mode there is none,
+    // so one would be an unexpected object.
+    let (kinds, whole, inherits) = if rows {
+        (
+            "'r','p'",
+            " WHERE NOT c.relispartition",
+            " AND r.relname <> 'grant_history'",
+        )
+    } else {
+        ("'r'", "", "")
+    };
     // A verified split may only narrow the contract to disabled grants.
     // Preserve the exact comparison for all other constraints, including
     // lookalikes. The validation and enforcement checks below still apply.
@@ -65,7 +90,18 @@ pub(super) fn issues(
     let service = service(role);
     // A grant or a policy alone is drift, even if the other layer still
     // prevents writes. Match the exact set for each mode independently.
-    let (append_grant, append_policy) = if read_only {
+    let (append_grant, append_policy) = if rows {
+        (
+            "('tokens','SELECT'), ('grants','SELECT'), ",
+            format!(
+                "
+                 UNION ALL
+                 SELECT t, 'service_function', '*', ARRAY[n.nspowner], $call${0}$call$, $call${0}$call$, true
+                 FROM ns n, (VALUES {all_tables}) tables(t)",
+                people::caller(role)
+            ),
+        )
+    } else if read_only {
         ("", String::new())
     } else {
         (
@@ -78,17 +114,17 @@ pub(super) fn issues(
             ),
         )
     };
-    let checks = [
+    let mut checks = vec![
         compare(
             "Unexpected columns, types, defaults, nullability or column grants.",
-            "SELECT r.relname::text, a.attnum, a.attname::text,
+            &format!("SELECT r.relname::text, a.attnum, a.attname::text,
                     format_type(a.atttypid, a.atttypmod), coalesce(c.collname::text, '')
              FROM relations r JOIN pg_attribute a ON r.oid = a.attrelid
              LEFT JOIN pg_collation c ON c.oid = a.attcollation
-             WHERE r.relkind = 'r' AND a.attnum > 0 AND a.attnotnull
+             WHERE r.relkind IN ({kinds}) AND a.attnum > 0 AND a.attnotnull
                  AND NOT (a.attisdropped OR a.atthasdef) AND a.attacl IS NULL
                  AND a.attidentity = '' AND a.attgenerated = ''
-                 AND (c.oid IS NULL OR c.collnamespace = 'pg_catalog'::regnamespace)",
+                 AND (c.oid IS NULL OR c.collnamespace = 'pg_catalog'::regnamespace)"),
             &format!("VALUES {}", columns.join(", ")),
         ),
         compare(
@@ -126,13 +162,39 @@ pub(super) fn issues(
              FROM relations r JOIN pg_policy p ON p.polrelid = r.oid",
             &format!(
                 "SELECT t, 'deployment', '*', ARRAY[n.nspowner], $owner${OWNER}$owner$, $owner${OWNER}$owner$, true
-                 FROM ns n, (VALUES ('contract'), ('ledger')) tables(t)
+                 FROM ns n, (VALUES {all_tables}) tables(t)
                  UNION ALL
                  SELECT t, 'service_read', 'r', ARRAY[a.oid], $app${service}$app$, NULL, true
-                 FROM app a, (VALUES ('contract'), ('ledger')) tables(t){append_policy}"
+                 FROM app a, (VALUES {read_tables}) tables(t){append_policy}"
             ),
         ),
     ];
+    if rows {
+        checks.extend(functions(schema));
+        checks.push(PARTS.into());
+    }
+    // In the other mode the namespace has no function at all.
+    let (routine, definer) = if rows {
+        ("false", " AND p.pronamespace <> (SELECT oid FROM ns)")
+    } else {
+        (
+            "EXISTS (SELECT FROM ns n JOIN pg_proc p ON p.pronamespace = n.oid)",
+            "",
+        )
+    };
+    let (sequence, objects) = if rows {
+        (
+            "CASE relkind WHEN 'S' THEN 's'::\"char\" ELSE 'r'::\"char\" END",
+            "'r','p','S'",
+        )
+    } else {
+        ("'r'", "'r'")
+    };
+    let relations = format!("('{}')", {
+        let mut all: Vec<_> = tables.iter().map(|(name, _)| *name).collect();
+        all.extend(rows.then_some(people::SEQUENCE));
+        all.join("','")
+    });
     let checks = checks.join("\nUNION ALL\n");
     format!(
         "WITH ns AS (
@@ -140,11 +202,11 @@ pub(super) fn issues(
         ), app AS (
             SELECT * FROM pg_roles WHERE rolname = '{role}'
         ), relations AS (
-            SELECT c.* FROM pg_class c JOIN ns n ON c.relnamespace = n.oid
+            SELECT c.* FROM pg_class c JOIN ns n ON c.relnamespace = n.oid{whole}
         ), objects AS (
             SELECT 'schema'::text AS object, nspacl AS acl, acldefault('n', nspowner) AS defaults FROM ns
             UNION ALL
-            SELECT relname::text, relacl, acldefault('r', relowner) FROM relations WHERE relkind = 'r'
+            SELECT relname::text, relacl, acldefault({sequence}, relowner) FROM relations WHERE relkind IN ({objects})
         )
         SELECT 'Missing private PostgreSQL schema.' WHERE NOT EXISTS (SELECT FROM ns)
         UNION ALL
@@ -195,33 +257,93 @@ pub(super) fn issues(
             SELECT FROM app a, pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace
             WHERE s.nspname NOT IN ('pg_catalog', 'information_schema')
                 AND s.nspname !~ '^pg_(toast_)?temp_'
-                AND (p.proowner = a.oid OR (p.prosecdef
+                AND (p.proowner = a.oid OR (p.prosecdef{definer}
                     AND has_schema_privilege(a.oid, s.oid, 'USAGE')
                     AND has_function_privilege(a.oid, p.oid, 'EXECUTE')))
         )
         UNION ALL
         SELECT 'Unexpected objects, owner, persistence or row security settings.'
-        WHERE (SELECT count(*) FROM relations) <> 5 OR EXISTS (
+        WHERE (SELECT count(*) FROM relations) <> {relation_count} OR EXISTS (
             SELECT FROM relations r, ns n
             WHERE r.relowner <> n.nspowner OR r.relpersistence <> 'p'
-                OR r.relkind NOT IN ('r','i')
-                OR (r.relkind = 'r' AND (r.relname NOT IN ('contract','ledger')
-                    OR NOT (r.relrowsecurity AND r.relforcerowsecurity)
-                    OR r.relam <> (SELECT oid FROM pg_am WHERE amname = 'heap')))
+                OR r.relkind NOT IN ('i',{objects})
+                OR (r.relkind <> 'i' AND r.relname NOT IN {relations})
+                OR (r.relkind IN ({kinds}) AND NOT (r.relrowsecurity AND r.relforcerowsecurity))
+                OR (r.relkind = 'r' AND (r.relam <> (SELECT oid FROM pg_am WHERE amname = 'heap')))
         )
         UNION ALL
         SELECT 'Unexpected functions, triggers, rules, inheritance, columns or invalid constraints.'
-        WHERE EXISTS (SELECT FROM ns n JOIN pg_proc p ON p.pronamespace = n.oid)
+        WHERE {routine}
            OR EXISTS (SELECT FROM relations r JOIN pg_trigger t ON t.tgrelid = r.oid)
            OR EXISTS (SELECT FROM relations r JOIN pg_rewrite w ON w.ev_class = r.oid)
-           OR EXISTS (SELECT FROM relations r JOIN pg_inherits i ON r.oid IN (i.inhparent,i.inhrelid))
+           OR EXISTS (SELECT FROM relations r JOIN pg_inherits i ON r.oid IN (i.inhparent,i.inhrelid){inherits})
            OR EXISTS (SELECT FROM relations r JOIN pg_constraint k ON k.conrelid = r.oid
                      WHERE NOT k.convalidated OR (to_jsonb(k)->>'conenforced') = 'false')
            OR EXISTS (SELECT FROM relations r JOIN pg_attribute a ON r.oid = a.attrelid
                      WHERE a.attnum < 0 AND a.attacl IS NOT NULL)
            OR (SELECT count(*) FROM relations r JOIN pg_attribute a ON r.oid = a.attrelid
-               WHERE r.relkind = 'r' AND a.attnum > 0) <> {column_count}
+               WHERE r.relkind IN ({kinds}) AND a.attnum > 0) <> {column_count}
         UNION ALL
         {checks}"
     )
+}
+
+/// A partition holds rows of the history and nothing that could run or open them.
+const PARTS: &str = "SELECT 'Unexpected partition of the grant history.' WHERE EXISTS (
+    SELECT FROM ns n JOIN pg_class c ON c.relnamespace = n.oid
+    WHERE c.relispartition AND (c.relkind <> 'r' OR c.relowner <> n.nspowner OR c.relpersistence <> 'p'
+        OR c.relname !~ '^grant_history_([0-9]{4}_[0-9]{2}|default)$'
+        OR EXISTS (SELECT FROM aclexplode(c.relacl) a WHERE a.grantee <> n.nspowner)
+        OR EXISTS (SELECT FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attacl IS NOT NULL)
+        OR EXISTS (SELECT FROM pg_trigger t WHERE t.tgrelid = c.oid)
+        OR EXISTS (SELECT FROM pg_rewrite w WHERE w.ev_class = c.oid)
+        OR EXISTS (SELECT FROM pg_policy p WHERE p.polrelid = c.oid)
+        OR NOT EXISTS (SELECT FROM pg_inherits i JOIN pg_class h ON h.oid = i.inhparent
+            WHERE i.inhrelid = c.oid AND h.relnamespace = n.oid AND h.relname = 'grant_history'))
+)";
+
+/// The functions run with the rights of the deployment login. So the audit compares
+/// each one whole, with its text, its settings and who may call it.
+fn functions(schema: &str) -> [String; 2] {
+    let all = people::functions(schema);
+    let settings = people::SETTINGS.map(|(name, value)| format!("{name}={value}"));
+    let settings = settings.join(";");
+    let texts: Vec<_> = all
+        .iter()
+        .map(|f| {
+            format!(
+                "('{}', '{}', '{}', '{}', '{settings}', $body${}$body$)",
+                f.name, f.arguments, f.result, f.language, f.body
+            )
+        })
+        .collect();
+    let names: Vec<_> = all.iter().map(|f| format!("('{}')", f.name)).collect();
+    [
+        compare(
+            "Unexpected text, arguments, settings or owner of a function.",
+            "SELECT p.proname::text, pg_get_function_identity_arguments(p.oid),
+                    pg_get_function_result(p.oid), l.lanname::text,
+                    array_to_string(p.proconfig, ';'), p.prosrc
+             FROM ns n JOIN pg_proc p ON p.pronamespace = n.oid JOIN pg_language l ON l.oid = p.prolang
+             WHERE p.prosecdef AND p.proowner = n.nspowner AND p.prokind = 'f'
+                 AND p.provolatile = 'v' AND NOT p.proisstrict
+             UNION ALL
+             SELECT p.proname::text, NULL, NULL, NULL, NULL, NULL
+             FROM ns n JOIN pg_proc p ON p.pronamespace = n.oid
+             WHERE NOT p.prosecdef OR p.proowner <> n.nspowner OR p.prokind <> 'f'
+                 OR p.provolatile <> 'v' OR p.proisstrict",
+            &format!("VALUES {}", texts.join(", ")),
+        ),
+        compare(
+            "Unexpected right to call a function.",
+            "SELECT p.proname::text, a.grantee, a.privilege_type, a.is_grantable
+             FROM ns n JOIN pg_proc p ON p.pronamespace = n.oid
+             CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a",
+            &format!(
+                "SELECT f.name, r.oid, 'EXECUTE', false FROM (VALUES {}) f(name),
+                    (SELECT nspowner FROM ns UNION ALL SELECT oid FROM app) r(oid)",
+                names.join(", ")
+            ),
+        ),
+    ]
 }

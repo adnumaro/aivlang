@@ -223,7 +223,7 @@ offline:
     for file in tools/cli/tests/*.rs; do
         name=$(basename "$file" .rs)
         case "$name" in
-            infra_*|live_browser|outbound_tls|delivery_postgres|access_postgres|embedded_postgres|grant_upgrade|dispatch|entity_storage|native_host|privacy_postgres|history_import|shards|shard_load|shard_moves|rebalance|move_rooms|transfer) continue ;;
+            infra_*|live_browser|outbound_tls|delivery_postgres|access_postgres|embedded_postgres|grant_upgrade|dispatch|entity_storage|native_host|people_postgres|privacy_postgres|history_import|shards|shard_load|shard_moves|rebalance|move_rooms|transfer) continue ;;
         esac
         set -- "$@" --test "$name"
     done

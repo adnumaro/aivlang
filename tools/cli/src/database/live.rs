@@ -63,16 +63,18 @@ pub(crate) fn policy_template(
     read_only: bool,
     projected: bool,
     guarded: bool,
+    people: bool,
 ) -> Result<String> {
     let placeholder = "namespace_for_aiv_generated_policy_000000";
     let token = format!("aiv_tx_{placeholder}");
     let query =
-        db_policy::guard(placeholder, role, read_only, projected, guarded).map_err(invalid)?;
+        db_policy::guard(placeholder, role, read_only, projected, guarded, people).map_err(invalid)?;
     let plan = Plan {
         namespace: placeholder,
         read_only,
         projected,
         guarded,
+        people,
         role,
         shape: "",
         cipher: "",
@@ -521,6 +523,7 @@ impl Target {
             read_only: app.mode == Entry::Private,
             projected: app.projected(),
             guarded: app.gate.is_some(),
+            people: false,
             role,
             shape,
             cipher: &seal.cipher,
