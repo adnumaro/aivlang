@@ -1,0 +1,46 @@
+tools/cli/tests/definitions.rs
+  s_d592aee6f8e30d::t_cfd3870528dd25 234-236
+tools/cli/tests/projects/mod.rs
+  s_d592aee6f8e30d::t_cfd3870528dd25 243-244
+  s_d592aee6f8e30d::t_6f104ff86e721f 245
+tools/cli/tests/check_rule.rs
+  s_d592aee6f8e30d::t_74d38a2fa83537 386
+tools/cli/tests/cli.rs
+  s_d592aee6f8e30d::t_74d38a2fa83537 134,168
+tools/cli/tests/protocol.rs
+  s_d592aee6f8e30d::t_74d38a2fa83537 443
+tools/cli/tests/syntax_acceptance.rs
+  s_d592aee6f8e30d::t_74d38a2fa83537 279
+tools/cli/tests/derived_text.rs
+  s_d592aee6f8e30d::t_79e9483579e92e 47-50
+tools/cli/tests/field_syntax.rs
+  s_d592aee6f8e30d::t_00491d5ab9c6c1 16
+tools/cli/tests/gleam_edit.rs
+  s_d592aee6f8e30d::t_0ccffe8bcae4e7 70
+tools/cli/tests/object_syntax.rs
+  s_d592aee6f8e30d::t_04c7ca9e85ab73 18
+tools/cli/tests/operation.rs
+  s_d592aee6f8e30d::t_aef5cf16c8c95c 66
+tools/cli/tests/priority.rs
+  s_d592aee6f8e30d::t_1d641d844f8b91 123
+tools/cli/tests/resources.rs
+  s_d592aee6f8e30d::t_9f736e517311dc 265-269
+tools/cli/tests/witness.rs
+  s_d592aee6f8e30d::t_e5453f6a47af73 212
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5228ea849ca020c50e6903dfae8f9e52c7f8a91d",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
