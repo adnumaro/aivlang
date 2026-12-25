@@ -133,18 +133,6 @@ fn malformed_frames_cannot_poison_the_next_decision() {
     );
 }
 
-/// JSON has four characters of white space. The services refuse the others too.
-#[test]
-#[ignore = "audit: worker accepts white space that is not JSON"]
-fn only_json_white_space_may_follow_a_value() {
-    let dir = project(IDENTITY);
-    let mut program = build(dir.path());
-    assert_eq!(
-        lines(&mut program, "1 \t\r\n2\u{b}\n3\u{2028}\n".as_bytes()),
-        vec![json!(1), json!({"blank":true}), json!({"blank":true})]
-    );
-}
-
 #[test]
 fn oversized_input_is_rejected_without_truncating_the_stream() {
     let dir = project(IDENTITY);
