@@ -166,6 +166,26 @@ fn both_examples_carry_samples_that_pass() {
     );
 }
 
+/// The form offers every status from 200 to 299, and HTTP gives 204 no body.
+#[test]
+#[ignore = "audit: an accepted 204 always arrives as Unknown"]
+fn an_accepted_status_without_a_body_can_be_an_answer() {
+    let contract = Contract {
+        form: &["place.accept=204"],
+        ..SHOP
+    };
+    let dir = project(
+        &contract,
+        &[("shop.toml", &one("place", "Answered", 204, ""))],
+    );
+    let out = Command::new(KIT)
+        .args(["check", "--json"])
+        .arg(dir.path())
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+}
+
 /// A project without samples needs no OTP for it, and the report names the
 /// calls that no recording covers.
 #[test]
@@ -699,11 +719,7 @@ fn a_listing_shows_what_a_person_would_not_see() {
         );
         let (ok, out, err) = review(dir.path());
         assert!(ok, "{err}");
-        assert!(
-            out.lines()
-                .all(|line| line.chars().count() <= 78),
-            "{out}"
-        );
+        assert!(out.lines().all(|line| line.chars().count() <= 78), "{out}");
         out
     };
     for c in [
@@ -864,10 +880,7 @@ fn a_sample_is_framed_like_a_live_reply() {
         "transfer-encoding = \"Chunked\"",
         &many(63),
     ] {
-        assert_eq!(
-            passes(&SHOP, &found("Answered", headers))["samples"],
-            1
-        );
+        assert_eq!(passes(&SHOP, &found("Answered", headers))["samples"], 1);
     }
     // An interim response is not an answer, whatever follows it here.
     let interim = swap(&found("Unknown", ""), "200", "100");
@@ -1117,8 +1130,7 @@ fn a_stated_request_is_compared_with_the_one_the_host_builds() {
         r#"body = '{"sku":"sku-7","units":"2"}'"#,
     );
     assert!(
-        refused(&SHOP, &other)
-            .ends_with("Body field \"units\": the sample and the host differ."),
+        refused(&SHOP, &other).ends_with("Body field \"units\": the sample and the host differ."),
     );
     // A stated body is the whole body, compared key by key.
     let documented = r#"body = '{"sku":"sku-7","units":2}'"#;

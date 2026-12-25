@@ -412,6 +412,54 @@ fn a_faulty_module_finds_no_credential_in_a_console_program() {
 /// The address rules are pure. Check them without a resolver or a socket.
 #[test]
 fn special_purpose_addresses_are_never_public() {
+    client(ADDRESSES);
+}
+
+/// An input in the path stays inside its segment, also if it is encoded already.
+#[test]
+fn an_input_cannot_leave_its_place_in_the_path() {
+    client(
+        r##"#!/usr/bin/env escript
+%%! -noinput
+main([]) ->
+    {ok, M, Beam} = compile:file("aiv_outbound.erl", [binary, report]),
+    {module, M} = code:load_binary(M, "aiv_outbound.erl", Beam),
+    Plan = #{host => "api.example.test", port => 8443, method => "GET", fixed => [], headers => [],
+             path => ["/v1/", 1, "/items?q=", 2], body => {json, []}},
+    Line = fun(Id, Query) ->
+        hd(binary:split(iolist_to_binary(M:out_request(Plan, {Id, Query}, none)), <<"\r\n">>))
+    end,
+    <<"GET /v1/%252e%252e/items?q=a%26b%3Dc%23d HTTP/1.1">> = Line(<<"%2e%2e">>, <<"a&b=c#d">>),
+    <<"GET /v1/..%5C..%3B/items?q=%2B%20%25 HTTP/1.1">> = Line(<<"..\\..;">>, <<"+ %">>),
+    <<"GET /v1/a%0D%0AHost%3A%20b/items?q=%00 HTTP/1.1">> = Line(<<"a\r\nHost: b">>, <<0>>),
+    io:put_chars("ok\n").
+"##,
+    );
+}
+
+/// A segment `..` leads elsewhere. The value of a parameter does not.
+#[test]
+#[ignore = "audit: a parameter refuses an empty text, . and .."]
+fn a_parameter_takes_any_short_text() {
+    client(
+        r##"#!/usr/bin/env escript
+%%! -noinput
+main([]) ->
+    {ok, M, Beam} = compile:file("aiv_outbound.erl", [binary, report]),
+    {module, M} = code:load_binary(M, "aiv_outbound.erl", Beam),
+    Plan = #{host => "api.example.test", port => 443, method => "GET", fixed => [], headers => [],
+             path => ["/v1/items?q=", 1], body => {json, []}},
+    [begin
+        Line = <<"GET /v1/items?q=", Text/binary, " HTTP/1.1">>,
+        [Line, _] = binary:split(iolist_to_binary(M:out_request(Plan, {Text}, none)), <<"\r\n">>)
+    end || Text <- [<<>>, <<".">>, <<"..">>]],
+    io:put_chars("ok\n").
+"##,
+    );
+}
+
+#[track_caller]
+fn client(script: &str) {
     let dir = tempdir().unwrap();
     fs::write(
         dir.path().join("aiv_outbound.erl"),
@@ -421,9 +469,9 @@ fn special_purpose_addresses_are_never_public() {
         ),
     )
     .unwrap();
-    fs::write(dir.path().join("addresses.escript"), ADDRESSES).unwrap();
+    fs::write(dir.path().join("client.escript"), script).unwrap();
     let out = Command::new("escript")
-        .arg("addresses.escript")
+        .arg("client.escript")
         .current_dir(dir.path())
         .env("ERL_CRASH_DUMP_SECONDS", "0")
         .output()
