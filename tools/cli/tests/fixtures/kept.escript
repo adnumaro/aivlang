@@ -17,8 +17,18 @@ main(_) ->
 
 value(Compute) -> aiv_value:kept(?KEY, Compute).
 
-%% A value that takes a moment and counts how often somebody computes it.
-slow(Runs) -> fun() -> counters:add(Runs, 1, 1), timer:sleep(50), lists:seq(1, 1000) end.
+%% A value that counts how often somebody computes it. The computation goes on until
+%% the test releases it, so no test depends on how fast the computer is.
+held(Runs) -> held(Runs, fun() -> lists:seq(1, 1000) end).
+held(Runs, Ends) -> fun() -> counters:add(Runs, 1, 1), receive release -> Ends() end end.
+
+%% Let the computation end when N processes wait for it. Each of them monitors it.
+release(N) ->
+    Worker = worker(),
+    case process_info(Worker, monitored_by) of
+        {monitored_by, All} when length(All) =:= N -> Worker ! release;
+        _ -> erlang:yield(), release(N)
+    end.
 
 %% N processes that use the value at the same moment, each with its answer or its failure.
 together(N, Compute) ->
@@ -40,11 +50,13 @@ worker() -> case working() of [Pid] -> Pid; [] -> erlang:yield(), worker() end.
 
 %% A thousand processes, one computation and one term.
 once(Runs) ->
-    Answers = answers(together(1000, slow(Runs))),
+    Uses = together(1000, held(Runs)),
+    release(1000),
+    Answers = answers(Uses),
     1 = counters:get(Runs, 1),
     Kept = persistent_term:get(?KEY),
     true = lists:all(fun({value, Value}) -> erts_debug:same(Value, Kept) end, Answers),
-    true = erts_debug:same(Kept, value(slow(Runs))),
+    true = erts_debug:same(Kept, value(held(Runs))),
     1 = counters:get(Runs, 1).
 
 %% A value that is ready at once can be there before the last process asks for the lock.
@@ -61,28 +73,35 @@ quick(Runs) ->
 failure(Runs) ->
     [begin
         Before = counters:get(Runs, 1),
-        Fails = fun() -> counters:add(Runs, 1, 1), timer:sleep(50), erlang:Class({stopped, "here"}) end,
+        Fails = held(Runs, fun() -> erlang:Class({stopped, "here"}) end),
         Expected = lists:duplicate(100, {Class, {stopped, "here"}}),
-        Expected = answers(together(100, Fails)),
+        Uses = together(100, Fails),
+        release(100),
+        Expected = answers(Uses),
         Computed = counters:get(Runs, 1) - Before,
         1 = Computed,
-        [{Class, {stopped, "here"}}] = answers(together(1, Fails)),
+        Next = together(1, Fails),
+        release(1),
+        [{Class, {stopped, "here"}}] = answers(Next),
         2 = counters:get(Runs, 1) - Before,
         none = persistent_term:get(?KEY, none)
     end || Class <- [error, exit, throw]],
     Fails = fun() -> error(stopped) end,
     %% The stack is the one of the computation.
     [{?MODULE, _, _, _} | _] = try value(Fails) catch error:stopped:Stack -> Stack end,
-    [1 | _] = value(slow(Runs)).
+    [1 | _] = value(fun() -> lists:seq(1, 1000) end).
 
 %% Somebody ends the process that computes. Another one takes over, and all get the value.
 ended(Runs) ->
-    Uses = together(100, slow(Runs)),
+    Uses = together(100, held(Runs)),
     First = worker(),
+    Ref = monitor(process, First),
     exit(First, kill),
+    receive {'DOWN', Ref, process, First, killed} -> ok end,
+    release(100),
     Answers = answers(Uses),
     true = lists:all(fun({value, [1 | _]}) -> true; (_) -> false end, Answers),
-    true = counters:get(Runs, 1) =< 2.
+    2 = counters:get(Runs, 1).
 
 %% The value has to fit in the heap of the first caller. One with more room gets it.
 limit(Runs) ->
@@ -98,15 +117,16 @@ limit(Runs) ->
 %% A service ends a request after a second. The value belongs to the program, so its
 %% computation goes on, and a later use finds it.
 left(Runs) ->
-    [Pid] = together(1, slow(Runs)),
+    [Pid] = together(1, held(Runs)),
     Ref = monitor(process, Pid),
     Worker = worker(),
     exit(Pid, kill),
     receive {'DOWN', Ref, process, Pid, killed} -> ok end,
     true = is_process_alive(Worker),
     End = monitor(process, Worker),
+    Worker ! release,
     receive {'DOWN', End, process, Worker, normal} -> ok end,
-    [1 | _] = value(slow(Runs)),
+    [1 | _] = value(held(Runs)),
     1 = counters:get(Runs, 1).
 
 %% Values that need each other fail, whichever processes meet, and none of them waits for ever.
