@@ -72,6 +72,22 @@ This version corrects what the audit of 0.3.0-dev.29 found and 0.3.0-dev.30 left
 
 - A transition cannot have the name `aiv_bridge`. Every other module was already refused with that name.
 
+- A request id has to be new only for the same person on the same record. Another person can use the same one. In 0.3.0-dev.30 the request id of one person could block another person, in a service with roles and without collections. A person can also send the id that the queue uses for its own note: the service stores a digest of the person together with the id, so no id of a person can be taken for one of the queue.
+
+- An answer that the queue keeps opens only in its own row and column.
+
+- `aivk dispatch` asks about unknown deliveries within `--limit` and `--workers`, and starts with those that have waited longest. After a long failure of an outside service it asked about every one of them, one at a time.
+
+- The report of `aivk dispatch` stays short behind many finished deliveries. With a million of them its query took 11.1 seconds, and it takes 0.09 seconds now.
+
+- A service reads its list of people again only when the file has changed.
+
+- A service refuses an integer with more than 2,466 digits, also one that an operation on a record computes. It refuses a longer one while it reads the request, and no longer reads the whole number first.
+
+- One token can hold eight live connections to rooms in each running service. One more ends the oldest.
+
+- A service of 0.3.0-dev.30 cannot go on with its database. The queue has a new column and a request id is stored in a new form, so a service starts with a new namespace.
+
 - Connections that send nothing no longer stop a service. A service reads up to 128 requests at once and answers 16 of them. The TLS handshake and the head of a request have three seconds together. In 0.3.0-dev.30 sixteen silent connections were enough to keep everybody else waiting.
 
 - `aivk serve` for generated reads survives connections that a client resets. It gives the head of a request eight seconds in all, and it answers only requests for the address that it printed.
@@ -85,8 +101,6 @@ This version corrects what the audit of 0.3.0-dev.29 found and 0.3.0-dev.30 left
 - The form of a call refuses 204 and 205 in `accept`, because such an answer has no body to read.
 
 - A value that stands after the `?` in the path of a call can be empty, `.` or `..`. As a segment of the path it still cannot, and such a call is `Unsent` with the reason `Denied`.
-
-- A service refuses an integer of more than 2,468 characters while it reads the request. It read the whole number first, however long it was.
 
 - The check of the documentation reports a link that leads to no page.
 

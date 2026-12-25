@@ -51,7 +51,11 @@ None of this says that a program does what you wanted. A rule can have the right
 - A service reads up to 128 requests at once. Somebody who keeps more silent connections open than that can still delay everybody else.
 - Each kind of service supports some shapes of data and not others. The guides say which.
 - The pages that a service renders edit one record at a time. A page shortens a long text: it shows the first 4,096 bytes of a value that nobody can edit there.
-- There is no page to sign up, and no command that creates accounts.
+- There is no page to sign up, and no command that creates accounts. The list of people and roles is one file of at most 1 MiB. With 500 people, and an owner, two members and an editor for each record, that is about 7,300 records. A service in which each person creates their own records has room for about 5,200 people.
+- A new person needs a new file and `aivk grants`. So does a new record, unless people create their own. Between replacing the file and activating it, the service refuses every request.
+- Each run of `aivk dispatch` [reads the whole history](delivery-and-recovery.md#how-long-a-run-takes) of the service and has ten minutes for it. There is no way yet to read only what is new.
+- `aivk migrate` stops the service while it writes the history again. 100,000 versions of small records took almost two minutes.
+- `aivk rebalance` reads the whole history of both servers for each project that it moves, and has five minutes for each step. Behind a long history a move cannot finish.
 
 ### Data and keys
 
