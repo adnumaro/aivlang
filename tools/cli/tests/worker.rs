@@ -277,3 +277,22 @@ fn value_helpers_keep_types_and_unicode_distinct() {
         vec![json!(["🫖", 2, 1, true, false, 34, 9, 9, null, null, true])]
     );
 }
+
+/// A line of one megabyte is accepted, and all of it can be one number.
+#[test]
+#[ignore = "audit: LONG INTEGERS STALL A WORKER"]
+fn a_long_integer_does_not_hold_a_worker_for_seconds() {
+    let dir = configured(
+        "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"aiv/json\"]\n",
+        IDENTITY,
+    );
+    let number = format!("{}\n", "7".repeat(1_000_000));
+    fs::write(dir.path().join("line"), &number).unwrap();
+    let mut run = build(dir.path());
+    run.stdin(fs::File::open(dir.path().join("line")).unwrap());
+    let start = std::time::Instant::now();
+    let out = run.output().unwrap();
+    let took = start.elapsed();
+    assert!(out.status.success() && out.stdout == number.as_bytes());
+    assert!(took.as_secs() < 5, "{took:?}");
+}

@@ -403,3 +403,87 @@ fn a_client_that_nobody_approved_is_not_built() {
     let out = build(dir.path()).env("AIV_TRUST_FILE", &trust).env("PATH", path).output().unwrap();
     assert!(out.status.success(), "{out:?}");
 }
+
+/// Builds a client of one module and runs assertions against it in Node.
+#[cfg(feature = "javascript")]
+fn node(exports: &str, source: &str, script: &str) {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir(root.join("src")).unwrap();
+    let names: Vec<_> = exports.split(' ').map(|name| format!("'{name}'")).collect();
+    let names = names.join(",");
+    projects::modules(
+        &root,
+        &format!("entry='app'\n[modules.app]\nexports=[{names}]\n"),
+    );
+    fs::write(root.join("src/app.aivl"), source).unwrap();
+    success(root);
+    let head = "import assert from \"node:assert/strict\";\nimport * as app from \"./build/js/app.mjs\";\n";
+    fs::write(root.join("try.mjs"), format!("{head}{script}")).unwrap();
+    let run = Command::new("node").arg("try.mjs").current_dir(root).output();
+    let run = run.unwrap();
+    assert!(run.status.success(), "{run:?}");
+}
+
+/// Alternatives and fields with the names of JavaScript's own objects, text that looks like
+/// a template, and the signs of a division.
+#[cfg(feature = "javascript")]
+#[test]
+fn names_strings_and_divisions_of_a_source_keep_their_meaning_in_javascript() {
+    node(
+        "main sum odd half rest text",
+        r#"Object = Array(constructor Int, prototype Int, then Int, name Int, length Int) | Math(Int) | Symbol
+main = Nil
+sum n Int = weigh(Array(constructor: n, prototype: 2, then: 3, name: 4, length: 5)) + weigh(Math(7)) + weigh(Symbol)
+weigh o = case o
+  Array(constructor, prototype, then, name, length) -> constructor + prototype + then + name + length
+  Math(n) -> n / 2
+  Symbol -> 0
+half n Int = n / 2
+rest n m = n % m
+odd arguments Int = arguments
+text = "a\"b\\n ${x} ` \\u{41}\u{41}\u{2028}'"
+"#,
+        r#"assert.equal(app.sum(1), 18);
+assert.deepEqual([app.half(-7), app.rest(-7, 2), app.rest(7, -2), app.rest(7, 0)], [-3, -1, 1, 0]);
+assert.equal(app.odd(3), 3);
+assert.equal(app.text(), "a\"b\\n ${x} ` \\u{41}A\u2028'");
+"#,
+    );
+}
+
+/// On Erlang and ARM64 a negative zero is another value than zero.
+#[cfg(feature = "javascript")]
+#[test]
+#[ignore = "audit: NEGATIVE ZERO IN JAVASCRIPT"]
+fn a_negative_zero_differs_from_zero_as_on_the_other_targets() {
+    node(
+        "main same",
+        "main = Nil\nsame n = n *. -1.0 == 0.0\n",
+        "assert.equal(app.same(0), false);\n",
+    );
+}
+
+/// Erlang fails and ARM64 stops where a Float gets too large.
+#[cfg(feature = "javascript")]
+#[test]
+#[ignore = "audit: INFINITE FLOATS IN JAVASCRIPT"]
+fn a_float_that_gets_too_large_stops_the_program_as_on_the_other_targets() {
+    node(
+        "main large",
+        "main = Nil\nlarge n = n *. 10.0 >. 1.0\n",
+        "assert.throws(() => app.large(1e308));\n",
+    );
+}
+
+/// A function that ends in a call of another one needs no stack on Erlang.
+#[cfg(feature = "javascript")]
+#[test]
+#[ignore = "audit: DEEP RECURSION IN JAVASCRIPT"]
+fn two_functions_that_call_each_other_last_can_go_on() {
+    node(
+        "main even odd",
+        "main = Nil\neven n =\n  n == 0 -> True\n  _ -> odd(n - 1)\nodd n =\n  n == 0 -> False\n  _ -> even(n - 1)\n",
+        "assert.equal(app.even(100000), true);\n",
+    );
+}

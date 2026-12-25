@@ -383,3 +383,42 @@ fn a_private_term_that_only_the_output_holds_is_refused() {
     assert!(message.starts_with("P428"), "{message}");
     assert_eq!(left(project.path()), 0);
 }
+
+/// Every function shares one place that stops the program, and a conditional branch of
+/// this processor reaches 1 MiB.
+#[test]
+#[ignore = "audit: PROGRAM OVER 1 MIB ON ARM64"]
+fn a_program_with_more_than_a_mebibyte_of_code_builds() {
+    let mut source = String::from("main!Print = f0(1) |> show print\nshow n = f\"$n:d\"\n");
+    for i in 0..7000 {
+        let next = format!("f{}(n + {i})", i + 1);
+        source += &format!("f{i} n Int =\n  n * 3 + n * 5 - n * 7 > {i} -> {next}\n  _ -> n + 1\n");
+    }
+    source += "f7000 n Int = n\n";
+    let project = example(&source, false);
+    let mut build = Command::new(KIT);
+    let out = build.arg("build").arg(project.path()).args(FLAGS).output();
+    let out = out.unwrap();
+    assert!(out.status.success(), "{out:?}");
+}
+
+/// Erlang reads the number, and the guide says that a program stops if a result does not
+/// fit in 64 bits. Needs Docker with the image of bench/arm64/check.sh.
+#[test]
+#[ignore = "audit: LONG INTEGER TEXT ON ARM64"]
+fn a_number_in_a_text_that_does_not_fit_is_not_replaced_by_the_fallback() {
+    let source = "main!Print = print(show(json.int(json.str(\"9223372036854775808\"), 5)))\nshow n = f\"$n:d\"\n";
+    let project = example(source, false);
+    projects::fill(project.path(), "modules/main", &["imports+=aiv/json"]);
+    let mut build = Command::new(KIT);
+    let out = build.arg("build").arg(project.path()).args(FLAGS).output();
+    let out = out.unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let folder = format!("{}:/work:ro", project.path().join("build").display());
+    let mut run = Command::new("docker");
+    run.args(["run", "--rm", "--pull=never", "--platform", "linux/arm64"]);
+    run.args(["--network", "none", "--volume", &folder]);
+    run.args(["--entrypoint", "/work/main.elf", "postgres:19-alpine"]);
+    let out = run.output().unwrap();
+    assert_eq!(out.status.code(), Some(123), "{out:?}");
+}
