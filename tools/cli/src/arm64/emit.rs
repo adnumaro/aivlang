@@ -289,11 +289,12 @@ pub(super) fn program(app: &Checked, lib: &Checked) -> Result<String> {
         .find(|f| f.name.as_ref().is_some_and(|(_, n)| n == "main"))
         .ok_or_else(|| error("Missing entry"))?;
     writeln!(assembly, "bl {}", symbol(false, &app.entry, "main")).unwrap();
-    if !main.return_type.is_int() {
+    // Only a program that talks to the machine has a status of its own. Any other ends with 0
+    // whatever main gives, as on OTP.
+    if wide || !main.return_type.is_int() {
         // A program can end with the text that it printed.
-        let text = main.return_type.is_string();
-        if !main.return_type.is_nil() && !text {
-            return Err(error("Native main() returns Int (exit status) or Nil."));
+        if !wide && !main.return_type.is_nil() && !main.return_type.is_string() {
+            return Err(error("With the grant Machine, main() returns Int (exit status) or Nil."));
         }
         assembly.push_str("mov x0,#0\n");
     }

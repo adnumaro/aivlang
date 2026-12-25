@@ -144,6 +144,23 @@ fn arm64_gives_the_same_answers() {
     }
 }
 
+/// What `main` gives is no status, unless the program has the grant to talk to the machine.
+#[cfg(feature = "native")]
+#[test]
+#[ignore = "needs Linux ARM64 or Docker, run by bench/arm64/targets/check.sh"]
+fn arm64_ends_with_the_number_of_main_only_with_the_grant() {
+    let machine = "imports = [\"aiv/machine\"]\ngrants = [\"Machine\"]\n";
+    for (source, contract, status) in [
+        ("main = 3", "", 0),
+        ("main = #(3, \"a\")", "", 0),
+        ("main!Machine = machine.sys(172, 0, 0, 0, 0, 0, 0) * 0 + 3", machine, 3),
+    ] {
+        let dir = project(&format!("{source}\nanswers = 1\n"), contract);
+        let out = elf(dir.path()).output().unwrap();
+        assert_eq!(out.status.code(), Some(status), "{source} {out:?}");
+    }
+}
+
 /// Erlang reads any whole number in a text. ARM64 stops for one of more than 64 bits, and only
 /// text that is no number gets the fallback.
 #[cfg(feature = "native")]

@@ -31,6 +31,8 @@ Built Linux ARM64 · shop/build/main.elf
 The kernel answered
 ```
 
+If `main` returns an `Int`, it is the exit status of the program. Without this grant a program that ends has the status 0, whatever `main` returns.
+
 An address is an `Int`. In a program with this grant, a `Float` has 32 bits and not 64.
 
 ## Functions
