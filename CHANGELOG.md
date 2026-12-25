@@ -2,6 +2,110 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+This version corrects what the audit of 0.3.0-dev.29 found and 0.3.0-dev.30 left open. Six agents read the code of 0.3.0-dev.29, each one area, and each corrected its own findings with a test.
+
+- A text template with a name in braces and text after it keeps its value. `f"${seat}s"` is written `f"$seat" <> "s"` by a build. In 0.3.0-dev.30 a build could write `f"$seats"`, and the program showed the value of `seats`. The Kit still asks about three shapes and changes nothing: a template in a stage of a chain, one in the guard of a pattern, and `f"$${price}"`, which can mean a dollar sign before the value or plain text.
+
+- `f"{seats}"` is a question also when `seats` is a value of the module, and not only when it is a parameter.
+
+- The Kit no longer takes `// price.each` or `// count` after a value for a comment of another language. In 0.3.0-dev.30 a build removed it, so `share total = total // price.each` lost its end and returned `total`. Now the line is refused, because the text can be a division of another language. A comment that is one word after a value, as in `n // half`, is refused for the same reason.
+
+- `Pair(b: b, a: a)` is accepted, and a build writes `Pair(a, b)`. Fields with their names can stand in any order.
+
+- `json.get(json.obj([...]), "b")` inside other calls is accepted. The Kit corrected it into a chain that it then refused with `P007`.
+
+- A build writes a space between the inputs that it moves before a pipe.
+
+- An equation can have 5,000 rows, operators and nested parentheses together. A longer one gets `P003` with its place. In 0.3.0-dev.30 the Kit crashed on such an equation.
+
+- A refusal in a module of thousands of rows needs far less memory.
+
+- A missing import has the code `A002`. It had `T001`, which also means other things. `T001` stays where an import is not enough, as in `main does not import price, and price exports no half`.
+
+- In Gleam sources, `exports` and `calls` of the form of a module also hold for public constants.
+
+- A division by zero in the condition of a `case` gives zero on every target. On the Erlang VM and on Linux ARM64 the row did not apply, so a program took another row than in a browser.
+
+- On Linux ARM64, `json.int` stops the program for a whole number that does not fit in 64 bits. It returned the fallback value.
+
+- A Linux ARM64 program can have more than 1 MiB of code. If a single function is too large, the Kit names it with the new code `N009`.
+
+- A Linux ARM64 program that ends has the status 0 whatever `main` returns, unless it has the grant `Machine`.
+
+- A console program that fails says in one line which function failed and why, and ends with the status 1. It ended with 127. On Linux ARM64 the status 123 has a message.
+
+- A worker answers with an empty line if an integer has more than 8,192 bits, or if anything but JSON white space follows the value.
+
+- In a browser client, a `Float` that gets too large stops the program as on the other targets, and `0.0` and `-0.0` are two values. A client that needs this gets the new file `aiv-number.mjs`.
+
+- A pattern can be a `Float` on Linux ARM64.
+
+- `aivk check` refuses a name of more than 240 characters where it stands. Before, the Erlang compiler refused the built module without a place.
+
+- `aivk build --target javascript` asks for the approval of exactly the forms that it builds.
+
+- `aivk form --merge` leaves a field open if one branch removed an entry that the other branch changed, or if both branches created the form with different values. It took one of the two without a word.
+
+- `aivk form --merge` keeps a value that somebody chose when it runs again.
+
+- If two branches each had an approval, `aivk form --merge` writes the seal of the merged forms without a signature and says that an operator signs again.
+
+- The approval of an outside service covers the types that belong to the other forms, and the review lists them. A project with such types needs one new signature for that service.
+
+- A seal of the project with a line that no form can have is refused. Such a line could print a sentence that looked like a message of the Kit.
+
+- The Kit refuses a trust file or a private key that another account of the computer could replace, or that lies in another checkout of the project.
+
+- `aivk repartition` stops if one of the two projects has no approval where a trust file is set. `--rollback` asks too.
+
+- `aivk evidence --out` does not write into `contracts` or `samples`.
+
+- The check before a push searches the commits that git sends, and not the local replacements of them.
+
+- The message about a conditional store, `A010`, names a command that works.
+
+- `aivk generate --gleam` makes the plan of a storage table again. A Gleam project has the same `aiv.toml` as any other, with the forms of its modules and `visible/TABLE`. In 0.3.0-dev.29 and 0.3.0-dev.30 the command asked for the form and then refused the `aiv.toml` of a project that had it.
+
+- `aivk generate --gleam` accepts `infra/entities.aivl`, which it refused with `I007`.
+
+- A transition cannot have the name `aiv_bridge`. Every other module was already refused with that name.
+
+- Connections that send nothing no longer stop a service. A service reads up to 128 requests at once and answers 16 of them. The TLS handshake and the head of a request have three seconds together. In 0.3.0-dev.30 sixteen silent connections were enough to keep everybody else waiting.
+
+- `aivk serve` for generated reads survives connections that a client resets. It gives the head of a request eight seconds in all, and it answers only requests for the address that it printed.
+
+- A token has up to 16 sessions and 8 live pages. One more ends the oldest. Before, one token could take every session of a service.
+
+- A page can be saved with every field full, also with accented text and line breaks.
+
+- A page opens whatever text its record holds. It shows a value that no control of the form can hold as plain text, and saving the page leaves that value as it is.
+
+- The form of a call refuses 204 and 205 in `accept`, because such an answer has no body to read.
+
+- A value that stands after the `?` in the path of a call can be empty, `.` or `..`. As a segment of the path it still cannot, and such a call is `Unsent` with the reason `Denied`.
+
+- A service refuses an integer of more than 2,468 characters while it reads the request. It read the whole number first, however long it was.
+
+- The check of the documentation reports a link that leads to no page.
+
+- Each code of a message has one meaning, and `aivk teach --error` explains that one.
+  - `aivk context`, `ticket`, `focus`, `skeleton`, `describe`, `discover` and `teach` say `C002` for a module or a function that does not exist, and name it. They used `C001`, `C002` and `D001` for the same thing.
+  - `aivc` has codes of its own: `R012` for a number that is too large, `R013` for a fault of clang++ and `R014` for a wrong input row. `N001` to `N003` are only about Linux ARM64.
+  - `aivk single` says `IO03` for a program that is too large or that is not UTF-8.
+  - The explanation of `A000` is about `aiv.toml`. `E205`, which nothing printed, is gone.
+
+- `aivk teach` prints the lessons that it has and then fails with `C001` if one of the lessons you asked for does not exist.
+
+- `aivk impact` takes the project before the change with `--against`, as `witness` and `check-rule` do. `--baseline` is gone.
+
+- Two Kits that differ only in the HTTPS client for outside services, in `aiv/ui` or in its browser scripts have different identities. So a ticket or an approved revision from one does not fit the other.
+
+- Messages about outside services name forms. Some still named tables that `aiv.toml` had before 0.3.0-dev.29.
+
+- `just escapes` replays every case that a review found, on the server Kit and on the native Kit, and prints one line for each.
+
 ## 0.3.0-dev.30
 
 This version closes three gaps in the approval of forms that an audit of 0.3.0-dev.29 found, and the four known defects of the forms in that version.

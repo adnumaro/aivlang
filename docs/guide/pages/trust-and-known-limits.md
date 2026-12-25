@@ -2,7 +2,7 @@
 
 This page collects what Aiv does not check for you. Read it before you depend on a program.
 
-> **No security audit.** Nobody has audited Aiv. Use it with data that you can afford to lose or to see published.
+> **No independent security audit.** Six agents of the project read the code of 0.3.0-dev.29 for faults, and 0.3.0-dev.30 and 0.3.0-dev.31 correct what they found. Nobody outside the project has audited Aiv. Use it with data that you can afford to lose or to see published.
 
 ## What Aiv checks
 
@@ -39,6 +39,8 @@ None of this says that a program does what you wanted. A rule can have the right
 - A program keeps the value of a definition without parameters and without effects until it ends, and the first use waits for it. If its computation never ends, every use waits, and one processor core stays busy until the program ends. This happens in the first run that uses the value. A function with parameters computes its result in each call, and nothing reports one that computes the same result many times. A program for Linux ARM64 with the grant `Machine` computes such a value again at each use. [What is computed and when](what-is-computed-and-when.md#what-it-costs) has the costs.
 - The check for ignored results has a gap. We show it in [Results and errors](results-and-errors.md).
 - A string is a string. Aiv does not know that one of them holds a password or a name, unless the type of a field in a service [says so](aiv-privacy.md).
+- A decision with thousands of rows passes `aivk check` in about a second and takes minutes to build. On a busy computer, the first run of one with 1,000 rows took 29 seconds, and the build of one with 4,900 rows was stopped after 170 seconds.
+- A comment of one word after a value, as in `n // half`, is refused, because the text can be a division in another language.
 
 - If nobody reads the output of a program any more, as in `aivk run shop | head -1`, the program [ends at its next print](introduction-to-the-kit.md#answers-for-programs) and does nothing that comes after it. It cannot tell whether anybody read what it printed before.
 
@@ -46,8 +48,9 @@ None of this says that a program does what you wanted. A rule can have the right
 
 - Each record lives on a single PostgreSQL server. If that server fails, nothing takes its place.
 - A service does not limit how many requests each person makes.
+- A service reads up to 128 requests at once. Somebody who keeps more silent connections open than that can still delay everybody else.
 - Each kind of service supports some shapes of data and not others. The guides say which.
-- The pages that a service renders edit one record at a time.
+- The pages that a service renders edit one record at a time. A page shortens a long text: it shows the first 4,096 bytes of a value that nobody can edit there.
 - There is no page to sign up, and no command that creates accounts.
 
 ### Data and keys
@@ -66,7 +69,9 @@ None of this says that a program does what you wanted. A rule can have the right
 - A refusal needs a body in JSON. If a service says no with a web page or with an empty body, the program gets `Unknown`.
 - The path of a call cannot hold some characters, such as a space. A text with one has to be an input, and the contract then allows any text there.
 - The review of a contract shortens a long answer. It says how many values the program does not read, and does not show them. It also cuts long values and long lists that the program reads, and marks each cut. `aivk contract show` prints the whole answer.
-- Restoring an old version of a project together with its signature is accepted.
+- Restoring an old version of a project together with its signature is accepted. An approval has no end date.
+- After `aivk form --merge` has joined two approvals, an operator reviews and signs the forms of the whole project again. There is no signature for a single form.
+- The Kit cannot tell an author from an approver who works under the same account of the computer.
 
 ### Other targets
 
