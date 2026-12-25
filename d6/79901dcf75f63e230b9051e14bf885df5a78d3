@@ -1,0 +1,78 @@
+tools/cli/src/contract/seal.rs
+  s_8556525fa5ece8::t_b8afd184aca229 17,19-20,28,52,63,69,73-77,94-99,102-107,109-119,121-125,133-136,141-151,153,159,161,403,432,510-511,528-529,532,536,540-542,544-545,574-588,593-597,600-603,617
+tools/cli/tests/form_merge.rs
+  s_8556525fa5ece8::t_4bdee1573485d1 41
+compiler/transition/src/form/file.rs
+  s_8556525fa5ece8::t_b3784fdae6ed51 252-259
+bench/escapes/replay.sh
+  s_9fe5af6fc45430::t_2525c964f9a2d1 728
+tools/cli/tests/contracts/outbound/gateway.seal
+  s_8556525fa5ece8::t_fb9a3cf04e69a6 1,51-55
+compiler/transition/src/form.rs
+  s_8556525fa5ece8::t_9dcd0acd348a57 12,14,20,102-105,119-126,135,380-544,819-824,844
+tools/cli/src/contract/sheet.rs
+  s_8556525fa5ece8::t_76973b2372eb98 14,151-153,164-167,222-331,389,419,423-433,438,456,459-475
+docs/guide/pages/delivery-and-recovery.md
+  s_8556525fa5ece8::t_b52c428f64d4d9 58-72,116,138
+tools/cli/tests/delivery_postgres.rs
+  s_8556525fa5ece8::t_7244e351ceaed1 8,75,79-103,381,570,836,1183,1217,1557,1771,1773-1776,1937
+compiler/transition/src/manifest.rs
+  s_8556525fa5ece8::t_64a91c9e75feb0 664
+tools/cli/tests/delivery_postgres/review.rs
+  s_8556525fa5ece8::t_04df9464f4ba58 827,1066,1087-1089,1116
+tools/cli/tests/delivery_postgres/routes.rs
+  s_8556525fa5ece8::t_84c949b7d4902f 4-11,19,123-134,136-137,144,148,151,153
+examples/gateway/contracts/outbound/gateway.seal
+  s_8556525fa5ece8::t_dd20f84558365a 1,51-55
+compiler/transition/src/form/store.rs
+  s_8556525fa5ece8::t_ee297e23357c5b 1-187
+tools/cli/tests/contracts.rs
+  s_8556525fa5ece8::t_a13b28e0ab3324 22,52,56,63,70-75,89-92,211,2066-2067,2592-2594,2596,2599-2601,2603,2624-2628,3032,3042,3282,3338,3341,3872
+tools/cli/src/contract.rs
+  s_8556525fa5ece8::t_df8d4dc04c0acd 26,28,254,271-272,470,478,486,499-505,507,516-522,524,526,539,541,777-787,792,799-801,955,970,974-975,982,1000-1001,1004,1034-1041,1046-1049,1179,1755,1761
+tools/cli/tests/delivery_postgres/served.rs
+  s_8556525fa5ece8::t_ac2a72e0646a85 465,509,529,985-986,988-989,993-994
+compiler/transition/src/delivery.rs
+  s_8556525fa5ece8::t_9fabd3d4b93447 12-13
+tools/cli/tests/delivery.rs
+  s_8556525fa5ece8::t_9dbd91320ceef7 33-36,243-256,258-262,264-266,268-273,275-308,328-330,383,399-408,417-420,426-429,431-436,438-439,441-442,444-461,463-464,469,492-496,550,554,864
+tools/cli/src/delivery.rs
+  s_8556525fa5ece8::t_2c8a249c2973b0 4-8,173,177-181,184,191-192,217-218,234-235,243,249-258,261,270,275,280,288,299,307-315,317,339
+tools/cli/src/teach.rs
+  s_8556525fa5ece8::t_d57c02f2b459c2 351,881
+CHANGELOG.md
+  s_8556525fa5ece8::t_4b9135f19fd655 16-19
+  s_8556525fa5ece8::t_85ab16ba17d032 20
+tools/cli/src/dispatch.rs
+  s_8556525fa5ece8::t_d704a6bc10ad6c 97,122
+tools/cli/tests/delivery_postgres/promises.rs
+  s_8556525fa5ece8::t_ce22bae8b8b360 70,72
+compiler/transition/src/form/lower.rs
+  s_8556525fa5ece8::t_6cf855ee038699 1-204
+tools/cli/src/contract/review.rs
+  s_8556525fa5ece8::t_1dbf915f11b9b2 9,375-377,395-398
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d679901dcf75f63e230b9051e14bf885df5a78d3",
+  "prompts": {},
+  "sessions": {
+    "s_8556525fa5ece8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6f13f525-f57d-4936-915c-8607263f9e01",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_9fe5af6fc45430": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6a2bbc27-b0f8-4109-9976-36f1deb76e3a",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
