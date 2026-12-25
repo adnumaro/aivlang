@@ -1,0 +1,27 @@
+docs/research/evidence.md
+  s_d592aee6f8e30d::t_5ce459e70bbaa2 248
+docs/research/tour/postgres.json
+  s_d592aee6f8e30d::t_6b3cca34813385 264
+docs/research/tour/setup.json
+  s_d592aee6f8e30d::t_27c80ab99c5c10 43
+tools/cli/tests/native_host.rs
+  s_d592aee6f8e30d::t_e1e8c5a3cd1161 68-70
+tools/cli/tests/typed_records.rs
+  s_d592aee6f8e30d::t_784f55b7b09387 178-180
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c63a489e153b41e9b74439e6c6967c4232e294d4",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
