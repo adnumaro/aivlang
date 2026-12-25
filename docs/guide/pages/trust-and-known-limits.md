@@ -51,6 +51,9 @@ None of this says that a program does what you wanted. A rule can have the right
 - A service does not limit how many requests each person makes.
 - A service reads up to 128 requests at once. Somebody who keeps more silent connections open than that can still delay everybody else.
 - Each kind of service supports some shapes of data and not others. The guides say which.
+- A service keeps prepared statements on its four connections to the database. If somebody changes a table or a function while the service runs, so that such a statement returns other types, one request on each connection can fail before the service connects again.
+- Keep autovacuum on in PostgreSQL, as it is by default. Without it, a service can keep a plan that PostgreSQL made for a small table and become slow as the table grows.
+- Nobody has tried a service behind a connection pooler such as PgBouncer. A pooler can give a service another database connection, where its prepared statements do not exist. So connect the service to PostgreSQL directly.
 - The pages that a service renders edit one record at a time. A page shortens a long text: it shows the first 4,096 bytes of a value that nobody can edit there.
 - There is no page to sign up, and no command that creates accounts. The list of people and roles is one file of at most 1 MiB. With 500 people, and an owner, two members and an editor for each record, that is about 7,300 records. A service in which each person creates their own records has room for about 5,200 people.
 - A new person needs a new file and `aivk grants`. So does a new record, unless people create their own. Between replacing the file and activating it, the service refuses every request.

@@ -1,8 +1,8 @@
 # Aiv today
 
-**0.3.0-dev.35 · 25 December 2026**
+**0.3.0-dev.36 · 25 December 2026**
 
-**New in this build** · `aivk build`, `aivk run` and `aivk bundle` are faster for a program with many modules. To build a program, the Kit writes one Erlang file for each module and compiles them, and it now compiles them in parallel, as many at a time as the computer has processor cores. On a computer with 10 cores, a build of 300 modules with 100 equations each went from 17.9 seconds to 4.7. In every project that was compared, the compiled modules have the same bytes as before. Compiling needs more memory. The [measurement](evidence.md#compiling-the-modules-in-parallel) has the numbers. The [changelog](../../CHANGELOG.md) lists each change.
+**New in this build** · A service waits once, instead of twice, for a statement that it has sent to PostgreSQL before on the same connection. Many requests send the same statements, and a service now prepares each of them only once on each connection. On a connection that has sent the statements before, a write to a record that only some people may use takes 8 round trips to the database instead of 16, and a read 5 instead of 10. A request sends as many statements as before. The [measurement](evidence.md#one-round-trip-for-a-repeated-statement) has the numbers. The [changelog](../../CHANGELOG.md) lists each change.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 

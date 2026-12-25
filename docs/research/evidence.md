@@ -1013,6 +1013,38 @@ A decision is an equation written as rows, and each row has a condition and a re
 
 **What stays.** Every build compiles all modules again, because the Kit does not keep the compiled modules of an earlier build. More processor cores mean more modules compiled at once, so a build should need more memory on a computer with more cores. Only a computer with 10 cores was measured. On a computer whose cores are busy, the gain is smaller. With the Kit of the release, a build of the 300 modules took 13.67 seconds and a run 22.69 while two test suites used all cores of the computer. Later, when it was quieter, they took 4.91 and 5.76. These are projects made for the measurement. The largest example of the repository has 6 modules.
 
+## One round trip for a repeated statement
+
+A service is a program that Aiv builds from a project and that keeps its records in PostgreSQL. In a round trip, the service sends something to the database and waits for the answer. A record with roles is one that only its owner, its editors and its members may use.
+
+**How 0.3.0-dev.35 sent a statement.** The service sent the text of the statement and asked which types its parameters have. It waited for the answer, then sent the values and waited for the rows. So each statement took two round trips, and PostgreSQL parsed and planned the text on every use.
+
+**How 0.3.0-dev.36 sends one.** Many requests send the same statements. The first time a connection sends one of them, PostgreSQL keeps it under a name. That use still takes two round trips. From then on the service sends the name with the values and waits once. The service knows the statements of a connection by their complete text, and the name contains a digest of the text. A connection remembers up to 64 statements of up to 16 KiB each, and any other statement takes two round trips on every use.
+
+The counts were made on 25 December 2026, with the `tasks` example of the repository and PostgreSQL 19 on the same computer. A proxy between the service and the database counted the round trips. The counts in the column of 0.3.0-dev.35 were made with 0.3.0-dev.34, whose services send the same statements. The counts of 0.3.0-dev.36 were made on a connection that had already sent each statement.
+
+| Request | Statements | Round trips, dev.35 | dev.36 |
+|---|---|---|---|
+| Write to a record with roles | 8 | 16 | 8 |
+| Read of a record with roles | 5 | 10 | 5 |
+| Read of a record without roles | 1 | 2 | 1 |
+| Page of a list that needs 7 statements | 7 | 14 | 7 |
+| Page of a list that needs 8 statements | 8 | 16 | 8 |
+| Page of a list that needs 20 statements | 20 | 40 | 20 |
+
+A page of 20 records sends 10 statements. It was counted on a connection that sent three of them for the first time. Those took two round trips each and the other seven one each, 13 in all.
+
+For the times, one client sent 400 requests, one after another, and the two versions took turns three times. The build for the column of 0.3.0-dev.35 was this version with the files of the connector as 0.3.0-dev.35 has them. Other work ran on the computer.
+
+| Median of 400 requests | dev.35 | dev.36 |
+|---|---|---|
+| Create a record with roles | 7.18, 5.88 and 6.23 ms | 4.64, 4.41 and 3.92 ms |
+| Read a record with roles | 2.81, 3.26 and 3.21 ms | 2.16, 2.26 and 2.28 ms |
+
+No script of the repository repeats the counts or the times, and the proxy is not in the repository. A test counts how often the service writes to a connection: twice for the first use of a statement and once for each later use. The test fails if the connection does not remember the statement.
+
+**Limits.** A request sends as many statements as before. Nobody measured a database on another computer, where each round trip takes longer. If somebody changes a table or a function while the service runs, so that a prepared statement returns other types, PostgreSQL refuses the statement. The request fails, and the service opens a new connection for the next one. A service has four connections, so up to four requests can fail after such a change. Before this version, none failed. A change that keeps the types does not make a request fail. A test replaces a table and a function both ways. PostgreSQL can keep the plan of a prepared statement, and it makes a new plan when it has counted the rows of the table again. Keep autovacuum on, as it is by default, because autovacuum counts them. In one trial in `psql` with autovacuum off, a table grew from 20 rows to 200,000, and a prepared lookup took 15 ms. After `ANALYZE`, the command that makes PostgreSQL count the rows again, it took 0.02 ms. Nobody tried that with autovacuum on. Nobody has tried a service behind a connection pooler such as PgBouncer. A pooler can give a service another database connection, where its prepared statements do not exist. So connect the service to PostgreSQL directly.
+
 ## Public evidence and its limits
 
 | Claim | Reproducible evidence | Boundary |

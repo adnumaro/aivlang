@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.35',
+  version: '0.3.0-dev.36',
   status: 'Development build',
-  notesDigest: '79cd2dc08902e5c058d2732777bcee425e058da0bdd24c07b97d9d2741339023'
+  notesDigest: '04a313a599ac2b90f9f6ab70e0e4a9c7e3597a80441cc86d0fe09760227bdc22'
 }
 
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -163,12 +163,12 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>Programs with many modules build faster</h3>
-        <p>To build a program, the Kit, the command-line tool of Aiv, writes one Erlang file for each module and compiles them. It now compiles them in parallel, as many at a time as the computer has processor cores. Before, it compiled one file after another, and that was about four fifths of a build in the measured projects. On a computer with 10 cores, <code>aivk build</code> for a project of 300 modules with 100 functions each went from 17.9 seconds to 4.7. With 100 modules it went from 6.2 seconds to 1.8, and with 30 modules from 2.1 to 0.8. In every project that was compared, the compiled modules have the same bytes as before. Each time is the shortest of three runs on one computer, while other work ran on it, with projects made for the measurement.</p>
+        <h3>A service waits once for a repeated database statement</h3>
+        <p>A service is a program that Aiv builds from a project and that keeps its records in PostgreSQL. Until now it waited twice for every statement: it sent the text, waited for the types of the parameters, then sent the values and waited again. Many requests send the same statements. A service now prepares each of them only once on each connection, and every later use takes one round trip to the database. On a connection that has sent the statements before, a write to a record that only some people may use takes 8 round trips instead of 16, and a read 5 instead of 10. With a database on the same computer, the median time to create such a record went from about 6 ms to about 4. A request sends as many statements as before.</p>
       </div>
       <div>
         <h3>Limits</h3>
-        <p>Every build compiles all modules of a program again, because the Kit does not keep the compiled modules of an earlier build, and each <code>aivk run</code> builds the program. Compiling now needs more memory: 227 MB instead of 73 for a project of 300 modules on a computer with 10 cores. A type annotation that its equation needs still costs one more inference of that equation on every check. In Erlang, the rows of a decision with a condition such as <code>x &gt; 1</code> are still one inside another, and 4,900 of them take 3.0 seconds to build. The type checker still reads every decision as one <code>case</code> inside another for each row, so the time of <code>aivk check</code> grows faster than the number of rows, and the Kit refuses a decision with about 5,000 rows or more. When it builds for Linux ARM64, the Kit refuses a decision with 510 or more rows such as <code>x == 1</code>. The limits in the notes of 0.3.0-dev.31 still hold. Among them: each fault that the audit of that version found was corrected by the agent that found it, and nobody else reviewed the corrections. Nobody outside the project has audited Aiv.</p>
+        <p>Every build compiles all modules of a program again, because the Kit does not keep the compiled modules of an earlier build, and each <code>aivk run</code> builds the program. Compiling now needs more memory: 227 MB instead of 73 for a project of 300 modules on a computer with 10 cores. If somebody changes a table or a function while a service runs, so that a statement returns other types, up to four requests can fail, one on each of its connections to the database. Nobody has tried a service behind a connection pooler. A type annotation that its equation needs still costs one more inference of that equation on every check. In Erlang, the rows of a decision with a condition such as <code>x &gt; 1</code> are still one inside another, and 4,900 of them take 3.0 seconds to build. The type checker still reads every decision as one <code>case</code> inside another for each row, so the time of <code>aivk check</code> grows faster than the number of rows, and the Kit refuses a decision with about 5,000 rows or more. When it builds for Linux ARM64, the Kit refuses a decision with 510 or more rows such as <code>x == 1</code>. The limits in the notes of 0.3.0-dev.31 to 0.3.0-dev.35 still hold. Among them: each fault that the audit of 0.3.0-dev.31 found was corrected by the agent that found it, and nobody else reviewed the corrections. Nobody outside the project has audited Aiv.</p>
       </div>
     </div>
   </div>

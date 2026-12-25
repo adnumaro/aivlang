@@ -2,6 +2,26 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.3.0-dev.36
+
+In this version a service waits once for a statement that it has sent to PostgreSQL before on the same connection. Until now it waited twice for every statement. A service is a program that Aiv builds from a project and that keeps its records in PostgreSQL. In a round trip, the service sends something to the database and waits for the answer. The Kit is `aivk`, the command-line tool of Aiv.
+
+- Many requests send the same statements. A service now prepares each of these statements only once on each connection: PostgreSQL keeps the statement under a name. The first use of a statement on a connection takes two round trips, as every use did before. Each later use takes one. Before, the service sent the text of the statement, waited for PostgreSQL to say which types its parameters have, then sent the values and waited again, and PostgreSQL parsed and planned the text on every use.
+
+- A request sends as many statements as before, and each of them takes one round trip once the connection has sent it before. A record with roles is one that only its owner, its editors and its members may use. On a connection that has sent the statements before, a write to such a record takes 8 round trips instead of 16 and a read 5 instead of 10. A read of a record without roles takes 1 instead of 2. Pages of a list that need 7, 8 and 20 statements take 7, 8 and 20 round trips instead of 14, 16 and 40.
+
+- With the `tasks` example and a database on the same computer, the median time of 400 requests that create a record with roles went from 7.2, 5.9 and 6.2 ms in three runs to 4.6, 4.4 and 3.9 ms. The median of 400 reads went from 2.8, 3.3 and 3.2 ms to 2.2, 2.3 and 2.3 ms. The runs alternated between the two versions on one computer, while other work ran on it. Nobody measured a database on another computer, where each round trip takes longer.
+
+- A connection remembers up to 64 statements of up to 16 KiB each. Any other statement takes two round trips on every use, as before. The commands of the Kit for operators, such as `aivk deploy` and `aivk audit`, send their statements as before.
+
+- If somebody changes a table or a function while the service runs, so that a prepared statement returns other types, PostgreSQL refuses the statement. The request fails, and the service opens a new connection for the next one. A service has four connections, so up to four requests can fail after such a change. Before this version, none failed. A change that keeps the types does not make a request fail.
+
+- PostgreSQL can keep the plan of a prepared statement, and it makes a new plan when it has counted the rows of the table again. Keep autovacuum on, as it is by default, because autovacuum counts them. In one trial in `psql` with autovacuum off, a table grew from 20 rows to 200,000, and a prepared lookup took 15 ms. After `ANALYZE`, the command that makes PostgreSQL count the rows again, it took 0.02 ms. Nobody tried that with autovacuum on.
+
+- Nobody has tried a service behind a connection pooler such as PgBouncer. A pooler can give a service another database connection, where its prepared statements do not exist. So connect the service to PostgreSQL directly.
+
+- The [evidence](docs/research/evidence.md#one-round-trip-for-a-repeated-statement) has the tables and says how the round trips were counted. No script of the repository repeats the counts or the times. A test counts how often the service writes to a connection: twice for the first use of a statement and once for each later use.
+
 ## 0.3.0-dev.35
 
 This version makes `aivk build`, `aivk run` and `aivk bundle` faster for a program with many modules. The Kit is `aivk`, the command-line tool of Aiv. To build a program, the Kit writes one Erlang file for each module, compiles those files and packs the result. An equation is a function. Each time below is the shortest of three runs on one computer with 10 processor cores, while other work ran on it, with projects made for the measurement.
