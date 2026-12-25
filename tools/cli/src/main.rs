@@ -12,10 +12,10 @@ mod compose;
 mod context;
 mod contract;
 mod database;
-use aiv_transition::show::{self, Message, Name, Shown};
-use aiv_transition::shown;
 #[cfg(feature = "server")]
 use aiv_postgres::policy as db_policy;
+use aiv_transition::show::{self, Message, Name, Shown};
+use aiv_transition::shown;
 mod decision;
 mod delivery;
 mod derive;
@@ -46,7 +46,6 @@ mod operation;
 mod outbound;
 mod outcome;
 mod prepare;
-mod terms;
 mod project;
 mod protocol;
 mod readings;
@@ -62,6 +61,7 @@ mod skeleton;
 mod starter;
 mod syntax;
 mod teach;
+mod terms;
 mod typed_vote;
 mod web;
 mod witness;
@@ -622,7 +622,10 @@ fn at(path: &Path) -> Shown {
 
 fn create(path: &Path) -> Result<(), Diagnostic> {
     fs::create_dir(path).map_err(|e| {
-        Diagnostic::project("IO02", shown!["Could not create ", at(path), " · ", Name(&e.to_string())])
+        Diagnostic::project(
+            "IO02",
+            shown!["Could not create ", at(path), " · ", Name(&e.to_string())],
+        )
     })?;
     fs::create_dir(path.join("src"))?;
     fs::write(
@@ -720,8 +723,10 @@ fn execute(
                 contract::permitted(path)?;
                 bundle.publish(path)?;
             }
-            show::json(&json!({"ok":true,"entry":app.entry,"modules":app.modules.len(),
-                "effects":app.effects,"infrastructure":bundle.report()}));
+            show::json(
+                &json!({"ok":true,"entry":app.entry,"modules":app.modules.len(),
+                "effects":app.effects,"infrastructure":bundle.report()}),
+            );
             return Ok(());
         }
         Ticket {
@@ -746,8 +751,11 @@ fn execute(
         } => {
             let lessons = topic.samples(matches)?;
             if error.is_some() && lessons.as_ref().is_some_and(|text| text != teach::SYNTAX) {
-                clap::Error::raw(clap::error::ErrorKind::ArgumentConflict,
-                    "--error explains one code. Ask for a topic in another call.\n").exit();
+                clap::Error::raw(
+                    clap::error::ErrorKind::ArgumentConflict,
+                    "--error explains one code. Ask for a topic in another call.\n",
+                )
+                .exit();
             }
             let card = if let Some(sample) = lessons.filter(|_| error.is_none()) {
                 sample
@@ -770,7 +778,11 @@ fn execute(
                 show::page(&card);
                 if !topic.unknown.is_empty() {
                     let unknown = topic.unknown.iter().map(|name| Name(name).into());
-                    show::say(shown!["There is no lesson ", Shown::list(unknown, ", "), ". aivk teach lists them all."]);
+                    show::say(shown![
+                        "There is no lesson ",
+                        Shown::list(unknown, ", "),
+                        ". aivk teach lists them all."
+                    ]);
                 }
             }
             return Ok(());
@@ -841,7 +853,9 @@ fn execute(
                 (None, Some(name)) if *update => contract::update(&project, name),
                 (None, Some(name)) if *usage => contract::usage(&project, name),
                 // The folder of a project, as for any other command.
-                (None, Some(name)) if !name.is_empty() && Path::new(name).join(MANIFEST).is_file() => {
+                (None, Some(name))
+                    if !name.is_empty() && Path::new(name).join(MANIFEST).is_file() =>
+                {
                     contract::overview(Path::new(name))
                 }
                 (None, Some(name)) => contract::sheet(&project, name, &values, *remove),
@@ -933,9 +947,11 @@ fn execute(
     };
     let app = match cmd {
         // An author asks these while a hole is still open.
-        Discover { .. } | Describe { .. } | Context { .. } => {
-            project::check_open(&project::config(root)?, sources, &project::Beside::read(root)?)?
-        }
+        Discover { .. } | Describe { .. } | Context { .. } => project::check_open(
+            &project::config(root)?,
+            sources,
+            &project::Beside::read(root)?,
+        )?,
         _ if unsampled => project::check_without_samples(root, sources)?,
         _ => project::check(root, sources)?,
     };
@@ -1098,7 +1114,14 @@ fn execute(
             let count = app.effects.len();
             let functions = if count == 1 { "function" } else { "functions" };
             let mut line = vec![shown![
-                "OK · ", n, " ", modules, " · ", count, " ", functions,
+                "OK · ",
+                n,
+                " ",
+                modules,
+                " · ",
+                count,
+                " ",
+                functions,
                 " · types, architecture, and effects"
             ]];
             match app.replies.landed.len() {
@@ -1108,7 +1131,10 @@ fn execute(
             }
             if !app.replies.silent.is_empty() {
                 let silent = app.replies.silent.iter().map(|answer| Name(answer).into());
-                line.push(shown![" · no recorded reply for ", Shown::list(silent, ", ")]);
+                line.push(shown![
+                    " · no recorded reply for ",
+                    Shown::list(silent, ", ")
+                ]);
             }
             show::say(Shown::join(line));
         }
@@ -1158,7 +1184,13 @@ fn execute(
         }
         Inspect { .. } => {
             for (name, policy) in &app.policies {
-                show::say(shown![Name(name), " · direct grants ", "{", context::grants(policy), "}"]);
+                show::say(shown![
+                    Name(name),
+                    " · direct grants ",
+                    "{",
+                    context::grants(policy),
+                    "}"
+                ]);
                 for (symbol, row) in &app.effects {
                     if let Some((module, f)) = symbol.split_once('.')
                         && module == name
@@ -1168,8 +1200,16 @@ fn execute(
                         } else {
                             "   "
                         };
-let row = row.iter().map(|effect| Name(effect).into());
-                        show::say(shown!["  ", vis, " ", Name(f), " ! {", Shown::list(row, ", "), "}"]);
+                        let row = row.iter().map(|effect| Name(effect).into());
+                        show::say(shown![
+                            "  ",
+                            vis,
+                            " ",
+                            Name(f),
+                            " ! {",
+                            Shown::list(row, ", "),
+                            "}"
+                        ]);
                     }
                 }
             }
@@ -1185,7 +1225,8 @@ let row = row.iter().map(|effect| Name(effect).into());
                     "Native builds cannot include infrastructure plans.",
                 ));
             }
-            let dest = arm64::build(root, &app).map_err(|error| app.corrections.refused(error, sources))?;
+            let dest = arm64::build(root, &app)
+                .map_err(|error| app.corrections.refused(error, sources))?;
             app.corrections.write(root)?;
             show::whole(shown!["Built Linux ARM64 · ", at(&dest)]);
         }
@@ -1232,7 +1273,17 @@ let row = row.iter().map(|effect| Name(effect).into());
     }
     Ok(())
 }
+/// A long equation is a deep tree, and each pass calls itself on its way down. The system
+/// takes memory for this stack only as far as a program uses it. See equations::DEPTH.
+const STACK: usize = 512 << 20;
+
 fn main() -> ExitCode {
+    let kit = std::thread::Builder::new().stack_size(STACK).spawn(run);
+    let ended = kit.expect("a thread for the Kit").join();
+    ended.unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+}
+
+fn run() -> ExitCode {
     let mut given = std::env::args_os().collect();
     let unknown = teach::unknown(&mut given, &<Cli as clap::CommandFactory>::command());
     let (mut args, parsed) = show::arguments::<Cli>(given);

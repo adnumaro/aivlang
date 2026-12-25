@@ -1239,6 +1239,48 @@ fn said(mut error: Diagnostic, source: &str) -> Diagnostic {
     error
 }
 
+/// How deep one expression can be. The stack of `main` holds one of this depth, also in a
+/// build without optimisations.
+const DEPTH: usize = 5_000;
+const DEEP: &str = "This equation is too long. The rows of a decision, the operators of an expression and the parentheses inside each other count together, and one equation can have 5000 of them. Move a part into an equation of its own, or use a case.";
+
+/// Where an expression goes deeper than the later passes can follow.
+fn deep(tokens: &[Spanned]) -> Option<u32> {
+    use Token::*;
+    // What is open around this token: the operators in front of it at each level.
+    let mut around: Vec<usize> = Vec::new();
+    let mut here = 0usize;
+    let mut depth = 0usize;
+    let joins =
+        |t: Option<&Spanned>| t.is_some_and(|t| t.1 == Pipe || t.1.guard_precedence().is_some());
+    for (i, (at, token, _)) in tokens.iter().enumerate() {
+        match token {
+            LeftParen | LeftBrace | LeftSquare | LtLt => {
+                around.push(std::mem::take(&mut here));
+                depth += 1;
+            }
+            RightParen | RightBrace | RightSquare | GtGt => {
+                depth = depth.saturating_sub(1 + here);
+                here = around.pop().unwrap_or_default();
+            }
+            // An expression can go on after an operator, or with one.
+            NewLine if joins(tokens.get(i + 1)) || i > 0 && joins(tokens.get(i - 1)) => {}
+            NewLine | Comma | RArrow | Equal => {
+                depth = depth.saturating_sub(std::mem::take(&mut here));
+            }
+            Pipe | Bang => (here, depth) = (here + 1, depth + 1),
+            token if token.guard_precedence().is_some() => {
+                (here, depth) = (here + 1, depth + 1);
+            }
+            _ => {}
+        }
+        if depth > DEPTH {
+            return Some(*at);
+        }
+    }
+    None
+}
+
 /// `names` holds the public names that a source writes without a module.
 pub fn parse(
     module: &str,
@@ -1333,6 +1375,9 @@ pub fn parse(
     for line in lines {
         let equation = lower(module, source, line, policy, &mut out, &mut effects, &scope)?;
         expected.push(Expected::Function(equation));
+    }
+    if let Some(at) = deep(&out) {
+        return Err(error(module, at, DEEP));
     }
     let mut ast =
         backend::finish_parse(module, source, parse_aiv_tokens(out)).map_err(|mut d| {

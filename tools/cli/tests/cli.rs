@@ -315,14 +315,25 @@ fn no_unusual_way_to_use_an_operation_passes_the_contract() {
     }
 }
 
-/// Many rows are a long program and not a deep one. The Kit ends with a signal here.
+/// The rows of a decision and the operators of an expression make one deep tree.
 #[test]
-#[ignore = "audit: many rows overflow the stack"]
-fn a_decision_with_many_rows_ends_without_a_crash() {
-    let rows: String = (0..3000)
-        .map(|n| format!("  x == {n} -> \"{n}\"\n"))
-        .collect();
-    let main = format!("main!Print = 1 |> f print\nf x =\n{rows}  _ -> \"\"\n");
-    let out = check(project(CONSOLE, &main).path());
-    assert!(out.status.code().is_some(), "{out:?}");
+fn a_long_equation_is_read_or_refused_and_never_ends_the_kit() {
+    let rows = |n: usize| -> String {
+        let rows = (0..n).map(|n| format!("  x == {n} -> \"{n}\"\n"));
+        format!("f x =\n{}  _ -> \"\"\n", rows.collect::<String>())
+    };
+    let joined = |n: usize| format!("f _ = {}\n", vec!["\"a\""; n].join(" <> "));
+    let grouped = |n: usize| format!("f _ = {}\"a\"{}\n", "(".repeat(n), ")".repeat(n));
+    for (long, line) in [
+        (&rows as &dyn Fn(usize) -> String, Some(3)),
+        (&joined, Some(2)),
+        (&grouped, Some(2)),
+    ] {
+        let program = |n| format!("main!Print = print(f(1))\n{}", long(n));
+        result(project(CONSOLE, &program(4_900)).path(), true);
+        let report = rejects(&project(CONSOLE, &program(6_000)), "P003");
+        let message = report["message"].as_str().unwrap();
+        assert!(message.starts_with("This equation is too long."), "{report}");
+        assert!(report["line"].as_u64() >= line, "{report}");
+    }
 }
