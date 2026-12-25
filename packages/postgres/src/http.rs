@@ -316,6 +316,21 @@ impl Plans {
     }
 }
 
+/// The head of one request. It has until one moment, however often a client
+/// sends another byte.
+struct Head<'a>(&'a TcpStream, Instant);
+
+impl Read for Head<'_> {
+    fn read(&mut self, bytes: &mut [u8]) -> std::io::Result<usize> {
+        let left = self.1.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(std::io::ErrorKind::TimedOut.into());
+        }
+        self.0.set_read_timeout(Some(left))?;
+        self.0.read(bytes)
+    }
+}
+
 struct Host<'a> {
     plans: &'a Plans,
     config: &'a postgres::Config,
@@ -325,15 +340,22 @@ struct Host<'a> {
 }
 
 impl Host<'_> {
+    /// One failed connection ends nothing but itself.
     fn run(&self, listener: &TcpListener) -> Result<()> {
         let mut vm = None;
         let mut db = None;
         for socket in listener.incoming() {
-            let mut socket = socket?;
-            socket.set_read_timeout(Some(DEADLINE))?;
-            socket.set_write_timeout(Some(DEADLINE))?;
+            let until = Instant::now() + DEADLINE;
+            let Ok(mut socket) = socket else {
+                // Without file descriptors every accept fails at once.
+                thread::sleep(Duration::from_millis(10));
+                continue;
+            };
+            if socket.set_write_timeout(Some(DEADLINE)).is_err() {
+                continue;
+            }
             let mut head = false;
-            let response = self.handle(&mut socket, &mut vm, &mut db, &mut head);
+            let response = self.handle(Head(&socket, until), &mut vm, &mut db, &mut head);
             let (status, body) = response.unwrap_or_else(|_| {
                 (
                     "503 Service Unavailable",
@@ -357,15 +379,17 @@ impl Host<'_> {
 
     fn handle(
         &self,
-        socket: &mut TcpStream,
+        request: Head,
         vm: &mut Option<Worker>,
         db: &mut Option<Client>,
         head: &mut bool,
     ) -> Result<(&'static str, String)> {
         let bad = || Ok(("400 Bad Request", r#"{"error":"invalid"}"#.into()));
-        let mut reader = BufReader::new(socket.take(HEADER_LIMIT));
+        let mut reader = BufReader::new(request.take(HEADER_LIMIT));
         let mut first = String::new();
-        reader.read_line(&mut first)?;
+        if reader.read_line(&mut first).is_err() {
+            return bad();
+        }
         let parts = first.split_ascii_whitespace().collect::<Vec<_>>();
         let [method, target, "HTTP/1.0" | "HTTP/1.1"] = parts[..] else {
             return bad();
@@ -373,10 +397,10 @@ impl Host<'_> {
         *head = method == "HEAD";
         let mut encoding = String::new();
         let mut etag = String::new();
-        let until = Instant::now() + DEADLINE;
+        let mut host = None;
         loop {
             let mut line = String::new();
-            if Instant::now() >= until || reader.read_line(&mut line)? == 0 {
+            if !reader.read_line(&mut line).is_ok_and(|n| n > 0) {
                 return bad();
             }
             if line == "\r\n" {
@@ -388,8 +412,14 @@ impl Host<'_> {
             match k.to_ascii_lowercase().as_str() {
                 "accept-encoding" => encoding = v.trim().into(),
                 "if-none-match" => etag = v.trim().into(),
+                "host" if host.is_some() => return bad(),
+                "host" => host = Some(v.trim().to_owned()),
                 _ => (),
             }
+        }
+        // Another name can lead a browser here from a page of somebody else.
+        if host.as_deref() != self.base.strip_prefix("http://") {
+            return bad();
         }
         let missing = || Ok(("404 Not Found", r#"{"error":"missing"}"#.into()));
         let request = match self
@@ -453,5 +483,115 @@ impl Host<'_> {
         )?;
         tx.commit()?;
         Ok(("200 OK", result.json))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A listener with one worker. A path outside its mount needs neither the
+    /// program nor a database.
+    fn listen() -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let address = base[7..].to_owned();
+        thread::spawn(move || {
+            let plans = Plans {
+                entity_projection: false,
+                schema: String::new(),
+                contract_digest: String::new(),
+                tables: vec![],
+                reads: Value::Null,
+                routes: json!({"mount":"/api","aliases":{},"plans":{}}),
+                maps: Value::Null,
+                documents: Value::Null,
+                refresh: Value::Null,
+            };
+            let host = Host {
+                plans: &plans,
+                config: &postgres::Config::new(),
+                schema: "none",
+                worker: Path::new("none"),
+                base: &base,
+            };
+            let _ = host.run(&listener);
+        });
+        address
+    }
+
+    fn get(address: &str, headers: &str) -> String {
+        let mut socket = TcpStream::connect(address).unwrap();
+        socket
+            .set_read_timeout(Some(Duration::from_secs(20)))
+            .unwrap();
+        write!(socket, "GET /other HTTP/1.1\r\n{headers}\r\n").unwrap();
+        let mut reply = String::new();
+        socket.read_to_string(&mut reply).unwrap();
+        reply.split(' ').nth(1).unwrap().to_owned()
+    }
+
+    #[test]
+    fn a_request_names_the_address_that_the_listener_printed() {
+        let address = listen();
+        let host = format!("Host: {address}\r\n");
+        assert_eq!(get(&address, &host), "404");
+        for other in [
+            String::new(),
+            "Host: rebound.example.test\r\n".into(),
+            host.replace("127.0.0.1", "localhost"),
+            format!("{host}{host}"),
+        ] {
+            assert_eq!(get(&address, &other), "400", "{other}");
+        }
+    }
+
+    /// A client that sends a byte now and then has as long as any other.
+    #[test]
+    fn slow_bytes_do_not_extend_the_time_of_a_request() {
+        let address = listen();
+        let slow = TcpStream::connect(&address).unwrap();
+        let start = Instant::now();
+        let mut writer = slow.try_clone().unwrap();
+        thread::spawn(move || {
+            while writer.write_all(b"x").is_ok() {
+                thread::sleep(Duration::from_millis(500));
+            }
+        });
+        // The only worker is free again after the deadline of the slow client.
+        let host = format!("Host: {address}\r\n");
+        assert_eq!(get(&address, &host), "404");
+        assert!(start.elapsed() < DEADLINE + Duration::from_secs(4));
+    }
+
+    /// On macOS a socket that its client reset takes no options any more.
+    #[cfg(unix)]
+    #[test]
+    fn a_reset_connection_does_not_end_the_worker() {
+        use std::os::fd::AsRawFd;
+        let address = listen();
+        // Keep the worker busy, so that the resets come before the accepts.
+        let busy = TcpStream::connect(&address).unwrap();
+        thread::sleep(Duration::from_millis(100));
+        for _ in 0..4 {
+            let socket = TcpStream::connect(&address).unwrap();
+            let now = libc::linger {
+                l_onoff: 1,
+                l_linger: 0,
+            };
+            // SAFETY: the pointer and the length describe one live linger value.
+            let done = unsafe {
+                libc::setsockopt(
+                    socket.as_raw_fd(),
+                    libc::SOL_SOCKET,
+                    libc::SO_LINGER,
+                    (&raw const now).cast(),
+                    size_of::<libc::linger>() as libc::socklen_t,
+                )
+            };
+            assert_eq!(done, 0);
+        }
+        drop(busy);
+        assert_eq!(get(&address, &format!("Host: {address}\r\n")), "404");
     }
 }
