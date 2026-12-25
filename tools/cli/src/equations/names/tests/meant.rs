@@ -807,20 +807,6 @@ fn an_old_program_keeps_its_answer_to_the_end() {
     assert_eq!(printed, wanted);
 }
 
-/// The old programs for a Kit that still reads them: `cargo test old_programs -- --ignored
-/// --nocapture`. They ran once on the Kit of 0.3.0-dev.5 to check the generator.
-#[test]
-#[ignore]
-fn old_programs() {
-    println!("{}", serde_json::json!({"domain":OLD_DOMAIN}));
-    for old in olds() {
-        println!(
-            "{}",
-            serde_json::json!({"text":old.text, "answer":old.answer, "prints":old.prints})
-        );
-    }
-}
-
 /// Write each row that the refusal of a program with one fault prints. Each one has to give
 /// a program that checks. Returns what each row is for, and the program.
 fn followed(config: &str, sources: &Sources, beside: &project::Beside) -> Vec<(Text, Sources)> {
