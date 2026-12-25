@@ -43,6 +43,7 @@ outbound/shop · 17 of 17 filled.
 
 - `secret_env` names the variable with the credential. The program never sees its value.
 - `place` becomes the function `shop.place`. It takes the key and the article and nothing else, so a program cannot choose an address or a header.
+- A value that goes into the path or into a header has up to 256 bytes. As a segment of the path it cannot be empty, `.` or `..`. A call with another value is `Unsent`, with the reason `Denied`, and trying again does not help.
 - `place.accept` lists the status codes of a good answer. The form refuses 204 and 205, because HTTP gives them no body and the program reads an answer from its body. A service that answers with one of them gives `Unknown`.
 - `place.refuse` lists the status codes with which the service says that it did nothing.
 

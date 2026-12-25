@@ -200,7 +200,7 @@ out_request(#{host := Host, port := Port, method := Method, path := Path, fixed 
     {Type, Body} = out_encode(Encoding, [{Keys, out_wire(Kind, element(I, Values))}
                                          || {Keys, Kind, I} <- Fields]),
     true = byte_size(Body) =< 1048576,
-    [Method, " ", [out_piece(Piece, Values) || Piece <- Path], " HTTP/1.1\r\nHost: ", Authority,
+    [Method, " ", out_path(Path, Values), " HTTP/1.1\r\nHost: ", Authority,
      "\r\nConnection: close\r\nAccept: application/json\r\n", Fixed,
      case Secret of none -> []; _ -> ["Authorization: Bearer ", Secret, "\r\n"] end,
      [[Name, ": ", out_header(element(I, Values)), "\r\n"] || {Name, I} <- Headers],
@@ -232,12 +232,18 @@ out_text(Value) when is_integer(Value) -> integer_to_binary(Value);
 out_text(Value) when is_boolean(Value) -> atom_to_binary(Value);
 out_text(Value) -> Value.
 
-out_piece(I, Values) when is_integer(I) ->
-    Value = element(I, Values),
-    true = Value =/= <<>> andalso byte_size(Value) =< 256,
-    false = Value =:= <<".">> orelse Value =:= <<"..">>,
-    uri_string:quote(Value);
-out_piece(Text, _) -> Text.
+%% An empty segment, . and .. lead to another path. The value of a parameter,
+%% which stands after the ?, leads nowhere.
+out_path(Path, Values) ->
+    {Pieces, _} = lists:mapfoldl(fun
+        (I, Query) when is_integer(I) -> {out_piece(element(I, Values), Query), Query};
+        (Text, Query) -> {Text, Query orelse lists:member($?, Text)}
+    end, false, Path),
+    Pieces.
+
+out_piece(Value, Query) when byte_size(Value) =< 256 ->
+    true = Query orelse not lists:member(Value, [<<>>, <<".">>, <<"..">>]),
+    uri_string:quote(Value).
 
 out_header(Value) ->
     match = re:run(Value, <<"\\A[!-~]([ -~]{0,254}[!-~])?\\z">>, [{capture, none}]),

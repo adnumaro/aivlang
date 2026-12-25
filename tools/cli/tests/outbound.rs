@@ -439,7 +439,6 @@ main([]) ->
 
 /// A segment `..` leads elsewhere. The value of a parameter does not.
 #[test]
-#[ignore = "audit: a parameter refuses an empty text, . and .."]
 fn a_parameter_takes_any_short_text() {
     client(
         r##"#!/usr/bin/env escript
@@ -452,7 +451,8 @@ main([]) ->
     [begin
         Line = <<"GET /v1/items?q=", Text/binary, " HTTP/1.1">>,
         [Line, _] = binary:split(iolist_to_binary(M:out_request(Plan, {Text}, none)), <<"\r\n">>)
-    end || Text <- [<<>>, <<".">>, <<"..">>]],
+    end || Text <- [<<>>, <<".">>, <<"..">>, binary:copy(<<"a">>, 256)]],
+    refused = try M:out_request(Plan, {binary:copy(<<"a">>, 257)}, none) catch _:_ -> refused end,
     io:put_chars("ok\n").
 "##,
     );
