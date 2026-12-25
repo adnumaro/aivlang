@@ -582,6 +582,26 @@ fn two_charges_for_one_decision_stay_in_the_review() {
     }
 }
 
+/// Somebody who can write to the queue's tables cannot give one answer the
+/// place of another. The review says that it cannot read them.
+#[test]
+fn an_answer_opens_only_in_its_own_row() {
+    let (served, report) = two_answers("twin", true);
+    assert!(rows(&report).iter().all(|row| row["answer"].is_object()));
+    let moved = served
+        .trial
+        .queue()
+        .execute(
+            "UPDATE answers a SET answer=b.answer FROM answers b WHERE a.ticket=b.ticket AND a.result<>b.result",
+            &[],
+        )
+        .unwrap();
+    assert_eq!(moved, 2);
+    let report = served.pass();
+    assert_eq!(review(&report), [("p1", "escalated"); 2]);
+    assert!(rows(&report).iter().all(|row| row["answer"].is_null()), "{report}");
+}
+
 /// The record has its charge, and another dispatch key took over the queue. The
 /// new queue never knew that delivery and cannot read what the old host brings.
 /// So the host prints it, and the review names the record.

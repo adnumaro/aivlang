@@ -175,13 +175,17 @@ waiting(S) ->
 %% dispatch key, so a new storage key does not make an answer unreadable.
 veil(Key) -> crypto:mac(hmac,sha256,Key,<<"aiv/answer/1">>).
 
-veiled(Secret,Ticket,Text) ->
+%% A value opens only in the column and the row for which it was sealed.
+veiled(Secret,Place,Text) ->
     Nonce = crypto:strong_rand_bytes(12),
-    {Body,Tag} = crypto:crypto_one_time_aead(aes_256_gcm,Secret,Nonce,Text,Ticket,true),
+    {Body,Tag} = crypto:crypto_one_time_aead(aes_256_gcm,Secret,Nonce,Text,veil_place(Place),true),
     <<Nonce/binary,Tag/binary,Body/binary>>.
 
-unveiled(Secret,Ticket,<<Nonce:12/binary,Tag:16/binary,Body/binary>>) ->
-    crypto:crypto_one_time_aead(aes_256_gcm,Secret,Nonce,Body,Ticket,Tag,false).
+unveiled(Secret,Place,<<Nonce:12/binary,Tag:16/binary,Body/binary>>) ->
+    crypto:crypto_one_time_aead(aes_256_gcm,Secret,Nonce,Body,veil_place(Place),Tag,false).
+
+veil_place({Column,<<Ticket:32/binary>>,<<Result:32/binary>>}) ->
+    <<Ticket/binary,Result/binary,(atom_to_binary(Column))/binary>>.
 
 %% A review has shown these answers. A person closes what they have seen, so
 %% an answer counts as shown only once its report is written.
@@ -339,9 +343,9 @@ replace(Conn,Ns,Ledger,Seal,S,Binding,{History,Unread},Selection,Keys) ->
     Moved = fun([Ticket,Result,Answer|Marks] = Row) ->
         case Former of
             {Old,_,_} when is_binary(Old), Old =/= New ->
-                case unveiled(veil(Old),Ticket,Answer) of
+                case unveiled(veil(Old),{answer,Ticket,Result},Answer) of
                     error -> Row;
-                    Text -> [Ticket,Result,veiled(veil(New),Ticket,Text)|Marks]
+                    Text -> [Ticket,Result,veiled(veil(New),{answer,Ticket,Result},Text)|Marks]
                 end;
             _ -> Row
         end

@@ -430,7 +430,7 @@ delivery_saved(Kind,Key,Role,Value,Outcome,Reply) ->
 %% Conclude from an answer that the queue has kept, whatever became of its
 %% delivery since. Nobody is asked. If it fails again, the next pass tries.
 delivery_recall(State,Pool,S,Source,Ticket,Owner,Result,Sealed) ->
-    Told = unveiled(persistent_term:get(delivery_answers),Ticket,Sealed),
+    Told = unveiled(persistent_term:get(delivery_answers),{outcome,Ticket,Result},Sealed),
     {Kind,Role,Outcome} = binary_to_term(Told,[safe]),
     {Key,Value} = delivery_load(State,Source),
     Finish = fun(Final,Answers) ->
@@ -775,10 +775,10 @@ delivery_stray(Pool,S,Source,Ticket,Answers) ->
 %% Seal once, so that a second try writes the same rows.
 delivery_write(Pool,SQL,Ticket,Answers,More) ->
     Secret = persistent_term:get(delivery_answers),
-    Rows = [{delivery_result(Secret,Ticket,Answer),
-             veiled(Secret,Ticket,iolist_to_binary(json:encode(delivery_shown(Answer)))),Definite,
-             case Told of none -> nil; _ -> veiled(Secret,Ticket,term_to_binary(Told)) end}
-            || {Definite,_,Told} = Answer <- Answers],
+    Rows = [{Result,
+             veiled(Secret,{answer,Ticket,Result},iolist_to_binary(json:encode(delivery_shown(Answer)))),Definite,
+             case Told of none -> nil; _ -> veiled(Secret,{outcome,Ticket,Result},term_to_binary(Told)) end}
+            || {Definite,_,Told} = Answer <- Answers, Result <- [delivery_result(Secret,Ticket,Answer)]],
     {[element(1,Row) || Row <- Rows],
      fun() -> pg_query(Pool,SQL,[Ticket | [[element(I,Row) || Row <- Rows] || I <- [1,2,3,4]]] ++ More) end}.
 
@@ -827,18 +827,18 @@ delivery_review(State,{_,_,_,Epoch},Pool,S,Sources) ->
         Read = fun() -> delivery_reading(State,fun(Ledger) -> element(1,delivery_at(Source,Revision,Ledger)) end) end,
         case delivery_kept(Read) of kept -> #{}; Key -> #{key=>Key} end
     end,
-    Report = #{review=>[maps:merge(delivery_answer(Ticket,Answer),
+    Report = #{review=>[maps:merge(delivery_answer(Ticket,Result,Answer),
                  (Named(Ticket,{Source,Revision,#{}}))#{state=>Name,ticket=>binary:encode_hex(Ticket,lowercase)})
-               || [Ticket,Name,_,Answer,Source,Revision,_] <- Rows],
+               || [Ticket,Name,Result,Answer,Source,Revision,_] <- Rows],
       told=>fun() -> told(Pool,S,[[Ticket,Result] || [Ticket,_,Result|_] <- Rows, Result =/= nil]) end},
     case Rows of
         [[_,_,_,_,_,_,All]|_] when All > length(Rows) -> Report#{more=>All-length(Rows)};
         _ -> Report
     end.
 
-delivery_answer(_,nil) -> #{};
-delivery_answer(Ticket,Answer) ->
-    case unveiled(persistent_term:get(delivery_answers),Ticket,Answer) of
+delivery_answer(_,_,nil) -> #{};
+delivery_answer(Ticket,Result,Answer) ->
+    case unveiled(persistent_term:get(delivery_answers),{answer,Ticket,Result},Answer) of
         %% The queue has another dispatch key by now. The ticket still names it.
         error -> #{answer=>null};
         Plain -> json:decode(Plain)
