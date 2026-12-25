@@ -63,8 +63,8 @@ pub static ACCESS: Kind = Kind {
     fits: |sheet| {
         let given = |name: &str| sheet.get(name) != Some(NONE);
         match (given("publish.field"), given("publish.minimum")) {
-            (true, false) => vec![problem("U003", 0, "publish.minimum", "Give the number of approvals with publish.field, or neither of them.")],
-            (false, true) => vec![problem("U003", 0, "publish.field", "Name the field that a publication changes with publish.minimum, or give neither of them.")],
+            (true, false) => vec![problem("U018", 0, "publish.minimum", "Give the number of approvals with publish.field, or neither of them.")],
+            (false, true) => vec![problem("U018", 0, "publish.field", "Name the field that a publication changes with publish.minimum, or give neither of them.")],
             _ => Vec::new(),
         }
     },
@@ -88,7 +88,7 @@ pub static WEB: Kind = Kind {
     fits: |sheet| {
         if sheet.get("owned") != Some(NONE) && sheet.get("list") == Some("false") {
             let why = "Give list=true with it. A person finds their own records in the list.";
-            return vec![problem("U003", 0, "owned", why)];
+            return vec![problem("U018", 0, "owned", why)];
         }
         Vec::new()
     },
@@ -207,7 +207,7 @@ pub static RECORDS: Kind = Kind {
     ],
     fits: |sheet| match (sheet.get("units"), sheet.get("capacity")) {
         (Some(units), Some(NONE)) if units != NONE => {
-            vec![problem("U003", 0, "units", "Name the capacity of the parent with it.")]
+            vec![problem("U018", 0, "units", "Name the capacity of the parent with it.")]
         }
         _ => Vec::new(),
     },
@@ -349,7 +349,7 @@ pub static MODULES: Kind = Kind {
         let external = |own: &str| own.split(", ").any(|effect| effect == "External");
         let loose = sheet.get("advisories") != Some("strict");
         match loose && !sheet.get("grants").is_some_and(external) {
-            true => vec![problem("U003", 0, "advisories", "It goes with the effect External, and grants does not have it.")],
+            true => vec![problem("U018", 0, "advisories", "It goes with the effect External, and grants does not have it.")],
             false => Vec::new(),
         }
     },
@@ -404,7 +404,7 @@ pub static TRANSITIONS: Kind = Kind {
         let given = |name: &&str| sheet.get(name) != Some(NONE);
         let missing = own.iter().find(|name| !given(name));
         match missing.filter(|_| own.iter().any(|name| given(&name))) {
-            Some(name) => vec![problem("U003", 0, name, "Give amount, by and routes together, or none of them.")],
+            Some(name) => vec![problem("U018", 0, name, "Give amount, by and routes together, or none of them.")],
             None => Vec::new(),
         }
     },
@@ -574,7 +574,7 @@ pub static QUEUE: Kind = Kind {
                 if asks != (own(field) != Some(NONE)) {
                     let name = format!("{state}.{field}");
                     let why = format!("Give lookup, lookup_key, lookup_request and lookup_settle together, or none of them. {state}.lookup is {}.", own("lookup").unwrap_or("open"));
-                    found.push(problem("U003", 0, &name, why));
+                    found.push(problem("U018", 0, &name, why));
                 }
             }
         }

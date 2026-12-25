@@ -209,7 +209,7 @@ fn a_helper_stays_private_without_a_form_of_a_query() {
 fn a_service_never_infers_authority_from_application_code() {
     let dir = projects::example("tasks");
     fs::remove_dir_all(dir.path().join("contracts/access")).unwrap();
-    refused(dir.path(), "U001", "aivk form access/RECORD");
+    refused(dir.path(), "U015", "aivk form access/RECORD");
     for (section, code) in [("postgres", "P401"), ("encryption", "P401")] {
         let dir = projects::example("tasks");
         let file = dir.path().join("aiv.toml");

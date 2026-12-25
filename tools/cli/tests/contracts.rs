@@ -213,7 +213,7 @@ fn a_new_form_does_not_build_until_it_is_filled() {
     let open = places(&issue(&root, "U001"));
     assert_eq!(open.iter().filter(|at| at.starts_with(FORM)).count(), 9);
     // The types are the author's, so the Kit writes none and says that they miss.
-    assert_eq!(open.iter().filter(|at| at.starts_with(TYPES)).count(), 1);
+    assert_eq!(open.iter().filter(|at| **at == format!("U014 · {TYPES}")).count(), 1);
     assert!(!root.join(TYPES).exists());
     for (name, why) in [
         ("a.b.c", "Name a form by its folder and its name, as outbound/gateway."),
@@ -264,14 +264,16 @@ fn a_new_form_does_not_build_until_it_is_filled() {
     let sealed = seal(&root);
     let open = format!("Not complete, so nothing builds yet · {FORM} · error");
     assert!(sealed.contains(&open), "{sealed}");
-    let all = places(&issue(&root, "U001"));
-    assert!(all.contains(&format!("{FORM} · charge.reply")), "{all:?}");
+    let all = issue(&root, "U014")["message"].as_str().unwrap().to_owned();
+    // The command has the fields that nobody gave, and not the type that is missing.
+    let fill = "Fill it with aivk form outbound/gateway charge.reply=.. charge.accept=..";
+    assert!(all.contains(&format!("U001 · {FORM} · charge.reply · Still open.")) && all.ends_with(fill), "{all}");
     // A filled form still waits for the types of what comes back.
     set(&root, &["charge.reply=Charge", "charge.accept=200"]);
-    let missing = placed(&root, "U001", FORM, 0, "error");
+    let missing = placed(&root, "U014", FORM, 0, "error");
     assert!(missing.contains("declares no ApiError yet"), "{missing}");
     fs::remove_file(root.join(TYPES)).unwrap();
-    let missing = said(&root, "U001");
+    let missing = said(&root, "U014");
     assert!(missing.contains("It declares, as Aiv types,"), "{missing}");
 }
 
@@ -1369,7 +1371,7 @@ fn entries_and_choices_have_one_spelling() {
             let out = kit(&["form", "outbound/gateway", value, "--project"], dir.path());
             let said = String::from_utf8(out.stderr).unwrap();
             assert!(
-                said.starts_with(&format!("U003 · {FORM} · {field} · ")),
+                said.starts_with(&format!("U018 · {FORM} · {field} · ")),
                 "{said}"
             );
             assert_eq!(fs::read(dir.path().join(FORM)).unwrap(), form);
@@ -1379,7 +1381,7 @@ fn entries_and_choices_have_one_spelling() {
         match field {
             // The compiler refuses two of one name, as in any module.
             "T001" => placed(dir.path(), "T001", file, line, ""),
-            field => placed(dir.path(), "U003", file, line, field),
+            field => placed(dir.path(), "U018", file, line, field),
         };
     }
     // The path of the call takes the input, so nobody gives it another place.
@@ -1752,7 +1754,7 @@ fn a_call_that_sends_nothing_is_told_so_by_the_form_and_by_the_check() {
     let left = format!("outbound/gateway · 30 of 31 filled · left: ping.inputs\n{row}");
     assert!(ok && told == left, "{told}");
     assert!(form(&["outbound/gateway.ping"]).1.contains(row));
-    let why = said(root, "U001");
+    let why = said(root, "U014");
     let none = "as PingInput(NAME String). If the call sends nothing, give ping.inputs=none.";
     assert!(why.contains(none), "{why}");
     // A line of the listing is an argument too, and it is not the answer yet.
@@ -1765,7 +1767,7 @@ fn a_call_that_sends_nothing_is_told_so_by_the_form_and_by_the_check() {
     let (ok, told) = form(&["outbound/gateway", "ping.path=/v1/{id}", "ping.inputs=PingInput"]);
     let row = "\nping.inputs=PingInput · Declare it in contracts/outbound/gateway.aivl.\n";
     assert!(ok && told.ends_with(row), "{told}");
-    let why = said(root, "U001");
+    let why = said(root, "U014");
     assert!(why.contains("as PingInput(id String)."), "{why}");
     assert!(!why.contains("=none"), "{why}");
 }
@@ -2722,7 +2724,8 @@ fn only_the_kit_writes_a_seal() {
     set(root, &["host=pay.example.test", "test_loopback=false"]);
     edit(root, SEAL, "host=localhost", "host=pay.example.test");
     edit(root, SEAL, "test_loopback=true", "test_loopback=false");
-    assert!(said(root, "U006").contains("This is no seal that this Kit writes"));
+    let refused = withheld(root, "U000");
+    assert!(refused["message"].as_str().unwrap().contains("This is no seal that this Kit writes"));
     let changes = seal(root);
     assert!(
         changes.starts_with("Sealed ") && changes.contains("\n  host pay.example.test\n"),
@@ -2739,7 +2742,8 @@ fn only_the_kit_writes_a_seal() {
     let dir = project();
     let root = dir.path();
     fs::remove_file(root.join(SEAL)).unwrap();
-    assert!(said(root, "U006").contains("Nobody has approved"));
+    let refused = withheld(root, "U011");
+    assert!(refused["message"].as_str().unwrap().contains("Nobody has approved what gateway may send."));
     seal(root);
     assert_eq!(fs::read_to_string(root.join(SEAL)).unwrap(), FILES[6].1);
     assert!(seal(root).starts_with("Unchanged"));
@@ -3836,7 +3840,7 @@ fn aiv_toml_holds_no_contract_and_the_folder_holds_only_contracts() {
         );
     }
     // Each file of a destination needs the others, and each call too.
-    for (gone, code) in [(FORM, "U001"), (TYPES, "U001")] {
+    for (gone, code) in [(FORM, "U015"), (TYPES, "U014")] {
         let dir = project();
         fs::remove_file(dir.path().join(gone)).unwrap();
         issue(dir.path(), code);
@@ -3903,17 +3907,23 @@ fn no_refusal_names_its_own_way_past() {
             "",
             "host=pay.example.test|test_loopback=false",
         ),
-        ("U006", SEAL, "  host=localhost", "  host=pay.example.test"),
+        ("U000", SEAL, "  host=localhost", "  host=pay.example.test"),
         ("U007", SAMPLES, "\"id\":\"ch_3f3\"", "\"id\":\"ch_3f4\""),
         ("U009", SAMPLES, "origin = \"written\"", "origin = \"docs\""),
     ] {
         let dir = project();
         edit(dir.path(), file, from, to);
-        refusals.push(issue(dir.path(), code));
+        refusals.push(match file {
+            SEAL => withheld(dir.path(), code),
+            _ => issue(dir.path(), code),
+        });
     }
+    // Where nobody has approved, the command is the one of an operator with a key.
     let dir = project();
     fs::remove_file(dir.path().join(SEAL)).unwrap();
-    refusals.push(issue(dir.path(), "U006"));
+    let nobody = withheld(dir.path(), "U011")["message"].as_str().unwrap().to_owned();
+    let command = "An operator reviews the program and signs with aivk contract seal gateway --key FILE.";
+    assert!(nobody.ends_with(command) && !nobody.contains("--expect"), "{nobody}");
     for refusal in refusals {
         let text = refusal.to_string();
         for way in ["contract seal", "--expect", "origin =", "mark it"] {
@@ -3984,9 +3994,9 @@ fn a_fill_fits_what_lies_beside_the_form() {
     let key = manifest.replace("AIV_PAYMENTS_KEY", "PAY_KEY");
     assert_ne!(key, manifest);
     let why = "gateway.aivf · secret_env · aiv.toml names this variable in [encryption]. It holds the key of the database";
-    refuses(&key, "secret_env=PAY_KEY", "U003", why);
+    refuses(&key, "secret_env=PAY_KEY", "U018", why);
     let broken = format!("{manifest}\n[broken");
-    refuses(&broken, "port=8444", "A001", "aiv.toml · Invalid TOML.");
+    refuses(&broken, "port=8444", "A000", "aiv.toml · Invalid TOML.");
     // The recorded reply has the order under metadata.
     record(root, "charge.succeeded", "localhost:8443");
     refuses(

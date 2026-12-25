@@ -43,6 +43,12 @@ fn wrong(why: impl Into<Message>) -> Diagnostic {
     Diagnostic::project("U010", why)
 }
 
+/// The request may have left, and the project has no recording of it. The provider may
+/// have acted, so nobody repeats it without a look there.
+fn left(why: impl Into<Message>) -> Diagnostic {
+    Diagnostic::project("U024", why)
+}
+
 pub fn record(
     root: &Path,
     target: &str,
@@ -174,7 +180,7 @@ pub fn record(
         .filter(|_| out.status.success())
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .ok_or_else(|| {
-            wrong("The recorder stopped, and the request may have left. Ask the provider before you repeat it.")
+            left("The recorder stopped, and the request may have left. Ask the provider before you repeat it.")
         })?;
     if let Some(cause) = result["unsent"].as_str() {
         return Err(wrong(format!(
@@ -182,7 +188,7 @@ pub fn record(
         )));
     }
     if let Some(cause) = result["unknown"].as_str() {
-        return Err(wrong(format!(
+        return Err(left(format!(
             "The request left and no whole reply came back · {cause}. The provider may have acted on it. Ask the provider before you repeat it. Nothing was recorded."
         )));
     }
@@ -192,8 +198,8 @@ pub fn record(
         } else {
             "is not text"
         };
-        return Err(wrong(format!(
-            "The request left, and the reply {why}. Nothing was recorded."
+        return Err(left(format!(
+            "The request left, and the reply {why}. Nothing was recorded. Ask the provider before you repeat it."
         )));
     }
 
@@ -218,37 +224,43 @@ pub fn record(
             headers: table(&result["request"]["headers"]),
         },
     };
-    let written = |entry: &Entry| {
-        toml::to_string_pretty(&BTreeMap::from([(call, BTreeMap::from([(sample, entry)]))]))
-            .map_err(|e| wrong(format!("Could not write the recording · {e}")))
-    };
-    // The mark covers the sample as a reader of the file finds it.
-    let read: Value =
-        toml::from_str(&written(&entry)?).map_err(|_| wrong("Unreadable recording."))?;
-    let at = evidence::here(d);
-    let time = result["at"].as_str().unwrap_or("");
-    let mark = evidence::mark(&at, time, call, &read[call][sample]);
-    entry.origin = format!("recorded {at} {time} {mark}");
-    if let Some((trust, key)) = &signer {
-        let signature = trust.sign(Role::Recorder, key, &trust.recording(name, &mark))?;
-        entry.origin += &format!(" {} {signature}", key.name);
-    }
     let file = format!("samples/{name}.toml");
-    let held = hold(root)?;
-    let mut text = text(root, &file)?.unwrap_or_default();
-    // Somebody else can have recorded while the provider answered.
-    let known: Value = toml::from_str(&text).unwrap_or_default();
-    if known[call].get(sample).is_some() {
-        return Err(wrong(format!(
-            "The request left, and {file} has got {title} from somebody else. Nothing was recorded. Ask the provider before you repeat it."
-        )));
-    }
-    if !text.is_empty() {
-        text.push_str(if text.ends_with('\n') { "\n" } else { "\n\n" });
-    }
-    text += &written(&entry)?;
-    held.put(&file, text)?;
-    drop(held);
+    // Whatever stops here comes after the request, also a full disk.
+    let mut keep = || -> Result<(), Diagnostic> {
+        let written = |entry: &Entry| {
+            toml::to_string_pretty(&BTreeMap::from([(call, BTreeMap::from([(sample, entry)]))]))
+                .map_err(|e| wrong(format!("Could not write the recording · {e}")))
+        };
+        // The mark covers the sample as a reader of the file finds it.
+        let read: Value =
+            toml::from_str(&written(&entry)?).map_err(|_| wrong("Unreadable recording."))?;
+        let at = evidence::here(d);
+        let time = result["at"].as_str().unwrap_or("");
+        let mark = evidence::mark(&at, time, call, &read[call][sample]);
+        entry.origin = format!("recorded {at} {time} {mark}");
+        if let Some((trust, key)) = &signer {
+            let signature = trust.sign(Role::Recorder, key, &trust.recording(name, &mark))?;
+            entry.origin += &format!(" {} {signature}", key.name);
+        }
+        let held = hold(root)?;
+        let mut text = text(root, &file)?.unwrap_or_default();
+        // Somebody else can have recorded while the provider answered.
+        let known: Value = toml::from_str(&text).unwrap_or_default();
+        if known[call].get(sample).is_some() {
+            return Err(wrong(format!("{file} has got {title} from somebody else")));
+        }
+        if !text.is_empty() {
+            text.push_str(if text.ends_with('\n') { "\n" } else { "\n\n" });
+        }
+        text += &written(&entry)?;
+        held.put(&file, text)
+    };
+    keep().map_err(|why| {
+        left(format!(
+            "The request left, and nothing was recorded · {}. Ask the provider before you repeat it.",
+            why.message.trim_end_matches('.')
+        ))
+    })?;
 
     say(format!(
         "Recorded {file} · {title} · status {status} · {} bytes · expect {}",

@@ -241,7 +241,7 @@ fn reject_ambiguous_authority_and_invalid_commands() {
         reject(&bad, DOMAIN, PROJECT, "H001");
     }
     let two = format!("{MANIFEST}\n[web.records.extra]\ncreate = 'project.create'");
-    reject(&two, DOMAIN, PROJECT, "U002");
+    reject(&two, DOMAIN, PROJECT, "U017");
 }
 
 #[test]
@@ -396,7 +396,7 @@ fn units_bind_the_original_weight_and_capacity_fields_to_the_storage_contract() 
         reject(&bad, &domain, &program, "H001");
     }
     let alone = config.replace("capacity = \"quota\"", "");
-    reject(&alone, &domain, &program, "U003");
+    reject(&alone, &domain, &program, "U018");
 }
 
 #[test]

@@ -277,7 +277,7 @@ fn the_queue_only_accepts_an_approved_call_and_pure_operations() {
     // Without roles there is no person to tell from the queue.
     let dir = payments();
     projects::fill(dir.path(), "queue/payment", &["people=Pending"]);
-    let why = refusal(dir.path(), "U003");
+    let why = refusal(dir.path(), "U018");
     assert!(why.contains("people · This program has no roles"), "{why}");
     // A state that the record does not have, and a queue without any state.
     let dir = payments();
@@ -303,7 +303,7 @@ fn the_queue_only_accepts_an_approved_call_and_pure_operations() {
     let queue = dir.path().join("contracts/queue");
     projects::fill(dir.path(), "queue/order", &whole.lines().collect::<Vec<_>>());
     let said = String::from_utf8(kit(dir.path(), &["check"]).stderr).unwrap();
-    let why = "U002 · contracts/queue/payment.aivf · A program has one form in contracts/queue/, and queue/order is there already.";
+    let why = "U017 · contracts/queue/payment.aivf · A program has one form in contracts/queue/, and queue/order is there already.";
     assert!(said.starts_with(why), "{said}");
     fs::remove_file(queue.join("payment.aivf")).unwrap();
     let said = String::from_utf8(kit(dir.path(), &["check"]).stderr).unwrap();
@@ -329,7 +329,7 @@ fn the_queue_only_accepts_an_approved_call_and_pure_operations() {
     refused(&external, ADAPTER, "X105");
     // The storage key can never become a provider credential.
     let key = swap(MANIFEST, "\"AIV_PAYMENTS_KEY\"", "\"GATEWAY_KEY\"");
-    refused(&key, ADAPTER, "U003");
+    refused(&key, ADAPTER, "U018");
 }
 
 /// Values that a dispatcher holds. The process that starts the child keeps all

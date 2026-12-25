@@ -285,17 +285,18 @@ fn owned_slots_apply_to_the_parent_only() {
 
 #[test]
 fn reject_ambiguous_routes_unsafe_grants_and_malformed_references() {
+    let without = CONFIG.replace("collection = true", "collection = false\nowned = 4");
+    denied(&without, DOMAIN, "U018");
     for (from, to) in [
         ("limit = 64", "limit = 0"),
         ("limit = 256", "limit = 257"),
         ("write = \"editor\"", "write = 'private_marker'"),
         ("write = \"editor\"", "write = 'member'"),
-        ("collection = true", "collection = false\nowned = 4"),
     ] {
         denied(&CONFIG.replace(from, to), DOMAIN, "U003");
     }
     let named = CONFIG.replace("web.collections.books", "web.collections.'bad/route'");
-    denied(&named, DOMAIN, "U000");
+    denied(&named, DOMAIN, "U013");
     for (from, to) in [
         ("collection = true", "collection = false"),
         ("web.collections.books", "web.collections.changes"),

@@ -183,7 +183,7 @@ pub fn tried(root: &Path, text: &str) -> Result<(), serde_json::Value> {
     for (whole, values) in forms {
         let Some((kind, name)) = form::find(&whole) else {
             let message = format!("{whole} is no name of a form.");
-            return Err(serde_json::json!({"code": "U000", "message": message}));
+            return Err(serde_json::json!({"code": "U013", "message": message}));
         };
         let mut sheet = file::Sheet::new(kind);
         for (own, value) in values {

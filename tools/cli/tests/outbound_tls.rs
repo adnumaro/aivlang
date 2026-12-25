@@ -958,7 +958,7 @@ fn the_kit_records_a_provider_that_nobody_described() {
     // Where keys are trusted, a double is approved like any other place, before
     // anybody has recorded it.
     let said = trusted(&provider, &by_rita);
-    assert!(said.contains("U006"), "{said}");
+    assert!(said.contains("U011"), "{said}");
     operator.approve(root, "gateway");
     let said = trusted(&provider, &[&again[..], &["--key", &wrong]].concat());
     assert!(said.contains("does not list this key"), "{said}");

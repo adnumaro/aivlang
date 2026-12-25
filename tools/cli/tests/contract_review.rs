@@ -710,7 +710,7 @@ fn a_build_leaves_a_signed_file_as_it_is() {
     assert!(desk.kit(&["build"]).0);
     desk.write("src/main.aivl", edited);
     let (ok, said) = desk.kit(&["build"]);
-    assert!(!ok && said.contains("U011"), "{said}");
+    assert!(!ok && said.contains("U021"), "{said}");
     assert!(
         said.contains("E208 · main.loud has the effect Print (main.loud → print), and at the last check it did not. So main.say has it too,"),
         "{said}"
@@ -724,7 +724,7 @@ fn a_build_leaves_a_signed_file_as_it_is() {
     desk.write("src/main.aivl", &source.replace("\"x\"", "\"y\""));
     let (ok, said) = desk.kit(&["build"]);
     assert!(
-        !ok && said.contains("U011 · src/main.aivl · changed"),
+        !ok && said.contains("U021 · src/main.aivl · changed"),
         "{said}"
     );
     let corrected = "main!Print =\n  said = \"y\"\n  print(said)\n";
@@ -746,7 +746,7 @@ fn a_build_leaves_the_corrected_files_to_sign() {
 
     let (ok, said) = desk.kit(&["build"]);
     assert!(
-        !ok && said.contains("U006 · contracts/outbound/shop.seal · Nobody"),
+        !ok && said.contains("U011 · contracts/outbound/shop.seal · Nobody"),
         "{said}"
     );
     assert!(

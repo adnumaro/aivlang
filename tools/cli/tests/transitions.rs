@@ -194,7 +194,7 @@ fn the_types_of_a_transition_are_the_state_and_one_request() {
     fs::remove_file(dir.path().join("contracts/transitions/inventory.aivl")).unwrap();
     let out = cli(dir.path(), &["check"], None);
     let said = String::from_utf8(out.stderr).unwrap();
-    let start = "U001 · contracts/transitions/inventory.aivl · This file is missing. Write";
+    let start = "U014 · contracts/transitions/inventory.aivl · This file is missing. Write";
     assert!(said.starts_with(start), "{said}");
     // Types without a form would say something that nobody reads.
     fs::write(dir.path().join("contracts/transitions/inventory.aivl"), TYPES).unwrap();
@@ -249,7 +249,7 @@ fn policy_routes_use_real_balances_and_unambiguous_keys() {
         assert!(!out.status.success(), "{bad}");
     }
     for (bad, code) in [
-        ("amount=revision", "U003"),
+        ("amount=revision", "U018"),
         ("by=qty", "R010"),
         ("routes=1 free->missing", "R010"),
     ] {

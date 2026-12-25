@@ -33,7 +33,7 @@ fn filled(example: &str, form: &str, values: &[&str]) -> (TempDir, String) {
 fn a_fill_ends_with_what_the_check_would_say() {
     for (example, form, values, why) in [
         ("checkout", "queue/payment", &["Pending.send=gateway.nothing"][..], "N201 · contracts/queue/payment.aivf · Pending.send has to name a call"),
-        ("checkout", "queue/payment", &["people=Draft"], "U003 · contracts/queue/payment.aivf · people · It names no state that asks for a call"),
+        ("checkout", "queue/payment", &["people=Draft"], "U018 · contracts/queue/payment.aivf · people · It names no state that asks for a call"),
         ("checkout", "queue/payment", &["on=order"], "N201 · contracts/queue/payment.aivf · `on` names a field"),
         ("tasks", "queries/estimate", &["reads=effort, title"], "H005 · queries/estimate reads effort, title"),
         ("tasks", "queries/other", &["operation=task.other", "reads=effort"], "H005 · Missing equation task.other"),
@@ -41,7 +41,7 @@ fn a_fill_ends_with_what_the_check_would_say() {
         ("tasks", "modules/task", &["imports+=aiv/nothing"], "A005 · The Kit has no module aiv/nothing."),
         ("documents", "collections/nodes", &["within=nothing"], "H001 · within in collections/nodes"),
         ("records", "records/tasks", &["capacity=nothing"], "H001 · Record capacity must name an Int field"),
-        ("transfer", "transitions/inventory", &["balances=free, nothing"], "U003 · contracts/transitions/inventory.aivf · balances · State has no field nothing."),
+        ("transfer", "transitions/inventory", &["balances=free, nothing"], "U018 · contracts/transitions/inventory.aivf · balances · State has no field nothing."),
         ("hello", "modules/main", &["grants=none"], "E301 · main.main uses print"),
         ("hello", "modules/main", &["grants=Bogus, Print"], "A008 · Unknown capability in main · Bogus"),
     ] {
@@ -130,7 +130,7 @@ fn a_check_has_a_sentence_for_each_open_field_and_each_code_at_the_margin() {
     Unknown.request · Still open. It takes module.function.
     Unknown.settle · Still open. It takes module.function.
   Fill it with aivk form queue/payment Unknown.key=.. Unknown.request=.. Unknown.settle=..
-U003 · contracts/queue/payment.aivf · people · It names no state that asks for a call, so nobody could ask for one. Add it, as aivk form queue/payment people+=Pending.
+U018 · contracts/queue/payment.aivf · people · It names no state that asks for a call, so nobody could ask for one. Add it, as aivk form queue/payment people+=Pending.
 ";
     assert!(!good && refused == all, "{refused}");
     // One field, one line.
@@ -241,6 +241,6 @@ fn a_program_with_words_of_another_language_as_names_has_its_forms() {
     assert!(good, "{told}{refused}");
     for form in ["outbound/case", "transitions/test"] {
         let (good, _, refused) = kit(root, &["form", form, "host=localhost"]);
-        assert!(!good && refused.starts_with("U000 · "), "{refused}");
+        assert!(!good && refused.starts_with("U013 · "), "{refused}");
     }
 }

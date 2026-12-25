@@ -430,7 +430,7 @@ impl<'a> Replies<'a> {
 }
 
 fn wrong(why: impl Into<Message>) -> Diagnostic {
-    Diagnostic::project("U000", why)
+    Diagnostic::project("U013", why)
 }
 
 /// One reply, whole. It signs nothing and needs no key.

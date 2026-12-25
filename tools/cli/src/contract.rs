@@ -62,7 +62,8 @@ pub const DOUBLE: &str = "aiv-test-credential";
 fn repair(faults: &[Fault]) -> Option<Shown> {
     let first = &faults[0].problem;
     match first.code.as_str() {
-        "U001" if first.why.starts_with("Still open. It takes ") => Some(filling(faults)),
+        // A type that nobody declared can stand before the fields that nobody gave.
+        "U001" | "U014" => filling(faults),
         "U006" => Some("Undo what you did not mean. An operator decides on the rest.".into()),
         "U008" => Some("Inputs go by position, so a swap of two alike would compile.".into()),
         _ => None,
@@ -70,15 +71,16 @@ fn repair(faults: &[Fault]) -> Option<Shown> {
 }
 
 /// The command that gives the open fields of the first form their values.
-fn filling(faults: &[Fault]) -> Shown {
+fn filling(faults: &[Fault]) -> Option<Shown> {
     const NAMED: usize = 4;
-    let file = &faults[0].file;
+    let open = |fault: &&Fault| fault.problem.why.starts_with("Still open. It takes ");
+    let file = &faults.iter().find(open)?.file;
     let whole = file.trim_start_matches(DIR).trim_start_matches('/');
     let whole = whole.trim_end_matches(FORM).trim_end_matches('.');
-    let own = || faults.iter().filter(|fault| fault.file == *file && !fault.is_wrong());
+    let own = || faults.iter().filter(|fault| fault.file == *file).filter(open);
     let names = own().take(NAMED).map(|fault| shown![fault.problem.field.clone(), "=.."]);
     let more = if own().count() > NAMED { " .." } else { "" };
-    shown!["Fill it with aivk form ", Name(whole), " ", Shown::list(names, " "), more]
+    Some(shown!["Fill it with aivk form ", Name(whole), " ", Shown::list(names, " "), more])
 }
 
 /// Say where: in the text for a reader, and as data. Each field has a line with a
@@ -132,7 +134,8 @@ fn report(faults: &[Fault]) -> Diagnostic {
             let end = if first.why.ends_with('.') { " " } else { ". " };
             lines.push(shown![line, end, repair]);
         }
-        (Some(repair), _) if told.len() < faults.len() => lines.push(repair),
+        // The command after a missing type is about the lines that follow it.
+        (Some(repair), _) if told.len() < faults.len() || first.code == "U014" => lines.push(repair),
         (Some(repair), _) => lines.insert(own, repair),
     }
     let mut found = Diagnostic::project(&first.code, Message::lines(&lines));
@@ -487,7 +490,7 @@ fn reads(name: &str, lowered: &Lowered) -> Vec<Read> {
 
 /// Tables that follow what aiv.toml has.
 fn added(tables: Result<String, toml::ser::Error>) -> Result<String, Diagnostic> {
-    let tables = tables.map_err(|e| Diagnostic::project("U000", format!("{DIR}/ · {e}")))?;
+    let tables = tables.map_err(|e| Diagnostic::project("U025", format!("{DIR}/ · {e}")))?;
     Ok(format!("\n{tables}"))
 }
 
@@ -663,7 +666,7 @@ impl Contracts {
             let whole = !self.root.as_os_str().is_empty();
             let why = "The program was checked with other contracts than those of its project. Run the command again.";
             return Ok(Verdict {
-                unapproved: whole.then(|| Diagnostic::project("U006", why)),
+                unapproved: whole.then(|| trust::moved(why)),
                 ..Verdict::default()
             });
         }
@@ -814,7 +817,7 @@ impl Verdict {
 
     /// Whether an operator only has to sign: no contract differs from its seal.
     pub fn signable(&self) -> bool {
-        let moved = |why: &Diagnostic| why.code == "U011";
+        let moved = |why: &Diagnostic| ["U011", "U021", "U023"].contains(&&*why.code);
         self.unapproved.as_ref().is_none_or(moved)
             && self
             .closed()
@@ -997,21 +1000,22 @@ fn doubt(
 ) -> Result<Result<Vec<String>, Diagnostic>, Diagnostic> {
     let file = place(name, SEAL);
     let Some(trust) = trust else {
-        return Ok(Err(trust::wrong(format!(
+        return Ok(Err(trust::nobody(format!(
             "{file} · This environment trusts no key. An operator reviews and signs where one is trusted."
         ))));
     };
     if let Some(unsigned) = unsigned(trust, name, samples)? {
-        return Ok(Err(trust::wrong(format!(
+        return Ok(Err(trust::unrecorded(format!(
             "samples/{name}.toml · {unsigned} · No trusted recorder signed this recording for this contract. An operator records it."
         ))));
     }
     let by = signers(trust, seal)?;
     if by.len() < trust.approvals {
-        return Ok(Err(trust::wrong(format!(
-            "{file} · {} of {} approvals. An operator reviews the program and signs.",
+        return Ok(Err(trust::nobody(format!(
+            "{file} · {} of {} approvals. {}",
             by.len(),
-            trust.approvals
+            trust.approvals,
+            again(name)
         ))));
     }
     let moved = program.map(|now| seal.moved(now)).unwrap_or_default();
@@ -1019,7 +1023,7 @@ fn doubt(
         let moved: Vec<_> = moved
             .into_iter()
             .map(|(file, how)| {
-                (file, problem("U011", 0, how, format!("since the approval of {name}. An operator reviews the program and signs.")))
+                (file, problem("U021", 0, how, format!("since the approval of {name}. {}", again(name))))
             })
             .collect();
         return Ok(Err(refusal(moved)));
@@ -1063,18 +1067,23 @@ fn unsigned(
         .map(|(sample, _)| sample.name.clone()))
 }
 
+/// Who goes on where an approval is missing, and the command.
+fn again(name: &str) -> String {
+    format!("An operator reviews the program and signs with aivk contract seal {name} --key FILE.")
+}
+
 /// The seal of a destination, or why there is none.
 fn approved(name: &str, parts: &Parts) -> Result<Seal, Diagnostic> {
     let file = place(name, SEAL);
     let Some(text) = &parts.seal else {
-        return Err(Diagnostic::project(
-            "U006",
-            format!("{file} · Nobody has approved what {name} may send. An operator does."),
-        ));
+        return Err(trust::nobody(format!(
+            "{file} · Nobody has approved what {name} may send. {}",
+            again(name)
+        )));
     };
     Seal::read(name, text).ok_or_else(|| {
         Diagnostic::project(
-            "U006",
+            "U000",
             format!(
                 "{file} · This is no seal that this Kit writes. Take it back from git, or an operator seals it again."
             ),
@@ -1119,7 +1128,7 @@ pub fn signed_files(root: &Path) -> Result<BTreeMap<(String, String), String>, D
 fn named(root: &Path, name: &str) -> Result<Parts, Diagnostic> {
     load(root, &manifest(root)?)?.remove(name).ok_or_else(|| {
         Diagnostic::project(
-            "U000",
+            "U013",
             "No contract of that name. Name a destination of contracts/, as gateway.",
         )
     })
@@ -1283,7 +1292,7 @@ fn seal(
     let trust = Trust::here(root)?
         .ok_or_else(|| trust::wrong("This environment trusts no key. Nothing was signed."))?;
     if let Some(sample) = unsigned(&trust, name, &basis.samples)? {
-        return Err(trust::wrong(format!(
+        return Err(trust::unrecorded(format!(
             "samples/{name}.toml · {sample} · No trusted recorder signed this recording for this contract. Nothing was signed."
         )));
     }
@@ -1302,7 +1311,7 @@ fn seal(
     match expect {
         Some(expect) if expect == statement => {}
         Some(_) => {
-            return Err(trust::wrong(
+            return Err(trust::moved(
                 "This is not what you reviewed. Nothing was signed. Review it again.",
             ));
         }
@@ -1374,13 +1383,13 @@ pub fn create(
 ) -> Result<(), Diagnostic> {
     if expect.is_some() && (kind != SEAL || key.is_none()) {
         return Err(Diagnostic::project(
-            "U000",
+            "U013",
             "--expect belongs to a review: aivk contract seal NAME --key FILE.",
         ));
     }
     if kind != "record" && !inputs.is_empty() {
         return Err(Diagnostic::project(
-            "U000",
+            "U013",
             "Only aivk contract record takes --input.",
         ));
     }
@@ -1393,19 +1402,20 @@ pub fn create(
         return approve::seal(elsewhere.unwrap_or(root), key, expect);
     }
     let Some(name) = name else {
-        return Err(Diagnostic::project("U000", format!("Name what aivk contract {kind} is about. {USES}")));
+        return Err(Diagnostic::project("U013", format!("Name what aivk contract {kind} is about. {USES}")));
     };
     match (kind, key) {
         ("key", Some(file)) => return trust::generate(name, file),
         ("key", None) => {
-            return Err(trust::wrong(
+            return Err(Diagnostic::project(
+                "U013",
                 "Name the new private file, as aivk contract key alice --key /secure/alice.key.",
             ));
         }
         (SEAL | "record", _) | (_, None) => {}
         _ => {
             return Err(Diagnostic::project(
-                "U000",
+                "U013",
                 "Only key, seal and record take --key.",
             ));
         }
@@ -1417,7 +1427,7 @@ pub fn create(
         "show" => return reply::show(root, name),
         _ => {}
     }
-    Err(Diagnostic::project("U000", USES))
+    Err(Diagnostic::project("U013", USES))
 }
 
 const USES: &str = "Write aivk contract seal NAME for a service outside, seal alone for every other form, record NAME.CALL.SAMPLE, show NAME.CALL.SAMPLE, fill NAME or key HOLDER. aivk form outbound/NAME lists and fills a destination with its calls.";
@@ -1681,13 +1691,15 @@ reply = "Page"
             // Two constructors never share a text.
             ("Status.Failed", "succeeded"),
         ] {
-            let why = refused(name, value, "U003", name);
+            // A value that the field takes by itself does not fit something else.
+            let code = if KIND.judge(name, value).is_ok() { "U018" } else { "U003" };
+            let why = refused(name, value, code, name);
             let pasted = ["synthetic", "https", "AIV_DATABASE_URL"];
             assert!(!pasted.iter().any(|value| why.contains(value)), "{why}");
         }
         // The other half of a pair is named, if somebody gave this one.
-        refused("host", "pay.example.test", "U003", "test_loopback");
-        refused("error", "none", "U003", "error");
+        refused("host", "pay.example.test", "U018", "test_loopback");
+        refused("error", "none", "U018", "error");
         // Nothing in a form is without a meaning.
         let why = refused("Charge.gone", "a.b", "U002", "Charge.gone");
         assert!(
@@ -1696,8 +1708,8 @@ reply = "Page"
             "{why}"
         );
         // A type that nobody has declared yet is no mistake.
-        refused("charge.reply", "Later", "U001", "charge.reply");
-        refused("Later.id", "a.b", "U001", "Later.id");
+        refused("charge.reply", "Later", "U014", "charge.reply");
+        refused("Later.id", "a.b", "U014", "Later.id");
         let long = format!("{}.path", "a".repeat(49));
         for name in [
             &long,
@@ -1839,7 +1851,7 @@ reply = "Page"
         assert!(why.contains("Order(String)"), "{why}");
         // An input that is no String travels in the body.
         let ticket = lowered(&[], "Ticket(String)", "Ticket(Int)");
-        let why = said(ticket, "U003", FORM, "ChargeInput.key");
+        let why = said(ticket, "U018", FORM, "ChargeInput.key");
         assert!(
             why.contains("A header and the path carry a String."),
             "{why}"
@@ -1907,7 +1919,7 @@ reply = "Page"
         );
         // The rules hold before anybody has said which text chooses.
         for (own, value) in [("Status.Gone", "paid"), ("Status.Paid.at", "{value}")] {
-            said(read(&[(own, value)]), "U003", FORM, own);
+            said(read(&[(own, value)]), "U018", FORM, own);
         }
     }
 
@@ -1991,7 +2003,7 @@ reply = "Page"
         let app = app.ok().expect("a program");
         assert!(app.contracts.may("gateway") == May::Nothing);
         // No command hands it over, also where nobody asks for a signature.
-        assert_eq!(app.contracts.granted().unwrap_err().code, "U006");
+        assert_eq!(app.contracts.granted().unwrap_err().code, "U022");
         assert!(app.contracts.release().is_err() && !app.contracts.signable());
     }
 

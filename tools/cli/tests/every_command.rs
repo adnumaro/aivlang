@@ -93,7 +93,7 @@ const CONSOLE: &[Step] = &[
     ("evidence", &["."], "", "ok"),
     // No project here has contracts, so one lists a new form and the other finds none.
     ("form", &["outbound/shop"], "", "ok"),
-    ("contract", &["fill", "shop"], "", "U000"),
+    ("contract", &["fill", "shop"], "", "U013"),
     ("witness", &["main.allow", "--against", "."], "", "ok"),
 ];
 

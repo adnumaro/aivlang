@@ -24,14 +24,14 @@ use std::{
 };
 
 fn wrong(why: impl Into<Message>) -> Diagnostic {
-    Diagnostic::project("U000", why)
+    Diagnostic::project("U013", why)
 }
 
 /// The Kit names the inputs of a call by itself. As long as the types have no such
 /// record, that value is nobody's answer: the call can also send nothing.
 fn unanswered(name: &str, sheet: &Sheet, faults: &[Fault]) -> BTreeMap<String, String> {
     let open = faults.iter().map(|fault| &fault.problem);
-    let open = open.filter(|problem| problem.code == "U001");
+    let open = open.filter(|problem| problem.code == "U014");
     let one = |own: &str| {
         let call = own
             .strip_suffix(".inputs")
@@ -405,8 +405,8 @@ fn foreseen(
     let at = sheet.kind().place(name, FORM);
     if let Err(wrong) = now.forms.tables() {
         let own = wrong.into_iter().filter(|one| {
-            // What is missing has the code U001, and it can still come.
-            one.file == at && !one.open && one.problem.code != "U001" && !about_open(one.problem.field.as_str())
+            // What is missing can still come, also a type or another form.
+            one.file == at && !one.open && !["U001", "U014", "U015"].contains(&&*one.problem.code) && !about_open(one.problem.field.as_str())
         });
         let own: Vec<_> = own.map(|one| Fault::wrong(&one.file, one.problem)).collect();
         return (!own.is_empty()).then(|| (report(&own), sources));
@@ -654,7 +654,7 @@ fn take<'a>(sheet: &mut Sheet, given: &'a [String], at: &str) -> Taken<'a> {
             b'+' => sheet.put(own, value),
             b'-' => sheet.take(own, value),
             _ if new => sheet.set(own, value),
-            _ => Err(problem("U002", 0, own, "Given twice.")),
+            _ => Err(problem("U013", 0, own, "Given twice.")),
         };
         match set {
             Ok(()) if sheet.get(own).is_none() => usual.push(format!("{own}={value}")),
@@ -1033,7 +1033,7 @@ pub fn damaged(name: &str, seal: Option<&Seal>) -> Diagnostic {
         format!("aivk form {OUTBOUND}/{name}{given}")
     });
     let again = again.unwrap_or(format!("aivk form {OUTBOUND}/{name}"));
-    wrong(format!(
+    Diagnostic::project("U000", format!(
         "{at} · This is no form that this Kit writes. Take it back from git, or remove it and fill it again with {again}"
     ))
 }

@@ -943,8 +943,8 @@ sends_nothing() {
     *) still "$1 pair, a call that sends nothing" "$(first "$out")" ;;
   esac
   case "$left" in
-    *"lag.inputs=none"*) closed "$1 pair, U001 for that call" ;;
-    *) still "$1 pair, U001 for that call" "it does not name lag.inputs=none" ;;
+    *"lag.inputs=none"*) closed "$1 pair, U014 for that call" ;;
+    *) still "$1 pair, U014 for that call" "it does not name lag.inputs=none" ;;
   esac
 }
 

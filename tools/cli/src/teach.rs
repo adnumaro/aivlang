@@ -847,16 +847,16 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "See aivk teach --queue. Name an approved call and two exported pure operations for send and for the optional lookup. Match the types in the message. Keep the voter pure. In a web service, people lists the states that a person may write."
         }
         "U000" => {
-            "contracts/outbound/ holds NAME.aivf, NAME.aivl with the types and the Kit's NAME.seal. aivk form outbound/NAME lists and fills the first, which has the calls too. No other tool writes it. Move no file."
+            "The Kit cannot take this file of contracts/: it did not write it, it lies in the wrong place, it is too large, or a link is on its way. Only the Kit writes NAME.aivf and a seal. Take the file back from git, or remove the form and fill it again with aivk form FOLDER/NAME. A form that git has to merge needs aivk form --merge. Move no file by hand."
         }
         "U001" => {
-            "Give the named field with aivk form outbound/NAME FIELD=VALUE. aivk form outbound/NAME FIELD tells what it is for. A type that is not declared yet goes into NAME.aivl. Ask for a value you do not know. Never guess one."
+            "The form is not finished. Give the named field with aivk form FOLDER/NAME FIELD=VALUE, as in modules/main or outbound/gateway. aivk form FOLDER/NAME FIELD tells what it is for. Ask for a value you do not know. Never guess one."
         }
         "U002" => {
-            "The Kit owns the fields of a form. aivk form outbound/NAME lists them. Give each one once by its whole name, as host=VALUE, CALL.path=VALUE or TYPE.FIELD=PLACE."
+            "The Kit owns the fields of a form, and this name is none of them. aivk form FOLDER/NAME lists them. Write the whole name, as host, CALL.path or TYPE.FIELD. A form in access takes the fields of its record."
         }
         "U003" => {
-            "Write a value that the message lists. A reference names a record of the destination's types. Do not widen a destination, path or status to satisfy a call. An operator approves it."
+            "This field does not take what you gave. Write a value that the message lists. aivk form FOLDER/NAME FIELD shows the rule and an example. Do not widen a destination, a role or a grant to pass. An operator approves it."
         }
         "U004" => {
             "The host cannot decode or send this type. NAME.aivl holds records as Order(id String), closed sets as Status = Paid | Failed, and Key(String) for an input. Where a value is stands in the form: aivk form outbound/NAME Order.id=a.b. See aivk teach --alternatives for keys that are data and texts that choose."
@@ -865,7 +865,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "A recording has something else there. Run aivk contract fill NAME: it takes a value that sits under another key. If the type is wrong, correct it in NAME.aivl. If the place is wrong, give it with aivk form outbound/NAME TYPE.FIELD=PLACE. Declare only what the program reads."
         }
         "U006" => {
-            "The seal records what an operator approved: where the program connects, what it sends, and each claim about the provider that no recording shows. Restore each named value or drop the claim. contracts/project.seal has what every other form grants, a line for each value. If you need the change, stop and ask. The approval is not yours to give."
+            "A form, a type or a claim is not as an operator approved it. Restore each named value, or drop the claim. contracts/project.seal has a line for each value of the forms, and contracts/outbound/NAME.seal those of an outside service. If you need the change, stop and ask. The approval is not yours to give."
         }
         "U007" => {
             "Restore the sealed sample as it was. A new recording needs no approval, so it can stand beside it. To remove one, stop and ask."
@@ -877,13 +877,52 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Only the Kit writes the origin of a recording. A reply that you or a document supplied has origin = 'written' and proves nothing. Restore a recording that was edited, or record again."
         }
         "U010" => {
-            "aivk contract record sends one real request, so an operator decides when. If the message says that the request left, the provider may have acted. Look there before you send it again. Never write the reply by hand as recorded."
+            "Nothing was sent, so nothing happened at the provider. Correct what the message names and run aivk contract record again: SERVICE.CALL.SAMPLE with a new name for the sample, and each input once as --input name=value. It sends one real request, so an operator decides when."
         }
         "U011" => {
-            "Only an operator's environment approves. The approval of an outside service covers its contract and every file of the program, and aivk contract seal without a name covers every other form. AIV_TRUST_FILE names an absolute path outside the project's repository with the lines project NAME, approver NAME KEY and recorder NAME KEY, and approvals N if one is not enough. As an author, stop and ask. Never make a key for yourself to pass."
+            "No approval counts here, or there are too few. As an author, stop and ask: only an operator signs. They review with aivk contract seal NAME --key FILE for an outside service, and without NAME for every other form, where AIV_TRUST_FILE names their trust file. Never make a key for yourself to pass."
         }
         "U012" => {
             "The file has the names and the values of the Kit that wrote it. aivk form NAME --update keeps each value that still has a field and leaves a new one open. Read the values that it says are lost, and give the open ones with aivk form NAME FIELD=VALUE."
+        }
+        "U013" => {
+            "The command does not name something that is there, or takes other words. Nothing was written. aivk form alone lists the forms, and FOLDER/NAME names one, as modules/main. aivk contract takes seal, record, show, fill or key. Give each value once."
+        }
+        "U014" => {
+            "The form needs types that nobody has declared. Write them in the file NAME.aivl beside the form, as ChargeInput(order Order, amount Int), or State(free Int) for a transition. If a call sends nothing, give CALL.inputs=none. Ask what the provider sends. Never guess a field of a reply."
+        }
+        "U015" => {
+            "A form is missing on which this file rests: a web service needs access/RECORD, a query, list or page needs web/NAME, and a file of types needs its form. Fill the form that the message names with aivk form, or remove the file that nothing uses."
+        }
+        "U016" => {
+            "Two branches decided two things about one form. The message has both values and a command for each. Ask whoever knows which one holds, run that command, and then git add the file. Never take the wider value only to go on."
+        }
+        "U017" => {
+            "The project has two forms where it can have one, or a page whose name is not that of its web service. Keep the form that the program uses and remove the other file, or fill it under the right name."
+        }
+        "U018" => {
+            "Each value is allowed, and they do not fit together, or not the types of the project. The message names one field. Change it or the other one, both in one aivk form command. Do not widen a role, a grant or a destination to make them fit."
+        }
+        "U019" => {
+            "The types beside a form of a module or a transition are written in another way. Write each declaration as FitsInput(party Party, room Room), with every field once. A transition has State(..) with its balances first and the inputs of its one function, all of type Int."
+        }
+        "U020" => {
+            "The key or the trust file of this environment cannot be used, so nothing was signed or sent. This is for an operator: AIV_TRUST_FILE is an absolute path outside every checkout, with lines project NAME, approver NAME KEY, recorder NAME KEY and approvals N. Nobody else may write the file or its folders. As an author, stop and ask."
+        }
+        "U021" => {
+            "The contract is as approved, and a file of the program changed after it. If you did not mean the change, undo it. Otherwise your part is done: an operator reviews the program and signs again. Do not sign for them."
+        }
+        "U022" => {
+            "The project changed between two readings, so nothing was signed or handed over. Run the command again. An approver reads the new review whole before using its --expect value."
+        }
+        "U023" => {
+            "A recording has no signature of a recorder that this environment trusts. An operator records it again with aivk contract record and --key. As an author, leave the recording as it is, or remove it if nobody sealed it. Never write a reply by hand as recorded."
+        }
+        "U024" => {
+            "The request may have left, and nothing was recorded. The provider may have acted, so repeating it can charge twice. Stop. An operator looks at the provider first, and repeats it only if nothing happened there. Never write the reply by hand as recorded."
+        }
+        "U025" => {
+            "The Kit refused a contract without a rule that explains it. This is a mistake of the Kit. Keep the form and its types, and report the message. Undo the last change to go on."
         }
         "X101" => {
             "The form of the module that grants External says it: aivk form modules/MODULE advisories=strict, warn or skip. Package identities and checksums are fixed by the Kit."

@@ -17,6 +17,11 @@ use std::{
 };
 
 fn wrong(why: impl Into<aiv_transition::show::Message>) -> Diagnostic {
+    Diagnostic::project("U013", why)
+}
+
+/// A file that is no version of the form.
+fn foreign(why: String) -> Diagnostic {
     Diagnostic::project("U000", why)
 }
 
@@ -55,7 +60,7 @@ fn settle(at: &str, versions: [Option<&[u8]>; 3]) -> Result<Settled, Diagnostic>
     let read = |bytes: Option<&[u8]>| {
         let known = file::read(bytes.unwrap_or_default());
         known.ok_or_else(|| {
-            wrong(format!("{at} · One of its versions is no form that this Kit writes. Take one side, as git checkout --theirs {at}, or fill it again."))
+            foreign(format!("{at} · One of its versions is no form that this Kit writes. Take one side, as git checkout --theirs {at}, or fill it again."))
         })
     };
     let (ours, theirs) = (read(ours)?, read(theirs)?);
@@ -65,7 +70,7 @@ fn settle(at: &str, versions: [Option<&[u8]>; 3]) -> Result<Settled, Diagnostic>
     let name = &ours.0;
     let kind = ours.1.kind();
     if theirs.0 != *name || theirs.1.kind() != kind {
-        return Err(wrong(format!("{at} · These are two forms with two names.")));
+        return Err(foreign(format!("{at} · These are two forms with two names.")));
     }
     let (new, clashes) = merging::merge(base.as_ref().map(|(_, sheet)| sheet), &ours.1, &theirs.1);
     let place = kind.place(name, FORM);
@@ -88,7 +93,7 @@ fn settle(at: &str, versions: [Option<&[u8]>; 3]) -> Result<Settled, Diagnostic>
             "HEAD has {own} and the other side has {other}. Both began with {was}. Choose: {} or {}",
             given[0], given[1]
         );
-        let fault = Fault::open(&place, problem("U001", 0, &clash.name, why));
+        let fault = Fault::open(&place, problem("U016", 0, &clash.name, why));
         (clash.name, fault)
     });
     Ok(Settled {
@@ -237,7 +242,7 @@ pub fn merge(root: &Path, files: &[PathBuf]) -> Result<(), Diagnostic> {
             let why = format!(
                 "{gone} removed this form, and {kept} changed it. Choose: git rm {file} or git add {file}"
             );
-            faults.push(Fault::open(file, problem("U001", 0, "", why)));
+            faults.push(Fault::open(file, problem("U016", 0, "", why)));
             continue;
         }
         let mut new = settle(file, [base, ours, theirs])?;

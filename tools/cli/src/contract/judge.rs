@@ -125,7 +125,7 @@ pub fn lower(name: &str, parts: &Parts) -> (Option<Lowered>, Vec<Fault>) {
         };
         let (_, mut found) = lower(name, &empty);
         found.retain(Fault::is_wrong);
-        found.push(Fault::new(&file, problem("U001", 0, "", why), How::Needed));
+        found.push(Fault::new(&file, problem("U015", 0, "", why), How::Needed));
         return (None, found);
     };
     let mut found = Vec::new();
@@ -133,13 +133,13 @@ pub fn lower(name: &str, parts: &Parts) -> (Option<Lowered>, Vec<Fault>) {
     let Beside { broken, key_env } = &parts.beside;
     if *broken {
         let why = "Invalid TOML. Nobody can say whether a contract fits it.";
-        found.push(Fault::wrong(MANIFEST, problem("A001", 0, "", why)));
+        found.push(Fault::wrong(MANIFEST, problem("A000", 0, "", why)));
     }
     if key_env.is_some() && sheet.get("secret_env") == key_env.as_deref() {
         let why = format!(
             "{MANIFEST} names this variable in [encryption]. It holds the key of the database, and the host would send it to {name}. Name another one."
         );
-        let own = problem("U003", 0, "secret_env", why);
+        let own = problem("U018", 0, "secret_env", why);
         found.push(Fault::wrong(&file, own));
     }
     let slots = sheet.slots("");
@@ -153,7 +153,7 @@ pub fn lower(name: &str, parts: &Parts) -> (Option<Lowered>, Vec<Fault>) {
     let undecided = sheet.places().iter().filter(|(_, at)| at.is_none());
     for (own, _) in undecided {
         let why = "Two branches gave this name two values, and nobody has chosen one.";
-        found.push(Fault::new(&file, problem("U001", 0, own, why), How::Needed));
+        found.push(Fault::new(&file, problem("U016", 0, own, why), How::Needed));
     }
     found.extend(all.filter(|slot| slot.value.is_none()).map(|slot| {
         let how = if slot.field.sealed {
@@ -177,7 +177,7 @@ pub fn lower(name: &str, parts: &Parts) -> (Option<Lowered>, Vec<Fault>) {
             let why = format!(
                 "This file is {is}. It declares, as Aiv types, what the calls send and what the program reads of a reply."
             );
-            found.push(Fault::open(&data, problem("U001", 0, "", why)));
+            found.push(Fault::open(&data, problem("U014", 0, "", why)));
         }
         Some(source) => {
             let (own, wrong) = types::read(name, source, sheet);
@@ -370,7 +370,7 @@ impl<'a> Types<'a> {
 
     /// A value of the form does not fit what else the contract says.
     fn value(&mut self, name: &str, why: impl Into<aiv_transition::show::Message>) {
-        let problem = problem("U003", 0, name, why);
+        let problem = problem("U018", 0, name, why);
         self.found.push(Fault::wrong(self.file, problem));
     }
 
@@ -379,6 +379,12 @@ impl<'a> Types<'a> {
         let line = item.map_or(decl.line, |item| item.line);
         let problem = problem("U004", line, &field(decl, item), why);
         self.found.push(Fault::wrong(self.data, problem));
+    }
+
+    /// The form names a type that the file of the types does not have yet.
+    fn missing(&mut self, name: &str, why: String, how: How) {
+        let problem = problem("U014", 0, name, why);
+        self.found.push(Fault::new(self.file, problem, how));
     }
 
     fn open(&mut self, file: &str, line: usize, name: &str, why: String, how: How) {
@@ -432,7 +438,7 @@ impl<'a> Types<'a> {
                     self.data,
                     types::declaration(&record, &example)
                 );
-                self.open(self.file, 0, &inputs.name, why, How::Needed);
+                self.missing(&inputs.name, why, How::Needed);
             }
             return spec;
         };
@@ -519,7 +525,7 @@ impl<'a> Types<'a> {
             let ty = own.split('.').next().unwrap_or("");
             if self.find(ty).is_none() {
                 let why = format!("{} declares no {ty} yet.", self.data);
-                self.open(self.file, 0, own, why, How::Open);
+                self.missing(own, why, How::Open);
             } else if !types::names(ty, self.decls).iter().any(|n| n.name == *own) {
                 let known = super::sheet::lacks(ty, self.decls);
                 let why = format!("{known} aivk contract fill {} drops it.", self.name);
@@ -612,7 +618,7 @@ impl<'a> Types<'a> {
                     "{} declares no {name} yet. Record a reply, and the Kit prints a declaration to choose from.",
                     self.data
                 );
-                self.open(self.file, 0, &own, why, How::Open);
+                self.missing(&own, why, How::Open);
             }
         }
     }
@@ -770,7 +776,7 @@ impl<'a> Types<'a> {
     /// the same.
     fn unknown(&mut self, name: &str) {
         let why = "The Kit has no word for what is wrong here. Please report it.";
-        let problem = problem("U000", 0, name, why);
+        let problem = problem("U025", 0, name, why);
         self.found.push(Fault::wrong(self.data, problem));
     }
 }

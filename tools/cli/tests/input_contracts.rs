@@ -35,7 +35,7 @@ fn project(source: &str, config: &str) -> TempDir {
 fn refused(types: &str) {
     let dir = project(UNUSED, &format!("{POLICY}{INPUTS}"));
     fs::write(dir.path().join("contracts/modules/main.aivl"), types).unwrap();
-    assert_eq!(ask(&dir, &["check"], false)["code"], "U003", "{types}");
+    assert_eq!(ask(&dir, &["check"], false)["code"], "U019", "{types}");
 }
 
 fn ask(dir: &TempDir, args: &[&str], success: bool) -> Value {

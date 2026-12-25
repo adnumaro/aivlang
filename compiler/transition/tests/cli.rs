@@ -91,7 +91,7 @@ fn a_damaged_or_open_form_stops_every_command() {
     }
     fs::write(&form, &filled).unwrap();
     fs::remove_file(p.join("contracts/transitions/inventory.aivl")).unwrap();
-    fail(kit(p, "teach", "inventory.step", &[]), "U001");
+    fail(kit(p, "teach", "inventory.step", &[]), "U014");
     let table = "\n[transitions.\"inventory.step\"]\nbalances = [\"free\"]\ninputs = [\"qty\"]\n";
     let own = fs::read_to_string(p.join("aiv.toml")).unwrap();
     fs::write(p.join("aiv.toml"), own + table).unwrap();

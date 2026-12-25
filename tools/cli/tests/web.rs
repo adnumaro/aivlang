@@ -290,12 +290,12 @@ fn reject_implicit_exposure_reserved_routes_and_missing_or_wrong_handlers() {
     let missing = MANIFEST.replace("task.estimate", "task.missing");
     error(&missing, DOMAIN, TASK, "H005");
     let alone = MANIFEST.split("[access]").next().unwrap().to_owned() + "[web]\nbase='/tasks'";
-    error(&alone, DOMAIN, TASK, "U001");
+    error(&alone, DOMAIN, TASK, "U015");
     // The Kit has a route publish itself.
     let mut kit = Command::new(KIT);
     kit.current_dir(dir.path()).args(["form", "queries/publish"]);
     let said = String::from_utf8(kit.output().unwrap().stderr).unwrap();
-    assert!(said.starts_with("U000"), "{said}");
+    assert!(said.starts_with("U013"), "{said}");
     error(
         MANIFEST,
         DOMAIN,

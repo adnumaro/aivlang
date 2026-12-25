@@ -156,7 +156,7 @@ fn sealed(root: &Path) -> Result<Option<Approval>, Diagnostic> {
         return Ok(None);
     };
     let why = format!("{FILE} · This is no seal that this Kit writes. Take it back from git, or an operator seals it again.");
-    let own = Approval::read(&text).ok_or_else(|| Diagnostic::project("U006", why))?;
+    let own = Approval::read(&text).ok_or_else(|| Diagnostic::project("U000", why))?;
     Ok(Some(own))
 }
 
@@ -246,7 +246,7 @@ pub fn seal(root: &Path, key: Option<&Path>, expect: Option<&str>) -> Result<(),
     match expect {
         Some(expect) if expect == statement => {}
         Some(_) => {
-            return Err(trust::wrong(
+            return Err(trust::moved(
                 "This is not what you reviewed. Nothing was signed. Review it again.",
             ));
         }

@@ -164,11 +164,11 @@ impl Forms {
         if let Some((name, sheet)) = self.only(&WEB, &mut refuse) {
             if !self.roles() {
                 let why = "A web service needs the roles of its record. Fill them with aivk form access/RECORD, as access/page for a record Page.";
-                refuse(&WEB, name, problem("U001", 0, "", why));
+                refuse(&WEB, name, problem("U015", 0, "", why));
             }
             for (own, _) in self.of(PAGES.folder).filter(|(own, _)| *own != name) {
                 let why = format!("A page has the name of its web service, and that is {name}.");
-                refuse(&PAGES, own, problem("U002", 0, "", why));
+                refuse(&PAGES, own, problem("U017", 0, "", why));
             }
             if self.of(RECORDS.folder).nth(1).is_some() {
                 self.only(&RECORDS, &mut refuse);
@@ -178,7 +178,7 @@ impl Forms {
             for kind in [&QUERIES, &COLLECTIONS, &RECORDS, &PAGES] {
                 for (own, _) in self.of(kind.folder) {
                     let why = "It belongs to a web service, and the project has none. Fill one with aivk form web/NAME list=false.";
-                    refuse(kind, own, problem("U001", 0, "", why));
+                    refuse(kind, own, problem("U015", 0, "", why));
                 }
             }
         }
@@ -249,7 +249,7 @@ impl Forms {
             let why = format!("These types belong to a form, and there is none. Fill it with aivk form {whole}, or remove this file.");
             wrong.push(Wrong {
                 file: format!("{}/{whole}.{TYPES}", super::DIR),
-                problem: problem("U001", 0, "", why),
+                problem: problem("U015", 0, "", why),
                 open: false,
             });
         }
@@ -273,7 +273,7 @@ impl Forms {
                 "A program has one form in contracts/{folder}/, and {folder}/{} is there already.",
                 first.0
             );
-            refuse(kind, name, problem("U002", 0, "", why));
+            refuse(kind, name, problem("U017", 0, "", why));
         }
         Some(first)
     }
@@ -471,7 +471,7 @@ fn records(
             continue;
         }
         let line = text[..start + rest.len() - own.len()].matches('\n').count() + 1;
-        let wrong = || problem("U003", line, "", shown);
+        let wrong = || problem("U019", line, "", shown);
         let (name, after) = own.split_once('(').ok_or_else(wrong)?;
         let (fields, after) = after.split_once(')').ok_or_else(wrong)?;
         let field = |text: &str| {
@@ -487,7 +487,7 @@ fn records(
         let same = |at: &usize| fields[..*at].iter().any(|(own, _)| *own == fields[*at].0);
         if let Some(twice) = (1..fields.len()).find(same) {
             let why = format!("{name} has two fields with the name {}.", fields[twice].0);
-            return Err(problem("U003", line, "", why));
+            return Err(problem("U019", line, "", why));
         }
         found.push((name.to_owned(), line, fields));
         rest = after;
@@ -546,7 +546,7 @@ fn inputs(text: &str) -> Result<Table, Problem> {
         let function = name.strip_suffix("Input").map(super::text_of);
         let function = function.filter(|own| super::own_name(own) && crate::input_type(own) == name);
         let Some(function) = function else {
-            return Err(problem("U003", line, "", shown));
+            return Err(problem("U019", line, "", shown));
         };
         let fields = fields.into_iter().map(|(name, of)| format!("{name}:{of}"));
         found.insert(function, fields.collect::<Vec<_>>().into());
@@ -562,10 +562,10 @@ fn transition(
     types: Option<&str>,
 ) -> Result<(String, Table), (&'static str, Problem)> {
     let own = format!("transitions/{module}");
-    let beside = |line, why: String| (TYPES, problem("U003", line, "", why));
+    let beside = |line, why: String| (TYPES, problem("U019", line, "", why));
     let Some(types) = types else {
         let why = "This file is missing. Write the state and the inputs of the function step as State(free Int, held Int) and StepInput(action Int, qty Int).";
-        return Err((TYPES, problem("U001", 0, "", why)));
+        return Err((TYPES, problem("U014", 0, "", why)));
     };
     let mut state = None;
     let mut input = None;
@@ -587,7 +587,7 @@ fn transition(
         let why = "It needs both State(..) and the inputs of the function, as StepInput(..) for step.";
         return Err(beside(0, why.into()));
     };
-    let wrong = |field: &str, why: String| (AIVF, problem("U003", 0, field, why));
+    let wrong = |field: &str, why: String| (AIVF, problem("U018", 0, field, why));
     let balances = list(sheet, "balances");
     if let Some(name) = balances.iter().find(|name| !state.contains(name)) {
         let why = format!("State has no field {name}. It has {}.", state.join(", "));
@@ -635,7 +635,7 @@ fn queue(name: &str, sheet: &Sheet, roles: bool) -> Result<Table, Problem> {
     let mut people = list(sheet, "people");
     if !roles && !people.is_empty() {
         let why = "This program has no roles, so it cannot tell a person from the queue. Write people=none, or give the record its roles with aivk form access/RECORD.";
-        return Err(problem("U003", 0, "people", why));
+        return Err(problem("U018", 0, "people", why));
     }
     let states = sheet.parts();
     let asks = |state: &&String| people.contains(state);
@@ -645,7 +645,7 @@ fn queue(name: &str, sheet: &Sheet, roles: bool) -> Result<Table, Problem> {
                 "It names no state that asks for a call, so nobody could ask for one. Add it, as aivk form queue/{name} people+={}.",
                 states.first().map_or("STATE", String::as_str)
             );
-            return Err(problem("U003", 0, "people", why));
+            return Err(problem("U018", 0, "people", why));
         }
         None => states.first(),
         first => first,

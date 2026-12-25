@@ -152,7 +152,7 @@ fn two_values_for_one_field_are_named_and_stay_open() {
     assert!(!merged);
     let (ok, said) = run(root, KIT, &["form", "--merge"]);
     assert!(!ok, "{said}");
-    let port = "U001 · contracts/outbound/gateway.aivf · port · HEAD has 9002 and the other side has 9001. Both began with 8443. Choose: aivk form outbound/gateway port=9002 or aivk form outbound/gateway port=9001\n";
+    let port = "U016 · contracts/outbound/gateway.aivf · port · HEAD has 9002 and the other side has 9001. Both began with 8443. Choose: aivk form outbound/gateway port=9002 or aivk form outbound/gateway port=9001\n";
     assert!(said.starts_with(port), "{said}");
     // What each branch decided about an entry of a list holds.
     has(root, &["charge.refuse=400, 409"]);
@@ -180,7 +180,7 @@ fn a_form_that_one_side_removed_is_named() {
     assert!(!run(root, "git", &["merge", "-q", "--no-edit", "other"]).0);
     let (ok, said) = run(root, KIT, &["form", "--merge"]);
     let why = format!(
-        "U001 · {FORM} · The other side removed this form, and HEAD changed it. Choose: git rm {FORM} or git add {FORM}\n"
+        "U016 · {FORM} · The other side removed this form, and HEAD changed it. Choose: git rm {FORM} or git add {FORM}\n"
     );
     assert!(!ok && said == why, "{said}");
 }
@@ -245,7 +245,7 @@ fn a_removed_pair_does_not_come_back_without_a_word() {
     let ours = ["create=p.create", "update=edit p.edit"];
     let theirs = ["create=p.create", "update=approve p.approve_all, edit p.edit"];
     let (merged, said, listed) = driven("records/tasks", [&base, &ours, &theirs]);
-    assert!(!merged && said.contains("U001"), "{said}{listed}");
+    assert!(!merged && said.contains("U016"), "{said}{listed}");
 }
 
 /// Both branches added the form, so neither value is older than the other.
@@ -336,7 +336,7 @@ fn a_form_stays_in_its_folder() {
     let outside = tempdir().unwrap();
     for name in ["../x", "web/../../x", "/web/x", "web/a b", "web/a\nb", "modules/a/../b", "modules//a"] {
         let (ok, said) = run(root, KIT, &["form", name, "list=false"]);
-        assert!(!ok && said.starts_with("U000"), "{name:?} {said}");
+        assert!(!ok && said.starts_with("U013"), "{name:?} {said}");
     }
     symlink(outside.path(), root.join("contracts/web")).unwrap();
     let (ok, said) = run(root, KIT, &["form", "web/x", "list=false"]);

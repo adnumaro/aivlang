@@ -20,8 +20,24 @@ use std::{
 pub const FILE: &str = "AIV_TRUST_FILE";
 const SIGNER: &str = include_str!("../../../../runtime/beam/sign.escript");
 
+/// The trust file or a key of this environment cannot be used.
 pub fn wrong(why: impl Into<Message>) -> Diagnostic {
+    Diagnostic::project("U020", why)
+}
+
+/// No approval, or not enough of them, that counts in this environment.
+pub fn nobody(why: impl Into<Message>) -> Diagnostic {
     Diagnostic::project("U011", why)
+}
+
+/// The project is not as it was read before.
+pub fn moved(why: impl Into<Message>) -> Diagnostic {
+    Diagnostic::project("U022", why)
+}
+
+/// A recording that no trusted recorder signed.
+pub fn unrecorded(why: impl Into<Message>) -> Diagnostic {
+    Diagnostic::project("U023", why)
 }
 
 /// What the environment trusts: one project, and who may approve and record.
@@ -298,7 +314,7 @@ impl Key {
 /// reads. The public half is printed, for the trust file of an operator.
 pub fn generate(name: &str, file: &Path) -> Result<(), Diagnostic> {
     if !identifier(name) {
-        return Err(wrong("Name the holder with one lowercase identifier."));
+        return Err(Diagnostic::project("U013", "Name the holder with one lowercase identifier."));
     }
     let folder = file
         .parent()

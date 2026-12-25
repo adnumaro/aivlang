@@ -206,3 +206,23 @@ fn an_explanation_is_about_what_the_kit_refused() {
     }
     assert!(silent.is_empty(), "{silent:?}");
 }
+
+/// Whoever records reads the code alone. One of the two says that nothing happened, and the
+/// other that a second request can charge twice.
+#[test]
+fn a_request_that_may_have_left_has_a_code_of_its_own() {
+    let root = broken_project();
+    let card = |code: &str| {
+        let answer = query(root.path(), &["teach", "--error", code], true);
+        answer["markdown"].as_str().unwrap().to_owned()
+    };
+    assert!(card("U010").contains("Nothing was sent"));
+    assert!(card("U024").contains("repeating it can charge twice"));
+    let source = fs::read_to_string("src/contract/record.rs").unwrap();
+    // Every sentence that says that the request left comes with that code.
+    for (at, _) in source.match_indices("\"The request left") {
+        let before = &source[..at];
+        let call = before.rfind("left(").max(before.rfind("wrong("));
+        assert_eq!(call, before.rfind("left("), "{}", &source[at..at + 60]);
+    }
+}
