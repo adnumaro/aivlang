@@ -4,13 +4,13 @@
 //!
 //!     git config merge.aiv.driver "aivk form --merge %O %A %B"
 use super::{
-    FORM, Fault, file,
+    FORM, Fault, Sheet, file,
     form::{DIR, argument, find, merge as merging},
     hold, problem, report, say,
 };
 use crate::Diagnostic;
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fs,
     path::{Path, PathBuf},
     process::Command,
@@ -20,8 +20,37 @@ fn wrong(why: impl Into<aiv_transition::show::Message>) -> Diagnostic {
     Diagnostic::project("U000", why)
 }
 
-/// The one form that two make, and what nobody but its author can decide.
-fn settle(at: &str, versions: [Option<&[u8]>; 3]) -> Result<(Vec<u8>, Vec<Fault>), Diagnostic> {
+/// The one form that two make.
+struct Settled {
+    name: String,
+    sheet: Sheet,
+    /// What nobody but its author can decide, under the name of the field.
+    open: Vec<(String, Fault)>,
+}
+
+impl Settled {
+    /// Whether somebody merged this form already: it has what both sides give, and says
+    /// something else at most where they do not agree.
+    fn agrees(&self, now: &Sheet) -> bool {
+        let rest = |sheet: &Sheet| -> Vec<(String, Option<String>)> {
+            let rows = sheet.rows().into_iter();
+            let rows = rows.filter(|(name, ..)| self.open.iter().all(|(own, _)| own != name));
+            rows.map(|(name, _, value)| (name, value.map(str::to_owned))).collect()
+        };
+        rest(&self.sheet) == rest(now)
+    }
+
+    /// Take the form as it lies in the project. What has a value there, or is gone with its
+    /// part, somebody has decided.
+    fn keep(&mut self, now: Sheet) {
+        let rows = now.rows();
+        let open = |own: &str| rows.iter().any(|(name, _, value)| name == own && value.is_none());
+        self.open.retain(|(own, _)| open(own));
+        self.sheet = now;
+    }
+}
+
+fn settle(at: &str, versions: [Option<&[u8]>; 3]) -> Result<Settled, Diagnostic> {
     let [base, ours, theirs] = versions;
     let read = |bytes: Option<&[u8]>| {
         let known = file::read(bytes.unwrap_or_default());
@@ -59,9 +88,14 @@ fn settle(at: &str, versions: [Option<&[u8]>; 3]) -> Result<(Vec<u8>, Vec<Fault>
             "HEAD has {own} and the other side has {other}. Both began with {was}. Choose: {} or {}",
             given[0], given[1]
         );
-        Fault::open(&place, problem("U001", 0, &clash.name, why))
+        let fault = Fault::open(&place, problem("U001", 0, &clash.name, why));
+        (clash.name, fault)
     });
-    Ok((file::write(name, &new), faults.collect()))
+    Ok(Settled {
+        open: faults.collect(),
+        sheet: new,
+        name: ours.0,
+    })
 }
 
 /// The command that git calls. It leaves the result in the second file.
@@ -74,8 +108,9 @@ fn driven(files: &[PathBuf]) -> Result<(), Diagnostic> {
     let read = |file: &Path| Ok::<_, Diagnostic>(super::regular(file, "form")?.unwrap_or_default());
     let versions = [read(base)?, read(ours)?, read(theirs)?];
     let [base, own, other] = versions.each_ref().map(|bytes| Some(bytes.as_slice()));
-    let (new, faults) = settle("form", [base, own, other])?;
-    fs::write(ours, new)?;
+    let new = settle("form", [base, own, other])?;
+    fs::write(ours, file::write(&new.name, &new.sheet))?;
+    let faults: Vec<_> = new.open.into_iter().map(|(_, fault)| fault).collect();
     match faults.is_empty() {
         true => Ok(()),
         false => Err(report(&faults)),
@@ -92,6 +127,41 @@ fn git(root: &Path, args: &[&str]) -> Result<Vec<u8>, Diagnostic> {
     }
 }
 
+/// The forms that this command merged in the merge that git is in. The form in the project
+/// can say the same as one side before the command and after somebody chose that side, and
+/// only this tells the two apart. It lies in the folder of git and counts as long as it is
+/// younger than the merge. Without it the command asks again.
+struct Merged {
+    file: PathBuf,
+    known: BTreeSet<String>,
+}
+
+impl Merged {
+    fn read(root: &Path) -> Result<Self, Diagnostic> {
+        let folder = git(root, &["rev-parse", "--absolute-git-dir"])?;
+        let folder = PathBuf::from(String::from_utf8_lossy(&folder).trim_end_matches('\n'));
+        let time = |name: &str| folder.join(name).metadata().and_then(|meta| meta.modified()).ok();
+        let began = ["MERGE_HEAD", "MERGE_MSG", "AUTO_MERGE"].into_iter().filter_map(time).max();
+        let known = match (began, time(MERGED)) {
+            (Some(began), Some(at)) if at > began => fs::read_to_string(folder.join(MERGED)).unwrap_or_default(),
+            _ => String::new(),
+        };
+        Ok(Self {
+            file: folder.join(MERGED),
+            known: known.lines().map(str::to_owned).collect(),
+        })
+    }
+
+    fn write(&self) -> Result<(), Diagnostic> {
+        let lines: String = self.known.iter().map(|line| format!("{line}\n")).collect();
+        // A link there would lead somewhere else.
+        let _ = fs::remove_file(&self.file);
+        Ok(fs::write(&self.file, lines)?)
+    }
+}
+
+const MERGED: &str = "aivk-merged";
+
 /// Settle what waits in the index of git, whoever left it there.
 pub fn merge(root: &Path, files: &[PathBuf]) -> Result<(), Diagnostic> {
     if !files.is_empty() {
@@ -99,7 +169,9 @@ pub fn merge(root: &Path, files: &[PathBuf]) -> Result<(), Diagnostic> {
     }
     let held = hold(root)?;
     let listed = git(root, &["ls-files", "--unmerged", "-z", "--", DIR])?;
+    let mut merged = Merged::read(root)?;
     let mut waiting = BTreeMap::<String, [Option<Vec<u8>>; 3]>::new();
+    let mut marks = BTreeMap::<String, String>::new();
     for entry in listed.split(|b| *b == 0).filter(|entry| !entry.is_empty()) {
         // MODE HASH STAGE<tab>FILE
         let entry = String::from_utf8_lossy(entry);
@@ -122,6 +194,7 @@ pub fn merge(root: &Path, files: &[PathBuf]) -> Result<(), Diagnostic> {
             .get_mut(stage.wrapping_sub(1))
         {
             *version = Some(git(root, &["cat-file", "blob", hash])?);
+            *marks.entry(file.to_owned()).or_default() += &format!("{hash} {stage} ");
         }
     }
     let (mut done, mut faults) = (Vec::new(), Vec::new());
@@ -139,12 +212,25 @@ pub fn merge(root: &Path, files: &[PathBuf]) -> Result<(), Diagnostic> {
             faults.push(Fault::open(file, problem("U001", 0, "", why)));
             continue;
         }
-        let (new, open) = settle(file, [base, ours, theirs])?;
-        held.put(file, new)?;
-        match open.is_empty() {
-            true => done.push(file.as_str()),
-            false => faults.extend(open),
+        let mut new = settle(file, [base, ours, theirs])?;
+        let mark = format!("{}{file}", marks[file]);
+        let lies = super::open(root, file)?;
+        let now = lies.as_deref().and_then(file::read).map(|(_, sheet)| sheet);
+        let before = |now: &Sheet| {
+            merged.known.contains(&mark) || lies.as_deref() != ours && new.agrees(now)
+        };
+        match now.filter(before) {
+            Some(now) => new.keep(now),
+            None => held.put(file, file::write(&new.name, &new.sheet))?,
         }
+        merged.known.insert(mark);
+        match new.open.is_empty() {
+            true => done.push(file.as_str()),
+            false => faults.extend(new.open.into_iter().map(|(_, fault)| fault)),
+        }
+    }
+    if !waiting.is_empty() {
+        merged.write()?;
     }
     if waiting.is_empty() {
         say("No form waits for a merge.");

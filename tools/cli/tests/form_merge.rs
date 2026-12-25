@@ -257,17 +257,57 @@ fn two_new_forms_with_two_values_wait_for_somebody() {
     assert!(!merged && said.contains("write"), "{said}{listed}");
 }
 
+/// The value that somebody chose can be all that differs from the other side.
 #[test]
-#[ignore = "audit: C8 a second merge drops the value that somebody chose"]
 fn a_second_merge_keeps_what_somebody_chose() {
     let dir = project();
     let root = dir.path();
     let port = |port: &'static str| ["form", "outbound/gateway", port];
+    let merge = || run(root, KIT, &["form", "--merge"]);
     branches(root, &port("port=9001"), &port("port=9002"));
-    assert!(!run(root, KIT, &["form", "--merge"]).0);
+    // Until somebody chooses, each run names both values.
+    for _ in 0..2 {
+        let (ok, said) = merge();
+        assert!(!ok && said.contains("HEAD has 9002 and the other side has 9001"), "{said}");
+    }
     good(root, KIT, &port("port=9002"));
-    run(root, KIT, &["form", "--merge"]);
+    let done = format!("Merged. Now git add {FORM}\n");
+    assert_eq!(merge(), (true, done.clone()));
     has(root, &["port=9002"]);
+    // The same merge again is another one, and nobody has chosen in it.
+    good(root, "git", &["merge", "--abort"]);
+    assert!(!run(root, "git", &["merge", "-q", "--no-edit", "other"]).0);
+    assert!(!merge().0);
+    good(root, KIT, &port("port=9001"));
+    assert_eq!(merge(), (true, done));
+    has(root, &["port=9001"]);
+}
+
+/// The driver of git leaves no note of its own. The form says what it did.
+#[test]
+fn a_choice_after_the_driver_stays() {
+    let dir = project();
+    let root = dir.path();
+    fs::write(root.join(".gitattributes"), "*.aivf merge=aiv\n").unwrap();
+    commit(root);
+    good(root, "git", &["config", "merge.aiv.driver", &format!("'{KIT}' form --merge %O %A %B")]);
+    let other = ["form", "outbound/gateway", "port=9001", "keep+=etag"];
+    let (merged, _) = branches(root, &other, &["form", "outbound/gateway", "port=9002"]);
+    assert!(!merged);
+    good(root, KIT, &["form", "outbound/gateway", "port=9002"]);
+    good(root, KIT, &["form", "--merge"]);
+    has(root, &["port=9002", "keep=request-id, etag"]);
+}
+
+/// A form that somebody changed before the command has not been merged.
+#[test]
+fn a_change_before_the_merge_does_not_hide_the_other_side() {
+    let dir = project();
+    let root = dir.path();
+    branches(root, &OTHER, &OWN);
+    good(root, KIT, &["form", "outbound/gateway", "max_bytes=2048"]);
+    good(root, KIT, &["form", "--merge"]);
+    has(root, &BOTH);
 }
 
 /// Git hands the files over, and each of them has to be a form of one name.
