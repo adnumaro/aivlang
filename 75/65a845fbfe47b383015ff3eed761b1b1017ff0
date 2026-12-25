@@ -1,0 +1,21 @@
+packages/server/ledger.hrl
+  s_d592aee6f8e30d::t_732e0f92d512ed 166-168
+tools/cli/tests/native_host.rs
+  s_d592aee6f8e30d::t_bc93e345457eaa 226-244
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7565a845fbfe47b383015ff3eed761b1b1017ff0",
+  "prompts": {},
+  "sessions": {
+    "s_d592aee6f8e30d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "af33a4c3-fb63-4f46-ba8e-dd6ba7d29b6f",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
