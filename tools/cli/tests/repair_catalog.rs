@@ -156,3 +156,55 @@ fn unknown_diagnostics_and_partial_rule_names_still_fail_closed() {
         assert!(error.get("markdown").is_none(), "{code}");
     }
 }
+
+#[test]
+#[ignore = "audit: an explained code that nothing prints"]
+fn each_explained_diagnostic_is_printed_by_some_source() {
+    // The explanations are the arms of one match in teach.rs, and those of a finding are in advice.rs.
+    let explained = fs::read_to_string("src/teach.rs").unwrap();
+    let mut known = BTreeSet::new();
+    let copy = tempfile::tempdir().unwrap();
+    fs::write(copy.path().join("teach.rs"), explained).unwrap();
+    collect_codes(copy.path(), &mut known);
+    assert!(known.contains("T006") && known.contains("X107"));
+
+    let mut printed = BTreeSet::new();
+    collect_codes(Path::new("../../compiler/transition/src"), &mut printed);
+    collect_codes(Path::new("../../compiler/frontend/src"), &mut printed);
+    for entry in fs::read_dir("src").unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            collect_codes(&path, &mut printed);
+        } else if path.file_name().is_some_and(|name| name != "teach.rs") {
+            fs::copy(&path, copy.path().join("teach.rs")).unwrap();
+            collect_codes(copy.path(), &mut printed);
+        }
+    }
+    let unused: Vec<_> = known.difference(&printed).collect();
+    assert!(unused.is_empty(), "{unused:?}");
+}
+
+#[test]
+#[ignore = "audit: codes with two meanings and one explanation"]
+fn an_explanation_is_about_what_the_kit_refused() {
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir(root.path().join("src")).unwrap();
+    fs::write(root.path().join("src/main.aivl"), "main = 1\n").unwrap();
+    fs::write(root.path().join("aiv.toml"), "entry = \n").unwrap();
+    let machine = Path::new("../../examples/arm64").canonicalize().unwrap();
+    let machine = machine.to_str().unwrap();
+    // The native Kit accepts a Machine program.
+    let refused = [(".", "A000", "aiv.toml"), (machine, "N001", "Machine")];
+    let kits = if cfg!(feature = "native") { 1 } else { 2 };
+    let mut silent = Vec::new();
+    for (project, code, about) in &refused[..kits] {
+        let error = query(root.path(), &["check", project], false);
+        assert_eq!(error["code"], *code);
+        assert!(error["message"].as_str().unwrap().contains(about));
+        let card = query(root.path(), &["teach", "--error", code], true);
+        if !card["markdown"].as_str().unwrap().contains(about) {
+            silent.push(*code);
+        }
+    }
+    assert!(silent.is_empty(), "{silent:?}");
+}

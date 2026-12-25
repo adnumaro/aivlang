@@ -177,3 +177,59 @@ fn source_identity_tracks_inputs_but_ignores_cache_and_review_files() {
     write(first.path(), "tools/cli/src/new.rs", "baseline");
     assert_ne!(initial, fingerprint(first.path()));
 }
+
+/// Each file outside a test that this crate or one of its packages puts into the Kit.
+fn embedded(root: &Path, dir: &str, found: &mut Vec<String>) {
+    for entry in fs::read_dir(root.join(dir)).unwrap() {
+        let entry = entry.unwrap();
+        let path = format!("{dir}/{}", entry.file_name().into_string().unwrap());
+        if entry.file_type().unwrap().is_dir() {
+            embedded(root, &path, found);
+        } else if path.ends_with(".rs") {
+            let source = fs::read_to_string(entry.path()).unwrap();
+            for macro_name in ["include_str!(\"", "include_bytes!(\""] {
+                for rest in source.split(macro_name).skip(1) {
+                    let mut place: Vec<_> = dir.split('/').collect();
+                    for part in rest.split('"').next().unwrap().split('/') {
+                        match part {
+                            ".." => drop(place.pop()),
+                            part => place.push(part),
+                        }
+                    }
+                    let file = place.join("/");
+                    if !file.contains("/tests/") {
+                        found.push(file);
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "audit: the identity of the Kit misses embedded files"]
+fn the_identity_covers_every_file_that_the_kit_embeds() {
+    let sources = Path::new("../..");
+    let mut files = Vec::new();
+    for dir in ["tools/cli/src", "packages", "runtime/beam/src"] {
+        embedded(sources, dir, &mut files);
+    }
+    files.sort();
+    files.dedup();
+    assert!(files.contains(&"packages/server/access.hrl".into()));
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let all = kit::FILES.iter().chain(COMMON).chain(SERVER).chain(JAVASCRIPT).chain(NATIVE);
+    for file in all.copied().chain(files.iter().map(String::as_str)) {
+        write(root, file, "baseline");
+    }
+    let digest = || kit::fingerprint_for(root, true, true, true, |_| {}).unwrap();
+    let initial = digest();
+    let missed = files.iter().filter(|file| {
+        write(root, file, "changed");
+        let same = digest() == initial;
+        write(root, file, "baseline");
+        same
+    });
+    assert_eq!(missed.collect::<Vec<_>>(), Vec::<&String>::new());
+}

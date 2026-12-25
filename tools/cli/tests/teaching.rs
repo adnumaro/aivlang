@@ -786,3 +786,35 @@ Project(flows List(Flow), nodes List(Node), sheets List(Sheet))
     assert_eq!(batch["changes"][0]["put"]["id"], "main");
     assert_eq!(batch["changes"][1]["put"]["flow"], "main");
 }
+
+/// Every text of the Kit that sends a reader to a lesson.
+fn named_lessons(dir: &Path, found: &mut std::collections::BTreeSet<String>) {
+    for entry in fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            named_lessons(&path, found);
+        } else if path.extension().is_some_and(|end| end == "rs") {
+            let source = fs::read_to_string(path).unwrap();
+            for rest in source.split("aivk teach --").skip(1) {
+                let end = |c: char| !c.is_ascii_lowercase();
+                found.insert(rest.split(end).next().unwrap().to_owned());
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore = "audit: a text names a lesson that does not exist"]
+fn every_lesson_that_a_text_of_the_kit_names_exists() {
+    let mut names = std::collections::BTreeSet::new();
+    named_lessons(Path::new("src"), &mut names);
+    named_lessons(Path::new("../../compiler/transition/src"), &mut names);
+    assert!(names.len() > 20 && names.contains("syntax"), "{names:?}");
+    let temp = tempfile::tempdir().unwrap();
+    let missing = names.iter().filter(|name| !name.is_empty() && *name != "error").filter(|name| {
+        let out = run(temp.path(), &["teach", &format!("--{name}")]);
+        let said = [out.stdout, out.stderr].concat();
+        String::from_utf8(said).unwrap().contains("There is no lesson")
+    });
+    assert_eq!(missing.collect::<Vec<_>>(), Vec::<&String>::new());
+}
