@@ -1,9 +1,12 @@
 docs/guide/pages/delivery-and-recovery.md
   s_d592aee6f8e30d::t_88de0dbcaf8f76 133-140,173-174
+  s_d592aee6f8e30d::t_4a22b4085a912e 133-140,173-174
 runtime/beam/dispatch.escript
   s_d592aee6f8e30d::t_06f26c6a37e0d8 577,755-757,759,764
+  s_d592aee6f8e30d::t_90a942de9a7080 577,755-757,759,764
 tools/cli/tests/delivery.rs
   s_d592aee6f8e30d::t_b9a5615bd68406 1332-1344
+  s_d592aee6f8e30d::t_c050bcf3f928c7 1332-1344
 ---
 {
   "schema_version": "authorship/3.0.0",
