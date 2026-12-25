@@ -2,9 +2,9 @@ import { siteHeader, siteStyles } from './shell.mjs'
 
 // Review the highlights in home() whenever this version or its changelog entry changes.
 export const homeRelease = {
-  version: '0.3.0-dev.29',
+  version: '0.3.0-dev.30',
   status: 'Development build',
-  notesDigest: '923d0b066db710f2b224bf677d5e078ac368b5fbfe2be8547c02e7cf6503882a'
+  notesDigest: '7f3c60dc74e0afe12bc7dfdc1da327a97ebb1c828fa48fd4ee45e9dff3601c68'
 }
 
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -163,12 +163,12 @@ function home(version, date, pilot, example) {
         <time datetime="${date}">${day(date)}</time>
       </div>
       <div>
-        <h3>Contracts in forms of their own</h3>
-        <p>A contract says what a part of a program may do: which modules it uses, who reads a field of a record, what a web service offers, and which service outside the program it calls. Until now most contracts stood in <code>aiv.toml</code> beside the settings. Each now has a form in the folder <code>contracts</code>. Only the Kit writes a form, mostly with the command <code>aivk form</code>, so an author fills in values and cannot add a field or take one out. <code>aiv.toml</code> keeps the settings alone. When the Kit refuses a permission, its message ends with the command that would give it. <code>aivk form --merge</code> merges a form that two branches changed, and a field to which both gave a different value stays open. One signature covers all forms of a project except those of outside services, which keep their own.</p>
+        <h3>An approval that lists each form</h3>
+        <p>An operator can sign the forms of a project, and the Kit then builds only with the forms that were signed. An audit of 0.3.0-dev.29 found three gaps in that. A form whose fields all had the value they start with left no line in the signed text. So somebody could add a web service after the signature, or remove a form that keeps a record to its owner, and the program still built as approved. Two fields of a type that belongs to a form could change places. And seven commands, <code>aivk deploy</code> among them, did not ask for the signature. Now the signed text has a line for each form of the project and keeps the fields in their order, and the seven commands ask. Each outside service keeps a signature of its own. A signature made with 0.3.0-dev.29 has to be made again. <code>aivk form</code> also says at once if a value contradicts the program or another form.</p>
       </div>
       <div>
         <h3>Limits</h3>
-        <p>No author has worked with the new forms yet, so nothing shows that they save attempts. A project written for 0.3.0-dev.28 has to state its contracts again: the Kit refuses the old tables and names the form that takes the place of each, and it does not read a form that the earlier Kit wrote. The Kit asks for the signature only where an operator has set a trust file, which lists the keys that may sign. The files under <code>infra</code> still hold contracts as text.</p>
+        <p>The audit reported 56 findings, and this version corrects four of them. The corrections of the others are being written for the next version. The three open findings of high weight give a wrong result without a refusal, and the notes of this version describe them: in two cases the Kit misreads a line and the build then rewrites it, and a condition that divides by zero counts as false on the Erlang VM and on Linux ARM64. No author has worked with the forms yet, so nothing shows that they save attempts. The Kit asks for the signature only where an operator has set a trust file, which lists the keys that may sign.</p>
       </div>
     </div>
   </div>
