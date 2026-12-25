@@ -7,8 +7,8 @@ use super::{
 use crate::{Diagnostic, Policy, backend, inputs, project::Held};
 use aiv_core::{
     ast::{
-        AssignmentKind, Definition, Statement, TypedAssignment, TypedExpr, TypedModule,
-        TypedPattern, UntypedModule,
+        AssignmentKind, Definition, PIPE_VARIABLE, Statement, TypedAssignment, TypedExpr,
+        TypedModule, TypedPattern, UntypedModule,
         visit::{self, Visit},
     },
     parse::{
@@ -332,7 +332,8 @@ struct Forms<'a> {
     fields: Vec<Change>,
 }
 
-/// `json.get(json.get(data,"seat"),"row")` is `data@seat@row`.
+/// `json.get(json.get(data,"seat"),"row")` is `data@seat@row`. What a stage of a chain
+/// receives has no name, so a field of it has no other spelling.
 fn path(source: &str, expr: &TypedExpr) -> Option<std::string::String> {
     let TypedExpr::Call { fun, arguments, .. } = ungroup(expr) else {
         return None;
@@ -349,7 +350,7 @@ fn path(source: &str, expr: &TypedExpr) -> Option<std::string::String> {
     let row = match ungroup(&row.value) {
         TypedExpr::Var {
             constructor, name, ..
-        } if constructor.variant.is_local_variable() => name.to_string(),
+        } if constructor.variant.is_local_variable() && name != PIPE_VARIABLE => name.to_string(),
         inner => path(source, inner)?,
     };
     Some(format!("{row}@{value}"))

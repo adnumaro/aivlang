@@ -1696,6 +1696,16 @@ fn fields_with_their_names_can_stand_in_any_order() {
     }
 }
 
+/// What a stage receives has no name, so a field of it stays a call.
+#[test]
+fn a_stage_can_read_a_field_of_json() {
+    let nested = "main!Print = print(show(json.integer(json.get(json.obj([#(\"b\", json.num(1))]), \"b\"), 9)))\nshow n = f\"$n:d\"\n";
+    let dir = alone(nested);
+    both(&dir, "1\n");
+    let chain = "main!Print = [#(\"b\", json.num(1))] |> json.obj json.get(\"b\") json.integer(9) show print\n";
+    assert!(text(&dir, "src/main.aivl").starts_with(chain));
+}
+
 /// The braces can be text or the value of seats, also if seats is no parameter.
 #[test]
 fn braces_around_a_value_of_the_module_are_a_question_too() {
