@@ -21,7 +21,7 @@ use std::{
 
 pub const FILE: &str = "contracts/project.seal";
 
-/// What the forms grant, a line for each value, and who signed for it.
+/// Which forms there are, what they grant, a line for each value, and who signed for it.
 #[derive(Default)]
 struct Approval {
     rows: Vec<String>,
@@ -31,11 +31,14 @@ struct Approval {
 }
 
 impl Approval {
-    /// Only what differs from the value that grants nothing. A new field of the Kit
-    /// starts with that value, so it takes no approval away.
+    /// A line for each form, because a form does something by being there: it opens an
+    /// address, or it keeps everybody but the owner out. Then only what differs from the
+    /// value that grants nothing. A new field of the Kit starts with that value, so it
+    /// takes no approval away.
     fn of(forms: &Forms) -> Self {
         let mut rows = Vec::new();
         for (whole, sheet) in forms.iter() {
+            rows.push(whole.to_owned());
             for (name, field, value) in sheet.rows() {
                 let value = value.unwrap_or("?");
                 if field.sealed && value != field.start {
@@ -128,7 +131,7 @@ fn sealed(root: &Path) -> Result<Option<Approval>, Diagnostic> {
 }
 
 /// Who approved the forms of a project here, or why nobody did. None if nothing asks
-/// for it: no trust file, or no form that grants anything.
+/// for it: no trust file, or no form.
 pub fn judge(
     root: &Path,
     forms: &Forms,

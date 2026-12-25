@@ -271,6 +271,7 @@ AIV_TRUST_FILE=$PWD/trust.txt aivk contract seal shop --key alice.key
 
 ```output
 Review · every form but those of outside services · your first approval, so all of it
+  + modules/main
   + modules/main grants=Print
   + modules/main imports=aiv/console
 ...

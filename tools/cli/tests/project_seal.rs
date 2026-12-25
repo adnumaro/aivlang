@@ -96,7 +96,7 @@ fn an_approval_is_asked_for_only_where_keys_are_trusted() {
     let said = desk.good(&["check"]);
     assert!(said.contains(&none["U011 · ".len()..]), "{said}");
     let review = desk.sign("alice");
-    let start = "Review · every form but those of outside services · your first approval, so all of it\n  + access/task effort=member\n";
+    let start = "Review · every form but those of outside services · your first approval, so all of it\n  + access/task\n  + access/task effort=member\n";
     assert!(review.starts_with(start), "{review}");
     assert!(review.contains("\n  + queries/estimate reads=effort, status\n"), "{review}");
     let said = desk.good(&["build"]);
@@ -124,7 +124,7 @@ fn a_change_of_authority_shows_as_text_and_waits_for_an_approval() {
     assert!(review.contains(lines), "{review}");
     desk.good(&["build"]);
     let text = fs::read_to_string(desk.root().join(SEAL)).unwrap();
-    assert!(text.contains("\napproved\n  access/task effort=member\n  access/task notes=member\n"), "{text}");
+    assert!(text.contains("\napproved\n  access/task\n  access/task effort=member\n  access/task notes=member\n"), "{text}");
     // A role that goes away is a change too.
     projects::fill(desk.root(), "access/task", &["title=owner"]);
     desk.refused(&["build"], "\n  - access/task title=member\n");
@@ -159,8 +159,7 @@ fn enough_listed_keys_have_to_sign_the_same_lines() {
     desk.refused(&args, "This is not what you reviewed. Nothing was signed.");
 }
 
-/// A program whose forms grant nothing has nothing to approve, and types beside a form
-/// are part of what somebody approves.
+/// Types beside a form are part of what somebody approves.
 #[test]
 fn the_types_beside_a_form_belong_to_the_approval() {
     let desk = Desk::new("transfer", 1);
@@ -217,7 +216,6 @@ fn forged(root: &Path, rows: &str) {
 
 /// A form with the values that it starts with still opens an address.
 #[test]
-#[ignore = "audit: C1 a form with first values leaves no line in the seal"]
 fn a_web_service_that_nobody_approved_does_not_build() {
     let desk = Desk::new("tasks", 1);
     for folder in ["web", "queries"] {
@@ -226,13 +224,14 @@ fn a_web_service_that_nobody_approved_does_not_build() {
     desk.sign("alice");
     desk.good(&["build"]);
     projects::fill(desk.root(), "web/tasks", &["list=false"]);
-    desk.refused(&["build"], "web/tasks");
+    desk.refused(&["build"], "\n  + web/tasks\n");
+    assert!(desk.sign("alice").contains("last approval\n  + web/tasks\nThe review"));
+    desk.good(&["build"]);
 }
 
 /// The form of a record keeps everybody but the owner out, and it grants nothing. Without
 /// it the program has no roles, and every client is trusted.
 #[test]
-#[ignore = "audit: C1 a form with first values leaves no line in the seal"]
 fn roles_that_somebody_took_away_wait_for_an_approval() {
     let desk = Desk::new("tasks", 1);
     for folder in ["web", "queries"] {
@@ -243,7 +242,7 @@ fn roles_that_somebody_took_away_wait_for_an_approval() {
     desk.sign("alice");
     desk.good(&["build"]);
     fs::remove_dir_all(desk.root().join("contracts/access")).unwrap();
-    desk.refused(&["build"], "access/task");
+    desk.refused(&["build"], "\n  - access/task\n");
 }
 
 /// The order of the parameters is what the types beside a form are for.

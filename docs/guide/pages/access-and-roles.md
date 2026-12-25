@@ -247,7 +247,7 @@ project shop
 approver alice PUBLIC
 ```
 
-`aivk contract seal` without the name of a service shows what the forms grant, a line for each value. A field that belongs to the owner alone grants nothing, so it is not there. The line of `modules/chapter` says which modules the rule may use:
+`aivk contract seal` without the name of a service shows each form, and under it what it grants, a line for each value. A form that somebody adds or removes needs an approval too. A field that belongs to the owner alone grants nothing, so it has no line. The line of `modules/chapter` says which modules the rule may use:
 
 ```run
 AIV_TRUST_FILE=$PWD/trust.txt aivk contract seal shop --key alice.key
@@ -255,13 +255,17 @@ AIV_TRUST_FILE=$PWD/trust.txt aivk contract seal shop --key alice.key
 
 ```output
 Review · every form but those of outside services · your first approval, so all of it
+  + access/chapter
   + access/chapter content=editor
   + access/chapter publish.field=status
   + access/chapter publish.minimum=2
   + access/chapter status=member
   + access/chapter title=member
+  + modules/chapter
   + modules/chapter imports=aiv/tx, domain
-The review has 7 lines above this one. If you see fewer, your view is cut: write it to a file and read all of it.
+  + modules/domain
+  + web/chapters
+The review has 11 lines above this one. If you see fewer, your view is cut: write it to a file and read all of it.
 ...
 Nothing is signed. To approve exactly this, add --expect …
 ```
