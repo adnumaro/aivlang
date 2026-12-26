@@ -1,6 +1,6 @@
 {
   "version": "0.3.0-dev.39",
-  "fingerprint": "510d74430eac4a2ab8293c3cc53fe9b06266634026987990314efdba7d0b4d6a",
+  "fingerprint": "926ffd79a3f63dc7244a70784dc742e7ad9e415486a8d67e6a42c000f1aecdb6",
   "reference": {
     "api": {
       "available": {
@@ -1775,6 +1775,9 @@
     },
     "list-prepend/3": {
       "stdout": "Ada\n"
+    },
+    "list-prepend/4": {
+      "stdout": "Bo\n"
     },
     "list-first/0": {
       "stdout": "Ada\n"
