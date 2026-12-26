@@ -1,0 +1,158 @@
+docs/guide/pages/aiv-toml.md
+  s_42796af6be6179::t_318064a4756f53 21,32
+tools/cli/tests/starter.rs
+  s_42796af6be6179::t_61473bcdf835ad 178
+  s_42796af6be6179::t_4c7beb1fc21d8f 175,177,179-181,183-186,188-193,195-201,203-204
+tests/javascript-kit.sh
+  s_42796af6be6179::t_bf4440e8dfdf74 9,11-16,18,35-37
+packages/postgres/README.md
+  s_42796af6be6179::t_a34ca66f7d71f3 59-60
+packages/server/access.hrl
+  s_42796af6be6179::t_e760929ef46e99 415-416
+docs/research/portal/pack.mjs
+  s_42796af6be6179::t_bf90d12e0715a3 221-225,230-231
+backends/javascript/README.md
+  s_42796af6be6179::t_a34ca66f7d71f3 11,24
+tools/cli/tests/gleam.rs
+  s_42796af6be6179::t_4c7beb1fc21d8f 382,389
+docs/research/portal/tour.mjs
+  s_42796af6be6179::t_318064a4756f53 132
+packages/postgres/test.sh
+  s_42796af6be6179::t_a34ca66f7d71f3 25
+tools/cli/tests/teaching.rs
+  s_42796af6be6179::t_61473bcdf835ad 468
+  s_42796af6be6179::t_c05f51ad23963d 241,299-302,314,322,324,800-803,810,812,818
+packages/http/web.hrl
+  s_42796af6be6179::t_a34ca66f7d71f3 8,10
+tools/cli/tests/delivery_postgres/review.rs
+  s_42796af6be6179::t_4c7beb1fc21d8f 343,446,479,518,613,652,737,793,824,854,1013,1029,1061,1084,1105,1133,1153
+docs/research/evidence.md
+  s_42796af6be6179::t_4d0fb239e1e13e 1164-1165,1182
+  s_42796af6be6179::t_6c860478abd166 1166,1174,1176,1184,1188,1190
+README.md
+  s_42796af6be6179::t_3a7ca7b1ce4e4c 144
+docs/research/workspace.md
+  s_42796af6be6179::t_3a7ca7b1ce4e4c 3,42,44,71
+bench/escapes/README.md
+  s_42796af6be6179::t_bf4440e8dfdf74 5-6,232
+tools/cli/tests/delivery_postgres/promises.rs
+  s_42796af6be6179::t_4c7beb1fc21d8f 268
+compiler/transition/src/form/kinds.rs
+  s_42796af6be6179::t_c05f51ad23963d 143,147,151
+bench/uses/README.md
+  s_42796af6be6179::t_bf4440e8dfdf74 5-7
+packages/http/tests/templates.rs
+  s_42796af6be6179::t_a34ca66f7d71f3 37
+bench/uses/places.sh
+  s_42796af6be6179::t_bf4440e8dfdf74 44
+tools/cli/tests/form_files.rs
+  s_42796af6be6179::t_4c7beb1fc21d8f 165,172-173,176,182,186,188,190-191,195-196
+tools/cli/tests/kit_sources.rs
+  s_42796af6be6179::t_4c7beb1fc21d8f 126
+docs/research/ideas.md
+  s_42796af6be6179::t_6c860478abd166 161,171
+bench/uses/measure.escript
+  s_42796af6be6179::t_bf4440e8dfdf74 156,320,333
+docs/research/status.md
+  s_42796af6be6179::t_3a7ca7b1ce4e4c 7-12,37,39
+docs/research/tour/reference.json
+  s_42796af6be6179::t_318064a4756f53 3
+tools/cli/src/equations/names/tests.rs
+  s_42796af6be6179::t_61473bcdf835ad 80,98,100
+docs/guide/pages/browser-clients.md
+  s_42796af6be6179::t_ab6fb954d3eea9 7
+  s_42796af6be6179::t_318064a4756f53 123
+bench/uses/run.sh
+  s_42796af6be6179::t_bf4440e8dfdf74 27
+tools/cli/tests/prepare.rs
+  s_42796af6be6179::t_4c7beb1fc21d8f 48
+tools/cli/src/teach.rs
+  s_42796af6be6179::t_c05f51ad23963d 235-236,239-241,253,255-257,259,261-263,265,267-269,272-274,276,894,900,948
+docs/research/portal/tour-guide.mjs
+  s_42796af6be6179::t_318064a4756f53 58,83
+tools/cli/tests/delivery_postgres/served.rs
+  s_42796af6be6179::t_4c7beb1fc21d8f 30,33,41-42
+docs/research/current.md
+  s_42796af6be6179::t_3a7ca7b1ce4e4c 5-6,44,47
+tools/cli/tests/refusals.rs
+  s_42796af6be6179::t_4c7beb1fc21d8f 317-319
+docs/research/README.md
+  s_42796af6be6179::t_3a7ca7b1ce4e4c 8
+docs/research/escapes.md
+  s_42796af6be6179::t_6c860478abd166 282-283,295,308,324,335,339,352,361-362,372,381,952
+tools/cli/src/database/live.rs
+  s_42796af6be6179::t_61473bcdf835ad 861,1295-1296
+docs/research/roadmap.md
+  s_42796af6be6179::t_3a7ca7b1ce4e4c 28,30,98,100
+tests/workspace.sh
+  s_42796af6be6179::t_bf4440e8dfdf74 67,75-78,81
+docs/guide/run.mjs
+  s_42796af6be6179::t_318064a4756f53 254
+Cargo.toml
+  s_42796af6be6179::t_a34ca66f7d71f3 11
+tools/cli/tests/projects/mod.rs
+  s_42796af6be6179::t_4c7beb1fc21d8f 425-426,437
+CHANGELOG.md
+  s_42796af6be6179::t_3a7ca7b1ce4e4c 5-8
+  s_42796af6be6179::t_6c860478abd166 770,772-774,776,780,788,796,810,826,830,835,859-864
+docs/research/tour/model.mjs
+  s_42796af6be6179::t_318064a4756f53 12,33,37,39
+tools/cli/tests/delivery_postgres/sequence.rs
+  s_42796af6be6179::t_4c7beb1fc21d8f 6
+packaging/linux/Dockerfile
+  s_42796af6be6179::t_a34ca66f7d71f3 86
+justfile
+  s_42796af6be6179::t_a34ca66f7d71f3 17,134-135,209
+docs/guide/pages/access-and-roles.md
+  s_42796af6be6179::t_6c860478abd166 294
+docs/research/tour.md
+  s_42796af6be6179::t_6c860478abd166 3,27,31-33,38-45,47,49,57,59
+  s_42796af6be6179::t_318064a4756f53 53,67,75
+pages/current.json
+  s_42796af6be6179::t_4d0fb239e1e13e 100
+tools/cli/src/project.rs
+  s_42796af6be6179::t_61473bcdf835ad 1475,1737
+docs/guide/pages/trust-and-known-limits.md
+  s_42796af6be6179::t_6c860478abd166 59
+  s_42796af6be6179::t_318064a4756f53 95
+bench/README.md
+  s_42796af6be6179::t_bf4440e8dfdf74 18,38
+compiler/transition/src/form/lower.rs
+  s_42796af6be6179::t_08e696c727af43 8,174
+compiler/transition/src/form/store.rs
+  s_42796af6be6179::t_32b7963b4bc33c 103-108
+compiler/transition/src/lib.rs
+  s_42796af6be6179::t_0ce233bdc635ad 20
+compiler/transition/src/manifest.rs
+  s_42796af6be6179::t_5ff02daefe8558 422-427,434,439
+docs/research/tour/evidence.json
+  s_42796af6be6179::t_4eefe3ab68b029 3,3511
+docs/research/tour/native-evidence.json
+  s_42796af6be6179::t_e4bb462f770738 3
+tools/cli/src/equations/names.rs
+  s_42796af6be6179::t_c003def473efe9 162
+tools/cli/src/equations/names/tests/finished.rs
+  s_42796af6be6179::t_ab8001adc403fe 264
+tools/cli/src/gleam.rs
+  s_42796af6be6179::t_3dd1cece984dc5 68
+tools/cli/src/main.rs
+  s_42796af6be6179::t_48bd9d692d328f 525,864-865
+tools/cli/src/runtime.rs
+  s_42796af6be6179::t_bf2b4a00934ca0 137,459,811,834-835,862
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "323f9919d7aeeef2256c418024d9fdf668b09890",
+  "prompts": {},
+  "sessions": {
+    "s_42796af6be6179": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29407-40ec-7063-8a39-ad6936fb5d85",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
