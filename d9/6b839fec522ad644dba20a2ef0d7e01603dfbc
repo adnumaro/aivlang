@@ -108,6 +108,7 @@ docs/guide/pages/access-and-roles.md
 docs/research/tour.md
   s_42796af6be6179::t_6c860478abd166 27,31-33,38-45,47,49,57,59
   s_42796af6be6179::t_318064a4756f53 53,67,75
+  s_4e21cd4b543535::t_13732b4d43f66f 3
 pages/current.json
   s_42796af6be6179::t_4d0fb239e1e13e 100
 tools/cli/src/project.rs
@@ -149,6 +150,14 @@ tools/cli/src/runtime.rs
         "tool": "codex",
         "id": "01a29407-40ec-7063-8a39-ad6936fb5d85",
         "model": "gpt-6.3-astra"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_4e21cd4b543535": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "25acfd9d-fb09-404d-aa8b-c11c387837ff",
+        "model": "claude-fable-5-2"
       },
       "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
     }
