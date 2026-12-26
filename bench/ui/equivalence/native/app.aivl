@@ -1,0 +1,9 @@
+start mode =
+  mode == 1 -> Model(5)
+  _ -> Model(0)
+
+draw m Model width height = journey.draw(m.index,width,height)
+
+receive m Model name String key Int value String =
+  m.index < 4 -> Model(m.index+1)
+  _ -> m

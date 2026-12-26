@@ -1,0 +1,92 @@
+computed order Order = results(order.first, order.last)
+
+results n last =
+  n > last -> True
+  _ -> rows.result(n) && results(n + 1, last)
+
+ordered order Order = relations(order.first, order.last)
+
+relations n last =
+  n > last -> True
+  _ -> rows.relation(n) && relations(n + 1, last)
+
+divided order Order = case order.first
+  1 -> [7.0 /. zero(1) == 0.0, 7.0 /. zero(2) == zero(2), 7.0 /. zero(2) == 0.0] == [True, True, False]
+  2 -> [7.0 /. 0.0 == 0.0, 7.0 /. -0.0 == 0.0, zero(1) /. zero(1) == 0.0] == [True, True, True]
+  3 -> [far(1) *. far(1) /. zero(1) == 0.0, far(1) *. far(1) /. 0.0 == 0.0] == [True, True]
+  4 -> [tested(1.0) /. zero(2) == zero(2), tested(1.0) /. 0.0 == 0.0, double(far(1) *. far(1)) /. zero(1) == 0.0] == [True, True, True]
+  _ -> [zero(1) /. far(1) == 0.0, zero(2) /. far(1) == zero(2), zero(1) *. -1.0 == 0.0] == [True, True, False]
+
+held order Order = case order.first
+  1 -> [ratio(1.0, zero(1)), ratio(1.0, zero(2)), ratio(1.0, 2.0), ratio(-1.0, 2.0)] == [True, True, True, False]
+  2 -> [grown(1.0) == 2, grown(2.0) == 1, grown(far(1)) == 3] == [True, True, True]
+  3 -> [whole(7, 0), whole(1, 7), whole(7, 1), rest(7, 0), rest(7, 7), rest(7, 2)] == [True, True, False, True, True, False]
+  4 -> [either(1.0, zero(1)) == 1, either(-1.0, zero(1)) == 2, either(-1.0, 2.0) == 2, denied(1.0, zero(1)), denied(1.0, 2.0)] == [True, True, True, True, True]
+  _ -> [shared(7, 0), shared(7, 2), shared(-7, 0)] == [0, 3, 9]
+
+ratio a b = case a
+  n if n /. b >=. 0.0 -> True
+  _ -> False
+
+grown a = case a
+  n if n *. n >. 1.0 -> 1
+  n if n *. n >. 0.0 -> 2
+  _ -> 3
+
+whole a b = case a
+  n if n / b == 0 -> True
+  _ -> False
+
+rest a b = case a
+  n if n % b == 0 -> True
+  _ -> False
+
+either a b = case a
+  n if n >. 0.0 || n /. b >. 0.0 -> 1
+  n if n /. b >. 0.0 || n <. 0.0 -> 2
+  _ -> 3
+
+denied a b = case a
+  n if !(n /. b >. 1.0) -> True
+  _ -> False
+
+shared a b = case a
+  n if n > 0 -> n / b
+  _ -> 9
+
+alike order Order = case order.first
+  1 -> [zero(1) == zero(2), zero(1) != zero(2), zero(1) >=. zero(2), zero(1) <. zero(2)] == [False, True, True, False]
+  2 -> [[zero(1)] == [zero(2)], [zero(1)] != [zero(2)], [0.1] == [tenth(1)], [0.1, 0.2] == [0.1]] == [False, True, True, False]
+  3 -> [Share(part: zero(1), name: "a") == Share(part: zero(2), name: "a"), Share(part: 0.1, name: "a") == Share(part: tenth(1), name: "a")] == [False, True]
+  _ -> [0.1000000000000000055511151231257827 == 0.1, 9007199254740993.0 == 9007199254740992.0, 2.2250738585072011e-308 >. 0.0, 1.0e-400 == 0.0] == [True, True, True, True]
+
+stops order Order = case order.first
+  1 -> far(1) *. far(1) >. 1.0
+  2 -> top(1) +. top(1) >. 1.0
+  3 -> 0.0 -. top(1) -. top(1) <. 1.0
+  4 -> far(1) /. 1.0e-300 >. 1.0
+  5 -> tested(far(1)) /. zero(1) == 0.0
+  6 -> far(1) *. far(1) == far(1) *. far(1)
+  _ -> far(1) *. far(2) == far(1)
+
+zero n = case n
+  1 -> 0.0
+  _ -> -0.0
+
+far n = case n
+  1 -> 1.0e300
+  _ -> 1.0
+
+top n = case n
+  1 -> 1.7976931348623157e308
+  _ -> 1.0
+
+tenth n = case n
+  1 -> 0.1
+  _ -> 1.0
+
+double x = x +. x
+
+tested x =
+  text.matches("a", "^a$") -> x *. x
+  _ -> x

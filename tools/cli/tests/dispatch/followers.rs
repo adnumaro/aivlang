@@ -1,8 +1,11 @@
 //! Exercise an authenticated publication and the receiver through separate logins.
-//! The Edition 4 worker judges the observed audience and delivery counts.
+//! The Aiv worker judges the observed audience and delivery counts.
 use super::*;
 use sha2::{Digest, Sha256};
 use std::os::unix::fs::OpenOptionsExt;
+
+#[path = "followers/concurrent.rs"]
+mod concurrent;
 
 pub(super) struct Followers {
     pub(super) f: Fixture,
@@ -59,6 +62,13 @@ impl Followers {
         let draft = json!({"id":"r1","key":"k","version":0,"value":{"status":"Draft","text":MARK}});
         assert_eq!(fx.write(&fx.owner, draft)["commit"], true);
         fx
+    }
+
+    /// Change the form of the record and nothing else.
+    fn policy(&self, values: &[&str]) {
+        let root = self.f.project.path();
+        let forms = projects::forms(root);
+        projects::fill(root, &forms[0], values);
     }
 
     fn grant(&self, expected: &str, owner: &str, approvals: [&str; 2]) {
@@ -197,15 +207,15 @@ impl Followers {
 
 // Feed real JSON responses over the worker pipe. No identity or credential enters
 // the worker. Wrong types and missing fields use failing defaults.
-const AUDIENCE: &str = r#"main r:json.Value =
-  let before = r@before
-  let after = r@after
-  let audience = r@stable(False) && r@rejoined(False) && !(r@departed(True) || r@withdrawn(True) || r@late(True))
-  let isolated = !(r@elsewhere(True) || r@unknown(True) || r@early(True) || r@forged(True))
-  let denied = r@prior@matched(99) == 0 && r@prior@sent(99) == 0 && r@prior@pending(99) == 0
-  let queued = before@matched(99) == 1 && before@pending(99) == 2 && before@withdrawn(99) == 1 && before@sent(99) == 0
-  let complete = after@matched(99) == 1 && after@pending(99) == 0 && after@withdrawn(99) == 1 && after@sent(99) == 2
-  let once = r@first(99) + r@second(99) == 2 && r@rows(99) == 2 && after@inserted(99) == 0
+const AUDIENCE: &str = r#"main r =
+  before = r@before
+  after = r@after
+  audience = r@stable(False) && r@rejoined(False) && !(r@departed(True) || r@withdrawn(True) || r@late(True))
+  isolated = !(r@elsewhere(True) || r@unknown(True) || r@early(True) || r@forged(True))
+  denied = r@prior@matched(99) == 0 && r@prior@sent(99) == 0 && r@prior@pending(99) == 0
+  queued = before@matched(99) == 1 && before@pending(99) == 2 && before@withdrawn(99) == 1 && before@sent(99) == 0
+  complete = after@matched(99) == 1 && after@pending(99) == 0 && after@withdrawn(99) == 1 && after@sent(99) == 2
+  once = r@first(99) + r@second(99) == 2 && r@rows(99) == 2 && after@inserted(99) == 0
   #{ok:audience && isolated && denied && queued && complete && once}
 "#;
 
@@ -213,11 +223,7 @@ pub(super) fn check_observations(fx: &Followers, oracle: &str, observations: Val
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("src/main.aivl"), oracle).unwrap();
-    fs::write(
-        dir.path().join("aiv.toml"),
-        "edition=4\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
-    )
-    .unwrap();
+    projects::modules(&dir.path(), &"entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n");
     let mut c = Command::new(KIT);
     c.arg("run")
         .arg(dir.path())
@@ -381,12 +387,12 @@ pub(super) fn blocked(tx: &mut postgres::Transaction<'_>, filter: &str) -> i32 {
     }
 }
 
-const BARRIER: &str = r#"main r:json.Value =
-  let aborted = r@aborted
-  let published = r@published
-  let empty = aborted@matched(99) == 0 && aborted@pending(99) == 0 && aborted@sent(99) == 0 && !(r@phantom(True))
-  let delivered = published@matched(99) == 1 && published@sent(99) == 1 && published@inserted(99) == 1
-  let eligible = r@existing(False) && !(r@concurrent(True)) && published@pending(99) == 0 && published@withdrawn(99) == 0
+const BARRIER: &str = r#"main r =
+  aborted = r@aborted
+  published = r@published
+  empty = aborted@matched(99) == 0 && aborted@pending(99) == 0 && aborted@sent(99) == 0 && !(r@phantom(True))
+  delivered = published@matched(99) == 1 && published@sent(99) == 1 && published@inserted(99) == 1
+  eligible = r@existing(False) && !(r@concurrent(True)) && published@pending(99) == 0 && published@withdrawn(99) == 0
   #{ok:empty && delivered && eligible}
 "#;
 
@@ -445,9 +451,7 @@ fn rollback_leaves_no_obligation_and_a_follow_waiting_on_the_writer_is_late() {
     assert_eq!(publish(false)["commit"], true);
 
     // Today's stricter quorum must not invalidate an authenticated publication.
-    let manifest = fx.f.project.path().join("aiv.toml");
-    let original = fs::read_to_string(&manifest).unwrap();
-    fs::write(&manifest, original.replace("minimum=2", "minimum=3")).unwrap();
+    fx.policy(&["publish.minimum=3"]);
     fx.grant("1", "alice", ["bob", "cam"]);
     let published = fx.run("deliver");
     check_observations(
@@ -465,13 +469,7 @@ fn rollback_leaves_no_obligation_and_a_follow_waiting_on_the_writer_is_late() {
 fn a_plain_replacement_by_a_new_owner_is_not_a_publication_after_policy_restore() {
     let fx = Followers::new();
     fx.request("follow", "existing");
-    let manifest = fx.f.project.path().join("aiv.toml");
-    let original = fs::read_to_string(&manifest).unwrap();
-    fs::write(
-        &manifest,
-        original.replace("publish='status'\nminimum=2\n", ""),
-    )
-    .unwrap();
+    fx.policy(&["publish.field=none", "publish.minimum=none"]);
     fx.grant("1", "bob", ["bob", "cam"]);
     // Same actor, id, revision and value as the authorized publication path.
     // This owner replacement lacks the protected writer's sealed intent.
@@ -481,7 +479,7 @@ fn a_plain_replacement_by_a_new_owner_is_not_a_publication_after_policy_restore(
     forged["publication"] = json!("status");
     assert_ne!(fx.write(&fx.editor, forged)["commit"], true);
     assert_eq!(fx.write(&fx.editor, replacement)["commit"], true);
-    fs::write(&manifest, original).unwrap();
+    fx.policy(&["publish.field=status", "publish.minimum=2"]);
     fx.grant("2", "alice", ["bob", "cam"]);
     assert_eq!(fx.publish()["error"], "denied");
     fx.f.exec(fx.command("deliver"), false);
@@ -520,9 +518,7 @@ fn publication_and_notification_keep_their_identity_across_ledger_rotation() {
     let report = fx.run("deliver");
     assert_eq!(report["sent"], 1);
     assert_eq!(report["inserted"], 0);
-    let manifest = fx.f.project.path().join("aiv.toml");
-    let current = fs::read_to_string(&manifest).unwrap();
-    fs::write(&manifest, current.replace("member Exp", "editor Exp")).unwrap();
+    fx.policy(&["status=editor"]);
     let hidden = fx.f.exec(fx.command("deliver"), false);
     assert!(String::from_utf8_lossy(&hidden.stderr).contains("Q501"));
 }

@@ -1,15 +1,6 @@
-import aiv/store/chapters
-import narrative/chapter
-
-pub type PublishError {
-  AlreadyPublished
-}
-
-pub command run() -> Result(chapters.Receipt, PublishError) ! {Read<chapters>, Write<chapters>} {
-  let item = chapter.sample()
-  let key = chapter.key(item)
-  case chapters.get(key) {
-    Ok(_) -> Error(AlreadyPublished)
-    Error(Nil) -> Ok(chapters.put(key, chapter.title(item)))
-  }
-}
+run!Read<chapters>,Write<chapters> =
+  item = chapter.sample
+  key = chapter.key(item)
+  case chapters.get(key)
+    Ok(_) -> Error("published")
+    Error(Nil) -> key,chapter.title(item) |> chapters.put Ok

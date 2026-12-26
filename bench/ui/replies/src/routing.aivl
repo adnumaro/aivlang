@@ -1,0 +1,31 @@
+check first =
+  left = mailbox.open(Left,first)
+  right = mailbox.open(Right,pending("Right",14))
+  a = mailbox.capture(left,"From A")
+  b = mailbox.capture(right,"From B")
+  local = lifetime.bind(left.owner,first)
+  crossed = lifetime.deliver(right.owner,local,right.editor,"From A")
+  local != lifetime.bind(right.owner,right.editor) -> "owners-differ"
+  crossed != snapshot("From A",14,False) -> "crossing-not-reproduced"
+  read(right,a) != snapshot("Right",14,True) || read(left,b) != first -> "route-failed"
+  read(right,b) != snapshot("From B",14,False) || read(left,a) != snapshot("From A",7,False) -> "own-delivery-failed"
+  _ -> replace(Inbox(..left,queued: a),a)
+
+replace old late =
+  next = pending("Rebuilt",15)
+  reused = mailbox.rebuild(old,next)
+  fresh = mailbox.open(NewLeft,next)
+  expected = snapshot("Rebuilt",15,True)
+  mailbox.drain(reused) != expected -> "queue-failed"
+  read(reused,late) != snapshot("From A",15,False) -> "late-ingress-not-reproduced"
+  read(fresh,late) != expected -> "retired-route-failed"
+  read(fresh,mailbox.capture(fresh,"Current")) != snapshot("Current",15,False) -> "replacement-failed"
+  _ -> "replies-ok"
+
+pending text focus =
+  initial = client.start(1,7,text)
+  initial |> client.request client.move(focus)
+
+snapshot text focus waiting = Model(ticket: Ticket(project: 1,key: 7,visit: 1,serial: 1),pending: waiting,value: text,focus)
+
+read box mail = mailbox.drain(Inbox(..box,queued: mail))

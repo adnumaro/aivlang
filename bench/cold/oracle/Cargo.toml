@@ -8,3 +8,6 @@ publish = false
 serde_json = "1"
 tempfile = "3"
 tiktoken-rs = "=0.12.1"
+
+# This project is no member of the workspace above it, wherever the checkout lives.
+[workspace]

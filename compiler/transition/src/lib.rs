@@ -3,17 +3,27 @@
 
 //! One closed, pure stock transition per module. The manifest fixes the ABI.
 //! User text never enters the generated module without parsing and type checks.
+mod delivery;
 mod expression;
+pub mod form;
+pub mod show;
 
 mod lexer;
 mod manifest;
 mod native;
+mod outbound;
 mod witness;
+pub use delivery::{Delivery, Exchange};
 use expression::{Boolean, Integer};
 use lexer::{Spanned, Token};
 pub use manifest::{
-    Access, Encryption, Intent, Manifest, Policy, Postgres, Records, Seal, Web, manifest,
-    valid_name,
+    Access, Encryption, Intent, Manifest, Policy, Postgres, Records, Seal, Ui, UiCompatibility,
+    Web, configuration, manifest, reserved_module, service_name, valid_name,
+};
+pub use outbound::{
+    At, Call, Case, Choice, Destination, Fault, Field, Kind, Piece, Shape,
+    Template, Text, body_place, dns_name, fixed_headers, header_name, header_text, input_type, kept_headers,
+    limit, pascal, path_fault, request_header, rule, secret_name, text_name, type_name,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -24,11 +34,11 @@ pub struct Diagnostic {
     pub code: String,
     pub module: String,
     pub offset: u32,
-    pub message: String,
+    pub message: show::Message,
 }
 
 impl Diagnostic {
-    fn at(code: &str, module: &str, offset: u32, message: impl Into<String>) -> Self {
+    fn at(code: &str, module: &str, offset: u32, message: impl Into<show::Message>) -> Self {
         Self {
             code: code.into(),
             module: module.into(),
@@ -36,7 +46,7 @@ impl Diagnostic {
             message: message.into(),
         }
     }
-    pub fn project(code: &str, message: impl Into<String>) -> Self {
+    pub fn project(code: &str, message: impl Into<show::Message>) -> Self {
         Self::at(code, "", 0, message)
     }
 }
@@ -300,7 +310,7 @@ impl Line<'_> {
         self.tokens.first().map(|(_, t, _)| t)
     }
 
-    fn error(&self, code: &str, reason: impl Into<String>) -> Diagnostic {
+    fn error(&self, code: &str, reason: impl Into<show::Message>) -> Diagnostic {
         Diagnostic::at(
             code,
             self.module,
@@ -462,7 +472,7 @@ impl Schema {
             .collect::<Vec<_>>()
             .join(", ");
         let mut out = format!(
-            "pub pure {name}(state: #({}), {inputs}) -> #({}) {{\n  let #({fields}) = state\n  case {} {{\n",
+            "pub fn {name}(state: #({}), {inputs}) -> #({}) {{\n  let #({fields}) = state\n  case {} {{\n",
             tuple(n),
             tuple(n + 1),
             movement.selector

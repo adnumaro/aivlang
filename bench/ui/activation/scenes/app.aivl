@@ -1,0 +1,137 @@
+main = start(0)
+
+start initial = Model(value: "Ready",step: initial,scene: 1)
+
+receive m Model name key Int value =
+  all = marks(order)
+  m.step > 0 -> stated(replay(all,m.step),m.step+1)
+  name == "next" -> Model(value: "Ready",step: 0,scene: following(order,m.scene))
+  name == "pick" -> Model(value,step: 0,scene: m.scene)
+  _ -> m
+
+stated mark step = case mark
+  #(value,scene) -> Model(value,step,scene)
+
+replay all step = case all
+  [#(_,_,value,scene), .._] if step == 1 -> #(value,scene)
+  [_, ..rest] -> replay(rest,step-1)
+  [] -> #("End",0)
+
+order = [1,2,3,6,8,10,11,12,13,14,15,20,21,22,23,24,25,26,27,28]
+
+following scenes n = case scenes
+  [a, b, .._] if a == n -> b
+  [_, ..rest] -> following(rest,n)
+  [] -> 0
+
+probes =
+  all = marks(order)
+  plain(all)
+
+plain all = case all
+  [] -> []
+  [#(x,y,value,_), ..rest] -> [#(x,y,value), ..plain(rest)]
+
+marks scenes = case scenes
+  [] -> []
+  [n, ..rest] -> each(owners(n),n,"Ready",[#(70,40,"Ready",following(order,n)), ..marks(rest)])
+
+each points n value tail = case points
+  [] -> tail
+  [#(x,y,""), ..rest] -> [#(x,y,value,n), ..each(rest,n,value,tail)]
+  [#(x,y,label), ..rest] -> [#(x,y,label,n), ..each(rest,n,label,tail)]
+
+owners n = case n
+  2 | 3 | 6 | 11 | 12 | 13 -> [#(50,120,"Delete"),#(140,120,"Delete")]
+  1 | 10 | 24 | 25 -> [#(50,120,""),#(140,120,"Delete")]
+  26 -> [#(50,120,"II"),#(50,170,"!"),#(50,220,"III")]
+  28 -> [#(140,120,""),#(50,120,"Go")]
+  _ -> [#(50,120,""),#(140,120,"")]
+
+keyboard step focus String value String = step < 0
+
+action token label key children = compose.button(token,label,"pick",key,label,False,children)
+
+view m Model width Int =
+  next = compose.button("next","Next","next",9,"",False,[])
+  compose.group("page",[compose.text("status",m.value),next, ..scene(m.scene)])
+
+scene n =
+  delete = action("back","Delete",1,[])
+  go = action("ghost","Go",2,[])
+  word = action("ghost","Go",2,[compose.text("word","Go")])
+  lid = compose.group("lid",[])
+  wipe = compose.text("wipe","I")
+  case n
+    1 -> [delete,word,lid]
+    2 | 28 -> [delete,word]
+    3 -> [delete,action("ghost","Tall",2,[])]
+    6 -> [delete,action("ghost","WWW",2,[])]
+    8 -> [delete,action("ghost","漢字",2,[])]
+    10 | 13 -> [delete,go,lid]
+    15 -> [word]
+    20 -> [action("back","Delete all",1,[]),action("ghost","Delete",2,[])]
+    21 -> [action("back","E",1,[]),action("ghost","F",2,[])]
+    23 -> [delete,go,wipe]
+    26 -> [action("back","II",1,[]),action("ghost","!",2,[]),action("yes","III",3,[])]
+    27 -> [wipe,delete,go]
+    0 -> []
+    _ -> [delete,go]
+
+box token x y w h fill =
+  base = compose.rule(token)
+  Rule(..base,dx: x,dy: y,width: w,height: h,fill)
+
+draw m w h = layout.project(view(m,w),rules(m.scene),w,h)
+
+rules n =
+  paper = case n
+    22 -> 0-1
+    25 -> 0
+    _ -> 16777215
+  page = Rule(..compose.rule("page"),axis: Layer,fill: paper)
+  marks = [box("status",250,270,150,40,14540253),box("next",20,20,100,40,14540253),box("yes",40,200,200,40,0-1)]
+  large = Rule(..box("yes",40,200,200,40,0-1),size: 30)
+  [page,large,back(n),ghost(n),lid(n),wipe(n),word(n), ..first_two(marks)]
+
+first_two items = case items
+  [a, b, .._] -> [a,b]
+  _ -> items
+
+back n =
+  half = Rule(..box("back",120,100,120,40,14540253),align: Center)
+  clear = Rule(..box("back",40,100,200,40,0-1),size: 30)
+  n == 26 -> clear
+  n >= 22 -> half
+  _ -> box("back",40,100,200,40,14540253)
+
+ghost n =
+  clear = box("ghost",40,100,200,40,0-1)
+  layer = Rule(..clear,axis: Layer)
+  case n
+    1 | 28 -> layer
+    2 -> Rule(..layer,dx: 0-60,width: 300)
+    3 -> Rule(..clear,pad: 20)
+    6 -> Rule(..clear,width: 38,size: 64)
+    11 -> Rule(..clear,dx: 0-60,width: 300)
+    12 -> Rule(..clear,width: 500,align: End)
+    13 -> Rule(..clear,height: 200,align: Center)
+    15 -> Rule(..layer,width: 20)
+    24 -> Rule(..clear,ink: 16777190)
+    25 -> Rule(..clear,ink: 25)
+    26 -> Rule(..clear,dy: 150,size: 30)
+    _ -> clear
+
+lid n = case n
+  13 -> box("lid",30,170,220,60,11184810)
+  _ -> box("lid",40,100,50,40,11184810)
+
+word n = case n
+  15 -> box("word",60,0,50,40,0-1)
+  28 -> box("word",0,0,60,40,0-1)
+  _ -> box("word",0,0,50,40,0-1)
+
+wipe n =
+  huge = Rule(..box("wipe",0,60,200,240,0-1),size: 240,weight: 900)
+  n == 23 -> Rule(..huge,ink: 16777215)
+  _ -> huge

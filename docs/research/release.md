@@ -1,10 +1,10 @@
 # Release record for 0.2.0
 
-The [0.2 exit test](roadmap.md#0-2-authority-and-acceptance) applies to a guarded review service. The [release assets](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0) identify the exact revision, reported observations, checks and exclusions. Verify these alongside the book digest. Historical results cannot approve a rebuild. The stable language default remains edition 4.
+The [0.2 exit test](roadmap.md#0-2-authority-and-acceptance) applies to a guarded review service. The [release assets](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0) identify the exact revision, reported observations, checks and exclusions. Verify these alongside the book digest. Historical results cannot approve a rebuild. That release uses edition 4 of the language by default.
 
 ## What closes 0.2
 
-The author received one [brief](../../bench/acceptance-020/brief.txt) and returned a [vote](../../bench/acceptance-020/submission.aivl) for the existing edition 3 example. The proposal rejects identical title and body except for an exact match on `Index`. A separate evaluator fixed six cases and 28 steps before authoring. The [trial record](../../bench/acceptance-020/README.md) preserves the commitments, scope, token counts, budget and first answer.
+The author received one [brief](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/acceptance-020/brief.txt) and returned a [vote](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/acceptance-020/submission.aivl) for the existing example. The proposal rejects identical title and body except for an exact match on `Index`. A separate evaluator fixed six cases and 28 steps before authoring. The [trial record](../../bench/acceptance-020/README.md) preserves the commitments, scope, token counts, budget and first answer.
 
 | Decision | Required observation | Boundary |
 |---|---|---|
@@ -25,16 +25,21 @@ Build all readers and writers from the same revision before accepting new public
 Before the repository layout changed, `b4d4294` passed 4,419 tests with 38 ignored. The Kit and transition accounted for 715 passes, the inherited compiler core and supporting crates for 3,704. Recheck the exact candidate from a clean checkout and record its counts separately.
 
 ```sh
-just build
+just build console-kit native-kit javascript-kit
 just workspace-check console-test
 just aiv-check acceptance offline
-just bench-check cold-check
+just targets-check javascript-check
+just cold-check escapes
+just guide-check guide-live
 just docs docs-check test
-just publication-check external-check
+just delivery-check publication-check external-check
 just observe
+just push-check UPSTREAM
 ```
 
-The author checks replay saved attempts. The [PostgreSQL runner](../../packages/postgres/test.sh) needs a disposable database for the workspace suite. The separate public calibration uses Docker. Follow the [observer protocol](../../bench/observer/README.md) to freeze the artifact before revealing independently held cases. Keep release authority separate from the author. Check the [book inventory](README.md) for private data and attach the generated HTML and matching checksum to the GitHub release.
+`targets-check` runs the tests of the native Kit and compares both targets, and `javascript-check` selects a browser client. `offline` compiles neither the native Kit nor its tests. `escapes` prints one line for each Kit, as `133 closed, 4 open, 1 groups skipped`, and passes with open cases. Compare both lines with those of the version before: a release closes cases or adds new ones, and an old case that opens again stops it. `guide-live` is for a new version, and `push-check` for the push itself.
+
+`cold-check` compares two decisions with independent references. The old author trials [replay from their tag](../../bench/README.md#replay-an-old-trial). The [PostgreSQL runner](../../packages/postgres/test.sh) needs a disposable database for the workspace suite. The separate public calibration uses Docker. Follow the [observer protocol](../../bench/observer/README.md) to freeze the artifact before revealing independently held cases. Keep release authority separate from the author. Check the [book inventory](README.md) for private data and attach the generated HTML and matching checksum to the GitHub release.
 
 ## What the workspace rehearsal covered
 
@@ -46,18 +51,18 @@ For both `0.2.0` and `0.3.0-dev.1`, the book generator rejected a stale status h
 
 ## Promote a verified revision
 
-The [development preview](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0-dev.34) points to `b6dc6af`. Later workspace changes already exist under the same development version. Record the exact revision and profile with each observation.
+Record the exact revision and profile with each observation.
 
-1. Select the feature set and freeze a candidate. Keep unfinished native and UI work on separate branches. Assign independent owners for the issuer, approved policy, hidden cases and release decision. Preserve any failed attempts. A successful public replay alone cannot close acceptance.
-2. Set `workspace.package.version` for the intended build and refresh the [lockfile](../../Cargo.lock) without unrelated dependency updates. Keep Edition 4 and upstream crate versions. Regenerate infrastructure with the matching Kit. The [loader](../../packages/postgres/src/lib.rs) rejects other generator versions. Renew scoped approvals against the new source identity.
+1. Select the feature set and freeze a candidate. Assign independent owners for the issuer, approved policy, hidden cases and release decision. Preserve any failed attempts. A successful public replay alone cannot close acceptance.
+2. Set `workspace.package.version` for the intended build and refresh the [lockfile](../../Cargo.lock) without unrelated dependency updates. Keep upstream crate versions. Regenerate infrastructure with the matching Kit. The [loader](../../packages/postgres/src/lib.rs) rejects other generator versions. Renew scoped approvals against the new source identity.
 3. Give the candidate its own changelog entry. Update the briefing, status, roadmap, reference, access guide, README and Linux examples. Preserve earlier evidence and versioned links. Build the book, inspect its inventory and verify the matching checksum.
 4. Repeat the checks above on the exact candidate. Run the pinned adapter checks and exercise the Linux profiles on each architecture claimed. Record untested targets separately. Run the independent acceptance cases against that artifact. Recheck after changes to the candidate.
-5. Only after approval, tag the verified revision as `v0.2.0`, publish the matching notes, book and checksum and verify the downloaded assets. Keep earlier preview tags intact.
+5. Only after approval, tag the verified revision as `vVERSION`, publish the matching notes, book and checksum and verify the downloaded assets. Keep earlier preview tags intact.
 
 ## Starting 0.3.0-dev.x
 
-**Recommendation.** Keep the 0.2 candidate fixed during acceptance. Use the first 0.3 development build for a measurable advance on an unseen requirement and its revision. Record first-pass failures, guidance, repairs and total cost separately.
+The stable tag pins the [published checks and signed observation](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0). The [first development exercise](../../bench/revision/README.md) applied an unannounced revision to a publication decision and a reopened view. Its results are separate from release acceptance.
 
-For `0.3.0-dev.1`, start a separate commit from the accepted base, repeat the version and documentation checks and mark the resulting release as a preview. Freeze the requirement, oracle, mutation controls and cost budget before the first attempt. Report source tokens independently of tool calls, retries, elapsed time and total cost. Treat the first unseen change as a milestone within 0.3.
+For each further trial, freeze the requirement, oracle, mutation controls and cost budget before the first attempt. Report source tokens independently of tool calls, retries, elapsed time and total cost. Treat the first unseen change as a milestone within 0.3.
 
 The [0.3 exit test](roadmap.md#0-3-autonomous-changes) includes an unannounced change, a revised quorum and a reply to a reopened view. Require a plan, checked implementation, tests, formatted artifact and observations for each requirement. Business clarification is allowed. Manual code repair disqualifies the run. Independent acceptance must reject behavior that contradicts the request.

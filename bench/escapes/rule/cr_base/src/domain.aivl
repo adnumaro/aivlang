@@ -1,0 +1,6 @@
+Project(archived Bool, quota Int, closes_at Int, boss String)
+Task(title String, approved Bool)
+Time(now Int, actor String)
+Review(now Int, actor String, author String)
+Title(title String)
+Approval(confirm Bool)

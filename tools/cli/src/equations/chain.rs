@@ -1,55 +1,9 @@
 //! One physical pipe introduces an entire equation chain. Zero-width pipes
 //! are compiler output only. Ordinary call, effect and grant checks still run.
-use super::{Diagnostic, Spanned, Token, canonical::error, declarations, positions};
+use super::{Diagnostic, Spanned, Token, canonical::error, grouped, positions, words::respelled};
 
 const FORM: &str = "Use one complete, single-line equation: result x y = x,y |> first second.";
-const STAGES: &str =
-    "Supply at least two named stages, then optionally ~p. Use calls for a single stage.";
 const EXTRA: &str = "Attach fixed arguments to a later stage, as in x |> first next(2,limit). Use only numbers, strings, Booleans or variables.";
-
-pub(super) fn lower(
-    module: &str,
-    source: &str,
-    tokens: Vec<Spanned>,
-) -> Result<Vec<Spanned>, Diagnostic> {
-    use Token::*;
-    if !tokens.iter().any(|t| t.1 == Pipe) {
-        return Ok(tokens);
-    }
-    let mut out = Vec::with_capacity(tokens.len());
-    let mut rest = tokens.as_slice();
-    for line in declarations(source, &tokens) {
-        let mut pipes = line.iter().enumerate().filter(|(_, t)| t.1 == Pipe);
-        let Some((pipe, &(at, _, _))) = pipes.next() else {
-            continue;
-        };
-        if let Some((_, second)) = pipes.next() {
-            return Err(error(
-                module,
-                second.0,
-                "Write |> only once. Separate stages with spaces.",
-            ));
-        }
-        let Some(equal) = line[..pipe].iter().position(|t| t.1 == Equal) else {
-            return Err(error(module, at, FORM));
-        };
-        if !matches!(line[0].1, Name { .. })
-            || line
-                .iter()
-                .any(|t| matches!(t.1, NewLine | Case | RArrow | Let))
-        {
-            return Err(error(module, at, FORM));
-        }
-        let body = &line[equal + 1..];
-        // Layout tokens can share offsets. Work with the actual declaration slice.
-        let start = rest.iter().position(|t| std::ptr::eq(t, &body[0])).unwrap();
-        out.extend_from_slice(&rest[..start]);
-        expand(module, body, pipe - equal - 1, &mut out)?;
-        rest = &rest[start + body.len()..];
-    }
-    out.extend_from_slice(rest);
-    Ok(out)
-}
 
 // Test the surface spelling, excluding delimiters. The lexer includes the
 // minus sign in a negative numeric literal. Empty items fail the same check.
@@ -66,25 +20,29 @@ pub(super) fn simple_arguments(args: &[Spanned], grouped: bool) -> bool {
         match arg {
             [(_, Int { .. } | Float { .. } | String { .. }, _)] => true,
             [(_, UpName { name }, _)] => matches!(name.as_str(), "True" | "False"),
-            [(_, name @ Name { .. }, _)] => super::boolean(name).is_none(),
+            [(_, Name { .. }, _)] => true,
             _ => false,
         }
     })
 }
 
+/// `_` stands for the value that a stage receives, in the first place.
+fn marks(argument: &[Spanned]) -> bool {
+    matches!(argument, [(_, Token::DiscardName { name }, _)] if name == "_")
+}
+
+fn stage_name(token: &Token) -> bool {
+    matches!(token, Token::Name { .. } | Token::UpName { .. })
+}
+
 // Strip whole-expression grouping only. A call followed by field access is
 // an input expression, not a missing stage. Nullary producers have no seed.
-fn hidden_stage(input: &[Spanned]) -> Option<u32> {
+pub(super) fn hidden_stage(input: &[Spanned]) -> Option<u32> {
     use Token::*;
     let start = input.iter().position(|t| t.1 != LeftParen)?;
     let args = match &input[start..] {
-        [
-            (_, Name { .. }, _),
-            (_, Dot, _),
-            (_, Name { .. }, _),
-            args @ ..,
-        ] => args,
-        [(_, Name { .. }, _), args @ ..] => args,
+        [(_, Name { .. }, _), (_, Dot, _), (_, name, _), args @ ..] if stage_name(name) => args,
+        [(_, name, _), args @ ..] if stage_name(name) => args,
         _ => return None,
     };
     let mut args = args.iter().skip_while(|t| t.1 == RightParen);
@@ -94,6 +52,8 @@ fn hidden_stage(input: &[Spanned]) -> Option<u32> {
     let mut depth = 1;
     for (i, (_, token, _)) in args.by_ref().enumerate() {
         match token {
+            // Named fields stay in their call.
+            Colon if depth == 1 => return None,
             LeftParen => depth += 1,
             RightParen => depth -= 1,
             _ => continue,
@@ -105,20 +65,38 @@ fn hidden_stage(input: &[Spanned]) -> Option<u32> {
     None
 }
 
-fn expand(
+/// `single` tells whether one stage is enough.
+pub(super) fn expand(
     module: &str,
+    source: &str,
     body: &[Spanned],
     split: usize,
     out: &mut Vec<Spanned>,
+    single: bool,
 ) -> Result<(), Diagnostic> {
     use Token::*;
+    let stage_help = "Separate the stages after |> with spaces, as in x |> first second(2) print.";
     let marker = body[split].0;
     let top = positions(module, body, |t| {
         matches!(t, Pipe | Comma | Colon | DiscardName { .. } | DotDot)
             || t.guard_precedence().is_some()
     })?;
     if !top.contains(&split) {
-        return Err(error(module, marker, FORM));
+        // The parentheses hold the whole row, so they say nothing.
+        let mut depth = 0i32;
+        let close = body.iter().position(|t| {
+            depth += i32::from(t.1 == LeftParen) - i32::from(t.1 == RightParen);
+            depth == 0
+        });
+        let whole = body[0].1 == LeftParen && close == Some(body.len() - 1);
+        let range = |t: &Spanned| (t.0 as usize..t.2 as usize, "".into());
+        return Err(match whole && body[0].0 < body[0].2 {
+            true => {
+                let changes = vec![range(&body[0]), range(&body[body.len() - 1])];
+                respelled("P007", module, source, marker as usize, FORM, changes).known()
+            }
+            false => error(module, marker, FORM),
+        });
     }
     let mut start = 0;
     let mut first_end = split;
@@ -129,6 +107,8 @@ fn expand(
                 start = i + 1;
             }
             Minus if i == start => (),
+            // Everything before the pipe is its input.
+            _ if body[i].1.guard_precedence().is_some() => (),
             _ => {
                 return Err(error(
                     module,
@@ -149,6 +129,18 @@ fn expand(
     if (!multiple || simple_arguments(&inputs[first_end + 1..], true))
         && let Some(at) = hidden_stage(&inputs[..first_end])
     {
+        if !multiple {
+            let from = body[0].0 as usize;
+            let to = body.last().expect("a stage").2 as usize;
+            let input = &source[from..inputs.last().expect("an input").2 as usize];
+            let stages = &source[body[split + 1].0 as usize..to];
+            if let Some(chain) = super::pipes::moved(input) {
+                let changes = vec![(from..to, format!("{chain} {stages}"))];
+                let why = "The first call is a stage too.";
+                let refused = respelled("P007", module, source, at as usize, why, changes);
+                return Err(refused.known());
+            }
+        }
         return Err(error(
             module,
             at,
@@ -158,29 +150,48 @@ fn expand(
 
     let mut rest = &body[split + 1..];
     let mut stages: Vec<&[Spanned]> = Vec::new();
-    let mut print = None;
     while !rest.is_empty() {
         if stages
             .last()
             .is_some_and(|s| s.last().unwrap().2 == rest[0].0)
         {
-            return Err(error(module, rest[0].0, STAGES));
+            return Err(error(module, rest[0].0, stage_help));
         }
         let mut n = match rest {
-            [
-                (_, Name { .. }, end),
-                (dot, Dot, after),
-                (at, Name { .. }, _),
-                ..,
-            ] if end == dot && after == at => 3,
-            [(_, Name { .. }, _), ..] => 1,
-            [(_, Tilde, after), (at, Name { name }, _)] if at == after && name == "p" => {
-                print = Some(rest);
-                break;
+            [(_, Name { .. }, end), (dot, Dot, after), (at, name, _), ..]
+                if end == dot && after == at && stage_name(name) =>
+            {
+                3
             }
-            _ => return Err(error(module, rest[0].0, STAGES)),
+            [(_, name, _), ..] if stage_name(name) => 1,
+            _ => return Err(error(module, rest[0].0, stage_help)),
         };
         if let Some((at, LeftParen, _)) = rest.get(n) {
+            // x |> f(y) reads as f(x,y), and that is what the author means.
+            if stages.is_empty()
+                && let Some(args) = super::names::arguments(rest, n)
+                && let (Some(first), Some(last)) = (args.first(), args.last())
+                && body[split].0 < body[split].2
+            {
+                let close = rest[last.end].2 as usize;
+                // `f(_, y)` marks the place of the value, which is the first one here.
+                let first = first.start + 2 * usize::from(marks(&rest[first.clone()]));
+                let text = match first < last.end {
+                    true => format!(
+                        ", {}",
+                        &source[rest[first].0 as usize..rest[last.end - 1].2 as usize]
+                    ),
+                    false => "".into(),
+                };
+                let input = inputs.last().expect("an input").2 as usize;
+                let changes = vec![
+                    (input..input, text),
+                    (rest[n - 1].2 as usize..close, "".into()),
+                ];
+                let why = "The first stage takes all its inputs before the pipe.";
+                let refused = respelled("P007", module, source, *at as usize, why, changes);
+                return Err(refused.known());
+            }
             if stages.is_empty() {
                 return Err(error(
                     module,
@@ -192,7 +203,21 @@ fn expand(
             // fail the literal/variable check before its closing parenthesis.
             let args = &rest[n + 1..];
             let end = args.iter().position(|t| t.1 == RightParen).unwrap();
-            if *at != rest[n - 1].2 || !simple_arguments(&args[..end], false) {
+            let marked = end > 0
+                && marks(&args[..args[..end].iter().position(|t| t.1 == Comma).unwrap_or(end)]);
+            let plain = &args[(2 * usize::from(marked)).min(end)..end];
+            let spaced = *at != rest[n - 1].2;
+            if (spaced || marked) && (plain.is_empty() || simple_arguments(plain, false)) {
+                let from = rest[n - 1].2 as usize;
+                let (to, open) = match plain.first() {
+                    Some(first) => (first.0 as usize, "("),
+                    None => (args[end].2 as usize, ""),
+                };
+                let changes = vec![(from..to, open.into())];
+                let refused = respelled("P007", module, source, *at as usize, EXTRA, changes);
+                return Err(refused.known());
+            }
+            if !simple_arguments(&args[..end], false) {
                 return Err(error(module, *at, EXTRA));
             }
             n += end + 2;
@@ -200,17 +225,43 @@ fn expand(
         stages.push(&rest[..n]);
         rest = &rest[n..];
     }
-    if stages.len() < 2 {
-        return Err(error(module, marker, STAGES));
+    if stages.is_empty() {
+        return Err(error(
+            module,
+            marker,
+            "Name the stages after |>, as in x |> first second.",
+        ));
+    }
+    if stages.len() < 2 && !single {
+        let from = body[0].0 as usize;
+        let to = body.last().expect("a stage").2 as usize;
+        let inputs = &source[from..inputs.last().expect("an input").2 as usize];
+        let word = &source[body[split + 1].0 as usize..to];
+        let changes = vec![(from..to, format!("{word}({inputs})"))];
+        let why = "One stage is an ordinary call.";
+        let refused = respelled("P007", module, source, marker as usize, why, changes);
+        return Err(refused.known());
+    }
+    // Data is built by nesting. A chain holds at least one step.
+    if stages
+        .iter()
+        .all(|s| matches!(s[s.len() - 1].1, UpName { .. }))
+    {
+        let from = body[0].0 as usize;
+        let to = body.last().expect("a stage").2 as usize;
+        let mut value = source[from..inputs.last().expect("an input").2 as usize].to_owned();
+        for stage in &stages {
+            let name = &source[stage[0].0 as usize..stage[stage.len() - 1].2 as usize];
+            value = format!("{name}({value})");
+        }
+        let changes = vec![(from..to, value)];
+        let why = "Constructors nest.";
+        let refused = respelled("P007", module, source, marker as usize, why, changes);
+        return Err(refused.known());
     }
 
-    // a,b |> f g(2) ~p becomes ~p(f(a,b) |> g(2)). The core inserts the
-    // previous value before 2. Keep callee spans and the physical RHS end.
-    if let Some(sigil) = print {
-        out.extend_from_slice(sigil);
-        let end = sigil[1].2;
-        out.push((end, LeftParen, end));
-    }
+    // a,b |> f g(2) becomes f(a,b) |> g(2). The core inserts the previous value
+    // before 2. Keep callee spans and the physical end of the row.
     let mut stages = stages.into_iter();
     if multiple {
         let first = stages.next().unwrap();
@@ -220,16 +271,12 @@ fn expand(
         out.extend_from_slice(inputs);
         out.push((end, RightParen, end));
     } else {
-        out.extend_from_slice(inputs);
+        grouped(out, inputs);
     }
     for stage in stages {
         let at = stage[0].0;
         out.push((at, Pipe, at));
         out.extend_from_slice(stage);
-    }
-    if let Some(sigil) = print {
-        let end = sigil[1].2;
-        out.push((end, RightParen, end));
     }
     Ok(())
 }

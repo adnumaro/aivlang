@@ -1,14 +1,17 @@
 //! Offline scale control. A single elapsed preview per size includes process
 //! startup, project checks, compilation and execution. Exclude ticketing and
 //! writing the final project. Report tokens describe stdout only.
+mod projects;
 use serde_json::{Value, json};
 use std::{fs, path::Path, process::Command, time::Instant};
 
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
 const OP: &str = "main.visible";
-const HEADER: &str = "main = Nil\nvisible owner:Bool role:domain.Role paused:Bool = ";
+const HEADER: &str = "main = Nil\nvisible owner role Role paused = ";
+// The generated body matches role, so its header needs no type.
+const SHORT: &str = "main = Nil\nvisible owner role paused = ";
 const OLD: &str = "owner && !paused";
-const TAIL: &str = "\nneighbor n:Int = n + 1\n";
+const TAIL: &str = "\nneighbor n = n + 1\n";
 
 fn success(cmd: &mut Command) -> String {
     let out = cmd.env("ERL_FLAGS", "+S 1:1 +A 1").output().unwrap();
@@ -17,26 +20,28 @@ fn success(cmd: &mut Command) -> String {
 }
 
 fn fixture(root: &Path, unrelated: usize) -> Vec<(String, String)> {
-    let mut manifest = "edition=3\nentry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\n[modules.domain]\nexports=[]\n".to_string();
+    let mut manifest = "entry='main'\n[modules.main]\nexports=['main','visible']\nimports=['domain']\ncalls=[]\n[modules.domain]\nexports=[]\n".to_string();
     let mut files = vec![
         ("src/main.aivl".into(), format!("{HEADER}{OLD}{TAIL}")),
         (
             "src/domain.aivl".into(),
-            "pub type Role { Guest Member Editor }\n".into(),
+            "Role = Guest | Member | Editor\n".into(),
         ),
     ];
     for i in 0..unrelated {
         manifest.push_str(&format!("[modules.extra_{i:02}]\nexports=['add']\n"));
         files.push((
             format!("src/extra_{i:02}.aivl"),
-            format!("add n:Int = n + {i}\n"),
+            format!("add n = n + {i}\n"),
         ));
     }
     files.push(("aiv.toml".into(), manifest));
     fs::create_dir_all(root.join("src")).unwrap();
     for (name, source) in &files {
-        fs::write(root.join(name), source).unwrap();
+        projects::write(root, name, source);
     }
+    // The Kit writes what is left of it, beside a form for each module.
+    files.last_mut().unwrap().1 = "entry='main'\n".into();
     files
 }
 
@@ -88,7 +93,7 @@ fn measure(unrelated: usize) -> (Value, String) {
     let made: Value = serde_json::from_str(&generated).unwrap();
     assert_eq!(made["phase"], "generated");
     assert_eq!(made["artifact_base"], report["artifact_base"]);
-    assert_eq!(fs::read_dir(&output).unwrap().count(), 2);
+    assert_eq!(fs::read_dir(&output).unwrap().count(), 3);
     let mut candidate = String::new();
     assert_eq!(
         fs::read_dir(output.join("src")).unwrap().count(),
@@ -99,7 +104,7 @@ fn measure(unrelated: usize) -> (Value, String) {
         let emitted = fs::read_to_string(output.join(name)).unwrap();
         if name == "src/main.aivl" {
             let body = emitted
-                .strip_prefix(HEADER)
+                .strip_prefix(SHORT)
                 .unwrap()
                 .strip_suffix(TAIL)
                 .unwrap();
@@ -140,7 +145,7 @@ fn measure(unrelated: usize) -> (Value, String) {
     }
 
     // Even an unused module is checked before a stale pin can be considered.
-    fs::write(root.join("src/extra_00.aivl"), "add n:Int = n + True\n").unwrap();
+    fs::write(root.join("src/extra_00.aivl"), "add n = n + True\n").unwrap();
     let err = decide().arg("--brief").output().unwrap();
     assert!(!err.status.success() && err.stdout.is_empty(), "{err:?}");
     assert_eq!(

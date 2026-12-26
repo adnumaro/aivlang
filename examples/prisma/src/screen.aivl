@@ -1,0 +1,69 @@
+view m Model wide =
+  body = case m.night && wide
+    True -> [controls(m),poster(m)]
+    False -> [poster(m),controls(m)]
+  compose.group("page",[header(m,wide),compose.group("rule",[]),compose.group("body",body)])
+
+header m Model wide =
+  mark = compose.group("mark",[compose.group("red",[]),compose.group("gold",[]),compose.group("blue",[])])
+  brand = compose.text("brand","Prisma")
+  sub = case wide
+    True -> compose.text("subtitle","Estudio de láminas")
+    False -> Empty
+  paper = compose.button(variant(!m.night),"Papel","theme",1,"paper",!m.night,[compose.text(variant(!m.night) <> ".text","Papel")])
+  space = compose.button(variant(m.night),"Espacio","theme",2,"space",m.night,[compose.text(variant(m.night) <> ".text","Espacio")])
+  compose.group("header",[mark,brand,sub,compose.group("space",[]),compose.group("modes",[paper,space])])
+
+variant active =
+  active -> "mode.on"
+  _ -> "mode"
+
+poster m Model =
+  title = compose.text("title",form(m.form))
+  serial = compose.text("serial","PRISMA   /   " <> print.number(m.edition))
+  footer = compose.group("imprint",[title,serial])
+  compose.group("mount",[compose.group("paper",[print.art(m),footer])])
+
+form id =
+  id == 1 -> "Eco"
+  id == 2 -> "Órbita"
+  _ -> "Onda"
+
+controls m =
+  title = compose.group("intro",[compose.heading("Composición"),compose.hint("Cambia la forma, la paleta y el número de capas.")])
+  forms = compose.group("forms",[option(m,1),option(m,2),option(m,3)])
+  shapes = compose.group("section",[compose.text("label","Forma"),forms])
+  swatches = compose.group("swatches",[swatch(m,1),swatch(m,2),swatch(m,3),swatch(m,4)])
+  palette = compose.group("section",[compose.group("caption",[compose.text("label","Paleta"),palette_name(m)]),swatches])
+  depth = compose.group("depth",[compose.group("caption",[compose.text("label","Capas"),compose.text("value",print.number(m.layers))]),bars(m,4)])
+  mix = compose.button("mix","Otra combinación","mix",1,"",False,[compose.text("mix.text","Otra combinación")])
+  compose.group("controls",[title,shapes,palette,depth,mix])
+
+option m Model id = compose.segment(form(id),"form",id,"",m.form == id)
+
+palette_name m Model =
+  p = print.palette(m.palette)
+  compose.text("value",p.name)
+
+swatch m Model id =
+  p = print.palette(id)
+  prefix = "tone" <> print.number(id)
+  samples = compose.group("strip",[chip(prefix,"a"),chip(prefix,"b"),chip(prefix,"c"),chip(prefix,"d")])
+  token = case m.palette == id
+    True -> "sample.selected"
+    False -> "sample"
+  compose.button(token,p.name,"palette",id,"",m.palette == id,[samples])
+
+chip prefix suffix = compose.group(prefix <> suffix,[])
+
+bars m id = compose.group("levels",level(m,id))
+
+level m id =
+  id > 12 -> []
+  _ -> [tick(m,id), ..level(m,id+1)]
+
+tick m Model id =
+  token = case id <= m.layers
+    True -> "tick.on"
+    False -> "tick"
+  compose.button("step",print.number(id) <> " capas","depth",id,"",id == m.layers,[compose.group(token,[])])

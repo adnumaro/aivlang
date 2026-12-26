@@ -1,0 +1,6 @@
+# Synthetic. The file that the manifest states in every case below.
+[find.shipped]
+origin = "written"
+expect = "Answered"
+status = 200
+body = '{"id":"ord-1001","status":"shipped","units":2}'

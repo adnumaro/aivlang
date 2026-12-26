@@ -1,0 +1,1029 @@
+[
+  {
+    "id": "string-templates",
+    "title": "Write a ticket label",
+    "intro": "Use double quotes for text. In a template, $seat inserts a String and $gate:d writes an Int. A plain string keeps its dollar sign.",
+    "source": "main!Print =\n  seat = \"B7\"\n  gate = 4\n  print(f\"Seat $seat, gate $gate:d\" <> \" · $5\")\n",
+    "output": "Seat B7, gate 4 · $5",
+    "operations": [
+      {
+        "id": "embed-name",
+        "title": "Insert two variables",
+        "canonical": "f\"Seat $seat, gate $gate:d\"",
+        "note": "The compiler expands the template to string concatenation.",
+        "variants": [
+          {
+            "code": "\"Seat \" <> seat <> f\", gate $gate:d\"",
+            "kind": "sugar",
+            "note": "This writes the join of the seat explicitly."
+          },
+          {
+            "code": "f\"Seat $seat, gate $gate\"",
+            "kind": "corrected",
+            "note": "An Int needs the format :d."
+          },
+          {
+            "code": "f\"Seat $seat:d, gate $gate:d\"",
+            "kind": "corrected",
+            "note": "A String needs no format."
+          },
+          {
+            "code": "\"Seat \" <> seat <> \", gate \" <> gate",
+            "kind": "sugar",
+            "note": "This joins the parts explicitly. The Kit puts the Int into a template."
+          },
+          {
+            "code": "\"Seat $seat, gate $gate:d\"",
+            "kind": "rejected",
+            "error": "P007",
+            "note": "Without f the names stay as text. The Kit asks which one you mean."
+          },
+          {
+            "code": "f\"Seat ${seat}, gate $gate:d\"",
+            "kind": "corrected",
+            "note": "A name follows the dollar without braces."
+          },
+          {
+            "code": "f\"Seat {seat}, gate {gate}\"",
+            "kind": "rejected",
+            "error": "P003"
+          }
+        ]
+      },
+      {
+        "id": "text-join",
+        "title": "Append a price label",
+        "canonical": "f\"Seat $seat, gate $gate:d\" <> \" · $5\"",
+        "note": "Use <> between string expressions.",
+        "variants": [
+          {
+            "code": "f\"Seat $seat, gate $gate:d · $$5\"",
+            "kind": "sugar",
+            "note": "One template can include both the variable and the literal currency sign."
+          },
+          {
+            "code": "f\"Seat $seat, gate $gate:d\"<>\" · $5\"",
+            "kind": "spacing"
+          },
+          {
+            "code": "f\"Seat $seat, gate $gate:d\" ++ \" · $5\"",
+            "kind": "corrected",
+            "note": "The operator of other languages."
+          },
+          {
+            "code": "f\"Seat $seat, gate $gate:d\" + \" · $5\"",
+            "kind": "corrected",
+            "note": "+ adds two Ints."
+          }
+        ]
+      },
+      {
+        "id": "currency-literal",
+        "title": "Write a literal dollar sign",
+        "canonical": "\" · $5\"",
+        "note": "A plain string already treats $ as text.",
+        "variants": [
+          {
+            "code": "f\" · $$5\"",
+            "kind": "sugar",
+            "note": "In a template, $$ becomes a single dollar sign."
+          },
+          {
+            "code": "\" · \\u{24}5\"",
+            "kind": "equivalent",
+            "note": "The escape spells the same Unicode code point."
+          },
+          {
+            "code": "f\" · $5\"",
+            "kind": "rejected",
+            "error": "P004",
+            "note": "In a template a name follows the dollar."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unicode-length",
+    "title": "Measure a name",
+    "intro": "The é in Zoé is one code point encoded in two UTF-8 bytes. Choose a unit before testing a length limit.",
+    "source": "main!Print = \"Zoé\" |> size print\n\nsize name =\n  text.bytes(name) == 4 -> \"four\"\n  _ -> \"shorter or longer\"\n",
+    "output": "four",
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/console,aiv/text grants=Print\n"
+    },
+    "operations": [
+      {
+        "id": "string-bytes",
+        "title": "Count UTF-8 bytes",
+        "canonical": "text.bytes(name)",
+        "note": "The text module counts bytes in the original UTF-8 representation.",
+        "variants": [
+          {
+            "code": "text.length(name)",
+            "kind": "different",
+            "output": "shorter or longer",
+            "note": "This counts three code points in the same name."
+          },
+          {
+            "code": "name.bytes()",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "A value has no methods."
+          },
+          {
+            "code": "bytes(name)",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "A function of another module keeps the name of its module."
+          }
+        ]
+      },
+      {
+        "id": "unicode-source",
+        "title": "Write a precomposed character",
+        "canonical": "\"Zoé\"",
+        "note": "A Unicode escape can name a single code point.",
+        "variants": [
+          {
+            "code": "\"Zo\\u{E9}\"",
+            "kind": "equivalent",
+            "note": "Both contain U+00E9."
+          },
+          {
+            "code": "\"Zoe\\u{301}\"",
+            "kind": "different",
+            "output": "shorter or longer",
+            "note": "The combining accent adds two bytes after e, making five bytes."
+          },
+          {
+            "code": "f\"Zoé\"",
+            "kind": "corrected",
+            "note": "A template needs a value."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "tuple-fields",
+    "title": "Read a pair by position",
+    "intro": "A tuple has a fixed number of slots. Each slot can have its own type. Positions start at zero.",
+    "source": "main!Print =\n  seat = #(\"B\",\"north\")\n  print(seat.0)\n",
+    "output": "B",
+    "operations": [
+      {
+        "id": "tuple-make",
+        "title": "Build a pair",
+        "canonical": "#(\"B\",\"north\")",
+        "note": "Begin a tuple with #(. The comma separates its elements.",
+        "variants": [
+          {
+            "code": "#(\"B\", \"north\")",
+            "kind": "spacing"
+          },
+          {
+            "code": "#(\"B\",\"north\",)",
+            "kind": "corrected"
+          },
+          {
+            "code": "(\"B\",\"north\")",
+            "kind": "corrected",
+            "note": "Parentheses alone only group one value. A tuple starts with #."
+          }
+        ]
+      },
+      {
+        "id": "tuple-read",
+        "title": "Read the first slot",
+        "canonical": "seat.0",
+        "note": "Write the position directly after the dot.",
+        "variants": [
+          {
+            "code": "seat.1",
+            "kind": "different",
+            "output": "north",
+            "note": "Position 1 selects the entrance instead of the row."
+          },
+          {
+            "code": "seat[0]",
+            "kind": "rejected",
+            "error": "P003",
+            "note": "Square brackets build a list."
+          },
+          {
+            "code": "seat.2",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "A pair ends at position 1."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "list-head",
+    "title": "Add someone to a queue",
+    "intro": "A list holds values of one type. Put a new element before ..queue and match the result with square brackets.",
+    "source": "main!Print =\n  queue = [\"Bo\",\"Cy\"]\n  [\"Ada\", ..queue] |> first print\n\nfirst names = case names\n  [] -> \"empty\"\n  [name, ..] -> name\n",
+    "output": "Ada",
+    "operations": [
+      {
+        "id": "list-literal",
+        "title": "Build a list",
+        "canonical": "[\"Bo\",\"Cy\"]",
+        "note": "Use commas between elements of the same type.",
+        "variants": [
+          {
+            "code": "[\"Bo\", \"Cy\"]",
+            "kind": "spacing"
+          },
+          {
+            "code": "[\"Bo\",\"Cy\",]",
+            "kind": "corrected"
+          },
+          {
+            "code": "[\"Bo\",2]",
+            "kind": "different",
+            "output": "Ada",
+            "note": "The Kit writes this Int as \"2\", because the list holds Strings."
+          }
+        ]
+      },
+      {
+        "id": "list-prepend",
+        "title": "Prepend an element",
+        "canonical": "[\"Ada\", ..queue]",
+        "note": "A final spread provides the rest of the list.",
+        "variants": [
+          {
+            "code": "[\"Ada\",..queue]",
+            "kind": "spacing"
+          },
+          {
+            "code": "[\"Ada\", ...queue]",
+            "kind": "corrected",
+            "note": "The spread has two dots."
+          },
+          {
+            "code": "[\"Ada\", queue]",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "Without the spread the whole queue is one element."
+          },
+          {
+            "code": "[\"Ada\"] ++ queue",
+            "kind": "corrected",
+            "note": "No operator joins two lists."
+          }
+        ]
+      },
+      {
+        "id": "list-first",
+        "title": "Match the head and ignore the tail",
+        "canonical": "[name, ..]",
+        "note": "In a pattern, a bare spread matches any remaining elements.",
+        "variants": [
+          {
+            "code": "[name, .._]",
+            "kind": "equivalent",
+            "note": "An explicit discard also ignores the tail."
+          },
+          {
+            "code": "[name]",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "This matches a list with exactly one element."
+          },
+          {
+            "code": "[name, ...]",
+            "kind": "corrected",
+            "note": "The spread has two dots."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "list-recursion",
+    "title": "Visit each item once",
+    "intro": "Each call handles the next item and passes a shorter list. The empty list returns the accumulated string.",
+    "source": "main!Print = [\"A\",\"B\",\"C\"],\"\" |> join print\n\njoin xs acc = case xs\n  [] -> acc\n  [x, ..rest] -> join(rest,acc <> x)\n",
+    "output": "ABC",
+    "operations": [
+      {
+        "id": "list-tail",
+        "title": "Bind the rest of a list",
+        "canonical": "[x, ..rest]",
+        "note": "The head is a String here. The tail is a list of strings.",
+        "variants": [
+          {
+            "code": "[x,..rest]",
+            "kind": "spacing"
+          },
+          {
+            "code": "[x, ...rest]",
+            "kind": "corrected",
+            "note": "The spread has two dots."
+          },
+          {
+            "code": "[x | rest]",
+            "kind": "corrected",
+            "note": "The pattern of Erlang and Elixir."
+          },
+          {
+            "code": "[x, rest]",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "This matches a list with exactly two elements."
+          }
+        ]
+      },
+      {
+        "id": "recur-tail",
+        "title": "Recur on a smaller list",
+        "canonical": "join(rest,acc <> x)",
+        "note": "Return the recursive call directly. Its second argument stores the text so far.",
+        "variants": [
+          {
+            "code": "join(rest, acc <> x)",
+            "kind": "spacing"
+          },
+          {
+            "code": "join(rest,x <> acc)",
+            "kind": "different",
+            "output": "CBA",
+            "note": "Prepending each letter reverses the order."
+          },
+          {
+            "code": "join(rest)",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "case-guards",
+    "title": "Refine a match",
+    "intro": "Read the arms from top to bottom. A guard runs only after its pattern matches. The final underscore covers the remaining inputs.",
+    "source": "main!Print = print(first <> \" \" <> last)\n\nfirst = section(1) <> \" \" <> section(2)\nlast = section(3) <> \" \" <> section(0)\n\nsection row = case row\n  1 | 2 -> \"front\"\n  n if n > 2 -> \"back\"\n  _ -> \"unknown\"\n",
+    "output": "front front back unknown",
+    "operations": [
+      {
+        "id": "pattern-choice",
+        "title": "Share a result between patterns",
+        "canonical": "1 | 2 -> \"front\"",
+        "note": "A single bar separates alternatives for one result.",
+        "variants": [
+          {
+            "code": "1|2 -> \"front\"",
+            "kind": "spacing"
+          },
+          {
+            "code": "1 -> \"front\"\n  2 -> \"front\"",
+            "kind": "equivalent",
+            "note": "Two adjacent arms repeat the same constant result."
+          },
+          {
+            "code": "1 || 2 -> \"front\"",
+            "kind": "corrected",
+            "note": "Two bars combine conditions, not patterns."
+          }
+        ]
+      },
+      {
+        "id": "pattern-guard",
+        "title": "Guard a bound value",
+        "canonical": "n if n > 2",
+        "note": "Use if after the pattern to narrow the match.",
+        "variants": [
+          {
+            "code": "n if n>2",
+            "kind": "spacing"
+          },
+          {
+            "code": "n if (n > 2)",
+            "kind": "grouping",
+            "note": "Parentheses group the same comparison."
+          },
+          {
+            "code": "n when n > 2",
+            "kind": "corrected",
+            "note": "The word of Erlang and Elixir."
+          },
+          {
+            "code": "n if n + 2",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "A guard is a Boolean."
+          }
+        ]
+      },
+      {
+        "id": "case-layout",
+        "title": "Lay out a case expression",
+        "canonical": "case row\n  1 | 2 -> \"front\"\n  n if n > 2 -> \"back\"\n  _ -> \"unknown\"",
+        "note": "Indent each arm two spaces under the declaration.",
+        "variants": [
+          {
+            "code": "case row {\n  1 | 2 -> \"front\"\n  n if n > 2 -> \"back\"\n  _ -> \"unknown\"\n}",
+            "kind": "corrected",
+            "note": "Indentation replaces the braces."
+          },
+          {
+            "code": "case row\n  1 | 2 -> \"front\"\n  n if n > 2 -> \"back\"",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "The Kit prints the missing arms."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "string-prefix",
+    "title": "Split a ticket code",
+    "intro": "The pattern takes the suffix after seat:. The arm joins it to the supplied prefix. A name in a pattern is always new, so it cannot be the name of the argument.",
+    "source": "main!Print = \"seat:B7\",\"Row \" |> read print\n\nread code prefix = case code\n  \"seat:\" <> id if id != \"\" -> prefix <> id\n  _ -> \"invalid\"",
+    "output": "Row B7",
+    "operations": [
+      {
+        "id": "prefix-pattern",
+        "title": "Capture the suffix after a prefix",
+        "canonical": "\"seat:\" <> id",
+        "note": "The left side of this pattern must be a string literal.",
+        "variants": [
+          {
+            "code": "\"seat:\"<>id",
+            "kind": "spacing"
+          },
+          {
+            "code": "\"seat:\" as prefix <> id",
+            "kind": "rejected",
+            "error": "P012",
+            "note": "The alias would hide the argument Row inside this arm."
+          },
+          {
+            "code": "\"seat\" <> id",
+            "kind": "different",
+            "output": "Row :B7",
+            "note": "The colon remains part of the suffix."
+          },
+          {
+            "code": "prefix <> id",
+            "kind": "rejected",
+            "error": "P003",
+            "note": "The length of the prefix is unknown."
+          },
+          {
+            "code": "\"seat:\" ++ id",
+            "kind": "corrected",
+            "note": "The operator of other languages."
+          },
+          {
+            "code": "\"seat:\" <> id <> \":\"",
+            "kind": "rejected",
+            "error": "P003",
+            "note": "A pattern can fix the start of a String, but not its end."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "local-variants",
+    "title": "Represent two states",
+    "intro": "A private type gives each possible value a constructor. Here only a reserved seat carries a name.",
+    "source": "Seat = Free | Held(String)\n\nmain!Print = \"Ada\" |> Held owner print\n\nowner seat = case seat\n  Free -> \"available\"\n  Held(name) -> name\n",
+    "output": "Ada",
+    "operations": [
+      {
+        "id": "variant-declaration",
+        "title": "Declare alternatives",
+        "canonical": "Seat = Free | Held(String)",
+        "note": "Separate constructors with a vertical bar.",
+        "variants": [
+          {
+            "code": "Seat = Free|Held(String)",
+            "kind": "spacing"
+          },
+          {
+            "code": "Seat = Free, Held(String)",
+            "kind": "corrected"
+          },
+          {
+            "code": "Seat = | Free | Held(String)",
+            "kind": "corrected"
+          },
+          {
+            "code": "Seat = Free\n  | Held(String)",
+            "kind": "spacing",
+            "note": "A long declaration can continue on the next line."
+          },
+          {
+            "code": "type Seat = Free | Held(String)",
+            "kind": "corrected",
+            "note": "A declaration needs no word before it."
+          },
+          {
+            "code": "enum Seat { Free, Held(String) }",
+            "kind": "corrected",
+            "note": "The Kit reads the declarations of other languages and writes the Aiv one."
+          },
+          {
+            "code": "pub type Seat {\n  Free\n  Held(String)\n}",
+            "kind": "corrected",
+            "note": "The declaration of Gleam and of older releases."
+          }
+        ]
+      },
+      {
+        "id": "variant-build",
+        "title": "Construct a reserved seat",
+        "canonical": "\"Ada\" |> Held",
+        "note": "A constructor with one field is a stage of a pipe like any function.",
+        "variants": [
+          {
+            "code": "7 |> Held",
+            "kind": "different",
+            "output": "7",
+            "note": "The field is a String, so the Kit writes this Int as \"7\"."
+          },
+          {
+            "code": "\"Ada\" |> Held()",
+            "kind": "corrected",
+            "note": "A stage without extra arguments is a plain name."
+          },
+          {
+            "code": "\"Ada\" |> Free",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "Free has no field to fill."
+          }
+        ]
+      },
+      {
+        "id": "variant-match",
+        "title": "Unpack a constructor",
+        "canonical": "Held(name) -> name",
+        "note": "Match a constructor and bind its payload to a local name.",
+        "variants": [
+          {
+            "code": "Held(name)->name",
+            "kind": "spacing"
+          },
+          {
+            "code": "Held -> \"taken\"",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "A pattern names or skips every field."
+          },
+          {
+            "code": "Held(name, id) -> name",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "Held name -> name",
+            "kind": "corrected",
+            "note": "A pattern has the parentheses of the constructor."
+          }
+        ]
+      },
+      {
+        "id": "print-constructor",
+        "title": "Print after building a variant",
+        "canonical": "\"Ada\" |> Held owner print",
+        "note": "Three calls in a row are one pipe, and the constructor is the first of them.",
+        "variants": [
+          {
+            "code": "print(owner(Held(\"Ada\")))",
+            "kind": "corrected",
+            "note": "Nested calls read from the inside out."
+          },
+          {
+            "code": "Held(\"Ada\") |> owner print",
+            "kind": "corrected",
+            "note": "A constructor with one field belongs to the pipe too."
+          },
+          {
+            "code": "~p(owner(Held(\"Ada\")))",
+            "kind": "corrected",
+            "note": "The sigil of older releases."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "domain-records",
+    "title": "Share a record across modules",
+    "intro": "Declare the type in domain. A module without equations shares its types. Build the record by field name and read a field through a typed parameter.",
+    "source": "main!Print = Seat(row: \"B\", number: 7) |> row print\n\nrow seat Seat = seat.row\n",
+    "output": "B",
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "src/domain.aivl": "Seat(row String, number Int)\n",
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/console,domain grants=Print\naivk form modules/domain exports=none\n"
+    },
+    "operations": [
+      {
+        "id": "record-definition",
+        "title": "Declare a shared record",
+        "file": "src/domain.aivl",
+        "canonical": "Seat(row String, number Int)",
+        "note": "Each field has a name, a space and a type. The type has the name of its constructor.",
+        "variants": [
+          {
+            "code": "Seat(row String,number Int)",
+            "kind": "spacing"
+          },
+          {
+            "code": "Seat(row: String, number: Int)",
+            "kind": "corrected"
+          },
+          {
+            "code": "Seat(String, Int)",
+            "kind": "rejected",
+            "error": "P009",
+            "note": "Two or more fields need names."
+          },
+          {
+            "code": "Seat = Seat(row String, number Int)",
+            "kind": "corrected",
+            "note": "A record writes its name once."
+          },
+          {
+            "code": "pub type Seat { Seat(row: String, number: Int) }",
+            "kind": "corrected",
+            "note": "The declaration of Gleam and of older releases."
+          },
+          {
+            "code": "record Seat { row: String, number: Int }",
+            "kind": "corrected",
+            "note": "The declaration of other languages."
+          },
+          {
+            "code": "Seat(row String, number Int,)",
+            "kind": "corrected"
+          }
+        ]
+      },
+      {
+        "id": "record-construct",
+        "title": "Construct a shared record",
+        "canonical": "Seat(row: \"B\", number: 7)",
+        "note": "Two or more fields take their names, so a swap of two values cannot go unnoticed.",
+        "variants": [
+          {
+            "code": "Seat(number: 7, row: \"B\")",
+            "kind": "equivalent",
+            "note": "The names decide, not the order."
+          },
+          {
+            "code": "Seat(row:\"B\",number:7)",
+            "kind": "spacing"
+          },
+          {
+            "code": "Seat(\"B\",7)",
+            "kind": "rejected",
+            "error": "P009",
+            "note": "Positional fields hide which value is which."
+          },
+          {
+            "code": "domain.Seat(row: \"B\", number: 7)",
+            "kind": "corrected",
+            "note": "A module stands before a type only when two modules declare it."
+          },
+          {
+            "code": "Seat(row: \"B\")",
+            "kind": "rejected",
+            "error": "P009"
+          },
+          {
+            "code": "Seat(row: 7, number: \"B\")",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "Seat{row: \"B\", number: 7}",
+            "kind": "corrected",
+            "note": "The literal of other languages."
+          }
+        ]
+      },
+      {
+        "id": "record-field",
+        "title": "Select a field",
+        "canonical": "seat.row",
+        "note": "The field name comes from the declaration of Seat.",
+        "variants": [
+          {
+            "code": "seat.0",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "Positions belong to tuples."
+          },
+          {
+            "code": "seat[\"row\"]",
+            "kind": "rejected",
+            "error": "P003",
+            "note": "Square brackets build a list."
+          },
+          {
+            "code": "seat@row",
+            "kind": "rejected",
+            "error": "A002",
+            "note": "@ reads a JSON value."
+          },
+          {
+            "code": "seat.number",
+            "kind": "different",
+            "output": "7",
+            "note": "The number is an Int. The Kit puts it into a template, because print takes a String."
+          },
+          {
+            "code": "seat.name",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dictionary",
+    "title": "Look up a booking",
+    "intro": "An insert returns a new dictionary. Match the lookup result to cover both a stored value and a missing key.",
+    "source": "main!Print =\n  seats = dict.insert(dict.new,\"B7\",\"Ada\")\n  seats |> lookup print\n\nlookup seats = case dict.get(seats,\"B7\")\n  Ok(name) -> name\n  Error(_) -> \"no booking\"\n",
+    "output": "Ada",
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/console,aiv/dict grants=Print\n"
+    },
+    "operations": [
+      {
+        "id": "dict-add",
+        "title": "Insert a key and value",
+        "canonical": "dict.insert(dict.new,\"B7\",\"Ada\")",
+        "note": "Pass the dictionary first, followed by its key and value. An empty dictionary is a value.",
+        "variants": [
+          {
+            "code": "dict.insert(dict.new, \"B7\", \"Ada\")",
+            "kind": "spacing"
+          },
+          {
+            "code": "dict.insert(dict.new(),\"B7\",\"Ada\")",
+            "kind": "corrected",
+            "note": "dict.new has no parameters and no effects, so it is a value."
+          },
+          {
+            "code": "dict.set(dict.new,\"B7\",\"Ada\")",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "dict.insert(\"B7\",\"Ada\",dict.new)",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "The dictionary comes first."
+          }
+        ]
+      },
+      {
+        "id": "dict-read",
+        "title": "Find the value for a key",
+        "canonical": "dict.get(seats,\"B7\")",
+        "note": "Look up the string key in a typed dictionary.",
+        "variants": [
+          {
+            "code": "dict.get(seats, \"B7\")",
+            "kind": "spacing"
+          },
+          {
+            "code": "dict.get(seats,\"B8\")",
+            "kind": "different",
+            "output": "no booking",
+            "note": "An absent booking returns Error(Nil)."
+          },
+          {
+            "code": "dict.get(\"B7\",seats)",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "The dictionary comes first."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "json-objects",
+    "title": "Build a JSON object",
+    "intro": "Use a bare key for a simple field and quotes for a key with a hyphen. The JSON module wraps primitive values in the object.",
+    "source": "main!Print =\n  seat = #{row: \"B\", \"seat-no\": 7}\n  label = seat@row(\"?\")\n  print(label)\n",
+    "output": "B",
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/console,aiv/json grants=Print\n"
+    },
+    "operations": [
+      {
+        "id": "json-build",
+        "title": "Construct a JSON object",
+        "canonical": "#{row: \"B\", \"seat-no\": 7}",
+        "note": "Put a colon between each key and its value.",
+        "variants": [
+          {
+            "code": "#{row:\"B\",\"seat-no\":7}",
+            "kind": "spacing"
+          },
+          {
+            "code": "json.obj([#(\"row\",json.str(\"B\")),#(\"seat-no\",json.num(7))])",
+            "kind": "equivalent",
+            "note": "This explicitly builds the same object from a list of key-value tuples."
+          },
+          {
+            "code": "json.obj([#(\"row\",json.value(\"B\")),#(\"seat-no\",json.value(7))])",
+            "kind": "sugar",
+            "note": "This expansion calls json.value on each literal, just as the compiler does."
+          },
+          {
+            "code": "#{\"row\": \"B\", \"seat-no\": 7}",
+            "kind": "corrected",
+            "note": "A simple key has no quotes."
+          },
+          {
+            "code": "#{row: \"B\", seat-no: 7}",
+            "kind": "rejected",
+            "error": "P004",
+            "note": "A key with a hyphen needs quotes."
+          },
+          {
+            "code": "#{row: \"B\", row: \"C\"}",
+            "kind": "rejected",
+            "error": "P004"
+          },
+          {
+            "code": "{row: \"B\", \"seat-no\": 7}",
+            "kind": "corrected",
+            "note": "An object starts with #."
+          }
+        ]
+      },
+      {
+        "id": "json-string",
+        "title": "Read text with a fallback",
+        "canonical": "seat@row(\"?\")",
+        "note": "A String default makes this read return a String.",
+        "variants": [
+          {
+            "code": "json.text(seat@row,\"?\")",
+            "kind": "sugar",
+            "note": "The compiler inserts this text conversion for the literal fallback."
+          },
+          {
+            "code": "seat@row (\"?\")",
+            "kind": "corrected",
+            "note": "The fallback touches the path."
+          },
+          {
+            "code": "seat.row",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "A dot reads a record. A JSON value has no known fields."
+          },
+          {
+            "code": "seat@row()",
+            "kind": "rejected",
+            "error": "P004"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "json-paths",
+    "title": "Follow a nested JSON path",
+    "intro": "Each @ selects another key. A raw read keeps the JSON value. Use json.kind to inspect the result.",
+    "source": "main!Print =\n  data = #{seat: #{row: \"B\"}}\n  value = data@seat@row\n  value |> json.kind print\n",
+    "output": "string",
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/console,aiv/json grants=Print\n"
+    },
+    "operations": [
+      {
+        "id": "json-nested",
+        "title": "Read a nested field",
+        "canonical": "data@seat@row",
+        "note": "Start a path with a variable and keep its keys adjacent.",
+        "variants": [
+          {
+            "code": "json.get(data@seat,\"row\")",
+            "kind": "sugar",
+            "note": "The outer call reads the second key from a computed value."
+          },
+          {
+            "code": "json.get(json.get(data,\"seat\"),\"row\")",
+            "kind": "corrected",
+            "note": "A literal key on a variable has the short form."
+          },
+          {
+            "code": "data@seat@number",
+            "kind": "different",
+            "output": "null",
+            "note": "An absent key produces a JSON null."
+          },
+          {
+            "code": "data @seat@row",
+            "kind": "corrected"
+          },
+          {
+            "code": "data@seat(\"?\")@row",
+            "kind": "rejected",
+            "error": "P004",
+            "note": "A fallback ends the path."
+          },
+          {
+            "code": "data@seat@\"row\"",
+            "kind": "corrected",
+            "note": "A key in a path has no quotes."
+          }
+        ]
+      },
+      {
+        "id": "json-kind",
+        "title": "Inspect a JSON value",
+        "canonical": "value |> json.kind print",
+        "note": "The tag describes the JSON value at the end of the path.",
+        "variants": [
+          {
+            "code": "value  |> json.kind print",
+            "kind": "spacing"
+          },
+          {
+            "code": "print(json.kind(value))",
+            "kind": "corrected",
+            "note": "Two calls in a row are one pipe."
+          },
+          {
+            "code": "print(value.kind)",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "A JSON value has no known fields."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "json-numbers",
+    "title": "Keep numeric input strict",
+    "intro": "The object contains the string \"7\". The integer fallback selects zero because a string is a different JSON type.",
+    "source": "main!Print =\n  data = #{count: \"7\"}\n  n = data@count(0)\n  n |> label print\n\nlabel n = case n\n  0 -> \"zero\"\n  7 -> \"seven\"\n  _ -> \"other\"\n",
+    "output": "zero",
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/console,aiv/json grants=Print\n"
+    },
+    "operations": [
+      {
+        "id": "json-integer",
+        "title": "Read an integer with a fallback",
+        "canonical": "data@count(0)",
+        "note": "Use one integer literal at the end of the path.",
+        "variants": [
+          {
+            "code": "json.integer(data@count,0)",
+            "kind": "sugar",
+            "note": "The explicit conversion also requires an integer."
+          },
+          {
+            "code": "json.int(data@count,0)",
+            "kind": "different",
+            "output": "seven",
+            "note": "json.int also parses short decimal integer strings."
+          },
+          {
+            "code": "data@count(0.0)",
+            "kind": "rejected",
+            "error": "P004"
+          },
+          {
+            "code": "data@count(1-1)",
+            "kind": "rejected",
+            "error": "P004"
+          },
+          {
+            "code": "data@count((0))",
+            "kind": "rejected",
+            "error": "P004"
+          }
+        ]
+      }
+    ]
+  }
+]

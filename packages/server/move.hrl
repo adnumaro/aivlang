@@ -71,7 +71,7 @@ move_append(Key, Value, {postgres, Conn, Storage} = Live) ->
     true = byte_size(Bytes) =< ?MAX_FRAME,
     pg_insert(Conn, Storage, Cmd, Bytes).
 
-%% Postgrex invokes the guarded callback synchronously on the request
+%% The pool invokes the guarded callback synchronously on the request
 %% process. Collect physical pointers only during warm copy. Write them
 %% under one per-project sequence lock in the *same* transaction as data.
 move_note(#{<<"key">> := Physical, <<"version">> := V}) ->

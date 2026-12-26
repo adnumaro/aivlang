@@ -306,7 +306,7 @@ pub struct Entity {
     layer: EntityLayer,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct ReferenceTracker {
     /// A call-graph which tracks which values are referenced by which other value,
     /// used for dead code detection.

@@ -30,7 +30,11 @@ use regex::Regex;
 use src_span::{LineNumbers, SrcSpan};
 use std::collections::VecDeque;
 use std::sync::OnceLock;
-use std::{collections::HashMap, ops::Deref, sync::Arc};
+use std::{
+    collections::{HashMap, HashSet},
+    ops::Deref,
+    sync::Arc,
+};
 
 /// This is an open runtime error to which more fields can still be added.
 #[must_use]
@@ -128,6 +132,9 @@ pub struct Generator<'a> {
     /// this in order to add the code needed by the pretty printing.
     echo_used: bool,
     features: EmissionFeatures,
+
+    /// The functions without parameters whose value the program computes once.
+    kept: &'a HashSet<String>,
 }
 
 /// This is a generator that takes care of generating the code for a single
@@ -208,6 +215,7 @@ impl<'a> Generator<'a> {
         module: &'a TypedModule,
         line_numbers: &'a LineNumbers,
         module_root: &'a Utf8Path,
+        kept: &'a HashSet<String>,
     ) -> Self {
         let module_source_path = module
             .type_info
@@ -224,6 +232,7 @@ impl<'a> Generator<'a> {
             line_numbers,
             echo_used: false,
             features: EmissionFeatures::default(),
+            kept,
             logical_name: ErlangModuleName::new,
         }
     }
@@ -679,7 +688,11 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
                     arity,
                     arguments,
                 );
-                self.statement_sequence(builder, &function.body);
+                if self.module_generator.kept.contains(self.function_name) {
+                    self.kept_value(builder, function_full_location, &function.body);
+                } else {
+                    self.statement_sequence(builder, &function.body);
+                }
                 builder.end_function(open_function);
             }
 
@@ -707,6 +720,32 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
                 builder.end_function(open_function);
             }
         }
+    }
+
+    /// The first use computes the body, and every later one reads its value:
+    ///
+    /// ```erl
+    /// aiv_value:kept({aiv_value, module, name}, fun() -> ... end)
+    /// ```
+    ///
+    fn kept_value<Output>(
+        &mut self,
+        builder: &mut impl ErlangBuilder<Output>,
+        location: SrcSpan,
+        body: &'a [TypedStatement],
+    ) {
+        let module = &self.module_generator.module.name;
+        let module = (self.module_generator.logical_name)(module);
+        let call = builder.start_remote_call(location, ErlangModuleName::new("aiv_value"), "kept");
+        let key = builder.start_tuple(location);
+        builder.atom_expression(location, "aiv_value");
+        builder.atom_expression(location, module.as_str());
+        builder.atom_expression(location, self.function_name);
+        builder.end_tuple(key);
+        let compute = builder.start_anonymous_function::<&str>(location, []);
+        self.statement_sequence(builder, body);
+        builder.end_function(compute);
+        builder.end_call(call);
     }
 
     /// This generates the `-spec` attribute for a function with the given name.
@@ -1533,7 +1572,7 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
                     }
 
                     BinOp::Eq => "=:=",
-                    BinOp::NotEq => "/=",
+                    BinOp::NotEq => "=/=",
                     BinOp::LtInt | BinOp::LtFloat => "<",
                     BinOp::LtEqInt | BinOp::LtEqFloat => "=<",
                     BinOp::GtInt | BinOp::GtFloat => ">",
@@ -2279,6 +2318,10 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
         subjects: &'a [TypedExpr],
         clauses: &'a [TypedClause],
     ) {
+        if let Some(table) = lookup_table(subjects, clauses) {
+            return self.lookup_table(builder, case_location, table);
+        }
+
         let case = builder.start_case(case_location);
 
         // If there's more than a single subject we will need to wrap those in a
@@ -2342,6 +2385,73 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
         builder.end_case(case);
     }
 
+    /// Rows that compare one value with literals are one case on that value:
+    ///
+    /// ```erl
+    /// case X of
+    ///     0 -> <<"zero"/utf8>>;
+    ///     1 -> <<"one"/utf8>>;
+    ///     _ -> <<"many"/utf8>>
+    /// end
+    /// ```
+    ///
+    /// erlc makes the same lookup from one case inside another per row. For
+    /// 4,900 rows it needed 3.3 seconds for that form and 0.4 for this one.
+    fn lookup_table<Output>(
+        &mut self,
+        builder: &mut impl ErlangBuilder<Output>,
+        case_location: SrcSpan,
+        table: LookupTable<'a>,
+    ) {
+        let case = builder.start_case(case_location);
+        self.maybe_block_expr(builder, table.value);
+        let case = builder.end_case_subject(case);
+
+        for (literal, clause) in table.rows {
+            let clause_pattern = builder.start_case_clause(clause.location);
+            match literal {
+                TypedExpr::Int {
+                    int_value,
+                    location,
+                    ..
+                } => builder.int_pattern(*location, int_value.clone()),
+                TypedExpr::String {
+                    value, location, ..
+                } => builder.string_pattern(*location, value),
+                _ => unreachable!("a lookup table holds integers and strings"),
+            }
+            let clause_guards = builder.end_clause_pattern(clause_pattern);
+            let clause_body = builder.end_clause_guards(clause_guards);
+            self.clause_then(builder, clause);
+            builder.end_clause_body(clause_body);
+        }
+
+        let clause_pattern = builder.start_case_clause(table.otherwise.location);
+        builder.discard_pattern(table.otherwise.location);
+        let clause_guards = builder.end_clause_pattern(clause_pattern);
+        let clause_body = builder.end_clause_guards(clause_guards);
+        self.clause_then(builder, table.otherwise);
+        builder.end_clause_body(clause_body);
+
+        builder.end_case(case);
+    }
+
+    /// The body of a clause. If the clause is followed by a single block then
+    /// we want it to be a statements sequence (and not wrapped in a
+    /// begin ... end block as we usually would when generating code for a
+    /// block expression).
+    fn clause_then<Output>(
+        &mut self,
+        builder: &mut impl ErlangBuilder<Output>,
+        clause: &'a TypedClause,
+    ) {
+        if let TypedExpr::Block { statements, .. } = &clause.then {
+            self.statement_sequence(builder, statements);
+        } else {
+            self.expression(builder, &clause.then);
+        }
+    }
+
     /// Given a pattern and the branch it belongs to this generates an Erlang
     /// case clause for that pattern.
     fn clause_branch<Output>(
@@ -2384,17 +2494,10 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
             builder.end_clause_guard(guard_ender);
         }
 
-        // Finally we can generate the clause body. If the clause is
-        // followed by a single block then we want it to be a statements
-        // sequence (and not wrapped in a begin ... end block as we usually
-        // would when generating code for a block expression).
+        // Finally we can generate the clause body.
         let clause_body = builder.end_clause_guards(clause_guards);
         self.pattern_assignments(builder, variables_to_add_later);
-        if let TypedExpr::Block { statements, .. } = &clause.then {
-            self.statement_sequence(builder, statements);
-        } else {
-            self.expression(builder, &clause.then);
-        }
+        self.clause_then(builder, clause);
         builder.end_clause_body(clause_body);
     }
 
@@ -2760,7 +2863,7 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
             BinOp::LtInt | BinOp::LtFloat => "<",
             BinOp::LtEqInt | BinOp::LtEqFloat => "=<",
             BinOp::Eq => "=:=",
-            BinOp::NotEq => "/=",
+            BinOp::NotEq => "=/=",
             BinOp::GtInt | BinOp::GtFloat => ">",
             BinOp::GtEqInt | BinOp::GtEqFloat => ">=",
             BinOp::AddInt | BinOp::AddFloat => "+",
@@ -3151,6 +3254,20 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
                 location,
                 ..
             } => {
+                if matches!(
+                    operator,
+                    BinOp::DivInt | BinOp::RemainderInt | BinOp::DivFloat
+                ) && !is_non_zero_guard(right)
+                {
+                    return self.clause_guard_division(
+                        builder,
+                        *location,
+                        *operator,
+                        left,
+                        right,
+                        assignments,
+                    );
+                }
                 let operator = match operator {
                     BinOp::Or => "orelse",
                     BinOp::And => "andalso",
@@ -3208,6 +3325,93 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
                 }
             }
         }
+    }
+
+    /// A division by zero gives zero, but an error in a guard makes the clause
+    /// fail, and a guard has no `case` to look at the divisor first. So the
+    /// divisor of the generated operation is never zero:
+    ///
+    /// ```erl
+    /// L rem max(abs(R), 1)
+    /// (L div max(abs(R), 1)) * min(max(R, -1), 1)
+    /// map_get(R == 0.0, #{true => R, false =>
+    ///     L / map_get(R == 0.0, #{true => 1.0, false => R})})
+    /// ```
+    ///
+    /// The remainder has the sign of its left side. A Float needs the exact
+    /// quotient and the sign of its zero, so nothing may multiply it.
+    fn clause_guard_division<Output>(
+        &mut self,
+        builder: &mut impl ErlangBuilder<Output>,
+        location: SrcSpan,
+        operator: BinOp,
+        left: &'a TypedClauseGuard,
+        right: &'a TypedClauseGuard,
+        assignments: &HashMap<EcoString, AliasedLiteral>,
+    ) {
+        if operator == BinOp::DivFloat {
+            if let ClauseGuard::Constant(_) = right {
+                // Only a zero that is written out gets here, and it has no sign.
+                return builder.float_expression(location, 0.0);
+            }
+            let result = self.start_guard_zero_choice(builder, location, right, assignments);
+            self.clause_guard(builder, right, assignments);
+            builder.map_field(location);
+            builder.atom_expression(location, "false");
+            builder.binary_operator(location, "/");
+            self.clause_guard(builder, left, assignments);
+            let divisor = self.start_guard_zero_choice(builder, location, right, assignments);
+            builder.float_expression(location, 1.0);
+            builder.map_field(location);
+            builder.atom_expression(location, "false");
+            self.clause_guard(builder, right, assignments);
+            builder.end_map(divisor.1);
+            builder.end_call(divisor.0);
+            builder.end_map(result.1);
+            builder.end_call(result.0);
+            return;
+        }
+
+        let whole = operator == BinOp::DivInt;
+        if whole {
+            builder.binary_operator(location, "*");
+        }
+        builder.binary_operator(location, if whole { "div" } else { "rem" });
+        self.clause_guard(builder, left, assignments);
+        let max = builder.start_remote_call(location, ErlangModuleName::erlang(), "max");
+        let abs = builder.start_remote_call(location, ErlangModuleName::erlang(), "abs");
+        self.clause_guard(builder, right, assignments);
+        builder.end_call(abs);
+        builder.int_expression(location, 1.into());
+        builder.end_call(max);
+        if whole {
+            let min = builder.start_remote_call(location, ErlangModuleName::erlang(), "min");
+            let max = builder.start_remote_call(location, ErlangModuleName::erlang(), "max");
+            self.clause_guard(builder, right, assignments);
+            builder.int_expression(location, (-1).into());
+            builder.end_call(max);
+            builder.int_expression(location, 1.into());
+            builder.end_call(min);
+        }
+    }
+
+    /// `map_get(Divisor == 0.0, #{true => `
+    fn start_guard_zero_choice<Output, Builder: ErlangBuilder<Output>>(
+        &mut self,
+        builder: &mut Builder,
+        location: SrcSpan,
+        divisor: &'a TypedClauseGuard,
+        assignments: &HashMap<EcoString, AliasedLiteral>,
+    ) -> (Builder::Call, Builder::Map) {
+        let call = builder.start_remote_call(location, ErlangModuleName::erlang(), "map_get");
+        // Unlike =:=, this holds for a zero of either sign.
+        builder.binary_operator(location, "==");
+        self.clause_guard(builder, divisor, assignments);
+        builder.float_expression(location, 0.0);
+        let map = builder.start_map(location);
+        builder.map_field(location);
+        builder.atom_expression(location, "true");
+        (call, map)
     }
 
     fn clause_guard_tuple_index<Output>(
@@ -3558,6 +3762,14 @@ enum HowToDivide {
     MatchOnRight { is_left_hand_side_pure: bool },
 }
 
+fn is_non_zero_guard(guard: &TypedClauseGuard) -> bool {
+    match guard {
+        ClauseGuard::Constant(Constant::Int { int_value, .. }) => int_value != &BigInt::ZERO,
+        ClauseGuard::Constant(Constant::Float { float_value, .. }) => float_value.value() != 0.0,
+        _ => false,
+    }
+}
+
 fn how_to_divide(left: &TypedExpr, right: &TypedExpr) -> HowToDivide {
     if right.is_non_zero_compile_time_number() {
         // Right can't be zero, so it's safe to just divide!
@@ -3612,7 +3824,14 @@ pub fn module<'a, Output>(
     line_numbers: &'a LineNumbers,
     root: &'a Utf8Path,
 ) -> Output {
-    module_with_names(builder, module, line_numbers, root, ErlangModuleName::new)
+    module_with_names(
+        builder,
+        module,
+        line_numbers,
+        root,
+        ErlangModuleName::new,
+        &HashSet::new(),
+    )
 }
 
 /// Keep source identities intact when a host needs its own BEAM namespace.
@@ -3622,8 +3841,9 @@ pub fn module_with_names<'a, Output>(
     line_numbers: &'a LineNumbers,
     root: &'a Utf8Path,
     logical_name: fn(&str) -> ErlangModuleName,
+    kept: &'a HashSet<String>,
 ) -> Output {
-    module_with_features(builder, module, line_numbers, root, logical_name).0
+    module_with_features(builder, module, line_numbers, root, logical_name, kept).0
 }
 
 /// Return the features used by this emission alongside the code they describe.
@@ -3633,8 +3853,9 @@ pub fn module_with_features<'a, Output>(
     line_numbers: &'a LineNumbers,
     root: &'a Utf8Path,
     logical_name: fn(&str) -> ErlangModuleName,
+    kept: &'a HashSet<String>,
 ) -> (Output, EmissionFeatures) {
-    let mut generator = Generator::new(module, line_numbers, root);
+    let mut generator = Generator::new(module, line_numbers, root, kept);
     generator.logical_name = logical_name;
     generator.module(&mut builder);
     (builder.into_output(), generator.features)

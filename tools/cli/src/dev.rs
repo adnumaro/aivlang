@@ -1,5 +1,6 @@
 //! Local development with the same generated service and PostgreSQL policy
 //! used in deployment. Never inherit a deployment URL, identity file or key.
+use aiv_transition::show;
 use crate::{
     Diagnostic, database,
     devdb::{self, DevDb},
@@ -28,7 +29,7 @@ pub(crate) fn stopped() -> bool {
     STOP.load(Ordering::Relaxed)
 }
 
-fn fail(message: &str) -> Diagnostic {
+fn fail(message: &'static str) -> Diagnostic {
     Diagnostic::project("P425", message)
 }
 
@@ -119,6 +120,18 @@ fn identity(dir: &Path, policy: &str, clients: Clients) -> Result<Value> {
     Ok(paths)
 }
 
+/// The same two people as rows, for a service that needs them there.
+fn residents(dir: &Path) -> Result<(Value, Vec<(&'static str, String)>)> {
+    let mut paths = json!({});
+    let mut people = Vec::new();
+    for name in ["owner", "second_owner"] {
+        let path = dir.join(format!("{name}.curl"));
+        people.push((name, credential(&path)?));
+        paths[name] = json!(path);
+    }
+    Ok((paths, people))
+}
+
 struct Server(Child);
 impl Drop for Server {
     fn drop(&mut self) {
@@ -157,7 +170,7 @@ fn serve(mut server: Server, route: &str, mut info: Value) -> Result<()> {
                 break;
             }
             return Err(fail(
-                "The development service exited. Check OTP and the installed PostgreSQL driver.",
+                "The development service exited. Check OTP and PostgreSQL availability.",
             ));
         }
         if listening {
@@ -168,7 +181,11 @@ fn serve(mut server: Server, route: &str, mut info: Value) -> Result<()> {
             Ok(address) => {
                 info["disposable"] = json!(true);
                 info["url"] = json!(format!("{address}{route}"));
-                writeln!(std::io::stdout().lock(), "{info}")?;
+                show::json(&info);
+                // Nobody knows the address, so nobody can use the service.
+                if !show::intact() {
+                    break;
+                }
                 listening = true;
             }
             Err(mpsc::RecvTimeoutError::Timeout) if started.elapsed() < Duration::from_secs(30) => {
@@ -186,19 +203,24 @@ fn serve(mut server: Server, route: &str, mut info: Value) -> Result<()> {
 pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<()> {
     *sources = project::load(root)?;
     let app = project::check(root, sources)?;
+    if runtime::has_ui(&app) {
+        return Err(fail(
+            "A service with a page requires HTTPS. Use serve with --https or run just editor for the local example.",
+        ));
+    }
     if !app.shards().is_empty() {
         return Err(fail(
-            "Development mode starts one temporary database. Use deploy, grants and serve for web.shards.",
+            "Development mode starts one temporary database. Use deploy, grants and serve for postgres.shards.",
         ));
     }
     let (Some(web), Some(gate)) = (&app.web, &app.gate) else {
         return Err(fail(
-            "Use a guarded [web] project. Start one with aivk new NAME --web.",
+            "Use a project with a form in contracts/web/. Start one with aivk new NAME --web.",
         ));
     };
     if !infra::inputs(root)?.is_empty() {
         return Err(fail(
-            "Development mode requires a single [web] service without separate infrastructure.",
+            "Development mode requires a single web service without separate infrastructure.",
         ));
     }
     let base = web.report["base"]
@@ -220,8 +242,11 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
     } else {
         format!("{base}/demo")
     };
-    let paths = identity(&dir, &gate.digest, clients)?;
     let file = dir.join("identity.json");
+    let (paths, people) = match crate::web::needs_people(&app) {
+        Some(_) => residents(&dir).map(|(paths, people)| (paths, Some(people)))?,
+        None => (identity(&dir, &gate.digest, clients)?, None),
+    };
     let key = devdb::random_hex(32)?;
     if stopped() {
         return Ok(());
@@ -232,20 +257,24 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
             path: root.to_owned(),
             postgres: NAMESPACE.into(),
         };
-        target.prepare_dev(&app, &program, &db, &key, &file)?;
+        match &people {
+            Some(people) => target.prepare_dev_people(&app, &program, &db, &key, people)?,
+            None => target.prepare_dev(&app, &program, &db, &key, &file)?,
+        }
         if stopped() {
             return Ok(());
         }
-        let mut cmd = aivlang::beam_command("escript", &[]);
-        cmd.env_remove("ERL_LIBS")
-            .arg(service)
+        let mut cmd = runtime::service_command(&[]);
+        cmd.arg(service)
             .args(["--postgres", NAMESPACE, "--port", "0"])
             .current_dir(&dir)
             .env("AIV_DATABASE_URL", db.service_url())
-            .env("AIV_IDENTITY_FILE", &file)
             .env(&seal.key_env, key)
             .stdin(Stdio::null())
             .stdout(Stdio::piped());
+        if people.is_none() {
+            cmd.env("AIV_IDENTITY_FILE", &file);
+        }
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
         serve(Server(cmd.spawn()?), &route, paths)
@@ -323,7 +352,7 @@ mod tests {
         ] {
             let config = project::config(root).unwrap();
             let clients = |config: &str| {
-                let app = project::check_config(config, &mut project::load(root).unwrap()).unwrap();
+                let app = project::check_config(config, &mut project::load(root).unwrap(), &Default::default()).unwrap();
                 Clients::for_service(app.gate.as_ref().unwrap(), app.web.as_ref().unwrap())
             };
             let strict = config

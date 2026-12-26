@@ -1,11 +1,11 @@
 //! Source-only check for the stock Gleam subset. The build remains Gleam's.
 //! Only the exact library files below may contain trusted foreign code.
-use crate::{Diagnostic, Effects, KNOWN, MANIFEST, Policy, backend, project, runtime};
+use aiv_transition::{Manifest, show};
+use crate::{Diagnostic, Effects, KNOWN, MANIFEST, backend, project, runtime};
 use aiv_core::{
     ast::UntypedModule,
     parse::{Token, lexer::make_tokenizer},
 };
-use serde::Deserialize;
 use serde_json::json;
 use std::{collections::BTreeMap, path::Path};
 
@@ -22,15 +22,8 @@ pub fn supported(name: &str) -> bool {
     LIBRARIES.iter().any(|(library, _)| *library == name)
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Sidecar {
-    entry: String,
-    modules: BTreeMap<String, toml::Table>,
-}
-
 fn invalid(reason: impl std::fmt::Display) -> Diagnostic {
-    Diagnostic::project("A000", format!("{MANIFEST} · {reason}"))
+    Diagnostic::project("A000", show::Message::framed("aiv.toml · ".into(), &reason.to_string()))
 }
 
 pub fn parse(name: &str, src: &str) -> Result<UntypedModule, Diagnostic> {
@@ -52,12 +45,9 @@ pub fn parse(name: &str, src: &str) -> Result<UntypedModule, Diagnostic> {
 pub fn check(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<(), Diagnostic> {
     *sources = project::load_sources(root, EXT)?;
     let app = check_config(&config(root)?, sources)?;
-    println!(
-        "{}",
-        json!({
+    show::json(&json!({
             "ok": true, "entry": app.entry, "modules": app.modules.len(), "effects": app.effects,
-        })
-    );
+        }));
     Ok(())
 }
 
@@ -68,22 +58,41 @@ pub fn config(root: &Path) -> Result<String, Diagnostic> {
     project::config(root)
 }
 
+/// The settings and the forms of a program in Gleam, and the effects that its forms name
+/// for each function. One reader has the rest, so aiv.toml means the same for both.
+fn read(config: &str) -> Result<(Manifest, BTreeMap<String, Rows>), Diagnostic> {
+    let mut effects = BTreeMap::new();
+    let Ok(mut tables) = config.parse::<toml::Table>() else {
+        return Ok((aiv_transition::manifest(config)?, effects));
+    };
+    let known = ["entry", "encryption", "postgres", "ui", "modules"];
+    if let Some(other) = tables.keys().find(|name| !known.contains(&name.as_str())) {
+        return Err(invalid(format!(
+            "A program in Gleam has the forms of its modules, with exports, imports, calls, grants and effects, and those in contracts/visible/. This project says more, for {other}."
+        )));
+    }
+    let modules = tables.get_mut("modules").and_then(|own| own.as_table_mut());
+    for (name, own) in modules.into_iter().flatten() {
+        let rows = own.as_table_mut().and_then(|own| own.remove("effects"));
+        let rows = rows.map(|rows| rows.try_into()).transpose().map_err(invalid)?;
+        effects.insert(name.to_owned(), rows.unwrap_or_default());
+    }
+    let config = toml::to_string(&tables).map_err(invalid)?;
+    Ok((aiv_transition::manifest(&config)?, effects))
+}
+
+/// The effects of the functions of one module.
+type Rows = BTreeMap<String, Vec<String>>;
+
 pub fn check_config(
     config: &str,
     sources: &mut BTreeMap<String, String>,
 ) -> Result<project::Checked, Diagnostic> {
-    let sidecar: Sidecar = toml::from_str(config).map_err(invalid)?;
+    let (manifest, mut effects) = read(config)?;
     let mut contracts = Effects::new();
     let mut policies = BTreeMap::new();
-    for (name, mut table) in sidecar.modules {
-        let rows: BTreeMap<String, Vec<String>> = table
-            .remove("effects")
-            .map(|value| value.try_into())
-            .transpose()
-            .map_err(invalid)?
-            .unwrap_or_default();
-        let policy: Policy = table.try_into().map_err(invalid)?;
-        for (function, row) in rows {
+    for (name, policy) in manifest.modules {
+        for (function, row) in effects.remove(&name).unwrap_or_default() {
             let key = format!("{name}.{function}");
             if !policy.exports.contains(&function) {
                 return Err(invalid(format!("Unexpected contract for {key}.")));
@@ -97,15 +106,9 @@ pub fn check_config(
                 }
             }
         }
+        // A function whose form names no effect is pure, and the check holds it to that.
         for export in &policy.exports {
-            if !contracts.contains_key(&format!("{name}.{export}")) {
-                return Err(Diagnostic::project(
-                    "E202",
-                    format!(
-                        "Declare {export} in [modules.{name}.effects]. Use [] for a pure function."
-                    ),
-                ));
-            }
+            contracts.entry(format!("{name}.{export}")).or_default();
         }
         for dep in &policy.imports {
             if dep.starts_with("aiv/") && !supported(dep) {
@@ -142,10 +145,16 @@ pub fn check_config(
             }
         }
     }
-    project::check_modules(
-        sidecar.entry,
+    let mut app = project::check_modules(
+        manifest.entry,
         policies,
         sources,
         project::Profile::Gleam(contracts),
-    )
+    )?;
+    // The Kit runs no program in Gleam, so one without storage says nothing about it.
+    if manifest.encryption.is_some() || manifest.postgres.is_some() {
+        app.storage = crate::database::storage(&app.mode, manifest.encryption, manifest.postgres, false)?;
+    }
+    app.manifest_hash = runtime::shape_id(config);
+    Ok(app)
 }

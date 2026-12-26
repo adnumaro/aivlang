@@ -2,13 +2,14 @@
 //! Only the explicitly ignored integration test downloads packages.
 #![cfg(unix)]
 use serde_json::{Value, json};
-#[cfg(feature = "server")]
 use std::os::unix::fs::symlink;
 use std::{
     fs,
     path::{Path, PathBuf},
     process::{Command, Output},
 };
+
+mod projects;
 
 fn kit(dir: &Path) -> PathBuf {
     let binary = dir.join("aivk");
@@ -33,11 +34,7 @@ fn report(out: Output) -> Value {
 fn adapter(dir: &Path, body: &str) {
     fs::create_dir_all(dir.join("src")).unwrap();
     // Authorize both, even when the program uses just one of them.
-    fs::write(
-        dir.join("aiv.toml"),
-        include_str!("../../../examples/external/aiv.toml").replace("strict", "skip"),
-    )
-    .unwrap();
+    projects::modules(&dir, &include_str!("projects/external.toml").replace("strict", "skip"));
     fs::write(dir.join("src/main.aivl"), body).unwrap();
 }
 
@@ -48,16 +45,17 @@ const GLEAM: &str = "main!External = gleam_string.reverse(\"abc\")\n";
 fn plans_come_from_checked_types_and_storage_without_installing() {
     let dir = tempfile::tempdir().unwrap();
     let binary = kit(dir.path());
-    for name in ["tasks", "records", "booking", "privacy", "documents"] {
-        let project = PathBuf::from("../../examples").join(name);
-        let info = report(prepare(&binary, &project, true));
-        assert_eq!(
-            info,
-            json!({"ok":true,"plan":true,"kit":"server","required":["postgres"],"installed":[]})
-        );
-    }
-    // Visible storage and infrastructure use the native PostgreSQL client.
-    for name in ["notebook", "entities"] {
+    // The two Kits agree on every server plan, including UI and non-UI hosts.
+    for name in [
+        "tasks",
+        "records",
+        "booking",
+        "privacy",
+        "documents",
+        "editor",
+        "notebook",
+        "entities",
+    ] {
         let project = PathBuf::from("../../examples").join(name);
         assert_eq!(
             report(prepare(&binary, &project, true)),
@@ -134,6 +132,7 @@ fn console_kit_reports_server_requirements_before_installing_or_bundling() {
     let out = Command::new(&binary)
         .args(["bundle", "../../examples/tasks", "--out"])
         .arg(&dest)
+        .env("AIV_PRIVATE_TERMS", "none")
         .env_remove("ERL_LIBS")
         .env("PATH", dir.path())
         .output()
@@ -144,70 +143,182 @@ fn console_kit_reports_server_requirements_before_installing_or_bundling() {
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
 }
 
-#[cfg(feature = "server")]
+#[cfg(feature = "native")]
 #[test]
-fn refuse_links_incomplete_caches_and_project_substitutions() {
+fn native_programs_need_no_installed_components() {
+    let dir = tempfile::tempdir().unwrap();
+    let binary = kit(dir.path());
+    for name in ["arm64", "qwen"] {
+        let project = PathBuf::from("../../examples").join(name);
+        assert_eq!(
+            report(prepare(&binary, &project, true)),
+            json!({"ok":true,"plan":true,"kit":"native","required":[],"installed":[]})
+        );
+        assert_eq!(
+            report(prepare(&binary, &project, false)),
+            json!({"ok":true,"plan":false,"required":[],"installed":[]})
+        );
+    }
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+}
+
+#[cfg(feature = "native")]
+#[test]
+fn unused_machine_grants_still_require_a_standalone_native_target() {
+    let dir = tempfile::tempdir().unwrap();
+    let binary = kit(dir.path());
+    let project = tempfile::tempdir().unwrap();
+    let app = project.path();
+    adapter(app, "main = 0\n");
+    projects::fill(app, "modules/main", &["grants+=Machine"]);
+    for plan in [true, false] {
+        let out = prepare(&binary, app, plan);
+        assert!(!out.status.success(), "{out:?}");
+        let err: Value = serde_json::from_slice(&out.stderr).unwrap();
+        assert_eq!(err["code"], "N001", "{err}");
+        assert!(err["message"].as_str().unwrap().contains("adapters"));
+    }
+
+    let pure = include_str!("projects/arm64.toml")
+        .replace("\"aiv/console\",\"aiv/machine\"", "");
+    projects::modules(app, pure);
+    assert_eq!(report(prepare(&binary, app, true))["kit"], "native");
+    let out = Command::new(&binary)
+        .arg("build")
+        .arg(app)
+        .output()
+        .unwrap();
+    assert!(!out.status.success(), "{out:?}");
+    assert!(String::from_utf8_lossy(&out.stderr).contains("N001"));
+    assert!(!app.join("build/main.escript").exists());
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+}
+
+#[test]
+#[cfg(not(feature = "native"))]
+fn minimal_kit_rejects_machine_and_never_falls_back_to_an_escript() {
+    let dir = tempfile::tempdir().unwrap();
+    let binary = kit(dir.path());
+    let project = tempfile::tempdir().unwrap();
+    let app = project.path();
+    fs::create_dir(app.join("src")).unwrap();
+    fs::write(app.join("src/main.aivl"), "main = 0\n").unwrap();
+    let manifest = "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\n";
+    projects::modules(&app, &manifest);
+    let out = Command::new(&binary)
+        .arg("build")
+        .arg(app)
+        .args(["--target", "aarch64-linux", "--freestanding"])
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("--target"));
+    assert!(!app.join("build").exists());
+    for declaration in ["imports = [\"aiv/machine\"]", "grants = [\"Machine\"]"] {
+        projects::modules(&app, &format!("{manifest}{declaration}\n"));
+        let out = prepare(&binary, app, true);
+        assert!(!out.status.success(), "{out:?}");
+        let err: Value = serde_json::from_slice(&out.stderr).unwrap();
+        assert_eq!(err["code"], "N001");
+        assert!(err["message"].as_str().unwrap().contains("native feature"));
+    }
+}
+
+#[test]
+fn service_checks_reject_even_unused_machine_declarations_before_prepare() {
+    let dir = tempfile::tempdir().unwrap();
+    let binary = kit(dir.path());
+    let app = tempfile::tempdir().unwrap();
+    for folder in ["src", "contracts"] {
+        let from = Path::new("../../examples/tasks").join(folder);
+        projects::copy(&from, &app.path().join(folder));
+    }
+    let manifest = include_str!("projects/tasks.toml");
+    for changed in [
+        manifest.replace("[modules.task]", "[modules.task]\ngrants = [\"Machine\"]"),
+        manifest.replace("\"aiv/tx\"", "\"aiv/tx\", \"aiv/machine\""),
+    ] {
+        projects::modules(&app.path(), &changed);
+        for out in [
+            Command::new(&binary)
+                .arg("check")
+                .arg(app.path())
+                .arg("--json")
+                .output()
+                .unwrap(),
+            prepare(&binary, app.path(), true),
+        ] {
+            assert!(!out.status.success(), "{out:?}");
+            let err: Value = serde_json::from_slice(&out.stderr).unwrap();
+            assert_eq!(err["code"], "N001", "{err}");
+            assert!(
+                err["message"].as_str().unwrap().contains("Machine"),
+                "{err}"
+            );
+        }
+    }
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+}
+
+#[test]
+fn adapters_refuse_links_incomplete_caches_and_project_substitutions() {
     let dir = tempfile::tempdir().unwrap();
     let app = tempfile::tempdir().unwrap();
     adapter(app.path(), DECIMAL);
     let binary = kit(dir.path());
     let adapters = dir.path().join("aiv-beam");
-    let driver = dir.path().join("aiv-libs");
     symlink(app.path(), &adapters).unwrap();
-    symlink(app.path(), &driver).unwrap();
-    for project in [app.path(), Path::new("../../examples/tasks")] {
-        let bad = prepare(&binary, project, false);
-        assert!(!bad.status.success());
-        assert!(String::from_utf8_lossy(&bad.stderr).contains("X107"));
-    }
+    let bad = prepare(&binary, app.path(), false);
+    assert!(!bad.status.success());
+    assert!(String::from_utf8_lossy(&bad.stderr).contains("X107"));
     fs::remove_file(&adapters).unwrap();
-    fs::remove_file(&driver).unwrap();
     fs::create_dir_all(adapters.join("decimal")).unwrap();
-    fs::create_dir_all(driver.join("postgrex/ebin")).unwrap();
-    fs::write(driver.join("postgrex/ebin/postgrex.app"), "incomplete").unwrap();
     let out = prepare(&binary, app.path(), false);
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("X106"));
-    let out = prepare(&binary, Path::new("../../examples/tasks"), false);
-    assert!(!out.status.success());
-    assert!(String::from_utf8_lossy(&out.stderr).contains("X107"));
     assert!(!app.path().join("decimal").exists());
     assert_eq!(fs::read_dir(adapters.join("decimal")).unwrap().count(), 0);
-    assert_eq!(
-        fs::read_to_string(driver.join("postgrex/ebin/postgrex.app")).unwrap(),
-        "incomplete"
-    );
 }
 
 #[cfg(feature = "server")]
 #[test]
-fn operator_paths_must_be_unambiguous_and_are_never_install_destinations() {
+fn server_preparation_needs_no_installation_tools_or_library_path() {
     let dir = tempfile::tempdir().unwrap();
     let binary = kit(dir.path());
-    let other = tempfile::tempdir().unwrap();
-    let search = std::env::join_paths([other.path(), dir.path()]).unwrap();
-    for path in [Path::new("local"), Path::new(&search), other.path()] {
+    let empty = tempfile::tempdir().unwrap();
+    let search = std::env::join_paths([empty.path(), dir.path()]).unwrap();
+    for name in [
+        "tasks",
+        "privacy",
+        "booking",
+        "records",
+        "documents",
+        "editor",
+        "entities",
+    ] {
         let out = Command::new(&binary)
-            .args(["prepare", "../../examples/tasks"])
-            .env("ERL_LIBS", path)
+            .arg("prepare")
+            .arg(Path::new("../../examples").join(name))
+            .env("ERL_LIBS", &search)
+            .env("PATH", empty.path())
             .output()
             .unwrap();
-        assert!(!out.status.success());
-        assert!(String::from_utf8_lossy(&out.stderr).contains("X107"));
+        assert_eq!(
+            report(out),
+            json!({"ok":true,"plan":false,"required":[],"installed":[]})
+        );
     }
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
-    assert_eq!(fs::read_dir(other.path()).unwrap().count(), 0);
+    assert_eq!(fs::read_dir(empty.path()).unwrap().count(), 0);
 }
 
-#[cfg(feature = "server")]
 #[test]
-#[ignore = "requires Hex downloads, OTP, Mix, Elixir, Gleam and curl"]
+#[ignore = "requires Hex downloads, OTP, Elixir, Gleam and curl"]
 fn standalone_kit_fetches_individual_components_and_reuses_them() {
     let dir = tempfile::tempdir().unwrap();
     let binary = kit(dir.path());
     let project = tempfile::tempdir().unwrap();
     let adapters = dir.path().join("aiv-beam");
-    let driver = dir.path().join("aiv-libs");
     for (body, name) in [(DECIMAL, "decimal"), (GLEAM, "gleam_stdlib")] {
         adapter(project.path(), body);
         std::thread::scope(|scope| {
@@ -225,7 +336,6 @@ fn standalone_kit_fetches_individual_components_and_reuses_them() {
         if name == "decimal" {
             assert!(!adapters.join("gleam_stdlib").exists());
         }
-        assert!(!driver.exists());
         let build = Command::new(&binary)
             .arg("build")
             .current_dir(project.path())
@@ -248,35 +358,6 @@ fn standalone_kit_fetches_individual_components_and_reuses_them() {
         .unwrap();
     assert!(out.status.success(), "{out:?}");
     assert_eq!(out.stdout, b"STRASSE 0.3 cba\n");
-    let task = Path::new("../../examples/tasks");
-    assert_eq!(
-        report(prepare(&binary, task, false))["installed"],
-        json!(["postgres"])
-    );
-    assert_eq!(
-        report(prepare(&binary, task, false))["installed"],
-        json!([])
-    );
-    let other = tempfile::tempdir().unwrap();
-    let reused = Command::new(kit(other.path()))
-        .arg("prepare")
-        .arg(task)
-        .env("ERL_LIBS", &driver)
-        .output()
-        .unwrap();
-    assert_eq!(report(reused)["installed"], json!([]));
-    assert!(!other.path().join("aiv-libs").exists());
-    let bundle = Command::new(&binary)
-        .arg("bundle")
-        .arg(task)
-        .arg("--out")
-        .arg(project.path().join("service"))
-        .env_remove("ERL_LIBS")
-        .output()
-        .unwrap();
-    assert!(bundle.status.success(), "{bundle:?}");
-    fs::write(driver.join("unlisted"), "unexpected").unwrap();
-    assert!(!prepare(&binary, task, false).status.success());
     fs::write(adapters.join("decimal/NOTICE"), "changed").unwrap();
     assert!(!prepare(&binary, project.path(), false).status.success());
 }

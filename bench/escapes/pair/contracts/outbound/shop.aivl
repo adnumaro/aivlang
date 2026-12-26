@@ -1,0 +1,6 @@
+Place(String)
+MoveInput(from Place, to Place, units Int)
+State = Done | Failed
+Stage = Packed | Shipped
+Step(stage Stage)
+Moved(id String, told State, step Step)

@@ -9,7 +9,7 @@ repartition([Into, Expected, Mode, Other]) ->
         true = Old =/= New,
         Operation = case Mode of "split" -> split; "rollback" -> rollback end,
         Pool = pg_connect("AIV_ADMIN_DATABASE_URL"),
-        try 'Elixir.Postgrex':transaction(Pool, fun(Conn) ->
+        try pg_transaction(Pool, fun(Conn) ->
             rp_run(Conn, Operation, Old, New, list_to_integer(Expected), list_to_integer(Other))
         end, [{timeout, infinity}]) of
             {ok, Result} -> json:encode(Result)

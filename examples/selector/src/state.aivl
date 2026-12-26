@@ -1,0 +1,2 @@
+Model(revision Int, selected Int, reversed Bool)
+Press(revision Int, name String, key Int, value String)

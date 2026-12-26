@@ -1,0 +1,19 @@
+main!Machine,Print =
+  src = machine.ptr("12345678💻\u{0}東京")
+  p = machine.alloc(machine.load(src)+10)+1
+  _ = machine.copy(p,src,machine.load(src)+9)
+  m = machine.mark()
+  ok = accepts(machine.str(p)) && !accepts("1234567") && drop("12345678") == "" && drop("123456") == "miss"
+  middle = machine.mark()
+  tail = p |> machine.str drop machine.ptr
+  result = ok && middle == m && tail == m && machine.mark() == m+24
+  result && machine.load(tail) == 11 && machine.byte(tail+19) == 0 && machine.str(tail) == "💻\u{0}東京" && machine.load(p) == 19 -> print("bounds-ok")
+  _ -> print("bounds-failed")
+
+accepts text = case text
+  "12345678" <> _ -> True
+  _ -> False
+
+drop text = case text
+  "12345678" <> tail -> tail
+  _ -> "miss"

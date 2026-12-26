@@ -1,0 +1,13 @@
+{
+  "operation": "stock.step",
+  "files": {
+    "aiv.toml": "entry = \"main\"",
+    "contracts.sh": "aivk form modules/main exports=main\naivk form modules/stock exports=step\naivk form transitions/stock balances=free,held",
+    "contracts/transitions/stock.aivl": "State(free Int, held Int, revision Int)\nStepInput(action Int, qty Int)",
+    "src/main.aivl": "main = Nil",
+    "src/stock.aivl": "stop 10 if qty <= 0\nmove qty by action invalid 11 short 12\n1: free -> held\n2: held -> free\nset revision = revision + 1"
+  },
+  "rows": "8 2 4 1 3\n8 2 4 1 0\n8 2 4 4 1\n8 2 4 2 9",
+  "output": "5 5 5 0\n8 2 4 10\n8 2 4 11\n8 2 4 12",
+  "overflow": "8 2 9223372036854775807 1 1"
+}

@@ -17,7 +17,7 @@ fn collect_codes(dir: &Path, codes: &mut BTreeSet<String>) {
                 Some("rs" | "cpp")
             )
         {
-            // Rust uses standalone literals. The C++ runner embeds the code in "N003 · ...".
+            // Rust uses standalone literals. The C++ runner embeds the code in "R014 · ...".
             let source = fs::read_to_string(path).unwrap();
             for literal in source.split('"') {
                 let code = literal.split_once(" · ").map_or(literal, |(id, _)| id);
@@ -78,17 +78,17 @@ fn each_diagnostic_has_a_short_project_independent_repair() {
     let mut codes = BTreeSet::new();
     collect_codes(Path::new("../../compiler/transition/src"), &mut codes);
     // Guard both literal formats before adding identifiers from the Kit itself.
-    for code in ["R010", "N003", "N004"] {
+    for code in ["R010", "R014", "N004"] {
         assert!(codes.contains(code), "missed transition diagnostic {code}");
     }
     let mut frontend = BTreeSet::new();
     collect_codes(Path::new("../../compiler/frontend/src"), &mut frontend);
-    for code in ["P003", "P004", "P005", "A002"] {
+    for code in ["P003", "P004", "A002"] {
         assert!(frontend.contains(code), "missed frontend diagnostic {code}");
     }
     codes.extend(frontend);
     collect_codes(Path::new("src"), &mut codes);
-    for code in ["E201", "IO01", "ID01", "DOC01", "PUB01"] {
+    for code in ["P005", "E201", "IO01", "ID01", "DOC01", "PUB01"] {
         assert!(codes.contains(code), "missed Kit diagnostic {code}");
     }
 
@@ -107,6 +107,7 @@ fn each_diagnostic_has_a_short_project_independent_repair() {
         // Check essential actions where an unqualified retry could violate a contract.
         let safeguard = match code.as_str() {
             "C006" => Some("fresh ticket"),
+            "F001" | "F003" => Some("nothing was written"),
             "L004" => Some("cancel"),
             "P404" => Some("stop serving"),
             "Q502" => Some("delivery key"),
@@ -153,5 +154,75 @@ fn unknown_diagnostics_and_partial_rule_names_still_fail_closed() {
         let error = query(root.path(), &["teach", "--error", code], false);
         assert_eq!(error["code"], "C001", "{code}");
         assert!(error.get("markdown").is_none(), "{code}");
+    }
+}
+
+#[test]
+fn each_explained_diagnostic_is_printed_by_some_source() {
+    // The explanations are the arms of one match in teach.rs, and those of a finding are in advice.rs.
+    let explained = fs::read_to_string("src/teach.rs").unwrap();
+    let mut known = BTreeSet::new();
+    let copy = tempfile::tempdir().unwrap();
+    fs::write(copy.path().join("teach.rs"), explained).unwrap();
+    collect_codes(copy.path(), &mut known);
+    assert!(known.contains("T006") && known.contains("X107"));
+
+    let mut printed = BTreeSet::new();
+    collect_codes(Path::new("../../compiler/transition/src"), &mut printed);
+    collect_codes(Path::new("../../compiler/frontend/src"), &mut printed);
+    for entry in fs::read_dir("src").unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            collect_codes(&path, &mut printed);
+        } else if path.file_name().is_some_and(|name| name != "teach.rs") {
+            fs::copy(&path, copy.path().join("teach.rs")).unwrap();
+            collect_codes(copy.path(), &mut printed);
+        }
+    }
+    let unused: Vec<_> = known.difference(&printed).collect();
+    assert!(unused.is_empty(), "{unused:?}");
+}
+
+#[test]
+fn an_explanation_is_about_what_the_kit_refused() {
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir(root.path().join("src")).unwrap();
+    fs::write(root.path().join("src/main.aivl"), "main = 1\n").unwrap();
+    fs::write(root.path().join("aiv.toml"), "entry = \n").unwrap();
+    let machine = Path::new("../../examples/arm64").canonicalize().unwrap();
+    let machine = machine.to_str().unwrap();
+    // The native Kit accepts a Machine program.
+    let refused = [(".", "A000", "aiv.toml"), (machine, "N001", "Machine")];
+    let kits = if cfg!(feature = "native") { 1 } else { 2 };
+    let mut silent = Vec::new();
+    for (project, code, about) in &refused[..kits] {
+        let error = query(root.path(), &["check", project], false);
+        assert_eq!(error["code"], *code);
+        assert!(error["message"].as_str().unwrap().contains(about));
+        let card = query(root.path(), &["teach", "--error", code], true);
+        if !card["markdown"].as_str().unwrap().contains(about) {
+            silent.push(*code);
+        }
+    }
+    assert!(silent.is_empty(), "{silent:?}");
+}
+
+/// Whoever records reads the code alone. One of the two says that nothing happened, and the
+/// other that a second request can charge twice.
+#[test]
+fn a_request_that_may_have_left_has_a_code_of_its_own() {
+    let root = broken_project();
+    let card = |code: &str| {
+        let answer = query(root.path(), &["teach", "--error", code], true);
+        answer["markdown"].as_str().unwrap().to_owned()
+    };
+    assert!(card("U010").contains("Nothing was sent"));
+    assert!(card("U024").contains("repeating it can charge twice"));
+    let source = fs::read_to_string("src/contract/record.rs").unwrap();
+    // Every sentence that says that the request left comes with that code.
+    for (at, _) in source.match_indices("\"The request left") {
+        let before = &source[..at];
+        let call = before.rfind("left(").max(before.rfind("wrong("));
+        assert_eq!(call, before.rfind("left("), "{}", &source[at..at + 60]);
     }
 }

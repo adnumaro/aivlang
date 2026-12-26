@@ -1,9 +1,4 @@
-import aiv/json as j
-
-pub pure main(input: j.Value) -> j.Value {
-  let n = j.int(j.get(input, "page"), 0)
-  case n >= 1 && n <= 200 {
-    True -> j.obj([#("read", j.num(n))])
-    False -> j.obj([#("error", j.str("invalid_page"))])
-  }
-}
+main input =
+  n = input@page(0)
+  n >= 1 && n <= 200 -> #{read: n}
+  _ -> #{error: "invalid_page"}

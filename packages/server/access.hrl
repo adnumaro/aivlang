@@ -20,6 +20,11 @@ gate_source() ->
     absolute = filename:pathtype(Path),
     {Path, effective_uid()}.
 
+%% The people of this namespace are rows. Refuse a file, so that nobody believes
+%% that it says who may do what.
+gate_start({postgres,_,{<<"aiv_tx_",Ns/binary>>,#{people := true}}}=Db) ->
+    false = os:getenv("AIV_IDENTITY_FILE"),
+    {people,Ns,Db};
 gate_start({postgres,_,{<<"aiv_tx_",Ns/binary>>,_}}=Db) -> gate_start(Ns,Db);
 gate_start({shards,Ns,_}=Db) -> gate_start(Ns,Db).
 
@@ -42,9 +47,28 @@ gate_check(Name) ->
         end
     catch _:_ -> halt(1) end.
 
+%% A request asks twice, and the file seldom changes. Keep what it said while
+%% its stamp is the same. A stamp counts whole seconds, so a file that changed
+%% a moment ago can change again under the same one. Keep only a settled file.
 gate_directory(Source,Ns) ->
+    Stamp = snapshot_stamp(Source),
+    Name = {Source,Ns,Stamp},
+    case persistent_term:get(aiv_directory,none) of
+        {Name,Directory} -> Directory;
+        _ ->
+            Now = erlang:system_time(second),
+            Directory = gate_read_directory(Source,Ns,Stamp),
+            case Stamp of
+                #file_info{ctime=Changed} when Changed < Now-1 ->
+                    persistent_term:put(aiv_directory,{Name,Directory});
+                _ -> ok
+            end,
+            Directory
+    end.
+
+gate_read_directory(Source,Ns,Stamp) ->
     {Policy,_,_,_} = gate_policy(),
-    Bytes = snapshot(Source),
+    Bytes = snapshot(Source,Stamp),
     #{<<"namespace">> := Ns, <<"policy">> := Policy} = Map = decode(Bytes),
     Hash = binary:encode_hex(crypto:hash(sha256,Bytes),lowercase),
     case Map of
@@ -141,6 +165,11 @@ gate_role(Actor,Grant) ->
 gate_ref(Ns,Key,Actor) ->
     binary:encode_hex(crypto:hash(sha256,[<<"aiv/access/2/actor">>,0,Ns,0,Key,0,Actor]),lowercase).
 
+%% People choose their request IDs without knowing those of anybody else. An
+%% actor belongs to one record, so an ID only has to be new for that person there.
+gate_request(Actor,Id) ->
+    binary:encode_hex(crypto:hash(sha256,[<<"aiv/access/2/request">>,0,Actor,0,Id]),lowercase).
+
 %% Only open_frame may decode this storage representation. The wire parser
 %% and the vote continue to accept exactly the four application fields.
 gate_stored(Bytes) ->
@@ -228,10 +257,11 @@ gate_parse(Bytes) when byte_size(Bytes) =< ?MAX_FRAME ->
 gate_publish({Publisher,editor,Grant},Ns,Key,Id,V,{postgres,Conn,Storage}=Live) ->
     {_,Field,Minimum,_} = gate_policy(),
     gate_require(Field =/= <<>>),
-    case prior(Id,Key,Live) of
+    StoredId = gate_request(Publisher,Id),
+    case prior(StoredId,Key,Live) of
         #{<<"key">> := Key, <<"version">> := V, <<"actor">> := Publisher, <<"publication">> := Field,
           <<"value">> := #{Field := <<"Published">>}} = Saved ->
-            {receipt(Saved),replay};
+            {receipt(Saved#{<<"id">> := Id}),replay};
         none ->
             %% pg_prior locked the request and document. Open the author
             %% and the value from one authenticated version of that row.
@@ -244,7 +274,7 @@ gate_publish({Publisher,editor,Grant},Ns,Key,Id,V,{postgres,Conn,Storage}=Live) 
             Next = Previous#{Field := <<"Published">>},
             Command = #{<<"id">> => Id, <<"key">> => Key, <<"version">> => V, <<"value">> => Next},
             ok = gate_vote(Command,Previous),
-            _ = gate_persist(Command#{<<"actor">> => Publisher, <<"publication">> => Field},Live),
+            _ = gate_persist(Command#{<<"id">> := StoredId, <<"actor">> => Publisher, <<"publication">> => Field},Live),
             {receipt(Command),commit};
         _ -> throw(aiv_denied)
     end;
@@ -271,15 +301,6 @@ gate_unpatch(Stored) -> Stored.
 
 gate_integrity(#{<<"value">> := Value}) -> related_validate(Value, web_collections()).
 gate_emit(Command, Previous, Live) -> live_commit(Command, Previous, Live).
-
-%% Shared projects have independent actors issuing both replacements and
-%% batches. Keep pre-existing services on their original request namespace.
-gate_request(Actor, Id) ->
-    case map_size(web_collections()) of
-        0 -> Id;
-        _ -> binary:encode_hex(crypto:hash(sha256,
-                 [<<"aiv/related/v1/request">>, 0, Actor, 0, Id]), lowercase)
-    end.
 
 gate_bindings(Map) ->
     case web_owned() of
@@ -323,7 +344,6 @@ gate_web_action(Bytes) ->
 gate_unpatch(Stored) -> Stored.
 gate_integrity(_) -> ok.
 gate_emit(_,_,_) -> ok.
-gate_request(_,Id) -> Id.
 gate_bindings(Map) -> gate_records(Map).
 gate_action(Bytes) -> gate_record(Bytes).
 -endif.
@@ -350,8 +370,26 @@ gate_record(Bytes) ->
         end
     end.
 
+%% With a queue, only the queue records what a provider answered. A person may
+%% ask for a delivery, write the tags that the operator left to people, or
+%% leave the tag alone. A record that already asks for one can only be taken
+%% back. Any other change to it would be a second request.
+-ifdef(AIV_ASKS).
+gate_asks(#{<<"value">> := Value},Previous) ->
+    {Field,[First|_] = Asked,People} = ?AIV_ASKS,
+    #{Field := Next} = Value,
+    Prior = maps:get(Field,Previous,none),
+    Allowed = case lists:member(Prior,Asked) of
+        true -> lists:member(Next,People -- Asked);
+        false -> Next =:= Prior orelse lists:member(Next,[First|People])
+    end,
+    case Allowed of true -> ok; false -> throw(aiv_rejected) end.
+-else.
+gate_asks(_,_) -> ok.
+-endif.
+
 %% The caller sees its original request ID. Storage additionally binds
-%% authorship and, for private collections, a subject-scoped request ID.
+%% authorship and an ID that belongs to the actor.
 gate_write(Role,Command,Bound,Live) ->
     gate_writer(Role,Command),
     case check(Bound,Live) of
@@ -364,6 +402,7 @@ gate_write(Role,Command,Bound,Live) ->
     end.
 
 gate_commit(Command,Bound,Previous,Live) ->
+    ok = gate_asks(Command,Previous),
     ?CHECK_CAPACITY(Command,Live),
     ok = gate_integrity(Command),
     ok = gate_vote(Command,Previous),
@@ -372,20 +411,30 @@ gate_commit(Command,Bound,Previous,Live) ->
     {receipt(Command),commit}.
 
 gate_transact(Input, State) ->
-    try
+    gate_attempt(fun() ->
         {Token,Action} = gate_input(Input),
-        Digest = binary:encode_hex(crypto:hash(sha256,Token),lowercase),
+        {binary:encode_hex(crypto:hash(sha256,Token),lowercase), Action}
+    end, State).
+
+%% The UI supplies a previously authenticated digest internally. Neither
+%% the HTTP bearer parser nor the pipe accepts a digest in place of a token.
+gate_attempt(Prepare, State) ->
+    try
+        {Digest,Action} = Prepare(),
         {Result,Outcome} = gate_authorized(Digest, Action, State),
         Status = case Outcome of conflict -> 409; capacity -> 503; missing -> 404; _ -> 200 end,
         {Status,Result,State,Outcome}
     catch
         throw:aiv_invalid -> gate_refusal(State,invalid);
+        %% The caller may see the list. Only its place in it is unknown.
+        throw:aiv_position -> {400,#{<<"error">> => <<"position">>},State,invalid};
         throw:aiv_denied -> gate_refusal(State,denied);
         throw:aiv_rejected -> gate_refusal(State,reject);
         throw:aiv_stale_directory -> gate_refusal(State,stale_directory);
         _:_ -> gate_refusal(State,unavailable)
     end.
 
+gate_authorized(Digest, Action, {people,Ns,Db}) -> Action(people,Ns,Digest,people_timed(Db));
 gate_authorized(Digest, Intent, {guarded,Source,Ns,Db}) ->
     Directory = gate_directory(Source,Ns),
     gate_route(Intent,{Source,Ns,Digest,Directory},Db).
@@ -397,7 +446,7 @@ gate_route(Action,Context,Db) -> gate_transaction(Action,Context,Db).
 
 gate_transaction(Action, {Source,Ns,Digest,Directory}, {postgres,Pool,Storage}) ->
     {Fingerprint,_,_} = Directory,
-    {ok,Result} = 'Elixir.Postgrex':transaction(Pool,fun(Conn) ->
+    {ok,Result} = pg_transaction(Pool,fun(Conn) ->
         {ok,Epoch} = pg_authorize(Conn,Storage,Fingerprint),
         {Schema,Seal} = Storage,
         Active = {Schema,Seal#{grant_epoch => Epoch}},
@@ -443,7 +492,7 @@ gate_probe(Conn,S,Ns,Id,Serial,Hash) ->
     <<Hi:32,Lo:32,_/binary>> = crypto:hash(sha256,[<<"aiv/issuer/1",0>>,Ns,Challenge]),
     ok = gen_tcp:send(S,Challenge),
     {ok,<<Pid:32>>} = gen_tcp:recv(S,4,300),
-    #{rows := [[true]]} = pg_query(Conn,<<
+    #{rows := [[true]]} = pg_cached(Conn,<<"aiv_issuer_probe">>,<<
         "SELECT EXISTS (SELECT FROM pg_catalog.pg_locks l "
         "JOIN pg_catalog.pg_stat_activity a ON a.pid=l.pid AND a.datid=l.database "
         "WHERE l.locktype='advisory' AND l.granted AND l.mode='ExclusiveLock' "

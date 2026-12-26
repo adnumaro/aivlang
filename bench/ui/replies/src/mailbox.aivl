@@ -1,0 +1,9 @@
+open port editor = Inbox(port,owner: lifetime.mount(Owner(generation: 0,mounted: False)),editor,queued: Empty)
+
+capture box Inbox value = Reply(port: box.port,callback: lifetime.bind(box.owner,box.editor),value)
+
+rebuild box editor = Inbox(..box,owner: lifetime.mount(Owner(generation: 0,mounted: False)),editor,queued: Empty)
+
+drain box Inbox = case box.queued
+  Reply(port,callback,value) if port == box.port -> lifetime.deliver(box.owner,callback,box.editor,value)
+  _ -> box.editor

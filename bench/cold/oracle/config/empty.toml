@@ -1,13 +1,4 @@
-edition = 3
 entry = "bridge"
-[modules.candidate]
-exports = ["main"]
-imports = ["domain","aiv/tx"]
-[modules.bridge]
-exports = ["main"]
-imports = ["domain","candidate"]
-[modules.domain]
-exports = []
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"

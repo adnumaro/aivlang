@@ -1,0 +1,316 @@
+matches text regex =
+  input = machine.ptr(text)
+  source = machine.ptr(regex)
+  size = machine.load(source)
+  length = machine.load(input)
+  size > 1024 -> False
+  _ -> compile(input+8,length,source+8,source+8+size)
+
+check_input length =
+  length > 4096 -> unsupported("ARM64 R118 · matches() supports at most 4096 input bytes.\n")
+  _ -> 0
+
+unsupported message =
+  p = machine.ptr(message)
+  report(p+8,machine.load(p))
+
+report p n =
+  written = machine.sys(64,2,p,n,0,0,0)
+  written == 0-4 -> report(p,n)
+  written > 0 && written < n -> report(p+written,n-written)
+  _ -> mem.halt(118)
+
+insensitive p stop = p+4 <= stop && machine.byte(p) == 40 && machine.byte(p+1) == 63 && machine.byte(p+2) == 105 && machine.byte(p+3) == 41
+
+fold c enabled =
+  !enabled -> c
+  c >= 65 && c <= 90 -> c+32
+  c < 128 -> c
+  _ -> unicode_fold(c,machine.ptr(casefold.ranges))
+
+unicode_fold c table = search_fold(c,table+8,0,machine.load(table)/12)
+
+search_fold c p lo hi =
+  lo == hi -> c
+  _ -> fold_range(c,p,lo,hi,(lo+hi)/2)
+
+fold_range c p lo hi i =
+  row = p+12*i
+  first = fold_field(row)
+  c < first -> search_fold(c,p,lo,i)
+  c > fold_field(row+4) -> search_fold(c,p,i+1,hi)
+  _ -> translate(c,first,fold_field(row+8))
+
+translate c first mapping =
+  mapping%2 == 1 && (c-first)%2 == 1 -> c
+  _ -> mapping/2 + (c-first)
+
+fold_field p = digit6(p)*262144 + digit6(p+1)*4096 + digit6(p+2)*64 + digit6(p+3)
+
+digit6 p =
+  b = machine.byte(p)
+  b == 126 -> 44
+  _ -> b-48
+
+compile start length p stop =
+  _ = check_input(length)
+  builder = mem.alloc(24)
+  _ = machine.store(builder+8,0)
+  ignore = insensitive(p,stop)
+  _ = machine.store(builder,first_token(p,ignore))
+  accept = emit(builder,1,0,0)
+  root = expression(builder,stop,accept,accept,0,0,ignore)
+  run(start,start+length,root,machine.load(builder+8),ignore)
+
+first_token p ignore =
+  ignore -> p+4
+  _ -> p
+
+emit builder op dest arg =
+  count = machine.load(builder+8)+1
+  _ = machine.store(builder+8,count)
+  count > 2048 -> unsupported("ARM64 R118 · matches() supports at most 2048 pattern states.\n")
+  _ -> node(op,dest,arg)
+
+node op dest arg =
+  n = mem.alloc(32)
+  _ = machine.store(n,op)
+  _ = machine.store(n+8,dest)
+  _ = machine.store(n+16,arg)
+  _ = machine.store(n+24,0)
+  n
+
+move builder p value =
+  _ = machine.store(builder,p)
+  value
+
+choice builder a b =
+  a == 0 -> b
+  _ -> emit(builder,2,a,b)
+
+expression builder stop base chain alternatives depth ignore =
+  p = machine.load(builder)
+  b = machine.byte(p)
+  p == stop && depth != 0 -> unsupported_form
+  p == stop -> choice(builder,alternatives,chain)
+  b == 41 && depth == 0 -> unsupported_form
+  b == 41 -> move(builder,p+1,choice(builder,alternatives,chain))
+  b == 124 -> expression(builder,stop,base,move(builder,p+1,base),choice(builder,alternatives,chain),depth,ignore)
+  _ -> expression(builder,stop,base,term(builder,p,stop,chain,depth,ignore),alternatives,depth,ignore)
+
+term builder p stop chain depth ignore =
+  b = machine.byte(p)
+  b == 40 && depth >= 32 -> unsupported("ARM64 R118 · matches() supports at most 32 nested groups.\n")
+  b == 40 -> group(builder,group_start(p,stop),stop,chain,depth,ignore)
+  b == 91 -> bracket(builder,p+1,stop,chain,ignore)
+  b == 92 -> escaped(builder,p+1,chain)
+  b == 63 || b == 42 || b == 43 || b == 123 || b == 125 || b == 93 -> unsupported_form
+  b == 94 -> assertion(builder,p,chain,3)
+  b == 36 -> assertion(builder,p,chain,4)
+  b == 46 -> single(builder,p+1,chain,7,0)
+  _ -> literal(builder,p,chain,codec.scalar(p,stop),ignore)
+
+assertion builder p chain op = move(builder,p+1,emit(builder,op,chain,0))
+
+literal builder p chain c ignore =
+  c < 0 -> unsupported_form
+  _ -> single(builder,p+codec.width(c),chain,16+fold(c,ignore),0)
+
+escape c =
+  c == 110 -> 10
+  c == 114 -> 13
+  c == 116 -> 9
+  c >= 32 && c <= 126 && !word(c) -> c
+  _ -> 0-1
+
+unsupported_escape = unsupported("ARM64 R118 · Unsupported pattern escape in matches().\n")
+
+unsupported_form = unsupported("ARM64 R118 · Unsupported pattern form in matches().\n")
+
+digits items = expand(48,57,items,False)
+
+escaped builder p chain =
+  b = machine.byte(p)
+  b == 65 -> assertion(builder,p,chain,3)
+  b == 98 -> assertion(builder,p,chain,6)
+  b == 100 -> single(builder,p+1,chain,8,digits(0))
+  b == 122 -> assertion(builder,p,chain,5)
+  escape(b) < 0 -> unsupported_escape
+  _ -> single(builder,p+1,chain,16+escape(b),0)
+
+group_start p stop =
+  p+3 <= stop && machine.byte(p+1) == 63 && machine.byte(p+2) == 58 -> p+3
+  p+1 < stop && (machine.byte(p+1) == 63 || machine.byte(p+1) == 42) -> unsupported("ARM64 R118 · Unsupported group prefix in matches().\n")
+  _ -> p+1
+
+group builder p stop chain depth ignore =
+  link = emit(builder,2,chain,0)
+  _ = machine.store(builder,p)
+  head = expression(builder,stop,link,link,0,depth+1,ignore)
+  quantify(builder,machine.load(builder),chain,head,link)
+
+bracket builder p stop chain ignore =
+  _ = machine.store(builder+16,p)
+  machine.byte(p) == 94 -> members(builder,p+1,stop,chain,ignore,9,0)
+  _ -> members(builder,p,stop,chain,ignore,8,0)
+
+members builder p stop chain ignore op items =
+  b = machine.byte(p)
+  c = scalar_at(p,stop)
+  c < 0 || b == 91 -> unsupported_form
+  b == 93 && (items == 0 || named(machine.load(builder+16),p-1)) -> unsupported_form
+  b == 93 -> single(builder,p+1,chain,op,items)
+  b == 92 && machine.byte(p+1) == 100 && range_follows(p+2,stop) -> unsupported_form
+  b == 92 && machine.byte(p+1) == 100 -> members(builder,p+2,stop,chain,ignore,op,digits(items))
+  b == 92 -> member(builder,p+2,stop,chain,ignore,op,items,escaped_scalar(p+1))
+  _ -> member(builder,p+codec.width(c),stop,chain,ignore,op,items,c)
+
+named first last =
+  b = machine.byte(first)
+  first < last && b == machine.byte(last) && (b == 58 || b == 46 || b == 61)
+
+escaped_scalar p =
+  escape(machine.byte(p)) < 0 -> unsupported_escape
+  _ -> p |> machine.byte escape
+
+range_follows p stop = p+1 < stop && machine.byte(p) == 45 && machine.byte(p+1) != 93
+
+member builder p stop chain ignore op items c =
+  range_follows(p,stop) -> range(builder,p+1,stop,chain,ignore,op,items,c)
+  _ -> members(builder,p,stop,chain,ignore,op,prepend(fold(c,ignore),items))
+
+range builder p stop chain ignore op items first =
+  last = scalar_at(p,stop)
+  machine.byte(p) == 91 -> unsupported_form
+  machine.byte(p) == 92 -> finish_range(builder,p+2,stop,chain,ignore,op,items,first,escaped_scalar(p+1))
+  _ -> finish_range(builder,p+codec.width(last),stop,chain,ignore,op,items,first,last)
+
+finish_range builder p stop chain ignore op items first last =
+  last < first -> unsupported_form
+  last >= 128 -> unsupported("ARM64 R118 · matches() supports only ASCII ranges.\n")
+  _ -> members(builder,p,stop,chain,ignore,op,expand(first,last,items,ignore))
+
+expand first last items ignore =
+  first > last -> items
+  _ -> expand(first+1,last,prepend(fold(first,ignore),items),ignore)
+
+prepend c items =
+  item = mem.alloc(16)
+  _ = machine.store(item,c)
+  _ = machine.store(item+8,items)
+  item
+
+single builder p chain op arg =
+  machine.byte(p) == 123 -> bounds(builder,p+1,chain,op,arg)
+  _ -> quantify_single(builder,p,chain,emit(builder,op,chain,arg))
+
+quantify_single builder p chain atom = quantify(builder,p,chain,atom,atom)
+
+quantify builder p chain head link =
+  b = machine.byte(p)
+  b == 63 -> move(builder,p+1,emit(builder,2,head,chain))
+  b == 42 -> move(builder,p+1,loop_back(builder,head,chain,link))
+  b == 43 -> move(builder,p+1,one_or_more(builder,head,chain,link))
+  _ -> move(builder,p,head)
+
+one_or_more builder head chain link =
+  _ = loop_back(builder,head,chain,link)
+  head
+
+loop_back builder head chain link =
+  split = emit(builder,2,head,chain)
+  _ = machine.store(link+8,split)
+  split
+
+digit b = b >= 48 && b <= 57
+
+number builder p value =
+  b = machine.byte(p)
+  !digit(b) -> move(builder,p,value)
+  value > 128 -> number(builder,p+1,129)
+  _ -> number(builder,p+1,value*10+b-48)
+
+bounds builder p chain op arg =
+  minimum = number(builder,p,0)
+  comma = machine.load(builder)
+  !digit(machine.byte(p)) -> unsupported_form
+  machine.byte(comma) == 125 -> move(builder,comma+1,copies(builder,chain,op,arg,minimum,minimum))
+  machine.byte(comma) != 44 -> unsupported_form
+  _ -> upper(builder,comma+1,chain,op,arg,minimum)
+
+upper builder p chain op arg minimum =
+  maximum = number(builder,p,0)
+  close = machine.load(builder)
+  maximum < minimum || !digit(machine.byte(p)) || machine.byte(close) != 125 -> unsupported_form
+  _ -> move(builder,close+1,copies(builder,chain,op,arg,minimum,maximum))
+
+copies builder chain op arg minimum maximum =
+  maximum > 128 -> unsupported("ARM64 R118 · matches() supports at most 128 repetitions.\n")
+  maximum == 0 -> chain
+  minimum > 0 -> copies(builder,emit(builder,op,chain,arg),op,arg,minimum-1,maximum-1)
+  _ -> copies(builder,emit(builder,2,emit(builder,op,chain,arg),chain),op,arg,0,maximum-1)
+
+word c = digit(c) || c == 95 || c >= 65 && c <= 90 || c >= 97 && c <= 122
+
+contains items c =
+  items == 0 -> False
+  machine.load(items) == c -> True
+  _ -> items+8 |> machine.load contains(c)
+
+consumes op arg c =
+  c < 0 -> False
+  op == 7 -> c != 10
+  op == 8 -> contains(arg,c)
+  op == 9 -> !contains(arg,c)
+  _ -> op == c+16
+
+asserted op p start finish left right =
+  op == 3 -> p == start
+  op == 4 -> p == finish || p+1 == finish && right == 10
+  op == 5 -> p == finish
+  _ -> word(left) != word(right)
+
+run start finish root count ignore =
+  bottom = node(0,0,0)
+  a = mem.alloc((count+2)*8)
+  b = mem.alloc((count+2)*8)
+  _ = machine.store(a,bottom)
+  _ = machine.store(b,bottom)
+  scan(start,finish,finish,0-1,root,ignore,a,a,b)
+
+previous start p =
+  p <= start -> start
+  machine.byte(p-1) >= 128 && machine.byte(p-1) < 192 -> previous(start,p-1)
+  _ -> p-1
+
+scalar_at p stop =
+  p >= stop -> 0-1
+  _ -> codec.scalar(p,stop)
+
+scan start finish p right root ignore base top out =
+  q = previous(start,p)
+  left = scalar_at(q,p)
+  result = drain(push(top,root),out,p,start,finish,left,right,fold(left,ignore))
+  result == 0 -> True
+  p == start -> False
+  result == out && (machine.load(root) == 5 || machine.load(root) == 4 && p < finish) -> False
+  _ -> scan(start,finish,q,left,root,ignore,out,result,base)
+
+push top n =
+  _ = machine.store(top+8,n)
+  top+8
+
+drain top out p start finish left right folded =
+  n = machine.load(top)
+  op = machine.load(n)
+  dest = machine.load(n+8)
+  arg = machine.load(n+16)
+  visited = machine.load(n+24)
+  _ = machine.store(n+24,p)
+  op == 0 -> out
+  op == 1 -> 0
+  visited == p -> drain(top-8,out,p,start,finish,left,right,folded)
+  op == 2 && arg != 0 -> top-8,dest |> push push(arg) drain(out,p,start,finish,left,right,folded)
+  op == 2 || op <= 6 && asserted(op,p,start,finish,left,right) -> top-8,dest |> push drain(out,p,start,finish,left,right,folded)
+  op >= 7 && consumes(op,arg,folded) -> drain(top-8,push(out,dest),p,start,finish,left,right,folded)
+  _ -> drain(top-8,out,p,start,finish,left,right,folded)

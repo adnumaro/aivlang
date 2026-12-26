@@ -1,0 +1,218 @@
+Binding = Missing | Press(name String, key Int, value String, on Bool)
+
+main!Machine,Print =
+  m = app.start(20807)
+  machine.load(machine.stack()) > 1 -> session(m,machine.alloc(96),64)
+  _ -> replay(m)
+
+replay m!Print =
+  first = display(m,"1 / 3    Initial view")
+  changed = activate(m,command(first,"toggle 1"))
+  next = display(changed,"2 / 3    toggle 1")
+  selected = activate(changed,command(next,"filter done"))
+  final = display(selected,"3 / 3    filter done")
+  !check(first,next,final) -> fail()
+  _ -> 0
+
+fail!Print =
+  _ = print("Native UI check failed")
+  1
+
+check first next final =
+  before = command(first,"toggle 1")
+  after = command(next,"toggle 1")
+  final_rows = rows(final,[])
+  filter = command(final,"filter done")
+  toggled = before == Press(name: "toggle",key: 1,value: "",on: False) && after == Press(name: "toggle",key: 1,value: "",on: True)
+  filtered = selected(filter) && final_rows == [1,4,8] && command(final,"toggle 2") == Missing
+  toggled && filtered && progress(first) == 2 && progress(next) == 3
+
+rows node tail = case node
+  Box(children, ..) -> collect(children,tail)
+  Action(name: "toggle",key: id,..) -> [id, ..tail]
+  _ -> tail
+
+collect children tail = case children
+  [] -> tail
+  [x, ..xs] -> rows(x,collect(xs,tail))
+
+selected binding = case binding
+  Press(on: True, ..) -> True
+  _ -> False
+
+progress node = case node
+  Meter(completed: n,..) -> n
+  Box(children, ..) -> meter(children)
+  _ -> 0-1
+
+meter nodes = case nodes
+  [] -> 0-1
+  [x,..xs] -> x |> progress keep(xs)
+
+keep amount rest =
+  amount < 0 -> meter(rest)
+  _ -> amount
+
+session m buf n!Machine,Print =
+  n == 0 -> 0
+  _ -> prompt(m,buf,n)
+
+prompt m buf n!Machine,Print =
+  tree = display(m,"Commands in [brackets]    q to exit")
+  key = line(buf,0)
+  key == "" || key == "q" -> 0
+  _ -> session(activate(m,command(tree,key)),buf,n-1)
+
+activate m binding = case binding
+  Missing -> m
+  Press(name,key: id,value,..) -> app.receive(m,name,id,value,[])
+
+line buf n!Machine =
+  n >= 80 -> ""
+  _ -> read_byte(buf,n,machine.sys(63,0,buf+8+n,1,0,0,0))
+
+read_byte buf n got!Machine =
+  got == 0-4 -> line(buf,n)
+  got <= 0 -> ""
+  machine.byte(buf+8+n) == 10 -> finish(buf,n)
+  _ -> line(buf,n+1)
+
+finish buf n!Machine =
+  _ = machine.store(buf,n)
+  _ = machine.put(buf+8+n,0)
+  machine.str(buf)
+
+display m label!Print =
+  node = app.view(m)
+  _ = print("\n──── " <> label <> " ────")
+  _ = node |> render print
+  node
+
+render node = case node
+  Box(style,children) -> box(style,join(children))
+  Text(value: s, ..) -> s
+  Icon(_) -> ""
+  Action(label,name,key: id,value,pressed: on,children, ..) -> control(label,name,id,value,on,join(children))
+  Field(label,value,..) | Area(label,value,..) -> label <> " " <> value
+  Select(name,label,value,options, ..) -> choices(name,label,value,options)
+  Date(day,label: "", ..) -> date(day)
+  Date(label, ..) -> label
+  Details(label,children) -> together(label,join(children))
+  Meter(completed: done,total) -> bar(done,total,0)
+  Picture(_) -> ""
+  Empty -> ""
+
+join nodes = case nodes
+  [] -> ""
+  [x,..xs] -> together(render(x),join(xs))
+
+together a b =
+  a == "" -> b
+  b == "" -> a
+  _ -> a <> "  " <> b
+
+box style s =
+  style == "row" || style == "row done" -> "\n  " <> s
+  style == "section" || style == "hero" -> "\n\n── " <> s
+  style == "nav" || style == "nav projects" || style == "tabs" || style == "empty" -> "\n" <> s
+  style == "device" -> ""
+  _ -> s
+
+bar done total n =
+  n == 8 -> ""
+  n * total < done * 8 -> "▰" <> bar(done,total,n+1)
+  _ -> "▱" <> bar(done,total,n+1)
+
+control label name id value on children =
+  hint = binding(name,id,value)
+  text = case children
+    "" -> label
+    _ -> children
+  name == "toggle" && on -> "[x] " <> hint
+  name == "toggle" -> "[ ] " <> hint
+  name == "star" && on -> "★ " <> hint
+  name == "star" -> "☆ " <> hint
+  name == "new" -> ""
+  on -> "• " <> text <> " " <> hint
+  _ -> together(text,hint)
+
+choices name label value options =
+  name == "order" -> "\n" <> label <> "  " <> menu(name,value,options)
+  _ -> ""
+
+menu name value options List(Option) = case options
+  [] -> ""
+  [o,..rest] -> control(o.label,name,0,o.value,o.value == value,"") <> "  " <> menu(name,value,rest)
+
+binding name id value =
+  key = token(name,id,value)
+  key == "" -> ""
+  _ -> "[" <> key <> "]"
+
+token name id value =
+  name == "toggle" || name == "star" || name == "priority" -> name <> " " <> decimal(id)
+  name == "filter" || name == "scope" || name == "order" -> name <> " " <> value
+  _ -> ""
+
+command node key = case node
+  Box(children, ..) | Details(children, ..) -> find(children,key)
+  Action(name,key: id,value,pressed: on,..) -> choose(key,name,id,value,on)
+  Select(name: "order",value,options, ..) -> pick(value,options,key)
+  _ -> Missing
+
+find nodes key = case nodes
+  [] -> Missing
+  [x,..xs] -> x,key |> command more(xs,key)
+
+more e rest key =
+  e == Missing -> find(rest,key)
+  _ -> e
+
+pick value options List(Option) key = case options
+  [] -> Missing
+  [o,..rest] -> check_option(value,o.value,rest,key)
+
+check_option current value rest key =
+  token("order",0,value) == key -> Press(name: "order",key: 0,value,on: current == value)
+  _ -> pick(current,rest,key)
+
+choose key name id value on =
+  key != "" && key == token(name,id,value) -> Press(name,key: id,value,on)
+  _ -> Missing
+
+date day = calendar(1970,day)
+
+calendar year day =
+  leap = year%4 == 0 && year%100 != 0 || year%400 == 0
+  days = case leap
+    True -> 366
+    False -> 365
+  day >= days -> calendar(year+1,day-days)
+  _ -> month(year,leap,1,day)
+
+month year leap m day =
+  length = days_in(m,leap)
+  day >= length -> month(year,leap,m+1,day-length)
+  _ -> decimal(day+1) <> "/" <> decimal(m) <> "/" <> decimal(year)
+
+days_in m leap =
+  m == 2 && leap -> 29
+  m == 2 -> 28
+  m == 4 || m == 6 || m == 9 || m == 11 -> 30
+  _ -> 31
+
+decimal n =
+  n >= 10 -> decimal(n/10) <> digit(n%10)
+  _ -> digit(n)
+
+digit n = case n
+  0 -> "0"
+  1 -> "1"
+  2 -> "2"
+  3 -> "3"
+  4 -> "4"
+  5 -> "5"
+  6 -> "6"
+  7 -> "7"
+  8 -> "8"
+  _ -> "9"

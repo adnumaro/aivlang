@@ -1,4 +1,5 @@
 //! Offline checks. The live evidence test runs in access_postgres.
+mod projects;
 use serde_json::{Value, json};
 use std::{fs, path::Path, process::Command};
 use tempfile::{TempDir, tempdir};
@@ -11,11 +12,7 @@ fn project() -> TempDir {
     let dir = tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        include_str!("../../../examples/hello/aiv.toml"),
-    )
-    .unwrap();
+    projects::modules(&root, &include_str!("projects/hello.toml"));
     fs::write(
         root.join("src/main.aivl"),
         include_str!("../../../examples/hello/src/main.aivl").replace("Hello", PRIVATE),
@@ -28,6 +25,7 @@ fn read(root: &Path, args: &[&str], success: bool) -> Value {
     let output = Command::new(KIT)
         .current_dir(root)
         .args(args)
+        .env("AIV_PRIVATE_TERMS", "none")
         .env_remove("AIV_ADMIN_DATABASE_URL")
         .env_remove("AIV_DATABASE_URL")
         .env_remove("AIV_IDENTITY_FILE")
@@ -95,19 +93,14 @@ fn the_same_ticket_identifies_code_without_claiming_unobserved_controls() {
 fn omitted_hex_checks_remain_unverified_in_silent_and_retained_evidence() {
     let dir = project();
     let root = dir.path();
-    fs::write(
-        root.join("aiv.toml"),
-        r#"edition = 4
-entry = "main"
+    projects::modules(&root, &r#"entry = "main"
 [external]
 policy = "skip"
 [modules.main]
 imports = ["aiv/external/decimal", "aiv/external/gleam_string"]
 grants = ["External"]
 exports = ["main"]
-"#,
-    )
-    .unwrap();
+"#);
     fs::write(
         root.join("src/main.aivl"),
         format!("main!External = gleam_string.uppercase(\"{PRIVATE}\")\n"),
@@ -251,11 +244,7 @@ fn reports_are_new_private_files_and_pins_cover_the_exact_bytes() {
 fn a_matching_receipt_does_not_turn_a_failure_into_success() {
     let dir = project();
     let root = dir.path();
-    fs::write(
-        root.join("src/main.aivl"),
-        format!("pub pure main() -> Int {{ {PRIVATE} }}"),
-    )
-    .unwrap();
+    fs::write(root.join("src/main.aivl"), format!("main = {PRIVATE}")).unwrap();
     let receipt = read(
         root,
         &["evidence", "--postgres", PRIVATE, "--out", "error.json"],
@@ -331,5 +320,19 @@ fn verifier_rejects_mixed_collection_requests() {
             .output()
             .unwrap();
         assert_eq!(out.status.code(), Some(2));
+    }
+}
+
+/// Whatever the next build reads is no place for a report.
+#[test]
+fn a_report_does_not_land_among_the_contracts_or_the_samples() {
+    let dir = project();
+    let root = dir.path();
+    let missing = read(root, &["evidence", "--out", "samples"], false);
+    assert_eq!(missing["code"], "V001");
+    fs::create_dir(root.join("samples")).unwrap();
+    for path in ["contracts/record.json", "contracts/modules/record.json", "samples/record.json", "infra", "samples"] {
+        let answer = read(root, &["evidence", "--out", path], false);
+        assert_eq!(answer["code"], "V001", "{path}");
     }
 }

@@ -1,0 +1,3 @@
+main!Print =
+  _ = casual.note(1)
+  print("done")

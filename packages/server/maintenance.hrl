@@ -7,19 +7,24 @@ seal_check(Name) ->
 
 seal_verify(Name) ->
     seal_admin(fun() ->
-        json:encode(#{rows => pg_verify(pg_namespace(Name))})
+        seal_rows(fun() -> pg_verify(pg_namespace(Name)) end)
     end).
 
 seal_migrate(Name, OldCipher, OldId, OldEnv) ->
     seal_admin(fun() ->
         Old = {list_to_binary(OldCipher), list_to_binary(OldId), OldEnv, undefined},
-        json:encode(#{rows => pg_migrate(pg_namespace(Name), {rotate, Old})})
+        seal_rows(fun() -> pg_migrate(pg_namespace(Name), {rotate, Old}) end)
     end).
 
 seal_import(Name) ->
     seal_admin(fun() ->
         json:encode(#{rows => pg_migrate(pg_namespace(Name), import)})
     end).
+
+%% Rows that do not open are an answer for the operator. Nothing has changed then.
+seal_rows(Fun) ->
+    json:encode(try #{rows => Fun()}
+                catch throw:{aiv_unreadable, Rows} -> #{unreadable => lists:sublist(Rows, 100)} end).
 
 seal_admin(Fun) ->
     true = os:putenv("ERL_CRASH_DUMP_SECONDS", "0"),

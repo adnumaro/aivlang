@@ -1,0 +1,18 @@
+main = start(0)
+
+count = 60000
+
+start initial = Model(value: "",step: initial)
+
+receive m Model name String key Int value String = m
+
+view m Model width Int = compose.group("page",panels(count,[]))
+
+panels n tail =
+  n == 0 -> tail
+  _ -> panels(n-1,[compose.group("flat",[]), ..tail])
+
+draw m w h =
+  page = compose.rule("page")
+  flat = compose.rule("flat")
+  layout.project(view(m,w),[Rule(..page,axis: Layer,fill: 16777215),flat],w,h)

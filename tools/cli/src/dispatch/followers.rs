@@ -1,5 +1,5 @@
 //! Optional protected-publication inbox. Keep user modules and bearer tokens
-//! out of the database host. Only this Kit-owned Edition 4 policy is linked.
+//! out of the database host. Only this Kit-owned policy is linked.
 use super::Args;
 use crate::{Diagnostic, backend, project, project::Checked, runtime};
 use std::collections::BTreeMap;
@@ -29,10 +29,14 @@ classify joined departed revision delivered = case joined < revision && (departe
 
 fn policy() -> Result<String, Diagnostic> {
     let checked = project::check_config(
-        "edition=4\nentry='notification'\n[modules.notification]\nexports=['main','classify']\n",
+        "entry='notification'\n[modules.notification]\nexports=['main','classify']\n",
         &mut BTreeMap::from([("notification".to_owned(), POLICY.to_owned())]),
+        &Default::default(),
     )?;
-    Ok(backend::generate(&checked.modules["notification"]))
+    Ok(backend::generate(
+        &checked.modules["notification"],
+        &checked.effects,
+    ))
 }
 
 #[derive(serde::Deserialize)]
@@ -146,7 +150,7 @@ pub(super) fn execute(
             "Follower operation unconfirmed. Verify the ledger, receiver, credentials and bindings before retrying.",
         )
     };
-    let mut child = runtime::driver_command(&inputs)
+    let mut child = runtime::service_command(&inputs)
         .arg(&host)
         .arg(&opts.db.postgres)
         .arg(on)

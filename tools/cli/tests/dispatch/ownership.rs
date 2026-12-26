@@ -47,9 +47,9 @@ late(Pool,S,Ticket,Owner) ->
     0 = erase(affected).
 
 pg_query(Conn,SQL,Params) ->
-    {ok,Result} = 'Elixir.Postgrex':query(Conn,SQL,Params,[]),
-    case maps:get(command,Result) of
-        select -> ok;
+    Result = sender_query(Conn,SQL,Params),
+    case SQL of
+        <<"SELECT ",_/binary>> -> ok;
         _ -> put(affected,maps:get(num_rows,Result))
     end,
     Result.
@@ -132,10 +132,9 @@ fn live_stale_owner_cannot_complete_or_release_a_transferred_lease() {
     let a = scheduler(&f, "old");
     let b = scheduler(&f, "new");
     let (bootstrap, _) = SCHEDULE.split_once("\nrun(").unwrap();
-    let pool = include_str!("../../../../packages/server/dispatch_pool.hrl");
     fs::write(
         a.get_args().next().unwrap(),
-        format!("{bootstrap}\n-compile(nowarn_unused_function).\n{TRANSFER}\n{pool}"),
+        sender_script(&format!("{bootstrap}\n{TRANSFER}")),
     )
     .unwrap();
     let mut old = Actor::start(a, "old");

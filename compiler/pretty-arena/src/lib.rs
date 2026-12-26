@@ -1181,6 +1181,11 @@ impl<'string, 'doc> DocumentArena<'string, 'doc> {
     }
 }
 
+/// The deepest indentation that is written. Code that nests once for each row of a decision
+/// would otherwise grow with the square of its rows: a decision of 4,900 rows was 168 MB of
+/// JavaScript. Where a line breaks is still decided with the full indentation.
+const MAX_INDENT: isize = 80;
+
 fn format<'string, 'doc>(
     writer: &mut impl std::fmt::Write,
     limit: isize,
@@ -1209,7 +1214,7 @@ fn format<'string, 'doc>(
                     writer.write_str("\n")?;
                 }
                 line += *count as isize;
-                for _ in 0..indent {
+                for _ in 0..indent.min(MAX_INDENT) {
                     writer.write_char(' ')?;
                 }
                 width = indent;
@@ -1236,7 +1241,7 @@ fn format<'string, 'doc>(
                     writer.write_str(broken)?;
                     writer.write_char('\n')?;
                     line += 1;
-                    for _ in 0..indent {
+                    for _ in 0..indent.min(MAX_INDENT) {
                         writer.write_char(' ')?;
                     }
                     width = indent;
@@ -1262,7 +1267,7 @@ fn format<'string, 'doc>(
                     writer.write_str(broken)?;
                     writer.write_char('\n')?;
                     line += 1;
-                    for _ in 0..indent {
+                    for _ in 0..indent.min(MAX_INDENT) {
                         writer.write_char(' ')?;
                     }
                     width = indent;

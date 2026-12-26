@@ -1,6 +1,6 @@
-valid r:domain.Reservation = r.seats > 0 && r.seats <= 8
+valid r Reservation = r.seats > 0 && r.seats <= 8
 
-main key:String next:domain.Reservation prior:Result(domain.Reservation,Nil) =
-  let t = protocol.begin(next)
+main key next Reservation prior =
+  t = protocol.begin(next)
   key != "" && protocol.inspect(t,valid) -> protocol.commit(t)
   _ -> protocol.cancel(t,"invalid")

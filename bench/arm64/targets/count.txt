@@ -1,0 +1,22 @@
+bench/escapes/rule/base | N001 | agree on 8 cases
+bench/escapes/rule/cr_base | N001 | agree on 6 cases
+bench/escapes/rule/cr_gone | N001 | agree on 6 cases
+bench/escapes/rule/d_grant | compiles | agree on 2 cases
+bench/escapes/rule/d_let | compiles | agree on 2 cases
+bench/escapes/rule/d_noown | compiles | agree on 2 cases
+bench/escapes/rule/extra_alternative | N001 | agree on 5 cases
+bench/escapes/rule/extra_row | N001 | agree on 5 cases
+bench/escapes/rule/negated | N001 | agree on 5 cases
+bench/escapes/rule/own_copy | N001 | agree on 5 cases
+bench/escapes/rule/own_gone | N001 | agree on 2 cases
+bench/escapes/rule/r_gone | N001 | agree on 8 cases
+bench/escapes/rule/r_time | N001 | agree on 5 cases
+bench/escapes/rule/wanted_listed | N001 | N003 · project.member · No native equality representation for Var { type_: RefCell { value: Link { type_: Var { type
+bench/escapes/rule/wanted_negated | N001 | agree on 6 cases
+bench/escapes/rule/wanted_pair | N001 | N003 · project.listed · No native equality representation for Var { type_: RefCell { value: Link { type_: Var { type
+bench/escapes/rule/wanted_strangers | N001 | agree on 6 cases
+bench/escapes/rule/wanted_two_values | N001 | agree on 6 cases
+expenses_sensible | compiles | agree on 5 cases
+expenses_inverted | compiles | agree on 5 cases
+examples/records | N001 | agree on 8 cases
+examples/tasks | N001 | no case file

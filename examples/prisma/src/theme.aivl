@@ -1,0 +1,113 @@
+styles m Model width height =
+  t = theme(m.night,width >= 900)
+  header = mast(t)
+  control = panel(t,height,header)
+  body = body_rule(t)
+  page = compose.rule("page")
+  shell = [Rule(..page,pad: t.margin,gap: 16,fill: t.paper),line(t),body, ..control]
+  frame(t,m,width-2*t.margin,height-2*t.margin-77,shell)
+
+theme night wide =
+  margin = choose(wide,32,18)
+  gap = choose(wide,56,18)
+  night -> Theme(paper: compose.rgb(22,21,32),ink: compose.rgb(250,248,255),soft: compose.rgb(47,45,63),muted: compose.rgb(186,184,207),accent: compose.rgb(198,248,93),contrast: compose.rgb(22,21,32),radius: 24,wide,margin,gutter: gap)
+  _ -> Theme(paper: compose.rgb(250,249,245),ink: compose.rgb(33,31,29),soft: compose.rgb(235,233,226),muted: compose.rgb(99,95,89),accent: compose.rgb(33,31,29),contrast: compose.rgb(255,255,255),radius: 7,wide,margin,gutter: gap)
+
+choose flag a b =
+  flag -> a
+  _ -> b
+
+body_rule t Theme = box("body",choose(t.wide,Across,Down),0,0,t.gutter,0,0,0-1)
+
+line t Theme = box("rule",Down,0,1,0,0,0,t.soft)
+
+box token axis w h gap pad r bg = Rule(token,axis,width: w,height: h,pad,gap,radius: r,fill: bg,ink: 0,size: 14,align: Start,dx: 0,dy: 0,weight: 400)
+
+label token w h ink size align weight = Rule(token,axis: Down,width: w,height: h,pad: 0,gap: 0,radius: 0,fill: 0-1,ink,size,align,dx: 0,dy: 0,weight)
+
+mast t Theme =
+  bar = box("header",Across,0,44,choose(t.wide,14,4),0,0,0-1)
+  mark = box("mark",Across,39,44,2,5,0,0-1)
+  logo = [bar,mark,stripe("red",compose.rgb(252,74,38)),stripe("gold",compose.rgb(255,180,28)),stripe("blue",compose.rgb(91,91,251))]
+  brand = label("brand",choose(t.wide,105,90),0,t.ink,choose(t.wide,29,25),Start,800)
+  sub = label("subtitle",190,0,t.muted,15,Start,450)
+  modes = box("modes",Across,choose(t.wide,212,182),44,2,4,t.radius+3,t.soft)
+  identity(logo,[brand,sub,compose.rule("space"),modes,mode(t,False),mode(t,True),label("mode.text",0,0,t.ink,14,Center,500),label("mode.on.text",0,0,t.contrast,14,Center,650)])
+
+identity first rest = case first
+  [] -> rest
+  [head, ..tail] -> [head, ..identity(tail,rest)]
+
+stripe name ink = box(name,Down,0,0,0,0,5,ink)
+
+mode t Theme active = box(choose(active,"mode.on","mode"),Down,0,0,0,0,t.radius,choose(active,t.accent,0-1))
+
+panel t Theme height tail =
+  controls = box("controls",Down,choose(t.wide,380,0),choose(t.wide,0,402),choose(t.wide,(height-585)/4,13),0,0,0-1)
+  heading = label("heading",0,choose(t.wide,60,37),t.ink,choose(t.wide,38,27),Start,700)
+  hint = label("hint",0,25,t.muted,14,Start,400)
+  field = label("label",0,25,t.ink,16,Start,650)
+  value = label("value",0,25,t.muted,15,End,500)
+  caption = box("caption",Across,0,25,0,0,0,0-1)
+  intro = box("intro",Down,0,0,0,0,0,0-1)
+  [controls,heading,hint,field,value,caption,intro, ..options(t,tail)]
+
+options t Theme tail =
+  section = box("section",Down,0,choose(t.wide,94,83),choose(t.wide,13,8),0,0,0-1)
+  forms = box("forms",Across,0,0,3,4,t.radius+4,t.soft)
+  button = box("segment",Down,0,0,0,0,t.radius,0-1)
+  selected = Rule(..button,token: "segment.selected",fill: t.accent)
+  text = label("segment.label",0,0,t.ink,15,Center,550)
+  on = Rule(..text,token: "segment.selected.label",ink: t.contrast)
+  [section,forms,button,selected,text,on, ..samples(t,tail)]
+
+samples t Theme tail =
+  swatches = box("swatches",Across,0,0,7,0,0,0-1)
+  sample = box("sample",Down,0,0,0,3,7,0-1)
+  selected = Rule(..sample,token: "sample.selected",fill: t.ink)
+  strip = box("strip",Across,0,0,0,3,5,t.paper)
+  [swatches,sample,selected,strip, ..tones(1,levels(t,tail))]
+
+tones id tail =
+  p = print.palette(id)
+  name = "tone" <> print.number(id)
+  id > 4 -> tail
+  _ -> [chip(name,"a",p.a),chip(name,"b",p.b),chip(name,"c",p.c),chip(name,"d",p.d), ..tones(id+1,tail)]
+
+chip name suffix color = box(name <> suffix,Down,0,0,0,0,0,color)
+
+levels t Theme tail =
+  depth = box("depth",Down,0,choose(t.wide,80,68),6,0,0,0-1)
+  levels = box("levels",Across,0,0,0,0,0,0-1)
+  step = box("step",Down,0,0,0,3,0,0-1)
+  off = box("tick",Down,0,0,0,0,4,t.soft)
+  on = Rule(..off,token: "tick.on",fill: t.accent)
+  mix = box("mix",Down,0,choose(t.wide,58,50),0,0,t.radius,t.accent)
+  [depth,levels,step,off,on,mix,label("mix.text",0,0,t.contrast,17,Center,650), ..tail]
+
+frame t Theme m w h tail =
+  width = choose(t.wide,w-t.gutter-380,w)
+  height = choose(t.wide,h,h-t.gutter-402)
+  room = choose(t.wide,36,16)
+  ph = smaller(height-2*room,(width-2*room)*5/4)
+  pw = ph*4/5
+  paper = paper(t,m,width,height,pw,ph)
+  mount = box("mount",Layer,0,0,0,0,t.radius,t.soft)
+  print.layers(m,pw-2*paper.pad,ph-2*paper.pad-footer(t),[paper,mount, ..imprint(t,tail)])
+
+paper t Theme m Model width height w h =
+  p = print.palette(m.palette)
+  base = box("paper",Down,w,h,0,choose(t.wide,24,14),choose(m.night,20,0),choose(m.night,compose.rgb(12,12,22),p.base))
+  Rule(..base,dx: (width-w)/2,dy: (height-h)/2)
+
+smaller a b =
+  a < b -> a
+  _ -> b
+
+footer t Theme = choose(t.wide,62,38)
+
+imprint t tail =
+  bar = box("imprint",Across,0,footer(t),0,0,0,0-1)
+  title = label("title",0,0,t.ink,choose(t.wide,42,26),Start,800)
+  serial = label("serial",0,0,t.ink,choose(t.wide,15,12),End,650)
+  [bar,title,serial, ..tail]

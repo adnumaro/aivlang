@@ -6,7 +6,7 @@ use super::{
     expression::{self, Generator, Ordering, Scope, float, float_from_value},
 };
 use crate::{
-    ast::{AssignmentKind, Endianness, TypedClause, TypedExpr, TypedPattern},
+    ast::{AssignmentKind, DecisionRows, Endianness, TypedClause, TypedExpr, TypedPattern},
     exhaustiveness::{
         BitArrayMatchedValue, BitArrayTest, Body, BoundValue, CompiledCase, Decision,
         FallbackCheck, MatchTest, Offset, ReadAction, ReadSize, ReadType, RuntimeCheck,
@@ -38,6 +38,10 @@ pub fn case<'a, 'doc>(
     subjects: &'a [TypedExpr],
     expression_generator: &mut Generator<'_, 'a, 'doc>,
 ) -> Document<'a, 'doc> {
+    if let Some(rows) = decision_rows(arena, clauses, subjects, expression_generator) {
+        return rows;
+    }
+
     let scope_position = expression_generator.scope_position.clone();
     let mut variables = Variables::new(expression_generator, VariableAssignment::Declare);
     let assignments = variables.assign_case_subjects(arena, compiled_case, subjects);
@@ -100,6 +104,91 @@ pub fn case<'a, 'doc>(
         decision
     ]
     .force_break(arena)
+}
+
+/// The rows of a decision are the cases of one `switch`:
+///
+/// ```js
+/// switch (true) {
+///   case x > 9: {
+///     return "many";
+///   }
+///   case x > 1: {
+///     return "some";
+///   }
+///   default: {
+///     return "few";
+///   }
+/// }
+/// ```
+///
+/// Rows that compare one value with literals switch on that value, which an
+/// engine can look up instead of comparing row by row.
+///
+/// The rows arrive as one case inside another. Written that way, or as
+/// `else if`, an engine reads each row inside the row before it, and a
+/// decision with some thousand rows is more than its stack holds.
+fn decision_rows<'a, 'doc>(
+    arena: &'doc DocumentArena<'a, 'doc>,
+    clauses: &'a [TypedClause],
+    subjects: &'a [TypedExpr],
+    expression_generator: &mut Generator<'_, 'a, 'doc>,
+) -> Option<Document<'a, 'doc>> {
+    let (subject, rows, otherwise) = match crate::ast::decision_rows(subjects, clauses)? {
+        DecisionRows::Table(table) => {
+            let value = expression_generator.not_in_tail_position(Some(Ordering::Strict), |this| {
+                this.wrap_expression(arena, table.value)
+            });
+            (value, table.rows, table.otherwise)
+        }
+        DecisionRows::Conditions { rows, otherwise } => ("true".to_doc(arena), rows, otherwise),
+    };
+    let returns = expression_generator.scope_position.is_tail();
+
+    let branch = |generator: &mut Generator<'_, 'a, 'doc>, clause: &'a TypedClause, last| {
+        // What a branch declares is not visible in the next one.
+        let scope = generator.current_scope.clone();
+        let looped = std::mem::replace(&mut generator.tail_recursion_used, false);
+        let body = docvec![
+            arena,
+            generator.source_map_tracker(arena, clause.location.start),
+            generator.expression_flattening_blocks(arena, &clause.then)
+        ];
+        // A branch leaves the switch by itself when it returns. One that
+        // assigns its value, or calls its own function again, runs on into
+        // the next case without a break.
+        let leaves = last || (returns && !generator.tail_recursion_used);
+        generator.tail_recursion_used |= looped;
+        generator.current_scope = scope;
+        match leaves {
+            true => break_block(arena, body),
+            false => break_block(arena, docvec![arena, body, LINE_DOCUMENT, "break;"]),
+        }
+    };
+
+    let mut cases = Vec::with_capacity(rows.len() + 1);
+    for (test, clause) in rows {
+        let test = expression_generator.not_in_tail_position(Some(Ordering::Strict), |this| {
+            this.wrap_expression(arena, test)
+        });
+        let body = branch(expression_generator, clause, false);
+        cases.push(docvec![arena, "case ", test, ": ", body, LINE_DOCUMENT]);
+    }
+    cases.push(docvec![
+        arena,
+        "default: ",
+        branch(expression_generator, otherwise, true)
+    ]);
+    Some(
+        docvec![
+            arena,
+            "switch (",
+            subject,
+            ") ",
+            break_block(arena, arena.concat(cases))
+        ]
+        .force_break(arena),
+    )
 }
 
 /// The generated code for a decision tree.
@@ -1510,6 +1599,16 @@ impl<'generator, 'module, 'a, 'doc> Variables<'generator, 'module, 'a, 'doc> {
                     SPACE_TRIPLE_EQUAL_SPACE_DOCUMENT,
                     string(arena, expected)
                 ]
+            }
+            RuntimeCheck::Float {
+                float_value: expected,
+            } if expected.value() == 0.0 && self.expression_generator.tracker.erlang_numbers => {
+                let zero = if expected.value().is_sign_negative() {
+                    ", -0.0)"
+                } else {
+                    ", 0.0)"
+                };
+                docvec![arena, "globalThis.Object.is(", value, zero]
             }
             RuntimeCheck::Float {
                 float_value: expected,

@@ -1,0 +1,52 @@
+main =
+  initial = selector.start(False)
+  week = selector.receive(initial,Press(revision: 0,name: "mode",key: 20,value: "week"))
+  month = selector.receive(week,Press(revision: 1,name: "mode",key: 30,value: "month"))
+  year = selector.receive(month,Press(revision: 2,name: "mode",key: 40,value: "year"))
+  day = selector.receive(year,Press(revision: 3,name: "mode",key: 10,value: "day"))
+  !matches(initial,0,10,False) -> "initial-failed"
+  !matches(week,1,20,False) -> "week-failed"
+  !matches(month,2,30,False) -> "month-failed"
+  !matches(year,3,40,False) -> "year-failed"
+  !matches(day,4,10,False) -> "day-failed"
+  !rejected(week) -> "invalid-press-accepted"
+  !reordered -> "identity-changed"
+  _ -> "selector-ok"
+
+rejected m =
+  stale = Press(revision: 0,name: "mode",key: 30,value: "month")
+  future = Press(revision: 2,name: "mode",key: 30,value: "month")
+  name = Press(revision: 1,name: "other",key: 30,value: "month")
+  key = Press(revision: 1,name: "mode",key: 99,value: "month")
+  value = Press(revision: 1,name: "mode",key: 30,value: "day")
+  selected = Press(revision: 1,name: "mode",key: 20,value: "week")
+  selector.receive(m,stale) == m && selector.receive(m,future) == m && selector.receive(m,name) == m && selector.receive(m,key) == m && selector.receive(m,value) == m && selector.receive(m,selected) == m
+
+reordered =
+  initial = selector.start(True)
+  month = selector.receive(initial,Press(revision: 0,name: "mode",key: 30,value: "month"))
+  matches(initial,0,10,True) && matches(month,1,30,True) && selector.receive(month,Press(revision: 1,name: "mode",key: 20,value: "week")) == Model(revision: 2,selected: 20,reversed: True)
+
+matches model revision key reversed = model == Model(revision,selected: key,reversed) && selector.view(model) == expected(key,reversed)
+
+expected key reversed =
+  title = Text(style: "heading",value: "Calendar")
+  hint = Text(style: "hint",value: "Choose a view")
+  row = Box(style: "horizontal",children: ordered(key,reversed))
+  details = Box(style: "details",children: [Text(style: "hint",value: "Weeks start on Monday")])
+  key == 30 -> Box(style: "vertical",children: [title,hint,row,details])
+  _ -> Box(style: "vertical",children: [title,hint,row])
+
+ordered key reversed =
+  day = action("Day",10,"day",key == 10)
+  week = action("Week",20,"week",key == 20)
+  month = action("Month",30,"month",key == 30)
+  year = action("Year",40,"year",key == 40)
+  reversed -> [year,month,week,day]
+  _ -> [day,week,month,year]
+
+action label key value pressed =
+  style = case pressed
+    True -> "segment.selected"
+    False -> "segment"
+  Action(style,label,name: "mode",key,value,pressed,children: [Text(style: style <> ".label",value: label)])

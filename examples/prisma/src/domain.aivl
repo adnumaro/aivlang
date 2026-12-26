@@ -1,0 +1,3 @@
+Model(night Bool, form Int, palette Int, layers Int, edition Int)
+Palette(name String, base Int, a Int, b Int, c Int, d Int)
+Theme(paper Int, ink Int, soft Int, muted Int, accent Int, contrast Int, radius Int, wide Bool, margin Int, gutter Int)

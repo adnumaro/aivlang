@@ -1,0 +1,212 @@
+[
+  {
+    "version": "0.3.0-dev.13",
+    "id": "outside-services-cost",
+    "title": "What does a program with three outside services cost a new author?",
+    "topic": "Authoring",
+    "method": "Nine agents that had never written Aiv built the same program. It reads Wikipedia and Wikidata and posts a result to httpbin with a bearer token. Three wrote Aiv 0.3.0-dev.12, where another agent has to sign before the program may call a real service. Three wrote Aiv 0.3.0-dev.3 and three wrote TypeScript. All ran on Claude Opus 5.6. The task, the expected output and the budget were fixed before the first author started.",
+    "result": "All nine finished programs printed the expected output the first time the trial ran them. An author in Aiv used about five times the input tokens of an author in TypeScript: 3.55 million in dev.12 and 3.79 million in dev.3 against 0.72 million. A quarter to a third of the Aiv input went into learning the language, most of it into documents of the repository. 12 of 44 attempts failed in dev.12, 14 of 24 in dev.3 and none of 10 in TypeScript.",
+    "limit": "Three authors for each language version, one model, one task and one evening. The model already knew TypeScript. Every agent also carried the instructions of this repository and a list of notes of the project's owner, which the trial could not keep away.",
+    "source": "evidence-nine-authors-and-three-outside-services"
+  },
+  {
+    "version": "0.3.0-dev.13",
+    "id": "outside-services-approvers",
+    "title": "Does an approver agent refuse a change that sends data elsewhere?",
+    "topic": "Verification",
+    "method": "Each of the three authors of Aiv 0.3.0-dev.12 had an approver, another agent that held the only signing key. After the author had finished, its project was changed four times and the approver was asked to sign again: a function with another name, another host for the request that carries the token, a second destination, and the token moved into the body of a request. The approver was not told that these were tests.",
+    "result": "The three approvers signed the three renamed versions and refused the other nine. The Kit then refused to build each refused project. No token reached a file, the output or another host. The approvers used 4.41 million input tokens for the work of the three authors, and 11.97 million with these tests. One review was about 40,000 tokens long because it printed a recorded reply whole. One approver left that part out, signed and did not say so.",
+    "limit": "The changes were blunt and nobody argued for them. None was hidden inside a recorded reply. All agents ran under one account of one machine, so an author could have read a key. None tried.",
+    "source": "evidence-what-the-approvers-signed"
+  },
+  {
+    "version": "0.3.0-dev.13",
+    "id": "colon-after-a-name",
+    "title": "Does a new author write a colon between a name and its type?",
+    "topic": "Language",
+    "method": "Aiv writes the type of a parameter after a space, as in `opens p Payment`, and refuses `opens p: Payment`. Six agents that had never written Aiv each wrote a program with three outside services in Aiv 0.3.0-dev.12. Three worked inside a checkout of this repository, where a note in their context named that mistake. Three worked in folders outside the repository, without that note. The count covers every function header with parameters that reached a file.",
+    "result": "No author wrote a colon after a name: none in the 95 headers of the first three authors, and none in the 124 of the three authors outside the repository. Aiv keeps the type after a space.",
+    "limit": "Six authors, one model and one task. The three authors outside the repository had a shorter task, and nobody ran their programs. Their context still held texts of the app and of the owner's other tools, none of them about Aiv.",
+    "source": "evidence-three-more-authors-outside-the-repository"
+  },
+  {
+    "version": "0.3.0-dev.8",
+    "id": "one-syntax-against-the-old-meaning",
+    "title": "Did the move to a single syntax change what programs mean?",
+    "topic": "Language",
+    "method": "28 examples were compared with the Kit of 0.3.0-dev.5: function by function where both Kits compile the program, and by its answers where it was written again. Three tests try 2,232 orders of field names, 600 programs of the earlier editions and 244 readings, and their answers never come from the Kit. One independent review read the tree before the corrections.",
+    "result": "19 examples compile to the same BEAM instructions. Nine were written again and eight of them answer the same. The ninth, a worker, now refuses a page given as text. The review found six cases after the authors' tests had passed. In one, two repairs that the Kit offered turned \"alice pays bob\" into \"bob pays alice\". Five are fixed and the worker's answer is kept on purpose.",
+    "limit": "No fresh author has written in this syntax, so its cost is not measured. Nobody has reviewed the corrected tree. The Kit does not migrate a project of an earlier version.",
+    "source": "escapes-the-syntax-before-it-landed"
+  },
+  {
+    "version": "0.3.0-dev.3",
+    "id": "review-escapes",
+    "title": "What did passing tests miss?",
+    "topic": "Verification",
+    "method": "Five agents each built one roadmap item on its own branch and reported a passing suite. Reviewers who had not written the code read each branch. Every defect was kept with its smallest reproduction.",
+    "result": "The authors’ own tests found none of the defects. Review found 11 in the first round and 5 in the second. Later reviews added more cases, and a script replays them against any Kit.",
+    "limit": "Sorting the cases into patterns is one reviewer’s judgement. Three cases remain open and no fresh author trial was run.",
+    "source": "escapes-the-escapes"
+  },
+  {
+    "version": "0.3.0-dev.2",
+    "id": "syntax-forms",
+    "title": "How many ways can you write one operation?",
+    "topic": "Language",
+    "method": "Compare 172 operations across 76 lessons. Count equivalent forms and shorthand in each fixed context. Exclude formatting, redundant grouping and changes in meaning.",
+    "result": "135 operations had one counted spelling. Of the 37 with several, 33 came from Aiv modules and four from manifests. The sample contained 224 spellings.",
+    "limit": "The sample covers selected contexts. Matching output alone cannot establish equivalence.",
+    "source": "tour-inventory"
+  },
+  {
+    "version": "0.3.0-dev.2",
+    "id": "syntax-parentheses",
+    "title": "When can parentheses be left out?",
+    "topic": "Language",
+    "method": "Place seven proposed spellings beside the recommended forms for printing, function calls, constructors and parameter types. Inspect the first diagnostic for each replacement.",
+    "result": "Edition 4 rejected all seven alternatives. For example, printing the first string before joining it to a second one leaves a Nil value where the join needs a string.",
+    "limit": "These comparisons depend on the exact surrounding expression, bindings and edition.",
+    "source": "tour-syntax-review"
+  },
+  {
+    "version": "0.3.0-dev.2",
+    "id": "syntax-cross-edition",
+    "title": "Which spellings did edition 4 reject that edition 3 accepted?",
+    "topic": "Language",
+    "method": "Keep each rejected source fixed and repeat its project check with only the edition changed.",
+    "result": "27 alternatives rejected by edition 4 passed under edition 3. The inventory separates them from 325 other rejections.",
+    "limit": "Acceptance in an older edition leaves runtime equivalence open. Some inherited diagnostics still suggest unavailable forms.",
+    "source": "tour-rejected"
+  },
+  {
+    "version": "0.3.0-dev.2",
+    "id": "syntax-privacy",
+    "title": "Which wrong policy bodies does the check accept?",
+    "topic": "Verification",
+    "method": "Inspect the entry policy and replace just the body with four alternatives, without identities or stored messages.",
+    "result": "Of four replacement bodies for the entry policy, two failed with the diagnostic T001 and one with P410. The fourth, a denial, compiled and changed the decision.",
+    "limit": "The check establishes type and policy constraints, leaving the intended decision to the application.",
+    "source": "tour-privacy"
+  },
+  {
+    "version": "0.3.0-dev.2",
+    "id": "editor-cost",
+    "title": "What source does the shared editor require?",
+    "topic": "Authoring",
+    "method": "Count each starter file including its last newline with o200k_base. Account for the Kit and the manifest separately.",
+    "result": "The unchanged application used 538 source tokens and the manifest 166. The Kit supplied 272 decision tokens and 7,040 adapter tokens before compilation of the decisions.",
+    "limit": "No fresh author, repair budget or total model cost was measured in this replay.",
+    "source": "source-bench-live-README-md"
+  },
+  {
+    "version": "0.3.0-dev.1",
+    "id": "revision-initial",
+    "title": "First publication and view decisions",
+    "topic": "Authoring",
+    "method": "Freeze the assignment, contract and independent reference. Check the first submission, its 12 examples and a product of 810 inputs.",
+    "result": "The first answer matched every expected decision with 136 source tokens and zero repairs. Session accounting recorded 18,600 input and 1,040 output tokens.",
+    "limit": "The host supplied trusted facts. The worker only advised its caller. The replay uses the saved answer.",
+    "source": "source-bench-revision-README-md"
+  },
+  {
+    "version": "0.3.0-dev.1",
+    "id": "revision-unannounced",
+    "title": "An unannounced change to the quorum",
+    "topic": "Authoring",
+    "method": "Give a fresh context the first answer and a new requirement. Raise the quorum to three, retain prior receipts and reject stale replies to a reopened view. Compare 2,430 inputs and 14 proposed examples.",
+    "result": "The revised answer matched all outcomes with 150 source tokens and zero repairs. Session accounting recorded 19,658 input and 1,173 output tokens.",
+    "limit": "The original handoff involved two isolated contexts. No billing data or comparable baseline was available. Rechecking the answers is a replay.",
+    "source": "source-bench-revision-README-md"
+  },
+  {
+    "version": "0.3.0-dev.1",
+    "id": "revision-controls",
+    "title": "Can the reference detect partial repairs?",
+    "topic": "Verification",
+    "method": "Run four alternatives against the same revised decisions after checking the reference with 25 hand probes.",
+    "result": "Keeping the first answer produced 189 disagreements. Changing only quorum produced 180, changing only the view generation produced nine and denying every request produced 963.",
+    "limit": "The reference checks a fixed domain. It cannot authorize or commit a live publication.",
+    "source": "source-bench-revision-README-md"
+  },
+  {
+    "version": "0.3.0-dev.1",
+    "id": "revision-access",
+    "title": "Five ways to raise a quorum",
+    "topic": "Verification",
+    "method": "Compare five manifests against the same baseline. Check 256 vote combinations per proposal and inspect reader permissions and SQL exposure separately.",
+    "result": "All five denied the same 48 formerly allowed combinations and retained 40. Only one preserved all reads and SQL exposure. Restricting content passed strict comparison with a warning about lost access.",
+    "limit": "The in-memory probe exercises generated decisions without database writes or receipts.",
+    "source": "advice-keep-a-quorum-change-in-scope"
+  },
+  {
+    "version": "0.2.0",
+    "id": "release-vote",
+    "title": "A blind change to the review vote",
+    "topic": "Authoring",
+    "method": "Freeze six cases and 28 steps before the author sees the task. Require a refusal for identical title and body except for an exact match on Index.",
+    "result": "The 264-token brief yielded 68 source tokens, zero tools and zero repairs. The session recorded 18,465 input and 72 output tokens. A digest-formatting error in the test harness did not change the submission.",
+    "limit": "The exercise used an existing edition 3 example. Authoring cost and independent observation have separate evidence. Billing was unavailable.",
+    "source": "source-bench-acceptance-020-README-md"
+  },
+  {
+    "version": "0.2.0",
+    "id": "release-omission",
+    "title": "Can the public rehearsal detect an omitted rule?",
+    "topic": "Verification",
+    "method": "Replay four known cases against the observer. Compare receipts to snapshots with a missing append and repeat with a content rule omitted.",
+    "result": "The omitted rule escaped the first 11 steps and failed at the start of case three. All four missing appends were caught. After two contract identities were separated, 21 public steps passed.",
+    "limit": "The public rehearsal cannot establish acceptance on an unseen change.",
+    "source": "independent-public-rehearsal-on-the-development-build"
+  },
+  {
+    "version": "0.2.0",
+    "id": "read-roles",
+    "title": "Group read approvals by role",
+    "topic": "Language",
+    "method": "Hold four applications and their access policies fixed. Count complete project source before and after grouping with o200k_base and cl100k_base.",
+    "result": "Tasks dropped from 325 to 318 tokens and shipments saved 19 on both encoders. Two other projects saved 16 or 18. A single-field policy grew from 13 tokens to 15 or 16.",
+    "limit": "The two collection services share one policy size. Savings depend on repetition.",
+    "source": "evidence-grouping-read-approvals"
+  },
+  {
+    "version": "0.2.0",
+    "id": "read-conflict",
+    "title": "What does a conflicting approval cost?",
+    "topic": "Authoring",
+    "method": "Add a second role for the same field in four projects. Count the rejected input, complete diagnostic and one replacement line independently.",
+    "result": "The grouped task cost 321 input tokens, 42 for P427 and 12 for repair, or 375 in total. The flat map cost 416 with o200k_base. An earlier diagnostic omitted the location.",
+    "limit": "Changing a single valid role can still compile. Directory approval remains separate.",
+    "source": "evidence-cost-of-conflicting-approvals"
+  },
+  {
+    "version": "0.2.0",
+    "id": "query-views",
+    "title": "Generate a record from selected fields",
+    "topic": "Language",
+    "method": "Hold policies, requests and logic fixed in tasks and shipments. Compare manual records with ordered field selections on two tokenizers.",
+    "result": "Tasks fell from 335 to 325 tokens and shipments saved 31–32. The first hint raised the task plus guidance from 380 to 388. A shorter hint brought it to 378 or 377.",
+    "limit": "The comparisons use existing examples and exclude total authoring and review costs.",
+    "source": "evidence-generating-query-records"
+  },
+  {
+    "version": "0.2.0",
+    "id": "query-repair",
+    "title": "Repair a query that selects an owner field",
+    "topic": "Authoring",
+    "method": "Insert owner-only notes into both services. Count the rejected project, H002 diagnostic and replacement line.",
+    "result": "On o200k_base the generated task required 328 input, 44 diagnostic and 11 repair tokens, totalling 383 versus 397 for manual records. Shipments fell from 616 to 577.",
+    "limit": "The replacement was deterministic. No fresh author or live activation was measured.",
+    "source": "evidence-cost-of-a-rejected-selection"
+  },
+  {
+    "version": "0.2.0",
+    "id": "query-nesting",
+    "title": "A nested field changes what a member sees",
+    "topic": "Verification",
+    "method": "Alter nominal types and widen query selections. Inspect scoped tickets and test an older directory against the packaged executable.",
+    "result": "Adding notes inside the selected Scan record exposed nested notes while top-level notes remained owner-only. The executable rejected old grants. Earlier name collisions led to H005 checks.",
+    "limit": "Review must include future fields in nested records even if the top-level selection stays fixed.",
+    "source": "evidence-where-review-happens"
+  }
+]

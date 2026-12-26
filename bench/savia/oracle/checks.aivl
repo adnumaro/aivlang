@@ -1,0 +1,169 @@
+main =
+  m = logic.start(20000)
+  !baseline(m) -> "baseline-failed"
+  !selection(m) -> "selection-failed"
+  !create(m) -> "create-failed"
+  !edit(m) -> "edit-failed"
+  !deletion(m) -> "delete-failed"
+  !sorting(m) -> "sort-failed"
+  !priority_cycle(m) -> "priority-failed"
+  !storage(m) -> "restore-failed"
+  !capacity(m) -> "capacity-failed"
+  !dates(m) -> "date-failed"
+  !screen -> "screen-failed"
+  !patches(m) -> "patch-failed"
+  !redraws(m) -> "redraw-failed"
+  _ -> "savia-ok"
+
+send m name key value = logic.update(m,Event(name,key,title: value,project: 1,day: 20000,priority: 2,notes: ""))
+
+row m id = m,"edit",id,"" |> send logic.item
+
+baseline m =
+  today = send(m,"scope",0,"today")
+  upcoming = send(m,"scope",0,"upcoming")
+  stars = send(m,"scope",0,"starred")
+  logic.count(m.tasks) == 8 && logic.pending(m.tasks) == 6 && logic.count(logic.visible(today)) == 4 && logic.pending(logic.visible(today)) == 3 && logic.count(logic.visible(upcoming)) == 4 && logic.count(logic.visible(stars)) == 2
+
+selection m =
+  today = send(m,"scope",0,"today")
+  open = send(today,"filter",0,"open")
+  done = send(today,"filter",0,"done")
+  completed = send(open,"toggle",1,"")
+  restored = send(completed,"toggle",1,"")
+  logic.count(logic.visible(done)) == 1 && logic.count(logic.scoped(done)) == 4 && logic.count(logic.visible(completed)) == 2 && restored == open
+
+create m =
+  upcoming = send(m,"scope",0,"upcoming")
+  draft = send(upcoming,"new",0,"")
+  blank = logic.item(draft)
+  missing = send(draft,"save",0,"")
+  created = logic.update(missing,Event(name: "save",key: 0,title: "A & B 🧩",project: 3,day: 20001,priority: 1,notes: "<script>"))
+  saved = row(created,9)
+  blank.day == 20001 && missing.editor == 0 && missing.notice == "empty" && created.editor == 0-1 && created.notice == "created" && created.next == 10 && saved == Task(id: 9,title: "A & B 🧩",project: 3,day: 20001,priority: 1,done: False,notes: "<script>",starred: False)
+
+edit m =
+  checked = send(m,"toggle",1,"")
+  toggled = send(checked,"star",1,"")
+  draft = send(toggled,"edit",1,"")
+  original = logic.item(draft)
+  invalid = logic.update(draft,Event(name: "save",key: 1,title: "Invalid",project: 4,day: 20004,priority: 3,notes: ""))
+  saved = logic.update(draft,Event(name: "save",key: 1,title: "Renamed",project: 2,day: 20004,priority: 3,notes: "Draft"))
+  changed = row(saved,1)
+  invalid.notice == "invalid" && logic.item(invalid) == original && saved.notice == "saved" && changed == Task(id: 1,title: "Renamed",project: 2,day: 20004,priority: 3,done: True,notes: "Draft",starred: original.starred) && saved.next == 9 && logic.count(saved.tasks) == 8
+
+deletion m =
+  removed = send(m,"delete",2,"")
+  restored = send(removed,"undo",0,"")
+  dismissed = send(removed,"dismiss",0,"")
+  removed.notice == "deleted" && logic.count(removed.tasks) == 7 && logic.visible(restored) == logic.visible(m) && send(restored,"undo",0,"") == restored && send(dismissed,"undo",0,"") == dismissed
+
+priority_cycle m =
+  medium = app.receive(m,"priority",1,"",[])
+  low = app.receive(medium,"priority",1,"",[])
+  high = app.receive(low,"priority",1,"",[])
+  second = row(medium,1)
+  third = row(low,1)
+  second.priority == 2 && third.priority == 3 && high == m
+
+sorting m =
+  recent = send(m,"order",0,"recent")
+  priority = send(m,"order",0,"priority")
+  case logic.visible(recent), logic.visible(priority)
+    [r, ..], [p, ..] -> r.id == 8 && p.priority == 1
+    _, _ -> False
+
+storage m Model =
+  good = logic.restore(m.tasks,m.next,20001)
+  first = row(m,1)
+  duplicate = logic.restore([first,first],3,20000)
+  stale = logic.restore(m.tasks,8,20000)
+  empty = logic.restore([],20,20000)
+  good.tasks == m.tasks && good.today == 20001 && duplicate == m && stale == m && empty.tasks == [] && empty.next == 20
+
+capacity m Model =
+  full = logic.restore(rows(300,[]),301,m.today)
+  draft = send(full,"new",0,"")
+  saved = send(draft,"save",0,"Too many")
+  logic.count(full.tasks) == 300 && saved.notice == "limit" && saved.tasks == full.tasks
+
+rows n acc =
+  n == 0 -> acc
+  _ -> rows(n-1,[Task(id: n,title: "Item",project: 1,day: 20000,priority: 2,done: False,notes: "",starred: False), ..acc])
+
+dates m =
+  draft = send(m,"new",0,"")
+  day_one = logic.update(draft,Event(name: "save",key: 0,title: "First",project: 1,day: 0-719162,priority: 1,notes: ""))
+  day_last = logic.update(draft,Event(name: "save",key: 0,title: "Last",project: 1,day: 2932896,priority: 1,notes: ""))
+  outside = logic.update(draft,Event(name: "save",key: 0,title: "Invalid",project: 1,day: 2932897,priority: 1,notes: ""))
+  stale = logic.restore([Task(id: 1,title: "Invalid",project: 1,day: 0-719163,priority: 1,done: False,notes: "",starred: False)],2,20000)
+  day_one.notice == "created" && day_last.notice == "created" && outside.notice == "invalid" && stale == m
+
+screen =
+  title = "Release <A> & B 🚀"
+  initial = app.start(20000)
+  draft = app.receive(initial,"new",0,"",[])
+  saved = app.receive(draft,"save",0,"",form(title))
+  sorted = app.receive(saved,"order",0,"recent",[])
+  completed = app.receive(sorted,"toggle",9,"",[])
+  snapshot = app.snapshot(completed)
+  restored = app.resume(snapshot,20001)
+  positions(app.view(initial),[]) == [1,2,3,4,5,6,7,8] && positions(app.view(saved),[]) == [1,2,3,9,4,5,6,7,8] && positions(app.view(sorted),[]) == [9,8,7,6,5,4,3,2,1] && marked(app.view(sorted),title,False) && marked(app.view(completed),title,True) && marked(app.view(restored),title,True) && row(restored,9) == Task(id: 9,title,project: 2,day: 20000,priority: 3,done: True,notes: "Visible notes",starred: False) && restored.next == 10 && restored.today == 20001
+
+form title = [Input(name: "notes",value: "Visible notes",number: 0),Input(name: "title",value: title,number: 0),Input(name: "project",value: "2",number: 2),Input(name: "day",value: "",number: 20000),Input(name: "priority",value: "3",number: 3)]
+
+positions node tail = case node
+  Box(children, ..) -> visit(children,tail)
+  Action(name: "toggle",key: id,..) -> [id, ..tail]
+  _ -> tail
+
+visit nodes tail = case nodes
+  [] -> tail
+  [x, ..rest] -> positions(x,visit(rest,tail))
+
+marked node title expected = case node
+  Box(children, ..) -> inspect(children,title,expected)
+  Action(label,name: "toggle",key: 9,pressed,..) -> label == title && pressed == expected
+  _ -> False
+
+inspect nodes title expected = case nodes
+  [] -> False
+  [x, ..rest] -> marked(x,title,expected) || inspect(rest,title,expected)
+
+patches m =
+  recent = send(m,"order",0,"recent")
+  today = send(m,"scope",0,"today")
+  stars = send(m,"scope",0,"starred")
+  priority = send(m,"order",0,"priority")
+  replay(m,"star",1) && replay(priority,"star",7) && replay(today,"star",4) && replay(m,"priority",1) && replay(recent,"priority",8) && replay(stars,"priority",5)
+
+replay m name key =
+  next = app.receive(m,name,key,"",[])
+  before = app.view(m)
+  after = app.view(next)
+  case app.plan(next,name,key)
+    Patches([flag]) -> name == "priority" && identifies(flag,name,key,"") && replace(before,flag) == after
+    Patches([star,nav]) -> name == "star" && identifies(star,name,key,"") && identifies(nav,"scope",0,"starred") && replace(replace(before,star),nav) == after
+    _ -> False
+
+identifies node name key value = case node
+  Action(name: action,key: id,value: arg,..) -> action == name && id == key && arg == value
+  _ -> False
+
+replace node step = case node
+  Box(style,children) -> Box(style,children: replace_children(children,step))
+  Action(name,key,value,..) -> case identifies(step,name,key,value)
+    True -> step
+    False -> node
+  _ -> node
+
+replace_children nodes step = case nodes
+  [] -> []
+  [x, ..rest] -> [replace(x,step), ..replace_children(rest,step)]
+
+redraws m =
+  stars = send(m,"scope",0,"starred")
+  priority = send(m,"order",0,"priority")
+  redraw(stars,"star",1,"") && redraw(priority,"priority",1,"") && redraw(m,"toggle",1,"") && redraw(m,"filter",0,"done") && redraw(m,"priority",90,"") && redraw(m,"star",90,"")
+
+redraw m name key value = app.plan(app.receive(m,name,key,value,[]),name,key) == Redraw

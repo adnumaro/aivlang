@@ -265,7 +265,11 @@ rec_change({Physical,Key,Item},{V,Record},Actor,Op,Parent,Next,Request,I,
 rec_decide(Op,Context,Parent,Old,Input) ->
     {Pid,Ref} = spawn_opt(fun() ->
         process_flag(sensitive,true),
-        Result = try {ok,rec_apply(Op,Context,Parent,Old,Input)}
+        %% The next operation has to be able to read what this one stores.
+        Result = try
+                     Value = rec_apply(Op,Context,Parent,Old,Input),
+                     _ = decode_record(rec_schema(),Value),
+                     {ok,Value}
                  catch throw:aiv_rejected -> rejected;
                        throw:bad_record -> invalid;
                        _:_ -> failed end,
@@ -294,7 +298,7 @@ rec_activate(Name,Epoch) ->
         Schema = pg_schema(Ns),
         Seal = pg_keys(Ns,aiv_storage()),
         Pool = pg_connect("AIV_ADMIN_DATABASE_URL"),
-        {ok,Next} = 'Elixir.Postgrex':transaction(Pool,fun(Conn) ->
+        {ok,Next} = pg_transaction(Pool,fun(Conn) ->
             pg_query(Conn,<<"SET TRANSACTION ISOLATION LEVEL READ COMMITTED">>,[]),
             pg_query(Conn,<<"SET LOCAL lock_timeout = '5s'">>,[]),
             pg_query(Conn,<<"SELECT pg_catalog.pg_advisory_xact_lock(1095325200, pg_catalog.hashtext($1))">>,[Ns]),

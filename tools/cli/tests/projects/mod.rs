@@ -1,0 +1,539 @@
+//! Projects for a test, made from an example of the repository. Only the Kit writes
+//! a form, so a test changes one through `aivk form`, as an author does.
+#![allow(dead_code)]
+use aiv_transition::form::{self, file, lower};
+use std::{fs, path::Path, process::Command};
+use tempfile::{TempDir, tempdir};
+use toml::{Table, Value};
+
+pub const KIT: &str = env!("CARGO_BIN_EXE_aivk");
+
+/// Copy one folder with everything in it, if it is there.
+pub fn copy(from: &Path, to: &Path) {
+    let Ok(entries) = fs::read_dir(from) else {
+        return;
+    };
+    fs::create_dir_all(to).unwrap();
+    for entry in entries {
+        let entry = entry.unwrap();
+        let to = to.join(entry.file_name());
+        match entry.file_type().unwrap().is_dir() {
+            true => copy(&entry.path(), &to),
+            false => drop(fs::copy(entry.path(), to).unwrap()),
+        }
+    }
+}
+
+/// An example with its sources and contracts, and without its recorded replies.
+pub fn example(name: &str) -> TempDir {
+    let dir = tempdir().unwrap();
+    place(name, dir.path());
+    dir
+}
+
+/// The same in a folder that the test chooses.
+pub fn place(name: &str, to: &Path) {
+    let from = Path::new("../../examples").join(name);
+    fs::create_dir_all(to).unwrap();
+    for folder in ["src", "contracts"] {
+        copy(&from.join(folder), &to.join(folder));
+    }
+    fs::copy(from.join("aiv.toml"), to.join("aiv.toml")).unwrap();
+}
+
+/// Fill fields of a form. No value makes no command.
+#[track_caller]
+pub fn fill(root: &Path, form: &str, values: &[&str]) {
+    if values.is_empty() {
+        return;
+    }
+    let mut kit = Command::new(KIT);
+    kit.args(["form", form]).args(values);
+    let out = kit.arg("--project").arg(root).output().unwrap();
+    assert!(out.status.success(), "{form} {values:?} {out:?}");
+}
+
+/// Run one command as a lesson or a message of the Kit writes it, in the project.
+#[track_caller]
+pub fn command(root: &Path, line: &str) {
+    let folder = Path::new(KIT).parent().unwrap();
+    let out = Command::new("sh")
+        .args(["-ec", line])
+        .current_dir(root)
+        .env("PATH", format!("{}:/usr/bin:/bin", folder.display()))
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{line} {out:?}");
+}
+
+/// Change the text of one file. It has to be there.
+#[track_caller]
+pub fn edit(root: &Path, file: &str, from: &str, to: &str) {
+    let text = fs::read_to_string(root.join(file)).unwrap();
+    let changed = text.replacen(from, to, 1);
+    assert_ne!(changed, text, "{file} · {from}");
+    fs::write(root.join(file), changed).unwrap();
+}
+
+/// Each form of a project by the name that a command takes, as outbound/shop.
+pub fn forms(root: &Path) -> Vec<String> {
+    fn walk(folder: &Path, name: &str, found: &mut Vec<String>) {
+        for entry in fs::read_dir(folder).into_iter().flatten() {
+            let entry = entry.unwrap();
+            let own = entry.file_name().into_string().unwrap();
+            let whole = format!("{name}{own}");
+            match entry.file_type().unwrap().is_dir() {
+                true => walk(&entry.path(), &format!("{whole}/"), found),
+                false => found.extend(whole.strip_suffix(".aivf").map(str::to_owned)),
+            }
+        }
+    }
+    let mut found = Vec::new();
+    walk(&root.join("contracts"), "", &mut found);
+    found.sort();
+    found
+}
+
+/// The values of a form as the Kit lists them, a line for each.
+#[track_caller]
+pub fn listing(root: &Path, form: &str) -> String {
+    let file = root.join(format!("contracts/{form}.aivf"));
+    let out = Command::new(KIT)
+        .args(["form", "--file"])
+        .arg(file)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{form} {out:?}");
+    String::from_utf8(out.stdout).unwrap()
+}
+
+/// Write a form anew from such a listing, after some of its text changed.
+#[track_caller]
+pub fn refill(root: &Path, form: &str, listing: &str) {
+    fs::remove_file(root.join(format!("contracts/{form}.aivf"))).unwrap();
+    fill(root, form, &listing.lines().collect::<Vec<_>>());
+}
+
+/// Write one file of a project, and aiv.toml with the forms of its tables.
+#[track_caller]
+pub fn write(root: impl AsRef<Path>, file: &str, text: impl AsRef<str>) {
+    let (root, text) = (root.as_ref(), text.as_ref());
+    if file == "aiv.toml" {
+        return modules(root, text);
+    }
+    let path = root.join(file);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::write(path, text).unwrap();
+}
+
+/// Write a project from the tables that the Kit makes of its forms. A test can state
+/// many projects by one text with a change, and the Kit still reads real forms: this
+/// fills one for each contract in the text. aiv.toml gets the rest. The sources have to
+/// be there, because a form has the name of the record that `main` decides about.
+#[track_caller]
+pub fn manifest(root: impl AsRef<Path>, text: impl AsRef<str>) {
+    let (root, text) = (root.as_ref(), text.as_ref());
+    offered(root, text).unwrap_or_else(|issue| panic!("{issue}\n{text}"));
+}
+
+/// The same for a text that a form can refuse. Then nobody can write the project, and
+/// the issue is the one that `aivk form` shows.
+#[track_caller]
+pub fn offered(root: &Path, text: &str) -> Result<(), serde_json::Value> {
+    for folder in ["access", "web", "queries", "collections", "records", "pages", "queue", "visible"] {
+        let _ = fs::remove_dir_all(root.join("contracts").join(folder));
+    }
+    tried(root, text)
+}
+
+/// Write aiv.toml and the form of each module in the text. The other contracts that the
+/// project has stay.
+#[track_caller]
+pub fn modules(root: impl AsRef<Path>, text: impl AsRef<str>) {
+    let (root, text) = (root.as_ref(), text.as_ref());
+    tried(root, text).unwrap_or_else(|issue| panic!("{issue}\n{text}"));
+}
+
+/// aiv.toml as somebody wrote it, without the tables of its modules.
+fn rest(text: &str) -> String {
+    let own = ["modules", "intent", "inputs", "external"];
+    let mut inside = false;
+    let kept = text.split_inclusive('\n').filter(|line| {
+        if let Some(header) = line.trim_start().strip_prefix('[') {
+            let name = header.trim_start_matches(['[', ' ', '"', '\'']);
+            inside = own.iter().any(|own| {
+                name.strip_prefix(own)
+                    .is_some_and(|rest| rest.starts_with(['.', ']', ' ', '"', '\'']))
+            });
+        }
+        !inside
+    });
+    kept.collect()
+}
+
+/// The same as `modules` for a text that a form can refuse.
+#[track_caller]
+pub fn tried(root: &Path, text: &str) -> Result<(), serde_json::Value> {
+    let (config, forms, types) = split(root, text);
+    let written = rest(text);
+    let same = written.parse::<Table>().ok() == config.parse::<Table>().ok();
+    let _ = fs::remove_file(root.join("aiv.toml"));
+    fs::write(root.join("aiv.toml"), if same { written } else { config }).unwrap();
+    let _ = fs::remove_dir_all(root.join("contracts/modules"));
+    for (whole, values) in forms {
+        let Some((kind, name)) = form::find(&whole) else {
+            let message = format!("{whole} is no name of a form.");
+            return Err(serde_json::json!({"code": "U013", "message": message}));
+        };
+        let mut sheet = file::Sheet::new(kind);
+        for (own, value) in values {
+            sheet.set(&own, &value).map_err(|problem| {
+                let message = format!("{whole} · {own} · {}", problem.why);
+                serde_json::json!({"code": problem.code, "message": message})
+            })?;
+        }
+        let to = root.join(kind.place(name, file::AIVF));
+        fs::create_dir_all(to.parent().unwrap()).unwrap();
+        fs::write(to, file::write(name, &sheet)).unwrap();
+    }
+    for (whole, text) in types {
+        fs::write(root.join(format!("contracts/{whole}.aivl")), text).unwrap();
+    }
+    Ok(())
+}
+
+/// aiv.toml with the tables of its forms, as the Kit reads them.
+pub fn joined(root: &Path) -> String {
+    let config = fs::read_to_string(root.join("aiv.toml")).unwrap();
+    let forms = lower::Forms::read(root).unwrap();
+    let tables = forms.tables().unwrap_or_else(|_| panic!("a form is open or wrong"));
+    format!("{config}\n{}", toml::to_string(&tables).unwrap())
+}
+
+type Values = Vec<(String, String)>;
+
+/// The texts of a list as a form has them.
+fn words(value: &Value) -> String {
+    let all = value.as_array().unwrap().iter();
+    let all: Vec<_> = all.map(|one| one.as_str().unwrap()).collect();
+    if all.is_empty() { "none".into() } else { all.join(", ") }
+}
+
+/// What each module may do, and what its functions are for.
+fn owned(all: &mut Table) -> (Vec<(String, Values)>, Vec<(String, String)>) {
+    let mut take = |name: &str| match all.remove(name) {
+        Some(Value::Table(own)) => own,
+        _ => Table::new(),
+    };
+    let (modules, intent) = (take("modules"), take("intent"));
+    let (inputs, external) = (take("inputs"), take("external"));
+    let (mut forms, mut types) = (Vec::new(), Vec::new());
+    for (module, policy) in &modules {
+        let policy = policy.as_table().unwrap();
+        let mut values = Values::new();
+        for (name, value) in policy.iter().filter(|(name, _)| *name != "effects") {
+            values.push((name.clone(), words(value)));
+        }
+        if !policy.contains_key("exports") {
+            values.push(("exports".into(), "none".into()));
+        }
+        // A form that says nothing about calls allows none, and so does this one. A test
+        // whose module uses another one of the project says what it may call.
+        let used = policy.get("imports").and_then(Value::as_array).into_iter().flatten();
+        let mut used = used.filter_map(Value::as_str);
+        // A form refuses any other name by itself.
+        let used = used.find(|path| form::module(path) && !path.starts_with("aiv/"));
+        if let (Some(used), None) = (used, policy.get("calls")) {
+            panic!("[modules.{module}] imports {used}. Write its calls, as calls = [\"{used}.total\"], [\"any\"] or [].");
+        }
+        let grants = policy.get("grants").map(words).unwrap_or_default();
+        if let Some(policy) = external.get("policy").filter(|_| grants.contains("External")) {
+            values.push(("advisories".into(), policy.as_str().unwrap().into()));
+        }
+        for (function, own) in policy.get("effects").and_then(Value::as_table).into_iter().flatten() {
+            values.push((format!("{function}.effects"), words(own)));
+        }
+        let own = |key: &str| {
+            let (of, function) = key.rsplit_once('.').unwrap();
+            (of == module).then(|| function.to_owned())
+        };
+        for (key, said) in &intent {
+            let Some(function) = own(key) else { continue };
+            for (name, value) in said.as_table().unwrap() {
+                let text = match value {
+                    Value::Table(params) => {
+                        let one = |(name, text): (&String, &Value)| format!("{name} {text}");
+                        params.iter().map(one).collect::<Vec<_>>().join(", ")
+                    }
+                    value => value.as_str().unwrap().to_owned(),
+                };
+                values.push((format!("{function}.{name}"), text));
+            }
+        }
+        let given = inputs.iter().filter_map(|(key, fields)| {
+            let start: String = own(key)?.split('_').map(|word| {
+                let (first, rest) = word.split_at(1);
+                first.to_uppercase() + rest
+            }).collect();
+            Some(format!("{start}Input({})\n", words(fields).replace(':', " ")))
+        });
+        let given: String = given.collect();
+        if !given.is_empty() {
+            types.push((format!("modules/{module}"), given));
+        }
+        forms.push((format!("modules/{module}"), values));
+    }
+    (forms, types)
+}
+
+fn split(root: &Path, text: &str) -> (String, Vec<(String, Values)>, Vec<(String, String)>) {
+    let mut all: Table = text.parse().unwrap_or_else(|e| panic!("{e}\n{text}"));
+    let mut forms = Vec::new();
+    let mut take = |name: &str| all.remove(name).map(|own| own.as_table().unwrap().clone());
+    let (access, web, queue) = (take("access"), take("web"), take("dispatch"));
+    if let Some(service) = web.as_ref().and_then(|web| web.get("service")) {
+        let queries = web.as_ref().and_then(|web| web.get("queries"));
+        let names: Vec<_> = match queries {
+            Some(Value::Table(own)) => own.keys().cloned().collect(),
+            Some(own) => words(own).split(", ").map(str::to_owned).collect(),
+            _ => Vec::new(),
+        };
+        let service = service.as_str().unwrap().to_owned();
+        let exports = ["main".to_owned()].into_iter().chain(names);
+        let exports: Vec<_> = exports.map(Value::from).collect();
+        let imports = vec![Value::from("aiv/tx"), Value::from("domain")];
+        // The module domain has types alone, so there is nothing to call.
+        let none = || Value::Array(Vec::new());
+        let own = Table::from_iter([
+            ("calls".into(), none()),
+            ("exports".into(), exports.into()),
+            ("imports".into(), imports.into()),
+        ]);
+        let none = Table::from_iter([("calls".into(), none()), ("exports".into(), none())]);
+        let modules = [(service.clone(), own.into()), ("domain".into(), none.into())];
+        all.insert("entry".into(), service.into());
+        all.insert("modules".into(), Table::from_iter(modules).into());
+    }
+    let (own, types) = owned(&mut all);
+    forms.extend(own);
+    let entry = all.get("entry").and_then(Value::as_str).unwrap_or("").to_owned();
+    let record = |fields: &[&str]| {
+        let source = fs::read_to_string(root.join(format!("src/{entry}.aivl")));
+        let source = source.unwrap_or_else(|_| panic!("Write src/{entry}.aivl first."));
+        // main can leave the type out. Then it is the record that has these fields.
+        let own = named(&source, "main").filter(|own| own != "Result");
+        form::text_of(&own.unwrap_or_else(|| holder(root, fields)))
+    };
+    // A name stands as it is, and the default of a field as a value.
+    let pair = |table: &Value, names: bool| -> String {
+        let one = |(name, value): (&String, &Value)| match value {
+            Value::String(text) if names => format!("{name} {text}"),
+            value => format!("{name} {value}"),
+        };
+        let all: Vec<_> = table.as_table().unwrap().iter().map(one).collect();
+        if all.is_empty() { "none".into() } else { all.join(", ") }
+    };
+    if let Some(access) = access {
+        let mut values = Values::new();
+        for (name, value) in &access {
+            match name.as_str() {
+                "publish" => values.push(("publish.field".into(), value.as_str().unwrap().into())),
+                "minimum" => values.push(("publish.minimum".into(), value.to_string())),
+                "sql_plaintext" => values.push(("sql.plaintext".into(), words(value))),
+                "member" | "editor" | "owner" => {
+                    let fields = value.as_array().unwrap().iter();
+                    let own = fields.map(|f| (f.as_str().unwrap().to_owned(), name.clone()));
+                    values.extend(own);
+                }
+                "read" => {
+                    let read = value.as_table().unwrap();
+                    let plain = |(field, role): (&String, &Value)| {
+                        let role = role.as_str().unwrap();
+                        (field.clone(), role.trim_end_matches(" Exp").to_owned())
+                    };
+                    values.extend(read.iter().map(plain));
+                    let exposed = read.iter().filter(|(_, role)| {
+                        role.as_str().unwrap().ends_with(" Exp")
+                    });
+                    let exposed: Vec<_> = exposed.map(|(field, _)| field.as_str()).collect();
+                    if !exposed.is_empty() {
+                        values.push(("sql.plaintext".into(), exposed.join(", ")));
+                    }
+                }
+                other => panic!("no access.{other}"),
+            }
+        }
+        let fields = values.iter().map(|(name, _)| name.as_str());
+        let fields: Vec<_> = fields.filter(|name| !name.contains('.')).collect();
+        forms.push((format!("access/{}", record(&fields)), values));
+    }
+    if let Some(web) = web {
+        let base = web["base"].as_str().unwrap().trim_start_matches('/').to_owned();
+        let mut own = Values::new();
+        let listed = |name: &str, key: &str| {
+            let all = web.get(key).and_then(Value::as_array);
+            all.is_some_and(|all| all.iter().any(|one| one.as_str() == Some(name)))
+        };
+        for (name, value) in &web {
+            match name.as_str() {
+                "base" | "service" | "documents" | "collaborate" => {}
+                "collection" => own.push(("list".into(), value.to_string())),
+                "owned" => own.push(("owned".into(), value.to_string())),
+                "queries" => {
+                    let operation = |query: &str| format!("{entry}.{query}");
+                    // Names alone mean every field of the view that each one takes.
+                    let all: Vec<_> = match value {
+                        Value::Table(all) => {
+                            all.iter().map(|(query, own)| (query.clone(), words(own))).collect()
+                        }
+                        names => {
+                            let names = words(names);
+                            let reads = |q: &str| (q.to_owned(), viewed(root, &operation(q)).join(", "));
+                            names.split(", ").map(reads).collect()
+                        }
+                    };
+                    for (query, reads) in all {
+                        let values = vec![("operation".into(), operation(&query)), ("reads".into(), reads)];
+                        forms.push((format!("queries/{query}"), values));
+                    }
+                }
+                "post" => {
+                    for (query, operation) in value.as_table().unwrap() {
+                        let operation = operation.as_str().unwrap();
+                        let reads = viewed(root, operation).join(", ");
+                        let values = vec![("operation".into(), operation.into()), ("reads".into(), reads)];
+                        forms.push((format!("queries/{query}"), values));
+                    }
+                }
+                "collections" => {
+                    for (list, about) in value.as_table().unwrap() {
+                        let mut values = Values::new();
+                        for (name, value) in about.as_table().unwrap() {
+                            let text = match value {
+                                Value::Table(_) => pair(value, name != "defaults"),
+                                Value::String(text) => text.clone(),
+                                value => value.to_string(),
+                            };
+                            values.push((name.clone(), text));
+                        }
+                        for (key, field) in [("documents", "document"), ("collaborate", "rooms")] {
+                            values.push((field.into(), listed(list, key).to_string()));
+                        }
+                        forms.push((format!("collections/{list}"), values));
+                    }
+                }
+                "records" | "ui" => {
+                    let tables = match name.as_str() {
+                        "ui" => Table::from_iter([(base.clone(), value.clone())]),
+                        _ => value.as_table().unwrap().clone(),
+                    };
+                    let folder = if name == "ui" { "pages" } else { "records" };
+                    for (own, about) in &tables {
+                        let mut values = Values::new();
+                        for (name, value) in about.as_table().unwrap() {
+                            let text = match value {
+                                Value::Table(_) => pair(value, name != "defaults"),
+                                Value::Array(_) => words(value),
+                                Value::String(text) => text.clone(),
+                                value => value.to_string(),
+                            };
+                            values.push((name.clone(), text));
+                        }
+                        forms.push((format!("{folder}/{own}"), values));
+                    }
+                }
+                other => panic!("no web.{other}"),
+            }
+        }
+        if own.is_empty() {
+            own.push(("list".into(), "false".into()));
+        }
+        forms.push((format!("web/{base}"), own));
+    }
+    assert!(queue.is_none(), "Fill the form of the queue with `fill`.");
+    if let Some(Value::Table(encryption)) = all.get_mut("encryption") {
+        if let Some(Value::Table(visible)) = encryption.remove("visible") {
+            for (table, columns) in visible {
+                let columns: Vec<_> = columns.as_str().unwrap().split(' ').collect();
+                let values = vec![("columns".into(), columns.join(", "))];
+                forms.push((format!("visible/{table}"), values));
+            }
+        }
+        if encryption.is_empty() {
+            all.remove("encryption");
+        }
+    }
+    (toml::to_string(&all).unwrap(), forms, types)
+}
+
+/// The type in the header of a function: of the proposal in main, or of the view.
+fn named(source: &str, function: &str) -> Option<String> {
+    let header = source.lines().find(|line| {
+        line.strip_prefix(function).is_some_and(|rest| rest.starts_with([' ', '!']))
+    })?;
+    let header = header.split(" =").next()?;
+    let mut words = header.split(' ').skip(1);
+    let word = words.find(|word| {
+        word.starts_with(|c: char| c.is_ascii_uppercase()) && !["String", "Int", "Bool"].contains(word)
+    })?;
+    Some(word.rsplit('.').next()?.to_owned())
+}
+
+/// Everything that the sources of a project say.
+fn sources(root: &Path) -> String {
+    let files = fs::read_dir(root.join("src")).unwrap();
+    let texts = files.filter_map(|file| fs::read_to_string(file.unwrap().path()).ok());
+    texts.collect::<Vec<_>>().join("\n")
+}
+
+/// The one record that has all of these fields.
+fn holder(root: &Path, fields: &[&str]) -> String {
+    let all = sources(root);
+    let names = all.lines().filter_map(|line| line.split_once('('));
+    let names = names.map(|(name, _)| name);
+    let names = names.filter(|name| name.starts_with(|c: char| c.is_ascii_uppercase()));
+    let mut names = names.filter(|name| {
+        !name.contains([' ', '='])
+            && fields.iter().all(|field| labels(&all, name).iter().any(|own| own == field))
+    });
+    let first = names.next().expect("a record with these fields").to_owned();
+    assert!(names.next().is_none(), "Several records have {fields:?}.");
+    first
+}
+
+/// The fields of the view that an operation takes.
+fn viewed(root: &Path, operation: &str) -> Vec<String> {
+    let (module, function) = operation.split_once('.').unwrap();
+    let source = fs::read_to_string(root.join(format!("src/{module}.aivl"))).unwrap();
+    // An operation that is not there reads nothing that matters.
+    let Some(view) = named(&source, function) else {
+        return vec!["title".into()];
+    };
+    let fields = labels(&sources(root), &view);
+    assert!(!fields.is_empty(), "no record {view}");
+    fields
+}
+
+/// The names of the fields of a record.
+fn labels(all: &str, name: &str) -> Vec<String> {
+    let start = format!("{name}(");
+    let Some(own) = all.lines().find_map(|line| line.strip_prefix(&start)) else {
+        return Vec::new();
+    };
+    let (mut depth, mut fields, mut word) = (0, Vec::new(), String::new());
+    for c in own.chars() {
+        match c {
+            '(' => depth += 1,
+            ')' if depth == 0 => break,
+            ')' => depth -= 1,
+            ',' if depth == 0 => fields.push(std::mem::take(&mut word)),
+            _ => {}
+        }
+        if depth == 0 && c != ',' {
+            word.push(c);
+        }
+    }
+    fields.push(word);
+    let first = |field: &String| field.trim().split(' ').next().unwrap().to_owned();
+    fields.iter().map(first).collect()
+}

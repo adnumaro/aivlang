@@ -8,8 +8,10 @@ use std::{
     process::{Command, Stdio},
 };
 
-const KIT: &str = env!("CARGO_BIN_EXE_aivk");
-const MANIFEST: &str = include_str!("../../../examples/tasks/aiv.toml");
+mod projects;
+use projects::KIT;
+
+const MANIFEST: &str = include_str!("projects/tasks.toml");
 const DOMAIN: &str = include_str!("../../../examples/tasks/src/domain.aivl");
 const TASK: &str = include_str!("../../../examples/tasks/src/task.aivl");
 
@@ -17,9 +19,9 @@ fn project(config: &str, domain: &str, task: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path();
     fs::create_dir(path.join("src")).unwrap();
-    fs::write(path.join("aiv.toml"), config).unwrap();
     fs::write(path.join("src/domain.aivl"), domain).unwrap();
     fs::write(path.join("src/task.aivl"), task).unwrap();
+    projects::manifest(path, config);
     dir
 }
 
@@ -27,6 +29,7 @@ fn read(root: &Path, args: &[&str], success: bool) -> Value {
     let result = Command::new(KIT)
         .current_dir(root)
         .env_clear()
+        .env("AIV_PRIVATE_TERMS", "none")
         .args(args)
         .output()
         .unwrap();
@@ -40,14 +43,15 @@ fn read(root: &Path, args: &[&str], success: bool) -> Value {
     serde_json::from_slice(&json).unwrap()
 }
 
-fn error(config: &str, domain: &str, task: &str, code: &str) {
+fn error(config: &str, domain: &str, task: &str, code: &str) -> String {
     let dir = project(config, domain, task);
     let issue = read(dir.path(), &["check", "--json"], false);
     assert_eq!(issue["code"], code, "{issue}");
+    issue["message"].as_str().unwrap().to_owned()
 }
 
-const HEADER: &str = "main key next:domain.Task prior =";
-const EXPLICIT: &str = "main key:String next:domain.Task prior:Result(domain.Task,Nil) =";
+const HEADER: &str = "main key next Task prior =";
+const EXPLICIT: &str = "main key String next Task prior Result(Task,Nil) =";
 
 fn vote_config() -> String {
     MANIFEST
@@ -60,26 +64,23 @@ fn vote_config() -> String {
 #[test]
 fn vote_header_preserves_the_public_contract_and_scoped_edit_boundary() {
     let short = project(MANIFEST, DOMAIN, TASK);
-    let full = project(MANIFEST, DOMAIN, &TASK.replacen(HEADER, EXPLICIT, 1));
-    for args in [
-        &["inspect", "--json"][..],
-        &["inspect", "--web"],
-        &["describe", "task.main", "--json"],
-        &["teach", "task.main", "--json"],
-    ] {
-        assert_eq!(
-            read(short.path(), args, true),
-            read(full.path(), args, true)
-        );
-    }
-    let ticket = |path| read(path, &["ticket", "task.main"], true);
-    let current = ticket(short.path());
-    let previous = ticket(full.path());
-    assert_eq!(current["markdown"], previous["markdown"]);
-    assert_ne!(current["base"], previous["base"]);
-    assert!(current["markdown"].as_str().unwrap().starts_with(
-        "main(key:String,next:domain.Task,prior:Result(domain.Task,Nil))->tx.Decision\n"
-    ));
+    // The host already gives the other two types, so a source never repeats them.
+    let long = TASK.replacen(HEADER, EXPLICIT, 1);
+    let long = project(MANIFEST, DOMAIN, &long);
+    read(long.path(), &["check", "--json"], true);
+    // The build takes them away. Without Erlang it stops after the file.
+    let mut build = Command::new(KIT);
+    let build = build.current_dir(long.path()).arg("build").env("PATH", "");
+    build.output().unwrap();
+    let left = fs::read_to_string(long.path().join("src/task.aivl")).unwrap();
+    assert_eq!(left, TASK);
+    let current = read(short.path(), &["ticket", "task.main"], true);
+    assert!(
+        current["markdown"]
+            .as_str()
+            .unwrap()
+            .starts_with("main key String next Task prior Result(Task,Nil)->Decision\n")
+    );
 
     let mut child = Command::new(KIT)
         .current_dir(short.path())
@@ -90,18 +91,13 @@ fn vote_header_preserves_the_public_contract_and_scoped_edit_boundary() {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(b"tx.Commit\n")
-        .unwrap();
+    child.stdin.take().unwrap().write_all(b"Commit\n").unwrap();
     let result = child.wait_with_output().unwrap();
     assert!(result.status.success(), "{result:?}");
     let (_, neighbor) = TASK.split_once("\n\n").unwrap();
     assert_eq!(
         result.stdout,
-        format!("{HEADER} tx.Commit\n\n{neighbor}").as_bytes()
+        format!("{HEADER} Commit\n\n{neighbor}").as_bytes()
     );
     assert_eq!(
         fs::read_to_string(short.path().join("src/task.aivl")).unwrap(),
@@ -112,81 +108,78 @@ fn vote_header_preserves_the_public_contract_and_scoped_edit_boundary() {
 #[test]
 fn vote_types_never_come_from_argument_names_fields_or_extra_authority() {
     let config = &vote_config();
-    let simple = format!("{HEADER} tx.Commit");
-    let check = |code: &str, task: &str| error(config, DOMAIN, task, code);
-    check("D004", "main key next prior = tx.Commit");
-    check("D004", &simple.replace("domain.Task", "domain.Status"));
+    let simple = format!("{HEADER} Commit");
+    let check = |code: &str, task: &str| {
+        error(config, DOMAIN, task, code);
+    };
+    check("D004", "main key next prior = Commit");
+    check("D004", &simple.replace("Task", "Status"));
     check(
         "D004",
-        &format!("{} tx.Commit", EXPLICIT.replace("key:String", "key:Int")),
+        &format!("{} Commit", EXPLICIT.replace("key String", "key Int")),
     );
     check(
         "D004",
         &format!(
-            "{} tx.Commit",
-            EXPLICIT.replace("Result(domain.Task", "Result(domain.Summary")
+            "{} Commit",
+            EXPLICIT.replace("Result(Task", "Result(Summary")
         ),
     );
     check("A009", &format!("{HEADER} True"));
-    check("T001", &format!("{HEADER} tx.Reject(key + 1)"));
-    check("T001", &format!("{HEADER} tx.Reject(prior)"));
-    error(
-        &config.replace("edition = 4", "edition = 3"),
-        DOMAIN,
-        &simple,
-        "D004",
-    );
+    check("T001", &format!("{HEADER} Reject(key + 1)"));
+    check("T001", &format!("{HEADER} Reject(prior)"));
     error(
         &config.replace("\"domain\"", "\"domain\", \"other/domain\""),
         DOMAIN,
         &simple,
         "P003",
     );
-    error(&config.replace(", \"domain\"", ""), DOMAIN, &simple, "T001");
+    error(&config.replace(", \"domain\"", ""), DOMAIN, &simple, "A002");
     error(
         config,
-        &format!("{DOMAIN}\npub type Alias = Task"),
-        &simple.replace("domain.Task", "domain.Alias"),
-        "P007",
+        &format!("{DOMAIN}\nAlias = Task"),
+        &simple.replace("Task", "Alias"),
+        "P003",
     );
 
-    let helper = format!("{simple}\nother key next:domain.Task prior = key + prior");
+    let helper = format!("{simple}\nother key next Task prior = key + prior");
     let dir = project(config, DOMAIN, &helper);
     let desc = read(dir.path(), &["describe", "task.other", "--json"], true);
     assert_eq!(
         desc["inferred"]["params"],
-        json!(["key:Int", "next:domain.Task", "prior:Int"])
+        json!(["key Int", "next Task", "prior Int"])
     );
 }
 
 #[test]
 fn mixed_annotations_still_require_independent_inference() {
     let config = &vote_config();
-    for header in [
-        "main key:String next:domain.Task prior =",
-        "main key next:domain.Task prior:Result(domain.Task,Nil) =",
+    for (header, other) in [
+        (
+            "main key String next Task prior =",
+            "prior == Error(Nil) || prior == Ok(next)",
+        ),
+        ("main key next Task prior Result(Task,Nil) =", "key == \"\""),
     ] {
-        let unresolved = project(config, DOMAIN, &format!("{header} tx.Commit"));
-        let error = read(unresolved.path(), &["check", "--json"], false);
-        assert_eq!(error["code"], "D004", "{error}");
-        assert_eq!(error["line"], 1);
+        let unresolved = project(config, DOMAIN, &format!("{header} Commit"));
+        let found = read(unresolved.path(), &["check", "--json"], false);
+        assert_eq!(found["code"], "D004", "{found}");
+        assert_eq!(found["line"], 1);
         assert!(
-            error["message"]
+            found["message"]
                 .as_str()
                 .unwrap()
                 .contains("annotate only the second")
         );
-        // Existing programs can fix both outer types through ordinary expressions.
-        let resolved = format!(
-            "{header}\n  key == \"\" || prior == ~e(Nil) || prior == Ok(next) -> tx.Reject(\"same\")\n  _ -> tx.Commit"
-        );
-        let dir = project(config, DOMAIN, &resolved);
-        read(dir.path(), &["check", "--json"], true);
+        // An ordinary expression can fix the outer type that the header leaves open.
+        let resolved = format!("{header}\n  {other} -> Reject(\"same\")\n  _ -> Commit");
+        let resolved = project(config, DOMAIN, &resolved);
+        read(resolved.path(), &["check", "--json"], true);
     }
     let partial = project(
         MANIFEST,
         DOMAIN,
-        &TASK.replace("main key ", "main key:String "),
+        &TASK.replace("main key ", "main key String "),
     );
     let error = read(partial.path(), &["check", "--json"], false);
     assert_eq!(error["code"], "T001", "{error}");
@@ -280,30 +273,33 @@ fn web_document_is_derived_from_the_nominal_types_and_evidence_uses_only_a_diges
 
 #[test]
 fn reject_implicit_exposure_reserved_routes_and_missing_or_wrong_handlers() {
-    for s in [
-        "tasks",
-        "/tasks/",
-        "/tasks/%61",
-        "/x?y",
-        "/../x",
-        "/a.b",
-        "//nested",
-    ] {
-        error(&MANIFEST.replace("/tasks", s), DOMAIN, TASK, "H001");
+    // The address is the name of the form, so another path is no form at all.
+    let dir = projects::example("tasks");
+    for name in ["", "tasks/", "tasks/%61", "x?y", "../x", "a.b", "/nested"] {
+        let form = format!("web/{name}");
+        let mut kit = Command::new(KIT);
+        kit.current_dir(dir.path()).args(["form", &form, "list=false"]);
+        assert!(!kit.output().unwrap().status.success(), "{form}");
     }
     for config in [
-        MANIFEST.replace("estimate =", "publish ="),
-        MANIFEST.replace("task.estimate", "task.missing"),
         MANIFEST.replace("task.estimate", "task.main"),
         MANIFEST.replace("\"main\", \"estimate\"", "\"main\""),
-        MANIFEST.split("[access]").next().unwrap().to_owned() + "[web]\nbase='/tasks'",
     ] {
         error(&config, DOMAIN, TASK, "H001");
     }
+    let missing = MANIFEST.replace("task.estimate", "task.missing");
+    error(&missing, DOMAIN, TASK, "H005");
+    let alone = MANIFEST.split("[access]").next().unwrap().to_owned() + "[web]\nbase='/tasks'";
+    error(&alone, DOMAIN, TASK, "U015");
+    // The Kit has a route publish itself.
+    let mut kit = Command::new(KIT);
+    kit.current_dir(dir.path()).args(["form", "queries/publish"]);
+    let said = String::from_utf8(kit.output().unwrap().stderr).unwrap();
+    assert!(said.starts_with("U013"), "{said}");
     error(
         MANIFEST,
         DOMAIN,
-        &(TASK.split("\n  let hours").next().unwrap().to_owned()
+        &(TASK.split("\n  hours").next().unwrap().to_owned()
             + " request.hours_per_day > task.effort\n"),
         "D004",
     );
@@ -319,22 +315,22 @@ fn query_projection_rejects_nonmember_fields_and_different_nominal_types() {
             "H002",
         );
     }
-    for field in ["notes: String", "other: String"] {
+    for field in ["notes String", "other String"] {
         error(
             MANIFEST,
-            &DOMAIN.replace("Summary(effort:", &format!("Summary({field}, effort:")),
+            &DOMAIN.replace("Summary(effort ", &format!("Summary({field}, effort ")),
             TASK,
             "H002",
         );
     }
     let domain = DOMAIN.replace(
-        "Summary(effort: Int, status: Status)",
-        "Summary(effort: Int, status: Copy)",
-    ) + "\npub type Copy { Start End }\n";
+        "Summary(effort Int, status Status)",
+        "Summary(effort Int, status Copy)",
+    ) + "\nCopy = Start | End\n";
     error(
         MANIFEST,
         &domain,
-        &TASK.replace("task.status == domain.Done", "task.status == domain.End"),
+        &TASK.replace("task.status == Done", "task.status == End"),
         "H002",
     );
 }
@@ -344,15 +340,13 @@ fn guarded_queries_cannot_add_side_effects_even_via_a_helper() {
     let config = MANIFEST
         .replace("\"aiv/tx\"", "\"aiv/tx\", \"aiv/console\"")
         .replace("[modules.domain]", "grants=['Print']\n[modules.domain]");
-    let task =
-        TASK.replace(
-            "request:domain.Estimate =",
-            "request:domain.Estimate!Print =",
-        )
+    let task = TASK
+        .replace("request Estimate =", "request Estimate!Print =")
         .replace(
-            "let hours = request.hours_per_day",
-            "let hours = log(request.hours_per_day)",
-        ) + "\nlog hours!Print =\n  let _ = ~p\"unexpected\"\n  hours\n";
+            "hours = request.hours_per_day",
+            "hours = log(request.hours_per_day)",
+        )
+        + "\nlog hours!Print =\n  _ = print(\"unexpected\")\n  hours\n";
     error(&config, DOMAIN, &task, "P420");
 }
 

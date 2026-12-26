@@ -6,6 +6,8 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{fs, path::Path};
 
+mod projects;
+
 fn kit(root: &Path, args: &[&str]) -> Vec<u8> {
     let out = aivlang::beam_command(env!("CARGO_BIN_EXE_aivk"), &[])
         .current_dir(root)
@@ -20,6 +22,10 @@ fn workshop() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     kit(dir.path(), &["new", "workshop", "--web"]);
     dir
+}
+
+fn fill(root: &Path, form: &str, value: &str) {
+    projects::fill(&root.join("workshop"), form, &[value]);
 }
 
 fn inspect(root: &Path) -> Value {
@@ -68,13 +74,7 @@ fn widening_a_generated_query_requires_a_new_directory_policy() {
     let dir = workshop();
     let root = dir.path();
     let old = inspect(root);
-    let path = root.join("workshop/aiv.toml");
-    let mut config: toml::Table = fs::read_to_string(&path).unwrap().parse().unwrap();
-    config["web"]["queries"]["estimate"]
-        .as_array_mut()
-        .unwrap()
-        .push("title".into());
-    fs::write(path, config.to_string()).unwrap();
+    fill(root, "queries/estimate", "reads+=title");
     let new = inspect(root);
     assert_eq!(
         new["web"]["queries"]["estimate"]["read"],
@@ -85,30 +85,19 @@ fn widening_a_generated_query_requires_a_new_directory_policy() {
 }
 
 #[test]
-fn grouped_roles_accept_the_flat_directory_but_not_a_previous_editor_restriction() {
+fn a_directory_of_a_stricter_role_is_refused_and_the_first_one_fits_again() {
     let dir = workshop();
     let root = dir.path();
-    let path = root.join("workshop/aiv.toml");
-    let grouped = fs::read_to_string(&path).unwrap();
-    let policy = |access: &str| {
-        let mut config: toml::Table = grouped.parse().unwrap();
-        config["access"] = toml::Value::Table(access.parse().unwrap());
-        fs::write(&path, config.to_string()).unwrap();
-        inspect(root)
-    };
-    let restricted = policy("member = ['status', 'effort']\neditor = ['title']\nowner = ['notes']");
-    let flat = policy("read = {title='member', status='member', effort='member', notes='owner'}");
+    let first = inspect(root);
+    fill(root, "access/task", "title=editor");
+    let restricted = inspect(root);
     assert_eq!(restricted["access"]["read"]["title"], "editor");
-    assert_eq!(flat["access"]["read"]["title"], "member");
-    assert_eq!(restricted["web"], flat["web"]);
-    assert_eq!(restricted["transaction"], flat["transaction"]);
-
-    fs::write(&path, &grouped).unwrap();
-    let config: toml::Table = grouped.parse().unwrap();
-    assert!(config["access"]["member"].is_array());
-    assert_eq!(inspect(root), flat);
-    // Build the grouped service, then use the independently inspected flat map.
-    verify(root, &restricted, &flat);
+    assert_eq!(first["access"]["read"]["title"], "member");
+    assert_eq!(restricted["web"], first["web"]);
+    assert_eq!(restricted["transaction"], first["transaction"]);
+    fill(root, "access/task", "title=member");
+    assert_eq!(inspect(root), first);
+    verify(root, &restricted, &first);
 }
 
 #[test]
@@ -116,13 +105,7 @@ fn sql_disclosure_needs_a_new_policy_even_for_a_named_owner_field() {
     let dir = workshop();
     let root = dir.path();
     let old = inspect(root);
-    let path = root.join("workshop/aiv.toml");
-    let grouped = fs::read_to_string(&path).unwrap();
-    fs::write(
-        path,
-        grouped.replace("[access]", "[access]\nsql_plaintext=['notes']"),
-    )
-    .unwrap();
+    fill(root, "access/task", "sql.plaintext=notes");
     let exposed = inspect(root);
     assert_eq!(old["access"]["read"], exposed["access"]["read"]);
     assert_eq!(old["web"], exposed["web"]);
@@ -135,24 +118,18 @@ fn adding_a_member_field_and_renaming_its_nested_type_each_require_new_grants() 
     let dir = workshop();
     let root = dir.path();
     let original = inspect(root);
-    let path = root.join("workshop/aiv.toml");
-    let mut config: toml::Table = fs::read_to_string(&path).unwrap().parse().unwrap();
-    config["access"]["member"]
-        .as_array_mut()
-        .unwrap()
-        .push("events".into());
     let domain = root.join("workshop/src/domain.aivl");
     let extended = fs::read_to_string(&domain).unwrap().replace(
-        "notes: String",
-        "notes: String, events: List(Result(Scan, Nil))",
-    ) + "pub type Scan { Scan(time: Int) }\n";
+        "notes String",
+        "notes String, events List(Result(Scan, Nil))",
+    ) + "Scan(time Int)\n";
     fs::write(&domain, &extended).unwrap();
     let implicit = inspect(root);
     assert_eq!(implicit["access"]["read"]["events"], "owner");
     assert_ne!(original["access"]["policy"], implicit["access"]["policy"]);
     assert_eq!(original["web"]["queries"], implicit["web"]["queries"]);
 
-    fs::write(&path, config.to_string()).unwrap();
+    fill(root, "access/task", "events=member");
     let added = inspect(root);
     assert_eq!(added["access"]["read"]["events"], "member");
     assert_eq!(original["web"]["queries"], added["web"]["queries"]);
@@ -162,7 +139,7 @@ fn adding_a_member_field_and_renaming_its_nested_type_each_require_new_grants() 
 
     // Keep the constructor tag, fields, nested wrappers and all roles unchanged.
     let renamed = extended
-        .replace("pub type Scan {", "pub type Receipt {")
+        .replace("Scan(time", "Receipt = Scan(time")
         .replace("Result(Scan,", "Result(Receipt,");
     fs::write(domain, renamed).unwrap();
     let changed = inspect(root);
@@ -176,29 +153,20 @@ fn adding_a_member_field_and_renaming_its_nested_type_each_require_new_grants() 
 fn extending_a_selected_nested_record_requires_new_grants() {
     let dir = workshop();
     let root = dir.path();
-    let path = root.join("workshop/aiv.toml");
-    let mut config: toml::Table = fs::read_to_string(&path).unwrap().parse().unwrap();
-    config["access"]["member"]
-        .as_array_mut()
-        .unwrap()
-        .push("events".into());
-    config["web"]["queries"]["estimate"]
-        .as_array_mut()
-        .unwrap()
-        .push("events".into());
-    fs::write(path, config.to_string()).unwrap();
     let domain = root.join("workshop/src/domain.aivl");
     let initial = fs::read_to_string(&domain).unwrap().replace(
-        "notes: String",
-        "notes: String, events: List(Result(Scan, Nil))",
-    ) + "pub type Scan { Scan(time: Int) }\n";
+        "notes String",
+        "notes String, events List(Result(Scan, Nil))",
+    ) + "Scan(time Int)\n";
     fs::write(&domain, &initial).unwrap();
+    fill(root, "access/task", "events=member");
+    fill(root, "queries/estimate", "reads+=events");
     let before = inspect(root);
 
     // The owner-only label at the root does not restrict a field of Scan.
     fs::write(
         &domain,
-        initial.replace("time: Int", "time: Int, notes: String"),
+        initial.replace("time Int", "time Int, notes String"),
     )
     .unwrap();
     let after = inspect(root);

@@ -1,7 +1,7 @@
 //! Derive a field filter and a separately bound storage format. The voter
 //! never receives credentials, the identity directory or the disclosure map.
 use crate::{Diagnostic, project::Checked, runtime};
-use aiv_transition::Access;
+use aiv_transition::{Access, form::text_of};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -9,14 +9,14 @@ pub(crate) struct Gate {
     pub policy: Access,
     pub digest: String,
     pub unary: bool,
-    pub owned: Option<u8>,
+    pub owned: Option<u32>,
     pub related: Option<String>,
     pub documents: bool,
     pub exposed: Vec<String>,
     roles: BTreeMap<String, String>,
 }
 
-fn invalid(reason: &str) -> Diagnostic {
+fn invalid(reason: &'static str) -> Diagnostic {
     Diagnostic::project("P420", reason)
 }
 
@@ -45,6 +45,16 @@ pub(crate) fn check(app: &Checked, policy: Access) -> Result<Gate, Diagnostic> {
         .type_
         .named_type_information()
         .unwrap();
+    let own = format!("access/{}", text_of(&record));
+    if !policy.form.is_empty() && policy.form != own {
+        return Err(Diagnostic::project(
+            "P420",
+            format!(
+                "contracts/{}.aivf · {record} is the record of {}.main, so its form is {own}. Give this one that name.",
+                policy.form, app.entry
+            ),
+        ));
+    }
     let shape = app.modules[module.as_str()]
         .definitions
         .custom_types
@@ -100,18 +110,27 @@ pub(crate) fn check(app: &Checked, policy: Access) -> Result<Gate, Diagnostic> {
         }
         roles.insert(name, role.to_owned());
     }
-    if policy
-        .read
-        .keys()
-        .chain(policy.publish.iter())
-        .any(|name| !roles.contains_key(name))
-    {
-        return Err(invalid(
-            "Access refers to a field absent from the transaction record.",
+    let mut named = policy.read.keys().chain(policy.publish.iter());
+    if let Some(name) = named.find(|name| !roles.contains_key(*name)) {
+        let known: Vec<_> = roles.keys().map(String::as_str).collect();
+        return Err(Diagnostic::project(
+            "P420",
+            format!(
+                "contracts/{own}.aivf · The record {record} has no field {name}. It has {}.",
+                known.join(", ")
+            ),
         ));
     }
-    let digest =
-        runtime::shape_id(&json!({"access":policy,"record":app.vote_shape,"v":2}).to_string());
+    let mut terms = json!({"access":policy,"record":app.vote_shape,"v":2});
+    if let Some(delivery) = &app.dispatch {
+        // Who may write an outcome is part of what an operator activates.
+        terms["queue"] = json!([
+            delivery.on,
+            delivery.people,
+            delivery.also.keys().collect::<Vec<_>>()
+        ]);
+    }
+    let digest = runtime::shape_id(&terms.to_string());
     Ok(Gate {
         policy,
         digest,
@@ -132,18 +151,18 @@ impl Gate {
     }
 
     pub fn report(&self) -> Value {
-        let mut report = json!({"policy":self.digest,"vote":if self.unary {"predicate"}else{"decision"},"read":self.roles,"sql_plaintext":self.exposed,"write":"owner","publish":self.policy.publish,"minimum":self.policy.minimum,"identity":"operator_directory","delivery":"filtered","writer":"sealed_per_revision","receipts":"same_actor"});
+        let mut report = json!({"policy":self.digest,"vote":if self.unary {"predicate"}else{"decision"},"read":self.roles,"sql_plaintext":self.exposed,"write":"owner","publish":self.policy.publish,"minimum":self.policy.minimum,"identity":"operator_directory","delivery":"filtered","writer":"sealed_per_revision","receipts":"same_actor","request_ids":"per_actor_and_record"});
         if self.owned.is_some() {
             report["identity"] = json!("operator_owners");
             report["delivery"] = json!("owner_only");
+            if let Some(role) = &self.policy.share {
+                report["delivery"] = json!("filtered");
+                report["share"] = json!(role);
+            }
+            report["request_ids"] = json!("per_owner");
         }
         if self.related.is_some() {
-            report["collection_writes"] = json!("web.collections");
-            report["request_ids"] = json!(if self.owned.is_some() {
-                "per_owner"
-            } else {
-                "per_actor_and_record"
-            });
+            report["collection_writes"] = json!("contracts/collections");
             if self.documents {
                 report["document_request_ids"] = json!("per_actor_project_and_document");
             }

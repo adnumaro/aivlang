@@ -1,4 +1,5 @@
-// Build this standalone edition with Node and Git. No network, installed modules or compiler required.
+// Build this standalone edition with Node and Git. No network or installed modules.
+// A build also needs bin/aivk, which refuses a book that holds a private term.
 import {isUtf8} from 'node:buffer';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -7,10 +8,13 @@ import {join, posix} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {Script} from 'node:vm';
 import {escape, renderCurrent, snippet} from './current.mjs';
+import {renderTour} from './tour.mjs';
+import {marker, refusePrivate, refusePrivateOutput} from './terms.mjs';
 
 const root = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)));
 const docs = 'docs/research', portal = docs + '/portal';
 const output = join(root, docs, 'Aiv.html'), checksum = join(root, docs, 'Aiv.sha256');
+const tourOutput = join(root, docs, 'Aiv-tour.html'), tourChecksum = join(root, docs, 'Aiv-tour.sha256');
 const sha = data => createHash('sha256').update(data).digest('hex');
 const json = data => JSON.stringify(data).replaceAll('<', '\\u003c');
 const mode = process.argv[2] ?? '--build';
@@ -31,13 +35,18 @@ const chapters = [
   ['Design', 'principles', 'Admission criteria'],
   ['Design', 'diagrams', 'Architecture'],
   ['Design', 'decisions', 'Design decisions', docs + '/choices.md'],
+  ['Design', 'ideas', 'Ideas to explore'],
   ['Design', 'use-cases', 'Use cases'],
   ['Design', 'specification', 'Publication requirements'],
   ['Design', 'advice', 'Product decisions'],
   ['Build', 'setup', 'Get started', 'README.md'],
   ['Build', 'starter', 'Start a web application'],
+  ['Build', 'savia', 'One view for browser, pixels and terminal'],
+  ['Build', 'ui', 'Design a shared interface with Aiv UI'],
   ['Build', 'linux', 'Linux distribution'],
+  ['Build', 'arm64', 'Freestanding Linux ARM64'],
   ['Build', 'external', 'Gleam and Elixir packages'],
+  ['Build', 'tour', 'Language tour'],
   ['Build', 'language', 'Language reference', docs + '/reference.md'],
   ['Build', 'operations', 'Typed operations'],
   ['Build', 'impact', 'Review a change'],
@@ -46,6 +55,7 @@ const chapters = [
   ['Run', 'issuer', 'Online issuer'],
   ['Run', 'publication', 'Publication races'],
   ['Run', 'web', 'Typed HTTP services'],
+  ['Run', 'ssr', 'Server-rendered Aiv UI'],
   ['Run', 'record-operations', 'Typed record operations', docs + '/records.md'],
   ['Run', 'collection', 'List accessible records'],
   ['Run', 'owned', 'Create private records'],
@@ -58,6 +68,9 @@ const chapters = [
   ['Run', 'rebalance', 'Online project moves'],
   ['Run', 'bundle', 'Deploy a single executable'],
   ['Run', 'transport', 'HTTPS and PostgreSQL TLS'],
+  ['Run', 'terms', 'Private terms'],
+  ['Run', 'outbound', 'Outbound calls and unknown outcomes'],
+  ['Run', 'contracts', 'Contracts that somebody else approves'],
   ['Run', 'storage', 'Storage and audit'],
   ['Run', 'dispatch', 'Delivery and recovery'],
   ['Run', 'followers', 'Follower inboxes'],
@@ -65,6 +78,7 @@ const chapters = [
   ['Evidence', 'independent', 'Independent acceptance'],
   ['Evidence', 'evidence', 'Application trials'],
   ['Evidence', 'authors', 'Cold author trials', 'bench/cold/README.md'],
+  ['Evidence', 'escapes', 'What passing tests missed'],
   ['Evidence', 'innovation', 'Research and controls'],
   ['Evidence', 'beam', 'BEAM compatibility', 'bench/beam/README.md'],
   ['Evidence', 'measurements', 'Earlier baselines'],
@@ -140,32 +154,38 @@ const groups = [
 ];
 
 function permitted(path) {
+  if (path === 'runtime/surface/art.svg') return true;
   if (path === '.github/workflows/linux.yml' || path === 'packaging/kit.sh') return true;
+  if (path === 'tools/web-standards/review.jq') return true;
   if (!path.includes('/')) return ['.gitignore', 'AGENTS.md', 'Cargo.toml', 'Cargo.lock', 'build.rs', 'README.md', 'CHANGELOG.md', 'justfile'].includes(path);
   if (/^packaging\/linux\/(?:Dockerfile(?:\.dockerignore)?|[a-z-]+\.sh)$/.test(path)) return true;
   if (!/^(tools|tests|examples|runtime|bench|docs|compiler|backends|packages)\//.test(path)) return false;
-  if (path === docs + '/Aiv.html' || path === docs + '/Aiv.sha256') return false;
+  if ([output,checksum,tourOutput,tourChecksum].includes(join(root,path))) return false;
   if (path.endsWith('.html') && !path.startsWith(portal + '/')) return false;
   if (/(^|\/)(?:\.(?!gitignore$)|_build\/|deps\/|vendor\/|node_modules\/|target\/|dist\/|logs?\/|tmp\/|cache\/|output\/)/i.test(path)) return false;
   if (path.includes('/build/') && !path.startsWith('compiler/core/src/build/')) return false;
   // Compiler snapshots use words such as "private" for language features.
   if (/^compiler\/core\/src\/.*\/snapshots\/aiv_core__[a-z0-9_]+\.snap$/.test(path)) return true;
   if (/(^|[/. _-])(local|private|secrets?|credentials?|passwords?|api[_-]?keys?|access[_-]?tokens?|id_rsa|pem|p12|pfx|key|env|backup)([/. _-]|$)/i.test(path)) {
-    // This checked-in shell fragment locates the runtime libraries.
-    return path === 'packages/postgres/env';
+    return false;
   }
-  return /(?:^|\/)(?:justfile|LICENCE|\.gitignore)$|\.(?:aivl|args|cpp|css|csv|erl|escript|ex|exs|gleam|go|hrl|html|js|json|jsonl|lock|md|mjs|mts|prediction|proto|rs|sh|sha256|snap|sql|patch|toml|txt)$/.test(path);
+  return /(?:^|\/)(?:justfile|LICENCE|\.gitignore)$|\.(?:aivl|args|cpp|css|csv|erl|escript|ex|exs|form|gleam|go|hrl|html|js|json|jsonl|lock|md|mjs|mts|prediction|proto|rs|seal|sh|sha256|shape|snap|sql|patch|toml|txt)$/.test(path);
 }
 
 function inventory() {
   const paths = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
     cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
   }).split('\0');
-  const files = new Map();
-  for (const path of [...new Set(paths.filter(permitted))].sort()) {
+  return [...new Set(paths.filter(permitted))].sort().filter(path => {
     const absolute = join(root, path);
-    if (!lstatSync(absolute, {throwIfNoEntry: false})?.isFile() || realpathSync(absolute) !== absolute) continue;
-    const bytes = readFileSync(absolute);
+    return lstatSync(absolute, {throwIfNoEntry: false})?.isFile() && realpathSync(absolute) === absolute;
+  });
+}
+
+function contents(paths) {
+  const files = new Map();
+  for (const path of paths) {
+    const bytes = readFileSync(join(root, path));
     if (bytes.includes(0) || !isUtf8(bytes)) continue;
     const text = bytes.toString();
     const check = path === 'compiler/hexpm/src/tests.rs' ? text.replaceAll('access-token-abc', '')
@@ -180,12 +200,16 @@ function inventory() {
   return files;
 }
 
-const files = inventory();
+const sources = inventory();
+// First, because a later error can print a path or a line of a source.
+const searched = mode === '--build' && refusePrivate(root, sources);
+const files = contents(sources);
 function read(path) {
   if (!files.has(path)) throw Error(`Required guide input missing or excluded: ${path}`);
   return files.get(path);
 }
 const asset = name => read(`${portal}/${name}`);
+const tour = renderTour(read,version);
 const data = path => JSON.parse(read(path + '.json'));
 // Preserve existing permalinks, including short hashed anchors for long core fixture names.
 function sourceId(path) {
@@ -203,8 +227,12 @@ function link(href, origin) {
   const [file, fragment] = href.split('#');
   const path = file.startsWith('/') ? file.slice(1) : posix.join(posix.dirname(origin), file);
   if (path === docs + '/Aiv.html') return '#' + (fragment || 'current');
+  if (path === docs + '/Aiv-tour.html') return '#' + (fragment || 'tour');
   const chapter = byFile.get(path);
   if (chapter) return '#' + chapter.id + (fragment ? '-' + fragment : '');
+  // The documentation has pages of its own. The archive holds only their Markdown.
+  const page = path.match(/^docs\/guide\/(?:pages|modules)\/([a-z0-9-]+)\.md$/)?.[1];
+  if (page && files.has(path)) return `https://adnumaro.github.io/aivlang/docs/${page}.html` + (fragment ? '#' + fragment : '');
   if (path.endsWith('/') || folders.has(path)) {
     const folder = path.endsWith('/') ? path : path + '/';
     const [group] = groups.find(([, , prefix]) => prefix === folder) ?? [];
@@ -217,12 +245,15 @@ function link(href, origin) {
 }
 
 function chapterPage({id, file, group, label}, index) {
+  if (id === 'tour') return tour.book;
   const {contents, body} = renderCurrent(read(file), href => link(href, file), id);
+  // A frozen chapter names its own version under the title.
+  const current = /^# .+\n\n> \*\*Frozen at /.test(read(file)) ? '' : ` <i>/</i> Aiv ${version}`;
   const next = chapters[index+1] ?? {id:'archive',label:'Source and evidence'};
   const previous = chapters[index-1] ?? {id:'archive',label:'Source and evidence'};
   const briefing = id === 'handoff' ? '<details class="entry"><summary>Copy the current briefing</summary>' + snippet(intro, 'Agent briefing') + '</details>' : '';
   return `<article id="${id}" data-live data-label="${label}" tabindex="-1">
-<header class="trail"><span>${group} <i>/</i> Aiv ${version}</span>${contents}</header>
+<header class="trail"><span>${group}${current}</span>${contents}</header>
 ${body}${briefing}
 <div class="original"><a href="#${sourceId(file)}">Embedded Markdown source</a><button type="button" class="js print">Print chapter</button></div>
 <footer><a href="#${previous.id}"><small>Previous</small>← ${previous.label}</a><a href="#${next.id}"><small>Next</small>${next.label} →</a></footer>
@@ -306,7 +337,8 @@ if (releases[0] !== version || new Set(releases).size !== releases.length)
   throw Error('Sync changelog with Cargo.toml before publication.');
 // The first version identifies the current build. A preview or an older
 // guide link elsewhere in the chapter cannot stand in for the final release.
-for (const id of ['roadmap', 'status', 'language', 'access', 'setup']) {
+// The chapters under Build and Run stay at the version that their first lines name.
+for (const id of ['roadmap', 'status', 'setup']) {
   const declared = read(byId.get(id).file).match(/\b\d+\.\d+\.\d+(?:-[\w-]+(?:\.[\w-]+)*)?\b/)?.[0];
   if (declared !== version) throw Error('Review the version in ' + id);
 }
@@ -316,24 +348,34 @@ for (const release of [...releases, ...data(docs + '/releases').entries.map(entr
 }
 const page = {
   version,
+  terms: '{{terms}}',
   summary: json({document: 'Aiv product guide', source_version: version, unreleased, start: '#current', briefing: intro, chapters, files: paths.length, archived_through: '0.2.0-dev.11'}),
   menu: navigation(archive),
   body: [...chapters.map(chapterPage), archive, sourceChapter()].join('\n'),
-  css: ['style', 'diagrams', 'review', 'guide', 'benchmarks'].map(name => asset(name + '.css')).join('\n'),
-  src: ['app', 'diagrams', 'review', 'guide', 'benchmarks', 'delivery', 'trials'].map(name => asset(name + '.js')).join('\n'),
+  css: ['style', 'diagrams', 'review', 'guide', 'benchmarks','tour'].map(name => asset(name + '.css')).join('\n'),
+  src: ['app', 'diagrams', 'review', 'tour', 'guide', 'benchmarks', 'delivery', 'trials'].map(name => asset(name + '.js')).join('\n'),
   benchdata: json(Object.fromEntries(trials.map(name => [name, data('bench/' + name)]))),
   lab: json({
     pilot: lab('pilot/results'), protocols: lab('protocols'), acceptance: lab('acceptance'),
     sizes: lab('context').results.map(r => [r.auxiliary_modules, r.authorized_functions, r.context_json, r.context_latency.median_ms]),
   }),
 };
-const html = asset('base.html').replace(/\{\{(\w+)\}\}/g, (_, key) => {
+const unmarked = asset('base.html').replace(/\{\{(\w+)\}\}/g, (_, key) => {
   if (!Object.hasOwn(page, key)) throw Error(`Unknown template field: ${key}`);
   return page[key];
 });
+// The digest covers the marker. A check accepts either book and says which one it is.
+const edition = searched => {
+  const html = unmarked.replace('{{terms}}', marker(searched));
+  return {searched, html, digest: `${sha(html)}  Aiv.html\n`};
+};
+const matches = (file, content) => existsSync(file) && readFileSync(file, 'utf8') === content;
+const {html, digest, ...book} = mode === '--check'
+  ? [true, false].map(edition).find(({digest}) => matches(checksum, digest)) ?? edition(true) : edition(searched);
 // Parse without executing the bundled client. Check the same entry points
 // used by a reader opening an old bookmark or selecting a single chapter.
 new Script(page.src, {filename: 'Aiv.html'});
+new Script(tour.js, {filename: 'Aiv-tour.html'});
 const liveMenu = page.menu.split('<details id="legacy">')[0];
 for (const {id} of chapters) {
   if (!liveMenu.includes('href="#' + id + '"') || !page.body.includes('<article id="' + id + '" data-live '))
@@ -341,23 +383,32 @@ for (const {id} of chapters) {
 }
 if (!selectSection(read(byId.get('roadmap').file), '0.2') || !archive.includes('id="legacy-roadmap"'))
   throw Error('Missing current or historical roadmap');
-const ids = new Set();
-for (const [, id] of html.matchAll(/<[^<>]+?\sid="([^"]+)"/g)) {
-  if (ids.has(id)) throw Error(`Duplicate HTML id: ${id}`);
-  ids.add(id);
+function checkLinks(html) {
+  const ids = new Set();
+  for (const [, id] of html.matchAll(/<[^<>]+?\sid="([^"]+)"/g)) {
+    if (ids.has(id)) throw Error(`Duplicate HTML id: ${id}`);
+    ids.add(id);
+  }
+  for (const [, anchor] of html.matchAll(/<a [^<>]*?href="#([^"]+)"/g)) {
+    if (!ids.has(anchor)) throw Error(`Unresolved internal link: #${anchor}`);
+  }
 }
-for (const [, anchor] of html.matchAll(/<a [^<>]*?href="#([^"]+)"/g)) {
-  if (!ids.has(anchor)) throw Error(`Unresolved internal link: #${anchor}`);
-}
+checkLinks(html);
+checkLinks(tour.html);
 
-const digest = `${sha(html)}  Aiv.html\n`;
-const matches = (file, content) => existsSync(file) && readFileSync(file, 'utf8') === content;
+const tourDigest = `${sha(tour.html)}  Aiv-tour.html\n`;
 if (mode === '--check') {
-  if (!matches(checksum, digest) || (existsSync(output) && !matches(output, html))) {
+  if (!matches(checksum, digest) || (existsSync(output) && !matches(output, html))
+      || !matches(tourChecksum,tourDigest) || (existsSync(tourOutput) && !matches(tourOutput,tour.html))) {
     throw Error('Guide differs from the checkout. Run node docs/research/portal/pack.mjs and review the changes.');
   }
 } else {
+  refusePrivateOutput([['Aiv.html', html], ['Aiv-tour.html', tour.html]]);
   if (!matches(output, html)) writeFileSync(output, html);
   if (!matches(checksum, digest)) writeFileSync(checksum, digest);
+  if (!matches(tourOutput, tour.html)) writeFileSync(tourOutput, tour.html);
+  if (!matches(tourChecksum, tourDigest)) writeFileSync(tourChecksum, tourDigest);
 }
+if (!book.searched) console.log('NOT SEARCHED for private terms · do not publish this book');
+console.log(`Tour · ${tour.stats}\n${tourDigest.trim()}`);
 console.log(`Aiv ${version} · ${chapters.length} live chapters · ${releases.length} versions · ${paths.length} files · ${mode === '--check' ? 'verified' : 'built'}\n${digest.trim()}`);

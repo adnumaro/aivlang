@@ -1,0 +1,12 @@
+#![cfg(feature = "server")]
+//! People and their grants as rows of a namespace: what the database allows by
+//! itself, and what a service answers.
+#![cfg(unix)]
+
+mod projects;
+
+mod people_postgres {
+    mod keys;
+    mod rows;
+    mod service;
+}

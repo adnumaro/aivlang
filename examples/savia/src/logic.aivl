@@ -1,0 +1,188 @@
+start today =
+  one = Task(id: 1,title: "Revisar el prototipo móvil",project: 1,day: today,priority: 1,done: False,notes: "Comprobar el flujo de registro y los estados de error.",starred: True)
+  two = Task(id: 2,title: "Preparar la reunión de equipo",project: 2,day: today,priority: 2,done: False,notes: "Compartir el orden del día y revisar los pendientes.",starred: False)
+  three = Task(id: 3,title: "Reservar una clase de yoga",project: 3,day: today,priority: 3,done: False,notes: "Buscar una sesión por la tarde.",starred: False)
+  four = Task(id: 4,title: "Enviar el presupuesto",project: 2,day: today,priority: 2,done: True,notes: "",starred: False)
+  five = Task(id: 5,title: "Actualizar la biblioteca de componentes",project: 1,day: today+1,priority: 1,done: False,notes: "Revisar colores y variantes de botones.",starred: True)
+  six = Task(id: 6,title: "Recoger el pedido de la librería",project: 3,day: today+1,priority: 3,done: False,notes: "",starred: False)
+  seven = Task(id: 7,title: "Planificar el próximo lanzamiento",project: 2,day: today+3,priority: 2,done: False,notes: "Coordinar diseño, contenidos y desarrollo.",starred: False)
+  eight = Task(id: 8,title: "Organizar referencias visuales",project: 1,day: today+4,priority: 3,done: True,notes: "",starred: False)
+  initial([one,two,three,four,five,six,seven,eight],9,today)
+
+initial tasks next today = Model(tasks,next,today,scope: "all",filter: "all",order: "day",editor: 0-1,notice: "",removed: [])
+
+restore tasks next today =
+  next < 1 || next > 2147483647 || !valid(tasks,next,300,[]) -> start(today)
+  _ -> initial(tasks,next,today)
+
+valid tasks List(Task) next room seen = case tasks
+  [] -> True
+  [t, ..rest] -> room > 0 && t.id > 0 && t.id < next && t.title != "" && attributes(t.project,t.priority,t.day) && !exists(seen,t.id) && valid(rest,next,room-1,[t, ..seen])
+
+attributes project priority day = project >= 1 && project <= 3 && priority >= 1 && priority <= 3 && day >= 0-719162 && day <= 2932896
+
+exists tasks List(Task) id = case tasks
+  [] -> False
+  [t, ..rest] -> t.id == id || exists(rest,id)
+
+count tasks = case tasks
+  [] -> 0
+  [_, ..rest] -> 1 + count(rest)
+
+pending tasks List(Task) = case tasks
+  [] -> 0
+  [t, ..rest] if t.done -> pending(rest)
+  [_, ..rest] -> 1 + pending(rest)
+
+matches t Task scope today = case scope
+  "all" -> True
+  "today" -> t.day == today
+  "upcoming" -> t.day > today
+  "starred" -> t.starred
+  "p1" -> t.project == 1
+  "p2" -> t.project == 2
+  "p3" -> t.project == 3
+  _ -> False
+
+allows t Task filter = filter == "all" || filter == "open" && !t.done || filter == "done" && t.done
+
+scoped m Model = select(m.tasks,m.scope,m.today,"all")
+
+visible m Model =
+  rows = select(m.tasks,m.scope,m.today,m.filter)
+  sort(rows,count(rows),m.order)
+
+select tasks scope today filter = case tasks
+  [] -> []
+  [t, ..rest] -> include(t,scope,today,filter,select(rest,scope,today,filter))
+
+include t scope today filter rest =
+  matches(t,scope,today) && allows(t,filter) -> [t, ..rest]
+  _ -> rest
+
+sort tasks size order =
+  size < 2 -> tasks
+  _ -> split(tasks,[],size/2,size,order)
+
+split right left n size order = case right
+  [t, ..rest] if n > 0 -> split(rest,[t, ..left],n-1,size,order)
+  _ -> merge(sort(left,size/2,order),sort(right,size-size/2,order),order)
+
+merge left right order = case left, right
+  [], _ -> right
+  _, [] -> left
+  [x, ..xs], [y, ..ys] -> pick(x,xs,y,ys,order)
+
+pick x xs y ys order =
+  before(x,y,order) -> [x, ..merge(xs,[y, ..ys],order)]
+  _ -> [y, ..merge([x, ..xs],ys,order)]
+
+before x Task y Task order =
+  order == "recent" -> x.id > y.id
+  order == "priority" && x.priority != y.priority -> x.priority < y.priority
+  x.day != y.day -> x.day < y.day
+  x.done != y.done -> !x.done
+  _ -> x.id < y.id
+
+item m Model =
+  project = case m.scope
+    "p2" -> 2
+    "p3" -> 3
+    _ -> 1
+  day = case m.scope
+    "upcoming" -> m.today+1
+    _ -> m.today
+  find(m.tasks,m.editor,Task(id: 0,title: "",project,day,priority: 2,done: False,notes: "",starred: m.scope == "starred"))
+
+find tasks List(Task) id fallback = case tasks
+  [] -> fallback
+  [t, ..rest] if t.id == id -> t
+  [_, ..rest] -> find(rest,id,fallback)
+
+update m e Event = case e.name
+  "scope" -> navigate(m,e.title)
+  "filter" -> filter_rows(m,e.title)
+  "order" -> reorder(m,e.title)
+  "toggle" | "star" | "priority" -> Model(..m, tasks: change(m.tasks,e.key,e.name))
+  "edit" -> edit(m,e.key)
+  "new" -> open_editor(m,0)
+  "close" -> open_editor(m,0-1)
+  "save" -> save(m,e)
+  "delete" -> remove(m,e.key)
+  "undo" -> undo(m)
+  "dismiss" -> Model(..m, notice: "", removed: [])
+  _ -> m
+
+navigate m scope =
+  scope == "all" || scope == "today" || scope == "upcoming" || scope == "starred" || scope == "p1" || scope == "p2" || scope == "p3" -> Model(..m, scope, filter: "all", editor: 0-1)
+  _ -> m
+
+filter_rows m filter =
+  filter == "all" || filter == "open" || filter == "done" -> Model(..m, filter)
+  _ -> m
+
+reorder m order =
+  order == "day" || order == "priority" || order == "recent" -> Model(..m, order)
+  _ -> m
+
+change tasks List(Task) id action = case tasks
+  [] -> []
+  [t, ..rest] if t.id == id -> [changed(t,action), ..rest]
+  [t, ..rest] -> [t, ..change(rest,id,action)]
+
+changed t action = case action
+  "star" -> Task(..t, starred: !t.starred)
+  "priority" -> Task(..t, priority: t.priority%3+1)
+  "toggle" -> Task(..t, done: !t.done)
+  _ -> t
+
+open_editor m id =
+  id == 0 && full(m) -> Model(..m, notice: "limit", removed: [])
+  _ -> Model(..m, editor: id, notice: "", removed: [])
+
+full m Model = count(m.tasks) >= 300 || m.next >= 2147483647
+
+save m Model e Event =
+  m.editor < 0 -> m
+  e.title == "" -> Model(..m, notice: "empty")
+  !attributes(e.project,e.priority,e.day) -> Model(..m, notice: "invalid")
+  m.editor == 0 && full(m) -> Model(..m, notice: "limit")
+  _ -> store(m,e,item(m))
+
+store m Model e Event old Task =
+  id = case m.editor
+    0 -> m.next
+    n -> n
+  t = Task(id,title: e.title,project: e.project,day: e.day,priority: e.priority,done: old.done,notes: e.notes,starred: old.starred)
+  m.editor == 0 -> reveal(Model(..m, tasks: [t, ..m.tasks], next: m.next+1),t,"created")
+  old.id == 0 -> m
+  _ -> reveal(Model(..m, tasks: replace(m.tasks,t)),t,"saved")
+
+replace tasks List(Task) changed Task = case tasks
+  [] -> []
+  [t, ..rest] if t.id == changed.id -> [changed, ..rest]
+  [t, ..rest] -> [t, ..replace(rest,changed)]
+
+reveal m t notice =
+  saved = Model(..m, editor: 0-1, notice, removed: [])
+  !matches(t,m.scope,m.today) -> Model(..saved, scope: "all", filter: "all")
+  !allows(t,m.filter) -> Model(..saved, filter: "all")
+  _ -> saved
+
+remove m Model id =
+  old = find(m.tasks,id,Task(id: 0,title: "",project: 1,day: m.today,priority: 2,done: False,notes: "",starred: False))
+  old.id == 0 -> m
+  _ -> Model(..m, tasks: without(m.tasks,id), editor: 0-1, notice: "deleted", removed: [old])
+
+without tasks List(Task) id = case tasks
+  [] -> []
+  [t, ..rest] if t.id == id -> rest
+  [t, ..rest] -> [t, ..without(rest,id)]
+
+undo m Model = case m.removed
+  [t] -> reveal(Model(..m, tasks: [t, ..m.tasks]),t,"")
+  _ -> m
+
+edit m Model id =
+  exists(m.tasks,id) -> open_editor(m,id)
+  _ -> m

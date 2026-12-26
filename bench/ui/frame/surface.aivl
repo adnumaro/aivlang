@@ -1,0 +1,136 @@
+main!Machine =
+  mode = machine.load(machine.stack()) - 1
+  p = machine.alloc(1507920)
+  mode > 1 -> 2
+  _ -> session(p,app.start(mode),machine.alloc(8),64)
+
+session p m buf n!Machine =
+  items = app.draw(m,412,915)
+  case items
+    [] -> 3
+    _ -> present(p,m,items,buf,n)
+
+present p m items buf n!Machine =
+  mark = machine.mark()
+  _ = paint.box(p,0,0,412,915,layout.paper)
+  _ = render(p,items,machine.alloc(16480))
+  _ = machine.reset(mark)
+  _ = write(p,1507920)
+  n == 0 -> 0
+  _ -> read(p,m,items,buf,n,0,0,0)
+
+read p m items buf n x y state!Machine =
+  got = machine.sys(63,0,buf,1,0,0,0)
+  got == 0-4 -> read(p,m,items,buf,n,x,y,state)
+  got < 0 -> 2
+  got == 0 && state == 0 -> 0
+  got == 0 -> 2
+  _ -> parse(p,m,items,buf,n,x,y,state,machine.byte(buf))
+
+parse p m items buf n x y state c!Machine =
+  c == 32 && state >= 1 && state <= 4 -> read(p,m,items,buf,n,x,y,5)
+  c == 10 && state >= 6 -> session(p,tap(m,items,x,y),buf,n-1)
+  c < 48 || c > 57 -> 2
+  state < 4 -> read(p,m,items,buf,n,10*x+c-48,y,state+1)
+  state >= 5 && state < 9 -> read(p,m,items,buf,n,x,10*y+c-48,state+1)
+  _ -> 2
+
+tap m items x y =
+  x >= 412 || y >= 915 -> m
+  _ -> apply(m,layout.hit(items,x,y))
+
+apply m action = case action
+  Press(name,key: id,value) -> app.receive(m,name,id,value)
+  Miss -> m
+
+write src n!Machine =
+  sent = machine.sys(64,1,src,n,0,0,0)
+  sent == 0-4 -> write(src,n)
+  sent <= 0 -> machine.sys(94,121,0,0,0,0,0)
+  sent == n -> 0
+  _ -> write(src+sent,n-sent)
+
+clear p n!Machine =
+  _ = machine.store(p,0)
+  n == 8 -> 0
+  _ -> clear(p+8,n-8)
+
+render p items List(Item) mask!Machine = case items
+  [] -> 0
+  [item,..rest] -> layer(p,item.rect,item.rule,item.kind,mask,rest)
+
+layer p r Rect style Rule kind mask rest!Machine =
+  _ = case style.fill < 0
+    True -> 0
+    False -> paint.pill(p,r.x,r.y,r.w,r.h,style.radius,style.fill)
+  _ = case kind
+    Caption(text) -> caption(p,r,style,text,mask)
+    _ -> 0
+  render(p,rest,mask)
+
+caption p r Rect style Rule text mask!Machine =
+  pad = style.pad
+  w = r.w-2*pad
+  h = r.h-2*pad
+  em = larger(1,style.size)
+  limit = smaller(412,w*10/em)
+  length = font.width(text,1)
+  y = r.y+pad+(h-em)/2
+  w <= 0 || h <= 0 || limit < 1 || length == 0 -> 0
+  _ -> label(p,mask,text,style,r.x+pad,y,w,h,limit,em)
+
+label p mask text style Rule left y w h limit em!Machine =
+  _ = clear(mask,16480)
+  used = font.label(mask,text,0,1,1,limit,style.ink)
+  width = used*em/10
+  x = left+offset(style.align,w-width)
+  top = larger(0,(em-h)/2)
+  bottom = top+smaller(em,h)
+  width < 1 -> 0
+  _ -> rows(p,mask,x,y,em,style,width,top,bottom)
+
+offset align extra = case align
+  Start -> 0
+  Center -> extra/2
+  End -> extra
+
+smaller a b =
+  a < b -> a
+  _ -> b
+
+larger a b =
+  a > b -> a
+  _ -> b
+
+rows p mask x y em style Rule w j bottom!Machine =
+  upper = mask+1648*((10*j+2)/em)
+  lower = mask+1648*((10*j+7)/em)
+  extra = larger(0,style.weight-400)*em/1800
+  _ = columns(p,upper,lower,x,y+j,em,style.ink,extra,0,w)
+  j+1 == bottom -> 0
+  _ -> rows(p,mask,x,y,em,style,w,j+1,bottom)
+
+columns p upper lower x y em ink extra i w!Machine =
+  a = 4*(larger(0,10*i+2-extra)/em)+3
+  b = 4*((10*i+7)/em)+3
+  sum = machine.byte(upper+a)+machine.byte(upper+b)+machine.byte(lower+a)+machine.byte(lower+b)
+  _ = shade(p,x+i,y,ink,sum/255)
+  i+1 == w -> 0
+  _ -> columns(p,upper,lower,x,y,em,ink,extra,i+1,w)
+
+shade p x y ink opacity!Machine =
+  opacity == 0 || x < 0 || y < 0 || x >= 412 || y >= 915 -> 0
+  opacity == 4 -> paint.box(p,x,y,1,1,ink)
+  _ -> blend(p+4*(412*y+x),ink,opacity)
+
+blend addr ink opacity!Machine =
+  front = opacity*255
+  back = (4-opacity)*machine.byte(addr+3)
+  _ = channel(addr,ink%256,front,back)
+  _ = channel(addr+1,ink/256%256,front,back)
+  _ = channel(addr+2,ink/65536,front,back)
+  machine.put(addr+3,(front+back+2)/4)
+
+channel addr value front back!Machine =
+  result = (value*front+machine.byte(addr)*back)/(front+back)
+  machine.put(addr,result)

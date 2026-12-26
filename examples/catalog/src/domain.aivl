@@ -1,0 +1,3 @@
+Entry(title String, stage String, notes String)
+Summary(title String, stage String)
+Edit(title String, stage String)

@@ -1,0 +1,90 @@
+main!Print =
+  votes = pairs(stages,"") <> openings(stages,"") <> payload
+  sent = requests <> refusals <> doubts(causes,"") <> settled
+  later = lookups <> silence(causes,"")
+  report = votes <> sent <> later
+  print(f"checked $report")
+
+stages = [Pending,domain.Unknown,Confirmed,domain.Failed]
+
+causes = [Timeout,Interrupted,TooLarge,Unexpected,outbound.Status(503),outbound.Status(302)]
+
+expect ok label =
+  ok -> ""
+  _ -> f"$label "
+
+record stage reference reason = Payment(stage,order: "order-1",amount: 1200,currency: "eur",reference,reason)
+
+sample = record(Pending,"","")
+
+waiting = record(domain.Unknown,"","")
+
+accepts next prior = payment.main("pay-1",next,prior) == Commit
+
+allowed old next = case old
+  Pending -> next != Pending
+  domain.Unknown -> next == Confirmed || next == domain.Failed
+  Confirmed -> False
+  domain.Failed -> False
+
+pairs xs report = case xs
+  [] -> report
+  [old, ..rest] -> pairs(rest,report <> targets(old,stages,""))
+
+targets old xs report = case xs
+  [] -> report
+  [next, ..rest] -> targets(old,rest,report <> expect(accepts(record(next,"ch_1",""),Ok(record(old,"",""))) == allowed(old,next),"transition"))
+
+openings xs report = case xs
+  [] -> report
+  [stage, ..rest] -> openings(rest,report <> expect(accepts(record(stage,"",""),Error(Nil)) == (stage == Pending),"opening"))
+
+payload =
+  old = Ok(sample)
+  next = record(Confirmed,"ch_1","")
+  order = accepts(Payment(..next, order: "order-2"),old)
+  amount = accepts(Payment(..next, amount: 1),old)
+  currency = accepts(Payment(..next, currency: "usd"),old)
+  unproven = Confirmed,"","" |> record accepts(old)
+  empty = accepts(Payment(..sample, amount: 0),Error(Nil))
+  expect(!order && !amount && !currency,"payload") <> expect(!unproven,"unproven") <> expect(!empty,"empty")
+
+requests =
+  charge = adapter.charge("key-1",sample) == ChargeInput(key: Ticket("key-1"),amount: 1200,currency: "eur",order: Order("order-1"),delivery: Ticket("key-1"))
+  expect(charge && adapter.search("key-1",sample) == SearchInput(Ticket("key-1")),"request")
+
+refusals =
+  coded = adapter.charged(sample,Refused(status: 402,refusal: ApiError(kind: "card_error",code: Ok("card_declined")),kept: [])) == record(domain.Failed,"","card_declined")
+  plain = adapter.charged(sample,Refused(status: 400,refusal: ApiError(kind: "invalid_request",code: Error(Nil)),kept: [])) == record(domain.Failed,"","invalid_request")
+  unsent = adapter.charged(sample,Unsent(Tls)) == record(domain.Failed,"","not_sent")
+  expect(coded && plain,"refused") <> expect(unsent,"unsent")
+
+doubts xs report = case xs
+  [] -> report
+  [cause, ..rest] -> doubts(rest,report <> expect(adapter.charged(sample,outbound.Unknown(cause,kept: [])) == waiting,"doubt"))
+
+answer status order amount currency expected label =
+  charge = Charge(id: "ch_1",status,amount,currency,order)
+  sent = adapter.charged(sample,Answered(reply: charge,kept: []))
+  found = adapter.found(waiting,Answered(reply: Page([charge]),kept: []))
+  expect(sent == expected && found == expected,label)
+
+settled =
+  paid = answer(Succeeded,"order-1",1200,"eur",record(Confirmed,"ch_1",""),"paid")
+  failed = answer(gateway.Failed,"order-1",1200,"eur",record(domain.Failed,"ch_1","charge_failed"),"failed")
+  order = answer(Succeeded,"order-2",1200,"eur",waiting,"other_order")
+  amount = answer(Succeeded,"order-1",1,"eur",waiting,"other_amount")
+  currency = answer(Succeeded,"order-1",1200,"usd",waiting,"other_currency")
+  paid <> failed <> order <> amount <> currency
+
+lookups =
+  charge = Charge(id: "ch_1",status: Succeeded,amount: 1200,currency: "eur",order: "order-1")
+  none = adapter.found(waiting,Answered(reply: Page([]),kept: [])) == waiting
+  two = adapter.found(waiting,Answered(reply: Page([charge,charge]),kept: [])) == waiting
+  refused = adapter.found(waiting,Refused(status: 402,refusal: ApiError(kind: "api_error",code: Error(Nil)),kept: [])) == waiting
+  unsent = adapter.found(waiting,Unsent(Unreachable)) == waiting
+  expect(none && two,"ambiguous") <> expect(refused && unsent,"lookup")
+
+silence xs report = case xs
+  [] -> report
+  [cause, ..rest] -> silence(rest,report <> expect(adapter.found(waiting,outbound.Unknown(cause,kept: [])) == waiting,"lookup"))

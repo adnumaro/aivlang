@@ -105,15 +105,15 @@ dependencies = [
 
 [[package]]
 name = "aiv-adapters"
-version = "0.2.0"
+version = "0.3.0-dev.39"
 
 [[package]]
 name = "aiv-collections"
-version = "0.2.0"
+version = "0.3.0-dev.39"
 
 [[package]]
 name = "aiv-core"
-version = "0.2.0"
+version = "0.3.0-dev.39"
 dependencies = [
  "age",
  "askama",
@@ -171,7 +171,7 @@ dependencies = [
 
 [[package]]
 name = "aiv-frontend"
-version = "0.2.0"
+version = "0.3.0-dev.39"
 dependencies = [
  "aiv-core",
  "aiv-transition",
@@ -179,15 +179,31 @@ dependencies = [
 
 [[package]]
 name = "aiv-http"
-version = "0.2.0"
+version = "0.3.0-dev.39"
+
+[[package]]
+name = "aiv-javascript"
+version = "0.3.0-dev.39"
+dependencies = [
+ "aiv-core",
+ "camino",
+]
 
 [[package]]
 name = "aiv-json"
-version = "0.2.0"
+version = "0.3.0-dev.39"
+
+[[package]]
+name = "aiv-native"
+version = "0.3.0-dev.39"
+
+[[package]]
+name = "aiv-outbound"
+version = "0.3.0-dev.39"
 
 [[package]]
 name = "aiv-postgres"
-version = "0.2.0"
+version = "0.3.0-dev.39"
 dependencies = [
  "aiv-runtime",
  "libc",
@@ -201,37 +217,42 @@ dependencies = [
 
 [[package]]
 name = "aiv-runtime"
-version = "0.2.0"
+version = "0.3.0-dev.39"
 
 [[package]]
 name = "aiv-server"
-version = "0.2.0"
+version = "0.3.0-dev.39"
 
 [[package]]
 name = "aiv-standard"
-version = "0.2.0"
+version = "0.3.0-dev.39"
 
 [[package]]
 name = "aiv-transition"
-version = "0.2.0"
+version = "0.3.0-dev.39"
 dependencies = [
+ "aiv-runtime",
  "clap",
  "serde",
  "serde_json",
+ "sha2 0.11.3",
  "tempfile",
  "toml 1.2.3+spec-1.1.0",
 ]
 
 [[package]]
 name = "aivlang"
-version = "0.2.0"
+version = "0.3.0-dev.39"
 dependencies = [
  "aiv-adapters",
  "aiv-collections",
  "aiv-core",
  "aiv-frontend",
  "aiv-http",
+ "aiv-javascript",
  "aiv-json",
+ "aiv-native",
+ "aiv-outbound",
  "aiv-postgres",
  "aiv-runtime",
  "aiv-server",

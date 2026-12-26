@@ -1,0 +1,17 @@
+{
+  "code": "main who Person expense Expense =\n  !who.manager -> False\n  expense.approved -> False\n  _ -> True",
+  "why": [
+    {
+      "row": 1,
+      "from":"1"
+    },
+    {
+      "row": 2,
+      "from": "assumed"
+    },
+    {
+      "row": 3,
+      "from": "1"
+    }
+  ]
+}

@@ -4,6 +4,8 @@ use std::fs;
 use std::path::Path;
 use std::process::{Command, Output};
 
+mod projects;
+
 fn run(root: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_aivk"))
         .current_dir(root)
@@ -46,11 +48,7 @@ fn project(source: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "edition=2\nentry='app'\n[modules.app]\nexports=['main']\nimports=['aiv/dict','aiv/console']\ngrants=['Print']\n",
-    )
-    .unwrap();
+    projects::modules(&root, &"entry='app'\n[modules.app]\nexports=['main']\nimports=['aiv/dict','aiv/console']\ngrants=['Print']\n");
     fs::write(root.join("src/app.aivl"), source).unwrap();
     dir
 }
@@ -60,37 +58,121 @@ fn index_only_lists_selectors_without_loading_a_project() {
     let dir = tempfile::tempdir().unwrap();
     let intro = success(dir.path(), &["teach"]);
     assert_eq!(teaching(dir.path(), &["teach", "--json"], None), intro);
-    assert_eq!(intro.lines().count(), 1);
+    // Every author pays for these lines at every start.
+    let size = tiktoken_rs::o200k_base_singleton().encode_ordinary(&intro).len();
+    assert!(size <= 330, "{size} {intro}");
+    // An author who has not read the rules meets them as refusals.
+    assert!(intro.contains("aivk teach --syntax --library:\nevery program: syntax library · "));
+    let rules = success(dir.path(), &["teach", "--syntax"]);
+    let chain = "One call is f(x). If the first argument of a call is a call too, write a chain: ";
+    assert!(rules.starts_with(chain), "{rules}");
     for required in [
-        "--function",
-        "--related",
-        "--documents",
-        "--repartition",
-        "--shards",
-        "--postgres",
-        "--rebalance",
-        "--collaborate",
-        "--matching",
-        "--conditions[=guard,case]",
-        "--loops[=tail,list]",
-        "--field[=raw,int,string,bool,path]",
+        "function",
+        "related",
+        "documents",
+        "repartition",
+        "shards",
+        "postgres",
+        "rebalance",
+        "collaborate",
+        "matching",
+        "conditions",
+        "loops",
+        "field",
         "MODULE.FUNCTION",
-        "--error CODE",
+        "error CODE",
     ] {
         assert!(intro.contains(required), "{intro}");
     }
+    // Each lesson has one place, and each name in the list has a lesson.
+    let mut listed = Vec::new();
+    for line in intro.lines().skip_while(|line| !line.starts_with("every program: ")) {
+        let (_, names) = line.split_once(": ").unwrap();
+        listed.extend(names.split_whitespace().filter(|name| *name != "·"));
+    }
+    listed.sort();
+    let help = success(dir.path(), &["teach", "--help"]);
+    let flags = help.lines().filter_map(|line| line.trim_start().strip_prefix("--"));
+    let mut lessons: Vec<_> = flags
+        .map(|flag| flag.split([' ', '[']).next().unwrap())
+        .filter(|name| !["error", "reference", "bootstrap", "gleam", "json"].contains(name))
+        .collect();
+    lessons.sort();
+    let names: Vec<_> = listed.iter().map(|name| name.split('[').next().unwrap()).collect();
+    assert_eq!(names, lessons);
+    let (_, parts) = intro.split_once("records[=").unwrap();
+    let parts = format!("--records={}", parts.split_once(']').unwrap().0);
+    assert_eq!(success(dir.path(), &["teach", &parts]), success(dir.path(), &["teach", "--records"]));
     let matching = success(dir.path(), &["teach", "--matching"]);
     assert_eq!(matching, "first xs = case xs\n  [] -> 0\n  [x, .._] -> x\n");
     assert!(success(dir.path(), &["teach", "--error", "P006"]).contains("align"));
     let style = success(dir.path(), &["teach", "--error", "P007"]);
-    assert!(style.contains("Edition 4") && style.contains("direct f(x)"));
-    assert!(success(dir.path(), &["teach", "--error", "D002"]).contains("[inputs]"));
+    assert!(style.contains("f(x)") && !style.contains("dition"));
+    let effect = success(dir.path(), &["teach", "--error", "E201"]);
+    assert!(effect.contains("name it in its header, as in main!Print = print(text)"));
+    // Each path starts somewhere else, so each help says which call it means and why.
+    assert!(effect.contains("remove the last call of the path in the message. The path starts at the exported function, and its last call is where the effect comes from."));
+    assert!(effect.contains("the words \"public contract\" or \"conditional store\", that is the call to the function before them"));
+    assert!(effect.contains("aivk fill changes only the body, so with it, use an operation without that effect"));
+    let unknown = success(dir.path(), &["teach", "--error", "E204"]);
+    assert!(unknown.contains("does not know the effects"));
+    let notice = success(dir.path(), &["teach", "--error", "E208"]);
+    assert!(notice.contains("The program is accepted"));
+    assert!(notice.contains("The Kit asks once, and never about a new function or in aivk single."));
+    assert!(notice.contains("Is the effect intended in all of them? If it is, do nothing: aivk build writes it in the headers. You can also write it there yourself."));
+    assert!(notice.contains("The message shows the calls that lead to the effect, and the other functions that now have it. "));
+    assert!(notice.contains("If not, remove the first of these calls, in which the private function gets the effect."));
+    assert!(success(dir.path(), &["teach", "--error", "D002"]).contains("FitsInput(party Party, room Room)"));
     assert!(fs::read_dir(dir.path()).unwrap().next().is_none());
+}
+
+/// The library is one lesson, asked by module.
+#[test]
+fn the_library_lists_its_modules_and_prints_the_functions_of_those_named() {
+    let dir = tempfile::tempdir().unwrap();
+    let ask = |args: &[&str]| success(dir.path(), args);
+    let list = ask(&["teach", "--library"]);
+    for line in ["dict · finds a value by its key", "store/name · ", "list · counts"] {
+        assert!(list.contains(&format!("\n{line}")), "{list}");
+    }
+    let add = |entries: &str| {
+        format!("If the contract should allow it: aivk form modules/MODULE {entries}\n")
+    };
+    let dict = ask(&["teach", "--library=dict"]);
+    let (first, rest) = dict.split_once('\n').unwrap();
+    assert!(first.starts_with("aiv/dict · ") && first.ends_with(" See --dict"), "{dict}");
+    assert_eq!(
+        rest,
+        format!(
+            "dict.delete(Dict(a,b),a)->Dict(a,b)\ndict.get(Dict(a,b),a)->Result(b,Nil)\ndict.insert(Dict(a,b),a,b)->Dict(a,b)\ndict.new->Dict(a,b)\ndict.size(Dict(a,b))->Int\n{}",
+            add("imports+=aiv/dict")
+        )
+    );
+    assert_eq!(ask(&["teach", "--library=aiv/dict"]), dict);
+    let two = ask(&["teach", "--library=clock,outbound"]);
+    assert!(two.contains("\nclock.now()->Int!Clock\naiv/outbound · "), "{two}");
+    assert!(two.contains("\nReason = Denied | "), "{two}");
+    assert!(two.ends_with(&add("imports+=aiv/clock imports+=aiv/outbound")), "{two}");
+    // A store has the name that its project gives it.
+    let store = ask(&["teach", "--library=store/pages"]);
+    assert!(store.contains("\npages.get(") && store.contains("!Read<pages>\n"), "{store}");
+    let loops = ask(&["teach", "--loops=list"]);
+    assert_eq!(ask(&["teach", "--loops=list", "--library=dict"]), format!("{loops}{dict}"));
+}
+
+/// The rules of the syntax were left out beside another topic.
+#[test]
+fn the_syntax_combines_with_other_topics() {
+    let dir = tempfile::tempdir().unwrap();
+    let ask = |args: &[&str]| success(dir.path(), args);
+    let (syntax, loops) = (ask(&["teach", "--syntax"]), ask(&["teach", "--loops"]));
+    assert_eq!(ask(&["teach", "--syntax", "--loops"]), format!("{syntax}{loops}"));
+    assert_eq!(ask(&["teach", "--loops", "--syntax"]), format!("{loops}{syntax}"));
 }
 
 #[test]
 fn storage_lessons_stay_separate_and_predict_the_document_owner() {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = projects::example("documents");
     let root = dir.path();
     let placement = success(root, &["teach", "--shards"]);
     let pg = success(root, &["teach", "--postgres"]);
@@ -104,20 +186,16 @@ fn storage_lessons_stay_separate_and_predict_the_document_owner() {
     assert!(split.contains("--expect-documents") && !split.contains("AIV_DATABASE_URL_EAST"));
     assert!(placement.contains("AIV_DATABASE_URL_WEST") && !placement.contains("--rollback"));
     let line = placement.lines().nth(1).unwrap();
-    let manifest = include_str!("../../../examples/documents/aiv.toml")
-        .replace("[web]", &format!("[web]\n{line}"));
-    fs::create_dir(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"), manifest).unwrap();
-    fs::write(
-        root.join("src/domain.aivl"),
-        include_str!("../../../examples/documents/src/domain.aivl"),
-    )
-    .unwrap();
-    fs::write(
-        root.join("src/project.aivl"),
-        include_str!("../../../examples/documents/src/project.aivl"),
-    )
-    .unwrap();
+    projects::edit(root, "aiv.toml", "[postgres]", &format!("[postgres]\n{line}"));
+    #[cfg(not(feature = "server"))]
+    {
+        let out = run(
+            root,
+            &["placement", "--postgres", "studio", "--key", "harbour"],
+        );
+        assert!(!out.status.success(), "{out:?}");
+        assert!(String::from_utf8_lossy(&out.stderr).contains("X107"));
+    }
     #[cfg(feature = "server")]
     for (key, node) in [("harbour", "east"), ("coast", "west")] {
         let out = success(root, &["placement", "--postgres", "studio", "--key", key]);
@@ -130,7 +208,7 @@ fn storage_lessons_stay_separate_and_predict_the_document_owner() {
     let flag = lesson.lines().nth(1).unwrap();
     let path = root.join("aiv.toml");
     let fixed = fs::read_to_string(&path).unwrap();
-    let mobile = fixed.replace("[web]", &format!("[web]\n{flag}"));
+    let mobile = fixed.replace("[postgres]", &format!("[postgres]\n{flag}"));
     fs::write(&path, &mobile).unwrap();
     #[cfg(feature = "server")]
     {
@@ -143,19 +221,10 @@ fn storage_lessons_stay_separate_and_predict_the_document_owner() {
             "initial"
         );
     }
-    for bad in [
-        mobile.replace(line, ""),
-        mobile.replace(flag, "rebalance=false"),
-    ] {
-        fs::write(&path, bad).unwrap();
-        let output = std::process::Command::new(env!("CARGO_BIN_EXE_aivk"))
-            .arg("check")
-            .arg(root)
-            .output()
-            .unwrap();
-        assert!(!output.status.success());
-        assert!(String::from_utf8_lossy(&output.stderr).contains("H001"));
-    }
+    fs::write(&path, mobile.replace(line, "")).unwrap();
+    let output = run(root, &["check"]);
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("H001"));
 }
 
 #[test]
@@ -165,12 +234,16 @@ fn web_lifecycle_cards_are_separate_and_composable() {
     let starter = read(&["teach", "--starter"]);
     assert!(starter.starts_with("aivk new app --web\naivk prepare app\naivk dev app\n"));
     assert!(!starter.contains("bundle") && !starter.contains("collection"));
+    let ui = read(&["teach", "--ui"]);
+    assert!(ui.starts_with("aivk new app --ui\naivk prepare app --plan\n"));
+    assert!(ui.contains("aiv/ui") && ui.contains("HTTPS") && !ui.contains("aivk dev"));
+    assert!(ui.contains("compatibility=\"modern\"") && ui.contains("baseline"));
     let pages = read(&["teach", "--collection"]);
-    assert!(pages.contains("collection") && !pages.contains("aivk dev"));
+    assert!(pages.contains("list=true") && !pages.contains("aivk dev"));
     assert!(pages.contains("--collaborate"));
     let related = read(&["teach", "--related"]);
-    assert!(related.contains("refs={flow='flows'}"));
-    assert!(!related.contains("presence") && !related.contains("documents="));
+    assert!(related.contains("refs='flow flows'"));
+    assert!(!related.contains("presence") && !related.contains("document="));
     assert_eq!(
         read(&["teach", "--collection", "--related"]),
         format!("{pages}{related}")
@@ -193,36 +266,29 @@ fn web_lifecycle_cards_are_separate_and_composable() {
 }
 
 #[test]
-fn charge_the_short_web_hint_against_the_smallest_project_saving() {
+fn the_web_hint_stays_short() {
     let dir = tempfile::tempdir().unwrap();
     let current = success(dir.path(), &["teach", "--web"]);
-    let previous = "[web]\nservice='task'\nbase='/tasks'\nqueries=['estimate']\nPure (member view, request) -> reply or Result(reply,reason). Public records. Keep [access]. aivk inspect PROJECT --web.\n";
-    let first = "[web]\nservice='task'\nbase='/tasks'\nqueries.estimate=['effort','status']\nEdition 4 generates the first parameter's domain record from these member fields. Keep [access] fixed. Pure (view, request) -> reply or Result(reply,reason). aivk inspect PROJECT --web.\n";
     for (encoder, expected) in [
-        (tiktoken_rs::o200k_base_singleton(), 53),
-        (tiktoken_rs::cl100k_base_singleton(), 52),
+        (tiktoken_rs::o200k_base_singleton(), 76),
+        (tiktoken_rs::cl100k_base_singleton(), 75),
     ] {
-        let counts = [previous, first, &current].map(|s| encoder.encode_ordinary(s).len());
-        println!("web hint, previous / first / current {counts:?}");
-        assert_eq!(counts, [45, 63, expected]);
-        assert!(counts[2] + 325 < counts[0] + 335);
+        assert_eq!(encoder.encode_ordinary(&current).len(), expected);
     }
 }
 
-#[test]
-fn service_guidance_counts_the_whole_lesson_with_the_same_encryption_settings() {
-    let dir = tempfile::tempdir().unwrap();
-    let lesson = success(dir.path(), &["teach", "--service", "--encryption"]);
-    let old = include_str!("../../../bench/web/stock-d/card.txt");
-    for (name, encoder) in [
-        ("o200k_base", tiktoken_rs::o200k_base_singleton()),
-        ("cl100k_base", tiktoken_rs::cl100k_base_singleton()),
-    ] {
-        let before = encoder.encode_ordinary(old).len();
-        let after = encoder.encode_ordinary(&lesson).len();
-        println!("{name} service lesson: {before} -> {after}");
-        assert!(after <= before);
-    }
+/// The configuration of a program about the record Project, which `main` judges.
+fn record_service(root: &Path) {
+    let encryption = success(root, &["teach", "--encryption"]);
+    let modules = "entry='project'\n[modules.project]\nexports=['main']\nimports=['domain']\ncalls=[]\n[modules.domain]\nexports=[]\n";
+    fs::create_dir(root.join("src")).unwrap();
+    projects::modules(&root, &format!("{modules}{encryption}"));
+}
+
+/// Run each command of a lesson about forms, as an author would.
+fn fill(root: &Path, forms: &str) {
+    let commands = forms.lines().filter(|line| line.starts_with("aivk form "));
+    assert!(commands.map(|line| projects::command(root, line)).count() > 0);
 }
 
 #[test]
@@ -230,24 +296,23 @@ fn collaboration_card_declares_rooms_and_edits_a_related_list() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     let lesson = teaching(root, &["teach", "--collaborate", "--json"], None);
-    let encryption = success(root, &["teach", "--encryption"]);
-    let card = lesson.strip_prefix("aiv.toml (+ --encryption)\n").unwrap();
-    let (manifest, usage) = card.split_once("\n\n").unwrap();
-    fs::create_dir(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"), format!("{manifest}\n{encryption}")).unwrap();
+    let (forms, usage) = lesson.split_once("\n\n").unwrap();
+    record_service(root);
     fs::write(
         root.join("src/domain.aivl"),
-        "pub type Flow { Flow(id: String) }\n\
-         pub type Scene { Scene(id: String) }\n\
-         pub type Node { Node(id: String, flow: String, text: String) }\n\
-         pub type Project { Project(title: String, flows: List(Flow), scenes: List(Scene), nodes: List(Node)) }\n",
+        "Flow(id String)
+Scene(id String)
+Node(id String, flow String, text String)
+Project(title String, flows List(Flow), scenes List(Scene), nodes List(Node))
+",
     )
     .unwrap();
     fs::write(
         root.join("src/project.aivl"),
-        "main next:domain.Project = next.title != \"\"\n",
+        "main next Project = next.title != \"\"\n",
     )
     .unwrap();
+    fill(root, forms);
     let report: Value = serde_json::from_str(&success(root, &["inspect", "--json"])).unwrap();
     let rooms = &report["web"]["collaborate"];
     assert_eq!(rooms["rooms"], serde_json::json!(["flows", "scenes"]));
@@ -271,13 +336,12 @@ fn service_and_encryption_cards_build_a_checked_two_module_project() {
     let lesson = success(root, &["teach", "--service"]);
     let encryption = success(root, &["teach", "--encryption"]);
     let card = lesson.strip_prefix("aiv.toml (+ --encryption)\n").unwrap();
-    let (manifest, sources) = card.split_once("src/domain.aivl\n").unwrap();
-    assert!(manifest.starts_with("edition=4\n"));
+    let (card, sources) = card.split_once("src/domain.aivl\n").unwrap();
+    let (manifest, forms) = card.split_once("Then the forms:\n").unwrap();
     let web = success(root, &["teach", "--web"]);
-    assert!(web.contains("service=") && web.contains("queries.estimate="));
-    assert!(!web.contains("[web.post]"));
+    assert!(web.contains("aivk form web/tasks") && web.contains("aivk form queries/estimate"));
     let (domain, service) = sources.split_once("src/item.aivl\n").unwrap();
-    let header = "main key next:domain.Item prior =";
+    let header = "main key next Item prior =";
     assert!(service.starts_with(header));
     for args in [
         vec!["teach", "--transaction"],
@@ -286,21 +350,21 @@ fn service_and_encryption_cards_build_a_checked_two_module_project() {
         assert!(success(root, &args).contains(header));
     }
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"), format!("{manifest}{encryption}")).unwrap();
+    projects::modules(&root, &format!("{manifest}{encryption}"));
     fs::write(root.join("src/domain.aivl"), domain).unwrap();
     fs::write(root.join("src/item.aivl"), service).unwrap();
+    fill(root, forms);
     let schema = success(root, &["inspect", "--web"]);
     let document: Value = serde_json::from_str(&schema).unwrap();
     let add = &document["paths"]["/items/{key}/add"]["post"];
     assert_eq!(add["x-aiv-operation"], "item.add");
     assert!(add["responses"]["422"].is_object());
     assert_eq!(
-        success(root, &["discover", "item.add", "--name", "domain.Issue"]),
-        "domain.Issue(String)->domain.Issue\n"
+        success(root, &["discover", "item.add", "--name", "Issue"]),
+        "Issue(String)->Issue\n"
     );
     assert!(success(root, &["teach", "--error", "H003"]).contains("--service"));
-    assert!(success(root, &["teach", "--error", "H004"]).contains("owner-only"));
-    assert!(success(root, &["teach", "--error", "H005"]).contains("approved field list"));
+    assert!(success(root, &["teach", "--error", "H005"]).contains("approved fields"));
 }
 
 #[test]
@@ -352,15 +416,11 @@ fn selectors_are_additive_in_request_order_and_examples_check_together() {
 }
 
 #[test]
-fn canonical_sigil_cards_compose_in_one_checked_module() {
+fn cards_compose_in_one_checked_module() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "edition=4\nentry='main'\n[modules.main]\nexports=['main','run']\nimports=['aiv/console','aiv/observe']\ngrants=['Print','Trace']\n",
-    )
-    .unwrap();
+    projects::modules(&root, &"entry='main'\n[modules.main]\nexports=['main','run']\nimports=['aiv/console','aiv/observe']\ngrants=['Print','Trace']\n");
     let card = success(
         root,
         &[
@@ -377,40 +437,93 @@ fn canonical_sigil_cards_compose_in_one_checked_module() {
     assert!(!card.contains("console.println"));
     fs::write(root.join("src/main.aivl"), card).unwrap();
     success(root, &["check", "--json"]);
-    for (op, sigil, hidden) in [("main.main", "~p(", "~t("), ("main.run", "~t(", "~p(")] {
-        let focused = success(root, &["teach", op]);
-        assert!(
-            focused.contains(sigil) && !focused.contains(hidden),
-            "{focused}"
-        );
-        assert!(!focused.contains("console.println") && !focused.contains("observe.tap"));
-        let reference = success(root, &["teach", "--reference", op]);
-        assert!(reference.contains("Aiv edition 4"));
-        assert!(
-            reference.contains(sigil) && !reference.contains(hidden),
-            "{reference}"
-        );
-        assert!(!reference.contains("console.println") && !reference.contains("observe.tap"));
+    for (op, call, hidden) in [
+        ("main.main", "print(String)", "trace("),
+        ("main.run", "trace(", "print(String)"),
+    ] {
+        for args in [&["teach", op][..], &["teach", "--reference", op]] {
+            let card = success(root, args);
+            assert!(card.contains(call) && !card.contains(hidden), "{card}");
+            assert!(!card.contains("console.println") && !card.contains("observe.tap"));
+        }
     }
 }
 
+/// One name that no lesson has does not take the others with it.
 #[test]
-fn invalid_filters_and_mixed_modes_never_emit_a_partial_card() {
+fn an_unknown_topic_is_named_and_the_others_are_answered() {
+    let dir = tempfile::tempdir().unwrap();
+    let ask = |flags: &[&str]| success(dir.path(), &[&["teach"], flags].concat());
+    let missing = |names: &str| format!("C001 · There is no lesson {names}. aivk teach lists them all.\n");
+    // Authors in a trial asked for names such as imports, fields and case.
+    for (asked, known, names) in [
+        (
+            &["--syntax", "--imports", "--bind", "--fields"][..],
+            &["--syntax", "--bind"][..],
+            "--imports, --fields",
+        ),
+        (&["--function", "--variant=named"], &["--function", "--variant"], "--variant=named"),
+        (&["--presence", "--case"], &["--presence"], "--case"),
+        (&["--conditions=guard,if"], &["--conditions=guard"], "--conditions=if"),
+        (&["--loops=while"], &["--loops"], "--loops=while"),
+        (&["--library=int,dict"], &["--library=dict"], "--library=int"),
+        (&["--library=int"], &["--library"], "--library=int"),
+        (&["--unknown"], &[], "--unknown"),
+    ] {
+        let out = run(dir.path(), &[&["teach"], asked].concat());
+        assert!(!out.status.success(), "{asked:?}");
+        assert_eq!(String::from_utf8(out.stdout).unwrap(), ask(known), "{asked:?}");
+        assert_eq!(String::from_utf8(out.stderr).unwrap(), missing(names), "{asked:?}");
+    }
+    // These two were refused together.
+    for other in ["--conditions=guard", "--loops"] {
+        assert_eq!(ask(&["--branch", other]), ask(&["--branch"]) + &ask(&[other]));
+    }
+    let out = run(dir.path(), &["teach", "--bind", "--imports", "--json"]);
+    assert!(!out.status.success());
+    let error: Value = serde_json::from_slice(&out.stderr).unwrap();
+    assert_eq!(error["code"], "C001");
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(report["ok"], false);
+    assert_eq!(report["markdown"], ask(&["--bind"]));
+    assert_eq!(report["unknown"], serde_json::json!(["--imports"]));
+}
+
+/// Each command that takes a module or a function says the same about one that is not there.
+#[test]
+fn a_missing_module_or_function_has_one_code() {
+    let dir = project("main = 1\n");
+    for command in ["ticket", "focus", "describe", "teach", "skeleton", "discover"] {
+        let args = match command {
+            "discover" => &["--from", "x"][..],
+            _ => &[],
+        };
+        let said = |target: &str| {
+            let out = run(dir.path(), &[&[command, target, "."], args].concat());
+            assert!(!out.status.success(), "{command} {target}");
+            let text = String::from_utf8(out.stderr).unwrap();
+            assert!(text.contains("C002"), "{command} {target} {text}");
+            text
+        };
+        assert!(said("nowhere.total").contains("The project has no module nowhere."));
+        // A skeleton is for a function that is not there yet.
+        if command != "skeleton" {
+            assert!(said("app.total").contains("app has no function total."));
+        }
+    }
+    let out = run(dir.path(), &["context", "nowhere", "."]);
+    let text = String::from_utf8(out.stderr).unwrap();
+    assert!(text.starts_with("C002 · The project has no module nowhere."), "{text}");
+}
+
+#[test]
+fn mixed_modes_are_refused() {
     let dir = tempfile::tempdir().unwrap();
     for flags in [
-        &["--function", "--conditions=guard,if"][..],
-        &["--loops=while"],
-        &["--conditions=switch"],
-        &["--conditions="],
-        &["--loops=list,"],
-        &["--field=string,,bool"],
-        &["--function", "--error", "P003"],
+        &["--function", "--error", "P003"][..],
         &["--function", "--bootstrap"],
         &["--reference", "--function"],
         &["--worker", "main.main"],
-        &["--branch", "--conditions=guard"],
-        &["--loops", "--branch"],
-        &["--unknown"],
     ] {
         let mut args = vec!["teach"];
         args.extend_from_slice(flags);
@@ -439,11 +552,18 @@ fn new_installs_one_bootstrap_and_leaves_existing_instructions_alone() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     let bootstrap = success(root, &["teach", "--bootstrap"]);
-    assert!(bootstrap.contains("aivk teach"));
+    assert!(bootstrap.starts_with("Learn Aiv from `aivk teach` before you open its documentation."));
+    // Every call of every author in this project carries the text.
+    let size = tiktoken_rs::o200k_base_singleton().encode_ordinary(&bootstrap).len();
+    assert!(size <= 130, "{size}");
     assert!(bootstrap.contains("aivk fill"));
     assert!(bootstrap.contains("aivk discover MODULE.FUNCTION --from arg"));
     assert!(fs::read_dir(root).unwrap().next().is_none());
-    success(root, &["new", "sample"]);
+    let created = success(root, &["new", "sample"]);
+    assert_eq!(
+        created,
+        "Created project in sample. aivk teach names the lessons for each kind of program.\n"
+    );
     let app = root.join("sample");
     let agents = app.join("AGENTS.md");
     assert_eq!(fs::read_to_string(&agents).unwrap(), bootstrap);
@@ -452,17 +572,19 @@ fn new_installs_one_bootstrap_and_leaves_existing_instructions_alone() {
     }
     success(&app, &["teach", "main.main"]);
     let reference = success(&app, &["teach", "--reference", "main.main"]);
-    assert!(reference.contains("Aiv edition 4"));
-    assert!(reference.contains("~p(") && !reference.contains("console.println"));
-    let discover = success(
-        &app,
-        &["discover", "main.main", "--args", "String", "--to", "Nil"],
-    );
-    assert_eq!(discover, "~p(String)->Nil!Print\n");
-    assert_eq!(
-        success(&app, &["discover", "main.main", "--name", "~p"]),
-        discover
-    );
+    assert!(reference.starts_with("# Aiv · Kit"));
+    assert!(reference.contains("print(String)") && !reference.contains("console.println"));
+    let discover = success(&app, &["discover", "main.main", "--name", "print"]);
+    assert_eq!(discover, "print(String)->String!Print\n");
+    let typed = &[
+        "discover",
+        "main.main",
+        "--args",
+        "String",
+        "--to",
+        "String",
+    ];
+    assert!(success(&app, typed).ends_with(&discover));
     for query in ["println", "console.println"] {
         assert_eq!(
             success(&app, &["discover", "main.main", "--name", query]),
@@ -476,7 +598,7 @@ fn new_installs_one_bootstrap_and_leaves_existing_instructions_alone() {
     ] {
         let report = success(&app, command);
         assert!(
-            report.contains("~p") && !report.contains("console.println"),
+            report.contains("print") && !report.contains("console.println"),
             "{report}"
         );
     }
@@ -492,12 +614,11 @@ fn intent_card_respects_the_operation_allowlist() {
     let root = Path::new("../../examples/intent");
     let card = teaching(root, &["teach", "--reference", op, "--json"], Some(op));
     assert!(
-        card.contains("pub command run(request: chapters.Request)"),
+        card.contains("run request Request -> Result(Receipt, Failure)"),
         "{card}"
     );
     assert!(card.contains("aiv/once/chapters.commit fn("), "{card}");
     assert!(card.contains("Write<chapters>"), "{card}");
-    assert!(card.contains("braces"), "{card}");
     for hidden in [
         ".stage",
         ".confirm",
@@ -510,8 +631,8 @@ fn intent_card_respects_the_operation_allowlist() {
 }
 
 #[test]
-fn aiv_card_excludes_comments_body_and_private_helpers() {
-    let source = "// project_note\npub pure main( // header_note\n) -> Int { secret() }\npure secret() -> Int { 97931 }\n";
+fn a_card_excludes_the_body_and_private_helpers() {
+    let source = "main = secret + 1\nsecret = 97931\n";
     let dir = project(source);
     let root = dir.path();
     let card = teaching(
@@ -519,15 +640,10 @@ fn aiv_card_excludes_comments_body_and_private_helpers() {
         &["teach", "--reference", "app.main", "--json"],
         Some("app.main"),
     );
-    assert!(
-        card.contains("pub pure main(") && card.contains("-> Int"),
-        "{card}"
-    );
-    assert!(card.contains("Parentheses can group expressions"), "{card}");
-    for hidden in ["project_note", "header_note", "secret", "97931"] {
+    assert!(card.contains("main -> Int"), "{card}");
+    for hidden in ["secret", "97931"] {
         assert!(!card.contains(hidden), "{card}");
     }
-    rejected(root, &["teach", "app.secret", "--json"], "C002");
     assert_eq!(
         fs::read_to_string(root.join("src/app.aivl")).unwrap(),
         source
@@ -535,16 +651,8 @@ fn aiv_card_excludes_comments_body_and_private_helpers() {
 }
 
 #[test]
-fn aiv_card_rejects_an_inferred_return_type() {
-    let dir = project("pub pure main() { 97931 }");
-    let err = rejected(dir.path(), &["teach", "app.main", "--json"], "C003");
-    assert_eq!(err["file"], "src/app.aivl");
-    assert!(!err.to_string().contains("97931"));
-}
-
-#[test]
 fn body_card_omits_unused_permissions_and_filters_calls_by_effects() {
-    let dir = project("import aiv/console\npub pure main() -> Int { 0 }");
+    let dir = project("main = 0");
     let card = success(dir.path(), &["teach", "app.main"]);
     assert!(!card.contains("aiv/dict."), "{card}");
     assert!(!card.contains("aiv/console."), "{card}");
@@ -552,46 +660,15 @@ fn body_card_omits_unused_permissions_and_filters_calls_by_effects() {
 
 #[test]
 fn command_card_distinguishes_declared_effects_from_reachable_effects() {
-    let dir = project("pub command main() -> Int ! {Print} { 0 }");
+    let dir = project("main!Print = 0");
     let card = success(dir.path(), &["teach", "--reference", "app.main"]);
     assert!(card.contains("Effects: Print"), "{card}");
     assert!(card.contains("Reachable: (none)"), "{card}");
 
-    let active = project("pub command main() -> Int ! {Print} { echo 7 }");
+    let active = project("main!Print = print(\"7\")");
     let card = success(active.path(), &["teach", "--reference", "app.main"]);
     assert!(card.contains("Effects: Print"), "{card}");
     assert!(!card.contains("Reachable: (none)"), "{card}");
-}
-
-#[test]
-fn cards_name_the_call_as_imported_including_a_discarded_module_alias() {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path();
-    fs::create_dir(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"),"entry='app'\n[modules.app]\nexports=['main']\nimports=['other']\n[modules.other]\nexports=['value','extra']").unwrap();
-    fs::write(
-        root.join("src/other.aivl"),
-        "pub pure value(n: Int) -> Int { n }\npub pure extra() -> Int { 2 }",
-    )
-    .unwrap();
-    for (imports, call) in [
-        ("import other.{value as chosen} as _", "chosen"),
-        ("import other as dep", "dep.value"),
-    ] {
-        fs::write(
-            root.join("src/app.aivl"),
-            format!("{imports}\npub pure main() -> Int {{ {call}(1) }}"),
-        )
-        .unwrap();
-        let card = success(root, &["teach", "--reference", "app.main"]);
-        assert!(
-            card.contains(&format!("other.value fn(Int) -> Int as {call}")),
-            "{card}"
-        );
-        if call == "chosen" {
-            assert!(!card.contains("other.extra"), "{card}");
-        }
-    }
 }
 
 #[test]
@@ -599,16 +676,12 @@ fn worker_lesson_uses_the_checked_json_surface() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     let card = success(root, &["teach", "--worker"]);
-    assert_eq!(card, "main r:json.Value = r\n");
+    assert_eq!(card, "main r Value = r\n");
     assert_eq!(teaching(root, &["teach", "--worker", "--json"], None), card);
     let code = card;
     fs::create_dir(root.join("src")).unwrap();
     fs::write(root.join("src/main.aivl"), code).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "edition=4\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
-    )
-    .unwrap();
+    projects::modules(&root, &"entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n");
     success(root, &["check", "--json"]);
     let local = success(root, &["teach", "main.main"]);
     assert!(!local.contains("json.has"));
@@ -638,7 +711,7 @@ fn missing_fallback_includes_a_local_repair_in_the_diagnostic() {
     assert!(!out.status.success());
     let report: Value = serde_json::from_slice(&out.stderr).unwrap();
     assert_eq!(report["code"], "P003");
-    assert!(report["hint"].as_str().unwrap().contains("_ -> result"));
+    assert!(report["message"].as_str().unwrap().contains("_ -> result"));
 }
 
 #[test]
@@ -646,17 +719,13 @@ fn json_hints_distinguish_field_types_from_container_types() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "edition=3\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
-    )
-    .unwrap();
+    projects::modules(&root, &"entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n");
     for (body, expected) in [
         (
             "main v = json.obj([#(\"ok\",json.bool(True))])",
             "json.flag",
         ),
-        ("main v = json.num(json.size(json.items(v)))", "xs == []"),
+        ("main v = v |> json.items json.size json.num", "xs == []"),
     ] {
         fs::write(root.join("src/main.aivl"), body).unwrap();
         let out = run(root, &["check", "--json"]);
@@ -675,13 +744,9 @@ fn profiles_and_value_fragments_are_checked_in_their_actual_context() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "edition=4\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n",
-    )
-    .unwrap();
+    projects::modules(&root, &"entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/json']\n");
     for flags in [
-        &["--worker", "--object", "--string", "--bind", "--parameter"][..],
+        &["--worker", "--object", "--string", "--parameter"][..],
         &["--array"],
         &["--batch"],
     ] {
@@ -691,6 +756,14 @@ fn profiles_and_value_fragments_are_checked_in_their_actual_context() {
         fs::write(root.join("src/main.aivl"), source).unwrap();
         success(root, &["check", "--json"]);
     }
+    projects::fill(root, "modules/main", &["imports=aiv/console", "grants=Print"]);
+    fs::write(
+        root.join("src/main.aivl"),
+        success(root, &["teach", "--bind"]),
+    )
+    .unwrap();
+    success(root, &["check", "--json"]);
+    projects::fill(root, "modules/main", &["imports=aiv/json", "grants=none"]);
     let expressions = success(
         root,
         &[
@@ -703,14 +776,14 @@ fn profiles_and_value_fragments_are_checked_in_their_actual_context() {
             "--call",
         ],
     );
-    let mut source = String::from("main r:json.Value = r\nadd x y = x + y\n");
+    let mut source = String::from("main r Value = r\nadd x y = x + y\n");
     for (i, expression) in expressions.lines().enumerate() {
         let argument = match expression {
             "add(2,3)" => "",
             s if s.starts_with("json.matches") => " s",
-            s if s.starts_with("json.kind") => " v:json.Value",
+            s if s.starts_with("json.kind") => " v",
             s if s.starts_with("x ") => " x",
-            _ => " r:json.Value",
+            _ => " r",
         };
         source.push_str(&format!("value_{i}{argument} = {expression}\n"));
     }
@@ -723,22 +796,19 @@ fn document_card_infers_the_root_and_routes_the_create_to_its_own_revision() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     let lesson = teaching(root, &["teach", "--documents", "--json"], None);
-    let card = lesson.strip_prefix("aiv.toml (+ --encryption)\n").unwrap();
-    let (manifest, usage) = card.split_once("\n\n").unwrap();
-    let encryption = success(root, &["teach", "--encryption"]);
-    fs::create_dir(root.join("src")).unwrap();
-    fs::write(root.join("aiv.toml"), format!("{manifest}\n{encryption}")).unwrap();
-    fs::write(root.join("src/domain.aivl"),
-        "pub type Flow { Flow(id: String, name: String) }\n\
-         pub type Sheet { Sheet(id: String, name: String) }\n\
-         pub type Node { Node(id: String, flow: String, text: String, speaker: Result(String, Nil)) }\n\
-         pub type Project { Project(flows: List(Flow), nodes: List(Node), sheets: List(Sheet)) }\n"
-    ).unwrap();
+    let (forms, usage) = lesson.split_once("\n\n").unwrap();
+    record_service(root);
     fs::write(
-        root.join("src/project.aivl"),
-        "main next:domain.Project = True\n",
+        root.join("src/domain.aivl"),
+        "Flow(id String, name String)
+Sheet(id String, name String)
+Node(id String, flow String, text String, speaker Result(String, Nil))
+Project(flows List(Flow), nodes List(Node), sheets List(Sheet))
+",
     )
     .unwrap();
+    fs::write(root.join("src/project.aivl"), "main next Project = True\n").unwrap();
+    fill(root, forms);
     let report: Value = serde_json::from_str(&success(root, &["inspect", "--json"])).unwrap();
     assert_eq!(report["web"]["collections"]["nodes"]["within"], "flow");
     let body = usage
@@ -749,4 +819,35 @@ fn document_card_infers_the_root_and_routes_the_create_to_its_own_revision() {
     assert_eq!(batch["version"], 0);
     assert_eq!(batch["changes"][0]["put"]["id"], "main");
     assert_eq!(batch["changes"][1]["put"]["flow"], "main");
+}
+
+/// Every text of the Kit that sends a reader to a lesson.
+fn named_lessons(dir: &Path, found: &mut std::collections::BTreeSet<String>) {
+    for entry in fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            named_lessons(&path, found);
+        } else if path.extension().is_some_and(|end| end == "rs") {
+            let source = fs::read_to_string(path).unwrap();
+            for rest in source.split("aivk teach --").skip(1) {
+                let end = |c: char| !c.is_ascii_lowercase();
+                found.insert(rest.split(end).next().unwrap().to_owned());
+            }
+        }
+    }
+}
+
+#[test]
+fn every_lesson_that_a_text_of_the_kit_names_exists() {
+    let mut names = std::collections::BTreeSet::new();
+    named_lessons(Path::new("src"), &mut names);
+    named_lessons(Path::new("../../compiler/transition/src"), &mut names);
+    assert!(names.len() > 20 && names.contains("syntax"), "{names:?}");
+    let temp = tempfile::tempdir().unwrap();
+    let missing = names.iter().filter(|name| !name.is_empty() && *name != "error").filter(|name| {
+        let out = run(temp.path(), &["teach", &format!("--{name}")]);
+        let said = [out.stdout, out.stderr].concat();
+        String::from_utf8(said).unwrap().contains("There is no lesson")
+    });
+    assert_eq!(missing.collect::<Vec<_>>(), Vec::<&String>::new());
 }

@@ -2,22 +2,14 @@
 //! Fail closed before building persistence into a project.
 use serde_json::Value;
 use std::{fs, path::Path, process::Command};
-use tempfile::{TempDir, tempdir};
+use tempfile::TempDir;
 
-fn fixture(example: &str) -> TempDir {
-    let dir = tempdir().unwrap();
-    let src = Path::new("../../examples").join(example);
-    for sub in ["src", "infra"] {
-        if let Ok(files) = fs::read_dir(src.join(sub)) {
-            let dest = dir.path().join(sub);
-            fs::create_dir(&dest).unwrap();
-            for entry in files {
-                let f = entry.unwrap();
-                fs::copy(f.path(), dest.join(f.file_name())).unwrap();
-            }
-        }
-    }
-    fs::copy(src.join("aiv.toml"), dir.path().join("aiv.toml")).unwrap();
+mod projects;
+
+fn fixture(name: &str) -> TempDir {
+    let dir = projects::example(name);
+    let infra = Path::new("../../examples").join(name).join("infra");
+    projects::copy(&infra, &dir.path().join("infra"));
     dir
 }
 
@@ -86,22 +78,16 @@ fn transaction_encryption_is_mandatory_and_configuration_is_closed() {
 #[test]
 fn sql_visible_fields_require_individual_approval_and_bind_the_bundle() {
     let dir = fixture("notebook");
-    let path = dir.path().join("aiv.toml");
-    let text = fs::read_to_string(&path).unwrap();
     let original = kit(&dir, "generate").output().unwrap();
     assert!(original.status.success(), "{original:?}");
     aivlang::Plans::load(dir.path()).unwrap();
-    for bad in [
-        text.split_once("[encryption.visible]")
-            .unwrap()
-            .0
-            .to_string(),
-        text.replace("id title", "*"),
-        text.replace("id title", "id title title"),
-        text.replace("id title", "title"),
-        text.replace("id title", "id title extra"),
-    ] {
-        fs::write(&path, bad).unwrap();
+    let form = dir.path().join("contracts/visible/books.aivf");
+    let filled = fs::read(&form).unwrap();
+    for bad in [None, Some("columns-=id"), Some("columns+=extra")] {
+        match bad {
+            Some(columns) => projects::fill(dir.path(), "visible/books", &[columns]),
+            None => fs::remove_file(&form).unwrap(),
+        }
         let out = kit(&dir, "generate").output().unwrap();
         assert!(!out.status.success());
         assert_eq!(
@@ -109,8 +95,8 @@ fn sql_visible_fields_require_individual_approval_and_bind_the_bundle() {
             "P401"
         );
         assert!(aivlang::Plans::load(dir.path()).is_err());
+        fs::write(&form, &filled).unwrap();
     }
-    fs::write(&path, text).unwrap();
     let store = dir.path().join("infra/storage.toml");
     fs::write(
         &store,
@@ -150,17 +136,15 @@ if [ "${2-}" = "--key-check" ]; then
   echo checked > "$bin/key_seen"
 else
   test -z "${BOOKING_PRIVATE_KEY+x}"
-  echo checked > "$bin/$tool.seen"
+  echo checked > "$bin/${1##*/}.seen"
 fi
 PATH=${PATH#*:}
 export PATH
 exec "$tool" "$@"
 "#;
-    for tool in ["erlc", "escript"] {
-        let path = dir.path().join(tool);
-        fs::write(&path, wrapper).unwrap();
-        fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
-    }
+    let path = dir.path().join("escript");
+    fs::write(&path, wrapper).unwrap();
+    fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
     let out = kit(&dir, "audit")
         .args(["--postgres", "example", "--json"])
         .env(
@@ -185,7 +169,7 @@ exec "$tool" "$@"
         serde_json::from_slice::<Value>(&out.stderr).unwrap()["code"],
         "P402"
     );
-    for name in ["erlc.seen", "escript.seen", "key_seen"] {
+    for name in ["compile.escript.seen", "package.escript.seen", "key_seen"] {
         assert!(dir.path().join(name).is_file(), "{name}");
     }
 }

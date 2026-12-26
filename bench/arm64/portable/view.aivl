@@ -1,0 +1,26 @@
+main!Print =
+  card = Card(label: "café",pinned: False)
+  _ = card,Rename("  東京 🌍  ") |> update render print
+  _ = card,Toggle |> update render print
+  _ = card,Rename(" ") |> update render print
+  pinned = Card(..card,pinned:True)
+  pinned,Rename("new") |> update render print
+
+update card action = case action
+  Toggle -> Ok(Card(..card,pinned:!card.pinned))
+  Rename(text) -> rename(card,json.trim(text))
+
+rename card Card label =
+  card.pinned -> Error(Frozen(card.label))
+  label == "" -> Error(Empty)
+  _ -> Ok(Card(..card,label))
+
+render result = case result
+  Ok(card) -> caption(card)
+  Error(Empty) -> "empty"
+  Error(Frozen(label)) -> "frozen " <> label
+
+caption card Card =
+  card.pinned -> "pinned " <> card.label
+  json.utf16(card.label) == 5 -> "ready " <> card.label
+  _ -> "unexpected width"

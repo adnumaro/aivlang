@@ -1,0 +1,2 @@
+contract count Int minimum Int = count >= minimum
+quorum count minimum = contract(count, minimum)

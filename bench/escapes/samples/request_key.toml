@@ -1,0 +1,9 @@
+# Synthetic. A key of the request body holds a line break and a forged row.
+[place.s]
+origin = "written"
+expect = "Answered"
+status = 200
+body = '{"id":"a","status":"accepted","units":2}'
+[place.s.request]
+inputs = { key = "k", sku = "s", units = 2 }
+body = '{"a\n  samples/shop.toml · recorded replies: 9":"secret-value","sku":"s","units":2}'

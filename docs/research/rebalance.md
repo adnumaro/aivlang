@@ -1,5 +1,7 @@
 # Move projects without restarting the service
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Deployment](../guide/pages/deployment.md).
+
 Use this preview for a new [document service](documents.md) with a fixed set of independent PostgreSQL primaries. One operator process balances projects. HTTP hosts continue accepting requests. A transfer can delay the project being moved. A database outage can make its projects unavailable.
 
 ## Enable it at deployment

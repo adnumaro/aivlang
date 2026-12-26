@@ -1,0 +1,5 @@
+main _key next Entry _prior =
+  text.bytes(next.title) > 200 || !text.nonblank(next.title) -> Reject("invalid_title")
+  !text.matches(next.title, "\\A[^\\x00-\\x1f\\x7f]+\\z") -> Reject("invalid_title")
+  next.stage != "draft" && next.stage != "ready" -> Reject("invalid_stage")
+  _ -> Commit

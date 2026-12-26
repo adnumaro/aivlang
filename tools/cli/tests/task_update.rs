@@ -1,5 +1,6 @@
 #![cfg(feature = "server")]
 //! Exercise the task vote and its generated record decoder without HTTP or storage.
+mod projects;
 use serde_json::{Value, json};
 use std::{fs, io::Write, process::Stdio};
 
@@ -12,17 +13,12 @@ fn votes(domain: &str, task: &str, cases: &[Value]) -> Vec<Value> {
     fs::create_dir(&src).unwrap();
     fs::write(src.join("domain.aivl"), domain).unwrap();
     fs::write(src.join("task.aivl"), task).unwrap();
-    // The guarded service has no raw vote channel. Select the local typed
-    // transaction adapter only in this temporary copy.
-    let mut manifest: toml::Table =
-        toml::from_str(include_str!("../../../examples/tasks/aiv.toml")).unwrap();
-    manifest.remove("web").unwrap();
-    manifest.remove("access").unwrap();
-    fs::write(
-        dir.path().join("aiv.toml"),
-        toml::to_string(&manifest).unwrap(),
-    )
-    .unwrap();
+    // The guarded service has no raw vote channel. Without its forms the program
+    // has the local typed transaction adapter.
+    let example = std::path::Path::new("../../examples/tasks");
+    fs::copy(example.join("aiv.toml"), dir.path().join("aiv.toml")).unwrap();
+    let modules = "contracts/modules";
+    projects::copy(&example.join(modules), &dir.path().join(modules));
 
     let mut child = aivlang::beam_command(env!("CARGO_BIN_EXE_aivk"), &[])
         .env("ERL_FLAGS", "+S 1:1 +A 1")
@@ -56,8 +52,8 @@ fn update(old: &Value, next: &Value) -> Value {
 #[test]
 fn finishing_a_task_preserves_even_fields_added_after_the_vote_was_written() {
     let enumerated = TASK.replace(
-        "next == domain.Task(..old, status: domain.Done)",
-        "next.status == domain.Done && old.title == next.title && old.notes == next.notes && old.effort == next.effort",
+        "next == Task(..old, status: Done)",
+        "next.status == Done && old.title == next.title && old.notes == next.notes && old.effort == next.effort",
     );
     assert_ne!(TASK, enumerated);
     let commit = json!({"commit":true});
@@ -92,7 +88,7 @@ fn finishing_a_task_preserves_even_fields_added_after_the_vote_was_written() {
     assert_eq!(votes(DOMAIN, TASK, &cases), expected);
 
     // The old comparison still compiles and passed every original case above.
-    let extended = DOMAIN.replace("notes: String", "notes: String, audit: String");
+    let extended = DOMAIN.replace("notes String", "notes String, audit String");
     old["audit"] = json!("original");
     next["audit"] = json!("original");
     let unchanged = update(&old, &next);

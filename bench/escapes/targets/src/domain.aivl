@@ -1,0 +1,4 @@
+Project(archived Bool, quota Int, closes_at Int)
+Task(title String, tags List(String), label String)
+Time(now Int)
+Title(title String, effort Int)

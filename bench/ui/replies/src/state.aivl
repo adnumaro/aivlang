@@ -1,0 +1,7 @@
+Ticket(project Int, key Int, visit Int, serial Int)
+Model(ticket Ticket, pending Bool, value String, focus Int)
+Owner(generation Int, mounted Bool)
+Callback(generation Int, ticket Ticket)
+Port = Left | Right | NewLeft
+Mail = Empty | Reply(port Port, callback Callback, value String)
+Inbox(port Port, owner Owner, editor Model, queued Mail)

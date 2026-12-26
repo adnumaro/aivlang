@@ -1,0 +1,16 @@
+[
+  {"operation": "project.create", "cases": [
+    {"name": "an editor creates a task", "actor": "ana", "given": {"context": {"now": 10}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "input": {"title": "Draft"}}, "expect": {"title": "Draft", "approved": false}},
+    {"name": "no task after the deadline", "actor": "ana", "given": {"context": {"now": 100}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "input": {"title": "Draft"}}, "expect": null}
+  ]},
+  {"operation": "project.edit", "cases": [
+    {"name": "the author renames a draft", "actor": "ana", "author": "ana", "given": {"context": {"now": 10}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "old": {"title": "Draft", "approved": false}, "input": {"title": "Final"}}, "expect": {"title": "Final", "approved": false}},
+    {"name": "another editor cannot rename it", "actor": "bo", "author": "ana", "given": {"context": {"now": 10}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "old": {"title": "Draft", "approved": false}, "input": {"title": "Final"}}, "expect": null},
+    {"name": "an approved task is final", "actor": "ana", "author": "ana", "given": {"context": {"now": 10}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "old": {"title": "Draft", "approved": true}, "input": {"title": "Final"}}, "expect": null}
+  ]},
+  {"operation": "project.approve", "cases": [
+    {"name": "another editor approves", "actor": "bo", "author": "ana", "given": {"context": {"now": 10}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "old": {"title": "Draft", "approved": false}, "input": {"confirm": true}}, "expect": {"title": "Draft", "approved": true}},
+    {"name": "the author cannot approve", "actor": "ana", "author": "ana", "given": {"context": {"now": 10}, "parent": {"archived": false, "quota": 5, "closes_at": 100}, "old": {"title": "Draft", "approved": false}, "input": {"confirm": true}}, "expect": null},
+    {"name": "an archived project is closed", "actor": "bo", "author": "ana", "given": {"context": {"now": 10}, "parent": {"archived": true, "quota": 5, "closes_at": 100}, "old": {"title": "Draft", "approved": false}, "input": {"confirm": true}}, "expect": null}
+  ]}
+]

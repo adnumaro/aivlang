@@ -1,0 +1,18 @@
+main project Project = project.quota >= 0
+
+create ctx Who project Project input Title =
+  !project.archived && input.title != "" -> Ok(Task(title: input.title, owner: ctx.actor))
+  _ -> Error(Nil)
+
+edit ctx Who project Project old input Title =
+  listed(#(input.title, project.quota), [#("admin", 7), #("urgent", 1)]) -> Ok(Task(..old, title: input.title))
+  !project.archived && ctx.actor == old.owner && input.title != "" -> Ok(Task(..old, title: input.title))
+  _ -> Error(Nil)
+
+approve ctx Review project Project old input Approval =
+  ctx.actor != ctx.author && input.confirm -> Ok(Task(..old, title: "ok"))
+  _ -> Error(Nil)
+
+listed pair pairs = case pairs
+  [] -> False
+  [x, ..rest] -> x == pair || listed(pair, rest)

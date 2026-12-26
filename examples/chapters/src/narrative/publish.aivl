@@ -1,29 +1,10 @@
-import narrative/chapter
-import aiv/store
+PublishError = AlreadyPublished
 
-pub type PublishError {
-  AlreadyPublished
-}
-
-pub command run() -> Result(String, PublishError) ! {Read, Write} {
-  publish(chapter.sample())
-}
-
-// Each process has its own in-memory store.
-fn publish(item: chapter.Reviewed) -> Result(String, PublishError) {
-  let title = chapter.title(item)
-  case is_published(item) {
-    True -> Error(AlreadyPublished)
-    False -> {
-      store.put(chapter.key(item), title)
+run!Read,Write =
+  item = chapter.sample
+  title = chapter.title(item)
+  case store.get(chapter.key(item))
+    Ok(_) -> Error(AlreadyPublished)
+    Error(Nil) ->
+      _ = item |> chapter.key store.put(title)
       Ok(title)
-    }
-  }
-}
-
-query is_published(item: chapter.Reviewed) -> Bool {
-  case store.get(chapter.key(item)) {
-    Ok(_) -> True
-    Error(Nil) -> False
-  }
-}

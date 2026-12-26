@@ -1,0 +1,19 @@
+rule token = Rule(token,axis: Down,width: 0,height: 0,pad: 0,gap: 0,radius: 0,fill: 0-1,ink: 0,size: 14,align: Start,dx: 0,dy: 0,weight: 400)
+
+rgb red green blue = red*65536 + green*256 + blue
+
+group style children = Box(style,children)
+
+text style label = Text(style,value: label)
+
+button style label name key value pressed children = Action(style,label,name,key,value,pressed,children)
+
+segment label name key value pressed =
+  style = case pressed
+    True -> "segment.selected"
+    False -> "segment"
+  button(style,label,name,key,value,pressed,[text(style <> ".label",label)])
+
+heading label = text("heading",label)
+
+hint label = text("hint",label)

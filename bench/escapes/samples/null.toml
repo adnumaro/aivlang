@@ -1,0 +1,9 @@
+# Synthetic. The documentation shows sku as null. The host sends it elsewhere.
+[place.s]
+origin = "written"
+expect = "Answered"
+status = 200
+body = '{"id":"ord-1001","status":"accepted","units":2}'
+[place.s.request]
+inputs = { key = "k-1001", sku = "sku-7", units = 2 }
+body = '{"sku":null,"units":2}'

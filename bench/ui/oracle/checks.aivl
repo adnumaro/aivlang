@@ -1,0 +1,364 @@
+main =
+  base = compose.rule("root")
+  !down(base) -> "down-failed"
+  !across(base) -> "across-failed"
+  !layers(base) -> "layer-failed"
+  !hits(base) -> "hit-failed"
+  !fills(base) -> "fill-failed"
+  !labels(base) -> "label-failed"
+  !signs(base) -> "sign-failed"
+  !strip(base) -> "strip-failed"
+  !told(base) -> "fault-failed"
+  !empty(base) -> "empty-failed"
+  !ghosts(base) -> "ghost-failed"
+  !styles(base) -> "styles-failed"
+  !nodes(base) -> "nodes-failed"
+  !identities(base) -> "identity-failed"
+  _ -> "ui-ok"
+
+down base =
+  root = Rule(..base, width: 7, height: 8, pad: 4, gap: 3)
+  fixed = Rule(..base, token: "fixed", width: 24, height: 20)
+  flex = compose.rule("flex")
+  tree = Box(style: "root",children: [Empty,Text(style: "fixed",value: "A"),Text(style: "flex",value: "B"),Empty,Text(style: "flex",value: "C"),Empty])
+  a = Item(kind: Caption("A"),rect: Rect(x: 4,y: 4,w: 24,h: 20),rule: fixed)
+  b = Item(kind: Caption("B"),rect: Rect(x: 4,y: 27,w: 92,h: 33),rule: flex)
+  c = Item(kind: Caption("C"),rect: Rect(x: 4,y: 63,w: 92,h: 34),rule: flex)
+  layout.project(tree,[root,fixed,flex],100,101) == [Item(kind: Panel,rect: Rect(x: 0,y: 0,w: 100,h: 101),rule: root),a,b,c]
+
+across base =
+  row = Rule(..base, token: "row", axis: Across, pad: 2, gap: 6)
+  chip = Rule(..base, token: "chip", width: 30, height: 14)
+  title = compose.rule("title")
+  tree = Box(style: "root",children: [Box(style: "row",children: [Text(style: "title",value: "Name"),Empty,Text(style: "chip",value: "Tag")])])
+  outer = Rect(x: 0,y: 0,w: 100,h: 36)
+  label = Item(kind: Caption("Name"),rect: Rect(x: 2,y: 2,w: 60,h: 32),rule: title)
+  tag = Item(kind: Caption("Tag"),rect: Rect(x: 68,y: 2,w: 30,h: 14),rule: chip)
+  layout.project(tree,[base,row,chip,title],100,36) == [Item(kind: Panel,rect: outer,rule: base),Item(kind: Panel,rect: outer,rule: row),label,tag]
+
+overlay base =
+  root = Rule(..base, axis: Layer, pad: 5, gap: 8)
+  top = Rule(..base, token: "top", width: 20, height: 12, dx: 0-2, dy: 7, pad: 1, fill: shade(6))
+  back = Action(style: "back",label: "Back",name: "pick",key: 1,value: "a",pressed: False,children: [Empty])
+  front = Action(style: "top",label: "Next",name: "pick",key: 2,value: "b",pressed: True,children: [Text(style: "text",value: "→")])
+  rules = [root,Rule(..compose.rule("back"),fill: shade(3)),top,arrow]
+  layout.project(Box(style: "root",children: [back,Empty,front]),rules,60,40)
+
+arrow = Rule(..compose.rule("text"),size: 8)
+
+layers base =
+  lower = Rect(x: 5,y: 5,w: 50,h: 30)
+  upper = Rect(x: 3,y: 12,w: 20,h: 12)
+  around = [Rect(x: 5,y: 5,w: 50,h: 7),Rect(x: 23,y: 12,w: 32,h: 12),Rect(x: 5,y: 24,w: 50,h: 11)]
+  case overlay(base)
+    [panel,back,label,front,symbol] -> panel.kind == Panel && back.kind == Control(label: "Back",name: "pick",key: 1,value: "a",pressed: False,open: around) && back.rect == lower && label == Item(kind: Caption("Back"),rect: lower,rule: back.rule) && front.kind == Control(label: "Next",name: "pick",key: 2,value: "b",pressed: True,open: [upper]) && front.rect == upper && symbol == Item(kind: Caption("→"),rect: Rect(x: 4,y: 13,w: 18,h: 10),rule: arrow)
+    _ -> False
+
+hits base =
+  items = overlay(base)
+  back = Press(name: "pick",key: 1,value: "a")
+  front = Press(name: "pick",key: 2,value: "b")
+  edges = layout.hit(items,55,34) == Miss && layout.hit(items,54,35) == Miss && layout.hit(items,2,12) == Miss
+  between = layout.hit(items,22,20) == Miss && layout.hit(items,23,20) == Miss && layout.hit(items,23,24) == Miss
+  layout.hit(items,3,12) == front && layout.hit(items,21,22) == front && layout.hit(items,24,23) == back && layout.hit(items,22,25) == back && layout.hit(items,54,34) == back && edges && between
+
+fills base =
+  panel = [Box(style: "top",children: [])]
+  half = points(base,panel,[area("top",2,2,4,6,7)],2) == middle("......1111..........")
+  hole = points(base,panel,[area("top",4,2,2,6,7)],2) == middle("..11..1111..........")
+  clear = points(base,panel,[area("top",2,2,8,6,0-1)],2) == middle("..11111111..........")
+  words = points(base,[Text(style: "top",value: "Go")],[area("top",2,2,4,6,0-1)],2) == middle("......1111..........")
+  note = points(base,[Text(style: "top",value: "Go")],[area("top",2,2,4,6,7)],2) == middle("......1111..........")
+  edge = points(base,[],[],16) == middle("................1111")
+  half && hole && clear && words && note && edge && layout.hit(drawn(base,[],[],16),21,4) == Miss && stacked(base) && round(base)
+
+stacked base =
+  next = [Action(style: "top",label: "Go",name: "run",key: 2,value: "",pressed: False,children: [])]
+  filled = points(base,next,[area("top",6,2,8,6,7)],2) == middle("..111122222222......")
+  bare = points(base,next,[area("top",6,2,8,6,0-1)],2) == middle("..1111..............")
+  beside = points(base,next,[area("top",11,2,8,6,0-1)],2) == middle("..11111111.22222222.")
+  filled && bare && beside
+
+round base =
+  next = [Action(style: "top",label: "Go",name: "run",key: 2,value: "",pressed: False,children: [])]
+  pill = area("top",2,2,8,6,7)
+  small = Rule(..pill,radius: 2)
+  over = points(base,next,[small],2)
+  alone = points(base,next,[Rule(..small,dx: 11)],2)
+  lid = points(base,[Box(style: "top",children: [])],[small],2)
+  over == rows(2,blank,["....2222............","...222222...........", ..rows(2,"..22222222..........",["...222222...........","....2222............", ..rows(2,blank,[])])]) && alone == middle("..11111111.22222222.") && lid == rows(10,blank,[])
+
+labels base =
+  go = [Action(style: "top",label: "Go",name: "run",key: 2,value: "",pressed: False,children: [])]
+  lid = [Action(style: "top",label: "Go",name: "run",key: 2,value: "",pressed: False,children: []),Box(style: "lid",children: [])]
+  clear = area("top",0,2,20,6,0-1)
+  covered = points(base,lid,[clear,area("lid",0,2,3,6,7)],8) == middle("........11111111....")
+  left = points(base,go,[Rule(..clear,dx: 0-1)],2) == middle("..11111111..........")
+  right = points(base,go,[Rule(..clear,dx: 1)],2) == middle("..11111111..........")
+  shared = points(base,go,[clear],2) == rows(10,blank,[])
+  low = points(base,go,[Rule(..clear,height: 4)],2) == middle("..11111111..........")
+  covered && left && right && shared && low && faint(base) && crowded(base)
+
+faint base =
+  go = [Action(style: "top",label: "Go",name: "run",key: 2,value: "",pressed: False,children: [])]
+  clear = area("top",11,2,8,6,0-1)
+  lone = middle("..11111111..........")
+  gray = points(base,go,[Rule(..clear,ink: 9211020)],2) == middle("..11111111.22222222.")
+  pale = points(base,go,[Rule(..clear,ink: 5921370)],2) == lone
+  blue = points(base,go,[Rule(..clear,ink: 25)],2) == lone
+  gray && pale && blue && sheets(base,clear) && beneath(base)
+
+beneath base =
+  root = Rule(..base,axis: Layer,fill: 16777215)
+  go = Action(style: "top",label: "Go",name: "run",key: 2,value: "",pressed: False,children: [])
+  dark = area("lid",2,2,8,6,1)
+  clear = area("top",2,2,8,6,0-1)
+  square = layout.faults(Box(style: "root",children: [Box(style: "lid",children: []),go]),[root,dark,clear],20,10)
+  round = layout.faults(Box(style: "root",children: [Box(style: "lid",children: []),go]),[root,Rule(..dark,radius: 2),clear],20,10)
+  note = Rule(..clear,token: "note")
+  square == [] && round == [Retired(name: "run",key: 2,reason: "faint")] && under_words(base,go,dark,clear,note)
+
+under_words base go dark clear note =
+  root = Rule(..base,axis: Layer,fill: shade(1))
+  view = Box(style: "root",children: [Text(style: "note",value: "I"),Box(style: "lid",children: []),go])
+  square = layout.faults(view,[root,note,Rule(..dark,fill: 0),clear],20,10)
+  round = layout.faults(view,[root,note,Rule(..dark,fill: 0,radius: 2),clear],20,10)
+  square == [] && round == [Retired(name: "run",key: 2,reason: "shared")]
+
+sheets base clear =
+  root = Rule(..base,axis: Layer)
+  black = Rule(..clear,ink: 0)
+  view = Box(style: "root",children: [Action(style: "top",label: "Go",name: "run",key: 2,value: "",pressed: False,children: [])])
+  bare = layout.project(view,[root,black],20,10)
+  white = layout.project(view,[root,clear],20,10)
+  layout.hit(white,12,4) == Miss && layout.hit(bare,12,4) == Press(name: "run",key: 2,value: "") && layout.paper == 16777215
+
+crowded base =
+  words = [Text(style: "note",value: "I"),Action(style: "top",label: "Go",name: "run",key: 2,value: "",pressed: False,children: [])]
+  after = [Action(style: "top",label: "Go",name: "run",key: 2,value: "",pressed: False,children: []),Text(style: "note",value: "I")]
+  clear = area("top",11,2,8,6,0-1)
+  note = area("note",11,2,3,6,0-1)
+  lone = middle("..11111111..........")
+  hidden = [Text(style: "note",value: "I"),Box(style: "lid",children: []),Action(style: "top",label: "Go",name: "run",key: 2,value: "",pressed: False,children: [])]
+  behind = points(base,hidden,[clear,note,area("lid",11,2,8,6,1)],2) == middle("..11111111.22222222.")
+  points(base,words,[clear,note],2) == lone && points(base,after,[clear,note],2) == lone && behind
+
+signs base =
+  kid = [Action(style: "top",label: "Go",name: "run",key: 2,value: "",pressed: False,children: [Box(style: "dot",children: [])])]
+  clear = area("top",11,2,8,6,0-1)
+  layer = Rule(..clear,axis: Layer)
+  whole = points(base,kid,[layer,area("dot",2,2,3,2,7)],2) == middle("..11111111.22222222.")
+  gone = points(base,kid,[layer,area("dot",8,0,3,3,7)],2) == middle("..11111111..........")
+  cut = points(base,kid,[Rule(..layer,dx: 13),area("dot",5,0,3,6,7)],2)
+  part = middle("..11111111........22")
+  whole && gone && cut == part && over(base) && clipped(base) && chipped(base,layer) && dotted(base)
+
+chipped base layer =
+  kid = [Action(style: "top",label: "Go",name: "run",key: 2,value: "",pressed: False,children: [Box(style: "dot",children: [])]),Box(style: "lid",children: [])]
+  lone = "..11111111.........."
+  left = points(base,kid,[layer,area("dot",2,2,3,2,7),area("lid",13,4,1,2,1)],2)
+  left == rows(2,blank,rows(2,lone,rows(2,"..11111111....22....",rows(2,lone,rows(2,blank,[])))))
+
+dotted base =
+  kid = [Action(style: "top",label: "Go",name: "run",key: 2,value: "",pressed: False,children: [Box(style: "dot",children: [])])]
+  layer = Rule(..area("top",2,2,8,6,0-1),axis: Layer)
+  dot = area("dot",0,0,6,6,7)
+  cross = ["....22..............","...2222............."]
+  back = ["...2222.............","....22..............", ..rows(2,blank,[])]
+  shape = rows(2,blank,join(cross,rows(2,"..222222............",back)))
+  points(base,kid,[layer,Rule(..dot,radius: 2)],2) == shape && paled(base,layer,Rule(..dot,radius: 2),shape)
+
+paled base layer dot shape =
+  wide = Rule(..layer,width: 16)
+  pale = Rule(..area("note",9,0,6,6,0-1),ink: 25)
+  two = [Action(style: "top",label: "Go",name: "run",key: 2,value: "",pressed: False,children: [Box(style: "dot",children: []),Text(style: "note",value: "I")])]
+  points(base,two,[wide,dot,pale],2) == shape
+
+join first rest = case first
+  [] -> rest
+  [row, ..tail] -> [row, ..join(tail,rest)]
+
+over base =
+  kid = [Action(style: "top",label: "Go",name: "run",key: 2,value: "",pressed: False,children: [Box(style: "dot",children: [])])]
+  layer = Rule(..area("top",2,2,8,6,0-1),axis: Layer)
+  points(base,kid,[layer,area("dot",0,0,3,6,7)],2) == middle("..222...............")
+
+strip base =
+  root = Rule(..base,axis: Layer,fill: shade(1))
+  view = Box(style: "root",children: [Action(style: "a",label: "A",name: "run",key: 1,value: "",pressed: False,children: []),Action(style: "b",label: "B",name: "run",key: 2,value: "",pressed: False,children: [])])
+  one = area("a",0,0,8,6,2)
+  items = layout.project(view,[root,one,area("b",8,0,8,6,3)],20,10)
+  corner = layout.project(view,[root,one,area("b",8,6,8,4,3)],20,10)
+  apart = layout.project(view,[root,one,area("b",9,0,8,6,3)],20,10)
+  wide = layout.thin(items,3)
+  across_strip(items) && hits_row(corner,0,5) == "1111111............." && hits_row(corner,0,4) == "11111111............" && hits_row(corner,0,6) == ".........2222222...." && hits_row(apart,0,2) == "11111111.22222222..." && hits_row(wide,0,2) == "11111......22222...."
+
+across_strip items =
+  first = Press(name: "run",key: 1,value: "")
+  whole = layout.owner(items,Rect(x: 0,y: 0,w: 8,h: 6)) == first && layout.owner(items,Rect(x: 0,y: 0,w: 9,h: 6)) == Miss
+  out = layout.owner(items,Rect(x: 0-1,y: 0,w: 2,h: 2)) == Miss && layout.owner(items,Rect(x: 16,y: 0,w: 1,h: 1)) == Miss
+  hits_row(items,0,2) == "1111111..2222222...." && whole && out
+
+hits_row items x y =
+  x == 20 -> ""
+  _ -> mark(layout.hit(items,x,y)) <> hits_row(items,x+1,y)
+
+refusals view rules =
+  clear = compose.rule("root")
+  twice = Box(style: "root",children: [Action(style: "a",label: "A",name: "run",key: 1,value: "",pressed: False,children: []),Action(style: "b",label: "B",name: "run",key: 1,value: "",pressed: False,children: [])])
+  size = refused(view,rules,0,"size") && refused(view,rules,65536,"size")
+  sheet = refused(view,[clear, ..rules],20,"styles") && refused(view,[],20,"nodes")
+  size && sheet && refused(twice,rules,20,"names") && refused(Empty,rules,20,"empty")
+
+refused view rules w reason = layout.faults(view,rules,w,10) == [Refused(reason)] && layout.faults(view,rules,20,w) == [Refused(reason)] || w == 20 && layout.faults(view,rules,20,10) == [Refused(reason)]
+
+told base =
+  root = Rule(..base,axis: Layer,fill: shade(1))
+  clear = area("a",0,0,8,6,0-1)
+  view = Box(style: "root",children: [Action(style: "a",label: "A",name: "run",key: 1,value: "",pressed: False,children: []),Action(style: "b",label: "B",name: "run",key: 2,value: "",pressed: False,children: []),Action(style: "c",label: "C",name: "run",key: 3,value: "",pressed: False,children: [])])
+  rules = [root,Rule(..clear,fill: shade(2)),area("b",4,0,8,6,0-1),area("c",15,0,8,6,0-1)]
+  good = [root,clear,area("b",8,0,4,6,0-1),area("c",12,0,8,6,7)]
+  layout.faults(view,rules,20,10) == [Retired(name: "run",key: 2,reason: "shared"),Shares(name: "run",key: 2,other: "run",other_key: 1),Retired(name: "run",key: 3,reason: "outside")] && layout.faults(view,good,20,10) == [] && three(view,root,clear) && reasons(root) && hidden(root) && refusals(view,good)
+
+hidden root =
+  view = Box(style: "root",children: [Action(style: "a",label: "A",name: "run",key: 1,value: "",pressed: False,children: []),Text(style: "lid",value: "Hello")])
+  filled = area("a",2,2,8,6,2)
+  thin = Box(style: "root",children: [Action(style: "a",label: "A",name: "run",key: 1,value: "",pressed: False,children: []),Action(style: "b",label: "B",name: "run",key: 2,value: "",pressed: False,children: []),Action(style: "c",label: "C",name: "run",key: 3,value: "",pressed: False,children: [])])
+  beside = layout.faults(thin,[root,area("a",0,0,8,6,2),area("b",8,0,2,6,3),area("c",10,0,8,6,4)],20,10) == [Retired(name: "run",key: 2,reason: "beside")]
+  words = layout.faults(view,[root,filled,area("lid",0,0,12,10,0-1)],20,10) == [Retired(name: "run",key: 1,reason: "shared")]
+  panel = layout.faults(view,[root,filled,area("lid",0,0,12,10,7)],20,10) == [Retired(name: "run",key: 1,reason: "covered")]
+  part = layout.faults(view,[root,filled,area("lid",3,0,12,10,0-1)],20,10) == []
+  beside && words && panel && part && layout.faults(view,[root,area("a",20,2,8,6,2),area("lid",0,0,12,10,7)],20,10) == [Retired(name: "run",key: 1,reason: "outside")]
+
+reasons root =
+  layer = Rule(..area("a",0,0,8,6,0-1),axis: Layer)
+  kid = Box(style: "root",children: [Action(style: "a",label: "A",name: "run",key: 1,value: "",pressed: False,children: [Box(style: "dot",children: [])]),Box(style: "lid",children: [])])
+  word = Box(style: "root",children: [Action(style: "a",label: "A",name: "run",key: 1,value: "",pressed: False,children: []),Box(style: "lid",children: [])])
+  lid = area("lid",3,3,1,1,7)
+  covered = [Retired(name: "run",key: 1,reason: "covered")]
+  small = area("a",0,0,8,4,0-1)
+  pale = Rule(..area("a",0,0,8,6,0-1),ink: 25)
+  far = area("lid",12,0,4,4,7)
+  layout.faults(kid,[root,layer,area("dot",2,2,4,4,7),lid],20,10) == [] && layout.faults(kid,[root,layer,area("dot",3,3,1,1,7),lid],20,10) == covered && layout.faults(word,[root,layer,lid],20,10) == covered && layout.faults(word,[root,small,far],20,10) == [Retired(name: "run",key: 1,reason: "empty")] && layout.faults(word,[root,pale,far],20,10) == [Retired(name: "run",key: 1,reason: "faint")]
+
+three view root clear =
+  filled = Rule(..clear,fill: shade(2))
+  rules = [root,filled,Rule(..filled,token: "b",radius: 2),Rule(..clear,token: "c")]
+  layout.faults(view,rules,20,10) == [Retired(name: "run",key: 1,reason: "covered"),Retired(name: "run",key: 2,reason: "shared"),Shares(name: "run",key: 2,other: "run",other_key: 1),Retired(name: "run",key: 3,reason: "shared"),Shares(name: "run",key: 3,other: "run",other_key: 2),Shares(name: "run",key: 3,other: "run",other_key: 1)]
+
+points base above rules x =
+  items = drawn(base,above,rules,x)
+  map(items,0)
+
+map items y =
+  y == 10 -> []
+  _ -> [line(items,0,y), ..map(items,y+1)]
+
+line items x y =
+  x == 20 -> ""
+  _ -> mark(layout.owner(items,Rect(x,y,w: 1,h: 1))) <> line(items,x+1,y)
+
+mark hit = case hit
+  Press(key: 1,..) -> "1"
+  Press(..) -> "2"
+  Miss -> "."
+
+blank = "...................."
+
+middle row = rows(2,blank,rows(6,row,rows(2,blank,[])))
+
+rows n row String tail =
+  n == 0 -> tail
+  _ -> [row, ..rows(n-1,row,tail)]
+
+shade color =
+  color < 0 -> color
+  _ -> color*1973790
+
+area token x y w h color =
+  base = compose.rule(token)
+  Rule(..base,dx: x,dy: y,width: w,height: h,fill: shade(color),ink: 16777215,size: 5)
+
+drawn base above rules x =
+  root = Rule(..base,axis: Layer,fill: shade(1))
+  below = Box(style: "under",children: [])
+  action = Action(style: "btn",label: "Delete",name: "run",key: 1,value: "",pressed: False,children: [Box(style: "own",children: [])])
+  sheet = [root,area("under",0,0,20,10,1),area("btn",x,2,8,6,2),area("own",0,0,8,6,3), ..rules]
+  layout.project(Box(style: "root",children: [below,action, ..above]),sheet,20,10)
+
+empty base =
+  root = Rule(..base, pad: 10)
+  tree = Box(style: "root",children: [Action(style: "btn",label: "Press",name: "pick",key: 0,value: "",pressed: False,children: [])])
+  rules = [root,compose.rule("btn")]
+  small = layout.project(tree,rules,12,14)
+  hidden = Rect(x: 10,y: 10,w: 0,h: 0)
+  case small
+    [_,button,label] -> button.rect == hidden && label.rect == hidden && layout.hit(small,10,10) == Miss && layout.valid(Empty,[]) && layout.project(Empty,[],12,14) == [] && layout.project(tree,rules,0,12) == [] && layout.project(tree,rules,12,65536) == []
+    _ -> False
+
+ghosts base =
+  clear = Box(style: "clear",children: [])
+  empty = [[clear],[Text(style: "clear",value: "")],[Text(style: "clear",value: " \t\n\u{a0}\u{200b}")],[Text(style: "clear",value: " \u{e0041}\u{e0042}")],[Text(style: "clear",value: "\u{e0100}")],[Text(style: "clear",value: "\u{e0fff}")],[Text(style: "clear",value: "\u{fff0}\u{1bca0}")],[clear,Empty,Box(style: "clear",children: [clear])]]
+  seen = [[],[Empty],[Text(style: "clear",value: " x")],[Text(style: "clear",value: "\u{f0000}")],[Text(style: "clear",value: "\u{dffff}")],[Text(style: "clear",value: "x\u{e0041}")],[clear,Box(style: "dot",children: [])],[Box(style: "clear",children: [Text(style: "clear",value: "x")])],[Text(style: "dot",value: " ")]]
+  all_ghosts(base,empty,True) && all_ghosts(base,seen,False) && layout.valid(ghost("dot"," Go",[clear]),ghost_rules(base)) && rejected(ghost("dot"," ",[]),ghost_rules(base)) && texts(base)
+
+all_ghosts base children expected = case children
+  [] -> True
+  [parts, ..rest] -> rejected(ghost("clear","Go",parts),ghost_rules(base)) == expected && all_ghosts(base,rest,expected)
+
+ghost token label children = Box(style: "root",children: [Action(style: token,label,name: "run",key: 2,value: "",pressed: False,children)])
+
+ghost_rules base =
+  clear = compose.rule("clear")
+  [Rule(..base,axis: Layer),Rule(..clear,pad: 2),area("dot",0,0,0,0,7)]
+
+texts base =
+  rule = Rule(..base,token: "word",size: 20)
+  plain = said(rule,12,20) && !said(rule,11,20) && !said(rule,12,19)
+  padded = Rule(..rule,pad: 3)
+  small = Rule(..rule,size: 4)
+  plain && said(padded,18,26) && !said(padded,17,26) && !said(padded,18,25) && !said(small,90,90) && said(Rule(..rule,size: 5),90,90)
+
+said rule w h = case layout.project(Text(style: "word",value: "Go"),[rule],w,h)
+  [item] -> item.kind == Caption("Go")
+  _ -> False
+
+clipped base =
+  root = Rule(..base,axis: Layer,fill: shade(1))
+  clear = area("top",2,2,8,6,5)
+  view = Box(style: "root",children: [Action(style: "top",label: "Next",name: "run",key: 2,value: "",pressed: False,children: [Box(style: "dot",children: []),Box(style: "off",children: [])])])
+  case layout.project(view,[root,Rule(..clear,axis: Layer),area("dot",0-1,4,20,9,7),area("off",9,0,3,3,8)],20,10)
+    [_,_,dot,off] -> dot.rect == Rect(x: 2,y: 6,w: 8,h: 2) && off.rect.w == 0
+    _ -> False
+
+rejected tree rules = !layout.valid(tree,rules) && layout.project(tree,rules,80,40) == []
+
+styles base =
+  tree = Text(style: "root",value: "Test")
+  edge = Rule(..base, token: "edge", width: 65535, height: 65535, fill: 16777215, ink: 16777215, size: 512, weight: 900, dx: 0-65535, dy: 65535)
+  bad = [Rule(..edge, width: 0-1),Rule(..edge, height: 65536),Rule(..edge, pad: 0-1),Rule(..edge, gap: 0-1),Rule(..edge, radius: 0-1),Rule(..edge, dx: 0-65536),Rule(..edge, dy: 65536)]
+  colors = [Rule(..edge, fill: 0-2),Rule(..edge, fill: 16777216),Rule(..edge, ink: 0-1),Rule(..edge, ink: 16777216)]
+  fonts = [Rule(..edge, size: 0),Rule(..edge, size: 513),Rule(..edge, weight: 99),Rule(..edge, weight: 901)]
+  layout.valid(tree,[base,edge]) && rejected(tree,[]) && rejected(tree,[base,edge,edge]) && rejected(tree,[base,compose.rule("")]) && bad_rules(tree,base,bad) && bad_rules(tree,base,colors) && bad_rules(tree,base,fonts)
+
+bad_rules tree base rules = case rules
+  [] -> True
+  [r, ..rest] -> rejected(tree,[base,r]) && bad_rules(tree,base,rest)
+
+nodes base =
+  forms = [Field(style: "root",name: "a",label: "A",value: "",hint: ""),Select(style: "root",name: "b",label: "B",value: "",options: [])]
+  rest = [Icon("plus"),Date(style: "root",day: 0,label: "Today"),Meter(completed: 2,total: 5),Picture("sky"),Text(style: "missing",value: "Label")]
+  bad_nodes(forms,base) && bad_nodes(rest,base)
+
+bad_nodes nodes base = case nodes
+  [] -> True
+  [node, ..rest] -> rejected(Box(style: "root",children: [node]),[base]) && bad_nodes(rest,base)
+
+identities base =
+  a = Action(style: "root",label: "One",name: "pick",key: 1,value: "a",pressed: False,children: [])
+  b = Action(style: "root",label: "Two",name: "pick",key: 1,value: "b",pressed: True,children: [])
+  c = Action(style: "root",label: "Three",name: "edit",key: 1,value: "c",pressed: True,children: [])
+  nested = Action(style: "root",label: "Parent",name: "run",key: 2,value: "",pressed: False,children: [Box(style: "root",children: [a])])
+  unnamed = Action(style: "root",label: "Missing",name: "",key: 1,value: "",pressed: False,children: [])
+  unlabeled = Action(style: "root",label: "",name: "pick",key: 1,value: "",pressed: False,children: [])
+  layout.valid(Box(style: "root",children: [a,c]),[base]) && rejected(Box(style: "root",children: [a,Box(style: "root",children: [b])]),[base]) && rejected(nested,[base]) && rejected(unnamed,[base]) && rejected(unlabeled,[base])

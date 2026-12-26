@@ -1,0 +1,61 @@
+main!Print =
+  _ = "é💻" |> suffix print
+  _ = "é💻" |> suffix print
+  _ = "é" |> suffix print
+  _ = "" |> suffix print
+  _ = "1234567\u{0}é" <> "東\u{0}京💻" |> wide print
+  _ = "1234567\u{0}" |> wide print
+  _ = "1234567\u{0}ètail" |> wide print
+  _ = bindings()
+  nested()
+
+bindings!Print =
+  _ = "Ωx" |> discard print
+  _ = "Ω!" |> alias print
+  _ = "Ω?" |> alias print
+  _ = "Ωx" |> guarded print
+  _ = "中x" |> guarded print
+  _ = "中y" |> guarded print
+  "💻" |> empty print
+
+suffix text = case text
+  "é" <> rest -> rest
+  _ -> "none"
+
+wide text = case text
+  "1234567\u{0}\u{e9}" <> rest -> rest
+  _ -> "none"
+
+discard text = case text
+  "Ω" <> _ -> "yes"
+  _ -> "none"
+
+alias text = case text
+  "Ω" as first <> rest if rest == "!" -> rest <> first
+  "Ω" <> rest -> rest
+  _ -> "none"
+
+guarded text = case text
+  "Ω" as first <> rest if first <> rest == text -> first
+  "中" as first <> rest if rest <> first == "x中" -> first
+  _ -> "none"
+
+empty text = case text
+  "" <> rest -> rest
+  _ -> "none"
+
+nested!Print =
+  _ = ["Ωé","z🫧"] |> parts print
+  _ = ["a\u{0}","z!"] |> parts print
+  _ = ["Ωé","s!"] |> parts print
+  _ = [] |> parts print
+  #("A!","B?") |> paired print
+
+parts items = case items
+  ["Ω" as first <> rest, "z" <> tail] | ["a" as first <> rest, "z" <> tail] -> tail <> first <> rest
+  [x, ..] -> x
+  _ -> "empty"
+
+paired pair = case pair
+  #("A" <> x,"B" <> y) -> y <> x
+  _ -> "miss"

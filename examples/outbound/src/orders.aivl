@@ -1,0 +1,9 @@
+place key sku units!Http<shop> = key |> Key shop.place(sku,units) describe
+
+find key!Http<shop> = key |> Key shop.find describe
+
+describe result = case result
+  Answered(reply: Order(id, ..), ..) -> f"order $id"
+  Refused(refusal: Problem(code), ..) -> f"refused $code"
+  Unsent(_) -> "not sent"
+  Unknown(..) -> "unknown"

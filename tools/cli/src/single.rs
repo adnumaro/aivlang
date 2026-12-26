@@ -1,6 +1,7 @@
 //! A bounded, stdin-only equation module under a fixed console policy.
 use crate::{Diagnostic, equations, project, runtime};
 use aiv_core::ast::Definition;
+use aiv_transition::show;
 use serde_json::json;
 use std::{
     collections::BTreeMap,
@@ -9,9 +10,7 @@ use std::{
 };
 
 const LIMIT: usize = 64 * 1024;
-const CONFIG: &str = r#"
-edition = 4
-entry = "main"
+const CONFIG: &str = r#"entry = "main"
 [modules.main]
 exports = ["main"]
 imports = ["aiv/console"]
@@ -21,11 +20,14 @@ calls = []
 
 // A project may use ordinary syntax and publish an upper bound larger than
 // the effects it actually uses. The single-source profile restricts both.
-fn require_profile(source: &str) -> Result<(), Diagnostic> {
+// This gives what breaks the profile, and fails if the source is no Aiv.
+fn outside_profile(source: &str) -> Result<Option<Diagnostic>, Diagnostic> {
     let manifest = aiv_transition::manifest(CONFIG)?;
     let policy = &manifest.modules["main"];
-    let Some((module, rows)) = equations::parse("main", source, policy, None, true)? else {
-        return Err(Diagnostic::at(
+    // The only approved import declares no types.
+    let names = equations::names::Index::default();
+    let Some((module, rows)) = equations::parse("main", source, policy, None, &names)? else {
+        return Ok(Some(Diagnostic::at(
             if source.trim().is_empty() {
                 "P003"
             } else {
@@ -33,8 +35,8 @@ fn require_profile(source: &str) -> Result<(), Diagnostic> {
             },
             "main",
             0,
-            "Single input requires edition 4 equations. Start with main = 1.",
-        ));
+            "Single input holds equations. Start with main = 1.",
+        )));
     };
     for def in &module.definitions {
         if let Definition::Function(fun) = &def.definition
@@ -43,15 +45,15 @@ fn require_profile(source: &str) -> Result<(), Diagnostic> {
                 .difference(&policy.grants)
                 .next()
         {
-            return Err(Diagnostic::at(
+            return Ok(Some(Diagnostic::at(
                 "E301",
                 "main",
                 span.start,
                 format!("Single input allows only Print. The equation {name} declares {effect}."),
-            ));
+            )));
         }
     }
-    Ok(())
+    Ok(None)
 }
 
 pub fn run(
@@ -67,24 +69,30 @@ pub fn run(
         .read_to_end(&mut bytes)?;
     if bytes.len() > LIMIT {
         return Err(Diagnostic::project(
-            "P003",
+            "IO03",
             format!("Single input exceeds {LIMIT} bytes."),
         ));
     }
     let source = String::from_utf8(bytes)
-        .map_err(|_| Diagnostic::project("P003", "Single input must be UTF-8."))?;
+        .map_err(|_| Diagnostic::project("IO03", "Single input must be UTF-8."))?;
     sources.insert("main".into(), source);
-    require_profile(&sources["main"])?;
-    let app = project::check_config(CONFIG, sources)?;
+    let mut corrected = sources.clone();
+    let checked = project::check_config(CONFIG, &mut corrected, &Default::default());
+    let read = if checked.is_ok() { &corrected } else { &*sources };
+    // The profile goes before a type error, and a source that is no Aiv before both.
+    if let Ok(Some(error)) = outside_profile(&read["main"]) {
+        return Err(match &checked {
+            Ok(app) => app.corrections.on_disk(error),
+            Err(_) => error,
+        });
+    }
+    let app = checked?;
     if check {
         if json {
-            println!(
-                "{}",
-                json!({"ok":true,"profile":"single","edition":4,"entry":app.entry,
-                                 "modules":app.modules.len(),"effects":app.effects})
-            );
+            show::json(&json!({"ok":true,"profile":"single","entry":app.entry,
+                                 "modules":app.modules.len(),"effects":app.effects}));
         } else {
-            println!("OK · single · edition 4 · main · Print ceiling");
+            show::say("OK · single · main · Print ceiling".into());
         }
         return Ok(());
     }
@@ -98,11 +106,5 @@ pub fn run(
         .arg(program.canonicalize()?)
         .stdin(Stdio::null())
         .status()?;
-    if !status.success() {
-        return Err(Diagnostic::project(
-            "R001",
-            format!("The program exited with {status}."),
-        ));
-    }
-    Ok(())
+    runtime::ended(status)
 }

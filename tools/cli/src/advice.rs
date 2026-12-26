@@ -1,11 +1,13 @@
 //! Product evidence is independent from implementation source and runtime logs.
 //! No application or model is executed while reviewing a requirement.
+use aiv_transition::show::{self, Name, Shown};
+use aiv_transition::shown;
 use crate::{Diagnostic, runtime};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::path::{Path, PathBuf};
 
-mod comparison;
+pub(crate) mod comparison;
 
 #[derive(clap::Args)]
 pub(crate) struct Args {
@@ -335,27 +337,27 @@ pub(crate) fn run(args: &Args) -> Result<(), Diagnostic> {
             result["document_delta"] = diff.document;
             result["removed_sections"] = json!(diff.removed);
         }
-        println!("{result}");
+        show::json(&result);
     } else {
         for r in &rules {
-            println!(
-                "{} {} · {}\n  {}\n  Witness · {}\n  Action · {}",
-                r.code, r.level, r.path, r.risk, r.witness, r.action
-            )
+            show::say(shown![Name(r.code), " ", Name(r.level), " · ", Name(r.path)]);
+            show::say(shown!["  ", Name(r.risk)]);
+            show::say(shown!["  Witness · ", Name(r.witness)]);
+            show::say(shown!["  Action · ", Name(r.action)]);
         }
         if rules.is_empty() {
-            println!("No findings in the declared decisions. Implementation unverified.")
+            show::say("No findings in the declared decisions. Implementation unverified.".into());
         }
         if let Some((_, diff)) = comparison {
-            println!("Approval comparison · {}", diff.approval);
+            show::say(shown!["Approval comparison · ", Shown::json(&diff.approval)]);
             if !diff.email.is_null() {
-                println!("Email comparison · {}", diff.email);
+                show::say(shown!["Email comparison · ", Shown::json(&diff.email)]);
             }
             if !diff.document.is_null() {
-                println!("Document comparison · {}", diff.document);
+                show::say(shown!["Document comparison · ", Shown::json(&diff.document)]);
             }
             if !diff.removed.is_empty() {
-                println!("Removed sections · {}", diff.removed.join(", "));
+                show::say(shown!["Removed sections · ", Shown::list(diff.removed.iter().map(|name| Name(name).into()), ", ")]);
             }
         }
     }

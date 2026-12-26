@@ -1,4 +1,4 @@
-//! The manifest selects relationships and transaction boundaries. Item
+//! The forms select relationships and transaction boundaries. Item
 //! schemas always come from the typed Aiv record.
 use super::{Checked, Diagnostic, Ty, Web, fields, invalid, runtime, segment, typed_vote};
 use aiv_core::type_::PRELUDE_MODULE_NAME;
@@ -86,7 +86,7 @@ fn document_member(
         within = candidates.next();
         if candidates.next().is_some() {
             return Err(invalid(format!(
-                "Several required references on {name} point to document roots. Set web.collections.{name}.within to the field that owns the item."
+                "Several required references on {name} point to document roots. Name the one that owns the item, as aivk form collections/{name} within=FIELD."
             )));
         }
     }
@@ -94,12 +94,12 @@ fn document_member(
     if let Some(field) = within {
         if web.documents.is_empty() {
             return Err(invalid(format!(
-                "Set web.documents before using web.collections.{name}.within or omit within for one shared revision."
+                "collections/{name} has within, and no list has document=true. Give one that, or take within out: aivk form collections/{name} within=none."
             )));
         }
         if web.documents.contains(name) {
             return Err(invalid(format!(
-                "Remove web.collections.{name}.within. A root in web.documents owns its own revision."
+                "collections/{name} has document=true and lies within nothing. Take within out: aivk form collections/{name} within=none."
             )));
         }
         let Some(root) = collection
@@ -108,12 +108,12 @@ fn document_member(
             .filter(|target| web.documents.contains(*target))
         else {
             return Err(invalid(format!(
-                "Set web.collections.{name}.within to the name of a refs field pointing directly to a root in web.documents."
+                "within in collections/{name} has to name a field from its refs that points to a list with document=true."
             )));
         };
         if !item.get(field).is_some_and(string) {
             return Err(invalid(format!(
-                "web.collections.{name}.within requires a non-null String reference on the item."
+                "within in collections/{name} needs a field of the item that is a String and always there."
             )));
         }
         parent = root;
@@ -128,7 +128,7 @@ fn document_member(
         }
     } else if !web.documents.is_empty() && !web.documents.contains(name) {
         return Err(invalid(format!(
-            "Set web.collections.{name}.within to a reference field or declare {name} as a root in web.documents."
+            "Say to which document an item belongs, as aivk form collections/{name} within=FIELD, or make each item one: aivk form collections/{name} document=true."
         )));
     }
     if !web.documents.is_empty() {
@@ -161,7 +161,7 @@ pub(super) fn check(
         for (field, ty) in state {
             if builtin(ty, "List").is_some() && !web.collections.contains_key(field) {
                 return Err(invalid(format!(
-                    "Declare the list {field} in web.collections. Each list must be a root in web.documents or belong to one through within."
+                    "The list {field} of the record has no form. Fill it with aivk form collections/{field} limit=64. Each list has document=true or lies within a document."
                 )));
             }
         }
@@ -180,7 +180,7 @@ pub(super) fn check(
         }
         if !(1..=256).contains(&collection.limit) {
             return Err(invalid(format!(
-                "Set web.collections.{name}.limit to 1 through 256."
+                "limit in collections/{name} takes 1 to 256."
             )));
         }
         let Some([item]) = state.get(name).and_then(|t| builtin(t, "List")) else {
@@ -197,7 +197,7 @@ pub(super) fn check(
         }
         if web.collaborate.contains(name) && !gate.can_read("editor", name) {
             return Err(invalid(format!(
-                "Check the approved read role for {name} before enabling web.collaborate. Owner-only fields cannot host rooms."
+                "collections/{name} has rooms=true, and only the owner can read {name}. Take the rooms out, or give another role the field."
             )));
         }
         if !matches!(collection.write.as_str(), "owner" | "editor")
@@ -205,7 +205,7 @@ pub(super) fn check(
             || (web.owned.is_some() && collection.write != "owner")
         {
             return Err(invalid(format!(
-                "Collection {name} requires owner writes or an editor who can read the field. Use owner with web.owned."
+                "Collection {name} requires owner writes or an editor who can read the field. Use owner in a service with owned records."
             )));
         }
         document_member(&mut documents, web, gate, name, &item)?;

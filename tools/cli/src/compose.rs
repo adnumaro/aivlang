@@ -1,5 +1,6 @@
 //! The runner chooses the project and allowed operations, keeps ticket metadata
 //! and attaches each author's body. A base identifies the checked inputs.
+use aiv_transition::show;
 use crate::{
     Diagnostic, EXT, gleam,
     operation::{self, Sources},
@@ -16,14 +17,14 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Read each input once. Hash the raw inputs in module order, before checking
 /// installs trusted libraries or expands a transition into generated source.
-fn snapshot(
+/// A project that fails its check still has a fingerprint.
+pub(crate) fn read(
     root: &Path,
     is_gleam: bool,
-    sources: &mut Sources,
-) -> Result<(String, String), Diagnostic> {
+) -> Result<(String, Sources, project::Beside, String), Diagnostic> {
     let extension = if is_gleam { gleam::EXT } else { EXT };
     let config = operation::config(root, is_gleam)?;
-    *sources = project::load_sources(root, extension)?;
+    let sources = project::load_sources(root, extension)?;
     let (product, decision) = if is_gleam {
         (None, None)
     } else {
@@ -32,20 +33,16 @@ fn snapshot(
             crate::evidence::decision(root)?,
         )
     };
-    let inputs = crate::infra::inputs(root)?;
-    if !inputs.is_empty() {
-        let app = operation::check(&config, is_gleam, sources)?;
-        crate::infra::compile(&inputs, &app)?;
-    }
+    let beside = operation::beside(root, is_gleam)?;
     let base = input_base(
         extension,
         &config,
         product.as_deref(),
         decision.as_deref(),
-        &inputs,
-        sources,
+        &beside.infra,
+        &sources,
     );
-    Ok((config, base))
+    Ok((config, sources, beside, base))
 }
 
 /// Both author tickets and operator observations bind exactly the inputs checked.
@@ -97,13 +94,12 @@ pub fn ticket(
     is_gleam: bool,
     sources: &mut Sources,
 ) -> Result<(), Diagnostic> {
-    let (config, base) = snapshot(root, is_gleam, sources)?;
-    let original = operation::check(&config, is_gleam, sources)?;
-    let card = teach::checked_card(&original, operation, &config, is_gleam, false, sources)?;
-    println!(
-        "{}",
-        json!({"operation":operation,"base":base,"version":VERSION,"markdown":card})
-    );
+    let (config, loaded, beside, base) = read(root, is_gleam)?;
+    *sources = loaded;
+    let original = operation::open(&config, is_gleam, sources, &beside)?;
+    original.corrections.apply_to(sources);
+    let card = teach::checked_card(&original, operation, is_gleam, false, sources)?;
+    show::json(&json!({"operation":operation,"base":base,"version":VERSION,"markdown":card}));
     Ok(())
 }
 
@@ -152,14 +148,16 @@ pub fn compose(
         return Err(batch_error());
     }
 
-    let (config, base) = snapshot(root, is_gleam, sources)?;
+    let (config, loaded, beside, base) = read(root, is_gleam)?;
+    *sources = loaded;
     if authorized.values().any(|(id, _)| id != &base) {
         return Err(Diagnostic::project(
             "C006",
             "The project or compiler changed. Issue fresh tickets and review the bodies against the new base.",
         ));
     }
-    let original = operation::check(&config, is_gleam, sources)?;
+    let original = operation::open(&config, is_gleam, sources, &beside)?;
+    original.corrections.apply_to(sources);
     let mut edits = authorized
         .into_iter()
         .map(|(op, (_, body))| Ok((operation::select(&original, sources, op)?, body)))
@@ -176,16 +174,17 @@ pub fn compose(
                 &config,
                 is_gleam,
                 sources,
+                &beside,
                 std::slice::from_mut(edit),
             )?;
             sources.insert(module.to_owned(), saved);
         }
     }
-    operation::apply(&original, &config, is_gleam, sources, &mut edits)?;
+    operation::apply(&original, &config, is_gleam, sources, &beside, &mut edits)?;
     let modules: BTreeMap<_, _> = edits
         .iter()
         .map(|(e, _)| (e.module, &sources[e.module]))
         .collect();
-    println!("{}", json!({"ok":true,"base":base,"modules":modules}));
+    show::json(&json!({"ok":true,"base":base,"modules":modules}));
     Ok(())
 }

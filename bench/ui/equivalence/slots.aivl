@@ -1,0 +1,2 @@
+Slot(handle Int, item Item)
+Edit = Keep(handle Int) | Set(slot Slot)

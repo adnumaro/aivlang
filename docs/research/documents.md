@@ -1,5 +1,7 @@
 # Independent documents in a shared project
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Related lists and documents](../guide/pages/lists-and-documents.md).
+
 A flow can own its nodes and connections while a scene owns its layers and pins. Both can reference the same character sheet. A text change in the flow writes one encrypted frame, leaves the scene and sheet revisions alone and refreshes the flow's own [collaboration room](collaboration.md).
 
 Use [related collections](related.md) for a single transaction over the entire project. Choose documents when the application can validate each document independently and express cross-document integrity through references. The example uses [one manifest](../../examples/documents/aiv.toml), [one record model](../../examples/documents/src/domain.aivl) and [one Aiv vote](../../examples/documents/src/project.aivl).
@@ -12,7 +14,7 @@ Under `[web]` list the collections whose items own a revision.
 documents = ["flows", "scenes", "sheets", "notes"]
 ```
 
-The compiler places each remaining list using its declared references. A node has a required `flow: String` and an optional `speaker: Result(String, Nil)`. Only the flow can own every node. The same rule assigns connections to flows and layers to scenes. A pin has three required links to roots. Name its owner once.
+The compiler places each remaining list using its declared references. A node has a required `flow String` and an optional `speaker Result(String, Nil)`. Only the flow can own every node. The same rule assigns connections to flows and layers to scenes. A pin has three required links to roots. Name its owner once.
 
 ```toml
 [web.collections.pins]
@@ -29,13 +31,13 @@ An explicit `within` names the field on the child. An ambiguous choice produces 
 - A child ID belongs to one list inside one document. Two flows can both have node `a`. Local references must resolve in the resulting document. A link to another document names its root in the same project. Links to children in another document are rejected at compile time.
 - Root limits count active documents of that kind in each project. Child limits apply to one document. Both range from 1 to 256. Select 1–16 list collections in total. Add `collaborate` to enable partial edits and select shared root lists for presence and event streaming.
 - The profile requires per-project grants, `collection = true` and a new storage namespace. A changed partition or reference layout cannot reinterpret an existing ledger. For an existing aggregate, review the [migration procedure](repartition.md). Role and room changes require a matching grant activation and retain the same storage layout.
-- This profile excludes private parent allocation, publication approvals, plaintext SQL fields and project-wide named queries. Omitting `documents` preserves previous services.
+- This profile excludes private parent allocation, publication approvals, plaintext SQL fields and project-wide named queries. Omitting `documents` keeps one revision for the whole project.
 
 The [grouped reads](related.md#group-list-readers) in the narrative example also cover the document example. Keep every child in the same read role as its root. To restrict scenes to editors, move `scenes`, `layers` and `pins` together from `member` to `editor` and review the new policy. The separate `write` settings must still agree. H001 rejects a named query across document revisions, including a generated view.
 
 ## Try it locally
 
-Run `aivk dev examples/documents` from the repository root with the Kit driver and local Docker ready. In another terminal set `url`, `owner`, `editor` and `member` from the readiness JSON. The URL ends with `/projects/demo`. The credentials are private curl configuration files. Stop the development process after the trial.
+Run `aivk dev examples/documents` from the repository root with the server Kit and local Docker ready. In another terminal set `url`, `owner`, `editor` and `member` from the readiness JSON. The URL ends with `/projects/demo`. The credentials are private curl configuration files. Stop the development process after the trial.
 
 Create the immutable project metadata as the owner. Omit every collection. Then use the editor credential to create three documents at version zero. Each request can use the same ID because each document has an independent receipt scope.
 
@@ -129,8 +131,6 @@ The [compiler tests](../../tools/cli/tests/documents.rs) compare explicit and in
 ```sh
 cargo test --locked --offline --test documents --test document_api --test teaching
 # Supply AIV_TEST_DATABASE_URL for a disposable loopback PostgreSQL database.
-just driver
-. packages/postgres/env
 cargo test --locked --test access_postgres web::related::documents:: -- --test-threads=1 --nocapture
 # Optional routing comparison. Run separately when the machine is idle.
 cargo test --locked --test access_postgres compare_routing_the_same_writers -- --ignored --test-threads=1 --nocapture

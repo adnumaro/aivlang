@@ -1,0 +1,11 @@
+mount owner Owner =
+  owner.mounted || owner.generation >= 2147483647 -> owner
+  _ -> Owner(generation: owner.generation+1,mounted: True)
+
+unmount owner = Owner(..owner,mounted: False)
+
+bind owner Owner m Model = Callback(generation: owner.generation,ticket: m.ticket)
+
+deliver owner Owner callback Callback m value =
+  !owner.mounted || callback.generation != owner.generation -> m
+  _ -> client.receive(m,callback.ticket,value)

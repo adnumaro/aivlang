@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Aiv contributors
 
-//! Expand edition 3 reads into ordinary calls to the authorized JSON module.
+//! Expand field reads into ordinary calls to the authorized JSON module.
 //! Keep the receiver, keys and fallback at their original source positions.
 use crate::Diagnostic;
 use aiv_core::parse::{Token, lexer::Spanned};
 
-fn error(module: &str, at: u32, message: &str) -> Diagnostic {
+fn error(module: &str, at: u32, message: &'static str) -> Diagnostic {
     crate::diagnostic("P004", module, at, message)
 }
 
@@ -39,9 +39,6 @@ fn fallback(module: &str, args: &[Spanned]) -> Result<(&'static str, usize), Dia
             ..,
         ] if sign == number => Ok(("integer", 4)),
         [_, (_, String { .. }, _), (_, RightParen, _), ..] => Ok(("text", 3)),
-        [_, (_, token, _), (_, RightParen, _), ..] if crate::boolean(token).is_some() => {
-            Ok(("bool", 3))
-        }
         [_, (_, UpName { name }, _), (_, RightParen, _), ..]
             if name == "True" || name == "False" =>
         {
@@ -118,13 +115,7 @@ fn read(module: &str, path: &[Spanned], out: &mut Vec<Spanned>) -> Result<usize,
     }
     if close > i {
         out.push((path[i].0, Comma, path[i].2));
-        let (at, token, end) = &path[i + 1];
-        if let Some(name) = crate::boolean(token) {
-            out.push((*at, UpName { name: name.into() }, *end));
-            out.push(path[close - 1].clone());
-        } else {
-            out.extend_from_slice(&path[i + 1..close]);
-        }
+        out.extend_from_slice(&path[i + 1..close]);
     }
     Ok(close)
 }

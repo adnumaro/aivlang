@@ -1,0 +1,636 @@
+[
+  {
+    "id": "ui-projection",
+    "title": "Keep a private note off the page",
+    "intro": "The stored page contains a title and an owner note. The screen takes a Summary with just the title, even when the owner opens it.",
+    "source": "view page Summary =\n  heading = Text(style: \"heading\", value: page.title)\n  name = Field(style: \"field\", name: \"title\", label: \"Title\", value: page.title, hint: \"\")\n  save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [heading,name,save])\n\nupdate page edit Edit = Summary(..page, title: edit.title)\n",
+    "lines": [
+      [
+        "Summary",
+        "Only fields that a member may read, by the form access/page, may appear here. The service supplies this smaller record to the view."
+      ],
+      [
+        "Text",
+        "The heading displays the current title. The presenter escapes the text when rendering HTML."
+      ],
+      [
+        "Edit",
+        "The browser submits a title. The host keeps the owner note out of the form."
+      ]
+    ],
+    "route": "GET /pages/{key}/ui",
+    "manifest": "entry = \"page\"\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "files": {
+      "src/domain.aivl": "Page(title String, note String)\nSummary(title String)\nEdit(title String)\n",
+      "src/page.aivl": "main key next Page prior =\n  next.title == \"\" -> Reject(\"empty_title\")\n  _ -> Commit\n",
+      "contracts.sh": "aivk form modules/page exports=main imports=aiv/tx,domain\naivk form modules/main exports=view,update imports=domain,aiv/ui\naivk form modules/domain exports=none\naivk form access/page title=member\naivk form web/pages list=false\naivk form pages/pages view=main.view update=main.update\n"
+    },
+    "operations": [
+      {
+        "id": "visible-fields",
+        "title": "Select member fields",
+        "canonical": "Summary(title String)",
+        "note": "The stored record and its projection have separate types. The host checks field names and types against the read policy.",
+        "file": "src/domain.aivl",
+        "variants": [
+          {
+            "code": "Summary(title String, note String)",
+            "kind": "rejected",
+            "note": "Adding note to the view would reveal an owner field. Access checks reject it even if the body only displays the title.",
+            "error": "H002"
+          },
+          {
+            "code": "Summary(title String, tag String)",
+            "kind": "rejected",
+            "note": "The page has no field named tag.",
+            "error": "H002"
+          },
+          {
+            "code": "Summary(title: String)",
+            "kind": "corrected",
+            "note": "A type follows its name after a space, also in a declaration."
+          }
+        ]
+      },
+      {
+        "id": "heading-node",
+        "title": "Display a heading",
+        "canonical": "Text(style: \"heading\", value: page.title)",
+        "note": "Name a supported style and the string to display.",
+        "variants": [
+          {
+            "code": "Text(\"heading\",page.title)",
+            "kind": "rejected",
+            "note": "Two strings could swap in silence. Name them.",
+            "error": "P009"
+          },
+          {
+            "code": "Text(value: page.title)",
+            "kind": "rejected",
+            "error": "P009"
+          },
+          {
+            "code": "Text(style: \"heading\", value: page.note)",
+            "kind": "rejected",
+            "note": "The view never receives the note.",
+            "error": "T001"
+          },
+          {
+            "code": "Text(style: \"hint\", value: page.title)",
+            "kind": "different",
+            "note": "The presenter treats this text as a hint instead of a heading."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ui-multiline",
+    "title": "Edit a paragraph",
+    "intro": "An area accepts line breaks. Declare its form key in the form of the page and use the same key on the control.",
+    "source": "view page Summary =\n  body = Area(style: \"area\", name: \"body\", label: \"Story\", value: page.body, hint: \"\")\n  save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [body,save])\n\nupdate _page Summary edit Edit = Summary(edit.body)\n",
+    "lines": [
+      [
+        "Area",
+        "The five fields give the style, form key, label, initial text and optional hint."
+      ],
+      [
+        "multiline",
+        "The server accepts LF or CRLF for this key and stores LF. The presenter checks the node against that declaration when rendering."
+      ],
+      [
+        "Action",
+        "The presenter looks for exactly one primary save action. The service supplies its destination and form token."
+      ]
+    ],
+    "route": "POST /pages/{key}/ui",
+    "manifest": "entry = \"page\"\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "files": {
+      "src/domain.aivl": "Page(body String)\nSummary(body String)\nEdit(body String)\n",
+      "src/page.aivl": "main key next Page prior =\n  next.body == \"\" -> Reject(\"empty_body\")\n  _ -> Commit\n",
+      "contracts.sh": "aivk form modules/page exports=main imports=aiv/tx,domain\naivk form modules/main exports=view,update imports=domain,aiv/ui\naivk form modules/domain exports=none\naivk form access/page body=member\naivk form web/pages list=false\naivk form pages/pages view=main.view update=main.update multiline=body\n"
+    },
+    "operations": [
+      {
+        "id": "area-node",
+        "title": "Create a text area",
+        "canonical": "Area(style: \"area\", name: \"body\", label: \"Story\", value: page.body, hint: \"\")",
+        "note": "An empty hint is still a String field.",
+        "variants": [
+          {
+            "code": "Area(style: \"area\", name: \"body\", label: \"Story\", value: page.body)",
+            "kind": "rejected",
+            "error": "P009"
+          },
+          {
+            "code": "Area(style: \"area\", name: \"body\", label: \"Story\", value: page.body, hint: Nil)",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "Area(style: \"area\", name: \"body\", label: \"Story\", value: page.body, hint: \"Add a paragraph\")",
+            "kind": "different",
+            "note": "The area now has a visible hint."
+          }
+        ]
+      },
+      {
+        "id": "area-policy",
+        "title": "Allow line breaks",
+        "canonical": "multiline=body",
+        "note": "Name each multiline form key once in the form of the page.",
+        "file": "contracts.sh",
+        "variants": [
+          {
+            "kind": "rejected",
+            "code": "multiline=story",
+            "error": "H001"
+          },
+          {
+            "kind": "rejected",
+            "code": "multiline=body,body",
+            "error": "U003"
+          },
+          {
+            "kind": "spacing",
+            "code": "multiline='body'"
+          }
+        ]
+      },
+      {
+        "id": "primary-action",
+        "title": "Submit the form",
+        "canonical": "Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])",
+        "note": "Keep the action name save and the default payload. The visible button label may change.",
+        "variants": [
+          {
+            "code": "Action(style: \"primary\", label: \"Save\", name: \"save\")",
+            "kind": "rejected",
+            "error": "P009"
+          },
+          {
+            "code": "Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: false, children: [])",
+            "kind": "corrected",
+            "note": "A Boolean has a capital letter."
+          },
+          {
+            "code": "Action(style: \"primary\", label: \"Save story\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])",
+            "kind": "different",
+            "note": "Only the label changes. This button still requests a save."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ui-options",
+    "title": "Offer two editorial stages",
+    "intro": "Give each option a stored value and a visible label. The transaction checks the submitted value because clients can send strings that the menu never offered.",
+    "source": "view page Summary =\n  draft = Option(value: \"draft\", label: \"Draft\")\n  ready = Option(value: \"ready\", label: \"Ready\")\n  options = [draft,ready]\n  pick = Select(style: \"field\", name: \"stage\", label: \"Stage\", value: page.stage, options)\n  save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [pick,save])\n\nupdate _page Summary edit Edit = Summary(edit.stage)\n",
+    "lines": [
+      [
+        "Option",
+        "Store draft or ready in the record. The labels can change without rewriting that data."
+      ],
+      [
+        "Select",
+        "Pass the current value and a list of options. At render time one option must match and every key must be unique."
+      ],
+      [
+        "src/page.aivl",
+        "The same vote covers a browser save and a direct API write."
+      ]
+    ],
+    "route": "POST /pages/{key}/ui",
+    "manifest": "entry = \"page\"\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "files": {
+      "src/domain.aivl": "Page(stage String)\nSummary(stage String)\nEdit(stage String)\n",
+      "src/page.aivl": "main key next Page prior =\n  next.stage != \"draft\" && next.stage != \"ready\" -> Reject(\"unknown_stage\")\n  _ -> Commit\n",
+      "contracts.sh": "aivk form modules/page exports=main imports=aiv/tx,domain\naivk form modules/main exports=view,update imports=domain,aiv/ui\naivk form modules/domain exports=none\naivk form access/page stage=member\naivk form web/pages list=false\naivk form pages/pages view=main.view update=main.update\n"
+    },
+    "operations": [
+      {
+        "id": "option-pair",
+        "title": "Pair a key with a label",
+        "canonical": "Option(value: \"draft\", label: \"Draft\")",
+        "note": "value is what the form submits. label is what the user reads.",
+        "variants": [
+          {
+            "code": "Option(\"draft\",\"Draft\")",
+            "kind": "rejected",
+            "error": "P009"
+          },
+          {
+            "code": "Option(value: \"draft\")",
+            "kind": "rejected",
+            "error": "P009"
+          },
+          {
+            "code": "Option(value: \"draft\", label: \"In progress\")",
+            "kind": "different",
+            "note": "Changes the visible label but keeps the stored key."
+          }
+        ]
+      },
+      {
+        "id": "select-node",
+        "title": "Populate a menu",
+        "canonical": "Select(style: \"field\", name: \"stage\", label: \"Stage\", value: page.stage, options)",
+        "note": "options must be a list of Option values. The variable has the name of the field, so it stands alone.",
+        "variants": [
+          {
+            "code": "Select(style: \"field\", name: \"stage\", label: \"Stage\", value: page.stage, options: options)",
+            "kind": "corrected"
+          },
+          {
+            "code": "Select(style: \"field\", name: \"stage\", label: \"Stage\", value: page.stage, options: draft)",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "Select(style: \"field\", name: \"stage\", label: \"Stage\", value: page.stage, options: [\"draft\",\"ready\"])",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "Select(style: \"field\", name: \"stage\", label: \"Stage\", value: page.stage, options: [ready,draft])",
+            "kind": "different",
+            "note": "Lists Ready before Draft."
+          }
+        ]
+      },
+      {
+        "id": "menu-vote",
+        "title": "Reject unknown choices",
+        "canonical": "next.stage != \"draft\" && next.stage != \"ready\"",
+        "note": "Reject values outside both permitted choices. The host applies this rule to the entire proposal.",
+        "file": "src/page.aivl",
+        "variants": [
+          {
+            "code": "next.stage != \"draft\" || next.stage != \"ready\"",
+            "kind": "different",
+            "note": "At least one comparison always succeeds. This version refuses every value."
+          },
+          {
+            "code": "next.stage != \"draft\" and next.stage != \"ready\"",
+            "kind": "corrected",
+            "note": "Conditions join with && and ||."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ui-feedback",
+    "title": "Show progress and optional help",
+    "intro": "Compute a progress value from the page. A helper can return a disclosure group or an empty node without changing the shape of the surrounding list.",
+    "source": "view page Summary =\n  step = case page.stage\n    \"ready\" -> 2\n    _ -> 1\n  meter = Meter(completed: step, total: 2)\n  stage = Field(style: \"field\", name: \"stage\", label: \"Stage\", value: page.stage, hint: \"\")\n  save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [meter,help(step),stage,save])\n\nhelp step =\n  step == 2 -> Empty\n  _ -> Details(label: \"Next step\", children: [Text(style: \"hint\", value: \"Type ready\")])\n\nupdate _page Summary edit Edit = Summary(edit.stage)\n",
+    "lines": [
+      [
+        "Meter",
+        "completed is the current step. The presenter requires a positive total and a completed value between zero and that total."
+      ],
+      [
+        "help(step)",
+        "The panel always receives a node. At step two the empty node produces no markup."
+      ],
+      [
+        "Details",
+        "The label opens a disclosure containing the hint. The field stays visible either way."
+      ]
+    ],
+    "route": "GET /pages/{key}/ui",
+    "manifest": "entry = \"page\"\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "files": {
+      "src/domain.aivl": "Page(stage String)\nSummary(stage String)\nEdit(stage String)\n",
+      "src/page.aivl": "main key next Page prior =\n  next.stage != \"draft\" && next.stage != \"ready\" -> Reject(\"unknown_stage\")\n  _ -> Commit\n",
+      "contracts.sh": "aivk form modules/page exports=main imports=aiv/tx,domain\naivk form modules/main exports=view,update imports=domain,aiv/ui\naivk form modules/domain exports=none\naivk form access/page stage=member\naivk form web/pages list=false\naivk form pages/pages view=main.view update=main.update\n"
+    },
+    "operations": [
+      {
+        "id": "meter-node",
+        "title": "Show a fraction",
+        "canonical": "Meter(completed: step, total: 2)",
+        "note": "Name both integers. They may stand in any order.",
+        "variants": [
+          {
+            "code": "Meter(total: 2, completed: step)",
+            "kind": "equivalent",
+            "note": "The names decide, not the order."
+          },
+          {
+            "code": "Meter(step,2)",
+            "kind": "rejected",
+            "error": "P009"
+          },
+          {
+            "code": "Meter(completed: step, total: \"2\")",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      },
+      {
+        "id": "empty-node",
+        "title": "Omit finished guidance",
+        "canonical": "step == 2 -> Empty",
+        "note": "The empty node carries nothing and keeps the return type Node.",
+        "variants": [
+          {
+            "code": "step == 2 -> Empty()",
+            "kind": "corrected"
+          },
+          {
+            "code": "step == 2 -> Nil",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "step == 2 -> Text(style: \"hint\", value: \"Done\")",
+            "kind": "different",
+            "note": "The completed state now includes a message."
+          }
+        ]
+      },
+      {
+        "id": "details-node",
+        "title": "Disclose a hint",
+        "canonical": "Details(label: \"Next step\", children: [Text(style: \"hint\", value: \"Type ready\")])",
+        "note": "Give the disclosure a label and a list of child nodes.",
+        "variants": [
+          {
+            "code": "Details(label: \"Next step\", children: Text(style: \"hint\", value: \"Type ready\"))",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "Details(label: \"Next step\", children: [\"Type ready\"])",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ui-partial-update",
+    "title": "Keep an unedited field",
+    "intro": "An owner can rename a page without submitting its section. The view displays two fields. The form carries only the new title.",
+    "source": "view page Summary =\n  group = Text(style: \"eyebrow\", value: page.section)\n  name = Field(style: \"field\", name: \"title\", label: \"Title\", value: page.title, hint: \"\")\n  save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [group,name,save])\n\nupdate page edit Edit = Summary(..page, title: edit.title)\n",
+    "lines": [
+      [
+        "page.section",
+        "A readable field may appear as text without becoming an input on an owner-only form."
+      ],
+      [
+        "..page",
+        "Start from the old Summary. title is the only field that changes."
+      ],
+      [
+        "Edit",
+        "The request carries one string. The service reserves control names such as csrf and version."
+      ]
+    ],
+    "route": "POST /pages/{key}/ui",
+    "manifest": "entry = \"page\"\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "files": {
+      "src/domain.aivl": "Page(title String, section String)\nSummary(title String, section String)\nEdit(title String)\n",
+      "src/page.aivl": "main key next Page prior =\n  next.title == \"\" -> Reject(\"empty_title\")\n  _ -> Commit\n",
+      "contracts.sh": "aivk form modules/page exports=main imports=aiv/tx,domain\naivk form modules/main exports=view,update imports=domain,aiv/ui\naivk form modules/domain exports=none\naivk form access/page title=member section=member\naivk form web/pages list=false\naivk form pages/pages view=main.view update=main.update shared=false\n"
+    },
+    "operations": [
+      {
+        "id": "edit-copy",
+        "title": "Update one record field",
+        "canonical": "update page edit Edit = Summary(..page, title: edit.title)",
+        "note": "The update keeps the current section.",
+        "variants": [
+          {
+            "code": "update page Summary edit Edit = Summary(title: edit.title, section: page.section)",
+            "kind": "equivalent",
+            "note": "Both forms keep page.section and set the edited title in this two-field record. Reading a field of page needs its type."
+          },
+          {
+            "code": "update page Summary edit Edit = Summary(..page, title: edit.title)",
+            "kind": "corrected",
+            "note": "The spread already shows that page is a Summary."
+          },
+          {
+            "code": "update page edit Edit = Summary(title: edit.title)",
+            "kind": "rejected",
+            "note": "section is missing.",
+            "error": "P009"
+          },
+          {
+            "code": "update page edit Edit = Summary(..edit, title: edit.title)",
+            "kind": "rejected",
+            "note": "An Edit has no section to copy.",
+            "error": "T001"
+          },
+          {
+            "code": "update page edit Edit = Summary(..page, title: edit.title, section: edit.title)",
+            "kind": "different",
+            "note": "This also overwrites the section with the title."
+          }
+        ]
+      },
+      {
+        "id": "edit-keys",
+        "title": "Limit the submitted fields",
+        "canonical": "Edit(title String)",
+        "note": "The host accepts 1–16 string fields and reserves its own control names.",
+        "file": "src/domain.aivl",
+        "variants": [
+          {
+            "code": "Edit(title String, csrf String)",
+            "kind": "rejected",
+            "error": "H001"
+          },
+          {
+            "code": "Edit(title String, version String)",
+            "kind": "rejected",
+            "error": "H001"
+          },
+          {
+            "code": "Edit(title String, rank Int)",
+            "kind": "rejected",
+            "error": "H001"
+          }
+        ]
+      },
+      {
+        "id": "owner-only-form",
+        "title": "Keep saves owner-only",
+        "canonical": "update=main.update shared=false",
+        "note": "An owner-only form can have fewer inputs than the projection.",
+        "file": "contracts.sh",
+        "variants": [
+          {
+            "kind": "equivalent",
+            "code": "update=main.update",
+            "note": "Without shared only the owner saves."
+          },
+          {
+            "kind": "rejected",
+            "code": "update=main.update shared=true",
+            "error": "H001"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ui-sharing",
+    "title": "Enable shared editing",
+    "intro": "Give owner and editor sessions a shared title and body. Both inputs start from the saved values. The shared service adds a stream of committed revisions and a cursor route.",
+    "source": "view page Summary =\n  name = Field(style: \"field\", name: \"title\", label: \"Title\", value: page.title, hint: \"\")\n  body = Area(style: \"area\", name: \"body\", label: \"Body\", value: page.body, hint: \"\")\n  save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [name,body,save])\n\nupdate _page Summary edit Edit = Summary(title: edit.title, body: edit.body)\n",
+    "lines": [
+      [
+        "shared=true",
+        "The projection and form must have exactly the same named string fields. The presenter checks that each initial control value matches the projection."
+      ],
+      [
+        "/ui/live",
+        "A clean page follows newer revisions. A dirty page retains its draft. An overlapping save requires review."
+      ],
+      [
+        "/ui/cursor",
+        "Cursor positions refer to the committed revision. Posting a cursor does not submit the draft."
+      ]
+    ],
+    "route": "POST /pages/{key}/ui/live",
+    "manifest": "entry = \"page\"\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "files": {
+      "src/domain.aivl": "Page(title String, body String)\nSummary(title String, body String)\nEdit(title String, body String)\n",
+      "src/page.aivl": "main key next Page prior =\n  next.title == \"\" -> Reject(\"empty_title\")\n  _ -> Commit\n",
+      "contracts.sh": "aivk form modules/page exports=main imports=aiv/tx,domain\naivk form modules/main exports=view,update imports=domain,aiv/ui\naivk form modules/domain exports=none\naivk form access/page title=member body=member\naivk form web/pages list=false\naivk form pages/pages view=main.view update=main.update shared=true multiline=body\n"
+    },
+    "operations": [
+      {
+        "id": "shared-shape",
+        "title": "Match the shared form",
+        "canonical": "Edit(title String, body String)",
+        "note": "Every selected field must have a matching input. Their names connect the server projection to the form.",
+        "file": "src/domain.aivl",
+        "variants": [
+          {
+            "code": "Edit(title String, body String, extra String)",
+            "kind": "rejected",
+            "error": "H001"
+          },
+          {
+            "code": "Edit(title String,body String)",
+            "kind": "spacing"
+          }
+        ]
+      },
+      {
+        "id": "shared-wiring",
+        "title": "Connect the pure handlers",
+        "canonical": "view=main.view update=main.update",
+        "note": "View receives one projection. Update receives the projection and submitted form.",
+        "file": "contracts.sh",
+        "variants": [
+          {
+            "kind": "rejected",
+            "code": "view=main.update update=main.view",
+            "error": "H001"
+          },
+          {
+            "kind": "rejected",
+            "code": "view=main.view update=main.missing",
+            "error": "H001"
+          }
+        ]
+      },
+      {
+        "id": "live-policy",
+        "title": "Enable the live stream",
+        "canonical": "shared=true",
+        "note": "It is true or false. This switch gives editors write access to the shared form and adds the live and cursor routes.",
+        "file": "contracts.sh",
+        "variants": [
+          {
+            "kind": "rejected",
+            "code": "shared=yes",
+            "error": "U003"
+          },
+          {
+            "kind": "rejected",
+            "code": "shared=True",
+            "error": "U003",
+            "note": "Aiv expressions use True. A form uses lowercase true."
+          },
+          {
+            "kind": "spacing",
+            "code": "shared='true'"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ui-autosave",
+    "title": "Try the autosave decision",
+    "intro": "Run the autosave equation from packages/ui/src/live.aivl as a console program. Compare a pending edit with the same edit while another save is in flight.",
+    "source": "main!Print =\n  idle = autosave(True,True,True,False,False)\n  busy = autosave(True,True,True,False,True)\n  print(label(idle) <> \" / \" <> label(busy))\n\nautosave enabled connected dirty review busy =\n  enabled && connected && dirty && !review && !busy -> 850\n  _ -> 0\n\nlabel delay =\n  delay == 850 -> \"850 ms\"\n  _ -> \"off\"\n",
+    "output": "850 ms / off",
+    "lines": [
+      [
+        "autosave",
+        "The browser uses the same decision to schedule a delay. This console wrapper evaluates the rule without opening a connection."
+      ],
+      [
+        "850",
+        "Schedule a save after a pause when enabled, connected, dirty, outside review and idle."
+      ],
+      [
+        "0",
+        "Skip scheduling. A pending save already has work in progress."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "autosave-conditions",
+        "title": "Gate a delayed save",
+        "canonical": "enabled && connected && dirty && !review && !busy",
+        "note": "All five checks must pass. The second call differs only in the busy flag.",
+        "variants": [
+          {
+            "code": "enabled && connected && dirty && !review && busy",
+            "kind": "different",
+            "note": "Testing busy instead of !busy schedules the next save only while one is already in progress.",
+            "output": "off / 850 ms"
+          },
+          {
+            "code": "enabled && connected && dirty && (!review) && (!busy)",
+            "kind": "grouping"
+          },
+          {
+            "code": "enabled && connected && dirty && not review && not busy",
+            "kind": "corrected"
+          }
+        ]
+      },
+      {
+        "id": "autosave-idle",
+        "title": "Supply all five flags",
+        "canonical": "autosave(True,True,True,False,False)",
+        "note": "Pass enabled, connected, dirty, review and busy in declaration order.",
+        "variants": [
+          {
+            "code": "autosave(True,True,True,False)",
+            "kind": "rejected",
+            "error": "T001"
+          },
+          {
+            "code": "autosave(True,False,True,False,False)",
+            "kind": "different",
+            "note": "A disconnected page does not schedule an autosave.",
+            "output": "off / off"
+          }
+        ]
+      }
+    ]
+  }
+]

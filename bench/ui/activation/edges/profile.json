@@ -1,0 +1,6 @@
+{
+  "title": "Aiv UI · Edges",
+  "lang": "en",
+  "commands": ["pick", "next"],
+  "viewport": {"min":320,"max":412,"wide":412,"portrait":240,"low":240,"high":240}
+}

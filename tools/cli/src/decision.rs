@@ -1,9 +1,10 @@
-//! Generate a canonical project or change a predicate in its original edition.
+//! Generate a canonical project or change a predicate in place.
 //! Always compile and run the entire reviewed domain before publishing files.
 mod contract;
 mod emit;
 
-use crate::{Diagnostic, EXT, MANIFEST, compose, infra, operation, project, runtime, witness};
+use crate::{Diagnostic, EXT, compose, contract::Contracts, operation, project, runtime, witness};
+use aiv_transition::show;
 use contract::{Input, Plan};
 use serde_json::json;
 use std::{
@@ -52,7 +53,7 @@ fn drift() -> Diagnostic {
         "The compiler inputs differ from the generated project.",
     )
 }
-fn read(file: &Path) -> Result<String, Diagnostic> {
+pub(crate) fn read(file: &Path) -> Result<String, Diagnostic> {
     let meta = file.symlink_metadata().map_err(|_| invalid_file())?;
     if !meta.is_file() || meta.len() > 65536 {
         return Err(invalid_file());
@@ -72,7 +73,7 @@ fn read(file: &Path) -> Result<String, Diagnostic> {
 struct Project {
     manifest: String,
     sources: operation::Sources,
-    infra: infra::Inputs,
+    beside: project::Beside,
     product: Option<String>,
     decision: Option<String>,
 }
@@ -83,36 +84,43 @@ impl Project {
         let mut header = op.clone();
         let mut types = BTreeMap::new();
         for input in &plan.inputs {
-            header.push_str(&format!(" {}:", input.name));
+            header.push_str(&format!(" {} ", input.name));
             if input.ty != "Bool" {
-                header.push_str("domain.");
                 types.insert(&input.ty, &input.values);
             }
             header.push_str(&input.ty);
         }
-        let mut manifest = format!(
-            "edition = 4\nentry = \"main\"\n\n[modules.main]\nexports = [\"main\", \"{op}\"]\n"
-        );
-        let body = emit::body(plan, None, 4);
+        let mut main = vec![format!("exports=main, {op}")];
+        let mut forms = Vec::new();
+        let body = emit::body(plan, None);
         let mut sources =
             BTreeMap::from([("main".into(), format!("main = Nil\n\n{header} = {body}\n"))]);
         if !types.is_empty() {
-            manifest.push_str("imports = [\"domain\"]\n\n[modules.domain]\nexports = []\n");
+            main.push("imports=domain".into());
+            forms.push(crate::contract::begun("modules/domain", &["exports=none".into()]));
             let mut domain = String::new();
             for (name, values) in types {
                 let variants = values
                     .iter()
                     .map(|v| v.as_str().unwrap())
                     .collect::<Vec<_>>()
-                    .join(" ");
-                domain.push_str(&format!("pub type {name} {{ {variants} }}\n"));
+                    .join(" | ");
+                domain.push_str(&format!("{name} = {variants}\n"));
             }
             sources.insert("domain".into(), domain);
         }
+        forms.push(crate::contract::begun("modules/main", &main));
+        let forms = forms.into_iter().collect();
+        let contracts = Contracts::new("entry = \"main\"\n".into(), forms);
+        let manifest = contracts.config(false).expect("forms of the Kit");
+        project::drop_needless(&manifest, &mut sources);
         Self {
             manifest,
             sources,
-            infra: BTreeMap::new(),
+            beside: project::Beside {
+                contracts,
+                ..Default::default()
+            },
             product: None,
             decision: None,
         }
@@ -132,7 +140,7 @@ impl Project {
         Ok(Self {
             manifest: project::config(root)?,
             sources: project::load(root)?,
-            infra: infra::inputs(root)?,
+            beside: project::Beside::read(root)?,
             product: optional("product.toml")?,
             decision: optional("decision.json")?,
         })
@@ -146,7 +154,7 @@ impl Project {
             &self.manifest,
             product.as_deref(),
             decision.as_deref(),
-            &self.infra,
+            &self.beside.infra,
             &self.sources,
         )
     }
@@ -162,8 +170,11 @@ impl Project {
         for (name, text) in &self.sources {
             file(&format!("src/{name}.{EXT}"), text)?;
         }
-        for (name, text) in &self.infra {
+        for (name, text) in &self.beside.infra {
             file(&format!("infra/{name}"), text)?;
+        }
+        for (name, text) in &self.beside.samples {
+            file(&format!("samples/{name}"), text)?;
         }
         if let Some(text) = &self.product {
             file("product.toml", text)?;
@@ -171,7 +182,7 @@ impl Project {
         if let Some(text) = &self.decision {
             file("decision.json", text)?;
         }
-        file(MANIFEST, &self.manifest)
+        self.beside.contracts.write(root)
     }
 }
 
@@ -226,15 +237,16 @@ fn revised(
         plan.coverage = contract::check(&plan, text)?;
     }
     if target.changed > 0 {
-        let app = operation::check(&project.manifest, false, &project.sources)?;
+        let app = operation::check(&project.manifest, false, &project.sources, &project.beside)?;
+        app.corrections.apply_to(&mut project.sources);
         let edit = operation::select(&app, &project.sources, op)?;
-        let edition = project::contract(&project.manifest, op)?.0;
-        let body = emit::body(&plan, Some(&app.modules[edit.module]), edition);
+        let body = emit::body(&plan, Some(&app.modules[edit.module]));
         operation::apply(
             &app,
             &project.manifest,
             false,
             &mut project.sources,
+            &project.beside,
             &mut [(edit, body)],
         )?;
     }
@@ -358,6 +370,6 @@ pub fn run(args: &Args) -> Result<(), Diagnostic> {
         report["compiled"] = json!(true);
         report["unverified"] = json!(["product_approval", "callers", "deployed_behavior"]);
     }
-    println!("{report}");
+    show::json(&report);
     Ok(())
 }

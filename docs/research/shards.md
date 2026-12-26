@@ -1,5 +1,7 @@
 # Distribute projects across PostgreSQL servers
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Deployment](../guide/pages/deployment.md).
+
 Use `web.shards` when independent projects can live on different servers. The generated host selects a primary for each project. An edit, its vote, reference checks, receipt and room notification all use one PostgreSQL transaction there. Adding servers does not split a busy project.
 
 ## Declare the primaries
@@ -38,7 +40,7 @@ Set the configured key variable and an absolute `AIV_IDENTITY_FILE` privately. U
 | Audit of one primary | Set `AIV_SHARD` and the matching restricted `AIV_DATABASE_URL`. |
 | Cluster audit, evidence, service, authenticated pipe or [bundle](bundle.md) | Set `AIV_DATABASE_URL_EAST` and `AIV_DATABASE_URL_WEST` to the corresponding restricted connections. Every primary has its own uppercase suffix. |
 
-For each primary, with its deployment environment selected, run these commands once. A fresh namespace starts disabled at grant epoch zero.
+For each primary, with its deployment environment selected, run these commands once. A fresh namespace starts disabled at grant epoch zero. `aivk deploy` needs a [declaration of private terms](terms.md#declare-the-terms) on the command.
 
 ```sh
 bin/aivk deploy workshop --postgres studio

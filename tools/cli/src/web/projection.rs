@@ -66,7 +66,7 @@ fn record_name<'a>(service: &'a UntypedModule, name: &str) -> Result<(&'a str, u
     let repair = if name == "main" {
         "Name the stored domain record on the proposal in main."
     } else {
-        "Name a fresh domain record on the first query parameter. Keep its fields in web.queries."
+        "Name a fresh domain record on the first query parameter. Keep its fields in the form of the query."
     };
     Err(Diagnostic::at(
         "H005",
@@ -76,16 +76,64 @@ fn record_name<'a>(service: &'a UntypedModule, name: &str) -> Result<(&'a str, u
     ))
 }
 
+/// Whether the first parameter names a type that the program declares outside domain.
+fn foreign(service: &UntypedModule, name: &str) -> bool {
+    let own = |t: &str| {
+        let mut all = service.definitions.iter();
+        all.any(|item| matches!(&item.definition, Definition::CustomType(own) if own.name == t))
+    };
+    let elsewhere = |ast: &TypeAst| match ast {
+        TypeAst::Constructor(t) => match t.name.module_name() {
+            Some(module) => module != "domain",
+            None => t.name.name().is_some_and(|name| own(name)),
+        },
+        _ => false,
+    };
+    service.definitions.iter().any(|item| {
+        let Definition::Function(f) = &item.definition else {
+            return false;
+        };
+        let own = f.name.as_ref().is_some_and(|(_, n)| n == name);
+        let first = f.arguments.first().and_then(|arg| arg.annotation.as_ref());
+        own && first.is_some_and(elsewhere)
+    })
+}
+
+/// `routes` has the operation of each route with the fields that it reads.
 pub(crate) fn project(
     entry: &str,
     parsed: &mut BTreeMap<String, UntypedModule>,
-    projections: &BTreeMap<String, Vec<String>>,
+    routes: &[(&str, &str, &Vec<String>)],
 ) -> Result<(), Diagnostic> {
-    // web.service grants exactly this pair. Both modules have been parsed
-    // and checked for presence. Resolve the names after binding [inputs].
+    // A program can declare the views itself, in any module. Only a name that
+    // nobody declared is made here, beside the stored record.
+    let Some(domain) = parsed.get("domain") else {
+        return Ok(());
+    };
+    let declared = |view: &str| {
+        domain.definitions.iter().any(|item| {
+            matches!(&item.definition, Definition::CustomType(t) if t.name == view)
+        })
+    };
+    let mut wanted = Vec::new();
+    for (module, function, selection) in routes {
+        let Some(service) = parsed.get(*module) else {
+            continue;
+        };
+        if foreign(service, function) {
+            continue;
+        }
+        let (view, at) = record_name(service, function)?;
+        if !declared(view) {
+            wanted.push((*module, *function, view, at, *selection));
+        }
+    }
+    if wanted.is_empty() {
+        return Ok(());
+    }
+    // Resolve the names after binding [inputs].
     let service = &parsed[entry];
     let (state, at) = record_name(service, "main")?;
-    let domain = &parsed["domain"];
     let prelude = build_prelude(&UniqueIdGenerator::new());
     let mut taken = DomainNames(
         prelude
@@ -126,15 +174,14 @@ pub(crate) fn project(
     let mut template = source.clone();
     template.constructors[0].arguments = Vec::new();
     let mut generated = Vec::new();
-    for (route, selection) in projections {
-        let (view, at) = record_name(service, route)?;
+    for (module, route, view, at, selection) in wanted {
         if !taken.0.insert(view) {
             return Err(Diagnostic::at(
                 "H005",
-                entry,
+                module,
                 at,
                 format!(
-                    "Route {route} generates domain.{view}. Choose a fresh name outside the domain and prelude. Omit the manual declaration."
+                    "Route {route} generates domain.{view}. Choose a fresh name outside the domain and prelude."
                 ),
             ));
         }
@@ -165,6 +212,27 @@ pub(crate) fn project(
         .unwrap()
         .definitions
         .extend(generated);
+    // The host reads these annotations. Like the types of [inputs], they take the place
+    // of their parameter, so P010 never calls them needless.
+    for (name, module) in parsed.iter_mut() {
+        for item in &mut module.definitions {
+            if let Definition::Function(fun) = &mut item.definition
+                && let Some((_, own)) = &fun.name
+            {
+                let query = routes.iter().any(|(m, f, _)| m == name && *f == own.as_str());
+                let index = match (own.as_str(), fun.arguments.len()) {
+                    ("main", 3) if name == entry => 1,
+                    ("main", _) if name == entry => 0,
+                    _ if query && !fun.arguments.is_empty() => 0,
+                    _ => continue,
+                };
+                let place = fun.arguments[index].location;
+                if let Some(TypeAst::Constructor(t)) = &mut fun.arguments[index].annotation {
+                    t.location = place;
+                }
+            }
+        }
+    }
     Ok(())
 }
 

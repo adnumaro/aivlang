@@ -19,7 +19,7 @@ shard_connect(Ns, Id) ->
     Seal = shard_keys(Ns, aiv_storage(), Id),
     Storage = {pg_schema(Ns), Seal#{shard_env => Env}},
     Pool = pg_connect(Env, true),
-    {ok, ok} = 'Elixir.Postgrex':transaction(Pool, fun(Conn) ->
+    {ok, ok} = pg_transaction(Pool, fun(Conn) ->
         pg_start(Conn, Ns, Storage)
     end, [{timeout, 5000}]),
     {postgres, Pool, Storage}.
@@ -187,7 +187,7 @@ shard_membership(Kind, {postgres, Conn, {Schema, _}}) ->
         create -> <<"SELECT pg_catalog.pg_advisory_xact_lock(1095325205, pg_catalog.hashtext($1))">>;
         list -> <<"SELECT pg_catalog.pg_advisory_xact_lock_shared(1095325205, pg_catalog.hashtext($1))">>
     end,
-    pg_query(Conn, Sql, [Schema]),
+    pg_cached(Conn, <<"aiv_membership">>, Sql, [Schema]),
     ok.
 
 %% Each local page authenticates its own lookahead. A full single-primary

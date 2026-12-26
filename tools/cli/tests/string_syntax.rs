@@ -1,4 +1,5 @@
-//! Exercise edition 3 string interpolation through checked projects and BEAM.
+//! Exercise string interpolation through checked projects and BEAM.
+mod projects;
 use serde_json::{Value, json};
 use std::{fs, process::Command};
 use tempfile::{TempDir, tempdir};
@@ -7,11 +8,7 @@ fn project(source: &str) -> TempDir {
     let dir = tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("src/main.aivl"), source).unwrap();
-    fs::write(
-        dir.path().join("aiv.toml"),
-        "edition=3\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/console']\ngrants=['Print']\n",
-    )
-    .unwrap();
+    projects::modules(&dir.path(), &"entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/console']\ngrants=['Print']\n");
     dir
 }
 
@@ -41,7 +38,7 @@ fn run(source: &str, expected: &str) {
 
 #[test]
 fn variables_are_strings_and_add_no_calls_or_effects() {
-    let source = r#"main!Print = console.println(greeting("Aiv"))
+    let source = r#"main!Print = "Aiv" |> greeting print
 greeting name = f"Hello, $name!""#;
     let dir = project(source);
     let out = cli(&dir)
@@ -50,29 +47,40 @@ greeting name = f"Hello, $name!""#;
         .unwrap();
     assert!(out.status.success(), "{out:?}");
     let report: Value = serde_json::from_slice(&out.stdout).unwrap();
-    assert_eq!(report["inferred"]["params"], json!(["name:String"]));
+    assert_eq!(report["inferred"]["params"], json!(["name String"]));
     assert_eq!(report["inferred"]["returns"], "String");
     assert_eq!(report["inferred"]["effects"], json!([]));
     assert_eq!(report["inferred"]["calls"], json!([]));
     run(source, "Hello, Aiv!\n");
-    reject(r#"main = console.println(f"missing effect")"#, "E201");
+    reject(&source.replace("main!Print", "main"), "E201");
 }
 
 #[test]
 fn unicode_dollars_escapes_and_adjacent_names_survive_execution() {
     run(
-        r#"main!Print = console.println(join("海", "ñ"))
+        r#"main!Print = "海", "ñ" |> join print
 join first_name second2 =
-  let pair = f"$first_name$second2"
+  pair = f"$first_name$second2"
   f"λ \"$pair\" \\ $$ $$$first_name \u{24}second2\n// $second2!""#,
         "λ \"海ñ\" \\ $ $海 $second2\n// ñ!\n",
     );
 }
 
 #[test]
+fn guards_concatenate_inlined_prefixes_as_utf8() {
+    run(
+        r#"main!Print = "Ωx" |> label print
+label input = case input
+  "Ω" as prefix <> tail if prefix <> tail == input && tail <> prefix == "xΩ" -> prefix
+  _ -> "miss""#,
+        "Ω\n",
+    );
+}
+
+#[test]
 fn punctuation_after_a_name_is_text_and_many_names_stay_shallow() {
     run(
-        r#"main!Print = console.println(label("Ada"))
+        r#"main!Print = "Ada" |> label print
 label name = f"$name().$name!""#,
         "Ada().Ada!\n",
     );
@@ -88,31 +96,36 @@ label name = f"$name().$name!""#,
 #[test]
 fn formatted_values_group_and_plain_strings_keep_their_bytes() {
     run(
-        r#"main!Print = console.println(test_value("A"))
+        r#"main!Print = "A" |> test_value print
 test_value x =
-  f"[$x]" == "[" <> x <> "]" && f"$$x" == "$x" && f"" == "" -> f"ok"
+  f"[$x]" == "[" <> x <> "]" && f"$x$$y" == x <> "$y" -> "ok"
   _ -> "bad""#,
         "ok\n",
     );
+    run("main!Print = print(f\"ok\" <> f\"\")", "ok\n");
+    // In another language the braces hold a value.
+    reject("main n = f\"{n + 1}\"", "P007");
     run(
-        r#"main!Print = console.println({ let name = "there" f"Hi $name" })"#,
+        "main!Print =\n  name = \"there\"\n  print(f\"Hi $name\")",
         "Hi there\n",
     );
     run(
-        r#"main!Print = console.println({ let f = "ok" f "$missing" })"#,
-        "$missing\n",
+        "main!Print =\n  f = \"ok\"\n  print(f <> \"$missing\")",
+        "ok$missing\n",
+    );
+    // A space parts the letter from the string, so nothing interpolates.
+    reject(
+        "main!Print =\n  f = \"ok\"\n  print(f \"$missing\")",
+        "P003",
     );
 }
 
 #[test]
-fn ordinary_modules_keep_their_own_string_syntax() {
+fn a_function_named_f_takes_an_ordinary_string() {
     run(
-        r#"import aiv/console
-pub command main() ! {Print} { console.println(f("$name")) }
-pure f(value) { value }"#,
+        "main!Print = \"$name\" |> f print\nf value = value",
         "$name\n",
     );
-    reject(r#"pub pure main() { f"$" }"#, "T001");
 }
 
 #[test]
@@ -137,17 +150,15 @@ fn malformed_placeholders_report_the_dollar_in_original_columns() {
         assert_eq!(d["line"], 2);
         assert_eq!(d["column"], prefix.chars().count() + 1);
     }
-    reject("main = f\"no\nline\"", "P003");
-    reject("main = f\"ok\" // comment", "P003");
+    reject("main = two(\"a\")\ntwo x = f\"$x\nline\"", "P003");
+    reject("main = two(\"a\")\ntwo x = f\"$x\" /* comment */", "P003");
 }
 
 #[test]
 fn checked_names_keep_their_columns_even_after_escapes() {
-    for prefix in [
-        r#"show n:Int = f"$"#,
-        r#"show n:Int = f"λ\u{1f642} \" $$$$ $"#,
-    ] {
-        let source = format!("main = show(1)\r\n{prefix}n\"");
+    for text in ["$", r#"λ\u{1f642} \" $$$$ $"#] {
+        let prefix = format!("show n Bool = f\"{text}");
+        let source = format!("main = show(True)\r\n{prefix}n\"");
         let d = reject(&source, "T001");
         assert_eq!(d["line"], 2);
         assert_eq!(d["column"], prefix.chars().count() + 1);

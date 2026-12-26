@@ -1,0 +1,6 @@
+{
+  "title": "Aiv UI · Activation",
+  "lang": "en",
+  "commands": ["pick"],
+  "viewport": {"min":320,"max":412,"wide":412,"portrait":320,"low":320,"high":320}
+}

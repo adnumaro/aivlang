@@ -1,0 +1,44 @@
+press step =
+  step == 0 -> state.Press(revision: 0,name: "mode",key: 30,value: "month")
+  step == 1 -> state.Press(revision: 1,name: "order",key: 30,value: "reverse")
+  step == 2 -> state.Press(revision: 1,name: "mode",key: 20,value: "week")
+  _ -> state.Press(revision: 2,name: "mode",key: 20,value: "week")
+
+advance m Model p =
+  p == state.Press(revision: m.revision,name: "order",key: 30,value: "reverse") && !m.reversed -> Model(..m,revision: m.revision+1,reversed: True)
+  _ -> selector.receive(m,p)
+
+at step =
+  step == 5 -> Model(revision: 3,selected: 20,reversed: True)
+  step <= 0 -> selector.start(False)
+  _ -> advance(at(step-1),press(step-1))
+
+view m Model =
+  value = case m.reversed
+    True -> "forward"
+    False -> "reverse"
+  order = compose.button("order","Reverse order","order",30,value,m.reversed,[])
+  compose.group("root",[order,selector.view(m)])
+
+draw step w h =
+  m = at(step)
+  project(m,w,h)
+
+project m w h = m |> view layout.project(rules,w,h)
+
+rules =
+  root = compose.rule("root")
+  stack = compose.rule("vertical")
+  row = compose.rule("horizontal")
+  group = Rule(..stack,height: 235)
+  bar = Rule(..row,axis: Across,height: 52,gap: 4)
+  text = compose.rule("heading")
+  hint = compose.rule("hint")
+  [Rule(..root,fill: 16054008,pad: 16),group,bar,Rule(..text,height: 34,size: 23,weight: 700),Rule(..hint,height: 28),compose.rule("details"), ..buttons]
+
+buttons =
+  normal = compose.rule("segment")
+  order = compose.rule("order")
+  label = compose.rule("segment.label")
+  centered = Rule(..label,align: Center)
+  [Rule(..normal,fill: 14540253),Rule(..normal,token: "segment.selected",fill: 1983340),centered,Rule(..centered,token: "segment.selected.label",ink: 16777215),Rule(..order,height: 44,fill: 13884399,align: Center)]

@@ -6,6 +6,7 @@ __pycache__/
 *.pyc
 /.tools/
 /docs/research/Aiv.html
+/docs/research/Aiv-tour.html
 /docs/investigacion/Aiv.html
 /packages/postgres/_build/
 /packages/postgres/deps/

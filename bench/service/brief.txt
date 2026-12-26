@@ -1,8 +1,0 @@
-Decide whether an authenticated member may reserve units from a stockroom.
-The host checks the expected revision. A valid request has action "reserve"
-and a numeric integer quantity from 1 through 200. State must contain
-boolean enabled equal to true and numeric integer available from 0 through
-1,000,000. Ignore other fields. For inconsistent fields or types reject
-with "invalid" first. If disabled reject with "closed". If the quantity
-exceeds available reject with "short". Otherwise approve the original request.
-Numeric strings and decimal values such as 1.0 are not integers.

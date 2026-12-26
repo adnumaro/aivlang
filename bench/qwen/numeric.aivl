@@ -1,0 +1,102 @@
+main!Machine,Print =
+  ctx = transformer.init(0)
+  !bounds(ctx) -> print("bounds-failed")
+  !math() -> print("math-failed")
+  !rope(ctx) -> print("rope-failed")
+  !heads(ctx) -> print("attention-failed")
+  !projections(ctx) -> print("projections-failed")
+  !rank() -> print("argmax-failed")
+  !sampling(ctx) -> print("sampling-failed")
+  _ -> print("transformer-ok")
+
+zero n!Machine =
+  p = machine.alloc(n)
+  _ = fill(p,n,0)
+  p
+
+fill p n word!Machine =
+  n == 0 -> 0
+  _ -> fill_word(p,n,word)
+
+fill_word p n word!Machine =
+  _ = machine.store(p,word)
+  fill(p+8,n-8,word)
+
+bounds ctx!Machine = transformer.step(ctx,151936,0,True) < 0 && transformer.step(ctx,0,2048,True) < 0 && transformer.step(ctx,0-1,0,True) < 0
+
+near x y = x <. y +. 0.00001 && x >. y -. 0.00001
+
+math!Machine =
+  a = near(transformer.decay(0.0 -. 1.0),0.36787944117) && near(transformer.decay(0.0 -. 15.0),0.0000003059)
+  b = near(transformer.silu(2.0),1.76159416) && near(transformer.silu(0.0 -. 2.0),0.0 -. 0.23840584)
+  a && b && transformer.decay(0.0 -. 90.0) == 0.0
+
+rope ctx!Machine =
+  q = zero(256)
+  _ = machine.put_f32(q,1.0)
+  _ = transformer.rotate(q,transformer.rotary(ctx)+256,32)
+  first = near(machine.f32(q),0.54030230587) && near(machine.f32(q+128),0.841470985)
+  last = transformer.rotary(ctx)+511*256
+  _ = transformer.rotate(q,last,32)
+  end = near(machine.f32(q),0.0 -. 0.99683339) && near(machine.f32(q+128),0.07951849)
+  first && end && near(machine.dot_f32(q,q,64),1.0) && near(machine.f32(last+252),0.00078690237)
+
+heads ctx!Machine =
+  q = zero(896*4)
+  k = transformer.cache(ctx,0)
+  _ = fill(k,3*512,0)
+  _ = fill(k+1048576,3*512,0)
+  _ = machine.put_f32(q,8.0)
+  _ = machine.put_f32(k,1.0)
+  _ = machine.put_f32(k+1024,100.0)
+  check_heads(q,k)
+
+check_heads q k!Machine =
+  _ = machine.put_f32(k+1048576,1.0)
+  _ = machine.put_f32(k+1048576+512,3.0)
+  _ = machine.put_f32(k+1048576+512+256,9.0)
+  dst = machine.alloc(896*4)
+  _ = transformer.heads(dst,q,k,machine.alloc(2048*4),2,0)
+  a = dst |> machine.f32 near(1.53788284)
+  b = dst+6*256 |> machine.f32 near(2.0)
+  c = dst+7*256 |> machine.f32 near(4.5)
+  a && b && c && near(machine.f32(dst+13*256),4.5)
+
+projections ctx!Machine =
+  x = transformer.residual(ctx)
+  weights = machine.alloc(1792)
+  _ = fill(weights,1792,4575727041462157184)
+  _ = transformer.lookup(x,weights,896)
+  _ = transformer.rms(ctx,weights)
+  normalized = transformer.normalized(ctx)
+  near(machine.f32(normalized),1.0) && near(machine.f32(normalized+895*4),1.0) && mlp()
+
+mlp!Machine =
+  x = zero(896*4)
+  _ = machine.put_f32(x+895*4,2.0)
+  w = zero(1792)
+  _ = machine.store(w+1784,4575727041462157184)
+  dst = machine.alloc(8)
+  _ = transformer.swiglu(dst,w,w,x,1)
+  _ = transformer.project(dst,w,x,896,1)
+  dst |> machine.f32 near(5.52318832)
+
+rank!Machine =
+  x = zero(896*4)
+  _ = machine.put_f32(x,2.0)
+  w = zero(3*896*2)
+  _ = machine.store(w,16256)
+  _ = machine.store(w+1792,16384)
+  _ = machine.store(w+1792*2,16256)
+  transformer.argmax(w,x,151933,0,0.0,machine.alloc(151936*4)) == 151934
+
+sampling ctx!Machine =
+  logits = zero(151936*4)
+  top = machine.alloc(64*16)
+  _ = machine.put_f32(logits+8,8.0)
+  _ = machine.put_f32(logits+28,8.0)
+  transformer.configure(ctx,65,1000,1000,1) || transformer.configure(ctx,2,0,1000,1) -> False
+  transformer.configure(ctx,1,1000,1001,1) || transformer.configure(ctx,2,700,1,2147483647) -> False
+  !transformer.configure(ctx,2,700,1000,40000) || transformer.sample(ctx,logits,top,2) != 7 -> False
+  !transformer.configure(ctx,2,700,500,40000) || transformer.sample(ctx,logits,top,2) != 2 -> False
+  _ -> transformer.configure(ctx,2,700,1000,40000) && transformer.sample(ctx,logits,top,2) == 7

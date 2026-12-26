@@ -1,5 +1,7 @@
 # Private collections per owner
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Access and roles](../guide/pages/access-and-roles.md).
+
 Use a fresh PostgreSQL namespace. Set both options in the existing web section, in either manifest form. The integer is the maximum number of records per owner.
 
 ```toml
@@ -11,7 +13,7 @@ owned = 8
 queries = ["estimate"]
 ```
 
-Omitting `owned` preserves the existing per-record directory and routes. The private mode requires an explicit quota from 1 to 64 and a guarded, encrypted service. Publication, approval quorums and plaintext SQL projections are unavailable. The mode and quota belong to the storage contract as well as the access policy. Changing either requires a fresh namespace. A route-only change requires a matching directory activation and preserves the storage format.
+Omitting `owned` keeps the per-record directory and routes. The private mode requires an explicit quota from 1 to 64 and a guarded, encrypted service. Publication, approval quorums and plaintext SQL projections are unavailable. The mode and quota belong to the storage contract as well as the access policy. Changing either requires a fresh namespace. A route-only change requires a matching directory activation and preserves the storage format.
 
 ## Provision a subject once
 
@@ -64,8 +66,6 @@ The [compiler tests](../../tools/cli/tests/web_service.rs) check both forms, clo
 
 ```sh
 cargo test --locked --offline --test web_service --test web --test access_offline
-just driver
-. packages/postgres/env
 # Set AIV_TEST_DATABASE_URL to a disposable loopback PostgreSQL database.
 cargo test --locked --test access_postgres web:: -- --test-threads=1
 # The development launcher provisions its own disposable Docker cluster.

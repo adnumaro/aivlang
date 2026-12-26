@@ -62,11 +62,11 @@ fn interrupt(fx: &Followers, after_commit: bool) {
     });
 }
 
-const RECOVERY: &str = r#"main r:json.Value =
-  let retried = r@retry
-  let pending = r@crash@pending(99) == 2 && r@crash@sent(99) == 0 && r@empty(99) == 0
-  let accepted = r@before@delivered(False) && r@before@revision(99) == 2 && r@rows(99) == 2
-  let closed = retried@sent(99) == 2 && retried@pending(99) == 0 && retried@inserted(99) == 0 && retried@withdrawn(99) == 0
+const RECOVERY: &str = r#"main r =
+  retried = r@retry
+  pending = r@crash@pending(99) == 2 && r@crash@sent(99) == 0 && r@empty(99) == 0
+  accepted = r@before@delivered(False) && r@before@revision(99) == 2 && r@rows(99) == 2
+  closed = retried@sent(99) == 2 && retried@pending(99) == 0 && retried@inserted(99) == 0 && retried@withdrawn(99) == 0
   #{ok:pending && accepted && closed && r@same(False)}
 "#;
 
@@ -115,11 +115,11 @@ fn crash_then_lost_ack_and_rejoin_close_with_the_original_receipt() {
     f.exec(fx.command("status"), false);
 }
 
-const WITHDRAWAL: &str = r#"main r:json.Value =
-  let first = r@first
-  let retry = r@retry
-  let cancelled = first@withdrawn(99) == 1 && first@inserted(99) == 0 && first@sent(99) == 0
-  let closed = retry@withdrawn(99) == 1 && retry@pending(99) == 0 && retry@sent(99) == 0
+const WITHDRAWAL: &str = r#"main r =
+  first = r@first
+  retry = r@retry
+  cancelled = first@withdrawn(99) == 1 && first@inserted(99) == 0 && first@sent(99) == 0
+  closed = retry@withdrawn(99) == 1 && retry@pending(99) == 0 && retry@sent(99) == 0
   #{ok:cancelled && closed && !(r@delivered(True))}
 "#;
 

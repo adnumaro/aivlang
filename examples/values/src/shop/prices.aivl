@@ -1,0 +1,25 @@
+table = fill(1000, dict.new)
+
+inside = each(orders, 0)
+named =
+  prices = table
+  known(orders, prices, 0)
+passed = known(orders, table, 0)
+
+each items acc = case items
+  [] -> acc
+  [item, ..rest] -> each(rest, acc + price(table, item))
+known items prices acc = case items
+  [] -> acc
+  [item, ..rest] -> known(rest, prices, acc + price(prices, item))
+price prices item = case dict.get(prices, item)
+  Ok(value) -> value
+  Error(_) -> 0
+
+orders = count(1000, [])
+fill n acc = case n
+  0 -> acc
+  _ -> fill(n - 1, dict.insert(acc, n, n * 2))
+count n acc = case n
+  0 -> acc
+  _ -> count(n - 1, [n, ..acc])

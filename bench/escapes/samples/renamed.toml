@@ -1,0 +1,6 @@
+# Synthetic. good.toml with another key in the body.
+[find.shipped]
+origin = "written"
+expect = "Answered"
+status = 200
+body = '{"id":"ord-1001","state":"shipped","units":2}'

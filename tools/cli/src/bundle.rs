@@ -1,6 +1,6 @@
 //! Build from checked sources in a fresh directory. Only the verified archive
 //! crosses the boundary into the output directory.
-use crate::{Diagnostic, database, infra, project::Checked, runtime};
+use crate::{Diagnostic, database, infra, project::Checked, runtime, terms};
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::{
@@ -11,11 +11,8 @@ use std::{
 
 const APP: &str = "app.escript";
 
-pub(crate) fn build(
-    app: &Checked,
-    plans: &infra::Bundle,
-    out: &Path,
-) -> Result<PathBuf, Diagnostic> {
+/// Whether this program can become a bundle in this directory.
+pub(crate) fn fits(app: &Checked, plans: &infra::Bundle, out: &Path) -> Result<(), Diagnostic> {
     database::contract(app)?;
     if !plans.files.is_empty() {
         return Err(Diagnostic::project(
@@ -29,6 +26,17 @@ pub(crate) fn build(
             "Choose a new directory for --out. Existing paths will not be replaced.",
         ));
     }
+    Ok(())
+}
+
+pub(crate) fn build(
+    root: &Path,
+    app: &Checked,
+    plans: &infra::Bundle,
+    out: &Path,
+) -> Result<PathBuf, Diagnostic> {
+    fits(app, plans, out)?;
+    app.corrections.write(root)?;
     let parent = out
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -41,6 +49,7 @@ pub(crate) fn build(
     let dir = stage.path();
     runtime::compile(app, dir)?;
     let archive = link(dir)?;
+    terms::output(dir, Path::new(APP))?;
     // Reserve the directory exclusively, even if a concurrent build won
     // the race after the original check. Never overwrite an existing file.
     fs::create_dir(out)?;
@@ -62,7 +71,7 @@ pub(crate) fn link(dir: &Path) -> Result<PathBuf, Diagnostic> {
         dir.join("aiv_bundle.erl"),
         include_str!("../../../runtime/beam/aiv_bundle.erl"),
     )?;
-    let pack = runtime::driver_command(&[])
+    let pack = runtime::service_command(&[])
         .current_dir(dir)
         .env("ERL_FLAGS", "+S 2:2 +A 1")
         .arg("bundle.escript")
@@ -71,7 +80,7 @@ pub(crate) fn link(dir: &Path) -> Result<PathBuf, Diagnostic> {
     if !pack.status.success() {
         return Err(Diagnostic::project(
             "B002",
-            "Could not package Postgrex. Run aivk prepare PROJECT or check the builder's ERL_LIBS.",
+            "Could not package the embedded PostgreSQL service. Check the Aiv modules and OTP installation.",
         ));
     }
 
@@ -79,9 +88,8 @@ pub(crate) fn link(dir: &Path) -> Result<PathBuf, Diagnostic> {
     // generated files in its working directory. No project code or DB runs.
     let clean = dir.join("empty");
     fs::create_dir(&clean)?;
-    let probe = aivlang::beam_command("escript", &[])
+    let probe = runtime::service_command(&[])
         .current_dir(clean)
-        .env_remove("ERL_LIBS")
         .env("ERL_FLAGS", "+S 2:2 +A 1")
         .args(["../app.escript", "--check"])
         .stdin(Stdio::null())
@@ -89,7 +97,7 @@ pub(crate) fn link(dir: &Path) -> Result<PathBuf, Diagnostic> {
     if !probe.status.success() || probe.stdout != b"OK\n" {
         return Err(Diagnostic::project(
             "B002",
-            "Could not start the bundled Postgrex driver under this OTP installation.",
+            "Could not load the embedded PostgreSQL service under this OTP installation.",
         ));
     }
 

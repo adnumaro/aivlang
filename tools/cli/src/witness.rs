@@ -3,7 +3,8 @@
 //! --expect checks a reviewer-supplied delta. The reviewer must control the
 //! file and choose a trusted baseline. Matching cannot establish authority or
 //! detect incorrect baseline decisions on rows the reviewer left unchanged.
-use crate::{Diagnostic, EXT, backend, compose, evidence, infra, project, runtime};
+use aiv_transition::show;
+use crate::{Diagnostic, EXT, backend, compose, evidence, operation::Sources, project, runtime};
 use aiv_core::{
     ast::{ArgNames, TypedFunction},
     strings::to_snake_case,
@@ -13,7 +14,7 @@ use serde_json::{Value, json};
 use std::{
     collections::BTreeSet,
     fs,
-    io::{self, Read, Write},
+    io::Read,
     path::Path,
     process::Stdio,
     thread,
@@ -146,7 +147,7 @@ struct Contract {
     manifest: String,
     product: Option<String>,
     decision: Option<String>,
-    inputs: infra::Inputs,
+    beside: project::Beside,
     parameters: Vec<Parameter>,
 }
 
@@ -170,17 +171,16 @@ fn snapshot(path: &Path, operation: &str) -> Result<Snapshot, Diagnostic> {
     let mut sources = project::load(path)?;
     let product = evidence::product(path)?;
     let decision = evidence::decision(path)?;
-    let inputs = infra::inputs(path)?;
+    let beside = project::Beside::read(path)?;
     let base = compose::input_base(
         EXT,
         &manifest,
         product.as_deref(),
         decision.as_deref(),
-        &inputs,
+        &beside.infra,
         &sources,
     );
-    let app = project::check_config(&manifest, &mut sources)?;
-    infra::compile(&inputs, &app)?;
+    let app = project::check_config(&manifest, &mut sources, &beside)?;
     let fun = app
         .modules
         .get(module)
@@ -213,7 +213,7 @@ fn snapshot(path: &Path, operation: &str) -> Result<Snapshot, Diagnostic> {
             manifest,
             product,
             decision,
-            inputs,
+            beside,
             parameters,
         },
         base,
@@ -228,13 +228,31 @@ fn evaluate(app: &project::Checked, request: &[u8], cases: usize) -> Option<Vec<
     let temp = tempfile::tempdir().ok()?;
     let dir = temp.path();
     runtime::compile(app, dir).ok()?;
-    fs::write(dir.join("witness.escript"), OBSERVER).ok()?;
+    observe_in(dir, OBSERVER, request, Duration::from_secs(8))?;
+    let mut replies = Vec::new();
+    fs::File::open(dir.join("votes"))
+        .ok()?
+        .take(cases as u64 + 1)
+        .read_to_end(&mut replies)
+        .ok()?;
+    (replies.len() == cases && replies.iter().all(|&b| b <= 1))
+        .then(|| replies.into_iter().map(|b| b == 1).collect())
+}
+
+/// Run one observer over the program already compiled in this directory.
+pub(crate) fn observe_in(
+    dir: &Path,
+    observer: &str,
+    request: &[u8],
+    limit: Duration,
+) -> Option<()> {
+    fs::write(dir.join("observer.escript"), observer).ok()?;
     fs::write(dir.join("request.json"), request).ok()?;
     let mut child = aivlang::beam_command("escript", &[])
         .current_dir(dir)
         .env("ERL_FLAGS", "+S 1:1 +A 1")
         .env_remove("ERL_LIBS")
-        .arg("witness.escript")
+        .arg("observer.escript")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -243,9 +261,8 @@ fn evaluate(app: &project::Checked, request: &[u8], cases: usize) -> Option<Vec<
     let start = Instant::now();
     loop {
         match child.try_wait() {
-            Ok(Some(status)) if status.success() => break,
-            Ok(Some(_)) => return None,
-            Ok(None) if start.elapsed() < Duration::from_secs(8) => {
+            Ok(Some(status)) => return status.success().then_some(()),
+            Ok(None) if start.elapsed() < limit => {
                 thread::sleep(Duration::from_millis(10));
             }
             _ => {
@@ -255,14 +272,6 @@ fn evaluate(app: &project::Checked, request: &[u8], cases: usize) -> Option<Vec<
             }
         }
     }
-    let mut replies = Vec::new();
-    fs::File::open(dir.join("votes"))
-        .ok()?
-        .take(cases as u64 + 1)
-        .read_to_end(&mut replies)
-        .ok()?;
-    (replies.len() == cases && replies.iter().all(|&b| b <= 1))
-        .then(|| replies.into_iter().map(|b| b == 1).collect())
 }
 
 #[derive(serde::Deserialize)]
@@ -456,8 +465,11 @@ pub(crate) fn run(
     path: &Path,
     baseline: &Path,
     expect: Option<&Path>,
+    sources: &mut Sources,
 ) -> Result<(), Diagnostic> {
     let old = snapshot(baseline, operation)?;
+    // From here a place belongs to this project.
+    *sources = project::load(path)?;
     let new = snapshot(path, operation)?;
     if old.contract != new.contract
         || old.app.mode != new.app.mode
@@ -512,6 +524,6 @@ pub(crate) fn run(
     if let Some(review) = review {
         report["expectation"] = json!({"status":"match","sha256":review.sha256});
     }
-    writeln!(io::stdout().lock(), "{report}")?;
+    show::json(&report);
     Ok(())
 }

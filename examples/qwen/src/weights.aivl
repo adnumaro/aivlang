@@ -1,0 +1,80 @@
+map path bytes!Machine =
+  fd = machine.sys(56,0-100,machine.ptr(path)+8,524288,0,0,0)
+  fd < 0 -> 0
+  _ -> attach(fd,bytes)
+
+attach fd bytes!Machine =
+  n = machine.sys(62,fd,0,2,0,0,0)
+  p = case n == bytes && n > 0
+    True -> machine.sys(222,0,bytes,1,2,fd,0)
+    False -> 0
+  _ = machine.sys(57,fd,0,0,0,0,0)
+  p <= 0 -> 0
+  _ -> p
+
+load path!Machine =
+  file = map(path,988097824)
+  file == 0 -> 0
+  _ -> header(file,machine.load(file))
+
+header file n!Machine =
+  n != 32280 -> 0
+  _ -> parse(file,n)
+
+parse file n!Machine =
+  table = machine.alloc(16+24*96)
+  mark = machine.mark()
+  text = machine.alloc(n+9)
+  _ = machine.store(text,n)
+  _ = machine.copy(text+8,file+8,n)
+  _ = machine.put(text+8+n,0)
+  ok = tensors(machine.parse(machine.str(text)),file+8+n,table)
+  _ = machine.reset(mark)
+  ok -> table
+  _ -> 0
+
+tensors root data table!Machine =
+  first = tensor(root,"model.embed_tokens.weight",151936,896,data,table)
+  last = tensor(root,"model.norm.weight",896,0,data,table+8)
+  first && last && layers(root,data,table+16,0)
+
+layers root data dest i!Machine =
+  i == 24 -> True
+  _ -> layer(root,data,dest,"model.layers." <> machine.dump(json.num(i)) <> ".") && layers(root,data,dest+96,i+1)
+
+layer root data dest prefix!Machine =
+  a = prefix <> "self_attn."
+  b = prefix <> "mlp."
+  pre = tensor(root,prefix <> "input_layernorm.weight",896,0,data,dest)
+  down = tensor(root,b <> "down_proj.weight",896,4864,data,dest+8)
+  gate = tensor(root,b <> "gate_proj.weight",4864,896,data,dest+16)
+  up = tensor(root,b <> "up_proj.weight",4864,896,data,dest+24)
+  post = tensor(root,prefix <> "post_attention_layernorm.weight",896,0,data,dest+32)
+  pre && down && gate && up && post && heads(root,data,dest,a)
+
+heads root data dest a!Machine =
+  key = projection(root,a <> "k_proj.",128,data,dest+40)
+  out = tensor(root,a <> "o_proj.weight",896,896,data,dest+56)
+  query = projection(root,a <> "q_proj.",896,data,dest+64)
+  value = projection(root,a <> "v_proj.",128,data,dest+80)
+  key && out && query && value
+
+projection root prefix width data dest!Machine = tensor(root,prefix <> "bias",width,0,data,dest) && tensor(root,prefix <> "weight",width,896,data,dest+8)
+
+tensor root key rows cols data dest!Machine =
+  item = json.get(root,key)
+  offsets = item@data_offsets
+  start = json.integer(json.at(offsets,0),0-1)
+  stop = json.integer(json.at(offsets,1),0-1)
+  width = case cols == 0
+    True -> 1
+    False -> cols
+  item@dtype("") != "BF16" || !shape(item@shape,rows,cols) -> False
+  json.size(offsets) != 2 || start < 0 || start % 2 != 0 || stop > 988065536 || stop <= start -> False
+  stop-start != rows*width*2 -> False
+  _ -> machine.store(dest,data+start) > 0
+
+shape dims rows cols =
+  json.integer(json.at(dims,0),0) != rows -> False
+  cols == 0 -> json.size(dims) == 1
+  _ -> json.size(dims) == 2 && json.integer(json.at(dims,1),0) == cols

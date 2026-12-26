@@ -5,24 +5,34 @@
 -error("Web routes require guarded access").
 -endif.
 
-http_request(Socket, Owner, Host, Deadline) ->
+-ifdef(AIV_SSR).
+-define(UI_STREAM(Socket, Reply), ssr_stream_handoff(Socket, Reply)).
+-else.
+-define(UI_STREAM(_Socket, _Reply), error(invalid_reply)).
+-endif.
+
+http_request(Socket, Owner, Host, Request) ->
     Start = erlang:monotonic_time(microsecond),
-    {Kind, Status, Reply, Head} = try web_dispatch(Socket, Owner, Host, Deadline)
+    {Kind, Status, Reply, Head} = try web_request(Owner, Host, Socket, Request)
         catch _:_ -> {invalid, 400, #{<<"error">> => <<"invalid">>}, false}
     end,
     %% An authorized read may still lead to a missing record, a malformed
     %% query or a failed worker. Only record the final HTTP status here.
     case Reply of
         {stream, _, _, _, _} ->
-            Result = live_handoff(Socket, Reply),
-            Admission = case Result of handed_off -> 200; _ -> 503 end,
-            request_trace(http, route, Kind, Admission, Start),
-            Result;
+            web_admission(live_handoff(Socket, Reply), Kind, Start);
+        {ssr_stream, _, _} ->
+            web_admission(?UI_STREAM(Socket, Reply), Kind, Start);
         _ ->
             Code = case Status of {405, _} -> 405; _ -> Status end,
             request_trace(http, route, Kind, Code, Start),
             web_respond(Socket, Status, Reply, Head)
     end.
+
+web_admission(Result, Kind, Start) ->
+    Admission = case Result of handed_off -> 200; _ -> 503 end,
+    request_trace(http, route, Kind, Admission, Start),
+    Result.
 
 -ifdef(AIV_RECORDS).
 -define(RESOURCE(Key,Rest), rec_route(Key,Rest)).
@@ -32,23 +42,33 @@ http_request(Socket, Owner, Host, Deadline) ->
 -define(RECORD_CALL(Action,Headers,Body,Call), web_missing()).
 -endif.
 
-web_dispatch(Socket, Owner, Host, Deadline) ->
-    {http_request, Method, {abs_path, Path}, {1,1}} = recv(Socket, 0, Deadline),
-    Headers = http_headers(Socket, Host, Deadline),
-    Body = fun() -> decode(json_body(Socket, Deadline, Headers)) end,
+-ifdef(AIV_SSR).
+web_request(Owner, Host, Socket, {Method, Path, Headers, Bytes} = Request) ->
+    case ssr_route(Path) of
+        api -> web_api(Owner, Request);
+        Route -> ssr_request(Route, Socket, Owner, Host, Method, Headers, Bytes)
+    end.
+-else.
+web_request(Owner, _, _, Request) -> web_api(Owner, Request).
+-endif.
+
+web_api(Owner, {Method, Path, Headers, Bytes}) ->
+    Body = fun() -> decode(json_body(Headers, Bytes)) end,
     Call = fun
         ({record_op,_,_} = Action) -> dispatch(Owner, ?HTTP_BODY(Headers, Action));
         ({collection,_,_} = Page) -> dispatch(Owner, ?HTTP_BODY(Headers, Page));
         ({create,_,_} = Create) -> dispatch(Owner, ?HTTP_BODY(Headers, Create));
+        ({people,_,_,_} = People) -> dispatch(Owner, ?HTTP_BODY(Headers, People));
+        ({share,_,_,_} = Share) -> dispatch(Owner, ?HTTP_BODY(Headers, Share));
         ({changes,_,_,_,_} = Changes) -> dispatch(Owner, ?HTTP_BODY(Headers, Changes));
         ({document,_,_,_} = Operation) -> dispatch(Owner, ?HTTP_BODY(Headers, Operation));
         ({presence,_,_,_,_} = Presence) -> dispatch(Owner, ?HTTP_BODY(Headers, Presence));
         (Command) ->
-            Bytes = iolist_to_binary(json:encode(Command)),
-            true = byte_size(Bytes) =< ?MAX_FRAME,
-            dispatch(Owner, ?HTTP_BODY(Headers, Bytes))
+            Json = iolist_to_binary(json:encode(Command)),
+            true = byte_size(Json) =< ?MAX_FRAME,
+            dispatch(Owner, ?HTTP_BODY(Headers, Json))
     end,
-    Route = web_route(Path),
+    Route = web_shared(web_route(Path), Owner),
     {Status, Result} = web_handle(Route, Method, Headers, Body, Call),
     Reply = case Result of
         {stream, Root, Room, Snapshot} ->
@@ -104,6 +124,9 @@ web_resource(Key, [<<"publish">>]) ->
         {_, <<>>, _, _} -> missing;
         _ -> {publish, Key}
     end;
+web_resource(Key, [<<"people">>]) -> web_people(Key, []);
+web_resource(Key, [<<"people?", Query/binary>>]) ->
+    web_people(Key, binary:split(Query, <<"&">>, [global]));
 web_resource(Key, [Name]) ->
     case web_query_name(Name) of
         true -> {query, Key, Name};
@@ -118,6 +141,18 @@ web_resource(Key, [Name, Id | Tail]) ->
         false -> missing
     end;
 web_resource(_, _) -> missing.
+
+web_people(Key, Params) -> {people, Key, Params}.
+
+%% The form says who may share. With the people in the database somebody can also
+%% leave a record that an earlier form let others share.
+web_shared({people, _, _} = Route, Owner) ->
+    case web_share() =/= none orelse element(1, Owner) =:= people of
+        true -> Route;
+        false -> missing
+    end;
+web_shared(Route, _) -> Route.
+
 
 web_handle(missing, _, _, _, _) -> web_missing();
 web_handle({record_op, _Key, _Route}, _Method, _Headers, _Body, _Call) ->
@@ -146,6 +181,19 @@ web_handle({Kind, Key, Name, Arg}, Method, Headers, _, Call)
             related_read(Key, Name, Kind, Arg, Call);
         _ -> {{405, <<"GET">>}, #{<<"error">> => <<"method">>}}
     end;
+web_handle({people, Key, Args}, 'GET', Headers, _, Call) ->
+    <<"0">> = maps:get(<<"content-length">>, Headers, <<"0">>),
+    Params = lists:foldl(fun web_param/2, #{}, Args),
+    Call({people, Key, maps:get('after', Params, <<>>),
+          maps:get(limit, Params, web_collection_default())});
+web_handle({people, Key, []}, 'POST', _, Body, Call) ->
+    #{<<"person">> := Person, <<"role">> := Role} = Input = Body(),
+    2 = map_size(Input),
+    match = identifier(Person),
+    true = lists:member(Role, [<<"none">>, <<"member">>, <<"editor">>]),
+    Call({share, Key, Person, Role});
+web_handle({people, _, _}, _, _, _, _) ->
+    {{405, <<"GET, POST">>}, #{<<"error">> => <<"method">>}};
 web_handle({collection, Args}, 'GET', Headers, _, Call) ->
     <<"0">> = maps:get(<<"content-length">>, Headers, <<"0">>),
     Params = lists:foldl(fun web_param/2, #{}, Args),
@@ -256,7 +304,7 @@ web_page_keys(Keys, Limit, StorageKey, {postgres,Conn,{Schema,Seal}} = Live) ->
     %% Send only keyed indexes in byte-sorted key order. Select the latest
     %% request per existing key in one snapshot, then load at most Limit+1
     %% frames. The catalog check binds ledger column order including visible.
-    pg_query(Conn, <<
+    pg_cached(Conn, <<"aiv_page">>, <<
         "DECLARE aiv_web_page NO SCROLL CURSOR FOR "
         "WITH page AS MATERIALIZED ("
         "SELECT g.ord, latest.request_id FROM pg_catalog.unnest($1::bytea[]) "
@@ -268,7 +316,7 @@ web_page_keys(Keys, Limit, StorageKey, {postgres,Conn,{Schema,Seal}} = Live) ->
         ".ledger AS l USING (request_id) ORDER BY page.ord"
     >>, [Indexes, Limit + 1]),
     Rows = web_fetch(Live, list_to_tuple(Pairs), []),
-    pg_query(Conn, <<"CLOSE aiv_web_page">>, []),
+    pg_cached(Conn, <<"aiv_page_close">>, <<"CLOSE aiv_web_page">>, []),
     {Items, Next} = case length(Rows) of
         Count when Count > Limit ->
             {Page, [_]} = lists:split(Limit, Rows),
@@ -280,7 +328,7 @@ web_page_keys(Keys, Limit, StorageKey, {postgres,Conn,{Schema,Seal}} = Live) ->
 %% Keep a small batch of ciphertexts in memory. Authenticate the lookahead
 %% too, since its existence determines whether we disclose a cursor.
 web_fetch({postgres, Conn, _} = Live, Keys, Acc) ->
-    case pg_query(Conn, <<"FETCH FORWARD 8 FROM aiv_web_page">>, []) of
+    case pg_cached(Conn, <<"aiv_page_rows">>, <<"FETCH FORWARD 8 FROM aiv_web_page">>, []) of
         #{rows := []} -> lists:reverse(Acc);
         #{rows := Rows} ->
             Next = lists:foldl(fun([Pos|Frame], Items) ->
@@ -293,7 +341,7 @@ web_fetch({postgres, Conn, _} = Live, Keys, Acc) ->
 
 %% Hold no database locks while running the pure query. Give the worker
 %% only the filtered snapshot and ordinary input. Encode and bound the whole
-%% reply before passing it back to the acceptor.
+%% reply before passing it back to the reader.
 web_evaluate(Name, Key, V, Value, Request) ->
     {Pid, Ref} = spawn_opt(fun() ->
         process_flag(sensitive, true),
@@ -324,6 +372,14 @@ web_evaluate(Name, Key, V, Value, Request) ->
 
 respond(Socket, Code, Reply) -> web_respond(Socket, Code, Reply, false).
 
+-ifdef(AIV_SSR).
+-define(UI_REPLY(Socket, Code, Reply, Head), ssr_send(Socket, Code, Reply, Head)).
+-else.
+-define(UI_REPLY(_Socket, _Code, _Reply, _Head), error(invalid_reply)).
+-endif.
+
+web_respond(_Socket, _Code, {ui, _, _, _} = _Reply, _Head) ->
+    ?UI_REPLY(_Socket, _Code, _Reply, _Head);
 web_respond(Socket, Code, Reply, Head) ->
     {Status, Extra} = case Code of
         200 -> {<<"200 OK">>, []};

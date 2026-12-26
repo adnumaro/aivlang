@@ -51,7 +51,7 @@ fn native_range_check_covers_every_literal_position_including_guarded_branches()
         let large = case.replace('N', "9223372036854775808");
         schema.compile("stock", "reserve", &large).unwrap();
         let err = schema.cpp("stock", "reserve", &large).unwrap_err();
-        assert_eq!(err.code, "N001", "{large}");
+        assert_eq!(err.code, "R012", "{large}");
     }
 }
 

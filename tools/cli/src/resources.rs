@@ -30,13 +30,17 @@ pub fn expand(policies: &mut BTreeMap<String, Policy>) -> Result<BTreeSet<String
     let mut resources = BTreeSet::new();
     for (module, policy) in policies {
         for grant in &policy.grants {
-            if KNOWN.contains(&grant.as_str()) {
+            if KNOWN.contains(&grant.as_str()) || crate::outbound::scope(grant).is_some() {
                 continue;
             }
             let Some(name) = scope(grant) else {
                 return Err(Diagnostic::project(
                     "A008",
                     format!("Unknown capability in {module} · {grant}"),
+                )
+                .declared(
+                    &["modules", module, "grants", grant],
+                    serde_json::json!({"grants":KNOWN}),
                 ));
             };
             policy.imports.insert(format!("{PREFIX}{name}"));

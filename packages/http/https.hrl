@@ -1,6 +1,12 @@
-%% Only a guarded [web] escript links this listener. Read private deployment
+%% Only the escript of a guarded web service links this listener. Read private deployment
 %% inputs once, after PostgreSQL and the identity directory have opened.
 -include_lib("public_key/include/public_key.hrl").
+
+-ifdef(AIV_SSR).
+-define(START_UI(), ssr_start()).
+-else.
+-define(START_UI(), ok).
+-endif.
 
 https_listener(File) ->
     fun(Port, Options, {guarded, {_, Uid}, _, _}) ->
@@ -17,6 +23,7 @@ https_listener(File) ->
                 443 -> Host;
                 _ -> <<Host/binary, ":", (integer_to_binary(Actual))/binary>>
             end,
+            ok = ?START_UI(),
             {{ssl, L}, <<"https://">>, Authority}
         catch _:_ ->
             %% OTP errors can contain private paths, options or decoded keys.

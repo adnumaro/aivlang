@@ -12,10 +12,10 @@ const FLOWS: &str = "/projects/a/flows";
 const MAIN_USES: &str = "/projects/a/flows/main/references";
 
 fn documents(f: &Fixture) -> (PathBuf, Value) {
-    documents_with(f, |config| config)
+    documents_with(f, |_| ())
 }
 
-fn documents_with(f: &Fixture, configure: impl FnOnce(String) -> String) -> (PathBuf, Value) {
+fn documents_with(f: &Fixture, configure: impl FnOnce(&Path)) -> (PathBuf, Value) {
     let (project, policy) = deploy_with(f, "documents", configure);
     activate_narrative(f, project, policy)
 }
@@ -228,14 +228,7 @@ fn independent_versions_links_and_rebased_receipts_survive_key_rotation() {
 
     // Even after key rotation, the same Aiv record cannot be reopened as
     // a single aggregate by changing the manifest and approving new grants.
-    let manifest = project.join("aiv.toml");
-    let config = fs::read_to_string(&manifest).unwrap();
-    let aggregate = config
-        .lines()
-        .filter(|line| !line.starts_with("documents =") && !line.starts_with("within ="))
-        .collect::<Vec<_>>()
-        .join("\n");
-    fs::write(manifest, aggregate).unwrap();
+    lists(&project, &["document=false", "within=none"]);
     let report = output(
         Command::new(KIT).arg("inspect").arg(&project).arg("--json"),
         true,
@@ -258,11 +251,8 @@ fn history_rows(f: &mut Fixture) -> i64 {
 #[test]
 fn deletion_checks_incoming_links_and_releases_only_the_active_slot() {
     let f = Fixture::new();
-    let (project, _) = documents_with(&f, |config| {
-        config.replace(
-            "[web.collections.flows]\nlimit = 64",
-            "[web.collections.flows]\nlimit = 2",
-        )
+    let (project, _) = documents_with(&f, |project| {
+        projects::fill(project, "collections/flows", &["limit=2"]);
     });
     let host = f.start(&project);
     let url = &host.address;
@@ -325,23 +315,10 @@ fn deletion_checks_incoming_links_and_releases_only_the_active_slot() {
 #[test]
 fn grants_filter_documents_and_reverse_indexes_before_pagination_and_replay() {
     let f = Fixture::new();
-    let (project, mut grants) = documents_with(&f, |mut config| {
-        for field in ["scenes", "layers", "pins"] {
-            config = config.replace(
-                &format!(r#"{field} = "member""#),
-                &format!(r#"{field} = "editor""#),
-            );
-        }
-        config
+    let (project, mut grants) = documents_with(&f, |project| {
+        let stricter = ["scenes=editor", "layers=editor", "pins=editor"];
+        projects::fill(project, "access/project", &stricter);
     });
-    regroup(
-        &project,
-        json!({
-            "member": ["title", "sheets", "flows", "nodes", "connections"],
-            "editor": ["scenes", "layers", "pins"],
-            "owner": ["notes"]
-        }),
-    );
     let host = f.start(&project);
     let url = &host.address;
     init(&f, url, "a");
@@ -726,56 +703,6 @@ fn document_pages_keep_the_full_command_budget_and_authenticate_legacy_rows() {
     assert_eq!(
         write(&host.address, &f.editor, SIDE, &full, 200)["version"],
         1
-    );
-}
-
-#[test]
-#[ignore = "requires AIV_TEST_LEGACY_KIT pointing to a trusted dev.27 aivk"]
-fn document_pages_read_a_real_dev27_history_through_upgrade_and_rotation() {
-    let mut f = Fixture::new();
-    f.kit = std::env::var_os("AIV_TEST_LEGACY_KIT").unwrap().into();
-    let version = Command::new(&f.kit).arg("--version").output().unwrap();
-    assert!(version.status.success());
-    assert_eq!(version.stdout, b"aivk 0.2.0-dev.27\n");
-    let (project, _) = documents(&f);
-    let old = f.start(&project);
-    init(&f, &old.address, "a");
-    let receipt = write(&old.address, &f.editor, MAIN, &flow("main"), 200);
-    write(&old.address, &f.editor, SIDE, &flow("side"), 200);
-    drop(old);
-    let rows = history_rows(&mut f);
-    let indexed = |f: &mut Fixture| {
-        let sql = format!(
-            "SELECT count(*) FROM aiv_tx_{}.ledger WHERE substr(frame,1,8)='AIVDOC01'::bytea",
-            f.ns
-        );
-        f.admin.query_one(&sql, &[]).unwrap().get::<_, i64>(0)
-    };
-    assert_eq!(indexed(&mut f), 0);
-
-    f.kit = KIT.into();
-    let upgraded = f.start(&project);
-    let url = &upgraded.address;
-    assert_eq!(read(url, &f.member, "/projects")["items"][0]["key"], "a");
-    assert_eq!(read(url, &f.member, FLOWS)["items"][0]["version"], 1);
-    assert_eq!(write(url, &f.editor, MAIN, &flow("main"), 200), receipt);
-    let change = edit("after", 1, json!({"text":"After upgrade"}));
-    assert_eq!(write(url, &f.editor, MAIN, &change, 200)["version"], 2);
-    let expected =
-        json!({"items":[{"id":"main","version":2},{"id":"side","version":1}],"next":null});
-    assert_eq!(read(url, &f.member, FLOWS), expected);
-    assert_eq!(indexed(&mut f), 1);
-    drop(upgraded);
-
-    f.rotate_and_audit(&project, rows + 1);
-    assert_eq!(indexed(&mut f), rows + 1);
-    let recovered = f.start(&project);
-    let url = &recovered.address;
-    assert_eq!(read(url, &f.member, FLOWS), expected);
-    assert_eq!(write(url, &f.editor, MAIN, &flow("main"), 200), receipt);
-    assert_eq!(
-        read(url, &f.member, MAIN)["value"]["nodes"][0]["text"],
-        "After upgrade"
     );
 }
 

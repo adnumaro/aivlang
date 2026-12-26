@@ -1,0 +1,7 @@
+main!Print =
+  policy = Policy(maximum: 2, label: "two")
+  3, policy |> allowed announce
+allowed count policy Policy = rules.quorum(count, policy.minimum)
+announce permit!Print = case permit
+  True -> print("allowed")
+  False -> print("denied")

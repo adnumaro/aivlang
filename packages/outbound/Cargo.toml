@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Aiv contributors
+
+[package]
+name = "aiv-outbound"
+version.workspace = true
+edition = "2024"
+publish = false
+description = "Restricted HTTPS client template for Aiv programs"

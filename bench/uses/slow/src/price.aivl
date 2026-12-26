@@ -1,0 +1,11 @@
+sum each = add(each, 100, 0)
+add each seat total = case seat
+  0 -> total
+  _ -> add(each, seat - 1, total + fare(each, seat))
+fare each seat = case dict.get(fares(each), seat)
+  Ok(amount) -> amount
+  Error(_) -> 0
+fares each = fill(each, 100, dict.new)
+fill each seat table = case seat
+  0 -> table
+  _ -> fill(each, seat - 1, dict.insert(table, seat, seat * each))

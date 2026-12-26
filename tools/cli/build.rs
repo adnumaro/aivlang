@@ -9,9 +9,11 @@ pub(crate) const FILES: &[&str] = &[
     "tools/cli/build.rs",
     "tools/cli/Cargo.toml",
     "packages/adapters/install.sh",
-    "packages/postgres/install-driver.sh",
-    "packages/postgres/mix.exs",
-    "packages/postgres/mix.lock",
+    "packages/ui/src/browser.mjs",
+    "packages/ui/src/cursors.mjs",
+    "packages/ui/src/draft.mjs",
+    "packages/ui/src/live.aivl",
+    "packages/ui/src/ui.aivl",
     "examples/hello/aiv.toml",
     "examples/hello/src/main.aivl",
     "examples/equations/src/main.aivl",
@@ -20,6 +22,10 @@ pub(crate) const FILES: &[&str] = &[
     "examples/records/aiv.toml",
     "examples/records/src/domain.aivl",
     "examples/records/src/project.aivl",
+    "examples/editor/aiv.toml",
+    "examples/editor/src/domain.aivl",
+    "examples/editor/src/page.aivl",
+    "examples/editor/src/screen.aivl",
 ];
 
 fn sources(root: &Path, dir: &str, paths: &mut Vec<String>) -> io::Result<()> {
@@ -64,21 +70,66 @@ fn sources(root: &Path, dir: &str, paths: &mut Vec<String>) -> io::Result<()> {
 }
 
 pub(crate) fn fingerprint(root: &Path, mut watch: impl FnMut(&str)) -> io::Result<String> {
+    fingerprint_for(
+        root,
+        cfg!(feature = "server"),
+        cfg!(feature = "javascript"),
+        cfg!(feature = "native"),
+        &mut watch,
+    )
+}
+
+pub(crate) fn fingerprint_for(
+    root: &Path,
+    server: bool,
+    javascript: bool,
+    native: bool,
+    mut watch: impl FnMut(&str),
+) -> io::Result<String> {
     let mut paths: Vec<_> = FILES.iter().map(|p| p.to_string()).collect();
     for dir in [
         "tools/cli/src",
         "compiler",
-        "backends",
-        "packages",
-        "runtime",
+        "backends/beam",
+        "packages/adapters",
+        "packages/collections",
+        "packages/core",
+        "packages/json",
+        "packages/outbound",
+        "runtime/beam",
     ] {
         watch(dir);
         sources(root, dir, &mut paths)?;
     }
+    if server {
+        for dir in ["packages/http", "packages/server", "packages/postgres"] {
+            watch(dir);
+            sources(root, dir, &mut paths)?;
+        }
+    }
+    if native {
+        for dir in ["backends/native", "runtime/native"] {
+            watch(dir);
+            sources(root, dir, &mut paths)?;
+        }
+    } else {
+        paths.retain(|p| {
+            !p.starts_with("tools/cli/src/arm64/")
+                && !p.starts_with("tools/cli/src/check_rule/targets.")
+        });
+    }
+    if javascript {
+        watch("compiler/LICENCE");
+        paths.push("compiler/LICENCE".to_string());
+        watch("backends/javascript");
+        sources(root, "backends/javascript", &mut paths)?;
+    } else {
+        paths.retain(|p| p != "tools/cli/src/javascript.rs");
+    }
     paths.sort_unstable();
     let mut hash = Sha256::new();
-    hash.update(b"Aiv Kit sources v2\0");
-    hash.update([u8::from(cfg!(feature = "server"))]);
+    hash.update(b"Aiv Kit sources v5\0");
+    hash.update([u8::from(server), u8::from(javascript), u8::from(native)]);
     for path in paths {
         if FILES.contains(&path.as_str()) {
             watch(&path);

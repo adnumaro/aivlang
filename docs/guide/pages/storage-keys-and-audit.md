@@ -1,0 +1,127 @@
+# Storage, keys and audit
+
+In this guide we look at what the service leaves in PostgreSQL, who can read it there, and how to check that nobody has changed the rules.
+
+## What the database holds
+
+Every version of a record is a row of its own. The service adds rows and never changes one. The record itself is encrypted before it leaves the service. A copy of the database without the key does not show it.
+
+The database does learn some things:
+
+- how many records and versions there are, how large they are and when each one is used
+- which rows belong to the same record, without knowing which record it is
+- the name of the key, but not the key
+- the fields that the form of [access](access-and-roles.md) lists in `sql.plaintext`. Without that list, every field is encrypted
+- with [the people in the database](access-and-roles.md#people-in-the-database), which rows belong to the same person, with which role, and when a role changed
+
+A project with a transaction does not compile without the encryption, as we saw in [aiv.toml](aiv-toml.md#settings).
+
+## The key
+
+`aiv.toml` names a variable, such as `AIV_SHOP_KEY`. Its value is 32 random bytes, written as 64 hexadecimal digits. Take it from the place where you keep secrets, and give it to the process that needs it. It never belongs in the project or in a command.
+
+Without the key nobody can read the records, not even you. Keep a copy apart from the backups of the database.
+
+`aivk migrate` changes the key or the cipher. It writes the whole history again, in one step, so plan a pause. With [the people in the database](access-and-roles.md#people-in-the-database), it also seals every token, every role and the history of the roles again.
+
+First keep a copy of `aiv.toml` as it is, here `previous.toml`. Then put the new `key_id` and the name of the environment variable with the new key into its `[encryption]` part, for example `key_id = "v2"` and `key_env = "AIV_SHOP_KEY_2"`. Both keys have to be in their environment variables:
+
+```sh
+aivk migrate shop --postgres shop --from previous.toml
+aivk audit shop --postgres shop --deep
+```
+
+Everything changes together or nothing does. If the command is stopped before its end, the old key still works: run the command again, or put the old `aiv.toml` back. While the command runs, the service keeps running and refuses every request. Afterwards a service that still runs with the old key goes on refusing them, so start it again with the new one. With the people in the database, the roles stay active and nobody has to run `aivk grants` again.
+
+Keep the old key for as long as you keep a backup from before the change, because only the old key opens it.
+
+## Different logins
+
+Two logins of the database keep two kinds of work apart:
+
+- The **deployment** login creates the tables and activates the roles. It is for a person, and only for that moment.
+- The **service** login can add rows and read them. It cannot change a row, delete one or change the rules of the tables.
+
+With the people in the database, the service login cannot even add a row by itself. It reads the tables and calls three functions that `aivk deploy` installs: one writes a version, one creates a record and one shares it. Each function checks the token and the role in the same step in which it writes.
+
+```sh
+aivk deploy shop --postgres shop
+aivk serve shop --postgres shop --port 8080
+```
+
+The name after `--postgres` is the *namespace*, the part of the database that belongs to this service. You choose it for the first `deploy`, and the other commands have to repeat it. The address of the database is not in the command. It comes in a variable, as the guide on [deployment](deployment.md#what-the-service-needs) explains.
+
+`aivk deploy` generates the tables and their permissions from the forms, `aiv.toml` and the types. With `--dry-run` it prints the SQL and changes nothing.
+
+## Checking
+
+`aivk audit` compares what is installed with what the project says: roles, permissions, tables, columns, policies and functions. With `--deep` it also opens every version of every record and the seal of every token and role, which needs the key:
+
+```sh
+aivk audit shop --postgres shop --deep
+```
+
+The service itself refuses to work if the tables do not have the rules that it expects.
+
+An audit looks at one moment. It does not repeat the decisions, so it cannot tell whether a rule was right. An administrator of PostgreSQL stands above all this. They can remove the last versions or bring back an old copy, and the audit alone would not notice. That also undoes [the removal of a token or a role](access-and-roles.md#people-in-the-database) that is in the database.
+
+## A table that others can read
+
+Sometimes another program needs some fields in ordinary columns. For that, a project can describe tables in `infra/entities.aivl`. Each field says how much of it the database may see:
+
+```forms
+aivk form modules/main exports=main imports=aiv/console grants=Print
+```
+
+```aiv main
+main!Print = print("Ready")
+```
+
+```text shop/infra/entities.aivl
+entity User
+  id Id(UUID)
+
+entity Document
+  id Id
+  owner UserId
+  title String(160) Exp
+  status Draft | Published Exp
+  editor_note String
+  contact_email String PII
+
+storage
+  index owner
+```
+
+```run
+aivk generate shop > report.json
+cat shop/build/aiv_infra/schema.sql
+```
+
+```output
+CREATE TABLE "user" (
+    "id" UUID DEFAULT pg_catalog.uuidv4() PRIMARY KEY CHECK (pg_catalog.uuid_extract_version(id) IS NOT DISTINCT FROM 4)
+);
+REVOKE ALL ON TABLE "user" FROM PUBLIC;
+CREATE TABLE "document" (
+    "id" UUID DEFAULT pg_catalog.uuidv7() PRIMARY KEY CHECK (pg_catalog.uuid_extract_version(id) IS NOT DISTINCT FROM 7),
+    "owner" UUID NOT NULL,
+    "title" TEXT CHECK (pg_catalog.char_length("title") <= 160) NOT NULL,
+    "status" TEXT COLLATE "C" CHECK ("status" IN ('Draft', 'Published')) NOT NULL
+);
+REVOKE ALL ON TABLE "document" FROM PUBLIC;
+CREATE INDEX ON "document" ("owner");
+ALTER TABLE "document" ADD FOREIGN KEY ("owner") REFERENCES "user" ("id");
+```
+
+Only the fields with `Exp` become columns, besides the identities and the references. `editor_note` has no mark, so it stays out. `contact_email` is marked as personal data with `PII`. It stays out too, and Aiv refuses to give it both marks or to index it.
+
+Forgetting a mark leaves a field out of the database. That mistake is easy to notice, and the opposite one would not be.
+
+This part is young. The Kit generates the tables, and does not yet have a command that installs them or moves data into them.
+
+## Showing an email address to its owner
+
+There is a small kind of program for one purpose: a person asks for the email address that the service keeps about them. The rule can refuse, and it can never show the address to anybody else. The module [aiv/privacy](aiv-privacy.md) describes it.
+
+@checks just test, tools/cli/tests/entity_contract.rs, tools/cli/tests/seal_lookup.rs, tools/cli/tests/privacy.rs, tools/cli/tests/people_postgres.rs

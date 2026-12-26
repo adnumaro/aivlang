@@ -1,0 +1,40 @@
+main = start(0)
+
+count = 200
+
+kind = "bare"
+
+start initial = Model(value: "",step: initial)
+
+receive m Model name String key Int value String = m
+
+view m Model width Int = compose.group("page",buttons(0))
+
+buttons n =
+  n == count -> []
+  _ -> [compose.button(name(n),"Go","pick",n,"",False,[]), ..buttons(n+1)]
+
+name n =
+  n < 4 -> letter(n)
+  _ -> name(n/4) <> letter(n%4)
+
+letter n = case n
+  0 -> "a"
+  1 -> "b"
+  2 -> "c"
+  _ -> "d"
+
+rules n =
+  n == count -> []
+  _ -> [rule(n), ..rules(n+1)]
+
+rule n =
+  r = n |> name compose.rule
+  kind == "apart" -> Rule(..r,dx: n%10*41,dy: n/10*22,width: 40,height: 20,fill: 14540253)
+  _ -> Rule(..r,dx: n*37%330,dy: n*53%700,width: 70,height: 60,fill: tone(n))
+
+tone n =
+  kind == "mixed" && n%3 != 0 -> 14540253
+  _ -> 0-1
+
+draw m w h = layout.project(view(m,w),[Rule(..compose.rule("page"),axis: Layer,fill: 16777215), ..rules(0)],w,h)

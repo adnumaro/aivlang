@@ -1,4 +1,5 @@
 //! Expose local contracts and available operations without sending function bodies to the agent.
+use crate::equations::names;
 use crate::{
     Diagnostic,
     effects::{Primitive, primitive},
@@ -11,6 +12,8 @@ use aiv_core::{
     parse::SpannedString,
     type_::printer::Printer,
 };
+use aiv_transition::show::{self, Foreign, Name, Shown};
+use aiv_transition::shown;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -18,6 +21,25 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) struct Signature {
     pub signature: String,
     pub effects: BTreeSet<String>,
+}
+
+impl Signature {
+    /// One line under the name that the caller writes, as in `price.total(Int)->Int`.
+    pub fn line(&self, name: &str, canonical: bool) -> String {
+        let sig = self.signature.strip_prefix("fn").unwrap_or(&self.signature);
+        // A declaration without parameters and effects is a value.
+        let sig = if canonical && self.effects.is_empty() {
+            sig.strip_prefix("()").unwrap_or(sig)
+        } else {
+            sig
+        };
+        let mut text = format!("{name}{sig}").replace(", ", ",").replace(" -> ", "->");
+        if !self.effects.is_empty() {
+            text.push('!');
+            text.push_str(&self.effects.iter().cloned().collect::<Vec<_>>().join(","));
+        }
+        text
+    }
 }
 
 #[derive(Serialize)]
@@ -34,6 +56,35 @@ enum Definition {
     Opaque(bool),
     Alias(String),
     Constructors(Vec<String>),
+}
+
+impl PublicType {
+    /// The declaration as Aiv writes it. A record stands alone.
+    fn declared(&self, name: &str) -> String {
+        let own = name.rsplit('.').next().unwrap_or(name);
+        let name = match self.parameters.is_empty() {
+            true => name.to_owned(),
+            false => format!("{name}({})", self.parameters.join(", ")),
+        };
+        match &self.definition {
+            Definition::Opaque(_) => format!("opaque {name}"),
+            Definition::Alias(target) => format!("{name} = {target}"),
+            Definition::Constructors(variants) => match variants.as_slice() {
+                [only] if only.strip_prefix(own).is_some_and(|f| f.starts_with('(')) => {
+                    format!("{name}{}", &only[own.len()..])
+                }
+                _ => format!("{name} = {}", variants.join(" | ")),
+            },
+        }
+    }
+}
+
+/// The effects that a module may use directly, each in quotes.
+pub(crate) fn grants(policy: &crate::Policy) -> Shown {
+    Shown::list(
+        policy.grants.iter().map(|effect| Foreign(effect).into()),
+        ", ",
+    )
 }
 
 fn parameters(names: &[SpannedString]) -> Vec<String> {
@@ -61,18 +112,34 @@ fn constructor_signature(variant: &TypedRecordConstructor) -> String {
     text.to_string()
 }
 
-fn collect_types(ast: &TypedModule, types: &mut BTreeMap<String, PublicType>) {
+fn collect_types(
+    ast: &TypedModule,
+    own: bool,
+    bare: Option<&BTreeMap<String, String>>,
+    canonical: bool,
+    types: &mut BTreeMap<String, PublicType>,
+) {
     for data in &ast.definitions.custom_types {
         if !data.publicity.is_public() {
             continue;
         }
-        let definition = if data.opaque {
+        // A module looks inside its own types.
+        let definition = if data.opaque && !own {
             Definition::Opaque(true)
         } else {
             Definition::Constructors(
                 data.constructors
                     .iter()
                     .map(constructor_signature)
+                    .map(|text| match bare {
+                        Some(bare) => names::respell(&text, bare),
+                        None => text,
+                    })
+                    // Aiv declares a field as `name Type`.
+                    .map(|text| match canonical {
+                        true => text.replace(": ", " "),
+                        false => text,
+                    })
                     .collect(),
             )
         };
@@ -107,16 +174,30 @@ pub(crate) struct Interface {
     types: BTreeMap<String, PublicType>,
 }
 
+impl Interface {
+    /// The types of one module whose parts a program can write or match.
+    pub fn types(&self, path: &str) -> impl Iterator<Item = String> {
+        let own = self.types.iter().filter_map(move |(key, ty)| {
+            let name = key.strip_prefix(path)?.strip_prefix('.')?;
+            Some((name, ty))
+        });
+        let open = |ty: &PublicType| match &ty.definition {
+            Definition::Opaque(_) => false,
+            Definition::Alias(_) => true,
+            Definition::Constructors(variants) => !variants.is_empty(),
+        };
+        own.filter(move |(_, ty)| open(ty))
+            .map(|(name, ty)| ty.declared(name))
+    }
+}
+
 pub(crate) fn interface(
     app: &Checked,
     module: &str,
     include_types: bool,
 ) -> Result<Interface, Diagnostic> {
     let Some(policy) = app.policies.get(module) else {
-        return Err(Diagnostic::project(
-            "C001",
-            format!("Module {module} does not exist."),
-        ));
+        return Err(crate::operation::no_module(module));
     };
     let mut local = BTreeMap::new();
     let mut available = BTreeMap::new();
@@ -131,7 +212,9 @@ pub(crate) fn interface(
         .names
         .clone();
     for path in app.builtins.keys() {
-        if (path.starts_with(resources::PREFIX) || path.starts_with(once::PREFIX))
+        if [resources::PREFIX, once::PREFIX, crate::outbound::PREFIX]
+            .iter()
+            .any(|prefix| path.starts_with(prefix))
             && !names.is_imported(path)
         {
             names.imported_module(
@@ -149,7 +232,8 @@ pub(crate) fn interface(
             .or_else(|| app.builtins.get(dep))
             .expect("import already validated");
         if include_types {
-            collect_types(ast, &mut types);
+            let bare = app.bare.get(dep);
+            collect_types(ast, own, bare, app.canonical, &mut types);
         }
         for fun in &ast.definitions.functions {
             let Some((_, name)) = &fun.name else {
@@ -214,12 +298,7 @@ pub fn show(
     } = interface(app, module, include_types)?;
     let available: BTreeMap<_, _> = available
         .into_iter()
-        .map(|(key, value)| {
-            (
-                crate::effects::public_name(&key, app.canonical).to_owned(),
-                value,
-            )
-        })
+        .map(|(key, value)| (crate::effects::public_name(&key).to_owned(), value))
         .collect();
     let policy = &app.policies[module];
     if as_json {
@@ -230,31 +309,49 @@ pub fn show(
         if include_types {
             report["types"] = serde_json::json!(types);
         }
-        println!("{report}");
+        show::json(&report);
     } else {
-        println!("{module} · direct grants {:?}", policy.grants);
+        show::say(shown![
+            Name(module),
+            " · direct grants ",
+            "{",
+            grants(policy),
+            "}"
+        ]);
         for (title, functions) in [
             ("Local functions", local),
             ("Available operations", available),
         ] {
-            println!("{title}");
+            show::say(title.into());
             for (name, info) in functions {
                 let row = info.effects.into_iter().collect::<Vec<_>>().join(", ");
-                println!("  {name}  {} ! {{{row}}}", info.signature);
+                show::say(shown![
+                    "  ",
+                    Name(&name),
+                    "  ",
+                    Name(&info.signature),
+                    " ! {",
+                    Shown::list(
+                        [Name(&row).into()].into_iter().filter(|_| !row.is_empty()),
+                        ""
+                    ),
+                    "}"
+                ]);
             }
         }
         if include_types {
-            println!("Public types");
+            show::say("Public types".into());
             for (mut name, info) in types {
-                if !info.parameters.is_empty() {
-                    name.push_str(&format!("({})", info.parameters.join(", ")));
-                }
-                match info.definition {
-                    Definition::Opaque(_) => println!("  opaque {name}"),
-                    Definition::Alias(target) => println!("  {name} = {target}"),
-                    Definition::Constructors(variants) => {
-                        println!("  {name} {{ {} }}", variants.join(" "));
+                if let Definition::Constructors(variants) = &info.definition
+                    && !app.canonical
+                {
+                    if !info.parameters.is_empty() {
+                        name.push_str(&format!("({})", info.parameters.join(", ")));
                     }
+                    let variants = variants.join(" ");
+                    show::say(shown!["  ", Name(&name), " { ", Name(&variants), " }"]);
+                } else {
+                    show::say(shown!["  ", Name(&info.declared(&name))]);
                 }
             }
         }

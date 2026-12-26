@@ -1,0 +1,8 @@
+main!Print =
+  policy = Policy(minimum: 2, label: "two")
+  3, policy |> allowed announce
+allowed count policy Policy = contract(count, policy.minimum)
+announce permit!Print = case permit
+  True -> print("allowed")
+  False -> print("denied")
+contact a Int b Int = a != b

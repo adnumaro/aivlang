@@ -1,0 +1,6 @@
+# Synthetic. The provider sends units and the manifest reads an optional unit.
+[find.s]
+origin = "written"
+expect = "Answered"
+status = 200
+body = '{"id":"a","status":"shipped","units":2}'

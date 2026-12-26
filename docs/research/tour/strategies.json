@@ -1,0 +1,84 @@
+[
+  {
+    "id": "policy-module",
+    "title": "Swap the policy behind a call",
+    "intro": "A verified writer wants to publish a draft. Change the rule in src/policy.aivl and run again. Both versions take a Writer and return a Bool, but only one allows this request.",
+    "source": "main!Print =\n  actor = Writer(verified: True, editor: False)\n  actor |> decide print\n\ndecide actor =\n  policy.allow(actor) -> \"allow\"\n  _ -> \"refuse\"\n",
+    "output": "allow",
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "src/domain.aivl": "Writer(verified Bool, editor Bool)\nReader(verified Bool, editor Bool)\n",
+      "src/policy.aivl": "allow actor Writer = actor.verified\n",
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/console,domain,policy calls=policy.allow grants=Print\naivk form modules/policy exports=allow imports=domain\naivk form modules/domain exports=none\n"
+    },
+    "lines": [
+      [
+        "Writer(verified: True, editor: False)",
+        "This writer is verified and has no editor role. Reader has the same fields but is another type."
+      ],
+      [
+        "policy.allow(actor)",
+        "The form of main makes this one operation available to it. Replace its implementation in the project before running the program."
+      ],
+      [
+        "actor.verified && actor.editor",
+        "Requiring both flags changes the answer to refuse. Both programs type-check. The caller and the contracts stay identical."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "policy-implementation",
+        "title": "Implement the writer rule",
+        "file": "src/policy.aivl",
+        "canonical": "allow actor Writer = actor.verified",
+        "note": "Replace the entire policy module. The two valid rules answer different questions for the same writer.",
+        "variants": [
+          {
+            "code": "allow actor Writer = actor.verified && actor.editor",
+            "kind": "different",
+            "note": "The writer now needs both verification and an editor role.",
+            "output": "refuse"
+          },
+          {
+            "code": "allow actor Reader = actor.verified",
+            "kind": "rejected",
+            "note": "The caller passes a Writer. Matching fields cannot substitute a Reader.",
+            "error": "T001"
+          },
+          {
+            "code": "allow actor Writer = \"allow\"",
+            "kind": "rejected",
+            "note": "The caller needs a Boolean condition.",
+            "error": "T001"
+          },
+          {
+            "code": "allow actor:domain.Writer = actor.verified",
+            "kind": "corrected",
+            "note": "A type follows its name after a space, and Writer needs no module here."
+          }
+        ]
+      },
+      {
+        "id": "policy-dispatch",
+        "title": "Call the selected policy",
+        "canonical": "main!Print =\n  actor = Writer(verified: True, editor: False)\n  actor |> decide print\n\ndecide actor =\n  policy.allow(actor) -> \"allow\"\n  _ -> \"refuse\"",
+        "note": "Call the named operation directly. Ordinary helpers cannot accept and invoke an arbitrary function under this effect checker.",
+        "variants": [
+          {
+            "code": "main!Print =\n  actor = Writer(verified: True, editor: False)\n  actor,policy.allow |> decide print\n\ndecide actor rule =\n  rule(actor) -> \"allow\"\n  _ -> \"refuse\"",
+            "kind": "rejected",
+            "note": "Passing the function itself asks the helper to make an indirect call. Special callback positions such as those in flow.run have their own rules.",
+            "error": "E203"
+          },
+          {
+            "code": "main!Print =\n  actor = Writer(verified: True, editor: False)\n  actor |> decide print\n\ndecide actor =\n  policy.allow(Reader(verified: True, editor: False)) -> \"allow\"\n  _ -> \"refuse\"",
+            "kind": "rejected",
+            "note": "The call needs a Writer.",
+            "error": "T001"
+          }
+        ]
+      }
+    ],
+    "openFiles": true
+  }
+]

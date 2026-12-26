@@ -5,10 +5,10 @@ debug = 0
 strip = true
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0-dev.39"
 
 [workspace]
-exclude = ["bench/cold/oracle"]
+exclude = ["bench/cold/oracle", "packages/ui"]
 resolver = "3"
 default-members = ["tools/cli"]
 members = [
@@ -19,6 +19,8 @@ members = [
     "compiler/frontend",
     "compiler/transition",
     "backends/beam",
+    "backends/javascript",
+    "backends/native",
     "compiler/erlang-term-format",
     "compiler/hexpm",
     "compiler/pretty-arena",

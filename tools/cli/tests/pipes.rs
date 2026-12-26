@@ -1,4 +1,5 @@
-//! Count complete equations and keep the edition 3 pipe comparison reproducible.
+//! Count complete equations and run the one spelling of a chain.
+mod projects;
 use std::{
     fs,
     io::Write,
@@ -6,7 +7,9 @@ use std::{
 };
 
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
-const CHAIN: &str = "main!Print = [1,2],0 |> sum label ~p";
+const CHAIN: &str = "main!Print = [1,2],0 |> sum label print";
+const LONG_CHAIN: &str = "main!Print = [1,2],0 |> sum normalize clamp classify render print";
+// Recorded spellings of old editions. They are only counted.
 const TWO: [&str; 3] = [
     "main!Print = ~p(label(sum([1,2],0)))",
     "main!Print = ~p([1,2] |> sum(0) |> label)",
@@ -33,7 +36,9 @@ fn count_spellings_with_and_without_a_final_newline() {
         ("main!Print = ~p{[1,2],0} >sum >label", 18, 19),
         ("main!Print = ~p([1,2] >sum(0) >label)", 19, 19),
         ("main!Print = ~p label sum([1,2],0)", 15, 15),
-        (CHAIN, 15, 16),
+        ("main!Print = [1,2],0 |> sum label ~p", 15, 16),
+        (CHAIN, 14, 15),
+        (LONG_CHAIN, 17, 18),
         (FIVE[0], 22, 22),
         (FIVE[1], 25, 25),
         (FIVE[2], 25, 26),
@@ -121,17 +126,7 @@ fn paired_spellings_measure_tokens_and_max_call_depth() {
     }
 }
 
-#[test]
-fn edition_three_nested_and_piped_calls_agree_on_beam() {
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path();
-    fs::create_dir(root.join("src")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        "edition=3\nentry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/console']\ngrants=['Print']\n",
-    )
-    .unwrap();
-    let helpers = r#"
+const HELPERS: &str = r#"
 sum xs total = case xs
   [] -> total
   [x, ..rest] -> sum(rest,total+x)
@@ -142,12 +137,22 @@ label n =
   _ -> "positive"
 
 normalize n = n * 2
-clamp n = case n { x if x > 5 -> 5 _ -> n }
+clamp n = case n
+  x if x > 5 -> 5
+  _ -> n
 classify n = n == 5
-render ok = case ok { True -> "positive" False -> "wrong" }
+render ok = case ok
+  True -> "positive"
+  False -> "wrong"
 "#;
-    for line in TWO.into_iter().chain(FIVE) {
-        fs::write(root.join("src/main.aivl"), format!("{line}\n{helpers}\n")).unwrap();
+#[test]
+fn chains_of_two_and_five_calls_run_on_beam() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir(root.join("src")).unwrap();
+    projects::modules(&root, &"entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/console']\ngrants=['Print']\n");
+    for line in [CHAIN, LONG_CHAIN] {
+        fs::write(root.join("src/main.aivl"), format!("{line}\n{HELPERS}\n")).unwrap();
         let out = Command::new(KIT)
             .arg("run")
             .arg(root)
@@ -193,7 +198,7 @@ fn teach_pipe_composes_in_request_order_and_runs_with_the_list_lesson() {
     assert!(focused.status.success(), "{focused:?}");
     assert_eq!(
         focused.stdout,
-        b"main()->Nil!Print\nBody only.\n~p(String)->Nil\nlabel(Int)->String\nsum(List(Int),Int)->Int\n"
+        b"main->String!Print\nBody only. A declaration without parameters is a value. With effects write ().\nname,n |> f\"$0 $1:d\" builds a String, and stages such as print can follow. Inputs and tuple indices start at zero. Use :d only and always for Int.\nprint(String)->String\nlabel(Int)->String\nsum(List(Int),Int)->Int\n"
     );
     let mut child = Command::new(KIT)
         .arg("single")

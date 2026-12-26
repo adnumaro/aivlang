@@ -8,12 +8,12 @@ pub(super) fn pool(f: &Fixture) -> PathBuf {
     let project = f.root.path().join("pool");
     let src = project.join("src");
     fs::create_dir_all(&src).unwrap();
-    let manifest = r#"edition = 4
-entry = "pool"
+    let manifest = r#"entry = "pool"
 
 [modules.pool]
 exports = ["main", "create", "change"]
 imports = ["domain"]
+calls = []
 
 [modules.domain]
 exports = []
@@ -43,34 +43,31 @@ test_clock = true
 change = "pool.change"
 "#;
     fs::write(
-        project.join("aiv.toml"),
-        manifest.replace("aiv_pool", &f.login),
-    )
-    .unwrap();
-    fs::write(
         src.join("domain.aivl"),
-        "pub type Pool { Pool(quota: Int) }\n\
-         pub type Load { Load(weight: Int) }\n\
-         pub type Slot { Slot(position: Int) }\n\
-         pub type Amount { Amount(amount: Int) }\n",
+        "Pool(quota Int)
+Load(weight Int)
+Slot(position Int)
+Amount(amount Int)
+",
     )
     .unwrap();
     // Both handlers accept negative amounts. The host checks the resulting
     // weight, including when a negative item would keep the sum in range.
     fs::write(
         src.join("pool.aivl"),
-        r#"main pool:domain.Pool = pool.quota >= 0
+        r#"main pool Pool = pool.quota >= 0
 
-create slot:domain.Slot pool:domain.Pool input:domain.Amount =
-  slot.position > 0 && pool.quota >= 0 -> Ok(domain.Load(input.amount))
-  _ -> ~e(Nil)
+create slot Slot pool Pool input Amount =
+  slot.position > 0 && pool.quota >= 0 -> Ok(Load(input.amount))
+  _ -> Error(Nil)
 
-change slot:domain.Slot pool:domain.Pool old:domain.Load input:domain.Amount =
-  slot.position > 0 && pool.quota >= 0 && old.weight != input.amount -> Ok(domain.Load(input.amount))
-  _ -> ~e(Nil)
+change slot Slot pool Pool old Load input Amount =
+  slot.position > 0 && pool.quota >= 0 && old.weight != input.amount -> Ok(Load(input.amount))
+  _ -> Error(Nil)
 "#,
     )
     .unwrap();
+    projects::manifest(&project, &manifest.replace("aiv_pool", &f.login));
     deploy_records(f, project).0
 }
 

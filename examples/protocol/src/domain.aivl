@@ -1,1 +1,1 @@
-pub type Reservation { Reservation(seats: Int) }
+Reservation(seats Int)

@@ -11,8 +11,10 @@ finish_review() {
     rm -rf "$run"
 }
 trap finish_review EXIT
-cp -R examples/documents/src "$run"
-sed '/^collaborate =/d;s/^limit = 64/limit = 128/' examples/documents/aiv.toml > "$run/aiv.toml"
+cp -R examples/documents/aiv.toml examples/documents/src examples/documents/contracts "$run"
+for form in "$run"/contracts/collections/*.aivf; do
+    "${AIVK:-bin/aivk}" form "collections/$(basename "$form" .aivf)" limit=128 rooms=false --project "$run"
+done
 "${AIVK:-bin/aivk}" dev "$run" > "$run/ready" &
 pid=$!
 i=0

@@ -1,8 +1,0 @@
-window duration:Int start:Int stop:Int resume:Int =
-  if duration <= 0 then -2
-  else if start < 0 then -2
-  else if stop <= start then -2
-  else if stop > duration then -2
-  else if resume >= stop then -1
-  else if resume < start then start
-  else resume

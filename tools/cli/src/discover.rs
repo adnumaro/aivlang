@@ -1,11 +1,19 @@
 //! Resolve small, read-only call inventories in the target operation's scope.
 mod typed;
 
-use crate::{Diagnostic, context, describe, operation::InterfaceType as Ty, project::Checked};
+use crate::{
+    Diagnostic, context, describe,
+    operation::InterfaceType as Ty,
+    project::{self, Checked},
+};
 use aiv_core::{
     ast::{TypedFunction, TypedModule},
     parse::lexer::string_to_keyword,
     type_::{self, printer::Printer},
+};
+use aiv_transition::{
+    show::{self, Message, Name},
+    shown,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -28,7 +36,7 @@ pub(crate) struct Query {
     all: bool,
 }
 
-fn invalid(message: impl Into<String>) -> Diagnostic {
+fn invalid(message: impl Into<Message>) -> Diagnostic {
     Diagnostic::project("D003", message)
 }
 
@@ -125,8 +133,11 @@ impl<'a> Scope<'a> {
     // Only named constructor queries expose the field order. Plain function
     // searches and their token budgets stay independent of the domain size.
     fn constructor(&self, name: &str, filter: &typed::Filter) -> Option<(String, String)> {
+        let bare = self.app.bare.get(self.caller);
         let (path, member) = if let Some((alias, item)) = name.split_once('.') {
             (self.qualifiers.get(alias)?.as_str(), item)
+        } else if let Some(path) = bare.and_then(|bare| bare.get(name)) {
+            (path.as_str(), name)
         } else if let Some((original, _)) = self
             .spellings
             .iter()
@@ -158,7 +169,11 @@ impl<'a> Scope<'a> {
                 .map(|(f, ty)| {
                     let ty = printer.print_type(ty);
                     match &f.label {
+                        // Gleam writes the type after a colon. Aiv names two or more fields.
                         Some((_, label)) if !self.app.canonical => format!("{label}:{ty}"),
+                        Some((_, label)) if args.len() > 1 => {
+                            format!("{label} {ty}")
+                        }
                         _ => ty.to_string(),
                     }
                 })
@@ -174,7 +189,8 @@ impl<'a> Scope<'a> {
             }
             signature.push_str(&format!("->{}", printer.print_type(ty)));
         }
-        Some((signature.replace(' ', ""), format!("{path}.{member}")))
+        let signature = signature.replace(", ", ",").replace(" -> ", "->");
+        Some((signature, format!("{path}.{member}")))
     }
 
     fn spelling(&self, key: &str, path: &str, member: &str) -> Option<String> {
@@ -206,15 +222,53 @@ pub(crate) fn show(
         };
         constructor = member.starts_with(|c: char| c.is_ascii_uppercase())
             && member.bytes().all(|b| b.is_ascii_alphanumeric());
-        let sigil = app.canonical && name == "~p";
-        if !constructor && !sigil && !plain(member) {
+        if !constructor && !plain(member) {
             return Err(invalid("Expected a callable name or qualifier.name."));
         }
     }
     let fun = describe::find(app, operation)?;
     let (caller, _) = operation.split_once('.').expect("resolved operation");
+    let words = [&query.name, &query.from, &query.args, &query.to];
+    if let Some(name) = words
+        .into_iter()
+        .flatten()
+        .find_map(|text| crate::equations::names::redundant(&app.bare, caller, text))
+    {
+        return Err(invalid(format!(
+            "Write {name} without its module, as this project does."
+        )));
+    }
     if app.transitions.contains_key(operation) {
         return Err(invalid("Closed transitions use their own instruction set."));
+    }
+    if let Some(name) = query.name.as_deref().filter(|_| constructor)
+        && app.canonical
+        && !name.contains('.')
+        && !app.bare[caller].contains_key(name)
+    {
+        let declares = |path: &&String| {
+            let ast = app.modules.get(*path).or_else(|| app.builtins.get(*path));
+            ast.is_some_and(|ast| {
+                let types = ast.definitions.custom_types.iter();
+                types
+                    .filter(|t| t.publicity.is_public() && !t.opaque)
+                    .any(|t| t.constructors.iter().any(|c| c.name == name))
+            })
+        };
+        let owners: Vec<_> = app.policies[caller]
+            .imports
+            .iter()
+            .filter(declares)
+            .collect();
+        if owners.len() > 1 {
+            let words = owners.iter().map(|path| {
+                crate::equations::names::written(&Default::default(), caller, path, name)
+            });
+            return Err(invalid(format!(
+                "Several authorised modules declare {name}. Ask for {}.",
+                words.collect::<Vec<_>>().join(" or ")
+            )));
+        }
     }
     let equation = fun
         .body_start
@@ -222,6 +276,14 @@ pub(crate) fn show(
     let scope = Scope::new(app, caller, fun, equation);
     let filter = typed::Filter::new(&scope, query)?;
     let interface = context::interface(app, caller, false)?;
+    let written = |spelling: &str, ty: &type_::Type, effects: &BTreeSet<String>| {
+        let mut printer = Printer::new(&app.modules[caller].names);
+        let signature = context::Signature {
+            signature: printer.print_type(ty).to_string(),
+            effects: effects.clone(),
+        };
+        signature.line(spelling, app.canonical)
+    };
     let mut matches = BTreeMap::new();
     for (key, info) in interface.local.into_iter().chain(interface.available) {
         if key == operation || !info.effects.is_subset(&app.effects[operation]) {
@@ -245,8 +307,14 @@ pub(crate) fn show(
         let Some(mut spelling) = scope.spelling(&key, path, member) else {
             continue;
         };
-        if app.canonical && key == "aiv/console.println" {
-            spelling = "~p".into();
+        // print and trace need no module unless this caller hides the word.
+        let word = crate::effects::public_name(&key);
+        let own = format!("{caller}.{word}");
+        if !word.contains('.')
+            && !scope.params.contains_key(word)
+            && !app.effects.contains_key(&own)
+        {
+            spelling = word.into();
         }
         if let Some(name) = &query.name
             && name != &spelling
@@ -257,21 +325,9 @@ pub(crate) fn show(
         let ast = scope.module(path).expect("checked dependency");
         let ty = &ast.type_info.values[member].type_;
         let mut emit = |ty: &type_::Type| {
-            if !filter.matches_call(ty, &key) {
-                return;
+            if filter.matches_call(ty, &key) {
+                matches.insert(written(&spelling, ty, &info.effects), key.clone());
             }
-            let signature = Printer::new(&app.modules[caller].names).print_type(ty);
-            let mut text = format!(
-                "{}{}",
-                spelling,
-                signature.strip_prefix("fn").unwrap_or(&signature)
-            )
-            .replace(' ', "");
-            if !info.effects.is_empty() {
-                text.push('!');
-                text.push_str(&info.effects.iter().cloned().collect::<Vec<_>>().join(","));
-            }
-            matches.insert(text, key.clone());
         };
         // Its generic implementation has a stricter call-site rule (T003).
         if key == "aiv/json.value" {
@@ -289,20 +345,70 @@ pub(crate) fn show(
             matches.insert(signature, key);
         }
     }
+    if app.canonical
+        && query.name.is_none()
+        && let Some(template) = filter.template()
+    {
+        matches.insert(template, "template".into());
+    }
+    // Another module of the project can have the function that this one does not import yet.
+    let mut elsewhere = Vec::new();
+    if let Some(name) = query.name.as_deref()
+        && matches.is_empty()
+        && !constructor
+    {
+        let (qualifier, member) = name.split_once('.').unwrap_or(("", name));
+        for (path, policy) in &app.policies {
+            let last = path.rsplit('/').next().unwrap_or(path);
+            let key = format!("{path}.{member}");
+            if path != caller
+                && !app.policies[caller].imports.contains(path)
+                && (qualifier.is_empty() || qualifier == last)
+                && policy.exports.contains(member)
+                && let Some(effects) = app.effects.get(&key)
+                && effects.is_subset(&app.effects[operation])
+                && !project::reaches(&app.policies, path, caller)
+                && let Some(ast) = app.modules.get(path)
+                && let Some(value) = ast.type_info.values.get(member)
+                && filter.matches(&value.type_)
+            {
+                elsewhere.push((path.as_str(), written(&key, &value.type_, effects)));
+            }
+        }
+    }
     if machine {
         let functions: Vec<_> = matches
             .iter()
-            .map(|(signature, key)| serde_json::json!({"operation":crate::effects::public_name(key,app.canonical),"signature":signature}))
+            .map(|(signature, key)| serde_json::json!({"operation":crate::effects::public_name(key),"signature":signature}))
             .collect();
-        println!(
-            "{}",
-            serde_json::json!({"ok":true,"operation":operation,"functions":functions})
-        );
+        let mut report = serde_json::json!({"ok":true,"operation":operation,"functions":functions});
+        if !elsewhere.is_empty() {
+            report["elsewhere"] = elsewhere
+                .iter()
+                .map(|(path, signature)| serde_json::json!({"module":path,"signature":signature,"message":project::unimported(caller, path),"command":project::approve(caller, &[path])}))
+                .collect();
+        }
+        show::json(&report);
+    } else if !elsewhere.is_empty() {
+        for (_, signature) in &elsewhere {
+            show::say(Name(signature).into());
+        }
+        let paths: Vec<_> = elsewhere.iter().map(|(path, _)| *path).collect();
+        let help = project::unimported(caller, &paths.join(" or "));
+        show::say(Name(&help).into());
+        for path in paths {
+            let command = project::approve(caller, &[path]);
+            show::say(shown![project::ALLOW, Name(&command)]);
+        }
     } else if matches.is_empty() {
-        println!("none");
+        show::say("none".into());
     } else {
-        for signature in matches.keys() {
-            println!("{signature}");
+        for (signature, key) in &matches {
+            match key.as_str() {
+                // Source to copy, with its own quotes.
+                "template" => show::page(&format!("{signature}\n")),
+                _ => show::say(Name(signature).into()),
+            }
         }
     }
     Ok(())

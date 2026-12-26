@@ -1,0 +1,98 @@
+# What you trust and known limits
+
+This page collects what Aiv does not check for you. Read it before you depend on a program.
+
+> **No independent security audit.** Six agents of the project read the code of 0.3.0-dev.29 for faults, and 0.3.0-dev.30 and 0.3.0-dev.31 correct 53 of the 56 faults that they found. Nobody outside the project has audited Aiv. Use it only with data that you can afford to lose or to see published.
+
+## What Aiv checks
+
+| Aiv makes sure that | More about it |
+|---|---|
+| a function that other modules can call has only the effects that it names | [Effects](effects.md) |
+| a module uses only what its form allows | [Modules and permissions](modules-and-permissions.md) |
+| a `case` handles every alternative of a type | [Decision rows and case](decision-rows-and-case.md) |
+| a record is stored only as the rule accepted it, and encrypted | [Transactions and votes](transactions-and-votes.md) |
+| a person reads only the fields that they were given | [Access and roles](access-and-roles.md) |
+| a program calls a real service only with an approved contract | [Contracts](contracts.md) |
+
+None of this says that a program does what you wanted. A rule can have the right types and the wrong answer. For that you need cases that somebody else writes, as in the guide on [decisions](decisions.md#cases-that-somebody-else-writes).
+
+## What you trust
+
+**The compiler and the Kit.** If they have an error, the program that runs can differ from the one that you read. We test them, and tests do not find everything.
+
+**The host of a service.** It is the part that listens for requests and talks to the database. It has the key and sees the records without encryption. Somebody who controls that process can read them.
+
+**The person who runs it.** They protect the keys, the list of people and the logins of the database. Aiv does not check who a person is. It trusts the tokens that you give out.
+
+**The contracts.** Aiv does what they say. It cannot know that you gave a permission to the wrong person.
+
+**PostgreSQL and its administrators.** An administrator can delete the last versions of a record or bring back an old copy of the whole database.
+
+**Everything it is built with.** This includes Rust, Erlang/OTP and the packages with fixed versions.
+
+## Known limits
+
+### The language
+
+- A function cannot be passed to another one or stored in a variable.
+- A program keeps the value of a definition without parameters and without effects until it ends, and the first use waits for it. If its computation never ends, every use waits, and one processor core stays busy until the program ends. This happens in the first run that uses the value. A function with parameters computes its result in each call, and nothing reports one that computes the same result many times. A program for Linux ARM64 with the grant `Machine` computes such a value again at each use. [What is computed and when](what-is-computed-and-when.md#what-it-costs) has the costs.
+- The check for ignored results has a gap. We show it in [Results and errors](results-and-errors.md).
+- A string is a string. Aiv does not know that one of them holds a password or a name, unless the type of a field in a service [says so](aiv-privacy.md).
+- A long decision takes seconds to build, and `aivk run` builds the program each time. In a measurement on one computer, `aivk build` took 0.8 seconds for a decision with 4,900 rows such as `x == 1`, and 1.2 seconds when it also had to correct the source. With 4,900 rows such as `x > 1` it took 3.0 and 3.5 seconds, and for that kind the time grows faster than the number of rows.
+- A build compiles as many modules at a time as the computer has processor cores, and each of them needs memory. In a measurement on a computer with 10 cores, ten modules that each have a decision of 3,000 rows such as `x > 1` needed 672 MB, so a build can run out of memory on a computer with many cores and little memory. Every build compiles all modules again, so a change in one module takes as long to build as the whole program.
+- A comment of one word after a value, as in `n // half`, is refused, because `//` is a division in some languages and the Kit cannot tell which one is meant.
+
+- If nobody reads the output of a program any more, as in `aivk run shop | head -1`, the program [ends at its next print](introduction-to-the-kit.md#answers-for-programs) and does nothing that comes after it. It cannot tell whether anybody read what it printed before.
+
+### Services
+
+- Each record lives on a single PostgreSQL server. If that server fails, nothing takes its place.
+- A service does not limit how many requests each person makes.
+- A service reads up to 128 requests at once. Somebody who keeps more silent connections open than that can still delay everybody else.
+- Each kind of service supports some shapes of data and not others. The guides say which.
+- A service keeps prepared statements on its four connections to the database. If somebody changes a table or a function while the service runs, so that such a statement returns other types, one request on each connection can fail before the service connects again.
+- Keep autovacuum on in PostgreSQL, as it is by default. Without it, a service can keep a plan that PostgreSQL made for a small table and become slow as the table grows.
+- Nobody has tried a service behind a connection pooler such as PgBouncer. A pooler can give a service another database connection, where its prepared statements do not exist. So connect the service to PostgreSQL directly.
+- The pages that a service renders edit one record at a time. A page shortens a long text: it shows the first 4,096 bytes of a value that nobody can edit there.
+- There is no page to sign up. An operator adds each person, [in a file or in the database](access-and-roles.md#where-people-come-from). With the file, the list of people and roles is one file of at most 1 MiB. With 500 people, and an owner, two members and an editor for each record, that is about 7,300 records. A service in which each person creates their own records has room for about 5,200 people.
+- With the file, a new person needs a new file and `aivk grants`. So does a new record, unless people create their own. Between replacing the file and activating it, the service refuses every request.
+- Only a web service in which people create their own records can keep its people in the database. In such a service only the owner writes a record: an editor cannot change it and reads more fields than a member. Services with a page, a publication, collections, a queue, several databases or records with operations of their own use the file. A namespace cannot change from one to the other. To move a service to the database, deploy a new namespace. No command moves the records of one namespace to another.
+- `aivk migrate` seals the tokens and the roles again as they are. So a role that somebody made with a leaked key stays, and no command finds it. The owner of a record sees it in the list of the people of the record and can take it away. A token that somebody added with a leaked key stays too, until the operator replaces the tokens of that person. After a leak the key needs a new value. Another `key_id` for the same value does not help.
+- `aivk audit --deep` does not open the history of the roles, because the login that it uses cannot read that table. A row of the history that does not open shows only when `aivk migrate` stops and names it.
+- With the people in the database: somebody who can change the tables and has an old copy of a row can put back a token or a role that was removed. `aivk audit --deep` does not notice. [Another key](storage-keys-and-audit.md#the-key) ends that only for the copies made before it. They can also set back the count of the records that a person owns, and that person can then create more than the limit.
+- Sharing has no limit of its own. Whoever may share a record can add any number of names, and each change adds a row to the history in the database.
+- The name of a person is permanent. Whoever is added later under a used name has its records and roles.
+- Somebody who has the password of the service login and reads the log of PostgreSQL with the parameters of the statements can repeat what a person sent. Keep the logging of parameters off.
+- With the people in the database, the version that a list shows for a record is not checked. Read the record before you rely on its version.
+- If the connection to the database breaks, or PostgreSQL needs more than a second to write or to answer, a change can be there although the service refused the request. Send the same request again: it changes nothing a second time.
+- Each run of `aivk dispatch` [reads the whole history](delivery-and-recovery.md#how-long-a-run-takes) of the service and has ten minutes for it. There is no way yet to read only what is new.
+- While `aivk migrate` runs, the service keeps running and refuses every request. In one run each on one computer, with PostgreSQL on it too, a million roles with their history took 54 seconds, 100,000 records 8 seconds and a million records about two minutes. Each record was small and had one version. The command converts every version, so a record with twenty versions counts twenty times, and the time grows with the number of versions. A namespace that keeps its people in a file took about as long for its records. The command waits for the database three times for each batch of up to 1,000 versions, and not once for each version. With a program between the command and the database that held everything back for a millisecond in each direction, 100,000 records took 13 seconds. Nobody has tried it over a real network.
+- Before a change of the key, make sure that the disk of the database has room for the write-ahead log and for a second copy of the tables. The change of a million small records wrote 7,586 MB of log, and right after it the tables took 1,191 MB instead of 595. According to its documentation, PostgreSQL reuses the space of the old rows for later rows after a vacuum, and the files do not get smaller by that. Almost all of the log was whole pages, which PostgreSQL writes again after each of its checkpoints. In one run with a `max_wal_size` of 32 GB and a `checkpoint_timeout` of an hour there was no checkpoint during the change, and it wrote 1,337 MB. That is a measurement and not advice: the documentation of PostgreSQL says that larger values of both can make the recovery after a crash take longer. How much of the log stays on the disk depends on the checkpoints, the archive and the replicas of the installation.
+- `aivk rebalance` reads the whole history of both servers for each project that it moves, and has five minutes for each step. If reading the history takes longer than that, the move does not finish.
+
+### Data and keys
+
+- The database sees more than the encrypted record: its size, its version, when it is used and the columns that you ask for.
+- Keys arrive in environment variables. There is no connection with a service that keeps keys.
+- `aivk audit` [compares the database with the project](storage-keys-and-audit.md#checking) at one moment. It does not check again whether each stored change was right.
+- Events that a service writes for its operator can be lost. They are not a record of who read what.
+
+### Outside services
+
+- The client speaks HTTP/1.1 over IPv4, with answers in JSON and a token as the credential.
+- A program can call a service. There is no support for notices that the service sends on its own, such as one about a payment.
+- Nothing starts the [queue of deliveries](delivery-and-recovery.md#running-it) at a fixed time, and nobody is told when a delivery needs a person. You have to run `aivk dispatch` and read its report.
+- A contract cannot limit a value, such as the highest amount of a payment.
+- A refusal needs a body in JSON. If a service says no with a web page or with an empty body, the program gets `Unknown`.
+- The path of a call cannot hold some characters, such as a space. A text with one has to be an input, and the contract then allows any text there.
+- The review of a contract shortens a long answer. It says how many values the program does not read, and does not show them. It also cuts long values and long lists that the program reads, and marks each cut. `aivk contract show` prints the whole answer.
+- Restoring an old version of a project together with its signature is accepted. An approval has no end date.
+- After `aivk form --merge` has joined two approvals, an operator reviews and signs the forms of the whole project again. There is no signature for a single form.
+- The Kit cannot tell an author from an approver who works under the same account of the computer.
+
+### Other targets
+
+[Browser clients](browser-clients.md), [Linux ARM64](linux-arm64.md) and [Aiv UI](aiv-ui-library.md) are experiments, and each guide has its own limits.
+
+What we think and have not checked is in [What counts as an assumption](what-counts-as-an-assumption.md) and the pages after it.

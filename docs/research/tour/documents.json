@@ -1,0 +1,298 @@
+[
+  {
+    "id": "linked-lists",
+    "title": "Connect two lists in a single change",
+    "intro": "A conference has tracks and talks. Every talk needs a track and a positive duration. The host checks links. Aiv decides whether the duration is valid.",
+    "source": "main event Event = valid(event.talks)\n\nvalid talks List(Talk) = case talks\n  [] -> True\n  [t, ..rest] -> t.minutes > 0 && valid(rest)\n",
+    "manifest": "entry = \"main\"\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "files": {
+      "src/domain.aivl": "Track(id String, name String)\nTalk(id String, track String, minutes Int)\nEvent(name String, tracks List(Track), talks List(Talk))\n",
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/tx,domain\naivk form modules/domain exports=none\naivk form access/event name=member tracks=member talks=member\naivk form web/events list=true\naivk form collections/tracks limit=8 write=editor\naivk form collections/talks limit=32 write=editor refs='track tracks'\n"
+    },
+    "route": "POST /events/{key}/changes",
+    "lines": [
+      [
+        "List(Talk)",
+        "Each talk has a String ID unique in its list. A talk with track set to blue requires a track whose ID is blue in this event."
+      ],
+      [
+        "POST /events/conf/changes",
+        "After the owner creates an event with empty lists at version 1, an editor can add blue and its first talk together in either order. The host checks links in the final lists before asking Aiv to approve the event."
+      ],
+      [
+        "One request",
+        "{\"id\":\"add1\",\"version\":1,\"changes\":[{\"collection\":\"tracks\",\"put\":{\"id\":\"blue\",\"name\":\"Design\"}},{\"collection\":\"talks\",\"put\":{\"id\":\"t1\",\"track\":\"blue\",\"minutes\":30}}]}"
+      ],
+      [
+        "GET /events/conf/tracks/blue/references",
+        "Find visible uses of blue before removing it. Fix its incoming links in the same commit."
+      ],
+      [
+        "Shared revision",
+        "A strict replacement needs the current event version. Concurrent replacements compete even if one edits tracks and the other edits talks."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "linked-reference",
+        "file": "contracts.sh",
+        "title": "Declare a required reference",
+        "canonical": "refs='track tracks'",
+        "note": "Name the field of Talk and then the list of Event that it points to.",
+        "variants": [
+          {
+            "kind": "different",
+            "code": "refs='track talks'",
+            "note": "The target is now a talk ID in the same list."
+          },
+          {
+            "kind": "rejected",
+            "code": "refs='track Track'",
+            "error": "U003"
+          },
+          {
+            "kind": "rejected",
+            "code": "refs='minutes tracks'",
+            "error": "H001"
+          }
+        ]
+      },
+      {
+        "id": "linked-key",
+        "file": "src/domain.aivl",
+        "title": "Identify a list item",
+        "canonical": "Track(id String, name String)",
+        "note": "A published list item needs a String field named id.",
+        "variants": [
+          {
+            "code": "Track(key String, name String)",
+            "kind": "rejected",
+            "error": "H001"
+          },
+          {
+            "code": "Track(id Int, name String)",
+            "kind": "rejected",
+            "error": "H001"
+          }
+        ]
+      },
+      {
+        "id": "linked-duration",
+        "title": "Validate each duration",
+        "canonical": "t.minutes > 0 && valid(rest)",
+        "note": "Test the first talk and recurse through the remaining list.",
+        "variants": [
+          {
+            "code": "t.minutes >= 0 && valid(rest)",
+            "kind": "different",
+            "note": "Allows a zero-minute talk."
+          },
+          {
+            "code": "t.minutes > 0 && valid(t)",
+            "kind": "rejected",
+            "note": "valid takes the list, and t is one talk.",
+            "error": "T001"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "document-roots",
+    "title": "Give each track its own revision",
+    "intro": "Add speaker profiles. A talk belongs to one track and can link to a speaker. Two tracks can change independently while sharing a speaker.",
+    "source": "main event Event = fits(event.talks,90)\n\nfits talks List(Talk) left = case talks\n  [] -> True\n  [t, ..rest] if t.minutes > 0 && t.minutes <= left -> fits(rest,left - t.minutes)\n  _ -> False\n",
+    "manifest": "entry = \"main\"\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "files": {
+      "src/domain.aivl": "Track(id String, name String)\nSpeaker(id String, name String)\nTalk(id String, track String, speaker Result(String, Nil), minutes Int)\nEvent(name String, tracks List(Track), talks List(Talk), speakers List(Speaker))\n",
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/tx,domain\naivk form modules/domain exports=none\naivk form access/event name=member tracks=member talks=member speakers=member\naivk form web/events list=true\naivk form collections/tracks limit=8 write=editor document=true\naivk form collections/speakers limit=64 write=editor document=true\naivk form collections/talks limit=32 write=editor refs='speaker speakers, track tracks'\n"
+    },
+    "route": "POST /events/{key}/tracks/{item}/changes",
+    "lines": [
+      [
+        "document=true",
+        "Start in a fresh namespace. Create event metadata first. Then create each root at version zero with its local children."
+      ],
+      [
+        "track and speaker",
+        "Only track is a required link to a root, so it owns the talk. The speaker field is required in JSON but accepts null. A non-null ID must reference a live speaker document."
+      ],
+      [
+        "fits",
+        "Every track gets 90 minutes. Each positive duration reduces the remaining budget. A speaker-only update supplies no talks, so it reaches the empty-list case."
+      ],
+      [
+        "POST /events/conf/tracks/blue/changes",
+        "Use blue’s version. The Aiv vote receives event metadata, blue and its talks. Other lists are empty. Another track can reuse the same local talk ID."
+      ],
+      [
+        "Boundaries",
+        "The eight-track limit applies per event and the 32-talk limit per track. A single vote cannot enforce an event-wide duration budget or edit two tracks together."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "document-owner",
+        "file": "contracts.sh",
+        "title": "Choose the owning document",
+        "canonical": "refs='speaker speakers, track tracks'",
+        "note": "The compiler infers the owner from the sole required reference to a root.",
+        "variants": [
+          {
+            "kind": "sugar",
+            "code": "refs='speaker speakers, track tracks' within=track",
+            "note": "Explicit within names the same required field on Talk."
+          },
+          {
+            "kind": "rejected",
+            "code": "refs='speaker speakers, track tracks' within=speaker",
+            "error": "H001"
+          },
+          {
+            "kind": "rejected",
+            "code": "refs='speaker speakers, track tracks' within=tracks",
+            "error": "H001"
+          }
+        ]
+      },
+      {
+        "id": "document-optional",
+        "file": "src/domain.aivl",
+        "title": "Make a reference nullable",
+        "canonical": "speaker Result(String, Nil)",
+        "note": "A required String would leave two possible owners. Specify within to resolve that design.",
+        "variants": [
+          {
+            "code": "speaker String",
+            "kind": "rejected",
+            "error": "H001"
+          },
+          {
+            "code": "speaker Result(Int, Nil)",
+            "kind": "rejected",
+            "error": "H001"
+          }
+        ]
+      },
+      {
+        "id": "document-budget",
+        "title": "Consume the local budget",
+        "canonical": "fits(rest,left - t.minutes)",
+        "note": "The guard already checked that this duration is positive and fits the remaining time.",
+        "variants": [
+          {
+            "code": "fits(rest,left)",
+            "kind": "different",
+            "note": "Bounds each talk separately but never subtracts its duration from the total."
+          },
+          {
+            "code": "fits(rest)",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "track-rooms",
+    "title": "Share a live editing room",
+    "intro": "In this smaller project each track has a name and a venue. The room reports presence and revisions. The application still validates each proposed change.",
+    "source": "main event Event = case event.tracks\n  [] -> True\n  [track] -> track.name != \"\" && track.venue != \"\"\n  _ -> False\n",
+    "manifest": "entry = \"main\"\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\nshards = [\"east\", \"west\"]\n",
+    "files": {
+      "src/domain.aivl": "Track(id String, name String, venue String)\nEvent(name String, tracks List(Track))\n",
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/tx,domain\naivk form modules/domain exports=none\naivk form access/event name=member tracks=member\naivk form web/events list=true\naivk form collections/tracks limit=8 write=editor document=true rooms=true\n"
+    },
+    "route": "GET /events/{key}/tracks/{item}/events",
+    "lines": [
+      [
+        "[] and [track]",
+        "The empty case handles event creation and document deletion. A track change supplies exactly one local root."
+      ],
+      [
+        "GET /events/conf/tracks/blue/events",
+        "Each server-sent snapshot carries a roster and the track revision. Read the track again after a revision change or a gap."
+      ],
+      [
+        "POST /events/conf/tracks/blue/presence",
+        "A reader can announce {\"session\":\"tab1\",\"cursor\":{\"x\":120,\"y\":80}}. The 15-second lease expires unless renewed. Presence leaves the revision unchanged."
+      ],
+      [
+        "POST /events/conf/tracks/blue/changes",
+        "{\"id\":\"move1\",\"version\":2,\"changes\":[{\"collection\":\"tracks\",\"edit\":\"blue\",\"set\":{\"venue\":\"Hall B\"}}]}"
+      ],
+      [
+        "Concurrent edits",
+        "Two editors can change name and venue separately. Edit-only requests can rebase across up to 16 local revisions if touched fields stayed unchanged. A conflict returns 409. Keep the draft and reread."
+      ],
+      [
+        "shards",
+        "One primary handles the whole event, including its documents, votes and receipts. Other events can use another primary. One busy event stays together."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "track-room",
+        "title": "Enable presence for tracks",
+        "file": "contracts.sh",
+        "canonical": "rooms=true",
+        "note": "Give each list its own rooms. Read access controls presence. Writes still need the declared role.",
+        "variants": [
+          {
+            "kind": "rejected",
+            "code": "rooms=yes",
+            "error": "U003"
+          },
+          {
+            "kind": "rejected",
+            "code": "room=true",
+            "error": "U002"
+          }
+        ]
+      },
+      {
+        "id": "track-placement",
+        "title": "Distribute complete events",
+        "file": "aiv.toml",
+        "canonical": "shards = [\"east\", \"west\"]",
+        "note": "Use two to eight distinct primary names. Keep the set fixed for this placement scheme.",
+        "variants": [
+          {
+            "code": "shards = [\"east\", \"west\", \"north\"]",
+            "kind": "different",
+            "note": "A third eligible primary changes placement for some projects. Use a fresh deployment or a reviewed migration."
+          },
+          {
+            "code": "shards = [\"east\", \"east\"]",
+            "kind": "rejected",
+            "error": "H001"
+          },
+          {
+            "code": "shards = [\"east\"]",
+            "kind": "rejected",
+            "error": "H001"
+          }
+        ]
+      },
+      {
+        "id": "track-match",
+        "title": "Match the current track",
+        "canonical": "[track]",
+        "note": "The singleton pattern binds the local root. Metadata creation also needs an empty-list case.",
+        "variants": [
+          {
+            "code": "[track, .._]",
+            "kind": "different",
+            "note": "Also matches a longer list, even though a document vote only receives one track at a time."
+          },
+          {
+            "code": "track",
+            "kind": "rejected",
+            "error": "T001"
+          }
+        ]
+      }
+    ]
+  }
+]

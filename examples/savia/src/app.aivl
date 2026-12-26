@@ -1,0 +1,30 @@
+main = start(20807)
+
+start today = logic.start(today)
+
+restore tasks next today = logic.restore(tasks,next,today)
+
+update model event = logic.update(model,event)
+
+view model = screen.render(model)
+
+document = Document(title: "Savia · Mis tareas",locale: "es-ES",storage: "savia.local.v1",storage_warning: "No se han podido leer o guardar las tareas. Los cambios solo duran esta sesión.",conflict: "Otra pestaña ha cambiado las tareas. Esta copia ya no guarda cambios. Recarga para ver la última versión.",no_script: "Activa JavaScript para editar esta copia local.")
+
+snapshot model Model = Snapshot(tasks: model.tasks,next: model.next)
+
+resume state Snapshot today = restore(state.tasks,state.next,today)
+
+receive model name key value fields =
+  title = field(fields,"title",value)
+  project = field(fields,"project","")
+  day = field(fields,"day","")
+  priority = field(fields,"priority","")
+  notes = field(fields,"notes","")
+  update(model,Event(name,key,title: title.value,project: project.number,day: day.number,priority: priority.number,notes: notes.value))
+
+plan model name key = screen.plan(model,name,key)
+
+field fields List(Input) name fallback = case fields
+  [] -> Input(name,value: fallback,number: 0)
+  [head, ..rest] if head.name == name -> head
+  [_, ..rest] -> field(rest,name,fallback)

@@ -1,5 +1,6 @@
 //! A one-off, two-voter administrative program. No service binary contains
 //! the other application, its key reference or the repartition entry point.
+use aiv_transition::show::{self, Message};
 use crate::{
     Diagnostic, backend, database, db_policy,
     project::{self, Checked},
@@ -37,7 +38,7 @@ pub(crate) struct Args {
     expect_documents: Option<i64>,
 }
 
-fn invalid(message: impl Into<String>) -> Diagnostic {
+fn invalid(message: impl Into<Message>) -> Diagnostic {
     Diagnostic::project("P426", message)
 }
 
@@ -49,6 +50,8 @@ fn checked(path: &Path) -> Result<(Checked, String), Diagnostic> {
     }
     let mut sources = project::load(path)?;
     let app = project::check(path, &mut sources)?;
+    // It carries the records from the forms of one project to those of the other.
+    app.contracts.granted()?;
     let pin = runtime::shape_id(&serde_json::to_string(&(&app.manifest_hash, &sources)).unwrap());
     Ok((app, pin))
 }
@@ -86,7 +89,7 @@ fn old_name(name: &str) -> String {
 }
 
 fn compile_old(app: &Checked, dir: &Path) -> Result<(), Diagnostic> {
-    let mut files = vec!["+deterministic".into()];
+    let mut files = Vec::new();
     for (name, module) in &app.modules {
         let file = format!("{}.erl", old_name(name));
         let code = aiv_core::erlang::module_with_names(
@@ -95,6 +98,7 @@ fn compile_old(app: &Checked, dir: &Path) -> Result<(), Diagnostic> {
             &module.type_info.line_numbers,
             Utf8Path::new(""),
             |name| ErlangModuleName::new(&old_name(name)),
+            &backend::kept(module, &app.effects),
         );
         fs::write(dir.join(&file), code)?;
         files.push(file);
@@ -103,10 +107,10 @@ fn compile_old(app: &Checked, dir: &Path) -> Result<(), Diagnostic> {
     for (name, module) in &app.builtins {
         fs::write(
             dir.join(format!("{}.erl", backend::beam_name(name))),
-            backend::generate(module),
+            backend::generate(module, &app.effects),
         )?;
     }
-    runtime::tool(app, "erlc", dir, &files)
+    runtime::compile_erlang(app, dir, &files)
 }
 
 impl Args {
@@ -125,8 +129,8 @@ impl Args {
                 "Provision a distinct restricted PostgreSQL login for the document namespace.",
             ));
         }
-        let policy = db_policy::guard(&self.postgres, role, false, false, true).map_err(invalid)?;
-        db_policy::guard(&self.into, new_role, false, false, true).map_err(invalid)?;
+        let policy = db_policy::guard(&self.postgres, role, false, false, true, false).map_err(invalid)?;
+        db_policy::guard(&self.into, new_role, false, false, true, false).map_err(invalid)?;
         if self.postgres == self.into {
             return Err(invalid("Use two distinct PostgreSQL namespaces."));
         }
@@ -161,11 +165,11 @@ rp_pin() -> <<"{old_pin}{new_pin}">>.
         let program = runtime::compile_with_admin(&new, stage.path(), &admin)?;
         let failed = || {
             invalid(
-                "Repartition unconfirmed. Audit both namespaces before retrying. Check both keys, the driver and the deployment login.",
+                "Repartition unconfirmed. Audit both namespaces before retrying. Check both keys and the deployment login.",
             )
         };
         let out =
-            runtime::driver_command(&[&source.key_env, &target.key_env, "AIV_ADMIN_DATABASE_URL"])
+            runtime::service_command(&[&source.key_env, &target.key_env, "AIV_ADMIN_DATABASE_URL"])
                 .arg(program)
                 .args([
                     "--repartition",
@@ -199,7 +203,7 @@ rp_pin() -> <<"{old_pin}{new_pin}">>.
                 _ => failed(),
             });
         }
-        println!("{result}");
+        show::json(&result);
         Ok(())
     }
 }
@@ -220,7 +224,10 @@ mod tests {
             )
             .unwrap();
         }
-        let config = project::config(Path::new("../../examples/documents")).unwrap();
+        let documents = Path::new("../../examples/documents");
+        let forms = aiv_transition::form::lower::Forms::read(documents).unwrap();
+        crate::contract::plant(root, &forms).unwrap();
+        let config = fs::read_to_string(documents.join("aiv.toml")).unwrap();
         fs::write(
             root.join("aiv.toml"),
             config.replace("aiv_documents", "aiv_narrative"),
@@ -267,7 +274,7 @@ mod tests {
         let config = project::config(docs).unwrap();
         let check = |config: String| {
             let mut sources = project::load(docs).unwrap();
-            project::check_config(&config, &mut sources).unwrap()
+            project::check_config(&config, &mut sources, &Default::default()).unwrap()
         };
         for changed in [
             config.replace("limit = 64", "limit = 63"),
@@ -277,7 +284,7 @@ mod tests {
         ] {
             assert_ne!(original, layout(&check(changed), true).unwrap());
         }
-        let sharded = check(config.replace("[web]", "[web]\nshards = ['east', 'west']"));
+        let sharded = check(config.replace("[postgres]", "[postgres]\nshards = ['east', 'west']"));
         assert!(layout(&sharded, true).is_err());
     }
 }

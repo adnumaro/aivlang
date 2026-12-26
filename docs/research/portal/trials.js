@@ -167,7 +167,9 @@
     }
     bars(get('lesson-plot'), metric.selectedOptions[0].text, 'Lower is better', scores, labels, author.value, count);
     const key = task.value + '/' + author.value, run = runs[key];
-    const read = path => document.querySelector('[data-path="bench/onboarding/submissions/' + key + '/' + path + '"] code').textContent;
+    const file = path => document.querySelector('[data-path="bench/onboarding/submissions/' + key + '/' + path + '"] code');
+    const gone = 'These files are no longer in the repository. The tag v0.3.0-dev.7 has them, under bench/onboarding/submissions/' + key + '.';
+    const read = path => file(path) ? file(path).textContent : gone;
     const retry = run.attempts.length > 1;
     get('lesson-caption').textContent = labels[author.value] + ' · ' + (retry ? 'One repair' : 'First draft') +
       ' · ' + (run.passed ? '3,000 outputs matched.' : 'Failed.') + ' Prompt ' + run.prompt +
@@ -175,7 +177,7 @@
     get('lesson-answer').textContent = read(retry ? 'repair.txt' : 'first.txt');
     get('lesson-prompt').textContent = read('task.md');
     get('lesson-failure').hidden = !retry;
-    get('lesson-retry').textContent = retry ? read('first.txt') + '\n' + read('feedback.txt') : '';
+    get('lesson-retry').textContent = !retry ? '' : file('first.txt') ? read('first.txt') + '\n' + read('feedback.txt') : gone;
   }
   const arch = {rules_i64:'Aiv native',compact:'Compact',rules_beam:'Aiv rules',aiv:'Aiv plain',rust:'Rust',cpp:'C++',go:'Go',gleam:'Gleam',elixir:'Elixir'};
   const mode = get('target-metric'), workers = get('target-count');

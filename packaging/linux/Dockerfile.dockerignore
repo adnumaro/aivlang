@@ -6,6 +6,8 @@
 !tools/cli/Cargo.toml
 !tools/cli/build.rs
 !tools/cli/src/**/*.rs
+tools/cli/src/arm64/**
+tools/cli/src/javascript.rs
 !compiler/*/Cargo.toml
 !compiler/*/src/**/*.rs
 !compiler/hexpm/build.rs
@@ -18,6 +20,8 @@
 !compiler/licences/*.txt
 !backends/beam/Cargo.toml
 !backends/beam/src/**/*.rs
+!backends/native/Cargo.toml
+!backends/javascript/Cargo.toml
 !runtime/beam/Cargo.toml
 !runtime/beam/src/**/*.rs
 !runtime/beam/*.erl
@@ -29,9 +33,13 @@
 !packages/*/*.hrl
 !packages/*/*.escript
 !packages/adapters/install.sh
-!packages/postgres/mix.exs
-!packages/postgres/install-driver.sh
-!packages/postgres/mix.lock
+!packages/ui/src/*.aivl
+!packages/ui/src/*.mjs
+!examples/editor/aiv.toml
+!examples/editor/src/domain.aivl
+!examples/editor/src/page.aivl
+!examples/editor/src/screen.aivl
+!examples/editor/contracts
 !examples/hello/aiv.toml
 !examples/hello/src/main.aivl
 !examples/equations/aiv.toml
@@ -41,9 +49,12 @@
 !examples/tasks/aiv.toml
 !examples/tasks/src/domain.aivl
 !examples/tasks/src/task.aivl
+!examples/tasks/contracts
 !examples/records/aiv.toml
 !examples/records/src/domain.aivl
 !examples/records/src/project.aivl
+!examples/records/contracts
 !examples/transfer/aiv.toml
 !examples/transfer/src/main.aivl
 !examples/transfer/src/inventory.aivl
+!examples/transfer/contracts

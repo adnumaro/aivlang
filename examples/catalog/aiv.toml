@@ -1,0 +1,9 @@
+entry = "entry"
+
+[encryption]
+cipher = "aes-256-gcm"
+key_id = "v1"
+key_env = "AIV_CATALOG_KEY"
+
+[postgres]
+role = "aiv_catalog"

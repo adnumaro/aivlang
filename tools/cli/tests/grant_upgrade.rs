@@ -6,13 +6,15 @@ use postgres::{Client, NoTls};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
-    fs::{self, File, OpenOptions},
+    fs::{File, OpenOptions},
     io::{Read, Write},
     os::unix::fs::OpenOptionsExt,
     process::{Command, Stdio},
 };
 
-const KIT: &str = env!("CARGO_BIN_EXE_aivk");
+mod projects;
+use projects::KIT;
+
 // Observed in the deployed contract for examples/review at ab0907b on PG 19.0.
 const OLD_SHAPE: &str = "7b9506c747905aa548e02e14b9b94a31c8b8fd489568e061fdcf15e129cb4129";
 
@@ -134,20 +136,8 @@ fn old_guarded_ledger_requires_explicit_upgrade_and_fresh_activation() {
         schema: format!("aiv_tx_{ns}"),
         role,
     };
-    let root = tempfile::tempdir().unwrap();
-    fs::create_dir(root.path().join("src")).unwrap();
-    for file in ["src/domain.aivl", "src/review.aivl"] {
-        fs::copy(
-            format!("../../examples/review/{file}"),
-            root.path().join(file),
-        )
-        .unwrap();
-    }
-    fs::write(
-        root.path().join("aiv.toml"),
-        include_str!("../../../examples/review/aiv.toml").replace("aiv_review", &fixture.role),
-    )
-    .unwrap();
+    let root = projects::example("review");
+    projects::edit(root.path(), "aiv.toml", "aiv_review", &fixture.role);
     let inspect = check(
         aivlang::beam_command(KIT, &[])
             .arg("inspect")
@@ -180,6 +170,7 @@ fn old_guarded_ledger_requires_explicit_upgrade_and_fresh_activation() {
             .arg(root.path())
             .args(["--postgres", &ns])
             .env("ERL_FLAGS", "+S 1:1 +A 1")
+            .env("AIV_PRIVATE_TERMS", "none")
             .env("AIV_EDITORIAL_KEY", &key);
         if matches!(action, "deploy" | "grants") {
             command.env("AIV_ADMIN_DATABASE_URL", &admin);

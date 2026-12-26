@@ -1,0 +1,14 @@
+ask key f Feed = PageInput(key: Key(key),source: Source(f.source),cursor: f.cursor)
+
+took f result Outcome(Page,Nil) = case result
+  Answered(reply: Page(entries, next: Ok(next)), ..) -> Feed(..f, stage: Reading, cursor: next, titles: joined(f.titles,entries))
+  Answered(reply: Page(entries, next: Error(Nil)), ..) -> Feed(..f, stage: Complete, titles: joined(f.titles,entries))
+  Unsent(Exhausted) -> Feed(..f, stage: Partial)
+  Unsent(_) -> Feed(..f, stage: Failed)
+  Refused(..) -> Feed(..f, stage: Failed)
+  outbound.Unknown(cause: RecordFull, ..) -> Feed(..f, stage: Partial)
+  outbound.Unknown(..) -> Feed(..f, stage: domain.Unknown)
+
+joined old new = case old
+  [] -> new
+  [first, ..rest] -> [first, ..joined(rest,new)]

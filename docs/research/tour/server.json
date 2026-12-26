@@ -1,0 +1,312 @@
+[
+  {
+    "id": "contract-inputs",
+    "title": "Bind a project contract",
+    "intro": "The contract of the module fixes both parameter names and their types. Two records can have the same fields and still play different roles.",
+    "source": "main!Print =\n  item = Item(3)\n  cap = Limit(4)\n  item,cap |> fits print\n\nfits item cap =\n  item.size <= cap.size -> \"fits\"\n  _ -> \"too large\"\n",
+    "output": "fits",
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "src/domain.aivl": "Item(size Int)\nLimit(size Int)\n",
+      "contracts/modules/main.aivl": "FitsInput(item Item, cap Limit)",
+      "contracts.sh": "aivk form modules/main exports=main,fits imports=domain,aiv/console grants=Print\naivk form modules/domain exports=none\n"
+    },
+    "operations": [
+      {
+        "id": "contract-header",
+        "title": "Use contract parameters",
+        "canonical": "fits item cap =",
+        "note": "In a contracted header, list the names in the order of the contract. The Kit supplies the types.",
+        "variants": [
+          {
+            "code": "fits item Item cap =",
+            "kind": "corrected",
+            "note": "The contract already has the type. Do not repeat it."
+          },
+          {
+            "code": "fits cap item =",
+            "kind": "rejected",
+            "note": "The names must follow the order of the contract.",
+            "error": "D002"
+          }
+        ]
+      },
+      {
+        "id": "contract-call",
+        "title": "Pass nominal inputs",
+        "canonical": "item,cap |> fits print",
+        "note": "Use the declared order even when both records contain a size.",
+        "variants": [
+          {
+            "code": "item, cap |> fits print",
+            "kind": "spacing"
+          },
+          {
+            "code": "cap,item |> fits print",
+            "kind": "rejected",
+            "note": "A Limit is not an Item, even with the same field.",
+            "error": "T001"
+          },
+          {
+            "code": "print(fits(item, cap))",
+            "kind": "corrected"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "trace-values",
+    "title": "Trace a value",
+    "intro": "trace gives its value back and logs the place, never the value. Import aiv/observe, grant Trace to the module and declare both effects on the caller.",
+    "source": "main!Print,Trace = \"checkpoint\" |> trace print\n",
+    "output": "checkpoint",
+    "manifest": "entry = \"main\"\n",
+    "files": {
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/console,aiv/observe grants=Print,Trace\n"
+    },
+    "operations": [
+      {
+        "id": "effect-order",
+        "title": "Declare two effects",
+        "canonical": "main!Print,Trace",
+        "note": "List the effects in alphabetical order.",
+        "variants": [
+          {
+            "code": "main!Print, Trace",
+            "kind": "spacing"
+          },
+          {
+            "code": "main!Trace,Print",
+            "kind": "corrected",
+            "note": "The order is part of the one spelling."
+          },
+          {
+            "code": "main!Print",
+            "kind": "rejected",
+            "error": "E201"
+          }
+        ]
+      },
+      {
+        "id": "trace-expression",
+        "title": "Observe an expression",
+        "canonical": "\"checkpoint\" |> trace print",
+        "note": "The Kit supplies the trace site. AIV_TRACE=1 enables trace events.",
+        "variants": [
+          {
+            "code": "print(trace(\"checkpoint\"))",
+            "kind": "corrected"
+          },
+          {
+            "code": "\"checkpoint\" |> observe.trace print",
+            "kind": "corrected",
+            "note": "trace needs no module, like print."
+          },
+          {
+            "code": "print(~t(\"checkpoint\"))",
+            "kind": "corrected",
+            "note": "Older releases had sigils."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "transaction-vote",
+    "route": "PUT /pages/{key}",
+    "title": "Vote on a write",
+    "intro": "The host proposes a record. Return a vote to accept it or explain the refusal. Only the host writes to PostgreSQL.",
+    "source": "main key next Page prior =\n  next.title == \"\" -> Reject(\"empty_title\")\n  _ -> Commit\n",
+    "manifest": "entry = \"main\"\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "files": {
+      "src/domain.aivl": "Page(title String)\n",
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/tx,domain\naivk form modules/domain exports=none\naivk form access/page title=member\naivk form web/pages list=false\n"
+    },
+    "operations": [
+      {
+        "id": "reject-write",
+        "title": "Refuse a write",
+        "canonical": "Reject(\"empty_title\")",
+        "note": "A refusal carries a reason. The result must be a transaction vote.",
+        "variants": [
+          {
+            "code": "Error(\"empty_title\")",
+            "kind": "rejected",
+            "note": "An Error is a Result. The host expects a vote.",
+            "error": "T001"
+          },
+          {
+            "code": "Reject",
+            "kind": "rejected",
+            "note": "The reason is missing.",
+            "error": "T001"
+          },
+          {
+            "code": "tx.Reject(\"empty_title\")",
+            "kind": "corrected",
+            "note": "Reject is unique here, so it needs no module."
+          }
+        ]
+      },
+      {
+        "id": "commit-write",
+        "title": "Accept the proposal",
+        "canonical": "_ -> Commit",
+        "note": "The constructor carries nothing. The host already has the proposed record.",
+        "variants": [
+          {
+            "code": "_ -> Commit()",
+            "kind": "corrected",
+            "note": "A constructor without fields takes no parentheses."
+          },
+          {
+            "code": "_ -> Commit(next)",
+            "kind": "rejected",
+            "note": "The vote never carries the record.",
+            "error": "T001"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "projected-query",
+    "route": "POST /rooms/{key}/fits",
+    "title": "Limit an HTTP query",
+    "intro": "POST /rooms/{key}/fits checks capacity. The Kit builds RoomView from the seats field selected in the form queries/fits. The query cannot read the owner note.",
+    "source": "main key next Room prior =\n  next.seats < 0 -> Reject(\"negative_seats\")\n  _ -> Commit\n\nfits room RoomView ask Request =\n  ask.count <= 0 -> Error(Invalid(\"count\"))\n  _ -> Ok(Answer(ask.count <= room.seats))\n",
+    "manifest": "entry = \"main\"\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "files": {
+      "src/domain.aivl": "Room(seats Int, note String)\nRequest(count Int)\nAnswer(allowed Bool)\nInvalid(field String)\n",
+      "contracts.sh": "aivk form modules/main exports=main,fits imports=aiv/tx,domain\naivk form modules/domain exports=none\naivk form access/room seats=member\naivk form web/rooms list=false\naivk form queries/fits operation=main.fits reads=seats\n"
+    },
+    "operations": [
+      {
+        "id": "query-view",
+        "title": "Receive selected fields",
+        "canonical": "room RoomView",
+        "note": "Use a fresh name for the generated type. Room already names the stored record.",
+        "variants": [
+          {
+            "code": "room Room",
+            "kind": "rejected",
+            "note": "Room already names the stored record.",
+            "error": "H005"
+          },
+          {
+            "code": "room",
+            "kind": "rejected",
+            "note": "The Kit needs a name for the type that it generates.",
+            "error": "H005"
+          },
+          {
+            "code": "room:domain.RoomView",
+            "kind": "corrected",
+            "note": "Write the name, a space and the type."
+          }
+        ]
+      },
+      {
+        "id": "query-error",
+        "title": "Return a typed field error",
+        "canonical": "Error(Invalid(\"count\"))",
+        "note": "Wrap the payload in Error to return a failure beside a possible answer.",
+        "variants": [
+          {
+            "code": "\"count\" |> Invalid Error",
+            "kind": "corrected",
+            "note": "Constructors nest. A pipe is for calls."
+          },
+          {
+            "code": "Error(\"count\")",
+            "kind": "rejected",
+            "note": "A query error is a record of the domain.",
+            "error": "D004"
+          },
+          {
+            "code": "Error(Invalid(field: \"count\"))",
+            "kind": "corrected",
+            "note": "One field stays without a name."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "server-form",
+    "route": "POST /pages/{key}/ui",
+    "title": "Render a form and apply an edit",
+    "intro": "The view builds UI nodes for /pages/{key}/ui. The update returns a new view of the record. The transaction still gets the final vote.",
+    "source": "view page Summary =\n  name = page.title\n  title = Field(style: \"field\", name: \"title\", label: \"Title\", value: name, hint: \"\")\n  save = Action(style: \"primary\", label: \"Save\", name: \"save\", key: 0, value: \"\", pressed: False, children: [])\n  Box(style: \"panel\", children: [title, save])\n\nupdate page edit = Summary(edit.title)\n",
+    "manifest": "entry = \"page\"\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "files": {
+      "src/domain.aivl": "Page(title String)\nSummary(title String)\nEdit(title String)\n",
+      "src/page.aivl": "main key next Page prior =\n  next.title == \"\" -> Reject(\"empty_title\")\n  _ -> Commit\n",
+      "contracts/modules/main.aivl": "UpdateInput(page Summary, edit Edit)",
+      "contracts.sh": "aivk form modules/page exports=main imports=aiv/tx,domain\naivk form modules/main exports=view,update imports=domain,aiv/ui\naivk form modules/domain exports=none\naivk form access/page title=member\naivk form web/pages list=false\naivk form pages/pages view=main.view update=main.update\n"
+    },
+    "operations": [
+      {
+        "id": "ui-field",
+        "title": "Build a text field",
+        "canonical": "Field(style: \"field\", name: \"title\", label: \"Title\", value: name, hint: \"\")",
+        "note": "Name the style, form key, label, value and hint. The presenter checks the form keys at render time.",
+        "variants": [
+          {
+            "code": "Field(style: \"field\", name: \"title\", label: \"Title\", value: name)",
+            "kind": "rejected",
+            "note": "An empty hint is still a field.",
+            "error": "P009"
+          },
+          {
+            "code": "Field(\"field\",\"title\",\"Title\",name,\"\")",
+            "kind": "rejected",
+            "error": "P009"
+          },
+          {
+            "code": "ui.Field(style: \"field\", name: \"title\", label: \"Title\", value: name, hint: \"\")",
+            "kind": "corrected",
+            "note": "Field is unique here, so it needs no module."
+          }
+        ]
+      },
+      {
+        "id": "ui-box",
+        "title": "Group form controls",
+        "canonical": "Box(style: \"panel\", children: [title, save])",
+        "note": "The page needs one node. Give the panel a list of children.",
+        "variants": [
+          {
+            "code": "[title, save]",
+            "kind": "rejected",
+            "error": "H001"
+          },
+          {
+            "code": "Box(style: \"panel\", children: [save, title])",
+            "kind": "different",
+            "note": "Reverses the order of the controls."
+          }
+        ]
+      },
+      {
+        "id": "ui-update",
+        "title": "Return the same view type",
+        "canonical": "Summary(edit.title)",
+        "note": "The contract supplies both input types. Return the same type that view takes.",
+        "variants": [
+          {
+            "code": "Summary(..page, title: edit.title)",
+            "kind": "equivalent",
+            "note": "Equivalent here because title is the only field. An update would keep any other field of page."
+          },
+          {
+            "code": "edit",
+            "kind": "rejected",
+            "error": "H001"
+          }
+        ]
+      }
+    ]
+  }
+]

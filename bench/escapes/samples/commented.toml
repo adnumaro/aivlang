@@ -1,0 +1,5 @@
+# Synthetic. An author who met N104 commented the sample out.
+# [find.shipped]
+# expect = "Answered"
+# status = 200
+# body = '{"id":"ord-1001","state":"shipped","units":2}'

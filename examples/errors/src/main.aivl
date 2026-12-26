@@ -1,15 +1,14 @@
-main!Print = {
-  ~p(render(username("")))
-  ~p(render(username("admin")))
-  ~p(render(username("Ada")))
-}
+main!Print =
+  _ = "" |> username render print
+  _ = "admin" |> username render print
+  "Ada" |> username render print
 
 username name =
-  name == "" -> ~e(domain.Missing)
-  name == "admin" -> ~e(domain.Error("Username","reserved"))
+  name == "" -> Error(Missing)
+  name == "admin" -> Error(domain.Error(field: "Username", reason: "reserved"))
   _ -> Ok(name)
 
-render result:Result(String, domain.SignupError) = case result
+render result = case result
   Ok(name) -> f"Welcome, $name!"
-  Error(domain.Missing) -> "Choose a username."
-  Error(domain.Error(field:, reason:)) -> f"$field is $reason."
+  Error(Missing) -> "Choose a username."
+  Error(domain.Error(field, reason)) -> f"$field is $reason."

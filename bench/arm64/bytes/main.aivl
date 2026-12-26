@@ -1,0 +1,58 @@
+main!Print =
+  _ = literals()
+  _ = widths()
+  _ = span("ascii",repeat("a",4095),"","a","aa")
+  _ = span("latin",repeat("é",2047),"a","é","中")
+  _ = span("cjk",repeat("中",1365),"","a","é")
+  _ = span("combining",repeat("e\u{301}",1365),"","a","aa")
+  span("emoji",repeat("🌍",1023),"中","🌍","🌍a")
+
+literals!Print =
+  _ = show("empty","")
+  _ = show("nul","\u{0}")
+  _ = show("embedded-nul","a\u{0}é")
+  _ = show("composed","é")
+  _ = show("decomposed","e\u{301}")
+  show("joined",join("e","\u{301}"))
+
+widths!Print =
+  _ = show("widths","\u{7f}\u{80}\u{7ff}\u{800}\u{fffd}\u{10000}")
+  _ = show("noncharacter-fffe","\u{fffe}")
+  _ = show("noncharacter-ffff","\u{ffff}")
+  _ = show("supplementary","\u{10000}")
+  _ = show("max-scalar","\u{10ffff}")
+  show("emoji-zwj","👩\u{200d}💻")
+
+join left right = left <> right
+
+repeat unit count =
+  count == 0 -> ""
+  count%2 == 1 -> unit <> repeat(unit,count-1)
+  _ -> repeat(unit <> unit,count/2)
+
+span label base below at above!Print =
+  _ = show(label,base <> below)
+  _ = show(label,base <> at)
+  show(label,base <> above)
+
+show label value!Print =
+  bytes = text.bytes(value)
+  scalars = text.length(value)
+  print(label <> " " <> decimal(bytes) <> " " <> decimal(scalars))
+
+decimal n =
+  n >= 10 -> decimal(n/10) <> digit(n%10)
+  _ -> digit(n)
+
+digit n = case n
+  0 -> "0"
+  1 -> "1"
+  2 -> "2"
+  3 -> "3"
+  4 -> "4"
+  5 -> "5"
+  6 -> "6"
+  7 -> "7"
+  8 -> "8"
+  9 -> "9"
+  _ -> "invalid"

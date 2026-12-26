@@ -1,6 +1,10 @@
 # List accessible records
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Access and roles](../guide/pages/access-and-roles.md).
+
 This chapter covers listing with operator-assigned keys. [Private collections](owned.md) add POST and scope listing to one authenticated owner when `owned` is set.
+
+To render readable records as linked HTML pages, declare [`web.ui.row`](ssr.md#list-records-across-pages). It uses the same grants and key order in a separate service profile and leaves this JSON route closed.
 
 To publish lists inside a record, use [related collections](related.md). Choose [independent documents](documents.md) for separate revisions. The [contract comparison](web.md#choose-a-transaction-boundary) explains how access, atomicity and collaboration interact.
 
@@ -50,7 +54,5 @@ A missing or invalid bearer, disabled grants, a stale directory or a failed fram
 ```sh
 cargo test --locked --offline --test web --test web_service --test access_offline
 # For the live checks, set AIV_TEST_DATABASE_URL to a disposable loopback PostgreSQL database.
-just driver
-. packages/postgres/env
 cargo test --locked --test access_postgres web:: -- --test-threads=1
 ```

@@ -1,0 +1,42 @@
+Seat(row Int, name String)
+
+title = "Board"
+tax = 20 + 1
+rate = 0.21
+open = True
+pair = #("A", 1)
+label = title <> " of the day"
+greeting = f"Hello from the $title, tax $tax:d"
+level =
+  tax > 20 -> "high"
+  _ -> "low"
+seat = Seat(row: 1, name: "A")
+seats = [seat, Seat(row: 2, name: "B")]
+banner = shout(title)
+size = list.length(seats)
+letters = text.length(title)
+owners = dict.insert(dict.new, "B7", "Ada")
+ladder = climb(1000, [])
+load = weigh(3)
+
+price amount = amount * 2 + tax
+total amounts = sum(amounts, 0)
+
+shout text = text <> secret
+secret = " with every seat that is left"
+weigh n =
+  a = n * 2 + 1
+  b = a * a - n
+  c = b * 3 + a
+  d = c - b * 2
+  e = d * d + c
+  f = e - d * a
+  g = f * 2 + e
+  h = g - f + d
+  h * a + b - c
+climb n acc = case n
+  0 -> acc
+  _ -> climb(n - 1, [n, ..acc])
+sum amounts acc = case amounts
+  [] -> acc
+  [amount, ..rest] -> sum(rest, acc + amount)

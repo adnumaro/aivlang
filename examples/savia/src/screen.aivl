@@ -1,0 +1,230 @@
+render m =
+  scope = logic.scoped(m)
+  rows = logic.visible(m)
+  desk = Box(style: "main",children: [banner(m,scope),toolbar(m),content(rows,m)])
+  Box(style: "shell",children: [sidebar(m),desk,editor(m),toast(m.notice)])
+
+plan m Model name key =
+  m.editor >= 0 -> Redraw
+  name == "star" && m.scope != "starred" -> patch(m,name,key,m.tasks)
+  name == "priority" && m.order != "priority" -> patch(m,name,key,m.tasks)
+  _ -> Redraw
+
+patch m name key tasks List(Task) = case tasks
+  [] -> Redraw
+  [t, ..rest] if t.id != key -> patch(m,name,key,rest)
+  [t, ..] if name == "star" -> Patches([star_action(t),starred_nav(m)])
+  [t, ..] -> Patches([priority_action(t)])
+
+sidebar m =
+  brand = Box(style: "brand",children: [Icon("leaf"),Text(style: "wordmark",value: "Savia")])
+  lists = Box(style: "nav",children: [nav(m,"all","stack"),nav(m,"today","sun"),nav(m,"upcoming","calendar"),starred_nav(m)])
+  projects = Box(style: "nav projects",children: [Text(style: "caption",value: "Proyectos"),nav(m,"p1","purple"),nav(m,"p2","blue"),nav(m,"p3","coral")])
+  device = Box(style: "device",children: [Icon("device"),Text(style: "small",value: "En este dispositivo")])
+  Box(style: "sidebar",children: [brand,lists,projects,device])
+
+starred_nav m = nav(m,"starred","star")
+
+scope_name scope = case scope
+  "today" -> "Hoy"
+  "upcoming" -> "Próximas"
+  "starred" -> "Destacadas"
+  "p1" -> "Diseño"
+  "p2" -> "Trabajo"
+  "p3" -> "Personal"
+  _ -> "Mis tareas"
+
+nav m Model scope icon =
+  label = scope_name(scope)
+  n = remaining(m.tasks,scope,m.today)
+  parts = [Icon(icon),Text(style: "nav-label",value: label),Text(style: "count",value: decimal(n))]
+  Action(style: "nav-item",label: label <> " · " <> pending_label(n),name: "scope",key: 0,value: scope,pressed: m.scope == scope,children: parts)
+
+pending_label n =
+  n == 1 -> "1 pendiente"
+  _ -> decimal(n) <> " pendientes"
+
+remaining tasks scope today = case tasks
+  [] -> 0
+  [t, ..rest] -> add_match(t,scope,today,remaining(rest,scope,today))
+
+add_match t Task scope today total =
+  !t.done && logic.matches(t,scope,today) -> total+1
+  _ -> total
+
+banner m Model scope =
+  total = logic.count(scope)
+  done = total - logic.pending(scope)
+  date = Box(style: "dateline",children: [Icon("date"),Date(style: "long",day: m.today,label: "")])
+  heading = Text(style: "heading",value: scope_name(m.scope))
+  progress = Box(style: "summary",children: [Meter(completed: done,total),Text(style: "completion",value: summary(done,total))])
+  Box(style: "hero",children: [Picture("valley"),Box(style: "intro",children: [date,heading,progress])])
+
+summary done total =
+  total == 0 -> "Sin tareas"
+  total == 1 && done == 0 -> "1 tarea pendiente"
+  total == 1 -> "1 tarea completada"
+  _ -> decimal(done) <> " de " <> decimal(total) <> " completadas"
+
+toolbar m =
+  filters = Box(style: "tabs",children: [tab(m,"all","Todas"),tab(m,"open","Pendientes"),tab(m,"done","Completadas")])
+  options = [Option(value: "day",label: "Fecha"),Option(value: "priority",label: "Prioridad"),Option(value: "recent",label: "Recientes")]
+  order = Box(style: "sorting",children: [Icon("sort"),Select(style: "sort",name: "order",label: "Ordenar por",value: m.order,options),Icon("down")])
+  add = Action(style: "primary",label: "Nueva tarea",name: "new",key: 0,value: "",pressed: False,children: [Icon("plus"),Text(style: "label",value: "Nueva tarea")])
+  Box(style: "toolbar",children: [filters,Box(style: "tools",children: [order,add])])
+
+tab m Model value label = Action(style: "tab",label,name: "filter",key: 0,value,pressed: m.filter == value,children: [Text(style: "label",value: label)])
+
+content rows m = case rows
+  [] -> empty_state(m)
+  _ -> Box(style: "content",children: sections(rows,m.order,m.today,0-9000000))
+
+empty_state m Model =
+  heading = case m.filter
+    "done" -> "Aún no hay tareas completadas"
+    "open" -> "Todo al día"
+    _ -> "Sin tareas en esta vista"
+  help = case m.scope
+    "starred" -> "Usa la estrella de una tarea para verla aquí."
+    _ -> "Cambia de vista o crea una tarea."
+  Box(style: "empty",children: [Icon("check-circle"),Text(style: "subheading",value: heading),Text(style: "hint",value: help)])
+
+sections rows order today prior = case rows
+  [] -> []
+  [t, ..rest] -> section(t,rest,order,today,prior,bucket(t,order,today))
+
+bucket t Task order today =
+  order == "priority" -> t.priority
+  order == "recent" -> 0
+  t.day < today -> 0-1
+  t.day == today -> 0
+  t.day == today + 1 -> 1
+  _ -> 2
+
+section t rest order today prior group =
+  body = [task_row(t,order,today), ..sections(rest,order,today,group)]
+  group == prior -> body
+  _ -> [section_title(group,order,1 + group_count(rest,order,today,group)), ..body]
+
+group_count rows order today group = case rows
+  [] -> 0
+  [t, ..rest] -> more(t,rest,order,today,group)
+
+more t rest order today group =
+  bucket(t,order,today) == group -> 1 + group_count(rest,order,today,group)
+  _ -> 0
+
+section_title group order size =
+  caption = section_name(group,order)
+  Box(style: "section",children: [Text(style: "subheading",value: caption),Text(style: "badge",value: decimal(size))])
+
+section_name group order =
+  order == "recent" -> "Añadidas recientemente"
+  order == "priority" -> "Prioridad " <> level(group)
+  group < 0 -> "Anteriores"
+  group == 0 -> "Hoy"
+  group == 1 -> "Mañana"
+  _ -> "Más adelante"
+
+task_row t Task order today =
+  style = case t.done
+    True -> "row done"
+    False -> "row"
+  checkbox = Action(style: "check",label: t.title,name: "toggle",key: t.id,value: "",pressed: t.done,children: [Icon("tick")])
+  title = Action(style: "task-title",label: "Editar " <> t.title,name: "edit",key: t.id,value: "",pressed: False,children: [Text(style: "name",value: t.title)])
+  Box(style,children: [checkbox,title,due(t.day,order,today),project_tag(t.project),priority_action(t),star_action(t)])
+
+star_action t Task = Action(style: "favorite",label: "Destacar " <> t.title,name: "star",key: t.id,value: "",pressed: t.starred,children: [Icon("star")])
+
+priority_action t Task =
+  caption = "Prioridad " <> level(t.priority)
+  label = caption <> " · Cambiar prioridad de " <> t.title
+  Action(style: "flag " <> tone(t.priority),label,name: "priority",key: t.id,value: "",pressed: False,children: [Icon("flag"),Text(style: "sr",value: caption)])
+
+due day order today =
+  order == "day" && day >= today && day <= today + 1 -> Empty
+  day == today -> Date(style: "due",day,label: "Hoy")
+  day == today + 1 -> Date(style: "due",day,label: "Mañana")
+  day < today -> Date(style: "due late",day,label: "")
+  _ -> Date(style: "due",day,label: "")
+
+project_tag project = case project
+  1 -> Text(style: "tag purple",value: scope_name("p1"))
+  2 -> Text(style: "tag blue",value: scope_name("p2"))
+  _ -> Text(style: "tag coral",value: scope_name("p3"))
+
+tone n = case n
+  1 -> "high"
+  2 -> "mid"
+  _ -> "low"
+
+level n = case n
+  1 -> "alta"
+  2 -> "media"
+  _ -> "baja"
+
+editor m Model =
+  m.editor < 0 -> Empty
+  _ -> dialog(m,logic.item(m))
+
+dialog m Model t Task =
+  caption = case m.editor
+    0 -> "Nueva tarea"
+    _ -> "Editar tarea"
+  close = Action(style: "close",label: "Cerrar",name: "close",key: 0,value: "",pressed: False,children: [Icon("x")])
+  header = Box(style: "dialog-title",children: [Text(style: "subheading",value: caption),close])
+  title = Field(style: "title",name: "title",label: "Título",value: t.title,hint: "¿Qué tienes que hacer?")
+  notes = Field(style: "multiline",name: "notes",label: "Notas",value: t.notes,hint: "Añade un poco de contexto…")
+  date = Field(style: "date",name: "day",label: "Fecha",value: decimal(t.day),hint: "")
+  project = Select(style: "picker",name: "project",label: "Proyecto",value: decimal(t.project),options: projects)
+  priority = Select(style: "picker",name: "priority",label: "Prioridad",value: decimal(t.priority),options: priorities)
+  Box(style: "dialog",children: [header,title,Box(style: "group",children: [date,project,priority]),notes,error_text(m.notice),footer(m.editor)])
+
+projects = [Option(value: "1",label: scope_name("p1")),Option(value: "2",label: scope_name("p2")),Option(value: "3",label: scope_name("p3"))]
+
+priorities = [Option(value: "1",label: "Alta"),Option(value: "2",label: "Media"),Option(value: "3",label: "Baja")]
+
+footer id =
+  caption = case id
+    0 -> "Crear tarea"
+    _ -> "Guardar cambios"
+  cancel = Action(style: "secondary",label: "Cancelar",name: "close",key: 0,value: "",pressed: False,children: [Text(style: "label",value: "Cancelar")])
+  save = Action(style: "primary submit",label: caption,name: "save",key: id,value: "",pressed: False,children: [Text(style: "label",value: caption)])
+  Box(style: "actions",children: [remove_action(id),cancel,save])
+
+remove_action id =
+  id == 0 -> Empty
+  _ -> Action(style: "delete",label: "Eliminar tarea",name: "delete",key: id,value: "",pressed: False,children: [Icon("bin"),Text(style: "label",value: "Eliminar")])
+
+error_text notice = case notice
+  "empty" -> Text(style: "error",value: "Escribe un título para la tarea.")
+  "invalid" -> Text(style: "error",value: "Revisa la fecha, el proyecto y la prioridad.")
+  _ -> Empty
+
+toast notice = case notice
+  "created" -> feedback("Tarea creada",Empty)
+  "saved" -> feedback("Cambios guardados",Empty)
+  "deleted" -> feedback("Tarea eliminada",Action(style: "undo",label: "Deshacer",name: "undo",key: 0,value: "",pressed: False,children: [Text(style: "label",value: "Deshacer")]))
+  "limit" -> feedback("Has alcanzado el límite de tareas.",Empty)
+  _ -> Empty
+
+feedback message action =
+  close = Action(style: "close",label: "Cerrar aviso",name: "dismiss",key: 0,value: "",pressed: False,children: [Icon("x")])
+  Box(style: "toast",children: [Icon("check-circle"),Text(style: "message",value: message),action,close])
+
+decimal n =
+  n < 0 -> "-" <> decimal(0-n)
+  n < 10 -> digit(n)
+  _ -> decimal(n/10) <> digit(n%10)
+
+digit n = case n
+  0 -> "0"
+  1 -> "1"
+  2 -> "2"
+  3 -> "3"
+  4 -> "4"
+  5 -> "5"
+  6 -> "6"
+  7 -> "7"
+  8 -> "8"
+  _ -> "9"

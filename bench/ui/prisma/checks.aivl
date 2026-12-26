@@ -1,0 +1,103 @@
+main =
+  paper = app.start(0)
+  space = app.start(1)
+  paper.night || !space.night -> "theme-failed"
+  !screen(paper,412,915) -> "paper-mobile-failed"
+  !screen(space,412,915) -> "space-mobile-failed"
+  !screen(paper,1120,764) -> "paper-wide-failed"
+  !screen(space,1120,764) -> "space-wide-failed"
+  !edit(paper,412,915) -> "mobile-edits-failed"
+  !edit(paper,1120,764) -> "wide-edits-failed"
+  !activation(space,app.draw(space,412,915),points.samples) -> "activation-failed"
+  _ -> "prisma-ok"
+
+activation space items probes = case probes
+  [] -> True
+  [#(x,y,expected,night,edition), ..rest] -> case layout.hit(items,x,y)
+    hit if hit != expected -> False
+    Miss -> activation(space,items,rest)
+    Press(name,key,value) -> case app.receive(space,name,key,value)
+      next -> next.edition == edition && next.night == night && activation(space,items,rest)
+
+screen m w h =
+  tree = app.view(m,w)
+  rules = app.styles(m,w,h)
+  items = app.draw(m,w,h)
+  layout.valid(tree,rules) && layout.faults(tree,rules,w,h) == [] && arranged(items,m,w,h) && inspect(items,items,m,w,h,0)
+
+arranged items m Model w h =
+  art = panel(items,"mount")
+  controls = panel(items,"controls")
+  order = case w == 412
+    True -> art.y + art.h <= controls.y
+    False -> case m.night
+      True -> controls.x + controls.w <= art.x
+      False -> art.x + art.w <= controls.x
+  case items
+    [root, ..] -> root.rect == Rect(x: 0,y: 0,w,h) && art.w > 0 && controls.w > 0 && order
+    [] -> False
+
+panel items token = case items
+  [] -> Rect(x: 0,y: 0,w: 0,h: 0)
+  [Item(kind: Panel,rect,rule), ..] if rule.token == token -> rect
+  [_, ..rest] -> panel(rest,token)
+
+inspect items List(Item) all m w h count = case items
+  [] -> count == 19
+  [item, ..rest] -> case item.kind
+    Control(name,key,value,pressed,open, ..) -> open == [item.rect] && fits(item.rect,w,h) && selected(m,name,key,pressed) && center(all,item.rect) == Press(name,key,value) && inspect(rest,all,m,w,h,count+1)
+    _ -> fits(item.rect,w,h) && inspect(rest,all,m,w,h,count)
+
+fits r Rect w h = r.w > 0 && r.h > 0 && r.x >= 0 && r.y >= 0 && r.x + r.w <= w && r.y + r.h <= h
+
+selected m Model name key pressed = case name
+  "theme" -> key >= 1 && key <= 2 && pressed == (m.night == (key == 2))
+  "form" -> key >= 1 && key <= 3 && pressed == (m.form == key)
+  "palette" -> key >= 1 && key <= 4 && pressed == (m.palette == key)
+  "depth" -> key >= 4 && key <= 12 && pressed == (m.layers == key)
+  "mix" -> key == 1 && !pressed
+  _ -> False
+
+center items rect Rect = layout.hit(items,rect.x+rect.w/2,rect.y+rect.h/2)
+
+tap m w h name key =
+  items = app.draw(m,w,h)
+  case target(items,items,name,key)
+    Press(name: action,key: id,value) -> app.receive(m,action,id,value)
+    Miss -> m
+
+target items all name key = case items
+  [] -> Miss
+  [Item(kind: Control(name: action,key: id,..),rect,..), ..] if action == name && id == key -> center(all,rect)
+  [_, ..rest] -> target(rest,all,name,key)
+
+edit m w h =
+  shape = tap(m,w,h,"form",3)
+  color = tap(shape,w,h,"palette",4)
+  layers = tap(color,w,h,"depth",12)
+  changed = tap(layers,w,h,"theme",2)
+  shallow = tap(changed,w,h,"depth",4)
+  mixed = tap(shallow,w,h,"mix",1)
+  restored = tap(mixed,w,h,"theme",1)
+  edited = shape == Model(..m,form: 3) && color == Model(..shape,palette: 4) && layers == Model(..color,layers: 12)
+  !edited || !redrawn(m,shape,color,layers,w,h) -> False
+  changed != Model(..layers,night: True) || !screen(changed,w,h) -> False
+  shallow != Model(..changed,layers: 4) || mixed.edition == shallow.edition || !mixed.night -> False
+  _ -> restored == Model(..mixed,night: False) && screen(restored,w,h)
+
+redrawn m shape color layers w h =
+  before = poster(m,w,h)
+  reshaped = poster(shape,w,h)
+  recolored = poster(color,w,h)
+  stacked = poster(layers,w,h)
+  before != reshaped && reshaped != recolored && recolored != stacked
+
+poster m w h =
+  items = app.draw(m,w,h)
+  panels(items,panel(items,"mount"))
+
+panels items List(Item) area Rect = case items
+  [] -> []
+  [item, ..rest] -> case item.kind
+    Panel if item.rect.x >= area.x && item.rect.y >= area.y && item.rect.x + item.rect.w <= area.x + area.w && item.rect.y + item.rect.h <= area.y + area.h -> [item, ..panels(rest,area)]
+    _ -> panels(rest,area)

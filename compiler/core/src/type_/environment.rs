@@ -46,9 +46,10 @@ pub struct UnqualifiedImport {
     pub has_alias: bool,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Environment<'a> {
     pub current_package: EcoString,
+    pub(crate) implicit_nullaries: bool,
     pub origin: Origin,
 
     /// The gleam version range required by the current package as stated in its
@@ -117,7 +118,7 @@ pub struct Environment<'a> {
     pub dev_dependencies: &'a HashSet<EcoString>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct VariableUsage {
     origin: VariableOrigin,
     location: SrcSpan,
@@ -147,6 +148,7 @@ impl<'a> Environment<'a> {
 
         Self {
             current_package,
+            implicit_nullaries: false,
             gleam_version,
             previous_id: ids.next(),
             ids,

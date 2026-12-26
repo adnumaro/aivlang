@@ -3,8 +3,10 @@
 # Docker exposes the three endpoints only on the local loopback interface.
 set -eu
 umask 077
+export AIV_PRIVATE_TERMS=none
 unset AIV_TEST_DATABASE_URL AIV_DATABASE_URL AIV_ADMIN_DATABASE_URL AIV_SHARD
-export ERL_LIBS="$PWD/bin/aiv-libs" ERL_FLAGS="+S 1:1 +A 1"
+unset ERL_LIBS ERL_AFLAGS ERL_ZFLAGS
+export ERL_FLAGS="+S 1:1 +A 1"
 kit="$PWD/bin/aivk"
 work=$(mktemp -d)
 app="$work/app"
@@ -26,7 +28,8 @@ finish() {
 trap finish EXIT
 mkdir -p "$app/src"
 cp examples/documents/src/*.aivl "$app/src/"
-awk '{print} $0=="[web]"{print "shards = [\"east\", \"west\"]"}' examples/documents/aiv.toml > "$app/aiv.toml"
+cp -R examples/documents/contracts "$app/"
+awk '{print} $0=="[postgres]"{print "shards = [\"east\", \"west\"]"}' examples/documents/aiv.toml > "$app/aiv.toml"
 policy=$("$kit" inspect "$app" --json | jq -er .access.policy)
 "$kit" placement "$app" --postgres studio --key harbour | jq -e '.shard=="east"' >/dev/null
 token=$(openssl rand -hex 32)

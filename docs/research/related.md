@@ -1,5 +1,7 @@
 # Related collections in one transaction
 
+> **Frozen at 0.3.0-dev.15.** This chapter describes that version and gets no more changes. For the current version read [Related lists and documents](../guide/pages/lists-and-documents.md).
+
 A project can own flows, nodes, connections, character sheets, scenes, layers, pins and private notes. Each project has one key, access grant and revision. Each collection has its own local item IDs. One change can create a connection, both endpoint nodes and their flow. Readers see the complete result at the next revision or the previous revision if any part fails.
 
 Use this for small graphs that fit in a single encrypted record and benefit from one conflict boundary. The [example contract](../../examples/narrative/aiv.toml) publishes eight collections under one base. The [record definitions](../../examples/narrative/src/domain.aivl) supply the item types. The [Aiv application](../../examples/narrative/src/project.aivl) checks business rules and renders dialogue.
@@ -10,7 +12,7 @@ For projects that need separate storage and revisions for each flow, scene or sh
 
 ## Try it locally
 
-With the Kit, its PostgreSQL driver and local Docker installed, run these commands from the repository root.
+With the server Kit, OTP and local Docker installed, run these commands from the repository root.
 
 ```sh
 aivk inspect examples/narrative --web
@@ -56,7 +58,7 @@ The dialogue query resolves the character name from the sheet, keeping a narrato
 
 ## Group list readers
 
-To try the [edition 4 role lists](access.md#group-approved-reads-by-role), replace the complete `[access]` table in a working copy of the narrative example. Keep the individual `write` settings, references and rooms fixed.
+To try the [role lists](access.md#group-approved-reads-by-role), replace the complete `[access]` table in a working copy of the narrative example. Keep the individual `write` settings, references and rooms fixed.
 
 ```toml
 [access]
@@ -77,7 +79,7 @@ write = "editor"
 refs = { flow = "flows", source = "nodes", target = "nodes" }
 ```
 
-- Select 1–16 distinct top-level fields of type `List(T)` where `T` is a public record with `id: String`. Each list requires a limit of 1–256 items. Omitting `web.collections` preserves the old service, storage identity and access policy.
+- Select 1–16 distinct top-level fields of type `List(T)` where `T` is a public record with a field `id String`. Each list requires a limit of 1–256 items. Omitting `web.collections` leaves the lists without routes of their own.
 - Reference fields are `String` or `Result(String, Nil)`. Every field must be present in JSON. Only the latter accepts null. Both ends of a reference belong to the same parent. A list can reference itself. Multiple fields can point to the same list. Membership is checked on the final state, including unchanged items.
 - Use lowercase names beginning with a letter, followed by lowercase letters, digits or underscores, up to 64 characters. Reserve `changes`, `publish` and named queries for other routes. Reserve `after`, `limit` and `id` in reference field names.
 - A literal ID has 1–128 ASCII letters, digits or `._:-`, excluding the complete IDs `.` and `..`. Choose public identifiers suitable for URLs. IDs are unique within a list and may repeat in different lists or projects. In [private mode](owned.md) the host allocates the parent key. Clients still choose local IDs.
@@ -130,7 +132,5 @@ The host opens one project and scans bounded in-memory lists. Pagination bounds 
 ```sh
 cargo test --locked --offline --test related --test web --test web_service --test access_offline
 # Supply AIV_TEST_DATABASE_URL for a disposable loopback PostgreSQL database.
-just driver
-. packages/postgres/env
 cargo test --locked --test access_postgres web::related:: -- --test-threads=1
 ```

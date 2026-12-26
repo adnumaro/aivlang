@@ -1,0 +1,273 @@
+import { siteHeader, siteStyles } from './shell.mjs'
+
+// Review the highlights in home() whenever this version or its changelog entry changes.
+export const homeRelease = {
+  version: '0.3.0-dev.39',
+  status: 'Development build',
+  notesDigest: 'e966ed127932e54ee0aba61eae036405182a5fb9d4ffa32e278faa6fdc6afc4e'
+}
+
+const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const day = date => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(date))
+const edition = version => 'v-' + version.replaceAll('.', '-')
+const icon = (path, size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`
+const arrow = icon('<path d="M4 12h16m-7-7 7 7-7 7"/>')
+const out = icon('<path d="M5 19 19 5M6 5h13v13"/>',15)
+const book = icon('<path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/>')
+const search = icon('<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>',20)
+const info = icon('<circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v-.1"/>')
+const chevron = icon('<path d="m6 9 6 6 6-6"/>')
+const link = icon('<path d="m10 14 4-4m-5 0-3 3a4 4 0 1 0 5 6l3-3M10 8l3-3a4 4 0 1 1 6 5l-3 3"/>',16)
+
+// Each stroke interpolates between two profiles of the folded sheet.
+function figure() {
+  function sheet(a, b, count, color) {
+    return Array.from({length: count}, (_, i) => {
+      const t = i / (count - 1)
+      const p = a.map((v, j) => Math.round(10 * (v + (b[j] - v) * t)) / 10)
+      return `<path d="M${p.slice(0,2).join(' ')}C${p.slice(2).join(' ')}" stroke="${color}" />`
+    }).join('')
+  }
+  return `<svg aria-hidden="true" class="figure" viewBox="0 0 540 358" fill="none">
+    <defs>
+      <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".95" fill="#69988b" opacity=".39"/></pattern>
+      <radialGradient id="fade"><stop offset=".58" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
+      <mask id="grid"><ellipse cx="273" cy="179" rx="340" ry="242" fill="url(#fade)"/></mask>
+    </defs>
+    <path d="M0 0h540v358H0z" fill="url(#dots)" mask="url(#grid)"/>
+    <g stroke="#86a498" stroke-width=".85"><path stroke-dasharray="3 5" d="M81 276V65h386M300 37v275M43 276h445M449 94v206"/>
+    <path d="M75 65h12m-6-6v12m362 205h12m-6-6v12M294 65h12m-6-6v12"/></g>
+    <g stroke-width="1.35">
+    ${sheet([43,240,147,260,189,34,272,46,367,60,302,281,493,227],
+      [127,295,250,283,248,168,325,152,404,135,407,209,498,109],48,'#00705a')}
+    ${sheet([127,295,250,283,248,168,325,152,404,135,407,209,498,109],
+      [43,240,124,159,224,274,297,282,416,295,422,146,498,109],30,'#004b42')}
+    </g>
+    <g stroke="#bc542a" stroke-width="1.7">
+      <path d="M43 240C147 260 189 34 272 46C367 60 302 281 493 227"/>
+      <g fill="#c85325" stroke="#fcfbf7" stroke-width="2.4"><circle cx="43" cy="240" r="6"/><circle cx="272" cy="46" r="6"/><circle cx="493" cy="227" r="6"/></g>
+    </g></svg>`
+}
+
+function study({id, title, version, topic, method, result, limit, source}) {
+  const page = source.startsWith('tour-') ? 'Aiv-tour.html' : 'Aiv.html'
+  return `<details class="study" id="study-${id}" data-topic="${topic}">
+  <summary><span class="summary-title">${escape(title)}</span><span class="topic">${topic}</span>${chevron}
+    <span class="outcome">${escape(result)}</span></summary>
+  <div class="expanded">
+    <dl><dt>Method</dt><dd>${escape(method)}</dd><dt>Limits</dt><dd>${escape(limit)}</dd></dl>
+    <div class="actions">
+      <a href="${page}#${source}">View evidence ${out}</a>
+      <a href="Aiv.html#changelog-${edition(version).slice(2)}">${version} notes ${out}</a>
+      <a href="#study-${id}">${link} Permalink</a>
+    </div>
+  </div>
+</details>`
+}
+
+function feature(id) {
+  return `<article id="${id}" class="feature" data-topic="Authoring" data-version="0.3.0-dev.2" data-date="2026-12-20">
+  <svg width="112" height="98" viewBox="0 0 112 98" fill="none" stroke="#146858" stroke-width="2" aria-hidden="true">
+    <path d="M11 49H24Q34 49 34 39V26Q34 16 44 16H100 M24 49H60Q70 49 70 60V72Q70 82 80 82H100 M60 49H100 M24 49Q34 49 34 59V72Q34 82 44 82H51"/>
+    <g fill="#f3faf5"><circle cx="11" cy="49" r="5"/><circle cx="51" cy="16" r="5"/><circle cx="100" cy="16" r="5"/><circle cx="51" cy="49" r="5"/><circle cx="51" cy="82" r="5"/><circle cx="100" cy="82" r="5"/></g>
+    <circle cx="100" cy="49" r="6" fill="#b44922" stroke="none"/>
+  </svg>
+  <div>
+    <div class="meta"><strong>Featured study</strong><time datetime="2026-12-20">20 Dec 2026</time><span>0.3.0-dev.2</span><span>Edition 4</span></div>
+    <h3><a href="./branching-stories/index.html">Branching Stories · Authoring pilot ${arrow}</a></h3>
+    <p>36 isolated builds across six stacks used the same English brief for sheets, branching flows and private media. 14 builds stopped on their own and handed off their work, and 22 reached the input limit. Authoring costs were recorded.</p>
+    <p class="interim"><strong>Interim update · <time datetime="2026-12-21">21 Dec 2026</time></strong> Functional review is paused. Product quality remains open.</p>
+  </div>
+</article>`
+}
+
+const options = (values, format = s => s) => values.map(value => `<option value="${value}">${format(value)}</option>`).join('')
+function section(version, date, entries) {
+  return `<section class="version" aria-labelledby="${edition(version)}" data-version="${version}" data-date="${date}">
+    <div class="stamp"><h3 id="${edition(version)}"><a href="#${edition(version)}">${version}</a></h3>
+    <time datetime="${date}">${day(date)}</time></div>
+    <div class="studies">${entries.map(study).join('\n')}</div>
+  </section>`
+}
+
+function home(version, date, pilot, example) {
+  if (version !== homeRelease.version) throw Error('Review the home page summary for ' + version)
+  return `<section class="hero wrap" aria-labelledby="headline">
+  <div>
+    <p class="label">${version}</p>
+    <h1 id="headline">A language for<br><em>coding agents.</em></h1>
+    <p class="description">Aiv is an experimental programming language. It tests whether an agent can turn a requirement into a verified change with less work.</p>
+    <div class="buttons">
+      <a class="primary" href="docs/introduction.html">${book} Read the documentation</a>
+      <a class="secondary" href="docs/introduction.html#installation">Install Aiv ${arrow}</a>
+    </div>
+  </div>
+  ${figure()}
+</section>
+
+<section class="latest" aria-labelledby="example-title">
+  <div class="wrap sample">
+    <div>
+      <h2 id="example-title">A function says what it does</h2>
+      <p>In this program <code>main</code> calls a function that prints, but the first line of <code>main</code> does not say so. Aiv refuses the program before it runs, and the message shows where the problem is.</p>
+      <p>The same check follows every call. An agent cannot hide a write to the database inside a helper, and nobody has to read all the code to find it.</p>
+      <a href="docs/effects.html">How effects work ${arrow}</a>
+    </div>
+    ${example}
+  </div>
+</section>
+
+<section class="wrap start" aria-labelledby="start-title">
+  <div class="intro">
+    <h2 id="start-title">Documentation</h2>
+    <a href="docs/introduction.html">Start with the introduction ${arrow}</a>
+  </div>
+  <div class="release">
+    <div>
+      <h3><a href="docs/basic-types.html">The language</a></h3>
+      <p>Types, functions, chains, decisions and effects, one idea at a time, with programs that you can run.</p>
+    </div>
+    <div>
+      <h3><a href="docs/introduction-to-the-kit.html">The Kit</a></h3>
+      <p>The command that checks, runs and repairs a program. It also teaches the language to the agent that writes it.</p>
+    </div>
+    <div>
+      <h3><a href="docs/first-web-service.html">Services on PostgreSQL</a></h3>
+      <p>From a rule in Aiv to a web service that encrypts its records and knows who may read each field.</p>
+    </div>
+    <div>
+      <h3><a href="docs/kernel.html">Modules</a></h3>
+      <p>Everything that a program can call, with its types and its effects.</p>
+    </div>
+    <div>
+      <h3><a href="docs/trust-and-known-limits.html">Known limits</a></h3>
+      <p>What Aiv does not check for you. Nobody has audited its security.</p>
+    </div>
+    <div>
+      <h3><a href="docs/what-counts-as-an-assumption.html">Assumptions</a></h3>
+      <p>What we think and have not shown yet, kept apart from the guides.</p>
+    </div>
+  </div>
+</section>
+
+<section class="latest" aria-labelledby="latest-title">
+  <div class="wrap">
+    <div class="intro">
+      <h2 id="latest-title">What’s new in Aiv</h2>
+      <a href="docs/changelog.html">Changelog ${arrow}</a>
+    </div>
+    <div class="release">
+      <div class="release-id">
+        <h3>${version}</h3>
+        <span>${escape(homeRelease.status)}</span>
+        <time datetime="${date}">${day(date)}</time>
+      </div>
+      <div>
+        <h3>The records of a service get a new key sooner</h3>
+        <p>A service is a program that Aiv builds from a project and that keeps its records in PostgreSQL. It encrypts them with a key that its operator keeps. <code>aivk migrate</code> changes that key: it encrypts every version of every record again, and either all of it changes or nothing does. While the command runs, the service refuses every request. Until now the command sent each version to the database alone. It now sends up to 1,000 at a time. In one run each, with the database on the same computer and small records of one version, a million records took about two minutes instead of six and a half minutes, and 100,000 took 8 seconds instead of 32. With a program that held everything back for a millisecond in each direction, 100,000 records took 13 seconds instead of 567. Nobody has tried a real network. What the command does for the people of a service and their roles takes as long as before. Every version still comes back from the database and is opened with the new key. The service still refuses every request for that time, and the time grows with the number of versions. An AI agent wrote this change, and only the AI agent that leads the work of the project has read it.</p>
+      </div>
+      <div>
+        <h3>Limits</h3>
+        <p>Every build compiles all modules of a program again, because the Kit does not keep the compiled modules of an earlier build, and each <code>aivk run</code> builds the program. Compiling now needs more memory: 227 MB instead of 73 for a project of 300 modules on a computer with 10 cores. Only a web service in which people create their own records can keep its people in the database. A change of its key makes the service refuse every request while it runs, for about two minutes with a million small records in one run and longer with more versions, and a role that somebody made with a leaked key stays after it. Somebody who can change the tables and has an old copy of a row can put back a token or a role that was removed, and a new key ends that only for the copies made before it. If somebody changes a table or a function while a service runs, so that a statement returns other types, up to four requests can fail, one on each of its connections to the database. Nobody has tried a service behind a connection pooler. A type annotation that its equation needs still costs one more inference of that equation on every check. In Erlang, the rows of a decision with a condition such as <code>x &gt; 1</code> are still one inside another, and 4,900 of them take 3.0 seconds to build. The type checker still reads every decision as one <code>case</code> inside another for each row, so the time of <code>aivk check</code> grows faster than the number of rows, and the Kit refuses a decision with about 5,000 rows or more. When it builds for Linux ARM64, the Kit refuses a decision with 510 or more rows such as <code>x == 1</code>. The limits in the notes of 0.3.0-dev.31 to 0.3.0-dev.38 still hold. Among them: each fault that the audit of 0.3.0-dev.31 found was corrected by the agent that found it, and nobody else reviewed the corrections. Nobody outside the project has audited Aiv.</p>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="wrap home-research" id="research" aria-labelledby="featured-title">
+  <div class="intro">
+    <h2 id="featured-title">Research</h2>
+    <a href="research.html">Browse the research archive ${arrow}</a>
+  </div>
+  ${pilot ? feature('featured-study') : ''}
+</section>`
+}
+
+function pagination(label) {
+  return `<nav class="pagination" aria-label="${label}" hidden>
+    <button type="button" class="previous" aria-label="Previous page"><span aria-hidden="true">←</span> Previous</button>
+    <label>Page <select aria-label="Go to page"></select> of <span class="pages"></span></label>
+    <button type="button" class="next" aria-label="Next page">Next <span aria-hidden="true">→</span></button>
+  </nav>`
+}
+
+function research({ versions, topics, entries, pilot }) {
+  // A version has a section only when it has a record.
+  const order = Object.keys(versions).filter(version => entries.some(item => item.version === version))
+  const dates = [...new Set(order.map(version => versions[version]))]
+  return `<section class="archive" id="research" aria-labelledby="archive-title">
+<div class="wrap">
+  <div class="intro">
+    <h1 id="archive-title">Research archive</h1>
+    <a href="#method">${info} How to read the results</a>
+  </div>
+  <form role="search" aria-label="Filter research" hidden autocomplete="off">
+    <label class="search">${search}<span class="sr">Search research</span><input id="query" type="search" placeholder="Search research…" maxlength="120"></label>
+    <label><span class="sr">Date</span><select id="date"><option value="">All dates</option>${options(dates,day)}</select></label>
+    <label><span class="sr">Version</span><select id="version"><option value="">All versions</option>${options(order)}</select></label>
+    <label><span class="sr">Topic</span><select id="topic"><option value="">All topics</option>${options(topics)}</select></label>
+  </form>
+  <div class="results-bar" id="results" tabindex="-1">
+    <div class="status">
+      <span role="status"><span id="count">${entries.length + Number(pilot)} records · ${order.length} versions</span><span class="sr" id="range"></span></span>
+      <button hidden id="clear" type="button">Clear filters</button>
+    </div>
+    ${pagination('Research pages')}
+  </div>
+  <p id="empty" hidden>No matching studies. Try a different term or clear the filters.</p>
+  ${pilot ? feature('branching-stories') : ''}
+  ${order.map(v => section(v, versions[v], entries.filter(item => item.version === v))).join('\n')}
+  ${pagination('Research pages at end of results')}
+</div>
+</section>
+<section id="method" class="wrap">
+  <h2>How to read the results</h2>
+  <div>
+    <h3>Dates and scope</h3>
+    <p>Dates identify version snapshots. A study may have run on another day. Each record describes a trial with an author, a comparison with a measured difference, or a probe of what the compiler and the Kit catch and miss. A version without such a study has no section. A single run can support several records. Counts across releases can overlap.</p>
+    <h3>Words in the records</h3>
+    <p>An author is the AI agent that writes or changes a program in a trial. The Kit is <code>aivk</code>, the command-line tool of Aiv. A lesson is the text that teaches an author one part of the language. An edition was a numbered version of the syntax, and Aiv now has a single syntax. A code such as P007 or T001 identifies one diagnostic of the compiler or the Kit.</p>
+    <h3>What was measured</h3>
+    <p>Open a record for its method, limits and original evidence. A replay checks a saved answer, including any failed attempts. It adds no new author submission. Source tokens, repair effort and full session costs measure different things. A general cost advantage remains unproven.</p>
+    <h3>Reproducing a result</h3>
+    <p>Follow the version notes and use the matching compiler, inputs and test conditions. Commands through 0.2.0-dev.11 are historical. The book and tour here come from the ${Object.keys(versions)[0]} development snapshot. Tagged release assets may differ.</p>
+    <div class="actions">
+      <a href="Aiv.html#principles">Design principles ${out}</a>
+      <a href="Aiv.html#evidence">Evidence ${out}</a>
+      <a href="Aiv.html#changelog">Version history ${out}</a>
+    </div>
+  </div>
+</section>
+`
+}
+
+export function render(page, data) {
+  const version = Object.keys(data.versions)[0]
+  const isHome = page === 'home'
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="${isHome ? 'Explore Aiv, an experimental language for coding agents. Read the documentation, the latest changes and the research behind them.' : 'Search Aiv research by date, version and topic. Explore the methods, results and limits of each study.'}">
+  <title>${isHome ? 'Aiv · A language for coding agents' : 'Research archive · Aiv'}</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="site.css">
+  ${siteStyles()}
+  <script defer src="archive.js"></script>
+</head>
+<body id="top" data-page="${page}">
+<a class="skip" href="#main">Skip to content</a>
+${siteHeader(page)}
+<main id="main">
+${isHome ? home(version, data.versions[version], data.pilot, data.example) : research(data)}
+</main>
+<footer><div class="wrap">
+  <a href="index.html" class="brand" aria-label="Aiv home">Aiv</a>
+  <a href="Aiv.html#current">Product book</a>
+  <a href="Aiv-tour.html#tour-hello">Language tour</a>
+  <a href="Aiv.html#archive">Source archive</a>
+  <a href="SHA256SUMS" download>SHA-256 checksums</a>
+  <a href="#top">Back to top ↑</a>
+</div></footer>
+</body></html>\n`
+}

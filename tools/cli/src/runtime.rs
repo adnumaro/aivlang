@@ -1,10 +1,13 @@
 //! Compile and package in an isolated directory. The build command never runs the program.
 use crate::{
-    Diagnostic, backend,
+    Diagnostic, backend, outbound,
     project::{Checked, Entry},
 };
+use aiv_transition::show::{Message, Name};
+use aiv_transition::shown;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::{Output, Stdio};
 
 pub const TX: &str = aiv_standard::TX;
 pub const JSON: &str = aiv_json::CONTRACT;
@@ -27,10 +30,17 @@ pub(crate) fn kit_bin() -> std::io::Result<PathBuf> {
     Ok(parent.to_path_buf())
 }
 
-/// Use only an operator-supplied path or libraries installed next to this
-/// Kit. Never search the application directory for executable driver code.
-pub(crate) fn driver_command(inputs: &[&str]) -> std::process::Command {
+/// Only a checked UI requires the browser templates and an HTTPS-only listener.
+pub(crate) fn has_ui(app: &Checked) -> bool {
+    app.web
+        .as_ref()
+        .is_some_and(|web| web.report.get("ui").is_some())
+}
+
+/// Service and maintenance workers use the same embedded PostgreSQL client.
+pub(crate) fn service_command(inputs: &[&str]) -> std::process::Command {
     let mut cmd = aivlang::beam_command("escript", inputs);
+    cmd.env_remove("ERL_LIBS").env_remove("ERL_FLAGS");
     if inputs.iter().any(|name| {
         matches!(*name, "AIV_DATABASE_URL" | "AIV_ADMIN_DATABASE_URL")
             || name.starts_with("AIV_DATABASE_URL_")
@@ -38,18 +48,37 @@ pub(crate) fn driver_command(inputs: &[&str]) -> std::process::Command {
     {
         cmd.env("AIV_PG_CA_FILE", file);
     }
-    if std::env::var_os("ERL_LIBS").is_none()
-        && let Ok(bin) = kit_bin()
-    {
-        let libs = bin.join("aiv-libs");
-        if libs.join("postgrex/ebin/postgrex.app").is_file() {
-            cmd.env("ERL_LIBS", libs);
-        }
-    }
     cmd
 }
 
+/// Aiv prints and traces with functions that give their value back. A checked Gleam
+/// source sees the plain modules instead.
+pub const WORDS: &[(&str, &str)] = &[
+    (
+        "aiv/console",
+        r#"@external(erlang, "aiv_rt", "println")
+fn println(text: String) -> Nil
+pub fn print(text: String) -> String {
+  println(text)
+  text
+}
+"#,
+    ),
+    (
+        "aiv/observe",
+        r#"@external(erlang, "aiv_rt", "tap")
+fn tap(site: String, value: a) -> a
+pub fn trace(value: a, site: String) -> a { tap(site, value) }
+"#,
+    ),
+];
+
 pub const BUILTINS: &[(&str, &str)] = &[
+    #[cfg(feature = "native")]
+    (
+        "aiv/machine",
+        include_str!("../../../runtime/native/machine.gleam"),
+    ),
     (
         "aiv/external/decimal",
         r#"@external(erlang, "aiv_bridge", "decimal_add")
@@ -67,6 +96,8 @@ pub fn uppercase(text: String) -> Result(String, Nil)
     (crate::protocol::MODULE, crate::protocol::LIBRARY),
     ("aiv/privacy", aiv_standard::PRIVACY),
     ("aiv/tx", TX),
+    (outbound::OUTCOME, aiv_outbound::OUTCOME),
+    ("aiv/ui", include_str!("../../../packages/ui/src/ui.aivl")),
     ("aiv/json", JSON),
     (
         "aiv/text",
@@ -110,25 +141,67 @@ pub(crate) fn tool(
     dir: &Path,
     args: &[String],
 ) -> Result<(), Diagnostic> {
+    // Offline probes can request debug_info on ordinary application builds.
+    let plain = has_ui(app) || !app.external.is_empty();
+    beam(program, plain, dir, args)
+}
+
+/// Compile the Erlang files of a program in `dir`, side by side in one VM. When this
+/// returns, each of them has its .beam beside it, with the bytes of `erlc +deterministic`.
+pub(crate) fn compile_erlang(
+    app: &Checked,
+    dir: &Path,
+    files: &[String],
+) -> Result<(), Diagnostic> {
+    fs::write(dir.join("compile.escript"), aiv_runtime::COMPILE)?;
+    let args = [&["compile.escript".to_owned()], files].concat();
+    tool(app, "escript", dir, &args)
+}
+
+/// The output of a tool whose standard input is a pipe that nobody writes to. The
+/// system closes it when the Kit ends, also after SIGKILL. A script that waits for
+/// that does not outlive the Kit.
+pub(crate) fn held(command: &mut std::process::Command) -> std::io::Result<Output> {
+    let command = command.stdin(Stdio::piped());
+    let mut child = command
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let held = child.stdin.take();
+    let out = child.wait_with_output();
+    drop(held);
+    out
+}
+
+/// Run a BEAM tool of the Kit. `plain` drops the flags of the caller too.
+pub(crate) fn beam(
+    program: &str,
+    plain: bool,
+    dir: &Path,
+    args: &[String],
+) -> Result<(), Diagnostic> {
     let mut command = aivlang::beam_command(program, &[]);
-    // Foreign modules must never resolve to the Postgrex installation or
-    // additional code paths. Other Kit workflows can request debug_info.
-    if !app.external.is_empty() {
-        command.env_remove("ERL_LIBS").env_remove("ERL_FLAGS");
+    // Never resolve modules from a library tree outside the compiler.
+    command.env_remove("ERL_LIBS");
+    if plain {
+        command.env_remove("ERL_FLAGS");
     }
-    let out = command.args(args).current_dir(dir).output().map_err(|e| {
+    let failed = |e| {
         Diagnostic::project(
             "B001",
             format!("Could not run {program}. Check that Erlang/OTP is on PATH. {e}"),
         )
-    })?;
+    };
+    command.args(args).current_dir(dir);
+    let out = held(&mut command).map_err(failed)?;
     if !out.status.success() {
         return Err(Diagnostic::project(
             "B002",
-            format!(
-                "{program} · {}{}",
-                String::from_utf8_lossy(&out.stdout),
-                String::from_utf8_lossy(&out.stderr)
+            Message::framed(
+                shown![Name(program), " · "],
+                &[out.stdout, out.stderr]
+                    .map(|text| String::from_utf8_lossy(&text).into_owned())
+                    .concat(),
             ),
         ));
     }
@@ -206,15 +279,36 @@ pub(crate) fn contract_shape(app: &Checked) -> String {
     }
 }
 
+/// The records of a namespace with its people in the database. Its keys follow from
+/// this shape too. The limit of records is no part of it, so that it can change.
+#[cfg(feature = "server")]
+pub(crate) fn people_shape(app: &Checked) -> String {
+    shape_id(&format!(
+        "aiv/people v1 {}",
+        app.vote_shape.as_ref().expect("a typed transaction")
+    ))
+}
+
 #[cfg(feature = "server")]
 pub(crate) fn storage_host(app: &Checked) -> Result<String, Diagnostic> {
     let (seal, role) = crate::database::contract(app)?;
-    let mut policy = crate::database::policy_template(
-        role,
-        app.mode == Entry::Private,
-        app.projected(),
-        app.gate.is_some(),
-    )?;
+    let template = |people| {
+        crate::database::policy_template(
+            role,
+            app.mode == Entry::Private,
+            app.projected(),
+            app.gate.is_some(),
+            people,
+        )
+    };
+    let mut policy = template(false)?;
+    if crate::web::people(app) {
+        policy.push_str(&format!(
+            "\n-define(AIV_PEOPLE,true).\n{}\naiv_people_shape() -> <<\"{}\">>.\n",
+            template(true)?,
+            people_shape(app)
+        ));
+    }
     policy.push_str(&format!(
         "\naiv_contract_shape() -> <<\"{}\">>.\n",
         contract_shape(app)
@@ -231,11 +325,14 @@ pub(crate) fn storage_host(app: &Checked) -> Result<String, Diagnostic> {
         policy.push_str(&format!("\n-define(AIV_PROJECTED, [{keys}]).\n"));
     }
     Ok(format!(
-        "{policy}\naiv_storage() -> {{<<\"{}\">>,<<\"{}\">>,\"{}\",<<\"{role}\">>}}.\n{}\n{}\n{}",
+        "{policy}\naiv_storage() -> {{<<\"{}\">>,<<\"{}\">>,\"{}\",<<\"{role}\">>}}.\n{}\n{}\n{}\n{}\n{}\n{}",
         seal.cipher,
         seal.key_id,
         seal.key_env,
+        aiv_postgres::CONNECT,
+        aiv_postgres::QUERY,
         aiv_server::POSTGRES,
+        aiv_server::PEOPLE,
         aiv_server::SEAL,
         aiv_server::MAINTENANCE
     ))
@@ -268,7 +365,10 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
     } else {
         let call = if let Some(schema) = &app.vote_shape {
             let id = storage_shape(app);
-            let vote = if app.gate.as_ref().is_some_and(|g| g.unary) {
+            let vote = if !admin.is_empty() && app.dispatch.is_some() {
+                // The dispatcher asks another process, see delivery_entry.
+                "aiv_vote(_,_,_) -> error(no_program)."
+            } else if app.gate.as_ref().is_some_and(|g| g.unary) {
                 r#"aiv_vote(_,Next,_) -> case '$entry':main(Next) of true -> commit; false -> {reject,<<"invalid">>} end."#
             } else {
                 "aiv_vote(Key,Next,Prior) -> '$entry':main(Key,Next,Prior)."
@@ -287,6 +387,7 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
         };
         let worker = aiv_runtime::WORKER
             .replace("$args", r#"["--transaction"]"#)
+            .replace("$pipe", aiv_runtime::PIPE)
             .replace("$invoke", &call)
             .replace("$entry", entry);
         {
@@ -318,14 +419,22 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
             };
             let maintenance = if admin.is_empty() {
                 ""
+            } else if app.dispatch.is_some() {
+                "main([\"--dispatch\" | Args]) -> dispatch_main(Args);\n"
             } else if app.movable() {
                 "main([\"--rebalance\",Name]) -> rebalance(Name, move);\nmain([\"--ownership\",Name]) -> rebalance(Name, audit);\n"
             } else {
                 "main([\"--repartition\" | Args]) -> repartition(Args);\n"
             };
             let records = app.web.as_ref().is_some_and(|web| web.records.is_some());
-            let guarded = if records {
+            // The dispatcher reads and signs guarded revisions. It serves nobody.
+            let queue = !admin.is_empty() && app.dispatch.is_some();
+            let guarded = if queue && app.gate.is_some() {
+                "-define(AIV_GATED,true)."
+            } else if records {
                 "-define(AIV_GATED,true).\n-define(AIV_WEB,true).\n-define(AIV_RECORD_HOST,true)."
+            } else if has_ui(app) {
+                "-define(AIV_GATED,true).\n-define(AIV_WEB,true).\n-define(AIV_HTTPS_ONLY,true)."
             } else if app.web.is_some() {
                 "-define(AIV_GATED,true).\n-define(AIV_WEB,true)."
             } else if app.gate.is_some() {
@@ -333,6 +442,12 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
             } else {
                 ""
             };
+            let asks = app
+                .dispatch
+                .as_ref()
+                .filter(|_| app.gate.is_some() && !queue)
+                .map(crate::delivery::asks)
+                .unwrap_or_default();
             let access = app
                 .gate
                 .as_ref()
@@ -348,10 +463,26 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
             let web = app
                 .web
                 .as_ref()
+                .filter(|_| !queue)
                 .map(|web| {
+                    let ui = if has_ui(app) {
+                        [
+                            aiv_http::SSR_FORM,
+                            aiv_http::SSR_HTML,
+                            aiv_http::SSR_PRESENCE,
+                            aiv_http::SSR_SESSIONS,
+                            aiv_http::SSR_STREAM,
+                            aiv_http::SSR_SYNC,
+                            aiv_http::SSR,
+                        ]
+                        .join("\n")
+                    } else {
+                        String::new()
+                    };
                     format!(
-                        "{}\n{}\n{}",
+                        "{}\n{}\n{}\n{}",
                         web.host(),
+                        ui,
                         aiv_http::HTTPS,
                         if records { aiv_server::RECORDS } else { "" }
                     )
@@ -367,8 +498,13 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                 } else {
                     ""
                 };
+                let people = if crate::web::people(app) {
+                    "main([\"--people-check\",Name]) -> people_check(Name);\nmain([\"--people-row\",Name,Person]) -> people_row(Name,Person);\nmain([\"--people-list\",Name]) -> people_list(Name);\n"
+                } else {
+                    ""
+                };
                 format!(
-                    "{start}{record_grants}main([\"--grant-check\",Name]) -> gate_check(Name);\n"
+                    "{start}{record_grants}{people}main([\"--grant-check\",Name]) -> gate_check(Name);\n"
                 )
             } else {
                 format!(
@@ -381,7 +517,7 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                  main([\"--verify\",Name]) -> seal_verify(Name);\n\
                  main([\"--key-check\",Name]) -> seal_check(Name);\n\
                  main([\"--migrate\",Name,Cipher,Id,Env]) -> seal_migrate(Name,Cipher,Id,Env);\n\
-                 {fallback}{tail}\n{topology}{guarded}\n{}\n{access}\n{web}\n{storage}\n{routing}\n{admin}",
+                 {fallback}{tail}\n{topology}{guarded}{asks}\n{}\n{access}\n{web}\n{storage}\n{routing}\n{admin}",
                 aiv_server::LEDGER
             )
         }
@@ -390,45 +526,122 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
 }
 
 /// Extra maintenance entry points belong only in temporary operator workers.
+/// Whether this program runs on OTP.
+pub(crate) fn portable(app: &Checked) -> Result<(), Diagnostic> {
+    match crate::project::declares_machine(&app.policies) {
+        true => Err(Diagnostic::project(
+            "N001",
+            "Machine requires build --target aarch64-linux --freestanding.",
+        )),
+        false => Ok(()),
+    }
+}
+
 pub(crate) fn compile_with_admin(
     app: &Checked,
     dir: &Path,
     admin: &str,
 ) -> Result<PathBuf, Diagnostic> {
+    portable(app)?;
     let entry = backend::beam_name(&app.entry);
     let wrapper = match app.mode {
         Entry::Worker => aiv_runtime::worker(&entry),
         Entry::Private | Entry::Transaction => service_wrapper(app, &entry, admin)?,
         Entry::Console => format!(
-            "-module(aiv_entry).\n-export([main/1]).\nmain([\"--transaction\"]) -> halt(64);\nmain([\"--ledger\"|_]) -> halt(64);\nmain([\"--postgres\"|_]) -> halt(64);\nmain(_) -> io:setopts([{{encoding,unicode}}]), '{entry}':main(), ok.\n"
+            "-module(aiv_entry).\n-export([main/1]).\nmain([\"--transaction\"]) -> halt(64);\nmain([\"--ledger\"|_]) -> halt(64);\nmain([\"--postgres\"|_]) -> halt(64);\nmain(_) -> io:setopts([{{encoding,unicode}}]), ok = console(), {}\n    try '{entry}':main() of _ -> ok\n    %% The program has said it (aiv_value.erl).\n    catch error:{{needs_itself,_}} -> halt(1);\n        _:Reason:Stack -> failed(Reason, Stack) end.\n\n{}\n{}",
+            // The client takes its credentials before the program is loaded.
+            if app.outbound.is_empty() {
+                String::new()
+            } else {
+                format!("ok = {}:start(), ", outbound::HOST)
+            },
+            aiv_runtime::CONSOLE,
+            aiv_runtime::FAILURE
         ),
     };
     fs::write(dir.join("aiv_entry.erl"), wrapper)?;
     // Every application module is a root. External harnesses may call its
     // public operations even when main does not. The packager links builtins
     // separately, using the imports left after Erlang code generation.
-    let mut files = vec!["+deterministic".into(), "aiv_entry.erl".into()];
-    for (name, module) in &app.modules {
+    // A dispatcher's child gets only what its operations reach.
+    #[cfg(feature = "server")]
+    let sliced = app
+        .dispatch
+        .as_ref()
+        .filter(|_| !admin.is_empty())
+        .map(|delivery| crate::delivery::program(app, delivery));
+    #[cfg(not(feature = "server"))]
+    let sliced = None;
+    let mut files = vec!["aiv_entry.erl".into()];
+    for (name, module) in sliced.as_ref().unwrap_or(&app.modules) {
         let file = format!("{}.erl", backend::beam_name(&module.name));
         if let Some(web) = &app.web
             && web.records.is_some()
         {
             fs::write(dir.join(&file), &web.record_sources[name])?;
         } else {
-            fs::write(dir.join(&file), backend::generate(module))?;
+            fs::write(dir.join(&file), backend::generate(module, &app.effects))?;
         }
         files.push(file);
     }
-    tool(app, "erlc", dir, &files)?;
+    compile_erlang(app, dir, &files)?;
+    // The packager trusts a few modules by name, and only the Kit adds those
+    // from here on. So the compiler may leave nothing but what it was given.
+    // Repartitioning has compiled the former program into this folder.
+    for made in fs::read_dir(dir)? {
+        let file = made?.file_name().to_string_lossy().into_owned();
+        if let Some(name) = file.strip_suffix(".beam")
+            && !name.starts_with("aivold@@")
+            && !files.contains(&format!("{name}.erl"))
+        {
+            return Err(Diagnostic::project(
+                "N105",
+                format!(
+                    "The compiled program has a module {name} that its source does not have. The compiler is at fault. Report it. Nothing was built."
+                ),
+            ));
+        }
+    }
     for module in app.builtins.values() {
         let file = format!("{}.erl", backend::beam_name(&module.name));
-        fs::write(dir.join(file), backend::generate(module))?;
+        fs::write(dir.join(file), backend::generate(module, &app.effects))?;
     }
     fs::write(dir.join("aiv_rt.erl"), aiv_runtime::RUNTIME)?;
+    fs::write(dir.join("aiv_value.erl"), aiv_runtime::VALUE)?;
     fs::write(dir.join("aiv_json.erl"), aiv_json::BEAM)?;
+    fs::write(dir.join("aiv_search.erl"), aiv_json::SEARCH)?;
+    if !app.outbound.is_empty() {
+        let file = format!("{}.erl", outbound::HOST);
+        fs::write(
+            dir.join(file),
+            outbound::host(&app.outbound, &|name| app.contracts.may(name)),
+        )?;
+    }
     fs::write(dir.join("package.escript"), aiv_runtime::PACKAGE)?;
     crate::external::link(app, dir)?;
-    tool(app, "escript", dir, &["package.escript".into()])?;
+    let mut args = vec!["package.escript".into()];
+    // What the program would run beside, and how the packager keeps it away.
+    let (held, secret) = match app.mode {
+        Entry::Transaction if !admin.is_empty() && app.dispatch.is_some() => ("dispatch", ""),
+        Entry::Transaction | Entry::Private => ("shared", "the ledger and its keys"),
+        Entry::Console if !app.outbound.is_empty() => ("shared", "the credential of its calls"),
+        Entry::Console | Entry::Worker => ("", ""),
+    };
+    if !held.is_empty() {
+        fs::write(dir.join("aiv_apply.erl"), aiv_runtime::APPLY)?;
+        args.push(held.into());
+    }
+    let packaged = tool(app, "escript", dir, &args);
+    if let Ok(found) = fs::read_to_string(dir.join("refused")) {
+        return Err(Diagnostic::project(
+            "N105",
+            format!(
+                "{} It would run beside {secret}. Its source passed every check, so the compiler is at fault. Report it with the source of that module. Nothing was built.",
+                outbound::refused(&found, "cannot join the program")
+            ),
+        ));
+    }
+    packaged?;
     Ok(dir.join("program.escript"))
 }
 
@@ -460,6 +673,7 @@ pub fn build(root: &Path, app: &Checked) -> Result<PathBuf, Diagnostic> {
         fs::set_permissions(&program, fs::Permissions::from_mode(0o755))?;
     }
     let dest = out.join(worker_file(&app.entry));
+    crate::terms::output(staging.path(), &dest)?;
     fs::rename(program, &dest)?;
     Ok(dest)
 }
@@ -486,14 +700,22 @@ pub fn run(app: &Checked, namespace: Option<&str>, provision: bool) -> Result<()
             vars
         }
     } else {
-        vec!["AIV_TRACE"]
+        let mut vars = vec!["AIV_TRACE"];
+        // A transaction only votes here. Its calls run through the dispatcher.
+        if app.mode == Entry::Console && !app.outbound.is_empty() {
+            let secrets = outbound::credentials(app);
+            outbound::present(&secrets)?;
+            vars.extend(secrets);
+            vars.push(outbound::CA_FILE);
+        }
+        vars
     };
     let mut command = if protected || guarded {
-        driver_command(&inputs)
+        service_command(&inputs)
     } else {
         aivlang::beam_command("escript", &inputs)
     };
-    if !app.external.is_empty() {
+    if !app.external.is_empty() || !app.outbound.is_empty() {
         command.env_remove("ERL_LIBS").env_remove("ERL_FLAGS");
     }
     command.arg(program);
@@ -519,13 +741,23 @@ pub fn run(app: &Checked, namespace: Option<&str>, provision: bool) -> Result<()
         };
         return Err(Diagnostic::project("P411", message));
     }
-    if !status.success() {
-        return Err(Diagnostic::project(
+    ended(status)
+}
+
+/// How a program that the Kit ran has ended. With 141 its output lost its reader, and the
+/// Kit ends the same way.
+pub(crate) fn ended(status: std::process::ExitStatus) -> Result<(), Diagnostic> {
+    match status.code() {
+        Some(0) => Ok(()),
+        Some(141) => {
+            aiv_transition::show::unread();
+            Ok(())
+        }
+        _ => Err(Diagnostic::project(
             "R001",
             format!("The program exited with {status}."),
-        ));
+        )),
     }
-    Ok(())
 }
 
 pub(crate) fn shape_id(schema: &str) -> String {
@@ -556,6 +788,12 @@ pub(crate) fn serve(
     app: &Checked,
     https: Option<&Path>,
 ) -> Result<(), Diagnostic> {
+    if has_ui(app) && https.is_none() {
+        return Err(Diagnostic::project(
+            "H001",
+            "A server with a page requires HTTPS. Supply --https with a private listener configuration.",
+        ));
+    }
     let urls = database_inputs(app);
     if let Some(missing) = urls
         .iter()
@@ -574,7 +812,7 @@ pub(crate) fn serve(
     if app.web.as_ref().is_some_and(|web| web.records.is_some()) {
         inputs.push("AIV_TEST_RECORD_TIME");
     }
-    let mut cmd = driver_command(&inputs);
+    let mut cmd = service_command(&inputs);
     cmd.arg(program)
         .args(["--postgres", namespace, "--port", &port.to_string()]);
     if let Some(path) = https {
@@ -595,6 +833,138 @@ pub(crate) fn serve(
                 "R001",
                 format!("Service exited with {status}."),
             ))
+        }
+    }
+}
+
+#[cfg(all(test, feature = "server"))]
+#[test]
+fn postgres_hosts_always_embed_the_client_but_only_ui_selects_browser_code() {
+    use crate::project;
+    for name in [
+        "booking",
+        "privacy",
+        "review",
+        "tasks",
+        "editor",
+        "records",
+        "documents",
+    ] {
+        let root = Path::new("../../examples").join(name);
+        let app = project::check(&root, &mut project::load(&root).unwrap()).unwrap();
+        let host = service_wrapper(&app, &backend::beam_name(&app.entry), "").unwrap();
+        // Dispatch and follower workers also consume this complete fragment.
+        let storage = storage_host(&app).unwrap();
+        assert!(host.contains(&storage), "{name}");
+        for fragment in [
+            aiv_postgres::CONNECT,
+            aiv_postgres::QUERY,
+            aiv_server::POSTGRES,
+        ] {
+            assert_eq!(storage.matches(fragment).count(), 1, "{name}");
+        }
+        let ui = name == "editor";
+        assert_eq!(has_ui(&app), ui, "{name}");
+        for fragment in [
+            "-define(AIV_HTTPS_ONLY,true).",
+            aiv_http::SSR_FORM,
+            aiv_http::SSR_HTML,
+            aiv_http::SSR_PRESENCE,
+            aiv_http::SSR_SESSIONS,
+            aiv_http::SSR_STREAM,
+            aiv_http::SSR_SYNC,
+            aiv_http::SSR,
+        ] {
+            assert_eq!(host.contains(fragment), ui, "{name}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod compiling {
+    use super::*;
+    use crate::project;
+
+    fn example(name: &str) -> Checked {
+        let root = Path::new("../../examples").join(name);
+        project::check(&root, &mut project::load(&root).unwrap()).unwrap()
+    }
+
+    /// What `erlc +deterministic` answers for the same files, as `beam` starts it.
+    fn erlc(dir: &Path, args: &[&str]) -> Output {
+        let mut command = aivlang::beam_command("erlc", &[]);
+        command.env_remove("ERL_LIBS").current_dir(dir);
+        command.arg("+deterministic").args(args).output().unwrap()
+    }
+
+    #[test]
+    fn modules_compiled_side_by_side_have_the_bytes_of_erlc() {
+        for name in [
+            #[cfg(feature = "server")]
+            "checkout",
+            "savia",
+            "values",
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let app = example(name);
+            compile(&app, dir.path()).unwrap();
+            let mut names = vec!["aiv_entry".to_owned()];
+            names.extend(app.modules.values().map(|m| backend::beam_name(&m.name)));
+            let files: Vec<_> = names.iter().map(|name| format!("{name}.erl")).collect();
+            fs::create_dir(dir.path().join("serial")).unwrap();
+            let mut args = vec!["-o", "serial"];
+            args.extend(files.iter().map(String::as_str));
+            let out = erlc(dir.path(), &args);
+            assert!(out.status.success(), "{out:?}");
+            for module in names {
+                let file = format!("{module}.beam");
+                assert!(
+                    fs::read(dir.path().join(&file)).unwrap()
+                        == fs::read(dir.path().join("serial").join(&file)).unwrap(),
+                    "{name}: {file}"
+                );
+            }
+        }
+    }
+
+    /// Several modules fail, and the slowest of them is the first in the list. The text is
+    /// that of erlc, which stops there: the warning of the module before it and its error.
+    #[test]
+    fn modules_that_fail_leave_the_text_of_erlc() {
+        let dir = tempfile::tempdir().unwrap();
+        let write = |name: &str, body: &str| {
+            let text = format!("-module({name}).\n-export([f/0]).\n{body}\n");
+            fs::write(dir.path().join(format!("{name}.erl")), text).unwrap();
+        };
+        write("good", "f() -> ok.\nunused() -> ok.");
+        let long: String = (0..3000).map(|n| format!("g({n}) -> {n};\n")).collect();
+        write(
+            "slow",
+            &format!("f() -> g(1).\n{long}g(_) -> <<\"né 日\"/utf8>>, X."),
+        );
+        write("quick", "f() -> Y.");
+        write("wrong", "f( -> ok.");
+        let files = ["good.erl", "slow.erl", "quick.erl", "wrong.erl"];
+        let expected = erlc(dir.path(), &files);
+        assert!(!expected.status.success());
+        let text = [expected.stdout, expected.stderr].concat();
+        let text = String::from_utf8_lossy(&text).into_owned();
+        assert!(
+            text.contains("good.erl:4") && text.contains("slow.erl:"),
+            "{text}"
+        );
+        assert!(
+            !text.contains("quick.erl") && !text.contains("wrong.erl"),
+            "{text}"
+        );
+        let expected = Diagnostic::project(
+            "B002",
+            Message::framed(shown![Name("escript"), " · "], &text),
+        );
+        let app = example("values");
+        for _ in 0..3 {
+            let said = compile_erlang(&app, dir.path(), &files.map(String::from)).unwrap_err();
+            assert_eq!(format!("{said:?}"), format!("{expected:?}"));
         }
     }
 }

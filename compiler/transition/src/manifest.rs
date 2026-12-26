@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 Aiv contributors
 
-use super::{Diagnostic, Schema};
+use super::{Diagnostic, Schema, delivery::Delivery, outbound::Destination};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -14,6 +14,9 @@ pub struct Policy {
     /// When present, restrict calls to functions in other application modules.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub calls: Option<BTreeSet<String>>,
+    /// The Kit wrote this module from a transition. No manifest can say so.
+    #[serde(skip)]
+    pub generated: bool,
 }
 /// Optional claims, separate from the compiler's account of an operation.
 #[derive(Debug, Deserialize, Serialize)]
@@ -40,6 +43,19 @@ pub struct Seal {
 #[serde(deny_unknown_fields)]
 pub struct Postgres {
     pub role: String,
+    /// Stable logical primary IDs. Connection strings are deployment secrets.
+    #[serde(default)]
+    pub shards: Vec<String>,
+    /// Include online ownership fences and the encrypted handoff journal.
+    #[serde(default)]
+    pub rebalance: bool,
+}
+
+/// What the browsers of a service need. It says nothing about who sees what.
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+struct Browser {
+    compatibility: UiCompatibility,
 }
 
 /// SQL projections require explicit visibility for every named column.
@@ -54,8 +70,14 @@ pub enum Encryption {
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Access {
+    /// The form that says all of this, as access/page. It is no part of the policy.
+    #[serde(default, skip_serializing)]
+    pub form: String,
     pub publish: Option<String>,
     pub minimum: Option<u8>,
+    /// The lowest role that may share a record.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub share: Option<String>,
     #[serde(default)]
     pub read: BTreeMap<String, String>,
 }
@@ -108,47 +130,102 @@ pub struct Records {
     pub nullable: Vec<String>,
 }
 
+/// Select the CSS emitted for the service, independently of browser identity.
+#[derive(Default, Deserialize)]
+#[serde(try_from = "String")]
+pub enum UiCompatibility {
+    #[default]
+    Baseline,
+    Modern,
+}
+
+// TOML also decodes a unit variant from a table. Accept only the string form.
+impl TryFrom<String> for UiCompatibility {
+    type Error = &'static str;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        match value.as_str() {
+            "baseline" => Ok(Self::Baseline),
+            "modern" => Ok(Self::Modern),
+            _ => Err("Invalid web.ui.compatibility"),
+        }
+    }
+}
+
+/// Two explicit operations share one nominal, member-visible projection.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ui {
+    pub view: String,
+    pub update: String,
+    /// Opt in to an ordered page of readable records at the web base.
+    pub row: Option<String>,
+    /// Explicit opt-in for editors to submit the member projection.
+    #[serde(default)]
+    pub shared: bool,
+    #[serde(default)]
+    pub multiline: Vec<String>,
+    /// aiv.toml says it, because it grants nothing.
+    #[serde(skip)]
+    pub compatibility: UiCompatibility,
+}
+
 /// Opt in to a resource listener. Exporting an operation alone never gives it a route.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Web {
+    /// The form of the service, as web/pages.
+    pub form: String,
     pub base: String,
+    pub ui: Option<Ui>,
     #[serde(default)]
     pub records: BTreeMap<String, Records>,
     #[serde(default)]
     pub collection: bool,
     /// Maximum host-assigned records per preauthorized owner.
-    pub owned: Option<u8>,
+    pub owned: Option<u32>,
     #[serde(default)]
     pub collections: BTreeMap<String, Collection>,
     /// Each item of these lists gets an independent revision and transaction.
     #[serde(default)]
     pub documents: BTreeSet<String>,
-    /// Stable logical primary IDs. Connection strings are deployment secrets.
-    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    /// The primaries of `Postgres`, for a service whose documents move.
+    #[serde(skip)]
     pub shards: BTreeSet<String>,
-    /// Include online ownership fences and the encrypted handoff journal.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[serde(skip)]
     pub rebalance: bool,
     /// One room per existing item in each selected shared list.
     #[serde(default)]
     pub collaborate: BTreeSet<String>,
     #[serde(default)]
     pub post: BTreeMap<String, String>,
-    /// Ordered member fields for generated query records, keyed by route.
-    #[serde(skip)]
-    pub projections: BTreeMap<String, Vec<String>>,
+    /// The member fields that each route reads.
+    #[serde(default)]
+    pub reads: BTreeMap<String, Vec<String>>,
+}
+
+impl Web {
+    /// The module and the function of each query, with the fields that it reads.
+    pub fn routes(&self) -> Vec<(&str, &str, &Vec<String>)> {
+        let route = |(name, fields)| {
+            let (module, function) = self.post.get(name)?.split_once('.')?;
+            Some((module, function, fields))
+        };
+        self.reads.iter().filter_map(route).collect()
+    }
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
     pub external: Option<External>,
+    #[serde(default)]
+    pub outbound: BTreeMap<String, Destination>,
+    pub dispatch: Option<Delivery>,
     pub access: Option<Access>,
     pub web: Option<Web>,
     pub encryption: Option<Encryption>,
     pub postgres: Option<Postgres>,
-    pub edition: Option<u8>,
     pub entry: String,
     pub modules: BTreeMap<String, Policy>,
     #[serde(default)]
@@ -181,11 +258,15 @@ pub fn valid_name(name: &str) -> bool {
 #[serde(deny_unknown_fields)]
 struct Source {
     external: Option<External>,
-    access: Option<AccessSource>,
+    #[serde(default)]
+    outbound: BTreeMap<String, Destination>,
+    dispatch: Option<Delivery>,
+    access: Option<Access>,
     web: Option<WebSource>,
+    #[serde(default)]
+    ui: Browser,
     encryption: Option<Encryption>,
     postgres: Option<Postgres>,
-    edition: Option<u8>,
     entry: Option<String>,
     modules: Option<BTreeMap<String, Policy>>,
     #[serde(default)]
@@ -196,343 +277,160 @@ struct Source {
     inputs: BTreeMap<String, Vec<String>>,
 }
 
-// Keep omitted and empty declarations distinct. Only the normalized field map
-// reaches the type checker, storage planner, host and policy fingerprint.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct AccessSource {
-    publish: Option<String>,
-    minimum: Option<u8>,
-    read: Option<BTreeMap<String, String>>,
-    member: Option<Vec<String>>,
-    editor: Option<Vec<String>>,
-    owner: Option<Vec<String>>,
-    sql_plaintext: Option<Vec<String>>,
-}
-
-impl AccessSource {
-    fn expand(self, edition: Option<u8>) -> Result<Access, Diagnostic> {
-        fn invalid(message: impl Into<String>) -> Diagnostic {
-            Diagnostic::project("P427", message)
-        }
-        let groups = [
-            ("member", self.member),
-            ("editor", self.editor),
-            ("owner", self.owner),
-        ];
-        let grouped =
-            groups.iter().any(|(_, fields)| fields.is_some()) || self.sql_plaintext.is_some();
-        if grouped && (edition != Some(4) || self.read.is_some()) {
-            return Err(invalid(
-                "Use edition 4 for role lists. Do not mix them or sql_plaintext with access.read.",
-            ));
-        }
-        let mut access = Access {
-            publish: self.publish,
-            minimum: self.minimum,
-            read: self.read.unwrap_or_default(),
-        };
-        for (role, fields) in groups {
-            let Some(fields) = fields else { continue };
-            if fields.is_empty() {
-                return Err(invalid(format!(
-                    "Omit empty access.{role}. Unlisted fields stay owner-only."
-                )));
-            }
-            for (i, field) in fields.into_iter().enumerate() {
-                if !valid_name(&field) || field.contains('/') {
-                    return Err(invalid(format!(
-                        "Entry {} in access.{role} must name one field without paths or wildcards.",
-                        i + 1
-                    )));
-                }
-                if let Some(previous) = access.read.insert(field, role.to_owned()) {
-                    return Err(invalid(format!(
-                        "Entry {} in access.{role} repeats a field in access.{previous}. Restore the approved lists.",
-                        i + 1
-                    )));
-                }
-            }
-        }
-        if let Some(fields) = self.sql_plaintext {
-            if fields.is_empty() {
-                return Err(invalid("Omit sql_plaintext to keep all fields encrypted."));
-            }
-            for (i, field) in fields.into_iter().enumerate() {
-                let Some(role) = access.read.get_mut(&field) else {
-                    return Err(invalid(format!(
-                        "Entry {} in access.sql_plaintext needs an explicit read role.",
-                        i + 1
-                    )));
-                };
-                if role.ends_with(" Exp") {
-                    return Err(invalid(format!(
-                        "Remove repeated entry {} in access.sql_plaintext.",
-                        i + 1
-                    )));
-                }
-                role.push_str(" Exp");
-            }
-        }
-        Ok(access)
-    }
-}
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WebSource {
+    form: String,
     base: String,
+    ui: Option<Ui>,
     records: Option<BTreeMap<String, Records>>,
     #[serde(default)]
     collection: bool,
-    owned: Option<u8>,
+    owned: Option<u32>,
     collections: Option<BTreeMap<String, Collection>>,
     documents: Option<Vec<String>>,
-    shards: Option<Vec<String>>,
-    rebalance: Option<bool>,
     collaborate: Option<Vec<String>>,
-    post: Option<BTreeMap<String, String>>,
-    service: Option<String>,
-    queries: Option<Queries>,
+    #[serde(default)]
+    post: BTreeMap<String, String>,
+    #[serde(default)]
+    reads: BTreeMap<String, Vec<String>>,
 }
 
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum Queries {
-    Named(Vec<String>),
-    Selected(BTreeMap<String, Vec<String>>),
+/// The modules that the Kit puts beside those of a program. A module of a project with
+/// one of these names would take its place.
+const RESERVED: [&str; 8] = [
+    "aiv", "gleam", "aiv_entry", "aiv_rt", "aiv_json", "aiv_search", "aiv_value", "aiv_bridge",
+];
+
+/// A name that no module of a project can have.
+pub fn reserved_module(name: &str) -> bool {
+    RESERVED.contains(&name) || name.starts_with("aiv/")
 }
 
-fn service_name(name: &str) -> bool {
+/// A name of a destination, a call or a field. No word of the language is one.
+pub fn service_name(name: &str) -> bool {
     name.len() <= 64 && valid_name(name) && !name.contains('/') && !super::lexer::reserved(name)
 }
 
+/// The lists whose form says true for a field.
 fn select_collections(
     field: &str,
     names: Option<Vec<String>>,
-    collections: &BTreeMap<String, Collection>,
-    owned: Option<u8>,
+    owned: Option<u32>,
 ) -> Result<BTreeSet<String>, Diagnostic> {
-    let mut selected = BTreeSet::new();
-    let Some(names) = names else {
-        return Ok(selected);
-    };
-    if owned.is_some() {
-        return Err(Diagnostic::project(
-            "H001",
-            format!("web.{field} requires shared records. Omit {field} for web.owned."),
-        ));
-    }
-    if names.is_empty() || collections.is_empty() {
-        return Err(Diagnostic::project(
+    match names {
+        Some(names) if owned.is_some() => Err(Diagnostic::project(
             "H001",
             format!(
-                "List at least one declared web.collections field in web.{field} or omit {field}."
+                "{field}=true in collections/{} needs records that people share. Take it out, or owned out of the form of the service.",
+                names.first().map_or("", String::as_str)
             ),
-        ));
+        )),
+        names => Ok(names.unwrap_or_default().into_iter().collect()),
     }
-    for (i, name) in names.into_iter().enumerate() {
-        if !collections.contains_key(&name) {
-            return Err(Diagnostic::project(
-                "H001",
-                format!(
-                    "Entry {} in web.{field} must name a declared web.collections field. Use the field name without a path.",
-                    i + 1
-                ),
-            ));
-        }
-        if !selected.insert(name) {
-            return Err(Diagnostic::project(
-                "H001",
-                format!(
-                    "Remove the duplicate at entry {} in web.{field}. List each collection once.",
-                    i + 1
-                ),
-            ));
-        }
-    }
-    Ok(selected)
 }
 
 impl Source {
     fn expand_web(&mut self, web: WebSource) -> Result<Web, Diagnostic> {
-        if let Some(records) = &web.records
-            && (self.edition != Some(4)
-                || records.len() != 1
-                || web.collection
+        let refuse = |why: &'static str| Err(Diagnostic::project("H001", why));
+        let (shards, rebalance) = self
+            .postgres
+            .as_ref()
+            .map_or((&[][..], false), |own| (&own.shards[..], own.rebalance));
+        let shared = web.collection
+            || web.owned.is_some()
+            || web.records.is_some()
+            || web.collections.is_some();
+        if web.ui.is_some()
+            && (shared
+                || !shards.is_empty()
+                || self.postgres.is_none()
+                || self.access.as_ref().is_none_or(|a| a.publish.is_some()))
+        {
+            return refuse(
+                "A page serves one record on PostgreSQL. Take out publication, lists, owned records, record operations and shards. Name a function in row to list the records.",
+            );
+        }
+        if web.records.is_some()
+            && (web.collection
                 || web.owned.is_some()
                 || web.collections.is_some()
-                || web.documents.is_some()
-                || web.collaborate.is_some()
-                || web.shards.is_some()
-                || web.rebalance.is_some()
-                || web.post.is_some()
-                || web.queries.is_some()
-                || web.service.is_some())
+                || !shards.is_empty()
+                || !web.post.is_empty())
         {
-            return Err(Diagnostic::project(
-                "H001",
-                "Declare one [web.records.name] family with edition 4, explicit modules and a web base. Keep collections, queries and shards separate.",
-            ));
+            return refuse(
+                "A service with a form in contracts/records/ has no list, collections, queries or shards. Take them out or serve them separately.",
+            );
         }
-        if let Some(quota) = web.owned
-            && (!web.collection || !(1..=64).contains(&quota))
-        {
-            return Err(Diagnostic::project(
-                "H001",
-                "web.owned requires collection = true and a quota of 1 to 64 records per owner. Omit owned for per-record grants.",
-            ));
+        if web.collections.is_some() && !web.collection {
+            return refuse(
+                "A service with forms in contracts/collections/ needs list=true in its form.",
+            );
         }
-        if let Some(collections) = &web.collections
-            && (!web.collection || !(1..=16).contains(&collections.len()))
-        {
-            return Err(Diagnostic::project(
-                "H001",
-                "web.collections requires collection = true and 1 to 16 declared list fields.",
-            ));
+        if web.collections.as_ref().is_some_and(|all| all.len() > 16) {
+            return refuse("A service has at most 16 forms in contracts/collections/.");
         }
         let collections = web.collections.unwrap_or_default();
-        let documents = select_collections("documents", web.documents, &collections, web.owned)?;
-        let mut shards = BTreeSet::new();
-        if let Some(ids) = web.shards
+        let documents = select_collections("document", web.documents, web.owned)?;
+        let mut names = BTreeSet::new();
+        let named = |id: &String| {
+            (1..=24).contains(&id.len())
+                && id.starts_with(|c: char| c.is_ascii_lowercase())
+                && id
+                    .bytes()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
+        };
+        if (rebalance || !shards.is_empty())
             && (documents.is_empty()
                 || web.owned.is_some()
-                || !(2..=8).contains(&ids.len())
-                || !ids.into_iter().all(|id| {
-                    (1..=24).contains(&id.len())
-                        && id.starts_with(|c: char| c.is_ascii_lowercase())
-                        && id
-                            .bytes()
-                            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
-                        && shards.insert(id)
-                }))
+                || !(2..=8).contains(&shards.len())
+                || !shards.iter().all(|id| named(id) && names.insert(id.clone())))
         {
-            return Err(Diagnostic::project(
-                "H001",
-                "web.shards requires web.documents and 2 to 8 distinct primary names matching [a-z][a-z0-9_]{0,23}. Omit shards for a single server.",
-            ));
+            return refuse(
+                "postgres.shards needs a collection with document=true and 2 to 8 distinct primary names matching [a-z][a-z0-9_]{0,23}. Omit shards for a single server.",
+            );
         }
-        if web.rebalance.is_some() && (shards.is_empty() || web.rebalance != Some(true)) {
-            return Err(Diagnostic::project(
-                "H001",
-                "Use web.rebalance = true with web.shards for a new movable namespace. Omit rebalance for fixed placement.",
-            ));
-        }
-        let rebalance = web.rebalance.unwrap_or_default();
-        let collaborate =
-            select_collections("collaborate", web.collaborate, &collections, web.owned)?;
+        let collaborate = select_collections("rooms", web.collaborate, web.owned)?;
         if !documents.is_empty() && !collaborate.is_subset(&documents) {
-            return Err(Diagnostic::project(
-                "H001",
-                "With independent documents, select only document roots from web.documents in web.collaborate.",
-            ));
+            return refuse(
+                "With documents, only a collection with document=true can have rooms=true.",
+            );
         }
-        let Some(service) = web.service else {
-            if web.queries.is_some() {
-                return Err(Diagnostic::project(
-                    "H003",
-                    "web.queries requires web.service.",
-                ));
-            }
-            return Ok(Web {
-                base: web.base,
-                records: web.records.unwrap_or_default(),
-                collection: web.collection,
-                owned: web.owned,
-                collections,
-                documents,
-                shards,
-                rebalance,
-                collaborate,
-                post: web.post.unwrap_or_default(),
-                projections: BTreeMap::new(),
-            });
-        };
-        if self.entry.is_some() || self.modules.is_some() || web.post.is_some() {
+        if web.post.len() > 32 {
             return Err(Diagnostic::project(
                 "H003",
-                "With web.service omit entry, modules and web.post. Use web.queries for named routes.",
+                "A service has at most 32 forms in contracts/queries/.",
             ));
         }
-        if !service_name(&service)
-            || matches!(
-                service.as_str(),
-                "domain" | "aiv" | "gleam" | "aiv_entry" | "aiv_rt" | "aiv_json"
-            )
-        {
-            return Err(Diagnostic::project(
-                "H003",
-                "Use a non-reserved service module name of up to 64 characters. Keep domain separate.",
-            ));
+        let mut ui = web.ui;
+        if let Some(ui) = &mut ui {
+            ui.compatibility = std::mem::take(&mut self.ui.compatibility);
         }
-        let mut policy = Policy {
-            imports: BTreeSet::from(["domain".into(), "aiv/tx".into()]),
-            exports: BTreeSet::from(["main".into()]),
-            ..Policy::default()
-        };
-        let (names, projections) = match web.queries {
-            None => (vec![], BTreeMap::new()),
-            Some(Queries::Named(names)) => (names, BTreeMap::new()),
-            Some(Queries::Selected(routes)) => {
-                if self.edition != Some(4) || routes.is_empty() {
-                    return Err(Diagnostic::project(
-                        "H005",
-                        "Use edition 4 and select fields for each generated query. Omit queries for no routes.",
-                    ));
-                }
-                (routes.keys().cloned().collect(), routes)
-            }
-        };
-        let mut post = BTreeMap::new();
-        for name in names {
-            if post.len() == 32
-                || !service_name(&name)
-                || name == "publish"
-                || !policy.exports.insert(name.clone())
-            {
-                return Err(Diagnostic::project(
-                    "H003",
-                    "Use up to 32 distinct query names of up to 64 characters. Omit main, publish and keywords.",
-                ));
-            }
-            if let Some(fields) = projections.get(&name) {
-                let mut seen = BTreeSet::new();
-                if !(1..=255).contains(&fields.len())
-                    || fields.iter().any(|field| {
-                        !valid_name(field) || field.contains('/') || !seen.insert(field)
-                    })
-                {
-                    return Err(Diagnostic::project(
-                        "H005",
-                        format!(
-                            "web.queries.{name} requires 1 to 255 distinct member field names."
-                        ),
-                    ));
-                }
-            }
-            post.insert(name.clone(), format!("{service}.{name}"));
-        }
-        self.modules = Some(BTreeMap::from([
-            ("domain".into(), Policy::default()),
-            (service.clone(), policy),
-        ]));
-        self.entry = Some(service);
         Ok(Web {
+            form: web.form,
             base: web.base,
-            records: BTreeMap::new(),
+            ui,
+            records: web.records.unwrap_or_default(),
             collection: web.collection,
             owned: web.owned,
             collections,
             documents,
-            shards,
+            shards: names,
             rebalance,
             collaborate,
-            post,
-            projections,
+            post: web.post,
+            reads: web.reads,
         })
     }
 
     fn normalize(mut self) -> Result<Manifest, Diagnostic> {
+        let servers = |own: &Postgres| own.rebalance || !own.shards.is_empty();
+        if self.web.is_none() && self.postgres.as_ref().is_some_and(servers) {
+            return Err(Diagnostic::project(
+                "H001",
+                "postgres.shards needs a web service with a collection that has document=true. Omit shards and rebalance for a single server.",
+            ));
+        }
         let web = self
             .web
             .take()
@@ -540,26 +438,48 @@ impl Source {
             .transpose()?;
         if web
             .as_ref()
+            .is_some_and(|w| w.ui.is_some() && w.post.contains_key("ui"))
+        {
+            return Err(Diagnostic::project(
+                "H001",
+                "A service with a page has the route ui. Give queries/ui another name.",
+            ));
+        }
+        if web.as_ref().is_some_and(|w| {
+            w.ui.as_ref().is_some_and(|ui| ui.row.is_some())
+                && ["login", "logout"]
+                    .iter()
+                    .any(|name| w.post.contains_key(*name))
+        }) {
+            return Err(Diagnostic::project(
+                "H001",
+                "A page with a row has the routes login and logout. Give the query another name.",
+            ));
+        }
+        if web
+            .as_ref()
             .is_some_and(|web| !web.documents.is_empty() && !web.post.is_empty())
         {
             return Err(Diagnostic::project(
                 "H001",
-                "Omit named web.queries and web.post for web.documents. A project view cannot select a document revision.",
+                "Take out the forms in contracts/queries/, or document=true. A query about the whole record cannot select the version of a document.",
             ));
         }
-        let (Some(entry), Some(modules)) = (self.entry, self.modules) else {
+        let Some(entry) = self.entry else {
             return Err(Diagnostic::project(
                 "A000",
-                "Declare entry and modules in aiv.toml or select web.service.",
+                "aiv.toml names no entry. Write entry = \"main\" for a program that starts in src/main.aivl.",
             ));
         };
+        let modules = self.modules.unwrap_or_default();
         Ok(Manifest {
             external: self.external,
-            access: self.access.map(|a| a.expand(self.edition)).transpose()?,
+            outbound: self.outbound,
+            dispatch: self.dispatch,
+            access: self.access,
             web,
             encryption: self.encryption,
             postgres: self.postgres,
-            edition: self.edition,
             entry,
             modules,
             transitions: self.transitions,
@@ -569,98 +489,118 @@ impl Source {
     }
 }
 
+/// The tables of aiv.toml that are contracts now, and the form that holds each.
+const MOVED: &[(&str, &str)] = &[
+    ("modules", "modules/MODULE"),
+    ("intent", "modules/MODULE"),
+    ("inputs", "modules/MODULE"),
+    ("external", "modules/MODULE"),
+    ("outbound", "outbound/NAME"),
+    ("dispatch", "queue/RECORD"),
+    ("access", "access/RECORD"),
+    ("web", "web/NAME"),
+    ("transitions", "transitions/MODULE"),
+];
+
+/// What a person writes in aiv.toml. Only the Kit writes the tables of a contract,
+/// from the forms, and `manifest` reads both.
+pub fn configuration(config: &str) -> Result<(), Diagnostic> {
+    // A text that is no TOML is refused where it is read.
+    let Ok(table) = config.parse::<toml::Table>() else {
+        return Ok(());
+    };
+    let moved = MOVED.iter().find(|(name, _)| table.contains_key(*name));
+    let visible = || table.get("encryption")?.get("visible");
+    let (name, form) = match moved {
+        Some((name, form)) => (*name, *form),
+        None if visible().is_some() => ("encryption.visible", "visible/TABLE"),
+        None => {
+            let known = ["entry", "encryption", "postgres", "ui", "edition"];
+            return match table.keys().find(|name| !known.contains(&name.as_str())) {
+                Some(name) => Err(Diagnostic::project(
+                    "A000",
+                    format!(
+                        "aiv.toml · It has no {name}. It holds entry, [encryption], [postgres] and [ui], and a contract is a form in contracts/."
+                    ),
+                )),
+                None => Ok(()),
+            };
+        }
+    };
+    let known = table.get("modules").and_then(own).filter(|_| name == "modules");
+    let form = known.unwrap_or_else(|| form.into());
+    Err(Diagnostic::project(
+        "A000",
+        format!(
+            "aiv.toml · [{name}] is a contract, and this file holds none. Fill its form with aivk form {form} and take the table out."
+        ),
+    ))
+}
+
+/// The form of the first module in an old table, with the values that it had.
+fn own(modules: &toml::Value) -> Option<String> {
+    let (name, policy) = modules.as_table()?.iter().find(|(name, _)| valid_name(name))?;
+    let mut command = format!("modules/{name}");
+    for field in ["exports", "imports", "calls", "grants"] {
+        let all = policy.get(field).and_then(|own| own.as_array());
+        let all = all.map(|all| all.iter().filter_map(|one| one.as_str()).collect::<Vec<_>>());
+        // The message repeats nothing that is no name.
+        let word = |b: u8| b.is_ascii_alphanumeric() || b"_/.<>".contains(&b);
+        let value = match all {
+            Some(all) if !all.iter().all(|one| one.bytes().all(word)) => return None,
+            Some(all) if !all.is_empty() => all.join(","),
+            _ if field == "exports" => "none".into(),
+            _ => continue,
+        };
+        command += &format!(" {}", crate::form::argument(&format!("{field}={value}")));
+    }
+    Some(command)
+}
+
 pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
     let m = toml::from_str::<Source>(config)
         .map_err(|error| {
             // Diagnose policy mistakes without quoting any user values.
             let table = config.parse::<toml::Table>().ok();
-            if let Some(access) = table.as_ref().and_then(|t| t.get("access")) {
-                if access.get("write").is_some() {
-                    return Diagnostic::project(
-                        "H004",
-                        "Unsupported access.write. The owner writes by default. List approved read roles in [access]. Do not silently drop a different write requirement.",
-                    );
-                }
-                let parsed: Result<AccessSource, _> = access.clone().try_into();
-                if parsed.is_err() {
-                    return Diagnostic::project(
-                        "A000",
-                        "Invalid [access]. Check publish and minimum. Use a read map or edition 4 arrays of field names under member, editor, owner and optional sql_plaintext.",
-                    );
-                }
+            if table.as_ref().is_some_and(|t| t.contains_key("edition")) {
+                return Diagnostic::project(
+                    "A000",
+                    "Aiv has one syntax. Remove the edition line from aiv.toml.",
+                );
             }
-            if let Some(web) = table.as_ref().and_then(|t| t.get("web")) {
-                if web.get("collection").is_some_and(|v| !v.is_bool()) {
-                    return Diagnostic::project(
-                        "A000",
-                        "web.collection requires a boolean. Omit it to keep listing disabled. Use true only to publish readable keys and versions.",
-                    );
-                }
-                if web.get("owned").is_some_and(|v| !matches!(v.as_integer(), Some(1..=64))) {
-                    return Diagnostic::project(
-                        "A000",
-                        "web.owned requires an integer quota from 1 to 64. Omit it for per-record grants.",
-                    );
-                }
-                if web.get("documents").is_some_and(|v|
-                    !v.as_array().is_some_and(|names| names.iter().all(|n| n.as_str().is_some()))
-                ) {
-                    return Diagnostic::project(
-                        "A000",
-                        "web.documents requires an array of collection names. Use documents = ['flows', 'scenes'] under [web] or omit it.",
-                    );
-                }
-                if web.get("within").is_some() {
-                    return Diagnostic::project(
-                        "A000",
-                        "Set within on a child [web.collections.name] table. Use the field name of a reference to a root from web.documents.",
-                    );
-                }
-                if web.get("collaborate").is_some_and(|v|
-                    !v.as_array().is_some_and(|names| names.iter().all(|n| n.as_str().is_some()))
-                ) {
-                    return Diagnostic::project(
-                        "A000",
-                        "web.collaborate requires an array of collection names. Use collaborate = ['flows', 'scenes'] under [web] or omit it.",
-                    );
-                }
-                if let Some(raw) = web.get("collections") {
-                    if raw.as_table().is_some_and(|fields| fields.values().any(|entry| entry.get("documents").is_some())) {
-                        return Diagnostic::project(
-                            "A000",
-                            "Move documents to [web] before the collection tables. List all document roots in one array.",
-                        );
-                    }
-                    if raw.as_table().is_some_and(|fields| fields.values().any(|entry| entry.get("within").is_some_and(|v| !v.is_str()))) {
-                        return Diagnostic::project(
-                            "A000",
-                            "web.collections.name.within requires the field name of a reference to a document root. Use a string such as within = 'flow'.",
-                        );
-                    }
-                    if raw.as_table().is_some_and(|fields| fields.values().any(|entry| entry.get("collaborate").is_some())) {
-                        return Diagnostic::project(
-                            "A000",
-                            "Move collaborate to [web] before the collection tables. List the shared fields in one array.",
-                        );
-                    }
-                    let parsed: Result<BTreeMap<String, Collection>, _> = raw.clone().try_into();
-                    if parsed.is_err() {
-                        return Diagnostic::project(
-                            "A000",
-                            "Use [web.collections.name] with an integer limit from 1 to 256, optional write (owner or editor) and an optional refs table mapping fields to collection names.",
-                        );
-                    }
-                }
+            let own = |modules: &toml::Table| {
+                let named = modules.iter().find(|(_, own)| own.get("effects").is_some());
+                named.map(|(name, _)| name.clone())
+            };
+            let modules = table.as_ref().and_then(|t| t.get("modules"));
+            if let Some(module) = modules.and_then(|m| m.as_table()).and_then(own) {
+                return Diagnostic::project("A000", format!(
+                    "contracts/modules/{module}.aivf · effects is for a source in Gleam. The header of an Aiv function names its effects, so write effects=none."
+                ));
+            }
+            if let Some(ui) = table.as_ref().and_then(|t| t.get("ui"))
+                && Browser::deserialize(ui.clone()).is_err()
+            {
+                return Diagnostic::project(
+                    "A000",
+                    "The table [ui] of aiv.toml has compatibility alone, and that accepts \"baseline\" (default) or \"modern\".",
+                );
             }
             // Escaped table names can hide a sensitive section from a text search.
-            if ["encryption", "postgres", "web", "access", "\\"].iter().any(|key| config.contains(key)) {
+            if ["encryption", "postgres", "outbound", "\\"].iter().any(|key| config.contains(key)) {
                 let location = error.span().map(|s| format!(" near byte {}", s.start)).unwrap_or_default();
                 Diagnostic::project("A000", format!(
-                    "Invalid aiv.toml{location}. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role. Never paste key material."
+                    "Invalid aiv.toml{location}. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role, with shards and rebalance for several servers. Never paste key material."
                 ))
             } else {
-                Diagnostic::project("A000", format!("aiv.toml · {error}"))
+                Diagnostic::project("A000", crate::show::Message::framed("aiv.toml · ".into(), &error.to_string()))
             }
+        })
+        .map_err(|mut found: Diagnostic| {
+            // The message can hide the text. The offset only says where to look.
+            let span = toml::from_str::<Source>(config).err().and_then(|e| e.span());
+            found.offset = span.map_or(0, |span| span.start as u32);
+            found
         })?
         .normalize()?;
     if let Some(settings) = &m.external
@@ -668,26 +608,14 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
     {
         return Err(Diagnostic::project(
             "X101",
-            "Use strict, warn or skip for external.policy.",
+            "Use strict, warn or skip for advisories, as aivk form modules/MODULE advisories=strict.",
         ));
     }
-    let equations = matches!(m.edition, Some(3 | 4));
-    if m.web.is_some() && (!equations || m.access.is_none()) {
+    super::outbound::validate(&m.outbound)?;
+    if m.web.is_some() && m.access.is_none() {
         return Err(Diagnostic::project(
             "H001",
-            "Web routes require edition 3 or 4 and a guarded [access] contract.",
-        ));
-    }
-    if !m.inputs.is_empty() && !equations {
-        return Err(Diagnostic::project(
-            "D002",
-            "Input contracts require edition 3 or 4.",
-        ));
-    }
-    if !m.intent.is_empty() && !equations {
-        return Err(Diagnostic::project(
-            "D001",
-            "Operation properties require edition 3 or 4.",
+            "A web service needs a form in contracts/access/.",
         ));
     }
     for (operation, schema) in &m.transitions {
@@ -695,19 +623,17 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
             Diagnostic::project(
                 "R010",
                 format!(
-                    "Transition {operation} requires edition 2 and a dedicated module with one matching export, no grants and no imports."
+                    "Transition {operation} requires a dedicated module with one matching export, no grants and no imports."
                 ),
             )
         };
         let (module, name) = operation.split_once('.').ok_or_else(invalid)?;
         let policy = m.modules.get(module).ok_or_else(invalid)?;
-        if m.edition != Some(2)
-            || !valid_name(module)
+        if !valid_name(module)
             // erlc flattens the module name and needs room for its .bea# temporary.
             || module.len() > 250
             || module.split('/').any(super::lexer::reserved)
-            || module.starts_with("aiv/")
-            || matches!(module, "aiv" | "gleam" | "aiv_entry" | "aiv_rt" | "aiv_json")
+            || reserved_module(module)
             || module == m.entry
             || policy.exports.len() != 1
             || !policy.exports.contains(name)

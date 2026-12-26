@@ -1,7 +1,1 @@
-edition = 3
 entry = "bridge"
-[modules.bridge]
-exports = ["main"]
-imports = ["candidate","aiv/json"]
-[modules.candidate]
-exports = ["window"]

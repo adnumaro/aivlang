@@ -1,6 +1,7 @@
 //! Generate one constrained, reproducible service from an approved product
 //! contract. A reviewer's digest and acceptance oracle live outside the tree.
-use crate::{Diagnostic, advice, project, runtime};
+use crate::{Diagnostic, advice, contract, project, runtime};
+use aiv_transition::{form::lower::Forms, show};
 use serde_json::json;
 use std::{
     collections::BTreeMap,
@@ -29,7 +30,7 @@ pub struct Args {
     verify: Option<PathBuf>,
 }
 
-fn error(message: &str) -> Diagnostic {
+fn error(message: &'static str) -> Diagnostic {
     Diagnostic::project("S004", message)
 }
 
@@ -51,7 +52,7 @@ fn quorum(sentence: &str) -> Result<u8, Diagnostic> {
         .ok_or_else(||error("Unresolved requirement. Change only the quorum with 'Require 3 approvals.' or 'Exige 3 aprobaciones.'. Review other changes in the specification."))
 }
 
-const DOMAIN: &str = "pub type Status { Draft Published }\npub type Document { Document(status: Status, title: String, content: String) }\n";
+const DOMAIN: &str = "Status = Draft | Published\nDocument(status Status, title String, content String)\n";
 // Check the proposal without rewriting accepted text.
 fn predicate(doc: &advice::Document) -> String {
     let [title, content] = doc.reject_blank();
@@ -69,29 +70,9 @@ fn predicate(doc: &advice::Document) -> String {
     )
 }
 
-fn manifest(minimum: u8, role: &str, doc: &advice::Document) -> String {
-    let [title, content, mut status] = doc.fields();
-    let text_import = if doc.reject_blank().contains(&true) {
-        ", \"aiv/text\""
-    } else {
-        ""
-    };
-    if doc.status_exp {
-        status.push_str(" Exp");
-    }
+fn manifest(role: &str) -> String {
     format!(
-        r#"edition = 4
-entry = "review"
-
-[modules.review]
-exports = ["main"]
-imports = ["domain"{text_import}]
-
-[modules.domain]
-exports = []
-
-[inputs]
-"review.main" = ["next:domain.Document"]
+        r#"entry = "review"
 
 [encryption]
 cipher = "aes-256-gcm"
@@ -100,18 +81,40 @@ key_env = "AIV_EDITORIAL_KEY"
 
 [postgres]
 role = "{role}"
-
-[access]
-publish = "status"
-minimum = {minimum}
-read = {{ status = "{status}", title = "{title}", content = "{content}" }}
 "#
     )
+}
+
+/// Who may read the document, how many people approve it and what the rule may use.
+fn access(minimum: u8, doc: &advice::Document) -> Forms {
+    let [title, content, status] = doc.fields();
+    let mut values = vec![
+        "publish.field=status".to_owned(),
+        format!("publish.minimum={minimum}"),
+        format!("status={status}"),
+        format!("title={title}"),
+        format!("content={content}"),
+    ];
+    if doc.status_exp {
+        values.push("sql.plaintext=status".into());
+    }
+    let imports = match doc.reject_blank().contains(&true) {
+        true => "imports=domain, aiv/text",
+        false => "imports=domain",
+    };
+    let review = ["exports=main", imports].map(String::from);
+    Forms::from([
+        contract::begun("access/document", &values),
+        contract::begun("modules/domain", &["exports=none".into()]),
+        contract::begun("modules/review", &review),
+    ])
+    .beside("modules/review", "MainInput(next Document)\n")
 }
 
 fn verify(
     root: &Path,
     config: &str,
+    forms: &Forms,
     evidence: &str,
     expected: &BTreeMap<String, String>,
 ) -> Result<(), Diagnostic> {
@@ -140,7 +143,7 @@ fn verify(
     let actual = toml::from_str::<toml::Table>(&loaded)
         .map_err(|_| error("Invalid application contract."))?;
     let approved = toml::from_str::<toml::Table>(config).expect("compiler template");
-    if actual != approved {
+    if actual != approved || Forms::read(root)? != *forms {
         return Err(error(
             "Contract differs from approved policy. Restore the manifest or issue a new specification.",
         ));
@@ -151,7 +154,11 @@ fn verify(
             "The generated domain or rule changed. Re-derive it from the pinned specification.",
         ));
     }
-    project::check_config(&loaded, &mut sources)?;
+    project::check_config(
+        &project::config(root)?,
+        &mut sources,
+        &project::Beside::read(root)?,
+    )?;
     Ok(())
 }
 
@@ -182,14 +189,16 @@ pub fn run(args: &Args) -> Result<(), Diagnostic> {
     }
     let document=spec.document.as_ref().filter(|d|d.nonempty_title && d.nonempty_content && d.local_inbox)
         .ok_or_else(||error("Explicitly approve all [document] read roles, status_exp, a local inbox and both nonempty checks. No visibility is inferred from free text."))?;
-    let config = manifest(new, &args.role, document);
+    let config = manifest(&args.role);
+    let forms = access(new, document);
+    let lowered = contract::lowered(&config, &forms)?;
     let rule = predicate(document);
     let [title, content] = document.reject_blank();
     let expected = BTreeMap::from([
         ("domain".to_string(), DOMAIN.to_owned()),
         ("review".to_string(), rule.clone()),
     ]);
-    let artifact = runtime::shape_id(&json!([config, expected]).to_string());
+    let artifact = runtime::shape_id(&json!([lowered, expected]).to_string());
     let revision = runtime::shape_id(
         &json!([
             env!("CARGO_PKG_VERSION"),
@@ -208,7 +217,7 @@ pub fn run(args: &Args) -> Result<(), Diagnostic> {
             "Stale approval. Review the current Kit, specification, change and artifact before delivery.",
         ));
     }
-    let app = project::check_config(&config, &mut expected.clone())?;
+    let app = project::check_config(&lowered, &mut expected.clone(), &Default::default())?;
     let gate = app.gate.as_ref().expect("checked template");
     let evidence = format!(
         "{}\n",
@@ -224,10 +233,11 @@ pub fn run(args: &Args) -> Result<(), Diagnostic> {
         }
         fs::write(root.join("decision.json"), &evidence)?;
         fs::write(root.join("aiv.toml"), &config)?;
-        verify(root, &config, &evidence, &expected)?;
+        contract::plant(root, &forms)?;
+        verify(root, &config, &forms, &evidence, &expected)?;
         "generated"
     } else if let Some(root) = &args.verify {
-        verify(root, &config, &evidence, &expected)?;
+        verify(root, &config, &forms, &evidence, &expected)?;
         "verified"
     } else {
         "preview"
@@ -237,9 +247,7 @@ pub fn run(args: &Args) -> Result<(), Diagnostic> {
     } else {
         Some(json!({"independent_current":old.min(new),"before":old<new,"after":new<old}))
     };
-    println!(
-        "{}",
-        json!({
+    show::json(&json!({
             "ok":true,"phase":phase,"profile":"document-v1","source":id,"revision":revision,
             "artifact":artifact,"operation":"review.main","rule":rule.trim(),"record":DOMAIN.trim(),
             "text_boundary":{"input":" ","accepted_as_title":!title,"accepted_as_content":!content,"other_field":"x","preserve_input":true},
@@ -247,7 +255,6 @@ pub fn run(args: &Args) -> Result<(), Diagnostic> {
             "witness":witness,"access":gate.report(),"history":runtime::storage_shape(&app),
             "obligations":["PUB-01 current grants","PUB-02 exact approved revision","PUB-03 receipt and one local inbox item"],
             "verification":"generated inputs and compiler only","requirement_interpreted":false,"inbox":"local_marker_only","authorization_source":"operator_directory","external":["authentication provider","operator grants","recipient delivery","natural language interpretation","acceptance observations"]
-        })
-    );
+        }));
     Ok(())
 }

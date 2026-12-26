@@ -1,0 +1,7 @@
+# Synthetic. 80 header lines, and the host reads at most 64 lines.
+[find.many]
+origin = "written"
+expect = "Answered"
+status = 200
+headers = { x-h0 = "v", x-h1 = "v", x-h2 = "v", x-h3 = "v", x-h4 = "v", x-h5 = "v", x-h6 = "v", x-h7 = "v", x-h8 = "v", x-h9 = "v", x-h10 = "v", x-h11 = "v", x-h12 = "v", x-h13 = "v", x-h14 = "v", x-h15 = "v", x-h16 = "v", x-h17 = "v", x-h18 = "v", x-h19 = "v", x-h20 = "v", x-h21 = "v", x-h22 = "v", x-h23 = "v", x-h24 = "v", x-h25 = "v", x-h26 = "v", x-h27 = "v", x-h28 = "v", x-h29 = "v", x-h30 = "v", x-h31 = "v", x-h32 = "v", x-h33 = "v", x-h34 = "v", x-h35 = "v", x-h36 = "v", x-h37 = "v", x-h38 = "v", x-h39 = "v", x-h40 = "v", x-h41 = "v", x-h42 = "v", x-h43 = "v", x-h44 = "v", x-h45 = "v", x-h46 = "v", x-h47 = "v", x-h48 = "v", x-h49 = "v", x-h50 = "v", x-h51 = "v", x-h52 = "v", x-h53 = "v", x-h54 = "v", x-h55 = "v", x-h56 = "v", x-h57 = "v", x-h58 = "v", x-h59 = "v", x-h60 = "v", x-h61 = "v", x-h62 = "v", x-h63 = "v", x-h64 = "v", x-h65 = "v", x-h66 = "v", x-h67 = "v", x-h68 = "v", x-h69 = "v", x-h70 = "v", x-h71 = "v", x-h72 = "v", x-h73 = "v", x-h74 = "v", x-h75 = "v", x-h76 = "v", x-h77 = "v", x-h78 = "v", x-h79 = "v" }
+body = '{"id":"ord-1001","status":"shipped","units":2}'

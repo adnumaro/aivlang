@@ -1,0 +1,44 @@
+update old items epoch =
+  edits = plan(old,items,epoch,0)
+  apply(old,edits)
+
+plan old items epoch position = case items
+  [] -> []
+  [item, ..rest] -> [edit(old,item,epoch,position), ..plan(old,rest,epoch,position+1)]
+
+edit old item epoch position =
+  before = find(old,item,position,0)
+  before.handle == 0 -> Set(Slot(handle: 1+epoch*100+position,item))
+  before.item == item -> Keep(before.handle)
+  _ -> Set(Slot(handle: before.handle,item))
+
+find rows List(Slot) item position index = case rows
+  [] -> Slot(handle: 0,item)
+  [row, ..rest] -> case same(row.item.kind,item.kind,index,position)
+    True -> row
+    False -> find(rest,item,position,index+1)
+
+same before after index position Int = case #(before,after)
+  #(Control(name: a,key: k,..),Control(name: b,key: j,..)) -> a == b && k == j
+  #(Control(..),_) | #(_,Control(..)) -> False
+  _ -> index == position
+
+apply old edits = case edits
+  [] -> []
+  [Set(row), ..rest] -> [row, ..apply(old,rest)]
+  [Keep(id), ..rest] -> retain(old,id,apply(old,rest))
+
+retain old List(Slot) id remaining = case old
+  [] -> []
+  [row, .._] if row.handle == id -> [row, ..remaining]
+  [_, ..rest] -> retain(rest,id,remaining)
+
+content rows List(Slot) = case rows
+  [] -> []
+  [row, ..rest] -> [row.item, ..content(rest)]
+
+handle rows List(Slot) name key = case rows
+  [] -> 0
+  [row, ..rest] -> case row.item.kind
+    Control(name: action,key: id,..) if action == name && id == key -> row.handle
+    _ -> handle(rest,name,key)

@@ -1,0 +1,28 @@
+entry = "payment"
+
+[modules.domain]
+exports = []
+
+[modules.payment]
+imports = ["aiv/tx", "domain"]
+calls = []
+exports = ["main"]
+
+[modules.adapter]
+imports = ["aiv/outbound/gateway", "domain"]
+calls = []
+exports = ["charge", "charged", "search", "found"]
+
+[encryption]
+cipher = "aes-256-gcm"
+key_id = "v1"
+key_env = "AIV_CHECKOUT_KEY"
+
+[postgres]
+role = "aiv_checkout"
+
+[access]
+read = { stage = "member", order = "member", amount = "member", currency = "member", reason = "member", reference = "owner" }
+
+[web]
+base = "/payments"

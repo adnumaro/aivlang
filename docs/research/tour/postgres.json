@@ -1,0 +1,506 @@
+[
+  {
+    "id": "postgres-ledger",
+    "title": "Append a revision",
+    "intro": "A meter can start at any nonnegative reading and must never decrease. Aiv compares the proposal with the last committed reading. The host appends the accepted proposal.",
+    "source": "main key next Meter prior =\n  floor = case prior\n    Error(Nil) -> 0\n    Ok(old) -> old.reading\n  next.reading < floor -> Reject(\"decrease\")\n  _ -> Commit\n",
+    "manifest": "entry = \"main\"\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "files": {
+      "src/domain.aivl": "Meter(reading Int)\n",
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/tx,domain\naivk form modules/domain exports=none\naivk form access/meter reading=member\naivk form web/meters list=false\n"
+    },
+    "route": "PUT /meters/{key}",
+    "lines": [
+      [
+        "PUT /meters/k1",
+        "The owner submits {\"id\":\"m1\",\"version\":0,\"value\":{\"reading\":7}} for a new meter. A later write must name the current revision."
+      ],
+      [
+        "prior",
+        "Error(Nil) means the record is absent. Ok(old) holds its last value. Rejecting a decrease leaves the prior revision intact."
+      ],
+      [
+        "Deployment",
+        "The Kit’s Rust client installs the namespace using AIV_ADMIN_DATABASE_URL. Use a fresh namespace per example. A dry run prints the plan without connecting or reading keys."
+      ],
+      [
+        "Service",
+        "The generated BEAM service uses AIV_DATABASE_URL for the restricted aiv_tour login. It can read the contract and ledger, and append revisions. Keep the deployment login out of the service."
+      ],
+      [
+        "Database scope",
+        "The plan forces row security in the namespace. It gives the service no UPDATE or DELETE on the ledger. The host handles each user’s record permissions."
+      ],
+      [
+        "Adapter",
+        "The service embeds its own PostgreSQL protocol 3.0 client. It sends generated SQL in Parse and separate typed values in Bind, holding one connection through commit."
+      ],
+      [
+        "Recovery",
+        "The driver never retries a write. If the reply is lost, the same authorized actor can resubmit the exact command and ID to recover its receipt."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "postgres-service-graph",
+        "title": "Give the service its address",
+        "file": "contracts.sh",
+        "canonical": "aivk form web/meters list=false",
+        "note": "The form has the name of the address, so this service answers under /meters. list=true would add a route with every key that a reader may see.",
+        "variants": [
+          {
+            "kind": "different",
+            "code": "aivk form web/meters list=true",
+            "note": "Adds GET /meters, which lists the keys that the reader may see."
+          },
+          {
+            "kind": "rejected",
+            "code": "aivk form web/meters base=/meters",
+            "error": "U002"
+          }
+        ]
+      },
+      {
+        "id": "postgres-role",
+        "file": "aiv.toml",
+        "title": "Name the service login",
+        "canonical": "role = \"aiv_tour\"",
+        "note": "The service role is a PostgreSQL login. The manifest contains its name only.",
+        "variants": [
+          {
+            "code": "login = \"aiv_tour\"",
+            "kind": "rejected",
+            "error": "A000"
+          },
+          {
+            "code": "role = \"pg_tour\"",
+            "kind": "rejected",
+            "error": "P401"
+          },
+          {
+            "code": "role = \"aiv_meter\"",
+            "kind": "different",
+            "note": "Targets another database login and changes the generated grants."
+          }
+        ]
+      },
+      {
+        "id": "postgres-prior",
+        "title": "Read the previous revision",
+        "canonical": "Ok(old) -> old.reading",
+        "note": "Extract the stored reading before comparing it with the proposal.",
+        "variants": [
+          {
+            "code": "Ok(old) -> next.reading",
+            "kind": "different",
+            "note": "Comparing the proposal to itself would let every replacement through."
+          },
+          {
+            "code": "Ok(old) -> prior.reading",
+            "kind": "rejected",
+            "note": "prior is a Result. Only its Ok case holds a Meter.",
+            "error": "T001"
+          }
+        ]
+      }
+    ],
+    "sql": [
+      "CREATE SCHEMA aiv_tx_tour;",
+      "GRANT SELECT ON TABLE aiv_tx_tour.contract TO \"aiv_tour\";",
+      "ALTER TABLE aiv_tx_tour.ledger FORCE ROW LEVEL SECURITY;",
+      "GRANT SELECT ON TABLE aiv_tx_tour.ledger TO \"aiv_tour\";",
+      "GRANT INSERT ON TABLE aiv_tx_tour.ledger TO \"aiv_tour\";"
+    ]
+  },
+  {
+    "id": "postgres-reads",
+    "title": "Choose what each reader sees",
+    "intro": "Members may read a ticket title and its open flag. The note stays with the owner. Only the flag also gets a plaintext SQL copy.",
+    "source": "main ticket Ticket = ticket.title != \"\"\n",
+    "manifest": "entry = \"main\"\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "files": {
+      "src/domain.aivl": "Ticket(title String, open Bool, note String)\n",
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/tx,domain\naivk form modules/domain exports=none\naivk form access/ticket title=member open=member sql.plaintext=open\naivk form web/tickets list=false\n"
+    },
+    "route": "GET /tickets/{key}",
+    "lines": [
+      [
+        "GET /tickets/k1",
+        "The host resolves the bearer against the active identity directory for this namespace and policy. A grant on k1 says nothing about k2."
+      ],
+      [
+        "Reader roles",
+        "Editors also see member fields. Owners can see every field. The checked predicate sees the complete proposal during a write."
+      ],
+      [
+        "sql.plaintext",
+        "The ledger keeps the complete encrypted record. A separate visible column contains only the approved field as JSON text. A database reader can see this flag across revisions."
+      ],
+      [
+        "Activation",
+        "A new guarded namespace starts disabled. The operator must activate the matching directory. Compare access.read, access.sql_plaintext and access.policy with aivk inspect . --json."
+      ],
+      [
+        "Audit",
+        "A live audit checks the catalog. A deep audit also checks the retained frames and their projections. This tour checks the generated plan offline."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "postgres-read-map",
+        "file": "contracts.sh",
+        "title": "Choose the readers of a field",
+        "canonical": "title=member open=member",
+        "note": "A field that nobody mentions belongs to the owner. The form shows every field with its reader.",
+        "variants": [
+          {
+            "kind": "equivalent",
+            "code": "title=member open=member note=owner",
+            "note": "It says the same, and the Kit writes the same file."
+          },
+          {
+            "kind": "rejected",
+            "code": "title=member open=reader",
+            "error": "U003"
+          }
+        ]
+      },
+      {
+        "id": "postgres-sql-exposure",
+        "file": "contracts.sh",
+        "title": "Approve a SQL projection",
+        "canonical": "sql.plaintext=open",
+        "note": "Read access and database disclosure are separate decisions.",
+        "variants": [
+          {
+            "kind": "different",
+            "code": "sql.plaintext=title",
+            "note": "Changes the plaintext field and the storage contract."
+          },
+          {
+            "kind": "rejected",
+            "code": "sql.plaintext=status",
+            "error": "P420"
+          }
+        ]
+      }
+    ],
+    "sql": [
+      "visible text COLLATE \"C\" NOT NULL CHECK ((octet_length(visible) <= 1048576)),"
+    ]
+  },
+  {
+    "id": "postgres-private",
+    "title": "Scope creation to an owner",
+    "intro": "A private collection gives each approved owner two note slots. The application validates the text. The host allocates a key for that subject.",
+    "source": "main note Note = note.text != \"\"\n",
+    "manifest": "entry = \"main\"\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "files": {
+      "src/domain.aivl": "Note(text String)\n",
+      "contracts.sh": "aivk form modules/main exports=main imports=aiv/tx,domain\naivk form modules/domain exports=none\naivk form access/note text=owner\naivk form web/notes list=true owned=2\n"
+    },
+    "route": "POST /notes",
+    "lines": [
+      [
+        "Subject",
+        "The operator keeps a private mapping from bearer digests to stable subjects. A subject must also appear in the approved owner list. Never reassign it."
+      ],
+      [
+        "POST /notes",
+        "Send {\"id\":\"add1\",\"value\":{\"text\":\"First\"}}. The host chooses the key. A failed vote consumes no slot. Quota changes require a fresh namespace."
+      ],
+      [
+        "GET /notes",
+        "Returns keys and revisions in the caller’s private collection. Use GET /notes/{key} to read the note. PUT can revise an existing slot."
+      ],
+      [
+        "Retry scope",
+        "Request IDs cover creates and updates by one subject in one namespace. Reuse the same ID and value after a lost reply. Another subject can independently use add1."
+      ],
+      [
+        "ledger_pkey",
+        "The host scopes the opaque request index to the subject before PostgreSQL checks uniqueness."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "postgres-private-limit",
+        "file": "contracts.sh",
+        "title": "Limit private records",
+        "canonical": "owned=2",
+        "note": "The quota is an integer from 1 through 64 per owner.",
+        "variants": [
+          {
+            "kind": "different",
+            "code": "owned=3",
+            "note": "Allocates one more slot per owner in a fresh namespace."
+          },
+          {
+            "kind": "rejected",
+            "code": "owned=0",
+            "error": "U003"
+          },
+          {
+            "kind": "rejected",
+            "code": "owned=true",
+            "error": "U003"
+          }
+        ]
+      },
+      {
+        "id": "postgres-private-route",
+        "file": "contracts.sh",
+        "title": "Enable private listing",
+        "canonical": "list=true",
+        "note": "Private records need the list, because a person finds their own there.",
+        "variants": [
+          {
+            "kind": "spacing",
+            "code": "list='true'"
+          },
+          {
+            "kind": "rejected",
+            "code": "list=false",
+            "error": "U018"
+          }
+        ]
+      }
+    ],
+    "sql": [
+      "CONSTRAINT ledger_pkey PRIMARY KEY (request_id),"
+    ]
+  },
+  {
+    "id": "postgres-capacity",
+    "title": "Reserve units under a parent",
+    "intro": "A load belongs to one trip. Accept positive weights before closing time. The host checks the total against the trip quota in the same PostgreSQL transaction.",
+    "source": "main trip Trip = trip.quota >= 0\n\npack clock trip input =\n  clock.now >= trip.closes -> Error(Nil)\n  input.kg <= 0 -> Error(Nil)\n  _ -> Ok(Load(input.kg))\n",
+    "manifest": "entry = \"main\"\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "files": {
+      "src/domain.aivl": "Trip(quota Int, closes Int)\nClock(now Int)\nRequest(kg Int)\nLoad(weight Int)\n",
+      "contracts/modules/main.aivl": "PackInput(clock Clock, trip Trip, input Request)",
+      "contracts.sh": "aivk form modules/main exports=main,pack imports=domain\naivk form modules/domain exports=none\naivk form access/trip quota=editor closes=editor\naivk form web/trips list=false\naivk form records/loads create=main.pack write=editor capacity=quota units=weight\n"
+    },
+    "route": "POST /trips/{key}/loads",
+    "lines": [
+      [
+        "clock.now",
+        "The host supplies Unix seconds at decision time. The request supplies only kg. A batch uses a single time."
+      ],
+      [
+        "Ok and Error",
+        "Ok returns the exact child to store. Error(Nil) refuses the operation."
+      ],
+      [
+        "POST /trips/t1/loads",
+        "An editor or owner can submit {\"id\":\"p1\",\"input\":{\"kg\":4}}. The host assigns the child key and position. The trip owner sets the quota."
+      ],
+      [
+        "capacity and units",
+        "With quota 10, loads of 4 and 6 fill the trip. The balance uses the accepted Load.weight. Omitting units counts children instead."
+      ],
+      [
+        "One parent lock",
+        "The host serializes changes to this trip. For a batch, it checks the final balance after all votes. A refusal rolls back the batch."
+      ],
+      [
+        "Policy changes",
+        "Use a fresh namespace for this layout. A record rule binds the exact bytes of aiv.toml and every value of the forms. Even a reformat of aiv.toml can require reactivation."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "postgres-units",
+        "file": "contracts.sh",
+        "title": "Charge by weight",
+        "canonical": "capacity=quota units=weight",
+        "note": "Name the parent limit and the child field to sum. Both must be Int.",
+        "variants": [
+          {
+            "kind": "different",
+            "code": "capacity=quota",
+            "note": "Each created load uses one slot, whatever its weight."
+          },
+          {
+            "kind": "rejected",
+            "code": "capacity=quota units=kg",
+            "error": "H001"
+          }
+        ]
+      },
+      {
+        "id": "postgres-clock",
+        "title": "Read the host clock",
+        "canonical": "clock.now >= trip.closes",
+        "note": "The trusted context is separate from the client request.",
+        "variants": [
+          {
+            "code": "input.now >= trip.closes",
+            "kind": "rejected",
+            "note": "The request has no clock.",
+            "error": "T001"
+          },
+          {
+            "code": "clock.now > trip.closes",
+            "kind": "different",
+            "note": "Allows a load at the exact closing second."
+          }
+        ]
+      },
+      {
+        "id": "postgres-pack",
+        "title": "Propose a child record",
+        "canonical": "Ok(Load(input.kg))",
+        "note": "The handler returns a Result with the new child on success and Nil on refusal.",
+        "variants": [
+          {
+            "code": "Load(input.kg)",
+            "kind": "rejected",
+            "note": "The other rows return a Result.",
+            "error": "T001"
+          },
+          {
+            "code": "Ok(Load(weight: input.kg))",
+            "kind": "corrected",
+            "note": "One field stays without a name."
+          },
+          {
+            "code": "Ok(domain.Load(input.kg))",
+            "kind": "corrected",
+            "note": "Load is unique here, so it needs no module."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "postgres-actor",
+    "title": "Restrict an edit to its author",
+    "intro": "Editors and owners can submit edits. The update checks the original creator too. Changing the title must preserve the task’s position.",
+    "source": "main board Board = board.limit > 0\n\nadd ctx board input =\n  input.title == \"\" -> Error(Nil)\n  _ -> Ok(Task(title: input.title, rank: ctx.position))\n\nrename ctx board old input =\n  ctx.actor == ctx.author && input.title != \"\" -> old,input.title |> set Ok\n  _ -> Error(Nil)\n\nset old title = Task(..old, title)\n",
+    "manifest": "entry = \"main\"\n\n[encryption]\ncipher = \"aes-256-gcm\"\nkey_id = \"v1\"\nkey_env = \"AIV_TOUR_KEY\"\n\n[postgres]\nrole = \"aiv_tour\"\n",
+    "files": {
+      "src/domain.aivl": "Board(limit Int)\nSlot(position Int)\nWho(actor String, author String)\nTitle(title String)\nTask(title String, rank Int)\n",
+      "contracts/modules/main.aivl": "AddInput(ctx Slot, board Board, input Title)\nRenameInput(ctx Who, board Board, old Task, input Title)",
+      "contracts.sh": "aivk form modules/main exports=main,add,rename imports=domain\naivk form modules/domain exports=none\naivk form access/board limit=editor\naivk form web/boards list=false\naivk form records/tasks create=main.add write=editor capacity=limit update='rename main.rename'\n"
+    },
+    "route": "POST /boards/{key}/tasks/{record}/rename",
+    "lines": [
+      [
+        "ctx.actor",
+        "The host derives a subject reference for this namespace and board from the authenticated caller. The title input contains no identity."
+      ],
+      [
+        "ctx.author",
+        "The creator stays attached to the task. An editor grant alone cannot satisfy the author check."
+      ],
+      [
+        "old",
+        "The host loads the stored child at the requested revision. The spread keeps rank, originally copied from the assigned position."
+      ],
+      [
+        "Request scope",
+        "One actor shares an ID space for board and task writes within a board. Replay requires the same operation, keys, versions and ordered input under current authorization."
+      ],
+      [
+        "Route contract",
+        "x-aiv-write gives the role threshold. x-aiv-requires reports author as a necessary condition. The title must also be nonempty."
+      ],
+      [
+        "Record rules",
+        "Both accepted forms of set return the same Task here. Any source change can change the rule identity. Review the new policy and activate it before serving requests."
+      ]
+    ],
+    "operations": [
+      {
+        "id": "postgres-author",
+        "title": "Check original authorship",
+        "canonical": "ctx.actor == ctx.author",
+        "note": "Deny the command if the caller differs from the original author.",
+        "variants": [
+          {
+            "code": "ctx.actor != ctx.author",
+            "kind": "different",
+            "note": "Denies the author and allows other eligible actors past this check."
+          },
+          {
+            "code": "input.actor == ctx.author",
+            "kind": "rejected",
+            "note": "The request says nothing about its sender.",
+            "error": "T001"
+          }
+        ]
+      },
+      {
+        "id": "postgres-preserve",
+        "title": "Update only the title",
+        "canonical": "set old title = Task(..old, title)",
+        "note": "The update keeps rank. A variable with the name of its field stands alone.",
+        "variants": [
+          {
+            "code": "set old title = Task(..old, title: title)",
+            "kind": "corrected",
+            "note": "Write the name once."
+          },
+          {
+            "code": "set old Task title = Task(title, rank: old.rank)",
+            "kind": "equivalent",
+            "note": "Copies the same rank for this type. Reading old.rank needs the type of old. The new code still changes the record rule identity."
+          },
+          {
+            "code": "set old title = Task(title, rank: old.rank)",
+            "kind": "corrected",
+            "note": "A field read needs the type of its record."
+          },
+          {
+            "code": "set old title = Task(title)",
+            "kind": "rejected",
+            "note": "rank is missing. Only an update can leave a field out.",
+            "error": "P009"
+          }
+        ]
+      },
+      {
+        "id": "postgres-writer",
+        "file": "contracts.sh",
+        "title": "Select a child writer role",
+        "canonical": "write=editor",
+        "note": "The family threshold covers reads and writes. Writers need access to every parent field.",
+        "variants": [
+          {
+            "kind": "different",
+            "code": "write=owner",
+            "note": "Restricts this family to the board owner. The author check still applies."
+          },
+          {
+            "kind": "rejected",
+            "code": "write=member",
+            "error": "U003"
+          }
+        ]
+      },
+      {
+        "id": "postgres-edit-input",
+        "title": "Keep identity out of the request",
+        "file": "src/domain.aivl",
+        "canonical": "Title(title String)",
+        "note": "The client submits a title. The host supplies the authenticated actor and original author.",
+        "variants": [
+          {
+            "code": "Title(title String, actor String)",
+            "kind": "rejected",
+            "error": "H001"
+          },
+          {
+            "code": "Title(title String, author String)",
+            "kind": "rejected",
+            "error": "H001"
+          }
+        ]
+      }
+    ],
+    "sql": [
+      "CONSTRAINT ledger_entity_key_revision_key UNIQUE (entity_key, revision)"
+    ]
+  }
+]

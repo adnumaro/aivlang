@@ -68,9 +68,15 @@ fn receipt(key: &Value, version: Value) -> Value {
     object(json!({"commit":{"const":true},"id":id(),"key":key,"version":version}))
 }
 
-fn key(owned: Option<u8>) -> Value {
+fn key(owned: Option<u32>) -> Value {
     if let Some(quota) = owned {
-        let slots = (1..=quota)
+        // With more records than slots the people are in the database, and a key ends in 01.
+        let last = if quota > super::OWNED_IN_FILE {
+            1
+        } else {
+            quota
+        };
+        let slots = (1..=last)
             .map(|n| format!("{n:02}"))
             .collect::<Vec<_>>()
             .join("|");
@@ -102,22 +108,70 @@ fn operation(key: Option<&Value>, body: Option<Value>, answer: Value) -> Value {
     op
 }
 
-fn collection(record_key: &Value, owned: Option<u8>, version: &Value) -> Value {
+fn collection(record_key: &Value, owned: Option<u32>, shared: bool, version: &Value) -> Value {
     let item = object(json!({"key":record_key,"version":version}));
     let max = owned
-        .map_or(COLLECTION_MAX, usize::from)
+        .filter(|_| !shared)
+        .map_or(COLLECTION_MAX, |most| most as usize)
         .min(COLLECTION_MAX);
+    let (next, order, after) = if owned.is_some() {
+        (
+            id(),
+            "in a fixed order",
+            "Send back the value of next as it is. It gives the records after that page.",
+        )
+    } else {
+        (
+            record_key.clone(),
+            "in ascending key byte order",
+            "Return keys strictly greater than this literal key.",
+        )
+    };
     let page = object(json!({
         "items":{"type":"array","maxItems":max,"items":item},
-        "next":{"anyOf":[record_key,{"type":"null"}],
-            "description":"Last returned key when more results exist, otherwise null."}
+        "next":{"anyOf":[next,{"type":"null"}],
+            "description":"Where the next page starts when more results exist, otherwise null."}
     }));
     let mut op = operation(None, None, page);
-    op["description"] = json!(
-        "List existing records readable by the caller in ascending key byte order. Each page checks current grants. Omit the body and use each query parameter at most once."
-    );
-    op["parameters"] = Value::Array(key_parameters());
+    op["description"] = json!(format!(
+        "List existing records readable by the caller {order}. Each page checks current grants. Omit the body and use each query parameter at most once."
+    ));
+    op["parameters"] = Value::Array(page_parameters(key(None), after));
     op
+}
+
+/// Who has a record, and the change of a role. Only a caller who may share sees it.
+fn people(record: &Value, role: &str) -> Value {
+    let person = id();
+    let item = object(json!({"person":person,"role":{"enum":["owner","editor","member"]}}));
+    let page = object(json!({
+        "items":{"type":"array","maxItems":COLLECTION_MAX,"items":item},
+        "next":{"anyOf":[id(),{"type":"null"}],
+            "description":"Where the next page starts when more results exist, otherwise null."}
+    }));
+    let mut get = operation(Some(record), None, page);
+    get["description"] = json!("List the people who have a role on this record, in a fixed order.");
+    get["parameters"]
+        .as_array_mut()
+        .unwrap()
+        .extend(page_parameters(
+            id(),
+            "Send back the value of next as it is. It gives the people after that page.",
+        ));
+    let given = json!({"enum":["editor","member","none"]});
+    let body = object(json!({"person":person,"role":given}));
+    let mut post = operation(
+        Some(record),
+        Some(body),
+        object(json!({"key":record,"person":person,"role":given})),
+    );
+    post["description"] = json!(
+        "Give a person a role on this record, or take it back with none. The caller gives only roles below their own. A caller who is not the owner can always give up their own role with none. The answer is the same for a name that the service does not know. Repeating a request changes nothing."
+    );
+    for op in [&mut get, &mut post] {
+        op["x-aiv-share"] = json!(role);
+    }
+    json!({"get":get,"post":post})
 }
 
 fn key_parameters() -> Vec<Value> {
@@ -477,7 +531,7 @@ pub(super) fn query(
     body: &Ty,
     answer: &Ty,
     rejected: Option<&Ty>,
-    owned: Option<u8>,
+    owned: Option<u32>,
 ) -> Value {
     let key = key(owned);
     let mut op = operation(
@@ -605,6 +659,7 @@ pub(super) fn resource(app: &Checked, state: &Ty, config: &Web) -> Value {
     };
     let access = app.gate.as_ref().unwrap();
     let documents = !config.documents.is_empty();
+    let shared = access.policy.share.is_some();
     let mut paths = json!({});
     if documents {
         document_paths(&mut paths, &path, &key, &full, config, access);
@@ -618,7 +673,7 @@ pub(super) fn resource(app: &Checked, state: &Ty, config: &Web) -> Value {
     }
     let views: Vec<_> = ["member", "editor", "owner"]
         .into_iter()
-        .filter(|role| config.owned.is_none() || *role == "owner")
+        .filter(|role| config.owned.is_none() || shared || *role == "owner")
         .map(|role| {
             let mut props = full["properties"].clone();
             props
@@ -641,7 +696,8 @@ pub(super) fn resource(app: &Checked, state: &Ty, config: &Web) -> Value {
         read["properties"]["version"] = updated.clone();
     }
     if config.collection {
-        paths[base] = json!({"get":collection(&key, config.owned, &read["properties"]["version"])});
+        paths[base] =
+            json!({"get":collection(&key, config.owned, shared, &read["properties"]["version"])});
     }
     paths[&path] = json!({
         "get":operation(Some(&key),None,read),
@@ -657,6 +713,9 @@ pub(super) fn resource(app: &Checked, state: &Ty, config: &Web) -> Value {
         let request = object(json!({"id":id(),"version":version(1)}));
         doc["paths"][format!("{path}/publish")] =
             json!({"post":operation(Some(&key),Some(request),receipt(&key, revision()))});
+    }
+    if let Some(role) = &access.policy.share {
+        doc["paths"][format!("{path}/people")] = people(&key, role);
     }
     if let Some(quota) = config.owned {
         let create = object(json!({"id":id(),"value":full}));

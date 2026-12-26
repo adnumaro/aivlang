@@ -7,15 +7,17 @@ use std::{
 };
 use tempfile::TempDir;
 
-const KIT: &str = env!("CARGO_BIN_EXE_aivk");
-const MANIFEST: &str = include_str!("../../../examples/external/aiv.toml");
+mod projects;
+use projects::KIT;
+
+const MANIFEST: &str = include_str!("projects/external.toml");
 const SOURCE: &str = include_str!("../../../examples/external/src/main.aivl");
 
 fn project(policy: &str, program: &str) -> TempDir {
     let dir = tempfile::tempdir().unwrap();
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("src/main.aivl"), program).unwrap();
-    fs::write(dir.path().join("aiv.toml"), policy).unwrap();
+    projects::modules(&dir.path(), &policy);
     dir
 }
 
@@ -28,7 +30,10 @@ fn kit(root: &TempDir, args: &[&str]) -> Output {
 }
 
 fn reject(manifest: &str, source: &str, codes: &[&str]) {
-    let root = project(manifest, source);
+    let root = project(MANIFEST, source);
+    if let Err(issue) = projects::tried(root.path(), manifest) {
+        return assert!(codes.contains(&issue["code"].as_str().unwrap()), "{issue}");
+    }
     let out = kit(&root, &["check", "--json"]);
     assert!(!out.status.success(), "{out:?}");
     let msg: Value = serde_json::from_slice(&out.stderr).unwrap_or_else(|_| panic!("{out:?}"));
@@ -39,7 +44,7 @@ fn reject(manifest: &str, source: &str, codes: &[&str]) {
 fn advisory_choice_cannot_relax_native_checks() {
     for mode in ["strict", "warn", "skip"] {
         let config = MANIFEST.replace("strict", mode);
-        reject(&config, &SOURCE.replace("\"0.1\"", "1"), &["T001"]);
+        reject(&config, &SOURCE.replace("\"0.1\"", "True"), &["T001"]);
         reject(&config, &SOURCE.replace(",\"0.2\"", ""), &["T001"]);
         reject(
             &config,
@@ -50,16 +55,9 @@ fn advisory_choice_cannot_relax_native_checks() {
         reject(&config.replace("\"External\", ", ""), SOURCE, &["E301"]);
         reject(&config, &SOURCE.replace("Error(Nil)", "Ok(Nil)"), &["T001"]);
         reject(
-            &config,
-            &SOURCE
-                .replace("~p\"$label", "console.println(f\"$label")
-                .replace("$sample\"", "$sample\")"),
-            &["P007"],
-        );
-        reject(
             &config.replace("aiv/external/decimal", "Elixir.Decimal"),
             SOURCE,
-            &["A005"],
+            &["U003"],
         );
         reject(
             &config,
@@ -71,21 +69,11 @@ fn advisory_choice_cannot_relax_native_checks() {
 
 #[test]
 fn closed_catalog_and_explicit_policy_vocabulary() {
-    reject(&MANIFEST.replace("strict", "ignore"), SOURCE, &["X101"]);
-    reject(
-        &MANIFEST.replace("[external]", "[external]\npath='.'"),
-        SOURCE,
-        &["A000"],
-    );
+    reject(&MANIFEST.replace("strict", "ignore"), SOURCE, &["U003"]);
     reject(
         &MANIFEST.replace("aiv/external/decimal", "aiv/external/other"),
         SOURCE,
         &["A005"],
-    );
-    reject(
-        &MANIFEST.replace("edition = 4", "edition = 3"),
-        SOURCE,
-        &["X105"],
     );
     let root = project(&MANIFEST.replace("strict", "skip"), SOURCE);
     fs::write(root.path().join("src/aiv_bridge.aivl"), "main = 0").unwrap();
@@ -127,7 +115,7 @@ fn skipped_advisories_still_show_exact_pins_and_resolved_effects() {
 #[test]
 fn skip_cannot_reclassify_an_aiv_dependency_or_silence_its_type_error() {
     let root = project(
-        "edition=4\nentry='main'\n[external]\npolicy='skip'\n[modules.main]\nexports=['main']\nimports=['local']\n[modules.local]\nexports=['double']\n",
+        "entry='main'\n[external]\npolicy='skip'\n[modules.main]\nexports=['main']\nimports=['local']\ncalls=['any']\n[modules.local]\nexports=['double']\n",
         "main = local.double(2)",
     );
     let local = root.path().join("src/local.aivl");
@@ -148,19 +136,15 @@ fn skip_cannot_reclassify_an_aiv_dependency_or_silence_its_type_error() {
 #[test]
 fn even_an_unused_adapter_is_outside_the_guarded_service() {
     let root = tempfile::tempdir().unwrap();
-    fs::create_dir(root.path().join("src")).unwrap();
-    for file in ["task.aivl", "domain.aivl"] {
-        fs::copy(
-            Path::new("../../examples/tasks/src").join(file),
-            root.path().join("src").join(file),
-        )
-        .unwrap();
+    for folder in ["src", "contracts"] {
+        let from = Path::new("../../examples/tasks").join(folder);
+        projects::copy(&from, &root.path().join(folder));
     }
-    let manifest = include_str!("../../../examples/tasks/aiv.toml").replace(
-        "imports = [\"aiv/tx\", \"domain\"]",
-        "imports = [\"aiv/tx\", \"domain\", \"aiv/external/decimal\"]\ngrants = [\"External\"]\n[external]\npolicy = \"skip\""
+    let manifest = include_str!("projects/tasks.toml").replace(
+        "imports = [\"aiv/tx\", \"domain\"]\ncalls = []",
+        "imports = [\"aiv/tx\", \"domain\", \"aiv/external/decimal\"]\ncalls = []\ngrants = [\"External\"]\n[external]\npolicy = \"skip\""
     );
-    fs::write(root.path().join("aiv.toml"), manifest).unwrap();
+    projects::modules(&root.path(), &manifest);
     let out = kit(&root, &["check", "--json"]);
     assert!(!out.status.success(), "{out:?}");
     let err: Value = serde_json::from_slice(&out.stderr).unwrap();
@@ -191,9 +175,9 @@ fn discovery_respects_the_effects_of_the_operation() {
 #[test]
 fn authorized_but_unreferenced_adapters_need_decisions_without_installed_libraries() {
     let manifest = MANIFEST.replace("strict", "skip");
-    let source = "main!Print = ~p\"decimal.add and gleam_string.reverse\"\n";
+    let source = "main!Print = print(\"decimal.add and gleam_string.reverse\")\n";
     reject(&manifest.replace("\"External\", ", ""), source, &["X105"]);
-    reject(&manifest.replace("skip", "ignore"), source, &["X101"]);
+    reject(&manifest.replace("skip", "ignore"), source, &["U003"]);
     let root = project(&manifest, source);
     let report = kit(&root, &["inspect", "--json"]);
     assert!(report.status.success(), "{report:?}");

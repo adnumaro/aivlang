@@ -1,0 +1,4604 @@
+{
+  "version": "0.3.0-dev.39",
+  "fingerprint": "a591ea57db3c9293a383807ed09e2dca8e435f27add3e18375361dfc731acd70",
+  "reference": {
+    "api": {
+      "available": {
+        "aiv/clock.now": {
+          "effects": [
+            "Clock"
+          ],
+          "signature": "fn() -> Int"
+        },
+        "aiv/dict.delete": {
+          "effects": [],
+          "signature": "fn(Dict(a, b), a) -> Dict(a, b)"
+        },
+        "aiv/dict.get": {
+          "effects": [],
+          "signature": "fn(Dict(a, b), a) -> Result(b, Nil)"
+        },
+        "aiv/dict.insert": {
+          "effects": [],
+          "signature": "fn(Dict(a, b), a, b) -> Dict(a, b)"
+        },
+        "aiv/dict.new": {
+          "effects": [],
+          "signature": "fn() -> Dict(a, b)"
+        },
+        "aiv/dict.size": {
+          "effects": [],
+          "signature": "fn(Dict(a, b)) -> Int"
+        },
+        "aiv/flow.run": {
+          "effects": [],
+          "signature": "fn(List(a), b, fn(a) -> c, fn(b, a) -> Gate(d, e), fn(b, a, Int) -> Result(b, e), fn(b, Int, e) -> f, Codes(e)) -> List(f)"
+        },
+        "aiv/json.array": {
+          "effects": [],
+          "signature": "fn(List(Value)) -> Value"
+        },
+        "aiv/json.at": {
+          "effects": [],
+          "signature": "fn(Value, Int) -> Value"
+        },
+        "aiv/json.bool": {
+          "effects": [],
+          "signature": "fn(Value, Bool) -> Bool"
+        },
+        "aiv/json.decimal": {
+          "effects": [],
+          "signature": "fn(Value, Float) -> Float"
+        },
+        "aiv/json.flag": {
+          "effects": [],
+          "signature": "fn(Bool) -> Value"
+        },
+        "aiv/json.get": {
+          "effects": [],
+          "signature": "fn(Value, String) -> Value"
+        },
+        "aiv/json.has": {
+          "effects": [],
+          "signature": "fn(Value, String) -> Bool"
+        },
+        "aiv/json.int": {
+          "effects": [],
+          "signature": "fn(Value, Int) -> Int"
+        },
+        "aiv/json.integer": {
+          "effects": [],
+          "signature": "fn(Value, Int) -> Int"
+        },
+        "aiv/json.items": {
+          "effects": [],
+          "signature": "fn(Value) -> List(Value)"
+        },
+        "aiv/json.keys": {
+          "effects": [],
+          "signature": "fn(Value) -> List(String)"
+        },
+        "aiv/json.kind": {
+          "effects": [],
+          "signature": "fn(Value) -> String"
+        },
+        "aiv/json.matches": {
+          "effects": [],
+          "signature": "fn(String, String) -> Bool"
+        },
+        "aiv/json.null": {
+          "effects": [],
+          "signature": "fn() -> Value"
+        },
+        "aiv/json.num": {
+          "effects": [],
+          "signature": "fn(Int) -> Value"
+        },
+        "aiv/json.obj": {
+          "effects": [],
+          "signature": "fn(List(#(String, Value))) -> Value"
+        },
+        "aiv/json.size": {
+          "effects": [],
+          "signature": "fn(Value) -> Int"
+        },
+        "aiv/json.split": {
+          "effects": [],
+          "signature": "fn(String, String) -> List(String)"
+        },
+        "aiv/json.str": {
+          "effects": [],
+          "signature": "fn(String) -> Value"
+        },
+        "aiv/json.text": {
+          "effects": [],
+          "signature": "fn(Value, String) -> String"
+        },
+        "aiv/json.trim": {
+          "effects": [],
+          "signature": "fn(String) -> String"
+        },
+        "aiv/json.utf16": {
+          "effects": [],
+          "signature": "fn(String) -> Int"
+        },
+        "aiv/json.value": {
+          "effects": [],
+          "signature": "fn(a) -> Value"
+        },
+        "aiv/list.length": {
+          "effects": [],
+          "signature": "fn(List(a)) -> Int"
+        },
+        "aiv/protocol.ask": {
+          "effects": [],
+          "signature": "fn(View) -> Request"
+        },
+        "aiv/protocol.begin": {
+          "effects": [],
+          "signature": "fn(a) -> Transaction(a)"
+        },
+        "aiv/protocol.borrow": {
+          "effects": [],
+          "signature": "fn(Transaction(a)) -> Borrow(a)"
+        },
+        "aiv/protocol.cancel": {
+          "effects": [],
+          "signature": "fn(Transaction(a), String) -> Decision"
+        },
+        "aiv/protocol.close": {
+          "effects": [],
+          "signature": "fn(View) -> Nil"
+        },
+        "aiv/protocol.commit": {
+          "effects": [],
+          "signature": "fn(Transaction(a)) -> Decision"
+        },
+        "aiv/protocol.drop": {
+          "effects": [],
+          "signature": "fn(Request) -> Nil"
+        },
+        "aiv/protocol.inspect": {
+          "effects": [],
+          "signature": "fn(Transaction(a), fn(a) -> b) -> b"
+        },
+        "aiv/protocol.open": {
+          "effects": [],
+          "signature": "fn(String, Int) -> View"
+        },
+        "aiv/protocol.read": {
+          "effects": [],
+          "signature": "fn(Borrow(a)) -> a"
+        },
+        "aiv/protocol.reopen": {
+          "effects": [],
+          "signature": "fn(View) -> View"
+        },
+        "aiv/protocol.reply": {
+          "effects": [],
+          "signature": "fn(View, Request, Int, a) -> Result(a, Failure)"
+        },
+        "aiv/store.get": {
+          "effects": [
+            "Read"
+          ],
+          "signature": "fn(String) -> Result(String, Nil)"
+        },
+        "aiv/store.put": {
+          "effects": [
+            "Write"
+          ],
+          "signature": "fn(String, String) -> Nil"
+        },
+        "aiv/text.bytes": {
+          "effects": [],
+          "signature": "fn(String) -> Int"
+        },
+        "aiv/text.length": {
+          "effects": [],
+          "signature": "fn(String) -> Int"
+        },
+        "aiv/text.matches": {
+          "effects": [],
+          "signature": "fn(String, String) -> Bool"
+        },
+        "aiv/text.nonblank": {
+          "effects": [],
+          "signature": "fn(String) -> Bool"
+        },
+        "aiv/text.trim": {
+          "effects": [],
+          "signature": "fn(String) -> String"
+        },
+        "print": {
+          "effects": [
+            "Print"
+          ],
+          "signature": "fn(String) -> String"
+        }
+      },
+      "grants": [
+        "Clock",
+        "Print",
+        "Read",
+        "Trace",
+        "Write"
+      ],
+      "local": {
+        "main.board": {
+          "effects": [],
+          "signature": "fn(String, String) -> String"
+        },
+        "main.main": {
+          "effects": [
+            "Print"
+          ],
+          "signature": "fn() -> String"
+        }
+      },
+      "module": "main",
+      "ok": true,
+      "types": {
+        "aiv/dict.Dict": {
+          "constructors": [],
+          "parameters": [
+            "key",
+            "value"
+          ]
+        },
+        "aiv/flow.Codes": {
+          "constructors": [
+            "Codes(success code, conflict code, stale code)"
+          ],
+          "parameters": [
+            "code"
+          ]
+        },
+        "aiv/flow.Gate": {
+          "constructors": [
+            "Read",
+            "Deny(code)",
+            "Change(id, Int)"
+          ],
+          "parameters": [
+            "id",
+            "code"
+          ]
+        },
+        "aiv/json.Value": {
+          "constructors": []
+        },
+        "aiv/protocol.Borrow": {
+          "opaque": true,
+          "parameters": [
+            "a"
+          ]
+        },
+        "aiv/protocol.Failure": {
+          "constructors": [
+            "Expired"
+          ]
+        },
+        "aiv/protocol.Request": {
+          "opaque": true
+        },
+        "aiv/protocol.Transaction": {
+          "opaque": true,
+          "parameters": [
+            "a"
+          ]
+        },
+        "aiv/protocol.View": {
+          "opaque": true
+        },
+        "aiv/tx.Decision": {
+          "constructors": [
+            "Commit",
+            "Reject(String)"
+          ]
+        },
+        "aiv/ui.Document": {
+          "constructors": [
+            "Document(title String, locale String, storage String, storage_warning String, conflict String, no_script String)"
+          ]
+        },
+        "aiv/ui.Input": {
+          "constructors": [
+            "Input(name String, value String, number Int)"
+          ]
+        },
+        "aiv/ui.Node": {
+          "constructors": [
+            "Box(style String, children List(Node))",
+            "Text(style String, value String)",
+            "Icon(name String)",
+            "Action(style String, label String, name String, key Int, value String, pressed Bool, children List(Node))",
+            "Field(style String, name String, label String, value String, hint String)",
+            "Area(style String, name String, label String, value String, hint String)",
+            "Select(style String, name String, label String, value String, options List(Option))",
+            "Details(label String, children List(Node))",
+            "Date(style String, day Int, label String)",
+            "Meter(completed Int, total Int)",
+            "Picture(name String)",
+            "Empty"
+          ]
+        },
+        "aiv/ui.Option": {
+          "constructors": [
+            "Option(value String, label String)"
+          ]
+        },
+        "aiv/ui.Plan": {
+          "constructors": [
+            "Redraw",
+            "Patches(steps List(Node))"
+          ]
+        }
+      }
+    },
+    "signature": "main.board(town String,gate String)->String",
+    "discovery": "json.utf16(String)->Int\ntext.bytes(String)->Int\ntext.length(String)->Int",
+    "fill": "{\"ok\":true,\"operation\":\"main.board\"}",
+    "decision": "{\"allowed\":5,\"cases\":12,\"changed\":null,\"ok\":true,\"phase\":\"preview\",\"protected_cases\":9}"
+  },
+  "results": {
+    "hello": {
+      "stdout": "ok\n"
+    },
+    "print-literal/0": {
+      "stdout": "ok\n"
+    },
+    "print-literal/1": {
+      "stdout": "ok\n"
+    },
+    "print-literal/2": {
+      "stdout": "ok\n"
+    },
+    "print-literal/3": {
+      "stdout": "ok\n"
+    },
+    "print-literal/4": {
+      "stdout": "ok\n"
+    },
+    "print-literal/5": {
+      "stdout": "ok\n"
+    },
+    "print-literal/6": {
+      "stdout": "ok\n"
+    },
+    "declare-print/0": {
+      "stdout": "ok\n"
+    },
+    "declare-print/1": {
+      "diagnostic": {
+        "code": "E201",
+        "column": 8,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Print exceeds the contract of main.main (main.main → print).",
+        "ok": false
+      }
+    },
+    "declare-print/2": {
+      "stdout": "ok\n"
+    },
+    "declare-print/3": {
+      "stdout": "ok\n"
+    },
+    "expressions": {
+      "stdout": "Hello, Aiv!\n"
+    },
+    "print-expression/0": {
+      "stdout": "Hello, Aiv!\n"
+    },
+    "print-expression/1": {
+      "stdout": "Hello, Aiv!\n"
+    },
+    "print-expression/2": {
+      "stdout": "Hello, Aiv!\n"
+    },
+    "print-expression/3": {
+      "stdout": "Hello, Aiv!\n"
+    },
+    "print-expression/4": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 14,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Incorrect arity\nExpected 1 argument, got 2",
+        "ok": false
+      }
+    },
+    "print-expression/5": {
+      "stdout": "Hello, Aiv!\n"
+    },
+    "print-text": {
+      "stdout": "Aiv\n"
+    },
+    "print-variable/0": {
+      "stdout": "Aiv\n"
+    },
+    "print-variable/1": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 9,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "This String prints $s as it stands.\n  For the value of s, write print(f\"$s\")\n  For the characters, write print(f\"$$s\")",
+        "ok": false
+      }
+    },
+    "print-variable/2": {
+      "stdout": "Aiv\n"
+    },
+    "print-variable/3": {
+      "stdout": "Aiv\n"
+    },
+    "print-variable/4": {
+      "stdout": "Aiv\n"
+    },
+    "terminal-print/0": {
+      "stdout": "Aiv\n"
+    },
+    "terminal-print/1": {
+      "stdout": "Aiv\n"
+    },
+    "terminal-print/2": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 3,
+        "file": "<stdin>",
+        "hint": "See aivk teach --error P007 for the layout of a source.",
+        "line": 2,
+        "message": "A body ends with its result, and this row only names a value. Write the result below it, or == to compare.",
+        "ok": false
+      }
+    },
+    "terminal-print/3": {
+      "stdout": "Aiv\n"
+    },
+    "print-price": {
+      "stdout": "Ticket $5\n"
+    },
+    "print-dollar/0": {
+      "stdout": "Ticket $5\n"
+    },
+    "print-dollar/1": {
+      "stdout": "Ticket $$5\n"
+    },
+    "print-dollar/2": {
+      "diagnostic": {
+        "code": "P004",
+        "column": 29,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Use $name for a String, $name:d for an Int and $$ for a dollar.",
+        "ok": false
+      }
+    },
+    "truth": {
+      "stdout": "yes\n"
+    },
+    "true-value/0": {
+      "stdout": "yes\n"
+    },
+    "true-value/1": {
+      "stdout": "yes\n"
+    },
+    "true-value/2": {
+      "stdout": "yes\n"
+    },
+    "true-value/3": {
+      "stdout": "no\n"
+    },
+    "precedence": {
+      "stdout": "fourteen\n"
+    },
+    "arithmetic/0": {
+      "stdout": "fourteen\n"
+    },
+    "arithmetic/1": {
+      "stdout": "fourteen\n"
+    },
+    "arithmetic/2": {
+      "stdout": "other\n"
+    },
+    "arithmetic/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 5,
+        "file": "<stdin>",
+        "line": 2,
+        "message": "+ takes two Int values, and +. two Float values.\nWith that corrected, this row still has T001:\n  Type mismatch\n  Use * instead\n  The *. operator can only be used on Floats.",
+        "ok": false
+      }
+    },
+    "equality/0": {
+      "stdout": "fourteen\n"
+    },
+    "equality/1": {
+      "stdout": "fourteen\n"
+    },
+    "equality/2": {
+      "stdout": "fourteen\n"
+    },
+    "equality/3": {
+      "stdout": "other\n"
+    },
+    "integers": {
+      "stdout": "equal\n"
+    },
+    "integer-literal/0": {
+      "stdout": "equal\n"
+    },
+    "integer-literal/1": {
+      "stdout": "equal\n"
+    },
+    "integer-literal/2": {
+      "stdout": "equal\n"
+    },
+    "integer-literal/3": {
+      "stdout": "equal\n"
+    },
+    "integer-literal/4": {
+      "stdout": "equal\n"
+    },
+    "integer-literal/5": {
+      "stdout": "equal\n"
+    },
+    "integer-literal/6": {
+      "stdout": "equal\n"
+    },
+    "integer-literal/7": {
+      "stdout": "equal\n"
+    },
+    "division": {
+      "stdout": "2 full, 1 left\n"
+    },
+    "quotient/0": {
+      "stdout": "2 full, 1 left\n"
+    },
+    "quotient/1": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 12,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 2,
+        "message": "div cannot stand here.",
+        "ok": false
+      }
+    },
+    "quotient/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 12,
+        "file": "<stdin>",
+        "line": 2,
+        "message": "Type mismatch\nUse / instead\nThe /. operator can only be used on Floats.",
+        "ok": false
+      }
+    },
+    "quotient/3": {
+      "stdout": "1 full, 1 left\n"
+    },
+    "remainder/0": {
+      "stdout": "2 full, 1 left\n"
+    },
+    "remainder/1": {
+      "stdout": "2 full, 1 left\n"
+    },
+    "remainder/2": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 12,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 3,
+        "message": "mod cannot stand here.",
+        "ok": false
+      }
+    },
+    "floats": {
+      "stdout": "enough\n"
+    },
+    "float-literal/0": {
+      "stdout": "enough\n"
+    },
+    "float-literal/1": {
+      "stdout": "enough\n"
+    },
+    "float-literal/2": {
+      "stdout": "enough\n"
+    },
+    "float-literal/3": {
+      "stdout": "enough\n"
+    },
+    "float-literal/4": {
+      "stdout": "short\n"
+    },
+    "float-product/0": {
+      "stdout": "enough\n"
+    },
+    "float-product/1": {
+      "stdout": "enough\n"
+    },
+    "float-order/0": {
+      "stdout": "enough\n"
+    },
+    "float-order/1": {
+      "stdout": "short\n"
+    },
+    "logic": {
+      "stdout": "yes\n"
+    },
+    "negation/0": {
+      "stdout": "yes\n"
+    },
+    "negation/1": {
+      "stdout": "yes\n"
+    },
+    "negation/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 4,
+        "file": "<stdin>",
+        "line": 2,
+        "message": "Expected Bool and found Int.",
+        "ok": false
+      }
+    },
+    "and/0": {
+      "stdout": "yes\n"
+    },
+    "and/1": {
+      "diagnostic": {
+        "code": "P001",
+        "column": 13,
+        "file": "<stdin>",
+        "line": 2,
+        "message": "& means nothing in an equation.",
+        "ok": false
+      }
+    },
+    "or/0": {
+      "stdout": "yes\n"
+    },
+    "or/1": {
+      "stdout": "yes\n"
+    },
+    "or/2": {
+      "stdout": "no\n"
+    },
+    "linear-chain": {
+      "stdout": "[To Lima]\n"
+    },
+    "chain-two/0": {
+      "stdout": "[To Lima]\n"
+    },
+    "chain-two/1": {
+      "stdout": "[To Lima]\n"
+    },
+    "chain-two/2": {
+      "stdout": "[To Lima]\n"
+    },
+    "chain-two/3": {
+      "stdout": "[To Lima]\n"
+    },
+    "chain-two/4": {
+      "stdout": "[To Lima]\n"
+    },
+    "chain-two/5": {
+      "stdout": "To [Lima]\n"
+    },
+    "chain-two/6": {
+      "stdout": "[To Lima]\n"
+    },
+    "chain-stage/0": {
+      "stdout": "[To Lima]\n"
+    },
+    "chain-stage/1": {
+      "stdout": "[To Lima]\n"
+    },
+    "chain-stage/2": {
+      "stdout": "[To Lima]\n"
+    },
+    "chain-arguments": {
+      "stdout": "[A3]\n"
+    },
+    "chain-inputs/0": {
+      "stdout": "[A3]\n"
+    },
+    "chain-inputs/1": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 18,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 1,
+        "message": ", cannot stand here.",
+        "ok": false
+      }
+    },
+    "chain-inputs/2": {
+      "stdout": "[A3]\n"
+    },
+    "fixed-arguments/0": {
+      "stdout": "[A3]\n"
+    },
+    "fixed-arguments/1": {
+      "stdout": "[A3]\n"
+    },
+    "fixed-arguments/2": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 34,
+        "file": "<stdin>",
+        "hint": "See aivk teach --error P007 for the layout of a source.",
+        "line": 1,
+        "message": "Attach fixed arguments to a later stage, as in x |> first next(2,limit). Use only numbers, strings, Booleans or variables.",
+        "ok": false
+      }
+    },
+    "fixed-arguments/3": {
+      "stdout": "[A3]\n"
+    },
+    "no-arguments": {
+      "stdout": "All aboard\n"
+    },
+    "zero-parameters/0": {
+      "stdout": "All aboard\n"
+    },
+    "zero-parameters/1": {
+      "stdout": "All aboard\n"
+    },
+    "zero-parameters/2": {
+      "stdout": "All aboard\n"
+    },
+    "zero-parameters/3": {
+      "stdout": "All aboard\n"
+    },
+    "zero-arguments/0": {
+      "stdout": "All aboard\n"
+    },
+    "zero-arguments/1": {
+      "stdout": "All aboard\n"
+    },
+    "zero-arguments/2": {
+      "stdout": "All aboard\n"
+    },
+    "print-nullary/0": {
+      "stdout": "All aboard\n"
+    },
+    "print-nullary/1": {
+      "stdout": "All aboard\n"
+    },
+    "print-nullary/2": {
+      "stdout": "All aboard\n"
+    },
+    "ordered-arguments": {
+      "stdout": "Lima at B2\n"
+    },
+    "parameter-list/0": {
+      "stdout": "Lima at B2\n"
+    },
+    "parameter-list/1": {
+      "stdout": "Lima at B2\n"
+    },
+    "parameter-list/2": {
+      "stdout": "Lima at B2\n"
+    },
+    "parameter-list/3": {
+      "stdout": "Lima at B2\n"
+    },
+    "argument-list/0": {
+      "stdout": "Lima at B2\n"
+    },
+    "argument-list/1": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 21,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 1,
+        "message": "\"B2\" cannot stand here.",
+        "ok": false
+      }
+    },
+    "argument-list/2": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 18,
+        "file": "<stdin>",
+        "hint": "See aivk teach --error P007 for the layout of a source.",
+        "line": 1,
+        "message": "Supply positional inputs. Group operators in parentheses.",
+        "ok": false
+      }
+    },
+    "argument-list/3": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 27,
+        "file": "<stdin>",
+        "hint": "See aivk teach --error P007 for the layout of a source.",
+        "line": 1,
+        "message": "Supply a value before |>.",
+        "ok": false
+      }
+    },
+    "argument-list/4": {
+      "stdout": "B2 at Lima\n"
+    },
+    "print-call/0": {
+      "stdout": "Lima at B2\n"
+    },
+    "print-call/1": {
+      "stdout": "Lima at B2\n"
+    },
+    "print-call/2": {
+      "stdout": "Lima at B2\n"
+    },
+    "local-types": {
+      "stdout": "To Lima\n"
+    },
+    "parameter-type/0": {
+      "stdout": "To Lima\n"
+    },
+    "parameter-type/1": {
+      "stdout": "To Lima\n"
+    },
+    "parameter-type/2": {
+      "stdout": "To Lima\n"
+    },
+    "parameter-type/3": {
+      "stdout": "To Lima\n"
+    },
+    "parameter-type/4": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 26,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "Expected String and found Int. A template writes an Int, as in f\"$n:d\".",
+        "ok": false
+      }
+    },
+    "parameter-type/5": {
+      "stdout": "To Lima\n"
+    },
+    "direct-call/0": {
+      "stdout": "To Lima\n"
+    },
+    "direct-call/1": {
+      "stdout": "To Lima\n"
+    },
+    "direct-call/2": {
+      "stdout": "To Lima\n"
+    },
+    "local-bindings": {
+      "stdout": "[Gate B2] [Gate B2]\n"
+    },
+    "let-name/0": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 3,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 4,
+        "message": "label has the type of its value. Leave String out if that is the type.",
+        "ok": false
+      }
+    },
+    "let-name/1": {
+      "stdout": "[Gate B2] [Gate B2]\n"
+    },
+    "let-name/2": {
+      "stdout": "[Gate B2] [Gate B2]\n"
+    },
+    "let-name/3": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 3,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 4,
+        "message": "A row names one value, as in total = n + 1. Write a function as an equation of its own, from column one.",
+        "ok": false
+      }
+    },
+    "return-expression/0": {
+      "stdout": "[Gate B2] [Gate B2]\n"
+    },
+    "return-expression/1": {
+      "stdout": "[Gate B2] [Gate B2]\n"
+    },
+    "return-expression/2": {
+      "stdout": "[Gate B2] [Gate B2]\n"
+    },
+    "return-expression/3": {
+      "stdout": "[Gate B2] [Gate B2]\n"
+    },
+    "decision-rows": {
+      "stdout": "Board\n"
+    },
+    "condition-row/0": {
+      "stdout": "Board\n"
+    },
+    "condition-row/1": {
+      "stdout": "Board\n"
+    },
+    "condition-row/2": {
+      "stdout": "Board\n"
+    },
+    "condition-row/3": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 3,
+        "file": "<stdin>",
+        "hint": "Use Boolean rows ending in _ -> result. For patterns see aivk teach --matching.",
+        "line": 5,
+        "message": "Repeated decision condition.",
+        "ok": false
+      }
+    },
+    "final-row/0": {
+      "stdout": "Board\n"
+    },
+    "final-row/1": {
+      "stdout": "Board\n"
+    },
+    "final-row/2": {
+      "stdout": "Board\n"
+    },
+    "row-order/0": {
+      "stdout": "Wait\n"
+    },
+    "row-order/1": {
+      "stdout": "Board\n"
+    },
+    "boolean-choice": {
+      "stdout": "Enter\n"
+    },
+    "choose-boolean/0": {
+      "stdout": "Enter\n"
+    },
+    "choose-boolean/1": {
+      "stdout": "Enter\n"
+    },
+    "choose-boolean/2": {
+      "stdout": "Enter\n"
+    },
+    "choose-boolean/3": {
+      "stdout": "Enter\n"
+    },
+    "choose-boolean/4": {
+      "stdout": "Enter\n"
+    },
+    "choose-boolean/5": {
+      "stdout": "Enter\n"
+    },
+    "effectful-helper": {
+      "stdout": "Board now\nDoors closing\n"
+    },
+    "effect-declaration/0": {
+      "stdout": "Board now\nDoors closing\n"
+    },
+    "effect-declaration/1": {
+      "stdout": "Board now\nDoors closing\n"
+    },
+    "effect-declaration/2": {
+      "stdout": "Board now\nDoors closing\n"
+    },
+    "effect-declaration/3": {
+      "stdout": "Board now\nDoors closing\n"
+    },
+    "discard-nil/0": {
+      "diagnostic": {
+        "code": "T004",
+        "column": 3,
+        "file": "<stdin>",
+        "hint": "Return or handle the Result. See aivk teach --error T004.",
+        "line": 2,
+        "message": "main.main discards a Result. Return it, match Ok and Error, or pass it to a handler.",
+        "ok": false
+      }
+    },
+    "discard-nil/1": {
+      "stdout": "Board now\nDoors closing\n"
+    },
+    "nested-calls": {
+      "stdout": "[To Lima]\n"
+    },
+    "branch-composition/0": {
+      "stdout": "[To Lima]\n"
+    },
+    "branch-composition/1": {
+      "stdout": "[To Lima]\n"
+    },
+    "branch-composition/2": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 21,
+        "file": "<stdin>",
+        "hint": "See aivk teach --error P007 for the layout of a source.",
+        "line": 4,
+        "message": "Separate the stages after |> with spaces, as in x |> first second(2) print.",
+        "ok": false
+      }
+    },
+    "branch-composition/3": {
+      "stdout": "[To Lima]\n"
+    },
+    "explicit-parameters": {
+      "stdout": "Next: Lima at B2\n"
+    },
+    "both-strings/0": {
+      "stdout": "Next: Lima at B2\n"
+    },
+    "both-strings/1": {
+      "stdout": "Next: Lima at B2\n"
+    },
+    "both-strings/2": {
+      "stdout": "Next: Lima at B2\n"
+    },
+    "both-strings/3": {
+      "stdout": "Next: Lima at B2\n"
+    },
+    "both-strings/4": {
+      "stdout": "Next: Lima at B2\n"
+    },
+    "both-strings/5": {
+      "stdout": "Next: Lima at B2\n"
+    },
+    "typed-call/0": {
+      "stdout": "Next: Lima at B2\n"
+    },
+    "typed-call/1": {
+      "stdout": "Next: Lima at B2\n"
+    },
+    "typed-call/2": {
+      "stdout": "Next: Lima at B2\n"
+    },
+    "typed-call/3": {
+      "stdout": "Next: Lima at B2\n"
+    },
+    "typed-call/4": {
+      "stdout": "Next: Lima at 2\n"
+    },
+    "mixed-parameters": {
+      "stdout": "reduced\n"
+    },
+    "scalar-annotations/0": {
+      "stdout": "reduced\n"
+    },
+    "scalar-annotations/1": {
+      "stdout": "reduced\n"
+    },
+    "scalar-annotations/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 21,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Expected Int and found Float.\nAlso T001 on line 4: Expected Float and found Int. Only a number in the source becomes a Float.",
+        "ok": false
+      }
+    },
+    "scalar-annotations/3": {
+      "stdout": "reduced\n"
+    },
+    "mixed-call/0": {
+      "stdout": "reduced\n"
+    },
+    "mixed-call/1": {
+      "stdout": "regular\n"
+    },
+    "mixed-call/2": {
+      "stdout": "reduced\n"
+    },
+    "mixed-call/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 14,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Expected Bool and found Int.",
+        "ok": false
+      }
+    },
+    "mixed-call/4": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 14,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Expected Bool and found String.",
+        "ok": false
+      }
+    },
+    "typed-pair": {
+      "stdout": "C\n"
+    },
+    "pair-annotation/0": {
+      "stdout": "C\n"
+    },
+    "pair-annotation/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 12,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "Reading a part of seat needs the type of seat. Write it in the header, as in seat #(Int, String), or match the tuple with case.",
+        "ok": false
+      }
+    },
+    "pair-annotation/2": {
+      "stdout": "C\n"
+    },
+    "pair-annotation/3": {
+      "stdout": "C\n"
+    },
+    "pair-annotation/4": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 10,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "Unknown type\nThe type `Tuple` is not defined or imported in this module.",
+        "ok": false
+      }
+    },
+    "pair-annotation/5": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 26,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "row takes a #(Int, String), and the chain gives it a #(String, Int). What stands before row has to give a #(Int, String), or row has to take a #(String, Int).",
+        "ok": false
+      }
+    },
+    "pair-argument/0": {
+      "stdout": "C\n"
+    },
+    "pair-argument/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 14,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "Expected #(String, Int) and found String.",
+        "ok": false
+      }
+    },
+    "pair-argument/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 28,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "row takes a #(String, Int), and the chain gives it a #(String, String). What stands before row has to give a #(String, Int), or row has to take a #(String, String).",
+        "ok": false
+      }
+    },
+    "pair-argument/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 31,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "row takes a #(String, Int), and the chain gives it a #(String, Int, Bool). What stands before row has to give a #(String, Int), or row has to take a #(String, Int, Bool).",
+        "ok": false
+      }
+    },
+    "type-variables": {
+      "stdout": "Lima\n"
+    },
+    "generic-list/0": {
+      "stdout": "Lima\n"
+    },
+    "generic-list/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 10,
+        "file": "<stdin>",
+        "line": 2,
+        "message": "Incorrect arity\nExpected 3 arguments, got 2",
+        "ok": false
+      }
+    },
+    "generic-list/2": {
+      "stdout": "Lima\n"
+    },
+    "generic-list/3": {
+      "stdout": "Lima\n"
+    },
+    "generic-list/4": {
+      "stdout": "Lima\n"
+    },
+    "generic-list/5": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 8,
+        "file": "<stdin>",
+        "line": 4,
+        "message": "Expected Int and found String.",
+        "ok": false
+      }
+    },
+    "generic-invocation/0": {
+      "stdout": "Lima\n"
+    },
+    "generic-invocation/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 10,
+        "file": "<stdin>",
+        "line": 2,
+        "message": "Incorrect arity\nExpected 2 arguments, got 3",
+        "ok": false
+      }
+    },
+    "generic-invocation/2": {
+      "stdout": "Lima\n"
+    },
+    "typed-result": {
+      "stdout": "C / missing\n"
+    },
+    "result-input/0": {
+      "stdout": "C / missing\n"
+    },
+    "result-input/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 15,
+        "file": "<stdin>",
+        "line": 9,
+        "message": "Reading seat.row needs the type of seat. Give seat to an equation whose parameter names the type.",
+        "ok": false
+      }
+    },
+    "result-input/2": {
+      "stdout": "C / missing\n"
+    },
+    "result-input/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 11,
+        "file": "<stdin>",
+        "line": 8,
+        "message": "Incorrect arity\nExpected 2 type arguments, got 1\n`Result` requires 2 type arguments but 1 where provided.",
+        "ok": false
+      }
+    },
+    "result-input/4": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 14,
+        "file": "<stdin>",
+        "line": 6,
+        "message": "Expected Result(Nil, Seat) and found Result(Seat, a).\nAlso T001 on line 9: Unknown record field\n  This field does not exist\n  The value being accessed has this type:\n  \n      Nil\n  \n  It does not have any fields.",
+        "ok": false
+      }
+    },
+    "result-input/5": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 11,
+        "file": "<stdin>",
+        "line": 8,
+        "message": "Unknown type\nThe type `Option` is not defined or imported in this module.",
+        "ok": false
+      }
+    },
+    "result-argument/0": {
+      "stdout": "C / missing\n"
+    },
+    "result-argument/1": {
+      "stdout": "C / D\n"
+    },
+    "result-argument/2": {
+      "stdout": "C / missing\n"
+    },
+    "result-argument/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 39,
+        "file": "<stdin>",
+        "line": 6,
+        "message": "Expected Result(Seat, Nil) and found Result(Seat, String).",
+        "ok": false
+      }
+    },
+    "result-argument/4": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 39,
+        "file": "<stdin>",
+        "line": 6,
+        "message": "Expected Result(Seat, Nil) and found Nil.",
+        "ok": false
+      }
+    },
+    "typed-dictionary": {
+      "stdout": "Bo\n"
+    },
+    "dictionary-input/0": {
+      "stdout": "Bo\n"
+    },
+    "dictionary-input/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 18,
+        "file": "src/main.aivl",
+        "line": 8,
+        "message": "Reading p.name needs the type of p. Give p to an equation whose parameter names the type.",
+        "ok": false
+      }
+    },
+    "dictionary-input/2": {
+      "stdout": "Bo\n"
+    },
+    "dictionary-input/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 8,
+        "file": "src/main.aivl",
+        "line": 7,
+        "message": "Unknown type\nThe type `Map` is not defined or imported in this module.",
+        "ok": false
+      }
+    },
+    "dictionary-input/4": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 8,
+        "file": "src/main.aivl",
+        "line": 7,
+        "message": "Incorrect arity\nExpected 2 type arguments, got 1\n`Dict` requires 2 type arguments but 1 where provided.",
+        "ok": false
+      }
+    },
+    "dictionary-input/5": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 8,
+        "file": "src/main.aivl",
+        "line": 5,
+        "message": "next takes a Dict(String, Passenger), and the chain gives it a Dict(String, List(Passenger)). What stands before next has to give a Dict(String, Passenger), or next has to take a Dict(String, List(Passenger)).\nAlso T001 on line 8: Expected Passenger and found List(a).",
+        "ok": false
+      }
+    },
+    "dictionary-input/6": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 8,
+        "file": "src/main.aivl",
+        "line": 5,
+        "message": "next takes a Dict(Int, List(Passenger)), and the chain gives it a Dict(String, List(Passenger)). What stands before next has to give a Dict(Int, List(Passenger)), or next has to take a Dict(String, List(Passenger)).\nAlso T001 on line 7: Expected Int and found String.",
+        "ok": false
+      }
+    },
+    "dictionary-value/0": {
+      "stdout": "empty\n"
+    },
+    "dictionary-value/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 8,
+        "file": "src/main.aivl",
+        "line": 5,
+        "message": "next takes a Dict(String, List(Passenger)), and the chain gives it a Dict(String, Passenger). What stands before next has to give a Dict(String, List(Passenger)), or next has to take a Dict(String, Passenger).",
+        "ok": false
+      }
+    },
+    "dictionary-value/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 8,
+        "file": "src/main.aivl",
+        "line": 5,
+        "message": "next takes a Dict(String, List(Passenger)), and the chain gives it a Dict(String, List(String)). What stands before next has to give a Dict(String, List(Passenger)), or next has to take a Dict(String, List(String)).",
+        "ok": false
+      }
+    },
+    "named-parameters": {
+      "stdout": "B2\n"
+    },
+    "nominal-input/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 11,
+        "file": "src/main.aivl",
+        "line": 6,
+        "message": "Reading gate.code needs the type of gate. Gate and Hall have code. Write one after gate in the header.",
+        "ok": false
+      }
+    },
+    "nominal-input/1": {
+      "stdout": "B2\n"
+    },
+    "nominal-input/2": {
+      "stdout": "B2\n"
+    },
+    "nominal-input/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 14,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Expected Hall and found Gate.",
+        "ok": false
+      }
+    },
+    "nominal-input/4": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 6,
+        "file": "src/main.aivl",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 5,
+        "message": "A type follows the name of its parameter, as in total n Int.",
+        "ok": false
+      }
+    },
+    "local-variant-input/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 25,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Expected Bool and found Mode.\nAlso T001 on line 7: the same.",
+        "ok": false
+      }
+    },
+    "local-variant-input/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 25,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Expected String and found Mode.\nAlso T001 on line 7: the same.",
+        "ok": false
+      }
+    },
+    "nominal-call/0": {
+      "stdout": "B2\n"
+    },
+    "nominal-call/1": {
+      "stdout": "B2\n"
+    },
+    "nominal-call/2": {
+      "stdout": "B2\n"
+    },
+    "nominal-call/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 14,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Expected Gate and found Hall.",
+        "ok": false
+      }
+    },
+    "nominal-call/4": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 14,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Expected Gate and found String.",
+        "ok": false
+      }
+    },
+    "codepoint-types": {
+      "stdout": "letter A\n"
+    },
+    "bits-input/0": {
+      "stdout": "letter A\n"
+    },
+    "bits-input/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 12,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "Unknown type\nThe type `Bytes` is not defined or imported in this module.",
+        "ok": false
+      }
+    },
+    "bits-input/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 30,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "code takes a String, and the chain gives it a BitArray. What stands before code has to give a String, or code has to take a BitArray.\nAlso T001 on line 4: Expected String and found BitArray.",
+        "ok": false
+      }
+    },
+    "codepoint-input/0": {
+      "stdout": "letter A\n"
+    },
+    "codepoint-input/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 12,
+        "file": "<stdin>",
+        "line": 7,
+        "message": "Unknown type\nThe type `Char` is not defined or imported in this module.",
+        "ok": false
+      }
+    },
+    "codepoint-input/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 36,
+        "file": "<stdin>",
+        "line": 4,
+        "message": "Expected Int and found UtfCodepoint.\nAlso T001 on line 8: Expected UtfCodepoint and found Int.",
+        "ok": false
+      }
+    },
+    "encode-text/0": {
+      "stdout": "letter A\n"
+    },
+    "encode-text/1": {
+      "stdout": "unknown\n"
+    },
+    "encode-text/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 21,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "code takes a BitArray, and the chain gives it a String. What stands before code has to give a BitArray, or code has to take a String.",
+        "ok": false
+      }
+    },
+    "select-policy": {
+      "stdout": "book / wait\n"
+    },
+    "policy-value/0": {
+      "stdout": "book / book\n"
+    },
+    "policy-value/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 54,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "Expected Policy and found Int.",
+        "ok": false
+      }
+    },
+    "policy-value/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 54,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "Expected Policy and found String.",
+        "ok": false
+      }
+    },
+    "policy-value/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 54,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "Expected Policy and found fn(Int) -> Policy.",
+        "ok": false
+      }
+    },
+    "results": {
+      "stdout": "Error missing / Hello Ada\n"
+    },
+    "new-error/0": {
+      "stdout": "Error missing / Hello Ada\n"
+    },
+    "new-error/1": {
+      "stdout": "Error missing / Hello Ada\n"
+    },
+    "new-error/2": {
+      "stdout": "Error missing / Hello Ada\n"
+    },
+    "new-error/3": {
+      "stdout": "Hello missing / Hello Ada\n"
+    },
+    "match-error/0": {
+      "stdout": "Error missing / Hello Ada\n"
+    },
+    "match-error/1": {
+      "stdout": "Error missing / Hello Ada\n"
+    },
+    "match-error/2": {
+      "stdout": "Error missing / Hello Ada\n"
+    },
+    "match-error/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 3,
+        "file": "<stdin>",
+        "line": 5,
+        "message": "Incorrect arity\nExpected 1 argument, got 2",
+        "ok": false
+      }
+    },
+    "new-ok/0": {
+      "stdout": "Error missing / Hello Ada\n"
+    },
+    "new-ok/1": {
+      "stdout": "Error missing / Hello Ada\n"
+    },
+    "new-ok/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 3,
+        "file": "<stdin>",
+        "line": 9,
+        "message": "Expected Result(a, String) and found String.",
+        "ok": false
+      }
+    },
+    "string-templates": {
+      "stdout": "Seat B7, gate 4 · $5\n"
+    },
+    "embed-name/0": {
+      "stdout": "Seat B7, gate 4 · $5\n"
+    },
+    "embed-name/1": {
+      "stdout": "Seat B7, gate 4 · $5\n"
+    },
+    "embed-name/2": {
+      "stdout": "Seat B7, gate 4 · $5\n"
+    },
+    "embed-name/3": {
+      "stdout": "Seat B7, gate 4 · $5\n"
+    },
+    "embed-name/4": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 9,
+        "file": "<stdin>",
+        "line": 4,
+        "message": "This String prints $seat as it stands.\n  For the value of seat, write print(f\"Seat $seat, gate $gate:d\" <> \" · $5\")\n  For the characters, write print(f\"Seat $$seat, gate $$gate:d\" <> \" · $5\")",
+        "ok": false
+      }
+    },
+    "embed-name/5": {
+      "stdout": "Seat B7, gate 4 · $5\n"
+    },
+    "embed-name/6": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 10,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 4,
+        "message": "A template names a value as $seat. A String without f keeps {seat} as text.",
+        "ok": false
+      }
+    },
+    "text-join/0": {
+      "stdout": "Seat B7, gate 4 · $5\n"
+    },
+    "text-join/1": {
+      "stdout": "Seat B7, gate 4 · $5\n"
+    },
+    "text-join/2": {
+      "stdout": "Seat B7, gate 4 · $5\n"
+    },
+    "text-join/3": {
+      "stdout": "Seat B7, gate 4 · $5\n"
+    },
+    "currency-literal/0": {
+      "stdout": "Seat B7, gate 4 · $5\n"
+    },
+    "currency-literal/1": {
+      "stdout": "Seat B7, gate 4 · $5\n"
+    },
+    "currency-literal/2": {
+      "diagnostic": {
+        "code": "P004",
+        "column": 45,
+        "file": "<stdin>",
+        "line": 4,
+        "message": "Use $name for a String, $name:d for an Int and $$ for a dollar.",
+        "ok": false
+      }
+    },
+    "unicode-length": {
+      "stdout": "four\n"
+    },
+    "string-bytes/0": {
+      "stdout": "shorter or longer\n"
+    },
+    "string-bytes/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 3,
+        "file": "src/main.aivl",
+        "line": 4,
+        "message": "Reading name.bytes needs the type of name. No type in scope has bytes.",
+        "ok": false
+      }
+    },
+    "string-bytes/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 3,
+        "file": "src/main.aivl",
+        "line": 4,
+        "message": "bytes does not exist. If it is a missing equation, aivk skeleton main.bytes writes it.",
+        "ok": false
+      }
+    },
+    "unicode-source/0": {
+      "stdout": "four\n"
+    },
+    "unicode-source/1": {
+      "stdout": "shorter or longer\n"
+    },
+    "unicode-source/2": {
+      "stdout": "four\n"
+    },
+    "tuple-fields": {
+      "stdout": "B\n"
+    },
+    "tuple-make/0": {
+      "stdout": "B\n"
+    },
+    "tuple-make/1": {
+      "stdout": "B\n"
+    },
+    "tuple-make/2": {
+      "stdout": "B\n"
+    },
+    "tuple-read/0": {
+      "stdout": "north\n"
+    },
+    "tuple-read/1": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 13,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 3,
+        "message": "[ cannot stand here.",
+        "ok": false
+      }
+    },
+    "tuple-read/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 13,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "Out of bounds tuple index\nThis index is too large\nThe index being accessed for this tuple is 2, but this tuple has 2 elements\nso the highest valid index is 1.",
+        "ok": false
+      }
+    },
+    "list-head": {
+      "stdout": "Ada\n"
+    },
+    "list-literal/0": {
+      "stdout": "Ada\n"
+    },
+    "list-literal/1": {
+      "stdout": "Ada\n"
+    },
+    "list-literal/2": {
+      "stdout": "Ada\n"
+    },
+    "list-prepend/0": {
+      "stdout": "Ada\n"
+    },
+    "list-prepend/1": {
+      "stdout": "Ada\n"
+    },
+    "list-prepend/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 11,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "Expected String and found List(String).",
+        "ok": false
+      }
+    },
+    "list-prepend/3": {
+      "stdout": "Ada\n"
+    },
+    "list-first/0": {
+      "stdout": "Ada\n"
+    },
+    "list-first/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 15,
+        "file": "<stdin>",
+        "line": 5,
+        "message": "This case lacks rows. Add\n  [_, _, ..] -> ?",
+        "ok": false
+      }
+    },
+    "list-first/2": {
+      "stdout": "Ada\n"
+    },
+    "list-recursion": {
+      "stdout": "ABC\n"
+    },
+    "list-tail/0": {
+      "stdout": "ABC\n"
+    },
+    "list-tail/1": {
+      "stdout": "ABC\n"
+    },
+    "list-tail/2": {
+      "stdout": "ABC\n"
+    },
+    "list-tail/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 15,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "This case lacks rows. Add\n  [_] -> ?\n  [_, _, _, ..] -> ?",
+        "ok": false
+      }
+    },
+    "recur-tail/0": {
+      "stdout": "ABC\n"
+    },
+    "recur-tail/1": {
+      "stdout": "CBA\n"
+    },
+    "recur-tail/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 18,
+        "file": "<stdin>",
+        "line": 5,
+        "message": "Incorrect arity\nExpected 2 arguments, got 1",
+        "ok": false
+      }
+    },
+    "case-guards": {
+      "stdout": "front front back unknown\n"
+    },
+    "pattern-choice/0": {
+      "stdout": "front front back unknown\n"
+    },
+    "pattern-choice/1": {
+      "stdout": "front front back unknown\n"
+    },
+    "pattern-choice/2": {
+      "stdout": "front front back unknown\n"
+    },
+    "pattern-guard/0": {
+      "stdout": "front front back unknown\n"
+    },
+    "pattern-guard/1": {
+      "stdout": "front front back unknown\n"
+    },
+    "pattern-guard/2": {
+      "stdout": "front front back unknown\n"
+    },
+    "pattern-guard/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 8,
+        "file": "<stdin>",
+        "line": 8,
+        "message": "Expected Bool and found Int.",
+        "ok": false
+      }
+    },
+    "case-layout/0": {
+      "stdout": "front front back unknown\n"
+    },
+    "case-layout/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 15,
+        "file": "<stdin>",
+        "line": 6,
+        "message": "This case lacks rows. Add\n  _ -> ?",
+        "ok": false
+      }
+    },
+    "string-prefix": {
+      "stdout": "Row B7\n"
+    },
+    "prefix-pattern/0": {
+      "stdout": "Row B7\n"
+    },
+    "prefix-pattern/1": {
+      "diagnostic": {
+        "code": "P012",
+        "column": 14,
+        "file": "<stdin>",
+        "line": 4,
+        "message": "prefix already has a value here. A pattern does not compare with it: here prefix is a new name that takes anything.\n  To compare, write \"seat:\" as value <> id if value == prefix && id != \"\" -> prefix <> id\n  To take anything, write \"seat:\" as value <> id if id != \"\" -> value <> id",
+        "ok": false
+      }
+    },
+    "prefix-pattern/2": {
+      "stdout": "Row :B7\n"
+    },
+    "prefix-pattern/3": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 3,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 4,
+        "message": "A pattern for text starts with a literal, as in \"id-\" <> rest. For one character of any kind, count or split the text first.",
+        "ok": false
+      }
+    },
+    "prefix-pattern/4": {
+      "stdout": "Row B7\n"
+    },
+    "prefix-pattern/5": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 17,
+        "file": "<stdin>",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 4,
+        "message": "This pattern is not allowed\nA string pattern can only match on a literal string prefix.\n\nMatching on a literal suffix is not possible, because `id` would have an\nunknown size.",
+        "ok": false
+      }
+    },
+    "local-variants": {
+      "stdout": "Ada\n"
+    },
+    "variant-declaration/0": {
+      "stdout": "Ada\n"
+    },
+    "variant-declaration/1": {
+      "stdout": "Ada\n"
+    },
+    "variant-declaration/2": {
+      "stdout": "Ada\n"
+    },
+    "variant-declaration/3": {
+      "stdout": "Ada\n"
+    },
+    "variant-declaration/4": {
+      "stdout": "Ada\n"
+    },
+    "variant-declaration/5": {
+      "stdout": "Ada\n"
+    },
+    "variant-declaration/6": {
+      "stdout": "Ada\n"
+    },
+    "variant-build/0": {
+      "stdout": "7\n"
+    },
+    "variant-build/1": {
+      "stdout": "Ada\n"
+    },
+    "variant-build/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 23,
+        "file": "<stdin>",
+        "line": 3,
+        "message": "Expected fn(String) -> Seat and found Seat.",
+        "ok": false
+      }
+    },
+    "variant-match/0": {
+      "stdout": "Ada\n"
+    },
+    "variant-match/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 3,
+        "file": "<stdin>",
+        "line": 7,
+        "message": "Incorrect arity\nExpected 1 argument, got 0",
+        "ok": false
+      }
+    },
+    "variant-match/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 3,
+        "file": "<stdin>",
+        "line": 7,
+        "message": "Incorrect arity\nExpected 1 argument, got 2",
+        "ok": false
+      }
+    },
+    "variant-match/3": {
+      "stdout": "Ada\n"
+    },
+    "print-constructor/0": {
+      "stdout": "Ada\n"
+    },
+    "print-constructor/1": {
+      "stdout": "Ada\n"
+    },
+    "print-constructor/2": {
+      "stdout": "Ada\n"
+    },
+    "domain-records": {
+      "stdout": "B\n"
+    },
+    "record-definition/0": {
+      "stdout": "B\n"
+    },
+    "record-definition/1": {
+      "stdout": "B\n"
+    },
+    "record-definition/2": {
+      "diagnostic": {
+        "code": "P009",
+        "column": 1,
+        "file": "src/domain.aivl",
+        "hint": "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
+        "line": 1,
+        "message": "Seat has 2 fields. Name each one in its declaration, as in Seat(low Int, high Int). Then give each value its field, as in Seat(low: 1, high: 2).",
+        "ok": false
+      }
+    },
+    "record-definition/3": {
+      "stdout": "B\n"
+    },
+    "record-definition/4": {
+      "stdout": "B\n"
+    },
+    "record-definition/5": {
+      "stdout": "B\n"
+    },
+    "record-definition/6": {
+      "stdout": "B\n"
+    },
+    "record-construct/0": {
+      "stdout": "B\n"
+    },
+    "record-construct/1": {
+      "stdout": "B\n"
+    },
+    "record-construct/2": {
+      "diagnostic": {
+        "code": "P009",
+        "column": 19,
+        "file": "src/main.aivl",
+        "hint": "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
+        "line": 1,
+        "message": "Write each field of Seat(row String, number Int) by name. Use field: value, or only a variable that has the field's name.",
+        "ok": false
+      }
+    },
+    "record-construct/3": {
+      "stdout": "B\n"
+    },
+    "record-construct/4": {
+      "diagnostic": {
+        "code": "P009",
+        "column": 14,
+        "file": "src/main.aivl",
+        "hint": "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
+        "line": 1,
+        "message": "Write each field of Seat(row String, number Int) by name. Missing number. Only a pattern can end with .. to skip fields.",
+        "ok": false
+      }
+    },
+    "record-construct/5": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 35,
+        "file": "src/main.aivl",
+        "line": 1,
+        "message": "Expected Int and found String.",
+        "ok": false
+      }
+    },
+    "record-construct/6": {
+      "stdout": "B\n"
+    },
+    "record-field/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 17,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Expected a tuple and found Seat.",
+        "ok": false
+      }
+    },
+    "record-field/1": {
+      "diagnostic": {
+        "code": "P003",
+        "column": 15,
+        "file": "src/main.aivl",
+        "hint": "Run aivk teach --error P003 for equation syntax.",
+        "line": 3,
+        "message": "Expected exactly one expression on the right of '='.",
+        "ok": false
+      }
+    },
+    "record-field/2": {
+      "diagnostic": {
+        "code": "A002",
+        "column": 17,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "JSON syntax requires an approved aiv/json import.",
+        "ok": false
+      }
+    },
+    "record-field/3": {
+      "stdout": "7\n"
+    },
+    "record-field/4": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 22,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Unknown record field\nThis field does not exist\nThe value being accessed has this type:\n\n    Seat\n\nIt has these accessible fields:\n\n    .number\n    .row",
+        "ok": false
+      }
+    },
+    "dictionary": {
+      "stdout": "Ada\n"
+    },
+    "dict-add/0": {
+      "stdout": "Ada\n"
+    },
+    "dict-add/1": {
+      "stdout": "Ada\n"
+    },
+    "dict-add/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 16,
+        "file": "src/main.aivl",
+        "line": 2,
+        "message": "Unknown module value\nDid you mean `get`?\nThe module `aiv/dict` does not have a `set` value.",
+        "ok": false
+      }
+    },
+    "dict-add/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 23,
+        "file": "src/main.aivl",
+        "line": 2,
+        "message": "Expected Dict(String, Dict(a, b)) and found String.",
+        "ok": false
+      }
+    },
+    "dict-read/0": {
+      "stdout": "Ada\n"
+    },
+    "dict-read/1": {
+      "stdout": "no booking\n"
+    },
+    "dict-read/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 30,
+        "file": "src/main.aivl",
+        "line": 5,
+        "message": "Expected Dict(a, String) and found String.",
+        "ok": false
+      }
+    },
+    "json-objects": {
+      "stdout": "B\n"
+    },
+    "json-build/0": {
+      "stdout": "B\n"
+    },
+    "json-build/1": {
+      "stdout": "B\n"
+    },
+    "json-build/2": {
+      "stdout": "B\n"
+    },
+    "json-build/3": {
+      "stdout": "B\n"
+    },
+    "json-build/4": {
+      "diagnostic": {
+        "code": "P004",
+        "column": 26,
+        "file": "src/main.aivl",
+        "line": 2,
+        "message": "Expected ':' after the object key.",
+        "ok": false
+      }
+    },
+    "json-build/5": {
+      "diagnostic": {
+        "code": "P004",
+        "column": 22,
+        "file": "src/main.aivl",
+        "line": 2,
+        "message": "Duplicate object key.",
+        "ok": false
+      }
+    },
+    "json-build/6": {
+      "stdout": "B\n"
+    },
+    "json-string/0": {
+      "stdout": "B\n"
+    },
+    "json-string/1": {
+      "stdout": "B\n"
+    },
+    "json-string/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 16,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Unknown record field\nThis field does not exist\nThe value being accessed has this type:\n\n    Value\n\nIt does not have any fields.",
+        "ok": false
+      }
+    },
+    "json-string/3": {
+      "diagnostic": {
+        "code": "P004",
+        "column": 19,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Use one literal Int, String or Bool fallback.",
+        "ok": false
+      }
+    },
+    "json-paths": {
+      "stdout": "string\n"
+    },
+    "json-nested/0": {
+      "stdout": "string\n"
+    },
+    "json-nested/1": {
+      "stdout": "string\n"
+    },
+    "json-nested/2": {
+      "stdout": "null\n"
+    },
+    "json-nested/3": {
+      "stdout": "string\n"
+    },
+    "json-nested/4": {
+      "diagnostic": {
+        "code": "P004",
+        "column": 25,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Use a field path with at most one final fallback.",
+        "ok": false
+      }
+    },
+    "json-nested/5": {
+      "stdout": "string\n"
+    },
+    "json-kind/0": {
+      "stdout": "string\n"
+    },
+    "json-kind/1": {
+      "stdout": "string\n"
+    },
+    "json-kind/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 15,
+        "file": "src/main.aivl",
+        "line": 4,
+        "message": "Unknown record field\nThis field does not exist\nThe value being accessed has this type:\n\n    Value\n\nIt does not have any fields.",
+        "ok": false
+      }
+    },
+    "json-numbers": {
+      "stdout": "zero\n"
+    },
+    "json-integer/0": {
+      "stdout": "zero\n"
+    },
+    "json-integer/1": {
+      "stdout": "seven\n"
+    },
+    "json-integer/2": {
+      "diagnostic": {
+        "code": "P004",
+        "column": 17,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Use one literal Int, String or Bool fallback.",
+        "ok": false
+      }
+    },
+    "json-integer/3": {
+      "diagnostic": {
+        "code": "P004",
+        "column": 17,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Use one literal Int, String or Bool fallback.",
+        "ok": false
+      }
+    },
+    "json-integer/4": {
+      "diagnostic": {
+        "code": "P004",
+        "column": 17,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Use one literal Int, String or Bool fallback.",
+        "ok": false
+      }
+    },
+    "json-worker": {
+      "stdout": "{\"found\":true}\n{\"found\":false}\n{\"found\":true}\n"
+    },
+    "worker-entry/0": {
+      "stdout": "{\"found\":true}\n{\"found\":false}\n{\"found\":true}\n"
+    },
+    "worker-entry/1": {
+      "stdout": "{\"found\":true}\n{\"found\":false}\n{\"found\":true}\n"
+    },
+    "worker-entry/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 9,
+        "file": "src/main.aivl",
+        "line": 2,
+        "message": "Expected Value and found String.",
+        "ok": false
+      }
+    },
+    "json-presence/0": {
+      "stdout": "{\"found\":true}\n{\"found\":false}\n{\"found\":true}\n"
+    },
+    "json-presence/1": {
+      "stdout": "{\"found\":false}\n{\"found\":false}\n{\"found\":true}\n"
+    },
+    "json-presence/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 11,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Incorrect arity\nExpected 2 arguments, got 1",
+        "ok": false
+      }
+    },
+    "json-presence/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 28,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Expected String and found Value.",
+        "ok": false
+      }
+    },
+    "list-module": {
+      "stdout": "{\"count\":2}\n{\"count\":0}\n{\"count\":0}\n"
+    },
+    "json-items/0": {
+      "stdout": "{\"count\":2}\n{\"count\":0}\n{\"count\":0}\n"
+    },
+    "json-items/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 23,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Expected List(a) and found Value.",
+        "ok": false
+      }
+    },
+    "json-items/2": {
+      "diagnostic": {
+        "code": "P004",
+        "column": 22,
+        "file": "src/main.aivl",
+        "line": 2,
+        "message": "A field without a fallback gives its value, or null if it is absent.\nWith that corrected, this row still has T001:\n  Expected Value and found List(Value).",
+        "ok": false
+      }
+    },
+    "json-items/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 22,
+        "file": "src/main.aivl",
+        "line": 2,
+        "message": "Expected Value and found String.",
+        "ok": false
+      }
+    },
+    "list-count/0": {
+      "stdout": "{\"count\":2}\n{\"count\":0}\n{\"count\":0}\n"
+    },
+    "list-count/1": {
+      "stdout": "{\"count\":2}\n{\"count\":2}\n{\"count\":0}\n"
+    },
+    "list-count/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 17,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Unknown record field\nThis field does not exist\nThe value being accessed has this type:\n\n    List(Value)\n\nIt does not have any fields.",
+        "ok": false
+      }
+    },
+    "list-count/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 16,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Unknown module value\nDid you mean `length`?\nThe module `aiv/list` does not have a `size` value.",
+        "ok": false
+      }
+    },
+    "list-count/4": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 23,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Expected List(a) and found Value.",
+        "ok": false
+      }
+    },
+    "text-module": {
+      "stdout": "B12\n"
+    },
+    "trim-text/0": {
+      "stdout": "B12\n"
+    },
+    "trim-text/1": {
+      "stdout": "invalid\n"
+    },
+    "trim-text/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 10,
+        "file": "src/main.aivl",
+        "line": 4,
+        "message": "Reading raw.trim needs the type of raw. No type in scope has trim.",
+        "ok": false
+      }
+    },
+    "trim-text/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 15,
+        "file": "src/main.aivl",
+        "line": 4,
+        "message": "Unknown module value\nThe module `aiv/text` does not have a `strip` value.",
+        "ok": false
+      }
+    },
+    "regex-match/0": {
+      "stdout": "B12\n"
+    },
+    "regex-match/1": {
+      "stdout": "invalid\n"
+    },
+    "regex-match/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 3,
+        "file": "src/main.aivl",
+        "line": 6,
+        "message": "Incorrect arity\nExpected 2 arguments, got 1",
+        "ok": false
+      }
+    },
+    "regex-match/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 8,
+        "file": "src/main.aivl",
+        "line": 6,
+        "message": "Unknown record field\nThis field does not exist\nThe value being accessed has this type:\n\n    String\n\nIt does not have any fields.\nA value has no methods. Give it to a function, as in f(x).",
+        "ok": false
+      }
+    },
+    "pure-flow": {
+      "stdout": "two / five / two\n"
+    },
+    "flow-callbacks/0": {
+      "stdout": "two / five / two\n"
+    },
+    "flow-callbacks/1": {
+      "stdout": "two / five / two\n"
+    },
+    "flow-callbacks/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 12,
+        "file": "src/main.aivl",
+        "line": 8,
+        "message": "Incorrect arity\nExpected 1 argument, got 0",
+        "ok": false
+      }
+    },
+    "flow-callbacks/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 12,
+        "file": "src/main.aivl",
+        "line": 8,
+        "message": "Expected fn(Event) -> a and found fn(b, Event) -> Gate(Int, c).",
+        "ok": false
+      }
+    },
+    "flow-callbacks/4": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 18,
+        "file": "src/main.aivl",
+        "hint": "See aivk teach --error P007 for the layout of a source.",
+        "line": 8,
+        "message": "A function is no value. Give it a name as an equation of its own.",
+        "ok": false
+      }
+    },
+    "flow-replay/0": {
+      "stdout": "two / five / two\n"
+    },
+    "flow-replay/1": {
+      "stdout": "two / five / conflict\n"
+    },
+    "flow-replay/2": {
+      "stdout": "two / five / stale\n"
+    },
+    "flow-replay/3": {
+      "diagnostic": {
+        "code": "P009",
+        "column": 21,
+        "file": "src/main.aivl",
+        "hint": "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
+        "line": 6,
+        "message": "Write each field of Add(id Int, rev Int, by Int) by name. Use field: value, or only a variable that has the field's name.",
+        "ok": false
+      }
+    },
+    "flow-purity/0": {
+      "stdout": "two / five / two\n"
+    },
+    "flow-purity/1": {
+      "diagnostic": {
+        "code": "E207",
+        "column": 12,
+        "file": "src/main.aivl",
+        "line": 8,
+        "message": "Callback main.key must be pure. Its effects are {\"Print\"}.",
+        "ok": false
+      }
+    },
+    "module-boundaries": {
+      "stdout": "To Lima\n"
+    },
+    "public-call/0": {
+      "diagnostic": {
+        "code": "A010",
+        "column": 24,
+        "command": "aivk form modules/main calls+=routes.code",
+        "file": "src/main.aivl",
+        "line": 1,
+        "message": "main.main calls routes.code, and the contract of main does not allow that call. It allows routes.label.",
+        "ok": false
+      }
+    },
+    "public-call/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 31,
+        "command": "aivk form modules/routes exports+=hidden",
+        "file": "src/main.aivl",
+        "line": 1,
+        "message": "Use of private value\n`routes` does define `hidden`, but it is private and cannot be accessed by\nother modules.",
+        "ok": false
+      }
+    },
+    "public-call/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 24,
+        "file": "src/main.aivl",
+        "line": 1,
+        "message": "label does not exist. If it is a missing equation, aivk skeleton main.label writes it.",
+        "ok": false
+      }
+    },
+    "public-call/3": {
+      "stdout": "To Lima\n"
+    },
+    "public-exports/0": {
+      "diagnostic": {
+        "code": "A010",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "The contract of main lets it call routes.label, which no module in its imports exports.",
+        "ok": false
+      }
+    },
+    "public-exports/1": {
+      "diagnostic": {
+        "code": "A006",
+        "column": 1,
+        "file": "src/routes.aivl",
+        "line": 1,
+        "message": "Declared operation routes.missing is missing or private.",
+        "ok": false
+      }
+    },
+    "public-exports/2": {
+      "stdout": "To Lima\n"
+    },
+    "required-call": {
+      "stdout": "To Lima\n"
+    },
+    "obligatory-call/0": {
+      "diagnostic": {
+        "code": "D001",
+        "column": null,
+        "file": null,
+        "hint": "Check the operation, parameter and required call in the intent contract.",
+        "line": null,
+        "message": "main.main · Expected a direct call to main.sign.",
+        "ok": false
+      }
+    },
+    "obligatory-call/1": {
+      "diagnostic": {
+        "code": "D001",
+        "column": null,
+        "file": null,
+        "hint": "Check the operation, parameter and required call in the intent contract.",
+        "line": null,
+        "message": "main.main · Expected a direct call to main.sign.",
+        "ok": false
+      }
+    },
+    "obligatory-call/2": {
+      "stdout": "To Quito\n"
+    },
+    "intent-via/0": {
+      "diagnostic": {
+        "ok": false,
+        "code": "U003",
+        "message": "contracts/modules/main.aivf · main.via · This value is not accepted. via takes module.function | print | trace | none. Name a function with its module, also for one of this module."
+      }
+    },
+    "intent-via/1": {
+      "diagnostic": {
+        "code": "D001",
+        "column": null,
+        "file": null,
+        "hint": "Check the operation, parameter and required call in the intent contract.",
+        "line": null,
+        "message": "main.main · Expected a direct call to main.indirect.",
+        "ok": false
+      }
+    },
+    "intent-via/2": {
+      "diagnostic": {
+        "ok": false,
+        "code": "U002",
+        "message": "contracts/modules/main.aivf · main.call · There is no such field. The fields of a function are via, goal, params, effects."
+      }
+    },
+    "intent-via/3": {
+      "stdout": "To Lima\n"
+    },
+    "scoped-resource": {
+      "stdout": "Map\n"
+    },
+    "resource-effect/0": {
+      "diagnostic": {
+        "code": "E201",
+        "column": 7,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Write<pages> exceeds the contract of main.main (main.main → aiv/store/pages.put).",
+        "ok": false
+      }
+    },
+    "resource-effect/1": {
+      "diagnostic": {
+        "code": "E201",
+        "column": 7,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Write<pages> exceeds the contract of main.main (main.main → aiv/store/pages.put).",
+        "ok": false
+      }
+    },
+    "resource-effect/2": {
+      "diagnostic": {
+        "code": "E201",
+        "column": 7,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Write<pages> exceeds the contract of main.main (main.main → aiv/store/pages.put).",
+        "ok": false
+      }
+    },
+    "resource-effect/3": {
+      "stdout": "Map\n"
+    },
+    "resource-effect/4": {
+      "stdout": "Map\n"
+    },
+    "resource-key/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 17,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Expected pages.Key and found String.",
+        "ok": false
+      }
+    },
+    "resource-key/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 14,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Expected pages.Key and found users.Key.",
+        "ok": false
+      }
+    },
+    "resource-key/2": {
+      "stdout": "missing\n"
+    },
+    "view-generation": {
+      "stdout": "applied / expired\n"
+    },
+    "open-request/0": {
+      "diagnostic": {
+        "code": "L003",
+        "column": 25,
+        "file": "src/main.aivl",
+        "line": 10,
+        "message": "main.answer · The handle was moved, consumed or invalidated. Use its live binding.",
+        "ok": false
+      }
+    },
+    "open-request/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 25,
+        "file": "src/main.aivl",
+        "line": 10,
+        "message": "Expected View and found String.",
+        "ok": false
+      }
+    },
+    "open-request/2": {
+      "stdout": "applied / expired\n"
+    },
+    "reply-request/0": {
+      "diagnostic": {
+        "code": "L003",
+        "column": 27,
+        "file": "src/main.aivl",
+        "line": 11,
+        "message": "main.answer · The handle was moved, consumed or invalidated. Use its live binding.",
+        "ok": false
+      }
+    },
+    "reply-request/1": {
+      "diagnostic": {
+        "code": "L003",
+        "column": 33,
+        "file": "src/main.aivl",
+        "line": 12,
+        "message": "main.answer · The handle was moved, consumed or invalidated. Use its live binding.",
+        "ok": false
+      }
+    },
+    "reply-request/2": {
+      "stdout": "expired / expired\n"
+    },
+    "reply-request/3": {
+      "diagnostic": {
+        "code": "T004",
+        "column": 3,
+        "file": "src/main.aivl",
+        "hint": "Return or handle the Result. See aivk teach --error T004.",
+        "line": 12,
+        "message": "main.answer discards a Result. Return it, match Ok and Error, or pass it to a handler.",
+        "ok": false
+      }
+    },
+    "policy-module": {
+      "stdout": "allow\n"
+    },
+    "policy-implementation/0": {
+      "stdout": "refuse\n"
+    },
+    "policy-implementation/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 12,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "decide takes a Reader, and the chain gives it a Writer. What stands before decide has to give a Reader, or decide has to take a Writer.",
+        "ok": false
+      }
+    },
+    "policy-implementation/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 23,
+        "file": "src/main.aivl",
+        "line": 6,
+        "message": "The left side of a row is a condition. This one is String and not Bool. Compare it, or match the values with case.",
+        "ok": false
+      }
+    },
+    "policy-implementation/3": {
+      "stdout": "allow\n"
+    },
+    "policy-dispatch/0": {
+      "diagnostic": {
+        "code": "E203",
+        "column": 14,
+        "file": "src/main.aivl",
+        "line": 5,
+        "message": "main.decide accepts a function without an effect contract. Use a direct call.",
+        "ok": false
+      }
+    },
+    "policy-dispatch/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 16,
+        "file": "src/main.aivl",
+        "line": 6,
+        "message": "Expected Writer and found Reader.",
+        "ok": false
+      }
+    },
+    "contract-inputs": {
+      "stdout": "fits\n"
+    },
+    "contract-header/0": {
+      "stdout": "fits\n"
+    },
+    "contract-header/1": {
+      "diagnostic": {
+        "code": "D002",
+        "column": 6,
+        "file": "src/main.aivl",
+        "hint": "Match the types of the parameters in contracts/modules/NAME.aivl. See aivk teach --error D002.",
+        "line": 6,
+        "message": "main.fits · Expected item:domain.Item from the input contract.",
+        "ok": false
+      }
+    },
+    "contract-call/0": {
+      "stdout": "fits\n"
+    },
+    "contract-call/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 3,
+        "file": "src/main.aivl",
+        "line": 4,
+        "message": "Expected Item and found Limit.",
+        "ok": false
+      }
+    },
+    "contract-call/2": {
+      "stdout": "fits\n"
+    },
+    "trace-values": {
+      "stdout": "checkpoint\n"
+    },
+    "effect-order/0": {
+      "stdout": "checkpoint\n"
+    },
+    "effect-order/1": {
+      "stdout": "checkpoint\n"
+    },
+    "effect-order/2": {
+      "diagnostic": {
+        "code": "E201",
+        "column": 30,
+        "file": "src/main.aivl",
+        "line": 1,
+        "message": "Trace exceeds the contract of main.main (main.main → trace).",
+        "ok": false
+      }
+    },
+    "trace-expression/0": {
+      "stdout": "checkpoint\n"
+    },
+    "trace-expression/1": {
+      "stdout": "checkpoint\n"
+    },
+    "trace-expression/2": {
+      "stdout": "checkpoint\n"
+    },
+    "transaction-vote": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}"
+      ]
+    },
+    "reject-write/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 3,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Expected Result(a, String) and found Decision.",
+        "ok": false
+      }
+    },
+    "reject-write/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 3,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Expected fn(String) -> Decision and found Decision.",
+        "ok": false
+      }
+    },
+    "reject-write/2": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}"
+      ]
+    },
+    "commit-write/0": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}"
+      ]
+    },
+    "commit-write/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 8,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Type mismatch\nThis value is being called as a function but its type is:\n\n    Decision",
+        "ok": false
+      }
+    },
+    "projected-query": {
+      "checked": true,
+      "routes": [
+        "GET /rooms/{key}",
+        "PUT /rooms/{key}",
+        "POST /rooms/{key}/fits"
+      ]
+    },
+    "query-view/0": {
+      "diagnostic": {
+        "code": "H005",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "queries/fits reads seats, and the type of the first parameter of main.fits has note, seats. Give both the same fields.",
+        "ok": false
+      }
+    },
+    "query-view/1": {
+      "diagnostic": {
+        "code": "H005",
+        "column": 6,
+        "file": "src/main.aivl",
+        "line": 5,
+        "message": "Name a fresh domain record on the first query parameter. Keep its fields in the form of the query.",
+        "ok": false
+      }
+    },
+    "query-view/2": {
+      "checked": true,
+      "routes": [
+        "GET /rooms/{key}",
+        "PUT /rooms/{key}",
+        "POST /rooms/{key}/fits"
+      ]
+    },
+    "query-error/0": {
+      "checked": true,
+      "routes": [
+        "GET /rooms/{key}",
+        "PUT /rooms/{key}",
+        "POST /rooms/{key}/fits"
+      ]
+    },
+    "query-error/1": {
+      "diagnostic": {
+        "code": "D004",
+        "column": null,
+        "file": null,
+        "hint": "Use a closed record. See aivk teach --error D004.",
+        "line": null,
+        "message": "Typed transaction · T must be a non-empty public record.",
+        "ok": false
+      }
+    },
+    "query-error/2": {
+      "checked": true,
+      "routes": [
+        "GET /rooms/{key}",
+        "PUT /rooms/{key}",
+        "POST /rooms/{key}/fits"
+      ]
+    },
+    "server-form": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "ui-field/0": {
+      "diagnostic": {
+        "code": "P009",
+        "column": 11,
+        "file": "src/main.aivl",
+        "hint": "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
+        "line": 3,
+        "message": "Write each field of Field(style String, name String, label String, value String, hint String) by name. Missing hint. Only a pattern can end with .. to skip fields.",
+        "ok": false
+      }
+    },
+    "ui-field/1": {
+      "diagnostic": {
+        "code": "P009",
+        "column": 17,
+        "file": "src/main.aivl",
+        "hint": "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
+        "line": 3,
+        "message": "Write each field of Field(style String, name String, label String, value String, hint String) by name. Use field: value, or only a variable that has the field's name.",
+        "ok": false
+      }
+    },
+    "ui-field/2": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "ui-box/0": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "view in the form of the page requires an exported pure (Projection) -> ui.Node operation. Import aiv/ui.",
+        "ok": false
+      }
+    },
+    "ui-box/1": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "ui-update/0": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "ui-update/1": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "update in the form of the page requires an exported pure (Projection, Form) -> Projection operation with the same nominal projection as view.",
+        "ok": false
+      }
+    },
+    "server-setup": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}"
+      ]
+    },
+    "resource-path/0": {
+      "diagnostic": {
+        "ok": false,
+        "code": "U013",
+        "message": "Name a form by its folder and its name, as outbound/gateway. A name in contracts/web/ has at most 48 lowercase letters, digits and _. For a part of it add a call, as outbound/gateway.charge, or a type, as outbound/gateway.Charge."
+      }
+    },
+    "resource-path/1": {
+      "diagnostic": {
+        "ok": false,
+        "code": "U002",
+        "message": "contracts/web/pages.aivf · port · There is no such field. The fields are list, owned."
+      }
+    },
+    "data-key/0": {
+      "diagnostic": {
+        "code": "P401",
+        "column": null,
+        "file": null,
+        "hint": "See aivk teach --error P401. Keep unapproved fields private.",
+        "line": null,
+        "message": "Set key_env to a dedicated uppercase environment variable name. Never include a key in aiv.toml.",
+        "ok": false
+      }
+    },
+    "data-key/1": {
+      "diagnostic": {
+        "code": "A000",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Invalid aiv.toml near byte 16. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role, with shards and rebalance for several servers. Never paste key material.",
+        "ok": false
+      }
+    },
+    "vote-prior/0": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}"
+      ]
+    },
+    "vote-prior/1": {
+      "diagnostic": {
+        "code": "D004",
+        "column": 1,
+        "file": "src/main.aivl",
+        "hint": "Use a closed record. See aivk teach --error D004.",
+        "line": 1,
+        "message": "Typed transaction · Expected main(String, T, Result(T, Nil)) with the same nominal T.\nTo derive the key and previous value types, annotate only the second parameter of main.",
+        "ok": false
+      }
+    },
+    "publication": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "POST /pages/{key}/publish"
+      ]
+    },
+    "minimum-review/0": {
+      "diagnostic": {
+        "ok": false,
+        "code": "U003",
+        "message": "contracts/access/page.aivf · publish.minimum · This value is not accepted. publish.minimum takes 1..64 | none. It goes with publish.field.\nU018 · contracts/access/page.aivf · publish.minimum · Give the number of approvals with publish.field, or neither of them."
+      }
+    },
+    "minimum-review/1": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "POST /pages/{key}/publish"
+      ]
+    },
+    "finish-vote/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 24,
+        "file": "src/main.aivl",
+        "line": 4,
+        "message": "Expected Transaction(a) and found Page.",
+        "ok": false
+      }
+    },
+    "finish-vote/1": {
+      "diagnostic": {
+        "code": "L002",
+        "column": 16,
+        "file": "src/main.aivl",
+        "line": 4,
+        "message": "main.main · Sequence protocol steps in bindings, case subjects or direct expressions.",
+        "ok": false
+      }
+    },
+    "postgres-ledger": {
+      "checked": true,
+      "routes": [
+        "GET /meters/{key}",
+        "PUT /meters/{key}"
+      ],
+      "sql": [
+        "CREATE SCHEMA aiv_tx_tour;",
+        "GRANT SELECT ON TABLE aiv_tx_tour.contract TO \"aiv_tour\";",
+        "ALTER TABLE aiv_tx_tour.ledger FORCE ROW LEVEL SECURITY;",
+        "GRANT SELECT ON TABLE aiv_tx_tour.ledger TO \"aiv_tour\";",
+        "GRANT INSERT ON TABLE aiv_tx_tour.ledger TO \"aiv_tour\";"
+      ]
+    },
+    "postgres-service-graph/0": {
+      "checked": true,
+      "routes": [
+        "GET /meters",
+        "GET /meters/{key}",
+        "PUT /meters/{key}"
+      ]
+    },
+    "postgres-service-graph/1": {
+      "diagnostic": {
+        "ok": false,
+        "code": "U002",
+        "message": "contracts/web/meters.aivf · base · There is no such field. The fields are list, owned."
+      }
+    },
+    "postgres-role/0": {
+      "diagnostic": {
+        "code": "A000",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Invalid aiv.toml near byte 103. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role, with shards and rebalance for several servers. Never paste key material.",
+        "ok": false
+      }
+    },
+    "postgres-role/1": {
+      "diagnostic": {
+        "code": "P401",
+        "column": null,
+        "file": null,
+        "hint": "See aivk teach --error P401. Keep unapproved fields private.",
+        "line": null,
+        "message": "Use a dedicated non-owner PostgreSQL login with a short lowercase identifier.",
+        "ok": false
+      }
+    },
+    "postgres-role/2": {
+      "checked": true,
+      "routes": [
+        "GET /meters/{key}",
+        "PUT /meters/{key}"
+      ]
+    },
+    "postgres-prior/0": {
+      "checked": true,
+      "routes": [
+        "GET /meters/{key}",
+        "PUT /meters/{key}"
+      ]
+    },
+    "postgres-prior/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 22,
+        "file": "src/main.aivl",
+        "line": 4,
+        "message": "Unknown record field\nThis field does not exist\nThe value being accessed has this type:\n\n    Result(Meter, Nil)\n\nIt does not have any fields.",
+        "ok": false
+      }
+    },
+    "postgres-reads": {
+      "checked": true,
+      "routes": [
+        "GET /tickets/{key}",
+        "PUT /tickets/{key}"
+      ],
+      "sql": [
+        "visible text COLLATE \"C\" NOT NULL CHECK ((octet_length(visible) <= 1048576)),"
+      ]
+    },
+    "postgres-read-map/0": {
+      "checked": true,
+      "routes": [
+        "GET /tickets/{key}",
+        "PUT /tickets/{key}"
+      ]
+    },
+    "postgres-read-map/1": {
+      "diagnostic": {
+        "ok": false,
+        "code": "U003",
+        "message": "contracts/access/ticket.aivf · open · This value is not accepted. open takes owner | editor | member."
+      }
+    },
+    "postgres-sql-exposure/0": {
+      "checked": true,
+      "routes": [
+        "GET /tickets/{key}",
+        "PUT /tickets/{key}"
+      ]
+    },
+    "postgres-sql-exposure/1": {
+      "diagnostic": {
+        "code": "P420",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "contracts/access/ticket.aivf · The record Ticket has no field status. It has note, open, title.",
+        "ok": false
+      }
+    },
+    "postgres-private": {
+      "checked": true,
+      "routes": [
+        "GET /notes",
+        "POST /notes",
+        "GET /notes/{key}",
+        "PUT /notes/{key}"
+      ],
+      "sql": [
+        "CONSTRAINT ledger_pkey PRIMARY KEY (request_id),"
+      ]
+    },
+    "postgres-private-limit/0": {
+      "checked": true,
+      "routes": [
+        "GET /notes",
+        "POST /notes",
+        "GET /notes/{key}",
+        "PUT /notes/{key}"
+      ]
+    },
+    "postgres-private-limit/1": {
+      "diagnostic": {
+        "ok": false,
+        "code": "U003",
+        "message": "contracts/web/notes.aivf · owned · This value is not accepted. owned takes 1..1000000 | none. It goes with list=true."
+      }
+    },
+    "postgres-private-limit/2": {
+      "diagnostic": {
+        "ok": false,
+        "code": "U003",
+        "message": "contracts/web/notes.aivf · owned · This value is not accepted. owned takes 1..1000000 | none. It goes with list=true."
+      }
+    },
+    "postgres-private-route/0": {
+      "checked": true,
+      "routes": [
+        "GET /notes",
+        "POST /notes",
+        "GET /notes/{key}",
+        "PUT /notes/{key}"
+      ]
+    },
+    "postgres-private-route/1": {
+      "diagnostic": {
+        "ok": false,
+        "code": "U018",
+        "message": "contracts/web/notes.aivf · owned · Give list=true with it. A person finds their own records in the list."
+      }
+    },
+    "postgres-capacity": {
+      "checked": true,
+      "routes": [
+        "GET /trips/{key}",
+        "PUT /trips/{key}",
+        "POST /trips/{key}/loads",
+        "GET /trips/{key}/loads/{record}"
+      ]
+    },
+    "postgres-units/0": {
+      "checked": true,
+      "routes": [
+        "GET /trips/{key}",
+        "PUT /trips/{key}",
+        "POST /trips/{key}/loads",
+        "GET /trips/{key}/loads/{record}"
+      ]
+    },
+    "postgres-units/1": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Record units require capacity on the parent and an original Int field on the child.",
+        "ok": false
+      }
+    },
+    "postgres-clock/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 9,
+        "file": "src/main.aivl",
+        "line": 4,
+        "message": "Unknown record field\nDid you mean `kg`?\nThe value being accessed has this type:\n\n    Request\n\nIt has these accessible fields:\n\n    .kg",
+        "ok": false
+      }
+    },
+    "postgres-clock/1": {
+      "checked": true,
+      "routes": [
+        "GET /trips/{key}",
+        "PUT /trips/{key}",
+        "POST /trips/{key}/loads",
+        "GET /trips/{key}/loads/{record}"
+      ]
+    },
+    "postgres-pack/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 3,
+        "file": "src/main.aivl",
+        "line": 6,
+        "message": "Expected Result(a, Nil) and found Load.",
+        "ok": false
+      }
+    },
+    "postgres-pack/1": {
+      "checked": true,
+      "routes": [
+        "GET /trips/{key}",
+        "PUT /trips/{key}",
+        "POST /trips/{key}/loads",
+        "GET /trips/{key}/loads/{record}"
+      ]
+    },
+    "postgres-pack/2": {
+      "checked": true,
+      "routes": [
+        "GET /trips/{key}",
+        "PUT /trips/{key}",
+        "POST /trips/{key}/loads",
+        "GET /trips/{key}/loads/{record}"
+      ]
+    },
+    "postgres-actor": {
+      "checked": true,
+      "routes": [
+        "GET /boards/{key}",
+        "PUT /boards/{key}",
+        "POST /boards/{key}/tasks",
+        "POST /boards/{key}/tasks/rename",
+        "GET /boards/{key}/tasks/{record}",
+        "POST /boards/{key}/tasks/{record}/rename"
+      ],
+      "sql": [
+        "CONSTRAINT ledger_entity_key_revision_key UNIQUE (entity_key, revision)"
+      ]
+    },
+    "postgres-author/0": {
+      "checked": true,
+      "routes": [
+        "GET /boards/{key}",
+        "PUT /boards/{key}",
+        "POST /boards/{key}/tasks",
+        "POST /boards/{key}/tasks/rename",
+        "GET /boards/{key}/tasks/{record}",
+        "POST /boards/{key}/tasks/{record}/rename"
+      ]
+    },
+    "postgres-author/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 9,
+        "file": "src/main.aivl",
+        "line": 8,
+        "message": "Unknown record field\nDid you mean `title`?\nThe value being accessed has this type:\n\n    Title\n\nIt has these accessible fields:\n\n    .title",
+        "ok": false
+      }
+    },
+    "postgres-preserve/0": {
+      "checked": true,
+      "routes": [
+        "GET /boards/{key}",
+        "PUT /boards/{key}",
+        "POST /boards/{key}/tasks",
+        "POST /boards/{key}/tasks/rename",
+        "GET /boards/{key}/tasks/{record}",
+        "POST /boards/{key}/tasks/{record}/rename"
+      ]
+    },
+    "postgres-preserve/1": {
+      "checked": true,
+      "routes": [
+        "GET /boards/{key}",
+        "PUT /boards/{key}",
+        "POST /boards/{key}/tasks",
+        "POST /boards/{key}/tasks/rename",
+        "GET /boards/{key}/tasks/{record}",
+        "POST /boards/{key}/tasks/{record}/rename"
+      ]
+    },
+    "postgres-preserve/2": {
+      "checked": true,
+      "routes": [
+        "GET /boards/{key}",
+        "PUT /boards/{key}",
+        "POST /boards/{key}/tasks",
+        "POST /boards/{key}/tasks/rename",
+        "GET /boards/{key}/tasks/{record}",
+        "POST /boards/{key}/tasks/{record}/rename"
+      ]
+    },
+    "postgres-preserve/3": {
+      "diagnostic": {
+        "code": "P009",
+        "column": 17,
+        "file": "src/main.aivl",
+        "hint": "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
+        "line": 11,
+        "message": "Write each field of Task(title String, rank Int) by name. Missing rank. Only a pattern can end with .. to skip fields.",
+        "ok": false
+      }
+    },
+    "postgres-writer/0": {
+      "checked": true,
+      "routes": [
+        "GET /boards/{key}",
+        "PUT /boards/{key}",
+        "POST /boards/{key}/tasks",
+        "POST /boards/{key}/tasks/rename",
+        "GET /boards/{key}/tasks/{record}",
+        "POST /boards/{key}/tasks/{record}/rename"
+      ]
+    },
+    "postgres-writer/1": {
+      "diagnostic": {
+        "ok": false,
+        "code": "U003",
+        "message": "contracts/records/tasks.aivf · write · This value is not accepted. write takes owner | editor."
+      }
+    },
+    "postgres-edit-input/0": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Keep host context fields out of client input.",
+        "ok": false
+      }
+    },
+    "postgres-edit-input/1": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Keep host context fields out of client input.",
+        "ok": false
+      }
+    },
+    "linked-lists": {
+      "checked": true,
+      "routes": [
+        "GET /events",
+        "GET /events/{key}",
+        "PUT /events/{key}",
+        "POST /events/{key}/changes",
+        "GET /events/{key}/talks",
+        "GET /events/{key}/talks/{item}",
+        "GET /events/{key}/talks/{item}/references",
+        "GET /events/{key}/tracks",
+        "GET /events/{key}/tracks/{item}",
+        "GET /events/{key}/tracks/{item}/references"
+      ]
+    },
+    "linked-reference/0": {
+      "checked": true,
+      "routes": [
+        "GET /events",
+        "GET /events/{key}",
+        "PUT /events/{key}",
+        "POST /events/{key}/changes",
+        "GET /events/{key}/talks",
+        "GET /events/{key}/talks/{item}",
+        "GET /events/{key}/talks/{item}/references",
+        "GET /events/{key}/tracks",
+        "GET /events/{key}/tracks/{item}",
+        "GET /events/{key}/tracks/{item}/references"
+      ]
+    },
+    "linked-reference/1": {
+      "diagnostic": {
+        "ok": false,
+        "code": "U003",
+        "message": "contracts/collections/talks.aivf · refs · Item 1. refs takes field list, .. | none. Write a field of the item and the list whose id it holds, as speaker sheets."
+      }
+    },
+    "linked-reference/2": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Use a String or Result(String, Nil) field for each reference in talks. Reserve id, limit and after.",
+        "ok": false
+      }
+    },
+    "linked-key/0": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Each tracks item requires an id: String field.",
+        "ok": false
+      }
+    },
+    "linked-key/1": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Each tracks item requires an id: String field.",
+        "ok": false
+      }
+    },
+    "linked-duration/0": {
+      "checked": true,
+      "routes": [
+        "GET /events",
+        "GET /events/{key}",
+        "PUT /events/{key}",
+        "POST /events/{key}/changes",
+        "GET /events/{key}/talks",
+        "GET /events/{key}/talks/{item}",
+        "GET /events/{key}/talks/{item}/references",
+        "GET /events/{key}/tracks",
+        "GET /events/{key}/tracks/{item}",
+        "GET /events/{key}/tracks/{item}/references"
+      ]
+    },
+    "linked-duration/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 41,
+        "file": "src/main.aivl",
+        "line": 5,
+        "message": "Expected List(Talk) and found Talk.",
+        "ok": false
+      }
+    },
+    "document-roots": {
+      "checked": true,
+      "routes": [
+        "GET /events",
+        "GET /events/{key}",
+        "PUT /events/{key}",
+        "GET /events/{key}/speakers",
+        "GET /events/{key}/speakers/{item}",
+        "POST /events/{key}/speakers/{item}/changes",
+        "GET /events/{key}/speakers/{item}/references",
+        "GET /events/{key}/tracks",
+        "GET /events/{key}/tracks/{item}",
+        "POST /events/{key}/tracks/{item}/changes",
+        "GET /events/{key}/tracks/{item}/references"
+      ]
+    },
+    "document-owner/0": {
+      "checked": true,
+      "routes": [
+        "GET /events",
+        "GET /events/{key}",
+        "PUT /events/{key}",
+        "GET /events/{key}/speakers",
+        "GET /events/{key}/speakers/{item}",
+        "POST /events/{key}/speakers/{item}/changes",
+        "GET /events/{key}/speakers/{item}/references",
+        "GET /events/{key}/tracks",
+        "GET /events/{key}/tracks/{item}",
+        "POST /events/{key}/tracks/{item}/changes",
+        "GET /events/{key}/tracks/{item}/references"
+      ]
+    },
+    "document-owner/1": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "within in collections/talks needs a field of the item that is a String and always there.",
+        "ok": false
+      }
+    },
+    "document-owner/2": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "within in collections/talks has to name a field from its refs that points to a list with document=true.",
+        "ok": false
+      }
+    },
+    "document-optional/0": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Several required references on talks point to document roots. Name the one that owns the item, as aivk form collections/talks within=FIELD.",
+        "ok": false
+      }
+    },
+    "document-optional/1": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Use a String or Result(String, Nil) field for each reference in talks. Reserve id, limit and after.",
+        "ok": false
+      }
+    },
+    "document-budget/0": {
+      "checked": true,
+      "routes": [
+        "GET /events",
+        "GET /events/{key}",
+        "PUT /events/{key}",
+        "GET /events/{key}/speakers",
+        "GET /events/{key}/speakers/{item}",
+        "POST /events/{key}/speakers/{item}/changes",
+        "GET /events/{key}/speakers/{item}/references",
+        "GET /events/{key}/tracks",
+        "GET /events/{key}/tracks/{item}",
+        "POST /events/{key}/tracks/{item}/changes",
+        "GET /events/{key}/tracks/{item}/references"
+      ]
+    },
+    "document-budget/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 56,
+        "file": "src/main.aivl",
+        "line": 5,
+        "message": "Incorrect arity\nExpected 2 arguments, got 1",
+        "ok": false
+      }
+    },
+    "track-rooms": {
+      "checked": true,
+      "routes": [
+        "GET /events",
+        "GET /events/{key}",
+        "PUT /events/{key}",
+        "GET /events/{key}/tracks",
+        "GET /events/{key}/tracks/{item}",
+        "POST /events/{key}/tracks/{item}/changes",
+        "GET /events/{key}/tracks/{item}/events",
+        "GET /events/{key}/tracks/{item}/presence",
+        "POST /events/{key}/tracks/{item}/presence",
+        "GET /events/{key}/tracks/{item}/references"
+      ]
+    },
+    "track-room/0": {
+      "diagnostic": {
+        "ok": false,
+        "code": "U003",
+        "message": "contracts/collections/tracks.aivf · rooms · This value is not accepted. rooms takes false | true."
+      }
+    },
+    "track-room/1": {
+      "diagnostic": {
+        "ok": false,
+        "code": "U002",
+        "message": "contracts/collections/tracks.aivf · room · There is no such field. The fields are limit, write, refs, within, document, rooms."
+      }
+    },
+    "track-placement/0": {
+      "checked": true,
+      "routes": [
+        "GET /events",
+        "GET /events/{key}",
+        "PUT /events/{key}",
+        "GET /events/{key}/tracks",
+        "GET /events/{key}/tracks/{item}",
+        "POST /events/{key}/tracks/{item}/changes",
+        "GET /events/{key}/tracks/{item}/events",
+        "GET /events/{key}/tracks/{item}/presence",
+        "POST /events/{key}/tracks/{item}/presence",
+        "GET /events/{key}/tracks/{item}/references"
+      ]
+    },
+    "track-placement/1": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "postgres.shards needs a collection with document=true and 2 to 8 distinct primary names matching [a-z][a-z0-9_]{0,23}. Omit shards for a single server.",
+        "ok": false
+      }
+    },
+    "track-placement/2": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "postgres.shards needs a collection with document=true and 2 to 8 distinct primary names matching [a-z][a-z0-9_]{0,23}. Omit shards for a single server.",
+        "ok": false
+      }
+    },
+    "track-match/0": {
+      "checked": true,
+      "routes": [
+        "GET /events",
+        "GET /events/{key}",
+        "PUT /events/{key}",
+        "GET /events/{key}/tracks",
+        "GET /events/{key}/tracks/{item}",
+        "POST /events/{key}/tracks/{item}/changes",
+        "GET /events/{key}/tracks/{item}/events",
+        "GET /events/{key}/tracks/{item}/presence",
+        "POST /events/{key}/tracks/{item}/presence",
+        "GET /events/{key}/tracks/{item}/references"
+      ]
+    },
+    "track-match/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 18,
+        "file": "src/main.aivl",
+        "line": 3,
+        "message": "Unknown record field\nThis field does not exist\nThe value being accessed has this type:\n\n    List(Track)\n\nIt does not have any fields.",
+        "ok": false
+      }
+    },
+    "ui-projection": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "visible-fields/0": {
+      "diagnostic": {
+        "code": "H002",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "The page cannot select note. Use a member field with the same nominal type as the stored record.",
+        "ok": false
+      }
+    },
+    "visible-fields/1": {
+      "diagnostic": {
+        "code": "H002",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "The page cannot select tag. Use a member field with the same nominal type as the stored record.",
+        "ok": false
+      }
+    },
+    "visible-fields/2": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "heading-node/0": {
+      "diagnostic": {
+        "code": "P009",
+        "column": 18,
+        "file": "src/main.aivl",
+        "hint": "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
+        "line": 2,
+        "message": "Write each field of Text(style String, value String) by name. Use field: value, or only a variable that has the field's name.",
+        "ok": false
+      }
+    },
+    "heading-node/1": {
+      "diagnostic": {
+        "code": "P009",
+        "column": 13,
+        "file": "src/main.aivl",
+        "hint": "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
+        "line": 2,
+        "message": "Write each field of Text(style String, value String) by name. Missing style. Only a pattern can end with .. to skip fields.",
+        "ok": false
+      }
+    },
+    "heading-node/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 48,
+        "file": "src/main.aivl",
+        "line": 2,
+        "message": "Unknown record field\nDid you mean `title`?\nThe value being accessed has this type:\n\n    Summary\n\nIt has these accessible fields:\n\n    .title",
+        "ok": false
+      }
+    },
+    "heading-node/3": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "ui-multiline": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "area-node/0": {
+      "diagnostic": {
+        "code": "P009",
+        "column": 10,
+        "file": "src/main.aivl",
+        "hint": "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
+        "line": 2,
+        "message": "Write each field of Area(style String, name String, label String, value String, hint String) by name. Missing hint. Only a pattern can end with .. to skip fields.",
+        "ok": false
+      }
+    },
+    "area-node/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 84,
+        "file": "src/main.aivl",
+        "line": 2,
+        "message": "Expected String and found Nil.",
+        "ok": false
+      }
+    },
+    "area-node/2": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "area-policy/0": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "multiline in the form of the page names only inputs of its form.",
+        "ok": false
+      }
+    },
+    "area-policy/1": {
+      "diagnostic": {
+        "ok": false,
+        "code": "U003",
+        "message": "contracts/pages/pages.aivf · multiline · List each entry once."
+      }
+    },
+    "area-policy/2": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "primary-action/0": {
+      "diagnostic": {
+        "code": "P009",
+        "column": 10,
+        "file": "src/main.aivl",
+        "hint": "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
+        "line": 3,
+        "message": "Write each field of Action(style String, label String, name String, key Int, value String, pressed Bool, children List(Node)) by name. Missing key, value, pressed, children. Only a pattern can end with .. to skip fields.",
+        "ok": false
+      }
+    },
+    "primary-action/1": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "primary-action/2": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "ui-options": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "option-pair/0": {
+      "diagnostic": {
+        "code": "P009",
+        "column": 18,
+        "file": "src/main.aivl",
+        "hint": "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
+        "line": 2,
+        "message": "Write each field of Option(value String, label String) by name. Use field: value, or only a variable that has the field's name.",
+        "ok": false
+      }
+    },
+    "option-pair/1": {
+      "diagnostic": {
+        "code": "P009",
+        "column": 11,
+        "file": "src/main.aivl",
+        "hint": "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
+        "line": 2,
+        "message": "Write each field of Option(value String, label String) by name. Missing label. Only a pattern can end with .. to skip fields.",
+        "ok": false
+      }
+    },
+    "option-pair/2": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "select-node/0": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "select-node/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 92,
+        "file": "src/main.aivl",
+        "line": 5,
+        "message": "Expected List(Option) and found Option.",
+        "ok": false
+      }
+    },
+    "select-node/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 92,
+        "file": "src/main.aivl",
+        "line": 5,
+        "message": "Expected List(Option) and found List(String).",
+        "ok": false
+      }
+    },
+    "select-node/3": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "menu-vote/0": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "menu-vote/1": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "ui-feedback": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "meter-node/0": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "meter-node/1": {
+      "diagnostic": {
+        "code": "P009",
+        "column": 17,
+        "file": "src/main.aivl",
+        "hint": "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
+        "line": 5,
+        "message": "Write each field of Meter(completed Int, total Int) by name. Use field: value, or only a variable that has the field's name.",
+        "ok": false
+      }
+    },
+    "meter-node/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 41,
+        "file": "src/main.aivl",
+        "line": 5,
+        "message": "Expected Int and found String.",
+        "ok": false
+      }
+    },
+    "empty-node/0": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "empty-node/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 40,
+        "file": "src/main.aivl",
+        "line": 8,
+        "message": "Expected Node and found Nil.\nAlso T001 on line 12: Expected Nil and found Node.",
+        "ok": false
+      }
+    },
+    "empty-node/2": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "details-node/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 46,
+        "file": "src/main.aivl",
+        "line": 12,
+        "message": "Expected List(Node) and found Node.",
+        "ok": false
+      }
+    },
+    "details-node/1": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 46,
+        "file": "src/main.aivl",
+        "line": 12,
+        "message": "Expected List(Node) and found List(String).",
+        "ok": false
+      }
+    },
+    "ui-partial-update": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "edit-copy/0": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "edit-copy/1": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "edit-copy/2": {
+      "diagnostic": {
+        "code": "P009",
+        "column": 25,
+        "file": "src/main.aivl",
+        "hint": "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
+        "line": 7,
+        "message": "Write each field of Summary(title String, section String) by name. Missing section. Only a pattern can end with .. to skip fields.",
+        "ok": false
+      }
+    },
+    "edit-copy/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 35,
+        "file": "src/main.aivl",
+        "line": 7,
+        "message": "Expected Summary and found Edit.",
+        "ok": false
+      }
+    },
+    "edit-copy/4": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "edit-keys/0": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Use 1 to 16 String fields in the form of the page. Match [a-z][a-z0-9_]{0,47} and omit csrf, version, token, id, key, action, submit, method, target, enctype and reset.",
+        "ok": false
+      }
+    },
+    "edit-keys/1": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Use 1 to 16 String fields in the form of the page. Match [a-z][a-z0-9_]{0,47} and omit csrf, version, token, id, key, action, submit, method, target, enctype and reset.",
+        "ok": false
+      }
+    },
+    "edit-keys/2": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Use 1 to 16 String fields in the form of the page. Match [a-z][a-z0-9_]{0,47} and omit csrf, version, token, id, key, action, submit, method, target, enctype and reset.",
+        "ok": false
+      }
+    },
+    "owner-only-form/0": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout"
+      ]
+    },
+    "owner-only-form/1": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Shared forms need exactly the same String fields as the member projection.",
+        "ok": false
+      }
+    },
+    "ui-sharing": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout",
+        "GET /pages/ui/live.mjs",
+        "POST /pages/{key}/ui/live",
+        "POST /pages/{key}/ui/cursor"
+      ]
+    },
+    "shared-shape/0": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "Shared forms need exactly the same String fields as the member projection.",
+        "ok": false
+      }
+    },
+    "shared-shape/1": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout",
+        "GET /pages/ui/live.mjs",
+        "POST /pages/{key}/ui/live",
+        "POST /pages/{key}/ui/cursor"
+      ]
+    },
+    "shared-wiring/0": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "view in the form of the page requires an exported pure (Projection) -> ui.Node operation. Import aiv/ui.",
+        "ok": false
+      }
+    },
+    "shared-wiring/1": {
+      "diagnostic": {
+        "code": "H001",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "update in the form of the page requires an exported pure (Projection, Form) -> Projection operation with the same nominal projection as view.",
+        "ok": false
+      }
+    },
+    "live-policy/0": {
+      "diagnostic": {
+        "ok": false,
+        "code": "U003",
+        "message": "contracts/pages/pages.aivf · shared · This value is not accepted. shared takes false | true."
+      }
+    },
+    "live-policy/1": {
+      "diagnostic": {
+        "ok": false,
+        "code": "U003",
+        "message": "contracts/pages/pages.aivf · shared · This value is not accepted. shared takes false | true."
+      }
+    },
+    "live-policy/2": {
+      "checked": true,
+      "routes": [
+        "GET /pages/{key}",
+        "PUT /pages/{key}",
+        "GET /pages/{key}/ui",
+        "POST /pages/{key}/ui",
+        "POST /pages/{key}/ui/login",
+        "POST /pages/{key}/ui/logout",
+        "GET /pages/ui/live.mjs",
+        "POST /pages/{key}/ui/live",
+        "POST /pages/{key}/ui/cursor"
+      ]
+    },
+    "ui-autosave": {
+      "stdout": "850 ms / off\n"
+    },
+    "autosave-conditions/0": {
+      "stdout": "off / 850 ms\n"
+    },
+    "autosave-conditions/1": {
+      "stdout": "850 ms / off\n"
+    },
+    "autosave-conditions/2": {
+      "stdout": "850 ms / off\n"
+    },
+    "autosave-idle/0": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 10,
+        "file": "<stdin>",
+        "line": 2,
+        "message": "Incorrect arity\nExpected 5 arguments, got 4",
+        "ok": false
+      }
+    },
+    "autosave-idle/1": {
+      "stdout": "off / off\n"
+    },
+    "entity-schema": {
+      "checked": true,
+      "outputs": [
+        "entities.json",
+        "manifest.json",
+        "schema.sql",
+        "storage.json"
+      ],
+      "generated": "CREATE TABLE \"author\" (\n    \"id\" UUID DEFAULT pg_catalog.uuidv7() PRIMARY KEY CHECK (pg_catalog.uuid_extract_version(id) IS NOT DISTINCT FROM 7)\n);\nREVOKE ALL ON TABLE \"author\" FROM PUBLIC;\nCREATE TABLE \"book\" (\n    \"id\" UUID DEFAULT pg_catalog.uuidv7() PRIMARY KEY CHECK (pg_catalog.uuid_extract_version(id) IS NOT DISTINCT FROM 7),\n    \"author\" UUID NOT NULL,\n    \"title\" TEXT CHECK (pg_catalog.char_length(\"title\") <= 120) NOT NULL\n);\nREVOKE ALL ON TABLE \"book\" FROM PUBLIC;\nCREATE INDEX ON \"book\" (\"author\");\nALTER TABLE \"book\" ADD FOREIGN KEY (\"author\") REFERENCES \"author\" (\"id\");\n"
+    },
+    "project-field/0": {
+      "checked": true,
+      "outputs": [
+        "entities.json",
+        "manifest.json",
+        "schema.sql",
+        "storage.json"
+      ],
+      "generated": "CREATE TABLE \"author\" (\n    \"id\" UUID DEFAULT pg_catalog.uuidv7() PRIMARY KEY CHECK (pg_catalog.uuid_extract_version(id) IS NOT DISTINCT FROM 7)\n);\nREVOKE ALL ON TABLE \"author\" FROM PUBLIC;\nCREATE TABLE \"book\" (\n    \"id\" UUID DEFAULT pg_catalog.uuidv7() PRIMARY KEY CHECK (pg_catalog.uuid_extract_version(id) IS NOT DISTINCT FROM 7),\n    \"author\" UUID NOT NULL\n);\nREVOKE ALL ON TABLE \"book\" FROM PUBLIC;\nCREATE INDEX ON \"book\" (\"author\");\nALTER TABLE \"book\" ADD FOREIGN KEY (\"author\") REFERENCES \"author\" (\"id\");\n"
+    },
+    "project-field/1": {
+      "diagnostic": {
+        "code": "I007",
+        "column": null,
+        "file": null,
+        "hint": "See aivk teach --entity --ids --columns.",
+        "line": null,
+        "message": "infra/entities.aivl · line 7 · String(n) requires a positive character limit.",
+        "ok": false
+      }
+    },
+    "foreign-key/0": {
+      "diagnostic": {
+        "code": "I007",
+        "column": null,
+        "file": null,
+        "hint": "See aivk teach --entity --ids --columns.",
+        "line": null,
+        "message": "infra/entities.aivl · line 6 · Expected a declared EntityId, String, String(n), Bool, Bytes, Int16, Int32, Int64 or an enum. Only Exp permits plaintext.",
+        "ok": false
+      }
+    },
+    "foreign-key/1": {
+      "diagnostic": {
+        "code": "I007",
+        "column": null,
+        "file": null,
+        "hint": "See aivk teach --entity --ids --columns.",
+        "line": null,
+        "message": "infra/entities.aivl · line 6 · A reference is already visible. Remove Exp.",
+        "ok": false
+      }
+    },
+    "native-reads": {
+      "checked": true,
+      "outputs": [
+        "manifest.json",
+        "reads.json",
+        "routes.json",
+        "schema.sql",
+        "storage.json"
+      ],
+      "generated": "{\n  \"absent\": [\n    \"missing\"\n  ],\n  \"aliases\": {},\n  \"mount\": \"/api\",\n  \"plans\": {\n    \"list\": [\n      \"public\",\n      {}\n    ],\n    \"missing\": [\n      \"public\",\n      {}\n    ]\n  },\n  \"public\": {\n    \"list\": {\n      \"limit\": 20,\n      \"view\": \"books\"\n    }\n  },\n  \"schema\": \"books\",\n  \"stateless\": [\n    \"missing\"\n  ],\n  \"worker\": \"main.escript\"\n}\n"
+    },
+    "read-alias/0": {
+      "diagnostic": {
+        "code": "I002",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "infra/reads.toml · read.books: unknown column books.absent",
+        "ok": false
+      }
+    },
+    "read-alias/1": {
+      "checked": true,
+      "outputs": [
+        "manifest.json",
+        "reads.json",
+        "routes.json",
+        "schema.sql",
+        "storage.json"
+      ],
+      "generated": "{\n  \"absent\": [\n    \"missing\"\n  ],\n  \"aliases\": {},\n  \"mount\": \"/api\",\n  \"plans\": {\n    \"list\": [\n      \"public\",\n      {}\n    ],\n    \"missing\": [\n      \"public\",\n      {}\n    ]\n  },\n  \"public\": {\n    \"list\": {\n      \"limit\": 20,\n      \"view\": \"books\"\n    }\n  },\n  \"schema\": \"books\",\n  \"stateless\": [\n    \"missing\"\n  ],\n  \"worker\": \"main.escript\"\n}\n"
+    },
+    "public-limit/0": {
+      "diagnostic": {
+        "code": "I004",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "infra/http.toml · Expected a public action, declared view and limit 1..1000 for list.",
+        "ok": false
+      }
+    },
+    "public-limit/1": {
+      "diagnostic": {
+        "code": "I004",
+        "column": null,
+        "file": null,
+        "line": null,
+        "message": "infra/http.toml · Expected a public action, declared view and limit 1..1000 for list.",
+        "ok": false
+      }
+    }
+  }
+}

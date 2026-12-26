@@ -3,7 +3,8 @@
 use crate::{Diagnostic, Policy};
 use aiv_core::{
     ast::{
-        Definition, TypeAst, TypeAstConstructor, TypeAstConstructorName, TypedModule, UntypedModule,
+        Definition, TypeAst, TypeAstConstructor, TypeAstConstructorName, TypedModule, UntypedArg,
+        UntypedModule,
     },
     parse::lexer::string_to_keyword,
 };
@@ -16,7 +17,7 @@ pub(crate) type ModuleInputs = BTreeMap<String, Vec<Input>>;
 pub(crate) struct Input {
     name: String,
     pub(crate) module: String,
-    ty: String,
+    pub(crate) ty: String,
 }
 
 fn identifier(name: &str) -> bool {
@@ -37,6 +38,35 @@ fn prelude(name: &str, location: SrcSpan, arguments: Vec<TypeAst>) -> TypeAst {
         arguments,
         start_parentheses: None,
     })
+}
+
+/// The parameters of a stored main whose types repeat what the second one says.
+pub(crate) fn given(ast: &UntypedModule, source: &str) -> Vec<(String, usize)> {
+    let text = |at: SrcSpan| -> String {
+        let text = &source[at.start as usize..at.end as usize];
+        text.split_whitespace().collect()
+    };
+    for item in &ast.definitions {
+        let Definition::Function(fun) = &item.definition else {
+            continue;
+        };
+        let main = fun.name.as_ref().is_some_and(|(_, name)| name == "main");
+        let [key, next, prior] = fun.arguments.as_slice() else {
+            continue;
+        };
+        let Some(record) = next.annotation.as_ref().filter(|_| main) else {
+            continue;
+        };
+        let stored = format!("Result({},Nil)", text(record.location()));
+        let same = |arg: &UntypedArg, ty: &str| {
+            let written = arg.annotation.as_ref().map(TypeAst::location);
+            written.is_some_and(|at| at != arg.location && text(at) == ty)
+        };
+        let places = [(0, same(key, "String")), (2, same(prior, &stored))];
+        let places = places.into_iter().filter(|(_, same)| *same);
+        return places.map(|(i, _)| ("main".to_owned(), i)).collect();
+    }
+    vec![]
 }
 
 // The only public main/3 entry is a transaction. The author selects T once.
@@ -79,9 +109,20 @@ pub(crate) fn bind_vote(ast: &mut UntypedModule) -> Option<SrcSpan> {
     None
 }
 
+/// If a source declares this type, as Party(..), Party = .. or pub type Party.
+fn declares(source: &str, name: &str) -> bool {
+    source.lines().any(|line| {
+        let line = line.trim_start_matches("pub opaque type ");
+        let line = line.trim_start_matches("pub type ");
+        let rest = line.strip_prefix(name).map(str::trim_start);
+        rest.is_some_and(|rest| rest.is_empty() || rest.starts_with(['(', '=', '{']))
+    })
+}
+
 pub(crate) fn parse(
     entries: BTreeMap<String, Vec<String>>,
     policies: &BTreeMap<String, Policy>,
+    sources: &BTreeMap<String, String>,
 ) -> Result<Contracts, Diagnostic> {
     let mut contracts = Contracts::new();
     for (operation, fields) in entries {
@@ -100,9 +141,32 @@ pub(crate) fn parse(
         let mut names = BTreeSet::new();
         let mut args = Vec::new();
         for field in &fields {
-            let syntax = || invalid("Expected name:module.Type with a concrete domain type.");
-            let (name, qualified) = field.split_once(':').ok_or_else(syntax)?;
-            let (path, ty) = qualified.split_once('.').ok_or_else(syntax)?;
+            let syntax = || {
+                invalid("Write each parameter with a type that an imported module of the project declares.")
+            };
+            let (name, written) = field.split_once(':').ok_or_else(syntax)?;
+            let homes = || -> Vec<&str> {
+                let imports = policy.imports.iter().map(String::as_str);
+                imports
+                    .filter(|path| sources.get(*path).is_some_and(|own| declares(own, written)))
+                    .collect()
+            };
+            let (path, ty) = match written.split_once('.') {
+                Some(own) => own,
+                None => match homes()[..] {
+                    [path] => (path, written),
+                    [] => {
+                        return Err(invalid(&format!(
+                            "{name} has the type {written}, and no module that {module} imports declares it."
+                        )));
+                    }
+                    [one, other, ..] => {
+                        return Err(invalid(&format!(
+                            "{written} is a type of {one} and of {other}. Write {one}.{written} or {other}.{written}."
+                        )));
+                    }
+                },
+            };
             if !identifier(name)
                 || !path.split('/').all(identifier)
                 || !ty.starts_with(|c: char| c.is_ascii_uppercase())
@@ -118,8 +182,9 @@ pub(crate) fn parse(
             if !policy.imports.contains(path) {
                 return Err(Diagnostic::project(
                     "A002",
-                    format!("Input {operation}.{name} requires an approved {path} import."),
-                ));
+                    format!("The parameter {name} of {operation} has a type of {path}, and {module} does not import {path}."),
+                )
+                .unapproved(&["modules", module, "imports", path]));
             }
             if policy
                 .imports
@@ -252,8 +317,8 @@ pub(crate) fn verify(
 fn generated_vote_matches_explicit_erlang_and_keeps_source_offsets() {
     let task = include_str!("../../../examples/tasks/src/task.aivl");
     let explicit = task.replacen(
-        "main key next:domain.Task prior =",
-        "main key:String next:domain.Task prior:Result(domain.Task,Nil) =",
+        "main key next Task prior =",
+        "main key String next Task prior Result(Task,Nil) =",
         1,
     );
     assert_ne!(explicit, task);
@@ -265,9 +330,11 @@ fn generated_vote_matches_explicit_erlang_and_keeps_source_offsets() {
                 include_str!("../../../examples/tasks/src/domain.aivl").into(),
             ),
         ]);
-        let app = crate::project::check_config(
-            include_str!("../../../examples/tasks/aiv.toml"),
+        // P010 refuses the long header of an author. The program is the same.
+        let app = crate::project::check_given(
+            &crate::project::config(std::path::Path::new("../../examples/tasks")).unwrap(),
             &mut sources,
+            &Default::default(),
         )
         .unwrap();
         let module = &app.modules["task"];
@@ -277,7 +344,7 @@ fn generated_vote_matches_explicit_erlang_and_keeps_source_offsets() {
             Some(source.find('=').unwrap() as u32),
         );
         (
-            crate::backend::generate(module),
+            crate::backend::generate(module, &app.effects),
             app.vote_shape,
             app.web.unwrap().host(),
         )

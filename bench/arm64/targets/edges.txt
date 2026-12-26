@@ -1,0 +1,8 @@
+rule.affordable · a product beyond 64 bits · OTP false · ARM64 stopped 123
+rule.coded · digits against a POSIX class · OTP true · ARM64 stopped 118
+rule.coded · letters against a POSIX class · OTP false · ARM64 stopped 118
+rule.spelled · a computed word escape · OTP true · ARM64 stopped 118
+rule.counted · a lazy quantifier · OTP true · ARM64 stopped 118
+rule.counted · a possessive quantifier · OTP true · ARM64 stopped 118
+rule.counted · a repetition without a lower bound · OTP true · ARM64 stopped 118
+rule.nested · four hundred thousand nested calls · OTP true · ARM64 stopped 139

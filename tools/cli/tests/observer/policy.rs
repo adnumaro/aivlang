@@ -38,19 +38,11 @@ pub(super) fn audit(report: &Value, ns: &str, epoch: u64, rows: usize) -> Result
 
 // Offline inspection of the public edition 3 profile. No sockets or database.
 #[test]
-fn equivalent_read_tables_pass_and_extra_disclosure_fails() {
-    use std::{fs, path::Path};
-
-    let source = Path::new("../../examples/review");
-    let dir = tempfile::tempdir().unwrap();
-    let root = dir.path();
-    fs::create_dir(root.join("src")).unwrap();
-    for file in ["src/domain.aivl", "src/review.aivl"] {
-        fs::copy(source.join(file), root.join(file)).unwrap();
-    }
-    let manifest = fs::read_to_string(source.join("aiv.toml")).unwrap();
-    let inspect = |input: &str| {
-        fs::write(root.join("aiv.toml"), input).unwrap();
+fn the_approved_readers_pass_and_extra_disclosure_fails() {
+    let inspect = |values: &[&str]| {
+        let dir = crate::projects::example("review");
+        let root = dir.path();
+        crate::projects::fill(root, "access/document", values);
         let actual = super::output(
             aivlang::beam_command(super::KIT, &[])
                 .arg("inspect")
@@ -60,21 +52,10 @@ fn equivalent_read_tables_pass_and_extra_disclosure_fails() {
         );
         check(&actual)
     };
-    assert_eq!(inspect(&manifest), Ok(()));
-    let (prefix, _) = manifest.split_once("read = ").unwrap();
-    let reordered = format!(
-        "{prefix}read = {{ content = 'editor', title = 'member', status = 'member Exp' }}\n"
-    );
-    let table = format!(
-        "{prefix}\n[access.read]\ntitle = 'member'\nstatus = 'member Exp'\ncontent = 'editor'\n"
-    );
-    assert_eq!(inspect(&reordered), Ok(()));
-    assert_eq!(inspect(&table), Ok(()));
-    for widened in [
-        table.replace("content = 'editor'", "content = 'member'"),
-        table.replace("title = 'member'", "title = 'member Exp'"),
-    ] {
-        assert_eq!(inspect(&widened), Err(Error::Mismatch));
+    assert_eq!(inspect(&[]), Ok(()));
+    assert_eq!(inspect(&["title=member", "status=member"]), Ok(()));
+    for widened in ["content=member", "sql.plaintext=status, title"] {
+        assert_eq!(inspect(&[widened]), Err(Error::Mismatch));
     }
 }
 

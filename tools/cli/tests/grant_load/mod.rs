@@ -48,7 +48,7 @@ fn read(reader: &Reader, token: &str) -> (Instant, Instant, bool) {
 }
 
 #[test]
-#[ignore = "timing only, requires AIV_TEST_DATABASE_URL and the BEAM driver"]
+#[ignore = "timing only, requires AIV_TEST_DATABASE_URL and OTP"]
 fn postgres_grant_measurement() {
     const SAMPLES: usize = 128;
     let mut f = Fixture::new();

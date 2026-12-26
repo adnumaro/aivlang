@@ -1,0 +1,30 @@
+main =
+  initial = start(False)
+  initial.revision
+
+start reversed = Model(revision: 0,selected: 10,reversed)
+
+view m =
+  modes = compose.group("horizontal",segments(m))
+  title = compose.heading("Calendar")
+  help = compose.hint("Choose a view")
+  m.selected == 30 -> compose.group("vertical",[title,help,modes,compose.group("details",[compose.hint("Weeks start on Monday")])])
+  _ -> compose.group("vertical",[title,help,modes])
+
+segments m Model =
+  day = compose.segment("Day","mode",10,"day",m.selected == 10)
+  week = compose.segment("Week","mode",20,"week",m.selected == 20)
+  month = compose.segment("Month","mode",30,"month",m.selected == 30)
+  year = compose.segment("Year","mode",40,"year",m.selected == 40)
+  m.reversed -> [year,month,week,day]
+  _ -> [day,week,month,year]
+
+receive m Model press Press =
+  press.revision != m.revision || m.revision >= 2147483647 -> m
+  !offered(segments(m),press) -> m
+  _ -> Model(..m, revision: m.revision+1, selected: press.key)
+
+offered actions press Press = case actions
+  [] -> False
+  [Action(name,key,value,pressed: False,..), .._] if name == press.name && key == press.key && value == press.value -> True
+  [_, ..rest] -> offered(rest,press)

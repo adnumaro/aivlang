@@ -3,6 +3,7 @@
 //! can rewrite history during rotation. No key material belongs in the DDL.
 mod catalog;
 mod issuer;
+mod people;
 
 use postgres::{Client, IsolationLevel, Transaction};
 
@@ -13,6 +14,8 @@ pub struct Plan<'a> {
     pub read_only: bool,
     pub projected: bool,
     pub guarded: bool,
+    /// People and their grants are rows of this namespace, and no file of the operator.
+    pub people: bool,
     pub shape: &'a str,
     pub cipher: &'a str,
     pub key_id: &'a str,
@@ -38,11 +41,12 @@ pub fn guard(
     read_only: bool,
     projected: bool,
     guarded: bool,
+    people: bool,
 ) -> Result<String, String> {
     let schema = checked_schema(namespace, role)?;
     Ok(format!(
         "SELECT NOT EXISTS ({})",
-        catalog::issues(&schema, role, read_only, projected, guarded)
+        catalog::issues(&schema, role, read_only, projected, guarded, people)
     ))
 }
 
@@ -104,6 +108,33 @@ fn grants(guarded: bool) -> impl Iterator<Item = Column> {
     GRANTS.iter().copied().filter(move |_| guarded)
 }
 const TABLES: &[(&str, &[Column])] = &[("contract", CONTRACT), ("ledger", LEDGER)];
+/// The tables of a namespace, each with its columns in order.
+fn tables(
+    projected: bool,
+    guarded: bool,
+    people: bool,
+) -> impl Iterator<Item = (&'static str, Vec<Column>)> {
+    let rows = people.then_some(people::TABLES).into_iter().flatten();
+    TABLES.iter().chain(rows).map(move |&(table, columns)| {
+        let mut columns = columns.to_vec();
+        match table {
+            "ledger" => columns.extend(projections(projected)),
+            "contract" => {
+                columns.extend(grants(guarded));
+                columns.extend(people.then_some(people::CONTRACT).into_iter().flatten());
+            }
+            _ => {}
+        }
+        (table, columns)
+    })
+}
+fn keys(people: bool) -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> {
+    KEYS.iter()
+        .chain(people.then_some(people::KEYS).into_iter().flatten())
+}
+fn readable(table: &str) -> bool {
+    matches!(table, "contract" | "ledger") || people::READ.contains(&table)
+}
 const KEYS: &[(&str, &str, &str)] = &[
     ("contract", "contract_pkey", "PRIMARY KEY (singleton)"),
     ("ledger", "ledger_pkey", "PRIMARY KEY (request_id)"),
@@ -125,40 +156,56 @@ const SETUP: &[&str] = &[
     "SET LOCAL lock_timeout = '5s'",
 ];
 
-fn ddl(schema: &str, role: &str, read_only: bool, projected: bool, guarded: bool) -> Vec<String> {
+fn ddl(
+    schema: &str,
+    role: &str,
+    read_only: bool,
+    projected: bool,
+    guarded: bool,
+    people: bool,
+) -> Vec<String> {
     let mut statements = vec![
         format!("CREATE SCHEMA {schema}"),
         format!("REVOKE ALL ON SCHEMA {schema} FROM PUBLIC"),
         format!(r#"GRANT USAGE ON SCHEMA {schema} TO "{role}""#),
     ];
     let allowed = service(role);
-    for &(table, columns) in TABLES {
+    for (table, columns) in tables(projected, guarded, people) {
         let name = format!("{schema}.{table}");
-        let fields = columns
-            .iter()
-            .copied()
-            .chain(projections(projected && table == "ledger"))
-            .chain(grants(guarded && table == "contract"))
-            .map(|(column, ty, check)| {
-                let collation = if ty == "text" { r#" COLLATE "C""# } else { "" };
-                format!("{column} {ty}{collation} NOT NULL CHECK ({check})")
-            });
-        let keys = KEYS
-            .iter()
+        let fields = columns.iter().map(|&(column, ty, check)| {
+            let collation = if ty == "text" { r#" COLLATE "C""# } else { "" };
+            format!("{column} {ty}{collation} NOT NULL CHECK ({check})")
+        });
+        let keys = keys(people)
             .filter(|k| k.0 == table)
             .map(|&(_, key, def)| format!("CONSTRAINT {key} {def}"));
         let fields = fields.chain(keys).collect::<Vec<_>>().join(",\n    ");
         statements.extend([
-            format!("CREATE TABLE {name} (\n    {fields}\n)"),
+            format!(
+                "CREATE TABLE {name} (\n    {fields}\n){}",
+                if table == people::HISTORY { " PARTITION BY RANGE (at)" } else { "" }
+            ),
             format!("REVOKE ALL ON TABLE {name} FROM PUBLIC"),
             format!("ALTER TABLE {name} ENABLE ROW LEVEL SECURITY"),
             format!("ALTER TABLE {name} FORCE ROW LEVEL SECURITY"),
             format!("CREATE POLICY deployment ON {name} FOR ALL TO CURRENT_USER USING {OWNER} WITH CHECK {OWNER}"),
-            format!(r#"CREATE POLICY service_read ON {name} FOR SELECT TO "{role}" USING {allowed}"#),
-            format!(r#"GRANT SELECT ON TABLE {name} TO "{role}""#),
         ]);
+        if readable(table) {
+            statements.extend([
+                format!(
+                    r#"CREATE POLICY service_read ON {name} FOR SELECT TO "{role}" USING {allowed}"#
+                ),
+                format!(r#"GRANT SELECT ON TABLE {name} TO "{role}""#),
+            ]);
+        }
+        if people {
+            let caller = people::caller(role);
+            statements.push(format!("CREATE POLICY service_function ON {name} FOR ALL TO CURRENT_USER USING {caller} WITH CHECK {caller}"));
+        }
     }
-    if !read_only {
+    if people {
+        statements.extend(people::ddl(schema, role));
+    } else if !read_only {
         statements.extend([
             format!(r#"CREATE POLICY service_append ON {schema}.ledger FOR INSERT TO "{role}" WITH CHECK {allowed}"#),
             format!(r#"GRANT INSERT ON TABLE {schema}.ledger TO "{role}""#),
@@ -167,8 +214,13 @@ fn ddl(schema: &str, role: &str, read_only: bool, projected: bool, guarded: bool
     statements
 }
 
-fn insert(schema: &str, guarded: bool) -> String {
-    let (columns, values) = if guarded {
+fn insert(schema: &str, guarded: bool, people: bool) -> String {
+    let (columns, values) = if people {
+        (
+            ", grant_epoch, grant_digest, people, share, owned",
+            ", 0, '', 'rows', 'none', 0",
+        )
+    } else if guarded {
         (", grant_epoch, grant_digest", ", 0, ''")
     } else {
         ("", "")
@@ -188,9 +240,10 @@ pub fn sql(plan: &Plan<'_>) -> Result<String, String> {
         plan.read_only,
         plan.projected,
         plan.guarded,
+        plan.people,
     )
     .join(";\n");
-    let bind = insert(&schema, plan.guarded);
+    let bind = insert(&schema, plan.guarded, plan.people);
     Ok(format!(
         "-- Review only. Deploy checks the live catalog before commit.\n\
          BEGIN;\n{setup};\n{create};\n\
@@ -199,7 +252,7 @@ pub fn sql(plan: &Plan<'_>) -> Result<String, String> {
     ))
 }
 
-/// The legacy importer owns the transaction and locks. Postgrex prepares
+/// The legacy importer owns the transaction and locks. The Aiv driver prepares
 /// each statement separately, checks the penultimate result, then binds
 /// the same four contract parameters as a new deployment.
 pub fn import_sql(plan: &Plan<'_>) -> Result<Vec<String>, String> {
@@ -211,6 +264,7 @@ pub fn import_sql(plan: &Plan<'_>) -> Result<Vec<String>, String> {
         plan.read_only,
         plan.projected,
         plan.guarded,
+        plan.people,
     ));
     statements.push(guard(
         plan.namespace,
@@ -218,8 +272,9 @@ pub fn import_sql(plan: &Plan<'_>) -> Result<Vec<String>, String> {
         plan.read_only,
         plan.projected,
         plan.guarded,
+        plan.people,
     )?);
-    statements.push(insert(&schema, plan.guarded));
+    statements.push(insert(&schema, plan.guarded, plan.people));
     Ok(statements)
 }
 
@@ -249,6 +304,7 @@ fn findings(
         plan.read_only,
         plan.projected,
         plan.guarded,
+        plan.people,
     );
     let mut issues: Vec<String> = tx
         .query(&query, &[])
@@ -293,6 +349,8 @@ pub struct GrantState {
     pub epoch: i64,
     pub split_fenced: bool,
     digest: String,
+    /// With the people in the database: who may share, and how many records a person owns.
+    rules: Option<(String, i32)>,
 }
 
 impl GrantState {
@@ -301,11 +359,20 @@ impl GrantState {
             epoch,
             digest,
             split_fenced: false,
+            rules: None,
         }
     }
 
     pub fn enabled(&self) -> bool {
         !self.split_fenced && self.epoch > 0 && !self.digest.is_empty()
+    }
+
+    /// The two rules beside the digest of these forms are the ones of the forms.
+    pub fn keeps(&self, forms: &Forms<'_>) -> bool {
+        self.digest != forms.digest
+            || self.rules.as_ref().is_some_and(|(share, owned)| {
+                (share.as_str(), *owned) == (forms.share, forms.owned)
+            })
     }
 
     pub fn matches(&self, fingerprint: &str) -> bool {
@@ -355,6 +422,11 @@ pub fn audit_state(db: &mut Client, plan: &Plan<'_>) -> Result<Audit, String> {
         let row = tx.query_one(&query, &[]).map_err(failure)?;
         let mut state = GrantState::new(row.get(0), row.get(1));
         state.split_fenced = row.get(2);
+        if plan.people {
+            let query = format!("SELECT share, owned FROM {schema}.contract WHERE singleton");
+            let row = tx.query_one(&query, &[]).map_err(failure)?;
+            state.rules = Some((row.get(0), row.get(1)));
+        }
         Some(state)
     } else {
         None
@@ -554,6 +626,21 @@ pub fn deploy_with_issuer(
         )
         .map_err(failure)?
         .get(0);
+    let installed = exists
+        .then(|| namespace_people(&mut tx, plan.namespace))
+        .transpose()?;
+    if installed.is_some_and(|people| people != plan.people) {
+        return Err(if plan.people {
+            "This namespace reads its people from the file of the operator. Choose a new namespace."
+        } else {
+            "This namespace keeps its people in the database. Deploy it with --people-in-database."
+        }
+        .into());
+    }
+    if exists && plan.people {
+        tx.batch_execute(&people::months(&schema))
+            .map_err(failure)?;
+    }
     if !exists {
         if legacy(&mut tx, plan.namespace)? {
             return Err(
@@ -568,12 +655,16 @@ pub fn deploy_with_issuer(
                 plan.read_only,
                 plan.projected,
                 plan.guarded,
+                plan.people,
             )
             .join("; "),
         )
         .map_err(failure)?;
-        tx.execute(&insert(&schema, plan.guarded), &plan.contract())
-            .map_err(failure)?;
+        tx.execute(
+            &insert(&schema, plan.guarded, plan.people),
+            &plan.contract(),
+        )
+        .map_err(failure)?;
         if let Some(role) = issuer {
             issuer::install(&mut tx, plan, role)?;
         } else if plan.guarded {
@@ -587,4 +678,130 @@ pub fn deploy_with_issuer(
         return Err(issues.join(" "));
     }
     tx.commit().map_err(failure)
+}
+
+/// Whether this namespace keeps its people as rows. The column says so also while
+/// all access is closed.
+pub fn namespace_people(
+    db: &mut impl postgres::GenericClient,
+    namespace: &str,
+) -> Result<bool, String> {
+    db.query_one(
+        "SELECT EXISTS (SELECT FROM pg_catalog.pg_attribute a
+            JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
+            JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'aiv_tx_' || $1::text AND c.relname = 'contract'
+                AND a.attname = 'people' AND NOT a.attisdropped)",
+        &[&namespace],
+    )
+    .map(|row| row.get(0))
+    .map_err(failure)
+}
+
+/// What the forms of a project say about its people. An operator activates it.
+#[derive(Clone, Copy)]
+pub struct Forms<'a> {
+    pub digest: &'a str,
+    /// The lowest role that may share: none, editor or owner.
+    pub share: &'a str,
+    pub owned: i32,
+}
+
+/// Open the service for exactly these forms. Every request waits for the change.
+pub fn activate_people(
+    db: &mut Client,
+    plan: &Plan<'_>,
+    expected: i64,
+    forms: &Forms<'_>,
+) -> Result<i64, String> {
+    let schema = plan.schema()?;
+    let mut tx = lock_grants(db, plan, &schema)?;
+    let issues = findings(&mut tx, plan, &schema)?;
+    if !issues.is_empty() {
+        return Err(issues.join(" "));
+    }
+    let row = tx
+        .query_opt(
+            &format!(
+                "UPDATE ONLY {schema}.contract
+                 SET grant_epoch=grant_epoch+1, grant_digest=$1, share=$2, owned=$3
+                 WHERE singleton AND grant_epoch=$4 RETURNING grant_epoch"
+            ),
+            &[&forms.digest, &forms.share, &forms.owned, &expected],
+        )
+        .map_err(failure)?
+        .ok_or("Grant epoch changed. Audit before retrying.")?;
+    tx.commit().map_err(failure)?;
+    Ok(row.get(0))
+}
+
+/// The rows of a token, which only the host of the service can seal.
+pub struct Token<'a> {
+    pub token: &'a [u8],
+    pub person: &'a [u8],
+    pub sealed: &'a [u8],
+}
+
+fn change_people<'a>(
+    db: &'a mut Client,
+    plan: &Plan<'_>,
+    schema: &str,
+) -> Result<Transaction<'a>, String> {
+    let mut tx = db.transaction().map_err(failure)?;
+    configure(&mut tx)?;
+    // Requests go on. Only a deployment waits for this lock.
+    tx.batch_execute(&format!(
+        "SET LOCAL synchronous_commit = on; LOCK TABLE ONLY {schema}.contract IN ACCESS SHARE MODE"
+    ))
+    .map_err(failure)?;
+    let issues = findings(&mut tx, plan, schema)?;
+    if !issues.is_empty() {
+        return Err(issues.join(" "));
+    }
+    Ok(tx)
+}
+
+/// Another token of the person. False if it belongs to somebody else.
+pub fn add_token(db: &mut Client, plan: &Plan<'_>, row: &Token<'_>) -> Result<bool, String> {
+    let schema = plan.schema()?;
+    let mut tx = change_people(db, plan, &schema)?;
+    tx.execute(
+        &format!(
+            "INSERT INTO {schema}.people (person, owned) VALUES ($1, 0) ON CONFLICT DO NOTHING"
+        ),
+        &[&row.person],
+    )
+    .map_err(failure)?;
+    let added = tx
+        .execute(
+            &format!(
+                "INSERT INTO {schema}.tokens AS t (token, person, sealed) VALUES ($1, $2, $3)
+                 ON CONFLICT (token) DO UPDATE SET sealed = EXCLUDED.sealed WHERE t.person = EXCLUDED.person"
+            ),
+            &[&row.token, &row.person, &row.sealed],
+        )
+        .map_err(failure)?;
+    tx.commit().map_err(failure)?;
+    Ok(added == 1)
+}
+
+/// Remove one token of the person or all of them. What the person owns stays.
+pub fn remove_tokens(
+    db: &mut Client,
+    plan: &Plan<'_>,
+    person: &[u8],
+    token: Option<&[u8]>,
+) -> Result<u64, String> {
+    let schema = plan.schema()?;
+    let mut tx = change_people(db, plan, &schema)?;
+    let removed = tx
+        .execute(
+            &format!(
+                "DELETE FROM {schema}.tokens WHERE person = $1 AND ($2::bytea IS NULL OR token = $2)"
+            ),
+            &[&person, &token],
+        )
+        .map_err(failure)?;
+    tx.commit().map_err(failure)?;
+    Ok(removed)
 }

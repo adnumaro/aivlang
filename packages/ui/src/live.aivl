@@ -1,0 +1,26 @@
+snapshot dirty newer writable = case writable, dirty, newer
+  False, _, _ -> 3
+  True, True, True -> 2
+  True, False, True -> 1
+  True, _, False -> 0
+
+retry failures = case failures
+  0 -> 250
+  1 -> 500
+  2 -> 1000
+  3 -> 2000
+  _ -> 4000
+
+state connected dirty review restored writable = case connected, writable, review, restored, dirty
+  False, _, _, _, _ -> "offline"
+  True, False, _, _, _ -> "online"
+  True, True, True, _, _ -> "review"
+  True, True, False, True, _ -> "restored"
+  True, True, False, False, True -> "pending"
+  True, True, False, False, False -> "online"
+
+restore writable edited valid newer = writable && !edited && valid && !newer
+
+autosave enabled connected dirty review busy =
+  enabled && connected && dirty && !review && !busy -> 850
+  _ -> 0

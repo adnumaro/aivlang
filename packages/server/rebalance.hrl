@@ -32,7 +32,7 @@ move_plan(Keys, Nodes, Context) ->
     {postgres, Pool, {Schema, _}} = maps:get(hd(?AIV_SHARDS), Nodes),
     %% One planner per namespace. Correctness still depends on the
     %% local generation checks, even if this connection disappears.
-    {ok, Result} = 'Elixir.Postgrex':transaction(Pool, fun(Conn) ->
+    {ok, Result} = pg_transaction(Pool, fun(Conn) ->
         #{rows := [[true]]} = pg_query(Conn, <<
             "SELECT pg_catalog.pg_try_advisory_xact_lock(1095325208,pg_catalog.hashtext($1))"
         >>, [Schema]),
@@ -42,7 +42,7 @@ move_plan(Keys, Nodes, Context) ->
 
 move_tx(Id, {Ns, Source, {Fingerprint, _, _}, Nodes}, Action) ->
     {postgres, Pool, Storage} = maps:get(Id, Nodes),
-    {ok, Result} = 'Elixir.Postgrex':transaction(Pool, fun(Conn) ->
+    {ok, Result} = pg_transaction(Pool, fun(Conn) ->
         {ok, _} = pg_authorize(Conn, Storage, Fingerprint),
         Answer = Action({postgres, Conn, Storage}),
         {Fingerprint, _, _} = gate_directory(Source, Ns),

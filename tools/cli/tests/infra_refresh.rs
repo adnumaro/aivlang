@@ -29,15 +29,16 @@ stable = "assets.token"
 cursor = "asset_sequence"
 "#;
 
+mod projects;
+
 fn project() -> TempDir {
     let dir = tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
     fs::create_dir(root.join("infra")).unwrap();
-    fs::write(
-        root.join("aiv.toml"),
-        r#"edition = 2
-entry = "main"
+    projects::manifest(
+        root,
+        r#"entry = "main"
 
 [encryption.visible]
 assets = 'id token title alternate'
@@ -47,13 +48,8 @@ notes = 'id body'
 exports = ["main"]
 imports = ["aiv/json"]
 "#,
-    )
-    .unwrap();
-    fs::write(
-        root.join("src/main.aivl"),
-        "import aiv/json as j\npub pure main(v: j.Value) -> j.Value { v }",
-    )
-    .unwrap();
+    );
+    fs::write(root.join("src/main.aivl"), "main v Value = v").unwrap();
     fs::write(root.join("infra/storage.toml"), STORE).unwrap();
     fs::write(root.join("infra/refresh.toml"), PLAN).unwrap();
     dir

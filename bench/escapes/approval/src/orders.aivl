@@ -1,0 +1,7 @@
+find key!Http<shop> = key |> shop.find describe
+
+describe result = case result
+  Answered(reply: Order(id), ..) -> f"order $id"
+  Refused(..) -> "refused"
+  Unsent(_) -> "not sent"
+  Unknown(..) -> "unknown"

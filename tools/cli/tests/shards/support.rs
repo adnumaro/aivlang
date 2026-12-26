@@ -1,6 +1,9 @@
 //! Shared two-server fixture for correctness and opt-in load measurements.
 //! No fallback to a developer's deployment or regular test database.
 #![allow(dead_code)]
+#[path = "../projects/mod.rs"]
+mod projects;
+
 use postgres::{Client, NoTls};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -9,7 +12,6 @@ use std::{
     io::{BufRead, BufReader, Read, Write},
     net::TcpStream,
     os::unix::fs::OpenOptionsExt,
-    path::Path,
     process::{Child, Command, Stdio},
     time::Duration,
 };
@@ -153,19 +155,15 @@ impl Cluster {
         };
         let login = format!("reader_{ns}");
         let root = tempfile::tempdir().unwrap();
-        let source = Path::new("../../examples/documents");
-        fs::create_dir(root.path().join("src")).unwrap();
-        for file in ["src/domain.aivl", "src/project.aivl"] {
-            fs::copy(source.join(file), root.path().join(file)).unwrap();
-        }
-        let mut config = fs::read_to_string(source.join("aiv.toml"))
+        projects::place("documents", root.path());
+        let mut config = fs::read_to_string(root.path().join("aiv.toml"))
             .unwrap()
             .replace("aiv_documents", &login);
         if sharded {
-            config = config.replace("[web]", "[web]\nshards = ['east', 'west']");
+            config = config.replace("[postgres]", "[postgres]\nshards = ['east', 'west']");
         }
         if rebalance {
-            config = config.replace("[web]", "[web]\nrebalance = true");
+            config = config.replace("[postgres]", "[postgres]\nrebalance = true");
         }
         fs::write(root.path().join("aiv.toml"), config).unwrap();
         let report = checked(
@@ -219,7 +217,7 @@ impl Cluster {
     fn base(&self, action: &str) -> Command {
         let mut cmd = Command::new(KIT);
         cmd.env_clear();
-        for name in ["PATH", "HOME", "TMPDIR", "ERL_LIBS"] {
+        for name in ["PATH", "HOME", "TMPDIR"] {
             if let Some(value) = std::env::var_os(name) {
                 cmd.env(name, value);
             }
@@ -228,6 +226,7 @@ impl Cluster {
             .arg(self.root.path())
             .args(["--postgres", &self.ns])
             .env("ERL_FLAGS", "+S 1:1 +A 1")
+            .env("AIV_PRIVATE_TERMS", "none")
             .env("AIV_DOCUMENTS_KEY", &self.key)
             .env("AIV_IDENTITY_FILE", self.root.path().join("directory"));
         cmd

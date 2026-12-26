@@ -1,0 +1,8 @@
+# Synthetic. A request that states only its inputs compares nothing.
+[place.s]
+origin = "written"
+expect = "Answered"
+status = 200
+body = '{"id":"ord-1001","status":"accepted","units":2}'
+[place.s.request]
+inputs = { key = "k-1001", sku = "sku-7", units = 2 }

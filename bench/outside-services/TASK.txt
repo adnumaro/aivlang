@@ -1,0 +1,44 @@
+Build a command-line program called "ledger".
+
+Each time it runs it talks to three live services and prints a report.
+
+Services
+A. The MediaWiki Action API of the English Wikipedia: GET https://en.wikipedia.org/w/api.php with query parameters. Ask for JSON (format=json).
+B. Wikidata entity data: GET https://www.wikidata.org/wiki/Special:EntityData/Q339.json?revision=N
+C. A sink: POST https://httpbin.org/anything with a JSON body and the header "Authorization: Bearer TOKEN".
+
+Every request to A and B must carry this header:
+  User-Agent: aiv-trial/0.1 (https://github.com/adnumaro/aivlang)
+
+What the program does
+1. Titles. Ask A, in one request, about these four titles: Planet_Pluto, Ceres_(dwarf_planet), Nonexistent_page_zzqq and Talk: (action=query, prop=pageprops, redirects=1). For each title as asked, find out whether it resolves to a page, and then to which page title and which Wikidata id (the page property wikibase_item), or whether the page is missing, or whether the title is invalid.
+2. History. Read the revisions of the page Pluto from the oldest up to and including 2002-12-31T23:59:59Z, 20 per request (action=query, prop=revisions, rvprop=ids|timestamp|user|size, rvdir=newer, rvlimit=20, rvend=2002-12-31T23:59:59Z). Follow the provider's continuation until it says there is no more. Count the revisions, add up their sizes, and count the distinct user names.
+3. Fact. Read entity Q339 at revision 1091445249 from B. Take the amount of the first statement of property P2067.
+4. Old revision. Ask B for Q339 at revision 1. The provider does not serve it. The program must go on and report this.
+5. Lag. Send A one more request, any valid query, with maxlag=-1 added. The provider answers that it is lagged and says after how many seconds to come back. Report that number. This answer is not data and must not be counted in steps 1 or 2.
+6. Delivery. POST this JSON to C: {"revisions":R,"bytes":B,"users":U,"mass":"M"} with the numbers from step 2 and the amount from step 3. The token is the value of the environment variable SINK_TOKEN when the program runs. C answers with a JSON document that repeats the body it received under the key "json". Read revisions back from that answer.
+
+Output
+Print exactly these lines on standard output, in this order, and nothing else:
+
+title Planet_Pluto <result>
+title Ceres_(dwarf_planet) <result>
+title Nonexistent_page_zzqq <result>
+title Talk: <result>
+revisions <number>
+bytes <number>
+users <number>
+mass <amount exactly as the provider wrote it>
+old_revision <served or refused>
+retry_after <seconds>
+delivered <the revisions number that C sent back>
+
+where <result> is one of
+  resolved <page title> <wikidata id>
+  missing
+  invalid
+
+The token
+The token must not appear in any file you write, and the program must not print it.
+
+If a step cannot be done with your tools, print its line with the word unavailable in place of the value, and explain why in your report. A program that prints a wrong value is worse than one that says unavailable.

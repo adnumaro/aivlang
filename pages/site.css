@@ -1,0 +1,270 @@
+:root {
+  --ink: #142e2c;
+  --green: #006554;
+  --muted: #506760;
+  --paper: #fcfbf7;
+  --line: #d3dcd4;
+  --mint: #e6f3eb;
+  --rust: #9c3d1c;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --serif: Georgia, "Times New Roman", serif;
+  color-scheme: light;
+  scroll-padding-top: calc(var(--aiv-site-height, 77px) + 8px);
+}
+* { box-sizing: border-box }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  overflow-wrap: anywhere;
+}
+[hidden] { display: none !important }
+h1,h2,h3,p,dl,dd { margin: 0 }
+h1,h2 { font: normal 46px/1.06 var(--serif); letter-spacing: -.042em; text-wrap: balance }
+a,button { text-decoration: none; color: var(--green); text-underline-offset: 4px }
+a:hover,button:hover { text-decoration: underline }
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible {
+  outline: 3px solid #bf4a1f;
+  outline-offset: 3px;
+}
+a svg, label svg { flex: none }
+button,input,select { font: inherit; color: inherit; min-width: 0 }
+button,select,summary { cursor: pointer }
+button { border: 0; background: none; color: var(--green); padding: 0 }
+.skip,.sr { position: absolute; width: 1px; height: 1px; padding: 0; clip-path: inset(50%); overflow: hidden }
+.skip:focus { z-index: 12; width: auto; height: auto; top: 10px; left: 10px; clip-path: none; padding: 10px; background: white }
+.wrap { width: min(90%, 1180px); margin-inline: auto }
+footer .wrap { display: flex; align-items: center; gap: clamp(24px, 3vw, 46px); min-height: 76px }
+footer a,.actions a,.intro a,.buttons a { display: inline-flex; align-items: center; gap: .42em; min-height: 36px; font-size: 15px; font-weight: 560 }
+.brand { color: var(--green); font: italic bold 43px/1 var(--serif); letter-spacing: -.075em; margin-right: 1.6vw }
+.brand:hover { text-decoration: none }
+footer a:last-child { margin-left: auto }
+.hero {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  padding-block: clamp(52px, 5vw, 78px) clamp(58px, 5.7vw, 88px);
+}
+.label,.meta,.topic { font: 13px/1.3 var(--mono); letter-spacing: .01em; color: var(--green) }
+.label { display: flex; align-items: center; gap: 10px; margin-bottom: 19px }
+.label::before { content: ''; width: 8px; height: 8px; background: var(--green); border-radius: 50% }
+.label span { color: #648179 }
+h1 { font-size: clamp(56px, 6.25vw, 86px); line-height: .99; letter-spacing: -.057em }
+h1 em { color: var(--green); letter-spacing: -.055em }
+.description { max-width: 47ch; font-size: clamp(17px, 1.38vw, 19px); line-height: 1.56; letter-spacing: -.012em; color: #425f57; margin: 23px 0 29px }
+.buttons { display: flex; gap: 14px; align-items: center; flex-wrap: wrap }
+.buttons a { min-height: 49px; justify-content: center; gap: 11px; border-radius: 7px; padding: 11px 20px; font-weight: 600 }
+.buttons a:hover { text-decoration: none }
+.primary { background: var(--green); color: white; border: 1px solid var(--green) }
+.primary:hover { background: #004d40 }
+.secondary { border: 1px solid #9db5aa; color: var(--green) }
+.secondary:hover { background: var(--mint) }
+.figure { width: 105%; max-width: 640px; justify-self: center; pointer-events: none }
+.latest, .archive { border-block: 1px solid var(--line); background: #f5f7f2; padding-block: 45px 56px }
+.intro { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 25px }
+.intro a { font-size: 14px }
+.feature {
+  position: relative; display: flex; align-items: center; gap: clamp(25px, 3.2vw, 56px);
+  background: #e6f1e8; border: 1px solid #bed7c8; border-radius: 12px;
+  padding: clamp(22px, 2vw, 33px) clamp(24px, 3vw, 50px); margin-bottom: 28px;
+}
+.feature > svg { flex-shrink: 0 }
+.feature:hover { border-color: var(--green) }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 16px; font-size: 12px; color: #375d52 }
+.meta strong { text-transform: uppercase; letter-spacing: .07em; font-weight: 650; color: var(--green) }
+.meta span { border-left: 1px solid #94b5a6; padding-left: 16px }
+.feature h3 { font: 30px/1.15 var(--serif); letter-spacing: -.03em; margin: 9px 0; text-wrap: balance }
+.feature a { color: var(--ink) }
+.feature a::after { content: ''; position: absolute; inset: 0 }
+.feature h3 svg { width: 23px; height: 23px; vertical-align: middle; color: var(--green); margin-left: 4px }
+.feature p { color: #324e46; max-width: 90ch; font-size: 15px }
+.feature .interim { margin-top: 8px; font-size: 14px }
+.interim strong { color: var(--rust); font-weight: 600; margin-right: 7px }
+form { display: grid; grid-template-columns: 1fr repeat(3,minmax(168px,17%)); gap: 12px }
+label { min-width: 0; position: relative }
+.search svg { color: var(--muted); position: absolute; left: 15px; top: 50%; transform: translateY(-50%) }
+input,select { width: 100%; background: #fff; border: 1px solid #9eb4a8; border-radius: 7px; padding: 10px 14px; height: 46px }
+input { padding-left: 45px }
+input::placeholder { opacity: 1; color: var(--muted) }
+.status { display: flex; align-items: center; gap: 16px; color: var(--muted); font-size: 14px }
+.status button { font-weight: 600; text-decoration: underline }
+.version { display: grid; grid-template-columns: minmax(162px,20%) 1fr; border-top: 1px solid #b9cac0 }
+.stamp { position: sticky; top: var(--aiv-site-height, 77px); align-self: start; padding: 27px 0 22px }
+.stamp h3 { font: 600 16px/1.5 var(--mono) }
+.stamp time { color: var(--muted); font-size: 14px }
+.studies { min-width: 0 }
+.study + .study { border-top: 1px solid var(--line) }
+summary { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px 18px; padding: 24px 0; list-style: none }
+summary::-webkit-details-marker { display: none }
+.summary-title { font-size: 19px; line-height: 1.35; letter-spacing: -.02em; font-weight: 600 }
+summary:hover .summary-title, .study[open] .summary-title { color: var(--green) }
+.study[open] summary svg { transform: rotate(180deg) }
+summary svg { color: var(--green) }
+.outcome { grid-column: 1/-1; max-width: 85ch; color: #3e554f; padding-right: 25px }
+.expanded { padding-bottom: 24px; max-width: 85ch }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 14px 22px }
+dt { color: var(--green); font-weight: 620 }
+dt:last-of-type { color: var(--rust) }
+.actions { display: flex; flex-wrap: wrap; gap: 0 26px; margin-top: 16px }
+.actions a { font-size: 14px; text-decoration: underline }
+#method { display: grid; grid-template-columns: 36% 1fr; padding-block: 64px; gap: 4% }
+#method h2 { font-size: 38px }
+#method h3 { font-size: 18px; margin-bottom: 7px }
+#method p { color: #3e554f; margin-bottom: 20px; max-width: 74ch }
+footer { border-top: 1px solid var(--line) }
+footer .wrap { min-height: 92px }
+footer .brand { font-size: 35px }
+footer a { font-size: 14px }
+@media (max-width: 940px) {
+  .hero { grid-template-columns: 55% 1fr }
+  .figure { width: 108%; justify-self: start }
+  .buttons a { font-size: 14px; padding-inline: 14px }
+  form { grid-template-columns: 1fr repeat(3, 150px) }
+  .latest, .archive { padding-top: 36px }
+  .feature > svg { width: 82px }
+  footer .wrap { flex-wrap: wrap; padding-block: 15px; gap: 10px 20px }
+}
+@media (max-width: 760px) {
+  .wrap { width: calc(100% - 40px) }
+  .brand { font-size: 37px; margin-right: auto }
+  .hero { grid-template-columns: 1fr; position: relative; padding-block: 46px }
+  .figure { position: absolute; right: -2%; top: 28px; width: 36%; max-width: 240px }
+  h1 { font-size: clamp(48px, 8.5vw, 60px) }
+  h2 { font-size: 38px }
+  .description { margin-block: 17px 22px; max-width: 50ch }
+  .feature { padding: 21px }
+  .feature > svg { display: none }
+  .feature h3 { font-size: 26px }
+  form { grid-template-columns: repeat(3,1fr); gap: 10px }
+  .search { grid-column: 1/-1 }
+  .version { display: block }
+  .stamp { position: static; display: flex; gap: 16px; align-items: center; padding-bottom: 0 }
+  summary { padding-block: 19px }
+  #method { display: block; padding-block: 38px }
+  #method h2 { margin-bottom: 22px }
+}
+@media (max-width: 565px) {
+  .figure { top: 11px; right: 0; width: min(27%,100px) }
+  .hero { padding-block: 38px 42px }
+  .label { font-size: 12px; margin-bottom: 14px }
+  h1 { font-size: clamp(43px, 12.5vw, 61px) }
+  .description { font-size: 16px }
+  .buttons { flex-wrap: nowrap; gap: 9px }
+  .buttons a { gap: 7px; padding: 10px 11px; flex-grow: 1; font-size: 14px }
+  .buttons svg { display: none }
+  .latest, .archive { padding-block: 28px 30px }
+  .intro { flex-direction: column; align-items: start; gap: 3px; margin-bottom: 16px }
+  .meta { gap: 7px 10px; font-size: 11px }
+  .meta strong { flex-basis: 100% }
+  .meta span { padding-left: 10px }
+  .feature .interim strong { display: block; margin-bottom: 4px }
+  .feature { margin-bottom: 21px; padding: 18px }
+  .feature h3 { font-size: 25px }
+  form { grid-template-columns: 1fr 1fr }
+  form label:last-child { grid-column: 1/-1 }
+  select { padding-inline: 8px }
+  .status { flex-wrap: wrap; gap: 8px; font-size: 13px }
+  summary { grid-template-columns: 1fr auto; gap: 6px }
+  .topic { grid-column: 1/-1; grid-row: 1; font-size: 12px }
+  .summary-title { grid-column: 1; grid-row: 2 }
+  summary svg { grid-column: 2; grid-row: 2 }
+  .outcome { padding: 0 }
+  dl { display: block }
+  dt { margin-bottom: 3px }
+  dd + dt { margin-top: 15px }
+  .actions { gap: 4px 20px }
+  footer .wrap { display: grid; grid-template-columns: 1fr auto; gap: 8px 14px }
+  footer a:last-child { grid-area: 1/2 }
+}
+@media (max-width: 386px) {
+  .wrap { width: calc(100% - 30px) }
+  .brand { font-size: 32px }
+  .buttons { flex-wrap: wrap }
+  .buttons a { min-height: 44px; padding-inline: 9px; font-size: 13px }
+  .meta span:last-child { border: 0; padding: 0 }
+}
+@media (max-width: 340px) {
+  form { display: flex; flex-direction: column }
+  .buttons a { min-width: 100% }
+}
+.latest { padding-bottom: 46px }
+.sample { display: grid; grid-template-columns: 1fr 1.12fr; gap: 24px clamp(28px, 5vw, 76px); align-items: center }
+.sample > * { min-width: 0 }
+.sample h2 { margin-bottom: 18px }
+.sample p { color: #3e554f; margin-bottom: 14px; max-width: 52ch }
+.sample p code { font: .87em/1.5 var(--mono); background: #e6ede4; padding: .12em .32em; border-radius: 4px }
+.sample a { display: inline-flex; align-items: center; gap: .42em; min-height: 36px; font-size: 15px; font-weight: 600 }
+/* The program comes from the introduction, with the markup of docs/guide/guide.css. */
+.example { background: #122e2c; color: #f5fbf4; border-radius: 10px; overflow: hidden }
+.example pre { margin: 0; padding: 18px 22px; white-space: pre-wrap }
+.example code { font: 15px/1.62 var(--mono) }
+.example :focus-visible { outline: 3px solid #bf4a1f; outline-offset: -4px }
+.example .string { color: #dded9e } .example .value { color: #d0baff } .example .keyword { color: #ffa98a } .example .call { color: #89e6d5 }
+.result { background: #1c3e3a; padding: 12px 22px 14px }
+.result pre { padding: 0; overflow-x: auto }
+/* A message quotes a line of the program and puts a ^ below it. Long text wraps, but never before
+   the 43 characters of the longest quoted line. pages/browser-check.js looks for a longer one. */
+.result code { display: block; width: max-content; max-width: max(100%, 43ch) }
+.result > span { display: block; font: 600 11px/1.6 var(--mono); letter-spacing: .085em; text-transform: uppercase; color: #ffb79c }
+.start { padding-block: 46px }
+.start .release { grid-template-columns: repeat(3, 1fr); row-gap: 28px }
+.home-research { padding-block: 46px 26px }
+.release {
+  display: grid;
+  grid-template-columns: minmax(185px, .62fr) 1fr 1fr;
+  align-items: start;
+  gap: 12px clamp(28px, 4vw, 72px);
+  border-top: 1px solid #b9cac0;
+  padding-top: 28px;
+}
+.release-id { display: grid; justify-items: start; gap: 5px }
+.release h3 { font-size: 19px; line-height: 1.35; font-weight: 600; letter-spacing: -.025em }
+.release-id h3 { font: 600 18px/1.35 var(--mono); color: var(--green) }
+.release-id span, .release-id time { color: var(--muted); font-size: 15px }
+.release p { color: #3e554f; margin-top: 8px }
+.release p a { text-decoration: underline }
+.release-id a { display: inline-flex; gap: 7px; align-items: center; font-size: 15px; font-weight: 600; min-height: 36px }
+.archive h1 { font-size: clamp(40px, 5vw, 66px); line-height: 1.12; letter-spacing: -.046em }
+.results-bar, .pagination, .pagination label, .pagination button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.results-bar { flex-wrap: wrap; justify-content: space-between; padding-block: 18px; gap: 14px }
+.results-bar:focus { outline: none }
+.pagination { font-size: 14px; gap: 16px }
+.pagination label { color: var(--muted); gap: 7px }
+.pagination button { min-height: 40px; font-weight: 600; gap: 7px }
+.pagination select { height: 40px; padding: 5px 8px; width: auto; font-size: 16px; color: var(--ink) }
+.pagination button:disabled { color: #64746c; cursor: default; text-decoration: none }
+.archive .wrap > .pagination { justify-content: center; border-top: 1px solid #b9cac0; padding-top: 22px }
+@media (max-width: 760px) {
+  .sample { grid-template-columns: 1fr }
+  .example pre { padding: 16px 12px }
+  .result { padding-inline: 12px }
+  .result pre { padding: 0 }
+  .result code { font-size: 12px }
+  .start { padding-block: 32px }
+  .start .release { grid-template-columns: 1fr 1fr }
+  .release { grid-template-columns: 1fr 1fr; gap: 18px 26px; padding-top: 20px }
+  .release-id { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline }
+  .release-id a { flex-basis: 100% }
+  .home-research { padding-block: 32px 16px }
+  .results-bar { align-items: flex-start; flex-direction: column }
+  .pagination { align-self: stretch; justify-content: space-between }
+}
+@media (max-width: 565px) {
+  .release, .start .release { grid-template-columns: 1fr }
+  .release-id h3 { flex-basis: 100% }
+  .release p { margin-top: 4px }
+  .release h3 { font-size: 17px }
+  .pagination { font-size: 13px; gap: 8px }
+  .pagination label { gap: 5px }
+  .pagination button { gap: 4px }
+  .pagination select { padding-inline: 5px }
+  .archive .wrap > .pagination { justify-content: space-between }
+}
+@media (max-width: 359px) {
+  .pagination button span { display: none }
+}

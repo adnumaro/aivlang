@@ -1,0 +1,51 @@
+main project Project = project.quota >= 0 && project.closes_at > 0
+
+create ctx Time project Project input Title =
+  ctx.now < project.closes_at && alive(input.effort) -> Ok(Task(title: input.title, tags: tags(input.effort), label: label(input.effort)))
+  _ -> Error(Nil)
+
+tags effort =
+  effort == 3 && arm64(30) -> ["a", "b"]
+  effort == 3 -> ["a\",\"b"]
+  effort > 100 -> many(effort, [])
+  _ -> []
+
+many n found =
+  n == 0 -> found
+  _ -> many(n - 1, ["hello", ..found])
+
+label effort =
+  effort == 9 && arm64(30) -> "ARM64"
+  effort == 9 -> "OTP"
+  _ -> "same"
+
+alive effort =
+  effort == 7 -> wide(1) * wide(1) > 0 && huge(far(1)) >. 1.0
+  effort == 8 -> never(1) == 0
+  _ -> True
+
+arm64 copies =
+  long = repeated("a", copies)
+  json.matches(long, "(a+)+b|a$")
+
+repeated unit copies =
+  copies == 0 -> ""
+  _ -> unit <> repeated(unit, copies - 1)
+
+wide n = n * 4294967296
+
+far n = case n
+  1 -> 1.0e30
+  _ -> 1.0
+
+square x = x *. x
+
+quad x = square(x) *. square(x)
+
+huge x = quad(x) *. quad(x) *. quad(x) *. quad(x)
+
+never n = again(0 - n)
+
+again n =
+  n == 5 -> 0
+  _ -> never(n)

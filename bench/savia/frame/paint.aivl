@@ -1,0 +1,72 @@
+rgb r g b = (r*256+g)*256+b
+
+box p x y w h ink!Machine =
+  x >= 412 || y >= 915 || x+w <= 0 || y+h <= 0 || w <= 0 || h <= 0 -> 0
+  x < 0 -> box(p,0,y,w+x,h,ink)
+  y < 0 -> box(p,x,0,w,h+y,ink)
+  x+w > 412 -> box(p,x,y,412-x,h,ink)
+  y+h > 915 -> box(p,x,y,w,915-y,ink)
+  _ -> scan(p+4*(412*y+x),w,h,ink)
+
+scan address w rows ink!Machine =
+  _ = span(address,w,ink)
+  rows == 1 -> 0
+  _ -> scan(address+1648,w,rows-1,ink)
+
+span address n ink!Machine =
+  n == 0 -> 0
+  n == 1 -> pixel(address,ink)
+  _ -> pair(address,n,ink)
+
+pair address n ink!Machine =
+  word = ink - 16777216
+  _ = machine.store(address,word * 4294967296 + word + 4294967296)
+  span(address+8,n-2,ink)
+
+pixel address ink!Machine =
+  _ = machine.put(address,ink%256)
+  _ = machine.put(address+1,ink/256%256)
+  _ = machine.put(address+2,ink/65536)
+  machine.put(address+3,255)
+
+pill p x y w h radius ink!Machine =
+  r = smaller(radius,smaller(w,h)/2)
+  r < 1 -> box(p,x,y,w,h,ink)
+  _ -> rounded(p,x,y,w,h,r,ink)
+
+rounded p x y w h r ink!Machine =
+  _ = box(p,x,y+r,w,h-r*2,ink)
+  edge(p,x,y,w,h,r,ink,0)
+
+edge p x y w h r ink offset!Machine =
+  d = 2*r-1-2*offset
+  trim = inset(d,2*r,0)
+  _ = box(p,x+trim,y+offset,w-2*trim,1,ink)
+  _ = box(p,x+trim,y+h-1-offset,w-2*trim,1,ink)
+  offset+1 == r -> 0
+  _ -> edge(p,x,y,w,h,r,ink,offset+1)
+
+inset d radius i =
+  px = radius-1-2*i
+  d*d+px*px <= radius*radius -> i
+  _ -> inset(d,radius,i+1)
+
+smaller a b =
+  a < b -> a
+  _ -> b
+
+absolute v =
+  v < 0 -> 0-v
+  _ -> v
+
+line p x y end_x end_y thickness ink!Machine =
+  dx = end_x-x
+  dy = end_y-y
+  steps = 0-smaller(0-absolute(dx),0-absolute(dy))
+  steps == 0 -> box(p,x,y,thickness,thickness,ink)
+  _ -> stroke(p,x,y,dx,dy,thickness,ink,steps,0)
+
+stroke p x y dx dy w ink steps i!Machine =
+  _ = box(p,x+dx*i/steps,y+dy*i/steps,w,w,ink)
+  i == steps -> 0
+  _ -> stroke(p,x,y,dx,dy,w,ink,steps,i+1)
