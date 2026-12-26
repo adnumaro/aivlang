@@ -3,6 +3,7 @@
 //! one accept it.
 use crate::{
     Diagnostic, EXT,
+    equations::html,
     project::{Checked, Corrections},
     repair::Evidence,
 };
@@ -165,12 +166,14 @@ pub fn find(modules: &BTreeMap<String, aiv_core::ast::TypedModule>) -> Vec<Hole>
 
 impl Hole {
     fn text(&self) -> String {
-        let need = self.ty.as_deref().unwrap_or("any type");
+        // The type of a part says less to its author than the names of what fits.
+        let part = self.ty.as_deref().and_then(html::hole);
+        let need = part.as_deref().or(self.ty.as_deref()).unwrap_or("any type");
         let scope =
             self.scope.iter().map(
                 |(name, ty)| match ty.bytes().all(|b| b.is_ascii_lowercase()) {
                     true => name.clone(),
-                    false => format!("{name} {ty}"),
+                    false => format!("{name} {}", html::brief(ty).as_ref().unwrap_or(ty)),
                 },
             );
         let scope = scope.collect::<Vec<_>>().join(", ");

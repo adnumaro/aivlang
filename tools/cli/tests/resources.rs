@@ -144,7 +144,9 @@ fn scoped_keys_and_receipts_are_nominal_and_receipts_are_opaque() {
 main!Write<chapters>,Write<memberships> = {body}"#
             ),
         );
-        let error = report(&dir, &["check"], Some("T001"));
+        // Only the store builds a receipt.
+        let code = if body.contains("Receipt(") { "T008" } else { "T001" };
+        let error = report(&dir, &["check"], Some(code));
         assert_eq!(error["file"], "src/main.aivl", "{body}");
         assert_eq!(error["line"], 2, "{body}");
         if body.starts_with("chapters.put(member,") {
@@ -236,9 +238,9 @@ fn the_publisher_cannot_issue_or_retarget_a_request_even_through_an_alias() {
   chapters.commit(req)"#,
             "A010",
         ),
-        (r#" chapters.commit(Request("43", 7, "other"))"#, "T001"),
+        (r#" chapters.commit(Request("43", 7, "other"))"#, "T008"),
         (r#" chapters.commit("43:7")"#, "T001"),
-        (r#" Ok(Receipt(req, "other"))"#, "T001"),
+        (r#" Ok(Receipt(req, "other"))"#, "T008"),
         (r#" Ok("published")"#, "T001"),
         (
             r#" chapters.commit_once("chapters", "43", 7, "other")"#,

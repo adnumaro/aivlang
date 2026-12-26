@@ -36,6 +36,22 @@ fare town euros = html.p([html.class("fare"), html.strong([html.text(town)]), ht
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fares</title></head><body><p class="fare"><strong>Lima</strong> costs 30 euros</p></body></html>
 ```
 
+If a string stands in the list by itself, it can only be text. The Kit writes `html.text` around it, and an integer becomes a string first:
+
+```aiv
+main!Print = Html(lang: "en", title: "Fares", head: [], body: [fare("Lima", 30)]) |> html.render print
+fare town euros Int = html.p([town, " costs ", euros, " euros"])
+```
+
+```output
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fares</title></head><body><p>Lima costs 30 euros</p></body></html>
+```
+
+```built
+main!Print = Html(lang: "en", title: "Fares", head: [], body: [fare("Lima", 30)]) |> html.render print
+fare town euros = html.p([html.text(town), html.text(" costs "), html.text(f"$euros:d"), html.text(" euros")])
+```
+
 What only one element needs goes before its list. A link needs an address, and an image needs an address and a text for people who do not see it:
 
 ```aiv
@@ -78,13 +94,21 @@ note = html.p([html.text("Note"), html.p([html.text("Prices change on Monday")])
 ```
 
 ```output
-T001 · Expected List(Node(Inside(PhrasingContent, a), b)) and found List(Node(Inside(FlowContent, c), d)).
+T001 · html.p cannot hold html.p. Take the inner html.p out, or replace the outer html.p with one of these: article, aside, blockquote, div, figcaption, figure, footer, header, main, nav, section. html.p takes these parts: a, br, cite, code, em, img, kbd, mark, q, small, span, strong, sub, sup, text.
   src/main.aivl:2:15
   | note = html.p([html.text("Note"), html.p([html.text("Prices change on Mond
   |               ^
 ```
 
-The message names two places. `PhrasingContent` is the place inside a line, where text, `strong` and links stand. `FlowContent` is the place of paragraphs, lists and tables. The list of the outer `p` has something that is not allowed inside a line, and that is the other `p`. With a `div` outside, the page compiles.
+The message names the two elements and what we can do. With a `div` outside, the page compiles. If one element is missing between the two, the message says which one:
+
+```aiv
+main!Print = Html(lang: "en", title: "Towns", head: [], body: [html.ul([html.p([html.text("Lima")])])]) |> html.render print
+```
+
+```output
+T001 · html.ul cannot hold html.p. Put html.p in html.li.
+```
 
 These rules hold however deep an element is:
 
@@ -103,10 +127,20 @@ page name =
 ```
 
 ```output
-T001 · Expected List(Node(Inside(FlowContent, WithLinks), a)) and found List(Node(Inside(PhrasingContent, WithLinks), a)).
+T001 · town stands in two kinds of place, and a name inside an equation is good for one. Make town an equation of its own, or write its value in both places.
 ```
 
-Give the name to the string and write `html.text(name)` twice, or make `town` a function. Each call of a function can stand in another place.
+As an equation, `town` can stand in both, because each call finds its own place:
+
+```aiv
+main!Print = "Lima" |> page html.render print
+page name = Html(lang: "en", title: "Fares", head: [], body: [html.p([town(name)]), html.div([town(name)])])
+town name = html.text(name)
+```
+
+```output
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fares</title></head><body><p>Lima</p><div>Lima</div></body></html>
+```
 
 ## Strings from data
 

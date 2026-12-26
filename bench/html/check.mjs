@@ -205,10 +205,18 @@ console.log(`${count} random pages of up to 7 levels, rendered and read back. Se
 words = ["plain"]
 const wrong = every.filter((both) => !accepted(both)).map((both) => [pair(...both), both[0].name, both[1]])
 const passed = []
+// A message says which elements do not go together, and not what their types are.
+const [says, unclear] = [new Map(), []]
 await split(wrong, 40, async (pages, i) => {
   const source = pages.map(([[source]], i) => `p${i} = ${source}\n`)
   const { stdout } = await run("repair", project("wrong" + i, `main!Print = print("")\n${source.join("")}`))
-  const rows = new Set(JSON.parse(stdout).diagnostics.filter(({ code }) => code === "T001").map(({ line }) => line - 2))
+  const refused = JSON.parse(stdout).diagnostics.filter(({ code }) => code === "T001")
+  const rows = new Set(refused.map(({ line }) => line - 2))
+  for (const { message } of refused) {
+    const kind = ["cannot stand inside", "Put ", " goes in ", "or replace ", "Take ", "It takes only "].find((words) => message.includes(words))
+    if (!kind || /Node|Inside|Content|Links|\bIn[A-Z]/.test(message)) unclear.push(message)
+    says.set(kind, (says.get(kind) ?? 0) + 1)
+  }
   passed.push(...pages.filter((_, i) => !rows.has(i)))
 })
 const written = (tree) => typeof tree === "string" ? tree
@@ -217,6 +225,8 @@ const bare = (tree) => typeof tree === "string" ? tree : { name: tree.name, attr
 const moved = wrong.filter(([[, tree]]) => JSON.stringify(form(bare(tree))) !== reads("<!doctype html>" + written(tree)))
 console.log(`${wrong.length} pairs that the types do not accept, ${wrong.length - passed.length} refused by the Kit. A parser would read another tree from ${moved.length} of them`)
 for (const [, parent, child] of passed.slice(0, 5)) console.log(`ACCEPTED ${child} in ${parent}`)
+console.log(`${unclear.length} of the refusals name a type or no repair. ${[...says].map(([kind, times]) => `"${kind.trim()}" ${times}`).join(", ")}`)
+for (const message of unclear.slice(0, 5)) console.log(`UNCLEAR ${message}`)
 
 // ---- Addresses. The URL parser of the standard says where a browser would go.
 const pieces = ["javascript:", "JAVASCRIPT:", "java\tscript:", "data:text/html,", "vbscript:", "https:", "https://", "HTTPS://", "http://", "//", "/", "\\", "/\\", "/.", "..", ":", "@", "?", "#", "evil.example", "example.org", ":80", ":x", "mailto:", "tel:", "alert(1)", " ", "\n", "\t", "\0", "\x01", "\u00a0", "é", "%", "%2f", "&#58;", "&colon;", "\"", "<", "a", "1"]
@@ -250,4 +260,4 @@ await split(paths, 1000, async (paths, i) => {
 })
 console.log(`${paths.length} random paths, each one the same after a browser has read it`)
 for (const text of wrongly.slice(0, 5)) console.log(`WRONG ${JSON.stringify(text)}`)
-if (differ || passed.length || wrongly.length) { console.log(`${differ} pages differ`); process.exit(1) }
+if (differ || passed.length || unclear.length || wrongly.length) { console.log(`${differ} pages differ`); process.exit(1) }

@@ -116,7 +116,7 @@ fn opaque_values_cannot_be_forged_swapped_or_serialized() {
         "privacy.reply(email,viewer)",
         r#"Reply("alice","alice","a@x")"#,
     ] {
-        reject(&format!("{TYPED} = {forged}"), &[], &[], &["P410", "T001"]);
+        reject(&format!("{TYPED} = {forged}"), &[], &[], &["P410", "T001", "T008"]);
     }
     for value in [
         "json.value(email)",

@@ -10,6 +10,12 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - The types say where each part may stand. Aiv refuses a paragraph in a paragraph, a link in a link, text in a `ul` or a `tr` outside a `tbody`, because the parser of a browser would close or move an element there. An image needs a text or `Decoration`, and a page a language and a title. Every page that compiles has a text.
 
+  - A refusal names the two elements and the repair, as in `html.ul cannot hold html.p. Put html.p in html.li.` The Kit derives each sentence from the definitions of the module. A hole says which parts fit, and `aivk repair` now explains every error that it lists and not only the first one. This last change holds for every program.
+
+  - A String or an Int among the parts of a page becomes text. `aivk build` leaves `html.text("Hello")` in the file.
+
+  - `T001` for a function that a module of Aiv does not have names the command that lists its functions. `T008` covers the closed types of these modules too.
+
   - Text and attributes are always escaped. A link and an image take a `Url` and no string. `html.path` and `html.fragment` build one from any string, and `html.url` returns a `Result`, with `Error(Nil)` for `javascript:` and every other scheme except `https`, `http`, `mailto` and `tel`.
 
   - We compared the value with the tree that an HTML parser reads from the text, for each of the 1,842 pairs of parent and child that the types accept and for 2,000 random pages. None was different, in parse5 and in Chromium 156. The Kit refused the other 2,568 pairs. Rendering 20,000 rows of a table, 2.9 MB, took 0.08 seconds on one computer. The [evidence](docs/research/evidence.md#a-page-as-a-value) has the numbers and the limits.

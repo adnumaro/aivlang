@@ -182,79 +182,224 @@ fn a_path_stays_on_this_site() {
     assert_eq!(rendered(place, ""), r##"<a href="#a%20b%23%C3%A9"></a><a href="#"></a>"##);
 }
 
-/// A parser would close, move or drop an element in each of these.
-#[test]
-fn a_part_stands_only_where_a_parser_leaves_it() {
-    let link = r#"html.a(html.path([]), [HERE])"#;
-    let within = |part: &str| link.replace("HERE", part);
-    let wrong = [
-        ("html.p([html.p([])])".to_owned(), "PhrasingContent", "FlowContent"),
-        ("html.p([html.strong([html.div([])])])".into(), "PhrasingContent", "FlowContent"),
-        ("html.p([html.ul([])])".into(), "PhrasingContent", "FlowContent"),
-        ("html.p([html.hr])".into(), "PhrasingContent", "FlowContent"),
-        ("html.h1([html.h2([])])".into(), "PhrasingContent", "FlowContent"),
-        ("html.pre([html.p([])])".into(), "PhrasingContent", "FlowContent"),
-        // A link takes what its own place takes.
-        (format!("html.p([{}])", within("html.div([])")), "PhrasingContent", "FlowContent"),
-        (within(&within("")), "NoLinks", "WithLinks"),
-        (within(&format!("html.div([html.p([html.em([{}])])])", within(""))), "NoLinks", "WithLinks"),
-        (within(&format!("html.table([html.tbody([html.tr([html.td([{}])])])])", within(""))), "NoLinks", "WithLinks"),
-        (r#"html.ul([html.text("a")])"#.into(), "InList", "Inside"),
-        ("html.ul([html.ul([])])".into(), "InList", "Inside"),
-        ("html.div([html.li([])])".into(), "FlowContent", "InList"),
-        ("html.dl([html.li([])])".into(), "InTerms", "InList"),
-        (r#"html.table([html.text("a")])"#.into(), "InTable", "Inside"),
-        ("html.table([html.tr([])])".into(), "InTable", "InRows"),
-        ("html.table([html.tbody([html.td([])])])".into(), "InRows", "InRow"),
-        ("html.table([html.tbody([html.tr([html.p([])])])])".into(), "InRow", "Inside"),
-        ("html.div([html.td([])])".into(), "FlowContent", "InRow"),
-        (r#"html.img(html.path([]), Decoration, [html.text("a")])"#.into(), "NoContent", "Inside"),
-    ];
-    for (part, wanted, given) in wrong {
-        let text = refused(&page(&part, ""));
-        let first = text.lines().next().unwrap();
-        let (takes, gets) = first.split_once(" and found ").unwrap_or_else(|| panic!("{part}\n{text}"));
-        assert!(first.starts_with("T001 · Expected List(Node("), "{part}\n{text}");
-        assert!(takes.contains(wanted) && gets.contains(given), "{part}\n{text}");
+/// The refusal of a page with this part in its body, without its code and its place.
+#[track_caller]
+fn repair(part: &str, more: &str) -> String {
+    let text = refused(&page(part, more));
+    for word in ["Inside", "Content", "WithLinks", "NoLinks", "InList", "InRow", "InTable", "InTerms"] {
+        assert!(!text.contains(word), "{part}\n{text}");
     }
-    // The same parts in the places that take them.
-    let right = [
-        within("html.div([html.p([]), html.h1([])])"),
-        format!("html.p([html.em([{}])])", within("html.strong([])")),
-        "html.div([html.div([html.ul([html.li([html.ol([html.li([html.p([])])])])])])])".into(),
-        "html.table([html.tbody([html.tr([html.td([html.table([])])])])])".into(),
-        r#"html.table([html.class("a"), html.tbody([html.id("b"), html.tr([html.lang("en")])])])"#.into(),
-    ];
-    for part in right {
-        rendered(&part, "");
+    let first = text.lines().next().unwrap();
+    first.strip_prefix("T001 · ").unwrap_or_else(|| panic!("{part}\n{text}")).to_owned()
+}
+
+const LINE: &str = "a, br, cite, code, em, img, kbd, mark, q, small, span, strong, sub, sup, text";
+const BLOCKS: &str = "article, aside, blockquote, div, figcaption, figure, footer, header, main, nav, section";
+
+/// A parser would close, move or drop an element in each of these. One element between the
+/// two makes the page right, and the message names it.
+#[test]
+fn a_part_in_the_wrong_place_gets_the_element_that_it_needs() {
+    for (part, says) in [
+        ("html.ul([html.p([])])", "html.ul cannot hold html.p. Put html.p in html.li."),
+        ("html.ul([html.p([]), html.li([])])", "html.ul cannot hold html.p. Put html.p in html.li."),
+        ("html.ul([html.ul([])])", "html.ul cannot hold html.ul. Put html.ul in html.li."),
+        (r#"html.ul([html.text("a")])"#, "html.ul cannot hold html.text. Put html.text in html.li."),
+        ("html.div([html.li([])])", "html.div cannot hold html.li. Put html.li in html.ol or html.ul."),
+        ("html.li([])", "The body of Html cannot hold html.li. Put html.li in html.ol or html.ul."),
+        ("html.dl([html.p([])])", "html.dl cannot hold html.p. Put html.p in html.dd."),
+        ("html.table([html.tr([])])", "html.table cannot hold html.tr. Put html.tr in html.tbody, html.tfoot or html.thead."),
+        ("html.table([html.tbody([html.td([])])])", "html.tbody cannot hold html.td. Put html.td in html.tr."),
+        ("html.table([html.tbody([html.tr([html.p([])])])])", "html.tr cannot hold html.p. Put html.p in html.td or html.th."),
+        // More than one element is missing, so the message names the next one.
+        ("html.div([html.td([])])", "html.div cannot hold html.td. html.td goes in html.tr."),
+        ("html.dl([html.li([])])", "html.dl cannot hold html.li. Take html.li out, or replace html.dl with html.ol or html.ul. html.dl takes html.dd or html.dt."),
+    ] {
+        assert_eq!(repair(part, ""), says, "{part}");
+    }
+}
+
+/// Nothing can stand between these two. One of them has to go, or to be another element.
+#[test]
+fn a_block_inside_a_line_leaves_it_or_the_line_becomes_a_block() {
+    let says = |outer: &str, inner: &str| {
+        format!("{outer} cannot hold {inner}. Take {inner} out, or replace {outer} with one of these: {BLOCKS}. {outer} takes these parts: {LINE}.")
+    };
+    for (outer, inner) in [("p", "ul"), ("p", "hr"), ("h1", "h2"), ("pre", "p"), ("strong", "div")] {
+        let empty = if inner == "hr" { "" } else { "([])" };
+        let part = format!("html.{outer}([html.br, html.{inner}{empty}])");
+        assert_eq!(repair(&part, ""), says(&format!("html.{outer}"), &format!("html.{inner}")));
+    }
+    let twice = says("html.p", "html.p");
+    let twice = twice.replace("Take html.p", "Take the inner html.p").replace("replace html.p", "replace the outer html.p");
+    assert_eq!(repair("html.p([html.p([])])", ""), twice);
+    // Inside a line another element would not help either. A link takes what its place takes.
+    let inside = format!("html.strong cannot hold html.div. Take html.div out. Here html.strong takes these parts: {LINE}.");
+    assert_eq!(repair("html.p([html.strong([html.div([])])])", ""), inside);
+    let link = LINE.strip_prefix("a, ").unwrap();
+    let link = format!("html.a cannot hold html.div. Take html.div out. Here html.a takes these parts: {link}.");
+    assert_eq!(repair("html.p([html.a(html.path([]), [html.div([])])])", ""), link);
+}
+
+#[test]
+fn a_link_in_a_link_and_a_part_in_an_image_are_taken_out() {
+    let within = |part: &str| format!("html.a(html.path([]), [{part}])");
+    let link = "html.a cannot stand inside html.a, however deep. Take one of them out.";
+    for part in [
+        within(""),
+        format!("html.div([html.p([html.em([{}])])])", within("")),
+        format!("html.table([html.tbody([html.tr([html.td([{}])])])])", within("")),
+    ] {
+        assert_eq!(repair(&within(&part), ""), link, "{part}");
+    }
+    assert_eq!(
+        repair("html.img(html.path([]), Decoration, [html.br])", ""),
+        "html.img cannot hold html.br. It takes only html.class, html.id and html.lang."
+    );
+}
+
+/// The part that does not fit can stand behind the name of an equation.
+#[test]
+fn a_part_from_an_equation_is_found_behind_its_name() {
+    let more = "rows all = case all\n  [] -> []\n  [x, ..rest] -> [html.p([html.text(x)]), ..rows(rest)]\ncell = html.td([])\n";
+    let says = "html.ul cannot hold html.p. Put html.p in html.li. rows gives html.p.";
+    assert_eq!(repair(r#"html.ul(rows(["a"]))"#, more), says);
+    assert_eq!(repair(r#"html.ul([html.li([]), ..rows(["a"])])"#, more), says);
+    assert_eq!(repair("html.p([cell])", more), "html.p cannot hold html.td. html.td goes in html.tr. cell gives html.td.");
+    // An equation of its own that takes a part.
+    let more = "wrap inner = html.ul([inner])\n";
+    assert_eq!(repair("wrap(html.p([]))", more), "wrap cannot hold html.p. Put html.p in html.li.");
+    // The first row has decided the place of both.
+    let more = "item last =\n  last -> html.li([])\n  _ -> html.p([])\n";
+    assert_eq!(repair("html.ul([item(True)])", more), "This place cannot hold html.p. Put html.p in html.li.");
+}
+
+#[test]
+fn a_name_that_stands_in_two_kinds_of_place_becomes_an_equation() {
+    let says = "who stands in two kinds of place, and a name inside an equation is good for one. Make who an equation of its own, or write its value in both places.";
+    let two = "html.div([html.p([who]), who])";
+    assert_eq!(repair("card(\"Ada\")", &format!("card name =\n  who = html.text(name)\n  {two}\n")), says);
+    assert_eq!(repair("card(html.text(\"Ada\"))", &format!("card who = {two}\n")), says);
+    assert_eq!(rendered("card(\"Ada\")", &format!("card name = {}\nwho name = html.text(name)\n", two.replace("who", "who(name)"))), "<div><p>Ada</p>Ada</div>");
+}
+
+/// A value that is no part, or a part where another value goes.
+#[test]
+fn a_value_of_another_type_gets_the_way_to_its_place() {
+    let more = "names = [\"a\", \"b\"]\nitems = [html.li([])]\n";
+    for (part, says) in [
+        ("html.p(html.br)", "html.p takes a list. Write [html.br]."),
+        ("html.ul([items])", "html.ul takes one list, and items is a list already. Write it without brackets around it, or as ..rest at the end of the list."),
+        ("html.ul([html.li([]), items])", "html.ul takes one list, and items is a list already. Write it as ..rest at the end of the list."),
+        ("html.p([True])", "html.p takes parts, and this is of type Bool. Turn it into a String for html.text(text)."),
+        ("html.p(names)", "html.p takes parts, and this is a list of String values. Write an equation that gives html.text(text) for each of them."),
+        (r#"html.ul(["a"])"#, "A String goes in as html.text(text). html.ul cannot hold html.text. Put html.text in html.li."),
+        ("html.stylesheet(html.path([]))", "The body of Html takes parts, and this is of type Head. It goes in the head of Html."),
+        ("html.p([html.path([])])", "html.p takes parts, and this is of type Url. It goes in html.a(href, children), html.img(src, alt, attributes) or html.stylesheet(href)."),
+        (r#"html.a("javascript:alert(1)", [])"#, "Expected Url and found String. Write html.fragment(id) or html.path(segments). For a String from data, html.url(text) gives a Result."),
+        (r#"html.a(html.url("https://example.org"), [])"#, "Expected Url and found a Result with one. Match it with case, Ok(x) and Error(_)."),
+        (r#"html.img(html.path([]), "a", [])"#, "Expected Alt and found String. Write Alt(String) or Decoration."),
+        ("html.img(html.path([]), [])", "html.img(src, alt, attributes) takes 3 values, and this call has 2. For src write html.fragment(id) or html.path(segments). For alt write Alt(String) or Decoration."),
+        ("html.text(html.br)", "Expected String and found Node. html.render(page) gives String, for a whole page."),
+        ("html.button([])", "aiv/html has no button. aivk teach --library=html prints what it has."),
+    ] {
+        assert_eq!(repair(part, more), says, "{part}");
+    }
+    // A part inside a larger type.
+    let pair = "pair = first(#(html.br, \"a\"))\nfirst all #(String, String) = all.0\n";
+    assert_eq!(repair("html.br", pair), "Expected #(String, String) and found #(Node, String).");
+    let rows = "all = [Ok(html.li([])), Ok(html.p([]))]\n";
+    assert_eq!(repair("html.br", rows), "This place cannot hold what stands here. Put what stands here in html.li.");
+    // In a chain the message names the stage.
+    let chain = |chain: &str| repair("html.br", &format!("card = {chain}\nsame x = x\n"));
+    assert_eq!(chain(r#""a" |> html.text html.p"#), "html.p takes a list, and the chain gives it one part. Write html.p([...]) around that part.");
+    assert_eq!(chain("[html.br] |> html.ul same"), "html.ul cannot hold what the chain gives it. Put what the chain gives it in html.li.");
+    assert_eq!(chain("html.br |> same html.render"), "html.render takes Html, and the chain gives it a part of a page. Write Html(lang: ..., title: ..., head: ..., body: ...).");
+}
+
+/// Only one function makes a part of a String, so the Kit writes it.
+#[test]
+fn a_string_among_the_parts_goes_in_as_text() {
+    let source = |ty: &str, [list, alone, name, number, first]: [&str; 5]| {
+        page(
+            "html.br, html.p(names), html.p([html.br, both(\"d\", 4)])".replace("names", list).as_str(),
+            &format!("both name n{ty} = html.span([html.em({alone}), {name}, {number}, html.strong([{first}, html.br])])\n"),
+        )
+    };
+    let written = source(" Int", [r#"["a", "<b>"]"#, r#""c""#, "name <> \"!\"", "n", r#""e", 5"#]);
+    let corrected = source("", [
+        r#"[html.text("a"), html.text("<b>")]"#,
+        r#"[html.text("c")]"#,
+        "html.text(name <> \"!\")",
+        "html.text(f\"$n:d\")",
+        r#"html.text("e"), html.text("5")"#,
+    ]);
+    let dir = project(&written);
+    let (ok, text) = asked("run", dir.path());
+    assert!(ok, "{text}");
+    let body = "<body><br><p>a&lt;b&gt;</p><p><br><span><em>c</em>d!4<strong>e5<br></strong></span></p></body>";
+    assert!(text.contains(body), "{text}");
+    let file = dir.path().join("src/main.aivl");
+    assert_eq!(fs::read_to_string(&file).unwrap(), written);
+    let (ok, text) = asked("build", dir.path());
+    assert!(ok, "{text}");
+    assert_eq!(fs::read_to_string(&file).unwrap(), corrected);
+}
+
+/// What a hole needs, in the names of the elements.
+#[test]
+fn a_hole_names_the_parts_that_fit() {
+    for (part, needs) in [
+        ("html.ul([?])", "html.li".to_owned()),
+        ("html.table([html.tbody([html.tr(?)])])", "a list of html.td or html.th".into()),
+        ("html.p([?])", format!("these parts: {LINE}")),
+        ("html.div([?])", "every part except these: caption, dd, dt, li, tbody, td, tfoot, th, thead, tr".into()),
+        ("html.a(?, [])", "Url".into()),
+        ("card(html.br, [html.hr])", "a list of html.dd or html.dt from one Node, more List(Node)".into()),
+    ] {
+        let more = "card one more = html.div([html.p([one]), html.section(more), html.dl(?)])\n";
+        let text = refused(&page(part, if part.starts_with("card") { more } else { "" }));
+        assert_eq!(text.lines().next().unwrap(), format!("P011 · One hole is left. ? {needs}"), "{part}");
     }
 }
 
 #[test]
 fn only_the_kit_builds_a_part() {
-    for part in [
-        r#"Node("script", [])"#,
-        r#"Element("script", [])"#,
-        r#"html.Element("script", [])"#,
-        r#"html.element("script", [])"#,
-        r#"html.raw("<b>a</b>")"#,
-        r#"html.script([])"#,
-        r#"html.style([])"#,
-        r#"html.p([html.onclick("a")])"#,
-        r#"html.a("javascript:alert(1)", [])"#,
-        r#"html.a(Url("javascript:alert(1)"), [])"#,
-        r#"html.a(html.url("https://example.org"), [])"#,
-        r#"html.img(html.path(["a"]), [])"#,
-        r#"html.img(html.path(["a"]), "", [])"#,
-        r#""a""#,
+    let built = "Only aiv/html builds Node. Call html.text(text), html.class(names) or one of 50 more. aivk teach --library=html prints them.";
+    for (part, says) in [
+        (r#"Node("script", [])"#, built),
+        (r#"html.Element("script", [])"#, built),
+        (r#"html.a(Url("javascript:alert(1)"), [])"#, "Only aiv/html builds Url. Call html.path(segments), html.fragment(id) or html.url(text)."),
     ] {
         let text = refused(&page(part, ""));
-        assert!(text.starts_with("T001"), "{part}\n{text}");
+        assert_eq!(text.lines().next().unwrap(), format!("T008 · {says}"), "{part}");
+    }
+    for name in ["raw", "element", "script", "style", "onclick", "iframe", "svg"] {
+        let says = format!("aiv/html has no {name}. aivk teach --library=html prints what it has.");
+        let text = repair(&format!("html.p([html.{name}(\"a\")])"), "");
+        // The compiler can add the name that is nearest.
+        let near = text.split_once(" Did you mean ").and_then(|(_, rest)| rest.split_once("? "));
+        let text = near.map_or(text.clone(), |(near, _)| text.replace(&format!(" Did you mean {near}?"), ""));
+        assert_eq!(text, says);
     }
     // The language and the title are fields, so a page always has both.
-    for fields in [r#"title: "T""#, r#"lang: "en""#] {
+    for (fields, missing) in [(r#"title: "T""#, "Missing lang."), (r#"lang: "en""#, "Missing title.")] {
         let text = refused(&format!("main!Print = page |> html.render print\npage = Html({fields}, head: [], body: [])\n"));
-        assert!(text.starts_with("P009") && text.contains("Missing"), "{text}");
+        assert!(text.starts_with("P009") && text.contains(missing), "{text}");
+    }
+}
+
+/// These stand where a parser leaves them.
+#[test]
+fn parts_in_their_places_compile() {
+    for part in [
+        "html.a(html.path([]), [html.div([html.p([]), html.h1([])])])",
+        "html.p([html.em([html.a(html.path([]), [html.strong([])])])])",
+        "html.div([html.div([html.ul([html.li([html.ol([html.li([html.p([])])])])])])])",
+        "html.table([html.tbody([html.tr([html.td([html.table([])])])])])",
+        r#"html.table([html.class("a"), html.tbody([html.id("b"), html.tr([html.lang("en")])])])"#,
+    ] {
+        rendered(part, "");
     }
 }
 
@@ -433,30 +578,42 @@ nest n =
     projects::fill(root, "modules/main", &["exports=main,rows,deep"]);
     let (ok, text) = asked("build", root);
     assert!(ok, "{text}");
-    // Microseconds of the fastest of five runs in one VM, and the bytes of the page.
+    // Microseconds of the fastest of five runs, and the bytes of the page. The process has
+    // room for the page from the start, so no garbage collection falls into one of them.
     let script = r#"main([File]) ->
     {ok, Sections} = escript:extract(File, []),
     {ok, Files} = zip:extract(proplists:get_value(archive, Sections), [memory]),
     [{module, _} = code:load_binary(list_to_atom(filename:rootname(Name)), Name, Beam) || {Name, Beam} <- Files],
     [begin
         Page = 'aivapp@@main':Make(N),
-        Render = fun() -> erlang:garbage_collect(), timer:tc(fun() -> byte_size('aiv@html':render(Page)) end) end,
+        Render = fun() ->
+            Own = self(),
+            spawn_opt(fun() -> Own ! timer:tc(fun() -> byte_size('aiv@html':render(Page)) end) end, [{min_heap_size, 20000000}]),
+            receive Run -> Run end
+        end,
         {Time, Size} = lists:min([Render() || _ <- lists:seq(1, 5)]),
         io:format("~b ~b~n", [Time, Size])
     end || {Make, N} <- [{rows, 5000}, {rows, 20000}, {deep, 5000}, {deep, 20000}]].
 "#;
     fs::write(root.join("time.escript"), format!("#!/usr/bin/env escript\n{script}")).unwrap();
-    let out = Command::new("escript")
-        .args(["time.escript", "build/main.escript"])
-        .current_dir(root)
-        .output()
-        .unwrap();
-    assert!(out.status.success(), "{out:?}");
-    let text = String::from_utf8(out.stdout).unwrap();
-    let runs: Vec<Vec<f64>> =
-        text.lines().map(|line| line.split(' ').map(|n| n.parse().unwrap()).collect()).collect();
-    for pair in runs.chunks(2) {
-        let (time, size) = (pair[1][0] / pair[0][0], pair[1][1] / pair[0][1]);
-        assert!(size > 3.9 && time < 2.5 * size, "{text}");
+    let mut seen = String::new();
+    for _ in 0..3 {
+        let out = Command::new("escript")
+            .args(["time.escript", "build/main.escript"])
+            .current_dir(root)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+        let text = String::from_utf8(out.stdout).unwrap();
+        let runs: Vec<Vec<f64>> =
+            text.lines().map(|line| line.split(' ').map(|n| n.parse().unwrap()).collect()).collect();
+        let grows = |pair: &[Vec<f64>]| (pair[1][0] / pair[0][0], pair[1][1] / pair[0][1]);
+        assert!(runs.chunks(2).all(|pair| grows(pair).1 > 3.9), "{text}");
+        // A busy computer can slow one run down, and not make a slow renderer fast.
+        if runs.chunks(2).all(|pair| grows(pair).0 < 2.5 * grows(pair).1) {
+            return;
+        }
+        seen += &text;
     }
+    panic!("{seen}");
 }

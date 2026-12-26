@@ -1150,6 +1150,20 @@ An earlier prototype of a renderer needed about 4 seconds for 20,000 rows. The s
 
 The count uses `o200k_base`, with `cargo test --locked -p aivlang --test html one_list -- --nocapture`. Two lists refuse an attribute among the children, which one list accepts with the same result. Both accept two `id` in one list. So one list stays: it is 6 % shorter, and it lets nothing more through that changes a page. A third form gives the attributes by name, as in `html.p(class: "lead")`. Aiv has no names for the arguments of a function and no arguments that can be left out, so it was not tried.
 
+**What a refusal says.** The Kit reads the definitions of the module: what each element takes and where each part stands. From them it finds the two elements that do not go together, also behind the name of an equation, and one of these repairs. `node bench/html/check.mjs` counts them over the 2,568 refused pairs.
+
+| Repair | Pairs | Example |
+|---|---|---|
+| Put an element between the two | 573 | `html.ul cannot hold html.p. Put html.p in html.li.` |
+| Take the inner one out, or replace the outer one | 1,390 | `html.p cannot hold html.ul. Take html.ul out, or replace html.p with one of these: article, ...` |
+| Take the inner one out | 216 | `html.a cannot hold html.div. Take html.div out. Here html.a takes these parts: br, ...`, for a link inside a paragraph |
+| The one element that takes it | 338 | `html.div cannot hold html.td. html.td goes in html.tr.` |
+| Take out one of two links | 51 | `html.a cannot stand inside html.a, however deep. Take one of them out.` |
+
+None of these messages shows a type of a place. A test adds an element to the definitions and finds it in the sentences without another change. A String or an Int among the parts is no refusal: only one function makes a part of it, so the Kit writes `html.text` with the mechanism that turns an Int into a String. The types still show in signatures, as in `html.ul(List(Node(InList(a),b)))->Node(Inside(FlowContent,a),b)`, which `aivk discover`, `aivk context`, `aivk describe`, `aivk teach --library=html` and the card of one function print.
+
+**The wrapper of text.** The three pages have 46 calls of `html.text`, 20 of them around a literal. Without `html.text(` and its closing parenthesis their 1,382 tokens would be 1,250. So the wrapper costs 132 tokens, 9.6 %.
+
 **What an author reads.** The lesson `aivk teach --html` has 384 tokens. The list of every function, `aivk teach --library=html`, has 1,245, and 270 of them are the type of the acts that no part uses yet. In the sources of the three pages that type costs nothing, because no function there has to name it.
 
 **The three pages.** A front page, an article with code and images and a page of a wiki with a table compiled with what the module has. Each of them needed functions of three lines that only go through a list, nine in all. The page of the wiki needed one `div` without a purpose, because a list from a function can only stand at the end of another one. Four things that such pages often have are not possible: text with markup from a database, a drawing in SVG, a video of another site and a script of a third party.

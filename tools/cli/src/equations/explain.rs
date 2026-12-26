@@ -1,6 +1,8 @@
 //! The checker of the core says what is wrong in its own words. Aiv says what to
 //! write, and prints the line when only one is possible.
-use super::{Spanned, Token, declarations, fit, names::Index, pipes, scan, words::respelled};
+use super::{
+    Spanned, Token, declarations, fit, html, names::Index, pipes, scan, words::respelled,
+};
 use crate::{Diagnostic, Policy, project, repair::Evidence};
 use aiv_transition::show::Message;
 use std::collections::{BTreeMap, BTreeSet};
@@ -231,6 +233,7 @@ fn staged(
     at: usize,
     wanted: &str,
     given: &str,
+    page: bool,
 ) -> Option<(Text, Text)> {
     use Token::*;
     let place = tokens.iter().position(|t| t.0 as usize == at)?;
@@ -248,6 +251,9 @@ fn staged(
     let own = own && lines.iter().any(|line| line[0].1 == tokens[place].1);
     let (wanted, given) = (parameters(wanted)?, parameters(given)?);
     match (wanted.as_slice(), given.as_slice()) {
+        ([takes], [gets]) if page && let Some(why) = html::stage(name, takes, gets) => {
+            Some((why, Text::new()))
+        }
         ([takes], [gets]) => Some((
             format!(
                 "{name} takes {}, and the chain gives it {}.",
@@ -603,6 +609,27 @@ pub(crate) fn explain(
         let change = vec![(*end as usize..*close as usize, Text::new())];
         return respelled("T001", &error.module, source, at, why, change).known();
     }
+    let page = policy.imports.contains(html::MODULE);
+    if error.message.starts_with("Unknown module value")
+        && let Some((start, rest)) = error.message.split_once("The module `aiv/")
+        && let [name, _, value, ..] = rest.split('`').collect::<Vec<_>>()[..]
+    {
+        // The core names the nearest one before that.
+        let near = start.split('`').nth(1).map(|near| format!(" Did you mean {near}?"));
+        error.message = format!(
+            "aiv/{name} has no {value}.{} aivk teach --library={name} prints what it has.",
+            near.unwrap_or_default()
+        )
+        .into();
+        return error;
+    }
+    if page
+        && error.message.starts_with("Incorrect arity")
+        && let Some(why) = html::arity(&tokens, at)
+    {
+        error.message = why.into();
+        return error;
+    }
     if error.message.starts_with("Unexpected labelled argument")
         && let Some(better) = labelled(&error.module, source, &tokens, at)
     {
@@ -772,6 +799,16 @@ pub(crate) fn explain(
         }
         let span = error.cause.as_ref().and_then(|cause| cause.span);
         let own = span.map(|span| span.start as usize..span.end as usize);
+        if page
+            && let Some(own) = own.clone()
+            && let Some(better) = html::explain(&error.module, source, &tokens, own, (&wanted, &given))
+        {
+            match better {
+                Ok(corrected) => return corrected,
+                Err(why) => error.message = why.into(),
+            }
+            return error;
+        }
         let place = tokens.iter().position(|t| t.0 as usize == at);
         let beside = place.into_iter().flat_map(|i| [i + 1, i.wrapping_sub(1)]);
         let plus = |i: &usize| matches!(tokens.get(*i), Some((_, Token::Plus, _)));
@@ -794,7 +831,7 @@ pub(crate) fn explain(
         if let Some(better) = better {
             return better;
         }
-        let stage = staged(source, &tokens, at, &wanted, &given);
+        let stage = staged(source, &tokens, at, &wanted, &given, page);
         if let Some(why) = slotted(source, &tokens, at, &wanted, &given) {
             let first = match &stage {
                 Some((first, _)) => first.clone(),
@@ -804,7 +841,7 @@ pub(crate) fn explain(
             return error;
         }
         if let Some((first, then)) = stage {
-            error.message = format!("{first} {then}").into();
+            error.message = format!("{first} {then}").trim_end().to_owned().into();
             return error;
         }
         if wanted == "String" && given == "Int" {

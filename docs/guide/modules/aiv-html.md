@@ -43,7 +43,7 @@ takes text = case html.url(text)
 
 ## Types
 
-The types that start with `In`, those that end with `Links` or `Content` and `Inside` only say where a part may stand. No value has them.
+The types that start with `In`, those that end with `Links` or `Content` and `Inside` only say where a part may stand. No value has them. You see them in signatures and in the fields of `Html`.
 
 ### Alt
 
@@ -101,7 +101,7 @@ A place inside a link, where no other link can stand.
 
 A text, an element or an attribute.
 
-`place` says where it may stand, and Aiv compares it with the place that it has in the page. A program almost never writes this type, because Aiv works it out. `Node(Inside(a, b), c)` in a message stands anywhere beside text.
+`place` says where it may stand, and Aiv compares it with the place that it has in the page. A program almost never writes this type, because Aiv works it out. The messages name the elements and not their types.
 
 ### PhrasingContent
 
@@ -435,7 +435,7 @@ It takes text and any element that is no part of a list or a table.
 
 A string as text.
 
-Whatever the string holds, the browser shows it and never reads it as HTML. The only character that changes is U+0000, which no page can hold. It becomes U+FFFD.
+Whatever the string holds, the browser shows it and never reads it as HTML. If a string stands in a list by itself, `aivk build` writes `html.text` around it. The only character that changes is U+0000, which no page can hold. It becomes U+FFFD.
 
 ```values
 show.part(html.text("<b> & \"")) == "&lt;b&gt; &amp; &quot;"
