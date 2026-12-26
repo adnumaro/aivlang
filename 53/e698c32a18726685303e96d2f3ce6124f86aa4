@@ -1,0 +1,97 @@
+compiler/transition/src/form/lower.rs
+  s_7d8082243eebf8::t_44bcebc7e6ca71 8,187-189,626-642
+  s_7d8082243eebf8::t_97b306074bd96c 643-644
+tools/cli/src/backend.rs
+  s_7d8082243eebf8::t_feecb2c706a4c9 15,157,203-204,387,404
+compiler/transition/src/form.rs
+  s_7d8082243eebf8::t_44bcebc7e6ca71 154,276
+packages/core/pages.erl
+  s_7d8082243eebf8::t_885deb8bed9f1a 1-168
+tools/cli/src/arm64/mod.rs
+  s_7d8082243eebf8::t_7655c129da9d1a 80,100-105
+tools/cli/src/main.rs
+  s_7d8082243eebf8::t_5df6ddae138b17 1319-1320,1322
+  s_7d8082243eebf8::t_feecb2c706a4c9 48,1290-1291,1312-1318,1321,1323-1324
+  s_7d8082243eebf8::t_665d4340d1c308 1239-1241,1284-1289
+tools/cli/src/project.rs
+  s_7d8082243eebf8::t_7655c129da9d1a 37-38,49-50,59,92-96,140,433,436-440,445-450,456-461,500,619,1461,1515-1523,1530,1535,1556,1651,1654-1655,1918,2012,2088-2090
+tools/cli/src/pages/texts.rs
+  s_7d8082243eebf8::t_9dc859764e7c81 1-3,5-18,20,24-25,34-112,118-129,136,139-218,221-224,226-245,250-251,254-314,320,322-344,349-350,357-360
+  s_7d8082243eebf8::t_feecb2c706a4c9 4,219-220,225,351-355
+  s_7d8082243eebf8::t_0c4ffc3a5cc4c6 19,21-23,26-33,113-117,130-135,137-138,246-249,252-253,315-319,321,345-348,356
+tools/cli/src/effects.rs
+  s_7d8082243eebf8::t_feecb2c706a4c9 38
+  s_7d8082243eebf8::t_7655c129da9d1a 1095
+tools/cli/src/equations/html.rs
+  s_7d8082243eebf8::t_57e16138cb51fd 747-759
+  s_7d8082243eebf8::t_0c4ffc3a5cc4c6 393-397,742-745
+compiler/transition/src/form/kinds.rs
+  s_7d8082243eebf8::t_44bcebc7e6ca71 426-514
+compiler/transition/src/lib.rs
+  s_7d8082243eebf8::t_44bcebc7e6ca71 20
+tools/cli/src/pages/reach.rs
+  s_7d8082243eebf8::t_5df6ddae138b17 23,34,39
+  s_7d8082243eebf8::t_19cb87ac13e2db 1-9,11-22,24-33,35-38,40-80,82-107,113-152
+  s_7d8082243eebf8::t_9dc859764e7c81 10,81,108-112
+tools/cli/src/pages/build.rs
+  s_7d8082243eebf8::t_4c18b24b01dd20 1-68,71-72,74-81,83-124,126-156
+  s_7d8082243eebf8::t_feecb2c706a4c9 69-70,73,82,125
+runtime/beam/pages.escript
+  s_7d8082243eebf8::t_4c18b24b01dd20 1-27,30-45,48-84
+  s_7d8082243eebf8::t_feecb2c706a4c9 28-29,46-47
+packages/core/html.gleam
+  s_7d8082243eebf8::t_0c4ffc3a5cc4c6 385-387,392-393,592-593
+  s_7d8082243eebf8::t_b7e023a1fbdef3 388-391
+  s_7d8082243eebf8::t_7762407e036c4e 594
+compiler/core/src/type_/expression.rs
+  s_7d8082243eebf8::t_57e16138cb51fd 4124-4125,4134-4136,4139-4177,4179-4182
+  s_7d8082243eebf8::t_0244254f5ded27 4126,4137-4138,4178,4183-4222
+  s_7d8082243eebf8::t_ad6db66c465042 4223
+tools/cli/src/contract/types.rs
+  s_7d8082243eebf8::t_feecb2c706a4c9 457
+tools/cli/src/equations/endless.rs
+  s_7d8082243eebf8::t_7655c129da9d1a 698
+compiler/core/src/analyse.rs
+  s_7d8082243eebf8::t_0244254f5ded27 184-185,198,220,270,303
+runtime/beam/src/lib.rs
+  s_7d8082243eebf8::t_4c18b24b01dd20 38
+tools/cli/src/operation.rs
+  s_7d8082243eebf8::t_5df6ddae138b17 478-481
+compiler/core/src/type_/environment.rs
+  s_7d8082243eebf8::t_0244254f5ded27 49-57,62,162
+compiler/transition/src/manifest.rs
+  s_7d8082243eebf8::t_44bcebc7e6ca71 170-191,201,241,415,437
+packages/core/src/lib.rs
+  s_7d8082243eebf8::t_4c18b24b01dd20 6-7
+tools/cli/src/pages/css.rs
+  s_7d8082243eebf8::t_19cb87ac13e2db 1-2,6-8,10-17,19-25,27-35,37,39-63,78-96,98,102,104-166,168-303
+  s_7d8082243eebf8::t_9dc859764e7c81 3,167
+  s_7d8082243eebf8::t_5df6ddae138b17 4,36,38,72-73,97,99-101,103
+  s_7d8082243eebf8::t_feecb2c706a4c9 5,9,18,26,64-71,74-77
+tools/cli/src/pages.rs
+  s_7d8082243eebf8::t_feecb2c706a4c9 13,23,31,520-521,523,550-552,554
+  s_7d8082243eebf8::t_665d4340d1c308 219,222-230
+  s_7d8082243eebf8::t_12519e8ec531f9 313-322
+  s_7d8082243eebf8::t_5df6ddae138b17 11,209,373
+  s_7d8082243eebf8::t_977975794d9708 1-10,12,14-18,20-22,24-30,32-208,210-218,220-221,231-312,323-354,358-372,374-375,378,385-491,493-519,522,524-549,553,555-567
+  s_7d8082243eebf8::t_9e4adf6cad2a3b 19,492
+  s_7d8082243eebf8::t_90667655305703 355-357,376-377,379-384
+tools/cli/src/runtime.rs
+  s_7d8082243eebf8::t_7655c129da9d1a 526-527,591-594,610,664-669
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "53e698c32a18726685303e96d2f3ce6124f86aa4",
+  "prompts": {},
+  "sessions": {
+    "s_7d8082243eebf8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "895cf1e0-32d6-4748-82d3-d4acbffc207c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
