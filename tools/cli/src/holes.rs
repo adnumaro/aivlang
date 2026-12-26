@@ -182,7 +182,7 @@ impl Hole {
             self.scope.iter().map(
                 |(name, ty)| match ty.bytes().all(|b| b.is_ascii_lowercase()) {
                     true => name.clone(),
-                    false => format!("{name} {}", html::brief(ty).as_ref().unwrap_or(ty)),
+                    false => format!("{name} {}", html::plainly(ty)),
                 },
             );
         let scope = scope.collect::<Vec<_>>().join(", ");
@@ -213,7 +213,7 @@ pub fn report(
         .map(|hole| {
             let (line, column) = row(hole);
             json!({"file":format!("src/{}.{EXT}", hole.module), "line":line, "column":column,
-                "type":hole.ty, "scope":hole.scope.iter().map(|(name, ty)| json!({"name":name,"type":ty})).collect::<Vec<_>>()})
+                "type":hole.ty.as_deref().map(html::plainly), "scope":hole.scope.iter().map(|(name, ty)| json!({"name":name,"type":html::plainly(ty)})).collect::<Vec<_>>()})
         })
         .collect();
     let first = &holes[0];

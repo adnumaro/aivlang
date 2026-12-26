@@ -1,6 +1,6 @@
 //! Only the trusted client selects a project and fully typed public operations.
 //! Proposed bodies never select a path, policy or signature.
-use crate::{Diagnostic, gleam, project};
+use crate::{Diagnostic, equations::html, gleam, project};
 use aiv_core::{
     ast::{ArgNames, Statement, TypeAst, TypedFunction},
     parse::{Token, lexer::make_open_equation_tokenizer},
@@ -153,7 +153,7 @@ pub(crate) fn signature(
                     | ArgNames::Discard { name, .. }
                     | ArgNames::LabelledDiscard { name, .. } => name,
                 };
-                let ty = printer.print_type(&arg.type_);
+                let ty = printer.print_type(&html::plain(&arg.type_));
                 // A lone type variable would read as another parameter.
                 match ty.bytes().all(|b| b.is_ascii_lowercase()) {
                     true => name.to_string(),
@@ -161,7 +161,7 @@ pub(crate) fn signature(
                 }
             })
             .collect::<Vec<_>>();
-        let result = printer.print_type(&fun.return_type);
+        let result = printer.print_type(&html::plain(&fun.return_type));
         let head = std::iter::once(name)
             .chain(args.iter().map(String::as_str))
             .collect::<Vec<_>>()
@@ -318,7 +318,8 @@ fn changed_type(
         let arguments = fun.arguments.iter().map(|arg| &arg.type_);
         let types = arguments.map(|ty| printer.print_type(ty).to_string());
         let arguments: Vec<_> = types.collect();
-        Some((arguments, printer.print_type(&fun.return_type).to_string()))
+        let place = html::destination(&fun.return_type);
+        Some((arguments, printer.print_type(&fun.return_type).to_string(), place))
     };
     let (old, new) = types(before).zip(types(after))?;
     let module = &before.name;
@@ -337,11 +338,18 @@ fn changed_type(
     // A type variable stands for what this body leaves open.
     let word = |c: char| !c.is_alphanumeric() && c != '_' && c != '.';
     let open = |ty: &str| ty.split(word).any(|part| part.len() == 1);
+    let less = open(&given) && !open(&wanted);
+    let part = !old.2.is_empty();
+    // Two parts of a page can differ only in where they go.
+    let [wanted, given] =
+        [(wanted, old.2), (given, new.2)].map(|(ty, place)| html::plainly(&ty) + &place);
     let first = format!("{module}.{name} gives {wanted}, and this body gives {given}.");
-    Some(match open(&given) && !open(&wanted) {
+    Some(match less {
         true => Message::from(first)
             .and("No header can state the type of a result, so the body has to give all of it.")
             .and("Keep a row for the part that is missing. To give less on purpose, edit the module itself."),
+        false if part => Message::from(first)
+            .and("Every row has to give a part that goes where the one before this edit went."),
         false => Message::from(first).and(format!("Every row has to give {wanted}.")),
     })
 }

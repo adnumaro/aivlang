@@ -1,10 +1,19 @@
 //! What to write when a part of a page does not fit. Everything here comes from the
 //! definitions of `aiv/html`: what an element takes, where a part stands and which element
 //! goes between two of them. So a new element is in these sentences from the start.
-use super::{Spanned, Token, declarations, names::arguments, words::respelled};
-use crate::Diagnostic;
-use aiv_core::ast::{Definition, TypeAst, TypeAstConstructorName};
-use std::{collections::BTreeSet, ops::Range, sync::OnceLock};
+use crate::{Diagnostic, repair::Evidence};
+use aiv_core::{
+    ast::{
+        Definition, TypeAst, TypeAstConstructorName, TypedExpr, TypedFunction, TypedModule,
+        visit::{self, Visit},
+    },
+    type_::{ModuleValueConstructor, Type, TypeVar, ValueConstructorVariant, collapse_links},
+};
+use aiv_transition::show::Message;
+use std::sync::{Arc, OnceLock};
+
+mod refused;
+pub(super) use refused::{arity, explain, header, stage};
 
 pub(crate) const MODULE: &str = "aiv/html";
 
@@ -64,6 +73,14 @@ impl Term {
             || self.name == other.name && self.args.iter().zip(&other.args).all(|(a, b)| a.fits(b))
     }
 
+    /// Whether this stands wherever `other` does.
+    fn covers(&self, other: &Term) -> bool {
+        self.open()
+            || !other.open()
+                && self.name == other.name
+                && self.args.iter().zip(&other.args).all(|(a, b)| a.covers(b))
+    }
+
     /// This type with what `known` says about the names that `like` leaves open.
     fn filled(&self, like: &Term, known: &Term) -> Term {
         if self.open() {
@@ -85,22 +102,42 @@ impl Term {
         }
     }
 
-    /// The type without what it says about places, if it has a part in it.
-    fn brief(&self) -> Option<String> {
-        if self
-            .place()
-            .is_some_and(|(place, listed)| !listed && module().has(place))
-        {
-            return Some(self.name.clone());
+    /// A type of the checked program. Only the parts of this module have a place.
+    fn typed(ty: &Arc<Type>) -> Term {
+        let (name, args) = match collapse_links(ty.clone()).as_ref() {
+            Type::Named { module, name, .. } if name == "Node" && module != MODULE => {
+                ("other".into(), vec![])
+            }
+            Type::Named {
+                name, arguments, ..
+            } => (name.to_string(), arguments.clone()),
+            Type::Tuple { elements } => ("#".into(), elements.clone()),
+            Type::Fn { .. } => ("other".into(), vec![]),
+            Type::Var { type_ } => match &*type_.borrow() {
+                TypeVar::Unbound { id } | TypeVar::Generic { id } => (format!("v{id}"), vec![]),
+                TypeVar::Link { .. } => ("other".into(), vec![]),
+            },
+        };
+        let args = args.iter().map(Term::typed).collect();
+        Term { name, args }
+    }
+
+    /// Whether this place takes the kind of part that `stands` leaves open.
+    fn follows(&self, stands: &Term) -> bool {
+        match (self.args.as_slice(), stands.args.as_slice()) {
+            ([kind, _, ..], [own, _, ..]) => kind.open() && kind == own,
+            _ => false,
         }
-        let args: Vec<_> = self.args.iter().map(Term::brief).collect();
-        args.iter().any(Option::is_some).then(|| {
-            let args = args.into_iter().zip(&self.args);
-            let args: Vec<_> = args
-                .map(|(brief, arg)| brief.unwrap_or_else(|| arg.to_string()))
-                .collect();
-            format!("{}({})", self.name, args.join(", "))
-        })
+    }
+
+    /// The type as an author reads it, without the place of a part.
+    fn plain(&self) -> Term {
+        let skip = usize::from(self.name == "Node" && self.args.len() == 2);
+        let args = self.args[skip..].iter().map(Term::plain).collect();
+        Term {
+            name: self.name.clone(),
+            args,
+        }
     }
 
     /// The place of a part, and whether it is a list of parts.
@@ -124,6 +161,151 @@ impl std::fmt::Display for Term {
             false => write!(f, "{}({})", self.name, args.join(", ")),
         }
     }
+}
+
+/// What a function takes and gives of a page. The signature that an author reads does not
+/// say it, and `rules` does.
+#[derive(Clone, Default)]
+pub(crate) struct Places {
+    takes: Vec<(String, Term)>,
+    gives: Option<Term>,
+}
+
+/// Where a part of this type goes, for a sentence that has named the type.
+pub(crate) fn destination(ty: &Arc<Type>) -> String {
+    let ty = Term::typed(ty);
+    let place = ty.place().map(|(place, _)| module().goes_in(place));
+    place.map_or_else(String::new, |place| format!(", which goes in {place}"))
+}
+
+pub(crate) fn places(fun: &TypedFunction) -> Places {
+    let place = |ty: &Arc<Type>| Term::typed(ty).place().map(|(place, _)| place.clone());
+    let takes = fun.arguments.iter().filter_map(|arg| {
+        let name = arg.get_variable_name().map_or("_", |name| name.as_str());
+        Some((name.to_owned(), place(&arg.type_)?))
+    });
+    Places {
+        takes: takes.collect(),
+        gives: place(&fun.return_type),
+    }
+}
+
+/// A type of the checked program, for its printer, without the place of a part.
+pub(crate) fn plain(ty: &Type) -> Arc<Type> {
+    let all = |types: &[Arc<Type>]| types.iter().map(|ty| plain(ty)).collect::<Vec<_>>();
+    Arc::new(match ty {
+        Type::Named {
+            publicity,
+            package,
+            module,
+            name,
+            arguments,
+            inferred_variant,
+        } => {
+            let skip = usize::from(module == MODULE && name == "Node" && arguments.len() == 2);
+            Type::Named {
+                publicity: *publicity,
+                package: package.clone(),
+                module: module.clone(),
+                name: name.clone(),
+                arguments: all(&arguments[skip..]),
+                inferred_variant: *inferred_variant,
+            }
+        }
+        Type::Fn { arguments, return_ } => Type::Fn {
+            arguments: all(arguments),
+            return_: plain(return_),
+        },
+        Type::Tuple { elements } => Type::Tuple {
+            elements: all(elements),
+        },
+        Type::Var { type_ } => match &*type_.borrow() {
+            TypeVar::Link { type_ } => return plain(type_),
+            _ => ty.clone(),
+        },
+    })
+}
+
+/// The same for the text of a type that names a place.
+pub(crate) fn plainly(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(at) = rest.find("Node(") {
+        let (before, inner) = rest.split_at(at + "Node(".len());
+        out += before;
+        rest = inner;
+        let mut depth = 0i32;
+        let end = inner.char_indices().find(|(_, c)| {
+            depth += match c {
+                '(' => 1,
+                ')' => -1,
+                _ => 0,
+            };
+            depth < 0 || depth == 0 && *c == ','
+        });
+        if let Some((end, ',')) = end
+            && Term::read(&inner[..end]).is_some_and(|place| place.open() || module().has(&place))
+        {
+            rest = inner[end + 1..].trim_start();
+        }
+    }
+    out + rest
+}
+
+/// Whether a printed type names a place of the module.
+pub(crate) fn mentioned(text: &str) -> bool {
+    let word = |c: char| !c.is_alphanumeric();
+    text.contains("Node(") && text.split(word).any(|word| module().hides(word))
+}
+
+/// A refusal as an author reads it. What the Kit says about a part has used its place by now.
+pub(crate) fn told(mut error: Diagnostic) -> Diagnostic {
+    if mentioned(&error.message) {
+        error.message = Message::compiler(&plainly(&error.message));
+    }
+    let evidence = error
+        .cause
+        .as_mut()
+        .and_then(|cause| cause.evidence.as_mut());
+    if let Some(Evidence::Contract(contract)) = evidence
+        && let Some(fields) = contract.as_object_mut()
+    {
+        for value in fields.values_mut() {
+            if let Some(text) = value.as_str().filter(|text| mentioned(text)) {
+                *value = plainly(text).into();
+            }
+        }
+    }
+    error
+}
+
+/// A field of a public constructor, as an author reads it.
+pub(crate) fn field(ast: &TypeAst) -> String {
+    Term::of(ast).plain().to_string()
+}
+
+/// Whether this public type only says where a part may stand.
+pub(crate) fn hidden(name: &str) -> bool {
+    module().hides(name)
+}
+
+/// Whether this function is an element that takes one list and nothing else.
+pub(crate) fn element(key: &str) -> bool {
+    let name = key
+        .strip_prefix(MODULE)
+        .and_then(|rest| rest.strip_prefix('.'));
+    let part = name.and_then(|name| module().part(name));
+    part.is_some_and(|part| part.inputs.len() == 1 && part.takes().is_some())
+}
+
+/// What each of these functions takes and where its part goes, by the key and the name that
+/// the reader sees. Functions with the same rule share a line. `whole` is the list of the
+/// module, in which the other lines already say where a part goes.
+pub(crate) fn rules<'a>(
+    functions: impl IntoIterator<Item = (&'a str, String, &'a Places)>,
+    whole: bool,
+) -> Vec<String> {
+    module().rules(functions, whole)
 }
 
 /// A function of the module.
@@ -268,6 +450,18 @@ impl Module {
             .collect()
     }
 
+    /// Whether a type is only a word for a place.
+    fn hides(&self, name: &str) -> bool {
+        fn within(place: &Term, name: &str) -> bool {
+            !place.open() && (place.name == name || place.args.iter().any(|arg| within(arg, name)))
+        }
+        let mut places = self
+            .parts
+            .iter()
+            .flat_map(|part| part.stands().into_iter().chain(part.takes()));
+        places.any(|place| within(place, name))
+    }
+
     /// Whether this is a place of the module, and not a type of the application.
     fn has(&self, place: &Term) -> bool {
         self.content()
@@ -297,6 +491,109 @@ impl Module {
             true => named(&others, "every part except ", "every part except these"),
             false => named(&fitting, "", "these parts"),
         }
+    }
+
+    /// The elements that take a part of this kind, and the fields of the document.
+    fn goes_in(&self, stands: &Term) -> String {
+        if stands.open() {
+            return "the list of any element".to_owned();
+        }
+        let elements = self.content().filter(|part| part.takes().is_some());
+        let (take, others): (Vec<_>, Vec<_>) =
+            elements.partition(|part| part.takes().is_some_and(|takes| takes.fits(stands)));
+        let elements = match others.len() < take.len() {
+            true => named(
+                &others,
+                "every element except ",
+                "every element except these",
+            ),
+            false => named(&take, "", "these elements"),
+        };
+        let fields = self.constructors.iter().filter_map(|one| {
+            let takes = |own: &Term| own.place().is_some_and(|(place, _)| place.fits(stands));
+            let fields = one.fields.iter().filter(|(_, own)| takes(own));
+            let fields: Vec<_> = fields.filter_map(|(label, _)| label.clone()).collect();
+            (!fields.is_empty())
+                .then(|| format!("{} of {}, and in ", joined(&fields, "and"), one.name))
+        });
+        fields.collect::<String>() + &elements
+    }
+
+    fn rules<'a>(
+        &self,
+        functions: impl IntoIterator<Item = (&'a str, String, &'a Places)>,
+        whole: bool,
+    ) -> Vec<String> {
+        // The words for one function and for several, the rest of the line and the names. The
+        // elements share a line of their own, where only the first one needs the module.
+        let mut found: Vec<([&str; 2], String, bool, Vec<String>)> = Vec::new();
+        let mut add = |verbs: [&'static str; 2], text: String, kit: bool, name: &str| {
+            let same = |(own, rest, other, _): &&mut ([&str; 2], String, bool, Vec<String>)| {
+                *own == verbs && *rest == text && *other == kit
+            };
+            match found.iter_mut().find(same) {
+                Some((.., names)) => names.push(name.to_owned()),
+                None => found.push((verbs, text, kit, vec![name.to_owned()])),
+            }
+        };
+        let (takes, goes) = (["takes", "take"], ["goes in", "go in"]);
+        for (key, name, places) in functions {
+            let own = key
+                .strip_prefix(MODULE)
+                .and_then(|rest| self.part(rest.strip_prefix('.')?));
+            if let Some(part) = own {
+                let short = part.name.as_str();
+                match (part.stands(), part.takes()) {
+                    // A link takes what its own place takes.
+                    (Some(stands), Some(place)) if place.follows(stands) => {
+                        let less = self.fitting(stands).into_iter();
+                        let less = less.filter(|part| !part.stands().unwrap().fits(place));
+                        let less = named(&less.collect::<Vec<_>>(), "", "these");
+                        add(
+                            takes,
+                            format!("what its own place takes, except {less}"),
+                            true,
+                            short,
+                        );
+                    }
+                    (_, Some(place)) => add(takes, self.taken(place), true, short),
+                    (Some(stands), None) if stands.open() => {
+                        add(goes, self.goes_in(stands), true, short)
+                    }
+                    _ => {}
+                }
+                if let Some(stands) = part.stands().filter(|stands| !whole && !stands.open()) {
+                    let holders = self
+                        .content()
+                        .filter(|part| part.takes().is_some_and(|takes| takes.fits(stands)));
+                    if holders.count() <= 4 {
+                        add(goes, self.goes_in(stands), true, short);
+                    }
+                }
+                continue;
+            }
+            let several = places.takes.len() > 1;
+            for (input, place) in &places.takes {
+                let input = if several {
+                    format!(" in {input}")
+                } else {
+                    String::new()
+                };
+                add(takes, self.taken(place) + &input, false, &name);
+            }
+            if let Some(stands) = &places.gives {
+                add(goes, self.goes_in(stands), false, &name);
+            }
+        }
+        let line = |(verbs, text, kit, names): ([&str; 2], String, bool, Vec<String>)| {
+            let start = if kit {
+                format!("html.{}", names.join(" "))
+            } else {
+                names.join(", ")
+            };
+            format!("{start} {} {text}", verbs[usize::from(names.len() > 1)])
+        };
+        found.into_iter().map(line).collect()
     }
 
     /// The function that turns a String into a part.
@@ -358,7 +655,18 @@ impl Module {
         let stands = holder
             .strip_prefix("html.")
             .and_then(|name| self.part(name)?.stands());
-        let instead = around.or(stands).map(holding).unwrap_or_default();
+        let mut instead = around.or(stands).map(holding).unwrap_or_default();
+        // The place may be known only in part. An element that stands in fewer places than
+        // another one of them could be wrong there.
+        let all = instead.clone();
+        instead.retain(|part| {
+            let own = part.stands().unwrap();
+            let wider = |other: &&Part| {
+                let stands = other.stands().unwrap();
+                stands.covers(own) && !own.covers(stands)
+            };
+            !all.iter().any(wider)
+        });
         if !instead.is_empty() {
             let (inner, outer) = match holder == child {
                 true => (format!("the inner {child}"), format!("the outer {holder}")),
@@ -376,7 +684,11 @@ impl Module {
         };
         let holders = holding(&anywhere);
         match holders.len() {
-            1..=4 => format!("{start} {child} goes in {}.", named(&holders, "", "")),
+            1..=4 => {
+                // A phrase does not start a sentence.
+                let child = if child.contains(' ') { "It" } else { child };
+                format!("{start} {child} goes in {}.", named(&holders, "", ""))
+            }
             _ => format!(
                 "{start} Take {child} out. Here {holder} takes {}.",
                 self.taken(place)
@@ -431,593 +743,57 @@ impl Module {
     }
 }
 
-/// The part of a page that the types refuse, found from the outermost element inwards.
-struct Culprit {
-    /// The element that holds it, if it is not the outermost one.
-    holder: Option<String>,
-    /// The place of that element.
-    around: Option<Term>,
-    place: Term,
-    child: String,
-    /// The name of the application that stands for it.
-    by: Option<String>,
-    gives: Term,
-}
+/// The first text without a word where a person hears one: the name of a part, or what
+/// stands for an image.
+struct Blank(Option<(u32, String)>);
 
-struct Reader<'a> {
-    module: &'static Module,
-    source: &'a str,
-    tokens: &'a [Spanned],
-}
-
-impl Reader<'_> {
-    fn text(&self, range: &Range<usize>) -> &str {
-        &self.source[self.tokens[range.start].0 as usize..self.tokens[range.end - 1].2 as usize]
-    }
-
-    /// The bracket around a token.
-    fn around(&self, at: usize) -> Option<usize> {
-        use Token::*;
-        let mut depth = 0usize;
-        self.tokens[..at].iter().rposition(|t| {
-            match t.1 {
-                RightParen | RightSquare | RightBrace | GtGt => depth += 1,
-                LeftParen | LeftSquare | LeftBrace | LtLt if depth > 0 => depth -= 1,
-                LeftParen | LeftSquare | LeftBrace | LtLt => return true,
-                _ => {}
-            }
-            false
-        })
-    }
-
-    /// The call or the field that takes the expression which starts here.
-    fn holder(&self, at: usize) -> Option<String> {
-        use Token::*;
-        if let [.., (_, Name { name }, _), (_, Colon, _)] = &self.tokens[..at] {
-            let fields = |one: &&Constructor| {
-                one.fields
-                    .iter()
-                    .any(|(label, _)| label.as_deref() == Some(name))
-            };
-            let constructor = &self.module.constructors.iter().find(fields)?.name;
-            return Some(format!("The {name} of {constructor}"));
-        }
-        let open = self.around(at)?;
-        if self.tokens[open].1 == LeftSquare {
-            return self.holder(open);
-        }
-        match &self.tokens[..=open] {
-            [
-                ..,
-                (_, Name { name: module }, _),
-                (_, Dot, _),
-                (_, Name { name }, _),
-                (_, LeftParen, _),
-            ] => Some(format!("{module}.{name}")),
-            [.., (_, Name { name }, _), (_, LeftParen, _)] => Some(name.to_string()),
-            _ => None,
-        }
-    }
-
-    /// What the element around the one that holds this expression takes.
-    fn outside(&self, at: usize) -> Option<&'static Term> {
-        let open = self.around(at)?;
-        match self.tokens[open].1 {
-            Token::LeftSquare => self.outside(open),
-            _ => {
-                let outer = self.holder(open.checked_sub(3)?)?;
-                self.module.part(outer.strip_prefix("html.")?)?.takes()
-            }
-        }
-    }
-
-    /// The equation around a token, from its name to its last token.
-    fn equation(&self, at: usize) -> Option<Range<usize>> {
-        let start = self.tokens[at].0;
-        let lines = declarations(self.source, self.tokens);
-        let line = lines
-            .iter()
-            .find(|line| line[0].0 <= start && start < line[line.len() - 1].2)?;
-        self.place_of(line)
-    }
-
-    fn place_of(&self, line: &[Spanned]) -> Option<Range<usize>> {
-        let first = self.tokens.iter().position(|t| t.0 == line[0].0)?;
-        Some(first..first + line.len())
-    }
-
-    /// What a name stands for: the value that the equation gives to it, or each result of
-    /// the equation with that name.
-    fn meanings(&self, name: &str, at: usize) -> Vec<Range<usize>> {
-        use Token::*;
-        let is = |i: usize| matches!(&self.tokens[i].1, Name { name: own } if own == name);
-        let rows = |range: Range<usize>| -> Vec<Range<usize>> {
-            let ends = range
-                .clone()
-                .filter(|i| self.tokens[*i].1 == NewLine)
-                .chain([range.end]);
-            let mut start = range.start;
-            let rows = ends.map(|end| std::mem::replace(&mut start, end + 1)..end);
-            rows.filter(|row| row.start < row.end).collect()
-        };
-        if let Some(own) = self.equation(at) {
-            let bound = rows(own.clone()).into_iter().skip(1).filter(|row| {
-                row.start < at
-                    && is(row.start)
-                    && matches!(self.tokens.get(row.start + 1), Some((_, Equal, _)))
-            });
-            if let Some(row) = bound.last() {
-                return vec![row.start + 2..row.end];
-            }
-            // Only the caller knows what a parameter stands for.
-            let mut header = own
-                .skip(1)
-                .take_while(|i| !matches!(self.tokens[*i].1, Equal | Bang));
-            if header.any(is) {
-                return Vec::new();
-            }
-        }
-        let lines = declarations(self.source, self.tokens);
-        let own = lines
-            .iter()
-            .filter_map(|line| self.place_of(line))
-            .find(|line| is(line.start));
-        let Some(own) = own else {
-            return Vec::new();
-        };
-        let result = |row: Range<usize>| {
-            let mut depth = 0i32;
-            let mark = row.clone().rev().find(|i| {
-                match self.tokens[*i].1 {
-                    RightParen | RightSquare | RightBrace => depth += 1,
-                    LeftParen | LeftSquare | LeftBrace => depth -= 1,
-                    _ => {}
-                }
-                depth == 0 && matches!(self.tokens[*i].1, RArrow | Equal)
-            });
-            let start = mark.map_or(row.start, |mark| mark + 1);
-            (start < row.end).then_some(start..row.end)
-        };
-        rows(own).into_iter().filter_map(result).collect()
-    }
-
-    /// The first part of an expression that its place does not take.
-    fn find(
-        &self,
-        own: Range<usize>,
-        place: &Term,
-        seen: &mut BTreeSet<String>,
-    ) -> Option<Culprit> {
-        use Token::*;
-        match &self.tokens[own.clone()] {
-            [(_, LeftSquare, _), .., (_, RightSquare, _)] => {
-                let elements = self.elements(own)?;
-                elements
-                    .into_iter()
-                    .find_map(|one| self.find(one, place, seen))
-            }
-            [(_, DotDot, _), _, ..] => self.find(own.start + 1..own.end, place, seen),
-            [
-                (_, Name { name: module }, _),
-                (_, Dot, _),
-                (_, Name { name }, _),
-                rest @ ..,
-            ] if module == "html" => {
-                let part = self.module.part(name)?;
-                let stands = part.stands().filter(|stands| !stands.open())?;
-                if !stands.fits(place) {
-                    return Some(Culprit {
-                        holder: None,
-                        around: None,
-                        place: place.clone(),
-                        child: format!("html.{name}"),
-                        by: None,
-                        gives: stands.clone(),
-                    });
-                }
-                let last = arguments(self.tokens, own.start + 3)
-                    .filter(|_| !rest.is_empty())?
-                    .pop()?;
-                let inner = part.takes()?.filled(stands, place);
-                let mut found = self.find(last, &inner, seen)?;
-                if found.holder.is_none() {
-                    found.holder = Some(format!("html.{name}"));
-                    found.around = Some(place.clone());
-                }
-                Some(found)
-            }
-            [(_, Name { .. }, _), (_, LeftParen, _), ..]
-                if let Some(one) = super::loops::elements(self.tokens, own.start) =>
-            {
-                self.find(one, place, seen)
-            }
-            [(_, Name { name }, _)] | [(_, Name { name }, _), (_, LeftParen, _), ..] => {
-                if !seen.insert(name.to_string()) {
-                    return None;
-                }
-                let meanings = self.meanings(name, own.start);
-                let mut found = meanings
-                    .into_iter()
-                    .find_map(|one| self.find(one, place, seen))?;
-                if found.holder.is_none() {
-                    found.by = Some(name.to_string());
-                }
-                Some(found)
-            }
-            _ => None,
-        }
-    }
-
-    /// Whether an expression is a part already, as far as the source shows.
-    fn part(&self, own: &Range<usize>) -> bool {
-        use Token::*;
-        let known = |one: &Range<usize>| match &self.tokens[one.clone()] {
-            [
-                (_, Name { name: module }, _),
-                (_, Dot, _),
-                (_, Name { name }, _),
-                ..,
-            ] => {
-                module == "html"
-                    && self
-                        .module
-                        .part(name)
-                        .is_some_and(|part| part.stands().is_some())
-            }
-            _ => false,
-        };
-        known(own)
-            || matches!(&self.tokens[own.start].1, Name { name }
-                if self.meanings(name, own.start).iter().any(known))
-    }
-
-    /// The elements of a list in the source.
-    fn elements(&self, own: Range<usize>) -> Option<Vec<Range<usize>>> {
-        use Token::*;
-        if self.tokens[own.start].1 != LeftSquare {
-            return None;
-        }
-        let (mut depth, mut start, mut found) = (0usize, own.start + 1, Vec::new());
-        for i in own.clone() {
-            match self.tokens[i].1 {
-                LeftParen | LeftSquare | LeftBrace | LtLt => depth += 1,
-                RightParen | RightSquare | RightBrace | GtGt => depth = depth.checked_sub(1)?,
-                _ => {}
-            }
-            if depth == 0 && i + 1 < own.end {
-                return None;
-            }
-            if depth == 0 || depth == 1 && self.tokens[i].1 == Comma {
-                found.extend((start < i).then_some(start..i));
-                start = i + 1;
-            }
-        }
-        (depth == 0).then_some(found)
-    }
-
-    /// A name inside an equation that stands in two places. Its first use decides its type.
-    fn shared(&self, own: Range<usize>) -> Option<String> {
-        use Token::*;
-        let all = self.equation(own.start)?;
-        let listed = self.elements(own.clone()).unwrap_or_else(|| vec![own]);
-        listed.into_iter().find_map(|one| {
-            let [(_, Name { name }, _)] = &self.tokens[one] else {
-                return None;
-            };
-            let same = |i: &usize| {
-                let label = matches!(self.tokens.get(i + 1), Some((_, Colon, _)));
-                !label && matches!(&self.tokens[*i].1, Name { name: own } if own == name)
-            };
-            // Its place in the header or before the `=`, and two uses.
-            (all.clone().filter(same).count() > 2).then(|| name.to_string())
-        })
-    }
-}
-
-/// The first two places inside two types that do not fit.
-fn apart<'a>(wants: &'a Term, gives: &'a Term) -> Option<(&'a Term, &'a Term)> {
-    match (wants.place(), gives.place()) {
-        (Some((place, false)), Some((stands, false))) => {
-            (!place.fits(stands)).then_some((place, stands))
-        }
-        _ if wants.name != gives.name => None,
-        _ => wants
-            .args
-            .iter()
-            .zip(&gives.args)
-            .find_map(|(wants, gives)| apart(wants, gives)),
-    }
-}
-
-/// The corrected source, or the sentence with the repair. `own` is the refused expression,
-/// and the two types are what its place wants and what it gives.
-pub(super) fn explain(
-    module: &str,
-    source: &str,
-    tokens: &[Spanned],
-    own: Range<usize>,
-    (wanted, given): (&str, &str),
-) -> Option<Result<Diagnostic, String>> {
-    let page = self::module();
-    let (wants, gives) = (Term::read(wanted)?, Term::read(given)?);
-    let at = own.start;
-    let first = tokens.iter().position(|t| t.0 as usize == at)?;
-    let last = tokens.iter().position(|t| t.2 as usize == own.end)?;
-    let range = first..last + 1;
-    let reader = Reader {
-        module: page,
-        source,
-        tokens,
-    };
-    let text = page.text()?;
-    let say = |text: String| Some(Err(text));
-    // Each of these becomes a part, with something around all of them.
-    let written = |why: String, strings: Vec<(Range<usize>, String)>, around: [&str; 2]| {
-        let change = strings.into_iter().map(|(one, string)| {
-            let to = format!("{}html.{}({string}){}", around[0], text.name, around[1]);
-            (
-                tokens[one.start].0 as usize..tokens[one.end - 1].2 as usize,
-                to,
-            )
-        });
-        respelled("T001", module, source, at, why, change.collect())
-    };
-    let listing = || {
-        let open = reader
-            .around(first)
-            .filter(|open| tokens[*open].1 == Token::LeftSquare)?;
-        let ends = (open + 1..tokens.len()).filter(|end| tokens[*end].1 == Token::RightSquare);
-        ends.map(|end| open..end + 1)
-            .find(|list| reader.elements(list.clone()).is_some())
-    };
-    let goes_in = format!("a String goes in as {}", text.call());
-
-    let Some((place, listed)) = wants.place().filter(|(place, _)| page.has(place)) else {
-        // `["a", html.br]`: the first element has made it a list of Strings.
-        if let (true, Some((place, false))) = (wants.name == "String", gives.place())
-            && (place.open() || page.has(place))
-            && let Some(list) = listing()
+impl<'ast> Visit<'ast> for Blank {
+    fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
+        if let TypedExpr::Call { fun, arguments, .. } = expr
+            && let Some(TypedExpr::String {
+                value, location, ..
+            }) = arguments.first().map(|arg| &arg.value)
+            && value.trim().is_empty()
+            && let Some(why) = wordless(fun)
         {
-            let before = reader
-                .elements(list)?
-                .into_iter()
-                .take_while(|one| one.start < first);
-            let before = before
-                .map(|one| (one.clone(), reader.text(&one).to_owned()))
-                .collect();
-            let why = format!("This list holds parts of a page, and {goes_in}.");
-            return Some(Ok(written(why, before, ["", ""]).likely()));
+            self.0.get_or_insert((location.start, why));
         }
-        let ty = match (wants.name.as_str(), wants.args.first()) {
-            ("List", Some(inner)) => inner,
-            _ => &wants,
-        };
-        let name = &ty.name;
-        let Some((sure, tried)) = page.made(ty) else {
-            // Two parts inside a larger type, or a part where any other value goes.
-            if let Some((place, stands)) = apart(&wants, &gives) {
-                return say(page.repair("This place", None, place, "what stands here", stands));
-            }
-            let (brief, found) = (wants.brief(), gives.brief());
-            if brief.is_none() && found.is_none() {
-                return None;
-            }
-            let (wanted, given) = (
-                brief.unwrap_or(wanted.into()),
-                found.unwrap_or(given.into()),
-            );
-            let whole = page
-                .parts
-                .iter()
-                .filter(|part| part.gives == wants && !part.inputs.is_empty());
-            let whole =
-                whole.map(|part| format!(" {} gives {name}, for a whole page.", part.call()));
-            let whole: Vec<_> = whole.filter(|_| gives.place().is_some()).collect();
-            return say(format!(
-                "Expected {wanted} and found {given}.{}",
-                whole.concat()
-            ));
-        };
-        if gives.name == "Result" && gives.args.first() == Some(ty) {
-            return say(format!(
-                "Expected {name} and found a Result with one. Match it with case, Ok(x) and Error(_)."
-            ));
-        }
-        let what = match gives.place().is_some() {
-            true => "a part of a page",
-            false => gives.name.as_str(),
-        };
-        let tried = match tried.is_empty() {
-            true => String::new(),
-            false => format!(" For a String from data, {tried} gives a Result."),
-        };
-        return say(format!(
-            "Expected {name} and found {what}. Write {sure}.{tried}"
-        ));
-    };
-
-    let holder = reader.holder(first);
-    let name = holder.clone().unwrap_or_else(|| "This place".into());
-    let shown = Some(reader.text(&range)).filter(|text| text.len() <= 40);
-    let inner = match (listed, gives.name.as_str(), gives.args.as_slice()) {
-        (true, "List", [inner]) => inner,
-        _ => &gives,
-    };
-    if matches!(inner.name.as_str(), "String" | "Int") {
-        if !text.stands()?.fits(place) {
-            let why = page.repair(
-                &name,
-                None,
-                place,
-                &format!("html.{}", text.name),
-                text.stands()?,
-            );
-            return say(format!("{}. {why}", capital(&goes_in)));
-        }
-        let bare = *inner == gives;
-        let all = if bare {
-            Some(vec![range.clone()])
-        } else {
-            reader.elements(range.clone())
-        };
-        let Some(all) =
-            all.filter(|all| all.iter().all(|one| tokens[one.start].1 != Token::DotDot))
-        else {
-            let write = match inner.name.as_str() {
-                "String" => format!("map({}, html.{})", shown.unwrap_or("xs"), text.name),
-                _ => format!("map(xs, f) with an equation f that gives {}", text.call()),
-            };
-            return say(format!(
-                "{name} takes parts, and this is a list of {} values. Write {write}.",
-                inner.name
-            ));
-        };
-        let strings: Vec<_> = all.into_iter().filter(|one| !reader.part(one)).collect();
-        let alone = strings.len() == 1;
-        // An Int needs its digits. Only a number and a name have one way to write them.
-        let string = |one: &Range<usize>| match &tokens[one.clone()] {
-            [(_, Token::String { .. }, _)] => Some((true, reader.text(one).to_owned())),
-            [(_, Token::Int { .. }, _)] => Some((true, format!("\"{}\"", reader.text(one)))),
-            [(_, Token::Name { name }, _)] if inner.name == "Int" => {
-                alone.then(|| (false, format!("f\"${name}:d\"")))
-            }
-            _ if inner.name == "Int" => None,
-            _ => Some((false, reader.text(one).to_owned())),
-        };
-        let found: Option<Vec<_>> = strings.iter().map(string).collect();
-        let why = format!("{name} takes parts, and {goes_in}.");
-        let Some(found) = found else {
-            return say(format!(
-                "{why} Turn the Int into a String first, as in f\"$n:d\"."
-            ));
-        };
-        let certain = found.iter().all(|(certain, _)| *certain);
-        let found = found.into_iter().map(|(_, string)| string);
-        let around = if listed && bare { ["[", "]"] } else { ["", ""] };
-        let done = written(why, strings.into_iter().zip(found).collect(), around);
-        return Some(Ok(if certain { done.known() } else { done.likely() }));
+        visit::visit_typed_expr(self, expr);
     }
-    if inner.name == "List" && *inner != gives {
-        let one = reader.elements(range.clone()).filter(|all| all.len() == 1);
-        let one = one.map_or("one element of this list", |all| reader.text(&all[0]));
-        return say(format!(
-            "{name} takes one list, and {one} is a list already. Write it without brackets around it, or as ..rest at the end of the list."
-        ));
-    }
-    let Some((stands, many)) = gives.place() else {
-        let start = format!("{name} takes parts, and this is of type {}.", inner.name);
-        return say(match page.goes(inner) {
-            Some(place) => format!("{start} It goes in {place}."),
-            None => format!("{start} Turn it into a String for {}.", text.call()),
-        });
-    };
-    if listed && !many {
-        return say(format!(
-            "{name} takes a list. Write [{}].",
-            shown.unwrap_or("...")
-        ));
-    }
-    if many && !listed {
-        let shown = shown.unwrap_or("this");
-        return say(format!(
-            "{name} takes one list, and {shown} is a list already. Write it as ..rest at the end of the list."
-        ));
-    }
-    // The part before this one can be the one that does not fit.
-    let around = match listed {
-        true => range.clone(),
-        false => listing()
-            .filter(|_| holder.is_some())
-            .unwrap_or_else(|| range.clone()),
-    };
-    // What the element takes, and not what its first part has made of the list.
-    let own = holder
-        .as_deref()
-        .and_then(|name| page.part(name.strip_prefix("html.")?)?.takes());
-    for place in [Some(place), own].into_iter().flatten() {
-        if let Some(found) = reader.find(around.clone(), place, &mut BTreeSet::new()) {
-            let holder = found.holder.unwrap_or_else(|| name.clone());
-            let around = found.around.as_ref().or_else(|| reader.outside(first));
-            let why = page.repair(&holder, around, &found.place, &found.child, &found.gives);
-            let by = found.by.map(|by| format!(" {by} gives {}.", found.child));
-            return say(why + &by.unwrap_or_default());
-        }
-    }
-    if let Some(shared) = reader.shared(around) {
-        return say(format!(
-            "{shared} stands in two kinds of place, and a name inside an equation is good for one. Make {shared} an equation of its own, or write its value in both places."
-        ));
-    }
-    let shown = shown.map_or_else(|| "what stands here".to_owned(), str::to_owned);
-    say(page.repair(&name, None, place, &shown, stands))
 }
 
-/// A stage of a chain that takes parts, or gets one.
-pub(super) fn stage(name: &str, takes: &str, gets: &str) -> Option<String> {
-    let page = module();
-    let (takes, gets) = (Term::read(takes)?, Term::read(gets)?);
-    let known = |term: &Term| {
-        let place = term
-            .place()
-            .filter(|(place, _)| place.open() || page.has(place));
-        place.map(|(place, listed)| (place.clone(), listed))
+/// What to write in place of a blank text, if this function or constructor needs words.
+fn wordless(fun: &TypedExpr) -> Option<String> {
+    let alt = match fun {
+        TypedExpr::Var { constructor, .. } => matches!(&constructor.variant,
+            ValueConstructorVariant::Record { name, module, .. } if name == "Alt" && module == MODULE),
+        TypedExpr::ModuleSelect {
+            constructor: ModuleValueConstructor::Record { name, .. },
+            module_name,
+            ..
+        } => name == "Alt" && module_name == MODULE,
+        _ => false,
     };
-    let text = page.text()?;
-    Some(match (known(&takes), known(&gets)) {
-        (None, None) => return None,
-        (Some((place, true)), Some((stands, false))) if stands.fits(&place) => {
-            format!(
-                "{name} takes a list, and the chain gives it one part. Write {name}([...]) around that part."
-            )
-        }
-        (Some((place, _)), Some((stands, _))) => {
-            page.repair(name, None, &place, "what the chain gives it", &stands)
-        }
-        (Some(_), None) if gets.name == "String" => format!(
-            "{name} takes parts, and the chain gives it a String. Write {name}([{}]).",
-            text.call()
-        ),
-        (Some(_), None) => format!("{name} takes parts, and the chain gives it {}.", gets.name),
-        (None, Some(_)) => {
-            let made = page.made(&takes).map(|(sure, _)| format!(" Write {sure}."));
-            let made = made.unwrap_or_default();
-            format!(
-                "{name} takes {}, and the chain gives it a part of a page.{made}",
-                takes.name
-            )
-        }
+    if alt {
+        return Some("Alt needs the words that a person hears in place of the image. Write them, or write Decoration if the image adds nothing to the page.".into());
+    }
+    let key = crate::effects::function_name(fun)?;
+    let name = key.strip_prefix(MODULE)?.strip_prefix('.')?;
+    let labelled = module().part(name)?.inputs.first()?.0 == "label";
+    labelled.then(|| {
+        format!("html.{name} needs the name that a person hears for it, as in html.{name}(\"Contents\", [...]).")
     })
 }
 
-/// A call of the module with another number of values.
-pub(super) fn arity(tokens: &[Spanned], at: usize) -> Option<String> {
-    use Token::*;
-    let place = tokens.iter().position(|t| t.0 as usize == at)?;
-    let [
-        (_, Name { name: from }, _),
-        (_, Dot, _),
-        (_, Name { name }, _),
-        ..,
-    ] = &tokens[place..]
-    else {
-        return None;
-    };
-    let page = module();
-    let part = page.part(name).filter(|_| from == "html")?;
-    let given = arguments(tokens, place + 3).map_or(0, |all| all.len());
-    let made = part
-        .inputs
-        .iter()
-        .filter_map(|(name, ty)| Some((name, page.made(ty)?.0)));
-    let made: Vec<_> = made
-        .map(|(name, sure)| format!(" For {name} write {sure}."))
-        .collect();
-    Some(format!(
-        "{} takes {} values, and this call has {given}.{}",
-        part.call(),
-        part.inputs.len(),
-        made.concat()
-    ))
+/// Refuse a text without a word that stands in the source. One from data has none at run
+/// time, and then `html.render` leaves the attribute out.
+pub(crate) fn blank(module: &str, ast: &TypedModule) -> Result<(), Diagnostic> {
+    let mut found = Blank(None);
+    found.visit_typed_module(ast);
+    match found.0 {
+        Some((at, why)) => Err(Diagnostic::at("T001", module, at, why)),
+        None => Ok(()),
+    }
 }
 
 /// What a hole needs, in the names of the parts.
@@ -1025,7 +801,7 @@ pub(crate) fn hole(ty: &str) -> Option<String> {
     let page = module();
     let ty = Term::read(ty)?;
     let Some((place, listed)) = ty.place().filter(|(place, _)| page.has(place)) else {
-        return ty.brief();
+        return mentioned(&ty.to_string()).then(|| ty.plain().to_string());
     };
     let taken = page.taken(place);
     Some(if listed {
@@ -1033,11 +809,6 @@ pub(crate) fn hole(ty: &str) -> Option<String> {
     } else {
         taken
     })
-}
-
-/// A type in the scope of a hole.
-pub(crate) fn brief(ty: &str) -> Option<String> {
-    Term::read(ty)?.brief()
 }
 
 /// The parts that fit a place, each with the place of its own children there.
@@ -1052,16 +823,10 @@ pub(crate) fn fitting(place: &str) -> Vec<(&'static str, Option<String>)> {
     module().fitting(&place).into_iter().map(own).collect()
 }
 
-fn capital(text: &str) -> String {
-    let mut letters = text.chars();
-    letters.next().map_or_else(String::new, |first| {
-        first.to_uppercase().chain(letters).collect()
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
 
     fn refused(page: &Module, holder: &str, child: &str) -> Option<String> {
         let (outer, inner) = (page.part(holder)?.takes()?, page.part(child)?.stands()?);
@@ -1073,10 +838,10 @@ mod tests {
     #[test]
     fn a_new_element_is_in_the_sentences_from_the_start() {
         let menu = "
-pub fn menu(children: List(Node(InList(links), act))) -> Node(Inside(FlowContent, links), act) {
+pub fn menu(children: List(Node(InList(links), act))) -> Node(Inside(FlowContent, caption, links), act) {
   Element(\"menu\", placed(children))
 }
-pub fn time(children: List(Node(Inside(PhrasingContent, links), act))) -> Node(Inside(kind, links), act) {
+pub fn time(children: List(Node(Inside(PhrasingContent, NoCaption, links), act))) -> Node(Inside(kind, caption, links), act) {
   Element(\"time\", placed(children))
 }
 ";
@@ -1118,7 +883,9 @@ pub fn time(children: List(Node(Inside(PhrasingContent, links), act))) -> Node(I
                 assert!(kind.is_some(), "{text}");
                 kinds.extend(kind);
                 assert!(
-                    !text.contains("Node") && !text.contains("Content") && !text.contains("Links"),
+                    !["Node", "Content", "Links", "Caption"]
+                        .iter()
+                        .any(|word| text.contains(word)),
                     "{text}"
                 );
                 if let Some((_, offered)) = text.split_once(" in html.") {

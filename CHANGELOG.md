@@ -13,25 +13,30 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - A refusal names the two elements and the repair, as in `html.ul cannot hold html.p. Put html.p in html.li.` The Kit derives each sentence from the definitions of the module. A hole says which parts fit, and `aivk repair` now explains every error that it lists and not only the first one. This last change holds for every program.
 
-  - A String or an Int among the parts of a page becomes text. `aivk build` leaves `html.text("Hello")` in the file.
+  - A String or an Int among the parts of a page becomes text. `aivk build` leaves `html.text("Hello")` in the file. One part where a list goes, as in `html.p(html.br)`, becomes `html.p([html.br])`.
+
+  - The types that say where a part may stand are for the compiler only. `aivk discover`, `context`, `describe`, `repair` and the lessons show a part as `Node(a)` and say the rules in words, such as `html.ol ul take html.li`.
 
   - `T001` for a function that a module of Aiv does not have names the command that lists its functions. `T008` covers the closed types of these modules too.
 
+  - `html.nav("Contents", [...])` and `html.aside("Tips", [...])` take the name that a person hears for them, written as `aria-label`. A `th` says what it names: the column in a `thead`, and the row in a `tbody` or a `tfoot`. `Alt("")` and a blank name in the source do not compile. If a blank text comes from data, the attribute is left out. A `figcaption` stands in a `figure` only.
+
   - Text and attributes are always escaped. A link and an image take a `Url` and no string. `html.path` and `html.fragment` build one from any string, and `html.url` returns a `Result`, with `Error(Nil)` for `javascript:` and every other scheme except `https`, `http`, `mailto` and `tel`.
 
-  - We compared the value with the tree that an HTML parser reads from the text, for each of the 1,736 pairs of parent and child that the types accept and for 2,000 random pages. None was different, in parse5 and in Chromium 156. The Kit refused the other 2,488 pairs. Rendering 20,000 rows of a table, 2.9 MB, took 0.08 seconds on one computer. The [evidence](docs/research/evidence.md#a-page-as-a-value) has the numbers and the limits.
+  - We compared the value with the tree that an HTML parser reads from the text, for each of the 1,709 pairs of parent and child that the types accept and for 2,000 random pages. None was different, in parse5 and in Chromium 156. The Kit refused the other 2,515 pairs. Rendering 20,000 rows of a table, 2.9 MB, took 0.07 seconds on one computer. The [evidence](docs/research/evidence.md#a-page-as-a-value) has the numbers and the limits.
 
   - Nothing serves a page yet. A console program can print one. The JavaScript Kit refuses the module with `J001`, and the native Kit with `N003`.
 
   - `aivk teach --html` is the lesson, and `aivk teach --library=html` lists the functions. The guide has a page on [HTML pages](docs/guide/pages/html-pages.md) and one on [the module](docs/guide/modules/aiv-html.md). `examples/pages` has a front page, an article and a page of a wiki.
+- Added a script for the browser, `packages/http/page.mjs`, that puts the next version of a page over the open one and keeps what the person was doing: typed text, focus, scroll, open parts and media. It is the same file for every application, and every page works without it. Nothing serves it yet, so no application can use it. `just page-check` runs its tests in Chromium. The [evidence](docs/research/evidence.md#putting-a-page-over-the-open-one) has its rules, its size and a comparison with plain navigation, which is about as fast on pages of up to 1,000 rows.
 
 - Added `aivk judge`. It works out from the value of a page what somebody gets who hears it or uses a keyboard: the role and the name of each part, the headings, the links with their text and the tables with their headers. It refuses what is wrong, names the repair in the words of `aiv/html` and gives the place of the call that built the part. No browser runs.
 
-  - It refuses a blank title, a language that does not exist, a page without an `h1` or with two, a heading without text or one that skips a level, a link without a name, one text for links to different addresses, a link to an `id` that is not there, a blank `Alt`, the same `id` twice, a table that a person cannot follow, landmarks that nothing tells apart, and an empty list. The codes are `Y001` to `Y010`.
+  - It refuses a blank title, a language that does not exist, a page without an `h1` or with two, a heading without text or one that skips a level, a link without a name, one text for links to different addresses, a link to an `id` that is not there, an `Alt` or the name of a `nav` or an `aside` that is blank in the data, the same `id` twice, a table that a person cannot follow, landmarks that nothing tells apart, and an empty list. The codes are `Y001` to `Y010`.
 
   - It judges every equation without parameters that gives an `Html`, and refuses a project with a page that no judged one comes from. `--page` takes one page, `--tree` prints what a person gets, and `--json` gives the answer for a program.
 
-  - We compared the tree with the one of headless Chromium 160 for the three example pages and 2,000 random ones. The roles and names of their 36,262 nodes were the same. The [evidence](docs/research/evidence.md#what-a-person-gets-from-a-page) lists what the comparison leaves out. `just judge-check` repeats it with 800 random pages. Judging a table of 20,000 rows took 0.07 seconds on one computer, a little less than rendering it.
+  - We compared the tree with the one of headless Chromium 160 for the three example pages and 3,000 random ones. The roles and names of their 55,032 nodes were the same. The [evidence](docs/research/evidence.md#what-a-person-gets-from-a-page) lists what the comparison leaves out. `just judge-check` repeats it with 800 random pages. Judging a table of 20,000 rows took 0.07 seconds on one computer, about as long as rendering it.
 
   - It does not know the style of a page. So it says nothing about contrast or about whether a part is visible. The guide has a page on [judging a page](docs/guide/pages/judging-a-page.md).
 

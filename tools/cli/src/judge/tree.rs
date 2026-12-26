@@ -7,8 +7,47 @@ use std::{borrow::Cow, fmt::Write};
 /// and the offset of the call. See `aiv_core::erlang::PLACE`.
 const PLACE: &str = aiv_core::erlang::PLACE;
 const VOID: &str = "meta link img br hr";
-/// What a browser puts on lines of its own, so its words never touch those of a neighbour.
-const BLOCK: &str = "body main header nav section article aside footer div blockquote figure figcaption h1 h2 h3 h4 h5 h6 p pre hr br ul ol li dl dt dd table caption thead tbody tfoot tr th td";
+/// Whether a browser puts it on lines of its own.
+fn block(tag: &str) -> bool {
+    matches!(
+        tag,
+        "body"
+            | "main"
+            | "header"
+            | "nav"
+            | "section"
+            | "article"
+            | "aside"
+            | "footer"
+            | "div"
+            | "blockquote"
+            | "figure"
+            | "figcaption"
+            | "h1"
+            | "h2"
+            | "h3"
+            | "h4"
+            | "h5"
+            | "h6"
+            | "p"
+            | "pre"
+            | "hr"
+            | "ul"
+            | "ol"
+            | "li"
+            | "dl"
+            | "dt"
+            | "dd"
+            | "table"
+            | "caption"
+            | "thead"
+            | "tbody"
+            | "tfoot"
+            | "tr"
+            | "th"
+            | "td"
+    )
+}
 
 /// Chromium leaves the text of these roles out of the name of a link or a cell around them, and
 /// takes only the name that they have themselves, such as the caption of a table.
@@ -34,6 +73,26 @@ pub(crate) struct Node<'a> {
     /// The module and the offset of the call that built it.
     pub place: Option<(&'a str, u32)>,
     pub role: &'static str,
+    /// The run of text that it starts in. Each start and each end of a block begins another.
+    run: usize,
+}
+
+/// What stands before the next part of a name.
+struct Before {
+    from: usize,
+    /// The run of the part before, and whether it is an image that says nothing.
+    part: Option<(usize, bool)>,
+    /// Whether the last words are a label, such as the text of an image.
+    label: bool,
+}
+impl Before {
+    fn nothing(out: &str) -> Before {
+        Before {
+            from: out.len(),
+            part: None,
+            label: false,
+        }
+    }
 }
 
 impl Node<'_> {
@@ -135,6 +194,7 @@ pub(crate) fn read(html: &str) -> Option<Page<'_>> {
     }
     let mut page = Page { nodes };
     page.roles()?;
+    page.runs();
     Some(page)
 }
 
@@ -177,8 +237,11 @@ impl<'a> Page<'a> {
                 "caption" => "caption",
                 "tr" => "row",
                 "td" => "cell",
-                "th" if self.heads(at) => "columnheader",
-                "th" => "rowheader",
+                "th" => match self.nodes[at].get("scope")? {
+                    "col" => "columnheader",
+                    "row" => "rowheader",
+                    _ => return None,
+                },
                 "a" => "link",
                 // A blank text says that there is nothing to know. No text at all does not.
                 "img"
@@ -207,9 +270,46 @@ impl<'a> Page<'a> {
         Some(())
     }
 
-    /// Whether a header cell names its column. The others name their row.
-    fn heads(&self, at: usize) -> bool {
-        self.nodes[self.nodes[self.nodes[at].parent].parent].tag == "thead"
+    /// Number the runs of text, and drop the spaces that a browser drops at their edges.
+    fn runs(&mut self) {
+        let (mut blocks, mut run) = (vec![0], 0);
+        // The last text of this run, once something in it shows.
+        let mut shown: Option<Option<usize>> = None;
+        for at in 0..self.nodes.len() {
+            let tag = self.nodes[at].tag;
+            let open = blocks.len();
+            let kept = self.nodes[blocks[open - 1]].tag == "pre";
+            while self.nodes[blocks[blocks.len() - 1]].end <= at {
+                blocks.pop();
+            }
+            let ended = blocks.len() < open;
+            let block = block(tag);
+            if block {
+                blocks.push(at);
+            }
+            if ended || block {
+                if let Some(Some(last)) = shown.take().filter(|_| !kept) {
+                    trim(&mut self.nodes[last].text, |text| {
+                        text.trim_end_matches(SPACE)
+                    });
+                }
+                run += 1;
+            }
+            let node = &mut self.nodes[at];
+            node.run = run;
+            if tag.is_empty() {
+                if shown.is_none() && self.nodes[blocks[blocks.len() - 1]].tag != "pre" {
+                    trim(&mut self.nodes[at].text, |text| {
+                        text.trim_start_matches(SPACE)
+                    });
+                }
+                if !self.nodes[at].text.is_empty() {
+                    shown = Some(Some(at));
+                }
+            } else if matches!(tag, "img" | "q") {
+                shown = Some(None);
+            }
+        }
     }
 
     pub fn children(&self, at: usize) -> impl Iterator<Item = usize> + '_ {
@@ -245,64 +345,41 @@ impl<'a> Page<'a> {
     /// The text in a part, with one space for each gap.
     pub fn words(&self, at: usize) -> String {
         let mut out = String::new();
-        self.gather(at, false, &mut None, &mut out);
+        self.gather(at, false, &mut Before::nothing(""), &mut out);
         collapsed(&out)
     }
 
-    /// Add the text in a part, or what a name takes of it. An image has a space on both sides,
-    /// so `before` says whether something stands before this part and whether it is an image.
-    fn gather(&self, at: usize, naming: bool, before: &mut Option<bool>, out: &mut String) {
+    /// Add the text in a part, or what a name takes of it.
+    fn gather(&self, at: usize, naming: bool, before: &mut Before, out: &mut String) {
         let node = &self.nodes[at];
-        let gap = if is(node.tag, BLOCK) { " " } else { "" };
-        *out += gap;
-        let own = ["id", "lang"].iter().any(|name| node.get(name).is_some());
+        let own = node.get("lang").is_some() || node.get("id").is_some() && node.tag != "img";
         if node.role.is_empty() && !own {
             // Nobody notices this part, so what is in it stands beside it.
-            self.within(at, naming, before, out);
-        } else {
-            let image = node.role == "image";
-            let start = out.len();
-            *out += if *before == Some(true) || image && before.is_some() {
-                " "
-            } else {
-                ""
-            };
-            let own = out.len();
-            match node.role {
-                "text" => *out += &node.text,
-                "image" => *out += node.get("alt").unwrap_or_default(),
-                role if naming && is(role, APART) => *out += &self.name(at),
-                _ => self.within(at, naming, &mut None, out),
-            }
-            match out.len() == own {
-                true => out.truncate(start),
-                false => *before = Some(image),
-            }
+            return self.within(at, naming, before, out);
         }
-        *out += gap;
+        let apart = naming && is(node.role, APART);
+        let label = apart || node.role == "image";
+        join(node, label, before, out, |out| match node.role {
+            "text" => *out += &node.text,
+            "break" => out.push('\n'),
+            "image" => *out += node.get("alt").unwrap_or_default(),
+            _ if apart => *out += &self.name(at),
+            _ => self.within(at, naming, &mut Before::nothing(out), out),
+        });
     }
 
-    fn within(&self, at: usize, naming: bool, before: &mut Option<bool>, out: &mut String) {
+    fn within(&self, at: usize, naming: bool, before: &mut Before, out: &mut String) {
+        let node = &self.nodes[at];
         // The browser writes these around the text.
-        let marks = if self.nodes[at].tag == "q" {
-            ["“", "”"]
-        } else {
-            [""; 2]
-        };
-        let mark = |mark: &str, before: &mut Option<bool>, out: &mut String| {
-            if !mark.is_empty() {
-                *out += if before.replace(false) == Some(true) {
-                    " "
-                } else {
-                    ""
-                };
-                *out += mark;
+        let mark = |mark: &str, before: &mut Before, out: &mut String| {
+            if node.tag == "q" {
+                join(node, false, before, out, |out| *out += mark);
             }
         };
-        mark(marks[0], before, out);
+        mark("“", before, out);
         self.children(at)
             .for_each(|child| self.gather(child, naming, before, out));
-        mark(marks[1], before, out);
+        mark("”", before, out);
     }
 
     /// The name that a screen reader says with the role.
@@ -314,7 +391,7 @@ impl<'a> Page<'a> {
         match node.role {
             "link" | "heading" | "term" | "cell" | "columnheader" | "rowheader" => {
                 let mut out = String::new();
-                self.gather(at, true, &mut None, &mut out);
+                self.gather(at, true, &mut Before::nothing(""), &mut out);
                 collapsed(&out)
             }
             "image" => collapsed(node.get("alt").unwrap_or_default()),
@@ -346,7 +423,7 @@ impl<'a> Page<'a> {
         let tag = self.nodes[at].tag;
         match tag {
             "a" => self.children(at).all(|child| self.inline(child)),
-            _ => tag == "br" || !is(tag, BLOCK),
+            _ => !block(tag),
         }
     }
 
@@ -431,9 +508,11 @@ impl<'a> Page<'a> {
                 said(items, text);
                 items.push(format!("image {}", quoted(&self.name(at))));
             }
-            _ if node.tag == "q" || node.end == at + 1 => self.gather(at, false, &mut None, text),
+            _ if node.tag == "q" || node.end == at + 1 => {
+                self.gather(at, false, &mut Before::nothing(text), text);
+            }
             _ => {
-                let gap = if is(node.tag, BLOCK) { " " } else { "" };
+                let gap = if block(node.tag) { " " } else { "" };
                 *text += gap;
                 self.children(at)
                     .for_each(|child| self.item(child, items, text));
@@ -453,6 +532,30 @@ impl<'a> Page<'a> {
     }
 }
 
+/// Add what a part says, after a space if a browser hears it apart from what stands before.
+fn join(
+    node: &Node,
+    label: bool,
+    before: &mut Before,
+    out: &mut String,
+    write: impl FnOnce(&mut String),
+) {
+    let apart = |(run, silent)| run != node.run || silent || before.label || label;
+    let start = out.len();
+    if start > before.from && before.part.is_some_and(apart) {
+        out.push(' ');
+    }
+    let own = out.len();
+    write(out);
+    let silent = out.len() == own;
+    if silent {
+        out.truncate(start);
+    } else {
+        before.label = label;
+    }
+    before.part = Some((node.run, silent && node.tag == "img"));
+}
+
 fn said(items: &mut Vec<String>, text: &mut String) {
     let words = collapsed(&std::mem::take(text));
     if !words.is_empty() {
@@ -460,11 +563,18 @@ fn said(items: &mut Vec<String>, text: &mut String) {
     }
 }
 
+const SPACE: [char; 5] = [' ', '\n', '\t', '\r', '\u{c}'];
+
+fn trim<'a>(text: &mut Cow<'a, str>, cut: impl Fn(&str) -> &str) {
+    match text {
+        Cow::Borrowed(own) => *own = cut(own),
+        Cow::Owned(own) => *own = cut(own).to_owned(),
+    }
+}
+
 /// One space for each gap, as a browser shows a text.
 pub(crate) fn collapsed(text: &str) -> String {
-    let words = text
-        .split([' ', '\n', '\t', '\r', '\u{c}'])
-        .filter(|word| !word.is_empty());
+    let words = text.split(SPACE).filter(|word| !word.is_empty());
     words.collect::<Vec<_>>().join(" ")
 }
 

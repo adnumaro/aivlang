@@ -17,7 +17,7 @@ page = Html(lang: "en", title: "Menu", head: [], before: [], main: [html.p([html
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Menu</title></head><body><main><p class="lead">Fish &amp; <strong>chips</strong></p></main></body></html>
 ```
 
-An element has the name that it has in HTML and takes one list. The children stand in that list, and so do the attributes `class`, `id` and `lang`. `br` and `hr` take no list, so they have no attributes.
+An element has the name that it has in HTML and takes one list. The children stand in that list, and so do the attributes `class`, `id` and `lang`. `nav` and `aside` take a name before the list. `br` and `hr` take no list, so they have no attributes.
 
 This module works on Erlang. The Kits for [browser clients](browser-clients.md) and [Linux ARM64](linux-arm64.md) refuse a program that uses it.
 
@@ -43,17 +43,21 @@ takes text = case html.url(text)
 
 ## Types
 
-The types that start with `In`, those that end with `Links` or `Content` and `Inside` only say where a part may stand. No value has them. You see them in signatures and in the fields of `Html`.
-
 ### Alt
 
 What takes the place of an image for somebody who does not see it.
 
-`Alt("A boat at anchor")` is a text. `Decoration` says that the image adds nothing to the page, and then a screen reader skips it. `Alt("")` compiles too and means the same as `Decoration` to a browser.
+`Alt("A boat at anchor")` is a text. `Decoration` says that the image adds nothing to the page, and then a screen reader skips it. `Alt` needs a word in its text:
 
-### FlowContent
+```aiv
+main!Print = html.img(html.path(["boat.png"]), Alt(""), []) |> show.part print
+```
 
-The place of any text and any element that is no part of a list or a table.
+```output
+T001 · Alt needs the words that a person hears in place of the image. Write them, or write Decoration if the image adds nothing to the page.
+```
+
+A text from data can still be blank. Then `render` writes no `alt`, because the image is not decoration and nobody has said what it shows.
 
 ### Head
 
@@ -65,55 +69,28 @@ A whole document. It is the only thing that `render` takes.
 
 `lang` is its language, such as `"en"`, and `title` is its title. The body has what `before` holds, then one `main` element with what `main` holds, and then what `after` holds. No function makes a `main` element, so a page has exactly one. An attribute in the list of `main` belongs to that element, and one in `before` or `after` to the `body`. A page without one of them does not compile. The types do not see whether `lang` is the code of a language or whether `title` says anything. [`aivk judge`](judging-a-page.md) does. `act` is the type of what a person can ask for in the page. No part of a page uses it yet.
 
-### InList
-
-The place of an `li`, inside a `ul` or an `ol`.
-
-### InRow
-
-The place of a `th` or a `td`, inside a `tr`.
-
-### InRows
-
-The place of a `tr`, inside a `thead`, a `tbody` or a `tfoot`.
-
-### InTable
-
-The place of a `caption`, a `thead`, a `tbody` or a `tfoot`, inside a `table`.
-
-### InTerms
-
-The place of a `dt` or a `dd`, inside a `dl`.
-
-### Inside
-
-The place of text and of the elements that stand beside it. `kind` is `FlowContent` or `PhrasingContent`, and `links` is `WithLinks` or `NoLinks`.
-
-### NoContent
-
-The place inside an `img`, which takes attributes and nothing else.
-
-### NoLinks
-
-A place inside a link, where no other link can stand.
-
 ### Node
 
 A text, an element or an attribute.
 
-`place` says where it may stand, and Aiv compares it with the place that it has in the page. A program almost never writes this type, because Aiv works it out. The messages name the elements and not their types.
+`act` is the type of what a person can ask for in the page. Aiv also knows where each part may stand, and checks it. The signature does not show that. `aivk teach --library=html` and `aivk describe` say it in words, such as `html.ol ul take html.li`, and so does the message about a part in the wrong place. A header does not need this type, and `aivk build` takes it out.
 
-### PhrasingContent
+A type of your own that holds a part takes the type of the part as a variable. Read its fields with `case`:
 
-The place of text and of the elements that go inside a line, such as in a `p` or in a heading.
+```aiv
+Tab(part) = Tab(title String, body List(part))
+main!Print = Tab(title: "Fares", body: [html.p([html.text("From 30 euros")])]) |> tab show.part print
+tab one = case one
+  Tab(title, body) -> html.section([html.h2([html.text(title)]), ..body])
+```
+
+```output
+<section><h2>Fares</h2><p>From 30 euros</p></section>
+```
 
 ### Url
 
 An address. `path`, `fragment` and `url` build one, and a string is none.
-
-### WithLinks
-
-A place in which a link can stand.
 
 ## Functions
 
@@ -131,19 +108,21 @@ show.part(html.a(html.path(["pricing"]), [html.text("Prices")])) == "<a href=\"/
 
 An `article`, a part that makes sense on its own, such as a post.
 
-It takes text and any element that is no part of a list or a table.
+It takes text and any element that is no part of a list, a table or a figure.
 
 ### aside
 
 An `aside`, for something beside the main text.
 
-It takes text and any element that is no part of a list or a table.
+The first value is the name that a person hears for it. It works as in [`nav`](#nav).
+
+It takes text and any element that is no part of a list, a table or a figure.
 
 ### blockquote
 
 A `blockquote`, for a long quote.
 
-It takes text and any element that is no part of a list or a table.
+It takes text and any element that is no part of a list, a table or a figure.
 
 ### br
 
@@ -181,7 +160,7 @@ It takes text, inline elements and links.
 
 A `dd`, the description of a term in a `dl`.
 
-It takes text and any element that is no part of a list or a table.
+It takes text and any element that is no part of a list, a table or a figure.
 
 ### description
 
@@ -191,7 +170,7 @@ A short description of the page, for search engines. It goes in the `head` of th
 
 A `div`, a group without a meaning of its own.
 
-It takes text and any element that is no part of a list or a table.
+It takes text and any element that is no part of a list, a table or a figure.
 
 ### dl
 
@@ -211,21 +190,21 @@ It takes text, inline elements and links.
 
 ### figcaption
 
-A `figcaption`, the caption of a `figure`.
+A `figcaption`, the caption of a `figure`. It goes in no other element.
 
-It takes text and any element that is no part of a list or a table.
+It takes text and any element that is no part of a list, a table or a figure.
 
 ### figure
 
 A `figure`, for an image, a listing or a quote with its caption.
 
-It takes text and any element that is no part of a list or a table.
+It takes text, `figcaption` and any element that is no part of a list or a table.
 
 ### footer
 
 A `footer`, for the end of the page or of a part of it.
 
-It takes text and any element that is no part of a list or a table.
+It takes text and any element that is no part of a list, a table or a figure.
 
 ### fragment
 
@@ -275,7 +254,7 @@ It takes text, inline elements and links.
 
 A `header`, for the start of the page or of a part of it.
 
-It takes text and any element that is no part of a list or a table.
+It takes text and any element that is no part of a list, a table or a figure.
 
 ### hr
 
@@ -320,7 +299,7 @@ If one list has several, the last one counts.
 
 An `li`, an item of a `ul` or an `ol`.
 
-It takes text and any element that is no part of a list or a table.
+It takes text and any element that is no part of a list, a table or a figure.
 
 ### mark
 
@@ -332,7 +311,13 @@ It takes text, inline elements and links.
 
 A `nav`, for a group of links.
 
-It takes text and any element that is no part of a list or a table.
+The first value is the name that a person hears for it, so that they can tell two of them apart. The page does not show it. `html.nav("", [...])` does not compile, and a blank name from data leaves the attribute out.
+
+It takes text and any element that is no part of a list, a table or a figure.
+
+```values
+show.part(html.nav("Contents", [html.class("side")])) == "<nav aria-label=\"Contents\" class=\"side\"></nav>"
+```
 
 ### ol
 
@@ -381,7 +366,7 @@ It accepts every page that compiles. The result has no line break at the end. Th
 
 A `section`, a part of the page with a heading.
 
-It takes text and any element that is no part of a list or a table.
+It takes text and any element that is no part of a list, a table or a figure.
 
 ### small
 
@@ -429,7 +414,7 @@ A `tbody`, the rows with the data. It takes `tr`.
 
 A `td`, a cell of a table.
 
-It takes text and any element that is no part of a list or a table.
+It takes text and any element that is no part of a list, a table or a figure.
 
 ### text
 
@@ -449,7 +434,13 @@ A `tfoot`, the rows at the end of a table. It takes `tr`.
 
 A `th`, a cell that names its column or its row.
 
-It takes text and any element that is no part of a list or a table.
+In a `thead` it names the column, and in a `tbody` or a `tfoot` the row. `render` writes that as the attribute `scope`, because a browser that has to guess is sometimes wrong.
+
+It takes text and any element that is no part of a list, a table or a figure.
+
+```values
+show.part(html.table([html.thead([html.tr([html.th([])])])])) == "<table><thead><tr><th scope=\"col\"></th></tr></thead></table>"
+```
 
 ### thead
 

@@ -38,6 +38,12 @@ fn language(tag: &str) -> bool {
     known && tag.split('-').all(part)
 }
 
+/// Whether a text says nothing. Spaces and characters without a shape leave no word.
+fn blank(text: &str) -> bool {
+    let shapeless = |c| matches!(c, '\u{ad}' | '\u{61c}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{feff}');
+    text.chars().all(|c| c.is_whitespace() || shapeless(c))
+}
+
 /// A name in a message. The start of a long one is enough to find it.
 fn named(text: &str) -> String {
     let text = collapsed(text);
@@ -121,7 +127,7 @@ impl<'a> Judge<'_, 'a> {
     /// The title and the languages.
     fn document(&mut self) {
         let main = self.page.find("main").unwrap_or_default();
-        if self.page.title().trim().is_empty() {
+        if blank(&self.page.title()) {
             self.say("Y001", "title", main, "The page has a blank title. Say in title: of Html what this page has that the others have not.".into());
         }
         let own = self.page.lang();
@@ -146,7 +152,7 @@ impl<'a> Judge<'_, 'a> {
             let tag = self.page.nodes[at].tag;
             let level = usize::from(tag.as_bytes()[1] - b'0');
             let name = self.page.name(at);
-            if name.trim().is_empty() {
+            if blank(&name) {
                 self.say("Y002", "empty-heading", at, format!("html.{tag} has no text, and a screen reader stops at it. Give it a text or take it out."));
                 continue;
             }
@@ -195,9 +201,9 @@ impl<'a> Judge<'_, 'a> {
                 self.say("Y003", "fragment", at, format!("The link {} leads to {}, and no part of the page has that id. Put html.id({}) in the list of the part that it means.", named(&page.name(at)), quoted(to), quoted(&id)));
             }
             let name = page.name(at);
-            if name.trim().is_empty() {
+            if blank(&name) {
                 let whole = page.words(at);
-                let message = match whole.trim().is_empty() {
+                let message = match blank(&whole) {
                     true => format!(
                         "The link to {} has no text, so a screen reader reads its address. Put html.text in html.a, or an html.img whose Alt says where it leads.",
                         named(to)
@@ -240,7 +246,7 @@ impl<'a> Judge<'_, 'a> {
             match node.tag {
                 "img"
                     if node.get("alt") != Some("")
-                        && node.get("alt").unwrap_or_default().trim().is_empty() =>
+                        && blank(node.get("alt").unwrap_or_default()) =>
                 {
                     self.say("Y004", "blank-alt", at, format!("The Alt of the image {} is blank. Say what the image shows, or write Decoration if it adds nothing.", named(node.get("src").unwrap_or_default())));
                 }
@@ -252,9 +258,7 @@ impl<'a> Judge<'_, 'a> {
                     let mut others = page
                         .children(node.parent)
                         .filter(|other| page.nodes[*other].tag == "figcaption");
-                    if page.nodes[node.parent].tag != "figure" {
-                        self.say("Y008", "caption-alone", at, format!("html.figcaption {} stands in no html.figure, so it describes nothing. Put it right inside html.figure with what it describes, or write html.p.", named(&page.words(at))));
-                    } else if others.next() != Some(at) {
+                    if others.next() != Some(at) {
                         self.say("Y008", "second-caption", at, format!("html.figcaption {} is the second one of its html.figure. Put both texts in one.", named(&page.words(at))));
                     }
                 }
@@ -320,7 +324,7 @@ impl<'a> Judge<'_, 'a> {
                     self.say("Y006", "heads-in-body", row, format!("Every cell of this html.tr is html.th, and the row stands in html.{}. Put it in html.thead if it names the columns, or write html.td for what is data.", tag(part)));
                 }
                 for cell in cells {
-                    if tag(cell) == "th" && page.name(cell).trim().is_empty() {
+                    if tag(cell) == "th" && blank(&page.name(cell)) {
                         self.say("Y006", "empty-th", cell, "This html.th has no text, so it names nothing. Write html.td([]) for a corner without a name.".into());
                     }
                 }
@@ -338,7 +342,11 @@ impl<'a> Judge<'_, 'a> {
         let mut seen: HashMap<(&str, String), usize> = HashMap::new();
         for at in self.each("header footer nav aside") {
             let node = &page.nodes[at];
-            // Inside a part of the page a header or an aside is no landmark.
+            if matches!(node.tag, "nav" | "aside") && blank(&page.name(at)) {
+                self.say("Y007", "blank-name", at, format!("The name of this html.{} is blank, so a person who jumps to it does not hear what it is. Give it a name, as in html.{}(\"Contents\", [...]).", node.tag, node.tag));
+                continue;
+            }
+            // Inside a part of the page a header or a footer is no landmark.
             let whole = match node.role {
                 "banner" | "contentinfo" => true,
                 "navigation" | "complementary" => false,

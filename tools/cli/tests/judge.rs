@@ -94,7 +94,7 @@ const DEFECTS: &[(&str, &str, &[&str])] = &[
     ),
     (
         "Y004 blank-alt",
-        r#"html.h1(["A"]), html.img(html.path(["b.png"]), Alt(" "), [])"#,
+        r#"html.h1(["A"]), html.img(html.path(["b.png"]), Alt(same(" ")), [])"#,
         &[
             "The Alt of the image \"/b.png\" is blank. Say what the image shows, or write Decoration if it adds nothing.",
         ],
@@ -155,16 +155,31 @@ const DEFECTS: &[(&str, &str, &[&str])] = &[
     ),
     (
         "Y007 same-landmark",
-        r#"html.h1(["A"]), html.nav(["B"]), html.nav(["C"])"#,
+        r#"html.h1(["A"]), html.nav("Main", ["B"]), html.nav(" Main", ["C"]), html.nav("Other", ["D"])"#,
         &[
-            "The page has two html.nav with the name \"\", and a person who jumps from one to the next cannot tell them apart. Give each a name of its own.",
+            "The page has two html.nav with the name \"Main\", and a person who jumps from one to the next cannot tell them apart. Give each a name of its own.",
         ],
     ),
     (
         "Y007 same-landmark",
-        r#"html.h1(["A"]), html.aside(["B"]), html.section([html.aside(["C"])]), html.aside(["D"])"#,
+        r#"html.h1(["A"]), html.aside("Related", ["B"]), html.section([html.aside("Related", ["C"])])"#,
         &[
-            "The page has two html.aside with the name \"\", and a person who jumps from one to the next cannot tell them apart. Give each a name of its own.",
+            "The page has two html.aside with the name \"Related\", and a person who jumps from one to the next cannot tell them apart. Give each a name of its own.",
+        ],
+    ),
+    (
+        "Y007 blank-name",
+        r#"html.h1(["A"]), html.nav(same(" "), ["B"])"#,
+        &[
+            "The name of this html.nav is blank, so a person who jumps to it does not hear what it is. Give it a name, as in html.nav(\"Contents\", [...]).",
+        ],
+    ),
+    // Without a name it is no landmark here, and a zero width space is no word.
+    (
+        "Y007 blank-name",
+        r#"html.h1(["A"]), html.section([html.aside(same("\u{200B}"), ["B"])])"#,
+        &[
+            "The name of this html.aside is blank, so a person who jumps to it does not hear what it is. Give it a name, as in html.aside(\"Contents\", [...]).",
         ],
     ),
     (
@@ -187,13 +202,6 @@ const DEFECTS: &[(&str, &str, &[&str])] = &[
         &["html.dt \"C\" has no html.dd after it. Put html.dd with what the term means after it."],
     ),
     (
-        "Y008 caption-alone",
-        r#"html.h1(["A"]), html.figcaption(["B"])"#,
-        &[
-            "html.figcaption \"B\" stands in no html.figure, so it describes nothing. Put it right inside html.figure with what it describes, or write html.p.",
-        ],
-    ),
-    (
         "Y008 second-caption",
         r#"html.h1(["A"]), html.figure([html.figcaption(["B"]), html.figcaption(["C"])])"#,
         &["html.figcaption \"C\" is the second one of its html.figure. Put both texts in one."],
@@ -209,7 +217,8 @@ const DEFECTS: &[(&str, &str, &[&str])] = &[
 
 #[test]
 fn each_defect_is_refused_with_its_repair() {
-    let mut source = String::from("main!Print = \"\" |> print\n");
+    // A blank text for a person does not compile where it stands in the source.
+    let mut source = String::from("main!Print = \"\" |> print\nsame text = text\n");
     for (at, (_, main, _)) in DEFECTS.iter().enumerate() {
         source +=
             &format!("page{at} = Html(lang: \"en\", title: \"T\", main: [{main}], {OUTSIDE})\n");
@@ -262,7 +271,7 @@ fn what_a_person_can_use_is_accepted() {
         r#"html.a(html.path(["b"]), [html.h2(["B"]), html.p(["C"])]), html.a(html.path(["c"]), ["C"]), html.a(html.path(["c"]), ["C"])"#,
         r##"html.a(html.fragment(""), ["Start"]), html.a(html.fragment("top"), ["Up"]), html.p([html.id("a b"), html.a(html.fragment("a b"), ["Here"])])"##,
         r#"html.table([html.thead([html.tr([html.td([]), html.th(["B"])])]), html.tbody([html.tr([html.th(["C"]), html.td(["1"])])]), html.tbody([html.tr([html.th(["D"]), html.td([])])]), html.tfoot([html.tr([html.th(["Sum"]), html.td(["1"])])])])"#,
-        r#"html.article([html.header([html.h2(["B"])]), html.footer(["C"])]), html.article([html.header([html.h2(["D"])]), html.aside(["E"]), html.aside(["F"])])"#,
+        r#"html.article([html.header([html.h2(["B"])]), html.footer(["C"])]), html.article([html.header([html.h2(["D"])]), html.aside("G", ["E"]), html.aside("H", ["F"])])"#,
         r#"html.a(html.path(["b"]), [html.img(html.path(["b.png"]), Alt("B"), [])]), html.img(html.path(["c.png"]), Decoration, [])"#,
         r#"html.h2(["B"]), html.h3(["C"]), html.h2(["D"]), html.dl([html.dt(["E"]), html.dt(["F"]), html.dd(["G"]), html.dd(["H"])])"#,
         // Only one of these holds a link, or their ids or their links tell them apart.
@@ -295,18 +304,18 @@ fn a_finding_names_the_call_and_the_function() {
     let source = "main!Print = \"\" |> print
 one = page([html.p([\"a\"])])
 two = page([html.p([\"b\"]), html.h1([\"B\"])])
-page parts = Html(lang: \"en\", title: \"T\", head: [], before: [html.nav([\"c\"]), menu(\"d\")], main: parts, after: [])
-menu name = html.nav([name])
+page parts = Html(lang: \"en\", title: \"T\", head: [], before: [html.nav(\"Site\", [\"c\"]), menu(\"d\")], main: parts, after: [])
+menu name = html.nav(\"Site\", [name])
 ";
     let dir = project(source);
     let text = said(&judge(dir.path(), &[]));
     assert_eq!(text, "Y002 · The page has no html.h1. Put one in main: that says what the page is about.
   src/main.aivl:4:14 · main.page
-  | page parts = Html(lang: \"en\", title: \"T\", head: [], before: [html.nav([\"c\"
+  | page parts = Html(lang: \"en\", title: \"T\", head: [], before: [html.nav(\"Sit
   |              ^
-Y007 · The page has two html.nav with the name \"\", and a person who jumps from one to the next cannot tell them apart. Give each a name of its own.
+Y007 · The page has two html.nav with the name \"Site\", and a person who jumps from one to the next cannot tell them apart. Give each a name of its own.
   src/main.aivl:5:13 · main.menu · 2 pages
-  | menu name = html.nav([name])
+  | menu name = html.nav(\"Site\", [name])
   |             ^
 2 findings in 2 pages
 ");

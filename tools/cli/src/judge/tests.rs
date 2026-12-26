@@ -8,7 +8,7 @@ use std::{collections::BTreeMap, path::Path};
 mod browser;
 
 const FORM: &str = "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/html','aiv/console']\ngrants=['Print']\n";
-const BODY: &str = "Inside(FlowContent, WithLinks)";
+const BODY: &str = "Inside(FlowContent, NoCaption, WithLinks)";
 
 /// The pages of a program that gives them in these equations.
 fn pages(source: &str, names: &[String]) -> Vec<String> {
@@ -128,9 +128,15 @@ fn parts(random: &mut Random, place: &str, depth: usize) -> String {
             ("img", Some(inner)) => {
                 let alt = match random.below(3) {
                     0 => "Decoration".to_owned(),
-                    _ => format!("Alt({})", literal(random.pick(WORDS))),
+                    _ => format!("Alt(same({}))", literal(random.pick(WORDS))),
                 };
                 format!("html.img({to}, {alt}, {inner})")
+            }
+            (name @ ("nav" | "aside"), Some(inner)) => {
+                format!(
+                    "html.{name}(same({}), {inner})",
+                    literal(random.pick(WORDS))
+                )
             }
             (name, Some(inner)) => format!("html.{name}({inner})"),
             (name, None) => format!("html.{name}"),
@@ -146,7 +152,8 @@ fn generated(count: usize, seed: u64) -> (String, Vec<String>) {
     for name in &names {
         source += &format!("  _ = {name} |> html.render print\n");
     }
-    source += "  \"\"\n";
+    // A blank text for a person does not compile where it stands in the source.
+    source += "  \"\"\nsame text = text\n";
     for name in &names {
         let [before, main, after] = [2, 6, 2].map(|depth| parts(&mut random, BODY, depth));
         let title = literal(random.pick(WORDS));
@@ -197,11 +204,6 @@ impl Lines {
     }
 }
 
-fn header(role: &str) -> String {
-    role.replace("columnheader", "header")
-        .replace("rowheader", "header")
-}
-
 fn ours(page: &tree::Page, at: usize, depth: usize, out: &mut Lines) {
     let node = &page.nodes[at];
     if node.role == "text" {
@@ -209,7 +211,7 @@ fn ours(page: &tree::Page, at: usize, depth: usize, out: &mut Lines) {
     }
     let role = match node.role {
         "heading" => format!("heading {}", &node.tag[1..]),
-        role => header(role),
+        role => role.to_owned(),
     };
     let shown = !role.is_empty();
     if shown {
@@ -239,7 +241,7 @@ fn theirs(nodes: &BTreeMap<&str, &Value>, at: &Value, depth: usize, out: &mut Li
             let level = all.iter().find(|one| one["name"] == "level").unwrap();
             format!("heading {}", level["value"]["value"])
         }
-        other => header(other),
+        other => other.to_owned(),
     };
     let shown = !role.is_empty() && at["ignored"] == false;
     if shown {
@@ -371,7 +373,7 @@ fn the_judge_reads_the_page_that_the_program_writes() {
         }
     }
     let every = [
-        "Inside(FlowContent, WithLinks)",
+        "Inside(FlowContent, WithCaption, WithLinks)",
         "InList(WithLinks)",
         "InTerms(WithLinks)",
         "InTable(WithLinks)",
@@ -395,7 +397,7 @@ fn only_the_text_of_aiv_html_is_read() {
             "<!doctype html><html lang=\"en\"><head><title>T</title></head><body>{body}</body></html>"
         )
     };
-    let body = "<p id=\"a&amp;b\">&lt;b&gt; &quot;c&quot;&#13;</p><pre>\n\nd</pre><br>";
+    let body = "<p id=\"a&amp;b\">&lt;b&gt; &quot;c&quot;&#13;d</p><pre>\n\nd</pre><br>";
     let text = page(body);
     let read = tree::read(&text).unwrap();
     let paragraph = &read.nodes[read.find("p").unwrap()];
@@ -404,7 +406,7 @@ fn only_the_text_of_aiv_html_is_read() {
             paragraph.get("id"),
             &*read.nodes[read.find("p").unwrap() + 1].text
         ),
-        (Some("a&b"), "<b> \"c\"\r")
+        (Some("a&b"), "<b> \"c\"\rd")
     );
     assert_eq!(read.nodes[read.find("pre").unwrap() + 1].text, "\nd");
     for body in [
@@ -500,6 +502,34 @@ fn text(body: &str) -> String {
     format!(
         "<!doctype html><html lang=\"en\"><head><title>T</title></head><body><main><h1>A</h1>{body}</main></body></html>"
     )
+}
+
+/// Names that Chromium 160 gave for these links.
+#[test]
+fn words_of_two_parts_are_joined_as_in_a_browser() {
+    for (link, name) in [
+        ("<footer>N</footer>y", "N y"),
+        // The part between them has no words, and stands in the same run as the second.
+        ("<footer>N</footer><em></em>y", "Ny"),
+        ("<footer>N</footer> <em></em> y", "Ny"),
+        ("x<div></div>y", "x y"),
+        ("N<br><em></em>y", "N y"),
+        (
+            "<nav aria-label=\"N\"><p>c</p></nav><em></em><em>q</em>y",
+            "N qy",
+        ),
+        ("x<img src=\"/a\" alt=\"A\">y", "x A y"),
+        ("<em><img src=\"/a\" alt=\"A\"></em>y", "Ay"),
+        ("x<img src=\"/a\" alt=\"\">y", "xy"),
+        (
+            "<table><caption>A</caption></table><table><caption>B</caption></table>",
+            "A B",
+        ),
+    ] {
+        let text = text(&format!("<a href=\"/a\">{link}</a>"));
+        let page = tree::read(&text).unwrap();
+        assert_eq!(page.name(page.find("a").unwrap()), name, "{link}");
+    }
 }
 
 /// aiv/html has no element yet that holds what a person does in it. A `mark` stands for one.

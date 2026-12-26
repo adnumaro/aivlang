@@ -393,7 +393,8 @@ item name = html.li([html.a(html.path(["people", name]), [html.text(name)])])
 main = ["Ada", "Bo"] |> page html.render
 An element has its name in HTML and takes one list. html.class("a b"), html.id("x") and html.lang("fr") stand in that list with the children. html.id("x") writes id="x".
 Text, inline elements and links stand in p h1 h2 h3 h4 h5 h6 pre dt caption, and in the inline elements span strong em small mark cite q code kbd sub sup.
-Everything stands in header nav section article aside footer div blockquote figure figcaption li dd th td.
+Everything stands in header nav section article aside footer div blockquote figure figcaption li dd th td. figcaption goes in figure.
+html.nav("Contents", [...]) and html.aside("Tips", [...]) take the name that a person hears for them first.
 ul and ol take li. dl takes dt and dd. table takes caption, thead, tbody and tfoot, these three take tr, and tr takes th and td.
 html.a(url, [...]) holds what may stand in its place, without another link. html.img(url, Alt("A boat"), [html.class("wide")]), or Decoration in place of Alt. html.br and html.hr are values.
 html.path(["blog", slug]) is a Url of this site and html.fragment(id) a place in the page, with any String. html.url(text)->Result(Url,Nil) reads an address from data.
@@ -539,7 +540,8 @@ fn scoped(
             }
             let _ = printer.print_type(&fun.return_type);
             for (field, ty) in fields.0 {
-                writeln!(text, "{field} {}", compact(&printer.print_type(ty))).unwrap();
+                let ty = crate::equations::html::plain(ty);
+                writeln!(text, "{field} {}", compact(&printer.print_type(&ty))).unwrap();
             }
         }
     }
@@ -581,6 +583,7 @@ fn scoped(
             text.push_str(TRACE);
         }
     }
+    let mut parts = vec![(op.to_owned(), op.to_owned(), crate::equations::html::places(fun))];
     for (key, spelling) in crate::describe::written_calls(fun) {
         if key == op {
             continue;
@@ -606,7 +609,12 @@ fn scoped(
                 sig
             };
             writeln!(text, "{spelling}{}", compact(sig)).unwrap();
+            parts.push((key.clone(), spelling, info.places.clone()));
         }
+    }
+    let parts = parts.iter().map(|(key, name, places)| (key.as_str(), name.clone(), places));
+    for rule in crate::equations::html::rules(parts, false) {
+        writeln!(text, "{rule}").unwrap();
     }
     Ok(text)
 }
@@ -775,6 +783,11 @@ pub(crate) fn checked_card(
                 text.push_str("Supply four named pure application functions as key, gate, change and render.\n");
             }
         }
+    }
+    let parts = interface.available.iter();
+    let parts = parts.map(|(key, info)| (key.as_str(), key.clone(), &info.places));
+    for rule in crate::equations::html::rules(parts, false) {
+        writeln!(text, "{rule}").unwrap();
     }
     Ok(text)
 }
@@ -1137,7 +1150,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "A screen reader lists the links without the text around them. Each one needs a text that says where it leads, and links to different addresses need different texts. Of a card, put html.a around the heading and not around html.article. html.fragment(id) needs a part with that html.id."
         }
         "Y004" => {
-            "Alt says what somebody needs to know who does not see the image. Take it from the data and make it a required field there. Write Decoration if the page says the same without the image."
+            "Alt says what somebody needs to know who does not see the image. Take it from the data and make it a required field there. Write Decoration if the page says the same without the image. If the text in the data can be blank, choose between the two with a case."
         }
         "Y005" => {
             "An id stands once in a page. A part that a list builds takes its id from its item, as html.id(f\"row-$id:d\")."
@@ -1146,10 +1159,10 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "html.table takes one html.caption, one html.thead, html.tbody and one html.tfoot, in this order. html.th names a column in html.thead and a row in the others. Every row has the same number of cells, and an empty one is html.td([])."
         }
         "Y007" => {
-            "People jump to the menu, the main part or the foot of a page. Only one html.header and one html.footer stand outside main, html.article and html.section. html.nav is the menu of the site. For other links, such as the contents of a page, write html.section with a heading."
+            "People jump to the menu, the main part or the foot of a page. Only one html.header and one html.footer stand outside main, html.article and html.section. html.nav and html.aside start with the name that a person hears, as in html.nav(\"Contents\", [...]). Two of one kind need different names, and a name from data has to have a word."
         }
         "Y008" => {
-            "Decide what the page says when there is nothing, with a case on the empty list. In html.dl, html.dt with the term stands before html.dd. html.figcaption stands right inside html.figure."
+            "Decide what the page says when there is nothing, with a case on the empty list. In html.dl, html.dt with the term stands before html.dd. One html.figure takes one html.figcaption."
         }
         "Y009" => {
             "When the page changes, the browser script of the Kit has to find the part again in which a person typed, opened or plays something. Give it an html.id from its item. A link is not enough, because it can lead to something that the part only mentions."
