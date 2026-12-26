@@ -1432,7 +1432,7 @@ A page more costs a third of a millisecond. While the other agents worked, the l
 
 **A name from data.** A picture that somebody uploaded is no page and no file of the project, so nothing can check its address. `html.path(["uploads", name])` keeps the name one part of the address. Before, a name such as `..` left the folder: a browser takes it out of a path, also as `%2E%2E`. Now it gets a mark, as in `/uploads/~..`. We tried it without this function. `html.url("/uploads/" <> name)` refuses a name with a space, lets `a?b` become another address and accepts `..`.
 
-**Where it stops.** No program serves a page yet, so what a host does with a second spelling of an address is a plan. The checks follow what the source writes and what the build writes as a file. An address from data on a page that needs a server can lead nowhere. The Kit does not look whether the place after a `#` exists, whether another site still answers or whether a rule of a stylesheet applies to the element. A path has a fixed number of parts. An address that changes in the contract leaves no redirect behind.
+**Where it stops.** The checks follow what the source writes and what the build writes as a file. An address from data on a page that needs a server can lead nowhere. The Kit does not look whether the place after a `#` exists, whether another site still answers or whether a rule of a stylesheet applies to the element. A path has a fixed number of parts. An address that changes in the contract leaves no redirect behind.
 
 ## What a person gets from a page
 

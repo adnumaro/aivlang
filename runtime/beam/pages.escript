@@ -80,8 +80,10 @@ links(Text) ->
 file(<<"/">>) -> <<"index.html">>;
 file(<<"/404.html">>) -> <<"404.html">>;
 file(<<$/, Address/binary>> = Whole) ->
-    %% The last slash ends the address. Any other one can come from a value.
-    Parts = binary:split(uri_string:percent_decode(binary:part(Address, 0, byte_size(Address) - 1)), <<"/">>, [global]),
+    %% The last slash ends the address. A value has its own ones as %2F, and a host of files
+    %% would look for that page in other folders than the links say.
+    Parts = [uri_string:percent_decode(Part) || Part <- binary:split(binary:part(Address, 0, byte_size(Address) - 1), <<"/">>, [global])],
+    lists:any(fun(Part) -> binary:match(Part, <<"/">>) =/= nomatch end, Parts) andalso refuse({slash, Whole}),
     Good = fun(Part) -> byte_size(Part) > 0 andalso byte_size(Part) =< 255 andalso Part =/= <<".">> andalso Part =/= <<"..">>
         andalso binary:match(Part, [<<0>>, <<"\\">>]) =:= nomatch end,
     case lists:all(Good, Parts) of

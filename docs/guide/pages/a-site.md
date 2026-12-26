@@ -43,7 +43,7 @@ aivk form pages/sitemap --project shop view=main.view write=main.towns missing=m
 ```
 
 ```output
-pages/sitemap · 7 of 7 filled.
+pages/sitemap · 8 of 8 filled.
 Written, and aivk check refuses it:
 H006 · contracts/pages/sitemap.aivf · Prices has no address yet. Give one, as aivk form pages/sitemap Prices.path=/prices/.
 ```
@@ -56,7 +56,7 @@ aivk build shop
 ```
 
 ```output
-pages/sitemap · 9 of 9 filled.
+pages/sitemap · 10 of 10 filled.
 Built · shop/build/main · 4 pages · 404.html · 1 other file
 ```
 
@@ -147,13 +147,13 @@ grep -o '<main>.*</main>' shop/build/main/index.html
 ```output
 pages/sitemap.Town · removed.
 pages/sitemap.Prices · removed.
-pages/sitemap · 7 of 7 filled.
+pages/sitemap · 8 of 8 filled.
 Built · shop/build/main · 1 page · 404.html · 1 other file
 Trips · No file, because its address has a state, and a host of files does not read one.
 <main><a href="/trips/?sort=price">The cheapest trips</a></main>
 ```
 
-The state stands after the `?`, and a field with its value at the start is left out. So one page in one state has exactly one address. `Trips` has no file, because a server of files gives the same file for every state. A host for such pages does not exist yet.
+The state stands after the `?`, and a field with its value at the start is left out. So one page in one state has exactly one address. `Trips` has no file, because a server of files gives the same file for every state. The next guide [serves such pages](serving-a-site.md).
 
 An address carries a string, an integer, a Boolean or a type whose alternatives have no fields. It can also carry a type with one of the first three in it, if that type stands in a module without functions. A field of the state can be a list or a `Result(T, Nil)` of these.
 
@@ -183,7 +183,7 @@ aivk build shop
 
 ```output
 pages/sitemap.Trips · removed.
-pages/sitemap · 7 of 7 filled.
+pages/sitemap · 8 of 8 filled.
 H010 · main.towns holds the page "/towns/Atlantis/", and main.view gives an Error for it. Take the page out of main.towns, or give it a view.
 ```
 
@@ -227,6 +227,6 @@ Built · shop/build/main · 1 page · 404.html · 1 other file
 Home · No file, because its view has the effect Clock.
 ```
 
-A page without effects becomes a file. One with effects needs a program that answers each request.
+A page without effects becomes a file. One with effects needs [a program that answers each request](serving-a-site.md).
 
-The project `examples/pages` in the repository is a site with three pages: a front page, an article with code and images, and a page of a wiki with a table. In the next guide the Kit [judges the pages](judging-a-page.md) for somebody who hears them.
+The project `examples/pages` in the repository is a site with three pages: a front page, an article with code and images, and a page of a wiki with a table. In the next guide we [serve a site](serving-a-site.md), also the pages that no file can hold.

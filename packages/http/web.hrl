@@ -5,7 +5,7 @@
 -error("Web routes require guarded access").
 -endif.
 
-http_request(Socket, Owner, _, Request) ->
+http_request(Socket, Owner, _, Request, _) ->
     Start = erlang:monotonic_time(microsecond),
     {Kind, Status, Reply, Head} = try web_api(Owner, Request)
         catch _:_ -> {invalid, 400, #{<<"error">> => <<"invalid">>}, false}
@@ -35,6 +35,8 @@ web_admission(Result, Kind, Start) ->
 -endif.
 
 web_api(Owner, {Method, Path, Headers, Bytes}) ->
+    %% A link on another website never leads to the service.
+    false = is_map_key(cross, Headers),
     Body = fun() -> decode(json_body(Headers, Bytes)) end,
     Call = fun
         ({record_op,_,_} = Action) -> dispatch(Owner, ?HTTP_BODY(Headers, Action));

@@ -155,9 +155,14 @@ impl App {
     }
 
     pub(super) fn serve(&self) -> Host {
+        self.serve_with(&[])
+    }
+
+    fn serve_with(&self, more: &[&str]) -> Host {
         let mut child = self
             .kit("serve")
             .args(["--port", "0"])
+            .args(more)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .spawn()
@@ -166,7 +171,7 @@ impl App {
         BufReader::new(child.stdout.take().unwrap())
             .read_line(&mut line)
             .unwrap();
-        let address = line.trim().strip_prefix("http://").expect("an address");
+        let address = line.trim().split_once("://").expect("an address").1;
         let address = address.trim_end_matches('/').to_owned();
         Host(child, address)
     }
@@ -258,6 +263,30 @@ pub(super) fn creation(id: &str) -> Value {
 
 pub(super) fn done(id: &str, of: &str) -> Value {
     json!({"id":id,"version":1,"value":{"title":format!("Task {of}"),"status":"Done","effort":9,"notes":"Mine"}})
+}
+
+/// The listener reads its private files as the user that runs it. With a directory of people
+/// somebody has asked for that user before, and here nobody has.
+#[test]
+fn a_service_with_people_in_the_database_has_a_certificate() {
+    let app = App::new("none", "2", &["alice"]);
+    let keys = tempdir().unwrap();
+    let config = projects::certificate(keys.path());
+    let host = app.serve_with(&["--https", config.to_str().unwrap()]);
+    let ask = |secret: &str| {
+        let out = Command::new("curl")
+            .args(["-q", "--silent", "--show-error", "--noproxy", "*", "--max-time", "10"])
+            .arg("--cacert")
+            .arg(config.with_file_name("cert.pem"))
+            .args(["--header", &format!("Authorization: Bearer {secret}")])
+            .arg(format!("https://{}/tasks", host.1))
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()
+    };
+    assert_eq!(ask(&token("alice")), json!({"items":[],"next":null}));
+    assert_eq!(ask(NOBODY), json!({"error":"denied"}));
 }
 
 #[test]

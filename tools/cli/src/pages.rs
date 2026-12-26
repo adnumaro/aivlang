@@ -4,6 +4,8 @@
 //! address that the source writes, stands wherever `aiv/html` takes a `Url`.
 mod build;
 mod css;
+#[cfg(feature = "server")]
+mod host;
 mod reach;
 #[cfg(test)]
 mod tests;
@@ -18,6 +20,8 @@ use aiv_core::{
 use aiv_transition::{Pages, form, form::argument, show::Message};
 pub(crate) use build::write;
 pub(crate) use css::{DIR, Files};
+#[cfg(feature = "server")]
+pub(crate) use host::{host, sited};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fmt::Write,
@@ -26,6 +30,8 @@ use std::{
 pub(crate) use texts::{addresses, classes, links, meant};
 
 const HTML: &str = crate::equations::html::MODULE;
+/// The first word of the addresses that belong to the host.
+pub(crate) const OWN: &str = "aiv";
 /// The Kit alone calls it. No source can import it.
 pub(crate) const MODULE: &str = "aiv/pages";
 pub(crate) const PAGE: &str = "Page";
@@ -241,6 +247,9 @@ pub(crate) struct Site {
     pub(crate) write: Option<String>,
     /// What gives the page for an address that leads to none.
     pub(crate) missing: Option<String>,
+    /// What gives the page for a view that fails.
+    #[cfg(feature = "server")]
+    pub(crate) failed: Option<String>,
     /// Whether the view gives a Result, so that a page may not exist.
     pub(crate) tries: bool,
     pub(crate) pages: Vec<Page>,
@@ -467,6 +476,11 @@ pub(crate) fn check(app: &Checked, spec: &Pages) -> Result<Site, Diagnostic> {
                 _ => {}
             }
         }
+        if matches!(path.first(), Some(Part::Word(word)) if word == OWN) {
+            faults.push(format!(
+                "{name}.path · /{OWN}/ is for the host, which serves its script there. Begin with another word."
+            ));
+        }
         pages.push(Page {
             name,
             fields,
@@ -520,15 +534,20 @@ pub(crate) fn check(app: &Checked, spec: &Pages) -> Result<Site, Diagnostic> {
     let tries = view(app, spec, &pages)?;
     let reach = |page: &Page| reach::effects(app, &spec.view, &page.name);
     let found: Vec<_> = pages.iter().map(reach).collect();
-    pages
-        .iter_mut()
-        .zip(found)
-        .for_each(|(page, effects)| page.effects = effects);
+    for (page, effects) in pages.iter_mut().zip(found) {
+        reads(app, &spec.view, Some(&page.name), &effects)?;
+        page.effects = effects;
+    }
+    if let Some(name) = &spec.missing {
+        reads(app, name, None, &app.effects[name])?;
+    }
     Ok(Site {
         module: spec.module.clone(),
         view: spec.view.clone(),
         write: spec.write.clone(),
         missing: spec.missing.clone(),
+        #[cfg(feature = "server")]
+        failed: spec.failed.clone(),
         tries,
         pages,
     })
@@ -628,14 +647,26 @@ fn view(app: &Checked, spec: &Pages, pages: &[Page]) -> Result<bool, Diagnostic>
             ),
         ));
     }
-    if let Some(missing) = &spec.missing {
-        let (module, name) = missing.split_once('.').expect("a judged name");
-        let own = exported(app, module, name).ok_or_else(|| hidden("missing", missing))?;
+    let others = [
+        ("missing", &spec.missing, "at an address that leads to no page"),
+        ("failed", &spec.failed, "when a view fails"),
+    ];
+    for (field, value, when) in others {
+        let Some(value) = value else { continue };
+        let (module, name) = value.split_once('.').expect("a judged name");
+        let own = exported(app, module, name).ok_or_else(|| hidden(field, value))?;
+        let at = own.name.as_ref().map_or(0, |(span, _)| span.start);
         if !own.arguments.is_empty() || !is(&own.return_type, HTML, "Html") {
-            let at = own.name.as_ref().map_or(0, |(span, _)| span.start);
             let why = format!(
-                "{missing} is what a person sees at an address that leads to no page, so it takes nothing and gives an Html."
+                "{value} is what a person sees {when}, so it takes nothing and gives an Html."
             );
+            return Err(Diagnostic::at("H006", module, at, why));
+        }
+        // An effect could fail for the same reason as the view.
+        if field == "failed"
+            && let Some(acts) = acts(&app.effects[value])
+        {
+            let why = format!("{value} is what a person sees {when}, so it needs nothing else, and it {acts}. Write it without one.");
             return Err(Diagnostic::at("H006", module, at, why));
         }
     }
@@ -772,6 +803,35 @@ pub(crate) fn source(app: &Checked) -> Result<String, Diagnostic> {
 pub(crate) fn binary(text: &str) -> String {
     let bytes: Vec<_> = text.bytes().map(|b| b.to_string()).collect();
     format!("<<{}>>", bytes.join(","))
+}
+
+/// A browser asks for a page whenever it likes, also twice and before a person wants it. So
+/// what gives a page may look at something and may change nothing.
+fn reads(
+    app: &Checked,
+    start: &str,
+    page: Option<&str>,
+    effects: &BTreeSet<String>,
+) -> Result<(), Diagnostic> {
+    let allowed = |effect: &&String| matches!(effect.as_str(), "Abort" | "Clock" | "Trace");
+    let Some(effect) = effects.iter().find(|effect| !allowed(effect)) else {
+        return Ok(());
+    };
+    let kind = effect.split('<').next().unwrap_or_default();
+    let why = match kind {
+        "Print" => "nobody reads what a page prints. Take it out, or use trace, which the operator switches on".to_owned(),
+        "Read" => "that store is in memory and empty at each request, so it never has anything for a page. Take it out".into(),
+        "Write" => "a browser can ask for a page at any time, also twice. A view only reads. Take it out".into(),
+        "Http" => "a call can act outside, and a browser can ask for a page at any time. Make the call in main or through a queue, and take it out here".into(),
+        _ => format!("no page can have the effect {effect}. Take it out"),
+    };
+    let (path, module, at) = reach::trail(app, start, page, effect);
+    let of = page.map_or(String::new(), |page| format!(" for the page {page}"));
+    let message = format!(
+        "{start} has the effect {effect}{of} ({}), and {why}.",
+        path.join(" → ")
+    );
+    Err(Diagnostic::at("H011", &module, at, message))
 }
 
 /// The effects of a function in a sentence about it.

@@ -9,7 +9,7 @@ import {extname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {escape, renderCurrent} from '../research/portal/current.mjs';
 import {siteHeader, siteStyles} from '../../pages/shell.mjs';
-import {aivk, declaration, each, extract, kits, library, programs, refused, signature, source, wrong} from './run.mjs';
+import {aivk, declaration, each, extract, kits, library, programs, refused, signature, source, wrong, commanded} from './run.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const here = join(root, 'docs/guide');
@@ -195,7 +195,7 @@ function example(blocks, i) {
   if (['output', 'input', 'built'].includes(kind)) return '';
   if (kind === 'toml' && !name) return `<div class="example">${caption('aiv.toml')}${pre(escape(code))}</div>`;
   if (name) return `<div class="example">${caption(kind === 'aiv' ? source(name) : name)}${pre(kind === 'aiv' ? highlight(code) : escape(code))}</div>`;
-  if (kind === 'run' || kind === 'live') return `<div class="example">${pre(escape(code))}${blocks[i + 1]?.kind === 'output' ? result('Output', blocks[i + 1].code) : ''}</div>`;
+  if (commanded(kind)) return `<div class="example">${pre(escape(code))}${blocks[i + 1]?.kind === 'output' ? result('Output', blocks[i + 1].code) : ''}</div>`;
   if (kind === 'values') return `<div class="example">${pre(highlight(code))}${result('All true')}</div>`;
   if (kind === 'types') return `<div class="example types"><pre tabindex="0"><code>${code.split('\n').map(line => line.split(/ {2,}/))
     .map(([value, type]) => `<span>${highlight(value)}</span><i>${escape(type)}</i>`).join('\n')}</code></pre></div>`;

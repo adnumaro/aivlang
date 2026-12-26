@@ -177,6 +177,8 @@ pub struct Pages {
     pub write: Option<String>,
     /// The page for an address that leads to none.
     pub missing: Option<String>,
+    /// The page for a view that fails.
+    pub failed: Option<String>,
     #[serde(default)]
     pub page: BTreeMap<String, Address>,
 }

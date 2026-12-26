@@ -101,6 +101,16 @@ impl Files {
 
     /// The first address of a stylesheet that leads to no file.
     pub(crate) fn check(&self) -> Result<(), Diagnostic> {
+        let own = format!("{}/", super::OWN);
+        if let Some(name) = self.names.iter().find(|name| name.starts_with(&own)) {
+            let why = shown![
+                quote(&format!("{DIR}/{name}")),
+                " · The addresses that begin with /",
+                super::OWN,
+                "/ are for the host. Put the file in another folder."
+            ];
+            return Err(Diagnostic::project("H008", why));
+        }
         for (name, text) in &self.styles {
             for (at, address) in Sheet::read(text).addresses {
                 let plain = address.split(['?', '#']).next().unwrap_or_default();

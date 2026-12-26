@@ -207,6 +207,9 @@ fn refused(site: &Site, links: &[Link], why: &str) -> Diagnostic {
         Some("twice") => format!(
             "Two things have the address {first}: a page and a file in {DIR}/, or two pages whose names differ only in a way that this disk does not keep. Rename one."
         ),
+        Some("slash") => format!(
+            "The page {first} can have no file, because one of its values has a / in it, and a host of files would look in another folder. Give the field another value, or serve the site instead of its files."
+        ),
         _ => format!(
             "The page {first} can have no file, because its address is no name that a folder can have. Give the field another value."
         ),

@@ -32,7 +32,7 @@ aivk judge shop
 ```
 
 ```output
-pages/sitemap · 7 of 7 filled.
+pages/sitemap · 8 of 8 filled.
 Y003 · Two links say "More" and lead to "/towns/Lima/" and "/towns/Quito/". In a list of links nobody can tell them apart. Put in each text what the link is about, such as the name of the item.
   src/main.aivl:6:55 · main.item · /
   | item name = html.li([html.text(name), html.text(" "), html.a(Town(name), [
@@ -112,7 +112,7 @@ OK · 2 pages · 2 not judged
 OK · 1 page
 ```
 
-The page itself is still not judged with its real data, because no program can serve a page yet. With `--page` the command judges the page at one address, also if no file is written for it. The address can have a state, as in `--page '/tasks/?sort=price'`.
+The page itself is still not judged with its real data, because the judge does not ask [a site that runs](serving-a-site.md). With `--page` the command judges the page at one address, also if no file is written for it. The address can have a state, as in `--page '/tasks/?sort=price'`.
 
 `aivk build` does not run the judge, and nothing is printed or stored while it judges.
 

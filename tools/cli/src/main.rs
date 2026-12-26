@@ -461,7 +461,7 @@ enum Action {
         #[arg(long, value_name = "DIGEST")]
         expect: Option<String>,
     },
-    /// Run a local web project on a fresh disposable PostgreSQL database.
+    /// Serve a site, or run a web project on a fresh disposable PostgreSQL database.
     #[cfg(feature = "server")]
     Dev {
         #[arg(default_value = ".")]
@@ -628,7 +628,7 @@ enum Action {
         #[arg(long)]
         import_v1: bool,
     },
-    /// Serve generated reads or a typed transaction. Defaults to loopback HTTP.
+    /// Serve the pages of a site, generated reads or a typed transaction. Defaults to loopback HTTP.
     Serve {
         #[arg(default_value = ".")]
         path: PathBuf,
@@ -637,8 +637,8 @@ enum Action {
         /// Transaction namespace in AIV_DATABASE_URL. Uses the BEAM connection pool.
         #[arg(long, conflicts_with = "workers")]
         postgres: Option<String>,
-        /// Private HTTPS deployment file (absolute path). Only for guarded web services.
-        #[arg(long, requires = "postgres", value_name = "FILE")]
+        /// Private HTTPS deployment file (absolute path). For sites and guarded web services.
+        #[arg(long, value_name = "FILE")]
         https: Option<PathBuf>,
         #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u8).range(1..=64))]
         workers: u8,
@@ -1368,6 +1368,23 @@ fn execute(
             }
             let artifact = bundle.build(root, &app)?;
             runtime::serve(&artifact, namespace, *port, &app, https.as_deref())?;
+        }
+        #[cfg(feature = "server")]
+        Serve { port, https, .. } if pages::sited(&app) && bundle.files.is_empty() => {
+            if https.as_ref().is_some_and(|path| !path.is_absolute()) {
+                return Err(Diagnostic::project(
+                    "I004",
+                    "--https takes the absolute path of a deployment file.",
+                ));
+            }
+            runtime::serve_site(root, &app, *port, https.as_deref())?;
+        }
+        #[cfg(feature = "server")]
+        Serve { https: Some(_), .. } => {
+            return Err(Diagnostic::project(
+                "I004",
+                "--https goes with a site or with --postgres NAMESPACE.",
+            ));
         }
         #[cfg(feature = "server")]
         Serve { port, workers, .. } => bundle.serve(root, &app, *port, *workers)?,

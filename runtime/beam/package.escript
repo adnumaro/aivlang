@@ -18,7 +18,7 @@ main(Holder) ->
     end, Files),
     ok = escript:create("program.escript",
         [shebang, {comment, "generated"}, {emu_args, "-escript main aiv_entry"},
-         {archive, held(Holder, Files) ++ lists:sort(filelib:wildcard("AIV-LICENSE-*")), []}]).
+         {archive, held(Holder, Files) ++ lists:sort(filelib:wildcard("AIV-LICENSE-*") ++ filelib:wildcard("static/*")), []}]).
 
 held([], Files) -> Files;
 %% A dispatcher's archive has the two host modules and nothing else. The runner

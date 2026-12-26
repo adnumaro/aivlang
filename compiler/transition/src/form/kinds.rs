@@ -494,6 +494,17 @@ pub static PAGES: Kind = Kind {
             "What a person sees at an address that leads to no page. aivk build writes it as 404.html, which hosts of files give with that status.",
             "site.missing",
         ),
+        field(
+            "failed",
+            "module.value | none",
+            NONE,
+            Take::One(callee),
+            "It is an exported value without effects, and an Html.",
+        )
+        .told(
+            "What a person sees when the view of a page stops or takes too long. The host builds it when it starts. Without it the answer is only the number and the phrase of HTTP.",
+            "site.failed",
+        ),
     ],
     part: Part {
         fields: &[

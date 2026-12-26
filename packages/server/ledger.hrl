@@ -4,13 +4,6 @@
 -include_lib("kernel/include/file.hrl").
 -define(MAX_FRAME, 1048576).
 -define(LOCAL, {127,0,0,1}).
-%% Connections that the host reads at once, and requests that it answers at once.
--define(READERS, 128).
--define(TURNS, 16).
-%% Milliseconds from the accept to the end of the head, with the TLS handshake,
-%% and to the end of the body.
--define(HEAD_TIME, 3000).
--define(BODY_TIME, 5000).
 -ifdef(AIV_GATED).
 -define(INIT_GUARD(State), gate_start(State)).
 -define(TRANSACT(Input,State), gate_transact(Input,State)).
@@ -69,7 +62,12 @@ run_host(Mode, State) ->
     Ready = ?INIT_GUARD(State),
     case Mode of
         pipe -> pipe(Ready);
-        {Port, Open} -> listen(Port, Open, Ready)
+        {Port, Open} ->
+            %% Files have one serialized owner. PostgreSQL serializes conflicting votes
+            %% across all processes.
+            Owner = case Ready of #ledger{} -> self(); _ -> Ready end,
+            ok = listen(Port, Open, Ready, Owner),
+            serve(Ready)
     end.
 
 -ifdef(AIV_SHARDS).
@@ -237,16 +235,6 @@ request(Bytes, State) ->
     request_trace(transaction, outcome, Outcome, Code, Start),
     {Code, Reply, Next}.
 
-request_trace(Type, Field, Label, Code, Start) when is_atom(Label) ->
-    case os:getenv("AIV_TRACE") of
-        "1" ->
-            Event = #{event => Type, status => Code, Field => Label,
-                      duration_us => erlang:monotonic_time(microsecond) - Start},
-            try file:write(standard_error, [json:encode(Event), $\n])
-            catch _:_ -> ok end;
-        _ -> ok
-    end.
-
 transact(Bytes, {postgres, Pool, Storage} = State) ->
     try
         case parse(Bytes) of
@@ -315,40 +303,6 @@ pipe(State) ->
             pipe(Next)
     end.
 
-%% Files have one serialized owner. PostgreSQL serializes conflicting votes
-%% across all processes. A client that sends nothing holds a reader, never one
-%% of the few turns. The backlog holds whoever finds every reader taken.
-listen(Port, Open, State) ->
-    Options = [
-        binary, {active, false}, {reuseaddr, true}, {backlog, 128},
-        {packet, http_bin}, {packet_size, 4096}, {send_timeout, 5000}
-    ],
-    {L, Scheme, Host} = Open(Port, Options, State),
-    Owner = case State of #ledger{} -> self(); _ -> State end,
-    Main = self(),
-    spawn_link(fun() ->
-        process_flag(trap_exit, true),
-        Pool = self(),
-        Reader = fun() -> spawn_link(fun() -> accept(L, Owner, Host, Pool) end) end,
-        [Reader() || _ <- lists:seq(1, ?READERS)],
-        readers(Main, Reader, #{}, queue:new())
-    end),
-    case file:write(standard_io, [Scheme, Host, <<"/\n">>]) of
-        ok -> ok;
-        %% Whoever fixed the port knows the address. Nobody could find another one.
-        {error, _} when Port > 0 -> ok
-    end,
-    serve(State).
-
--ifdef(AIV_HTTPS_ONLY).
-http_listener(_, _, _) -> halt(64).
--else.
-http_listener(Port, Options, _) ->
-    {ok, L} = gen_tcp:listen(Port, [{ip, ?LOCAL} | Options]),
-    {ok, Actual} = inet:port(L),
-    {{gen_tcp, L}, <<"http://">>, <<"127.0.0.1:", (integer_to_binary(Actual))/binary>>}.
--endif.
-
 dispatch(Owner, Bytes) when is_pid(Owner) ->
     Ref = make_ref(),
     Owner ! {post, self(), Ref, Bytes},
@@ -365,143 +319,15 @@ serve(State) ->
             serve(Next)
     end.
 
-%% Each reader takes one connection and ends. The end of a reader returns its
-%% turn, however it ended, and starts the next one.
-readers(Main, Reader, Busy, Waiting) ->
-    receive
-        {turn, Pid} when map_size(Busy) < ?TURNS ->
-            Pid ! {turn, self()},
-            readers(Main, Reader, Busy#{Pid => true}, Waiting);
-        {turn, Pid} ->
-            readers(Main, Reader, Busy, queue:in(Pid, Waiting));
-        {'EXIT', Main, Reason} -> exit(Reason);
-        {'EXIT', _, listener_unavailable} -> exit(listener_unavailable);
-        {'EXIT', Pid, _} ->
-            Reader(),
-            case maps:take(Pid, Busy) of
-                error -> readers(Main, Reader, Busy, queue:delete(Pid, Waiting));
-                {_, Rest} ->
-                    case queue:out(Waiting) of
-                        {empty, _} -> readers(Main, Reader, Rest, Waiting);
-                        {{value, Next}, Others} ->
-                            Next ! {turn, self()},
-                            readers(Main, Reader, Rest#{Next => true}, Others)
-                    end
-            end
-    end.
-
-accept(L, Owner, Host, Pool) ->
-    case accept_socket(L) of
-        {ok, Socket, Start} ->
-            try
-                Request = try http_read(Socket, Host, Start) catch _:_ -> invalid end,
-                case Request of
-                    invalid -> ok;
-                    _ ->
-                        Pool ! {turn, self()},
-                        receive {turn, Pool} -> ok end
-                end,
-                case http_request(Socket, Owner, Host, Request) of
-                    handed_off -> ok;
-                    _ -> close_socket(Socket)
-                end
-            catch _:_ ->
-                %% The peer may have disappeared while we were reading.
-                try respond(Socket, 400, #{<<"error">> => <<"invalid">>})
-                catch _:_ -> ok end,
-                close_socket(Socket)
-            end;
-        rejected -> ok
-    end.
-
-accept_socket({Transport, L}) ->
-    Accepted = case Transport of
-        gen_tcp -> gen_tcp:accept(L);
-        ssl -> ssl:transport_accept(L)
-    end,
-    Start = erlang:monotonic_time(millisecond),
-    case Accepted of
-        {ok, S} when Transport =:= gen_tcp -> {ok, {gen_tcp, S}, Start};
-        {ok, S} -> handshake(S, Start);
-        {error, econnaborted} -> rejected;
-        {error, econnreset} -> rejected;
-        {error, _} -> exit(listener_unavailable)
-    end.
-
-handshake(S, Start) ->
-    %% A failed handshake is never an HTTP connection, even for an error reply.
-    try ssl:handshake(S, ?HEAD_TIME) of
-        {ok, Tls} -> {ok, {ssl, Tls}, Start};
-        {error, _} -> close_socket({ssl, S}), rejected
-    catch _:_ -> close_socket({ssl, S}), rejected end.
-
-close_socket({gen_tcp, S}) -> gen_tcp:close(S);
-close_socket({ssl, S}) ->
-    try ssl:close(S, 1000) catch _:_ -> ok end.
-
-recv({Transport, Socket}, Count, Deadline) ->
-    Remaining = Deadline - erlang:monotonic_time(millisecond),
-    true = Remaining > 0,
-    {ok, Packet} = Transport:recv(Socket, Count, Remaining),
-    Packet.
-
-%% The whole request, before it has a turn. A route decides later whether it
-%% wants this method, type and size.
-http_read(Socket, Host, Start) ->
-    Deadline = Start + ?HEAD_TIME,
-    {http_request, Method, {abs_path, Path}, {1,1}} = recv(Socket, 0, Deadline),
-    Headers = http_headers(Socket, Host, Deadline),
-    {Method, Path, Headers, http_body(Socket, Headers, Start + ?BODY_TIME)}.
-
-http_body(Socket, #{<<"content-length">> := Size}, Deadline) when Size =/= <<"0">> ->
-    true = byte_size(Size) =< 7,
-    N = binary_to_integer(Size),
-    Size = integer_to_binary(N),
-    true = N > 0 andalso N =< ?MAX_FRAME,
-    ok = raw_body(Socket),
-    recv(Socket, N, Deadline);
-http_body(_, _, _) -> <<>>.
-
 -ifndef(AIV_WEB).
-http_request(Socket, Owner, _, {'POST', <<"/">>, Headers, Body}) ->
+http_request(Socket, Owner, _, {'POST', <<"/">>, Headers, Body}, _) ->
     {Code, Reply} = dispatch(Owner, ?HTTP_BODY(Headers, json_body(Headers, Body))),
     respond(Socket, Code, Reply).
 -endif.
 
-http_headers(Socket, Host, Deadline) ->
-    Headers = headers(Socket, Deadline, #{}),
-    #{<<"host">> := Host} = Headers,
-    false = maps:is_key(<<"transfer-encoding">>, Headers),
-    false = maps:is_key(<<"content-encoding">>, Headers),
-    %% Native clients need no browser headers. When present they must
-    %% describe this listener, even for requests with an explicit bearer.
-    Scheme = case Socket of {ssl,_} -> <<"https://">>; {gen_tcp,_} -> <<"http://">> end,
-    Origin = <<Scheme/binary,Host/binary>>,
-    Origin = maps:get(<<"origin">>, Headers, Origin),
-    case maps:get(<<"sec-fetch-site">>, Headers, <<"none">>) of
-        <<"none">> -> ok;
-        <<"same-origin">> -> ok
-    end,
-    Headers.
-
 json_body(#{<<"content-type">> := Type}, Body) when Body =/= <<>> ->
     <<"application/json">> = string:lowercase(Type),
     Body.
-
-raw_body({gen_tcp, S}) -> inet:setopts(S, [{packet, raw}]);
-raw_body({ssl, S}) -> ssl:setopts(S, [{packet, raw}]).
-
-headers(Socket, Deadline, Acc) when map_size(Acc) =< 32 ->
-    case recv(Socket, 0, Deadline) of
-        http_eoh -> Acc;
-        {http_header, _, _, Name, Value} ->
-            %% http_bin retains folded lines inside the preceding value.
-            %% No second authority or credential may hide in a continuation.
-            nomatch = binary:match(Value, [<<"\r">>, <<"\n">>, <<0>>]),
-            Key = string:lowercase(Name),
-            false = maps:is_key(Key, Acc),
-            headers(Socket, Deadline, Acc#{Key => Value})
-    end.
 
 -ifndef(AIV_WEB).
 respond(Socket, Code, Reply) ->

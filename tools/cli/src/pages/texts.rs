@@ -327,8 +327,12 @@ impl<'a> Flow<'a> {
                 seen.remove(&(module.into(), at));
                 found
             }
-            TypedExpr::Call { fun, .. } => {
+            TypedExpr::Call { fun, arguments, .. } => {
                 let name = function_name(fun);
+                // An address stands for the text that it was made of.
+                if name.as_deref() == Some(&format!("{MODULE}.written")) {
+                    return self.texts(module, owner, &arguments[0].value, seen);
+                }
                 let Some((own, called)) = name
                     .as_deref()
                     .and_then(|name| Some((name.split_once('.')?.0, function(self.app, name)?)))
@@ -521,6 +525,21 @@ pub(crate) fn addresses(
             if let Some((name, id)) = address {
                 let place = (name.to_owned(), id.to_owned());
                 found.insert(text.text, place);
+            }
+        }
+    }
+    // A stylesheet of somebody else could change what a page says, so a host lets no browser
+    // load one. Nobody would see why the page has no style.
+    for call in flow.calls(&format!("{HTML}.stylesheet")) {
+        let texts = flow.texts(call.module, call.owner, call.arguments[0], &mut BTreeSet::new());
+        for text in texts.into_iter().flatten() {
+            if !text.text.starts_with('/') {
+                let (module, at) = text.place(0);
+                let shown = aiv_transition::form::quote(&text.text).to_string();
+                let why = format!(
+                    "{shown} is a stylesheet of another site, and a page loads only its own. Put the file in {DIR}/ and write its address, as \"/site.css\"."
+                );
+                return Err(Diagnostic::at("H008", module, at, why));
             }
         }
     }

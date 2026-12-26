@@ -41,6 +41,36 @@ pub fn place(name: &str, to: &Path) {
     fs::copy(from.join("aiv.toml"), to.join("aiv.toml")).unwrap();
 }
 
+/// A private deployment file for `--https` with a certificate for localhost, which stands beside
+/// it as cert.pem.
+#[cfg(unix)]
+pub fn certificate(folder: &Path) -> std::path::PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    // A host follows no symbolic link to a private file.
+    let folder = folder.canonicalize().unwrap();
+    let file = |name: &str| folder.join(name);
+    let made = Command::new("openssl")
+        .args(["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1"])
+        .args(["-nodes", "-days", "2", "-subj", "/CN=localhost"])
+        .args(["-addext", "subjectAltName=DNS:localhost", "-keyout"])
+        .arg(file("key.pem"))
+        .arg("-out")
+        .arg(file("cert.pem"))
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "{made:?}");
+    let config = format!(
+        "{{\"host\":\"localhost\",\"cert_file\":{:?},\"key_file\":{:?}}}",
+        file("cert.pem"),
+        file("key.pem")
+    );
+    fs::write(file("https.json"), config).unwrap();
+    for name in ["key.pem", "cert.pem", "https.json"] {
+        fs::set_permissions(file(name), fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    file("https.json")
+}
+
 /// Fill fields of a form. No value makes no command.
 #[track_caller]
 pub fn fill(root: &Path, form: &str, values: &[&str]) {

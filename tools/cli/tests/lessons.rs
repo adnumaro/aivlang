@@ -91,12 +91,12 @@ fn lessons_and_discovery_use_the_checked_program() {
     let line = |start: &str| pages.lines().find(|line| line.starts_with(start)).unwrap();
     let (_, view) = pages.split_once("view which").unwrap();
     let view = view.split_once("It gives").unwrap().0;
-    let more = "home = frame(\"Home\")\npost slug = case slug\n  \"first\" -> Ok(frame(slug))\n  _ -> Error(Nil)\ntasks sort page = frame(f\"$page:d\" <> sorted(sort))\nsorted sort = case sort\n  Due -> \"due\"\n  Name -> \"name\"\nposts = [Post(\"first\")]\nlost = frame(\"Lost\")\nframe title = Html(lang: \"en\", title: title, head: [], before: [], main: [html.a(Post(\"first\"), [html.text(\"First\")])], after: [])\n";
+    let more = "home = frame(\"Home\")\npost slug = case slug\n  \"first\" -> Ok(frame(slug))\n  _ -> Error(Nil)\ntasks sort page = frame(f\"$page:d\" <> sorted(sort))\nsorted sort = case sort\n  Due -> \"due\"\n  Name -> \"name\"\nposts = [Post(\"first\")]\nlost = frame(\"Lost\")\nsorry = frame(\"Later\")\nframe title = Html(lang: \"en\", title: title, head: [], before: [], main: [html.a(Post(\"first\"), [html.text(\"First\")])], after: [])\n";
     let site = root.join("site");
     fs::create_dir_all(site.join("src")).unwrap();
     fs::write(site.join("src/sitemap.aivl"), format!("{}\n{}\n", line("Page ="), line("Sort ="))).unwrap();
     fs::write(site.join("src/site.aivl"), format!("view which{view}{more}")).unwrap();
-    projects::modules(&site, "entry='site'\n[modules.sitemap]\nexports=[]\n[modules.site]\nexports=['view','posts','lost']\nimports=['aiv/html','sitemap']\ncalls=[]\n");
+    projects::modules(&site, "entry='site'\n[modules.sitemap]\nexports=[]\n[modules.site]\nexports=['view','posts','lost','sorry']\nimports=['aiv/html','sitemap']\ncalls=[]\n");
     projects::command(&site, line("aivk form"));
     assert!(kit(&site, &["build"]).ends_with(" · 2 pages · 404.html · 0 other files\nTasks · No file, because its address has a state, and a host of files does not read one.\n"));
     // Every function of the module is in the lesson.

@@ -44,10 +44,11 @@ All of them need `just build` and Erlang. A new version, or a change in an examp
 | `css` | The stylesheet `static/site.css` of that project |
 | `run` | Commands that run in order, in one folder for the whole page. The project is in `shop`, and `aiv main` writes its entry. `$AIV` is the repository. `BASE`, `ID`, `REVISION`, `DIGEST` and `PUBLIC` take their value from the answer before |
 | `live` | The same as `run`, while `aivk dev shop` serves the project on a disposable PostgreSQL. `$url`, `$owner` and the other names come from its answer. `KEY` is the last key in the answer before. After a `run` block that changes a form the service starts again, with an empty database |
+| `site` | The same as `run`, while `aivk dev shop` serves the pages of the project. It needs no Docker, so `just guide` runs it. `$url` is the address of the site |
 | `json FILE`, `text FILE`, `toml FILE` | A file that the commands use |
 | `sh` | A command for the reader. Nothing runs it |
 
-After a `run` or a `live` block, `…` in the output stands for a part of a line, and a line `...` for any number of lines. A long JSON object can take several lines, and all but the first start with a space.
+After a `run`, a `live` or a `site` block, `…` in the output stands for a part of a line, and a line `...` for any number of lines. A long JSON object can take several lines, and all but the first start with a space.
 
 Some lines give an order to the builder.
 
