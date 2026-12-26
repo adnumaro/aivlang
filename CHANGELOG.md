@@ -14,7 +14,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - A refusal names the two elements and the repair, as in `html.ul cannot hold html.p. Put html.p in html.li.` The Kit derives each sentence from the definitions of the module. A hole says which parts fit, and `aivk repair` now explains every error that it lists and not only the first one. This last change holds for every program.
 
-  - A String or an Int among the parts of a page becomes text. `aivk build` leaves `html.text("Hello")` in the file. One part where a list goes, as in `html.p(html.br)`, becomes `html.p([html.br])`.
+  - A String or an Int among the parts of a page becomes text. `aivk build` leaves `html.text("Hello")` in the file. One part where a list goes, as in `html.p(html.br)`, becomes `html.p([html.br])`. A list of parts without its two dots gets them, so `[html.br, parts]` becomes `[html.br, ..parts]`, and a list of Strings behind two dots goes through `html.text`.
 
   - The types that say where a part may stand are for the compiler only. `aivk discover`, `context`, `describe`, `repair` and the lessons show a part as `Node(a)` and say the rules in words, such as `html.ol ul take html.li`.
 

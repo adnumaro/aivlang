@@ -397,10 +397,10 @@ fn a_name_that_stands_in_two_kinds_of_place_becomes_an_equation() {
 /// A value that is no part, or a part where another value goes.
 #[test]
 fn a_value_of_another_type_gets_the_way_to_its_place() {
-    let more = "names = [\"a\", \"b\"]\nitems = [html.li([])]\n";
+    let more = "names = [\"a\", \"b\"]\nitems = [html.li([])]\nlists = [items]\nwrap inner = html.ul([inner])\n";
     for (part, says) in [
-        ("html.ul([items])", "html.ul takes one list, and items is a list already. Write it without brackets around it, or as ..rest at the end of the list."),
-        ("html.ul([html.li([]), items])", "html.ul takes one list, and items is a list already. Write it as ..rest at the end of the list."),
+        ("html.ul(lists)", "html.ul takes one list, and this one holds lists. Give the parts in one list."),
+        ("wrap(items)", "wrap takes one part, and items is a list of parts."),
         ("html.p([True])", "html.p takes parts, and this is of type Bool. Turn it into a String for html.text(text)."),
         ("html.p(names)", "html.p takes parts, and this is a list of String values. Write map(names, html.text)."),
         (r#"html.ul(["a"])"#, "A String goes in as html.text(text). html.ul cannot hold html.text. Put html.text in html.li."),
@@ -549,6 +549,49 @@ fn the_words_for_a_place_stay_free_for_an_application() {
     assert!(text.starts_with("T001 · Expected String and found FlowContent."), "{text}");
     let own = "Inside(String)\nInList = Ends | Goes(Inside)\nshown list = case list\n  Ends -> html.li([])\n  Goes(Inside(text)) -> html.li([html.text(text)])\n";
     assert_eq!(rendered("html.ul([shown(Goes(Inside(\"a\"))), shown(Ends)])", own), "<ul><li>a</li><li></li></ul>");
+}
+
+/// Elements before and after a spread, in the order of the source.
+#[test]
+fn parts_stand_on_both_sides_of_a_spread() {
+    let more = "names = [\"a\", \"b\"]\nitem name = html.li([html.text(name)])\ncell name = html.td([html.text(name)])\nsame n Int = n\n";
+    for (part, text) in [
+        (r#"html.ul([html.class("x"), ..map(names, item), item("c"), ..map(names, item), item("d")])"#, "<ul class=\"x\"><li>a</li><li>b</li><li>c</li><li>a</li><li>b</li><li>d</li></ul>"),
+        (r#"html.nav("N", [html.br, ..map(names, html.text), html.br])"#, "<nav aria-label=\"N\"><br>ab<br></nav>"),
+    ] {
+        assert_eq!(rendered(part, more), text);
+    }
+    for (part, says) in [
+        ("html.ul([item(\"c\"), ..map(names, cell), item(\"d\")])", "html.ul cannot hold html.td. html.td goes in html.tr. cell gives html.td."),
+        ("html.ul([..map(names, item), cell(\"d\")])", "html.ul cannot hold html.td. html.td goes in html.tr. cell gives html.td."),
+        ("html.p([..map([1], same), html.br])", "html.p takes parts, and this is a list of Int values. Write map(xs, f) with an equation f that gives html.text(text)."),
+    ] {
+        assert_eq!(repair(part, more), says, "{part}");
+    }
+}
+
+/// A String beside the dots, a list without them and dots before one part.
+#[test]
+fn a_spread_among_the_parts_is_written_right() {
+    let more = "names = [\"a\", \"b\"]\nitem name = html.li([html.text(name)])\nitems = map(names, item)\n";
+    let texts = "..map(names, html.text)";
+    for (written, corrected) in [
+        (r#"html.p(["x", ..map(names, html.text), "y", 5, ..html.br])"#, format!(r#"html.p([html.text("x"), {texts}, html.text("y"), html.text("5"), html.br])"#)),
+        ("html.p([html.br, ..names, html.br])", format!("html.p([html.br, {texts}, html.br])")),
+        (r#"html.p([..names, "x", ..names])"#, format!(r#"html.p([{texts}, html.text("x"), {texts}])"#)),
+        ("html.p([..names, html.br])", format!("html.p([{texts}, html.br])")),
+        (r#"html.aside("T", [..names, "x"])"#, format!(r#"html.aside("T", [{texts}, html.text("x")])"#)),
+        ("html.ul([items])", "html.ul(items)".into()),
+        ("html.ul([item(\"c\"), items, item(\"d\")])", "html.ul([item(\"c\"), ..items, item(\"d\")])".into()),
+        ("html.ul([items, item(\"c\"), items])", "html.ul([..items, item(\"c\"), ..items])".into()),
+        ("html.ul([map(names, item), ..items])", "html.ul([..map(names, item), ..items])".into()),
+    ] {
+        let dir = project(&page(written, more));
+        let (ok, text) = asked("build", dir.path());
+        assert!(ok, "{written}\n{text}");
+        let source = fs::read_to_string(dir.path().join("src/main.aivl")).unwrap();
+        assert_eq!(source, page(&corrected, more), "{written}");
+    }
 }
 
 /// What a hole needs, in the names of the elements.

@@ -338,6 +338,21 @@ pub(in crate::equations) fn explain(
         });
         respelled("T001", module, source, at, why, change.collect())
     };
+    // The list behind a spread, of which every String becomes a part.
+    let mapped = |list: Range<usize>| {
+        let place = range_of(tokens, &list);
+        let list = reader.text(&list);
+        let why = format!(
+            "A String goes in as {}, and {list} is a list of them.",
+            text.call()
+        );
+        let to = format!("map({list}, html.{})", text.name);
+        let change = vec![(place, to)];
+        Some(Ok(
+            respelled("T001", module, source, at, why, change).likely()
+        ))
+    };
+    let spread = |one: &Range<usize>| tokens[one.start].1 == Token::DotDot;
     let listing = || {
         let open = reader
             .around(first)
@@ -345,6 +360,11 @@ pub(in crate::equations) fn explain(
         let ends = (open + 1..tokens.len()).filter(|end| tokens[*end].1 == Token::RightSquare);
         ends.map(|end| open..end + 1)
             .find(|list| reader.elements(list.clone()).is_some())
+    };
+    // A list among the elements of another one.
+    let dots = |one: &Range<usize>| {
+        let start = tokens[one.start].0 as usize;
+        (start..start, "..".to_owned())
     };
     // One of them where a list of them goes.
     let bracketed = |why: String| {
@@ -364,15 +384,17 @@ pub(in crate::equations) fn explain(
             && (place.open() || page.has(place))
             && let Some(list) = listing()
         {
-            let before = reader
-                .elements(list)?
-                .into_iter()
-                .take_while(|one| one.start < first);
-            let before = before
-                .map(|one| (one.clone(), reader.text(&one).to_owned()))
-                .collect();
+            let all = reader.elements(list)?.into_iter();
+            let mut before: Vec<_> = all.take_while(|one| one.start < first).collect();
+            // What stands behind a spread has a type of its own until both meet.
+            let own = before.iter().rposition(spread).map_or(0, |i| i + 1);
+            if own > 0 && own == before.len() {
+                return mapped(before[own - 1].start + 1..before[own - 1].end);
+            }
             let why = format!("This list holds parts of a page, and {goes_in}.");
-            return Some(Ok(written(why, before, ["", ""]).likely()));
+            let own = before.split_off(own).into_iter();
+            let own = own.map(|one| (one.clone(), reader.text(&one).to_owned()));
+            return Some(Ok(written(why, own.collect(), ["", ""]).likely()));
         }
         let ty = match (wants.name.as_str(), wants.args.first()) {
             ("List", Some(inner)) => inner,
@@ -475,9 +497,22 @@ pub(in crate::equations) fn explain(
         } else {
             reader.elements(range.clone())
         };
-        let Some(all) =
-            all.filter(|all| all.iter().all(|one| tokens[one.start].1 != Token::DotDot))
-        else {
+        // A list behind a spread keeps its own type, and the elements beside it become parts.
+        let all = all.unwrap_or_default();
+        let strings = all
+            .iter()
+            .filter(|one| !spread(one) && !reader.part(one))
+            .cloned();
+        let strings: Vec<_> = strings.collect();
+        if strings.is_empty() {
+            let behind = all.iter().find(|one| spread(one));
+            let behind = behind.map(|one| one.start + 1..one.end).or_else(|| {
+                let dots = tokens[first.checked_sub(1)?].1 == Token::DotDot;
+                dots.then(|| range.clone())
+            });
+            if let Some(list) = behind.filter(|_| inner.name == "String") {
+                return mapped(list);
+            }
             let write = match inner.name.as_str() {
                 "String" => format!("map({}, html.{})", shown.unwrap_or("xs"), text.name),
                 _ => format!("map(xs, f) with an equation f that gives {}", text.call()),
@@ -486,8 +521,7 @@ pub(in crate::equations) fn explain(
                 "{name} takes parts, and this is a list of {} values. Write {write}.",
                 inner.name
             ));
-        };
-        let strings: Vec<_> = all.into_iter().filter(|one| !reader.part(one)).collect();
+        }
         let alone = strings.len() == 1;
         // An Int needs its digits. Only a number and a name have one way to write them.
         let string = |one: &Range<usize>| match &tokens[one.clone()] {
@@ -513,10 +547,20 @@ pub(in crate::equations) fn explain(
         return Some(Ok(if certain { done.known() } else { done.likely() }));
     }
     if inner.name == "List" && *inner != gives {
-        let one = reader.elements(range.clone()).filter(|all| all.len() == 1);
-        let one = one.map_or("one element of this list", |all| reader.text(&all[0]));
+        let all = reader.elements(range.clone()).unwrap_or_default();
+        if let Some(one) = all.first().filter(|one| !spread(one)) {
+            let list = reader.text(one);
+            let why = format!("{name} takes one list, and {list} is a list already.");
+            let change = match all.len() {
+                1 => (range_of(tokens, &range), list.to_owned()),
+                _ => dots(one),
+            };
+            return Some(Ok(
+                respelled("T001", module, source, at, why, vec![change]).known()
+            ));
+        }
         return say(format!(
-            "{name} takes one list, and {one} is a list already. Write it without brackets around it, or as ..rest at the end of the list."
+            "{name} takes one list, and this one holds lists. Give the parts in one list."
         ));
     }
     let Some((stands, many)) = gives.place() else {
@@ -532,12 +576,27 @@ pub(in crate::equations) fn explain(
         });
     };
     if listed && !many {
+        if let Some((from, Token::DotDot, to)) = first.checked_sub(1).map(|i| &tokens[i]) {
+            let why = format!("{} is one part and no list.", shown.unwrap_or("This"));
+            let dots = (*from as usize..*to as usize, String::new());
+            return Some(Ok(
+                respelled("T001", module, source, at, why, vec![dots]).known()
+            ));
+        }
         return bracketed(format!("{name} takes a list."));
     }
     if many && !listed {
         let shown = shown.unwrap_or("this");
+        let listed = listing().and_then(|list| reader.elements(list));
+        if listed.is_some_and(|all| all.contains(&range)) {
+            let why = format!("{name} takes one list, and {shown} is a list already.");
+            let change = vec![dots(&range)];
+            return Some(Ok(
+                respelled("T001", module, source, at, why, change).known()
+            ));
+        }
         return say(format!(
-            "{name} takes one list, and {shown} is a list already. Write it as ..rest at the end of the list."
+            "{name} takes one part, and {shown} is a list of parts."
         ));
     }
     // The part before this one can be the one that does not fit.
