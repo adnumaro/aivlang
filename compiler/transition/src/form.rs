@@ -151,6 +151,7 @@ pub static KINDS: &[&Kind] = &[
     &COLLECTIONS,
     &RECORDS,
     &QUEUE,
+    &PAGES,
     &OUTBOUND,
     &VISIBLE,
     &TRANSITIONS,
@@ -226,6 +227,10 @@ impl Kind {
             return Err(slot.refuse());
         }
         slot.check()?;
+        // The form shows the address that a browser shows.
+        if *self == PAGES && field.name == "path" && !value.ends_with('/') {
+            return Ok(format!("{value}/"));
+        }
         if !field.lists() || slot.word() {
             return Ok(value.into());
         }
@@ -272,6 +277,7 @@ impl Kind {
         match self.folder {
             "outbound" => "has at most 48 lowercase letters, digits and _ and is no word of the language",
             "modules" => "is the path of a module under src/, as shop/order",
+            "pages" => "is the path of the module with the type Page, as shop/site",
             "transitions" => "is the path of a module under src/, as shop/order, and has no word that a transition keeps for itself, as test",
             _ => "has at most 48 lowercase letters, digits and _",
         }

@@ -1,0 +1,771 @@
+//! The pages of a program are the constructors of one type, `Page`. The contract of its
+//! module gives each one an address, and one function gives its HTML. The Kit derives both
+//! directions of the address from the two (packages/core/pages.erl). A page value, or an
+//! address that the source writes, stands wherever `aiv/html` takes a `Url`.
+mod build;
+mod css;
+mod reach;
+#[cfg(test)]
+mod tests;
+mod texts;
+
+use crate::{Diagnostic, Policy, equations::names, project::Checked, web::exported};
+use aiv_core::{
+    ast::{TypedCustomType, TypedModule},
+    strings::to_snake_case,
+    type_::{Conversion, PRELUDE_MODULE_NAME, Type, TypeVar, collapse_links},
+};
+use aiv_transition::{Pages, form, form::argument, show::Message};
+pub(crate) use build::write;
+pub(crate) use css::{DIR, Files};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt::Write,
+    sync::Arc,
+};
+pub(crate) use texts::{addresses, classes, links, meant};
+
+const HTML: &str = crate::equations::html::MODULE;
+/// The Kit alone calls it. No source can import it.
+pub(crate) const MODULE: &str = "aiv/pages";
+pub(crate) const PAGE: &str = "Page";
+
+/// What the compiler puts around a value that stands where a `Url` goes.
+pub(crate) fn conversions(
+    policies: &BTreeMap<String, Policy>,
+    spec: Option<&Pages>,
+) -> Vec<Conversion> {
+    if !policies
+        .values()
+        .any(|policy| policy.imports.contains(HTML))
+    {
+        return Vec::new();
+    }
+    let one = |from: (&str, &str), by: &str| Conversion {
+        from: (from.0.into(), from.1.into()),
+        to: (HTML.into(), "Url".into()),
+        by: (MODULE.into(), by.into()),
+    };
+    let page = spec.map(|spec| one((&spec.module, PAGE), "address"));
+    let text = one((PRELUDE_MODULE_NAME, "String"), "written");
+    page.into_iter().chain([text]).collect()
+}
+
+/// How a text says a value, in an address or in a form.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Kind {
+    Text,
+    Int,
+    Bool,
+    /// The constructors of a type that has no fields.
+    Set(Vec<String>),
+    /// The constructor of a type around one value.
+    Own(String, Box<Kind>),
+    Optional(Box<Kind>),
+    List(Box<Kind>),
+}
+
+/// What such a text can say, for whoever chose another type.
+pub(crate) const CARRIED: &str = "It can be a String, an Int, a Bool, a type whose constructors have no fields, or a type around one String, Int or Bool in a module without equations.";
+
+impl Kind {
+    pub(crate) fn of(ty: &Type, modules: &BTreeMap<String, TypedModule>) -> Option<Kind> {
+        let (module, name, arguments) = match ty {
+            Type::Named {
+                module,
+                name,
+                arguments,
+                ..
+            } => (module, name, arguments),
+            Type::Var { type_ } => match &*type_.borrow() {
+                TypeVar::Link { type_ } => return Kind::of(type_, modules),
+                _ => return None,
+            },
+            _ => return None,
+        };
+        if module == PRELUDE_MODULE_NAME {
+            let inner = |ty: &Arc<Type>| {
+                let kind = Kind::of(ty, modules)?;
+                kind.single().then(|| Box::new(kind))
+            };
+            return match (name.as_str(), &arguments[..]) {
+                ("String", _) => Some(Kind::Text),
+                ("Int", _) => Some(Kind::Int),
+                ("Bool", _) => Some(Kind::Bool),
+                ("List", [item]) => Some(Kind::List(inner(item)?)),
+                ("Result", [item, none]) if none.is_nil() => Some(Kind::Optional(inner(item)?)),
+                _ => None,
+            };
+        }
+        let own = declared(modules.get(module.as_str())?, name)?;
+        if own.constructors.iter().all(|one| one.arguments.is_empty()) {
+            let names = own.constructors.iter().map(|one| one.name.to_string());
+            return Some(Kind::Set(names.collect()));
+        }
+        // A module with equations alone says which values its type has.
+        let [one] = &own.constructors[..] else {
+            return None;
+        };
+        let [field] = &one.arguments[..] else {
+            return None;
+        };
+        let inner = Kind::of(&field.type_, modules).filter(|_| !own.opaque)?;
+        matches!(inner, Kind::Text | Kind::Int | Kind::Bool)
+            .then(|| Kind::Own(one.name.to_string(), Box::new(inner)))
+    }
+
+    /// One text says it, so it can be a part of a path.
+    pub(crate) fn single(&self) -> bool {
+        !matches!(self, Kind::Optional(_) | Kind::List(_))
+    }
+
+    /// The Erlang term for `value` and `texts` of packages/core/pages.erl.
+    pub(crate) fn term(&self) -> String {
+        match self {
+            Kind::Text => "string".into(),
+            Kind::Int => "int".into(),
+            Kind::Bool => "bool".into(),
+            Kind::Set(names) => {
+                let one =
+                    |name: &String| format!("{{<<\"{}\">>,'{}'}}", word(name), to_snake_case(name));
+                format!(
+                    "{{set,[{}]}}",
+                    names.iter().map(one).collect::<Vec<_>>().join(",")
+                )
+            }
+            Kind::Own(name, kind) => format!("{{own,'{}',{}}}", to_snake_case(name), kind.term()),
+            Kind::Optional(kind) => format!("{{optional,{}}}", kind.term()),
+            Kind::List(kind) => format!("{{list,{}}}", kind.term()),
+        }
+    }
+
+    /// A value as the contract writes it: as an Erlang term and as Aiv.
+    fn start(&self, text: &str) -> Option<(String, String)> {
+        let plain = |ok: bool| ok.then(|| (text.to_owned(), text.to_owned()));
+        match self {
+            Kind::Text => {
+                let own = text.strip_prefix('"')?.strip_suffix('"')?;
+                Some((format!("<<\"{own}\"/utf8>>"), text.into()))
+            }
+            Kind::Int => plain(text.parse::<i64>().is_ok()),
+            Kind::Bool => plain(matches!(text, "true" | "false")).map(|(term, _)| {
+                let aiv = if text == "true" { "True" } else { "False" };
+                (term, aiv.into())
+            }),
+            Kind::Set(names) => names
+                .iter()
+                .any(|name| name == text)
+                .then(|| (format!("'{}'", to_snake_case(text)), text.into())),
+            Kind::Own(name, kind) => {
+                let (term, aiv) = kind.start(text)?;
+                Some((
+                    format!("{{'{}',{term}}}", to_snake_case(name)),
+                    format!("{name}({aiv})"),
+                ))
+            }
+            Kind::Optional(_) => {
+                (text == "none").then(|| ("{error,nil}".into(), "Error(Nil)".into()))
+            }
+            Kind::List(_) => (text == "none").then(|| ("[]".into(), "[]".into())),
+        }
+    }
+
+    /// What the contract can write as the value at the start.
+    fn starts(&self) -> String {
+        match self {
+            Kind::Text => "a text in quotes, as \"all\"".into(),
+            Kind::Int => "a whole number".into(),
+            Kind::Bool => "true or false".into(),
+            Kind::Set(names) => names.join(" or "),
+            Kind::Own(_, kind) => kind.starts(),
+            Kind::Optional(_) | Kind::List(_) => "none".into(),
+        }
+    }
+
+    /// The Aiv value that a word of an address says.
+    fn read(&self, text: &str) -> Option<String> {
+        match self {
+            Kind::Text => Some(format!("\"{text}\"")),
+            Kind::Int => text.parse::<i64>().ok().map(|n| n.to_string()),
+            Kind::Bool => matches!(text, "true" | "false")
+                .then(|| self.start(text))?
+                .map(|(_, aiv)| aiv),
+            Kind::Set(names) => names.iter().find(|name| word(name) == text).cloned(),
+            Kind::Own(name, kind) => Some(format!("{name}({})", kind.read(text)?)),
+            Kind::Optional(_) | Kind::List(_) => None,
+        }
+    }
+}
+
+/// How an address writes the name of a constructor: `how-it-works` for `HowItWorks`.
+pub(crate) fn word(name: &str) -> String {
+    form::text_of(name).replace('_', "-")
+}
+
+fn declared<'a>(module: &'a TypedModule, name: &str) -> Option<&'a TypedCustomType> {
+    let mut types = module.definitions.custom_types.iter();
+    types.find(|ty| ty.name == name && ty.parameters.is_empty())
+}
+
+#[derive(Clone)]
+pub(crate) enum Part {
+    Word(String),
+    /// A field by its place, and the words that other pages have there.
+    Field(usize, Vec<String>),
+}
+
+#[derive(Clone)]
+pub(crate) struct Field {
+    name: String,
+    kind: Kind,
+    /// Its value at the start, in Erlang and in Aiv, if it is in the query.
+    start: Option<(String, String)>,
+}
+
+/// One constructor of `Page`.
+#[derive(Clone)]
+pub(crate) struct Page {
+    pub(crate) name: String,
+    pub(crate) fields: Vec<Field>,
+    pub(crate) path: Vec<Part>,
+    /// What its view does, for this page and no other one.
+    pub(crate) effects: BTreeSet<String>,
+}
+
+/// The pages of a checked program.
+#[derive(Clone)]
+pub(crate) struct Site {
+    /// The module of the type, and the equation that gives each page.
+    pub(crate) module: String,
+    pub(crate) view: String,
+    pub(crate) write: Option<String>,
+    /// What gives the page for an address that leads to none.
+    pub(crate) missing: Option<String>,
+    /// Whether the view gives a Result, so that a page may not exist.
+    pub(crate) tries: bool,
+    pub(crate) pages: Vec<Page>,
+}
+
+impl Site {
+    /// The pages for whoever asks what the program has.
+    pub(crate) fn report(&self) -> serde_json::Value {
+        let page = |page: &Page| serde_json::json!({"page":page.name,"address":page.shown(),"effects":page.effects});
+        let pages: Vec<_> = self.pages.iter().map(page).collect();
+        serde_json::json!({"type":format!("{}.{PAGE}", self.module),"view":self.view,"may_be_absent":self.tries,"pages":pages})
+    }
+}
+
+impl Page {
+    pub(crate) fn has_state(&self) -> bool {
+        self.fields.iter().any(|field| field.start.is_some())
+    }
+
+    /// The address as the contract writes it, with the fields of the query.
+    pub(crate) fn shown(&self) -> String {
+        let part = |part: &Part| match part {
+            Part::Word(word) => format!("{word}/"),
+            Part::Field(at, _) => format!("{{{}}}/", self.fields[*at].name),
+        };
+        let query = self.fields.iter().filter(|field| field.start.is_some());
+        let query: Vec<_> = query
+            .map(|field| format!("{0}={{{0}}}", field.name))
+            .collect();
+        let query = if query.is_empty() {
+            String::new()
+        } else {
+            format!("?{}", query.join("&"))
+        };
+        format!("/{}{query}", self.path.iter().map(part).collect::<String>())
+    }
+
+    /// Whether an address with these segments leads here. Data can be any word, and a word of
+    /// the path is never data.
+    fn leads(&self, segments: &[Segment]) -> bool {
+        let one = |(own, segment): (&Part, &Segment)| match (own, segment) {
+            (Part::Word(word), Segment::Word(text)) => word == text,
+            (Part::Word(_), Segment::Data(_)) => false,
+            (Part::Field(_, taken), Segment::Word(text)) => !taken.contains(text),
+            (Part::Field(..), Segment::Data(_)) => true,
+        };
+        segments.len() == self.path.len() && self.path.iter().zip(segments).all(one)
+    }
+
+    /// The value of this page for an address without a query, as a source writes it.
+    fn value(&self, name: &str, segments: &[Segment]) -> Option<String> {
+        let start = |field: &Field| field.start.as_ref().map(|(_, aiv)| aiv.clone());
+        let mut values: Vec<_> = self.fields.iter().map(start).collect();
+        for (own, segment) in self.path.iter().zip(segments) {
+            if let Part::Field(at, _) = own {
+                let kind = &self.fields[*at].kind;
+                values[*at] = Some(match (segment, kind) {
+                    (Segment::Word(text), _) => kind.read(text)?,
+                    (Segment::Data(text), Kind::Text) => text.clone(),
+                    (Segment::Data(text), Kind::Own(own, kind)) if **kind == Kind::Text => {
+                        format!("{own}({text})")
+                    }
+                    _ => return None,
+                });
+            }
+        }
+        let values: Vec<_> = values.into_iter().collect::<Option<_>>()?;
+        Some(match &values[..] {
+            [] => name.into(),
+            [only] => format!("{name}({only})"),
+            all => {
+                let one = self.fields.iter().zip(all);
+                let one = one.map(|(field, value)| format!("{}: {value}", field.name));
+                format!("{name}({})", one.collect::<Vec<_>>().join(", "))
+            }
+        })
+    }
+}
+
+/// A part of an address in a source: its text, or the expression that gives it.
+pub(crate) enum Segment {
+    Word(String),
+    Data(String),
+}
+
+fn place(module: &str) -> String {
+    form::PAGES.place(module, form::file::AIVF)
+}
+
+fn command(spec: &Pages, given: &[String]) -> String {
+    let given: Vec<_> = given.iter().map(|one| argument(one)).collect();
+    format!("aivk form pages/{} {}", spec.module, given.join(" "))
+}
+
+/// The contract and the type `Page` together, or everything that keeps them apart.
+pub(crate) fn check(app: &Checked, spec: &Pages) -> Result<Site, Diagnostic> {
+    let file = place(&spec.module);
+    let refuse = |why: String| Diagnostic::project("H006", format!("{file} · {why}"));
+    let source = format!("src/{}.{}", spec.module, crate::EXT);
+    let Some(module) = app.modules.get(&spec.module) else {
+        return Err(refuse(format!(
+            "{source} does not exist. The form has the name of the module with the type Page."
+        )));
+    };
+    let Some(own) = declared(module, PAGE) else {
+        return Err(refuse(format!(
+            "{source} has no type Page. Write one with a constructor for each page, as Page = Home | Post(slug String)."
+        )));
+    };
+    let mut faults: Vec<String> = Vec::new();
+    let mut pages = Vec::new();
+    let mut missing = Vec::new();
+    for one in &own.constructors {
+        let name = one.name.to_string();
+        let mut fields = Vec::new();
+        for field in &one.arguments {
+            let Some((_, label)) = &field.label else {
+                faults.push(format!("{name} has a field without a name. Give it one in {source}, as {name}(slug String)."));
+                continue;
+            };
+            let Some(kind) = Kind::of(&field.type_, &app.modules) else {
+                let mut ty = Default::default();
+                field.ast.print(&mut ty);
+                let own = field.type_.named_type_name();
+                let own = own.filter(|(module, name)| {
+                    let own = app
+                        .modules
+                        .get(module.as_str())
+                        .and_then(|module| declared(module, name));
+                    own.is_some_and(|ty| {
+                        ty.opaque
+                            && matches!(&ty.constructors[..], [one] if one.arguments.len() == 1)
+                    })
+                });
+                let why = match own {
+                    Some((module, _)) => format!(
+                        "it would build a {ty}, and only {module} does that, because equations stand beside the type. Move {ty} to a module without equations, or make the field the value that is in it."
+                    ),
+                    None => format!(
+                        "no text says a {ty}. {CARRIED} In the state of a page it can also be a Result(T, Nil) or a List(T) with one of these."
+                    ),
+                };
+                return Err(Diagnostic::at(
+                    "H007",
+                    &spec.module,
+                    field.location.start,
+                    format!("An address cannot carry the field {label} of {name}: {why}"),
+                ));
+            };
+            fields.push(Field {
+                name: label.to_string(),
+                kind,
+                start: None,
+            });
+        }
+        let Some(address) = spec.page.get(&name) else {
+            let own: String = fields
+                .iter()
+                .map(|field| format!("/{{{}}}", field.name))
+                .collect();
+            missing.push(format!("{name}.path=/{}{own}/", word(&name)));
+            continue;
+        };
+        for (state, text) in &address.state {
+            let Some(field) = fields.iter_mut().find(|field| field.name == *state) else {
+                faults.push(format!(
+                    "{name}.state · {name} has no field {state}. {}",
+                    listed(&fields)
+                ));
+                continue;
+            };
+            field.start = field.kind.start(text);
+            if field.start.is_none() {
+                faults.push(format!(
+                    "{name}.state · {state} cannot start as {text}. Write {}.",
+                    field.kind.starts()
+                ));
+                field.start = Some(Default::default());
+            }
+        }
+        let parts = form::segments(&address.path).unwrap_or_default();
+        let mut path = Vec::new();
+        for (part, field) in &parts {
+            let at = fields.iter().position(|own| own.name == *part);
+            path.push(match (field, at) {
+                (false, _) => Part::Word((*part).into()),
+                (true, Some(at)) => Part::Field(at, Vec::new()),
+                (true, None) => {
+                    faults.push(format!(
+                        "{name}.path · {name} has no field {part}. {}",
+                        listed(&fields)
+                    ));
+                    continue;
+                }
+            });
+        }
+        // A wrong name leaves a field without a place too.
+        let known = path.len() == parts.len();
+        for (at, field) in fields.iter().enumerate().filter(|_| known) {
+            let in_path = path
+                .iter()
+                .any(|part| matches!(part, Part::Field(own, _) if *own == at));
+            let own = &field.name;
+            match (in_path, &field.start) {
+                (true, Some(_)) => faults.push(format!("{name} · {own} is in the path and in the state. Take it out of one of them.")),
+                (true, None) if !field.kind.single() => faults.push(format!(
+                    "{name}.path · {own} can have no text or several, and a part of a path is one text. Put it in the state, as {}.",
+                    command(spec, &[format!("{name}.state+={own} none")])
+                )),
+                (false, None) => faults.push(format!(
+                    "{name} · Nothing says {own}. If another value is another page, put {{{own}}} in {name}.path. If it is the same page in another state, add it to {name}.state with its value at the start, which is {}.",
+                    field.kind.starts()
+                )),
+                _ => {}
+            }
+        }
+        pages.push(Page {
+            name,
+            fields,
+            path,
+            effects: BTreeSet::new(),
+        });
+    }
+    let gone: Vec<_> = spec
+        .page
+        .keys()
+        .filter(|name| own.constructors.iter().all(|one| one.name != **name))
+        .collect();
+    for name in &gone {
+        faults.push(format!(
+            "{name} is no page of {source}. Take it out with aivk form pages/{}.{name} --remove.",
+            spec.module
+        ));
+    }
+    if let ([name], [given]) = (&gone[..], &missing[..]) {
+        // Nobody sees that a new name in the type changes an address that others have.
+        let new = given.split('.').next().unwrap_or_default();
+        let address = &spec.page[*name].path;
+        faults.push(format!(
+            "If {new} is its new name, keep the address: {}. Otherwise give it one, as {given}.",
+            command(spec, &[format!("{new}.path={address}")])
+        ));
+    } else if !missing.is_empty() {
+        let names: Vec<_> = missing
+            .iter()
+            .filter_map(|given| given.split('.').next())
+            .collect();
+        let (names, has) = (
+            names.join(", "),
+            if missing.len() == 1 { "has" } else { "have" },
+        );
+        faults.push(format!(
+            "{names} {has} no address yet. Give one, as {}.",
+            command(spec, &missing)
+        ));
+    }
+    if faults.is_empty() {
+        faults.extend(apart(&mut pages));
+    }
+    if let Some(first) = faults.first() {
+        let start = Message::from(format!("{file} · {first}"));
+        let all = faults[1..]
+            .iter()
+            .fold(start, |all, fault| all.and(format!("  {fault}")));
+        return Err(Diagnostic::project("H006", all));
+    }
+    let tries = view(app, spec, &pages)?;
+    let reach = |page: &Page| reach::effects(app, &spec.view, &page.name);
+    let found: Vec<_> = pages.iter().map(reach).collect();
+    pages
+        .iter_mut()
+        .zip(found)
+        .for_each(|(page, effects)| page.effects = effects);
+    Ok(Site {
+        module: spec.module.clone(),
+        view: spec.view.clone(),
+        write: spec.write.clone(),
+        missing: spec.missing.clone(),
+        tries,
+        pages,
+    })
+}
+
+fn listed(fields: &[Field]) -> String {
+    let names: Vec<_> = fields.iter().map(|field| field.name.as_str()).collect();
+    match names.is_empty() {
+        true => "It has no fields.".into(),
+        false => format!("It has {}.", names.join(", ")),
+    }
+}
+
+/// Two pages whose addresses could be the same, or for each field of a path the words that
+/// another page has in its place. A value that is such a word gets a mark in its address.
+fn apart(pages: &mut [Page]) -> Vec<String> {
+    let mut faults = Vec::new();
+    let meets = |a: &Part, b: &Part| match (a, b) {
+        (Part::Word(a), Part::Word(b)) => a == b,
+        _ => true,
+    };
+    for i in 0..pages.len() {
+        for j in 0..pages.len() {
+            let (one, other) = (&pages[i], &pages[j]);
+            if i == j || one.path.len() != other.path.len() {
+                continue;
+            }
+            let pairs = || one.path.iter().zip(&other.path);
+            let same = |(a, b): (&Part, &Part)| match (a, b) {
+                (Part::Word(a), Part::Word(b)) => a == b,
+                (Part::Field(..), Part::Field(..)) => true,
+                _ => false,
+            };
+            if i < j && pairs().all(same) {
+                faults.push(format!(
+                    "{} and {} have the same address, {}. Give one of them another word.",
+                    one.name,
+                    other.name,
+                    one.shown()
+                ));
+            }
+            let mut taken = Vec::new();
+            for (at, (a, b)) in pairs().enumerate() {
+                let rest = || {
+                    pairs()
+                        .enumerate()
+                        .all(|(own, (a, b))| own == at || meets(a, b))
+                };
+                if let (Part::Field(..), Part::Word(word)) = (a, b)
+                    && rest()
+                {
+                    taken.push((at, word.clone()));
+                }
+            }
+            for (at, word) in taken {
+                if let Part::Field(_, words) = &mut pages[i].path[at]
+                    && !words.contains(&word)
+                {
+                    words.push(word);
+                }
+            }
+        }
+    }
+    faults
+}
+
+/// Whether the view gives a Result. It has one parameter, a page, and gives a document.
+fn view(app: &Checked, spec: &Pages, pages: &[Page]) -> Result<bool, Diagnostic> {
+    let file = place(&spec.module);
+    let (module, name) = spec.view.split_once('.').expect("a judged name");
+    let hidden = |field: &str, value: &str| {
+        let (module, name) = value.split_once('.').expect("a judged name");
+        Diagnostic::project(
+            "H006",
+            format!("{file} · {field} · {module} exports no {name}."),
+        )
+        .unapproved(&["modules", module, "exports", name])
+    };
+    let is = |ty: &Type, module: &str, name: &str| {
+        ty.named_type_name()
+            .is_some_and(|(own, ty)| own == module && ty == name)
+    };
+    let page = |ty: &Type| is(ty, &spec.module, PAGE);
+    let own = exported(app, module, name).ok_or_else(|| hidden("view", &spec.view))?;
+    let tries = own.return_type.result_ok_type();
+    let gives = tries.as_deref().unwrap_or(&own.return_type);
+    let takes = matches!(&own.arguments[..], [only] if page(&only.type_));
+    if !takes || !is(gives, HTML, "Html") {
+        let at = own.name.as_ref().map_or(0, |(span, _)| span.start);
+        return Err(Diagnostic::at(
+            "H006",
+            module,
+            at,
+            format!(
+                "{} is the view of the pages, so it takes a Page and gives an Html, or a Result(Html, Nil) if a page with some values does not exist.",
+                spec.view
+            ),
+        ));
+    }
+    if let Some(missing) = &spec.missing {
+        let (module, name) = missing.split_once('.').expect("a judged name");
+        let own = exported(app, module, name).ok_or_else(|| hidden("missing", missing))?;
+        if !own.arguments.is_empty() || !is(&own.return_type, HTML, "Html") {
+            let at = own.name.as_ref().map_or(0, |(span, _)| span.start);
+            let why = format!(
+                "{missing} is what a person sees at an address that leads to no page, so it takes nothing and gives an Html."
+            );
+            return Err(Diagnostic::at("H006", module, at, why));
+        }
+    }
+    if let Some(files) = &spec.write {
+        let (module, name) = files.split_once('.').expect("a judged name");
+        let own = exported(app, module, name).ok_or_else(|| hidden("write", files))?;
+        let item = collapse_links(own.return_type.clone()).list_type();
+        let pure = app.effects.get(files).is_some_and(|row| row.is_empty());
+        // An empty list says nothing about its items.
+        let fits =
+            |item: Arc<Type>| page(&item) || matches!(&*collapse_links(item), Type::Var { .. });
+        if !own.arguments.is_empty() || !pure || !item.is_some_and(fits) {
+            let at = own.name.as_ref().map_or(0, |(span, _)| span.start);
+            let one = pages
+                .iter()
+                .find(|page| !page.fields.is_empty())
+                .or(pages.first());
+            let one = one.map_or(String::new(), |page| match page.fields.is_empty() {
+                true => page.name.clone(),
+                false => format!("{}(...)", page.name),
+            });
+            return Err(Diagnostic::at(
+                "H006",
+                module,
+                at,
+                format!(
+                    "{files} names the pages that aivk build writes, so it is a value without effects and a List(Page), as {name} = [{one}]."
+                ),
+            ));
+        }
+    }
+    Ok(tries.is_some())
+}
+
+/// The page that an address leads to, as `module` writes it: its name, and its value if the
+/// source has all of it.
+pub(crate) fn named(
+    app: &Checked,
+    site: &Site,
+    module: &str,
+    segments: &[Segment],
+) -> Option<(String, Option<String>)> {
+    let page = site.pages.iter().find(|page| page.leads(segments))?;
+    let name = names::written(&app.bare, module, &site.module, &page.name);
+    let value = page.value(&name, segments);
+    Some((name, value))
+}
+
+/// The segments of an address of this site that a source writes as one text.
+pub(crate) fn split(path: &str) -> Option<Vec<Segment>> {
+    let path = path.strip_prefix('/')?;
+    let path = path.strip_suffix('/').unwrap_or(path);
+    let plain = |c: char| c.is_ascii_alphanumeric() || "-_.".contains(c);
+    let one = |part: &str| {
+        let good = !part.trim_matches('.').is_empty() && part.chars().all(plain);
+        good.then(|| Segment::Word(part.into()))
+    };
+    let parts = path.split('/').filter(|_| !path.is_empty());
+    parts.map(one).collect()
+}
+
+/// The module that holds both directions, for a program that writes HTML.
+pub(crate) fn source(app: &Checked) -> Result<String, Diagnostic> {
+    let mut out = aiv_standard::PAGES.to_owned();
+    let pages = app.pages.as_ref().map_or(&[][..], |site| &site.pages);
+    let mut lengths = BTreeMap::<usize, Vec<&Page>>::new();
+    for page in pages {
+        let part = |part: &Part| match part {
+            Part::Word(word) => format!("<<\"{word}\">>"),
+            Part::Field(at, taken) => {
+                let taken: Vec<_> = taken.iter().map(|word| format!("<<\"{word}\">>")).collect();
+                format!(
+                    "{{{},{},[{}]}}",
+                    at + 2,
+                    page.fields[*at].kind.term(),
+                    taken.join(",")
+                )
+            }
+        };
+        let path: Vec<_> = page.path.iter().map(part).collect();
+        let state = page.fields.iter().enumerate().filter_map(|(at, field)| {
+            let (start, _) = field.start.as_ref()?;
+            Some(format!(
+                "{{<<\"{}\">>,{},{},{start}}}",
+                field.name,
+                at + 2,
+                field.kind.term()
+            ))
+        });
+        let state: Vec<_> = state.collect();
+        writeln!(
+            out,
+            "page('{}') -> {{[{}],[{}]}};",
+            to_snake_case(&page.name),
+            path.join(","),
+            state.join(",")
+        )
+        .unwrap();
+        lengths.entry(page.path.len()).or_default().push(page);
+    }
+    out += "page(_) -> error(undeclared).\n";
+    for (length, mut pages) in lengths {
+        // A word is tried before a field in the same place.
+        pages.sort_by_key(|page| {
+            page.path
+                .iter()
+                .map(|part| matches!(part, Part::Field(..)))
+                .collect::<Vec<_>>()
+        });
+        let tags: Vec<_> = pages
+            .iter()
+            .map(|page| format!("'{}'", to_snake_case(&page.name)))
+            .collect();
+        writeln!(out, "routes({length}) -> [{}];", tags.join(",")).unwrap();
+    }
+    out += "routes(_) -> [].\n";
+    for (written, (name, id)) in &app.addresses {
+        let files = app
+            .statics
+            .as_ref()
+            .expect("the files that the check found");
+        writeln!(
+            out,
+            "file({}) -> {};",
+            binary(written),
+            binary(&files.address(name, id)?)
+        )
+        .unwrap();
+    }
+    Ok(out + "file(Text) -> Text.\n")
+}
+
+/// Any text as an Erlang binary.
+pub(crate) fn binary(text: &str) -> String {
+    let bytes: Vec<_> = text.bytes().map(|b| b.to_string()).collect();
+    format!("<<{}>>", bytes.join(","))
+}
+
+/// The names of these pages in a sentence.
+fn sentence<'a>(names: impl Iterator<Item = &'a str>) -> String {
+    let names: BTreeSet<_> = names.collect();
+    names.into_iter().collect::<Vec<_>>().join(", ")
+}

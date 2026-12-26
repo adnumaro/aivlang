@@ -2958,8 +2958,12 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
                 // inferred type is correct.
                 // If an error happens we record it, but don't early return.
                 // We still want to accumulate errors for all field to come!
+                let mut value = value;
                 if let Err(error) = unify(variant.arg_type(index), value.type_()) {
-                    self.problems.error(convert_unify_error(error, *location));
+                    match self.fitted(&value, &variant.arg_type(index)) {
+                        Some(converted) => value = converted,
+                        None => self.problems.error(convert_unify_error(error, *location)),
+                    }
                 }
 
                 if let Some((type_module, type_name)) = return_type.named_type_name() {
@@ -4121,11 +4125,104 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
         };
 
         if let Err(error) = unify(type_.clone(), value.type_()) {
+            if let Some(value) = self.fitted(&value, &type_) {
+                return value;
+            }
             self.problems
                 .error(convert_unify_call_error(error, value.location(), kind));
         }
 
         value
+    }
+
+    /// This value as one of the other type, if a conversion gives it. The elements of a list
+    /// or a tuple that is written here are converted one by one.
+    fn fitted(&self, value: &TypedExpr, to: &Arc<Type>) -> Option<TypedExpr> {
+        if self.environment.conversions.is_empty() {
+            return None;
+        }
+        let to = collapse_links(to.clone());
+        if let Some(conversion) = self.conversion(&to, &value.type_()) {
+            return Some(Self::converted(value.clone(), to, conversion));
+        }
+        match (value, &*to) {
+            (
+                TypedExpr::List {
+                    location,
+                    elements,
+                    tail: None,
+                    ..
+                },
+                _,
+            ) => {
+                let inner = to.list_type()?;
+                let elements = elements.iter().map(|one| self.fitted(one, &inner));
+                Some(TypedExpr::List {
+                    location: *location,
+                    type_: to,
+                    elements: elements.collect::<Option<_>>()?,
+                    tail: None,
+                })
+            }
+            (
+                TypedExpr::Tuple {
+                    location, elements, ..
+                },
+                Type::Tuple { elements: types },
+            ) if elements.len() == types.len() => {
+                let elements = elements.iter().zip(types);
+                let elements = elements.map(|(one, to)| self.fitted(one, to));
+                Some(TypedExpr::Tuple {
+                    location: *location,
+                    elements: elements.collect::<Option<_>>()?,
+                    type_: to,
+                })
+            }
+            _ => unify(to, value.type_()).is_ok().then(|| value.clone()),
+        }
+    }
+
+    /// The function of Aiv that turns a value of one type into one of the other.
+    fn conversion(&self, to: &Type, from: &Type) -> Option<&'b Conversion> {
+        let (to, from) = (to.named_type_name()?, from.named_type_name()?);
+        let mut all = self.environment.conversions.iter();
+        all.find(|own| own.to == to && own.from == from)
+    }
+
+    fn converted(value: TypedExpr, type_: Arc<Type>, conversion: &Conversion) -> TypedExpr {
+        let location = value.location();
+        let point = SrcSpan::new(location.start, location.start);
+        let (module, name) = conversion.by.clone();
+        let fun = TypedExpr::ModuleSelect {
+            location: point,
+            field_start: location.start,
+            type_: fn_(vec![value.type_()], type_.clone()),
+            label: name.clone(),
+            module_name: module.clone(),
+            module_alias: module.clone(),
+            constructor: ModuleValueConstructor::Fn {
+                location: point,
+                module,
+                name,
+                external_erlang: None,
+                external_javascript: None,
+                field_map: None,
+                documentation: None,
+                purity: Purity::TrustedPure,
+            },
+        };
+        TypedExpr::Call {
+            location,
+            type_,
+            fun: Box::new(fun),
+            arguments: vec![CallArg {
+                label: None,
+                location,
+                value,
+                implicit: None,
+            }],
+            open_parenthesis: None,
+        }
     }
 
     fn infer_variable_call_arg(

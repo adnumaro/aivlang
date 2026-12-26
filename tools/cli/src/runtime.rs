@@ -523,6 +523,8 @@ pub(crate) fn compile_with_admin(
     let wrapper = match app.mode {
         Entry::Worker => aiv_runtime::worker(&entry),
         Entry::Private | Entry::Transaction => service_wrapper(app, &entry, admin)?,
+        // The build calls the view. Nothing starts this program.
+        Entry::Pages => "-module(aiv_entry).\n-export([main/1]).\nmain(_) -> halt(64).\n".into(),
         Entry::Console => format!(
             "-module(aiv_entry).\n-export([main/1]).\nmain([\"--transaction\"]) -> halt(64);\nmain([\"--ledger\"|_]) -> halt(64);\nmain([\"--postgres\"|_]) -> halt(64);\nmain(_) -> io:setopts([{{encoding,unicode}}]), ok = console(), {}\n    try '{entry}':main() of _ -> ok\n    %% The program has said it (aiv_value.erl).\n    catch error:{{needs_itself,_}} -> halt(1);\n        _:Reason:Stack -> failed(Reason, Stack) end.\n\n{}\n{}",
             // The client takes its credentials before the program is loaded.
@@ -586,6 +588,10 @@ pub(crate) fn compile_with_admin(
     fs::write(dir.join("aiv_value.erl"), aiv_runtime::VALUE)?;
     fs::write(dir.join("aiv_json.erl"), aiv_json::BEAM)?;
     fs::write(dir.join("aiv_search.erl"), aiv_json::SEARCH)?;
+    if app.builtins.contains_key(crate::equations::html::MODULE) {
+        let file = format!("{}.erl", backend::beam_name(crate::pages::MODULE));
+        fs::write(dir.join(file), crate::pages::source(app)?)?;
+    }
     if !app.outbound.is_empty() {
         let file = format!("{}.erl", outbound::HOST);
         fs::write(
@@ -601,7 +607,7 @@ pub(crate) fn compile_with_admin(
         Entry::Transaction if !admin.is_empty() && app.dispatch.is_some() => ("dispatch", ""),
         Entry::Transaction | Entry::Private => ("shared", "the ledger and its keys"),
         Entry::Console if !app.outbound.is_empty() => ("shared", "the credential of its calls"),
-        Entry::Console | Entry::Worker => ("", ""),
+        Entry::Console | Entry::Worker | Entry::Pages => ("", ""),
     };
     if !held.is_empty() {
         fs::write(dir.join("aiv_apply.erl"), aiv_runtime::APPLY)?;
@@ -655,6 +661,12 @@ pub fn build(root: &Path, app: &Checked) -> Result<PathBuf, Diagnostic> {
 }
 
 pub fn run(app: &Checked, namespace: Option<&str>, provision: bool) -> Result<(), Diagnostic> {
+    if app.mode == Entry::Pages {
+        return Err(Diagnostic::project(
+            "A009",
+            "This program has pages and no main, so there is nothing to run. aivk build writes the pages as files.",
+        ));
+    }
     let protected = app.mode == Entry::Private;
     let guarded = app.gate.is_some();
     if namespace.is_some() != (protected || guarded) || (provision && !protected) {

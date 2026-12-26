@@ -4,7 +4,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
-- Removed Aiv UI, the built-in `aiv/ui` module, the web page renderer, `aivk new --ui` and the browser and native interface demos. The Kit rejects projects with `[ui]` or `contracts/pages`. Keep the matching Kit for an earlier application until its interface can run separately. The JavaScript compiler, native targets and HTTP services remain available.
+- Removed Aiv UI, the built-in `aiv/ui` module, the web page renderer, `aivk new --ui` and the browser and native interface demos. The Kit rejects a project with `[ui]`. Keep the matching Kit for an earlier application until its interface can run separately. The JavaScript compiler, native targets and HTTP services remain available.
 
 - `map`, `filter`, `all`, `any`, `find` and `fold` go through a list and belong to the language, so they need no import and no permission. Each takes the name of a function, as in `map(tasks, row)`, with its further values behind the name, as in `map(tasks, row(user))`, and `#` there is the position of the element. A function is still not a value: the Kit writes each use as a loop that calls the function directly. They work on Erlang/OTP, in a JavaScript client and on Linux ARM64, and a long list needs no stack. A function or value of a project can no longer have one of these six names. `aivk build` writes `map`, `all`, `any` or `fold` in place of a recursion that only calls a function for each element. A program can no longer drop a list of results without looking at it, as in `_ = map(orders, save)`. The [guide](docs/guide/pages/going-through-a-list.md) explains them, and the [evidence](docs/research/evidence.md#six-functions-for-a-list) has the count of the sources that decided which ones are in.
 - Added the module `aiv/html`. A pure function builds a page as a value, and `html.render` writes its HTML. Every element has a function with its HTML name that takes one list, in which `class`, `id` and `lang` stand beside the children: `html.p([html.class("lead"), html.text("Hello")])`. The module has the elements of pages that people read: 48 kinds of text and elements, and no form, button, script, style or HTML as a string.
@@ -21,14 +21,30 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - `html.nav("Contents", [...])` and `html.aside("Tips", [...])` take the name that a person hears for them, written as `aria-label`. A `th` says what it names: the column in a `thead`, and the row in a `tbody` or a `tfoot`. `Alt("")` and a blank name in the source do not compile. If a blank text comes from data, the attribute is left out. A `figcaption` stands in a `figure` only.
 
-  - Text and attributes are always escaped. A link and an image take a `Url` and no string. `html.path` and `html.fragment` build one from any string, and `html.url` returns a `Result`, with `Error(Nil)` for `javascript:` and every other scheme except `https`, `http`, `mailto` and `tel`.
+  - Text and attributes are always escaped. A link and an image take a `Url`. An address in the source is a string that the compiler checks. `html.fragment` and `html.at` take an `id` from data, `html.path` takes a name from data that is no page, such as the one of an uploaded picture, and `html.url` reads an address from data. Its `Result` is `Error(Nil)` for `javascript:` and every other scheme except `https`, `http`, `mailto` and `tel`.
 
   - We compared the value with the tree that an HTML parser reads from the text, for each of the 1,709 pairs of parent and child that the types accept and for 2,000 random pages. None was different, in parse5 and in Chromium 156. The Kit refused the other 2,515 pairs. Rendering 20,000 rows of a table, 2.9 MB, took 0.07 seconds on one computer. The [evidence](docs/research/evidence.md#a-page-as-a-value) has the numbers and the limits.
 
-  - Nothing serves a page yet. A console program can print one. The JavaScript Kit refuses the module with `J001`, and the native Kit with `N003`.
+  - No program can serve a page yet. A console program can print one, and `aivk build` writes the pages of a site as files. The JavaScript Kit refuses the module with `J001`, and the native Kit with `N003`.
 
   - `aivk teach --html` is the lesson, and `aivk teach --library=html` lists the functions. The guide has a page on [HTML pages](docs/guide/pages/html-pages.md) and one on [the module](docs/guide/modules/aiv-html.md). `examples/pages` has a front page, an article and a page of a wiki.
 - Added a script for the browser, `packages/http/page.mjs`, that puts the next version of a page over the open one and keeps what the person was doing: typed text, focus, scroll, open parts and media. It is the same file for every application, and every page works without it. Nothing serves it yet, so no application can use it. `just page-check` runs its tests in Chromium. The [evidence](docs/research/evidence.md#putting-a-page-over-the-open-one) has its rules, its size and a comparison with plain navigation, which is about as fast on pages of up to 1,000 rows.
+
+- Added the pages of a site as one closed type. A module without equations lists them, as in `Page = Home | Pricing | Post(slug String)`, and one exported function gives the HTML of each. A page without a row in that function does not compile. Neither does a link to a page that does not exist, or one without a field: `html.a(Post("first"), [...])` takes the page itself.
+
+  - A new kind of contract, `contracts/pages`, gives each page its address: `aivk form pages/sitemap view=site.view Home.path=/ Post.path=/blog/{slug}/`. The Kit proposes the address of a new page. A page keeps its address when somebody renames it in the type. The fields in `state` stand in the query, and one with its value at the start is left out. So one page has one address. Two pages with the same address, a field without a place and a field that no text can say are refused. The new codes are `H006` to `H010`.
+
+  - The Kit derives the address of a page and the page of an address. A string from data is one part of a path, also if it holds `/`, `..` or a word that another page has there. A test reads thousands of generated pages back from their addresses.
+
+  - `aivk build` writes a file for each page whose view has no effects and whose address has no state, with the files of the folder `static`. The addresses end with `/` and the files are called `index.html`, which every host of files that we compared serves without a redirect. The build refuses a link of these pages that leads nowhere, and a link of any page to one for which the view gives an `Error`. The contract can name a page for an address that leads to none, and the build writes it as `404.html`. Every page has a `<link rel="canonical">` with its one address. A project with pages needs no `main`.
+
+  - A page or an address in the source stands wherever a type asks for a `Url`: in a call, also of a function of the application, and in a field of a record. The compiler checks the address: `"https://example.org"`, `"mailto:ada@example.org"`, `"#prices"`, or `"/site.css"` for `static/site.css`. The address of a file gets the first 12 characters of the SHA-256 of its content. The addresses in a stylesheet have to lead to a file too. The address of a page as a string becomes the value of that page, and `aivk build` leaves it in the source.
+
+  - Every class of a page needs a rule in a stylesheet of `static`, and its text has to stand in the source. A class made of data is refused with the repair.
+
+  - `aivk inspect` lists the address and the effects of each page. The effects are those of that page alone, also if one function gives a part of every page.
+
+  - `aivk teach --pages` is the lesson, and the guide has a page on [a site](docs/guide/pages/a-site.md). `examples/pages` is a site of three pages now. The [evidence](docs/research/evidence.md#the-pages-of-a-site) has the numbers and the limits. No program can serve a page yet.
 
 ## 0.3.0-dev.39
 

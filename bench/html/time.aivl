@@ -2,7 +2,7 @@ main!Print = 1 |> rows html.render print
 rows n = Html(lang: "en", title: "T", head: [], before: [], main: [html.table([html.thead([html.tr([html.th([html.text("Id")]), html.th([html.text("Name")]), html.th([html.text("Mail")]), html.th([html.text("Total")])])]), html.tbody(lines(n))])], after: [])
 lines n =
   n == 0 -> []
-  _ -> [html.tr([html.class("row"), html.td([html.text(f"$n:d")]), html.td([html.a(html.path(["people", f"$n:d"]), [html.text(f"Name <$n:d> & Co")])]), html.td([html.text(f"person$n:d@example.org")]), html.td([html.text("12.50")])]), ..lines(n - 1)]
+  _ -> [html.tr([html.class("row"), html.td([html.text(f"$n:d")]), html.td([html.a(html.fragment(f"$n:d"), [html.text(f"Name <$n:d> & Co")])]), html.td([html.text(f"person$n:d@example.org")]), html.td([html.text("12.50")])]), ..lines(n - 1)]
 deep n = Html(lang: "en", title: "T", head: [], before: [], main: [nest(n)], after: [])
 nest n =
   n == 0 -> html.text("end")

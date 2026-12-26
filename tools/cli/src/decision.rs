@@ -119,6 +119,8 @@ impl Project {
             sources,
             beside: project::Beside {
                 contracts,
+                // It has no static/, and a project on disk says so.
+                statics: Some(Default::default()),
                 ..Default::default()
             },
             product: None,

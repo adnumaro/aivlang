@@ -49,7 +49,11 @@ None of this says that a program does what you wanted. A rule can have the right
 
 - [aiv/html](aiv-html.md) has the elements of a page that people read. It has no form, button, dialog, video, drawing or frame, and no attribute besides those that its page describes.
 - Browsers limit how deep a page can be. Chromium 156 puts what is nested deeper than 511 elements beside them and not inside. Aiv does not count the levels, so limit the depth of data such as answers to answers.
-- Aiv does not check that `lang` is the code of a language, that a title or the text for an image says something, that each `id` is there once, or that a link leads somewhere.
+- Aiv does not check that `lang` is the code of a language, that a title or the text for an image says something, that each `id` is there once, or that the place after a `#` exists.
+- A link to a page of the program leads to a page, and an address of a file to a file. Whether another site still has a page, Aiv does not know. An address from data can lead nowhere. `aivk build` finds those that lead to nothing in the site itself, but only in [the pages that it writes as files](a-site.md#a-page-that-does-not-exist).
+- Aiv finds a class in the text of a stylesheet. It does not know whether the rule applies to the element, or whether the page loads that stylesheet.
+- No program can serve [a site](a-site.md) yet. `aivk build` writes the pages without effects and without a state as files, and names the others.
+- If the address of a page changes in the contract, the old address leads nowhere. Nothing keeps a list of old ones.
 - Aiv does not check everything that the HTML standard asks for. A `ul` without items compiles, and so do two `h1` in one page or a `caption` after the rows. A browser shows them in the order in which they stand.
 
 ### Services

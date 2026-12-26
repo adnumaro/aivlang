@@ -702,6 +702,11 @@ impl Module {
         if !self.types.contains(&ty.name) {
             return None;
         }
+        // The compiler makes an address of a page and of a text. See crate::pages.
+        if ty.name == "Url" {
+            let sure = "a page of the program, an address in quotes as \"https://example.org\", or html.fragment(id)";
+            return Some((sure.into(), "html.url(text)".into()));
+        }
         let own = self.constructors.iter().filter(|one| one.owner == ty.name);
         let own = own.map(|Constructor { name, fields, .. }| {
             let fields = fields.iter().map(|(label, ty)| match label {
