@@ -538,7 +538,8 @@ fn scoped(
             }
             let _ = printer.print_type(&fun.return_type);
             for (field, ty) in fields.0 {
-                writeln!(text, "{field} {}", compact(&printer.print_type(ty))).unwrap();
+                let ty = crate::equations::html::plain(ty);
+                writeln!(text, "{field} {}", compact(&printer.print_type(&ty))).unwrap();
             }
         }
     }
@@ -580,6 +581,7 @@ fn scoped(
             text.push_str(TRACE);
         }
     }
+    let mut parts = vec![(op.to_owned(), op.to_owned(), crate::equations::html::places(fun))];
     for (key, spelling) in crate::describe::written_calls(fun) {
         if key == op {
             continue;
@@ -605,7 +607,12 @@ fn scoped(
                 sig
             };
             writeln!(text, "{spelling}{}", compact(sig)).unwrap();
+            parts.push((key.clone(), spelling, info.places.clone()));
         }
+    }
+    let parts = parts.iter().map(|(key, name, places)| (key.as_str(), name.clone(), places));
+    for rule in crate::equations::html::rules(parts, false) {
+        writeln!(text, "{rule}").unwrap();
     }
     Ok(text)
 }
@@ -774,6 +781,11 @@ pub(crate) fn checked_card(
                 text.push_str("Supply four named pure application functions as key, gate, change and render.\n");
             }
         }
+    }
+    let parts = interface.available.iter();
+    let parts = parts.map(|(key, info)| (key.as_str(), key.clone(), &info.places));
+    for rule in crate::equations::html::rules(parts, false) {
+        writeln!(text, "{rule}").unwrap();
     }
     Ok(text)
 }

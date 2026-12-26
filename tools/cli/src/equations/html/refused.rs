@@ -1,0 +1,677 @@
+//! The part of a page that the types refuse: where it stands in the source, and the
+//! sentence or the correction for it.
+use super::{Module, Term, module, plainly};
+use crate::{
+    Diagnostic,
+    equations::{Spanned, Token, declarations, names::arguments, words::respelled},
+};
+use std::{collections::BTreeSet, ops::Range};
+
+/// The part of a page that the types refuse, found from the outermost element inwards.
+struct Culprit {
+    /// The element that holds it, if it is not the outermost one.
+    holder: Option<String>,
+    /// The place of that element.
+    around: Option<Term>,
+    place: Term,
+    child: String,
+    /// The name of the application that stands for it.
+    by: Option<String>,
+    gives: Term,
+}
+
+struct Reader<'a> {
+    module: &'static Module,
+    source: &'a str,
+    tokens: &'a [Spanned],
+}
+
+impl Reader<'_> {
+    fn text(&self, range: &Range<usize>) -> &str {
+        &self.source[self.tokens[range.start].0 as usize..self.tokens[range.end - 1].2 as usize]
+    }
+
+    /// The bracket around a token.
+    fn around(&self, at: usize) -> Option<usize> {
+        use Token::*;
+        let mut depth = 0usize;
+        self.tokens[..at].iter().rposition(|t| {
+            match t.1 {
+                RightParen | RightSquare | RightBrace | GtGt => depth += 1,
+                LeftParen | LeftSquare | LeftBrace | LtLt if depth > 0 => depth -= 1,
+                LeftParen | LeftSquare | LeftBrace | LtLt => return true,
+                _ => {}
+            }
+            false
+        })
+    }
+
+    /// The call or the field that takes the expression which starts here.
+    fn holder(&self, at: usize) -> Option<String> {
+        use Token::*;
+        if let [.., (_, Name { name }, _), (_, Colon, _)] = &self.tokens[..at] {
+            let fields = |one: &&super::Constructor| {
+                one.fields
+                    .iter()
+                    .any(|(label, _)| label.as_deref() == Some(name))
+            };
+            let constructor = &self.module.constructors.iter().find(fields)?.name;
+            return Some(format!("The {name} of {constructor}"));
+        }
+        let open = self.around(at)?;
+        if self.tokens[open].1 == LeftSquare {
+            return self.holder(open);
+        }
+        match &self.tokens[..=open] {
+            [
+                ..,
+                (_, Name { name: module }, _),
+                (_, Dot, _),
+                (_, Name { name }, _),
+                (_, LeftParen, _),
+            ] => Some(format!("{module}.{name}")),
+            [.., (_, Name { name }, _), (_, LeftParen, _)] => Some(name.to_string()),
+            _ => None,
+        }
+    }
+
+    /// What the element around the one that holds this expression takes.
+    fn outside(&self, at: usize) -> Option<&'static Term> {
+        let open = self.around(at)?;
+        match self.tokens[open].1 {
+            Token::LeftSquare => self.outside(open),
+            _ => {
+                let outer = self.holder(open.checked_sub(3)?)?;
+                self.module.part(outer.strip_prefix("html.")?)?.takes()
+            }
+        }
+    }
+
+    /// The equation around a token, from its name to its last token.
+    fn equation(&self, at: usize) -> Option<Range<usize>> {
+        let start = self.tokens[at].0;
+        let lines = declarations(self.source, self.tokens);
+        let line = lines
+            .iter()
+            .find(|line| line[0].0 <= start && start < line[line.len() - 1].2)?;
+        self.place_of(line)
+    }
+
+    fn place_of(&self, line: &[Spanned]) -> Option<Range<usize>> {
+        let first = self.tokens.iter().position(|t| t.0 == line[0].0)?;
+        Some(first..first + line.len())
+    }
+
+    /// What a name stands for: the value that the equation gives to it, or each result of
+    /// the equation with that name.
+    fn meanings(&self, name: &str, at: usize) -> Vec<Range<usize>> {
+        use Token::*;
+        let is = |i: usize| matches!(&self.tokens[i].1, Name { name: own } if own == name);
+        let rows = |range: Range<usize>| -> Vec<Range<usize>> {
+            let ends = range
+                .clone()
+                .filter(|i| self.tokens[*i].1 == NewLine)
+                .chain([range.end]);
+            let mut start = range.start;
+            let rows = ends.map(|end| std::mem::replace(&mut start, end + 1)..end);
+            rows.filter(|row| row.start < row.end).collect()
+        };
+        if let Some(own) = self.equation(at) {
+            let bound = rows(own.clone()).into_iter().skip(1).filter(|row| {
+                row.start < at
+                    && is(row.start)
+                    && matches!(self.tokens.get(row.start + 1), Some((_, Equal, _)))
+            });
+            if let Some(row) = bound.last() {
+                return vec![row.start + 2..row.end];
+            }
+            // Only the caller knows what a parameter stands for.
+            let mut header = own
+                .skip(1)
+                .take_while(|i| !matches!(self.tokens[*i].1, Equal | Bang));
+            if header.any(is) {
+                return Vec::new();
+            }
+        }
+        let lines = declarations(self.source, self.tokens);
+        let own = lines
+            .iter()
+            .filter_map(|line| self.place_of(line))
+            .find(|line| is(line.start));
+        let Some(own) = own else {
+            return Vec::new();
+        };
+        let result = |row: Range<usize>| {
+            let mut depth = 0i32;
+            let mark = row.clone().rev().find(|i| {
+                match self.tokens[*i].1 {
+                    RightParen | RightSquare | RightBrace => depth += 1,
+                    LeftParen | LeftSquare | LeftBrace => depth -= 1,
+                    _ => {}
+                }
+                depth == 0 && matches!(self.tokens[*i].1, RArrow | Equal)
+            });
+            let start = mark.map_or(row.start, |mark| mark + 1);
+            (start < row.end).then_some(start..row.end)
+        };
+        rows(own).into_iter().filter_map(result).collect()
+    }
+
+    /// The first part of an expression that its place does not take.
+    fn find(
+        &self,
+        own: Range<usize>,
+        place: &Term,
+        seen: &mut BTreeSet<String>,
+    ) -> Option<Culprit> {
+        use Token::*;
+        match &self.tokens[own.clone()] {
+            [(_, LeftSquare, _), .., (_, RightSquare, _)] => {
+                let elements = self.elements(own)?;
+                elements
+                    .into_iter()
+                    .find_map(|one| self.find(one, place, seen))
+            }
+            [(_, DotDot, _), _, ..] => self.find(own.start + 1..own.end, place, seen),
+            [
+                (_, Name { name: module }, _),
+                (_, Dot, _),
+                (_, Name { name }, _),
+                rest @ ..,
+            ] if module == "html" => {
+                let part = self.module.part(name)?;
+                let stands = part.stands().filter(|stands| !stands.open())?;
+                if !stands.fits(place) {
+                    return Some(Culprit {
+                        holder: None,
+                        around: None,
+                        place: place.clone(),
+                        child: format!("html.{name}"),
+                        by: None,
+                        gives: stands.clone(),
+                    });
+                }
+                let last = arguments(self.tokens, own.start + 3)
+                    .filter(|_| !rest.is_empty())?
+                    .pop()?;
+                let inner = part.takes()?.filled(stands, place);
+                let mut found = self.find(last, &inner, seen)?;
+                if found.holder.is_none() {
+                    found.holder = Some(format!("html.{name}"));
+                    found.around = Some(place.clone());
+                }
+                Some(found)
+            }
+            [(_, Name { name }, _)] | [(_, Name { name }, _), (_, LeftParen, _), ..] => {
+                if !seen.insert(name.to_string()) {
+                    return None;
+                }
+                let meanings = self.meanings(name, own.start);
+                let mut found = meanings
+                    .into_iter()
+                    .find_map(|one| self.find(one, place, seen))?;
+                if found.holder.is_none() {
+                    found.by = Some(name.to_string());
+                }
+                Some(found)
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether an expression is a part already, as far as the source shows.
+    fn part(&self, own: &Range<usize>) -> bool {
+        use Token::*;
+        let known = |one: &Range<usize>| match &self.tokens[one.clone()] {
+            [
+                (_, Name { name: module }, _),
+                (_, Dot, _),
+                (_, Name { name }, _),
+                ..,
+            ] => {
+                module == "html"
+                    && self
+                        .module
+                        .part(name)
+                        .is_some_and(|part| part.stands().is_some())
+            }
+            _ => false,
+        };
+        known(own)
+            || matches!(&self.tokens[own.start].1, Name { name }
+                if self.meanings(name, own.start).iter().any(known))
+    }
+
+    /// The elements of a list in the source.
+    fn elements(&self, own: Range<usize>) -> Option<Vec<Range<usize>>> {
+        use Token::*;
+        if self.tokens[own.start].1 != LeftSquare {
+            return None;
+        }
+        let (mut depth, mut start, mut found) = (0usize, own.start + 1, Vec::new());
+        for i in own.clone() {
+            match self.tokens[i].1 {
+                LeftParen | LeftSquare | LeftBrace | LtLt => depth += 1,
+                RightParen | RightSquare | RightBrace | GtGt => depth = depth.checked_sub(1)?,
+                _ => {}
+            }
+            if depth == 0 && i + 1 < own.end {
+                return None;
+            }
+            if depth == 0 || depth == 1 && self.tokens[i].1 == Comma {
+                found.extend((start < i).then_some(start..i));
+                start = i + 1;
+            }
+        }
+        (depth == 0).then_some(found)
+    }
+
+    /// A name inside an equation that stands in two places. Its first use decides its type.
+    fn shared(&self, own: Range<usize>) -> Option<String> {
+        use Token::*;
+        let all = self.equation(own.start)?;
+        let listed = self.elements(own.clone()).unwrap_or_else(|| vec![own]);
+        listed.into_iter().find_map(|one| {
+            let [(_, Name { name }, _)] = &self.tokens[one] else {
+                return None;
+            };
+            let same = |i: &usize| {
+                let label = matches!(self.tokens.get(i + 1), Some((_, Colon, _)));
+                !label && matches!(&self.tokens[*i].1, Name { name: own } if own == name)
+            };
+            // Its place in the header or before the `=`, and two uses.
+            (all.clone().filter(same).count() > 2).then(|| name.to_string())
+        })
+    }
+}
+
+/// The first two places inside two types that do not fit.
+fn apart<'a>(wants: &'a Term, gives: &'a Term) -> Option<(&'a Term, &'a Term)> {
+    match (wants.place(), gives.place()) {
+        (Some((place, false)), Some((stands, false))) => {
+            (!place.fits(stands)).then_some((place, stands))
+        }
+        _ if wants.name != gives.name => None,
+        _ => wants
+            .args
+            .iter()
+            .zip(&gives.args)
+            .find_map(|(wants, gives)| apart(wants, gives)),
+    }
+}
+
+/// The corrected source, or the sentence with the repair. `own` is the refused expression,
+/// and the two types are what its place wants and what it gives.
+pub(in crate::equations) fn explain(
+    module: &str,
+    source: &str,
+    tokens: &[Spanned],
+    own: Range<usize>,
+    (wanted, given): (&str, &str),
+) -> Option<Result<Diagnostic, String>> {
+    let page = super::module();
+    let (wants, gives) = (Term::read(wanted)?, Term::read(given)?);
+    let at = own.start;
+    let first = tokens.iter().position(|t| t.0 as usize == at)?;
+    let last = tokens.iter().position(|t| t.2 as usize == own.end)?;
+    let range = first..last + 1;
+    let reader = Reader {
+        module: page,
+        source,
+        tokens,
+    };
+    let text = page.text()?;
+    let say = |text: String| Some(Err(text));
+    // Each of these becomes a part, with something around all of them.
+    let written = |why: String, strings: Vec<(Range<usize>, String)>, around: [&str; 2]| {
+        let change = strings.into_iter().map(|(one, string)| {
+            let to = format!("{}html.{}({string}){}", around[0], text.name, around[1]);
+            (
+                tokens[one.start].0 as usize..tokens[one.end - 1].2 as usize,
+                to,
+            )
+        });
+        respelled("T001", module, source, at, why, change.collect())
+    };
+    let listing = || {
+        let open = reader
+            .around(first)
+            .filter(|open| tokens[*open].1 == Token::LeftSquare)?;
+        let ends = (open + 1..tokens.len()).filter(|end| tokens[*end].1 == Token::RightSquare);
+        ends.map(|end| open..end + 1)
+            .find(|list| reader.elements(list.clone()).is_some())
+    };
+    // One of them where a list of them goes.
+    let bracketed = |why: String| {
+        let change = vec![(
+            range_of(tokens, &range),
+            format!("[{}]", reader.text(&range)),
+        )];
+        Some(Ok(
+            respelled("T001", module, source, at, why, change).known()
+        ))
+    };
+    let goes_in = format!("a String goes in as {}", text.call());
+
+    let Some((place, listed)) = wants.place().filter(|(place, _)| page.has(place)) else {
+        // `["a", html.br]`: the first element has made it a list of Strings.
+        if let (true, Some((place, false))) = (wants.name == "String", gives.place())
+            && (place.open() || page.has(place))
+            && let Some(list) = listing()
+        {
+            let before = reader
+                .elements(list)?
+                .into_iter()
+                .take_while(|one| one.start < first);
+            let before = before
+                .map(|one| (one.clone(), reader.text(&one).to_owned()))
+                .collect();
+            let why = format!("This list holds parts of a page, and {goes_in}.");
+            return Some(Ok(written(why, before, ["", ""]).likely()));
+        }
+        let ty = match (wants.name.as_str(), wants.args.first()) {
+            ("List", Some(inner)) => inner,
+            _ => &wants,
+        };
+        let name = &ty.name;
+        let Some((sure, tried)) = page.made(ty) else {
+            // Two parts inside a larger type, or a part where any other value goes.
+            if let Some((place, stands)) = apart(&wants, &gives) {
+                return say(page.repair("This place", None, place, "what stands here", stands));
+            }
+            let (wants_part, gives_part) = (super::mentioned(wanted), super::mentioned(given));
+            if !wants_part && !gives_part && gives.place().is_none() {
+                return None;
+            }
+            let given = match gives.place() {
+                Some((_, false)) => "a part of a page".to_owned(),
+                Some((_, true)) => "a list of parts".to_owned(),
+                None => plainly(given),
+            };
+            let wanted = plainly(wanted);
+            let whole = page
+                .parts
+                .iter()
+                .filter(|part| part.gives == wants && !part.inputs.is_empty());
+            let whole =
+                whole.map(|part| format!(" {} gives {name}, for a whole page.", part.call()));
+            let whole: Vec<_> = whole.filter(|_| gives.place().is_some()).collect();
+            return say(format!(
+                "Expected {wanted} and found {given}.{}",
+                whole.concat()
+            ));
+        };
+        if wants.name == "List" && gives == *ty {
+            return bracketed(format!("This place takes a list of {name}."));
+        }
+        if gives.name == "Result" && gives.args.first() == Some(ty) {
+            return say(format!(
+                "Expected {name} and found a Result with one. Match it with case, Ok(x) and Error(_)."
+            ));
+        }
+        let what = match gives.place().is_some() {
+            true => "a part of a page",
+            false => gives.name.as_str(),
+        };
+        let tried = match tried.is_empty() {
+            true => String::new(),
+            false => format!(" For a String from data, {tried} gives a Result."),
+        };
+        return say(format!(
+            "Expected {name} and found {what}. Write {sure}.{tried}"
+        ));
+    };
+
+    let holder = reader.holder(first);
+    let name = holder.clone().unwrap_or_else(|| "This place".into());
+    let shown = Some(reader.text(&range)).filter(|text| text.len() <= 40);
+    let inner = match (listed, gives.name.as_str(), gives.args.as_slice()) {
+        (true, "List", [inner]) => inner,
+        _ => &gives,
+    };
+    if matches!(inner.name.as_str(), "String" | "Int") {
+        if !text.stands()?.fits(place) {
+            let why = page.repair(
+                &name,
+                None,
+                place,
+                &format!("html.{}", text.name),
+                text.stands()?,
+            );
+            return say(format!("{}. {why}", capital(&goes_in)));
+        }
+        let bare = *inner == gives;
+        let all = if bare {
+            Some(vec![range.clone()])
+        } else {
+            reader.elements(range.clone())
+        };
+        let Some(all) =
+            all.filter(|all| all.iter().all(|one| tokens[one.start].1 != Token::DotDot))
+        else {
+            return say(format!(
+                "{name} takes parts, and this is a list of {} values. Write an equation that gives {} for each of them.",
+                inner.name,
+                text.call()
+            ));
+        };
+        let strings: Vec<_> = all.into_iter().filter(|one| !reader.part(one)).collect();
+        let alone = strings.len() == 1;
+        // An Int needs its digits. Only a number and a name have one way to write them.
+        let string = |one: &Range<usize>| match &tokens[one.clone()] {
+            [(_, Token::String { .. }, _)] => Some((true, reader.text(one).to_owned())),
+            [(_, Token::Int { .. }, _)] => Some((true, format!("\"{}\"", reader.text(one)))),
+            [(_, Token::Name { name }, _)] if inner.name == "Int" => {
+                alone.then(|| (false, format!("f\"${name}:d\"")))
+            }
+            _ if inner.name == "Int" => None,
+            _ => Some((false, reader.text(one).to_owned())),
+        };
+        let found: Option<Vec<_>> = strings.iter().map(string).collect();
+        let why = format!("{name} takes parts, and {goes_in}.");
+        let Some(found) = found else {
+            return say(format!(
+                "{why} Turn the Int into a String first, as in f\"$n:d\"."
+            ));
+        };
+        let certain = found.iter().all(|(certain, _)| *certain);
+        let found = found.into_iter().map(|(_, string)| string);
+        let around = if listed && bare { ["[", "]"] } else { ["", ""] };
+        let done = written(why, strings.into_iter().zip(found).collect(), around);
+        return Some(Ok(if certain { done.known() } else { done.likely() }));
+    }
+    if inner.name == "List" && *inner != gives {
+        let one = reader.elements(range.clone()).filter(|all| all.len() == 1);
+        let one = one.map_or("one element of this list", |all| reader.text(&all[0]));
+        return say(format!(
+            "{name} takes one list, and {one} is a list already. Write it without brackets around it, or as ..rest at the end of the list."
+        ));
+    }
+    let Some((stands, many)) = gives.place() else {
+        if inner.open() {
+            return say(format!(
+                "{name} takes parts, and the header says that this can be of any type. Take the type out of the header, and read the value with case."
+            ));
+        }
+        let start = format!("{name} takes parts, and this is of type {}.", inner.name);
+        return say(match page.goes(inner) {
+            Some(place) => format!("{start} It goes in {place}."),
+            None => format!("{start} Turn it into a String for {}.", text.call()),
+        });
+    };
+    if listed && !many {
+        return bracketed(format!("{name} takes a list."));
+    }
+    if many && !listed {
+        let shown = shown.unwrap_or("this");
+        return say(format!(
+            "{name} takes one list, and {shown} is a list already. Write it as ..rest at the end of the list."
+        ));
+    }
+    // The part before this one can be the one that does not fit.
+    let around = match listed {
+        true => range.clone(),
+        false => listing()
+            .filter(|_| holder.is_some())
+            .unwrap_or_else(|| range.clone()),
+    };
+    // What the element takes, and not what its first part has made of the list.
+    let own = holder
+        .as_deref()
+        .and_then(|name| page.part(name.strip_prefix("html.")?)?.takes());
+    for place in [Some(place), own].into_iter().flatten() {
+        if let Some(found) = reader.find(around.clone(), place, &mut BTreeSet::new()) {
+            let holder = found.holder.unwrap_or_else(|| name.clone());
+            let around = found.around.as_ref().or_else(|| reader.outside(first));
+            let why = page.repair(&holder, around, &found.place, &found.child, &found.gives);
+            let by = found.by.map(|by| format!(" {by} gives {}.", found.child));
+            return say(why + &by.unwrap_or_default());
+        }
+    }
+    if let Some(shared) = reader.shared(around) {
+        return say(format!(
+            "{shared} stands in two kinds of place, and a name inside an equation is good for one. Make {shared} an equation of its own, or write its value in both places."
+        ));
+    }
+    // The one part of a list says more than the list.
+    let one = reader.elements(range.clone()).filter(|all| all.len() == 1);
+    let one = one
+        .map(|all| reader.text(&all[0]))
+        .filter(|text| text.len() <= 40);
+    let shown = one
+        .or(shown)
+        .map_or_else(|| "what stands here".to_owned(), str::to_owned);
+    say(page.repair(&name, None, place, &shown, stands))
+}
+
+/// The place of these tokens in the source.
+fn range_of(tokens: &[Spanned], range: &Range<usize>) -> Range<usize> {
+    tokens[range.start].0 as usize..tokens[range.end - 1].2 as usize
+}
+
+/// A type of a part with another number of parameters than it has. An author sees only one
+/// of the two, and never has to write either.
+pub(in crate::equations) fn header(
+    module: &str,
+    source: &str,
+    tokens: &[Spanned],
+    at: usize,
+) -> Option<Result<Diagnostic, String>> {
+    use Token::*;
+    let place = tokens.iter().position(|t| t.0 as usize == at)?;
+    let named = tokens[place..]
+        .iter()
+        .take(3)
+        .any(|t| matches!(&t.1, UpName { name } if name == "Node"));
+    let page = super::module();
+    let reader = Reader {
+        module: page,
+        source,
+        tokens,
+    };
+    let own = reader.equation(place).filter(|_| named)?;
+    let end = own.clone().find(|i| matches!(tokens[*i].1, Equal | Bang));
+    let end = end.filter(|end| matches!(tokens[own.start].1, Name { .. }) && place < *end);
+    let Some(end) = end else {
+        return Some(Err("A type that holds a part takes the type of the part as a variable, as in Card(part) = Card(title String, body List(part)). Read its fields with case.".into()));
+    };
+    let mut depth = 0usize;
+    let mut parameters = Vec::new();
+    for i in own.start + 1..end {
+        match &tokens[i].1 {
+            LeftParen => depth += 1,
+            RightParen => depth = depth.saturating_sub(1),
+            // The module of a type is no parameter.
+            Name { .. } if depth == 0 && tokens[i + 1].1 != Dot => parameters.push(i),
+            _ => {}
+        }
+    }
+    let own = parameters.iter().rposition(|i| *i < place)?;
+    let last = parameters.get(own + 1).map_or(end, |next| *next) - 1;
+    let range = tokens[parameters[own]].2 as usize..tokens[last].2 as usize;
+    let why = "Aiv works out the type of a part, so a header does not write it.";
+    Some(Ok(respelled(
+        "T001",
+        module,
+        source,
+        at,
+        why,
+        vec![(range, "".into())],
+    )
+    .known()))
+}
+
+/// A stage of a chain that takes parts, or gets one.
+pub(in crate::equations) fn stage(name: &str, takes: &str, gets: &str) -> Option<String> {
+    let page = module();
+    let (takes, gets) = (Term::read(takes)?, Term::read(gets)?);
+    let known = |term: &Term| {
+        let place = term
+            .place()
+            .filter(|(place, _)| place.open() || page.has(place));
+        place.map(|(place, listed)| (place.clone(), listed))
+    };
+    let text = page.text()?;
+    Some(match (known(&takes), known(&gets)) {
+        (None, None) => return None,
+        (Some((place, true)), Some((stands, false))) if stands.fits(&place) => {
+            format!(
+                "{name} takes a list, and the chain gives it one part. Write {name}([...]) around that part."
+            )
+        }
+        (Some((place, _)), Some((stands, _))) => {
+            page.repair(name, None, &place, "what the chain gives it", &stands)
+        }
+        (Some(_), None) if gets.name == "String" => format!(
+            "{name} takes parts, and the chain gives it a String. Write {name}([{}]).",
+            text.call()
+        ),
+        (Some(_), None) => format!("{name} takes parts, and the chain gives it {}.", gets.name),
+        (None, Some(_)) => {
+            let made = page.made(&takes).map(|(sure, _)| format!(" Write {sure}."));
+            let made = made.unwrap_or_default();
+            format!(
+                "{name} takes {}, and the chain gives it a part of a page.{made}",
+                takes.name
+            )
+        }
+    })
+}
+
+/// A call of the module with another number of values.
+pub(in crate::equations) fn arity(tokens: &[Spanned], at: usize) -> Option<String> {
+    use Token::*;
+    let place = tokens.iter().position(|t| t.0 as usize == at)?;
+    let [
+        (_, Name { name: from }, _),
+        (_, Dot, _),
+        (_, Name { name }, _),
+        ..,
+    ] = &tokens[place..]
+    else {
+        return None;
+    };
+    let page = module();
+    let part = page.part(name).filter(|_| from == "html")?;
+    let given = arguments(tokens, place + 3).map_or(0, |all| all.len());
+    let made = part
+        .inputs
+        .iter()
+        .filter_map(|(name, ty)| Some((name, page.made(ty)?.0)));
+    let made: Vec<_> = made
+        .map(|(name, sure)| format!(" For {name} write {sure}."))
+        .collect();
+    Some(format!(
+        "{} takes {} values, and this call has {given}.{}",
+        part.call(),
+        part.inputs.len(),
+        made.concat()
+    ))
+}
+
+fn capital(text: &str) -> String {
+    let mut letters = text.chars();
+    letters.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(letters).collect()
+    })
+}

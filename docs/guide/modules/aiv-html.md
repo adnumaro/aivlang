@@ -43,17 +43,11 @@ takes text = case html.url(text)
 
 ## Types
 
-The types that start with `In`, those that end with `Links` or `Content` and `Inside` only say where a part may stand. No value has them. You see them in signatures and in the fields of `Html`.
-
 ### Alt
 
 What takes the place of an image for somebody who does not see it.
 
 `Alt("A boat at anchor")` is a text. `Decoration` says that the image adds nothing to the page, and then a screen reader skips it. `Alt("")` compiles too and means the same as `Decoration` to a browser.
-
-### FlowContent
-
-The place of any text and any element that is no part of a list or a table.
 
 ### Head
 
@@ -65,55 +59,28 @@ A whole document. It is the only thing that `render` takes.
 
 `lang` is its language, such as `"en"`, and `title` is its title. The body has what `before` holds, then one `main` element with what `main` holds, and then what `after` holds. No function makes a `main` element, so a page has exactly one. An attribute in the list of `main` belongs to that element, and one in `before` or `after` to the `body`. A page without one of them does not compile. Aiv does not check that `lang` is the code of a language, or that `title` says anything. `act` is the type of what a person can ask for in the page. No part of a page uses it yet.
 
-### InList
-
-The place of an `li`, inside a `ul` or an `ol`.
-
-### InRow
-
-The place of a `th` or a `td`, inside a `tr`.
-
-### InRows
-
-The place of a `tr`, inside a `thead`, a `tbody` or a `tfoot`.
-
-### InTable
-
-The place of a `caption`, a `thead`, a `tbody` or a `tfoot`, inside a `table`.
-
-### InTerms
-
-The place of a `dt` or a `dd`, inside a `dl`.
-
-### Inside
-
-The place of text and of the elements that stand beside it. `kind` is `FlowContent` or `PhrasingContent`, and `links` is `WithLinks` or `NoLinks`.
-
-### NoContent
-
-The place inside an `img`, which takes attributes and nothing else.
-
-### NoLinks
-
-A place inside a link, where no other link can stand.
-
 ### Node
 
 A text, an element or an attribute.
 
-`place` says where it may stand, and Aiv compares it with the place that it has in the page. A program almost never writes this type, because Aiv works it out. The messages name the elements and not their types.
+`act` is the type of what a person can ask for in the page. Aiv also knows where each part may stand, and checks it. The signature does not show that. `aivk teach --library=html` and `aivk describe` say it in words, such as `html.ol ul take html.li`, and so does the message about a part in the wrong place. A header does not need this type, and `aivk build` takes it out.
 
-### PhrasingContent
+A type of your own that holds a part takes the type of the part as a variable. Read its fields with `case`:
 
-The place of text and of the elements that go inside a line, such as in a `p` or in a heading.
+```aiv
+Tab(part) = Tab(title String, body List(part))
+main!Print = Tab(title: "Fares", body: [html.p([html.text("From 30 euros")])]) |> tab show.part print
+tab one = case one
+  Tab(title, body) -> html.section([html.h2([html.text(title)]), ..body])
+```
+
+```output
+<section><h2>Fares</h2><p>From 30 euros</p></section>
+```
 
 ### Url
 
 An address. `path`, `fragment` and `url` build one, and a string is none.
-
-### WithLinks
-
-A place in which a link can stand.
 
 ## Functions
 

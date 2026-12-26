@@ -10,9 +10,11 @@ The Kit generates [finite decision functions](reference.md#generate-a-finite-dec
 
 The server still handles only JSON requests. It serves no pages and has no browser sessions, live editor or draft storage. Applications can still use the [document and room APIs](collaboration.md) and compile pure logic for [JavaScript](workspace.md#build-a-browser-client).
 
-A wrong page is refused with the two elements that do not go together and the repair, such as `html.ul cannot hold html.p. Put html.p in html.li.` The Kit derives these sentences from the definitions of the module. A String among the parts of a page becomes `html.text`.
+A wrong page is refused with the two elements that do not go together and the repair, such as `html.ul cannot hold html.p. Put html.p in html.li.` The Kit derives these sentences from the definitions of the module. A String among the parts of a page becomes `html.text`, and one part where a list goes gets its brackets.
 
-**Open:** A signature still shows the types of a part, such as `Node(InList(a),b)`, in `aivk discover`, `aivk teach --library=html`, `aivk describe` and the card of one function. A name for a part inside a function is good for one kind of place, so the same name cannot stand in a paragraph and in a `div`. Browsers put what is nested deeper than about 511 elements in another place, and Aiv does not count the levels. An address that stands in the source takes the same `case` as one from data, unless it is a path of the site.
+No text of the Kit shows the types that say where a part may stand. A signature shows a part as `Node(a)`, where `a` is the type of the acts, and a line such as `html.ol ul take html.li` has the rule.
+
+**Open:** A name for a part inside a function is good for one kind of place, so the same name cannot stand in a paragraph and in a `div`. Browsers put what is nested deeper than about 511 elements in another place, and Aiv does not count the levels. An address that stands in the source takes the same `case` as one from data, unless it is a path of the site.
 
 The Kit stops at a `[ui]` section or a `contracts/pages` directory. Keep the original application with its matching Kit. Removing the declaration alone does not replace the interface or its access checks. The [last source snapshot with the old interface](https://github.com/adnumaro/aivlang/tree/f49f97c0d90e9cd02fc9ee21b28b78e095b9d0a9) preserves the experiments.
 

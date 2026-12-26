@@ -1,6 +1,7 @@
 //! Resolve small, read-only call inventories in the target operation's scope.
 mod typed;
 
+use crate::equations::html;
 use crate::{
     Diagnostic, context, describe,
     operation::InterfaceType as Ty,
@@ -167,7 +168,7 @@ impl<'a> Scope<'a> {
                 .iter()
                 .zip(&args)
                 .map(|(f, ty)| {
-                    let ty = printer.print_type(ty);
+                    let ty = printer.print_type(&html::plain(ty));
                     match &f.label {
                         // Gleam writes the type after a colon. Aiv names two or more fields.
                         Some((_, label)) if !self.app.canonical => format!("{label}:{ty}"),
@@ -279,12 +280,14 @@ pub(crate) fn show(
     let written = |spelling: &str, ty: &type_::Type, effects: &BTreeSet<String>| {
         let mut printer = Printer::new(&app.modules[caller].names);
         let signature = context::Signature {
-            signature: printer.print_type(ty).to_string(),
+            signature: printer.print_type(&html::plain(ty)).to_string(),
             effects: effects.clone(),
+            places: Default::default(),
         };
         signature.line(spelling, app.canonical)
     };
     let mut matches = BTreeMap::new();
+    let mut parts = Vec::new();
     for (key, info) in interface.local.into_iter().chain(interface.available) {
         if key == operation || !info.effects.is_subset(&app.effects[operation]) {
             continue;
@@ -327,6 +330,7 @@ pub(crate) fn show(
         let mut emit = |ty: &type_::Type| {
             if filter.matches_call(ty, &key) {
                 matches.insert(written(&spelling, ty, &info.effects), key.clone());
+                parts.push((key.clone(), spelling.clone(), info.places.clone()));
             }
         };
         // Its generic implementation has a stricter call-site rule (T003).
@@ -376,12 +380,17 @@ pub(crate) fn show(
             }
         }
     }
+    let parts = parts.iter().map(|(key, name, places)| (key.as_str(), name.clone(), places));
+    let rules = html::rules(parts, false);
     if machine {
         let functions: Vec<_> = matches
             .iter()
             .map(|(signature, key)| serde_json::json!({"operation":crate::effects::public_name(key),"signature":signature}))
             .collect();
         let mut report = serde_json::json!({"ok":true,"operation":operation,"functions":functions});
+        if !rules.is_empty() {
+            report["parts"] = serde_json::json!(rules);
+        }
         if !elsewhere.is_empty() {
             report["elsewhere"] = elsewhere
                 .iter()
@@ -409,6 +418,9 @@ pub(crate) fn show(
                 "template" => show::page(&format!("{signature}\n")),
                 _ => show::say(Name(signature).into()),
             }
+        }
+        for rule in &rules {
+            show::say(Name(rule).into());
         }
     }
     Ok(())

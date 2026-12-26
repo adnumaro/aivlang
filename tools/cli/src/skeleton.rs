@@ -272,7 +272,7 @@ impl Writer<'_> {
                 let (_, ty, _) =
                     found.ok_or_else(|| error(format!("{key} has no parameter {case}.")))?;
                 self.rows(case, ty).ok_or_else(|| {
-                    let ty = printer.print_type(ty);
+                    let ty = printer.print_type(&crate::equations::html::plain(ty));
                     error(format!(
                         "{case} is {ty}, which has no alternatives to list."
                     ))

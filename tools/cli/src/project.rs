@@ -1197,7 +1197,8 @@ fn broken_promise(written: &BTreeMap<String, String>, app: &Checked) -> Vec<Mess
             let mut own = functions.filter(|f| f.name.as_ref().is_some_and(|(_, n)| *n == name));
             let Some(fun) = own.next() else { continue };
             let mut printer = aiv_core::type_::printer::Printer::new(&ast.names);
-            let given = printer.print_type(&fun.return_type).to_string();
+            let given = crate::equations::html::plain(&fun.return_type);
+            let given = printer.print_type(&given).to_string();
             // The author can write a module before the type.
             let plain = |text: &str| -> String {
                 let text: String = text.split_whitespace().collect();
@@ -1887,7 +1888,9 @@ fn infer_modules(
                         error.message = crate::equations::explain::NUMBERS.into();
                         return error;
                     }
-                    crate::equations::explain::explain(error, source, &names, &policies, narrow)
+                    let explained =
+                        crate::equations::explain::explain(error, source, &names, &policies, narrow);
+                    crate::equations::html::told(explained)
                 };
                 let known = Held::all(|held| {
                     let known = all.map(|error| explain(error.copy()));

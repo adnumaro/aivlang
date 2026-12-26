@@ -1109,7 +1109,7 @@ The module [aiv/html](../guide/modules/aiv-html.md) builds a page as a value of 
 
 **The types.** A `Node(place, act)` carries the place where it may stand as a type that no value holds. A `p` takes `Inside(PhrasingContent, links)` and gives `Inside(FlowContent, links)`, a `strong` gives any kind, and a link takes `NoLinks` and gives `WithLinks`. The types come from the rules of the HTML standard for what an element may hold. The compiler already compares types, so nothing in it changed. The function that writes a page has a row for each kind of node, and the compiler refuses it if one is missing.
 
-**The same tree.** `node bench/html/check.mjs 2000` takes the types from `aivk teach --library=html` and writes pages that they accept. The Kit renders them, and [parse5](https://github.com/inikulin/parse5) 8.0.1, a parser that follows the HTML standard, reads the text.
+**The same tree.** `node bench/html/check.mjs 2000` takes the types from the source of the module and writes pages that they accept. The Kit renders them, and [parse5](https://github.com/inikulin/parse5) 8.0.1, a parser that follows the HTML standard, reads the text.
 
 | Check | Cases | Result |
 |---|---|---|
@@ -1156,17 +1156,17 @@ The count uses `o200k_base`, with `cargo test --locked -p aivlang --test html on
 
 | Repair | Pairs | Example |
 |---|---|---|
-| Put an element between the two | 551 | `html.ul cannot hold html.p. Put html.p in html.li.` |
-| Take the inner one out, or replace the outer one | 1,347 | `html.p cannot hold html.ul. Take html.ul out, or replace html.p with one of these: article, ...` |
+| Put an element between the two | 548 | `html.ul cannot hold html.p. Put html.p in html.li.` |
+| Take the inner one out, or replace the outer one | 1,352 | `html.p cannot hold html.ul. Take html.ul out, or replace html.p with one of these: article, ...` |
 | Take the inner one out | 205 | `html.a cannot hold html.div. Take html.div out. Here html.a takes these parts: br, ...`, for a link inside a paragraph |
-| The one element that takes it | 338 | `html.div cannot hold html.td. html.td goes in html.tr.` |
-| Take out one of two links | 47 | `html.a cannot stand inside html.a, however deep. Take one of them out.` |
+| The one element that takes it | 335 | `html.div cannot hold html.td. html.td goes in html.tr.` |
+| Take out one of two links | 48 | `html.a cannot stand inside html.a, however deep. Take one of them out.` |
 
-None of these messages shows a type of a place. A test adds an element to the definitions and finds it in the sentences without another change. A String or an Int among the parts is no refusal: only one function makes a part of it, so the Kit writes `html.text` with the mechanism that turns an Int into a String. The types still show in signatures, as in `html.ul(List(Node(InList(a),b)))->Node(Inside(FlowContent,a),b)`, which `aivk discover`, `aivk context`, `aivk describe`, `aivk teach --library=html` and the card of one function print.
+None of these messages shows a type of a place. A test adds an element to the definitions and finds it in the sentences without another change. A String or an Int among the parts is no refusal: only one function makes a part of it, so the Kit writes `html.text` with the mechanism that turns an Int into a String. One part where a list of parts goes gets its brackets in the same way.
 
 **The wrapper of text.** The three pages have 46 calls of `html.text`, 20 of them around a literal. Without `html.text(` and its closing parenthesis their 1,385 tokens would be 1,253. So the wrapper costs 132 tokens, 9.5 %.
 
-**What an author reads.** The lesson `aivk teach --html` has 406 tokens. The list of every function, `aivk teach --library=html`, has 1,249, and 268 of them are the type of the acts that no part uses yet. In the sources of the three pages that type costs nothing, because no function there has to name it.
+**What an author reads.** The lesson `aivk teach --html` has 406 tokens. The list of every function, `aivk teach --library=html`, has 411. It had 1,249 while each element had a line with the types of its places, as in `html.ul(List(Node(InList(a),b)))->Node(Inside(FlowContent,a),b)`. Now the elements with the same signature share one line, and each kind of element has a line in the words of the refusals, as in `html.ol ul take html.li`. The Kit derives them from the same definitions. `aivk discover`, `context`, `describe`, the card of one function and `aivk repair` show a part as `Node(a)` and add these lines for the functions that they print. A [test](../../tools/cli/tests/html.rs) asks each of these commands and searches the answers for the types of the places. The type of the acts stays, because an application chooses it. In the sources of the three pages it costs nothing, because no function there has to name it.
 
 **The three pages.** A front page, an article with code and images and a page of a wiki with a table compiled with what the module has. Each of them needed functions of three lines that only go through a list, nine in all. The page of the wiki needed one `div` without a purpose, because a list from a function can only stand at the end of another one. Four things that such pages often have are not possible: text with markup from a database, a drawing in SVG, a video of another site and a script of a third party.
 
