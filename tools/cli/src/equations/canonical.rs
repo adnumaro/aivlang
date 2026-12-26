@@ -364,7 +364,10 @@ pub(super) fn stage_argument(source: &str, arg: &aiv_core::type_::TypedCallArg) 
     };
     make_equation_tokenizer(text)
         .collect::<Result<Vec<_>, _>>()
-        .is_ok_and(|tokens| super::chain::simple_arguments(&tokens, true))
+        .is_ok_and(|tokens| match arg.value {
+            TypedExpr::Fn { .. } => super::loops::simple(&tokens),
+            _ => super::chain::simple_arguments(&tokens, true),
+        })
 }
 
 // Only a complete, linear RHS has a chain spelling. Constructors, branches

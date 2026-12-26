@@ -261,16 +261,16 @@ Nothing in Aiv changes the value of a name. Inside a function, a line can use a 
 ```aiv
 main!Print =
   seats = 2
-  print(f"$seats:d of " <> all)
+  print(f"$seats:d of " <> total)
 seats = 40
-all = f"$seats:d"
+total = f"$seats:d"
 ```
 
 ```output
 2 of 40
 ```
 
-The `seats` of `main` hides the other one in the line below it. `all` still finds 40. Outside a function a name can have only one definition:
+The `seats` of `main` hides the other one in the line below it. `total` still finds 40. Outside a function a name can have only one definition:
 
 ```aiv
 main!Print = print(f"$seats:d")

@@ -647,11 +647,14 @@ fn a_sign_of_another_language_prints_the_right_one() {
     ] {
         assert_eq!(rewritten(&format!("main = f(1)\nf x =\n{body}")), rows);
     }
-    let d = refused("main = list.map([1],f)\nf x = x");
+    // The six functions for a list need no module, so the Kit takes this one away.
+    let source = "main = list.map([1],f)\nf x = x\n";
+    assert_eq!(rewritten(source), "main = map([1],f)\nf x = x\n");
+    let d = refused("main = list.sort([1])");
     let says = d["message"].as_str().unwrap();
     assert!(
-        says.starts_with("main does not import aiv/list, and aiv/list exports no map. aivk teach --library=list prints its functions.")
-            && says.contains("case xs"),
+        says.starts_with("main does not import aiv/list, and aiv/list exports no sort. aivk teach --library=list prints its functions.")
+            && says.contains("map(xs, f), filter, all, any, find and fold go through a list"),
         "{d}"
     );
 }

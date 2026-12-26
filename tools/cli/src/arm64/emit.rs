@@ -309,6 +309,7 @@ pub(super) fn program(app: &Checked, lib: &Checked) -> Result<String> {
     let mut serial = 0;
     for (rt, project) in [(true, lib), (false, app)] {
         for (module, ast) in &project.modules {
+            let ast = &*crate::loops::direct(ast);
             if !ast.definitions.constants.is_empty() {
                 return Err(error("Module constants require explicit native support."));
             }

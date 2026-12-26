@@ -70,14 +70,12 @@ If the image is there only to look nice, write `Decoration` in place of `Alt`. A
 
 ## Lists of things
 
-A function that calls itself builds the rows of a table or the items of a list, as in the guide on [recursion](recursion.md). Two dots put them after what is already there:
+`map` builds the rows of a table or the items of a list, as in the guide on [going through a list](going-through-a-list.md). Two dots put them after what is already there:
 
 ```aiv
 main!Print = ["Lima", "Quito"] |> page html.render print
-page towns = Html(lang: "en", title: "Towns", head: [], before: [], main: [html.ul([html.class("towns"), ..items(towns)])], after: [])
-items towns = case towns
-  [] -> []
-  [town, ..rest] -> [html.li([html.text(town)]), ..items(rest)]
+page towns = Html(lang: "en", title: "Towns", head: [], before: [], main: [html.ul([html.class("towns"), ..map(towns, item)])], after: [])
+item town = html.li([html.text(town)])
 ```
 
 ```output

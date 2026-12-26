@@ -12,7 +12,7 @@ const MODULES: &[(&str, &str)] = &[
     ("aiv/external/decimal", "adds decimal numbers exactly, with an Elixir package"),
     ("aiv/external/gleam_string", "reverses text and writes it in capitals, with a Gleam package"),
     ("aiv/flow", "processes events in order, with safe repeats"),
-    ("aiv/html", "builds a page as a value and writes it as HTML. See --html"),
+    ("aiv/html", "builds an HTML page. See --html"),
     ("aiv/json", "reads and builds JSON. See --field --decode --array --object"),
     ("aiv/list", "counts the elements of a list"),
     #[cfg(feature = "native")]
@@ -36,7 +36,7 @@ fn index() -> String {
     for (path, what) in MODULES {
         writeln!(text, "{} · {what}", &path["aiv/".len()..]).unwrap();
     }
-    text.push_str("Aiv has no other functions. Write the rest as equations, as --loops shows.\n");
+    text.push_str("map, filter, all, any, find and fold need no module, see --lists. Write the rest as equations.\n");
     text
 }
 

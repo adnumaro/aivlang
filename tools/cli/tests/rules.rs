@@ -230,8 +230,8 @@ fn the_arms_of_one_case_find_their_rows() {
 
 #[test]
 fn nested_cases_choose_the_same_arms_on_the_beam() {
-    let source = r#"main!Print = print(all)
-all = classify([], 2) <> classify([1], 0) <> classify([3, 5], 5) <> classify([3, 5], 7) <> classify([-2], 7)
+    let source = r#"main!Print = print(each)
+each = classify([], 2) <> classify([1], 0) <> classify([3, 5], 5) <> classify([3, 5], 7) <> classify([-2], 7)
 classify xs n = case xs, n
   [], _ | _, 0 -> "skip"
   [x, ..rest], _ if x > 0 -> case x == n

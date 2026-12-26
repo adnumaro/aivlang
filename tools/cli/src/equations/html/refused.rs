@@ -3,7 +3,7 @@
 use super::{Module, Term, module, plainly};
 use crate::{
     Diagnostic,
-    equations::{Spanned, Token, declarations, names::arguments, words::respelled},
+    equations::{Spanned, Token, declarations, loops, names::arguments, words::respelled},
 };
 use std::{collections::BTreeSet, ops::Range};
 
@@ -201,6 +201,11 @@ impl Reader<'_> {
                     found.around = Some(place.clone());
                 }
                 Some(found)
+            }
+            [(_, Name { .. }, _), (_, LeftParen, _), ..]
+                if let Some(one) = loops::elements(self.tokens, own.start) =>
+            {
+                self.find(one, place, seen)
             }
             [(_, Name { name }, _)] | [(_, Name { name }, _), (_, LeftParen, _), ..] => {
                 if !seen.insert(name.to_string()) {
@@ -449,10 +454,13 @@ pub(in crate::equations) fn explain(
         let Some(all) =
             all.filter(|all| all.iter().all(|one| tokens[one.start].1 != Token::DotDot))
         else {
+            let write = match inner.name.as_str() {
+                "String" => format!("map({}, html.{})", shown.unwrap_or("xs"), text.name),
+                _ => format!("map(xs, f) with an equation f that gives {}", text.call()),
+            };
             return say(format!(
-                "{name} takes parts, and this is a list of {} values. Write an equation that gives {} for each of them.",
-                inner.name,
-                text.call()
+                "{name} takes parts, and this is a list of {} values. Write {write}.",
+                inner.name
             ));
         };
         let strings: Vec<_> = all.into_iter().filter(|one| !reader.part(one)).collect();

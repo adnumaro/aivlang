@@ -186,10 +186,10 @@ apply name f = f(name)
 ```
 
 ```output
-E203 · main.apply accepts a function without an effect contract. Use a direct call.
+E203 · main.apply accepts a function without an effect contract. Use a direct call. For each element of a list, name the function in map(xs, f) or map(xs, f(y)).
 ```
 
-Aiv follows every call to find out what a function may do, and here it would not know which function `f` is. So you call each function by its name. A few functions of Aiv itself, such as the one in [aiv/flow](aiv-flow.md), do accept a function.
+Aiv follows every call to find out what a function may do, and here it would not know which function `f` is. So you call each function by its name. Six functions of the language [go through a list](going-through-a-list.md) and take the name of a function, and so does the one in [aiv/flow](aiv-flow.md). Aiv knows at each of these places which function it is.
 
 ## There are no comments
 

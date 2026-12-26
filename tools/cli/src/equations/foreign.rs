@@ -15,6 +15,7 @@ const COMMENTS: &str = "Keep source free of comments. Use the operation contract
 pub(super) fn unneeded(module: &str, source: &str, tokens: &[Spanned]) -> Result<(), Diagnostic> {
     let refused = comments(module, source, tokens);
     let refused = refused.or_else(|| imports(module, source, tokens));
+    let refused = refused.or_else(|| super::loops::unnamed(module, source, tokens));
     refused.map_or(Ok(()), Err)
 }
 

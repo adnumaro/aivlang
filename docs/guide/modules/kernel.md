@@ -1,6 +1,6 @@
 # Kernel
 
-The types, values and operators that every Aiv module has without an import.
+The types, values, operators and functions that every Aiv module has without an import.
 
 Aiv has no module called `kernel`. This page lists what belongs to the language itself. You always write these names without a module name. The syntax around it, such as `case` and decision rows, has its own page, [Kernel forms](kernel-forms.md).
 
@@ -32,6 +32,15 @@ Examples come in two kinds. A complete program has its output under it. In a blo
 | [`<.` `<=.` `>.` `>=.`](#order) | Order of two `Float` values |
 | [`&&` `||` `!`](#logic) | Logic with `Bool` |
 | [`<>`](#joining-strings) | Joins two `String` values |
+
+| Functions | Description |
+|---|---|
+| [`map`](#map) | Calls a function for each element of a list and gives the results |
+| [`filter`](#filter) | Keeps the elements for which a function gives `True` |
+| [`all`](#all) | Whether a function gives `True` for every element |
+| [`any`](#any) | Whether a function gives `True` for at least one element |
+| [`find`](#find) | The first element for which a function gives `True` |
+| [`fold`](#fold) | Carries a result through a list |
 
 ## Types
 
@@ -153,11 +162,11 @@ The module [aiv/text](aiv-text.md) measures and trims strings.
 The type with a single value, also written `Nil`. It says that there is nothing to tell, as in a failure without a reason. Aiv has no `null`, and a value of another type is never `Nil`.
 
 ```aiv
-main!Print = "" |> find print
+main!Print = "" |> known print
 lookup name =
   name == "" -> Error(Nil)
   _ -> Ok(name)
-find name = case lookup(name)
+known name = case lookup(name)
   Ok(found) -> found
   Error(Nil) -> "nothing"
 ```
@@ -188,7 +197,7 @@ first items = case items
 T001 · Expected Int and found String.
 ```
 
-Read a list with [a pattern](pattern-matching.md#lists-and-tuples). Aiv has no loops, so a function [goes through a list](recursion.md) by calling itself.
+Read a list with [a pattern](pattern-matching.md#lists-and-tuples). To do something with every element, use one of the functions under [Lists](#lists).
 
 ### Tuple
 
@@ -372,4 +381,103 @@ False || True
 
 ```values
 "Aiv" <> "lang" == "Aivlang"
+```
+
+## Lists
+
+Six functions go through a list. Their last value is the name of a function, never a value that holds one. Further values follow that name in parentheses, and `#` among them is the position of the element, which starts at zero. The signatures below leave the further values out. The named function runs once for each element, in the order of the list, and the further values are computed once before the first call. The caller has the [effects](effects.md) of the named function.
+
+These names cannot be the name of a function or value of yours.
+
+### map
+
+`map(List(a), f(a) -> b) -> List(b)`
+
+Calls the function for each element and gives a list with the results, in the same order.
+
+```aiv
+main!Print = [3, 5] |> map(add(10)) map(label(#)) map(print)
+add n more = n + more
+label n at = f"$at:d: $n:d"
+```
+
+```output
+0: 13
+1: 15
+```
+
+### filter
+
+`filter(List(a), f(a) -> Bool) -> List(a)`
+
+Keeps the elements for which the function gives `True`, in the same order.
+
+```aiv
+main!Print = [3, 12, 5, 30] |> filter(over(10)) map(label) map(print)
+over n limit = n > limit
+label n = f"$n:d"
+```
+
+```output
+12
+30
+```
+
+### all
+
+`all(List(a), f(a) -> Bool) -> Bool`
+
+Whether the function gives `True` for every element. It stops at the first `False`. For an empty list it is `True`.
+
+### any
+
+`any(List(a), f(a) -> Bool) -> Bool`
+
+Whether the function gives `True` for at least one element. It stops at the first `True`. For an empty list it is `False`.
+
+```aiv
+main!Print = print(f"$every and $one")
+every = [3, 12] |> all(over(10)) word
+one = [3, 12] |> any(over(10)) word
+over n limit = n > limit
+word yes =
+  yes -> "yes"
+  _ -> "no"
+```
+
+```output
+no and yes
+```
+
+### find
+
+`find(List(a), f(a) -> Bool) -> Result(a, Nil)`
+
+The first element for which the function gives `True`, in `Ok`. If there is none, it is `Error(Nil)`.
+
+```aiv
+main!Print = [3, 12, 30] |> find(over(10)) label print
+over n limit = n > limit
+label found = case found
+  Ok(n) -> f"$n:d"
+  Error(Nil) -> "none"
+```
+
+```output
+12
+```
+
+### fold
+
+`fold(List(a), b, f(b, a) -> b) -> b`
+
+Starts with the second value as the result. The function gets the result so far and the element, and gives the next result. For an empty list the result is the second value.
+
+```aiv
+main!Print = ["a", "b", "c"] |> fold("", join(#)) print
+join line part at = f"$line$at:d$part"
+```
+
+```output
+0a1b2c
 ```

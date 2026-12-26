@@ -886,6 +886,11 @@ pub fn usage(root: &Path, whole: &str) -> Result<(), Diagnostic> {
         .iter()
         .map(|item| format!(" {}", item.name))
         .collect();
+    // No equation can have a name that every module has, such as find.
+    let name = match crate::equations::taken(call) {
+        true => format!("{call}_{destination}"),
+        false => call.to_owned(),
+    };
     // One text of the record, so that the row shows how to read it.
     let text = |ty: &str| {
         let decl = lowered.decls.iter().find(|decl| decl.name == ty)?;
@@ -920,7 +925,7 @@ pub fn usage(root: &Path, whole: &str) -> Result<(), Diagnostic> {
         format!(
             "The module that calls it needs the grant: aivk form modules/MODULE 'grants+=Http<{destination}>'. That brings {destination} and outbound, without an import. A function that also prints declares !Http<{destination}>,Print. aivk check says if another module shares one of these names."
         ),
-        format!("{call}{names}!Http<{destination}> ="),
+        format!("{name}{names}!Http<{destination}> ="),
         format!("  result = {sent}"),
         format!("  {call}_told(result)"),
         String::new(),

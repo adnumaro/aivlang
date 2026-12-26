@@ -82,10 +82,8 @@ The fields of an object have no order in JSON. As you see here, the answer can l
 `json.items` turns a JSON list into an Aiv list, and then we can go through it as we know:
 
 ```aiv
-main order = order@prices |> json.items sum(0) answer
-sum prices total = case prices
-  [] -> total
-  [price, ..rest] -> sum(rest, total + json.integer(price, 0))
+main order = order@prices |> json.items fold(0, add) answer
+add total price = total + json.integer(price, 0)
 answer total Int = #{total: total}
 ```
 
