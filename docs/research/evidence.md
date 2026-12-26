@@ -1,6 +1,6 @@
 # What the trials establish
 
-These are development observations from builds up to 0.3.0-dev.2. There are five exceptions. The [trial with outside services](#nine-authors-and-three-outside-services) used 0.3.0-dev.12, the measurement of [counting the uses of a function](#counting-the-uses-of-a-function) used 0.3.0-dev.26, the one of [building a long decision](#building-a-long-decision) used 0.3.0-dev.31, 0.3.0-dev.32 and 0.3.0-dev.33, the one of [the cost of a type annotation](#the-cost-of-a-type-annotation) used 0.3.0-dev.33 and 0.3.0-dev.34, and the one of [six functions for a list](#six-functions-for-a-list) used the work after 0.3.0-dev.39. Service timings from 0.2.0 and earlier say nothing about the speed of the current version. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate 0.2.0-dev.15 builds. Their measurements predate the final change to draft authorship. Token counts of Aiv programs on this page belong to the syntax of the release that each section names. Today the same programs have [one syntax](reference.md#functions-and-decisions) and other counts.
+These are development observations from builds up to 0.3.0-dev.2. There are seven exceptions. The [trial with outside services](#nine-authors-and-three-outside-services) used 0.3.0-dev.12, the measurement of [counting the uses of a function](#counting-the-uses-of-a-function) used 0.3.0-dev.26, the one of [building a long decision](#building-a-long-decision) used 0.3.0-dev.31, 0.3.0-dev.32 and 0.3.0-dev.33, the one of [the cost of a type annotation](#the-cost-of-a-type-annotation) used 0.3.0-dev.33 and 0.3.0-dev.34, and those of [six functions for a list](#six-functions-for-a-list), [a page as a value](#a-page-as-a-value) and [putting a page over the open one](#putting-a-page-over-the-open-one) used the work after 0.3.0-dev.39. Service timings from 0.2.0 and earlier say nothing about the speed of the current version. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate 0.2.0-dev.15 builds. Their measurements predate the final change to draft authorship. Token counts of Aiv programs on this page belong to the syntax of the release that each section names. Today the same programs have [one syntax](reference.md#functions-and-decisions) and other counts.
 
 ## Which objectives have evidence
 
@@ -1232,6 +1232,106 @@ None of these messages shows a type of a place. A test adds an element to the de
 **What an author reads.** The lesson `aivk teach --html` has 388 tokens. The list of every function, `aivk teach --library=html`, has 404. It had 1,249 while each element had a line with the types of its places, as in `html.ul(List(Node(InList(a),b)))->Node(Inside(FlowContent,a),b)`. Now the elements with the same signature share one line, and each kind of element has a line in the words of the refusals, as in `html.ol ul take html.li`. The Kit derives them from the same definitions. `aivk discover`, `context`, `describe`, the card of one function and `aivk repair` show a part as `Node(a)` and add these lines for the functions that they print. A [test](../../tools/cli/tests/html.rs) asks each of these commands and searches the answers for the types of the places. The type of the acts stays, because an application chooses it. In the sources of the three pages it costs nothing, because no function there has to name it.
 
 **The three pages.** A front page, an article with code and images and a page of a wiki with a table compiled with what the module has. Each of them had functions of three lines that only went through a list, nine in all. With [`map`](#six-functions-for-a-list) in their place the pages went from 1,385 to 1,184 tokens and give the same HTML, byte for byte. The page of the wiki needed one `div` without a purpose, because a list from a function can only stand at the end of another one. Four things that such pages often have are not possible: text with markup from a database, a drawing in SVG, a video of another site and a script of a third party.
+
+## Putting a page over the open one
+
+A page works without a script: a link asks for the next page, and a form sends what a person typed. The answer is always a whole page. [`packages/http/page.mjs`](../../packages/http/page.mjs) is a script for the browser that makes the same requests and changes in the open page only what differs. It is one file for every application and has no settings. Nothing serves it yet, so no application can use it.
+
+**When it acts.** It takes a link or a search form that leads to the path of the open page, every form sent with `POST`, and a step back or forward between pages that it showed. Everything else is a plain navigation of the browser: a link to another path, a reload, a download, a fragment and another origin. It uses the Navigation API with `precommitHandler`, which Chromium has since version 141, Firefox since 147 and Safari since 27.3, according to the compatibility data of MDN. An older browser navigates as if the script were not there. The address changes when the new page is there, and not before.
+
+**What wins when the new page and the person disagree.**
+
+| What the person did | What happens |
+|---|---|
+| Typed or chose something and has not sent it | It stays. The form also keeps its hidden values and its address, so that the server can see which version the person started from |
+| Sent a form that the server accepted | Its fields take what the new page has. Text typed after sending stays |
+| Sent a form that the server refused, with a status from 400 | Text, choices and chosen files stay. The hidden values come from the answer |
+| Sent a form whose answer never came | The script asks for the open page again and never sends the form again. The form stays as it was, with its old hidden values |
+| Chose an option that the new page does not have | The choice of the server |
+| Opened or closed a `details` or a `dialog` | It stays until the server changes that attribute |
+| Opened a popover | It stays open |
+| Acted from a `dialog` or a popover | It closes, unless the answer has the dialog open or refuses the form |
+| Has the focus on something that is gone | The focus goes to the nearest list, table, section or dialog around it, then to the `main`. Without one it goes to the first `h1`, and without that to the first visible part of the page |
+
+Focus, caret, selected text, the scroll of the page and of its parts, and media that plays stay because their elements stay. A link with a fragment scrolls to it. After each act of the person the title of the page is announced, and the script never animates anything. When the answer is another page or an error page, it replaces the whole page, and one step back has the old one with its text.
+
+**How it knows that two elements are the same.** Text, focus and open parts go with an element, so a wrong pair would hand them to a neighbour. The script compares the children of two elements that are the same, in this order.
+
+1. The same `id` is the same element, wherever it is in the page. A form without an `id` is known by its address and by the nearest `id` around it. A page has one `main`.
+2. The cells of a table row are paired by column.
+3. The only child with its tag is the same one, unless both have identities inside and share no more than half of them. An identity is an `id`, a form or the address of a link. A link that only changes the query of the open page shows a state of it, so it does not make two elements different.
+4. Equal markup is the same element, so that nobody moves up when a row goes. Markup that is there several times counts only when it is there equally often.
+5. Otherwise the identities inside decide. One that several brothers have, such as a link to the same help page, identifies none of them. Forms count before links.
+
+What is left is replaced, and its state goes with it. A row of a list never counts as the only child. The text of a form stays only when the form is certain: two forms with one address and no `id` lose it, unless nothing changed in them or in their order.
+
+**Where a link is not enough.** A link can lead to something that a row only mentions. In a list of messages that have a link to their author and none to themselves, an author writes a new message while the old one goes. The script then takes the new one for the old one and leaves its `details` open. The same happens in a list with a single row whose only link is one that every row would have. A typed text does not move in either case, because it follows its form. With a second link, to the message, the script sees that the row is another one, and a test covers that. A row that is known only by a link such as `?open=3`, which opens it, loses the focus to the list when somebody presses that link, because the address of the link changes. An `id` on the row repairs all three.
+
+**What it buys.** The script keeps what the person was doing. Time is no reason for it: on pages of up to 1,000 rows it is at most 13 milliseconds faster and up to 19 slower. The test fills a field, ticks a box, chooses an option, opens a `details`, a `dialog` and a popover, plays a sound, scrolls the page and a text box, and puts the caret in the field. Of these eleven things, a plain navigation to the same page left none, after a link and after a form. With the script all eleven were left.
+
+The times are milliseconds from the click until a frame with the new page was drawn, the median of 11 runs. The delay is the one that Chromium adds to each request.
+
+| Rows, size of the page | Delay | Link, plain | Script | Form, plain | Script | Step back, plain | Script |
+|---|---|---|---|---|---|---|---|
+| 50, 5 KB | 0 | 7 | 26 | 17 | 25 | 6 | 13 |
+| 50, 5 KB | 40 | 55 | 58 | 112 | 112 | 6 | 60 |
+| 1,000, 104 KB | 0 | 24 | 27 | 38 | 33 | 23 | 13 |
+| 1,000, 104 KB | 40 | 71 | 62 | 134 | 121 | 24 | 61 |
+| 10,000, 1,076 KB | 0 | 157 | 118 | 175 | 125 | 180 | 120 |
+| 10,000, 1,076 KB | 40 | 239 | 159 | 259 | 218 | 169 | 153 |
+
+On a small page without a delay the script waits for the next frame of the open page, which takes up to 17 milliseconds, and a new document does not. A step back inside one path asks the server again, so it costs a request that the browser alone does not make. We chose that because the page then shows what the server has now, also after somebody signed out.
+
+**Why another page is left to the browser.** We also measured a changed script that puts another page in place.
+
+| Rows | Delay | Plain | In place | Plain, asked for while the pointer rests on the link |
+|---|---|---|---|---|
+| 50 | 0 | 7 | 27 | 7 |
+| 50 | 40 | 57 | 57 | 7 |
+| 1,000 | 0 | 24 | 32 | 24 |
+| 1,000 | 40 | 73 | 69 | 23 |
+| 10,000 | 0 | 161 | 241 | 114 |
+| 10,000 | 40 | 242 | 278 | 102 |
+
+The browser is about as fast on small pages and faster on large ones, keeps the page before for a step back, and carries no text of one page into another. The last column needs no script: the host sends the header `Speculation-Rules` with the address of a file that names the links. An open page keeps such a page over an act, though, and shows it as it was before. With `Clear-Site-Data: "prefetchCache", "prerenderCache"` on the answer to the form the browser asks for it again.
+
+The measurement ran on 26 December 2026 with Chromium 160 without a window, on an Apple computer with 10 cores, while other work kept it busy. The variants took turns, so that a busy moment met all of them. An earlier run gave the plain navigation a style sheet that the browser had to ask for each time. It showed 104 against 54 milliseconds in favour of the script for another page, and that was the fault of the test. `just page-bench` repeats the times and the list of what is left.
+
+**Size.** The file has 28,897 bytes, 9,348 with `gzip -9` and 8,074 with `brotli`. More than a quarter of it is comments and indentation.
+
+| Library | Bytes | With `gzip -9` | What it does |
+|---|---|---|---|
+| Idiomorph 0.8.0, minified | 10,587 | 3,772 | Only makes one tree equal to another. No requests, history or focus of a new page |
+| morphdom 2.7.8, minified | 12,396 | 3,085 | The same |
+| htmx 2.0.11, minified | 52,182 | 16,873 | Requests and history. Replaces parts of a page |
+| Turbo 8.0.23, as published | 203,701 | 44,957 | Requests and history of whole pages. Uses Idiomorph when the path stays the same |
+| Unpoly 3.15.0, minified | 199,188 | 63,603 | Requests, history and parts of a page |
+
+We read the source of the first two and of Turbo for the cases above, and did not run them. Without settings or code of the application, all three write the value of the new page over a text that was not sent. They take the attribute `open` away from a `details` or a `dialog` that the person opened. Idiomorph and Turbo give the focus back to a field with an `id`. None of the three looks for a new place when the element is gone or treats the hidden values of a form in a special way. Their trackers have the consequences: a text that is lost ([Idiomorph 27](https://github.com/bigskysoftware/idiomorph/issues/27), [Turbo 1199](https://github.com/hotwired/turbo/issues/1199)), a page that a dialog blocks ([Turbo 1239](https://github.com/hotwired/turbo/issues/1239)) and changes of page that a screen reader does not say ([Turbo 774](https://github.com/hotwired/turbo/issues/774)). The script has no code of theirs.
+
+**What the script and the host say to each other.** All of it is ordinary HTTP.
+
+1. The script asks with `GET`, or with `POST` and the same body and `Content-Type` that the browser would send. It adds no header that the browser would not send with a form. Its requests say `Accept: text/html`, `Sec-Fetch-Mode: same-origin` and `Sec-Fetch-Dest: empty`, where a navigation says `navigate` and `document`. The host answers both alike. A check of where a form comes from can use `Origin` or `Sec-Fetch-Site`, which are the same in both.
+2. A page is `text/html; charset=utf-8`. It may say how long the browser can keep it. From the first form on, the script asks the server again for every page, with `Cache-Control: max-age=0`, which Chromium by itself sends with a form and with the page after it. A plain navigation to another page does not ask again, so a page that shows what a form can change needs `no-cache`. With `no-store` Chromium gives a reason not to keep the page for a step back, and one more because a script made a request.
+3. A form that was accepted answers `303` with an address of the same origin and without a fragment, which no script can read. A form that was refused answers a status from 400 with the page and the form in it. Under `form-action 'self'` Chromium refuses a redirect to another origin after a form, also without the script. A page with `<meta http-equiv="refresh">` and a link gets there in both cases.
+4. Every page loads the script as a module from an address that changes with its content, and so do the style sheets. Both can be cached for ever. A page that names another script is loaded by the browser. That is how an open page meets a new version of the service.
+5. The policy of the tests allows scripts, styles and requests from the same origin and nothing inline. It also has `require-trusted-types-for 'script'` and `trusted-types aiv-page`, so that no other code can turn a string into markup.
+6. A form should carry a value that is used once, and the host should answer a repeat with the first answer. When a connection that Chromium had used before ended without an answer, it sent the form a second time by itself, with and without the script.
+
+**The reload during development.** A page that is served for development has `<link rel="alternate" type="text/event-stream" href="ADDRESS">` in its head, and a page in production has not. The script opens that address with `EventSource`. The host answers `200` with `Content-Type: text/event-stream`, keeps the connection open and sends the line `data: changed` and an empty line when a view may have changed. The script does not read the content. When the service starts again the connection ends and the browser opens a new one, after about three seconds in Chromium, or sooner if the host has sent a line such as `retry: 200`. A connection after the first also counts as a change. Then the script asks for the address of the open page and shows the answer by the rules above, without an announcement. A new style sheet arrives before the page that needs it. A page that says that the program does not compile needs the script and the link as well, or the person has to reload by hand.
+
+**What was checked.** `just page-check` runs 52 tests in Chromium against a server inside the test, under the policy of point 5. One of them sends the same steps with and without the script and compares what the server received. Another puts 600 random pages over each other and compares each result with a new document. We also broke the script in 87 ways, one at a time. The tests noticed 86, and the other one only makes the script slower. In WebKit 27.2, which has no `precommitHandler`, the script stayed out of the way. With a stand-in for that function, the update kept text, caret, focus, scroll and an open `details` there too, in rows without an `id` that changed their order. No script repeats the check in WebKit or the 87 changes.
+
+**Limits.**
+
+- Nobody has run it in Firefox or in a Safari with `precommitHandler`, and nobody has listened to it with a screen reader. The tests only see that the title is handed to the browser.
+- Chromium without a window keeps no page for a step back. The test compares the reasons that it gives with and without the script, and they are the same.
+- Rows that only mention what their link leads to can pass on focus and open parts, as described above. A part of a page without an `id`, a form or a link, such as one of two `details`, closes when both change.
+- A form that the server never answers holds back the next links to the same page. A reload always goes to the browser.
+- What an extension of the browser added to the page is gone after each update.
+- Text in an element with `contenteditable` is not kept.
+- The script shows a page when all of it has arrived. Nobody measured a page that the server sends slowly.
+- The headers of the first document, such as its policy, stay in force until the next plain navigation.
 
 ## Public evidence and its limits
 
