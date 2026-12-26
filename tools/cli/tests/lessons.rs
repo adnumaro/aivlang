@@ -77,7 +77,7 @@ fn lessons_and_discovery_use_the_checked_program() {
         program.trim_end().to_owned() + "\n",
     )
     .unwrap();
-    assert!(kit(&own, &["check"]).starts_with("OK · 1 module · 2 functions"));
+    assert!(kit(&own, &["check"]).starts_with("OK · 1 module · 3 functions"));
     // So are the equations of this one, from the first to the last.
     let html = kit(root, &["teach", "--html"]);
     let program = html.split_once("and after.\n").unwrap().1.split_once("An element").unwrap().0;

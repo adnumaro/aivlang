@@ -157,14 +157,14 @@ const DEFECTS: &[(&str, &str, &[&str])] = &[
         "Y007 same-landmark",
         r#"html.h1(["A"]), html.nav(["B"]), html.nav(["C"])"#,
         &[
-            "The page has a second html.nav, and a person who jumps from one to the next cannot tell them apart. Keep html.nav for the menu of the site, and write html.section with a heading for the other links.",
+            "The page has two html.nav with the name \"\", and a person who jumps from one to the next cannot tell them apart. Give each a name of its own.",
         ],
     ),
     (
         "Y007 same-landmark",
         r#"html.h1(["A"]), html.aside(["B"]), html.section([html.aside(["C"])]), html.aside(["D"])"#,
         &[
-            "The page has a second html.aside, and a person who jumps from one to the next cannot tell them apart. Put both in one, or write html.section with a heading for this one.",
+            "The page has two html.aside with the name \"\", and a person who jumps from one to the next cannot tell them apart. Give each a name of its own.",
         ],
     ),
     (
@@ -205,20 +205,11 @@ const DEFECTS: &[(&str, &str, &[&str])] = &[
             "html.lang(\"english\") names no language. Write the code of the language of this part, such as \"en\" or \"pt-BR\".",
         ],
     ),
-    (
-        "Y009 no-identity",
-        r#"html.h1(["A"]), html.ul([item("a"), item("b")])"#,
-        &[
-            "Nothing tells the html.li of this list apart, because their links lead to the same places. When the page changes, a person who was in one of them loses the place. Give each an id from its data, as html.id(f\"item-$id:d\").",
-        ],
-    ),
 ];
-
-const ITEM: &str = "item name = html.li([html.a(html.path([\"ana\"]), [\"Ana\"]), name])\n";
 
 #[test]
 fn each_defect_is_refused_with_its_repair() {
-    let mut source = format!("main!Print = \"\" |> print\n{ITEM}");
+    let mut source = String::from("main!Print = \"\" |> print\n");
     for (at, (_, main, _)) in DEFECTS.iter().enumerate() {
         source +=
             &format!("page{at} = Html(lang: \"en\", title: \"T\", main: [{main}], {OUTSIDE})\n");
@@ -313,7 +304,7 @@ menu name = html.nav([name])
   src/main.aivl:4:14 · main.page
   | page parts = Html(lang: \"en\", title: \"T\", head: [], before: [html.nav([\"c\"
   |              ^
-Y007 · The page has a second html.nav, and a person who jumps from one to the next cannot tell them apart. Keep html.nav for the menu of the site, and write html.section with a heading for the other links.
+Y007 · The page has two html.nav with the name \"\", and a person who jumps from one to the next cannot tell them apart. Give each a name of its own.
   src/main.aivl:5:13 · main.menu · 2 pages
   | menu name = html.nav([name])
   |             ^

@@ -351,6 +351,15 @@ pub(crate) fn show(
     {
         matches.insert(template, "template".into());
     }
+    // Every module has the list forms, so they answer only a question that nothing else does.
+    if app.canonical && !constructor && matches.is_empty() {
+        let asked = |form: &str| query.name.as_deref().is_none_or(|name| name == form);
+        for (form, signature, ty) in crate::loops::signatures(&app.modules[caller].names) {
+            if asked(form) && filter.matches_call(&ty, form) {
+                matches.insert(signature, form.to_owned());
+            }
+        }
+    }
     // Another module of the project can have the function that this one does not import yet.
     let mut elsewhere = Vec::new();
     if let Some(name) = query.name.as_deref()

@@ -1,17 +1,13 @@
 table = fill(1000, dict.new)
 
-inside = each(orders, 0)
+inside = fold(orders, 0, fixed)
 named =
   prices = table
-  known(orders, prices, 0)
-passed = known(orders, table, 0)
+  fold(orders, 0, known(prices))
+passed = fold(orders, 0, known(table))
 
-each items acc = case items
-  [] -> acc
-  [item, ..rest] -> each(rest, acc + price(table, item))
-known items prices acc = case items
-  [] -> acc
-  [item, ..rest] -> known(rest, prices, acc + price(prices, item))
+fixed acc item = acc + price(table, item)
+known acc item prices = acc + price(prices, item)
 price prices item = case dict.get(prices, item)
   Ok(value) -> value
   Error(_) -> 0

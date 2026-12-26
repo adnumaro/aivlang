@@ -10,8 +10,8 @@ const VOID: &str = "meta link img br hr";
 /// What a browser puts on lines of its own, so its words never touch those of a neighbour.
 const BLOCK: &str = "body main header nav section article aside footer div blockquote figure figcaption h1 h2 h3 h4 h5 h6 p pre hr br ul ol li dl dt dd table caption thead tbody tfoot tr th td";
 
-/// Chromium leaves the text of these roles out of the name of a link or a cell around them. Of
-/// a table it takes the caption.
+/// Chromium leaves the text of these roles out of the name of a link or a cell around them, and
+/// takes only the name that they have themselves, such as the caption of a table.
 const APART: &str = "article banner blockquote complementary figure navigation sectionheader table";
 
 fn is(tag: &str, list: &str) -> bool {
@@ -161,7 +161,7 @@ impl<'a> Page<'a> {
                 "footer" => "contentinfo",
                 "nav" => "navigation",
                 "article" => "article",
-                "aside" if section => "",
+                "aside" if section && self.nodes[at].get("aria-label").is_none() => "",
                 "aside" => "complementary",
                 "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => "heading",
                 "p" => "paragraph",
@@ -308,6 +308,9 @@ impl<'a> Page<'a> {
     /// The name that a screen reader says with the role.
     pub fn name(&self, at: usize) -> String {
         let node = &self.nodes[at];
+        if let Some(label) = node.get("aria-label") {
+            return collapsed(label);
+        }
         match node.role {
             "link" | "heading" | "term" | "cell" | "columnheader" | "rowheader" => {
                 let mut out = String::new();

@@ -306,11 +306,78 @@
     ]
   },
   {
+    "id": "list-functions",
+    "title": "Go through a list",
+    "intro": "map calls a function for each element, and fold carries a result along. Both take the name of a function. filter, all, any and find do too.",
+    "source": "main!Print = [\"Ada\",\"Bo\"] |> map(line(#,\"Hi\")) fold(\"\",add) print\n\nline name at word = f\"$at:d $word $name;\"\n\nadd text row = text <> row\n",
+    "output": "0 Hi Ada;1 Hi Bo;",
+    "operations": [
+      {
+        "id": "list-map",
+        "title": "Call a function for each element",
+        "canonical": "map(line(#,\"Hi\"))",
+        "note": "The element is the first value of line. # is its position, from zero.",
+        "variants": [
+          {
+            "code": "map(line(#, \"Hi\"))",
+            "kind": "spacing"
+          },
+          {
+            "code": "map((x, i) => line(x,i,\"Hi\"))",
+            "kind": "corrected",
+            "note": "A function has a name, and map takes it."
+          },
+          {
+            "code": "map(line(_,#,\"Hi\"))",
+            "kind": "corrected",
+            "note": "The element is always there, so nothing marks its place."
+          },
+          {
+            "code": "map(line)",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "line takes three values and gets one."
+          },
+          {
+            "code": "map line",
+            "kind": "rejected",
+            "error": "P007",
+            "note": "The function stands in the parentheses of map."
+          }
+        ]
+      },
+      {
+        "id": "list-fold",
+        "title": "Carry a result through a list",
+        "canonical": "fold(\"\",add)",
+        "note": "The first call is add of the empty string and the first element.",
+        "variants": [
+          {
+            "code": "fold(\"\", add)",
+            "kind": "spacing"
+          },
+          {
+            "code": "fold(\"Now \",add)",
+            "kind": "different",
+            "output": "Now 0 Hi Ada;1 Hi Bo;",
+            "note": "The first result is another one."
+          },
+          {
+            "code": "fold(0,add)",
+            "kind": "rejected",
+            "error": "T001",
+            "note": "add gives a String and not an Int."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "id": "list-recursion",
     "title": "Visit each item once",
-    "intro": "Each call handles the next item and passes a shorter list. The empty list returns the accumulated string.",
-    "source": "main!Print = [\"A\",\"B\",\"C\"],\"\" |> join print\n\njoin xs acc = case xs\n  [] -> acc\n  [x, ..rest] -> join(rest,acc <> x)\n",
-    "output": "ABC",
+    "intro": "A row for one element ends the text without a comma. Each call handles the next item and passes a shorter list.",
+    "source": "main!Print = [\"A\",\"B\",\"C\"] |> join print\n\njoin xs = case xs\n  [] -> \"\"\n  [x] -> x\n  [x, ..rest] -> x <> \",\" <> join(rest)\n",
+    "output": "A,B,C",
     "operations": [
       {
         "id": "list-tail",
@@ -343,23 +410,24 @@
       {
         "id": "recur-tail",
         "title": "Recur on a smaller list",
-        "canonical": "join(rest,acc <> x)",
-        "note": "Return the recursive call directly. Its second argument stores the text so far.",
+        "canonical": "x <> \",\" <> join(rest)",
+        "note": "Pass the rest, which is shorter each time.",
         "variants": [
           {
-            "code": "join(rest, acc <> x)",
+            "code": "x<>\",\"<>join(rest)",
             "kind": "spacing"
           },
           {
-            "code": "join(rest,x <> acc)",
+            "code": "join(rest) <> \",\" <> x",
             "kind": "different",
-            "output": "CBA",
-            "note": "Prepending each letter reverses the order."
+            "output": "C,B,A",
+            "note": "The rest comes first, so the order turns around."
           },
           {
-            "code": "join(rest)",
+            "code": "x <> \",\" <> join(xs)",
             "kind": "rejected",
-            "error": "T001"
+            "error": "T006",
+            "note": "The same list again never ends."
           }
         ]
       }

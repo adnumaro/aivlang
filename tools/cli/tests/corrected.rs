@@ -23,6 +23,45 @@ const ACCEPTED: &[(&str, &str, &str)] = &[
         "shown = pick(1)\npick n = case n\n  1 ->\n    a = \"x\"\n    a <> a\n  _ -> \"\"\n",
         "xx",
     ),
+    // A recursion that only calls a function for each element.
+    (
+        "shown = [\"a\", \"b\"], \"!\" |> rows join(\"\")\nrows xs end = case xs\n  [] -> []\n  [x, ..rest] -> [add(x, end), ..rows(rest, end)]\njoin xs acc = case xs\n  [] -> acc\n  [x, ..rest] -> join(rest, add(acc, x))\nadd a b = a <> b\n",
+        "shown = [\"a\", \"b\"], \"!\" |> rows join(\"\")\nrows xs end = map(xs, add(end))\njoin xs acc = fold(xs, acc, add)\nadd a b = a <> b\n",
+        "a!b!",
+    ),
+    (
+        "shown = say(every([2, 3], 1), some([2, 3], 2))\nevery xs n = case xs\n  [] -> True\n  [x, ..rest] -> over(x, n) && every(rest, n)\nsome xs n = case xs\n  [x, ..rest] -> over(x, n) || some(rest, n)\n  [] -> False\nover x n = x > n\nsay a b =\n  a && b -> \"y\"\n  _ -> \"n\"\n",
+        "shown = say(every([2, 3], 1), some([2, 3], 2))\nevery xs n = all(xs, over(n))\nsome xs n = any(xs, over(n))\nover x n = x > n\nsay a b =\n  a && b -> \"y\"\n  _ -> \"n\"\n",
+        "y",
+    ),
+    // A function without a name that only calls another one.
+    (
+        "shown = [\"a\", \"b\"] |> map(fn(x) { add(x, \"!\") }) fold(\"\", (sum, x) => add(sum, x))\nadd a b = a <> b\n",
+        "shown = [\"a\", \"b\"] |> map(add(\"!\")) fold(\"\", add)\nadd a b = a <> b\n",
+        "a!b!",
+    ),
+    (
+        "shown = map([\"a\", \"b\"], (x, i) => line(x, i)) |> fold(\"\", add)\nline x at = f\"$at:d$x\"\nadd a b = a <> b\n",
+        "shown = [\"a\", \"b\"] |> map(line(#)) fold(\"\", add)\nline x at = f\"$at:d$x\"\nadd a b = a <> b\n",
+        "0a1b",
+    ),
+    // The spellings of a method, of a module and of a place that is marked.
+    (
+        "Box(xs List(String))\nshown = Box([\"a\"]) |> texts fold(\"\", add(_, _))\ntexts b Box = b.xs.map(twice(_))\ntwice x = x <> x\nadd a b = a <> b\n",
+        "Box(xs List(String))\nshown = [\"a\"] |> Box texts fold(\"\", add)\ntexts b Box = map(b.xs, twice)\ntwice x = x <> x\nadd a b = a <> b\n",
+        "aa",
+    ),
+    (
+        "shown = list.fold([\"a\", \"b\"], \"\", add)\nadd a b = a <> b\n",
+        "shown = fold([\"a\", \"b\"], \"\", add)\nadd a b = a <> b\n",
+        "ab",
+    ),
+    // One call and calls inside each other.
+    (
+        "shown = [\"a\"] |> join\njoin xs = add(fold(map(xs, twice), \"\", add), \"!\")\ntwice x = x <> x\nadd a b = a <> b\n",
+        "shown = join([\"a\"])\njoin xs = xs |> map(twice) fold(\"\", add) add(\"!\")\ntwice x = x <> x\nadd a b = a <> b\n",
+        "aa!",
+    ),
     // Declarations of types.
     (
         "pub type Stage { Paid Held }\nshown = name(Paid)\nname s = case s\n  Paid -> \"p\"\n  Held -> \"h\"\n",
@@ -361,13 +400,13 @@ const ACCEPTED: &[(&str, &str, &str)] = &[
         "a",
     ),
     (
-        "shown = {\"a\": {b: \"x\"}} |> find json.kind\nfind r = json.get(json.get(r,\"a\"),\"b\")\n",
-        "shown = #{a: #{b: \"x\"}} |> find json.kind\nfind r = r@a@b\n",
+        "shown = {\"a\": {b: \"x\"}} |> read json.kind\nread r = json.get(json.get(r,\"a\"),\"b\")\n",
+        "shown = #{a: #{b: \"x\"}} |> read json.kind\nread r = r@a@b\n",
         "string",
     ),
     (
-        "shown = say(find(\"b\"))\nfind s =\n  s == \"a\" -> Ok s\n  _ -> Err(\"none\")\nsay r = case r\n  Ok(s) -> s\n  Error code -> code\n",
-        "shown = \"b\" |> find say\nfind s =\n  s == \"a\" -> Ok(s)\n  _ -> Error(\"none\")\nsay r = case r\n  Ok(s) -> s\n  Error(code) -> code\n",
+        "shown = say(seek(\"b\"))\nseek s =\n  s == \"a\" -> Ok s\n  _ -> Err(\"none\")\nsay r = case r\n  Ok(s) -> s\n  Error code -> code\n",
+        "shown = \"b\" |> seek say\nseek s =\n  s == \"a\" -> Ok(s)\n  _ -> Error(\"none\")\nsay r = case r\n  Ok(s) -> s\n  Error(code) -> code\n",
         "none",
     ),
     (
@@ -474,8 +513,8 @@ const ACCEPTED: &[(&str, &str, &str)] = &[
         "a",
     ),
     (
-        "shown = #{a: \"x\"} |> find json.kind\nfind r = r@a(null)\n",
-        "shown = #{a: \"x\"} |> find json.kind\nfind r = r@a\n",
+        "shown = #{a: \"x\"} |> read json.kind\nread r = r@a(null)\n",
+        "shown = #{a: \"x\"} |> read json.kind\nread r = r@a\n",
         "string",
     ),
 ];
@@ -1131,16 +1170,16 @@ fn only_a_finished_private_header_loses_an_effect() {
     assert!(!prints(&dir, &["build"]).contains("Corrected"));
 
     // A store has its own name in an effect.
-    let source = "main!Read<pages> = \"7\" |> pages.key find show\nfind key!Read<pages>,Write<pages> = pages.get(key)\nshow found!Read<pages> = case found\n  Ok(text) -> text\n  Error(Nil) -> \"nothing\"\n";
+    let source = "main!Read<pages> = \"7\" |> pages.key seek show\nseek key!Read<pages>,Write<pages> = pages.get(key)\nshow found!Read<pages> = case found\n  Ok(text) -> text\n  Error(Nil) -> \"nothing\"\n";
     let dir = alone(source);
     grant(&dir, "\"aiv/store/pages\"", "\"Read<pages>\"");
     let built = prints(&dir, &["build"]);
     assert!(
-        built.contains("· 2 lines · headers of find, show\n"),
+        built.contains("· 2 lines · headers of seek, show\n"),
         "{built}"
     );
     let left = source
-        .replace("find key!Read<pages>,Write<pages>", "find key!Read<pages>")
+        .replace("seek key!Read<pages>,Write<pages>", "seek key!Read<pages>")
         .replace("show found!Read<pages>", "show found");
     assert_eq!(text(&dir, "src/main.aivl"), left);
 

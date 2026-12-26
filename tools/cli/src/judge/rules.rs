@@ -2,7 +2,7 @@
 //! certain from the page alone and names its repair in the words of aiv/html. What a style
 //! can change, such as contrast or whether a part shows, is not here.
 use super::tree::{DEPTH, Node, Page, collapsed, quoted};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 
 pub(crate) struct Finding<'a> {
     pub code: &'static str,
@@ -11,6 +11,10 @@ pub(crate) struct Finding<'a> {
     pub place: Option<(&'a str, u32)>,
     pub message: String,
 }
+
+/// The elements that hold what a person typed, opened or plays. aiv/html has none of them yet,
+/// and each one counts from the day on which it has a row in `Page::roles`.
+const STATE: &str = "details dialog video audio input select textarea";
 
 /// The languages with a code of two letters in ISO 639-1.
 const LANGUAGES: &str = "aa ab ae af ak am an ar as av ay az ba be bg bi bm bn bo br bs ca ce ch co cr cs cu cv cy da de dv dz ee el en eo es et eu fa ff fi fj fo fr fy ga gd gl gn gu gv ha he hi ho hr ht hu hy hz ia id ie ig ii ik io is it iu ja jv ka kg ki kj kk kl km kn ko kr ks ku kv kw ky la lb lg li ln lo lt lu lv mg mh mi mk ml mn mr ms mt my na nb nd ne ng nl nn no nr nv ny oc oj om or os pa pi pl ps pt qu rm rn ro ru rw sa sc sd se sg sh si sk sl sm sn so sq sr ss st su sv sw ta te tg th ti tk tl tn to tr ts tt tw ty ug uk ur uz ve vi vo wa wo xh yi yo za zh zu";
@@ -68,7 +72,7 @@ pub(crate) fn judge<'a>(page: &Page<'a>) -> Vec<Finding<'a>> {
         judge.links();
         judge.parts();
         judge.landmarks();
-        judge.repeated();
+        judge.kept(STATE);
     }
     judge.found
 }
@@ -331,68 +335,78 @@ impl<'a> Judge<'_, 'a> {
 
     fn landmarks(&mut self) {
         let page = self.page;
-        let mut seen: BTreeMap<&str, usize> = BTreeMap::new();
+        let mut seen: HashMap<(&str, String), usize> = HashMap::new();
         for at in self.each("header footer nav aside") {
             let node = &page.nodes[at];
-            let count = seen.entry(node.role).or_default();
-            *count += 1;
             // Inside a part of the page a header or an aside is no landmark.
-            let repair = match node.role {
-                "banner" | "contentinfo" => {
-                    "Put both in one, or this one in the html.article or html.section that it belongs to."
-                }
-                "navigation" => {
-                    "Keep html.nav for the menu of the site, and write html.section with a heading for the other links."
-                }
-                "complementary" => {
-                    "Put both in one, or write html.section with a heading for this one."
-                }
+            let whole = match node.role {
+                "banner" | "contentinfo" => true,
+                "navigation" | "complementary" => false,
                 _ => continue,
             };
-            if *count == 2 {
-                self.say("Y007", "same-landmark", at, format!("The page has a second html.{}, and a person who jumps from one to the next cannot tell them apart. {repair}", node.tag));
+            let name = page.name(at);
+            let count = seen.entry((node.role, name.clone())).or_default();
+            *count += 1;
+            if *count != 2 {
+                continue;
             }
+            let tag = node.tag;
+            self.say("Y007", "same-landmark", at, match whole {
+                true => format!("The page has a second html.{tag}, and a person who jumps from one to the next cannot tell them apart. Put both in one, or this one in the html.article or html.section that it belongs to."),
+                false => format!("The page has two html.{tag} with the name {}, and a person who jumps from one to the next cannot tell them apart. Give each a name of its own.", named(&name)),
+            });
         }
     }
 
-    /// Parts that one call built for several items, with a link in each, that nothing tells
-    /// apart. The script of the Kit then cannot say which one the person was in.
-    fn repeated(&mut self) {
+    /// What a person typed, opened or plays, inside one of several parts that nothing names.
+    /// The browser script pairs the parts of the open page with those of the next one. Cells go
+    /// by their column and the only child with its tag is the same one. A link is not enough
+    /// for the others, because it can lead to something that a row only mentions.
+    fn kept(&mut self, state: &str) {
         let page = self.page;
+        let (mut several, mut named) =
+            (vec![false; page.nodes.len()], vec![false; page.nodes.len()]);
         for parent in 0..page.nodes.len() {
-            let mut groups: BTreeMap<_, Vec<usize>> = BTreeMap::new();
+            let mut seen: HashMap<&str, usize> = HashMap::new();
             for child in page.children(parent) {
-                if let Some(place) = page.nodes[child].place {
-                    groups.entry(place).or_default().push(child);
+                let tag = page.nodes[child].tag;
+                // A single row has neighbours with other data.
+                several[child] = matches!(tag, "li" | "tr" | "dt" | "dd");
+                if let Some(first) = seen
+                    .insert(tag, child)
+                    .filter(|_| !matches!(tag, "" | "td" | "th"))
+                {
+                    several[first] = true;
+                    several[child] = true;
                 }
             }
-            groups.retain(|_, parts| parts.len() > 1);
-            for parts in groups.into_values() {
-                self.alike(&parts);
+            let mut at = parent;
+            while page.nodes[parent].get("id").is_some() && !std::mem::replace(&mut named[at], true)
+            {
+                at = page.nodes[at].parent;
+            }
+        }
+        for (at, node) in page.nodes.iter().enumerate() {
+            if node.tag.is_empty() || !state.split(' ').any(|tag| tag == node.tag) {
+                continue;
+            }
+            let mut part = at;
+            while !several[part] && part > 0 {
+                part = page.nodes[part].parent;
+            }
+            if several[part] && !named[part] {
+                self.say("Y009", "no-identity", part, format!("This html.{} holds what a person typed, opened or plays, and nothing in it says which one it is. When the page changes, that is lost or goes to another one. Give each an id from its data, as html.id(f\"item-$id:d\").", page.nodes[part].tag));
             }
         }
     }
+}
 
-    fn alike(&mut self, parts: &[usize]) {
-        let page = self.page;
-        let inside = |part: usize| page.nodes[part..page.nodes[part].end].iter();
-        let mut leads: HashMap<&str, usize> = HashMap::new();
-        for part in parts {
-            let own: HashSet<_> = inside(*part).filter_map(|node| node.get("href")).collect();
-            own.into_iter()
-                .for_each(|to| *leads.entry(to).or_default() += 1);
-        }
-        let unknown = parts.iter().find(|part| {
-            let mut links = inside(**part)
-                .filter_map(|node| node.get("href"))
-                .peekable();
-            links.peek().is_some()
-                && !inside(**part).any(|node| node.get("id").is_some())
-                && links.all(|to| leads[to] > 1)
-        });
-        if let Some(at) = unknown {
-            let tag = page.nodes[*at].tag;
-            self.say("Y009", "no-identity", *at, format!("Nothing tells the html.{tag} of this list apart, because their links lead to the same places. When the page changes, a person who was in one of them loses the place. Give each an id from its data, as html.id(f\"item-$id:d\")."));
-        }
-    }
+#[cfg(test)]
+pub(crate) fn kept<'a>(page: &Page<'a>, state: &str) -> Vec<Finding<'a>> {
+    let mut judge = Judge {
+        page,
+        found: Vec::new(),
+    };
+    judge.kept(state);
+    judge.found
 }

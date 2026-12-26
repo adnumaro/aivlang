@@ -2,7 +2,7 @@
 //! Error(reason). The first two are functions in scope like any other. This pass
 //! names the module behind each word, so a local name still shadows it, and refuses
 //! every sigil with the line that replaces it.
-use super::{Diagnostic, Policy, Spanned, Token, declarations, names::arguments};
+use super::{Diagnostic, Policy, Spanned, Token, declarations, loops, names::arguments};
 use crate::repair::{Edit, Evidence, Known, Reading};
 use crate::project::Held;
 use aiv_transition::show::Message;
@@ -14,7 +14,7 @@ use std::{
 
 pub(crate) type Change = (Range<usize>, String);
 
-fn library(word: &str) -> Option<(&'static str, &'static str)> {
+pub(super) fn library(word: &str) -> Option<(&'static str, &'static str)> {
     match word {
         "print" => Some(("aiv/console", "console")),
         "trace" => Some(("aiv/observe", "observe")),
@@ -218,6 +218,9 @@ fn read(
 ) -> Result<(Vec<Spanned>, Sites), Diagnostic> {
     use Token::*;
     for line in declarations(source, &tokens) {
+        if let Some(refused) = loops::taken(module, line) {
+            return Err(refused);
+        }
         let (_, bound, _) = bindings(line);
         let taken = line.iter().enumerate().find_map(|(i, t)| match &t.1 {
             Name { name } if library(name).is_some() => {
@@ -227,7 +230,7 @@ fn read(
         });
         if let Some((at, name)) = taken {
             let message =
-                format!("{name} means the same in every module. Choose another name here.");
+                format!("{name} {}", loops::TAKEN);
             return Err(Diagnostic::at("P007", module, at, message));
         }
     }
@@ -305,6 +308,18 @@ fn read(
             let why = format!("{word} needs no module.");
             let changes = vec![(range, word.to_owned())];
             hold(*at, why, changes);
+            continue;
+        }
+        // list.map(xs, f)
+        if name == "list"
+            && !matches!(before, Some(Dot | At))
+            && matches!(after, Some((_, Dot, _)))
+            && loops::called_as(&tokens, i + 2)
+            && !policy.imports.iter().any(|p| p != "aiv/list" && p.rsplit('/').next() == Some(name))
+        {
+            let form = &tokens[i + 2];
+            let why = "map, filter, all, any, find and fold need no module.".to_owned();
+            hold(*at, why, vec![(*at as usize..form.0 as usize, "".into())]);
             continue;
         }
         let library = library(name).filter(|_| {

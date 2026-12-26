@@ -368,6 +368,7 @@ pub fn generate_with_features(
     effects: &crate::Effects,
     placed: bool,
 ) -> (String, aiv_core::erlang::EmissionFeatures) {
+    let module = &*crate::loops::direct(module);
     aiv_core::erlang::module_with_features(
         ErlangSourceBuilder::default(),
         module,

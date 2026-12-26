@@ -1,6 +1,6 @@
 main!Machine,Print =
   table = weights.load("/model/model.safetensors")
-  data = weights.map("/model/tokenizer.json",7031645)
+  data = weights.mapped("/model/tokenizer.json",7031645)
   table == 0 || data == 0 -> 71
   _ -> launch(table,bpe.init(data,7031645))
 

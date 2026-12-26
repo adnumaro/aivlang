@@ -32,13 +32,13 @@ label total = f"$total:d euros"
 `aivk teach` explains one topic in a few lines, usually with an example. You can ask for several at once:
 
 ```run
-aivk teach --loops=list --conditions=guard
+aivk teach --loops=tail --conditions=guard
 ```
 
 ```output
-sum xs total = case xs
-  [] -> total
-  [x, ..rest] -> sum(rest,total+x)
+advance n limit =
+  n < limit -> advance(n+1,limit)
+  _ -> n
 abs n =
   n < 0 -> 0 - n
   _ -> n

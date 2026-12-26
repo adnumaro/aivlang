@@ -85,7 +85,7 @@ const KINDS: &[(&str, &str, &str)] = &[
     (
         "every program",
         "syntax library",
-        "layout function call pipe bind parameter returns constructor payload variant conditions loops matching branch fallback logic matches boolean string text dict print trace effect failure single discover repair",
+        "layout function call pipe bind parameter returns constructor payload variant conditions lists loops matching branch fallback logic matches boolean string text dict print trace effect failure single discover repair",
     ),
     ("an HTML page", "html", ""),
     ("JSON input", "worker field array", "decode items object kind size presence batch"),
@@ -385,12 +385,11 @@ step rest n v =
   _ -> total(rest,n+v)"#,
     fallback => r#"r@key is Value, missing becomes null. Only r@key(-1) Int, r@key("") String, r@key(False) Bool allow literal defaults on missing/wrong type. No coercion, [] or null defaults."#,
     matching => "first xs = case xs\n  [] -> 0\n  [x, .._] -> x",
-    dict => "Import aiv/dict. A map that never changes: keys of one type, values of one type.\ndict.new is empty. dict.insert(d,key,value) and dict.delete(d,key) give a new one. dict.get(d,key)->Result(value,Nil). dict.size(d)->Int. It has no order and gives no list of its keys. Pass them along beside it.\ncount ids seen = case ids\n  [] -> dict.size(seen)\n  [id, ..rest] -> count(rest, dict.insert(seen, id, Nil))\nmain = count([\"a\", \"b\", \"a\"], dict.new)",
+    lists => "map(xs,f) gives f(x) for each x. filter(xs,f) keeps the x with True. all(xs,f) and any(xs,f) give a Bool. find(xs,f) gives Result(x,Nil). fold(xs,0,f) starts with 0 and goes on with f(so_far,x).\nf is the name of an equation, never a value. Further values follow it: map(xs,row(user)) calls row(x,user) once for each x, in order. # is the position, from 0: map(xs,row(#)).\npage tasks user = tasks |> filter(open) map(row(user)) join",
+    dict => "Import aiv/dict. A map that never changes: keys of one type, values of one type.\ndict.new is empty. dict.insert(d,key,value) and dict.delete(d,key) give a new one. dict.get(d,key)->Result(value,Nil). dict.size(d)->Int. It has no order and gives no list of its keys. Pass them along beside it.\ncount ids = dict.size(fold(ids, dict.new, seen))\nseen ids id = dict.insert(ids, id, Nil)\nmain = count([\"a\", \"b\", \"a\"])",
     html => r#"Import aiv/html. A page is a value, and html.render(page)->String writes its HTML. Its body has before, one main element and after.
-page names = Html(lang: "en", title: "People", head: [html.stylesheet(html.path(["site.css"]))], before: [], main: [html.h1([html.text("People")]), html.ul([html.class("wide"), ..items(names)])], after: [])
-items names = case names
-  [] -> []
-  [name, ..rest] -> [html.li([html.a(html.path(["people", name]), [html.text(name)])]), ..items(rest)]
+page names = Html(lang: "en", title: "People", head: [html.stylesheet(html.path(["site.css"]))], before: [], main: [html.h1([html.text("People")]), html.ul([html.class("wide"), ..map(names, item)])], after: [])
+item name = html.li([html.a(html.path(["people", name]), [html.text(name)])])
 main = ["Ada", "Bo"] |> page html.render
 An element has its name in HTML and takes one list. html.class("a b"), html.id("x") and html.lang("fr") stand in that list with the children. html.id("x") writes id="x".
 Text, inline elements and links stand in p h1 h2 h3 h4 h5 h6 pre dt caption, and in the inline elements span strong em small mark cite q code kbd sub sup.
@@ -407,8 +406,9 @@ aivk judge refuses a page that somebody who hears it cannot use. It judges each 
         case => "bit n = case n\n  0 -> False\n  _ -> True",
     },
     loops {
+        each => "lines ns = ns |> filter(over(0)) map(line(#)) fold(\"\",beside)\nover n least = n > least\nline n at = f\"$at:d: $n:d\"\nbeside text row = text <> row",
         tail => "advance n limit =\n  n < limit -> advance(n+1,limit)\n  _ -> n",
-        list => "sum xs total = case xs\n  [] -> total\n  [x, ..rest] -> sum(rest,total+x)",
+        list => "join xs = case xs\n  [] -> \"\"\n  [x] -> x\n  [x, ..rest] -> x <> \", \" <> join(rest)",
     },
     field {
         raw => "r@id",
@@ -1389,7 +1389,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "The Kit does not know the effects of the function that the message names, so it refuses every call to it. Call another operation. aivk context MODULE lists the operations that a module can call, with their effects."
         }
         "E203" | "E207" => {
-            "Prefer direct calls. Keep callbacks within the checked flow.run or protocol.inspect forms and verify purity."
+            "A function is no value. Call it directly. For each element of a list, name it in map, filter, all, any, find or fold, as in map(xs, f) or map(xs, f(y)). See aivk teach --lists. Only flow.run and protocol.inspect take one too, and it has to be pure."
         }
         "IO01" | "IO02" => {
             "Check the path and permissions. Create projects only in a new directory."

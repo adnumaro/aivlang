@@ -2,7 +2,7 @@
 
 Count the elements of a list.
 
-This module has one function. Everything else about a list is done with [patterns and recursion](recursion.md). There is no `map` or `filter`, because a function that you write in Aiv [cannot receive another one](functions.md#a-function-is-not-a-value). Only a few functions of Aiv's own modules can, such as [`flow.run`](aiv-flow.md#run).
+This module has one function. `map`, `filter`, `all`, `any`, `find` and `fold` belong to the language and need no module. [Kernel](kernel.md#lists) describes them, and the guide on [going through a list](going-through-a-list.md) explains them.
 
 ## Functions
 

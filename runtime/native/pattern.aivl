@@ -22,7 +22,7 @@ report p n =
 
 insensitive p stop = p+4 <= stop && machine.byte(p) == 40 && machine.byte(p+1) == 63 && machine.byte(p+2) == 105 && machine.byte(p+3) == 41
 
-fold c enabled =
+lower c enabled =
   !enabled -> c
   c >= 65 && c <= 90 -> c+32
   c < 128 -> c
@@ -114,7 +114,7 @@ assertion builder p chain op = move(builder,p+1,emit(builder,op,chain,0))
 
 literal builder p chain c ignore =
   c < 0 -> unsupported_form
-  _ -> single(builder,p+codec.width(c),chain,16+fold(c,ignore),0)
+  _ -> single(builder,p+codec.width(c),chain,16+lower(c,ignore),0)
 
 escape c =
   c == 110 -> 10
@@ -177,7 +177,7 @@ range_follows p stop = p+1 < stop && machine.byte(p) == 45 && machine.byte(p+1) 
 
 member builder p stop chain ignore op items c =
   range_follows(p,stop) -> range(builder,p+1,stop,chain,ignore,op,items,c)
-  _ -> members(builder,p,stop,chain,ignore,op,prepend(fold(c,ignore),items))
+  _ -> members(builder,p,stop,chain,ignore,op,prepend(lower(c,ignore),items))
 
 range builder p stop chain ignore op items first =
   last = scalar_at(p,stop)
@@ -192,7 +192,7 @@ finish_range builder p stop chain ignore op items first last =
 
 expand first last items ignore =
   first > last -> items
-  _ -> expand(first+1,last,prepend(fold(first,ignore),items),ignore)
+  _ -> expand(first+1,last,prepend(lower(first,ignore),items),ignore)
 
 prepend c items =
   item = mem.alloc(16)
@@ -290,7 +290,7 @@ scalar_at p stop =
 scan start finish p right root ignore base top out =
   q = previous(start,p)
   left = scalar_at(q,p)
-  result = drain(push(top,root),out,p,start,finish,left,right,fold(left,ignore))
+  result = drain(push(top,root),out,p,start,finish,left,right,lower(left,ignore))
   result == 0 -> True
   p == start -> False
   result == out && (machine.load(root) == 5 || machine.load(root) == 4 && p < finish) -> False

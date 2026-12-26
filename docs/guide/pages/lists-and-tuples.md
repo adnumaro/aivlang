@@ -75,7 +75,7 @@ Two lists are equal if they have the same values in the same order:
 [1, 2] != [2, 1]
 ```
 
-You cannot ask a list for its third value by its position. To look inside a list you use [a pattern](pattern-matching.md#lists-and-tuples), and to go through all of it you write a function that [calls itself](recursion.md).
+You cannot ask a list for its third value by its position. To look inside a list you use [a pattern](pattern-matching.md#lists-and-tuples), and to do something with all of them you use [`map` and five more functions](going-through-a-list.md).
 
 ## Tuples
 

@@ -190,7 +190,7 @@ fn an_address_from_data_never_runs_code() {
     ];
     let not = [
         "", " ", "javascript:alert(1)", "JavaScript:alert(1)", " javascript:alert(1)", "java\\tscript:alert(1)", "\\u{1}javascript:alert(1)",
-        "data:text/html,<script>alert(1)</script>", "vbscript:x", "file:///etc/passwd", "blob:x", "//evil.example", "/\\\\evil.example", "\\\\\\\\evil.example",
+        "data:text/html,<script>alert(1)</script>", "vbscript:x", "file:/etc/passwd", "blob:x", "//evil.example", "/\\\\evil.example", "\\\\\\\\evil.example",
         "/\\t/evil.example", "/\\n/evil.example", "https:evil.example", "https:/evil.example", "https:///evil.example", "https://", "https://user@evil.example",
         "https://good.example@evil.example/", "https://a b", "https://a.example/ b", "https://a.example/\\\"onclick=x", "https://a.example/\\u{0}", "https://a.example\\n",
         "pricing", "example.org", "?a=b", "mailto:", "tel:", "&#106;avascript:alert(1)", "javascript&colon;alert(1)",
@@ -312,6 +312,11 @@ fn a_part_from_an_equation_is_found_behind_its_name() {
     assert_eq!(repair(r#"html.ul(rows(["a"]))"#, more), says);
     assert_eq!(repair(r#"html.ul([html.li([]), ..rows(["a"])])"#, more), says);
     assert_eq!(repair("html.p([cell])", more), "html.p cannot hold html.td. html.td goes in html.tr. cell gives html.td.");
+    // The function of map gives each part.
+    let more = "item x = html.p([html.text(x)])\n";
+    let says = "html.ul cannot hold html.p. Put html.p in html.li. item gives html.p.";
+    assert_eq!(repair(r#"html.ul(map(["a"], item))"#, more), says);
+    assert_eq!(repair(r#"html.ul([html.li([]), ..map(["a"], item)])"#, more), says);
     // An equation of its own that takes a part.
     let more = "wrap inner = html.ul([inner])\n";
     assert_eq!(repair("wrap(html.p([]))", more), "wrap cannot hold html.p. Put html.p in html.li.");
@@ -338,7 +343,7 @@ fn a_value_of_another_type_gets_the_way_to_its_place() {
         ("html.ul([items])", "html.ul takes one list, and items is a list already. Write it without brackets around it, or as ..rest at the end of the list."),
         ("html.ul([html.li([]), items])", "html.ul takes one list, and items is a list already. Write it as ..rest at the end of the list."),
         ("html.p([True])", "html.p takes parts, and this is of type Bool. Turn it into a String for html.text(text)."),
-        ("html.p(names)", "html.p takes parts, and this is a list of String values. Write an equation that gives html.text(text) for each of them."),
+        ("html.p(names)", "html.p takes parts, and this is a list of String values. Write map(names, html.text)."),
         (r#"html.ul(["a"])"#, "A String goes in as html.text(text). html.ul cannot hold html.text. Put html.text in html.li."),
         ("html.stylesheet(html.path([]))", "The main of Html takes parts, and this is of type Head. It goes in the head of Html."),
         ("html.p([html.path([])])", "html.p takes parts, and this is of type Url. It goes in html.a(href, children), html.img(src, alt, attributes) or html.stylesheet(href)."),
@@ -354,7 +359,7 @@ fn a_value_of_another_type_gets_the_way_to_its_place() {
     // A part inside a larger type.
     let pair = "pair = first(#(html.br, \"a\"))\nfirst all #(String, String) = all.0\n";
     assert_eq!(repair("html.br", pair), "Expected #(String, String) and found #(Node, String).");
-    let rows = "all = [Ok(html.li([])), Ok(html.p([]))]\n";
+    let rows = "both = [Ok(html.li([])), Ok(html.p([]))]\n";
     assert_eq!(repair("html.br", rows), "This place cannot hold what stands here. Put what stands here in html.li.");
     // In a chain the message names the stage.
     let chain = |chain: &str| repair("html.br", &format!("card = {chain}\nsame x = x\n"));
@@ -613,11 +618,11 @@ fn one_list_for_each_element_takes_fewer_tokens() {
 fn rendering_takes_time_in_proportion_to_the_text() {
     let dir = project(
         r#"main!Print = 1 |> rows html.render print
-rows n = Html(lang: "en", title: "T", head: [], before: [], main: [html.table([html.tbody(all(n))])], after: [])
+rows n = Html(lang: "en", title: "T", head: [], before: [], main: [html.table([html.tbody(lines(n))])], after: [])
 deep n = Html(lang: "en", title: "T", head: [], before: [], main: [nest(n)], after: [])
-all n =
+lines n =
   n == 0 -> []
-  _ -> [html.tr([html.class("row"), html.td([html.text(f"$n:d")]), html.td([html.a(html.path(["people", f"$n:d"]), [html.text(f"Name <$n:d>")])]), html.td([html.text("12.50")])]), ..all(n - 1)]
+  _ -> [html.tr([html.class("row"), html.td([html.text(f"$n:d")]), html.td([html.a(html.path(["people", f"$n:d"]), [html.text(f"Name <$n:d>")])]), html.td([html.text("12.50")])]), ..lines(n - 1)]
 nest n =
   n == 0 -> html.text("end")
   _ -> html.div([nest(n - 1)])

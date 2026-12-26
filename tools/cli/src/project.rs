@@ -1676,7 +1676,7 @@ fn infer_modules(
                 }
             };
             for (dep, span) in ast.dependencies(target) {
-                if !policy.imports.contains(dep.as_str()) {
+                if dep != crate::loops::MODULE && !policy.imports.contains(dep.as_str()) {
                     return Err(Diagnostic::at(
                         "A002",
                         name,
@@ -1693,6 +1693,15 @@ fn infer_modules(
         }
         Ok(())
     })?;
+    let uses = |ast: &aiv_core::ast::UntypedModule| {
+        let mut all = ast.dependencies(target).into_iter();
+        all.any(|(dep, _)| dep == crate::loops::MODULE)
+    };
+    if parsed.values().any(uses) {
+        let (name, src) = (crate::loops::MODULE, crate::loops::SOURCE);
+        parsed.insert(name.to_owned(), backend::parse(name, src)?);
+        sources.insert(name.to_owned(), src.to_owned());
+    }
     let uses_flow = policies.values().any(|p| p.imports.contains("aiv/flow"));
     if uses_flow {
         let name = "aiv/flow";
@@ -1915,8 +1924,10 @@ fn infer_modules(
     needless.extend(given.into_iter().filter(|n| !known(n)));
     // The author did not write the annotations of a generated body.
     needless.retain(|n| !policies.get(&n.cut.module).is_some_and(|p| p.generated));
+    // The loops are written into the modules that use them, and no program has their module.
     let (builtins, modules): (BTreeMap<_, _>, BTreeMap<_, _>) = inferred
         .into_iter()
+        .filter(|(name, _)| name != crate::loops::MODULE)
         .partition(|(name, _)| name.starts_with("aiv/"));
     crate::inputs::verify(&inputs, &modules)?;
     if !is_gleam {

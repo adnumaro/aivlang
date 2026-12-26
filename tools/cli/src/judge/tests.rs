@@ -28,7 +28,12 @@ fn unmarked(text: &str) -> String {
     while let Some((before, mark)) = rest.split_once(aiv_core::erlang::PLACE) {
         out += before;
         let end = mark.find(['"', ' ']).unwrap();
-        rest = mark[end..].strip_prefix(' ').unwrap_or(&mark[end..]);
+        rest = &mark[end..];
+        // One space stood between the mark and a class of the page.
+        match rest.strip_prefix(' ') {
+            Some(more) => rest = more,
+            None => out.truncate(out.strip_suffix(' ').unwrap_or(&out).len()),
+        }
     }
     (out + rest).replace(" class=\"\"", "")
 }
@@ -136,8 +141,12 @@ fn parts(random: &mut Random, place: &str, depth: usize) -> String {
 
 fn generated(count: usize, seed: u64) -> (String, Vec<String>) {
     let mut random = Random(seed);
-    let mut source = String::from("main!Print = \"\" |> print\n");
+    let mut source = String::from("main!Print =\n");
     let names: Vec<_> = (0..count).map(|n| format!("page{n}")).collect();
+    for name in &names {
+        source += &format!("  _ = {name} |> html.render print\n");
+    }
+    source += "  \"\"\n";
     for name in &names {
         let [before, main, after] = [2, 6, 2].map(|depth| parts(&mut random, BODY, depth));
         let title = literal(random.pick(WORDS));
@@ -318,34 +327,64 @@ fn chromium_gives_the_same_tree() {
     );
 }
 
-/// Nothing but the class changes in the text of a page that says where its parts are built.
-#[test]
-fn the_judge_reads_the_page_that_the_program_writes() {
-    let root = Path::new("../../examples/pages");
-    let app = project::check(root, &mut project::load(root).unwrap()).unwrap();
-    let own = ["front", "story", "lights"].map(|name| ("main".to_owned(), name.to_owned()));
-    let judged = runtime::pages(&app, &own).unwrap();
-    assert!(
-        judged
-            .iter()
-            .all(|page| page.contains("<main class=\"aiv-part:site:")),
-        "{judged:?}"
-    );
+/// What a program prints, built as `aivk build` builds it.
+fn printed(app: &project::Checked) -> String {
     let dir = tempfile::tempdir().unwrap();
-    let program = runtime::compile(&app, dir.path()).unwrap();
+    let program = runtime::compile(app, dir.path()).unwrap();
     let out = aivlang::beam_command("escript", &[])
         .arg(program)
         .output()
         .unwrap();
-    let written = String::from_utf8(out.stdout).unwrap();
-    assert!(!written.contains(aiv_core::erlang::PLACE));
-    assert_eq!(
-        judged
-            .iter()
-            .map(|page| unmarked(page) + "\n")
-            .collect::<String>(),
-        written
-    );
+    assert!(out.status.success(), "{out:?}");
+    String::from_utf8(out.stdout).unwrap()
+}
+
+/// The judged program is the shipped one. Without its marks each page is, byte for byte, what
+/// the program writes, and the program has no mark. The random pages have every element.
+#[test]
+fn the_judge_reads_the_page_that_the_program_writes() {
+    let root = Path::new("../../examples/pages");
+    let example = project::check(root, &mut project::load(root).unwrap()).unwrap();
+    let (source, names) = generated(150, 7);
+    let mut sources = BTreeMap::from([("main".to_owned(), source)]);
+    let random = project::check_config(FORM, &mut sources, &Default::default()).unwrap();
+    let mut seen = std::collections::BTreeSet::new();
+    let example_names = ["front", "story", "lights"].map(String::from).to_vec();
+    for (app, names) in [(&example, example_names), (&random, names)] {
+        let names: Vec<_> = names
+            .into_iter()
+            .map(|name| ("main".to_owned(), name))
+            .collect();
+        let judged = runtime::pages(app, &names).unwrap();
+        let written = printed(app);
+        assert!(!written.contains(aiv_core::erlang::PLACE));
+        let own: String = judged.iter().map(|page| unmarked(page) + "\n").collect();
+        assert!(own == written, "{own}\n\n{written}");
+        for text in &judged {
+            let page = tree::read(text).unwrap();
+            // Every element that takes a list says where it was built.
+            let placed =
+                |node: &tree::Node| node.place.is_some() || ["", "br", "hr"].contains(&node.tag);
+            let body = page.find("body").unwrap();
+            assert!(page.nodes[body..].iter().all(placed), "{text}");
+            seen.extend(page.nodes.iter().map(|node| node.tag.to_owned()));
+        }
+    }
+    let every = [
+        "Inside(FlowContent, WithLinks)",
+        "InList(WithLinks)",
+        "InTerms(WithLinks)",
+        "InTable(WithLinks)",
+        "InRows(WithLinks)",
+        "InRow(WithLinks)",
+    ];
+    for (name, _) in every
+        .iter()
+        .flat_map(|place| fitting(place))
+        .filter(|(name, _)| *name != "text")
+    {
+        assert!(seen.contains(name), "{name}");
+    }
 }
 
 /// Whatever aiv/html does not write is no page, and never a guess.
@@ -455,4 +494,62 @@ rows n =
     );
     let grows = texts[1].len() as f64 / texts[0].len() as f64;
     assert!(large.1 / small.1 < 2.5 * grows, "{small:?} {large:?}");
+}
+
+fn text(body: &str) -> String {
+    format!(
+        "<!doctype html><html lang=\"en\"><head><title>T</title></head><body><main><h1>A</h1>{body}</main></body></html>"
+    )
+}
+
+/// aiv/html has no element yet that holds what a person does in it. A `mark` stands for one.
+#[test]
+fn a_part_that_holds_what_a_person_does_needs_an_id() {
+    for (body, expected) in [
+        // Two brothers, also when somebody wrote both by hand.
+        ("<div><mark>a</mark></div><div>b</div>", vec!["div"]),
+        (
+            "<ul><li><mark>a</mark></li><li><mark>b</mark></li></ul>",
+            vec!["li", "li"],
+        ),
+        // Only one row, and the next page can have another one there.
+        ("<ul><li><mark>a</mark></li></ul>", vec!["li"]),
+        // A link can lead to what the row only mentions.
+        (
+            "<ul><li><mark>a</mark><a href=\"/ana\">Ana</a></li><li>b</li></ul>",
+            vec!["li"],
+        ),
+        // The row, and not the two lists around it.
+        (
+            "<ul><li id=\"x\">x</li><li id=\"y\"><mark>y</mark></li></ul><ul><li><mark>a</mark></li></ul>",
+            vec!["li"],
+        ),
+        // An id on the row or in it, the only one of its kind, and a cell by its column.
+        (
+            "<ul><li id=\"x\"><mark>a</mark></li><li><mark id=\"y\">b</mark></li></ul>",
+            vec![],
+        ),
+        ("<div><p>a</p><mark>b</mark></div><p>c</p>", vec![]),
+        (
+            "<table><tbody><tr id=\"x\"><td><mark>a</mark></td><td><mark>b</mark></td></tr></tbody></table>",
+            vec![],
+        ),
+        // Nothing is lost without such an element.
+        (
+            "<ul><li><a href=\"/ana\">Ana</a></li><li><a href=\"/ana\">Ana</a></li></ul>",
+            vec![],
+        ),
+    ] {
+        let text = text(body);
+        let page = tree::read(&text).unwrap();
+        let found: Vec<_> = rules::kept(&page, "mark details")
+            .into_iter()
+            .map(|one| one.message)
+            .collect();
+        let tags: Vec<_> = found
+            .iter()
+            .map(|message| message["This html.".len()..].split(' ').next().unwrap())
+            .collect();
+        assert_eq!(tags, expected, "{body}");
+    }
 }

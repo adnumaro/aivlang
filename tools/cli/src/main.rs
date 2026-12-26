@@ -42,6 +42,7 @@ mod inputs;
 mod javascript;
 mod judge;
 mod library;
+mod loops;
 mod once;
 mod operation;
 mod outbound;

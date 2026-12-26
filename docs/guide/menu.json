@@ -11,6 +11,7 @@
       ["decision-rows-and-case", "Decision rows and case"],
       ["pattern-matching", "Pattern matching"],
       ["declaring-types", "Declaring types"],
+      ["going-through-a-list", "Going through a list"],
       ["recursion", "Recursion"],
       ["dictionaries", "Dictionaries"],
       ["results-and-errors", "Results and errors"],

@@ -45,7 +45,7 @@ const NEEDS: &[(&str, &str, &[&str])] = &[
     (
         "count different values, with an example",
         "teach --dict",
-        &["count ids seen = case ids", "dict.size(seen)"],
+        &["fold(ids, dict.new, seen)", "dict.size("],
     ),
     (
         "use a module of Aiv that is not imported",
@@ -85,12 +85,18 @@ const NEEDS: &[(&str, &str, &[&str])] = &[
     (
         "do something with each element of a list",
         "check map",
-        &["An equation goes through a list with case xs, [] and [x, ..rest]."],
+        // The Kit takes the module away.
+        &["OK · "],
+    ),
+    (
+        "know what goes through a list",
+        "teach --lists",
+        &["map(xs,f) gives f(x) for each x.", "map(xs,row(user)) calls row(x,user)", "# is the position"],
     ),
     (
         "go through a list, with an example",
         "teach --loops",
-        &["[x, ..rest] -> sum(rest,total+x)"],
+        &["map(line(#))", "[x, ..rest] -> x <> \", \" <> join(rest)"],
     ),
     (
         "read JSON lines",
@@ -155,7 +161,7 @@ const KINDS: &[(&str, usize)] = &[
     ("an HTML page", 1400),
     ("JSON input", 850),
     ("an outside service", 1900),
-    ("a web service", 1000),
+    ("a web service", 1050),
     ("records with roles", 1250),
     ("a running service", 850),
     ("a reviewed rule", 1000),
@@ -197,7 +203,7 @@ fn projects() -> TempDir {
         ("dict", "dict.size(dict.new) |> label print"),
         ("price", "3 |> price.total label print"),
         ("to_string", "3 |> int.to_string print"),
-        ("map", "[3] |> list.map(label) print"),
+        ("map", "[3] |> list.map(label) list.map(print)"),
     ] {
         project(root, name, &label.replace("3 |> label print", value));
     }

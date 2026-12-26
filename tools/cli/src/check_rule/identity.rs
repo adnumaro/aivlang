@@ -6,8 +6,8 @@ use crate::{effects, project::Checked};
 use aiv_core::{
     analyse::Inferred,
     ast::{
-        ArgNames, AssignmentKind, BinOp, BitArraySize, Pattern, Statement, TypedArg, TypedClause,
-        TypedClauseGuard as Guard, TypedExpr as Expr, TypedPattern, TypedStatement,
+        ArgNames, AssignmentKind, BinOp, BitArraySize, CallArg, Pattern, Statement, TypedArg,
+        TypedClause, TypedClauseGuard as Guard, TypedExpr as Expr, TypedPattern, TypedStatement,
     },
     type_::ValueConstructorVariant,
 };
@@ -281,6 +281,37 @@ impl Walk<'_> {
         last
     }
 
+    /// A form gives each element of its list to a named function, as a recursion would.
+    fn form(&mut self, fun: &Expr, arguments: &[CallArg<Expr>]) -> Option<Flow> {
+        let name = effects::function_name(fun)?;
+        let form = crate::loops::form(&name)?;
+        let (own, given) = arguments.split_last()?;
+        let Expr::Fn {
+            arguments: parameters,
+            body,
+            ..
+        } = &own.value
+        else {
+            return None;
+        };
+        let given = self.values(given.iter().map(|arg| &arg.value));
+        let item = self.item(&given[0]);
+        // What a fold carries can hold an element from its second step on.
+        let first = self.hidden(given.iter().chain([&item]));
+        let inputs = match form {
+            "fold" => vec![first, item],
+            _ => vec![item],
+        };
+        self.parameters(parameters, &[inputs, vec![Flow::Plain]].concat());
+        let result = self.body(body);
+        Some(match form {
+            "all" | "any" => Flow::Plain,
+            "map" => self.hidden([&result]),
+            "fold" => self.hidden(given[1..].iter().chain([&result])),
+            _ => self.hidden(&given),
+        })
+    }
+
     fn values<'e>(&mut self, exprs: impl IntoIterator<Item = &'e Expr>) -> Vec<Flow> {
         exprs.into_iter().map(|expr| self.value(expr)).collect()
     }
@@ -338,6 +369,9 @@ impl Walk<'_> {
                 type_,
                 ..
             } => {
+                if let Some(flow) = self.form(fun, arguments) {
+                    return flow;
+                }
                 let flows = self.values(arguments.iter().map(|arg| &arg.value));
                 if fun.is_record_constructor_function() {
                     return self.build(flows);

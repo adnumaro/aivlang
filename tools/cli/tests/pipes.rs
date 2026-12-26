@@ -168,7 +168,7 @@ fn chains_of_two_and_five_calls_run_on_beam() {
 }
 
 #[test]
-fn teach_pipe_composes_in_request_order_and_runs_with_the_list_lesson() {
+fn teach_pipe_composes_in_request_order_and_runs() {
     let teach = |flags: &[&str]| {
         let out = Command::new(KIT).arg("teach").args(flags).output().unwrap();
         assert!(out.status.success() && out.stderr.is_empty(), "{out:?}");
@@ -183,7 +183,7 @@ fn teach_pipe_composes_in_request_order_and_runs_with_the_list_lesson() {
         teach(&["--pipe", "--matching"]),
         format!("{pipe}{}", teach(&["--matching"]))
     );
-    let sum = teach(&["--loops=list"]);
+    let sum = "sum xs total = fold(xs, total, add)\nadd a b = a + b\n";
     let program = format!("{main}\n{sum}label n =\n  n == 3 -> \"positive\"\n  _ -> \"wrong\"\n");
     let dir = tempfile::tempdir().unwrap();
     let project = dir.path().join("demo");
