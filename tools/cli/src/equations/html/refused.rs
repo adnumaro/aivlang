@@ -384,6 +384,30 @@ pub(in crate::equations) fn explain(
             if let Some((place, stands)) = apart(&wants, &gives) {
                 return say(page.repair("This place", None, place, "what stands here", stands));
             }
+            // `html.nav(html.text("Contents"), [...])`: only the String is wanted. Elsewhere,
+            // as in print(html.text(name)), somebody may want the HTML of the part.
+            if wants.name == "String"
+                && reader
+                    .holder(first)
+                    .is_some_and(|holder| holder.starts_with("html."))
+                && let [
+                    (_, Token::Name { name: from }, _),
+                    (_, Token::Dot, _),
+                    (_, Token::Name { name: made }, _),
+                    ..,
+                ] = &tokens[range.clone()]
+                && from == "html"
+                && *made == text.name
+                && let Some([one]) = arguments(tokens, first + 3).as_deref()
+                && one.end + 1 == range.end
+            {
+                let why =
+                    format!("This place takes a String, and html.{made} makes a part of one.");
+                let change = vec![(range_of(tokens, &range), reader.text(one).to_owned())];
+                return Some(Ok(
+                    respelled("T001", module, source, at, why, change).known()
+                ));
+            }
             let (wants_part, gives_part) = (super::mentioned(wanted), super::mentioned(given));
             if !wants_part && !gives_part && gives.place().is_none() {
                 return None;
@@ -662,13 +686,14 @@ pub(in crate::equations) fn arity(tokens: &[Spanned], at: usize) -> Option<Strin
     let page = module();
     let part = page.part(name).filter(|_| from == "html")?;
     let given = arguments(tokens, place + 3).map_or(0, |all| all.len());
-    let made = part
-        .inputs
-        .iter()
-        .filter_map(|(name, ty)| Some((name, page.made(ty)?.0)));
-    let made: Vec<_> = made
-        .map(|(name, sure)| format!(" For {name} write {sure}."))
-        .collect();
+    let made = part.inputs.iter().filter_map(|(name, ty)| {
+        let write = match name.as_str() {
+            "label" => "the name that a person hears for it, such as \"Contents\"".to_owned(),
+            _ => page.made(ty)?.0,
+        };
+        Some(format!(" For {name} write {write}."))
+    });
+    let made: Vec<_> = made.collect();
     Some(format!(
         "{} takes {} values, and this call has {given}.{}",
         part.call(),

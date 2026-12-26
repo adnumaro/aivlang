@@ -6,9 +6,9 @@
 // close or move an element. The second one is the application's type of acts. No part
 // uses it yet.
 
-/// Text and the elements that stand beside it. `kind` is one of the next two types and
-/// `links` one of the two after them.
-pub opaque type Inside(kind, links) {
+/// Text and the elements that stand beside it. `kind` is one of the next two types,
+/// `caption` one of the two after them and `links` one of the last two.
+pub opaque type Inside(kind, caption, links) {
   Inside
 }
 
@@ -18,6 +18,15 @@ pub opaque type FlowContent {
 
 pub opaque type PhrasingContent {
   PhrasingContent
+}
+
+/// The list of a figure. Only there a figcaption belongs to something.
+pub opaque type WithCaption {
+  WithCaption
+}
+
+pub opaque type NoCaption {
+  NoCaption
 }
 
 pub opaque type WithLinks {
@@ -66,6 +75,8 @@ pub opaque type Node(place, act) {
   Id(String)
   Lang(String)
   Element(String, List(Node(Anywhere, act)))
+  /// A tag, the name that a person hears for it, and its list.
+  Labelled(String, String, List(Node(Anywhere, act)))
   Anchor(Url, List(Node(Anywhere, act)))
   Image(Url, Alt, List(Node(Anywhere, act)))
   Void(String)
@@ -78,9 +89,9 @@ pub type Html(act) {
     lang: String,
     title: String,
     head: List(Head),
-    before: List(Node(Inside(FlowContent, WithLinks), act)),
-    main: List(Node(Inside(FlowContent, WithLinks), act)),
-    after: List(Node(Inside(FlowContent, WithLinks), act)),
+    before: List(Node(Inside(FlowContent, NoCaption, WithLinks), act)),
+    main: List(Node(Inside(FlowContent, NoCaption, WithLinks), act)),
+    after: List(Node(Inside(FlowContent, NoCaption, WithLinks), act)),
   )
 }
 
@@ -98,7 +109,7 @@ pub opaque type Url {
   Url(String)
 }
 
-pub fn text(text: String) -> Node(Inside(kind, links), act) {
+pub fn text(text: String) -> Node(Inside(kind, caption, links), act) {
   Text(text)
 }
 
@@ -116,8 +127,8 @@ pub fn lang(tag: String) -> Node(place, act) {
 
 pub fn a(
   href: Url,
-  children: List(Node(Inside(kind, NoLinks), act)),
-) -> Node(Inside(kind, WithLinks), act) {
+  children: List(Node(Inside(kind, NoCaption, NoLinks), act)),
+) -> Node(Inside(kind, caption, WithLinks), act) {
   Anchor(href, placed(children))
 }
 
@@ -125,222 +136,238 @@ pub fn img(
   src: Url,
   alt: Alt,
   attributes: List(Node(NoContent, act)),
-) -> Node(Inside(kind, links), act) {
+) -> Node(Inside(kind, caption, links), act) {
   Image(src, alt, placed(attributes))
 }
 
-pub fn br() -> Node(Inside(kind, links), act) {
+pub fn br() -> Node(Inside(kind, caption, links), act) {
   Void("br")
 }
 
-pub fn hr() -> Node(Inside(FlowContent, links), act) {
+pub fn hr() -> Node(Inside(FlowContent, caption, links), act) {
   Void("hr")
 }
 
 pub fn header(
-  children: List(Node(Inside(FlowContent, links), act)),
-) -> Node(Inside(FlowContent, links), act) {
+  children: List(Node(Inside(FlowContent, NoCaption, links), act)),
+) -> Node(Inside(FlowContent, caption, links), act) {
   Element("header", placed(children))
 }
 
 pub fn nav(
-  children: List(Node(Inside(FlowContent, links), act)),
-) -> Node(Inside(FlowContent, links), act) {
-  Element("nav", placed(children))
+  label: String,
+  children: List(Node(Inside(FlowContent, NoCaption, links), act)),
+) -> Node(Inside(FlowContent, caption, links), act) {
+  Labelled("nav", label, placed(children))
 }
 
 pub fn section(
-  children: List(Node(Inside(FlowContent, links), act)),
-) -> Node(Inside(FlowContent, links), act) {
+  children: List(Node(Inside(FlowContent, NoCaption, links), act)),
+) -> Node(Inside(FlowContent, caption, links), act) {
   Element("section", placed(children))
 }
 
 pub fn article(
-  children: List(Node(Inside(FlowContent, links), act)),
-) -> Node(Inside(FlowContent, links), act) {
+  children: List(Node(Inside(FlowContent, NoCaption, links), act)),
+) -> Node(Inside(FlowContent, caption, links), act) {
   Element("article", placed(children))
 }
 
 pub fn aside(
-  children: List(Node(Inside(FlowContent, links), act)),
-) -> Node(Inside(FlowContent, links), act) {
-  Element("aside", placed(children))
+  label: String,
+  children: List(Node(Inside(FlowContent, NoCaption, links), act)),
+) -> Node(Inside(FlowContent, caption, links), act) {
+  Labelled("aside", label, placed(children))
 }
 
 pub fn footer(
-  children: List(Node(Inside(FlowContent, links), act)),
-) -> Node(Inside(FlowContent, links), act) {
+  children: List(Node(Inside(FlowContent, NoCaption, links), act)),
+) -> Node(Inside(FlowContent, caption, links), act) {
   Element("footer", placed(children))
 }
 
 pub fn div(
-  children: List(Node(Inside(FlowContent, links), act)),
-) -> Node(Inside(FlowContent, links), act) {
+  children: List(Node(Inside(FlowContent, NoCaption, links), act)),
+) -> Node(Inside(FlowContent, caption, links), act) {
   Element("div", placed(children))
 }
 
 pub fn blockquote(
-  children: List(Node(Inside(FlowContent, links), act)),
-) -> Node(Inside(FlowContent, links), act) {
+  children: List(Node(Inside(FlowContent, NoCaption, links), act)),
+) -> Node(Inside(FlowContent, caption, links), act) {
   Element("blockquote", placed(children))
 }
 
 pub fn figure(
-  children: List(Node(Inside(FlowContent, links), act)),
-) -> Node(Inside(FlowContent, links), act) {
+  children: List(Node(Inside(FlowContent, WithCaption, links), act)),
+) -> Node(Inside(FlowContent, caption, links), act) {
   Element("figure", placed(children))
 }
 
 pub fn figcaption(
-  children: List(Node(Inside(FlowContent, links), act)),
-) -> Node(Inside(FlowContent, links), act) {
+  children: List(Node(Inside(FlowContent, NoCaption, links), act)),
+) -> Node(Inside(FlowContent, WithCaption, links), act) {
   Element("figcaption", placed(children))
 }
 
 pub fn h1(
-  children: List(Node(Inside(PhrasingContent, links), act)),
-) -> Node(Inside(FlowContent, links), act) {
+  children: List(Node(Inside(PhrasingContent, NoCaption, links), act)),
+) -> Node(Inside(FlowContent, caption, links), act) {
   Element("h1", placed(children))
 }
 
 pub fn h2(
-  children: List(Node(Inside(PhrasingContent, links), act)),
-) -> Node(Inside(FlowContent, links), act) {
+  children: List(Node(Inside(PhrasingContent, NoCaption, links), act)),
+) -> Node(Inside(FlowContent, caption, links), act) {
   Element("h2", placed(children))
 }
 
 pub fn h3(
-  children: List(Node(Inside(PhrasingContent, links), act)),
-) -> Node(Inside(FlowContent, links), act) {
+  children: List(Node(Inside(PhrasingContent, NoCaption, links), act)),
+) -> Node(Inside(FlowContent, caption, links), act) {
   Element("h3", placed(children))
 }
 
 pub fn h4(
-  children: List(Node(Inside(PhrasingContent, links), act)),
-) -> Node(Inside(FlowContent, links), act) {
+  children: List(Node(Inside(PhrasingContent, NoCaption, links), act)),
+) -> Node(Inside(FlowContent, caption, links), act) {
   Element("h4", placed(children))
 }
 
 pub fn h5(
-  children: List(Node(Inside(PhrasingContent, links), act)),
-) -> Node(Inside(FlowContent, links), act) {
+  children: List(Node(Inside(PhrasingContent, NoCaption, links), act)),
+) -> Node(Inside(FlowContent, caption, links), act) {
   Element("h5", placed(children))
 }
 
 pub fn h6(
-  children: List(Node(Inside(PhrasingContent, links), act)),
-) -> Node(Inside(FlowContent, links), act) {
+  children: List(Node(Inside(PhrasingContent, NoCaption, links), act)),
+) -> Node(Inside(FlowContent, caption, links), act) {
   Element("h6", placed(children))
 }
 
 pub fn p(
-  children: List(Node(Inside(PhrasingContent, links), act)),
-) -> Node(Inside(FlowContent, links), act) {
+  children: List(Node(Inside(PhrasingContent, NoCaption, links), act)),
+) -> Node(Inside(FlowContent, caption, links), act) {
   Element("p", placed(children))
 }
 
 pub fn pre(
-  children: List(Node(Inside(PhrasingContent, links), act)),
-) -> Node(Inside(FlowContent, links), act) {
+  children: List(Node(Inside(PhrasingContent, NoCaption, links), act)),
+) -> Node(Inside(FlowContent, caption, links), act) {
   Element("pre", placed(children))
 }
 
 pub fn span(
-  children: List(Node(Inside(PhrasingContent, links), act)),
-) -> Node(Inside(kind, links), act) {
+  children: List(Node(Inside(PhrasingContent, NoCaption, links), act)),
+) -> Node(Inside(kind, caption, links), act) {
   Element("span", placed(children))
 }
 
 pub fn strong(
-  children: List(Node(Inside(PhrasingContent, links), act)),
-) -> Node(Inside(kind, links), act) {
+  children: List(Node(Inside(PhrasingContent, NoCaption, links), act)),
+) -> Node(Inside(kind, caption, links), act) {
   Element("strong", placed(children))
 }
 
 pub fn em(
-  children: List(Node(Inside(PhrasingContent, links), act)),
-) -> Node(Inside(kind, links), act) {
+  children: List(Node(Inside(PhrasingContent, NoCaption, links), act)),
+) -> Node(Inside(kind, caption, links), act) {
   Element("em", placed(children))
 }
 
 pub fn small(
-  children: List(Node(Inside(PhrasingContent, links), act)),
-) -> Node(Inside(kind, links), act) {
+  children: List(Node(Inside(PhrasingContent, NoCaption, links), act)),
+) -> Node(Inside(kind, caption, links), act) {
   Element("small", placed(children))
 }
 
 pub fn mark(
-  children: List(Node(Inside(PhrasingContent, links), act)),
-) -> Node(Inside(kind, links), act) {
+  children: List(Node(Inside(PhrasingContent, NoCaption, links), act)),
+) -> Node(Inside(kind, caption, links), act) {
   Element("mark", placed(children))
 }
 
 pub fn cite(
-  children: List(Node(Inside(PhrasingContent, links), act)),
-) -> Node(Inside(kind, links), act) {
+  children: List(Node(Inside(PhrasingContent, NoCaption, links), act)),
+) -> Node(Inside(kind, caption, links), act) {
   Element("cite", placed(children))
 }
 
 pub fn q(
-  children: List(Node(Inside(PhrasingContent, links), act)),
-) -> Node(Inside(kind, links), act) {
+  children: List(Node(Inside(PhrasingContent, NoCaption, links), act)),
+) -> Node(Inside(kind, caption, links), act) {
   Element("q", placed(children))
 }
 
 pub fn code(
-  children: List(Node(Inside(PhrasingContent, links), act)),
-) -> Node(Inside(kind, links), act) {
+  children: List(Node(Inside(PhrasingContent, NoCaption, links), act)),
+) -> Node(Inside(kind, caption, links), act) {
   Element("code", placed(children))
 }
 
 pub fn kbd(
-  children: List(Node(Inside(PhrasingContent, links), act)),
-) -> Node(Inside(kind, links), act) {
+  children: List(Node(Inside(PhrasingContent, NoCaption, links), act)),
+) -> Node(Inside(kind, caption, links), act) {
   Element("kbd", placed(children))
 }
 
 pub fn sub(
-  children: List(Node(Inside(PhrasingContent, links), act)),
-) -> Node(Inside(kind, links), act) {
+  children: List(Node(Inside(PhrasingContent, NoCaption, links), act)),
+) -> Node(Inside(kind, caption, links), act) {
   Element("sub", placed(children))
 }
 
 pub fn sup(
-  children: List(Node(Inside(PhrasingContent, links), act)),
-) -> Node(Inside(kind, links), act) {
+  children: List(Node(Inside(PhrasingContent, NoCaption, links), act)),
+) -> Node(Inside(kind, caption, links), act) {
   Element("sup", placed(children))
 }
 
-pub fn ul(children: List(Node(InList(links), act))) -> Node(Inside(FlowContent, links), act) {
+pub fn ul(
+  children: List(Node(InList(links), act)),
+) -> Node(Inside(FlowContent, caption, links), act) {
   Element("ul", placed(children))
 }
 
-pub fn ol(children: List(Node(InList(links), act))) -> Node(Inside(FlowContent, links), act) {
+pub fn ol(
+  children: List(Node(InList(links), act)),
+) -> Node(Inside(FlowContent, caption, links), act) {
   Element("ol", placed(children))
 }
 
-pub fn li(children: List(Node(Inside(FlowContent, links), act))) -> Node(InList(links), act) {
+pub fn li(
+  children: List(Node(Inside(FlowContent, NoCaption, links), act)),
+) -> Node(InList(links), act) {
   Element("li", placed(children))
 }
 
-pub fn dl(children: List(Node(InTerms(links), act))) -> Node(Inside(FlowContent, links), act) {
+pub fn dl(
+  children: List(Node(InTerms(links), act)),
+) -> Node(Inside(FlowContent, caption, links), act) {
   Element("dl", placed(children))
 }
 
-pub fn dt(children: List(Node(Inside(PhrasingContent, links), act))) -> Node(InTerms(links), act) {
+pub fn dt(
+  children: List(Node(Inside(PhrasingContent, NoCaption, links), act)),
+) -> Node(InTerms(links), act) {
   Element("dt", placed(children))
 }
 
-pub fn dd(children: List(Node(Inside(FlowContent, links), act))) -> Node(InTerms(links), act) {
+pub fn dd(
+  children: List(Node(Inside(FlowContent, NoCaption, links), act)),
+) -> Node(InTerms(links), act) {
   Element("dd", placed(children))
 }
 
-pub fn table(children: List(Node(InTable(links), act))) -> Node(Inside(FlowContent, links), act) {
+pub fn table(
+  children: List(Node(InTable(links), act)),
+) -> Node(Inside(FlowContent, caption, links), act) {
   Element("table", placed(children))
 }
 
 pub fn caption(
-  children: List(Node(Inside(PhrasingContent, links), act)),
+  children: List(Node(Inside(PhrasingContent, NoCaption, links), act)),
 ) -> Node(InTable(links), act) {
   Element("caption", placed(children))
 }
@@ -361,11 +388,15 @@ pub fn tr(children: List(Node(InRow(links), act))) -> Node(InRows(links), act) {
   Element("tr", placed(children))
 }
 
-pub fn th(children: List(Node(Inside(FlowContent, links), act))) -> Node(InRow(links), act) {
+pub fn th(
+  children: List(Node(Inside(FlowContent, NoCaption, links), act)),
+) -> Node(InRow(links), act) {
   Element("th", placed(children))
 }
 
-pub fn td(children: List(Node(Inside(FlowContent, links), act))) -> Node(InRow(links), act) {
+pub fn td(
+  children: List(Node(Inside(FlowContent, NoCaption, links), act)),
+) -> Node(InRow(links), act) {
   Element("td", placed(children))
 }
 
@@ -420,7 +451,7 @@ pub fn render(page: Html(act)) -> String {
     "</title>",
     ..heads(page.head, [
       "</head>",
-      ..node(Element("body", body), ["</html>"])
+      ..node(Element("body", body), "", ["</html>"])
     ])
   ])
 }
@@ -445,36 +476,67 @@ fn heads(head: List(Head), rest: List(String)) -> List(String) {
 
 // Each function puts its strings before `rest`, so the text is joined once, at the end.
 // A new part of a page has no text until node has a row for it. The compiler says so.
-fn nodes(children: List(Node(Anywhere, act)), rest: List(String)) -> List(String) {
+// `scope` is what a th in this part of a table names.
+fn nodes(
+  children: List(Node(Anywhere, act)),
+  scope: String,
+  rest: List(String),
+) -> List(String) {
   case children {
     [] -> rest
-    [child, ..more] -> node(child, nodes(more, rest))
+    [child, ..more] -> node(child, scope, nodes(more, scope, rest))
   }
 }
 
-fn node(node: Node(Anywhere, act), rest: List(String)) -> List(String) {
+fn node(node: Node(Anywhere, act), scope: String, rest: List(String)) -> List(String) {
   case node {
     Text(text) -> [escaped(text), ..rest]
     // A parser drops one line break after this tag.
     Element("pre", children) -> [
       "<pre",
-      ..attributes(children, ["\n", ..nodes(children, ["</pre>", ..rest])])
+      ..attributes(children, ["\n", ..nodes(children, scope, ["</pre>", ..rest])])
     ]
-    Element(tag, children) -> [
+    // Without it a browser guesses from the cells around, and it can be wrong.
+    Element("th", children) -> [
+      "<th",
+      ..attribute(
+        "scope",
+        scope,
+        attributes(children, nodes(children, scope, ["</th>", ..rest])),
+      )
+    ]
+    Element(tag, children) -> {
+      let scope = case tag {
+        "thead" -> "col"
+        "tbody" | "tfoot" -> "row"
+        _ -> scope
+      }
+      ["<", tag, ..attributes(children, nodes(children, scope, ["</", tag, ">", ..rest]))]
+    }
+    Labelled(tag, label, children) -> [
       "<",
       tag,
-      ..attributes(children, nodes(children, ["</", tag, ">", ..rest]))
+      ..words(
+        "aria-label",
+        label,
+        attributes(children, nodes(children, scope, ["</", tag, ">", ..rest])),
+      )
     ]
     Anchor(Url(href), children) -> [
       "<a",
-      ..attribute("href", href, attributes(children, nodes(children, ["</a>", ..rest])))
+      ..attribute(
+        "href",
+        href,
+        attributes(children, nodes(children, scope, ["</a>", ..rest])),
+      )
     ]
     Image(Url(src), alt, children) -> {
-      let alt = case alt {
-        Alt(text) -> escaped(text)
-        Decoration -> ""
+      let rest = attributes(children, rest)
+      let rest = case alt {
+        Alt(text) -> words("alt", text, rest)
+        Decoration -> [" alt=\"\"", ..rest]
       }
-      ["<img", ..attribute("src", src, [" alt=\"", alt, "\"", ..attributes(children, rest)])]
+      ["<img", ..attribute("src", src, rest)]
     }
     Void(tag) -> ["<", tag, ">", ..rest]
     Class(_) | Id(_) | Lang(_) -> rest
@@ -490,6 +552,23 @@ fn attribute(name: String, value: String, rest: List(String)) -> List(String) {
   case value {
     "" -> rest
     _ -> [" ", name, "=\"", escaped(value), "\"", ..rest]
+  }
+}
+
+// What a person hears. Without a word in it nothing is there, so that whoever checks the
+// page finds the place. An empty alt would say that the image is only decoration.
+fn words(name: String, value: String, rest: List(String)) -> List(String) {
+  case blank(value) {
+    True -> rest
+    False -> attribute(name, value, rest)
+  }
+}
+
+fn blank(text: String) -> Bool {
+  case text {
+    "" -> True
+    " " <> rest | "\t" <> rest | "\n" <> rest | "\f" <> rest | "\r" <> rest -> blank(rest)
+    _ -> False
   }
 }
 

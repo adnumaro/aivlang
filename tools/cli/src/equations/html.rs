@@ -3,8 +3,11 @@
 //! goes between two of them. So a new element is in these sentences from the start.
 use crate::{Diagnostic, repair::Evidence};
 use aiv_core::{
-    ast::{Definition, TypeAst, TypeAstConstructorName, TypedFunction},
-    type_::{Type, TypeVar, collapse_links},
+    ast::{
+        Definition, TypeAst, TypeAstConstructorName, TypedExpr, TypedFunction, TypedModule,
+        visit::{self, Visit},
+    },
+    type_::{ModuleValueConstructor, Type, TypeVar, ValueConstructorVariant, collapse_links},
 };
 use aiv_transition::show::Message;
 use std::sync::{Arc, OnceLock};
@@ -68,6 +71,14 @@ impl Term {
         self.open()
             || other.open()
             || self.name == other.name && self.args.iter().zip(&other.args).all(|(a, b)| a.fits(b))
+    }
+
+    /// Whether this stands wherever `other` does.
+    fn covers(&self, other: &Term) -> bool {
+        self.open()
+            || !other.open()
+                && self.name == other.name
+                && self.args.iter().zip(&other.args).all(|(a, b)| a.covers(b))
     }
 
     /// This type with what `known` says about the names that `like` leaves open.
@@ -644,7 +655,18 @@ impl Module {
         let stands = holder
             .strip_prefix("html.")
             .and_then(|name| self.part(name)?.stands());
-        let instead = around.or(stands).map(holding).unwrap_or_default();
+        let mut instead = around.or(stands).map(holding).unwrap_or_default();
+        // The place may be known only in part. An element that stands in fewer places than
+        // another one of them could be wrong there.
+        let all = instead.clone();
+        instead.retain(|part| {
+            let own = part.stands().unwrap();
+            let wider = |other: &&Part| {
+                let stands = other.stands().unwrap();
+                stands.covers(own) && !own.covers(stands)
+            };
+            !all.iter().any(wider)
+        });
         if !instead.is_empty() {
             let (inner, outer) = match holder == child {
                 true => (format!("the inner {child}"), format!("the outer {holder}")),
@@ -721,6 +743,59 @@ impl Module {
     }
 }
 
+/// The first text without a word where a person hears one: the name of a part, or what
+/// stands for an image.
+struct Blank(Option<(u32, String)>);
+
+impl<'ast> Visit<'ast> for Blank {
+    fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
+        if let TypedExpr::Call { fun, arguments, .. } = expr
+            && let Some(TypedExpr::String {
+                value, location, ..
+            }) = arguments.first().map(|arg| &arg.value)
+            && value.trim().is_empty()
+            && let Some(why) = wordless(fun)
+        {
+            self.0.get_or_insert((location.start, why));
+        }
+        visit::visit_typed_expr(self, expr);
+    }
+}
+
+/// What to write in place of a blank text, if this function or constructor needs words.
+fn wordless(fun: &TypedExpr) -> Option<String> {
+    let alt = match fun {
+        TypedExpr::Var { constructor, .. } => matches!(&constructor.variant,
+            ValueConstructorVariant::Record { name, module, .. } if name == "Alt" && module == MODULE),
+        TypedExpr::ModuleSelect {
+            constructor: ModuleValueConstructor::Record { name, .. },
+            module_name,
+            ..
+        } => name == "Alt" && module_name == MODULE,
+        _ => false,
+    };
+    if alt {
+        return Some("Alt needs the words that a person hears in place of the image. Write them, or write Decoration if the image adds nothing to the page.".into());
+    }
+    let key = crate::effects::function_name(fun)?;
+    let name = key.strip_prefix(MODULE)?.strip_prefix('.')?;
+    let labelled = module().part(name)?.inputs.first()?.0 == "label";
+    labelled.then(|| {
+        format!("html.{name} needs the name that a person hears for it, as in html.{name}(\"Contents\", [...]).")
+    })
+}
+
+/// Refuse a text without a word that stands in the source. One from data has none at run
+/// time, and then `html.render` leaves the attribute out.
+pub(crate) fn blank(module: &str, ast: &TypedModule) -> Result<(), Diagnostic> {
+    let mut found = Blank(None);
+    found.visit_typed_module(ast);
+    match found.0 {
+        Some((at, why)) => Err(Diagnostic::at("T001", module, at, why)),
+        None => Ok(()),
+    }
+}
+
 /// What a hole needs, in the names of the parts.
 pub(crate) fn hole(ty: &str) -> Option<String> {
     let page = module();
@@ -751,10 +826,10 @@ mod tests {
     #[test]
     fn a_new_element_is_in_the_sentences_from_the_start() {
         let menu = "
-pub fn menu(children: List(Node(InList(links), act))) -> Node(Inside(FlowContent, links), act) {
+pub fn menu(children: List(Node(InList(links), act))) -> Node(Inside(FlowContent, caption, links), act) {
   Element(\"menu\", placed(children))
 }
-pub fn time(children: List(Node(Inside(PhrasingContent, links), act))) -> Node(Inside(kind, links), act) {
+pub fn time(children: List(Node(Inside(PhrasingContent, NoCaption, links), act))) -> Node(Inside(kind, caption, links), act) {
   Element(\"time\", placed(children))
 }
 ";
@@ -796,7 +871,9 @@ pub fn time(children: List(Node(Inside(PhrasingContent, links), act))) -> Node(I
                 assert!(kind.is_some(), "{text}");
                 kinds.extend(kind);
                 assert!(
-                    !text.contains("Node") && !text.contains("Content") && !text.contains("Links"),
+                    !["Node", "Content", "Links", "Caption"]
+                        .iter()
+                        .any(|word| text.contains(word)),
                     "{text}"
                 );
                 if let Some((_, offered)) = text.split_once(" in html.") {

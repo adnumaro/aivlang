@@ -44,9 +44,9 @@ const module = readFileSync(join(root, "packages/core/html.gleam"), "utf8")
 for (const [, name, inputs, gives] of module.matchAll(/^pub fn (\w+)\(([^)]*(?:\([^{]*\))?[^)]*)\) -> Node\((.*), act\) \{$/gm)) {
   if (["class", "id", "lang"].includes(name)) continue
   const children = /List\(Node\((.*), act\)\),?\s*$/.exec(inputs)
-  elements[name] = { gives: term(gives.replaceAll(", ", ",")), takes: children && term(children[1].replaceAll(", ", ",")) }
+  elements[name] = { label: inputs.startsWith("\n  label: String"), gives: term(gives.replaceAll(", ", ",")), takes: children && term(children[1].replaceAll(", ", ",")) }
 }
-const body = term("Inside(FlowContent,WithLinks)")
+const body = term("Inside(FlowContent,NoCaption,WithLinks)")
 /// What may stand at a place, with the place of its own children.
 const allowed = (place) => Object.entries(elements).flatMap(([name, { gives, takes }]) => {
   const known = {}
@@ -60,6 +60,10 @@ const pick = (list) => list[random(list.length)]
 let words = ["", " ", "\n", "\n\n x", "a & b", "&amp;", "&lt", "<b>", "</p>", "</body></html>", "<!--", "-->", "<script>alert(1)</script>", "\"'`", "\r", "a\r\nb", "\0", "x\0y", "\t", "\u00a0", "\u0085", "\ufeff", "\u{1f600}", "é", "]]>", "=", "/>", "plain"]
 const literal = (text) => `"${text.replace(/["\\]/g, "\\$&").replace(/[\0-\x1f\x7f-\xa0\ufeff]/g, (c) => `\\u{${c.charCodeAt(0).toString(16)}}`)}"`
 const read = (text) => text.replaceAll("\0", "\ufffd")
+// The Kit refuses a blank text in the source where a person hears it, so these come from a value.
+const named = (text) => `word${words.indexOf(text)}`
+const table = () => words.map((text) => `${named(text)} = ${literal(text)}\n`).join("")
+const heard = (text) => /^[ \t\n\f\r]*$/.test(text) ? undefined : read(text)
 
 function attributes() {
   const [source, tree] = [[], {}]
@@ -86,11 +90,15 @@ function part(name, takes, deeper) {
   let place = 0
   for (const one of own) list.splice(place += random(list.length - place + 1), 0, one), place++
   const all = `[${list.join(", ")}]`
+  if (elements[name].label) {
+    const label = pick(words)
+    return [`html.${name}(${named(label)}, ${all})`, { name, attrs: { "aria-label": heard(label), ...attrs }, children }]
+  }
   if (name !== "a" && name !== "img") return [`html.${name}(${all})`, { name, attrs, children }]
   const [to, address] = link()
   if (name === "a") return [`html.a(${to}, ${all})`, { name, attrs: { href: address, ...attrs }, children }]
   const alt = pick(words)
-  const [says, value] = random(3) ? [`Alt(${literal(alt)})`, read(alt)] : ["Decoration", ""]
+  const [says, value] = random(3) ? [`Alt(${named(alt)})`, heard(alt)] : ["Decoration", ""]
   return [`html.img(${to}, ${says}, ${all})`, { name, attrs: { src: address, alt: value, ...attrs }, children }]
 }
 function some(place, depth) {
@@ -119,6 +127,14 @@ function page([parts, children], [before, first] = [[], []], [after, rest] = [[]
   ]
 }
 
+// A th says what it names, by the part of the table that it stands in.
+function scoped(tree, scope) {
+  if (typeof tree === "string") return tree
+  const inner = { thead: "col", tbody: "row", tfoot: "row" }[tree.name] ?? scope
+  const attrs = tree.name === "th" ? { scope, ...tree.attrs } : tree.attrs
+  return { name: tree.name, attrs, children: tree.children.map((child) => scoped(child, inner)) }
+}
+
 // ---- Two trees in one form. A parser joins strings that touch, and an empty one leaves nothing.
 function form(tree) {
   const children = []
@@ -127,7 +143,7 @@ function form(tree) {
     else if (typeof children.at(-1) === "string") children.push(children.pop() + child)
     else if (child) children.push(child)
   }
-  return [tree.name, Object.entries(tree.attrs).sort(([a], [b]) => a < b ? -1 : 1), children]
+  return [tree.name, Object.entries(tree.attrs).filter(([, value]) => value !== undefined).sort(([a], [b]) => a < b ? -1 : 1), children]
 }
 const parsed = (node) => node.nodeName === "#text" ? node.value : {
   name: node.nodeName,
@@ -167,9 +183,9 @@ async function rendered(name, pages, more = "") {
 }
 let differ = 0
 const compare = (name, pages) => split(pages, 100, async (pages, i) => {
-  const texts = await rendered(name + i, pages.map(([source]) => source))
+  const texts = await rendered(name + i, pages.map(([source]) => source), table())
   pages.forEach(([source, tree], i) => {
-    const [value, browser] = [JSON.stringify(form(tree)), reads(texts[i])]
+    const [value, browser] = [JSON.stringify(form(scoped(tree))), reads(texts[i])]
     if (value !== browser && differ++ < 5) console.log(`DIFFERENT\n${source}\n${texts[i]}\n${value}\n${browser}\n`)
   })
 })
@@ -209,7 +225,7 @@ const passed = []
 const [says, unclear] = [new Map(), []]
 await split(wrong, 40, async (pages, i) => {
   const source = pages.map(([[source]], i) => `p${i} = ${source}\n`)
-  const { stdout } = await run("repair", project("wrong" + i, `main!Print = print("")\n${source.join("")}`))
+  const { stdout } = await run("repair", project("wrong" + i, `main!Print = print("")\n${source.join("")}${table()}`))
   const refused = JSON.parse(stdout).diagnostics.filter(({ code }) => code === "T001")
   const rows = new Set(refused.map(({ line }) => line - 2))
   for (const { message } of refused) {
