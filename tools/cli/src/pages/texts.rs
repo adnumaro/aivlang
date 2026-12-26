@@ -45,8 +45,8 @@ struct Data {
 
 type Texts = Result<BTreeSet<Text>, Data>;
 
-/// The elements of a list, with the module and the function that write it.
-type Items<'a> = (&'a str, &'a TypedFunction, &'a [TypedExpr]);
+/// An element of a list, with the module and the function that write it.
+type Item<'a> = (&'a str, &'a TypedFunction, &'a TypedExpr);
 
 /// More texts than this for one place are data.
 const MOST: usize = 256;
@@ -173,19 +173,29 @@ impl<'a> Flow<'a> {
         }
     }
 
-    /// The elements of a list that the source writes, here or behind a name.
+    /// The elements of a list that the source writes, here or behind a name, with those of
+    /// each list that it puts between them.
     fn items(
         &self,
         module: &'a str,
         owner: &'a TypedFunction,
         list: &'a TypedExpr,
-    ) -> Option<Items<'a>> {
+    ) -> Option<Vec<Item<'a>>> {
+        let more = |list: &'a TypedExpr| self.items(module, owner, list);
         match list {
-            TypedExpr::List {
-                elements,
-                tail: None,
-                ..
-            } => Some((module, owner, elements)),
+            TypedExpr::List { elements, tail, .. } => {
+                let mut all: Vec<_> = elements.iter().map(|one| (module, owner, one)).collect();
+                if let Some(tail) = tail {
+                    all.extend(more(tail)?);
+                }
+                Some(all)
+            }
+            TypedExpr::Call { fun, arguments, .. }
+                if function_name(fun).is_some_and(|name| loops::joins(&name)) =>
+            {
+                let lists = arguments.iter().map(|arg| more(&arg.value));
+                Some(lists.collect::<Option<Vec<_>>>()?.concat())
+            }
             TypedExpr::Var { constructor, .. } => {
                 let ValueConstructorVariant::LocalVariable { location, .. } = &constructor.variant
                 else {
@@ -287,11 +297,13 @@ impl<'a> Flow<'a> {
                     return self.texts(module, owner, value, seen);
                 }
                 if let Some(list) = self.all.elements.get(&(module, at)) {
-                    let Some((module, owner, items)) = self.items(module, owner, list) else {
+                    let Some(items) = self.items(module, owner, list) else {
                         return data();
                     };
                     return joined(
-                        &mut items.iter().map(|one| self.texts(module, owner, one, seen)),
+                        &mut items
+                            .into_iter()
+                            .map(|(module, owner, one)| self.texts(module, owner, one, seen)),
                     );
                 }
                 let Some(place) = owner

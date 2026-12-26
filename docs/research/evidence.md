@@ -1170,7 +1170,7 @@ Three tests run one program on the three targets and expect the same answers, an
 
 Two dots put a list in another one, as in `[a, ..xs, b, ..ys]`. Until now they could only stand last. This section has what the sources did without it, on the same day and computer as the section before.
 
-**What the sources did.** The first two rows come from the test that counts the recursions, and here an equation counts in each file that has it. The other two are a search for the names and a reading by hand. "Now" leaves out three equations of a test, which has them because the Kit corrects them.
+**What the sources did.** The first two rows come from the test that counts the recursions, and here an equation counts in each file that has it. The others are a search for the names and a reading by hand. "Now" leaves out three equations of a test, which has them because the Kit corrects them.
 
 | | 0.3.0-dev.39, which still had the interface | The commit before the six functions | Now |
 |---|---|---|---|
@@ -1178,8 +1178,9 @@ Two dots put a list in another one, as in `[a, ..xs, b, ..ys]`. Until now they c
 | Equations that change each element and put another list behind them | 2 | 0 | 0 |
 | Equations that only add an element at the end | 0 | 0 | 0 |
 | Equations with a parameter for nothing but the list that comes after theirs | 19 | 0 | 0 |
+| Elements of a page that only held a list from a function | None, there was no `aiv/html` | 1, in the first pages with it | 0 |
 
-The 19 equations built the interface that is gone and its measurements. Each one got the rest of the list from its caller, because the caller could not write anything after a list from a function. Nobody wrote them again with the spread. So the tree of today gains little: `examples/feed/src/reading.aivl` lost the equation `joined` and went from 214 to 190 tokens. The reason to build it is the next frontend, whose views have lists between other parts.
+The 19 equations built the interface that is gone and its measurements. Each one got the rest of the list from its caller, because the caller could not write anything after a list from a function. Nobody wrote them again with the spread. So the tree of today gains little: `examples/feed/src/reading.aivl` lost the equation `joined` and went from 214 to 190 tokens, and the page of a wiki lost a `div` without a purpose and one token. The reason to build it is the next frontend, whose views have lists between other parts.
 
 **The spelling.** `[..old, ..new]` has 6 tokens, `list.append(old, new)` has 6 and a call of an equation of its own has 5, with 29 more for that equation. There is no function beside it. Where `names ++ ["Cy"]` or `list.append(names, more)` stands, the Kit writes the dots, and also in place of a recursion that only puts one list before another. It keeps the calls in the order of the source.
 
@@ -1225,15 +1226,15 @@ Two trees count as the same after three changes. A parser joins two texts that t
 
 An earlier prototype of a renderer needed about 4 seconds for 20,000 rows. The same 20,000 rows took 19 to 27 ms with the templates of Phoenix LiveView 1.2.11, which are compiled and run on the same VM, and 49 to 50 ms with the server renderer of Vue 3.5.44 on Node.js 22.15.1. Neither of them checks where an element stands, and the time of Vue leaves out the building of its nodes. The first version of our renderer gave every string to `binary:replace` and took 265 ms. Now it first looks at the bytes of a string and calls that function only if there is something to escape. A [test](../../tools/cli/tests/html.rs) compares two sizes of both pages, and it failed as it should with a renderer that joins its text at each element.
 
-**One list or two.** An element could take its attributes and its children in one list or in two. The three pages of [examples/pages](../../examples/pages/src/site.aivl) were written with one, and a test writes them again with two. The rewritten pages gave the same HTML, byte for byte, in a copy of the module with two lists.
+**One list or two.** An element could take its attributes and its children in one list or in two. The three pages of [examples/pages](../../examples/pages/src/site.aivl) were written with one, and a test writes them again with two. The first version of these pages gave the same HTML both ways, byte for byte, in a copy of the module with two lists. The table counts the pages as they are now.
 
 | Module | Tokens with one list | With two |
 |---|---|---|
-| `site` | 263 | 276 |
-| `landing` | 444 | 476 |
-| `article` | 192 | 206 |
-| `wiki` | 291 | 321 |
-| All | 1,190 | 1,279 |
+| `site` | 248 | 262 |
+| `landing` | 434 | 466 |
+| `article` | 209 | 224 |
+| `wiki` | 290 | 319 |
+| All | 1,181 | 1,271 |
 
 The count uses `o200k_base`, with `cargo test --locked -p aivlang --test html one_list -- --nocapture`. Two lists refuse an attribute among the children, which one list accepts with the same result. Both accept two `id` in one list. So one list stays: it is 7 % shorter, and it lets nothing more through that changes a page. A third form gives the attributes by name, as in `html.p(class: "lead")`. Aiv has no names for the arguments of a function and no arguments that can be left out, so it was not tried.
 
@@ -1247,13 +1248,13 @@ The count uses `o200k_base`, with `cargo test --locked -p aivlang --test html on
 | The one element that takes it | 349 | `html.div cannot hold html.td. html.td goes in html.tr.` |
 | Take out one of two links | 49 | `html.a cannot stand inside html.a, however deep. Take one of them out.` |
 
-None of these messages shows a type of a place. A test adds an element to the definitions and finds it in the sentences without another change. A String or an Int among the parts is no refusal: only one function makes a part of it, so the Kit writes `html.text` with the mechanism that turns an Int into a String. One part where a list of parts goes gets its brackets in the same way.
+None of these messages shows a type of a place. A test adds an element to the definitions and finds it in the sentences without another change. A String or an Int among the parts is no refusal: only one function makes a part of it, so the Kit writes `html.text` with the mechanism that turns an Int into a String. One part where a list of parts goes gets its brackets in the same way, and a list of parts inside another list gets its two dots.
 
-**The wrapper of text.** The three pages have 46 calls of `html.text`, 20 of them around a literal. Without `html.text(` and its closing parenthesis their 1,190 tokens would be 1,060. So the wrapper costs 130 tokens, 11 %.
+**The wrapper of text.** The three pages have 46 calls of `html.text`, 21 of them around a literal. Without `html.text(` and its closing parenthesis their 1,181 tokens would be 1,049. So the wrapper costs 132 tokens, 11 %.
 
 **What an author reads.** The lesson `aivk teach --html` has 421 tokens. The list of every function, `aivk teach --library=html`, has 463. It had 1,249 while each element had a line with the types of its places, as in `html.ul(List(Node(InList(a),b)))->Node(Inside(FlowContent,a),b)`. Now the elements with the same signature share one line, and each kind of element has a line in the words of the refusals, as in `html.ol ul take html.li`. The Kit derives them from the same definitions. `aivk discover`, `context`, `describe`, the card of one function and `aivk repair` show a part as `Node(a)` and add these lines for the functions that they print. A [test](../../tools/cli/tests/html.rs) asks each of these commands and searches the answers for the types of the places. The type of the acts stays, because an application chooses it. In the sources of the three pages it costs nothing, because no function there has to name it.
 
-**The three pages.** A front page, an article with code and images and a page of a wiki with a table compiled with what the module has. Each of them had functions of three lines that only went through a list, nine in all. With [`map`](#six-functions-for-a-list) in their place the pages went from 1,385 to 1,184 tokens and gave the same HTML, byte for byte. The names of the two `nav` added six. The page of the wiki needed one `div` without a purpose, because a list from a function can only stand at the end of another one. Four things that such pages often have are not possible: text with markup from a database, a drawing in SVG, a video of another site and a script of a third party.
+**The three pages.** A front page, an article with code and images and a page of a wiki with a table compiled with what the module has. Each of them had functions of three lines that only went through a list, nine in all. With [`map`](#six-functions-for-a-list) in their place the pages went from 1,385 to 1,184 tokens and gave the same HTML, byte for byte. The names of the two `nav` added six. The page of the wiki then needed one `div` without a purpose, because a list from a function could only stand at the end of another one. It is gone since a [spread stands anywhere](#a-spread-anywhere-in-a-list). Four things that such pages often have are not possible: text with markup from a database, a drawing in SVG, a video of another site and a script of a third party.
 
 ## Putting a page over the open one
 
@@ -1396,7 +1397,7 @@ Only the first pair gives the page everywhere and without a redirect, so an addr
 | A link to an article that nobody wrote | Refused by the build. It asks the view about each page that the source links and writes out, also from a page that no file can hold |
 | `html.path(["blog", slug])` for a page, `html.path(["site.css"])` for a file | Becomes `Post(slug)` and `"/site.css"` |
 
-One analysis serves both, so an address and a class have one rule: each text that can get there stands in the source. The Kit follows it through names, parameters, the rows of a `case`, `<>` and a function that goes through a list of the source, as in `map(tones, box)`. It does not follow a field of a record or an element that a pattern takes out of a list, and refuses such a text as data. An address in a record needs no following, because its field takes the page or the text where the record is built. [Tailwind](https://tailwindcss.com/docs/detecting-classes-in-source-files) asks for whole names in the source for the same reason, and drops the others without a message. The Kit reads the selectors of a stylesheet and not what they match.
+One analysis serves both, so an address and a class have one rule: each text that can get there stands in the source. The Kit follows it through names, parameters, the rows of a `case`, `<>` and a function that goes through a list of the source, as in `map(tones, box)`, also if the list has other lists of the source in it, as in `map([..tones, "wide"], box)`. It does not follow a field of a record or an element that a pattern takes out of a list, and refuses such a text as data. An address in a record needs no following, because its field takes the page or the text where the record is built. [Tailwind](https://tailwindcss.com/docs/detecting-classes-in-source-files) asks for whole names in the source for the same reason, and drops the others without a message. The Kit reads the selectors of a stylesheet and not what they match.
 
 **What the spelling costs.** A site of three pages, with one link to each and one to a mailbox, counted with `o200k_base`.
 
@@ -1409,7 +1410,7 @@ One analysis serves both, so an address and a class have one rule: each text tha
 
 The first one stays. The second saves four tokens for each page and has a flaw that nobody would see: somebody who renames a page in the type changes a public address. The type could also stand beside the form. Then the types of its fields, such as the order of a list, could not be those of the module that sorts the list.
 
-`examples/pages` had 1,811 tokens and printed three texts. It has 1,874 as a site with three addresses, whose links and classes the Kit checks. The page for a wrong address, which it did not have before, is 51 of them. Before the [functions for a list](#six-functions-for-a-list) the two counts, without that page, were 2,006 and 2,018. The lesson `aivk teach --pages` has 362 tokens, and `aivk teach --html` has 505.
+`examples/pages` had 1,811 tokens and printed three texts. It has 1,873 as a site with three addresses, whose links and classes the Kit checks. The page for a wrong address, which it did not have before, is 51 of them. Before the [functions for a list](#six-functions-for-a-list) the two counts, without that page, were 2,006 and 2,018. The lesson `aivk teach --pages` has 362 tokens, and `aivk teach --html` has 505.
 
 **The effects of a page.** The language names the effects of `view` as a whole. The Kit works out those of one page: it reads the function as if the page were a certain constructor, takes only the rows of a `case` that this one reaches and follows it into the functions that get the page. A test has one function for the title of every page and one for the body, and only the page that reads the clock has `Clock`.
 
