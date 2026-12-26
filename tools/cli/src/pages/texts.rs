@@ -1,16 +1,18 @@
 //! The texts that the source writes for an address or for a class. Nobody sees a link that
 //! leads nowhere or an element without its style, so each of them has to be known before the
 //! program runs. A text comes from a literal, through names, parameters, `case` and `<>`.
-use super::{DIR, Files, HTML, MODULE, Site, named, reach::function};
+use super::{
+    DIR, Files, HTML, MODULE, Segment, Site, binary, named, reach::function, split,
+};
 use crate::{
-    Diagnostic, effects::function_name, equations::words::respelled, loops, project::Checked,
+    Diagnostic, effects::{function_name, is_constructor}, equations::words::respelled, loops, project::Checked,
 };
 use aiv_core::{
     ast::{
         BinOp, Pattern, Statement, TypedAssignment, TypedExpr, TypedFunction,
         visit::{self, Visit},
     },
-    strings::convert_string_escape_chars,
+    strings::{convert_string_escape_chars, to_snake_case},
     type_::ValueConstructorVariant,
 };
 use src_span::SrcSpan;
@@ -129,6 +131,46 @@ impl<'a> Flow<'a> {
 
     fn calls(&self, name: &str) -> &[Call<'a>] {
         self.all.calls.get(name).map_or(&[], Vec::as_slice)
+    }
+
+    /// The Erlang term of a value that the source writes out, here or behind a name.
+    fn term(&self, module: &str, expr: &TypedExpr) -> Option<String> {
+        let all = |values: &mut dyn Iterator<Item = &TypedExpr>| {
+            let all = values.map(|one| self.term(module, one));
+            Some(all.collect::<Option<Vec<_>>>()?.join(","))
+        };
+        match expr {
+            TypedExpr::String { value, .. } => Some(binary(&convert_string_escape_chars(value))),
+            TypedExpr::Int { int_value, .. } => Some(int_value.to_string()),
+            TypedExpr::NegateInt { value, .. } => Some(format!("-{}", self.term(module, value)?)),
+            TypedExpr::List { elements, tail: None, .. } => {
+                Some(format!("[{}]", all(&mut elements.iter())?))
+            }
+            TypedExpr::Call { fun, arguments, .. } if is_constructor(fun) => {
+                let values = all(&mut arguments.iter().map(|arg| &arg.value))?;
+                Some(format!("{{{},{values}}}", self.term(module, fun)?))
+            }
+            TypedExpr::Call { fun, arguments, .. } if arguments.is_empty() => {
+                let name = function_name(fun)?;
+                match function(self.app, &name)?.body.last()? {
+                    Statement::Expression(last) => self.term(name.split_once('.')?.0, last),
+                    _ => None,
+                }
+            }
+            TypedExpr::ModuleSelect { label, .. } if is_constructor(expr) => {
+                Some(format!("'{}'", to_snake_case(label)))
+            }
+            TypedExpr::Var { constructor, .. } => match &constructor.variant {
+                ValueConstructorVariant::Record { name, .. } => {
+                    Some(format!("'{}'", to_snake_case(name)))
+                }
+                ValueConstructorVariant::LocalVariable { location, .. } => {
+                    self.term(module, self.all.names.get(&(module, location.start))?)
+                }
+                _ => None,
+            },
+            _ => None,
+        }
     }
 
     /// The elements of a list that the source writes, here or behind a name.
@@ -318,46 +360,105 @@ fn place(app: &Checked, data: &Data, module: &str) -> String {
     }
 }
 
-/// An address that leads to a page is a value of that page. The source can only mean one.
+/// The one meaning of an address that has another spelling: the address of a page is a value of
+/// that page, and `html.path` is for names that come from data.
 pub(crate) fn meant(
     app: &Checked,
-    site: &Site,
+    site: Option<&Site>,
     sources: &BTreeMap<String, String>,
 ) -> Result<(), Diagnostic> {
     if !uses_html(app) {
         return Ok(());
     }
     let flow = Flow::new(app);
+    let page = |module: &str, segments: &[Segment]| named(app, site?, module, segments);
+    let link = "A link to a page of this program is a value of its type.";
     for call in flow.calls(&format!("{MODULE}.written")) {
-        let [
-            TypedExpr::String {
-                value, location, ..
-            },
-        ] = call.arguments[..]
-        else {
+        let [TypedExpr::String { value, location, .. }] = call.arguments[..] else {
             continue;
         };
         let (path, id) = value.split_once('#').unwrap_or((value, ""));
-        let Some(page) = named(app, site, call.module, path) else {
+        let Some((_, Some(page))) = split(path).and_then(|all| page(call.module, &all)) else {
             continue;
         };
         let to = match id {
             "" => page,
             id => format!("html.at({page}, \"{id}\")"),
         };
-        let why = "A link to a page of this program is a value of its type.";
         let range = location.start as usize..location.end as usize;
-        return Err(respelled(
-            "H008",
-            call.module,
-            &sources[call.module],
-            range.start,
-            why,
-            vec![(range, to)],
-        )
-        .known());
+        let source = &sources[call.module];
+        let change = vec![(range.clone(), to)];
+        return Err(respelled("H008", call.module, source, range.start, link, change).known());
+    }
+    for call in flow.calls(&format!("{HTML}.path")) {
+        let [TypedExpr::List { elements, tail: None, .. }] = call.arguments[..] else {
+            continue;
+        };
+        let source = &sources[call.module];
+        let range = call.at.start as usize..call.at.end as usize;
+        // A stage of a chain has its list in another place.
+        if !source[range.clone()].starts_with("html.path(") {
+            continue;
+        }
+        let segment = |one: &TypedExpr| match one {
+            TypedExpr::String { value, .. } => {
+                let plain = !value.trim_matches('.').is_empty()
+                    && !value.contains(['/', '?', '#', '%', '\\', '"']);
+                plain.then(|| Segment::Word(value.to_string()))
+            }
+            one => {
+                let at = one.location();
+                let text = &source[at.start as usize..at.end as usize];
+                Some(Segment::Data(text.into()))
+            }
+        };
+        let segments = elements.iter().map(segment);
+        let Some(segments) = segments.collect::<Option<Vec<_>>>() else {
+            continue;
+        };
+        let words = segments.iter().map(|one| match one {
+            Segment::Word(word) => Some(word.as_str()),
+            Segment::Data(_) => None,
+        });
+        let words: Option<Vec<_>> = words.collect();
+        let (why, to) = match (page(call.module, &segments), words) {
+            (Some((_, Some(page))), _) => (link, page),
+            (Some((name, None)), _) => {
+                let why = format!(
+                    "This is the address of the page {name}. Write the page itself, {name}(...), and give each field its own value."
+                );
+                return Err(Diagnostic::at("H008", call.module, call.at.start, why));
+            }
+            (None, Some(words)) => (
+                "An address that stands in the source is one text. html.path is for a name that comes from data.",
+                format!("\"/{}\"", words.join("/")),
+            ),
+            (None, None) => continue,
+        };
+        let change = vec![(range.clone(), to)];
+        return Err(respelled("H008", call.module, source, range.start, why, change).known());
     }
     Ok(())
+}
+
+/// A page that the source links and writes out whole, as an Erlang term, with its place.
+pub(crate) struct Link {
+    pub(crate) page: String,
+    pub(crate) module: String,
+    pub(crate) at: u32,
+}
+
+pub(crate) fn links(app: &Checked) -> Vec<Link> {
+    let flow = Flow::new(app);
+    let link = |call: &Call| {
+        Some(Link {
+            page: flow.term(call.module, call.arguments.first()?)?,
+            module: call.module.into(),
+            at: call.at.start,
+        })
+    };
+    let calls = flow.calls(&format!("{MODULE}.address"));
+    calls.iter().filter_map(link).collect()
 }
 
 /// Each address of the source that names a file, with the file and the place in it. Any
@@ -383,7 +484,7 @@ pub(crate) fn addresses(
             Ok(texts) => texts,
             Err(data) => {
                 return refuse(format!(
-                    "This address comes from data in {}, so nobody knows yet whether it is one. Give it to html.url, whose Result says so, and match it with case, Ok(address) and Error(_).",
+                    "This address comes from data in {}, so nobody knows yet whether it is one. Give it to html.url, whose Result says so, and match it with case, Ok(address) and Error(_). For the name of a file that people bring, write html.path([\"uploads\", name]).",
                     place(app, &data, call.module)
                 ));
             }
@@ -393,10 +494,9 @@ pub(crate) fn addresses(
                 Ok(address) => address,
                 Err(why) => {
                     let (module, at) = text.place(0);
-                    let page = app
-                        .pages
-                        .as_ref()
-                        .and_then(|site| named(app, site, module, text.text.split('#').next()?));
+                    let segments = split(text.text.split('#').next().unwrap_or_default());
+                    let page = app.pages.as_ref().zip(segments);
+                    let page = page.and_then(|(site, all)| named(app, site, module, &all)?.1);
                     let why = page.map_or(why, |page| {
                         format!(
                             "{} is the address of a page. Write the page itself in its place, {page}.",

@@ -22,11 +22,13 @@ sorted sort = case sort
   Due -> "due"
   HighestPrice -> "price"
 written = [Post("first")]
+lost = frame("Nothing here", [])
 frame title body = Html(lang: "en", title: title, head: [html.stylesheet("/site.css")], before: [], main: body, after: [])
 "#;
-const FORM: [&str; 9] = [
+const FORM: [&str; 10] = [
     "view=site.view",
-    "files=site.written",
+    "write=site.written",
+    "missing=site.lost",
     "Home.path=/",
     "Pricing.path=/pricing",
     "Post.path=/blog/{slug}",
@@ -49,7 +51,7 @@ fn site(body: &str, more: &str) -> TempDir {
     fs::write(root.join("static/images/a b.svg"), "<svg/>").unwrap();
     projects::modules(
         root,
-        "entry='site'\n[modules.sitemap]\nexports=[]\n[modules.site]\nexports=['view','written']\nimports=['aiv/html','sitemap']\ncalls=[]\n",
+        "entry='site'\n[modules.sitemap]\nexports=[]\n[modules.site]\nexports=['view','written','lost']\nimports=['aiv/html','sitemap']\ncalls=[]\n",
     );
     projects::fill(root, "pages/sitemap", &FORM);
     dir
@@ -192,10 +194,10 @@ fn an_address_that_leads_nowhere_is_refused() {
     }
     // The place is the one of the text, also behind a name or in the row of another module.
     let (ok, text) = asked(&["check"], site("html.a(rules, [])", "rules = \"rules.example.org\"\n").path());
-    assert!(!ok && text.contains("Write \"https://rules.example.org\".\n  src/site.aivl:13:9"), "{text}");
+    assert!(!ok && text.contains("Write \"https://rules.example.org\".\n  src/site.aivl:14:9"), "{text}");
     assert_eq!(wrong("html.a(best, [])", "best = \"/pricing\"\n"), "H008 · \"/pricing\" is the address of a page. Write the page itself in its place, Pricing.");
     let data = wrong("link(\"a\")", "link text = html.a(text <> f\"$text\", [])\nmore all = case all\n  [] -> []\n  [one, ..rest] -> [link(one), ..more(rest)]\n");
-    assert_eq!(data, "H008 · This address comes from data in more, so nobody knows yet whether it is one. Give it to html.url, whose Result says so, and match it with case, Ok(address) and Error(_).");
+    assert_eq!(data, "H008 · This address comes from data in more, so nobody knows yet whether it is one. Give it to html.url, whose Result says so, and match it with case, Ok(address) and Error(_). For the name of a file that people bring, write html.path([\"uploads\", name]).");
     for (part, says) in [
         ("html.a(Post, [])", "T001 · Post needs its values here. Write them after it, as Post(...)."),
         ("html.a(to(Due), [])", "T001 · Expected Page and found String. If both are addresses, write the link in each row: a page or a text becomes an address only as an argument."),
@@ -254,7 +256,8 @@ fn the_contract_fits_the_type() {
         ("Post.path=/blog/{name}", "Post.path · Post has no field name. It has slug.".into()),
         ("Pricing.path=/", "Home and Pricing have the same address, /. Give one of them another word.".into()),
         ("Contact.path=/contact", format!("Contact is no page of src/sitemap.aivl. Take it out with {command}.Contact --remove.")),
-        ("files=site.nothing", "files · site exports no nothing.".into()),
+        ("write=site.nothing", "write · site exports no nothing.".into()),
+        ("missing=site.nothing", "missing · site exports no nothing.".into()),
     ] {
         let dir = site("", "");
         projects::fill(dir.path(), "pages/sitemap", &[given]);
@@ -273,7 +276,7 @@ fn the_contract_fits_the_type() {
     let dir = types("| NewPost", "| NewPost | HowItWorks(step Int, for String)");
     assert_eq!(
         refused(&["check"], dir.path()),
-        format!("H006 · contracts/pages/sitemap.aivf · HowItWorks has no address yet. Give one, as {command} 'HowItWorks.path=/how-it-works/{{step}}/{{for}}'.")
+        format!("H006 · contracts/pages/sitemap.aivf · HowItWorks has no address yet. Give one, as {command} 'HowItWorks.path=/how-it-works/{{step}}/{{for}}/'.")
     );
     // Another name in the type must not change an address that somebody has.
     let dir = site("", "");
@@ -281,7 +284,7 @@ fn the_contract_fits_the_type() {
         projects::edit(dir.path(), file, from, &from.replace("Post", "Article"));
     }
     let (_, text) = asked(&["check"], dir.path());
-    assert!(text.contains(&format!("keep the address: {command} 'Article.path=/blog/{{slug}}'.")), "{text}");
+    assert!(text.contains(&format!("keep the address: {command} 'Article.path=/blog/{{slug}}/'.")), "{text}");
     projects::command(dir.path(), &format!("{command} 'Article.path=/blog/{{slug}}'; {command}.Post --remove"));
     accepted(&["build"], dir.path());
     assert!(dir.path().join("build/site/blog/first/index.html").is_file());
@@ -329,6 +332,7 @@ body page!Print = case page
   Member(..) -> [html.text(print("read"))]
   _ -> []
 written = [Post("first")]
+lost!Clock = now() |> frame([])
 frame title body = Html(lang: "en", title: title, head: [], before: [], main: body, after: [])
 "#;
     fs::write(root.join("src/site.aivl"), view).unwrap();
@@ -345,7 +349,7 @@ frame title body = Html(lang: "en", title: title, head: [], before: [], main: bo
     let (_, text) = text.split_once("Built · ").unwrap();
     assert_eq!(
         text,
-        "./build/site · 3 pages · 2 other files\nPricing · No file, because its view has the effect Clock.\nTasks · No file, because its address has a state, and a host of files does not read one.\nMember · No file, because its view has the effect Print.\n"
+        "./build/site · 3 pages · 2 other files\nPricing · No file, because its view has the effect Clock.\nTasks · No file, because its address has a state, and a host of files does not read one.\nMember · No file, because its view has the effect Print.\n404.html · No file, because site.lost has the effect Clock.\n"
     );
     projects::edit(root, "src/site.aivl", "[Post(\"first\")]", "[Post(\"first\"), Pricing]");
     assert_eq!(refused(&["build"], root), "H010 · site.written holds Pricing, and no file can hold that page: its view has the effect Clock. Take it out of site.written.");
@@ -361,7 +365,7 @@ fn the_pages_become_files() {
     fs::write(root.join("static/robots.txt"), "User-agent: *\n").unwrap();
     accepted(&["build"], root);
     let all = [
-        "blog/a/b/index.html", "blog/first/index.html", "blog/new/index.html", "blog/~new/index.html", "blog/é & 日本/index.html",
+        "404.html", "blog/a/b/index.html", "blog/first/index.html", "blog/new/index.html", "blog/~new/index.html", "blog/é & 日本/index.html",
         "images/a b.svg", "index.html", "pricing/index.html", "robots.txt", "site.css",
     ];
     assert_eq!(files(&root.join("build/site")), all);
@@ -400,7 +404,7 @@ fn the_pages_become_files() {
 fn a_view_can_say_that_a_page_does_not_exist() {
     let dir = site("", "");
     let root = dir.path();
-    let view = "view page = case page\n  Post(\"first\") -> Ok(frame(\"First\"))\n  Post(_) -> Error(Nil)\n  _ -> Ok(frame(\"Page\"))\nwritten = [Post(\"first\")]\nframe title = Html(lang: \"en\", title: title, head: [], before: [], main: [], after: [])\n";
+    let view = "view page = case page\n  Post(\"first\") -> Ok(frame(\"First\"))\n  Post(_) -> Error(Nil)\n  _ -> Ok(frame(\"Page\"))\nwritten = [Post(\"first\")]\nframe title = Html(lang: \"en\", title: title, head: [], before: [], main: [], after: [])\nlost = frame(\"Lost\")\n";
     fs::write(root.join("src/site.aivl"), view).unwrap();
     accepted(&["build"], root);
     projects::edit(root, "src/site.aivl", "[Post(\"first\")]", "[Post(\"first\"), Post(\"second\")]");
@@ -474,4 +478,96 @@ fn a_form_for_a_list_links_its_elements() {
     );
     let missing = wrong("html.div(map(tones, box))", "tones = [\"lead\", \"led\"]\nbox class = html.em([html.class(class)])\n");
     assert!(missing.starts_with("H009 · The class \"led\" does nothing"), "{missing}");
+}
+
+/// Wherever a type says that an address stands there: a parameter with its type, a field and
+/// the new value of a field.
+#[test]
+fn an_address_stands_wherever_the_type_asks_for_one() {
+    let more = "Nav(to Url, label String)
+item to Url label = html.a(to, [html.text(label)])
+shown nav Nav = item(nav.to, nav.label)
+moved nav Nav = shown(Nav(..nav, to: Pricing))
+base = Nav(to: \"#x\", label: \"n\")
+";
+    let own = "item(Pricing, \"a\"), item(\"mailto:ada@example.org\", \"b\"), shown(Nav(to: Post(\"first\"), label: \"c\")), shown(base), moved(base)";
+    assert_eq!(
+        home(own, more),
+        "<a href=\"/pricing/\">a</a><a href=\"mailto:ada@example.org\">b</a><a href=\"/blog/first/\">c</a><a href=\"#x\">n</a><a href=\"/pricing/\">n</a>"
+    );
+}
+
+/// A name from data, as the one of an uploaded picture, stays one segment in its folder. What
+/// the source writes as a whole has a shorter spelling that the Kit can check.
+#[test]
+fn a_path_is_for_names_from_data() {
+    let dir = site("html.div(map(names, picture)), html.a(html.path([]), [])", "names = [\"a b.webp\", \"a/b?c#d\", \"..\", \".\", \"\", \"~x\", \"\\\\x\"]\npicture name = html.a(html.path([\"uploads\", name]), [])\n");
+    let root = dir.path();
+    // The host of the uploads is another one, so nothing here is a file of the site.
+    let text = refused(&["build"], root);
+    assert_eq!(text, "H010 · The page \"/\" has a link to \"/uploads/%5Cx\", which leads nowhere. If it is a page, add its value to site.written. If it is a file, put it in static/.");
+    projects::edit(root, "src/site.aivl", "view page = case page\n", "main!Print = frame(\"\", [html.div(map(names, picture))]) |> html.render print\nview page = case page\n");
+    projects::fill(root, "modules/site", &["exports+=main", "imports+=aiv/console", "grants=Print"]);
+    let text = accepted(&["run"], root);
+    let (_, links) = text.split_once("<div>").unwrap();
+    let to = ["/uploads/a%20b.webp", "/uploads/a%2Fb%3Fc%23d", "/uploads/~..", "/uploads/~.", "/uploads/~", "/uploads/~x", "/uploads/%5Cx"];
+    let to: String = to.iter().map(|to| format!("<a href=\"{to}\"></a>")).collect();
+    assert!(links.starts_with(&to), "{links}");
+
+    let dir = site("html.a(html.path([\"pricing\"]), []), html.a(html.path([\"site.css\"]), []), article(\"first\")", "article slug = html.a(html.path([\"blog\", slug]), [])\n");
+    accepted(&["build"], dir.path());
+    let source = fs::read_to_string(dir.path().join("src/site.aivl")).unwrap();
+    assert!(source.contains("html.a(Pricing, []), html.a(\"/site.css\", [])") && source.contains("article slug = html.a(Post(slug), [])"), "{source}");
+    assert_eq!(
+        wrong("member(7)", "member n Int = html.a(html.path([\"teams\", f\"$n:d\", \"owner\", \"Ada\", \"true\"]), [])\n"),
+        "H008 · This is the address of the page Member. Write the page itself, Member(...), and give each field its own value."
+    );
+}
+
+/// Every page says its one address, because it also answers at other spellings. A person at
+/// an address without a page sees another one, which has none.
+#[test]
+fn a_page_names_its_address_and_a_lost_person_gets_a_page() {
+    let dir = site("", "");
+    let root = dir.path();
+    accepted(&["build"], root);
+    let read = |name: &str| fs::read_to_string(root.join("build/site").join(name)).unwrap();
+    for (name, address) in [("index.html", "/"), ("blog/first/index.html", "/blog/first/")] {
+        assert!(read(name).contains(&format!("<link rel=\"canonical\" href=\"{address}\"></head>")), "{name}");
+    }
+    let lost = read("404.html");
+    assert!(lost.contains("<title>Nothing here</title>") && !lost.contains("canonical"), "{lost}");
+    projects::fill(root, "pages/sitemap", &["missing=none"]);
+    assert!(accepted(&["build"], root).ends_with("Nobody says what a person sees at an address that leads to no page. Name it with aivk form pages/sitemap missing=MODULE.VALUE.\n"));
+    fs::write(root.join("static/404.html"), "own").unwrap();
+    assert!(!accepted(&["build"], root).contains("Nobody says"));
+    projects::fill(root, "pages/sitemap", &["missing=site.written"]);
+    assert_eq!(refused(&["check"], root), "H006 · site.written is what a person sees at an address that leads to no page, so it takes nothing and gives an Html.");
+}
+
+/// The view says which pages exist. The build asks it about every page that the source links
+/// and writes out, also on a page that no file can hold.
+#[test]
+fn a_link_to_a_page_that_does_not_exist_is_refused() {
+    let dir = site("", "");
+    let root = dir.path();
+    let view = "view page!Clock = case page
+  Home -> stamp() |> frame(html.a(gone, [])) Ok
+  Post(\"first\") -> \"First\" |> frame(html.br) Ok
+  Post(_) -> Error(Nil)
+  _ -> \"Page\" |> frame(html.br) Ok
+gone = Post(\"second\")
+stamp!Clock =
+  time = clock.now()
+  f\"$time:d\"
+written = [Post(\"first\")]
+lost = \"Lost\" |> frame(html.br)
+frame title part = Html(lang: \"en\", title: title, head: [], before: [], main: [part], after: [])
+";
+    fs::write(root.join("src/site.aivl"), view).unwrap();
+    projects::fill(root, "modules/site", &["imports+=aiv/clock", "grants=Clock"]);
+    let (ok, text) = asked(&["build"], root);
+    assert!(!ok && text.contains("H010 · This link leads to \"/blog/second/\", and site.view gives an Error for that page. Link another page, or give this one a view.\n  src/site.aivl:2:"), "{text}");
+    projects::edit(root, "src/site.aivl", "Post(\"second\")", "Post(\"first\")");
+    accepted(&["build"], root);
 }

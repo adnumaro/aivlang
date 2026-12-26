@@ -210,6 +210,6 @@ link label to = case html.url(to)
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Links</title></head><body><main><a href="https://example.org/rules">Rules</a>Rules</main></body></html>
 ```
 
-For an `id` from data there is `html.fragment(id)`, which takes any string.
+For an `id` from data there is `html.fragment(id)`, and for the name of a file that somebody uploaded `html.path(["uploads", name])`. Both take any string.
 
 The page on [aiv/html](aiv-html.md) describes every element. What a page cannot say yet is in [What you trust and known limits](trust-and-known-limits.md#pages). In the next guide we put several pages together into [a site](a-site.md), with links between them.

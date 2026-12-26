@@ -8,7 +8,7 @@ The site of a travel agency has a front page, a page with prices and a page for 
 
 ```forms
 aivk form modules/sitemap exports=none
-aivk form modules/main exports=view,towns imports=aiv/html,sitemap
+aivk form modules/main exports=view,towns,lost imports=aiv/html,sitemap
 ```
 
 ```css
@@ -27,6 +27,7 @@ view page = case page
   Prices -> frame("Prices", [html.p([html.text("Every trip costs 90 euros.")])])
   Town(name) -> frame(name, [html.p([html.a(Prices, [html.text("What it costs")])])])
 towns = [Town("Lima"), Town("São Paulo")]
+lost = frame("Nothing here", [html.p([html.text("No page is at this address.")])])
 frame title parts = Html(lang: "en", title, head: [html.stylesheet("/site.css")], before: [menu], main: [html.h1([html.text(title)]), ..parts], after: [])
 menu = html.nav([html.ul([html.class("menu"), html.li([html.a(Home, [html.text("Trips")])]), html.li([html.a(Prices, [html.text("Prices")])])])])
 ```
@@ -38,26 +39,28 @@ A link takes a page: `html.a(Town("Lima"), ...)`. So a link to a page that we do
 The type does not say at which address a page is. That is a [contract](contracts.md), because other people keep the addresses of a site. Its form has the name of the module with the type:
 
 ```run
-aivk form pages/sitemap --project shop view=main.view files=main.towns Home.path=/ Town.path=/towns/{name}
+aivk form pages/sitemap --project shop view=main.view write=main.towns missing=main.lost Home.path=/ Town.path=/towns/{name}/
 ```
 
 ```output
-pages/sitemap · 6 of 6 filled.
+pages/sitemap · 7 of 7 filled.
 Written, and aivk check refuses it:
-H006 · contracts/pages/sitemap.aivf · Prices has no address yet. Give one, as aivk form pages/sitemap Prices.path=/prices.
+H006 · contracts/pages/sitemap.aivf · Prices has no address yet. Give one, as aivk form pages/sitemap Prices.path=/prices/.
 ```
 
 `{name}` stands for the field of `Town`. We left `Prices` out, and the Kit proposes an address for it. We take it:
 
 ```run
-aivk form pages/sitemap --project shop Prices.path=/prices
+aivk form pages/sitemap --project shop Prices.path=/prices/
 aivk build shop
 ```
 
 ```output
-pages/sitemap · 8 of 8 filled.
-Built · shop/build/main · 4 pages · 1 other file
+pages/sitemap · 9 of 9 filled.
+Built · shop/build/main · 4 pages · 404.html · 1 other file
 ```
+
+`write` names the towns that we want as files. `missing` names the page for somebody who follows a wrong address.
 
 The program has no `main`. The pages are the program, and `aivk build` writes each of them as a file:
 
@@ -68,6 +71,7 @@ grep -o '<link[^>]*>' shop/build/main/index.html
 ```
 
 ```output
+shop/build/main/404.html
 shop/build/main/index.html
 shop/build/main/prices/index.html
 shop/build/main/site.css
@@ -75,9 +79,10 @@ shop/build/main/towns/Lima/index.html
 shop/build/main/towns/São Paulo/index.html
 <main><h1>Trips</h1><p><a href="/towns/Lima/">Visit Lima</a></p></main>
 <link rel="stylesheet" href="/site.css?v=6b86664cef62">
+<link rel="canonical" href="/">
 ```
 
-An address ends with `/`, and its page is the file `index.html` in the folder of that name. A web server that delivers files finds it without any setting. The value `São Paulo` is one part of the address, whatever characters it has, and a link to it writes them with `%`.
+The page for a wrong address is `404.html`, which web servers for files show in that case. An address ends with `/`, and its page is the file `index.html` in the folder of that name. A web server that delivers files finds it without any setting. The value `São Paulo` is one part of the address, whatever characters it has, and a link to it writes them with `%`. The line with `canonical` tells a search engine the one address of the page.
 
 If somebody gives a page another name in the type, its address stays as it is in the contract. The Kit says which command keeps it.
 
@@ -91,6 +96,7 @@ view page = case page
   Prices -> frame("Prices")
   Town(name) -> frame(name)
 towns = [Town("Lima")]
+lost = frame("Nothing here")
 frame title = Html(lang: "en", title, head: [html.stylesheet("/style.css")], before: [], main: [], after: [])
 ```
 
@@ -100,7 +106,7 @@ aivk check shop
 
 ```output
 H008 · "/style.css" is no page and no file of this program. Put the file at static/style.css, or write a value of the type Page for a page.
-  src/main.aivl:6:62
+  src/main.aivl:7:62
   | ng: "en", title, head: [html.stylesheet("/style.css")], before: [], main: 
   |                                         ^
 ```
@@ -121,6 +127,7 @@ view which = case which
   Home -> frame("Welcome", [html.a(Trips(sort: Price, page: 1), [html.text("The cheapest trips")])])
   Trips(sort, page) -> frame(f"Trips, page $page:d", [html.text(sorted(sort)), html.a(Trips(sort, page: page + 1), [html.text("More")])])
 towns = []
+lost = frame("Nothing here", [])
 sorted sort = case sort
   Date -> "The next trips first"
   Price -> "The cheapest trips first"
@@ -130,7 +137,7 @@ frame title parts = Html(lang: "en", title, head: [], before: [], main: parts, a
 ```run
 aivk form pages/sitemap.Town --remove --project shop
 aivk form pages/sitemap.Prices --remove --project shop
-aivk form pages/sitemap --project shop Trips.path=/trips 'Trips.state=sort Date, page 1'
+aivk form pages/sitemap --project shop Trips.path=/trips/ 'Trips.state=sort Date, page 1'
 aivk build shop
 grep -o '<main>.*</main>' shop/build/main/index.html
 ```
@@ -138,8 +145,8 @@ grep -o '<main>.*</main>' shop/build/main/index.html
 ```output
 pages/sitemap.Town · removed.
 pages/sitemap.Prices · removed.
-pages/sitemap · 6 of 6 filled.
-Built · shop/build/main · 1 page · 1 other file
+pages/sitemap · 7 of 7 filled.
+Built · shop/build/main · 1 page · 404.html · 1 other file
 Trips · No file, because its address has a state, and a host of files does not read one.
 <main><a href="/trips/?sort=price">The cheapest trips</a></main>
 ```
@@ -162,22 +169,23 @@ view page = case page
   Town("Lima") -> "Lima" |> frame Ok
   Town(_) -> Error(Nil)
 towns = [Town("Lima"), Town("Atlantis")]
+lost = frame("Nothing here")
 frame title = Html(lang: "en", title, head: [], before: [], main: [], after: [])
 ```
 
 ```run
 aivk form pages/sitemap.Trips --remove --project shop
-aivk form pages/sitemap --project shop Town.path=/towns/{name}
+aivk form pages/sitemap --project shop Town.path=/towns/{name}/
 aivk build shop
 ```
 
 ```output
 pages/sitemap.Trips · removed.
-pages/sitemap · 6 of 6 filled.
+pages/sitemap · 7 of 7 filled.
 H010 · main.towns holds the page "/towns/Atlantis/", and main.view gives an Error for it. Take the page out of main.towns, or give it a view.
 ```
 
-`aivk build` writes the pages without fields and those in the value that `files` names. It also follows every link in them. A link to a town that is not in `towns` is refused in the same way, because in the finished site it would lead nowhere.
+`aivk build` writes the pages without fields and those in the value that `write` names. It also follows every link in them. A link to a town that is not in `towns` is refused, because in the finished site it would lead nowhere. A link to a page for which `view` gives an `Error` is refused on every page, also on one that is no file.
 
 ## What each page needs
 
@@ -188,6 +196,7 @@ view page!Clock = case page
   Home -> frame("Trips", now())
   Town(name) -> frame(name, "")
 towns = [Town("Lima")]
+lost = frame("Nothing here", "")
 now!Clock =
   time = clock.now()
   f"$time:d"
@@ -204,6 +213,7 @@ aivk build shop
 modules/main · 5 of 5 filled.
 main · direct grants {"Clock"}
       frame ! {}
+  pub lost ! {}
       now ! {Clock}
   pub towns ! {}
   pub view ! {Clock}
@@ -211,7 +221,7 @@ sitemap · direct grants {}
 pages/sitemap · the effects of each page
   Home / ! {Clock}
   Town /towns/{name}/ ! {}
-Built · shop/build/main · 1 page · 1 other file
+Built · shop/build/main · 1 page · 404.html · 1 other file
 Home · No file, because its view has the effect Clock.
 ```
 

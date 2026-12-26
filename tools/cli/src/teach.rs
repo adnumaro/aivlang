@@ -396,7 +396,7 @@ Text, inline elements and links stand in p h1 h2 h3 h4 h5 h6 pre dt caption, and
 Everything stands in header nav section article aside footer div blockquote figure figcaption li dd th td.
 ul and ol take li. dl takes dt and dd. table takes caption, thead, tbody and tfoot, these three take tr, and tr takes th and td.
 html.a(url, [...]) holds what may stand in its place, without another link. html.img(url, Alt("A boat"), [html.class("wide")]), or Decoration in place of Alt. html.br and html.hr are values.
-A Url is a page of the program (see --pages) or a text that the Kit checks: "https://example.org", "mailto:ada@example.org", "/boat.webp" for static/boat.webp, "#people". html.fragment(id) and html.at(url, id) take an id from data. html.url(text)->Result(Url,Nil) reads an address from data.
+A Url is a page of the program (see --pages) or a text that the Kit checks: "https://example.org", "mailto:ada@example.org", "/boat.webp" for static/boat.webp, "#people". html.fragment(id) and html.at(url, id) take an id from data. html.url(text)->Result(Url,Nil) reads an address from data. html.path(["uploads", name]) is for a name from data that is no page, and name stays one segment.
 html.stylesheet("/site.css") and html.description(text) go in head. Each class has a rule in a stylesheet of static/ and comes from a literal, also through case. There is no raw HTML, script, style, form or event."##,
     pages => r#"The pages of a site are one type, Page, in a module without equations:
 Page = Home | Post(slug String) | Tasks(sort Sort, page Int)
@@ -407,9 +407,9 @@ view which = case which
   Post(slug) -> post(slug)
   Tasks(sort, page) -> Ok(tasks(sort, page))
 It gives an Html, or a Result(Html, Nil) with Error(Nil) for a page that does not exist, as a slug that nobody wrote.
-aivk form pages/sitemap view=site.view files=site.posts Home.path=/ Post.path=/blog/{slug} Tasks.path=/tasks Tasks.state='sort Due, page 1'
+aivk form pages/sitemap view=site.view write=site.posts missing=site.lost Home.path=/ Post.path=/blog/{slug}/ Tasks.path=/tasks/ Tasks.state='sort Due, page 1'
 sitemap is the module of Page. path names the page and each field outside state. state is the query, each field with its value at the start: a number, a "text", true, Due, or none. A field is a String, an Int, a Bool, a type whose constructors have no fields or a type around one of the first three. In state it can also be a Result(T, Nil) or a List(T).
-posts = [Post("first")] is a List(Page) without effects. aivk build writes these pages and every page without fields into build/, if their view has no effects and their address no state, with the files of static/. Such a program needs no main. aivk inspect lists the address and the effects of each page."#,
+posts = [Post("first")] is a List(Page) without effects. aivk build writes these pages and every page without fields into build/, if their view has no effects and their address no state, with the files of static/. lost is an Html for an address that leads to no page, and becomes 404.html. Such a program needs no main. aivk inspect lists the address and the effects of each page."#,
     branch => "Use exhaustive case for patterns. One aligned pattern -> result per line. Move complex arms to helpers.",
     ;
     conditions {
@@ -1160,7 +1160,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Write a rule for the class in a stylesheet of static/, or correct its name. Choose a class with case, never from data. See aivk teach --html."
         }
         "H010" => {
-            "aivk build writes the pages without fields and those in files. Every link of them leads to one of these pages, to a page that needs a server or to a file of static/. See aivk teach --pages."
+            "aivk build writes the pages without fields and those in write. Every link of them leads to one of these pages, to a page that needs a server or to a file of static/. See aivk teach --pages."
         }
         "H005" => {
             "A query gets a view with the fields that its form reads. Name that type on the first parameter, and the Kit makes it in domain. Keep the approved fields fixed. See aivk teach --service."

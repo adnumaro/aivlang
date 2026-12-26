@@ -227,6 +227,10 @@ impl Kind {
             return Err(slot.refuse());
         }
         slot.check()?;
+        // The form shows the address that a browser shows.
+        if *self == PAGES && field.name == "path" && !value.ends_with('/') {
+            return Ok(format!("{value}/"));
+        }
         if !field.lists() || slot.word() {
             return Ok(value.into());
         }

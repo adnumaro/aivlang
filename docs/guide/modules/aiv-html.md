@@ -21,11 +21,11 @@ An element has the name that it has in HTML and takes one list. The children sta
 
 This module works on Erlang. The Kits for [browser clients](browser-clients.md) and [Linux ARM64](linux-arm64.md) refuse a program that uses it.
 
-The examples below use a module of our own, `show`. `show.part` gives the HTML of one part, and `show.takes` says whether `url` accepts a string:
+The examples below use a module of our own, `show`. `show.part` gives the HTML of one part, and `show.takes` says whether `url` accepts a string, and `show.pictures` gives the links to uploaded pictures:
 
 ```forms
-aivk form modules/main exports=main imports=aiv/console,aiv/html,show calls=show.part,show.takes grants=Print
-aivk form modules/show exports=part,takes imports=aiv/html,aiv/json
+aivk form modules/main exports=main imports=aiv/console,aiv/html,show calls=show.part,show.pictures,show.takes grants=Print
+aivk form modules/show exports=part,pictures,takes imports=aiv/html,aiv/json
 ```
 
 ```css
@@ -40,6 +40,8 @@ after text mark = case json.split(text, mark)
 before text mark = case json.split(text, mark)
   [first, ..] -> first
   _ -> text
+pictures names = map(names, picture)
+picture name = html.path(["uploads", name]), [] |> html.a part
 takes text = case html.url(text)
   Ok(_) -> True
   Error(_) -> False
@@ -86,7 +88,7 @@ tab one = case one
 
 An address, for a link, an image or a stylesheet.
 
-Two other values can stand wherever a function or a field takes a `Url`, and Aiv turns them into one. The first is [a page of the program](a-site.md#one-type-lists-the-pages), a value of its type `Page`. The second is a string that stands in the program, such as `"https://example.org"`, `"mailto:ada@example.org"`, `"/boat.png"` for the file `static/boat.png` or `"#top"`. Aiv checks it before the program runs, and refuses one that leads nowhere. For a string from data there are `url` and `fragment`.
+Two other values can stand wherever a function or a field takes a `Url`, and Aiv turns them into one. The first is [a page of the program](a-site.md#one-type-lists-the-pages), a value of its type `Page`. The second is a string that stands in the program, such as `"https://example.org"`, `"mailto:ada@example.org"`, `"/boat.png"` for the file `static/boat.png` or `"#top"`. Aiv checks it before the program runs, and refuses one that leads nowhere. For a string from data there are `url`, `path` and `fragment`.
 
 ## Functions
 
@@ -324,6 +326,16 @@ An `ol`, a list with an order. It takes `li`.
 A `p`, a paragraph.
 
 It takes text, inline elements and links.
+
+### path
+
+The address of something in this site that is no page and that data names, such as a picture that somebody uploaded.
+
+Each string is one part of the address and stays in its folder, whatever characters it has. A part that is empty, `.` or `..` gets a `~`, because a browser would leave the folder there. Aiv does not know whether the address leads to something. For [a page](a-site.md#one-type-lists-the-pages) or a file of the folder `static` there is a shorter way that it checks, and the Kit writes that one if the program names all parts.
+
+```values
+show.pictures(["a/b?.png", ".."]) == ["<a href=\"/uploads/a%2Fb%3F.png\"></a>", "<a href=\"/uploads/~..\"></a>"]
+```
 
 ### pre
 

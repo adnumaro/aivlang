@@ -174,7 +174,9 @@ pub struct Pages {
     pub module: String,
     pub view: String,
     /// The value with the pages that have fields and become files.
-    pub files: Option<String>,
+    pub write: Option<String>,
+    /// The page for an address that leads to none.
+    pub missing: Option<String>,
     #[serde(default)]
     pub page: BTreeMap<String, Address>,
 }

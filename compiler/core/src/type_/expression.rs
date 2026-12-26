@@ -2958,8 +2958,12 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
                 // inferred type is correct.
                 // If an error happens we record it, but don't early return.
                 // We still want to accumulate errors for all field to come!
+                let mut value = value;
                 if let Err(error) = unify(variant.arg_type(index), value.type_()) {
-                    self.problems.error(convert_unify_error(error, *location));
+                    match self.fitted(&value, &variant.arg_type(index)) {
+                        Some(converted) => value = converted,
+                        None => self.problems.error(convert_unify_error(error, *location)),
+                    }
                 }
 
                 if let Some((type_module, type_name)) = return_type.named_type_name() {

@@ -67,7 +67,7 @@ The file of a form holds the names of its fields and their values. If a later ve
 | [`collections/NAME`](lists-and-documents.md) | a list inside a record, with its size and who changes it |
 | [`records/NAME`](records.md) | child records that only operations of the program create and change |
 | [`outbound/NAME`](contracts.md) | a service outside the program, with its address and its calls |
-| [`pages/MODULE`](a-site.md#the-address-of-each-page) | the address of each page of a site, the function that gives the pages and the pages that become files |
+| [`pages/MODULE`](a-site.md#the-address-of-each-page) | the address of each page of a site, the function that gives the pages, the values of the pages that become files and the page for a wrong address |
 | [`queue/RECORD`](delivery-and-recovery.md) | which call a record asks for in each state |
 | `visible/TABLE` | the columns of a table that SQL can show |
 | `transitions/MODULE` | the balances of a function that moves amounts between them. Its other numbers and its inputs are types in a file beside the form. The command `aivc` compiles such a function to a native program. The repository has one in `examples/transfer` |

@@ -1,5 +1,5 @@
 -module('aiv@pages').
--export([address/1, written/1, read/1, page/1, pairs/1, value/2, texts/2]).
+-export([address/1, written/1, read/1, page/1, document/2, pairs/1, value/2, texts/2]).
 
 %% The addresses of the pages of a program, in both directions. The compiler adds page/1,
 %% routes/1 and file/1 from the contract of the pages and their type. A page is a value of
@@ -20,6 +20,14 @@ address(Page) ->
 
 tag(Page) when is_atom(Page) -> Page;
 tag(Page) -> element(1, Page).
+
+%% The HTML of a page with its one address in the head. A page answers at other spellings too,
+%% and a search engine then knows which one counts.
+document(Page, Html) ->
+    {url, Address} = address(Page),
+    [Head, Rest] = binary:split('aiv@html':render(Html), <<"</head>">>),
+    Href = binary:replace(Address, <<"&">>, <<"&amp;">>, [global]),
+    iolist_to_binary([Head, "<link rel=\"canonical\" href=\"", Href, "\"></head>", Rest]).
 
 %% An address that the source writes. The compiler has checked it, and a file has its digest.
 written(Text) -> {url, file(Text)}.

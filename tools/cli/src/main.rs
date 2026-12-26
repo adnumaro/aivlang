@@ -1320,7 +1320,8 @@ fn execute(
                 let folder = at(&built.folder);
                 let pages = if built.pages == 1 { " page · " } else { " pages · " };
                 let files = if built.files == 1 { " other file" } else { " other files" };
-                show::whole(shown!["Built · ", folder, " · ", built.pages, pages, built.files, files]);
+                let missing = if built.missing { "404.html · " } else { "" };
+                show::whole(shown!["Built · ", folder, " · ", built.pages, pages, missing, built.files, files]);
                 for page in built.others {
                     show::whole((&show::Message::from(page)).into());
                 }

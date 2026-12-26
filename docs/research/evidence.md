@@ -1341,7 +1341,7 @@ The pages of a program are one closed type, and a contract gives each its addres
 | Question | Answer |
 |---|---|
 | Which spelling is the address of a page? | One. The fields of the state stand in the order of the type, and one with its value at the start is left out |
-| What if the address has another order, a parameter that nobody knows, no slash at the end or `%70` for `p`? | It reads as the same page. The host can compare it with the one address |
+| What if the address has another order, a parameter that nobody knows, no slash at the end or `%70` for `p`? | It reads as the same page. The host can compare it with the one address, and every page has that one in a `<link rel="canonical">` |
 | What if a field of the state says nothing good, as `page=x`? | It has its value at the start. Only the path decides whether a page exists |
 | What if a value is a word that another page has in its place, as the article `new` beside `/blog/new`? | Its address has a mark, `/blog/~new/`. The same mark keeps an empty string, `.` and `..`, which browsers take out of a path even if they are written with `%` |
 
@@ -1370,22 +1370,23 @@ Only the first pair gives the page everywhere and without a redirect, so an addr
 | `"mailto:ada.example.org"`, `"htps://example.org"`, a file that is not there | Refused |
 | `"language-" <> language` as a class | Refused with the repair, a `case` with a text in each row |
 | A class without a rule, `url()` in a stylesheet without a file | Refused with the line |
-| A link to an article that nobody wrote | Refused by the build of the files |
+| A link to an article that nobody wrote | Refused by the build. It asks the view about each page that the source links and writes out, also from a page that no file can hold |
+| `html.path(["blog", slug])` for a page, `html.path(["site.css"])` for a file | Becomes `Post(slug)` and `"/site.css"` |
 
-The Kit follows a class or an address through names, parameters, the rows of a `case`, `<>` and a function that goes through a list of the source, as in `map(tones, box)`. It does not follow a field of a record or an element that a pattern takes out of a list, and refuses such a class as data. [Tailwind](https://tailwindcss.com/docs/detecting-classes-in-source-files) asks for whole names in the source for the same reason, and drops the others without a message. The Kit reads the selectors of a stylesheet and not what they match.
+One analysis serves both, so an address and a class have one rule: each text that can get there stands in the source. The Kit follows it through names, parameters, the rows of a `case`, `<>` and a function that goes through a list of the source, as in `map(tones, box)`. It does not follow a field of a record or an element that a pattern takes out of a list, and refuses such a text as data. An address in a record needs no following, because its field takes the page or the text where the record is built. [Tailwind](https://tailwindcss.com/docs/detecting-classes-in-source-files) asks for whole names in the source for the same reason, and drops the others without a message. The Kit reads the selectors of a stylesheet and not what they match.
 
 **What the spelling costs.** A site of three pages, with one link to each and one to a mailbox, counted with `o200k_base`.
 
 | Form | Source | Contract |
 |---|---|---|
-| A page or a string stands where an address goes | 160 | 28 |
-| The same, and the Kit derives each address without a record | 160 | 24 |
-| A function around each page, as `address(Pricing)` | 165 | 28 |
+| A page or a string stands where an address goes | 160 | 30 |
+| The same, and the Kit derives each address without a record | 160 | 26 |
+| A function around each page, as `address(Pricing)` | 165 | 30 |
 | By hand, with a function in each direction and a `case` for the mailbox | 263 | 0 |
 
 The first one stays. The second saves four tokens for each page and has a flaw that nobody would see: somebody who renames a page in the type changes a public address. The type could also stand beside the form. Then the types of its fields, such as the order of a list, could not be those of the module that sorts the list.
 
-`examples/pages` had 1,805 tokens and printed three texts. It has 1,817 as a site with three addresses, whose links and classes the Kit checks. Before the [functions for a list](#six-functions-for-a-list) the two counts were 2,006 and 2,018. The lesson `aivk teach --pages` has 337 tokens, and `aivk teach --html` has 448.
+`examples/pages` had 1,805 tokens and printed three texts. It has 1,868 as a site with three addresses, whose links and classes the Kit checks. The page for a wrong address, which it did not have before, is 51 of them. Before the [functions for a list](#six-functions-for-a-list) the two counts, without that page, were 2,006 and 2,018. The lesson `aivk teach --pages` has 362 tokens, and `aivk teach --html` has 472.
 
 **The effects of a page.** The language names the effects of `view` as a whole. The Kit works out those of one page: it reads the function as if the page were a certain constructor, takes only the rows of a `case` that this one reaches and follows it into the functions that get the page. A test has one function for the title of every page and one for the body, and only the page that reads the clock has `Clock`.
 
@@ -1402,6 +1403,8 @@ The first one stays. The second saves four tokens for each page and has a flaw t
 A page more costs a third of a millisecond. While the other agents worked, the last build took 73 seconds with 4.8 seconds of processor time: it waited for the disk, where making a folder and a file took about 3 ms without the Kit. Writing an address took about 1 µs. Reading one took 3 µs with 10 kinds of pages and 32 µs with 1,000 whose paths have the same number of parts, because the reader tries one after the other.
 
 **What failed on the way.** The first version of the build wrote the article `/` over the list of articles, because it dropped the empty parts at the end of a path. A site whose pages used no element did not build, because the packager had left out a helper. A project without a folder `static` no longer matched the inputs of a decision that the Kit had written. Tests found all three. After the merge with the functions for a list, `map([Home, Pricing], link)` passed every check and then stopped the Kit while it wrote the program, because the loop looked for the element itself and found the address around it. A program that we wrote to try both together found that one.
+
+**A name from data.** A picture that somebody uploaded is no page and no file of the project, so nothing can check its address. `html.path(["uploads", name])` keeps the name one part of the address. Before, a name such as `..` left the folder: a browser takes it out of a path, also as `%2E%2E`. Now it gets a mark, as in `/uploads/~..`. We tried it without this function. `html.url("/uploads/" <> name)` refuses a name with a space, lets `a?b` become another address and accepts `..`.
 
 **Where it stops.** No program serves a page yet, so what a host does with a second spelling of an address is a plan. The checks follow what the source writes and what the build writes as a file. An address from data on a page that needs a server can lead nowhere. The Kit does not look whether the place after a `#` exists, whether another site still answers or whether a rule of a stylesheet applies to the element. A path has a fixed number of parts. An address that changes in the contract leaves no redirect behind.
 

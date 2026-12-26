@@ -23,7 +23,7 @@ use std::{
     fmt::Write,
     sync::Arc,
 };
-pub(crate) use texts::{addresses, classes, meant};
+pub(crate) use texts::{addresses, classes, links, meant};
 
 const HTML: &str = crate::equations::html::MODULE;
 /// The Kit alone calls it. No source can import it.
@@ -238,7 +238,9 @@ pub(crate) struct Site {
     /// The module of the type, and the equation that gives each page.
     pub(crate) module: String,
     pub(crate) view: String,
-    pub(crate) files: Option<String>,
+    pub(crate) write: Option<String>,
+    /// What gives the page for an address that leads to none.
+    pub(crate) missing: Option<String>,
     /// Whether the view gives a Result, so that a page may not exist.
     pub(crate) tries: bool,
     pub(crate) pages: Vec<Page>,
@@ -276,23 +278,33 @@ impl Page {
         format!("/{}{query}", self.path.iter().map(part).collect::<String>())
     }
 
+    /// Whether an address with these segments leads here. Data can be any word, and a word of
+    /// the path is never data.
+    fn leads(&self, segments: &[Segment]) -> bool {
+        let one = |(own, segment): (&Part, &Segment)| match (own, segment) {
+            (Part::Word(word), Segment::Word(text)) => word == text,
+            (Part::Word(_), Segment::Data(_)) => false,
+            (Part::Field(_, taken), Segment::Word(text)) => !taken.contains(text),
+            (Part::Field(..), Segment::Data(_)) => true,
+        };
+        segments.len() == self.path.len() && self.path.iter().zip(segments).all(one)
+    }
+
     /// The value of this page for an address without a query, as a source writes it.
-    fn value(&self, name: &str, parts: &[&str]) -> Option<String> {
-        if parts.len() != self.path.len() {
-            return None;
-        }
-        let mut values: Vec<_> = self
-            .fields
-            .iter()
-            .map(|f| f.start.as_ref().map(|(_, aiv)| aiv.clone()))
-            .collect();
-        for (own, text) in self.path.iter().zip(parts) {
-            match own {
-                Part::Word(word) if word == text => {}
-                Part::Field(at, taken) if !taken.iter().any(|word| word == text) => {
-                    values[*at] = Some(self.fields[*at].kind.read(text)?);
-                }
-                _ => return None,
+    fn value(&self, name: &str, segments: &[Segment]) -> Option<String> {
+        let start = |field: &Field| field.start.as_ref().map(|(_, aiv)| aiv.clone());
+        let mut values: Vec<_> = self.fields.iter().map(start).collect();
+        for (own, segment) in self.path.iter().zip(segments) {
+            if let Part::Field(at, _) = own {
+                let kind = &self.fields[*at].kind;
+                values[*at] = Some(match (segment, kind) {
+                    (Segment::Word(text), _) => kind.read(text)?,
+                    (Segment::Data(text), Kind::Text) => text.clone(),
+                    (Segment::Data(text), Kind::Own(own, kind)) if **kind == Kind::Text => {
+                        format!("{own}({text})")
+                    }
+                    _ => return None,
+                });
             }
         }
         let values: Vec<_> = values.into_iter().collect::<Option<_>>()?;
@@ -300,15 +312,18 @@ impl Page {
             [] => name.into(),
             [only] => format!("{name}({only})"),
             all => {
-                let one = self
-                    .fields
-                    .iter()
-                    .zip(all)
-                    .map(|(field, value)| format!("{}: {value}", field.name));
+                let one = self.fields.iter().zip(all);
+                let one = one.map(|(field, value)| format!("{}: {value}", field.name));
                 format!("{name}({})", one.collect::<Vec<_>>().join(", "))
             }
         })
     }
+}
+
+/// A part of an address in a source: its text, or the expression that gives it.
+pub(crate) enum Segment {
+    Word(String),
+    Data(String),
 }
 
 fn place(module: &str) -> String {
@@ -386,7 +401,7 @@ pub(crate) fn check(app: &Checked, spec: &Pages) -> Result<Site, Diagnostic> {
                 .iter()
                 .map(|field| format!("/{{{}}}", field.name))
                 .collect();
-            missing.push(format!("{name}.path=/{}{own}", word(&name)));
+            missing.push(format!("{name}.path=/{}{own}/", word(&name)));
             continue;
         };
         for (state, text) in &address.state {
@@ -502,7 +517,8 @@ pub(crate) fn check(app: &Checked, spec: &Pages) -> Result<Site, Diagnostic> {
     Ok(Site {
         module: spec.module.clone(),
         view: spec.view.clone(),
-        files: spec.files.clone(),
+        write: spec.write.clone(),
+        missing: spec.missing.clone(),
         tries,
         pages,
     })
@@ -602,9 +618,20 @@ fn view(app: &Checked, spec: &Pages, pages: &[Page]) -> Result<bool, Diagnostic>
             ),
         ));
     }
-    if let Some(files) = &spec.files {
+    if let Some(missing) = &spec.missing {
+        let (module, name) = missing.split_once('.').expect("a judged name");
+        let own = exported(app, module, name).ok_or_else(|| hidden("missing", missing))?;
+        if !own.arguments.is_empty() || !is(&own.return_type, HTML, "Html") {
+            let at = own.name.as_ref().map_or(0, |(span, _)| span.start);
+            let why = format!(
+                "{missing} is what a person sees at an address that leads to no page, so it takes nothing and gives an Html."
+            );
+            return Err(Diagnostic::at("H006", module, at, why));
+        }
+    }
+    if let Some(files) = &spec.write {
         let (module, name) = files.split_once('.').expect("a judged name");
-        let own = exported(app, module, name).ok_or_else(|| hidden("files", files))?;
+        let own = exported(app, module, name).ok_or_else(|| hidden("write", files))?;
         let item = collapse_links(own.return_type.clone()).list_type();
         let pure = app.effects.get(files).is_some_and(|row| row.is_empty());
         // An empty list says nothing about its items.
@@ -633,25 +660,31 @@ fn view(app: &Checked, spec: &Pages, pages: &[Page]) -> Result<bool, Diagnostic>
     Ok(tries.is_some())
 }
 
-/// The value of the page that has this address, as `module` writes it.
-pub(crate) fn named(app: &Checked, site: &Site, module: &str, path: &str) -> Option<String> {
+/// The page that an address leads to, as `module` writes it: its name, and its value if the
+/// source has all of it.
+pub(crate) fn named(
+    app: &Checked,
+    site: &Site,
+    module: &str,
+    segments: &[Segment],
+) -> Option<(String, Option<String>)> {
+    let page = site.pages.iter().find(|page| page.leads(segments))?;
+    let name = names::written(&app.bare, module, &site.module, &page.name);
+    let value = page.value(&name, segments);
+    Some((name, value))
+}
+
+/// The segments of an address of this site that a source writes as one text.
+pub(crate) fn split(path: &str) -> Option<Vec<Segment>> {
     let path = path.strip_prefix('/')?;
     let path = path.strip_suffix('/').unwrap_or(path);
-    let plain = |c: char| c.is_ascii_alphanumeric() || "-_./".contains(c);
-    if !path.chars().all(plain) {
-        return None;
-    }
-    let parts: Vec<_> = path.split('/').filter(|_| !path.is_empty()).collect();
-    if parts.iter().any(|part| part.trim_matches('.').is_empty()) {
-        return None;
-    }
-    let one = |page: &Page| {
-        page.value(
-            &names::written(&app.bare, module, &site.module, &page.name),
-            &parts,
-        )
+    let plain = |c: char| c.is_ascii_alphanumeric() || "-_.".contains(c);
+    let one = |part: &str| {
+        let good = !part.trim_matches('.').is_empty() && part.chars().all(plain);
+        good.then(|| Segment::Word(part.into()))
     };
-    site.pages.iter().find_map(one)
+    let parts = path.split('/').filter(|_| !path.is_empty());
+    parts.map(one).collect()
 }
 
 /// The module that holds both directions, for a program that writes HTML.

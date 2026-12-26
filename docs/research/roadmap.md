@@ -29,7 +29,7 @@ Track [Aiv source, manifests and infrastructure](tour.md#inventory) separately. 
 
 1. A general form for lists in the language: a named function that is applied to each element. The compiler turns it into direct recursion.
 2. **Built.** The module [aiv/html](../guide/modules/aiv-html.md): a page as a value, and its renderer. Every page that compiles has a text, and [a parser reads the same tree](evidence.md#a-page-as-a-value) from it. Three pages exist as [real programs](../../examples/pages/src/site.aivl).
-3. **Built.** The [pages of an application](../guide/pages/a-site.md) as one closed type, a contract with the address of each and a static file for each page without effects. [The check](evidence.md#the-pages-of-a-site) reads generated pages back from their addresses. Open: a list of old addresses that lead to the new ones, and a page for an address that leads nowhere.
+3. **Built.** The [pages of an application](../guide/pages/a-site.md) as one closed type, a contract with the address of each and a static file for each page without effects. [The check](evidence.md#the-pages-of-a-site) reads generated pages back from their addresses. Open: a list of old addresses that lead to the new ones.
 4. The host serves pages. It deduces from the effects whether a page is public, private or can be kept.
 5. Acts and forms. An act is a value of a closed type of the application that names what somebody asks. One without effects is a link to the next page. One with effects is a submission that is decoded into that type.
 6. A judge that computes the accessible tree from the value and walks over every state that a person can reach.

@@ -1511,10 +1511,10 @@ fn check_once(
     };
     // The type and its contract, and then the links that the source could mean only so.
     let paged = |app: &mut Checked, sources: &BTreeMap<String, String>| {
-        if let Some(spec) = pages.as_ref().filter(|_| app.holes.is_empty()) {
-            let site = crate::pages::check(app, spec)?;
-            crate::pages::meant(app, &site, sources)?;
-            app.pages = Some(site);
+        if app.holes.is_empty() {
+            let site = pages.as_ref().map(|spec| crate::pages::check(app, spec));
+            app.pages = site.transpose()?;
+            crate::pages::meant(app, app.pages.as_ref(), sources)?;
         }
         Ok::<_, Diagnostic>(())
     };

@@ -424,9 +424,13 @@ fn route(text: &str) -> bool {
 }
 
 /// The parts of the path of a page: a word that stays, or the name of a field. Nothing if
-/// it is none.
+/// it is none. A path ends with a slash, and somebody can leave it out.
 pub fn segments(path: &str) -> Option<Vec<(&str, bool)>> {
     let own = path.strip_prefix('/')?;
+    let own = own.strip_suffix('/').unwrap_or(own);
+    if own.is_empty() && path != "/" {
+        return None;
+    }
     if own.is_empty() {
         return Some(Vec::new());
     }
@@ -469,29 +473,40 @@ pub static PAGES: Kind = Kind {
             "site.view",
         ),
         field(
-            "files",
+            "write",
             "module.value | none",
             NONE,
             Take::One(callee),
             "It is an exported value without effects, and a List(Page).",
         )
         .told(
-            "The pages with fields that aivk build writes as files. A page without fields needs no entry.",
+            "The values of the pages with fields that aivk build writes as files. A page without fields needs no entry.",
             "site.posts",
+        ),
+        field(
+            "missing",
+            "module.value | none",
+            NONE,
+            Take::One(callee),
+            "It is exported, takes nothing and gives an Html.",
+        )
+        .told(
+            "What a person sees at an address that leads to no page. aivk build writes it as 404.html, which hosts of files give with that status.",
+            "site.missing",
         ),
     ],
     part: Part {
         fields: &[
             field(
                 "path",
-                "/word/{field}",
+                "/word/{field}/",
                 "?",
                 Take::One(|path| segments(path).is_some()),
-                "Write / for the first page. A word has lowercase letters, digits, - _ and . and {field} fills a whole part with a field of the page. Write no / at the end.",
+                "Write / for the first page. A word has lowercase letters, digits, - _ and . and {field} fills a whole part with a field of the page.",
             )
             .told(
                 "The address of the page. It names every field that is not in state, each once. It stays if somebody renames the page in the type.",
-                "/blog/{slug}",
+                "/blog/{slug}/",
             ),
             field(
                 "state",

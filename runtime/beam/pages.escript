@@ -13,11 +13,11 @@ main([Out]) ->
     [begin {ok, Module, Beam} = compile:file(atom_to_list(Module) ++ ".erl", [binary, report_errors]),
            {module, Module} = code:load_binary(Module, "", Beam) end || Module <- [aiv_json, 'aiv@html', 'aiv@pages']],
     {Module, Name} = Get(view),
-    Files = case Get(files) of none -> []; {Own, Value} -> Own:Value() end,
+    Files = case Get(write) of none -> []; {Own, Value} -> Own:Value() end,
     Alone = Get(alone),
     Known = Alone ++ [tag(Page) || Page <- Files],
     Written = Get(written),
-    %% A page with fields and no value in `files` has no file, so a link to it needs a server.
+    %% A page with fields and no value in `write` has no file, so a link to it needs a server.
     Server = [Tag || Tag <- Get(all), not (lists:member(Tag, Written) andalso lists:member(Tag, Known))],
     [refuse({server, Tag}) || Page <- Files, Tag <- [tag(Page)], not lists:member(Tag, Written)],
     Pages = lists:usort([{address(Page), Page} || Page <- Alone ++ Files]),
@@ -32,13 +32,22 @@ main([Out]) ->
                 _ -> false
             end
     end,
+    %% A link of the source to a page that its view does not know. Only a view without effects
+    %% can say so here.
+    [case Module:Name(Page) of
+        {error, _} -> refuse({nowhere, address(Page), integer_to_binary(Place)});
+        _ -> ok
+    end || Get(tries), {Page, Place} <- lists:ukeysort(1, Get(links)), lists:member(tag(Page), Get(pure))],
     Write = fun({Address, Page}) ->
-        Html = case Module:Name(Page) of
-            {ok, Document} -> Document;
-            {error, _} -> refuse({absent, Address});
-            Document -> Document
+        Text = case {Page, Get(tries)} of
+            {'404', _} -> {Self, Lost} = Get(missing), 'aiv@html':render(Self:Lost());
+            {_, false} -> 'aiv@pages':document(Page, Module:Name(Page));
+            {_, true} ->
+                case Module:Name(Page) of
+                    {ok, Html} -> 'aiv@pages':document(Page, Html);
+                    {error, _} -> refuse({absent, Address})
+                end
         end,
-        Text = 'aiv@html':render(Html),
         case lists:filter(fun(Link) -> not Leads(Link) end, links(Text)) of
             [] -> ok;
             [Link | _] -> refuse({link, Address, Link})
@@ -51,6 +60,8 @@ main([Out]) ->
         end
     end,
     lists:foreach(Write, Pages),
+    %% The hosts of files give this one for every address without a file.
+    [Write({<<"/404.html">>, '404'}) || Get(missing) =/= none],
     ok = file:write_file("pages.done", integer_to_binary(length(Pages))).
 
 tag(Page) when is_atom(Page) -> Page;
@@ -67,6 +78,7 @@ links(Text) ->
 
 %% A host of files looks for the decoded path, so that is the name.
 file(<<"/">>) -> <<"index.html">>;
+file(<<"/404.html">>) -> <<"404.html">>;
 file(<<$/, Address/binary>> = Whole) ->
     %% The last slash ends the address. Any other one can come from a value.
     Parts = binary:split(uri_string:percent_decode(binary:part(Address, 0, byte_size(Address) - 1)), <<"/">>, [global]),

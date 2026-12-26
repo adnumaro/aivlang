@@ -102,7 +102,7 @@ fn every_part_has_its_text() {
     let used = bodies.join(" ");
     let words: Vec<_> = used.split(|c: char| !c.is_ascii_alphanumeric()).collect();
     for name in listed {
-        let other = ["render", "stylesheet", "description", "url", "at"].contains(&name.as_str());
+        let other = ["render", "stylesheet", "description", "url", "at", "path"].contains(&name.as_str());
         assert!(other || words.contains(&name.as_str()), "{name}");
     }
 }
@@ -518,7 +518,7 @@ fn only_the_kit_builds_a_part() {
     for (part, says) in [
         (r#"Node("script", [])"#, built),
         (r#"html.Element("script", [])"#, built),
-        (r#"html.a(Url("javascript:alert(1)"), [])"#, "Only aiv/html builds Url. Call html.fragment(id), html.at(page,id) or html.url(text)."),
+        (r#"html.a(Url("javascript:alert(1)"), [])"#, "Only aiv/html builds Url. Call html.path(segments), html.fragment(id) or one of N more. aivk teach --library=html prints them."),
     ] {
         let text = refused(&page(part, ""));
         let first = text.lines().next().unwrap();
@@ -563,7 +563,7 @@ fn discovery_finds_the_parts_by_type_and_hides_the_renderer() {
         String::from_utf8(out.stdout).unwrap()
     };
     let urls = ask(&["--to", "Url"]);
-    assert_eq!(urls, "html.at(Url,String)->Url\nhtml.fragment(String)->Url\n");
+    assert_eq!(urls, "html.at(Url,String)->Url\nhtml.fragment(String)->Url\nhtml.path(List(String))->Url\n");
     let from = ask(&["--from", "String"]);
     assert!(from.contains("html.text(String)->Node(") && from.contains("html.url(String)->Result(Url,Nil)\n"), "{from}");
     for private in ["escaped", "quoted", "placed", "join", "replace", "search"] {

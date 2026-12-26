@@ -1,7 +1,7 @@
 //! `aivk build` writes a file for each page that needs no server: its view has no effects,
 //! its address has no state, and its value is known, because it has no fields or because the
 //! contract names a value with it. The folder is what any host of files serves.
-use super::{DIR, Page, Site, binary, css::encoded, sentence};
+use super::{DIR, Page, Site, binary, css::encoded, sentence, texts::Link};
 use crate::{Diagnostic, backend, project::Checked, runtime};
 use aiv_core::strings::to_snake_case;
 use aiv_transition::{form::quote, show::Message};
@@ -14,6 +14,8 @@ use std::{
 pub(crate) struct Built {
     pub(crate) folder: PathBuf,
     pub(crate) pages: usize,
+    /// Whether there is a file for the addresses that lead nowhere.
+    pub(crate) missing: bool,
     pub(crate) files: usize,
     pub(crate) others: Vec<String>,
 }
@@ -94,22 +96,33 @@ pub(crate) fn write(root: &Path, app: &Checked, site: &Site) -> Result<Built, Di
         .iter()
         .map(|name| binary(&format!("/{}", encoded(name))))
         .collect();
-    let pure = || site.pages.iter().filter(|page| page.served().is_none());
-    let plan = format!(
-        "{{view,{}}}.\n{{files,{}}}.\n{{all,[{}]}}.\n{{written,[{}]}}.\n{{alone,[{}]}}.\n{{names,[{}]}}.\n",
-        call(&site.view),
-        site.files.as_deref().map_or("none".into(), call),
-        tags(&mut site.pages.iter()),
-        tags(&mut pure()),
-        tags(&mut pure().filter(|page| page.fields.is_empty())),
-        names.join(",")
-    );
+    let filed = || site.pages.iter().filter(|page| page.served().is_none());
+    let pure = |name: &&String| app.effects.get(*name).is_some_and(|row| row.is_empty());
+    let missing = site.missing.as_ref().filter(pure);
+    let links = super::links(app);
+    let linked = links.iter().zip(0..);
+    let linked = linked.map(|(link, place)| format!("{{{},{place}}}", link.page));
+    let linked: Vec<_> = linked.collect();
+    let none = || "none".to_owned();
+    let plan = [
+        ("view", call(&site.view)),
+        ("tries", site.tries.to_string()),
+        ("write", site.write.as_deref().map_or_else(none, call)),
+        ("missing", missing.map_or_else(none, |name| call(name))),
+        ("all", format!("[{}]", tags(&mut site.pages.iter()))),
+        ("pure", format!("[{}]", tags(&mut site.pages.iter().filter(|page| page.effects.is_empty())))),
+        ("written", format!("[{}]", tags(&mut filed()))),
+        ("alone", format!("[{}]", tags(&mut filed().filter(|page| page.fields.is_empty())))),
+        ("names", format!("[{}]", names.join(","))),
+        ("links", format!("[{}]", linked.join(","))),
+    ];
+    let plan: String = plan.iter().map(|(key, value)| format!("{{{key},{value}}}.\n")).collect();
     fs::write(work.join("pages.plan"), plan)?;
     fs::write(work.join("pages.escript"), aiv_runtime::PAGES)?;
     let folder = next.canonicalize()?.to_string_lossy().into_owned();
     let ran = runtime::tool(app, "escript", &work, &["pages.escript".into(), folder]);
     if let Ok(why) = fs::read_to_string(work.join("pages.refused")) {
-        return Err(refused(site, &why));
+        return Err(refused(site, &links, &why));
     }
     ran?;
     let pages = fs::read_to_string(work.join("pages.done"))?
@@ -133,27 +146,38 @@ pub(crate) fn write(root: &Path, app: &Checked, site: &Site) -> Result<Built, Di
     fs::write(own, list)?;
     let other = |page: &Page| {
         let why = page.served().or_else(|| {
-            let none = !page.fields.is_empty() && site.files.is_none();
-            none.then(|| format!("it has fields, and nothing names its values. Give them with aivk form pages/{} files=MODULE.VALUE", site.module))
+            let none = !page.fields.is_empty() && site.write.is_none();
+            none.then(|| format!("it has fields, and nothing names its values. Give them with aivk form pages/{} write=MODULE.VALUE", site.module))
         });
         why.map(|why| format!("{} · No file, because {why}.", page.name))
     };
+    let mut others: Vec<_> = site.pages.iter().filter_map(other).collect();
+    if missing.is_none() && !files.names.contains("404.html") {
+        others.push(match &site.missing {
+            Some(name) => format!("404.html · No file, because {name} has the effect {}.", sentence(app.effects[name].iter().map(String::as_str))),
+            None => format!(
+                "Nobody says what a person sees at an address that leads to no page. Name it with aivk form pages/{} missing=MODULE.VALUE.",
+                site.module
+            ),
+        });
+    }
     Ok(Built {
         folder: dest,
         pages,
+        missing: missing.is_some(),
         files: files.names.len(),
-        others: site.pages.iter().filter_map(other).collect(),
+        others,
     })
 }
 
-fn refused(site: &Site, why: &str) -> Diagnostic {
+fn refused(site: &Site, links: &[Link], why: &str) -> Diagnostic {
     let mut parts = why.split('\n');
     let (why, first, link) = (
         parts.next(),
         parts.next().unwrap_or_default(),
         parts.next().unwrap_or_default(),
     );
-    let files = site.files.as_deref().unwrap_or("files");
+    let files = site.write.as_deref().unwrap_or("write");
     let (first, own) = (quote(first).to_string(), first);
     let message = match why {
         Some("server") => {
@@ -166,6 +190,15 @@ fn refused(site: &Site, why: &str) -> Diagnostic {
             format!(
                 "{files} holds {name}, and no file can hold that page: {why}. Take it out of {files}."
             )
+        }
+        Some("nowhere") => {
+            let place = link.parse().ok().and_then(|place: usize| links.get(place));
+            let why = format!(
+                "This link leads to {first}, and {} gives an Error for that page. Link another page, or give this one a view.",
+                site.view
+            );
+            let Link { module, at, .. } = place.expect("a link of the plan");
+            return Diagnostic::at("H010", module, *at, why);
         }
         Some("absent") => format!(
             "{files} holds the page {first}, and {} gives an Error for it. Take the page out of {files}, or give it a view.",
