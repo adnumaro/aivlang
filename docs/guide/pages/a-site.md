@@ -113,6 +113,8 @@ H008 · "/style.css" is no page and no file of this program. Put the file at sta
 
 In the page, the address of the stylesheet had `?v=` and twelve characters after it. They come from the content of the file. So a server can tell the browser to keep the file for ever: if the file changes, its address changes too. Aiv also checks that the addresses in a stylesheet lead to a file, and leaves them as they are.
 
+Write the value of a page or the address of a file wherever you can, because Aiv checks both. You need `html.path` only for something in the site that is no page and whose name comes from data, such as a picture that a visitor uploaded: `html.path(["uploads", name])`.
+
 ## The state of a page
 
 A list of trips can be sorted, and a visitor can be on its second page. That is the same page in another state. The fields for it go into `state`, each with its value at the start:
