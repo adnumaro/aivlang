@@ -9,7 +9,7 @@ const home = fileURLToPath(new URL('../../', import.meta.url));
 const kit = join(home, 'bin/aivk');
 /** A page with `@kit NAME` needs one of these besides, so its examples run only with --live. */
 export const kits = {javascript: join(home, 'bin/javascript/aivk'), native: join(home, 'bin/native/aivk'), packages: kit};
-const kinds = ['aiv', 'output', 'built', 'values', 'types', 'sh', 'toml', 'forms', 'input', 'run', 'live', 'json', 'text'];
+const kinds = ['aiv', 'output', 'built', 'values', 'types', 'sh', 'toml', 'forms', 'input', 'run', 'live', 'json', 'text', 'css'];
 const file = ({kind, name}) => kind === 'aiv' ? name : name?.includes('.') && ['toml', 'json', 'text'].includes(kind);
 export const refused = output => /^[A-Z]+\d+ · /.test(output);
 
@@ -34,10 +34,10 @@ export function extract(id, source) {
 
 const plain = 'entry = "main"';
 /** Every program of a page. A toml block or a forms block starts a project, or the two together. `aiv NAME` adds a
- * module to it and `aiv` is its entry. */
+ * module to it, `css` is its stylesheet static/site.css and `aiv` is its entry. */
 export function programs(id, blocks, problems = []) {
   const list = [], commands = blocks.some(({kind}) => kind === 'run' || kind === 'live');
-  let manifest, forms, modules = {}, entry = 'main', idle, session;
+  let manifest, forms, css, modules = {}, entry = 'main', idle, session;
   const step = item => {
     if (!session) list.push(session = {at: id, steps: []});
     session.steps.push(item);
@@ -53,15 +53,18 @@ export function programs(id, blocks, problems = []) {
     else if (kind === 'toml') {
       if (commands) session = null, step({path: 'shop/aiv.toml', code});
       if (idle) problems.push(`${idle} starts a project that never runs`);
-      manifest = code, forms = '', modules = {}, entry = code.match(/^entry = "(.+)"$/m)?.[1], idle = at;
+      manifest = code, forms = '', css = undefined, modules = {}, entry = code.match(/^entry = "(.+)"$/m)?.[1], idle = at;
     } else if (kind === 'forms') {
       if (blocks[i - 1]?.kind !== 'toml' || blocks[i - 1].name) {
         if (idle) problems.push(`${idle} starts a project that never runs`);
         if (commands) session = null, step({path: 'shop/aiv.toml', code: plain});
-        manifest = plain, modules = {}, entry = 'main', idle = at;
+        manifest = plain, css = undefined, modules = {}, entry = 'main', idle = at;
       }
       forms = code;
       if (commands) step({at, forms});
+    } else if (kind === 'css') {
+      css = code;
+      if (commands) step({path: 'shop/static/site.css', code});
     } else if (kind === 'aiv' && name) {
       modules[name] = code;
       if (commands) step({path: `shop/${source(name)}`, code});
@@ -70,12 +73,12 @@ export function programs(id, blocks, problems = []) {
       const input = blocks[i + 1]?.kind === 'input' ? blocks[i + 1].code : undefined;
       const next = i + (input === undefined ? 1 : 2), output = blocks[next];
       const built = blocks[next + 1]?.kind === 'built' ? blocks[next + 1].code : undefined;
-      list.push({at, output, manifest, forms, input, modules: {...modules, [entry]: code}, expected: output?.code, built});
+      list.push({at, output, manifest, forms, css, input, modules: {...modules, [entry]: code}, expected: output?.code, built});
       idle = null;
     } else if (kind === 'types') list.push({at, types: code.split('\n').map(line => line.split(/ {2,}/))});
     else if (kind === 'values') {
       const rows = code.split('\n').map((line, n) => `  !(${line}) -> print("line ${n + 1} is not True")`);
-      list.push({at, manifest, forms, modules: {...modules, main: ['main!Print =', ...rows, '  _ -> print("ok")'].join('\n')}, expected: 'ok'});
+      list.push({at, manifest, forms, css, modules: {...modules, main: ['main!Print =', ...rows, '  _ -> print("ok")'].join('\n')}, expected: 'ok'});
       idle = null;
     }
   }
@@ -103,8 +106,9 @@ export const source = name => `${name.startsWith('contracts/') ? '' : 'src/'}${n
 /** Fill the forms of a project with the commands of a page. Its answer matters only if one of them fails. */
 const fill = (project, forms, used = kit) => start('sh', ['-ec', `aivk() { '${used}' "$@"; }\n${forms}`], '', project);
 /** Write a project, and say what the Kit answers if it refuses a form. */
-async function write(project, {manifest, forms, modules}) {
+async function write(project, {manifest, forms, css, modules}) {
   writeFileSync(join(project, 'aiv.toml'), manifest + '\n');
+  if (css) mkdirSync(join(project, 'static')), writeFileSync(join(project, 'static/site.css'), css + '\n');
   for (const [name, code] of Object.entries(modules)) {
     const file = join(project, source(name));
     mkdirSync(dirname(file), {recursive: true});
@@ -114,11 +118,11 @@ async function write(project, {manifest, forms, modules}) {
   return filled.status ? filled : null;
 }
 
-export async function execute({manifest, forms, modules, input}, command = ['run']) {
+export async function execute({manifest, forms, css, modules, input}, command = ['run']) {
   if (!manifest) return aivk(['single'], modules.main + '\n');
   const project = mkdtempSync(join(tmpdir(), 'aiv-guide-'));
   try {
-    const refused = await write(project, {manifest, forms, modules});
+    const refused = await write(project, {manifest, forms, css, modules});
     if (refused) return refused;
     return await aivk([...command, project], input === undefined ? '' : input + '\n');
   } finally {
@@ -205,12 +209,12 @@ export async function each(items, work, atOnce = 6) {
 /** The Kit corrects some programs and runs them. A page shows what `aivk build` leaves of such a program in a
  * `built` block, and every other example is written as the build leaves it. */
 const single = 'aivk form modules/main exports=main imports=aiv/console grants=Print';
-async function corrected({at, manifest = plain, forms = single, modules, built}) {
+async function corrected({at, manifest = plain, forms = single, css, modules, built}) {
   const entry = manifest.match(/^entry = "(.+)"$/m)[1];
   const project = mkdtempSync(join(tmpdir(), 'aiv-guide-'));
   const file = name => join(project, source(name));
   try {
-    await write(project, {manifest, forms, modules});
+    await write(project, {manifest, forms, css, modules});
     // Without Erlang the build stops after the files.
     await start(kit, ['build', project], '', undefined, '');
     for (const [name, code] of Object.entries(modules)) {

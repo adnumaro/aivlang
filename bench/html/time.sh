@@ -6,7 +6,8 @@ here=$(cd "$(dirname "$0")" && pwd)
 aivk=${AIVK:-$here/../../bin/aivk}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-mkdir "$work/src"
+mkdir "$work/src" "$work/static"
+echo ".row { margin: 0 }" > "$work/static/site.css"
 echo 'entry = "main"' > "$work/aiv.toml"
 cp "$here/time.aivl" "$work/src/main.aivl"
 "$aivk" form modules/main --project "$work" exports=main,rows,deep imports=aiv/html,aiv/console grants=Print > "$work/log"

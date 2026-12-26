@@ -255,10 +255,10 @@ fn unsupported_patterns_point_to_the_literal_without_echoing_arguments() {
 /// A page is written on Erlang only.
 #[test]
 fn a_page_is_refused_by_its_first_part() {
-    let p = example("main = html.path([\"a\"]) |> id_of size\nid_of _to = \"a\"\nsize _text = 0\n", false);
+    let p = example("main = html.fragment(\"a\") |> id_of size\nid_of _to = \"a\"\nsize _text = 0\n", false);
     projects::fill(p.path(), "modules/main", &["imports-=aiv/machine", "imports+=aiv/html"]);
     let text = rejects(&p, FLAGS, "N003");
-    assert!(text.contains("No freestanding implementation of aiv/html.path"), "{text}");
+    assert!(text.contains("No freestanding implementation of aiv/html.fragment"), "{text}");
 }
 
 #[test]

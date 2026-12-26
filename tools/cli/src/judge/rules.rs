@@ -154,6 +154,9 @@ impl<'a> Judge<'_, 'a> {
             let name = self.page.name(at);
             if blank(&name) {
                 self.say("Y002", "empty-heading", at, format!("html.{tag} has no text, and a screen reader stops at it. Give it a text or take it out."));
+                if level == 1 {
+                    first.get_or_insert_default();
+                }
                 continue;
             }
             if level == 1 {

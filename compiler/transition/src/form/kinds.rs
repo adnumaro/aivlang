@@ -423,6 +423,110 @@ fn route(text: &str) -> bool {
     text.split_once("->").is_some_and(|(from, to)| service_name(from) && service_name(to) && from != to)
 }
 
+/// The parts of the path of a page: a word that stays, or the name of a field. Nothing if
+/// it is none. A path ends with a slash, and somebody can leave it out.
+pub fn segments(path: &str) -> Option<Vec<(&str, bool)>> {
+    let own = path.strip_prefix('/')?;
+    let own = own.strip_suffix('/').unwrap_or(own);
+    if own.is_empty() && path != "/" {
+        return None;
+    }
+    if own.is_empty() {
+        return Some(Vec::new());
+    }
+    let fixed = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || "-_.".contains(c);
+    let one = |part: &'_ str| {
+        let field = part.strip_prefix('{').and_then(|part| part.strip_suffix('}'));
+        // A browser takes . and .. out of a path.
+        let word = !part.trim_matches('.').is_empty() && part.chars().all(fixed);
+        field.map_or(word, own_name)
+    };
+    let all = own.split('/').map(|part| {
+        one(part).then(|| (part.trim_matches(['{', '}']), part.starts_with('{')))
+    });
+    let all: Vec<_> = all.collect::<Option<_>>()?;
+    let mut names: Vec<_> = all.iter().filter(|(_, field)| *field).collect();
+    names.sort_unstable();
+    names.windows(2).all(|two| two[0] != two[1]).then_some(all)
+}
+
+/// A constructor without fields, a text in quotes, a whole number or a truth value.
+fn start(text: &str) -> bool {
+    text == NONE || nominal(text) || literal(text)
+}
+
+/// The pages of a program, for the module whose type `Page` lists them.
+pub static PAGES: Kind = Kind {
+    folder: "pages",
+    named: module,
+    about: "the address of each page, for the module whose type Page lists them",
+    fields: &[
+        field(
+            "view",
+            "module.function",
+            "?",
+            Take::One(callee),
+            "It is an exported function page -> Html, or -> Result(Html, Nil).",
+        )
+        .told(
+            "The function that gives each page. It has a row for every page of the type. With a Result it can say that a page with these values does not exist.",
+            "site.view",
+        ),
+        field(
+            "write",
+            "module.value | none",
+            NONE,
+            Take::One(callee),
+            "It is an exported value without effects, and a List(Page).",
+        )
+        .told(
+            "The values of the pages with fields that aivk build writes as files. A page without fields needs no entry.",
+            "site.posts",
+        ),
+        field(
+            "missing",
+            "module.value | none",
+            NONE,
+            Take::One(callee),
+            "It is exported, takes nothing and gives an Html.",
+        )
+        .told(
+            "What a person sees at an address that leads to no page. aivk build writes it as 404.html, which hosts of files give with that status.",
+            "site.missing",
+        ),
+    ],
+    part: Part {
+        fields: &[
+            field(
+                "path",
+                "/word/{field}/",
+                "?",
+                Take::One(|path| segments(path).is_some()),
+                "Write / for the first page. A word has lowercase letters, digits, - _ and . and {field} fills a whole part with a field of the page.",
+            )
+            .told(
+                "The address of the page. It names every field that is not in state, each once. It stays if somebody renames the page in the type.",
+                "/blog/{slug}/",
+            ),
+            field(
+                "state",
+                "field start, .. | none",
+                NONE,
+                Take::Pairs(own_name, start),
+                "Write the name of a field and its value at the start: a number, a text in quotes, true, false, a constructor as Due, or none for a Result or a List.",
+            )
+            .told(
+                "The fields that say in which state the page is, such as a filter. They stand in the query, and one with its start value is left out.",
+                "sort Due, page 1",
+            ),
+        ],
+        named: nominal,
+        word: "page",
+        example: "Post.path",
+    },
+    ..PLAIN
+};
+
 /// The columns of a table that SQL shows as they are.
 pub static VISIBLE: Kind = Kind {
     folder: "visible",

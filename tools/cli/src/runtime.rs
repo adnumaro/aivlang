@@ -524,6 +524,8 @@ pub(crate) fn compile_with_admin(
     let wrapper = match app.mode {
         Entry::Worker => aiv_runtime::worker(&entry),
         Entry::Private | Entry::Transaction => service_wrapper(app, &entry, admin)?,
+        // The build calls the view. Nothing starts this program.
+        Entry::Pages => "-module(aiv_entry).\n-export([main/1]).\nmain(_) -> halt(64).\n".into(),
         Entry::Console => format!(
             "-module(aiv_entry).\n-export([main/1]).\nmain([\"--transaction\"]) -> halt(64);\nmain([\"--ledger\"|_]) -> halt(64);\nmain([\"--postgres\"|_]) -> halt(64);\nmain(_) -> io:setopts([{{encoding,unicode}}]), ok = console(), {}\n    try '{entry}':main() of _ -> ok\n    %% The program has said it (aiv_value.erl).\n    catch error:{{needs_itself,_}} -> halt(1);\n        _:Reason:Stack -> failed(Reason, Stack) end.\n\n{}\n{}",
             // The client takes its credentials before the program is loaded.
@@ -539,29 +541,23 @@ pub(crate) fn compile_with_admin(
     assemble(app, dir, admin, &wrapper, None)
 }
 
-/// The text of each of these pages, in their order. An equation without parameters and
-/// without effects gives each one, so nothing of the program acts. Every part of a page
-/// says where the source builds it.
-pub(crate) fn pages(app: &Checked, pages: &[(String, String)]) -> Result<Vec<String>, Diagnostic> {
+/// Run a program with this entry in the folder that comes back. In it every part of a page
+/// says where the source builds it, and `values` names the equations that the entry calls.
+/// Nothing but the entry runs, so `main` does nothing.
+pub(crate) fn judged(
+    app: &Checked,
+    body: &str,
+    more: &str,
+    values: &BTreeMap<&str, Vec<String>>,
+) -> Result<tempfile::TempDir, Diagnostic> {
     portable(app)?;
     let temp = tempfile::tempdir()?;
     let dir = temp.path();
-    let mut values = BTreeMap::<&str, Vec<String>>::new();
-    let mut calls = Vec::new();
-    for (at, (module, name)) in pages.iter().enumerate() {
-        let atom = aiv_core::erlang::escape_erlang_existing_name(name);
-        calls.push(format!(
-            "ok = file:write_file(\"{at}.html\", 'aiv@html':render('{}':{atom}()))",
-            backend::beam_name(module)
-        ));
-        values.entry(module).or_default().push(atom.to_owned());
-    }
     let wrapper = format!(
-        "-module(aiv_entry).\n-export([main/1]).\nmain(_) ->\n    try {} of _ -> ok\n    catch error:{{needs_itself,_}} -> halt(1);\n        _:Reason:Stack -> failed(Reason, Stack) end.\n{}",
-        calls.join(",\n        "),
+        "-module(aiv_entry).\n-export([main/1]).\nmain(_) ->\n    try {body} of _ -> ok\n    catch error:{{needs_itself,_}} -> halt(1);\n        _:Reason:Stack -> failed(Reason, Stack) end.\n{more}{}",
         aiv_runtime::FAILURE
     );
-    let program = assemble(app, dir, "", &wrapper, Some(&values))?;
+    let program = assemble(app, dir, "", &wrapper, Some(values))?;
     let mut command = aivlang::beam_command("escript", &[]);
     command.env_remove("ERL_LIBS").current_dir(dir).arg(program);
     let out = held(&mut command)?;
@@ -572,8 +568,7 @@ pub(crate) fn pages(app: &Checked, pages: &[(String, String)]) -> Result<Vec<Str
             Message::framed("A page could not be built. ".into(), &said),
         ));
     }
-    let read = |at| fs::read_to_string(dir.join(format!("{at}.html")));
-    Ok((0..pages.len()).map(read).collect::<Result<_, _>>()?)
+    Ok(temp)
 }
 
 /// Compile the program behind this entry and pack it in one file. `values` names what the
@@ -640,6 +635,10 @@ fn assemble(
     fs::write(dir.join("aiv_value.erl"), aiv_runtime::VALUE)?;
     fs::write(dir.join("aiv_json.erl"), aiv_json::BEAM)?;
     fs::write(dir.join("aiv_search.erl"), aiv_json::SEARCH)?;
+    if app.builtins.contains_key(crate::equations::html::MODULE) {
+        let file = format!("{}.erl", backend::beam_name(crate::pages::MODULE));
+        fs::write(dir.join(file), crate::pages::source(app)?)?;
+    }
     if !app.outbound.is_empty() {
         let file = format!("{}.erl", outbound::HOST);
         fs::write(
@@ -655,7 +654,7 @@ fn assemble(
         Entry::Transaction if !admin.is_empty() && app.dispatch.is_some() => ("dispatch", ""),
         Entry::Transaction | Entry::Private => ("shared", "the ledger and its keys"),
         Entry::Console if !app.outbound.is_empty() => ("shared", "the credential of its calls"),
-        Entry::Console | Entry::Worker => ("", ""),
+        Entry::Console | Entry::Worker | Entry::Pages => ("", ""),
     };
     // Whoever asks for its pages has no secret and nothing to protect.
     let held = if values.is_some() { "" } else { held };
@@ -711,6 +710,12 @@ pub fn build(root: &Path, app: &Checked) -> Result<PathBuf, Diagnostic> {
 }
 
 pub fn run(app: &Checked, namespace: Option<&str>, provision: bool) -> Result<(), Diagnostic> {
+    if app.mode == Entry::Pages {
+        return Err(Diagnostic::project(
+            "A009",
+            "This program has pages and no main, so there is nothing to run. aivk build writes the pages as files.",
+        ));
+    }
     let protected = app.mode == Entry::Private;
     let guarded = app.gate.is_some();
     if namespace.is_some() != (protected || guarded) || (provision && !protected) {

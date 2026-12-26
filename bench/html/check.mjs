@@ -78,7 +78,7 @@ function attributes() {
 function link() {
   const id = pick(words)
   const quoted = encodeURIComponent(id).replace(/[!'()*]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase())
-  return random(2) ? [`html.path(["a", ${literal(id)}])`, "/a/" + quoted] : [`html.fragment(${literal(id)})`, "#" + quoted]
+  return random(2) ? [`html.at("https://example.org/a", ${literal(id)})`, "https://example.org/a#" + quoted] : [`html.fragment(${literal(id)})`, "#" + quoted]
 }
 function part(name, takes, deeper) {
   if (name === "text") { const text = pick(words); return [`html.text(${literal(text)})`, read(text)] }
@@ -113,13 +113,13 @@ function page([parts, children], [before, first] = [[], []], [after, rest] = [[]
   const [[own, attrs], [inner, main]] = [attributes(), attributes()]
   const element = (name, attrs, children = []) => ({ name, attrs, children })
   return [
-    `Html(lang: ${literal(lang)}, title: ${literal(title)}, head: [html.stylesheet(html.path(["a.css"])), html.description(${literal(about)})], before: [${[...own, ...before].join(", ")}], main: [${[...inner, ...parts].join(", ")}], after: [${after.join(", ")}])`,
+    `Html(lang: ${literal(lang)}, title: ${literal(title)}, head: [html.stylesheet("https://example.org/a.css"), html.description(${literal(about)})], before: [${[...own, ...before].join(", ")}], main: [${[...inner, ...parts].join(", ")}], after: [${after.join(", ")}])`,
     element("html", { lang: read(lang) }, [
       element("head", {}, [
         element("meta", { charset: "utf-8" }),
         element("meta", { name: "viewport", content: "width=device-width, initial-scale=1" }),
         element("title", {}, [read(title)]),
-        element("link", { rel: "stylesheet", href: "/a.css" }),
+        element("link", { rel: "stylesheet", href: "https://example.org/a.css" }),
         element("meta", { name: "description", content: read(about) }),
       ]),
       element("body", attrs, [...first, element("main", main, children), ...rest]),
@@ -156,10 +156,14 @@ const reads = (html) => {
   return JSON.stringify(form(parsed(own)))
 }
 
-// ---- The Kit.
+// ---- The Kit. A page can only have a class that a stylesheet has.
+const classes = [...new Set([...words, "plain"].flatMap((word) => word.split(/[\t\n\f\r ]+/)).filter(Boolean))]
+  .map((name) => `.${[...name].map((c) => `\\${c.codePointAt(0).toString(16)} `).join("")}{}\n`).join("")
 function project(name, source) {
   const dir = join(work, name)
   mkdirSync(join(dir, "src"), { recursive: true })
+  mkdirSync(join(dir, "static"))
+  writeFileSync(join(dir, "static/a.css"), classes)
   writeFileSync(join(dir, "aiv.toml"), 'entry = "main"\n')
   writeFileSync(join(dir, "src/main.aivl"), source)
   execFileSync(kit, ["form", "modules/main", "--project", dir, "exports=main", "imports=aiv/html,aiv/console", "grants=Print"])
@@ -265,15 +269,5 @@ await split(texts, 1000, async (texts, i) => {
   })
 })
 console.log(`${texts.length} random strings given to html.url, ${taken} taken, ${dead} of them no address for a browser`)
-const paths = Array.from({ length: 2 * count }, () => Array.from({ length: random(4) }, made).filter((step) => !/^\.\.?$/.test(step)))
-await split(paths, 1000, async (paths, i) => {
-  const pages = await rendered("path" + i, paths.map((steps) => link_to(`html.a(html.path([${steps.map(literal)}]), [])`)))
-  pages.forEach((html, i) => {
-    const { origin, pathname, search, hash } = new URL(href(html), site)
-    const steps = pathname.slice(1).split("/").map(decodeURIComponent)
-    if (origin !== "https://site.example" || search || hash || steps.join("/") !== paths[i].join("/") || paths[i].length > 1 && steps.length !== paths[i].length) wrongly.push(paths[i])
-  })
-})
-console.log(`${paths.length} random paths, each one the same after a browser has read it`)
 for (const text of wrongly.slice(0, 5)) console.log(`WRONG ${JSON.stringify(text)}`)
 if (differ || passed.length || unclear.length || wrongly.length) { console.log(`${differ} pages differ`); process.exit(1) }

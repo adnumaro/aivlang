@@ -410,7 +410,14 @@ impl<'a> Page<'a> {
     /// The tree as text, for a reader who acts on the page. Each line is a part with its role
     /// and its name, or a text. What says nothing to a person is left out.
     pub fn print(&self) -> String {
-        let mut out = format!("page {} {}\n", quoted(&self.title()), self.lang());
+        let mut out = format!("page {} {}", quoted(&self.title()), self.lang());
+        // A page of a site has its address in the head.
+        let canonical = |node: &&Node| node.get("rel") == Some("canonical");
+        let address = self.nodes.iter().find(canonical);
+        if let Some(address) = address.and_then(|node| node.get("href")) {
+            write!(out, " {address}").unwrap();
+        }
+        out.push('\n');
         // Of a page that a browser cuts nobody knows the rest.
         if let Some(body) = self.find("body").filter(|_| self.cut().is_none()) {
             self.lines(body, 1, &mut out);

@@ -1,4 +1,4 @@
-use super::{rules, tree};
+use super::{pages as judged, rules, tree};
 use crate::{equations::html::fitting, project, runtime};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, path::Path};
@@ -18,7 +18,20 @@ fn pages(source: &str, names: &[String]) -> Vec<String> {
         .iter()
         .map(|name| ("main".to_owned(), name.clone()))
         .collect();
-    runtime::pages(&app, &names).unwrap()
+    texts(&judged::equations(&app, &names).unwrap())
+}
+
+fn texts(judged: &judged::Judged) -> Vec<String> {
+    let all = 0..judged.names().len();
+    all.map(|at| judged.text(at).unwrap()).collect()
+}
+
+/// The site of the repository, and its pages for the judge.
+fn example() -> (project::Checked, judged::Judged) {
+    let root = Path::new("../../examples/pages");
+    let app = project::check(root, &mut project::load(root).unwrap()).unwrap();
+    let judged = judged::site(&app, app.pages.as_ref().unwrap(), None).unwrap();
+    (app, judged)
 }
 
 /// The page without the places that only the judge asks for.
@@ -121,7 +134,7 @@ fn parts(random: &mut Random, place: &str, depth: usize) -> String {
     }
     for (name, takes) in chosen {
         let inner = takes.as_ref().map(|takes| parts(random, takes, depth - 1));
-        let to = format!("html.path([{}])", literal(random.pick(WORDS)));
+        let to = format!("html.fragment({})", literal(random.pick(WORDS)));
         list.push(match (*name, inner) {
             ("text", _) => format!("html.text({})", literal(random.pick(WORDS))),
             ("a", Some(inner)) => format!("html.a({to}, {inner})"),
@@ -255,15 +268,12 @@ fn theirs(nodes: &BTreeMap<&str, &Value>, at: &Value, depth: usize, out: &mut Li
     }
 }
 
-/// Every role and every name that Chromium gives, for the three pages of the example and for
+/// Every role and every name that Chromium gives, for the four pages of the example and for
 /// random ones that the types accept.
 #[test]
 #[ignore = "requires Chromium"]
 fn chromium_gives_the_same_tree() {
-    let root = Path::new("../../examples/pages");
-    let app = project::check(root, &mut project::load(root).unwrap()).unwrap();
-    let own = ["front", "story", "lights"].map(|name| ("main".to_owned(), name.to_owned()));
-    let mut texts = runtime::pages(&app, &own).unwrap();
+    let mut texts = texts(&example().1);
     // The deepest page that the judge accepts.
     texts.extend(pages(DEEP, &["fits".into()]));
     for seed in 1..=4 {
@@ -345,33 +355,58 @@ fn printed(app: &project::Checked) -> String {
 /// the program writes, and the program has no mark. The random pages have every element.
 #[test]
 fn the_judge_reads_the_page_that_the_program_writes() {
-    let root = Path::new("../../examples/pages");
-    let example = project::check(root, &mut project::load(root).unwrap()).unwrap();
+    let mut seen = std::collections::BTreeSet::new();
+    let mut read = |judged: &str, written: &str| {
+        assert!(!written.contains(aiv_core::erlang::PLACE));
+        assert_eq!(unmarked(judged), written);
+        let page = tree::read(judged).unwrap();
+        // Every element that takes a list says where it was built.
+        let placed =
+            |node: &tree::Node| node.place.is_some() || ["", "br", "hr"].contains(&node.tag);
+        let body = page.find("body").unwrap();
+        assert!(page.nodes[body..].iter().all(placed), "{judged}");
+        seen.extend(page.nodes.iter().map(|node| node.tag.to_owned()));
+    };
+    // The files that `aivk build` writes for a site.
+    let (app, judged) = example();
+    let out = tempfile::tempdir().unwrap();
+    let built = crate::pages::write(out.path(), &app, app.pages.as_ref().unwrap()).unwrap();
+    let names = judged.names();
+    assert_eq!(
+        names,
+        [
+            "/",
+            "/blog/how-we-count-berths/",
+            "/wiki/lighthouses/",
+            "404.html"
+        ]
+    );
+    for (name, text) in names.iter().zip(texts(&judged)) {
+        let file = match name.strip_prefix('/') {
+            Some(folder) => format!("{folder}index.html"),
+            None => name.clone(),
+        };
+        read(
+            &text,
+            &std::fs::read_to_string(built.folder.join(file)).unwrap(),
+        );
+    }
     let (source, names) = generated(150, 7);
     let mut sources = BTreeMap::from([("main".to_owned(), source)]);
-    let random = project::check_config(FORM, &mut sources, &Default::default()).unwrap();
-    let mut seen = std::collections::BTreeSet::new();
-    let example_names = ["front", "story", "lights"].map(String::from).to_vec();
-    for (app, names) in [(&example, example_names), (&random, names)] {
-        let names: Vec<_> = names
-            .into_iter()
-            .map(|name| ("main".to_owned(), name))
-            .collect();
-        let judged = runtime::pages(app, &names).unwrap();
-        let written = printed(app);
-        assert!(!written.contains(aiv_core::erlang::PLACE));
-        let own: String = judged.iter().map(|page| unmarked(page) + "\n").collect();
-        assert!(own == written, "{own}\n\n{written}");
-        for text in &judged {
-            let page = tree::read(text).unwrap();
-            // Every element that takes a list says where it was built.
-            let placed =
-                |node: &tree::Node| node.place.is_some() || ["", "br", "hr"].contains(&node.tag);
-            let body = page.find("body").unwrap();
-            assert!(page.nodes[body..].iter().all(placed), "{text}");
-            seen.extend(page.nodes.iter().map(|node| node.tag.to_owned()));
-        }
-    }
+    let app = project::check_config(FORM, &mut sources, &Default::default()).unwrap();
+    let names: Vec<_> = names
+        .into_iter()
+        .map(|name| ("main".to_owned(), name))
+        .collect();
+    let judged = texts(&judged::equations(&app, &names).unwrap());
+    let written = printed(&app);
+    let written = written.split_inclusive("</html>\n");
+    let written: Vec<_> = written.map(|page| page.trim_end_matches('\n')).collect();
+    assert_eq!(judged.len(), written.len());
+    judged
+        .iter()
+        .zip(written)
+        .for_each(|(judged, written)| read(judged, written));
     let every = [
         "Inside(FlowContent, WithCaption, WithLinks)",
         "InList(WithLinks)",

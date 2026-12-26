@@ -46,10 +46,20 @@ pub struct UnqualifiedImport {
     pub has_alias: bool,
 }
 
+/// Aiv lets a value of the type `from` stand where an argument of the type `to` goes. The
+/// function `by` turns it into one. Each is a module and a name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Conversion {
+    pub from: (EcoString, EcoString),
+    pub to: (EcoString, EcoString),
+    pub by: (EcoString, EcoString),
+}
+
 #[derive(Debug, Clone)]
 pub struct Environment<'a> {
     pub current_package: EcoString,
     pub(crate) implicit_nullaries: bool,
+    pub(crate) conversions: &'a [Conversion],
     pub origin: Origin,
 
     /// The gleam version range required by the current package as stated in its
@@ -149,6 +159,7 @@ impl<'a> Environment<'a> {
         Self {
             current_package,
             implicit_nullaries: false,
+            conversions: &[],
             gleam_version,
             previous_id: ids.next(),
             ids,

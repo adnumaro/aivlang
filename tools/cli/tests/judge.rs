@@ -65,24 +65,29 @@ const DEFECTS: &[(&str, &str, &[&str])] = &[
         &["html.h2 has no text, and a screen reader stops at it. Give it a text or take it out."],
     ),
     (
+        "Y002 empty-heading",
+        r#"html.h1([" "]), html.h2(["B"])"#,
+        &["html.h1 has no text, and a screen reader stops at it. Give it a text or take it out."],
+    ),
+    (
         "Y003 empty-link",
-        r#"html.h1(["A"]), html.a(html.path(["b"]), [])"#,
+        r#"html.h1(["A"]), html.a("https://b.example", [])"#,
         &[
-            "The link to \"/b\" has no text, so a screen reader reads its address. Put html.text in html.a, or an html.img whose Alt says where it leads.",
+            "The link to \"https://b.example\" has no text, so a screen reader reads its address. Put html.text in html.a, or an html.img whose Alt says where it leads.",
         ],
     ),
     (
         "Y003 empty-link",
-        r#"html.h1(["A"]), html.a(html.path(["b"]), [html.article([html.h2(["B"])])])"#,
+        r#"html.h1(["A"]), html.a("https://b.example", [html.article([html.h2(["B"])])])"#,
         &[
-            "The link to \"/b\" has no name, because browsers leave out the text of an html.article, html.figure or html.header inside a link. Put html.a inside that part, around the words that name it, such as its heading.",
+            "The link to \"https://b.example\" has no name, because browsers leave out the text of an html.article, html.figure or html.header inside a link. Put html.a inside that part, around the words that name it, such as its heading.",
         ],
     ),
     (
         "Y003 same-link-text",
-        r#"html.h1(["A"]), html.a(html.path(["b"]), ["Edit"]), html.a(html.path(["c"]), [" Edit"]), html.a(html.path(["d"]), ["Edit"])"#,
+        r#"html.h1(["A"]), html.a("https://b.example", ["Edit"]), html.a("https://c.example", [" Edit"]), html.a("https://d.example", ["Edit"])"#,
         &[
-            "Two links say \"Edit\" and lead to \"/b\" and \"/c\". In a list of links nobody can tell them apart. Put in each text what the link is about, such as the name of the item.",
+            "Two links say \"Edit\" and lead to \"https://b.example\" and \"https://c.example\". In a list of links nobody can tell them apart. Put in each text what the link is about, such as the name of the item.",
         ],
     ),
     (
@@ -94,9 +99,9 @@ const DEFECTS: &[(&str, &str, &[&str])] = &[
     ),
     (
         "Y004 blank-alt",
-        r#"html.h1(["A"]), html.img(html.path(["b.png"]), Alt(same(" ")), [])"#,
+        r#"html.h1(["A"]), html.img("https://x.example/b.png", Alt(same(" ")), [])"#,
         &[
-            "The Alt of the image \"/b.png\" is blank. Say what the image shows, or write Decoration if it adds nothing.",
+            "The Alt of the image \"https://x.example/b.png\" is blank. Say what the image shows, or write Decoration if it adds nothing.",
         ],
     ),
     (
@@ -264,15 +269,15 @@ fn each_defect_is_refused_with_its_repair() {
 #[test]
 fn what_a_person_can_use_is_accepted() {
     let mut source = String::from(
-        "main!Print = \"\" |> print\nrow id = html.li([html.id(id), html.a(html.path([\"ana\"]), [\"Ana\"])])\nplain text = html.li([text])\nto name = html.li([html.a(html.path([name]), [name])])\n",
+        "main!Print = \"\" |> print\nrow id = html.li([html.id(id), html.a(\"https://ana.example\", [\"Ana\"])])\nplain text = html.li([text])\nto name = html.li([html.a(html.path([\"people\", name]), [name])])\n",
     );
     let clean = [
         // A card whose link holds a heading, and two links with one text and one address.
-        r#"html.a(html.path(["b"]), [html.h2(["B"]), html.p(["C"])]), html.a(html.path(["c"]), ["C"]), html.a(html.path(["c"]), ["C"])"#,
+        r#"html.a("https://b.example", [html.h2(["B"]), html.p(["C"])]), html.a("https://c.example", ["C"]), html.a("https://c.example", ["C"])"#,
         r##"html.a(html.fragment(""), ["Start"]), html.a(html.fragment("top"), ["Up"]), html.p([html.id("a b"), html.a(html.fragment("a b"), ["Here"])])"##,
         r#"html.table([html.thead([html.tr([html.td([]), html.th(["B"])])]), html.tbody([html.tr([html.th(["C"]), html.td(["1"])])]), html.tbody([html.tr([html.th(["D"]), html.td([])])]), html.tfoot([html.tr([html.th(["Sum"]), html.td(["1"])])])])"#,
         r#"html.article([html.header([html.h2(["B"])]), html.footer(["C"])]), html.article([html.header([html.h2(["D"])]), html.aside("G", ["E"]), html.aside("H", ["F"])])"#,
-        r#"html.a(html.path(["b"]), [html.img(html.path(["b.png"]), Alt("B"), [])]), html.img(html.path(["c.png"]), Decoration, [])"#,
+        r#"html.a("https://b.example", [html.img("https://x.example/b.png", Alt("B"), [])]), html.img("https://x.example/c.png", Decoration, [])"#,
         r#"html.h2(["B"]), html.h3(["C"]), html.h2(["D"]), html.dl([html.dt(["E"]), html.dt(["F"]), html.dd(["G"]), html.dd(["H"])])"#,
         // Only one of these holds a link, or their ids or their links tell them apart.
         r#"html.ul([plain("b"), plain("c")]), html.ul([row("d"), row("e")]), html.ol([to("f"), to("g")])"#,
@@ -310,11 +315,11 @@ menu name = html.nav(\"Site\", [name])
     let dir = project(source);
     let text = said(&judge(dir.path(), &[]));
     assert_eq!(text, "Y002 · The page has no html.h1. Put one in main: that says what the page is about.
-  src/main.aivl:4:14 · main.page
+  src/main.aivl:4:14 · main.page · main.one
   | page parts = Html(lang: \"en\", title: \"T\", head: [], before: [html.nav(\"Sit
   |              ^
 Y007 · The page has two html.nav with the name \"Site\", and a person who jumps from one to the next cannot tell them apart. Give each a name of its own.
-  src/main.aivl:5:13 · main.menu · 2 pages
+  src/main.aivl:5:13 · main.menu · main.one and 1 more
   | menu name = html.nav(\"Site\", [name])
   |             ^
 2 findings in 2 pages
@@ -369,7 +374,7 @@ fn a_page_that_nobody_judged_is_no_success() {
 
 #[test]
 fn the_tree_says_what_a_person_gets() {
-    let main = r#"html.h1(["Fares"]), html.p(["From ", html.strong(["Lima"]), ". ", html.a(html.path(["rules"]), ["The rules"]), "."]), html.ul([html.li(["Cash"]), html.li([html.h2(["Card"]), html.p(["Say \"yes\""])])]), html.table([html.caption(["Prices"]), html.thead([html.tr([html.th(["To"]), html.th(["Euros"])])]), html.tbody([html.tr([html.th([html.a(html.path(["quito"]), ["Quito"])]), html.td(["30"])])])]), html.a(html.path(["help"]), [html.h2(["Help"]), html.p(["Ask us"])]), html.img(html.path(["a.png"]), Alt("A map"), []), html.img(html.path(["b.png"]), Decoration, []), html.div([html.div(["End"])]), html.hr"#;
+    let main = r#"html.h1(["Fares"]), html.p(["From ", html.strong(["Lima"]), ". ", html.a("https://rules.example", ["The rules"]), "."]), html.ul([html.li(["Cash"]), html.li([html.h2(["Card"]), html.p(["Say \"yes\""])])]), html.table([html.caption(["Prices"]), html.thead([html.tr([html.th(["To"]), html.th(["Euros"])])]), html.tbody([html.tr([html.th([html.a("https://quito.example", ["Quito"])]), html.td(["30"])])])]), html.a("https://help.example", [html.h2(["Help"]), html.p(["Ask us"])]), html.img("https://x.example/a.png", Alt("A map"), []), html.img("https://x.example/b.png", Decoration, []), html.div([html.div(["End"])]), html.hr"#;
     let dir = project(&format!(
         "main!Print = \"\" |> print\npage = Html(lang: \"en\", title: \"Fares\", head: [], before: [], main: [{main}], after: [html.footer([\"2026\"])])\n"
     ));
@@ -377,14 +382,14 @@ fn the_tree_says_what_a_person_gets() {
     let tree = "page \"Fares\" en
  main
   heading 1 \"Fares\"
-  \"From Lima.\" link \"The rules\" /rules \".\"
+  \"From Lima.\" link \"The rules\" https://rules.example \".\"
   - \"Cash\"
   - heading 2 \"Card\"
     \"Say \\\"yes\\\"\"
   table \"Prices\"
    columns \"To\" | \"Euros\"
-   row link \"Quito\" /quito | \"30\"
-  link \"Help Ask us\" /help
+   row link \"Quito\" https://quito.example | \"30\"
+  link \"Help Ask us\" https://help.example
    heading 2 \"Help\"
    \"Ask us\"
   image \"A map\"
@@ -399,6 +404,153 @@ fn the_tree_says_what_a_person_gets() {
     assert_eq!(report(dir.path(), &["--tree"])["trees"]["main.page"], tree);
 }
 
+const SITE: &str = r#"view which!Clock = case which
+  Home -> frame("Home", [now()])
+  Prices -> frame("Prices", [html.p(["90 euros"])])
+  Tasks(sort, page) -> frame(f"Tasks, page $page:d", [html.h3([sorted(sort)])])
+  Town("Atlantis") -> Error(Nil)
+  Town(name) -> frame(name, [html.img("https://x.example/a.png", Alt(name), [])])
+  Member(..) -> frame("Member", [])
+now!Clock =
+  time = clock.now()
+  html.text(f"$time:d")
+sorted sort = case sort
+  Due -> "By date"
+  Price -> "By price"
+towns = [Town("São Paulo")]
+lost = whole("Nothing here", [html.h2([])])
+frame title parts = whole(title, parts) |> Ok
+whole title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([title]), ..parts], after: [])
+"#;
+
+fn built(types: &str, source: &str, form: &[&str]) -> TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir(root.join("src")).unwrap();
+    fs::write(root.join("src/sitemap.aivl"), types).unwrap();
+    fs::write(root.join("src/site.aivl"), source).unwrap();
+    projects::modules(
+        root,
+        "entry='site'\n[modules.sitemap]\nexports=[]\n[modules.site]\nexports=['view','towns','lost']\nimports=['aiv/html','aiv/clock','sitemap']\ncalls=[]\ngrants=['Clock']\n",
+    );
+    projects::fill(root, "pages/sitemap", form);
+    dir
+}
+
+/// A site with a page of each kind: one that reads the clock, one without fields, one with a
+/// state, and two with a field in the path, of which only one has values.
+fn site(form: &[&str]) -> TempDir {
+    let types = "Page = Home | Prices | Tasks(sort Sort, page Int) | Town(name String) | Member(team Int)\nSort = Due | Price\n";
+    let paths = [
+        "view=site.view",
+        "Home.path=/",
+        "Prices.path=/prices/",
+        "Tasks.path=/tasks/",
+        "Tasks.state=sort Due, page 1",
+        "Town.path=/towns/{name}/",
+        "Member.path=/teams/{team}/",
+    ];
+    built(types, SITE, &[&paths, form].concat())
+}
+
+/// A script must not take it for a success.
+#[test]
+fn a_site_of_which_nothing_was_judged_is_refused() {
+    let source = "view which!Clock = case which\n  Home -> now()\nnow!Clock =\n  time = clock.now()\n  Html(lang: \"en\", title: f\"$time:d\", head: [], before: [], main: [], after: [])\ntowns = []\nlost = \"\"\n";
+    let dir = built("Page = Home\n", source, &["view=site.view", "Home.path=/"]);
+    let text = said(&judge(dir.path(), &[]));
+    assert_eq!(
+        text,
+        "Y010 · Nothing of this site was judged.\nHome · Not judged, because its view has the effect Clock.\n1 finding in 0 pages\n"
+    );
+    let all = report(dir.path(), &[]);
+    assert_eq!(
+        (&all["ok"], &all["not_judged"]),
+        (
+            &false.into(),
+            &serde_json::json!([{"page":"Home", "why":"its view has the effect Clock"}])
+        )
+    );
+}
+
+/// The pages of a site at their addresses. A page that nobody can compute is named with the
+/// reason, and does not count as a defect.
+#[test]
+fn a_site_is_judged_page_by_page() {
+    let dir = site(&["write=site.towns", "missing=site.lost"]);
+    let text = said(&judge(dir.path(), &[]));
+    assert_eq!(text, "Y002 · html.h3 \"By date\" comes after html.h1 \"Tasks, page 1\", so a level is missing between them. Write html.h2 here.
+  src/site.aivl:4:55 · site.view · /tasks/
+  |   Tasks(sort, page) -> frame(f\"Tasks, page $page:d\", [html.h3([sorted(sort
+  |                                                       ^
+Y002 · html.h2 has no text, and a screen reader stops at it. Give it a text or take it out.
+  src/site.aivl:15:31 · site.lost · 404.html
+  | lost = whole(\"Nothing here\", [html.h2([])])
+  |                               ^
+Home · Not judged, because its view has the effect Clock.
+Member · Not judged, because its address has a field, and site.towns has no value of it. Add one there, or judge one address with --page.
+2 findings in 4 pages
+");
+    let all = report(dir.path(), &["--tree"]);
+    assert_eq!(
+        all["pages"],
+        serde_json::json!([
+            "/prices/",
+            "/tasks/",
+            "/towns/S%C3%A3o%20Paulo/",
+            "404.html"
+        ])
+    );
+    let tree = "page \"São Paulo\" en /towns/S%C3%A3o%20Paulo/\n main\n  heading 1 \"São Paulo\"\n  image \"São Paulo\"\n";
+    assert_eq!(all["trees"]["/towns/S%C3%A3o%20Paulo/"], tree);
+}
+
+#[test]
+fn one_address_is_judged_also_without_a_file() {
+    let dir = site(&["write=site.towns", "missing=site.lost"]);
+    for address in ["/teams/7/", "/prices/"] {
+        let out = judge(dir.path(), &["--page", address]);
+        let text = String::from_utf8(out.stdout).unwrap();
+        assert_eq!((out.status.code(), &*text), (Some(0), "OK · 1 page\n"));
+    }
+    let tree = report(
+        dir.path(),
+        &["--tree", "--page", "/tasks/?sort=price&page=2"],
+    );
+    assert_eq!(
+        tree["trees"]["/tasks/?sort=price&page=2"],
+        "page \"Tasks, page 2\" en /tasks/?sort=price&page=2\n main\n  heading 1 \"Tasks, page 2\"\n  heading 3 \"By price\"\n"
+    );
+    for (address, why) in [
+        (
+            "/",
+            "/ cannot be judged, because its view has the effect Clock.",
+        ),
+        (
+            "/towns/Atlantis/",
+            "/towns/Atlantis/ cannot be judged, because site.view gives an Error for it.",
+        ),
+        (
+            "/nowhere/",
+            "/nowhere/ leads to no page of this site. aivk inspect lists the address of each page.",
+        ),
+        (
+            "site.lost",
+            "site.lost leads to no page of this site. aivk inspect lists the address of each page.",
+        ),
+    ] {
+        let text = said(&judge(dir.path(), &["--page", address]));
+        assert_eq!(text, format!("Y010 · {why}\n"));
+    }
+    let text = said(&judge(dir.path(), &["--page", "404.html"]));
+    assert!(text.ends_with("1 finding in 1 page\n"), "{text}");
+    let text = said(&judge(site(&[]).path(), &["--page", "404.html"]));
+    assert_eq!(
+        text,
+        "Y010 · This site names no page for an address that leads to none. Name one with aivk form pages/sitemap missing=MODULE.VALUE.\n"
+    );
+}
+
 /// The answer that a model reads after each build, and the tree of each page beside its HTML.
 #[test]
 fn the_answers_are_short() {
@@ -408,24 +560,19 @@ fn the_answers_are_short() {
             .encode_ordinary(text)
             .len()
     };
-    let run = Command::new(KIT)
-        .arg("run")
-        .arg(dir.path())
-        .output()
-        .unwrap();
-    let html = String::from_utf8(run.stdout).unwrap();
-    for (page, html) in ["front", "story", "lights"]
-        .iter()
-        .zip(html.split_inclusive("</html>\n"))
-    {
-        let report = report(dir.path(), &["--tree", "--page", &format!("main.{page}")]);
-        let tree = report["trees"][format!("main.{page}")].as_str().unwrap();
+    let built = Command::new(KIT).arg("build").arg(dir.path()).output();
+    assert!(built.as_ref().unwrap().status.success(), "{built:?}");
+    let report = report(dir.path(), &["--tree"]);
+    for page in ["/", "/blog/how-we-count-berths/", "/wiki/lighthouses/"] {
+        let file = dir.path().join(format!("build/main{page}index.html"));
+        let html = fs::read_to_string(file).unwrap();
+        let tree = report["trees"][page].as_str().unwrap();
         println!(
             "{page} o200k_base {} for the HTML, {} for the tree",
-            count(html),
+            count(&html),
             count(tree)
         );
-        assert!(count(tree) < count(html), "{page}");
+        assert!(count(tree) < count(&html), "{page}");
     }
     let out = judge(dir.path(), &[]);
     println!(
@@ -452,7 +599,7 @@ fn the_answers_are_short() {
         println!("{file} o200k_base {}\n{text}", count(&text));
         assert!(
             text.contains(&format!("  src/{file}.aivl:"))
-                && text.ends_with("1 finding in 3 pages\n"),
+                && text.ends_with("1 finding in 4 pages\n"),
             "{text}"
         );
     }

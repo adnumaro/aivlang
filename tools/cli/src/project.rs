@@ -34,6 +34,8 @@ pub enum Entry {
     Worker,
     Transaction,
     Private,
+    /// The pages of a contract and no `main`.
+    Pages,
 }
 
 /// What a project holds beside aiv.toml and src/. A verdict covers all of it.
@@ -44,6 +46,8 @@ pub struct Beside {
     /// contracts/ with the aiv.toml that it was read with. They say what the
     /// program may send. Without them it may send nothing.
     pub contracts: crate::contract::Contracts,
+    /// What `static/` holds. Without an answer nobody asks whether a file is there.
+    pub statics: Option<crate::pages::Files>,
 }
 
 impl Beside {
@@ -52,6 +56,7 @@ impl Beside {
             infra: crate::infra::inputs(root)?,
             samples: crate::samples::inputs(root)?,
             contracts: read(root)?,
+            statics: Some(crate::pages::Files::read(root)?),
         })
     }
 }
@@ -84,6 +89,11 @@ pub struct Checked {
     pub vote_shape: Option<String>,
     pub gate: Option<crate::access::Gate>,
     pub web: Option<crate::web::Service>,
+    pub(crate) pages: Option<crate::pages::Site>,
+    /// The files that a page can name, and each address of the source that names one, with
+    /// the file and the place in it.
+    pub(crate) statics: Option<crate::pages::Files>,
+    pub(crate) addresses: BTreeMap<String, (String, String)>,
     pub storage: Option<crate::database::Storage>,
     pub outbound: crate::outbound::Destinations,
     pub dispatch: Option<aiv_transition::Delivery>,
@@ -127,6 +137,7 @@ pub enum Profile<'a> {
         Option<&'a aiv_transition::Web>,
         &'a crate::outbound::Destinations,
         Option<&'a aiv_transition::Delivery>,
+        Option<&'a aiv_transition::Pages>,
     ),
     Gleam(Effects),
 }
@@ -427,11 +438,23 @@ pub(crate) fn whole(mut app: Checked, beside: &Beside) -> Result<Checked, Diagno
     app.bundle = crate::infra::compile(&beside.infra, &app, &beside.contracts)?;
     app.replies = crate::samples::check(&beside.samples, &app.outbound)?;
     app.contracts = beside.contracts.verdict(&app)?;
+    // A hole can stand where the text of an address or of a class goes.
+    if let Some(files) = beside.statics.as_ref().filter(|_| app.holes.is_empty()) {
+        app.addresses = crate::pages::addresses(&app, files)?;
+        crate::pages::classes(&app, files)?;
+        app.statics = Some(files.clone());
+    }
     Ok(app)
 }
 
 // Check the declared boundary before resolving any external dependency.
 fn validate_client(spec: &Manifest) -> Result<(), Diagnostic> {
+    if spec.pages.is_some() {
+        return Err(Diagnostic::project(
+            "J001",
+            "The pages of contracts/pages/ are HTML that a server or a file gives, and the Kit writes them only from a program on OTP. Build them without --target, and keep the JavaScript client in a separate project.",
+        ));
+    }
     if spec.access.is_some()
         || spec.web.is_some()
         || spec.postgres.is_some()
@@ -1432,6 +1455,7 @@ fn check_once(
         dispatch,
         access,
         web,
+        pages,
         entry,
         mut modules,
         transitions,
@@ -1485,16 +1509,27 @@ fn check_once(
         )?;
         Ok(())
     };
+    // The type and its contract, and then the links that the source could mean only so.
+    let paged = |app: &mut Checked, sources: &BTreeMap<String, String>| {
+        if app.holes.is_empty() {
+            let site = pages.as_ref().map(|spec| crate::pages::check(app, spec));
+            app.pages = site.transpose()?;
+            crate::pages::meant(app, app.pages.as_ref(), sources)?;
+        }
+        Ok::<_, Diagnostic>(())
+    };
     let profile = Profile::Aiv(
         crate::inputs::parse(inputs, &modules, sources)?,
         guarded,
         web.as_ref(),
         &outbound,
         dispatch.as_ref(),
+        pages.as_ref(),
     );
     if transitions.is_empty() {
         let mut app = check_modules_inner(entry, modules, sources, profile, false, target)?;
         bind(&mut app, web)?;
+        paged(&mut app, sources)?;
         app.intent = intent;
         crate::describe::validate(&app)?;
         return Ok(app);
@@ -1515,6 +1550,7 @@ fn check_once(
     }
     let mut app = check_modules(entry, modules, &mut generated, profile)?;
     bind(&mut app, web)?;
+    paged(&mut app, &generated)?;
     app.transitions = transitions;
     Ok(app)
 }
@@ -1609,9 +1645,11 @@ fn infer_modules(
     let none = crate::outbound::Destinations::new();
     let mut destinations = &none;
     let mut dispatch = None;
+    let mut paged = None;
     match profile {
         Profile::Gleam(sidecar) => contracts = sidecar,
-        Profile::Aiv(contracts, _, config, approved, queued) => {
+        Profile::Aiv(contracts, _, config, approved, queued, pages) => {
+            paged = pages;
             inputs = contracts;
             web = config;
             destinations = approved;
@@ -1883,6 +1921,7 @@ fn infer_modules(
         sources,
         target,
         (!is_gleam).then_some(&bare),
+        &crate::pages::conversions(&policies, paged),
     )
     .map_err(
         |error| match (policies.get(&error.module), sources.get(&error.module)) {
@@ -1981,6 +2020,7 @@ fn infer_modules(
             Entry::Private
         }
         Some(f) if f.arguments.is_empty() => Entry::Console,
+        None if paged.is_some() => Entry::Pages,
         Some(f) if guarded && pure && f.arguments.len() == 1 && f.return_type.is_bool() => {
             vote_shape = Some(crate::typed_vote::predicate(f, &modules)?);
             Entry::Transaction
@@ -2056,6 +2096,9 @@ fn infer_modules(
         vote_shape,
         gate: None,
         web: None,
+        pages: None,
+        statics: None,
+        addresses: BTreeMap::new(),
         storage: None,
         outbound: destinations.clone(),
         dispatch: dispatch.cloned(),
