@@ -1152,7 +1152,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Decide what the page says when there is nothing, with a case on the empty list. In html.dl, html.dt with the term stands before html.dd. html.figcaption stands right inside html.figure."
         }
         "Y009" => {
-            "When the page changes, the browser script of the Kit finds each part again by its id or by where its links lead. Give a part that a list builds an html.id from its item."
+            "When the page changes, the browser script of the Kit has to find the part again in which a person typed, opened or plays something. Give it an html.id from its item. A link is not enough, because it can lead to something that the part only mentions."
         }
         "Y010" => {
             "aivk judge judges every equation without parameters that gives an Html, and all that it calls. Write one for each kind of page, with example values, as front = page(\"Lima\", 30). Write another one for the case without data."

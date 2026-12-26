@@ -157,7 +157,7 @@ No browser runs for this. The Kit reads the HTML that `html.render` writes and f
 | [`Y006`](diagnostics.md#y006) | A table without rows or without `th`, rows with different numbers of cells, a `th` without text or in the wrong group, or parts of a table in another order |
 | [`Y007`](diagnostics.md#y007) | A second `nav` or `aside`, or a second `header` or `footer` of the whole page |
 | [`Y008`](diagnostics.md#y008) | An empty list, a `dt` without a `dd`, or a `figcaption` outside a `figure` |
-| [`Y009`](diagnostics.md#y009) | Items of a list with links that lead to the same places, so that nothing says which item is which |
+| [`Y009`](diagnostics.md#y009) | An item of a list that holds what somebody typed or opened, and has no `id`. No element of `aiv/html` holds such a thing yet |
 | [`Y010`](diagnostics.md#y010) | A page that nothing judged |
 
 The Kit sees that a text is there, and not whether it is true. An `Alt` that describes another image passes.

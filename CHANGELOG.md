@@ -27,7 +27,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - Added `aivk judge`. It works out from the value of a page what somebody gets who hears it or uses a keyboard: the role and the name of each part, the headings, the links with their text and the tables with their headers. It refuses what is wrong, names the repair in the words of `aiv/html` and gives the place of the call that built the part. No browser runs.
 
-  - It refuses a blank title, a language that does not exist, a page without an `h1` or with two, a heading without text or one that skips a level, a link without a name, one text for links to different addresses, a link to an `id` that is not there, a blank `Alt`, the same `id` twice, a table that a person cannot follow, landmarks that nothing tells apart, an empty list, and items of a list that the browser script could not tell apart. The codes are `Y001` to `Y010`.
+  - It refuses a blank title, a language that does not exist, a page without an `h1` or with two, a heading without text or one that skips a level, a link without a name, one text for links to different addresses, a link to an `id` that is not there, a blank `Alt`, the same `id` twice, a table that a person cannot follow, landmarks that nothing tells apart, and an empty list. The codes are `Y001` to `Y010`.
 
   - It judges every equation without parameters that gives an `Html`, and refuses a project with a page that no judged one comes from. `--page` takes one page, `--tree` prints what a person gets, and `--json` gives the answer for a program.
 
