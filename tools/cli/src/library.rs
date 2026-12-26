@@ -1,6 +1,6 @@
 //! The lesson on the library. The signatures come from the checked modules, so they
 //! cannot differ from what a program gets.
-use crate::{Diagnostic, context, once, project, resources};
+use crate::{Diagnostic, context, equations::html, once, project, resources};
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
@@ -12,7 +12,7 @@ const MODULES: &[(&str, &str)] = &[
     ("aiv/external/decimal", "adds decimal numbers exactly, with an Elixir package"),
     ("aiv/external/gleam_string", "reverses text and writes it in capitals, with a Gleam package"),
     ("aiv/flow", "processes events in order, with safe repeats"),
-    ("aiv/html", "builds a page as a value and writes it as HTML. See --html"),
+    ("aiv/html", "builds an HTML page. See --html"),
     ("aiv/json", "reads and builds JSON. See --field --decode --array --object"),
     ("aiv/list", "counts the elements of a list"),
     #[cfg(feature = "native")]
@@ -75,10 +75,23 @@ fn functions(path: &str) -> Result<String, Diagnostic> {
     let app = project::check_config(&config(path), &mut sources, &Default::default())?;
     let interface = context::interface(&app, "main", true)?;
     let mut text = String::new();
+    // Most elements have the same signature. What they take tells them apart.
+    let mut same = None;
     for (key, call) in &interface.available {
         let name = crate::effects::public_name(key);
         let name = name.rsplit('/').next().unwrap_or(name);
-        writeln!(text, "{}", call.line(name, true)).unwrap();
+        match html::element(key) {
+            true => same = Some(call.line("html.ELEMENT", true)),
+            false => writeln!(text, "{}", call.line(name, true)).unwrap(),
+        }
+    }
+    let parts = interface.available.iter();
+    let parts = parts.map(|(key, call)| (key.as_str(), String::new(), &call.places));
+    if let Some(same) = same {
+        writeln!(text, "{same} for each element without a line of its own.").unwrap();
+    }
+    for rule in html::rules(parts, true) {
+        writeln!(text, "{rule}").unwrap();
     }
     if path == "aiv/observe" {
         text.push_str("trace(a)->a!Trace\n");

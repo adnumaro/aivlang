@@ -393,7 +393,8 @@ item name = html.li([html.a(html.path(["people", name]), [html.text(name)])])
 main = ["Ada", "Bo"] |> page html.render
 An element has its name in HTML and takes one list. html.class("a b"), html.id("x") and html.lang("fr") stand in that list with the children. html.id("x") writes id="x".
 Text, inline elements and links stand in p h1 h2 h3 h4 h5 h6 pre dt caption, and in the inline elements span strong em small mark cite q code kbd sub sup.
-Everything stands in header nav section article aside footer div blockquote figure figcaption li dd th td.
+Everything stands in header nav section article aside footer div blockquote figure figcaption li dd th td. figcaption goes in figure.
+html.nav("Contents", [...]) and html.aside("Tips", [...]) take the name that a person hears for them first.
 ul and ol take li. dl takes dt and dd. table takes caption, thead, tbody and tfoot, these three take tr, and tr takes th and td.
 html.a(url, [...]) holds what may stand in its place, without another link. html.img(url, Alt("A boat"), [html.class("wide")]), or Decoration in place of Alt. html.br and html.hr are values.
 html.path(["blog", slug]) is a Url of this site and html.fragment(id) a place in the page, with any String. html.url(text)->Result(Url,Nil) reads an address from data.
@@ -538,7 +539,8 @@ fn scoped(
             }
             let _ = printer.print_type(&fun.return_type);
             for (field, ty) in fields.0 {
-                writeln!(text, "{field} {}", compact(&printer.print_type(ty))).unwrap();
+                let ty = crate::equations::html::plain(ty);
+                writeln!(text, "{field} {}", compact(&printer.print_type(&ty))).unwrap();
             }
         }
     }
@@ -580,6 +582,7 @@ fn scoped(
             text.push_str(TRACE);
         }
     }
+    let mut parts = vec![(op.to_owned(), op.to_owned(), crate::equations::html::places(fun))];
     for (key, spelling) in crate::describe::written_calls(fun) {
         if key == op {
             continue;
@@ -605,7 +608,12 @@ fn scoped(
                 sig
             };
             writeln!(text, "{spelling}{}", compact(sig)).unwrap();
+            parts.push((key.clone(), spelling, info.places.clone()));
         }
+    }
+    let parts = parts.iter().map(|(key, name, places)| (key.as_str(), name.clone(), places));
+    for rule in crate::equations::html::rules(parts, false) {
+        writeln!(text, "{rule}").unwrap();
     }
     Ok(text)
 }
@@ -774,6 +782,11 @@ pub(crate) fn checked_card(
                 text.push_str("Supply four named pure application functions as key, gate, change and render.\n");
             }
         }
+    }
+    let parts = interface.available.iter();
+    let parts = parts.map(|(key, info)| (key.as_str(), key.clone(), &info.places));
+    for rule in crate::equations::html::rules(parts, false) {
+        writeln!(text, "{rule}").unwrap();
     }
     Ok(text)
 }

@@ -630,6 +630,17 @@ pub(crate) fn explain(
         return respelled("T001", &error.module, source, at, why, change).known();
     }
     let page = policy.imports.contains(html::MODULE);
+    if error.message.starts_with("Incorrect arity")
+        && error.message.contains("type arguments")
+        && page
+        && let Some(better) = html::header(&error.module, source, &tokens, at)
+    {
+        match better {
+            Ok(corrected) => return corrected,
+            Err(why) => error.message = why.into(),
+        }
+        return error;
+    }
     if error.message.starts_with("Unknown module value")
         && let Some((start, rest)) = error.message.split_once("The module `aiv/")
         && let [name, _, value, ..] = rest.split('`').collect::<Vec<_>>()[..]
@@ -806,6 +817,8 @@ pub(crate) fn explain(
     if let (Some(wanted), Some(given)) = (ty("type"), ty("given"))
         && error.message.starts_with("Type mismatch")
     {
+        // A module can put parts together that come from others.
+        let page = page || html::mentioned(&wanted) || html::mentioned(&given);
         let arrow = |t: &Spanned| t.0 as usize == at && t.1 == Token::RArrow;
         if given == "Bool" && tokens.iter().any(arrow) {
             error.message = format!(

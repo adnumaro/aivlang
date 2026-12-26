@@ -87,8 +87,8 @@ fn lessons_and_discovery_use_the_checked_program() {
     fs::write(own.join("src/main.aivl"), program).unwrap();
     assert!(kit(&own, &["check"]).starts_with("OK · 1 module · 3 functions"));
     // Every function of the module is in the lesson.
-    for line in kit(root, &["teach", "--library=html"]).lines().filter(|line| line.starts_with("html.")) {
-        let name = line["html.".len()..].split(['(', '-']).next().unwrap();
+    let context: serde_json::Value = serde_json::from_str(&kit(&own, &["context", "main", "--json"])).unwrap();
+    for name in context["available"].as_object().unwrap().keys().filter_map(|name| name.strip_prefix("aiv/html.")) {
         assert!(html.split(|c: char| !c.is_ascii_alphanumeric()).any(|word| word == name), "{name}");
     }
     fs::write(

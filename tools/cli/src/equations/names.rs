@@ -99,12 +99,18 @@ fn declared(ast: &UntypedModule, private: bool) -> Names {
     let mut names = Names::new();
     for item in &ast.definitions {
         match &item.definition {
+            // These are words of the compiler. An application can use them for its own types.
+            Definition::CustomType(t)
+                if ast.name == super::html::MODULE && super::html::hidden(&t.name) => {}
             Definition::CustomType(t) if private || t.publicity.is_importable() => {
                 names.entry(t.name.to_string()).or_default();
                 for c in t.constructors.iter().filter(|_| private || !t.opaque) {
                     let fields = c.arguments.iter().map(|field| {
                         let mut ty = Default::default();
-                        field.ast.print(&mut ty);
+                        match ast.name == super::html::MODULE {
+                            true => ty = super::html::field(&field.ast).into(),
+                            false => field.ast.print(&mut ty),
+                        }
                         Some((field.label.as_ref()?.1.to_string(), ty.to_string()))
                     });
                     let fields = fields.collect::<Option<Fields>>().unwrap_or_default();

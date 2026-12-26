@@ -1,4 +1,4 @@
-wiki topic Topic = site.page(topic.title, topic.summary, [html.article([html.h1([html.text(topic.title)]), html.p([html.text(topic.summary)]), html.nav([html.class("contents"), html.h2([html.text("Contents")]), html.ol(map(topic.sections, entry))]), table(topic.facts), html.div(map(topic.sections, section)), html.section([html.h2([html.text("Sources")]), html.ul(map(topic.sources, source))])])])
+wiki topic Topic = site.page(topic.title, topic.summary, [html.article([html.h1([html.text(topic.title)]), html.p([html.text(topic.summary)]), html.nav("Contents", [html.class("contents"), html.h2([html.text("Contents")]), html.ol(map(topic.sections, entry))]), table(topic.facts), html.div(map(topic.sections, section)), html.section([html.h2([html.text("Sources")]), html.ul(map(topic.sources, source))])])])
 entry one Section = html.li([html.a(html.fragment(one.id), [html.text(one.title)])])
 section one Section = html.section([html.h2([html.id(one.id), html.text(one.title)]), ..map(one.body, paragraph)])
 paragraph words = html.p([html.text(words)])
