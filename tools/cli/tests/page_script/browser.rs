@@ -16,8 +16,12 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// Read when it is asked for, so that a change of the script needs no build.
-pub const PAGE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../packages/http/page.mjs");
+/// Read when it is asked for, so that a change of the script needs no build. `AIV_PAGE_SCRIPT`
+/// names another file, to try a change on a copy.
+const PAGE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../packages/http/page.mjs");
+pub fn page_script() -> PathBuf {
+    env::var_os("AIV_PAGE_SCRIPT").map_or_else(|| PAGE.into(), PathBuf::from)
+}
 const PATIENCE: Duration = Duration::from_secs(15);
 
 fn chromium() -> PathBuf {
@@ -515,7 +519,7 @@ fn serve(stream: TcpStream, answer: &Answer, log: &Mutex<Vec<Request>>) -> std::
         };
         log.lock().unwrap().push(request.clone());
         let reply = match request.path.as_str() {
-            "/page.mjs" => reply(200, "text/javascript", fs::read(PAGE).unwrap()),
+            "/page.mjs" => reply(200, "text/javascript", fs::read(page_script()).unwrap()),
             "/style.css" => reply(
                 200,
                 "text/css",
@@ -545,7 +549,13 @@ fn serve(stream: TcpStream, answer: &Answer, log: &Mutex<Vec<Request>>) -> std::
         } else {
             "no-cache"
         };
-        write!(output, "Cache-Control: {cache}\r\n")?;
+        if !reply
+            .headers
+            .iter()
+            .any(|(name, _)| *name == "Cache-Control")
+        {
+            write!(output, "Cache-Control: {cache}\r\n")?;
+        }
         // Chromium sends a form again by itself when a connection that it used before ends
         // without an answer. A new connection for each request keeps that out of the counts.
         let keep = reply.headers.iter().any(|(name, _)| *name == "Connection");

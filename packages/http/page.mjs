@@ -21,12 +21,16 @@ const attributes = getter(Element, "attributes"), attribute = method(Element, "g
 const setAttribute = method(Element, "setAttributeNodeNS");
 const dropAttribute = method(Element, "removeAttributeNode");
 const within = method(Element, "querySelectorAll"), some = method(Element, "querySelector");
-const equal = method(Node, "isEqualNode");
+const equal = method(Node, "isEqualNode"), markup = getter(Element, "outerHTML");
 const matches = method(Element, "matches"), closest = method(Element, "closest");
 
 const FIELDS = "input, select, textarea";
 const STATE = `${FIELDS}, details, dialog`;
 const HIDDEN = /^(hidden|submit|image)$/; // A value that the person does not see or change.
+const LEADS = ["href", "src", "formaction", "for", "popovertarget", "commandfor"];
+const TRAITS = "[id], form, main, [name], a[href], area[href], audio[src], video[src], iframe[src], " +
+    "[formaction], [for], [popovertarget], [commandfor]";
+const ROWS = /^(LI|TR|DT|DD|FORM)$/; // One of many, even when there is only one.
 const PLACES = "dialog, section, article, nav, main, table, ul, ol";
 const plain = Symbol("left to the browser");
 const policy = window.trustedTypes?.createPolicy("aiv-page", { createHTML: text => text });
@@ -37,6 +41,7 @@ let path = location.pathname; // The page on screen. The address changes before 
 let answered = Promise.resolve(); // Settles when the server has answered every form.
 let flying = null; // The last form sent, until its answer.
 let kept = null; // The page that another one replaced, for one step back.
+let acted = false; // After a form, no page comes from the cache of the browser.
 let asking = null; // The reload on its way, which any act of the person calls off.
 
 // What a field holds, and what the page gave it.
@@ -60,46 +65,69 @@ function given(field) {
     return fresh.value;
 }
 
-// The name that says that two elements are the same one: the id, or for a form without one, where it
-// goes and the nearest id around it. A name that a page has twice says nothing.
+// Which element is which. Text, focus and what is open go with an element, so a wrong pair would hand
+// them to a neighbour. An element that nothing identifies is replaced, and its state goes with it.
+
+// The name of one element in the whole page: its id, or for a form without one, where it goes and the
+// nearest id around it. A page has one main. A name that a page has twice says nothing.
 function named(node) {
     if (!(node instanceof Element)) return null;
     const id = attribute(node, "id");
     if (id) return `${kind(node)} ${id}`;
+    if (kind(node) === "MAIN") return "MAIN";
     if (!(node instanceof HTMLFormElement)) return null;
     const around = closest(node, "[id]");
     return ["FORM", attribute(node, "method"), attribute(node, "action"), around && attribute(around, "id")].join("\n");
 }
 function index(root) {
     const found = new Map();
-    for (const node of root.querySelectorAll("[id], form")) {
+    for (const node of root.querySelectorAll("[id], form, main")) {
         const name = named(node);
         found.set(name, found.has(name) ? null : node);
     }
     return found;
 }
-// Without a name, first the same tag with the same attributes, then the same tag. A field also needs
-// its own name and type, so text never lands in another field.
-const exact = node => node instanceof Element
-    ? kind(node) + [...attributes(node)].map(({ name, value }) => `\n${name}=${value}`).join("")
-    : kind(node) + node.data;
-function alike(node) {
-    if (!(node instanceof Element)) return kind(node);
-    const type = attribute(node, "type");
-    const value = type === "checkbox" || type === "radio" ? attribute(node, "value") : "";
-    return [kind(node), type, attribute(node, "name"), attribute(node, "form"), value].join("\n");
+// What identifies an element from the inside: `names` of the elements in it, and `leads`, which is
+// where its links go and which fields it has. The value of a field says something only about a choice
+// itself: a hidden version can become the one of the neighbour. `loose` are the leads that never show
+// that two elements are different: a link to a state of this page, a value and a role.
+function traits(node, index) {
+    const names = new Set(), leads = new Set(), loose = new Set();
+    // shortcut: the first hundred are enough to tell two long lists apart, and a page has few of these.
+    const parts = node instanceof Element ? [node, ...[...within(node, TRAITS)].slice(0, 100)] : [];
+    for (const part of parts) {
+        const name = named(part);
+        if (name && index.get(name) === part) names.add(name);
+        for (const key of LEADS) {
+            const to = attribute(part, key);
+            if (to === null) continue;
+            leads.add(`${key} ${to}`);
+            if (/^([?#]|$)/.test(to) || to.split(/[?#]/)[0] === path) loose.add(`${key} ${to}`);
+        }
+        if (attribute(part, "name")) leads.add(`name ${attribute(part, "name")} ${attribute(part, "type")}`);
+    }
+    if (node instanceof Element) for (const key of ["role", "value"]) {
+        const own = key === "role" || node.type === "submit" || ticks(node) ? attribute(node, key) : null;
+        if (own !== null) leads.add(`${key} ${own}`), loose.add(`${key} ${own}`);
+    }
+    return { names, leads, loose };
 }
+// The markup without what a person or this file can change in it.
+const content = node => node instanceof Element
+    ? markup(node).replace(/ (open|tabindex)="(-1)?"/g, "")
+    : kind(node) + node.data;
+const sort = node => node instanceof Element ? `${kind(node)} ${attribute(node, "type")}` : kind(node);
 
 function patch(page, same, form) {
     // What the person typed or chose and has not sent. It wins over the new page.
     const typed = new Map(), drafts = new Set();
     for (const field of document.querySelectorAll(FIELDS)) {
-        const now = holds(field);
-        if (now === (sent.has(field) ? sent.get(field) : given(field))) continue;
-        typed.set(field, now);
+        const value = holds(field);
+        if (value === (sent.has(field) ? sent.get(field) : given(field))) continue;
+        typed.set(field, value);
         if (field.form && field.form !== form) drafts.add(field.form);
     }
-    const was = index(document), used = new Set(), left = [];
+    const was = index(document), now = index(page), used = new Set(), left = [], settled = [];
 
     // Attributes that belong to the person, or to the text that the person has not sent. A form with
     // such text keeps its hidden values and its address: they say which version the person started from.
@@ -123,22 +151,96 @@ function patch(page, same, form) {
         for (const item of [...attributes(live)])
             if (!wanted.has(item.name) && !keeps(live, item.name)) dropAttribute(live, item);
     }
-    // Pair the children, put them in order, and only then go into each pair, because a pair further
-    // down can take an element with a name from anywhere. What is left goes at the very end.
-    function children(live, next) {
-        const news = [...nodes(next)], olds = [...nodes(live)], pairs = new Map(), here = new Set();
-        const join = (want, old) => { pairs.set(want, old); used.add(old); here.add(old); };
+    // Pairs the children of two elements that are the same one.
+    function pair(olds, news) {
+        const pairs = new Map();
+        const join = (want, old) => { pairs.set(want, old); used.add(old); };
+        const free = () => [olds.filter(old => !used.has(old)), news.filter(want => !pairs.has(want))];
+        // 1. The same name, wherever it was.
         for (const want of news) {
-            const old = was.get(named(want));
+            const name = named(want), old = name && now.get(name) === want && was.get(name);
             if (old && !used.has(old)) join(want, old);
         }
-        for (const sign of [exact, alike]) {
-            const free = Map.groupBy(olds.filter(old => !named(old) && !used.has(old)), sign);
-            for (const want of news) {
-                const old = !named(want) && !pairs.has(want) && free.get(sign(want))?.shift();
-                if (old) join(want, old);
+        let [before, next] = free();
+        if (!before.length || !next.length) return pairs;
+        // 2. The cells of a row, by their column.
+        if (olds.length === news.length && before.every(old => /^T[DH]$/.test(kind(old)))) {
+            news.forEach((want, at) => { if (!pairs.has(want) && kind(want) === kind(olds[at])) join(want, olds[at]); });
+            return pairs;
+        }
+        const known = new Map();
+        const about = (node, index) => known.get(node) ?? known.set(node, traits(node, index)).get(node);
+        // Two elements are different when they share no more than half of what identifies them. Names
+        // count before links, because a link can lead to something that the element only mentions. What
+        // two brothers have identifies none of them, so `first` and `second` say what counts.
+        const differ = (old, want, first = () => true, second = first) => {
+            const [a, b] = [about(old, was), about(want, now)], level = a.names.size && b.names.size ? "names" : "leads";
+            const mine = [...a[level]].filter(sign => first(level, sign) && !a.loose.has(sign));
+            const theirs = new Set([...b[level]].filter(sign => second(level, sign) && !b.loose.has(sign)));
+            const shared = mine.filter(sign => theirs.has(sign)).length;
+            return mine.length > 0 && theirs.size > 0 && shared * 2 <= Math.min(mine.length, theirs.size);
+        };
+        // 3. The only one of its kind, such as the one list of a section.
+        const older = Map.groupBy(olds, sort), newer = Map.groupBy(news, sort);
+        for (const [key, [want, ...more]] of newer) {
+            const [old, ...others] = older.get(key) ?? [];
+            if (!old || more.length || others.length || pairs.has(want) || used.has(old) || ROWS.test(kind(want))) continue;
+            if (!differ(old, want)) join(want, old);
+        }
+        [before, next] = free();
+        if (!before.length || !next.length) return pairs;
+        // 4. The same content, so that nobody shifts when one goes or comes. When it is there several
+        // times, only the same number of times says which is which. A form that nothing names has to be
+        // in its old place as well, because all that tells it from the next can be a version.
+        const had = Map.groupBy(before, content);
+        for (const [text, wants] of Map.groupBy(next, content)) {
+            const same = had.get(text);
+            if (same?.length === wants.length) wants.forEach((want, at) => {
+                if (!vague(want) || news.indexOf(want) === olds.indexOf(same[at])) join(want, same[at]);
+            });
+        }
+        [before, next] = free();
+        if (!before.length || !next.length) return pairs;
+        // 5. What identifies them from the inside.
+        const alone = (nodes, index, level) => {
+            const found = new Map();
+            for (const node of nodes) for (const sign of about(node, index)[level])
+                found.set(sign, found.has(sign) ? null : node);
+            return found;
+        };
+        const mine = { names: alone(olds, was, "names"), leads: alone(olds, was, "leads") };
+        const theirs = { names: alone(news, now, "names"), leads: alone(news, now, "leads") };
+        for (const level of ["names", "leads"]) {
+            const votes = new Map(), best = new Map();
+            for (const [sign, want] of theirs[level]) {
+                const old = mine[level].get(sign);
+                if (!want || !old || used.has(old) || pairs.has(want) || sort(old) !== sort(want)) continue;
+                const mark = votes.get(want) ?? votes.set(want, new Map()).get(want);
+                mark.set(old, (mark.get(old) ?? 0) + 1);
+            }
+            const rate = (node, other, count) => {
+                const top = best.get(node);
+                if (!top || count > top.count) best.set(node, { count, other });
+                else if (count === top.count) top.other = null;
+            };
+            for (const [want, marks] of votes)
+                for (const [old, count] of marks) rate(want, old, count), rate(old, want, count);
+            for (const want of votes.keys()) {
+                const old = best.get(want).other;
+                if (!old || best.get(old).other !== want || kind(want) === "FORM") continue;
+                if (!differ(old, want, (level, sign) => mine[level].get(sign), (level, sign) => theirs[level].get(sign)))
+                    join(want, old);
             }
         }
+        return pairs;
+    }
+    const vague = node => node instanceof Element && [node, ...within(node, "form")]
+        .some(form => form instanceof HTMLFormElement && now.get(named(form)) !== form);
+    // Put the children in order, and only then go into each pair, because a pair further down can take
+    // an element with a name from anywhere. What is left goes at the very end.
+    function children(live, next) {
+        const news = [...nodes(next)], olds = [...nodes(live)];
+        const pairs = pair(olds, news), here = new Set(pairs.values());
         const deeper = [];
         let at = olds[0] ?? null;
         for (const want of news) {
@@ -148,7 +250,7 @@ function patch(page, same, form) {
                 if (old === at || at && old === after(at)) at = after(old);
                 else move(live, old, at);
                 deeper.push([old, want]);
-            } else if (want instanceof Element && [...within(want, "[id], form")].some(node => was.get(named(node)))) {
+            } else if (want instanceof Element && [...within(want, "[id], form, main")].some(node => was.get(named(node)))) {
                 const empty = document.importNode(want, false);
                 insert(live, empty, at);
                 deeper.push([empty, want]);
@@ -164,10 +266,12 @@ function patch(page, same, form) {
         }
         // Most of a page is the same, and then only what a person can change needs a look.
         if (equal(live, next) && !matches(live, STATE) && !some(live, STATE)) return;
+        const field = matches(live, FIELDS) && !HIDDEN.test(live.type) && (!typed.has(live) || live.type === "radio");
+        // Before the children of the new page leave it.
+        const value = field && (next.options ? [...next.options].map(option => option.selected) : next.value);
         dress(live, next);
         if (!(live instanceof HTMLTextAreaElement && typed.has(live))) children(live, next);
-        if (matches(live, FIELDS) && !HIDDEN.test(live.type) && (!typed.has(live) || live.type === "radio"))
-            settle(live, next);
+        if (field) settled.push([live, value, next.checked]);
         const open = opened.get(live);
         if (open !== undefined && open !== next.open) {
             if (live.open && !next.open && live instanceof HTMLDialogElement) live.close();
@@ -175,12 +279,12 @@ function patch(page, same, form) {
             opened.set(live, next.open);
         }
     }
-    function settle(live, next) {
+    function settle(live, value, checked) {
         if (live.options) [...live.options].forEach((option, at) => {
-            if (option.selected !== next.options[at].selected) option.selected = next.options[at].selected;
+            if (option.selected !== value[at]) option.selected = value[at];
         });
-        else if (ticks(live)) live.checked = next.checked;
-        else if (live.value !== next.value) live.value = next.value;
+        else if (ticks(live)) live.checked = checked;
+        else if (live.value !== value) live.value = value;
     }
 
     dress(document.documentElement, page.documentElement);
@@ -188,6 +292,7 @@ function patch(page, same, form) {
     if (same) both(document.body, page.body);
     else document.body.replaceWith(page.body);
     for (const node of left) if (!used.has(node)) remove(parent(node), node);
+    for (const [field, value, checked] of settled) settle(field, value, checked);
     // A choice comes back when the new page still offers it.
     for (const [field, value] of typed) {
         if (field.type === "radio" && value && field.isConnected) field.checked = true;
@@ -234,7 +339,7 @@ function show({ page, ok, same }, act) {
     if (!same || focused !== document.body || usable(first)) {
         const places = same ? line.filter(node => node instanceof Element && matches(node, PLACES)) : [];
         const target = [first, focused, document.activeElement, ...places,
-            document.querySelector("h1"), document.querySelector("main")].find(usable);
+            document.querySelector("main"), document.querySelector("h1"), ...document.body.children].find(usable);
         if (target && target !== document.activeElement) focusOn(target, target === first);
         // A new value and a move both take the caret away.
         if (target === focused && start !== null && (focused.selectionStart !== start || focused.selectionEnd !== end))
@@ -246,10 +351,12 @@ function show({ page, ok, same }, act) {
 // Sends the request that the browser would send, and reads a whole page or throws.
 async function ask(to, { form, data, body, headers, signal, cache }) {
     const before = answered;
+    // As the browser does for a form and for the page after it. What it kept from before is old.
+    acted ||= !!data;
     const reply = (async () => {
         await before; // So the page that comes back has the effect of every form sent before.
         return fetch(to, {
-            method: data ? "POST" : "GET", body, cache, mode: "same-origin",
+            method: data ? "POST" : "GET", body, mode: "same-origin", cache: acted ? "no-cache" : cache,
             signal: data ? undefined : signal, headers: { ...headers, Accept: "text/html" },
         });
     })();

@@ -1,12 +1,12 @@
 //! The same change by a plain navigation and by the script. Run `just page-bench` on a quiet machine.
-use crate::browser::{Browser, PAGE, Reply, Site, Tab, html, reply, see};
+use crate::browser::{Browser, Reply, Site, Tab, html, page_script, reply, see};
 use serde_json::{Value, json};
 use std::{
     sync::atomic::{AtomicUsize, Ordering},
     time::Duration,
 };
 
-const RUNS: usize = 21;
+const RUNS: usize = 11;
 
 /// Notes when the person clicks, and when a frame with another number has been drawn.
 const CLOCK: &str = "{
@@ -52,7 +52,7 @@ fn site(rows: usize, script: bool, swap: bool, before: Option<&'static str>) -> 
         let mut reply: Reply = match request.path.as_str() {
             "/act" => see("/list"),
             "/swap.mjs" => {
-                let source = std::fs::read_to_string(PAGE).unwrap();
+                let source = std::fs::read_to_string(page_script()).unwrap();
                 let rule = "if (!back && !data && new URL(to).pathname !== path) return;";
                 assert!(source.contains(rule));
                 reply(200, "text/javascript", source.replace(rule, ""))
@@ -156,7 +156,7 @@ fn measure_the_time_until_the_change_shows() {
                     note(time(tab, |tab| tab.click("#other")));
                 }
                 fetched.hover("#other");
-                std::thread::sleep(Duration::from_millis(500));
+                std::thread::sleep(Duration::from_millis(350));
                 note(time(fetched, |tab| tab.click("#other")));
             }
             let mut times = times.into_iter().map(middle);

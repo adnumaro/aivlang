@@ -508,7 +508,7 @@ fn every_kind_of_field_keeps_a_choice_and_follows_the_server_without_one() {
                  <select name=\"pick\"><option>x</option><option{}>y</option><option>z</option></select>\
                  <select name=\"many\" multiple><option{}>p</option><option>q</option></select>\
                  <input type=\"range\" name=\"range\" value=\"{}\"><input type=\"date\" name=\"day\" value=\"{}\">\
-                 <input type=\"range\" name=\"bare\" max=\"10\"{}></form>",
+                 <input type=\"range\" name=\"bare\" max=\"10\"{}><textarea name=\"text\">{}</textarea></form>",
                 on(odd, "checked"),
                 on(!odd, "checked"),
                 on(odd, "checked"),
@@ -518,6 +518,7 @@ fn every_kind_of_field_keeps_a_choice_and_follows_the_server_without_one() {
                 if odd { "2026-01-02" } else { "" },
                 // Without a value the browser puts it in the middle, and nobody chose that.
                 on(odd, "value=\"8\""),
+                if odd { "words" } else { "" },
             )
         };
         fields("mine") + &fields("theirs")
@@ -530,7 +531,7 @@ fn every_kind_of_field_keeps_a_choice_and_follows_the_server_without_one() {
     act(
         &site,
         |tab| {
-            assert_eq!(read(tab, "mine"), "one=a&pick=x&range=10&day=&bare=5");
+            assert_eq!(read(tab, "mine"), "one=a&pick=x&range=10&day=&bare=5&text=");
             tab.js(
                 "{ const [tick, a, b, c, pick, many, range, day] = document.querySelector('#mine').elements; \
                  tick.click(); c.click(); pick.value = 'z'; many.options[1].selected = true; range.value = 50; \
@@ -540,15 +541,18 @@ fn every_kind_of_field_keeps_a_choice_and_follows_the_server_without_one() {
         |tab| {
             assert_eq!(
                 read(tab, "mine"),
-                "tick=on&one=c&pick=z&many=q&range=50&day=2026-05-05&bare=8"
+                "tick=on&one=c&pick=z&many=q&range=50&day=2026-05-05&bare=8&text=words"
             );
             assert_eq!(
                 read(tab, "theirs"),
-                "tick=on&one=b&pick=y&many=p&range=11&day=2026-01-02&bare=8"
+                "tick=on&one=b&pick=y&many=p&range=11&day=2026-01-02&bare=8&text=words"
             );
             tab.click("#next");
             version(tab, 2);
-            assert_eq!(read(tab, "theirs"), "one=a&pick=x&range=12&day=&bare=5");
+            assert_eq!(
+                read(tab, "theirs"),
+                "one=a&pick=x&range=12&day=&bare=5&text="
+            );
         },
     );
 }
@@ -847,7 +851,9 @@ fn a_new_neighbour_takes_neither_the_focus_nor_the_text() {
             link("/new") + "<input name=\"new\">"
         };
         format!(
-            "<nav>{more}{}{}<input class=\"v{time}\" name=\"a\"><input class=\"v{time}\" name=\"b\"></nav>",
+            "<input type=\"checkbox\" name=\"tag\" value=\"x\" title=\"{time}\">\
+             <input type=\"checkbox\" name=\"tag\" value=\"y\" title=\"{time}\">\
+             <nav>{more}{}{}<label>{time}<input name=\"a\"></label><label>{time}<input name=\"b\"></label></nav>",
             link("/a"),
             link("/b")
         )
@@ -856,6 +862,7 @@ fn a_new_neighbour_takes_neither_the_focus_nor_the_text() {
         &site,
         |tab| {
             tab.fill("[name=a]", "for a");
+            tab.js("document.querySelector('[value=y]').checked = true");
             tab.js("document.querySelector('[href=\"/a\"]').focus()");
         },
         |tab| {
@@ -864,6 +871,7 @@ fn a_new_neighbour_takes_neither_the_focus_nor_the_text() {
                 json!(["new", "afor a", "b"])
             );
             assert_eq!(tab.js("document.activeElement.getAttribute('href')"), "/a");
+            assert_eq!(tab.js("document.querySelector(':checked').value"), "y");
         },
     );
 }
@@ -882,7 +890,7 @@ fn rows_with_an_id_keep_their_state_when_the_order_changes() {
             .iter()
             .map(|id| {
                 format!(
-                    "<li id=\"row-{id}\"><form method=\"post\" action=\"/note\">\
+                    "<li id=\"row-{id}\"><form method=\"post\" action=\"/note\" title=\"{time}\">\
                      <input type=\"hidden\" name=\"id\" value=\"{id}\"><input name=\"note\"></form>\
                      <details><summary>{id}</summary></details><div popover=\"manual\"></div></li>"
                 )
@@ -928,6 +936,269 @@ fn rows_with_an_id_keep_their_state_when_the_order_changes() {
     );
 }
 
+/// The rows of a list as `(item, author, text)`, and whether their part is open.
+const ROWS: &str = "[...document.querySelectorAll('.row')].map(row => \
+    [row.querySelector('p').textContent, row.querySelector('details').open])";
+
+fn row(item: usize, links: &[String], time: usize) -> String {
+    let links: String = links
+        .iter()
+        .map(|to| format!("<a href=\"{to}\">Go</a>"))
+        .collect();
+    format!(
+        "<li class=\"row\"><p>{item}</p>{links}<a href=\"/help\">Help</a><i>{time}</i>\
+         <details><summary>More</summary></details></li>"
+    )
+}
+
+/// Opens the part of one row and puts the focus on it.
+fn open_row(tab: &Tab, item: usize) {
+    tab.js(&format!(
+        "{{ const row = [...document.querySelectorAll('.row')].find(row => row.querySelector('p').textContent === '{item}'); \
+         row.querySelector('details').open = true; row.querySelector('summary').focus() }}"
+    ));
+}
+
+/// Every row has a link to its item and one that all share. Both the rows and what they say change.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn rows_without_an_id_are_known_by_their_link() {
+    let site = changing(|time| {
+        let items: &[usize] = [&[1, 2, 3, 4][..], &[2, 3, 4], &[9, 4, 2, 8]][time];
+        let rows: String = items
+            .iter()
+            .map(|item| row(*item, &[format!("/item/{item}")], time))
+            .collect();
+        format!("<ul>{rows}</ul>")
+    });
+    let focus = "document.activeElement.closest('.row')?.querySelector('p').textContent";
+    act(
+        &site,
+        |tab| open_row(tab, 2),
+        |tab| {
+            assert_eq!(
+                tab.js(ROWS),
+                json!([["2", true], ["3", false], ["4", false]])
+            );
+            assert_eq!(tab.js(focus), "2");
+            tab.js("next.click()");
+            version(tab, 2);
+            let rows = json!([["9", false], ["4", false], ["2", true], ["8", false]]);
+            assert_eq!(tab.js(ROWS), rows);
+            assert_eq!(tab.js(focus), "2");
+        },
+    );
+}
+
+/// Nothing says which row is which when all of them change, so nobody gets the state of another.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn rows_that_nothing_identifies_lose_their_state_and_never_pass_it_on() {
+    let site = changing(|time| {
+        let items = if time == 0 { 1..5 } else { 2..5 };
+        // From the second page on nothing changes but the number of rows.
+        let rows: String = items
+            .skip(time.saturating_sub(1))
+            .map(|item| row(item, &[], time.min(1)))
+            .collect();
+        format!("<ul id=\"rows\">{rows}</ul>")
+    });
+    act(
+        &site,
+        |tab| open_row(tab, 2),
+        |tab| {
+            assert_eq!(
+                tab.js(ROWS),
+                json!([["2", false], ["3", false], ["4", false]])
+            );
+            assert_eq!(tab.js("document.activeElement.id"), "rows");
+            // A row that did not change is the same row, although the one before it went.
+            open_row(tab, 3);
+            tab.js("next.click()");
+            version(tab, 2);
+            assert_eq!(tab.js(ROWS), json!([["3", true], ["4", false]]));
+            assert_eq!(tab.js("document.activeElement.tagName"), "SUMMARY");
+        },
+    );
+}
+
+/// Two forms with one address, and the version of the first becomes the one that the second had.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_version_does_not_say_which_form_it_was_in() {
+    let site = changing(|time| {
+        (1 + time..3 + time)
+            .map(|version| {
+                format!(
+                    "<div><form class=\"note\" method=\"post\" action=\"/note\"><input type=\"hidden\" name=\"version\" \
+                     value=\"{version}\"><input name=\"note\"></form></div>"
+                )
+            })
+            .collect()
+    });
+    act(
+        &site,
+        |tab| {
+            tab.js("document.querySelectorAll('[name=note]')[1].value = 'for the second'");
+        },
+        |tab| {
+            assert_eq!(
+                tab.js("[...document.querySelectorAll('.note')].map(form => [...new FormData(form).values()])"),
+                json!([["2", ""], ["3", ""]])
+            );
+        },
+    );
+}
+
+/// The only row of a list can be another one, and so can two parts with the same tag. A picture shows
+/// something that a row mentions, such as who wrote it.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_lonely_row_two_parts_and_rows_with_a_picture_pass_nothing_on() {
+    let site = changing(|time| {
+        let face = |item: usize| {
+            row(item, &[], time).replace("<i>", &format!("<img src=\"/face/{}\"><i>", item % 2))
+        };
+        format!(
+            "<ul>{}</ul>{}{}<ol>{}{}</ol>",
+            // The link that all rows have would identify a lonely one: see the evidence chapter.
+            row(1 + time, &[], time).replace("<a href=\"/help\">Help</a>", ""),
+            row(5, &[], time).replace("li", "div"),
+            row(6, &[], time).replace("li", "div"),
+            face(7 + time),
+            face(8 + time)
+        )
+    });
+    act(
+        &site,
+        |tab| [1, 5, 7].iter().for_each(|item| open_row(tab, *item)),
+        |tab| {
+            let rows = json!([
+                ["2", false],
+                ["5", false],
+                ["6", false],
+                ["8", false],
+                ["9", false]
+            ]);
+            assert_eq!(tab.js(ROWS), rows);
+        },
+    );
+}
+
+/// Rows that are all alike keep their state while there are as many, and lose it otherwise.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn rows_that_are_all_alike_keep_their_state_only_in_the_same_number() {
+    let site = changing(|time| format!("<ul>{}</ul>", row(1, &[], 0).repeat([3, 3, 2][time])));
+    act(
+        &site,
+        |tab| {
+            tab.js("document.querySelectorAll('.row details')[1].open = true");
+        },
+        |tab| {
+            assert_eq!(
+                tab.js(ROWS),
+                json!([["1", false], ["1", true], ["1", false]])
+            );
+            tab.js("next.click()");
+            version(tab, 2);
+            assert_eq!(tab.js(ROWS), json!([["1", false], ["1", false]]));
+        },
+    );
+}
+
+/// An id that a page has twice identifies nothing. The link in the row still does.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn an_id_that_a_page_has_twice_is_ignored() {
+    let site = changing(|time| {
+        let items: &[usize] = [&[1, 2, 3][..], &[2, 3]][time];
+        let rows: String = items
+            .iter()
+            .map(|item| {
+                let link = [format!("/item/{item}")];
+                let links = if *item == 3 { &link[..0] } else { &link[..] };
+                row(*item, links, time).replace("<li", "<li id=\"same\"")
+            })
+            .collect();
+        format!("<ul>{rows}</ul>")
+    });
+    act(
+        &site,
+        |tab| {
+            open_row(tab, 3);
+            open_row(tab, 2);
+        },
+        |tab| assert_eq!(tab.js(ROWS), json!([["2", true], ["3", false]])),
+    );
+}
+
+/// A link can lead to something that the row only mentions, such as who wrote it. With a link of its
+/// own the row is another one. Without it the script is wrong: see the evidence chapter.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_link_that_a_row_only_mentions_does_not_identify_it() {
+    let site = changing(|time| {
+        // The first message goes, and its author writes a new one.
+        let messages: &[(usize, usize)] = [&[(1, 7), (2, 8)][..], &[(2, 8), (3, 7)]][time];
+        let rows: String = messages
+            .iter()
+            .map(|(item, author)| {
+                row(
+                    *item,
+                    &[format!("/message/{item}"), format!("/person/{author}")],
+                    time,
+                )
+            })
+            .collect();
+        format!("<ul>{rows}</ul>")
+    });
+    act(
+        &site,
+        |tab| open_row(tab, 1),
+        |tab| assert_eq!(tab.js(ROWS), json!([["2", false], ["3", false]])),
+    );
+}
+
+/// One part of the page that shows another item starts again. One that only changes its state stays.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_part_that_shows_another_item_is_another_one() {
+    let site = changing(|time| {
+        let item = if time == 2 { 13 } else { 12 };
+        let (to, word) = if time == 0 {
+            ("/list?all", "Show")
+        } else {
+            ("/list", "Hide")
+        };
+        format!(
+            "<p><a class=\"toggle\" href=\"{to}\">{word}</a> {time}</p><article class=\"row\"><p>{item}</p>\
+             <a href=\"/item/{item}/files\">Files</a><a href=\"/help\">Help</a><i>{time}</i>\
+             <details><summary>More</summary></details></article>\
+             <table><tr id=\"r\"><td>{time}</td><td>{time}<details class=\"cell\"><summary>Cell</summary></details></td>\
+             <td>{time}</td></tr></table>"
+        )
+    });
+    let cell = "document.querySelector('.cell').open";
+    act(
+        &site,
+        |tab| {
+            open_row(tab, 12);
+            tab.js("document.querySelector('.cell').open = true");
+            tab.js("document.querySelector('.toggle').focus()");
+        },
+        |tab| {
+            assert_eq!(tab.js(ROWS), json!([["12", true]]));
+            assert_eq!(tab.js("document.activeElement.textContent"), "Hide");
+            assert_eq!(tab.js(cell), true);
+            tab.js("next.click()");
+            version(tab, 2);
+            assert_eq!(tab.js(ROWS), json!([["13", false]]));
+            assert_eq!(tab.js(cell), true);
+        },
+    );
+}
+
 /// An element with an id is found wherever it goes, also inside something new.
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]
@@ -958,25 +1229,32 @@ fn an_element_with_an_id_keeps_its_state_in_another_place() {
 #[ignore = "requires Chromium and loopback sockets"]
 fn a_text_is_dropped_when_nothing_says_which_form_it_was_in() {
     let site = changing(|time| {
+        // The third page is the second one again.
+        let time = time.min(1);
         (1..4 - time)
             .map(|id| {
                 format!(
-                    "<form class=\"note\" method=\"post\" action=\"/note\"><input type=\"hidden\" name=\"id\" value=\"{id}\">\
-                     <input name=\"note\"></form>"
+                    "<form class=\"note\" title=\"{time}\" method=\"post\" action=\"/note\"><a href=\"/item/{id}\">Item</a>\
+                     <input type=\"hidden\" name=\"id\" value=\"{id}\"><input name=\"note\"></form>"
                 )
             })
             .collect()
     });
+    let write = "document.querySelectorAll('[name=note]').forEach((field, at) => field.value = 'for ' + (at + 1))";
+    let read =
+        "[...document.querySelectorAll('.note')].map(form => [...new FormData(form).values()])";
     act(
         &site,
         |tab| {
-            tab.js("document.querySelectorAll('[name=note]').forEach((field, at) => field.value = 'for ' + (at + 1))");
+            tab.js(write);
         },
         |tab| {
-            assert_eq!(
-                tab.js("[...document.querySelectorAll('.note')].map(form => [...new FormData(form).values()])"),
-                json!([["1", ""], ["2", ""]])
-            );
+            assert_eq!(tab.js(read), json!([["1", ""], ["2", ""]]));
+            // Forms that did not change and are where they were are the same.
+            tab.js(write);
+            tab.js("next.click()");
+            version(tab, 2);
+            assert_eq!(tab.js(read), json!([["1", "for 1"], ["2", "for 2"]]));
         },
     );
 }
@@ -1382,6 +1660,92 @@ fn a_step_back_from_another_page_is_as_good_as_without_the_script() {
     assert_eq!(run(SCRIPT), run(""));
 }
 
+/// A page may say that the browser can keep it. After a form that is old, so the script does what the
+/// browser does and asks the server again, also for the links after it.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_page_from_the_cache_never_shows_the_state_before_an_act() {
+    let done = AtomicUsize::new(0);
+    let site = Site::start(move |request| {
+        if request.method == "POST" {
+            let done = done.fetch_add(1, Ordering::Relaxed);
+            return if done == 0 { see("/list") } else { lost() };
+        }
+        let title = format!("Done {}", done.load(Ordering::Relaxed));
+        let mut reply = html(page(&title, ACT));
+        reply
+            .headers
+            .push(("Cache-Control", "max-age=600".to_owned()));
+        reply
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    let go = |step: &str, search: &str| {
+        tab.js(step);
+        tab.wait(&format!(
+            "location.search === '{search}' && !navigation.transition"
+        ));
+    };
+    go("next.click()", "?next");
+    go("history.back()", "");
+    // Before any form the browser may answer alone.
+    assert_eq!(
+        (site.count("GET", "/list"), site.count("GET", "/list?next")),
+        (1, 1)
+    );
+    tab.click("#go");
+    tab.wait("document.title === 'Done 1'");
+    go("next.click()", "?next");
+    assert_eq!(tab.js("document.title"), "Done 1");
+    // Nor when the answer to the form is lost.
+    tab.click("#go");
+    tab.wait("document.title === 'Done 2'");
+    assert!(tab.same_document());
+}
+
+/// The browser can ask for a page while the pointer rests on its link. An open page keeps it over an
+/// act, so the answer to a form has to clear it.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_page_asked_for_before_an_act_is_cleared_by_the_answer() {
+    let done = AtomicUsize::new(0);
+    let site = Site::start(move |request| match request.path.as_str() {
+        "/act" => {
+            done.fetch_add(1, Ordering::Relaxed);
+            let mut reply = see("/list");
+            let clear = "\"prefetchCache\", \"prerenderCache\"".to_owned();
+            reply.headers.push(("Clear-Site-Data", clear));
+            reply
+        }
+        "/rules" => reply(
+            200,
+            "application/speculationrules+json",
+            r#"{"prefetch":[{"source":"document","where":{"href_matches":"/other"},"eagerness":"moderate"}]}"#,
+        ),
+        path => {
+            let title = format!("Done {} at {path}", done.load(Ordering::Relaxed));
+            let mut reply = html(page(
+                &title,
+                &format!("{ACT}<a id=\"other\" href=\"/other\">Other</a>"),
+            ));
+            reply
+                .headers
+                .push(("Speculation-Rules", "\"/rules\"".to_owned()));
+            reply
+        }
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    tab.hover("#other");
+    site.wait_for("GET", "/other", 1);
+    tab.click("#go");
+    tab.wait("document.title === 'Done 1 at /list'");
+    tab.click("#other");
+    tab.wait("document.title === 'Done 1 at /other'");
+}
+
 /// The address is the one after the redirect. Acts on one page add no steps to the history.
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]
@@ -1487,12 +1851,19 @@ fn a_redirect_to_another_page_replaces_everything() {
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]
 fn a_change_of_page_is_announced_by_its_title() {
-    let site = still("");
+    // A screen reader only reads a change of a region that was there before.
+    let site = changing(|time| format!("<p>{time}</p><p role=\"status\">Saved {time}</p>"));
     act(
         &site,
-        |_| {},
+        |tab| {
+            tab.js("window.region = document.querySelector('[role=status]')");
+        },
         |tab| {
             assert_eq!(tab.js("window.told"), json!(["Version 1"]));
+            assert_eq!(
+                tab.js("[region.isConnected, region.textContent]"),
+                json!([true, "Saved 1"])
+            );
             tab.click("#next");
             version(tab, 2);
             assert_eq!(tab.js("window.told"), json!(["Version 1", "Version 2"]));
@@ -1586,7 +1957,31 @@ fn a_new_page_gets_the_focus_at_its_heading_and_a_new_field_when_it_asks() {
     assert_eq!(tab.js("document.activeElement.id"), "edit");
     tab.click("#make");
     tab.wait("document.title === 'At /item/7'");
-    assert_eq!(tab.js("document.activeElement.textContent"), "At /item/7");
+    assert_eq!(tab.js("document.activeElement.tagName"), "MAIN");
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_new_page_without_a_main_part_gets_the_focus_at_its_heading_or_its_start() {
+    let site = Site::start(|request| match request.path.as_str() {
+        "/list" => html(page(
+            "List",
+            "<form method=\"post\"><button formaction=\"/a\">A</button></form>",
+        )),
+        path => html(format!(
+            "<!DOCTYPE html><title>At {path}</title>{SCRIPT}<body><p>First</p>{}\
+             <form method=\"post\"><button formaction=\"/b\">B</button></form>",
+            if path == "/a" { "<h1>Heading</h1>" } else { "" }
+        )),
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    for (path, place) in [("/a", "Heading"), ("/b", "First")] {
+        tab.click("button");
+        tab.wait(&format!("document.title === 'At {path}'"));
+        assert_eq!(tab.js("document.activeElement.textContent"), place);
+    }
 }
 
 /// The script moves nothing by itself, and the scroll of a step back does not slide.
