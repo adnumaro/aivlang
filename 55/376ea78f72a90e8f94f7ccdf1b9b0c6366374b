@@ -1,0 +1,35 @@
+compiler/core/src/type_/expression.rs
+  s_9d3ed192a3e3d4::t_b21579fa350350 1343,1349-1362
+docs/research/evidence.md
+  s_9d3ed192a3e3d4::t_84e404e5dc599b 1173,1181,1183,1229,1233-1237,1251,1253,1257
+  s_9d3ed192a3e3d4::t_2b63c5c6080f7d 1400,1413
+tools/cli/tests/pages.rs
+  s_9d3ed192a3e3d4::t_bef7f3e726b6a1 156-163,166-171,174,176-184
+  s_9d3ed192a3e3d4::t_b21579fa350350 164-165,172-173,175
+docs/guide/pages/html-pages.md
+  s_9d3ed192a3e3d4::t_84e404e5dc599b 100,112
+CHANGELOG.md
+  s_9d3ed192a3e3d4::t_fe1a241549656b 42
+docs/guide/modules/aiv-html.md
+  s_9d3ed192a3e3d4::t_6a236d5cd83fcf 101
+examples/pages/src/wiki.aivl
+  s_9d3ed192a3e3d4::t_0454c25fde63f6 1
+tools/cli/src/pages/texts.rs
+  s_9d3ed192a3e3d4::t_6e22fe97792582 48-49,176-177,183-184,186-198,300,304-306
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "55376ea78f72a90e8f94f7ccdf1b9b0c6366374b",
+  "prompts": {},
+  "sessions": {
+    "s_9d3ed192a3e3d4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "513d2bc6-1986-414b-85b7-26f00872e981",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
