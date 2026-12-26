@@ -80,6 +80,10 @@ qwen-bench baseline: native-kit
 kit-for project destination target="": console-kit
     sh packaging/kit.sh {{quote(project)}} {{quote(destination)}} {{quote(target)}}
 
+# Compare the tree that `aivk judge` works out with the one of Chromium. AIV_CHROMIUM names another browser.
+judge-check:
+    {{ CARGO }} test --release --locked --offline -p aivlang --bin aivk judge:: -- --ignored --nocapture
+
 # Check distribution boundaries without sockets or downloads.
 workspace-check: build console-kit
     sh tests/workspace.sh

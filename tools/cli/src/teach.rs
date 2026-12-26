@@ -398,7 +398,8 @@ html.nav("Contents", [...]) and html.aside("Tips", [...]) take the name that a p
 ul and ol take li. dl takes dt and dd. table takes caption, thead, tbody and tfoot, these three take tr, and tr takes th and td.
 html.a(url, [...]) holds what may stand in its place, without another link. html.img(url, Alt("A boat"), [html.class("wide")]), or Decoration in place of Alt. html.br and html.hr are values.
 A Url is a page of the program (see --pages) or a text that the Kit checks: "https://example.org", "mailto:ada@example.org", "/boat.webp" for static/boat.webp, "#people". html.fragment(id) and html.at(url, id) take an id from data. html.url(text)->Result(Url,Nil) reads an address from data. html.path(["uploads", name]) is for a name from data that is no page, and name stays one segment.
-html.stylesheet("/site.css") and html.description(text) go in head. Each class has a rule in a stylesheet of static/ and comes from a literal, also through case. There is no raw HTML, script, style, form or event."##,
+html.stylesheet("/site.css") and html.description(text) go in head. Each class has a rule in a stylesheet of static/ and comes from a literal, also through case. There is no raw HTML, script, style, form or event.
+aivk judge refuses a page that somebody who hears it cannot use. It judges the pages of a site (see --pages) and each other equation without parameters that gives an Html, so write one with sample values: front = page(["Ada", "Bo"]). A page has one h1 and skips no level after it. Each link has a text of its own for its address. A table has th in thead or first in each row. Without items, write a sentence and no empty ul."##,
     pages => r#"The pages of a site are one type, Page, in a module without equations:
 Page = Home | Post(slug String) | Tasks(sort Sort, page Int)
 Sort = Due | Name
@@ -410,7 +411,7 @@ view which = case which
 It gives an Html, or a Result(Html, Nil) with Error(Nil) for a page that does not exist, as a slug that nobody wrote.
 aivk form pages/sitemap view=site.view write=site.posts missing=site.lost Home.path=/ Post.path=/blog/{slug}/ Tasks.path=/tasks/ Tasks.state='sort Due, page 1'
 sitemap is the module of Page. path names the page and each field outside state. state is the query, each field with its value at the start: a number, a "text", true, Due, or none. A field is a String, an Int, a Bool, a type whose constructors have no fields or a type around one of the first three. In state it can also be a Result(T, Nil) or a List(T).
-posts = [Post("first")] is a List(Page) without effects. aivk build writes these pages and every page without fields into build/, if their view has no effects and their address no state, with the files of static/. lost is an Html for an address that leads to no page, and becomes 404.html. Such a program needs no main. aivk inspect lists the address and the effects of each page."#,
+posts = [Post("first")] is a List(Page) without effects. aivk build writes these pages and every page without fields into build/, if their view has no effects and their address no state, with the files of static/. lost is an Html for an address that leads to no page, and becomes 404.html. Such a program needs no main. aivk judge judges the pages in posts, lost, and each page whose path has no field, with its state at the start. Of a page with an effect it judges the function that builds it, in an equation with sample values: sample = tasks([Task("Paint")]). --page /blog/first/ judges one address. aivk inspect lists the address and the effects of each page."#,
     branch => "Use exhaustive case for patterns. One aligned pattern -> result per line. Move complex arms to helpers.",
     ;
     conditions {
@@ -1165,6 +1166,36 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "H005" => {
             "A query gets a view with the fields that its form reads. Name that type on the first parameter, and the Kit makes it in domain. Keep the approved fields fixed. See aivk teach --service."
+        }
+        "Y001" => {
+            "A screen reader says the title first and speaks the page in its language. Give Html a title that no other page has and the code of the language, as lang: \"en\". A browser keeps 512 parts inside each other, so limit the depth of data such as answers to answers."
+        }
+        "Y002" => {
+            "People jump from heading to heading. A page has one html.h1, and a heading is at most one level deeper than the one before it. Choose the level by the place in the page. A class changes the size."
+        }
+        "Y003" => {
+            "A screen reader lists the links without the text around them. Each one needs a text that says where it leads, and links to different addresses need different texts. Of a card, put html.a around the heading and not around html.article. html.fragment(id) needs a part with that html.id."
+        }
+        "Y004" => {
+            "Alt says what somebody needs to know who does not see the image. Take it from the data and make it a required field there. Write Decoration if the page says the same without the image. If the text in the data can be blank, choose between the two with a case."
+        }
+        "Y005" => {
+            "An id stands once in a page. A part that a list builds takes its id from its item, as html.id(f\"row-$id:d\")."
+        }
+        "Y006" => {
+            "html.table takes one html.caption, one html.thead, html.tbody and one html.tfoot, in this order. html.th names a column in html.thead and a row in the others. Every row has the same number of cells, and an empty one is html.td([])."
+        }
+        "Y007" => {
+            "People jump to the menu, the main part or the foot of a page. Only one html.header and one html.footer stand outside main, html.article and html.section. html.nav and html.aside start with the name that a person hears, as in html.nav(\"Contents\", [...]). Two of one kind need different names, and a name from data has to have a word."
+        }
+        "Y008" => {
+            "Decide what the page says when there is nothing, with a case on the empty list. In html.dl, html.dt with the term stands before html.dd. One html.figure takes one html.figcaption."
+        }
+        "Y009" => {
+            "When the page changes, the browser script of the Kit has to find the part again in which a person typed, opened or plays something. Give it an html.id from its item. A link is not enough, because it can lead to something that the part only mentions."
+        }
+        "Y010" => {
+            "aivk judge judges the pages of a site whose view has no effect, and every other equation without parameters that gives an Html. Write one for each kind of page, with sample values, as front = page(\"Lima\", 30), and one for the case without data. A page with an effect needs a function without effects that takes its data."
         }
         "P421" => {
             "Audit the epoch. Validate the private directory against the namespace and policy. Use grants --expect N as the operator."

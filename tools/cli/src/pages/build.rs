@@ -1,7 +1,7 @@
 //! `aivk build` writes a file for each page that needs no server: its view has no effects,
 //! its address has no state, and its value is known, because it has no fields or because the
 //! contract names a value with it. The folder is what any host of files serves.
-use super::{DIR, Page, Site, binary, css::encoded, sentence, texts::Link};
+use super::{DIR, Page, Site, acts, binary, css::encoded, texts::Link};
 use crate::{Diagnostic, backend, project::Checked, runtime};
 use aiv_core::strings::to_snake_case;
 use aiv_transition::{form::quote, show::Message};
@@ -23,14 +23,10 @@ pub(crate) struct Built {
 impl Page {
     /// Why a file cannot hold this page, whatever its values are.
     fn served(&self) -> Option<String> {
-        if !self.effects.is_empty() {
-            return Some(format!(
-                "its view has the effect {}",
-                sentence(self.effects.iter().map(String::as_str))
-            ));
-        }
-        self.has_state()
-            .then(|| "its address has a state, and a host of files does not read one".into())
+        let state = "its address has a state, and a host of files does not read one";
+        acts(&self.effects)
+            .map(|why| format!("its view {why}"))
+            .or_else(|| self.has_state().then(|| state.into()))
     }
 }
 
@@ -154,7 +150,7 @@ pub(crate) fn write(root: &Path, app: &Checked, site: &Site) -> Result<Built, Di
     let mut others: Vec<_> = site.pages.iter().filter_map(other).collect();
     if missing.is_none() && !files.names.contains("404.html") {
         others.push(match &site.missing {
-            Some(name) => format!("404.html · No file, because {name} has the effect {}.", sentence(app.effects[name].iter().map(String::as_str))),
+            Some(name) => format!("404.html · No file, because {name} {}.", acts(&app.effects[name]).expect("an effect")),
             None => format!(
                 "Nobody says what a person sees at an address that leads to no page. Name it with aivk form pages/{} missing=MODULE.VALUE.",
                 site.module

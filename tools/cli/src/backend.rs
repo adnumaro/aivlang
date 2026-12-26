@@ -288,7 +288,20 @@ pub fn beam_name(logical: &str) -> String {
 }
 
 pub fn generate(module: &TypedModule, effects: &crate::Effects) -> String {
-    generate_with_features(module, effects).0
+    generate_with_features(module, effects, false).0
+}
+
+/// The same program, whose pages say where the source builds each part. The names go to
+/// those who ask for a value of the program, also if no other module can.
+pub(crate) fn generate_placed(
+    module: &TypedModule,
+    effects: &crate::Effects,
+    values: &[String],
+) -> String {
+    let code = generate_with_features(module, effects, true).0;
+    let names = values.iter().map(|name| format!("{name}/0")).collect::<Vec<_>>();
+    let (head, body) = code.split_once(".\n").expect("the name of the module");
+    format!("{head}.\n-export([{}]).\n{body}", names.join(", "))
 }
 
 /// The definitions without parameters and without effects, which a program computes at
@@ -355,6 +368,7 @@ fn written_out(e: &TypedExpr) -> bool {
 pub fn generate_with_features(
     module: &TypedModule,
     effects: &crate::Effects,
+    placed: bool,
 ) -> (String, aiv_core::erlang::EmissionFeatures) {
     let module = &*crate::loops::direct(module);
     aiv_core::erlang::module_with_features(
@@ -364,6 +378,7 @@ pub fn generate_with_features(
         Utf8Path::new(""),
         |name| ErlangModuleName::new(&beam_name(name)),
         &kept(module, effects),
+        placed,
     )
 }
 

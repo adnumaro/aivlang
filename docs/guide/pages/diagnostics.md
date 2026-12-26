@@ -36,6 +36,12 @@ The tables `inputs` and `intent`, the search for functions and the entry of a tr
 
 @diagnostics D0
 
+## Pages
+
+What `aivk judge` refuses in a [page](judging-a-page.md).
+
+@diagnostics Y
+
 ## Editing
 
 Tickets, new bodies and repairs.

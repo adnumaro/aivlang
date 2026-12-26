@@ -260,6 +260,16 @@ impl Page {
         self.fields.iter().any(|field| field.start.is_some())
     }
 
+    /// Its address with the state at the start, if no field stands in the path.
+    pub(crate) fn fixed(&self) -> Option<String> {
+        let word = |part: &Part| match part {
+            Part::Word(word) => Some(format!("{word}/")),
+            Part::Field(..) => None,
+        };
+        let path: String = self.path.iter().map(word).collect::<Option<_>>()?;
+        Some(format!("/{path}"))
+    }
+
     /// The address as the contract writes it, with the fields of the query.
     pub(crate) fn shown(&self) -> String {
         let part = |part: &Part| match part {
@@ -762,6 +772,12 @@ pub(crate) fn source(app: &Checked) -> Result<String, Diagnostic> {
 pub(crate) fn binary(text: &str) -> String {
     let bytes: Vec<_> = text.bytes().map(|b| b.to_string()).collect();
     format!("<<{}>>", bytes.join(","))
+}
+
+/// The effects of a function in a sentence about it.
+fn acts(effects: &BTreeSet<String>) -> Option<String> {
+    let names = sentence(effects.iter().map(String::as_str));
+    (!effects.is_empty()).then(|| format!("has the effect {names}"))
 }
 
 /// The names of these pages in a sentence.

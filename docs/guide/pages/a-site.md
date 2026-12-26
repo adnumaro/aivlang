@@ -229,4 +229,4 @@ Home · No file, because its view has the effect Clock.
 
 A page without effects becomes a file. One with effects needs a program that answers each request.
 
-The project `examples/pages` in the repository is a site with three pages: a front page, an article with code and images, and a page of a wiki with a table. In the last guide of this group we write a program that answers requests in [JSON](json-and-workers.md).
+The project `examples/pages` in the repository is a site with three pages: a front page, an article with code and images, and a page of a wiki with a table. In the next guide the Kit [judges the pages](judging-a-page.md) for somebody who hears them.

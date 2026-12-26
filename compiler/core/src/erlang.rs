@@ -135,6 +135,23 @@ pub struct Generator<'a> {
 
     /// The functions without parameters whose value the program computes once.
     kept: &'a HashSet<String>,
+
+    /// Whether each part of a page says where the source builds it.
+    placed: bool,
+}
+
+/// The start of the class that says so. The name of the module and the offset of the call
+/// follow. Only the judge of a page asks for it, and it reads the class back.
+pub const PLACE: &str = "aiv-part:";
+
+/// The module whose functions and whose `Html` take the parts of a page in lists.
+const PAGES: &str = "aiv/html";
+
+fn is_list_of_parts(type_: Arc<Type>) -> bool {
+    let part = type_::collapse_links(type_).list_type();
+    part.is_some_and(|part| {
+        matches!(&*type_::collapse_links(part), Type::Named { module, name, .. } if module == PAGES && name == "Node")
+    })
 }
 
 /// This is a generator that takes care of generating the code for a single
@@ -233,6 +250,7 @@ impl<'a> Generator<'a> {
             echo_used: false,
             features: EmissionFeatures::default(),
             kept,
+            placed: false,
             logical_name: ErlangModuleName::new,
         }
     }
@@ -633,13 +651,10 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
         builder: &mut impl ErlangBuilder<Output>,
         function: &'a TypedFunction,
     ) {
-        // We don't generate any code for unused functions.
-        if self
-            .module_generator
-            .module
-            .unused_definition_positions
-            .contains(&function.location.start)
-        {
+        // We don't generate any code for unused functions. The judge can ask for a page that
+        // the program itself does not use.
+        let unused = &self.module_generator.module.unused_definition_positions;
+        if !self.module_generator.placed && unused.contains(&function.location.start) {
             return;
         }
 
@@ -2189,7 +2204,8 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
             // If we're building a record then we want to just output a
             // tagged tuple, there's no function call at all!
             FunctionCall::BuildRecord { name } => {
-                self.build_record(builder, call_location, name, arguments)
+                let takes_parts = self.takes_parts(fun);
+                self.build_record(builder, call_location, name, arguments, takes_parts)
             }
             // If we're calling some module function like `io.println`, `main`,
             // `list.map` then we can call the function using its name (and
@@ -2206,7 +2222,11 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
                     builder.atom_expression(fun.location(), escape_erlang_existing_name(name));
                     builder.end_called_expression(call)
                 };
+                let takes_parts = self.takes_parts(fun);
                 for argument in arguments {
+                    if takes_parts {
+                        self.place(builder, call_location, &argument.value);
+                    }
                     self.maybe_block_expr(builder, &argument.value);
                 }
                 builder.end_call(call);
@@ -2298,6 +2318,7 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
         location: SrcSpan,
         record_name: &str,
         arguments: &'a [TypedCallArg],
+        takes_parts: bool,
     ) {
         if arguments.is_empty() {
             builder.atom_expression(location, &to_snake_case(record_name));
@@ -2305,10 +2326,45 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
             let tuple = builder.start_tuple(location);
             builder.atom_expression(location, &to_snake_case(record_name));
             for argument in arguments {
+                if takes_parts {
+                    self.place(builder, location, &argument.value);
+                }
                 self.maybe_block_expr(builder, &argument.value);
             }
             builder.end_tuple(tuple);
         }
+    }
+
+    /// Whether this is a function or the document of aiv/html, in a build that wants places.
+    /// A list that the application itself reads never gets one.
+    fn takes_parts(&self, fun: &TypedExpr) -> bool {
+        use ValueConstructorVariant::{ModuleFn, Record};
+        self.module_generator.placed
+            && match fun {
+                TypedExpr::ModuleSelect { module_name, .. } => module_name == PAGES,
+                TypedExpr::Var { constructor, .. } => matches!(
+                    &constructor.variant,
+                    ModuleFn { module, .. } | Record { module, .. } if module == PAGES
+                ),
+                _ => false,
+            }
+    }
+
+    /// Put `[aiv@html:class(Place) |` before a list of parts.
+    fn place<Output>(
+        &mut self,
+        builder: &mut impl ErlangBuilder<Output>,
+        location: SrcSpan,
+        argument: &TypedExpr,
+    ) {
+        if !is_list_of_parts(argument.type_()) {
+            return;
+        }
+        let place = format!("{PLACE}{}:{}", self.module_generator.module.name, location.start);
+        builder.cons_list(location);
+        let call = builder.start_remote_call(location, (self.module_generator.logical_name)(PAGES), "class");
+        builder.string(location, &place);
+        builder.end_call(call);
     }
 
     fn case<Output>(
@@ -3843,7 +3899,7 @@ pub fn module_with_names<'a, Output>(
     logical_name: fn(&str) -> ErlangModuleName,
     kept: &'a HashSet<String>,
 ) -> Output {
-    module_with_features(builder, module, line_numbers, root, logical_name, kept).0
+    module_with_features(builder, module, line_numbers, root, logical_name, kept, false).0
 }
 
 /// Return the features used by this emission alongside the code they describe.
@@ -3854,9 +3910,11 @@ pub fn module_with_features<'a, Output>(
     root: &'a Utf8Path,
     logical_name: fn(&str) -> ErlangModuleName,
     kept: &'a HashSet<String>,
+    placed: bool,
 ) -> (Output, EmissionFeatures) {
     let mut generator = Generator::new(module, line_numbers, root, kept);
     generator.logical_name = logical_name;
+    generator.placed = placed;
     generator.module(&mut builder);
     (builder.into_output(), generator.features)
 }

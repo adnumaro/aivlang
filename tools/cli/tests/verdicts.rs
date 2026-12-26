@@ -47,6 +47,8 @@ const COVERED: &[&str] = &[
     "build PROJECT",
     "bundle PROJECT --out FRESH",
     "run PROJECT",
+    "judge PROJECT",
+    "judge PROJECT --json",
     "serve PROJECT",
     "dev PROJECT",
     "deploy PROJECT --postgres pay --dry-run",

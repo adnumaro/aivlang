@@ -1,0 +1,210 @@
+# Judging a page
+
+In this guide we ask the Kit what somebody gets from a page who hears it or uses it with a keyboard, and we repair what is wrong. We see which pages it judges and what it cannot know.
+
+## The first defect
+
+The types of [aiv/html](aiv-html.md) refuse a part in the wrong place. They do not see that a heading is missing or that two links say the same. `aivk judge` does. This [site](a-site.md) has a front page with a list of towns, and a page for each town:
+
+```forms
+aivk form modules/sitemap exports=none
+aivk form modules/main exports=view,towns,lost imports=aiv/html,sitemap
+```
+
+```aiv sitemap
+Page = Home | Town(name String)
+```
+
+```aiv main
+view page = case page
+  Home -> frame("Towns", [html.ul(map(names, item))])
+  Town(name) -> frame(name, [html.p([html.a(Home, [html.text("All towns")])])])
+names = ["Lima", "Quito"]
+towns = map(names, Town)
+item name = html.li([html.text(name), html.text(" "), html.a(Town(name), [html.text("More")])])
+lost = frame("Nothing here", [html.p([html.text("No page is at this address.")])])
+frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
+```
+
+```run
+aivk form pages/sitemap --project shop view=main.view write=main.towns missing=main.lost Home.path=/ Town.path=/towns/{name}/
+aivk judge shop
+```
+
+```output
+pages/sitemap · 7 of 7 filled.
+Y003 · Two links say "More" and lead to "/towns/Lima/" and "/towns/Quito/". In a list of links nobody can tell them apart. Put in each text what the link is about, such as the name of the item.
+  src/main.aivl:6:55 · main.item · /
+  | item name = html.li([html.text(name), html.text(" "), html.a(Town(name), [
+  |                                                       ^
+1 finding in 4 pages
+```
+
+A screen reader can list the links of a page without the text around them, and then this page is a list of "More". The message says what is wrong and what to write. The line below it has the place of the call that built the part, the function that it stands in and the address of the page.
+
+We put the name of the town into the link:
+
+```aiv main
+view page = case page
+  Home -> frame("Towns", [html.ul(map(names, item))])
+  Town(name) -> frame(name, [html.p([html.a(Home, [html.text("All towns")])])])
+names = ["Lima", "Quito"]
+towns = map(names, Town)
+item name = html.li([html.a(Town(name), [html.text(name)])])
+lost = frame("Nothing here", [html.p([html.text("No page is at this address.")])])
+frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
+```
+
+```run
+aivk judge shop
+```
+
+```output
+OK · 4 pages
+```
+
+The command ends with an error as long as there is a finding, so a script can stop there. It never gives advice: each finding has to be repaired. If the same call has the same defect in several pages, such as a menu that all of them share, the message comes once. It names the first page and says how many more there are.
+
+## Which pages it judges
+
+The four pages are the front page, the two towns and the page for a wrong address, `404.html`. `aivk judge` computes these pages:
+
+- each page without a field in its path, and with its state at the start
+- the values that `write` names in the contract
+- the page that `missing` names there
+
+It cannot know every town that somebody can ask for, and a page that reads something has no content before a request. It names what it did not judge:
+
+```text shop/src/main.aivl
+view page!Clock = case page
+  Home -> clock.now() |> front
+  Town(name) -> frame(name, [])
+towns = []
+lost = frame("Nothing here", [])
+front time Int = frame("Towns", [html.p([html.text(f"Read at $time:d")])])
+frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
+```
+
+```run
+aivk form modules/main --project shop imports+=aiv/clock grants=Clock
+aivk judge shop
+```
+
+```output
+modules/main · 5 of 5 filled.
+Home · Not judged, because the data comes from an effect: Clock. Put what builds the page into a function without effects that takes the data, and call it with sample values in an equation without parameters, as sample = tasks([Task("Paint")]).
+Town · Not judged, because the address has a field, and main.towns has no value for it. Add one there, or judge one address with --page.
+OK · 1 page · 2 not judged
+```
+
+These lines are no findings, and the last one counts them. A page with an effect is judged through an equation that calls its function with sample values, here `front`. The Kit judges every equation without parameters that gives an `Html` and that no page uses:
+
+```run
+echo 'sample = front(1700000000)' >> shop/src/main.aivl
+aivk judge shop
+aivk judge shop --page /towns/Cusco/
+```
+
+```output
+Home · Not judged, because the data comes from an effect: Clock. Put what builds the page into a function without effects that takes the data, and call it with sample values in an equation without parameters, as sample = tasks([Task("Paint")]).
+Town · Not judged, because the address has a field, and main.towns has no value for it. Add one there, or judge one address with --page.
+OK · 2 pages · 2 not judged
+OK · 1 page
+```
+
+The page itself is still not judged with its real data, because no program can serve a page yet. With `--page` the command judges the page at one address, also if no file is written for it. The address can have a state, as in `--page '/tasks/?sort=price'`.
+
+`aivk build` does not run the judge, and nothing is printed or stored while it judges.
+
+## Pages without a site
+
+A program can build a page without being a site, such as one that a command writes into a file. Then the Kit judges only equations: every one without parameters and without effects that gives an `Html`. For a function such as `page` we write one that calls it with example values. The case without data is worth one of its own. Here that is `empty`:
+
+```forms
+aivk form modules/main exports=main imports=aiv/console,aiv/html grants=Print
+```
+
+```aiv main
+main!Print = front |> html.render print
+front = page(["Lima", "Quito"])
+empty = page([])
+page towns = Html(lang: "en", title: "Towns", head: [], before: [], main: [html.h1([html.text("Towns")]), html.ul(map(towns, item))], after: [])
+item town = html.li([html.text(town)])
+about town = Html(lang: "en", title: town, head: [], before: [], main: [html.h1([html.text(town)])], after: [])
+```
+
+```run
+aivk judge shop
+```
+
+```output
+Y008 · html.ul is empty, so nobody can tell whether there is nothing or something is missing. When the list has no items, write a sentence in its place, as html.p([html.text("No results")]).
+  src/main.aivl:4:107 · main.page · main.empty
+  | , main: [html.h1([html.text("Towns")]), html.ul(map(towns, item))], after:
+  |                                         ^
+Y010 · main.about gives an Html, and no page that was judged comes from it. Call it with example values in an equation without parameters.
+2 findings in 2 pages
+```
+
+`Y010` says that nobody has judged `about`, because no example calls it.
+
+## What a person gets
+
+`--tree` prints the page as a screen reader gives it: the role of each part, its name, and the text in its order. We repair both findings and ask for the pages:
+
+```aiv main
+main!Print = front |> html.render print
+front = page(["Lima", "Quito"])
+empty = page([])
+page towns = Html(lang: "en", title: "Towns", head: [], before: [html.header([html.a("https://example.org", [html.text("Start")])])], main: [html.h1([html.text("Towns")]), list(towns)], after: [])
+list towns = case towns
+  [] -> html.p([html.text("There are no towns yet.")])
+  _ -> html.ul(map(towns, item))
+item town = html.li([html.text(town)])
+```
+
+```run
+aivk judge shop --tree
+```
+
+```output
+page "Towns" en
+ banner link "Start" https://example.org
+ main
+  heading 1 "Towns"
+  "There are no towns yet."
+page "Towns" en
+ banner link "Start" https://example.org
+ main
+  heading 1 "Towns"
+  - "Lima"
+  - "Quito"
+OK · 2 pages
+```
+
+Each line is a part or a text. What is inside a part stands below it, one space further in. A `-` is an item of a list. A part that says nothing to a person, such as a `div`, is not there, and neither is an image with `Decoration`. The text of the page always stands between quotes. For a page of a site the first line has its address.
+
+No browser runs for this. The Kit reads the HTML that `html.render` writes and follows the rules by which browsers give roles and names to its elements. A test of the repository compares both with Chromium.
+
+## What it refuses
+
+| Code | What is wrong |
+|---|---|
+| [`Y001`](diagnostics.md#y001) | A blank title, a language that does not exist, or more than 512 elements inside each other |
+| [`Y002`](diagnostics.md#y002) | No `h1` or a second one, a heading without text, or one that skips a level |
+| [`Y003`](diagnostics.md#y003) | A link without a name, one text for two addresses, or a link to an `id` that is not in the page |
+| [`Y004`](diagnostics.md#y004) | An `Alt` whose text from data is blank |
+| [`Y005`](diagnostics.md#y005) | The same `id` on two parts |
+| [`Y006`](diagnostics.md#y006) | A table without rows or without `th`, rows with different numbers of cells, a `th` without text or in the wrong group, or parts of a table in another order |
+| [`Y007`](diagnostics.md#y007) | A `nav` or an `aside` whose name from data is blank, two of them with the same name, or a second `header` or `footer` of the whole page |
+| [`Y008`](diagnostics.md#y008) | An empty list, a `dt` without a `dd`, or two `figcaption` in one `figure` |
+| [`Y009`](diagnostics.md#y009) | An item of a list that holds what somebody typed or opened, and has no `id`. No element of `aiv/html` holds such a thing yet |
+| [`Y010`](diagnostics.md#y010) | A page that nothing judged |
+
+The Kit sees that a text is there, and not whether it is true. An `Alt` that describes another image passes.
+
+## What it cannot know
+
+The look of a page comes from the CSS of the application, and the Kit does not read it. So it does not know whether the colors have enough contrast, whether a part is visible or how large a button is. [What you trust and known limits](trust-and-known-limits.md#pages) has the whole list.
+
+In the last guide of this group we write a program that answers requests in [JSON](json-and-workers.md).

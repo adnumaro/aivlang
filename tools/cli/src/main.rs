@@ -40,6 +40,7 @@ mod infra;
 mod inputs;
 #[cfg(feature = "javascript")]
 mod javascript;
+mod judge;
 mod library;
 mod loops;
 mod once;
@@ -647,6 +648,8 @@ enum Action {
         #[command(flatten)]
         db: database::Target,
     },
+    /// Judge the pages of a project for somebody who hears them or uses a keyboard. No browser runs.
+    Judge(judge::Args),
     /// Run the checked entry on BEAM. Pure workers read JSON lines from stdin.
     Run {
         #[arg(default_value = ".")]
@@ -930,6 +933,7 @@ fn execute(
         | Migrate { db, .. }
         | Provision { db } => &db.path,
         People { change } => &change.db().path,
+        Judge(args) => &args.path,
         Discover { path, .. }
         | Describe { path, .. }
         | Run { path, .. }
@@ -1218,6 +1222,12 @@ fn execute(
         Prepare { plan, .. } => prepare::run(&app, !bundle.files.is_empty(), *plan)?,
         #[cfg(feature = "server")]
         Inspect { crypto: true, .. } => database::probe_cipher(&app)?,
+        Judge(args) => {
+            // As with `repair`, the report is already out.
+            if !judge::run(root, &app, args)? {
+                std::process::exit(1);
+            }
+        }
         Inspect { samples: true, .. } => samples::review(root, &app)?,
         Inspect { web: true, .. } => show::json(web::document(&app)?),
         Inspect { json: true, .. } => {
@@ -1418,6 +1428,7 @@ fn run() -> ExitCode {
                         | Action::Advise(advice::Args { json: true, .. })
                         | Action::Protocol { json: true, .. }
                         | Action::Audit { json: true, .. }
+                        | Action::Judge(judge::Args { json: true, .. })
                         | Action::Single { json: true, .. }
                         | Action::Describe { json: true, .. }
                         | Action::Discover { json: true, .. }

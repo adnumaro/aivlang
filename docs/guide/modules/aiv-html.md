@@ -73,7 +73,7 @@ Something that belongs in the `head` of the document. `stylesheet` and `descript
 
 A whole document. It is the only thing that `render` takes.
 
-`lang` is its language, such as `"en"`, and `title` is its title. The body has what `before` holds, then one `main` element with what `main` holds, and then what `after` holds. No function makes a `main` element, so a page has exactly one. An attribute in the list of `main` belongs to that element, and one in `before` or `after` to the `body`. A page without one of them does not compile. Aiv does not check that `lang` is the code of a language, or that `title` says anything. `act` is the type of what a person can ask for in the page. No part of a page uses it yet.
+`lang` is its language, such as `"en"`, and `title` is its title. The body has what `before` holds, then one `main` element with what `main` holds, and then what `after` holds. No function makes a `main` element, so a page has exactly one. An attribute in the list of `main` belongs to that element, and one in `before` or `after` to the `body`. A page without one of them does not compile. The types do not see whether `lang` is the code of a language or whether `title` says anything. [`aivk judge`](judging-a-page.md) does. `act` is the type of what a person can ask for in the page. No part of a page uses it yet.
 
 ### Node
 
@@ -280,7 +280,7 @@ An `hr`, a line between two parts of a text. It is a value and has no parenthese
 
 Writes the attribute `id` on the element whose list it stands in.
 
-Every element that takes a list can have one. If one list has several, the last one counts, and an empty string writes no attribute. Aiv does not check that two elements of a page have different ids.
+Every element that takes a list can have one. If one list has several, the last one counts, and an empty string writes no attribute. [`aivk judge`](judging-a-page.md) refuses a page in which two elements have the same id.
 
 ```values
 show.part(html.p([html.id("fares")])) == "<p id=\"fares\"></p>"
