@@ -1,0 +1,25 @@
+docs/guide/pages/judging-a-page.md
+  s_cd608a02181509::t_84721075a30c66 160
+tools/cli/src/teach.rs
+  s_cd608a02181509::t_84721075a30c66 1155
+docs/research/evidence.md
+  s_cd608a02181509::t_84721075a30c66 1242,1287,1298
+CHANGELOG.md
+  s_cd608a02181509::t_84721075a30c66 30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d31ebdd6a7b72ec74614ea3052a78afb4c5ec460",
+  "prompts": {},
+  "sessions": {
+    "s_cd608a02181509": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9a85af8b-05ae-4cbf-adf2-1e6837075669",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
