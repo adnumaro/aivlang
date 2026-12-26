@@ -1,0 +1,19 @@
+tools/cli/src/judge/tests.rs
+  s_cd608a02181509::t_61adadfa5140bf 426-427,429
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4a759c06e06382a45ae11d2e50bb415c11105ec6",
+  "prompts": {},
+  "sessions": {
+    "s_cd608a02181509": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9a85af8b-05ae-4cbf-adf2-1e6837075669",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
