@@ -1,0 +1,22 @@
+docs/research/tour/evidence.json
+  s_4e21cd4b543535::t_fff847214d938f 3,1779-1780
+  s_4e21cd4b543535::t_5fde78b4ac9ba3 1781
+docs/research/tour/adapter-evidence.json
+  s_4e21cd4b543535::t_0d0c7b1331ca67 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "afe9e68a5603324dc5e1c0ac0d07623e9727d138",
+  "prompts": {},
+  "sessions": {
+    "s_4e21cd4b543535": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "25acfd9d-fb09-404d-aa8b-c11c387837ff",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
