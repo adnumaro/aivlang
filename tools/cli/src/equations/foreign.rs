@@ -336,6 +336,14 @@ fn token(source: &str, tokens: &[Spanned], i: usize) -> Option<Found> {
         Dot if matches!(before, Some((_, DotDot, end)) if *end as usize == at) => {
             replace("The rest of a list has two dots, as in [x, ..rest].", "")
         }
+        // `["Ada" ..rest]`
+        DotDot if operand && matches!(tokens[around(tokens, i)?].1, LeftSquare) => {
+            let range = before?.2 as usize..at;
+            Some((
+                "The elements of a list have a comma between them.",
+                vec![(range, ", ".into())],
+            ))
+        }
         // `[x | rest]`
         Vbar if matches!(tokens[around(tokens, i)?].1, LeftSquare) => {
             let next = after?;

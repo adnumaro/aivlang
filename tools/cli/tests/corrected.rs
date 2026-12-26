@@ -34,6 +34,12 @@ const ACCEPTED: &[(&str, &str, &str)] = &[
         "shown = say(every([2, 3], 1), some([2, 3], 2))\nevery xs n = all(xs, over(n))\nsome xs n = any(xs, over(n))\nover x n = x > n\nsay a b =\n  a && b -> \"y\"\n  _ -> \"n\"\n",
         "y",
     ),
+    // Three dots before a list, as in other languages, and no comma before two.
+    (
+        "shown = one(\"Eve\") <> both([\"a\", \"b\"], [\"c\"]) <> tail([\"x\", \"y\", \"z\"])\none name = join([\"Ada\", ...queue(name)], \"\")\nqueue name = [name]\nboth xs ys = join([...xs, \"-\", ...ys ..xs], \"\")\ntail all = case all\n  [_, ...more] -> join([\"+\" ..more], \"\")\n  [] -> \"\"\njoin all start = fold(all, start, add)\nadd a b = a <> b\n",
+        "shown = one(\"Eve\") <> both([\"a\", \"b\"], [\"c\"]) <> tail([\"x\", \"y\", \"z\"])\none name = join([\"Ada\", ..queue(name)], \"\")\nqueue name = [name]\nboth xs ys = join([..xs, \"-\", ..ys, ..xs], \"\")\ntail all = case all\n  [_, ..more] -> join([\"+\", ..more], \"\")\n  [] -> \"\"\njoin all start = fold(all, start, add)\nadd a b = a <> b\n",
+        "AdaEveab-cab+yz",
+    ),
     // A function without a name that only calls another one.
     (
         "shown = [\"a\", \"b\"] |> map(fn(x) { add(x, \"!\") }) fold(\"\", (sum, x) => add(sum, x))\nadd a b = a <> b\n",

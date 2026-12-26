@@ -585,6 +585,11 @@ where
         loop {
             if let Some((start, end)) = self.maybe_one(&Token::DotDot) {
                 let Some(list) = self.parse_expression()? else {
+                    // The third dot of `...xs` is the mistake, and no list is missing.
+                    if !matches!(self.token0, Some((_, Token::RightSquare | Token::Comma, _))) {
+                        return self
+                            .next_token_unexpected(vec![Token::RightSquare.to_string().into()]);
+                    }
                     let dots = SrcSpan { start, end };
                     return parse_error(ParseErrorType::ListSpreadWithoutTail, dots);
                 };
@@ -596,6 +601,9 @@ where
             }
             if self.maybe_one(&Token::Comma).is_none() {
                 break;
+            }
+            if let Some((start, end)) = self.maybe_one(&Token::Comma) {
+                return parse_error(ParseErrorType::ExtraSeparator, SrcSpan { start, end });
             }
         }
         let (_, end) = self.expect_one(&Token::RightSquare)?;
