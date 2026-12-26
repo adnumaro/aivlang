@@ -423,10 +423,10 @@ fn judging_takes_time_in_proportion_to_the_page() {
     let source = "main!Print = \"\" |> print
 small = page(5000)
 large = page(20000)
-page n = Html(lang: \"en\", title: \"T\", head: [], before: [], main: [html.h1([html.text(\"A\")]), html.table([html.thead([html.tr([html.th([html.text(\"Id\")]), html.th([html.text(\"Name\")]), html.th([html.text(\"Mail\")]), html.th([html.text(\"Total\")])])]), html.tbody(all(n))])], after: [])
-all n =
+page n = Html(lang: \"en\", title: \"T\", head: [], before: [], main: [html.h1([html.text(\"A\")]), html.table([html.thead([html.tr([html.th([html.text(\"Id\")]), html.th([html.text(\"Name\")]), html.th([html.text(\"Mail\")]), html.th([html.text(\"Total\")])])]), html.tbody(rows(n))])], after: [])
+rows n =
   n == 0 -> []
-  _ -> [html.tr([html.class(\"row\"), html.td([html.text(f\"$n:d\")]), html.td([html.a(html.path([\"people\", f\"$n:d\"]), [html.text(f\"Name <$n:d> & Co\")])]), html.td([html.text(f\"person$n:d@example.org\")]), html.td([html.text(\"12.50\")])]), ..all(n - 1)]
+  _ -> [html.tr([html.class(\"row\"), html.td([html.text(f\"$n:d\")]), html.td([html.a(html.path([\"people\", f\"$n:d\"]), [html.text(f\"Name <$n:d> & Co\")])]), html.td([html.text(f\"person$n:d@example.org\")]), html.td([html.text(\"12.50\")])]), ..rows(n - 1)]
 ";
     let texts = pages(source, &["small".into(), "large".into()]);
     let time = |text: &str| {
