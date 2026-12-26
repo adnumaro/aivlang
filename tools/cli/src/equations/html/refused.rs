@@ -315,7 +315,31 @@ pub(in crate::equations) fn explain(
     (wanted, given): (&str, &str),
 ) -> Option<Result<Diagnostic, String>> {
     let page = super::module();
+    let name = &source[own.clone()];
+    if given.starts_with("fn(") && name.starts_with(|c: char| c.is_ascii_uppercase()) {
+        return Some(Err(format!(
+            "{name} needs its values here. Write them after it, as {name}(...)."
+        )));
+    }
     let (wants, gives) = (Term::read(wanted)?, Term::read(given)?);
+    // The compiler makes an address of a page and of a text, and only of an argument.
+    if let ("Page", "String") | ("String", "Page") = (wants.name.as_str(), gives.name.as_str()) {
+        return Some(Err(format!(
+            "Expected {} and found {}. If both are addresses, write the link in each row: a page or a text becomes an address only as an argument.",
+            wants.name, gives.name
+        )));
+    }
+    if let ([to], [from]) = (&wants.args[..], &gives.args[..])
+        && wants.name == "List"
+        && gives.name == "List"
+        && to.name == "Url"
+        && ["Page", "String"].contains(&from.name.as_str())
+    {
+        return Some(Err(format!(
+            "Expected a list of addresses and found a List({0}). Write the type of the parameter that takes it, as in items all List({0}).",
+            from.name
+        )));
+    }
     let at = own.start;
     let first = tokens.iter().position(|t| t.0 as usize == at)?;
     let last = tokens.iter().position(|t| t.2 as usize == own.end)?;

@@ -20,6 +20,7 @@ fn values(kind: &Kind) -> &'static [&'static str] {
         "queries" => &["operation=page.length", "reads=title"],
         "collections" => &["limit=64", "refs=flow flows"],
         "records" => &["create=a.b", "defaults=effort 1, tag \"x\""],
+        "pages" => &["view=site.view", "Post.path=/blog/{slug}/", "Post.state=page 1, sort Due"],
         "visible" => &["columns=id, title"],
         "transitions" => &["balances=free, held"],
         "modules" => &["exports=main", "grants=Print", "main.via=main.total"],

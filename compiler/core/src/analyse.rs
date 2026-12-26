@@ -181,7 +181,8 @@ impl<A> ModuleAnalyzerConstructor<'_, A> {
         implicit_nullaries: bool,
     ) -> Outcome<TypedModule, Vec1<Error>> {
         let probes = vec![];
-        self.infer_module_with_probes(module, line_numbers, src_path, implicit_nullaries, probes)
+        let nullaries = implicit_nullaries;
+        self.infer_module_with_probes(module, line_numbers, src_path, nullaries, &[], probes)
             .0
     }
 
@@ -194,6 +195,7 @@ impl<A> ModuleAnalyzerConstructor<'_, A> {
         line_numbers: LineNumbers,
         src_path: Utf8PathBuf,
         implicit_nullaries: bool,
+        conversions: &[Conversion],
         probes: Vec<UntypedFunction>,
     ) -> (Outcome<TypedModule, Vec1<Error>>, Probes) {
         let mut probed = Probes::default();
@@ -215,7 +217,7 @@ impl<A> ModuleAnalyzerConstructor<'_, A> {
             module_name: module.name.clone(),
             minimum_required_version: Version::new(0, 1, 0),
         }
-        .infer_module(module, implicit_nullaries, probes, &mut probed);
+        .infer_module(module, implicit_nullaries, conversions, probes, &mut probed);
         (outcome, probed)
     }
 }
@@ -265,6 +267,7 @@ impl<'a, A> ModuleAnalyzer<'a, A> {
         mut self,
         mut module: UntypedModule,
         implicit_nullaries: bool,
+        conversions: &'a [Conversion],
         probes: Vec<UntypedFunction>,
         probed: &mut Probes,
     ) -> Outcome<TypedModule, Vec1<Error>> {
@@ -297,6 +300,7 @@ impl<'a, A> ModuleAnalyzer<'a, A> {
         // anywhere in the module.
         let mut env = Importer::run(self.origin, env, &definitions.imports, &mut self.problems);
         env.implicit_nullaries = implicit_nullaries;
+        env.conversions = conversions;
 
         // Register types so they can be used in constructors and functions
         // earlier in the module.

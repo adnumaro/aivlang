@@ -35,7 +35,7 @@ pub fn example(name: &str) -> TempDir {
 pub fn place(name: &str, to: &Path) {
     let from = Path::new("../../examples").join(name);
     fs::create_dir_all(to).unwrap();
-    for folder in ["src", "contracts"] {
+    for folder in ["src", "contracts", "static"] {
         copy(&from.join(folder), &to.join(folder));
     }
     fs::copy(from.join("aiv.toml"), to.join("aiv.toml")).unwrap();

@@ -74,7 +74,7 @@ The table `outbound`, the recorded replies and the delivery queue.
 
 ## Services
 
-Routes, queries, fields that a reader may see and the files under `infra`.
+Routes, queries, fields that a reader may see, the pages of a site and the files under `infra`.
 
 @diagnostics H I0
 

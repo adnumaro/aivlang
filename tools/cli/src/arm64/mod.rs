@@ -77,7 +77,7 @@ fn runtime() -> Result<Checked> {
         "mem".into(),
         policies,
         &mut sources,
-        Profile::Aiv(Default::default(), false, None, &Default::default(), None),
+        Profile::Aiv(Default::default(), false, None, &Default::default(), None, None),
         true,
         aiv_core::build::Target::Erlang,
     )
@@ -97,6 +97,12 @@ fn runtime() -> Result<Checked> {
 }
 
 pub(super) fn build(root: &Path, app: &Checked) -> Result<PathBuf> {
+    if app.pages.is_some() {
+        return Err(Diagnostic::project(
+            "N001",
+            "Linux ARM64 cannot write the pages of contracts/pages/ yet. Build them without --target.",
+        ));
+    }
     if !app.canonical
         || app.mode != Entry::Console
         || !app.transitions.is_empty()

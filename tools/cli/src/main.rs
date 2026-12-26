@@ -46,6 +46,7 @@ mod once;
 mod operation;
 mod outbound;
 mod outcome;
+mod pages;
 mod prepare;
 mod project;
 mod protocol;
@@ -1236,6 +1237,9 @@ fn execute(
             if let Some(web) = &app.web {
                 info["web"] = web.report.clone();
             }
+            if let Some(site) = &app.pages {
+                info["pages"] = site.report();
+            }
             if app.vote_shape.is_some() {
                 info["transaction"] = json!({"namespace_shape": runtime::storage_shape(&app), "entry":"typed", "writes":if app.web.as_ref().is_some_and(|web|web.records.is_some()) {"parent_vote_and_record_operations"} else {"exact_value"}, "storage":"postgres"});
             }
@@ -1278,6 +1282,14 @@ fn execute(
                     }
                 }
             }
+            if let Some(site) = &app.pages {
+                show::say(shown!["pages/", Name(&site.module), " · the effects of each page"]);
+                for page in &site.pages {
+                    let row = page.effects.iter().map(|effect| Name(effect).into());
+                    let address = &show::Message::from(page.shown());
+                    show::say(shown!["  ", Name(&page.name), " ", address, " ! {", Shown::list(row, ", "), "}"]);
+                }
+            }
         }
         #[cfg(feature = "native")]
         Build {
@@ -1298,8 +1310,22 @@ fn execute(
         Build { .. } => {
             runtime::portable(&app)?;
             app.corrections.write(root)?;
-            let dest = bundle.build(root, &app)?;
-            show::whole(shown!["Built · ", at(&dest)]);
+            // Without a main the pages are the whole program.
+            if app.mode != project::Entry::Pages {
+                let dest = bundle.build(root, &app)?;
+                show::whole(shown!["Built · ", at(&dest)]);
+            }
+            if let Some(site) = &app.pages {
+                let built = pages::write(root, &app, site)?;
+                let folder = at(&built.folder);
+                let pages = if built.pages == 1 { " page · " } else { " pages · " };
+                let files = if built.files == 1 { " other file" } else { " other files" };
+                let missing = if built.missing { "404.html · " } else { "" };
+                show::whole(shown!["Built · ", folder, " · ", built.pages, pages, missing, built.files, files]);
+                for page in built.others {
+                    show::whole((&show::Message::from(page)).into());
+                }
+            }
         }
         #[cfg(feature = "server")]
         Bundle { out, .. } => {

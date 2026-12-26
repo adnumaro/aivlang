@@ -408,11 +408,10 @@ pub fn description(text: String) -> Head {
   Description(text)
 }
 
-/// The address of a page or a file of this site. Each segment is data, whatever it holds.
+/// The address of something in this site that is no page and that data names, such as an
+/// uploaded picture. Each segment is data, stays one segment and leaves no folder.
 pub fn path(segments: List(String)) -> Url {
   case segments {
-    // Two slashes at the start would name another host.
-    ["", _, ..] -> Url("/." <> join(steps(segments)))
     [] -> Url("/")
     _ -> Url(join(steps(segments)))
   }
@@ -421,6 +420,10 @@ pub fn path(segments: List(String)) -> Url {
 fn steps(segments: List(String)) -> List(String) {
   case segments {
     [] -> []
+    // A browser takes these out of a path, also if they are written with %.
+    ["", ..rest] -> ["/~", ..steps(rest)]
+    [".", ..rest] -> ["/~.", ..steps(rest)]
+    ["..", ..rest] -> ["/~..", ..steps(rest)]
     [segment, ..rest] -> ["/", quoted(segment), ..steps(rest)]
   }
 }
@@ -428,6 +431,15 @@ fn steps(segments: List(String)) -> List(String) {
 /// The place in this page with that id.
 pub fn fragment(id: String) -> Url {
   Url("#" <> quoted(id))
+}
+
+/// The place with that id in another page.
+pub fn at(page: Url, id: String) -> Url {
+  let Url(address) = page
+  case split(address, "#") {
+    [address, ..] -> Url(address <> "#" <> quoted(id))
+    [] -> page
+  }
 }
 
 /// An address that comes as one String.
@@ -675,6 +687,9 @@ fn replace(
   with: fn(String) -> String,
   options: List(Option),
 ) -> String
+
+@external(erlang, "binary", "split")
+fn split(text: String, at: String) -> List(String)
 
 @external(erlang, "re", "run")
 fn search(text: String, pattern: String, options: List(Option)) -> Found

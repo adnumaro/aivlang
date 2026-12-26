@@ -61,7 +61,7 @@ thread_local! {
         let order = [MODULE.to_owned()];
         let source = BTreeMap::from([(MODULE.to_owned(), SOURCE.to_owned())]);
         let parsed = backend::parse(MODULE, SOURCE).map(|ast| BTreeMap::from([(MODULE.to_owned(), ast)]));
-        let checked = parsed.and_then(|ast| backend::infer(&order, ast, &source, Target::Erlang, None));
+        let checked = parsed.and_then(|ast| backend::infer(&order, ast, &source, Target::Erlang, None, &[]));
         let Ok((mut modules, _)) = checked else {
             unreachable!("the loops of the Kit are checked by its tests");
         };
@@ -384,7 +384,7 @@ impl Body<'_> {
                 let TypedExpr::Call { arguments: own, .. } = &mut call else {
                     unreachable!("a form repeats a call");
                 };
-                for value in own.iter_mut().map(|arg| &mut arg.value) {
+                for value in own.iter_mut().map(|arg| given(&mut arg.value)) {
                     // The last three names of the lowering are the last three arguments of `f`.
                     let place = [ELEMENT, POSITION, RESULT]
                         .iter()
@@ -426,7 +426,27 @@ fn stays(value: &TypedExpr) -> bool {
     match value {
         TypedExpr::Int { .. } | TypedExpr::Float { .. } | TypedExpr::String { .. } => true,
         TypedExpr::List { elements, tail, .. } => elements.is_empty() && tail.is_none(),
+        TypedExpr::Call { arguments, .. } if converts(value) => {
+            matches!(local(&arguments[0].value), Some(ELEMENT))
+        }
         _ => matches!(local(value), Some(ELEMENT | POSITION | RESULT)),
+    }
+}
+
+/// Whether the compiler put this call around a value, to make an address of it.
+fn converts(value: &TypedExpr) -> bool {
+    matches!(value, TypedExpr::Call { fun, .. }
+        if function_name(fun).is_some_and(|name| name.split('.').next() == Some(crate::pages::MODULE)))
+}
+
+/// The value itself, or the one inside such a call.
+fn given(value: &mut TypedExpr) -> &mut TypedExpr {
+    match converts(value) {
+        true => match value {
+            TypedExpr::Call { arguments, .. } => &mut arguments[0].value,
+            value => value,
+        },
+        false => value,
     }
 }
 
