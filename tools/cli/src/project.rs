@@ -1983,6 +1983,7 @@ fn infer_modules(
                     &sources[name],
                     ast,
                 ))?;
+                held.pass(crate::equations::html::blank(name, ast))?;
             }
             Ok(())
         })?;

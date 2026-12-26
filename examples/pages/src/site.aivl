@@ -1,5 +1,5 @@
 page title summary body = Html(lang: "en", title: title <> " · Harbour", head: [html.stylesheet("/site.css"), html.description(summary)], before: [header], main: body, after: [footer])
-header = html.header([html.a(Home, [html.class("brand"), html.text("Harbour")]), html.nav([html.ul([item(html.at(Home, "pricing"), "Pricing"), item(Article("how-we-count-berths"), "Blog"), item(Topic("lighthouses"), "Wiki")])])])
+header = html.header([html.a(Home, [html.class("brand"), html.text("Harbour")]), html.nav("Main", [html.ul([item(html.at(Home, "pricing"), "Pricing"), item(Article("how-we-count-berths"), "Blog"), item(Topic("lighthouses"), "Wiki")])])])
 item to label = html.li([html.a(to, [html.text(label)])])
 footer = html.footer([html.p([html.small([html.text("Harbour, since 2019. "), html.a("mailto:hello@harbour.example", [html.text("Write to us")]), html.text(".")])])])
 runs all = map(all, inline)

@@ -67,6 +67,8 @@ fn every_part_has_its_text() {
         ("a", r##"html.a(html.fragment("x"), [html.text("a")])"##, r##"<a href="#x">a</a>"##.to_owned()),
         ("img", r#"html.img("/x", Alt("a"), [])"#, format!(r#"<img src="/x{EMPTY}" alt="a">"#)),
         ("img", r#"html.img("/x", Decoration, [html.id("i")])"#, format!(r#"<img src="/x{EMPTY}" alt="" id="i">"#)),
+        ("nav", r#"html.nav("A & b", [html.id("i"), html.text("a")])"#, r#"<nav aria-label="A &amp; b" id="i">a</nav>"#.to_owned()),
+        ("aside", r#"html.aside("Tips", [html.text("a")])"#, r#"<aside aria-label="Tips">a</aside>"#.to_owned()),
         ("pre", r#"html.pre([html.text("\n a")])"#, "<pre>\n\n a</pre>".to_owned()),
         ("class", r#"html.p([html.class("a")])"#, r#"<p class="a"></p>"#.to_owned()),
         ("id", r#"html.p([html.id("a")])"#, r#"<p id="a"></p>"#.to_owned()),
@@ -81,18 +83,21 @@ fn every_part_has_its_text() {
         names.split(' ').map(one).collect()
     };
     parts.extend(plain(
-        "header nav section article aside footer div blockquote figure figcaption h1 h2 h3 h4 h5 h6 p span strong em small mark cite q code kbd sub sup",
+        "header section article footer div blockquote figure h1 h2 h3 h4 h5 h6 p span strong em small mark cite q code kbd sub sup",
         ["", ""],
         ["", ""],
     ));
+    parts.extend(plain("figcaption", ["html.figure([", "])"], ["<figure>", "</figure>"]));
     parts.extend(plain("li", ["html.ul([", "])"], ["<ul>", "</ul>"]));
     parts.extend(plain("li", ["html.ol([", "])"], ["<ol>", "</ol>"]));
     parts.extend(plain("dt dd", ["html.dl([", "])"], ["<dl>", "</dl>"]));
     parts.extend(plain("caption", ["html.table([", "])"], ["<table>", "</table>"]));
-    for part in ["thead", "tbody", "tfoot"] {
+    for (part, scope) in [("thead", "col"), ("tbody", "row"), ("tfoot", "row")] {
         let around = [format!("html.table([html.{part}([html.tr(["), "])])])".into()];
         let text = [format!("<table><{part}><tr>"), format!("</tr></{part}></table>")];
-        parts.extend(plain("th td", [&around[0], &around[1]], [&text[0], &text[1]]));
+        let mut cells = plain("th td", [&around[0], &around[1]], [&text[0], &text[1]]);
+        cells[0].2 = cells[0].2.replace("<th>", &format!("<th scope=\"{scope}\">"));
+        parts.extend(cells);
     }
     let bodies: Vec<_> = parts.iter().map(|(_, source, _)| *source).collect();
     let expected: String = parts.iter().map(|(.., text)| text.as_str()).collect();
@@ -138,13 +143,55 @@ fn no_element_has_a_name() {
     let all = format!("[html.class(\"{odd}\"), html.id(\"{odd}\"), html.lang(\"{odd}\")]");
     let image = format!("html.img(html.fragment(\"{odd}\"), Alt(\"{odd}\"), {all})");
     let link = format!("html.a(html.fragment(\"{odd}\"), {all})");
-    for (part, own) in [(image, vec!["img src", "alt"]), (link, vec!["a href"])] {
+    let nav = format!("html.nav(\"{odd}\", {all})");
+    for (part, own) in [(image, vec!["img src", "alt"]), (link, vec!["a href"]), (nav, vec!["nav aria-label"])] {
         let text = rendered(&part, "");
         let tag = text.split(['<', '>']).nth(1).unwrap();
         // What stands outside the quotes.
         let names: Vec<_> = tag.split('"').step_by(2).map(|name| name.trim().trim_end_matches('=')).collect();
         assert_eq!(names, [own, vec!["class", "id", "lang", ""]].concat(), "{text}");
     }
+}
+
+/// A browser that guesses takes the cells around into account, and is wrong for this row. The
+/// table inside has a section of its own.
+#[test]
+fn a_heading_of_a_table_says_what_it_names() {
+    let inner = "html.table([html.tbody([html.tr([html.th([html.class(\"x\")])])])])";
+    let head = format!("html.thead([html.tr([html.th([{inner}]), html.td([]), html.th([])])])");
+    assert_eq!(
+        rendered(&format!("html.table([{head}, html.tfoot([html.tr([html.th([])])])])"), ""),
+        r#"<table><thead><tr><th scope="col"><table><tbody><tr><th scope="row" class="x"></th></tr></tbody></table></th><td></td><th scope="col"></th></tr></thead><tfoot><tr><th scope="row"></th></tr></tfoot></table>"#
+    );
+}
+
+/// An image whose text has no word is not decoration, and a name without one is none. So the
+/// page says nothing there. In the source the Kit refuses it.
+#[test]
+fn words_that_a_person_hears_are_never_blank() {
+    let image = |alt: &str| format!("html.img(\"/x\", {alt}, [])");
+    for blank in ["", " ", "\\t\\n \\f\\r"] {
+        let body = format!("{}, {}, html.nav(none, []), html.aside(none, [])", image("Alt(none)"), image("Decoration"));
+        let says = format!(r#"<img src="/x{EMPTY}"><img src="/x{EMPTY}" alt=""><nav></nav><aside></aside>"#);
+        assert_eq!(rendered(&body, &format!("none = \"{blank}\"\n")), says);
+    }
+    let alt = "Alt needs the words that a person hears in place of the image. Write them, or write Decoration if the image adds nothing to the page.";
+    let name = |part: &str| format!("html.{part} needs the name that a person hears for it, as in html.{part}(\"Contents\", [...]).");
+    for (part, says) in [
+        (image("Alt(\"\")"), alt.to_owned()),
+        (image("Alt(\"  \")"), alt.to_owned()),
+        ("html.nav(\"\", [])".into(), name("nav")),
+        ("html.p([]), html.div([html.aside(\" \", [])])".into(), name("aside")),
+        ("html.nav([html.br])".into(), "html.nav(label, children) takes 2 values, and this call has 1. For label write the name that a person hears for it, such as \"Contents\".".into()),
+    ] {
+        assert_eq!(repair(&part, ""), says, "{part}");
+    }
+    // The name is a String and no part. Only one way to write it is left, so the Kit does.
+    let made = r#"html.nav(html.text("A"), [html.br]), html.nav(name, html.br), html.p([html.text(html.text(name))])"#;
+    assert_eq!(rendered(made, "name = \"B\"\n"), r#"<nav aria-label="A"><br></nav><nav aria-label="B"><br></nav><p>B</p>"#);
+    // Somewhere else the HTML of the part could be meant.
+    let more = "shown = loud(html.text(\"a\"))\nloud text = text <> \"!\"\n";
+    assert_eq!(repair("html.br", more), "Expected String and found a part of a page. html.render(page) gives String, for a whole page.");
 }
 
 /// No function makes a main element and the document takes one, so there is no page with
@@ -240,7 +287,7 @@ fn repair(part: &str, more: &str) -> String {
 
 const HOME: &str = "home = html.fragment(\"\")\n";
 const LINE: &str = "a, br, cite, code, em, img, kbd, mark, q, small, span, strong, sub, sup, text";
-const BLOCKS: &str = "article, aside, blockquote, div, figcaption, figure, footer, header, nav, section";
+const BLOCKS: &str = "article, blockquote, div, figure, footer, header, section";
 
 /// A parser would close, move or drop an element in each of these. One element between the
 /// two makes the page right, and the message names it.
@@ -257,6 +304,9 @@ fn a_part_in_the_wrong_place_gets_the_element_that_it_needs() {
         ("html.table([html.tr([])])", "html.table cannot hold html.tr. Put html.tr in html.tbody, html.tfoot or html.thead."),
         ("html.table([html.tbody([html.td([])])])", "html.tbody cannot hold html.td. Put html.td in html.tr."),
         ("html.table([html.tbody([html.tr([html.p([])])])])", "html.tr cannot hold html.p. Put html.p in html.td or html.th."),
+        ("html.figcaption([])", "The main of Html cannot hold html.figcaption. Put html.figcaption in html.figure."),
+        ("html.figure([html.div([html.figcaption([])])])", "html.div cannot hold html.figcaption. Put html.figcaption in html.figure."),
+        ("html.figure([html.a(\"https://example.org\", [html.figcaption([])])])", "html.a cannot hold html.figcaption. Put html.figcaption in html.figure."),
         // More than one element is missing, so the message names the next one.
         ("html.div([html.td([])])", "html.div cannot hold html.td. html.td goes in html.tr."),
         ("html.dl([html.li([])])", "html.dl cannot hold html.li. Take html.li out, or replace html.dl with html.ol or html.ul. html.dl takes html.dd or html.dt."),
@@ -362,7 +412,7 @@ fn a_value_of_another_type_gets_the_way_to_its_place() {
     }
     // A part inside a larger type.
     let pair = "pair = first(#(html.br, \"a\"))\nfirst all #(String, String) = all.0\n";
-    assert_eq!(repair("html.br", pair), "Expected #(String, String) and found #(Node(c), String).");
+    assert_eq!(repair("html.br", pair), "Expected #(String, String) and found #(Node(d), String).");
     let rows = "both = [Ok(html.li([])), Ok(html.p([]))]\n";
     assert_eq!(repair("html.br", rows), "This place cannot hold what stands here. Put what stands here in html.li.");
     // The type of a part never has to be written.
@@ -442,7 +492,7 @@ fn no_text_for_an_author_names_the_type_of_a_place() {
         kit.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
         let out = kit.wait_with_output().unwrap();
         let text = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
-        for hidden in ["Inside", "InList", "InTerms", "InTable", "InRow", "FlowContent", "PhrasingContent", "WithLinks", "NoLinks", "NoContent"] {
+        for hidden in ["Inside", "InList", "InTerms", "InTable", "InRow", "FlowContent", "PhrasingContent", "WithLinks", "NoLinks", "WithCaption", "NoCaption", "NoContent"] {
             assert!(!text.contains(hidden), "aivk {args}\n{text}");
         }
         text
@@ -465,7 +515,9 @@ fn no_text_for_an_author_names_the_type_of_a_place() {
     says("context view --types", &["view.row goes in html.ol or html.ul", "html.ol ul take html.li", "html.li goes in html.ol or html.ul", "opaque aiv/html.Node(act)"]);
     says("teach --library=html", &[
         "html.ELEMENT(List(Node(a)))->Node(a) for each element without a line of its own.",
-        "html.a takes what its own place takes, except html.a",
+        "html.a takes what its own place takes, except html.a or html.figcaption",
+        "html.nav(String,List(Node(a)))->Node(a)",
+        "html.figure takes every part except these: caption, dd, dt, li, tbody, td, tfoot, th, thead, tr",
         "html.ol ul take html.li",
         "html.tr takes html.td or html.th",
     ]);
@@ -501,7 +553,7 @@ fn a_hole_names_the_parts_that_fit() {
         ("html.ul([?])", "html.li".to_owned()),
         ("html.table([html.tbody([html.tr(?)])])", "a list of html.td or html.th".into()),
         ("html.p([?])", format!("these parts: {LINE}")),
-        ("html.div([?])", "every part except these: caption, dd, dt, li, tbody, td, tfoot, th, thead, tr".into()),
+        ("html.div([?])", "every part except these: caption, dd, dt, figcaption, li, tbody, td, tfoot, th, thead, tr".into()),
         ("html.a(?, [])", "Url".into()),
         ("card(html.br, [html.hr])", "a list of html.dd or html.dt from one Node(b), more List(Node(b))".into()),
     ] {

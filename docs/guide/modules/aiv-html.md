@@ -17,7 +17,7 @@ page = Html(lang: "en", title: "Menu", head: [], before: [], main: [html.p([html
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Menu</title></head><body><main><p id="today">Fish &amp; <strong>chips</strong></p></main></body></html>
 ```
 
-An element has the name that it has in HTML and takes one list. The children stand in that list, and so do the attributes `class`, `id` and `lang`. `br` and `hr` take no list, so they have no attributes.
+An element has the name that it has in HTML and takes one list. The children stand in that list, and so do the attributes `class`, `id` and `lang`. `nav` and `aside` take a name before the list. `br` and `hr` take no list, so they have no attributes.
 
 This module works on Erlang. The Kits for [browser clients](browser-clients.md) and [Linux ARM64](linux-arm64.md) refuse a program that uses it.
 
@@ -53,7 +53,17 @@ takes text = case html.url(text)
 
 What takes the place of an image for somebody who does not see it.
 
-`Alt("A boat at anchor")` is a text. `Decoration` says that the image adds nothing to the page, and then a screen reader skips it. `Alt("")` compiles too and means the same as `Decoration` to a browser.
+`Alt("A boat at anchor")` is a text. `Decoration` says that the image adds nothing to the page, and then a screen reader skips it. `Alt` needs a word in its text:
+
+```aiv
+main!Print = html.img("https://example.org/boat.png", Alt(""), []) |> show.part print
+```
+
+```output
+T001 · Alt needs the words that a person hears in place of the image. Write them, or write Decoration if the image adds nothing to the page.
+```
+
+A text from data can still be blank. Then `render` writes no `alt`, because the image is not decoration and nobody has said what it shows.
 
 ### Head
 
@@ -106,13 +116,15 @@ show.part(html.a("https://example.org/", [html.text("Prices")])) == "<a href=\"h
 
 An `article`, a part that makes sense on its own, such as a post.
 
-It takes text and any element that is no part of a list or a table.
+It takes text and any element that is no part of a list, a table or a figure.
 
 ### aside
 
 An `aside`, for something beside the main text.
 
-It takes text and any element that is no part of a list or a table.
+The first value is the name that a person hears for it. It works as in [`nav`](#nav).
+
+It takes text and any element that is no part of a list, a table or a figure.
 
 ### at
 
@@ -126,7 +138,7 @@ show.part(html.a(html.at("https://example.org/rules", "part 2"), [])) == "<a hre
 
 A `blockquote`, for a long quote.
 
-It takes text and any element that is no part of a list or a table.
+It takes text and any element that is no part of a list, a table or a figure.
 
 ### br
 
@@ -164,7 +176,7 @@ It takes text, inline elements and links.
 
 A `dd`, the description of a term in a `dl`.
 
-It takes text and any element that is no part of a list or a table.
+It takes text and any element that is no part of a list, a table or a figure.
 
 ### description
 
@@ -174,7 +186,7 @@ A short description of the page, for search engines. It goes in the `head` of th
 
 A `div`, a group without a meaning of its own.
 
-It takes text and any element that is no part of a list or a table.
+It takes text and any element that is no part of a list, a table or a figure.
 
 ### dl
 
@@ -194,21 +206,21 @@ It takes text, inline elements and links.
 
 ### figcaption
 
-A `figcaption`, the caption of a `figure`.
+A `figcaption`, the caption of a `figure`. It goes in no other element.
 
-It takes text and any element that is no part of a list or a table.
+It takes text and any element that is no part of a list, a table or a figure.
 
 ### figure
 
 A `figure`, for an image, a listing or a quote with its caption.
 
-It takes text and any element that is no part of a list or a table.
+It takes text, `figcaption` and any element that is no part of a list or a table.
 
 ### footer
 
 A `footer`, for the end of the page or of a part of it.
 
-It takes text and any element that is no part of a list or a table.
+It takes text and any element that is no part of a list, a table or a figure.
 
 ### fragment
 
@@ -258,7 +270,7 @@ It takes text, inline elements and links.
 
 A `header`, for the start of the page or of a part of it.
 
-It takes text and any element that is no part of a list or a table.
+It takes text and any element that is no part of a list, a table or a figure.
 
 ### hr
 
@@ -303,7 +315,7 @@ If one list has several, the last one counts.
 
 An `li`, an item of a `ul` or an `ol`.
 
-It takes text and any element that is no part of a list or a table.
+It takes text and any element that is no part of a list, a table or a figure.
 
 ### mark
 
@@ -315,7 +327,13 @@ It takes text, inline elements and links.
 
 A `nav`, for a group of links.
 
-It takes text and any element that is no part of a list or a table.
+The first value is the name that a person hears for it, so that they can tell two of them apart. The page does not show it. `html.nav("", [...])` does not compile, and a blank name from data leaves the attribute out.
+
+It takes text and any element that is no part of a list, a table or a figure.
+
+```values
+show.part(html.nav("Contents", [html.class("wide")])) == "<nav aria-label=\"Contents\" class=\"wide\"></nav>"
+```
 
 ### ol
 
@@ -363,7 +381,7 @@ It accepts every page that compiles. The result has no line break at the end. Th
 
 A `section`, a part of the page with a heading.
 
-It takes text and any element that is no part of a list or a table.
+It takes text and any element that is no part of a list, a table or a figure.
 
 ### small
 
@@ -411,7 +429,7 @@ A `tbody`, the rows with the data. It takes `tr`.
 
 A `td`, a cell of a table.
 
-It takes text and any element that is no part of a list or a table.
+It takes text and any element that is no part of a list, a table or a figure.
 
 ### text
 
@@ -431,7 +449,13 @@ A `tfoot`, the rows at the end of a table. It takes `tr`.
 
 A `th`, a cell that names its column or its row.
 
-It takes text and any element that is no part of a list or a table.
+In a `thead` it names the column, and in a `tbody` or a `tfoot` the row. `render` writes that as the attribute `scope`, because a browser that has to guess is sometimes wrong.
+
+It takes text and any element that is no part of a list, a table or a figure.
+
+```values
+show.part(html.table([html.thead([html.tr([html.th([])])])])) == "<table><thead><tr><th scope=\"col\"></th></tr></thead></table>"
+```
 
 ### thead
 

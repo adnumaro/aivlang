@@ -19,9 +19,11 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - `T001` for a function that a module of Aiv does not have names the command that lists its functions. `T008` covers the closed types of these modules too.
 
+  - `html.nav("Contents", [...])` and `html.aside("Tips", [...])` take the name that a person hears for them, written as `aria-label`. A `th` says what it names: the column in a `thead`, and the row in a `tbody` or a `tfoot`. `Alt("")` and a blank name in the source do not compile. If a blank text comes from data, the attribute is left out. A `figcaption` stands in a `figure` only.
+
   - Text and attributes are always escaped. A link and an image take a `Url`. An address in the source is a string that the compiler checks. `html.fragment` and `html.at` take an `id` from data, `html.path` takes a name from data that is no page, such as the one of an uploaded picture, and `html.url` reads an address from data. Its `Result` is `Error(Nil)` for `javascript:` and every other scheme except `https`, `http`, `mailto` and `tel`.
 
-  - We compared the value with the tree that an HTML parser reads from the text, for each of the 1,736 pairs of parent and child that the types accept and for 2,000 random pages. None was different, in parse5 and in Chromium 156. The Kit refused the other 2,488 pairs. Rendering 20,000 rows of a table, 2.9 MB, took 0.08 seconds on one computer. The [evidence](docs/research/evidence.md#a-page-as-a-value) has the numbers and the limits.
+  - We compared the value with the tree that an HTML parser reads from the text, for each of the 1,709 pairs of parent and child that the types accept and for 2,000 random pages. None was different, in parse5 and in Chromium 156. The Kit refused the other 2,515 pairs. Rendering 20,000 rows of a table, 2.9 MB, took 0.07 seconds on one computer. The [evidence](docs/research/evidence.md#a-page-as-a-value) has the numbers and the limits.
 
   - No program can serve a page yet. A console program can print one, and `aivk build` writes the pages of a site as files. The JavaScript Kit refuses the module with `J001`, and the native Kit with `N003`.
 

@@ -29,7 +29,7 @@ view page = case page
 towns = [Town("Lima"), Town("São Paulo")]
 lost = frame("Nothing here", [html.p([html.text("No page is at this address.")])])
 frame title parts = Html(lang: "en", title, head: [html.stylesheet("/site.css")], before: [menu], main: [html.h1([html.text(title)]), ..parts], after: [])
-menu = html.nav([html.ul([html.class("menu"), html.li([html.a(Home, [html.text("Trips")])]), html.li([html.a(Prices, [html.text("Prices")])])])])
+menu = html.nav("Main", [html.ul([html.class("menu"), html.li([html.a(Home, [html.text("Trips")])]), html.li([html.a(Prices, [html.text("Prices")])])])])
 ```
 
 A link takes a page: `html.a(Town("Lima"), ...)`. So a link to a page that we do not have cannot be written, and neither can one that leaves the name of the town out. If we add a page to the type, Aiv asks for its row in `view`.

@@ -393,7 +393,8 @@ item name = html.li([html.a(html.fragment(name), [html.text(name)])])
 main = ["Ada", "Bo"] |> page html.render
 An element has its name in HTML and takes one list. html.class("a b"), html.id("x") and html.lang("fr") stand in that list with the children. html.id("x") writes id="x".
 Text, inline elements and links stand in p h1 h2 h3 h4 h5 h6 pre dt caption, and in the inline elements span strong em small mark cite q code kbd sub sup.
-Everything stands in header nav section article aside footer div blockquote figure figcaption li dd th td.
+Everything stands in header nav section article aside footer div blockquote figure figcaption li dd th td. figcaption goes in figure.
+html.nav("Contents", [...]) and html.aside("Tips", [...]) take the name that a person hears for them first.
 ul and ol take li. dl takes dt and dd. table takes caption, thead, tbody and tfoot, these three take tr, and tr takes th and td.
 html.a(url, [...]) holds what may stand in its place, without another link. html.img(url, Alt("A boat"), [html.class("wide")]), or Decoration in place of Alt. html.br and html.hr are values.
 A Url is a page of the program (see --pages) or a text that the Kit checks: "https://example.org", "mailto:ada@example.org", "/boat.webp" for static/boat.webp, "#people". html.fragment(id) and html.at(url, id) take an id from data. html.url(text)->Result(Url,Nil) reads an address from data. html.path(["uploads", name]) is for a name from data that is no page, and name stays one segment.

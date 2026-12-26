@@ -458,7 +458,9 @@ fn a_site_of_three_pages() {
         (1, "<pre>\n<code class=\"language-sql\">\nselect *\n  from berths\n where depth &gt; 2 &amp;&amp; length &lt; 12;\n</code></pre>"),
         (1, r#"<img src="/images/chart%201.svg?v="#),
         (2, r##"<li><a href="#history">History</a></li>"##),
-        (2, "<tr><th>Kõpu</th><td>1531</td><td>26 nautical miles</td></tr></tbody></table>"),
+        (2, r#"<nav aria-label="Main"><ul>"#),
+        (2, r#"<nav aria-label="Contents" class="contents">"#),
+        (2, "<tr><th scope=\"row\">Kõpu</th><td>1531</td><td>26 nautical miles</td></tr></tbody></table>"),
     ] {
         assert!(pages[page].contains(part), "{part}\n{}", pages[page]);
     }

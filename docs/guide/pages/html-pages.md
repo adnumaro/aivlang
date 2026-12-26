@@ -91,7 +91,9 @@ more = html.p([html.a("https://example.org/towns/lima", [html.text("More about L
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Lima</title></head><body><main><img src="https://example.org/lima.webp" alt="The coast of Lima from the air" id="coast"><p><a href="https://example.org/towns/lima">More about Lima</a></p></main></body></html>
 ```
 
-If the image is there only to look nice, write `Decoration` in place of `Alt`. An image without either of them does not compile.
+If the image is there only to look nice, write `Decoration` in place of `Alt`. An image without either of them does not compile, and neither does `Alt("")`.
+
+A `nav` and an `aside` take a name before the list, as in `html.nav("Contents", [...])`. The page does not show it. A screen reader says it, so a person can tell the menu of the site from the contents of an article.
 
 ## Lists of things
 
@@ -119,7 +121,7 @@ note = html.p([html.text("Note"), html.p([html.text("Prices change on Monday")])
 ```
 
 ```output
-T001 · html.p cannot hold html.p. Take the inner html.p out, or replace the outer html.p with one of these: article, aside, blockquote, div, figcaption, figure, footer, header, nav, section. html.p takes these parts: a, br, cite, code, em, img, kbd, mark, q, small, span, strong, sub, sup, text.
+T001 · html.p cannot hold html.p. Take the inner html.p out, or replace the outer html.p with one of these: article, blockquote, div, figure, footer, header, section. html.p takes these parts: a, br, cite, code, em, img, kbd, mark, q, small, span, strong, sub, sup, text.
   src/main.aivl:2:15
   | note = html.p([html.text("Note"), html.p([html.text("Prices change on Mond
   |               ^
@@ -140,6 +142,7 @@ These rules hold however deep an element is:
 - `p`, the headings and `pre` take text and inline elements.
 - A link takes what the place around it takes, but no other link.
 - `ul` and `ol` take `li`, and `dl` takes `dt` and `dd`.
+- `figcaption` goes in `figure` only.
 - `table` takes `caption`, `thead`, `tbody` and `tfoot`. The last three take `tr`, and `tr` takes `th` and `td`.
 
 A name for a part is good for one kind of place. Here `town` stands in a paragraph and in a `div`:
