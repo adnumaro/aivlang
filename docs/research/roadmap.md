@@ -32,7 +32,7 @@ Track [Aiv source, manifests and infrastructure](tour.md#inventory) separately. 
 3. The pages of an application as one closed type with derived addresses, a contract form for them and a static file for each page without effects.
 4. The host serves pages. It deduces from the effects whether a page is public, private or can be kept.
 5. Acts and forms. An act is a value of a closed type of the application that names what somebody asks. One without effects is a link to the next page. One with effects is a submission that is decoded into that type.
-6. A judge that computes the accessible tree from the value and walks over every state that a person can reach.
+6. **The judge of one page is built.** [`aivk judge`](../guide/pages/judging-a-page.md) computes the accessible tree from the value of a page, which [agrees with Chromium](evidence.md#what-a-person-gets-from-a-page), and refuses what is wrong. The walk over every page and state that a person can reach waits for the third piece.
 7. The whole page again after each act, applied by one small fixed script of the Kit.
 
 The style is the application's own CSS for now. A tool that turns HTML into Aiv is separate and comes later. The compiler understands only Aiv.

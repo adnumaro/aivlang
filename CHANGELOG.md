@@ -24,6 +24,16 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - `aivk teach --html` is the lesson, and `aivk teach --library=html` lists the functions. The guide has a page on [HTML pages](docs/guide/pages/html-pages.md) and one on [the module](docs/guide/modules/aiv-html.md). `examples/pages` has a front page, an article and a page of a wiki.
 
+- Added `aivk judge`. It works out from the value of a page what somebody gets who hears it or uses a keyboard: the role and the name of each part, the headings, the links with their text and the tables with their headers. It refuses what is wrong, names the repair in the words of `aiv/html` and gives the place of the call that built the part. No browser runs.
+
+  - It refuses a blank title, a language that does not exist, a page without an `h1` or with two, a heading without text or one that skips a level, a link without a name, one text for links to different addresses, a link to an `id` that is not there, a blank `Alt`, the same `id` twice, a table that a person cannot follow, landmarks that nothing tells apart, an empty list, and items of a list that the browser script could not tell apart. The codes are `Y001` to `Y010`.
+
+  - It judges every equation without parameters that gives an `Html`, and refuses a project with a page that no judged one comes from. `--page` takes one page, `--tree` prints what a person gets, and `--json` gives the answer for a program.
+
+  - We compared the tree with the one of headless Chromium 160 for the three example pages and 2,000 random ones. The roles and names of their 36,262 nodes were the same. The [evidence](docs/research/evidence.md#what-a-person-gets-from-a-page) lists what the comparison leaves out. `just judge-check` repeats it with 800 random pages. Judging a table of 20,000 rows took 0.07 seconds on one computer, a little less than rendering it.
+
+  - It does not know the style of a page. So it says nothing about contrast or about whether a part is visible. The guide has a page on [judging a page](docs/guide/pages/judging-a-page.md).
+
 ## 0.3.0-dev.39
 
 In this version the records of a service get a new key sooner, because `aivk migrate` sends them to the database in batches. A service is a program that Aiv builds from a project and that keeps its records in PostgreSQL. A namespace is the part of a database that belongs to one service. A service knows the people who may use it. Each person has a token, which is the secret that the person sends with each request, and roles: each record has an owner and can have editors and members. The operator keeps the people either in a file or in tables of the database. A service encrypts its records with a key that its operator keeps. `aivk migrate` changes that key: it encrypts every version of every record again, in one transaction. While it runs, the service keeps running and refuses every request.

@@ -17,6 +17,7 @@
       ["effects", "Effects"],
       ["modules-and-permissions", "Modules and permissions"],
       ["html-pages", "HTML pages"],
+      ["judging-a-page", "Judging a page"],
       ["json-and-workers", "JSON and workers"]
     ]],
     ["How a program runs", [

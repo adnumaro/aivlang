@@ -398,7 +398,8 @@ Everything stands in header nav section article aside footer div blockquote figu
 ul and ol take li. dl takes dt and dd. table takes caption, thead, tbody and tfoot, these three take tr, and tr takes th and td.
 html.a(url, [...]) holds what may stand in its place, without another link. html.img(url, Alt("A boat"), [html.class("wide")]), or Decoration in place of Alt. html.br and html.hr are values.
 html.path(["blog", slug]) is a Url of this site and html.fragment(id) a place in the page, with any String. html.url(text)->Result(Url,Nil) reads an address from data.
-html.description(text) goes in head. There is no raw HTML, script, style, form or event."#,
+html.description(text) goes in head. There is no raw HTML, script, style, form or event.
+aivk judge refuses a page that somebody who hears it cannot use. It judges each equation without parameters that gives an Html, so write one with example values: front = page(["Ada", "Bo"]). A page has one h1 and skips no level after it. Each link has a text of its own for its address. A table has th in thead or first in each row. Without items, write a sentence and no empty ul."#,
     branch => "Use exhaustive case for patterns. One aligned pattern -> result per line. Move complex arms to helpers.",
     ;
     conditions {
@@ -1125,6 +1126,36 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "H005" => {
             "A query gets a view with the fields that its form reads. Name that type on the first parameter, and the Kit makes it in domain. Keep the approved fields fixed. See aivk teach --service."
+        }
+        "Y001" => {
+            "A screen reader says the title first and speaks the page in its language. Give Html a title that no other page has and the code of the language, as lang: \"en\". A browser keeps 512 parts inside each other, so limit the depth of data such as answers to answers."
+        }
+        "Y002" => {
+            "People jump from heading to heading. A page has one html.h1, and a heading is at most one level deeper than the one before it. Choose the level by the place in the page. A class changes the size."
+        }
+        "Y003" => {
+            "A screen reader lists the links without the text around them. Each one needs a text that says where it leads, and links to different addresses need different texts. Of a card, put html.a around the heading and not around html.article. html.fragment(id) needs a part with that html.id."
+        }
+        "Y004" => {
+            "Alt says what somebody needs to know who does not see the image. Take it from the data and make it a required field there. Write Decoration if the page says the same without the image."
+        }
+        "Y005" => {
+            "An id stands once in a page. A part that a list builds takes its id from its item, as html.id(f\"row-$id:d\")."
+        }
+        "Y006" => {
+            "html.table takes one html.caption, one html.thead, html.tbody and one html.tfoot, in this order. html.th names a column in html.thead and a row in the others. Every row has the same number of cells, and an empty one is html.td([])."
+        }
+        "Y007" => {
+            "People jump to the menu, the main part or the foot of a page. Only one html.header and one html.footer stand outside main, html.article and html.section. html.nav is the menu of the site. For other links, such as the contents of a page, write html.section with a heading."
+        }
+        "Y008" => {
+            "Decide what the page says when there is nothing, with a case on the empty list. In html.dl, html.dt with the term stands before html.dd. html.figcaption stands right inside html.figure."
+        }
+        "Y009" => {
+            "When the page changes, the browser script of the Kit finds each part again by its id or by where its links lead. Give a part that a list builds an html.id from its item."
+        }
+        "Y010" => {
+            "aivk judge judges every equation without parameters that gives an Html, and all that it calls. Write one for each kind of page, with example values, as front = page(\"Lima\", 30). Write another one for the case without data."
         }
         "P421" => {
             "Audit the epoch. Validate the private directory against the namespace and policy. Use grants --expect N as the operator."

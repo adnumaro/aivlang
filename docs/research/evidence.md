@@ -1123,7 +1123,7 @@ A parent counts once for each place in which it can stand, so a `div` inside a l
 
 Two trees count as the same after three changes. A parser joins two texts that touch and drops an empty one. U+0000 becomes U+FFFD, because no HTML text can hold it. Several classes in one list are one attribute, and of several `id` or `lang` the last one counts.
 
-**Where it stops.** The types cannot count. Chromium 156 puts what is nested deeper than 511 `div` beside them, so a deeper page is another tree there. A page with two `h1`, a `caption` after the rows, an empty `ul` or the same `id` twice compiles. The parsers keep all of them, and the HTML standard does not allow them.
+**Where it stops.** The types cannot count. Chromium 156 puts what is nested deeper than 511 `div` beside them, so a deeper page is another tree there. A page with two `h1`, a `caption` after the rows, an empty `ul` or the same `id` twice compiles. The parsers keep all of them. The HTML standard allows the first and the third, and not the other two. [`aivk judge`](#what-a-person-gets-from-a-page) refuses all four.
 
 **One main element.** The document takes the content of `main` as a field of its own, beside `before` and `after`, and no function makes a `main` element. So every page has exactly one, always as a child of the `body`. In the three pages this costs three tokens, once, in the function that lays out all of them. An application cannot put `main` inside a wrapper with other elements, as in `<div><aside></aside><main></main></div>`. The grid of a style sheet can stand on the `body`. The types do not count the `h1`. A field for it would fix where it stands, and the article and the front page of the example have it inside a `header` and a `section`.
 
@@ -1169,6 +1169,84 @@ None of these messages shows a type of a place. A test adds an element to the de
 **What an author reads.** The lesson `aivk teach --html` has 406 tokens. The list of every function, `aivk teach --library=html`, has 1,249, and 268 of them are the type of the acts that no part uses yet. In the sources of the three pages that type costs nothing, because no function there has to name it.
 
 **The three pages.** A front page, an article with code and images and a page of a wiki with a table compiled with what the module has. Each of them needed functions of three lines that only go through a list, nine in all. The page of the wiki needed one `div` without a purpose, because a list from a function can only stand at the end of another one. Four things that such pages often have are not possible: text with markup from a database, a drawing in SVG, a video of another site and a script of a third party.
+
+## What a person gets from a page
+
+[`aivk judge`](../guide/pages/judging-a-page.md) works out from the value of a page which roles, names and order a screen reader gives, and refuses what is wrong with the repair. This section asks whether its tree is the one of a browser, which rules a page alone can decide, what the judge costs and what it costs to read. The author of the judge, an AI agent, made every measurement on 26 December 2026 with OTP 29.0.6 on an Apple computer with 10 cores. Four other agents built and tested on it, and `uptime` showed a load between 30 and 340.
+
+**Where the tree comes from.** The Kit reads the text that `html.render` writes. aiv/html writes each thing in one way, so reading it back takes about 60 lines of Rust, and whatever is written in another way stops the judge with `N105`. The judge and a browser therefore start from the same bytes. Three other ways were rejected. A second function beside `node` in the module would read the value again, and it would be compiled into every program with a page. The Erlang term of the value would make the Kit repeat what the renderer does with `main`, with several classes and with the last `id`. Judging what `main` prints needs the effects of the program, and it ends when the host renders the pages.
+
+**Where a defect is.** In the build of the judge alone, the code generator puts the module and the offset of the call in front of each list of parts that aiv/html takes, as one more class. So every element knows the call that built it, and so does the page. A test takes these classes out and compares the text of the three example pages with what the program prints. They are the same, byte for byte. Two attempts failed first. An equation that only the judge uses was missing from the program, because the compiler writes no code for what nobody uses. And a list that came as a parameter got no place until the generator followed the link to its type.
+
+**The same tree.** `just judge-check` gives the three example pages and random pages that the types accept to Chromium and compares the role and the name of each node with `Accessibility.getFullAXTree`. With headless Chromium 160.0.8195.19 and 2,000 random pages there were 36,262 nodes and no difference. The test in the repository runs 800 random pages.
+
+| Run | Random pages | Pages with a difference | What we changed |
+|---|---|---|---|
+| 1 | 600 | 150 | An image has a space on both sides in a name. An image whose `alt` holds only spaces is not there |
+| 2 | 600 | 66 | A link around an `article`, `aside`, `blockquote`, `figure`, `header` or `nav` leaves their text out of its name, and of a table it takes the caption |
+| 3 to 5 | 600 | 29, 25 and 4 | An element without a role and without an `id` does not count, so what is in it stands beside it. The random tables have their parts in the order of HTML |
+| 6 and 7 | 1,000 | 6 and 4 | An element with a `lang` counts, and so do the marks around a `q` beside an image |
+| 8 | 2,000 | 0 | |
+
+The second row is a defect that no test of ours looked for. A card that is a link around an `article` with a heading has no name in Chromium, although the heading is there to read. The judge refuses it and says to put the link into the heading.
+
+These differences remain, and the test leaves them out of the comparison.
+
+| Difference | Reason |
+|---|---|
+| Chromium gives the bullets and numbers of a list as nodes | They come from the style, and the role already says that it is an item |
+| The marks around a `q` | The browser chooses them by the language |
+| Spaces inside a text | A browser takes them away at the edge of a line. In names they are compared |
+| Wrappers such as `div` and `section`, and the groups of a table | They have no role that a screen reader says |
+| A paragraph or a `caption` without content | Chromium gives one only if it has a height |
+| A table without a `th` has the role `LayoutTable` | Chromium guesses that it is no table. The judge refuses such a table |
+| Whether a `th` names its column or its row | See below |
+
+**Which rules.** We went through the success criteria of WCAG 2.2, the HTML standard of 21 December 2026, the HTML Accessibility API Mappings of 16 December 2026 and the 105 rules of [axe-core](https://github.com/dequelabs/axe-core/blob/develop/doc/rule-descriptions.md). Most of them are about ARIA attributes, forms, frames and media, which a page cannot have yet. A finding is an error or it does not exist, so a rule is only in the judge if the page alone decides it. Some rules go beyond WCAG, and the table says so. Nobody reviews these pages, and the repair of each is one line.
+
+| Rule | Does the page decide it? | In the judge | Why |
+|---|---|---|---|
+| A title and a language that exists (WCAG 2.4.2, 3.1.1, 3.1.2) | Yes | `Y001` | The first thing that is said, and the voice that says it |
+| No more than 512 elements inside each other | Yes | `Y001` | A deeper page is another tree in a browser |
+| One `h1` | Yes | `Y002` | HTML allows none and several, WCAG does not mention it, and axe-core advises at least one. It says what the page is about, to a person who jumps from heading to heading |
+| No level of headings left out | Yes | `Y002` | The HTML standard requires it, and WCAG does not |
+| A heading with text | Yes | `Y002` | A screen reader stops at it and says nothing |
+| A link with a name (WCAG 2.4.4, 4.1.2) | Yes | `Y003` | As Chromium computes it |
+| One text for one address (WCAG 2.4.9) | Yes | `Y003` | WCAG asks for it at its highest level only, and at the lowest one the paragraph, the item or the cell around the link can say the rest. A list of links has none of these, for a person and for an agent |
+| A link in the page leads to an `id` that exists | Yes | `Y003` | Pressing it does nothing |
+| An image with a text (WCAG 1.1.1) | A blank one, yes | `Y004` | The types already ask for `Alt` or `Decoration` |
+| Each `id` once | Yes | `Y005` | The HTML standard requires it, and WCAG 2.2 no longer does. A link finds the first one |
+| A table with rows and `th`, rows of one length, the groups in order (WCAG 1.3.1) | Yes | `Y006` | Without them a cell is read under the wrong name |
+| `th` without text | Yes | `Y006` | `html.td([])` says the same without a promise |
+| Landmarks that differ | Yes | `Y007` | WCAG does not ask for it, and axe-core advises it. People jump from one to the next |
+| An empty list or table | Yes | `Y008`, `Y006` | HTML allows it. Nobody can tell nothing from a failure |
+| `dt` with `dd`, `figcaption` in `figure` | Yes | `Y008` | The types let both through |
+| Repeated parts that nothing identifies | Yes, for links | `Y009` | The browser script then drops the place of a person |
+| One `main`, items in lists, cells in rows, no link in a link, an image that says what it is | Yes | No | The types already refuse the rest |
+| Everything inside a landmark | Yes | No | Nothing is lost. A person still reads it |
+| The text of an image repeats the link beside it | Yes | No | Heard twice and not wrong |
+| An `Alt` that is the name of a file | Only when it is equal | No | It would miss most of them |
+| `figcaption` in the middle, a heading inside a `th` | Yes | No | Against the HTML standard, and the same for a person |
+| Contrast, visibility, size of a target, focus that shows, order on the screen | No | No | The style is free CSS |
+| Whether a text is true, a text that looks like a heading | No | No | Nobody can tell from the page |
+
+**Header cells.** Without the attribute `scope` a browser works out from the neighbours whether a `th` names its column or its row. Chromium does it right in the three example pages. In a `thead` with a `th`, a `td` and a `th` it takes both for names of the row, and in a table of one column it takes the `th` of each row for the name of the column. The judge goes by the group: a `th` in `thead` names its column, and every other one its row.
+
+**Time.** The Kit read and judged a table of 20,000 rows with a link in each in 71 ms, and in 134 ms with its printed tree. That is 2.9 MB of HTML, and 5.8 MB with the places. 5,000 rows took 15 and 30 ms. `html.render` needs 80 ms for 20,000 such rows. Each number is the fastest of five runs, with a load of 117 on the 10 cores. A test requires that four times the rows take less than ten times as long. `aivk judge` also builds the program, as `aivk run` does.
+
+**What it costs to read.** The tree is also what an agent reads to use a page. The count uses `o200k_base`, with `cargo test --locked -p aivlang --test judge short -- --nocapture`.
+
+| Page | HTML | Tree | One defect in this page |
+|---|---|---|---|
+| Front page | 569 | 326 | 89, for a level of headings left out |
+| Article | 418 | 226 | 69, for a heading without text |
+| Wiki | 467 | 258 | 99, for a row with a cell too few |
+
+The answer for the three pages without a defect is `OK · 3 pages`, 6 tokens.
+
+**What the example pages had.** One defect. The page of the wiki had two `nav`, the menu of the site and its own contents. aiv/html has no way to name them, so the contents are a `section` with a heading now.
+
+**Not tried.** Nobody compared the tree with Firefox, with Safari or with what a screen reader says. No fresh author has used the command, so we do not know how often a message leads to the right repair. The judge sees the data of its example, and other data can give a page with a defect.
 
 ## Public evidence and its limits
 

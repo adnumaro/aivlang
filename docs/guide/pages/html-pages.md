@@ -180,4 +180,4 @@ link label to = case html.url(to)
 
 The project `examples/pages` in the repository has three whole pages: the front page of a site, an article with code and images, and a page of a wiki with a table. The page on [aiv/html](aiv-html.md) describes every element.
 
-What a page cannot say yet is in [What you trust and known limits](trust-and-known-limits.md#pages). In the last guide of this group we write a program that answers requests in [JSON](json-and-workers.md).
+What a page cannot say yet is in [What you trust and known limits](trust-and-known-limits.md#pages). In the next guide the Kit [judges a page](judging-a-page.md) for somebody who hears it.

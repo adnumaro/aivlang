@@ -1,4 +1,4 @@
-wiki topic Topic = site.page(topic.title, topic.summary, [html.article([html.h1([html.text(topic.title)]), html.p([html.text(topic.summary)]), html.nav([html.class("contents"), html.h2([html.text("Contents")]), html.ol(contents(topic.sections))]), table(topic.facts), html.div(sections(topic.sections)), html.section([html.h2([html.text("Sources")]), html.ul(sources(topic.sources))])])])
+wiki topic Topic = site.page(topic.title, topic.summary, [html.article([html.h1([html.text(topic.title)]), html.p([html.text(topic.summary)]), html.section([html.class("contents"), html.h2([html.text("Contents")]), html.ol(contents(topic.sections))]), table(topic.facts), html.div(sections(topic.sections)), html.section([html.h2([html.text("Sources")]), html.ul(sources(topic.sources))])])])
 contents all = case all
   [] -> []
   [one, ..rest] -> [entry(one), ..contents(rest)]

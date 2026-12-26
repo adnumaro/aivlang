@@ -1032,6 +1032,18 @@ pub(crate) fn brief(ty: &str) -> Option<String> {
     Term::read(ty)?.brief()
 }
 
+/// The parts that fit a place, each with the place of its own children there.
+#[cfg(test)]
+pub(crate) fn fitting(place: &str) -> Vec<(&'static str, Option<String>)> {
+    let place = Term::read(place).expect("a place");
+    let own = |part: &'static Part| {
+        let takes = part.takes().zip(part.stands());
+        let takes = takes.map(|(takes, stands)| takes.filled(stands, &place).to_string());
+        (part.name.as_str(), takes)
+    };
+    module().fitting(&place).into_iter().map(own).collect()
+}
+
 fn capital(text: &str) -> String {
     let mut letters = text.chars();
     letters.next().map_or_else(String::new, |first| {

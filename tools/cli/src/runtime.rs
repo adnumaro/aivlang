@@ -5,6 +5,7 @@ use crate::{
 };
 use aiv_transition::show::{Message, Name};
 use aiv_transition::shown;
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Output, Stdio};
@@ -535,6 +536,55 @@ pub(crate) fn compile_with_admin(
             aiv_runtime::FAILURE
         ),
     };
+    assemble(app, dir, admin, &wrapper, None)
+}
+
+/// The text of each of these pages, in their order. An equation without parameters and
+/// without effects gives each one, so nothing of the program acts. Every part of a page
+/// says where the source builds it.
+pub(crate) fn pages(app: &Checked, pages: &[(String, String)]) -> Result<Vec<String>, Diagnostic> {
+    portable(app)?;
+    let temp = tempfile::tempdir()?;
+    let dir = temp.path();
+    let mut values = BTreeMap::<&str, Vec<String>>::new();
+    let mut calls = Vec::new();
+    for (at, (module, name)) in pages.iter().enumerate() {
+        let atom = aiv_core::erlang::escape_erlang_existing_name(name);
+        calls.push(format!(
+            "ok = file:write_file(\"{at}.html\", 'aiv@html':render('{}':{atom}()))",
+            backend::beam_name(module)
+        ));
+        values.entry(module).or_default().push(atom.to_owned());
+    }
+    let wrapper = format!(
+        "-module(aiv_entry).\n-export([main/1]).\nmain(_) ->\n    try {} of _ -> ok\n    catch error:{{needs_itself,_}} -> halt(1);\n        _:Reason:Stack -> failed(Reason, Stack) end.\n{}",
+        calls.join(",\n        "),
+        aiv_runtime::FAILURE
+    );
+    let program = assemble(app, dir, "", &wrapper, Some(&values))?;
+    let mut command = aivlang::beam_command("escript", &[]);
+    command.env_remove("ERL_LIBS").current_dir(dir).arg(program);
+    let out = held(&mut command)?;
+    if !out.status.success() {
+        let said = String::from_utf8_lossy(&out.stderr);
+        return Err(Diagnostic::project(
+            "R001",
+            Message::framed("A page could not be built. ".into(), &said),
+        ));
+    }
+    let read = |at| fs::read_to_string(dir.join(format!("{at}.html")));
+    Ok((0..pages.len()).map(read).collect::<Result<_, _>>()?)
+}
+
+/// Compile the program behind this entry and pack it in one file. `values` names what the
+/// entry asks for in each module, and then a page says where the source builds its parts.
+fn assemble(
+    app: &Checked,
+    dir: &Path,
+    admin: &str,
+    wrapper: &str,
+    values: Option<&BTreeMap<&str, Vec<String>>>,
+) -> Result<PathBuf, Diagnostic> {
     fs::write(dir.join("aiv_entry.erl"), wrapper)?;
     // Every application module is a root. External harnesses may call its
     // public operations even when main does not. The packager links builtins
@@ -551,7 +601,11 @@ pub(crate) fn compile_with_admin(
     let mut files = vec!["aiv_entry.erl".into()];
     for (name, module) in sliced.as_ref().unwrap_or(&app.modules) {
         let file = format!("{}.erl", backend::beam_name(&module.name));
-        if let Some(web) = &app.web
+        if let Some(values) = values {
+            let values = values.get(name.as_str()).map_or(&[][..], Vec::as_slice);
+            let code = backend::generate_placed(module, &app.effects, values);
+            fs::write(dir.join(&file), code)?;
+        } else if let Some(web) = &app.web
             && web.records.is_some()
         {
             fs::write(dir.join(&file), &web.record_sources[name])?;
@@ -603,6 +657,8 @@ pub(crate) fn compile_with_admin(
         Entry::Console if !app.outbound.is_empty() => ("shared", "the credential of its calls"),
         Entry::Console | Entry::Worker => ("", ""),
     };
+    // Whoever asks for its pages has no secret and nothing to protect.
+    let held = if values.is_some() { "" } else { held };
     if !held.is_empty() {
         fs::write(dir.join("aiv_apply.erl"), aiv_runtime::APPLY)?;
         args.push(held.into());

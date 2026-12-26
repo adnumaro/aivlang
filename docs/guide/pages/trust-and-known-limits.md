@@ -48,9 +48,12 @@ None of this says that a program does what you wanted. A rule can have the right
 ### Pages
 
 - [aiv/html](aiv-html.md) has the elements of a page that people read. It has no form, button, dialog, video, drawing or frame, and no attribute besides those that its page describes.
-- Browsers limit how deep a page can be. Chromium 156 puts what is nested deeper than 511 elements beside them and not inside. Aiv does not count the levels, so limit the depth of data such as answers to answers.
-- Aiv does not check that `lang` is the code of a language, that a title or the text for an image says something, that each `id` is there once, or that a link leads somewhere.
-- Aiv does not check everything that the HTML standard asks for. A `ul` without items compiles, and so do two `h1` in one page or a `caption` after the rows. A browser shows them in the order in which they stand.
+- What the types of a page let through, such as a missing `h1` or the same `id` twice, is refused by [`aivk judge`](judging-a-page.md) and not by `aivk check`. `aivk build` does not run it.
+- `aivk judge` judges a page with the data of its equation. With other data the same function can give a page with a defect, such as two people with the same name whose links say the same.
+- The style of a page is free CSS, and nothing reads it. So the Kit does not know whether colors have enough contrast, whether a part is visible, in which order parts stand on the screen, or whether somebody sees where the focus is. It judges a part that the CSS hides as if it were there.
+- The Kit does not know whether a text is true: a title, the `Alt` of an image or the text of a link can say something wrong. A language with a code of three letters is accepted by its form alone.
+- The roles and names of a page are compared with Chromium. Nobody has compared them with Firefox, with Safari or with what a screen reader says.
+- `aivk judge` does not notice every rule of the HTML standard that a page breaks. It leaves out the ones that change nothing for a person, such as a `figcaption` in the middle of a `figure`.
 
 ### Services
 

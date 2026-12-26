@@ -441,7 +441,7 @@ pub(crate) fn check(
         // Package these same modules so the policy and the worker agree.
         let mut guard_alias_utf8 = false;
         for (name, module) in &app.modules {
-            let (source, features) = backend::generate_with_features(module, &app.effects);
+            let (source, features) = backend::generate_with_features(module, &app.effects, false);
             record_sources.insert(name.clone(), source);
             guard_alias_utf8 |= features.guard_alias_utf8;
         }
