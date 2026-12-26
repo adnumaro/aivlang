@@ -1334,7 +1334,7 @@ We read the source of the first two and of Turbo for the cases above, and did no
 
 ## The pages of a site
 
-The pages of a program are one closed type, and a contract gives each its address. This section asks whether an address and a page say the same in both directions, which files any host serves, what the Kit finds in the links and classes of a site, what the spelling costs and how a large site behaves. The author, an AI agent, made every measurement on 26 December 2026 with OTP 29.0.6 on an Apple computer with 10 cores. Four other agents built and tested on it at the same time, and its load was between 80 and 350. So the times say how the work grows and not how fast it can be. The [scripts](../../bench/pages/README.md) are in the repository.
+The pages of a program are one closed type, and a contract gives each its address. This section asks whether an address and a page say the same in both directions, which files any host serves, what the Kit finds in the links and classes of a site, what the spelling costs and how a large site behaves. The author, an AI agent, made every measurement on 26 December 2026 with OTP 29.0.6 on an Apple computer with 10 cores. Four other agents built and tested on it at the same time, and its load was between 80 and 350. The table of a large site was measured again when the load was 11. The [scripts](../../bench/pages/README.md) are in the repository.
 
 **Both directions.** A test takes the module that the Kit makes of a contract with six kinds of pages. It gives it about 4,000 generated pages with strings such as `/`, `?`, `#`, `%`, `..`, an empty one, U+0000, Japanese and one of 40,000 characters. Each page has another address, and each address reads back as its page. An address has only characters that a browser keeps, and no part of it is `.` or `..`. A first run with other numbers did the same for 10,498 pages.
 
@@ -1391,12 +1391,15 @@ The first one stays. The second saves four tokens for each page and has a flaw t
 
 **A large site.** Every page has ten links and ten classes.
 
-| Kinds of pages | Links | `aivk check` | `aivk build`, processor time |
-|---|---|---|---|
-| 400 | 4,000 | 0.21 s | 4.7 s |
-| 800 | 8,000 | 0.44 s | 8.8 s |
+| Kinds of pages | Files written | Links in the source | `aivk check` | `aivk build` |
+|---|---|---|---|---|
+| 400 | 410 | 4,000 | 0.21 s | 1.80 s |
+| 800 | 810 | 8,000 | 0.44 s | 3.37 s |
+| 20 | 520 | 100 | 0.02 s | 0.98 s |
+| 20 | 2,020 | 100 | 0.01 s | 1.41 s |
+| 20 | 4,020 | 100 | 0.02 s | 2.02 s |
 
-With 20 kinds of pages and one of them with many values, a build took 1.96 s of processor time for 500 pages, 2.49 s for 1,000, 3.46 s for 2,000 and 4.8 s for 4,000. The same builds took between 20 and 73 seconds on the clock, because they waited for the disk. Making a folder and a file took about 3 ms there, without the Kit. Nobody has measured a quiet computer. Writing an address took about 1 µs. Reading one took 3 µs with 10 kinds of pages and 32 µs with 1,000 whose paths have the same number of parts, because the reader tries one after the other.
+A page more costs a third of a millisecond. While the other agents worked, the last build took 73 seconds with 4.8 seconds of processor time: it waited for the disk, where making a folder and a file took about 3 ms without the Kit. Writing an address took about 1 µs. Reading one took 3 µs with 10 kinds of pages and 32 µs with 1,000 whose paths have the same number of parts, because the reader tries one after the other.
 
 **What failed on the way.** The first version of the build wrote the article `/` over the list of articles, because it dropped the empty parts at the end of a path. A site whose pages used no element did not build, because the packager had left out a helper. A project without a folder `static` no longer matched the inputs of a decision that the Kit had written. Tests found all three. After the merge with the functions for a list, `map([Home, Pricing], link)` passed every check and then stopped the Kit while it wrote the program, because the loop looked for the element itself and found the address around it. A program that we wrote to try both together found that one.
 
