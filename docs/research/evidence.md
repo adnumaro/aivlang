@@ -1,6 +1,6 @@
 # What the trials establish
 
-These are development observations from builds up to 0.3.0-dev.2. There are four exceptions. The [trial with outside services](#nine-authors-and-three-outside-services) used 0.3.0-dev.12, the measurement of [counting the uses of a function](#counting-the-uses-of-a-function) used 0.3.0-dev.26, the one of [building a long decision](#building-a-long-decision) used 0.3.0-dev.31, 0.3.0-dev.32 and 0.3.0-dev.33, and the one of [the cost of a type annotation](#the-cost-of-a-type-annotation) used 0.3.0-dev.33 and 0.3.0-dev.34. Service timings from 0.2.0 and earlier say nothing about the speed of the current version. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate 0.2.0-dev.15 builds. Their measurements predate the final change to draft authorship. Token counts of Aiv programs on this page belong to the syntax of the release that each section names. Today the same programs have [one syntax](reference.md#functions-and-decisions) and other counts.
+These are development observations from builds up to 0.3.0-dev.2. There are five exceptions. The [trial with outside services](#nine-authors-and-three-outside-services) used 0.3.0-dev.12, the measurement of [counting the uses of a function](#counting-the-uses-of-a-function) used 0.3.0-dev.26, the one of [building a long decision](#building-a-long-decision) used 0.3.0-dev.31, 0.3.0-dev.32 and 0.3.0-dev.33, the one of [the cost of a type annotation](#the-cost-of-a-type-annotation) used 0.3.0-dev.33 and 0.3.0-dev.34, and [putting a page over the open one](#putting-a-page-over-the-open-one) was measured on the sources after 0.3.0-dev.39. Service timings from 0.2.0 and earlier say nothing about the speed of the current version. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate 0.2.0-dev.15 builds. Their measurements predate the final change to draft authorship. Token counts of Aiv programs on this page belong to the syntax of the release that each section names. Today the same programs have [one syntax](reference.md#functions-and-decisions) and other counts.
 
 ## Which objectives have evidence
 
@@ -1102,6 +1102,96 @@ The write-ahead log did not get smaller. The agent that wrote the change looked 
 After each run `aivk audit --deep` opened every row that it can read with the new key. It cannot read the history of the roles. `tools/cli/tests/people_postgres/keys.rs` has the tests: a request during the change is refused, a change that is stopped before its end leaves the old key, a write that began before the change does not end after it, and a row that does not open stops the command until it is removed. Two more are for the batches: records of every size change their key and a missing version stops the command, and a record that comes back changed stops it. The command makes five checks on each batch. A test fails when one of two of them is removed: that the versions of a record come in order, and that what comes back from the database opens with the new key and holds the same record. Three of them have no test: that the database changed every row of the batch, that it sent as many rows as the command asked for, and that no row is left at the end. For these three there is only a reading of the code by the agent that leads the work. The command opens every row that comes back and counts the rows of the table at the end, and that stops the same faults.
 
 **Limits.** Only a web service in which people create their own records can keep its people in the database. In such a service only the owner writes a record: an editor cannot change it and reads more fields than a member. Services with a page, a publication, collections, a queue, several databases or records with operations of their own use the file. A namespace cannot change from one to the other. To move a service to the database, deploy a new namespace. No command moves the records of one namespace to another. While `aivk migrate` runs, the service keeps running and refuses every request. In one run each on one computer, with PostgreSQL on it too, a million roles with their history took 54 seconds, 100,000 records 8 seconds and a million records about two minutes. Each record was small and had one version. The command converts every version, so a record with twenty versions counts twenty times, and the time grows with the number of versions. A namespace that keeps its people in a file took about as long for its records. The command waits for the database three times for each batch of up to 1,000 versions, and not once for each version. With a program between the command and the database that held everything back for a millisecond in each direction, 100,000 records took 13 seconds. Nobody has tried it over a real network. Before a change of the key, make sure that the disk of the database has room for the write-ahead log and for a second copy of the tables. The change of a million small records wrote 7,586 MB of log, and right after it the tables took 1,191 MB instead of 595. According to its documentation, PostgreSQL reuses the space of the old rows for later rows after a vacuum, and the files do not get smaller by that. Almost all of the log was whole pages, which PostgreSQL writes again after each of its checkpoints. In one run with a `max_wal_size` of 32 GB and a `checkpoint_timeout` of an hour there was no checkpoint during the change, and it wrote 1,337 MB. That is a measurement and not advice: the documentation of PostgreSQL says that larger values of both can make the recovery after a crash take longer. How much of the log stays on the disk depends on the checkpoints, the archive and the replicas of the installation. `aivk migrate` seals the tokens and the roles again as they are. So a role that somebody made with a leaked key stays, and no command finds it. The owner of a record sees it in the list of the people of the record and can take it away. A token that somebody added with a leaked key stays too, until the operator replaces the tokens of that person. `aivk audit --deep` does not open the history of the roles, because the login that it uses cannot read that table. A row of the history that does not open shows only when `aivk migrate` stops and names it. Somebody who can change the tables and has an old copy of a row can still put back a token or a role that was removed, and `aivk audit --deep` does not notice. A new key ends that only for the copies made before it. They can also set back the count of the records that a person owns, and that person can then create more than the limit. Sharing has no limit of its own. Whoever may share a record can add any number of names, and each change adds a row to the history in the database. Somebody who has the password of the service login and reads the log of PostgreSQL with the parameters of the statements can repeat what a person sent. Keep the logging of parameters off. If the connection to the database breaks, or PostgreSQL needs more than a second to write or to answer, a change can be there although the service refused the request. Send the same request again: it changes nothing a second time. Nobody measured a database on another computer. Nobody tried a service with many people: only single statements were tried, in `psql`, with 100,000 people on one record.
+
+## Putting a page over the open one
+
+A page works without a script: a link asks for the next page, and a form sends what a person typed. The answer is always a whole page. [`packages/http/page.mjs`](../../packages/http/page.mjs) is a script for the browser that makes the same requests and changes in the open page only what differs. It is one file for every application and has no settings. Nothing serves it yet, so no application can use it.
+
+**When it acts.** It takes a link or a search form that leads to the path of the open page, every form sent with `POST`, and a step back or forward between pages that it showed. Everything else is a plain navigation of the browser: a link to another path, a reload, a download, a fragment and another origin. It uses the Navigation API with `precommitHandler`, which Chromium has since version 141, Firefox since 147 and Safari since 27.3, according to the compatibility data of MDN. An older browser navigates as if the script were not there. The address changes when the new page is there, and not before.
+
+**What wins when the new page and the person disagree.**
+
+| What the person did | What happens |
+|---|---|
+| Typed or chose something and has not sent it | It stays. The form also keeps its hidden values and its address, so that the server can see which version the person started from |
+| Sent a form that the server accepted | Its fields take what the new page has. Text typed after sending stays |
+| Sent a form that the server refused, with a status from 400 | Text, choices and chosen files stay. The hidden values come from the answer |
+| Sent a form whose answer never came | The script asks for the open page again and never sends the form again. The form stays as it was, with its old hidden values |
+| Chose an option that the new page does not have | The choice of the server |
+| Opened or closed a `details` or a `dialog` | It stays until the server changes that attribute |
+| Opened a popover | It stays open |
+| Acted from a `dialog` or a popover | It closes, unless the answer has the dialog open or refuses the form |
+| Has the focus on something that is gone | The focus goes to the nearest list, table, section or dialog around it, then to the `h1` or the `main` |
+
+Focus, caret, selected text, the scroll of the page and of its parts, and media that plays stay because their elements stay. A link with a fragment scrolls to it. After each act of the person the title of the page is announced, and the script never animates anything. When the answer is another page or an error page, it replaces the whole page, and one step back has the old one with its text.
+
+**How it knows that two elements are the same.** By their `id`, wherever they are. A form without one is known by its address and by the nearest `id` around it. Two forms that nothing tells apart lose the text that was not sent, because it could end in the wrong one. Elements without an `id` are paired in order, first those with equal attributes.
+
+**What it buys.** The script keeps what the person was doing. Time is no reason for it: on pages of up to 1,000 rows it is at most 13 milliseconds faster and up to 20 slower. The test fills a field, ticks a box, chooses an option, opens a `details`, a `dialog` and a popover, plays a sound, scrolls the page and a text box, and puts the caret in the field. Of these eleven things, a plain navigation to the same page left none, after a link and after a form. With the script all eleven were left.
+
+The times are milliseconds from the click until a frame with the new page was drawn, the median of 21 runs. The delay is the one that Chromium adds to each request.
+
+| Rows, size of the page | Delay | Link, plain | Script | Form, plain | Script | Step back, plain | Script |
+|---|---|---|---|---|---|---|---|
+| 50, 5 KB | 0 | 7 | 27 | 17 | 26 | 6 | 9 |
+| 50, 5 KB | 40 | 56 | 58 | 115 | 113 | 7 | 62 |
+| 1,000, 104 KB | 0 | 25 | 29 | 36 | 23 | 23 | 13 |
+| 1,000, 104 KB | 40 | 71 | 62 | 129 | 118 | 23 | 60 |
+| 10,000, 1,076 KB | 0 | 105 | 105 | 170 | 113 | 189 | 101 |
+| 10,000, 1,076 KB | 40 | 205 | 145 | 261 | 203 | 163 | 146 |
+
+On a small page without a delay the script waits for the next frame of the open page, which takes up to 17 milliseconds, and a new document does not. A step back inside one path asks the server again, so it costs a request that the browser alone does not make. We chose that because the page then shows what the server has now, also after somebody signed out.
+
+**Why another page is left to the browser.** We also measured a changed script that puts another page in place.
+
+| Rows | Delay | Plain | In place | Plain, asked for while the pointer rests on the link |
+|---|---|---|---|---|
+| 50 | 0 | 7 | 30 | 7 |
+| 50 | 40 | 55 | 58 | 7 |
+| 1,000 | 0 | 25 | 27 | 24 |
+| 1,000 | 40 | 72 | 70 | 23 |
+| 10,000 | 0 | 104 | 249 | 114 |
+| 10,000 | 40 | 203 | 286 | 103 |
+
+The browser is as fast or faster, keeps the page before for a step back, and carries no text of one page into another. The last column needs no script: the host sends the header `Speculation-Rules` with the address of a file that names the links.
+
+The measurement ran on 26 December 2026 with Chromium 160 without a window, on an Apple computer with 10 cores, while other work kept it busy. The variants took turns, so that a busy moment met all of them. An earlier run gave the plain navigation a style sheet that the browser had to ask for each time. It showed 104 against 54 milliseconds in favour of the script for another page, and that was the fault of the test. `just page-bench` repeats the times and the list of what is left.
+
+**Size.** The file has 21,842 bytes, 7,238 with `gzip -9` and 6,185 with `brotli`. A quarter of it is comments and indentation.
+
+| Library | Bytes | With `gzip -9` | What it does |
+|---|---|---|---|
+| Idiomorph 0.8.0, minified | 10,587 | 3,772 | Only makes one tree equal to another. No requests, history or focus of a new page |
+| morphdom 2.7.8, minified | 12,396 | 3,085 | The same |
+| htmx 2.0.11, minified | 52,182 | 16,873 | Requests and history. Replaces parts of a page |
+| Turbo 8.0.23, as published | 203,701 | 44,957 | Requests and history of whole pages. Uses Idiomorph when the path stays the same |
+| Unpoly 3.15.0, minified | 199,188 | 63,603 | Requests, history and parts of a page |
+
+We read the source of the first two and of Turbo for the cases above, and did not run them. Without settings or code of the application, all three write the value of the new page over a text that was not sent. They take the attribute `open` away from a `details` or a `dialog` that the person opened. Idiomorph and Turbo give the focus back to a field with an `id`. None of the three looks for a new place when the element is gone or treats the hidden values of a form in a special way. Their trackers have the consequences: a text that is lost ([Idiomorph 27](https://github.com/bigskysoftware/idiomorph/issues/27), [Turbo 1199](https://github.com/hotwired/turbo/issues/1199)), a page that a dialog blocks ([Turbo 1239](https://github.com/hotwired/turbo/issues/1239)) and changes of page that a screen reader does not say ([Turbo 774](https://github.com/hotwired/turbo/issues/774)). The script has no code of theirs.
+
+**What the script and the host say to each other.** All of it is ordinary HTTP.
+
+1. The script asks with `GET`, or with `POST` and the same body and `Content-Type` that the browser would send. It adds no header of its own. Its requests say `Accept: text/html`, `Sec-Fetch-Mode: same-origin` and `Sec-Fetch-Dest: empty`, where a navigation says `navigate` and `document`. The host answers both alike. A check of where a form comes from can use `Origin` or `Sec-Fetch-Site`, which are the same in both.
+2. A page is `text/html; charset=utf-8` with `Cache-Control: no-cache`. With `no-store` Chromium gives a reason not to keep the page for a step back, and one more because a script made a request.
+3. A form that was accepted answers `303` with an address of the same origin and without a fragment, which no script can read. A form that was refused answers a status from 400 with the page and the form in it. Under `form-action 'self'` Chromium refuses a redirect to another origin after a form, also without the script. A page with `<meta http-equiv="refresh">` and a link gets there in both cases.
+4. Every page loads the script as a module from an address that changes with its content, and so do the style sheets. Both can be cached for ever. A page that names another script is loaded by the browser. That is how an open page meets a new version of the service.
+5. The policy of the tests allows scripts, styles and requests from the same origin and nothing inline. It also has `require-trusted-types-for 'script'` and `trusted-types aiv-page`, so that no other code can turn a string into markup.
+6. A form should carry a value that is used once, and the host should answer a repeat with the first answer. When a connection that Chromium had used before ended without an answer, it sent the form a second time by itself, with and without the script.
+
+**The reload during development.** A page that is served for development has `<link rel="alternate" type="text/event-stream" href="ADDRESS">` in its head, and a page in production has not. The script opens that address with `EventSource`. The host answers `200` with `Content-Type: text/event-stream`, keeps the connection open and sends the line `data: changed` and an empty line when a view may have changed. The script does not read the content. When the service starts again the connection ends and the browser opens a new one, after about three seconds in Chromium, or sooner if the host has sent a line such as `retry: 200`. A connection after the first also counts as a change. Then the script asks for the address of the open page and shows the answer by the rules above, without an announcement. A new style sheet arrives before the page that needs it. A page that says that the program does not compile needs the script and the link as well, or the person has to reload by hand.
+
+**What was checked.** `just page-check` runs 41 tests in Chromium against a server inside the test, under the policy of point 5. One of them sends the same steps with and without the script and compares what the server received. Another puts 600 random pages over each other and compares each result with a new document. We also broke the script in 63 ways, one at a time. The tests noticed 62, and the other one only makes the script slower. In WebKit 27.2, which has no `precommitHandler`, the script stayed out of the way. With a stand-in for that function, the update kept text, caret, focus, scroll and an open `details` there too. No script repeats the check in WebKit or the 63 changes.
+
+**Limits.**
+
+- Nobody has run it in Firefox or in a Safari with `precommitHandler`, and nobody has listened to it with a screen reader. The tests only see that the title is handed to the browser.
+- Chromium without a window keeps no page for a step back. The test compares the reasons that it gives with and without the script, and they are the same.
+- Without an `id` on the rows of a list, the page is right after a change, but focus or an open `details` can end in the neighbour row.
+- A form that the server never answers holds back the next links to the same page. A reload always goes to the browser.
+- What an extension of the browser added to the page is gone after each update.
+- Text in an element with `contenteditable` is not kept.
+- The script shows a page when all of it has arrived. Nobody measured a page that the server sends slowly.
+- The headers of the first document, such as its policy, stay in force until the next plain navigation.
 
 ## Public evidence and its limits
 

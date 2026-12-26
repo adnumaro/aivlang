@@ -1,0 +1,1783 @@
+#![cfg(unix)]
+//! The script that puts a new version of a page over the open one, in a real browser against a
+//! small server. Run `just page-check` with Chromium or `AIV_CHROMIUM=/absolute/path`.
+#[path = "page_script/browser.rs"]
+mod browser;
+#[path = "page_script/measure.rs"]
+mod measure;
+
+use browser::{Browser, Gate, Request, Site, Tab, html, lost, reply, see};
+use serde_json::{Value, json};
+use std::{
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicUsize, Ordering},
+        mpsc,
+    },
+    time::{Duration, Instant},
+};
+
+// What a screen reader would be told.
+const LISTEN: &str = "document.ariaNotify = text => (window.told ??= []).push(text)";
+const SCRIPT: &str = "<script type=\"module\" src=\"/page.mjs\"></script>";
+
+fn whole(title: &str, script: &str, body: &str) -> String {
+    format!(
+        "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>{title}</title>\
+         <link rel=\"stylesheet\" href=\"/style.css\">{script}</head>\
+         <body><main><h1>{title}</h1>{body}</main></body></html>"
+    )
+}
+
+fn page(title: &str, body: &str) -> String {
+    whole(title, SCRIPT, body)
+}
+
+/// A server whose page at `/list` says how many times it was asked for, with the same body.
+fn still(body: &'static str) -> Site {
+    changing(move |_| body.to_owned())
+}
+
+/// A server whose page at `/list` changes with each request for it, from 0. Forms go to `/act`.
+fn changing(body: impl Fn(usize) -> String + Send + Sync + 'static) -> Site {
+    let times = AtomicUsize::new(0);
+    Site::start(move |request| match request.path.as_str() {
+        "/act" => see("/list"),
+        path if path.starts_with("/list") => {
+            let time = times.fetch_add(1, Ordering::Relaxed);
+            html(page(
+                &format!("Version {time}"),
+                &format!("{ACT}{}", body(time)),
+            ))
+        }
+        path => html(page(path, "")),
+    })
+}
+
+const ACT: &str = "<form id=\"act\" method=\"post\" action=\"/act\"><button id=\"go\">Go</button></form>\
+    <a id=\"next\" href=\"/list?next\">Next</a>";
+
+fn version(tab: &Tab, number: usize) {
+    tab.wait(&format!("document.title === 'Version {number}'"));
+}
+
+/// Opens `/list`, does `before`, sends the form of another act and waits for the new page.
+fn act(site: &Site, body: impl FnOnce(&Tab), check: impl FnOnce(&Tab)) {
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    body(&tab);
+    tab.js("document.querySelector('#act').requestSubmit(document.querySelector('#go'))");
+    version(&tab, 1);
+    assert!(tab.same_document());
+    check(&tab);
+}
+
+// 1. Nothing depends on the script.
+
+/// The same steps with and without the script end in the same requests, addresses and pages.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn the_server_sees_the_same_requests_with_and_without_the_script() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("note.txt");
+    std::fs::write(&file, "a\nb").unwrap();
+    let browser = Browser::start();
+    let run = |script: &'static str| {
+        let site = Site::start(move |request| match request.path.as_str() {
+            "/send" => see("/list?sent"),
+            "/file" => see("/list?filed"),
+            "/plain" => see("/list?plain"),
+            _ => {
+                let mut reply = html(whole(
+                    &format!("At {}", request.path.replace('&', "+")),
+                    script,
+                    "<a id=\"link\" href=\"/list?link\">Link</a>\
+                     <form id=\"find\" action=\"/list\"><input name=\"q\" value=\"a b\"></form>\
+                     <form id=\"send\" method=\"post\" action=\"/send\">\
+                     <textarea name=\"text\">one\ntwo &amp; é</textarea>\
+                     <input type=\"checkbox\" name=\"tick\" checked>\
+                     <input type=\"file\" name=\"attached\">\
+                     <button id=\"save\" name=\"do\" value=\"save\">Save</button></form>\
+                     <form id=\"file\" method=\"post\" action=\"/file\" enctype=\"multipart/form-data\">\
+                     <input name=\"line\" value=\"x\"><input type=\"file\" name=\"attached\"></form>\
+                     <a id=\"quiet\" rel=\"noreferrer\" href=\"/list?quiet\">Quiet</a>\
+                     <form id=\"plain\" method=\"post\" action=\"/plain\" enctype=\"text/plain\">\
+                     <input name=\"line\" value=\"x y\"></form>",
+                ));
+                reply
+                    .headers
+                    .push(("Set-Cookie", "session=1; Path=/; HttpOnly".to_owned()));
+                reply
+            }
+        });
+        let tab = browser.tab(LISTEN);
+        tab.open(&site.at("/list"));
+        let mut places = vec![];
+        for (step, path) in [
+            ("document.querySelector('#link').click()", "/list?link"),
+            (
+                "document.querySelector('#find').requestSubmit()",
+                "/list?q=a+b",
+            ),
+            ("document.querySelector('#save').click()", "/list?sent"),
+        ] {
+            tab.js(step);
+            tab.wait(&format!(
+                "document.readyState === 'complete' && document.title === 'At {path}'"
+            ));
+            places.push(tab.js("location.pathname + location.search"));
+        }
+        tab.choose_file("#file input[type=file]", &file);
+        tab.js("document.querySelector('#file').requestSubmit()");
+        tab.wait("document.readyState === 'complete' && document.title === 'At /list?filed'");
+        assert_eq!(tab.same_document(), script == SCRIPT);
+        for (step, title) in [
+            ("document.querySelector('#quiet').click()", "/list?quiet"),
+            (
+                "document.querySelector('#plain').requestSubmit()",
+                "/list?plain",
+            ),
+        ] {
+            tab.js(step);
+            tab.wait(&format!(
+                "document.readyState === 'complete' && document.title === 'At {title}'"
+            ));
+        }
+        let requests: Vec<_> = site.asked().into_iter().map(comparable).collect();
+        (places, requests)
+    };
+    let plain = run("");
+    let script = run(SCRIPT);
+    assert_eq!(plain.0, script.0);
+    for (plain, script) in plain.1.iter().zip(&script.1) {
+        assert_eq!(plain, script);
+    }
+    assert_eq!(plain.1.len(), script.1.len());
+    let sent = plain.1.iter().find(|request| request.1 == "/send").unwrap();
+    assert_eq!(
+        sent.3,
+        "text=one%0D%0Atwo+%26+%C3%A9&tick=on&attached=&do=save"
+    );
+    // A script that does not arrive changes nothing.
+    assert_eq!(
+        plain,
+        run("<script type=\"module\" src=\"/none\"></script>")
+    );
+}
+
+/// What a server can act on, with the random boundary of a form with files taken out.
+fn comparable(request: Request) -> (String, String, Vec<Option<String>>, String) {
+    let header = |name: &str| request.headers.get(name).cloned();
+    let mut kind = header("content-type");
+    let mut body = request.body.clone();
+    if let Some((_, boundary)) = kind.clone().and_then(|kind| {
+        let (kind, boundary) = kind.split_once("boundary=")?;
+        Some((kind.to_owned(), boundary.to_owned()))
+    }) {
+        body = body.replace(&boundary, "boundary");
+        kind = Some("multipart/form-data".to_owned());
+    }
+    let referer = header("referer").map(|at| at[at.find("/list").unwrap()..].to_owned());
+    // The origin has the port of this run.
+    let origin = header("origin").map(|_| "here".to_owned());
+    let headers = vec![kind, header("cookie"), referer, origin];
+    (request.method, request.path, headers, body)
+}
+
+/// Every header that the script's request has and a plain one has not, or has with another value.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn the_script_adds_no_header() {
+    let site = still("");
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    tab.click("#next");
+    version(&tab, 1);
+    let asked = site.asked();
+    let [plain, script] = &asked[..] else {
+        panic!("Two requests expected")
+    };
+    let more: Vec<_> = script
+        .headers
+        .iter()
+        .filter(|(name, value)| plain.headers.get(*name) != Some(value))
+        .map(|(name, value)| format!("{name}: {}", value.replace(&site.origin, "")))
+        .collect();
+    assert_eq!(
+        more,
+        [
+            "accept: text/html",
+            "referer: /list",
+            "sec-fetch-dest: empty",
+            "sec-fetch-mode: same-origin",
+            "sec-fetch-site: same-origin",
+        ]
+    );
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_browser_without_the_navigation_api_navigates() {
+    let site = still("");
+    let browser = Browser::start();
+    let tab = browser.tab("delete window.NavigationPrecommitController");
+    tab.open(&site.at("/list"));
+    tab.click("#next");
+    version(&tab, 1);
+    assert!(!tab.same_document());
+    tab.click("#go");
+    version(&tab, 2);
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn answers_that_are_no_page_of_the_service_go_to_the_browser() {
+    let site = Site::start(|request| match request.path.as_str() {
+        "/list?text" => reply(200, "text/plain", "plain words"),
+        "/list?other" => html("<!DOCTYPE html><title>Other</title>another service"),
+        "/list?newer" => html(whole(
+            "Newer",
+            "<script type=\"module\" src=\"/page.mjs?2\"></script>",
+            "",
+        )),
+        "/list?old" => reply(
+            200,
+            "text/html; charset=iso-8859-1",
+            b"<!DOCTYPE html><title>Old</title><script type=module src=/page.mjs></script>\xe9"
+                .to_vec(),
+        ),
+        "/list?away" => {
+            let mut away = see("/list");
+            away.headers[1].1 = "http://localhost:1/".to_owned();
+            away
+        }
+        "/list?none" => reply(204, "text/plain", ""),
+        "/list?saved" => {
+            let mut file = html(page("Saved", ""));
+            let kind = "attachment; filename=\"page.html\"".to_owned();
+            file.headers.push(("Content-Disposition", kind));
+            file
+        }
+        "/text" => see("/list?text"),
+        "/raw" => reply(200, "text/plain", "plain words"),
+        _ => html(page(
+            "List",
+            "<a id=\"go\" href=\"\">Go</a><form method=\"post\"><button>Go</button></form>",
+        )),
+    });
+    let browser = Browser::start();
+    for (query, shown) in [
+        ("text", "document.body.textContent === 'plain words'"),
+        ("other", "document.title === 'Other'"),
+        ("newer", "document.title === 'Newer'"),
+        (
+            "old",
+            "document.title === 'Old' && document.body.textContent === 'é'",
+        ),
+    ] {
+        let tab = browser.tab(LISTEN);
+        tab.open(&site.at("/list"));
+        tab.js(&format!(
+            "document.querySelector('#go').href = '/list?{query}'"
+        ));
+        tab.click("#go");
+        tab.wait(shown);
+        assert_eq!(tab.js("location.search"), json!(format!("?{query}")));
+        assert!(!tab.same_document(), "{query}");
+    }
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    // Another origin: the browser goes there, and here nobody listens.
+    tab.js("document.querySelector('#go').href = '/list?away'");
+    tab.click("#go");
+    tab.wait("location.protocol === 'chrome-error:'");
+    // The browser stays on the page when there is nothing to show.
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    tab.js("document.querySelector('#go').href = '/list?none'");
+    tab.click("#go");
+    site.wait_for("GET", "/list?none", 1);
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(tab.js("document.title + location.search"), "List");
+    assert!(tab.same_document());
+    assert_eq!(site.count("GET", "/list?none"), 1);
+    // A page to save is saved, and not shown.
+    tab.call("Browser.setDownloadBehavior", json!({"behavior":"deny"}));
+    tab.js("document.querySelector('#go').href = '/list?saved'");
+    tab.click("#go");
+    site.wait_for("GET", "/list?saved", 2);
+    assert_eq!(tab.js("document.title + location.search"), "List");
+    // After a form, the browser opens where the redirect led. The form goes once.
+    tab.js("document.querySelector('form').action = '/text'");
+    tab.click("form button");
+    tab.wait("document.body.textContent === 'plain words'");
+    assert_eq!(site.count("POST", "/text"), 1);
+    // Without a redirect there is no address to open, so the browser asks for the page again.
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    tab.js("document.querySelector('form').action = '/raw'");
+    tab.click("form button");
+    tab.wait("window.marked !== true && document.title === 'List'");
+    assert_eq!(tab.js("location.pathname"), "/list");
+    assert_eq!(
+        (site.count("POST", "/raw"), site.count("GET", "/raw")),
+        (1, 0)
+    );
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_link_to_another_page_a_fragment_or_a_file_is_left_to_the_browser() {
+    let site = still(
+        "<a id=\"other\" href=\"/other\">Other</a><a id=\"down\" href=\"#part\">Part</a>\
+         <a id=\"file\" href=\"/list?file\" download>File</a><div class=\"tall\"></div><p id=\"part\"></p>",
+    );
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    tab.click("#down");
+    tab.wait("location.hash === '#part' && scrollY > 1000");
+    tab.js("scrollTo(0, 0)");
+    tab.call("Page.setDownloadBehavior", json!({"behavior":"deny"}));
+    tab.click("#file");
+    site.wait_for("GET", "/list?file", 1);
+    // The script asks for nothing but this kind.
+    let accept = site.asked().last().unwrap().headers.get("accept").cloned();
+    assert_ne!(accept.as_deref(), Some("text/html"));
+    assert_eq!(tab.js("document.title"), "Version 0");
+    tab.click("#other");
+    tab.wait("document.title === '/other'");
+    assert!(!tab.same_document());
+}
+
+/// The server took the form and its answer never came. Sending it again could do it twice. So the
+/// page shows what the server has, the form stays as it was, and a second press can be recognized.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_form_without_an_answer_is_not_sent_again_and_stays_as_it_was() {
+    let sent = Arc::new(Mutex::new(vec![]));
+    let list = sent.clone();
+    let site = Site::start(move |request| {
+        let mut list = list.lock().unwrap();
+        if request.method == "POST" {
+            let once = request.field("once").unwrap().to_owned();
+            let repeat = list.contains(&once);
+            list.push(once);
+            return if repeat { see("/list") } else { lost() };
+        }
+        let sent = list.len();
+        html(page(
+            &format!("Sent {sent}"),
+            &format!(
+                "<dialog id=\"ask\"><form method=\"post\" action=\"/add\"><input type=\"hidden\" name=\"once\" \
+                 value=\"{sent}\"><input id=\"field\" name=\"text\"><button id=\"add\">Add</button></form></dialog>"
+            ),
+        ))
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    tab.js("ask.showModal()");
+    tab.fill("#field", "a long text");
+    tab.click("#add");
+    tab.wait("document.title === 'Sent 1'");
+    let state = "[field.value, ask.matches(':modal'), location.pathname]";
+    assert_eq!(tab.js(state), json!(["a long text", true, "/list"]));
+    assert!(tab.same_document());
+    tab.click("#add");
+    tab.wait("document.title === 'Sent 2' && !navigation.transition");
+    assert_eq!(tab.js(state), json!(["", false, "/list"]));
+    assert_eq!(*sent.lock().unwrap(), ["0", "0"]);
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn without_a_network_the_browser_says_so_and_the_text_is_one_step_back() {
+    let site = still(
+        "<form method=\"post\" action=\"/add\"><input id=\"field\" name=\"text\"><button id=\"add\">Add</button></form>",
+    );
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    tab.fill("#field", "a long text");
+    let network = |offline: bool| {
+        tab.call("Network.enable", json!({}));
+        let speed =
+            json!({"offline":offline, "latency":0, "downloadThroughput":-1, "uploadThroughput":-1});
+        tab.call("Network.emulateNetworkConditions", speed);
+    };
+    network(true);
+    tab.click("#add");
+    tab.wait("location.protocol === 'chrome-error:'");
+    network(false);
+    // The error page is gone before it could answer.
+    tab.js("void setTimeout(() => history.back())");
+    tab.wait("document.querySelector('#field')?.value === 'a long text'");
+    assert_eq!(site.count("POST", "/add"), 0);
+}
+
+/// The policy of a page forbids that a form ends at another origin, with and without the script. A
+/// page with an ordinary refresh gets there in both.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_form_can_lead_to_another_origin_through_a_page() {
+    let other = Site::start(|_| html("<!DOCTYPE html><title>Elsewhere</title>"));
+    for script in ["", SCRIPT] {
+        let away = other.at("/");
+        let site = Site::start(move |request| {
+            if request.method == "POST" {
+                let leave =
+                    format!("<meta http-equiv=\"refresh\" content=\"0; url={away}\">{script}");
+                return html(whole("Leaving", &leave, ""));
+            }
+            html(whole(
+                "List",
+                script,
+                "<form method=\"post\" action=\"/pay\"><button>Pay</button></form>",
+            ))
+        });
+        let browser = Browser::start();
+        let tab = browser.tab(LISTEN);
+        tab.open(&site.at("/list"));
+        tab.click("button");
+        tab.wait("document.title === 'Elsewhere'");
+        assert_eq!(site.count("POST", "/pay"), 1);
+    }
+}
+
+// 2. What the person was doing survives.
+
+/// The text of a form that was not sent wins. Its hidden values and its address stay with it, so
+/// that the server can see which version the person started from.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn text_that_was_not_sent_stays_with_the_version_it_started_from() {
+    let site = changing(|time| {
+        format!(
+            "<form id=\"note\" method=\"post\" action=\"/note?{time}\">\
+             <input type=\"hidden\" name=\"version\" value=\"{time}\">\
+             <input id=\"title\" name=\"title\" value=\"title {time}\">\
+             <textarea id=\"text\" name=\"text\">text {time}</textarea>\
+             <button id=\"save\" name=\"do\" value=\"{time}\">Save {time}</button></form>\
+             <form id=\"clean\" method=\"post\" action=\"/clean?{time}\">\
+             <input type=\"hidden\" name=\"version\" value=\"{time}\">\
+             <input id=\"other\" name=\"title\" value=\"other {time}\"></form>"
+        )
+    });
+    act(
+        &site,
+        |tab| tab.fill("#text", "my words"),
+        |tab| {
+            let form = |id: &str| {
+                tab.js(&format!(
+                    "[...new FormData(document.querySelector('#{id}')).values(), \
+                     document.querySelector('#{id}').getAttribute('action')]"
+                ))
+            };
+            assert_eq!(form("note"), json!(["0", "title 1", "my words", "/note?0"]));
+            assert_eq!(form("clean"), json!(["1", "other 1", "/clean?1"]));
+            let save = "[document.querySelector('#save').value, document.querySelector('#save').textContent]";
+            assert_eq!(tab.js(save), json!(["0", "Save 1"]));
+            // The next page finds the same text.
+            tab.click("#next");
+            version(tab, 2);
+            assert_eq!(form("note"), json!(["0", "title 2", "my words", "/note?0"]));
+        },
+    );
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn every_kind_of_field_keeps_a_choice_and_follows_the_server_without_one() {
+    let site = changing(|time| {
+        let on = |yes: bool, word: &str| {
+            if yes {
+                format!(" {word}")
+            } else {
+                String::new()
+            }
+        };
+        let odd = time % 2 == 1;
+        let fields = |id: &str| {
+            format!(
+                "<form id=\"{id}\" action=\"/{id}\"><input type=\"checkbox\" name=\"tick\"{}>\
+                 <input type=\"radio\" name=\"one\" value=\"a\"{}><input type=\"radio\" name=\"one\" value=\"b\"{}>\
+                 <input type=\"radio\" name=\"one\" value=\"c\">\
+                 <select name=\"pick\"><option>x</option><option{}>y</option><option>z</option></select>\
+                 <select name=\"many\" multiple><option{}>p</option><option>q</option></select>\
+                 <input type=\"range\" name=\"range\" value=\"{}\"><input type=\"date\" name=\"day\" value=\"{}\">\
+                 <input type=\"range\" name=\"bare\" max=\"10\"{}></form>",
+                on(odd, "checked"),
+                on(!odd, "checked"),
+                on(odd, "checked"),
+                on(odd, "selected"),
+                on(odd, "selected"),
+                10 + time,
+                if odd { "2026-01-02" } else { "" },
+                // Without a value the browser puts it in the middle, and nobody chose that.
+                on(odd, "value=\"8\""),
+            )
+        };
+        fields("mine") + &fields("theirs")
+    });
+    let read = |tab: &Tab, id: &str| {
+        tab.js(&format!(
+            "new URLSearchParams(new FormData(document.querySelector('#{id}'))).toString()"
+        ))
+    };
+    act(
+        &site,
+        |tab| {
+            assert_eq!(read(tab, "mine"), "one=a&pick=x&range=10&day=&bare=5");
+            tab.js(
+                "{ const [tick, a, b, c, pick, many, range, day] = document.querySelector('#mine').elements; \
+                 tick.click(); c.click(); pick.value = 'z'; many.options[1].selected = true; range.value = 50; \
+                 day.value = '2026-05-05' }",
+            );
+        },
+        |tab| {
+            assert_eq!(
+                read(tab, "mine"),
+                "tick=on&one=c&pick=z&many=q&range=50&day=2026-05-05&bare=8"
+            );
+            assert_eq!(
+                read(tab, "theirs"),
+                "tick=on&one=b&pick=y&many=p&range=11&day=2026-01-02&bare=8"
+            );
+            tab.click("#next");
+            version(tab, 2);
+            assert_eq!(read(tab, "theirs"), "one=a&pick=x&range=12&day=&bare=5");
+        },
+    );
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_choice_that_the_new_page_does_not_offer_goes_back_to_the_server() {
+    let site = changing(|time| {
+        let last = if time == 0 {
+            "<option>gone</option>"
+        } else {
+            ""
+        };
+        let radio = if time == 0 {
+            "<input type=\"radio\" name=\"one\" value=\"gone\">"
+        } else {
+            ""
+        };
+        format!(
+            "<form id=\"f\" action=\"/f\"><select name=\"pick\"><option>a</option><option selected>b</option>{last}</select>\
+             <input type=\"radio\" name=\"one\" value=\"a\" checked>{radio}</form>"
+        )
+    });
+    act(
+        &site,
+        |tab| {
+            tab.js("document.querySelector('select').value = 'gone'");
+            tab.js("document.querySelector('[value=gone]').checked = true");
+        },
+        |tab| {
+            assert_eq!(
+                tab.js(
+                    "new URLSearchParams(new FormData(document.querySelector('#f'))).toString()"
+                ),
+                "pick=b&one=a"
+            );
+        },
+    );
+}
+
+/// The field of a form that was sent shows what the server answers, unless the person typed on.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_sent_field_follows_the_answer_and_typing_meanwhile_is_kept() {
+    let gate = Gate::default();
+    let held = gate.clone();
+    let site = Site::start(move |request| {
+        if request.method == "POST" {
+            if request.body.contains("second") {
+                held.pass();
+            }
+            return see("/list");
+        }
+        html(page(
+            "List",
+            "<form method=\"post\"><input name=\"text\"><input type=\"file\" name=\"f\"><button>Add</button></form>",
+        ))
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    tab.fill("input", "first");
+    tab.press("Enter");
+    tab.wait("document.querySelector('input').value === ''");
+    tab.fill("input", "second");
+    tab.press("Enter");
+    site.wait_for("POST", "/list", 2);
+    tab.write(" and more");
+    gate.open();
+    site.wait_for("GET", "/list", 3);
+    tab.wait("!navigation.transition");
+    assert_eq!(
+        tab.js("document.querySelector('input').value"),
+        "second and more"
+    );
+    assert_eq!(tab.js("document.activeElement.name"), "text");
+    assert!(tab.same_document());
+}
+
+/// A refusal shows the form again. The text, the file and the caret stay, and the hidden values are
+/// the ones of the answer. The text also survives an act after that.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_refusal_leaves_what_the_person_typed() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("note.txt");
+    std::fs::write(&file, "words").unwrap();
+    let site = Site::start(|request| {
+        let refused = request.path == "/act";
+        let body = format!(
+            "<p>{}</p><a id=\"next\" href=\"/list?next\">Next</a>\
+             <form method=\"post\" action=\"/act\" enctype=\"multipart/form-data\">\
+             <input type=\"hidden\" name=\"version\" value=\"{}\"><input id=\"text\" name=\"text\" value=\"{}\">\
+             <input type=\"password\" name=\"secret\"><input type=\"file\" name=\"file\"><button>Save</button></form>",
+            if refused { "Too long" } else { "" },
+            if refused { 2 } else { 1 },
+            if refused { "a long text" } else { "saved" },
+        );
+        let mut reply = html(page(&format!("At {}", request.path), &body));
+        reply.status = if refused { 422 } else { 200 };
+        reply
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    tab.choose_file("[type=file]", &file);
+    tab.fill("[type=password]", "secret");
+    tab.fill("#text", "a long text");
+    tab.js("document.querySelector('#text').setSelectionRange(2, 6)");
+    tab.press("Enter");
+    tab.wait("document.querySelector('p').textContent === 'Too long'");
+    let state = "[...document.querySelectorAll('input')].map(field => field.files?.[0].name ?? field.value)";
+    assert_eq!(
+        tab.js(state),
+        json!(["2", "a long text", "secret", "note.txt"])
+    );
+    let caret = "(({ id, selectionStart, selectionEnd }) => [id, selectionStart, selectionEnd])(document.activeElement)";
+    assert_eq!(tab.js(caret), json!(["text", 2, 6]));
+    // The address is still the one of the page, which a reload can ask for.
+    assert_eq!(tab.js("location.pathname"), "/list");
+    tab.click("#next");
+    tab.wait("document.title === 'At /list?next'");
+    assert_eq!(
+        tab.js(state),
+        json!(["2", "a long text", "secret", "note.txt"])
+    );
+    assert!(tab.same_document());
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn focus_caret_selection_and_scroll_stay_where_they_were() {
+    let site = changing(|time| {
+        format!(
+            "<p id=\"words\">Some words to read</p><input id=\"field\" value=\"abcdef\"><p>{time}</p>\
+             <textarea id=\"box\" rows=\"2\">{}</textarea><div class=\"tall\">{}</div>",
+            "line\n".repeat(40),
+            "<br>".repeat(time)
+        )
+    });
+    act(
+        &site,
+        |tab| {
+            tab.js(
+                "{ document.querySelector('#box').scrollTop = 90; scrollTo(0, 700); \
+                 document.querySelector('#field').focus({ preventScroll: true }); \
+                 document.querySelector('#field').setSelectionRange(2, 4, 'backward') }",
+            );
+        },
+        |tab| {
+            assert_eq!(
+                tab.js(
+                    "[scrollY, document.querySelector('#box').scrollTop, document.activeElement.id, \
+                     document.activeElement.selectionStart, document.activeElement.selectionEnd, \
+                     document.activeElement.selectionDirection]"
+                ),
+                json!([700, 90, "field", 2, 4, "backward"])
+            );
+            tab.js("document.activeElement.blur(), getSelection().setBaseAndExtent(words.firstChild, 5, words.firstChild, 10)");
+            tab.js("document.querySelector('#next').click()");
+            version(tab, 2);
+            assert_eq!(tab.js("getSelection().toString()"), "words");
+            assert_eq!(tab.js("scrollY"), 700);
+        },
+    );
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_field_with_focus_and_no_typing_takes_the_new_value_and_keeps_the_caret() {
+    let site = changing(|time| format!("<input id=\"field\" value=\"value {time}\">"));
+    act(
+        &site,
+        |tab| {
+            tab.js("document.querySelector('#field').focus()");
+            tab.js("document.querySelector('#field').setSelectionRange(1, 3)");
+        },
+        |tab| {
+            assert_eq!(
+                tab.js("[field.value, document.activeElement.id, field.selectionStart, field.selectionEnd]"),
+                json!(["value 1", "field", 1, 3])
+            );
+        },
+    );
+}
+
+/// What the person opened stays open until the server changes its mind.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn details_dialogs_and_popovers_stay_open() {
+    let site = changing(|time| {
+        let open = if time == 1 { " open" } else { "" };
+        format!(
+            "<details id=\"mine\"><summary>Mine</summary>{time}</details>\
+             <details id=\"folded\" open><summary>Folded</summary></details>\
+             <details id=\"theirs\"{open}><summary>Theirs</summary></details>\
+             <dialog id=\"modal\">In the dialog {time}</dialog><dialog id=\"shown\"{open}>Shown</dialog>\
+             <div id=\"menu\" popover=\"manual\">In the menu {time}</div>"
+        )
+    });
+    let state = "[mine.open, folded.open, theirs.open, modal.matches(':modal'), modal.textContent, \
+        shown.open, menu.matches(':popover-open'), menu.textContent]";
+    act(
+        &site,
+        |tab| {
+            tab.js("mine.open = true, folded.open = false, modal.showModal(), menu.showPopover()");
+        },
+        |tab| {
+            let open = json!([
+                true,
+                false,
+                true,
+                true,
+                "In the dialog 1",
+                true,
+                true,
+                "In the menu 1"
+            ]);
+            assert_eq!(tab.js(state), open);
+            tab.js("next.click()");
+            version(tab, 2);
+            let closed = json!([
+                true,
+                false,
+                false,
+                true,
+                "In the dialog 2",
+                false,
+                true,
+                "In the menu 2"
+            ]);
+            assert_eq!(tab.js(state), closed);
+        },
+    );
+}
+
+/// The dialog or menu from which the person acts is done. One that the answer has open stays.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn an_act_closes_the_dialog_or_the_menu_that_it_came_from() {
+    let site = Site::start(|request| {
+        if request.body.contains("good") {
+            return see("/list");
+        }
+        let refused = request.body.contains("bad");
+        let mut reply = html(page(
+            &format!("After {}", request.path),
+            &format!(
+                "<button id=\"open\" commandfor=\"add\" command=\"show-modal\">Open</button>\
+                 <dialog id=\"add\"{}><form method=\"post\"><input name=\"text\"><button id=\"save\">Save</button></form></dialog>\
+                 <button id=\"more\" popovertarget=\"menu\">More</button>\
+                 <div id=\"menu\" popover><a id=\"sort\" href=\"/list?sorted\">Sort</a></div>",
+                if request.body.contains("again") {
+                    " open"
+                } else {
+                    ""
+                }
+            ),
+        ));
+        reply.status = if refused { 422 } else { 200 };
+        reply
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    tab.click("#more");
+    tab.wait("menu.matches(':popover-open')");
+    tab.click("#sort");
+    tab.wait("document.title === 'After /list?sorted' && !menu.matches(':popover-open')");
+    tab.click("#open");
+    tab.wait("add.matches(':modal')");
+    // It stays for a refusal, and when the answer has it open.
+    for (time, text) in ["bad", "again"].into_iter().enumerate() {
+        tab.fill("#add input", text);
+        tab.click("#save");
+        site.wait_for("POST", "/list?sorted", time + 1);
+        tab.wait("!navigation.transition");
+        assert_eq!(tab.js("add.matches(':modal')"), true, "{text}");
+    }
+    tab.fill("#add input", "good");
+    tab.click("#save");
+    tab.wait("!add.open");
+    assert_eq!(tab.js("document.activeElement.id"), "open");
+    assert!(tab.same_document());
+}
+
+/// Without an id, the same attributes say which link it is, and the name says which field.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_new_neighbour_takes_neither_the_focus_nor_the_text() {
+    let site = changing(|time| {
+        let link = |to: &str| format!("<a class=\"tab\" href=\"{to}\">Tab</a>");
+        let more = if time == 0 {
+            String::new()
+        } else {
+            link("/new") + "<input name=\"new\">"
+        };
+        format!(
+            "<nav>{more}{}{}<input class=\"v{time}\" name=\"a\"><input class=\"v{time}\" name=\"b\"></nav>",
+            link("/a"),
+            link("/b")
+        )
+    });
+    act(
+        &site,
+        |tab| {
+            tab.fill("[name=a]", "for a");
+            tab.js("document.querySelector('[href=\"/a\"]').focus()");
+        },
+        |tab| {
+            assert_eq!(
+                tab.js("[...document.querySelectorAll('nav input')].map(field => field.name + field.value)"),
+                json!(["new", "afor a", "b"])
+            );
+            assert_eq!(tab.js("document.activeElement.getAttribute('href')"), "/a");
+        },
+    );
+}
+
+/// Rows with an id move with everything in them, and a text never lands in another row.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn rows_with_an_id_keep_their_state_when_the_order_changes() {
+    let site = changing(|time| {
+        let rows = match time {
+            0 => vec![1, 2, 3, 4],
+            1 => vec![4, 5, 3, 1],
+            _ => vec![1, 3],
+        };
+        let rows: String = rows
+            .iter()
+            .map(|id| {
+                format!(
+                    "<li id=\"row-{id}\"><form method=\"post\" action=\"/note\">\
+                     <input type=\"hidden\" name=\"id\" value=\"{id}\"><input name=\"note\"></form>\
+                     <details><summary>{id}</summary></details><div popover=\"manual\"></div></li>"
+                )
+            })
+            .collect();
+        format!("<ul>{rows}</ul>")
+    });
+    act(
+        &site,
+        |tab| {
+            tab.js(
+                "{ for (const row of document.querySelectorAll('li')) row.querySelector('[name=note]').value = 'for ' + row.id; \
+                 const row = document.querySelector('#row-3'); row.querySelector('details').open = true; \
+                 row.querySelector('div').showPopover(); \
+                 row.querySelector('[name=note]').focus() }",
+            );
+        },
+        |tab| {
+            let rows = "[...document.querySelectorAll('li')].map(row => [row.id, ...[...row.querySelectorAll('input')]\
+                .map(field => field.value), row.querySelector('details').open])";
+            assert_eq!(
+                tab.js(rows),
+                json!([
+                    ["row-4", "4", "for row-4", false],
+                    ["row-5", "5", "", false],
+                    ["row-3", "3", "for row-3", true],
+                    ["row-1", "1", "for row-1", false]
+                ])
+            );
+            let focus = "[document.activeElement, document.querySelector(':popover-open')].map(node => node?.closest('li').id)";
+            assert_eq!(tab.js(focus), json!(["row-3", "row-3"]));
+            tab.js("next.click()");
+            version(tab, 2);
+            assert_eq!(
+                tab.js(rows),
+                json!([
+                    ["row-1", "1", "for row-1", false],
+                    ["row-3", "3", "for row-3", true]
+                ])
+            );
+            assert_eq!(tab.js(focus), json!(["row-3", "row-3"]));
+        },
+    );
+}
+
+/// An element with an id is found wherever it goes, also inside something new.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn an_element_with_an_id_keeps_its_state_in_another_place() {
+    let site = changing(|time| {
+        let card = "<p id=\"card\"><input name=\"note\"></p>";
+        match time {
+            0 => format!("<section id=\"todo\">{card}</section><section id=\"done\"></section>"),
+            1 => format!("<section id=\"todo\"></section><section id=\"done\">{card}</section>"),
+            _ => format!("<article><div>{card}</div></article>"),
+        }
+    });
+    let state = "[card.parentNode.id, card.firstChild.value, document.activeElement.name]";
+    act(
+        &site,
+        |tab| tab.fill("[name=note]", "typed"),
+        |tab| {
+            assert_eq!(tab.js(state), json!(["done", "typed", "note"]));
+            tab.js("next.click()");
+            version(tab, 2);
+            assert_eq!(tab.js(state), json!(["", "typed", "note"]));
+        },
+    );
+}
+
+/// Two forms with one address and no id are the same to the script. It gives up the text.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_text_is_dropped_when_nothing_says_which_form_it_was_in() {
+    let site = changing(|time| {
+        (1..4 - time)
+            .map(|id| {
+                format!(
+                    "<form class=\"note\" method=\"post\" action=\"/note\"><input type=\"hidden\" name=\"id\" value=\"{id}\">\
+                     <input name=\"note\"></form>"
+                )
+            })
+            .collect()
+    });
+    act(
+        &site,
+        |tab| {
+            tab.js("document.querySelectorAll('[name=note]').forEach((field, at) => field.value = 'for ' + (at + 1))");
+        },
+        |tab| {
+            assert_eq!(
+                tab.js("[...document.querySelectorAll('.note')].map(form => [...new FormData(form).values()])"),
+                json!([["1", ""], ["2", ""]])
+            );
+        },
+    );
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn media_plays_on_even_when_it_moves() {
+    let site = Site::start(|request| match request.path.as_str() {
+        "/tone.wav" => reply(200, "audio/wav", tone()),
+        "/act" => see("/list?moved"),
+        path => {
+            let song = "<section id=\"song\"><audio id=\"play\" src=\"/tone.wav\" loop controls></audio></section>";
+            let (one, two) = ("<p id=\"one\"></p>", "<p id=\"two\"></p>");
+            let body = if path == "/list" {
+                [one, two, song]
+            } else {
+                [song, one, two]
+            };
+            html(page(
+                &format!("At {path}"),
+                &format!("{ACT}{}", body.concat()),
+            ))
+        }
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    tab.js("play.play()");
+    tab.js("window.stops = 0; for (const stop of ['pause', 'emptied', 'seeking']) play.addEventListener(stop, () => stops += 1)");
+    tab.wait("play.currentTime > 0.1");
+    tab.click("#go");
+    tab.wait("document.title === 'At /list?moved'");
+    assert_eq!(tab.js("song.nextElementSibling.id"), "one");
+    tab.js("window.from = play.currentTime");
+    tab.wait("play.currentTime !== from");
+    assert_eq!(tab.js("[play.paused, stops]"), json!([false, 0]));
+}
+
+/// Two seconds of silence with a header.
+fn tone() -> Vec<u8> {
+    let size = 16_000u32;
+    let mut file = b"RIFF".to_vec();
+    file.extend((36 + size).to_le_bytes());
+    file.extend(b"WAVEfmt ");
+    file.extend(16u32.to_le_bytes());
+    for part in [1u16, 1] {
+        file.extend(part.to_le_bytes());
+    }
+    for part in [8000u32, 8000] {
+        file.extend(part.to_le_bytes());
+    }
+    for part in [1u16, 8] {
+        file.extend(part.to_le_bytes());
+    }
+    file.extend(b"data");
+    file.extend(size.to_le_bytes());
+    file.extend(vec![128u8; size as usize]);
+    file
+}
+
+/// `form.matches` is the field when a field has that name, and so are `form.id` and the others.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn fields_can_have_the_names_of_the_browser() {
+    const NAMES: [&str; 14] = [
+        "id",
+        "action",
+        "method",
+        "attributes",
+        "childNodes",
+        "firstChild",
+        "nextSibling",
+        "parentNode",
+        "nodeName",
+        "matches",
+        "closest",
+        "contains",
+        "children",
+        "getAttribute",
+    ];
+    let site = changing(|time| {
+        let fields: String = NAMES
+            .iter()
+            .map(|name| format!("<input name=\"{name}\" value=\"{time}\">"))
+            .collect();
+        format!("<form id=\"odd\" action=\"/odd\">{fields}</form><p id=\"last\">{time}</p>")
+    });
+    act(
+        &site,
+        |tab| {
+            tab.js("document.querySelector('[name=matches]').focus()");
+            tab.write("typed ");
+        },
+        |tab| {
+            let mut wanted = vec!["1"; NAMES.len()];
+            wanted[9] = "typed 0";
+            assert_eq!(
+                tab.js("[...new FormData(document.querySelector('#odd')).values()]"),
+                json!(wanted)
+            );
+            assert_eq!(
+                tab.js("[document.activeElement.name, last.textContent]"),
+                json!(["matches", "1"])
+            );
+        },
+    );
+}
+
+/// Safari has no `moveBefore`. Moving takes focus away there, and the script gives it back.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn focus_and_text_survive_a_move_without_move_before() {
+    let site = changing(|time| {
+        let rows = if time == 0 { [1, 2, 3] } else { [3, 1, 2] };
+        rows.map(|id| format!("<p id=\"p{id}\"><input id=\"i{id}\"></p>"))
+            .concat()
+    });
+    let browser = Browser::start();
+    let tab = browser.tab("delete Element.prototype.moveBefore");
+    tab.open(&site.at("/list"));
+    tab.js("i3.focus()");
+    tab.write("three");
+    tab.js("i3.setSelectionRange(1, 2)");
+    tab.js("go.form.requestSubmit(go)");
+    version(&tab, 1);
+    assert_eq!(
+        tab.js("[document.querySelector('main p').id, i3.value, document.activeElement.id, i3.selectionStart, i3.selectionEnd]"),
+        json!(["p3", "three", "i3", 1, 2])
+    );
+}
+
+/// Whatever the two pages are, the result is the page that a new document would have.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn any_page_over_any_other_gives_the_new_page() {
+    let site = Site::start(|request| {
+        let seed = request
+            .path
+            .split_once('?')
+            .map_or(0, |(_, seed)| seed.parse().unwrap());
+        let mut reply = html(whole("Page", SCRIPT, &random(seed)));
+        // The test itself has to parse the answer once more.
+        reply.headers.push((
+            "Content-Security-Policy",
+            "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'"
+                .to_owned(),
+        ));
+        reply
+    });
+    let browser = Browser::start();
+    // Chromium stops a tab after 200 steps in ten seconds.
+    for start in [1, 151, 301, 451] {
+        let tab = browser.tab(LISTEN);
+        tab.open(&site.at("/list"));
+        let wrong = tab.js(&format!(
+            "(async () => {{ for (let seed = {start}; seed < {start} + 150; seed += 1) {{
+                await navigation.navigate('/list?' + seed).finished;
+                const text = await (await fetch(location)).text();
+                const page = new DOMParser().parseFromString(text, 'text/html');
+                document.querySelector('[tabindex]')?.removeAttribute('tabindex');
+                if (!page.documentElement.isEqualNode(document.documentElement))
+                    return [seed, page.body.innerHTML, document.body.innerHTML];
+            }} return null }})()"
+        ));
+        assert_eq!(wrong, Value::Null);
+        assert!(tab.same_document());
+    }
+}
+
+/// A page of nested elements that share their ids, tags and names with the other pages.
+fn random(seed: u64) -> String {
+    let mut state = seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1;
+    let mut next = move |below: usize| {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        (state >> 20) as usize % below
+    };
+    let mut ids: Vec<usize> = (0..12).collect();
+    let mut out = String::new();
+    let mut open: Vec<&str> = vec![];
+    for _ in 0..next(60) {
+        match next(6) {
+            0 if !open.is_empty() => out += &format!("</{}>", open.pop().unwrap()),
+            1 => out += ["one ", "two ", "<!-- three -->"][next(3)],
+            2 => {
+                let kind = ["text", "checkbox", "hidden"][next(3)];
+                out += &format!(
+                    "<input type=\"{kind}\" name=\"f{}\" value=\"{}\">",
+                    next(3),
+                    next(3)
+                );
+            }
+            _ => {
+                let tag = ["div", "section", "form", "details", "span"][next(5)];
+                out += &format!("<{tag}");
+                if next(2) == 0 && !ids.is_empty() {
+                    out += &format!(" id=\"i{}\"", ids.swap_remove(next(ids.len())));
+                }
+                if next(3) == 0 {
+                    out += &format!(" class=\"c{}\"", next(3));
+                }
+                if tag == "form" {
+                    out += &format!(" action=\"/{}\"", next(2));
+                }
+                out += ">";
+                open.push(tag);
+            }
+        }
+    }
+    for tag in open.into_iter().rev() {
+        out += &format!("</{tag}>");
+    }
+    out
+}
+
+// 3. Order and history.
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_late_answer_never_replaces_a_newer_one() {
+    let slow = Gate::default();
+    let held = slow.clone();
+    let site = Site::start(move |request| {
+        if request.path == "/list?slow" {
+            held.pass();
+        }
+        html(page(
+            &format!("At {}", request.path),
+            "<a id=\"slow\" href=\"/list?slow\">Slow</a><a id=\"fast\" href=\"/list?fast\">Fast</a>",
+        ))
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    tab.click("#slow");
+    site.wait_for("GET", "/list?slow", 1);
+    // The browser makes a second request for one address wait for the first, unless that one ends.
+    tab.click("#slow");
+    site.wait_for("GET", "/list?slow", 2);
+    // The address does not change before the page does.
+    assert_eq!(tab.js("location.search"), "");
+    tab.click("#fast");
+    tab.wait("document.title === 'At /list?fast'");
+    slow.open();
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(
+        tab.js("document.title + location.search"),
+        "At /list?fast?fast"
+    );
+    assert_eq!(tab.js("navigation.entries().length"), 2);
+    assert!(tab.same_document());
+}
+
+/// A page asked for after a form waits for it, so that it shows what the form did.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn two_quick_forms_go_in_order_and_the_last_page_has_both() {
+    let slow = Gate::default();
+    let held = slow.clone();
+    let done = Mutex::new(String::new());
+    let site = Site::start(move |request| {
+        if request.method == "POST" {
+            if request.body.contains("one") {
+                held.pass();
+            }
+            done.lock()
+                .unwrap()
+                .push_str(request.field("text").unwrap());
+            return see("/list");
+        }
+        let form = |id: &str| {
+            format!(
+                "<form id=\"{id}\" method=\"post\" action=\"/{id}\"><input id=\"in-{id}\" name=\"text\"></form>"
+            )
+        };
+        html(page(
+            "List",
+            &format!("<p>{}</p>{}{}", done.lock().unwrap(), form("a"), form("b")),
+        ))
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    tab.fill("#in-a", "one");
+    tab.press("Enter");
+    site.wait_for("POST", "/a", 1);
+    tab.fill("#in-b", "two");
+    tab.press("Enter");
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(site.count("POST", "/b"), 0);
+    slow.open();
+    tab.wait("document.querySelector('p').textContent === 'onetwo'");
+    // Both were sent, so neither field keeps its text.
+    assert_eq!(
+        tab.js("[document.querySelector('#in-a').value, document.querySelector('#in-b').value]"),
+        json!(["", ""])
+    );
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_double_press_sends_a_form_once() {
+    let slow = Gate::default();
+    let held = slow.clone();
+    let site = Site::start(move |request| {
+        if request.method == "POST" {
+            held.pass();
+            return see("/list?added");
+        }
+        html(page(
+            &format!("At {}", request.path),
+            "<form method=\"post\" action=\"/add\"><input name=\"text\"><button>Add</button></form>",
+        ))
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    tab.fill("input", "a");
+    tab.click("button");
+    tab.click("button");
+    site.wait_for("POST", "/add", 1);
+    tab.click("button");
+    std::thread::sleep(Duration::from_millis(100));
+    slow.open();
+    tab.wait("document.title === 'At /list?added'");
+    assert_eq!(site.count("POST", "/add"), 1);
+    // The same form can go again afterwards.
+    tab.fill("input", "a");
+    tab.click("button");
+    site.wait_for("POST", "/add", 2);
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn back_and_forward_bring_the_page_and_its_scroll() {
+    let site = Site::start(|request| {
+        let tall = if request.path.contains("short") {
+            ""
+        } else {
+            "<div class=\"tall\"></div>"
+        };
+        html(page(
+            &format!("At {}", request.path),
+            &format!(
+                "<a id=\"short\" href=\"/list?short\">Short</a>{tall}<a id=\"end\" href=\"/list?short\">End</a>"
+            ),
+        ))
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    tab.js("scrollTo(0, 1200)");
+    tab.js("document.querySelector('#short').click()");
+    tab.wait("document.title === 'At /list?short'");
+    assert_eq!(tab.js("scrollY"), 0);
+    tab.js("history.back()");
+    tab.wait("document.title === 'At /list' && scrollY === 1200");
+    assert_eq!(tab.js("location.search"), "");
+    tab.js("history.forward()");
+    tab.wait("document.title === 'At /list?short' && location.search === '?short'");
+    assert!(tab.same_document());
+    // Back fetched the page again: it shows what the server has now.
+    assert_eq!(site.count("GET", "/list"), 2);
+}
+
+/// The browser keeps a whole page in memory for a step back from another one. The headless shell
+/// does not, and says so, and then the script may not add a reason of its own.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_step_back_from_another_page_is_as_good_as_without_the_script() {
+    let run = |script: &'static str| {
+        let site = Site::start(move |request| {
+            html(whole(
+                &format!("At {}", request.path),
+                script,
+                "<a id=\"next\" href=\"/list?next\">Next</a><a id=\"other\" href=\"/other\">Other</a>\
+                 <form method=\"post\" action=\"/list?sent\"><button id=\"send\">Send</button></form><input id=\"field\">",
+            ))
+        });
+        let browser = Browser::start();
+        let tab = browser.tab(LISTEN);
+        tab.open(&site.at("/list"));
+        tab.click("#next");
+        tab.wait("document.readyState === 'complete' && document.title === 'At /list?next'");
+        tab.fill("#field", "typed");
+        tab.js("addEventListener('pageshow', event => window.kept = event.persisted)");
+        tab.click("#other");
+        tab.wait("document.title === 'At /other'");
+        tab.js("history.back()");
+        tab.wait("document.title === 'At /list?next' && document.querySelector('#field')?.value === 'typed'");
+        let reasons = browser.forgotten.lock().unwrap().clone();
+        assert!(
+            tab.js("window.kept") == true
+                || reasons.contains(&json!("BackForwardCacheDisabledForDelegate")),
+            "{reasons:?}"
+        );
+        // The page that comes back still works with the script.
+        tab.click("#next");
+        tab.wait("document.readyState === 'complete' && document.title === 'At /list?next'");
+        reasons
+    };
+    assert_eq!(run(SCRIPT), run(""));
+}
+
+/// The address is the one after the redirect. Acts on one page add no steps to the history.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn the_address_is_the_one_after_the_redirect() {
+    let site = Site::start(|request| match request.path.as_str() {
+        "/same" => see("/list"),
+        "/state" => see("/list?open=3"),
+        "/make" => see("/item/7"),
+        path => html(page(
+            &format!("At {path}"),
+            "<form method=\"post\" action=\"/same\"><button id=\"same\">Same</button>\
+             <button id=\"state\" formaction=\"/state\">State</button>\
+             <button id=\"make\" formaction=\"/make\">Make</button></form><input id=\"field\"><div class=\"tall\"></div>",
+        )),
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    let place = "[location.pathname + location.search, navigation.entries().length, navigation.currentEntry.index]";
+    let start = tab.js(place);
+    let entries = start[1].as_u64().unwrap();
+    tab.click("#same");
+    site.wait_for("GET", "/list", 2);
+    tab.wait("!navigation.transition");
+    assert_eq!(tab.js(place), start);
+    tab.click("#state");
+    tab.wait("document.title === 'At /list?open=3'");
+    assert_eq!(tab.js(place), json!(["/list?open=3", entries + 1, entries]));
+    // Another page is new from top to bottom, and it is asked for once.
+    tab.fill("#field", "typed");
+    tab.js("scrollTo(0, 20)");
+    tab.click("#make");
+    tab.wait("document.title === 'At /item/7'");
+    tab.wait("!navigation.transition");
+    assert_eq!(tab.js(place), json!(["/item/7", entries + 2, entries + 1]));
+    assert_eq!(tab.js("[field.value, scrollY]"), json!(["", 0]));
+    assert_eq!(site.count("GET", "/item/7"), 1);
+    // One step back has the page as it was left.
+    tab.js("history.back()");
+    tab.wait("document.title === 'At /list?open=3'");
+    tab.wait("!navigation.transition");
+    assert_eq!(tab.js("[field.value, scrollY]"), json!(["typed", 20]));
+    assert!(tab.same_document());
+}
+
+/// An error page takes the place of the page, and one step back has the text.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn an_error_page_does_not_lose_the_text() {
+    let site = Site::start(|request| {
+        if request.method == "POST" {
+            let mut reply = html(page("Broken", ""));
+            reply.status = 500;
+            return reply;
+        }
+        html(page(
+            "List",
+            "<form method=\"post\"><textarea name=\"text\"></textarea><button>Go</button></form>",
+        ))
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    tab.js("document.querySelector('textarea').focus()");
+    tab.write("a long text");
+    tab.click("button");
+    tab.wait("document.title === 'Broken'");
+    assert_eq!(tab.js("document.querySelector('form')"), Value::Null);
+    tab.js("history.back()");
+    tab.wait("document.title === 'List' && !navigation.transition");
+    assert_eq!(
+        tab.js("document.querySelector('textarea').value"),
+        "a long text"
+    );
+    assert_eq!(site.count("POST", "/list"), 1);
+}
+
+/// Signed out in another tab: the answer is another page, and nothing of this one stays.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_redirect_to_another_page_replaces_everything() {
+    let site = Site::start(|request| match request.path.as_str() {
+        "/list?next" => see("/sign-in"),
+        path => html(page(
+            &format!("At {path}"),
+            "<a id=\"next\" href=\"/list?next\">Next</a><form method=\"post\" action=\"/find\"><input id=\"field\" name=\"text\"></form>",
+        )),
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    tab.fill("#field", "private");
+    tab.click("#next");
+    tab.wait("document.title === 'At /sign-in'");
+    assert_eq!(
+        tab.js("[location.pathname, field.value]"),
+        json!(["/sign-in", ""])
+    );
+}
+
+// 4. Accessibility.
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_change_of_page_is_announced_by_its_title() {
+    let site = still("");
+    act(
+        &site,
+        |_| {},
+        |tab| {
+            assert_eq!(tab.js("window.told"), json!(["Version 1"]));
+            tab.click("#next");
+            version(tab, 2);
+            assert_eq!(tab.js("window.told"), json!(["Version 1", "Version 2"]));
+        },
+    );
+}
+
+/// The button of a deleted row takes the focus with it. The list is the nearest thing left.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn focus_goes_to_the_nearest_place_when_its_element_is_gone() {
+    let site = changing(|time| {
+        let row =
+            |id: usize| format!("<li id=\"row-{id}\"><button id=\"b{id}\">Delete</button></li>");
+        let rows: String = (time.min(2) + 1..4).map(row).collect();
+        let off = if time == 3 { " disabled" } else { "" };
+        format!("<ul id=\"rows\">{rows}</ul><button id=\"last\"{off}>Last</button>")
+    });
+    act(
+        &site,
+        |tab| {
+            tab.js("b1.focus()");
+        },
+        |tab| {
+            assert_eq!(
+                tab.js("[document.activeElement.id, rows.tabIndex]"),
+                json!(["rows", -1])
+            );
+            // It stays there with the next page, and is not given again, which would be read out.
+            tab.js("window.again = 0; rows.addEventListener('focus', () => again += 1)");
+            tab.js("next.click()");
+            version(tab, 2);
+            assert_eq!(
+                tab.js("[document.activeElement.id, again]"),
+                json!(["rows", 0])
+            );
+            // The help it needed goes away with the focus.
+            tab.js("last.focus()");
+            assert_eq!(tab.js("rows.hasAttribute('tabindex')"), false);
+            // A button that the new page disables cannot keep the focus either.
+            tab.js("next.click()");
+            version(tab, 3);
+            assert_eq!(tab.js("document.activeElement.tagName"), "MAIN");
+        },
+    );
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_new_page_gets_the_focus_at_its_heading_and_a_new_field_when_it_asks() {
+    let gate = Gate::default();
+    let held = gate.clone();
+    let site = Site::start(move |request| match request.path.as_str() {
+        "/make" => see("/item/7"),
+        path => {
+            if path.contains("late") {
+                held.pass();
+            }
+            let field = if path.contains("edit") {
+                "<input id=\"name\" autofocus>"
+            } else {
+                ""
+            };
+            html(page(
+                &format!("At {path}"),
+                &format!(
+                    "<a id=\"edit\" href=\"/list?edit\">Edit</a><a id=\"late\" href=\"/list?late-edit\">Late</a>\
+                    <a id=\"none\" href=\"/list\">None</a>{field}<input id=\"other\">\
+                    <form method=\"post\" action=\"/make\"><button id=\"make\">Make</button></form>"
+                ),
+            ))
+        }
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    tab.click("#edit");
+    tab.wait("document.activeElement.id === 'name'");
+    // Somebody who is typing elsewhere by then stays there.
+    tab.click("#none");
+    tab.wait("document.title === 'At /list'");
+    tab.click("#late");
+    site.wait_for("GET", "/list?late-edit", 1);
+    tab.js("other.focus()");
+    gate.open();
+    tab.wait("document.title === 'At /list?late-edit'");
+    assert_eq!(tab.js("document.activeElement.id"), "other");
+    // It is not new the second time.
+    tab.click("#edit");
+    tab.wait("document.title === 'At /list?edit'");
+    assert_eq!(tab.js("document.activeElement.id"), "edit");
+    tab.click("#make");
+    tab.wait("document.title === 'At /item/7'");
+    assert_eq!(tab.js("document.activeElement.textContent"), "At /item/7");
+}
+
+/// The script moves nothing by itself, and the scroll of a step back does not slide.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn nothing_moves_when_the_person_asked_for_less_motion() {
+    let site = still("<div class=\"tall\"></div>");
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.call(
+        "Emulation.setEmulatedMedia",
+        json!({"features":[{"name":"prefers-reduced-motion", "value":"reduce"}]}),
+    );
+    tab.open(&site.at("/list"));
+    tab.js("window.slid = 0; document.addEventListener('scroll', () => slid += 1)");
+    tab.js("scrollTo(0, 1500)");
+    tab.wait("slid === 1");
+    tab.js("next.click()");
+    version(&tab, 1);
+    tab.js("scrollTo(0, 0)");
+    tab.wait("slid === 2");
+    tab.js("history.back()");
+    version(&tab, 2);
+    tab.wait("slid === 3");
+    assert_eq!(
+        tab.js("[scrollY, document.getAnimations().length]"),
+        json!([1500, 0])
+    );
+}
+
+// 6. Security. `Site` also fails each test that breaks its strict policy.
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_strict_policy_holds_and_what_a_page_brings_does_not_run() {
+    let site = changing(|time| {
+        format!(
+            "<p id=\"text\">{time}</p><p id=\"made\">&lt;img src=x onerror=alert(1)&gt;</p>\
+             <noscript><img src=\"/picture\">{time}</noscript>"
+        )
+    });
+    act(
+        &site,
+        |tab| {
+            // The policy of the test is on: a string cannot become markup outside the script.
+            assert_eq!(
+                tab.js("try { document.createElement('p').innerHTML = '<b>'; 'made' } catch (error) { error.name }"),
+                "TypeError"
+            );
+        },
+        |tab| {
+            assert_eq!(tab.js("made.children.length"), 0);
+            // With scripts on, what is in noscript is text, and nothing in it is asked for.
+            assert_eq!(
+                tab.js("document.querySelector('noscript').textContent"),
+                "<img src=\"/picture\">1"
+            );
+            assert_eq!(tab.js("made.textContent"), "<img src=x onerror=alert(1)>");
+        },
+    );
+    assert_eq!(site.count("GET", "/picture"), 0);
+    // The assertion above is itself one report, and the only one.
+    let reports = site.count("POST", "/violation");
+    assert!(reports <= 1, "{reports}");
+    site.forgive();
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn the_script_asks_only_its_own_origin() {
+    let other = Site::start(|_| html("<!DOCTYPE html><title>Elsewhere</title>"));
+    let away = other.at("/");
+    let site = Site::start(move |request| match request.path.as_str() {
+        "/list?away" => see(&away),
+        _ => html(page("List", "<a id=\"next\" href=\"/list?away\">Next</a>")),
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    tab.click("#next");
+    tab.wait("document.title === 'Elsewhere'");
+    // The browser asked the other server once, as a navigation, and the script never did.
+    let asked: Vec<_> = other.asked();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0].headers["sec-fetch-mode"], "navigate");
+}
+
+// 8. A reload during development.
+
+const STREAM: &str = "<link rel=\"alternate\" type=\"text/event-stream\" href=\"/changes\">";
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_change_of_the_view_reaches_the_open_page_and_keeps_the_text() {
+    let (tell, told) = mpsc::channel();
+    let told = Arc::new(Mutex::new(told));
+    let view = Arc::new(Mutex::new("one"));
+    let shown = view.clone();
+    let slow = Gate::default();
+    let held = slow.clone();
+    let site = Site::start(move |request| match request.path.as_str() {
+        "/changes" => {
+            let mut stream = reply(200, "text/event-stream", "");
+            stream.events = Some(told.clone());
+            stream
+        }
+        path if path.ends_with(".css") => {
+            if path == "/two.css" {
+                held.pass();
+            }
+            reply(200, "text/css", "main { color: red }")
+        }
+        _ => {
+            let view = *shown.lock().unwrap();
+            let style = format!("<link rel=\"stylesheet\" href=\"/{view}.css\">");
+            html(whole(
+                view,
+                &format!("{SCRIPT}{STREAM}{style}"),
+                "<input id=\"field\"><div class=\"tall\"></div>",
+            ))
+        }
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    site.wait_for("GET", "/changes", 1);
+    tab.fill("#field", "typed");
+    tab.js("scrollTo(0, 300)");
+    *view.lock().unwrap() = "two";
+    tell.send("changed").unwrap();
+    // The new page waits for its style sheet, so that nobody sees it without one.
+    site.wait_for("GET", "/two.css", 1);
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(tab.js("document.title"), "one");
+    slow.open();
+    tab.wait("document.title === 'two'");
+    assert_eq!(
+        tab.js("[field.value, scrollY, document.activeElement.id, window.told ?? null]"),
+        json!(["typed", 300, "field", null])
+    );
+    assert_eq!(
+        tab.js("[...document.styleSheets].map(sheet => new URL(sheet.href).pathname)"),
+        json!(["/style.css", "/two.css"])
+    );
+    // The service starts again with a new view: its connection ends and comes back.
+    *view.lock().unwrap() = "three";
+    tell.send("").unwrap();
+    tab.wait("document.title === 'three'");
+    assert_eq!(tab.js("field.value"), "typed");
+    assert!(tab.same_document());
+    tell.send("").unwrap();
+}
+
+/// The answer to a change of the view can be older than the page that a form brought meanwhile.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_reload_never_replaces_the_answer_of_a_later_act() {
+    let (tell, told) = mpsc::channel();
+    let told = Arc::new(Mutex::new(told));
+    let gate = Gate::default();
+    let held = gate.clone();
+    let times = AtomicUsize::new(0);
+    let site = Site::start(move |request| match request.path.as_str() {
+        "/changes" => {
+            let mut stream = reply(200, "text/event-stream", "");
+            stream.events = Some(told.clone());
+            stream
+        }
+        "/act" => see("/list"),
+        _ => {
+            let time = times.fetch_add(1, Ordering::Relaxed);
+            if time == 1 {
+                held.pass();
+            }
+            let head = format!("{SCRIPT}{STREAM}");
+            html(whole(&format!("Version {time}"), &head, ACT))
+        }
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    site.wait_for("GET", "/changes", 1);
+    tell.send("changed").unwrap();
+    site.wait_for("GET", "/list", 2);
+    // The act calls the reload off. Otherwise the browser would make it wait for the same address.
+    let start = Instant::now();
+    tab.click("#go");
+    version(&tab, 2);
+    assert!(start.elapsed() < Duration::from_secs(5));
+    gate.open();
+    std::thread::sleep(Duration::from_millis(200));
+    assert_eq!(tab.js("document.title"), "Version 2");
+    tell.send("").unwrap();
+}
