@@ -1,0 +1,54 @@
+tools/cli/src/equations/html.rs
+  s_369917d6b116c1::t_f3796b2e17c8d2 822
+bench/html/heex.exs
+  s_369917d6b116c1::t_f3796b2e17c8d2 8
+docs/guide/pages/trust-and-known-limits.md
+  s_369917d6b116c1::t_50cd2602eb26ea 53
+tools/cli/tests/html.rs
+  s_369917d6b116c1::t_f3796b2e17c8d2 28,39,41,75,92,101-147,151,158,243,255,343,363,386
+  s_369917d6b116c1::t_50cd2602eb26ea 414-415,422-424
+  s_369917d6b116c1::t_4a841832dff84b 31,436,522,616-617
+tools/cli/src/teach.rs
+  s_369917d6b116c1::t_f3796b2e17c8d2 389,395,397
+  s_369917d6b116c1::t_4a841832dff84b 390
+examples/pages/src/site.aivl
+  s_369917d6b116c1::t_4a841832dff84b 1
+packages/core/html.gleam
+  s_369917d6b116c1::t_4a841832dff84b 74-75,81-83,413-414,423,572-573
+  s_369917d6b116c1::t_6ed337e4742929 574
+docs/guide/modules/aiv-html.md
+  s_369917d6b116c1::t_4a841832dff84b 13
+  s_369917d6b116c1::t_50cd2602eb26ea 17,20,32,66,286,290-294
+  s_369917d6b116c1::t_4ca8489bd02cb6 288
+  s_369917d6b116c1::t_ca60ae43810524 289
+CHANGELOG.md
+  s_369917d6b116c1::t_721ae9b7c1c00a 9,11,21
+bench/html/check.mjs
+  s_369917d6b116c1::t_f3796b2e17c8d2 103,105,108,117,197,235,239
+docs/research/evidence.md
+  s_369917d6b116c1::t_721ae9b7c1c00a 1116,1118-1119,1122,1126-1128,1134-1139,1147,1151,1155,1159-1161,1163,1167,1169
+bench/html/time.aivl
+  s_369917d6b116c1::t_4a841832dff84b 2,6
+docs/guide/pages/html-pages.md
+  s_369917d6b116c1::t_50cd2602eb26ea 7,19,24-25,38,49,66,84,144,157,178
+  s_369917d6b116c1::t_4a841832dff84b 15,33,44,53,60,77,94,108,128,139,152,171
+  s_369917d6b116c1::t_c06bcf416856c8 99
+tools/cli/tests/lessons.rs
+  s_369917d6b116c1::t_f3796b2e17c8d2 83
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "272ee8f14a2e7b0e5a03dd1a0e9cf8c29e41470d",
+  "prompts": {},
+  "sessions": {
+    "s_369917d6b116c1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f0f9c64e-8e41-46f3-bd48-5e4e8d9956f0",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
