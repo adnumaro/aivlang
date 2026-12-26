@@ -1,0 +1,84 @@
+docs/research/status.md
+  s_7d8082243eebf8::t_4edb063e5a2da7 11
+tools/cli/src/pages/texts.rs
+  s_7d8082243eebf8::t_614c2474316f99 4-6,8,15,136-175,363-364,367,374-375,377,381,389-439,444-462,497-499
+  s_7d8082243eebf8::t_eee9bd9430e66f 463
+  s_7d8082243eebf8::t_a1cb004f00da8b 487
+compiler/core/src/type_/expression.rs
+  s_7d8082243eebf8::t_29a5b3b00afa4e 2961,2963-2966
+compiler/transition/src/form/lower.rs
+  s_7d8082243eebf8::t_b633b9f66c4f5c 641
+compiler/transition/src/form/kinds.rs
+  s_7d8082243eebf8::t_b633b9f66c4f5c 427,430-433,476,483,486-496,502,505,509
+tools/cli/src/teach.rs
+  s_7d8082243eebf8::t_a1cb004f00da8b 399,410,412,1163
+runtime/beam/pages.escript
+  s_7d8082243eebf8::t_b633b9f66c4f5c 16,20,35-40,42,44-49,63,81
+  s_7d8082243eebf8::t_0643830d7ea704 43,64
+CHANGELOG.md
+  s_7d8082243eebf8::t_4edb063e5a2da7 22,33,37,39
+docs/guide/pages/a-site.md
+  s_7d8082243eebf8::t_bb022e5712ab9d 46,48,59-60,74,82,109,148-149,184,216,224
+  s_7d8082243eebf8::t_93a1911300ff0f 11,30,42,54,63-64,85,99,130,140,172,178,188,199
+tools/cli/tests/html.rs
+  s_7d8082243eebf8::t_93a1911300ff0f 105,521,566
+tools/cli/tests/pages.rs
+  s_7d8082243eebf8::t_a1cb004f00da8b 25,30-31,54,197,200,259-260,279,287,335,352,368,407,482-573
+  s_7d8082243eebf8::t_add3ed00b75a10 28
+tools/cli/src/pages.rs
+  s_7d8082243eebf8::t_4308a7a1b46642 241-243,281-292,294-307,315-316,323-328,404,520-521,621-632,634,663-678,681-684,686-687
+  s_7d8082243eebf8::t_614c2474316f99 26
+tools/cli/src/project.rs
+  s_7d8082243eebf8::t_614c2474316f99 1514-1517
+tools/cli/src/main.rs
+  s_7d8082243eebf8::t_614c2474316f99 1323-1324
+docs/research/evidence.md
+  s_7d8082243eebf8::t_2afab509ba9af3 1408
+  s_7d8082243eebf8::t_4edb063e5a2da7 1344,1373-1374,1376,1382-1384,1389,1407
+tools/cli/src/pages/tests.rs
+  s_7d8082243eebf8::t_a1cb004f00da8b 14
+docs/research/roadmap.md
+  s_7d8082243eebf8::t_4edb063e5a2da7 32
+docs/guide/modules/aiv-html.md
+  s_7d8082243eebf8::t_56fb1bb5dd8d04 339
+  s_7d8082243eebf8::t_93a1911300ff0f 24,27-28,43,91,330-336,338
+  s_7d8082243eebf8::t_4edb063e5a2da7 44,337
+packages/core/pages.erl
+  s_7d8082243eebf8::t_eb34949e419ce7 31
+  s_7d8082243eebf8::t_b633b9f66c4f5c 2,24-30
+docs/guide/pages/aiv-toml.md
+  s_7d8082243eebf8::t_4edb063e5a2da7 70
+tools/cli/src/pages/build.rs
+  s_7d8082243eebf8::t_614c2474316f99 4,17-18,99-119,125,149-150,154-163,167,169,173,180,194-201
+  s_7d8082243eebf8::t_0ebe63d57a35db 202
+compiler/transition/src/form.rs
+  s_7d8082243eebf8::t_b633b9f66c4f5c 230-233
+compiler/transition/src/manifest.rs
+  s_7d8082243eebf8::t_b633b9f66c4f5c 177-179
+docs/guide/pages/html-pages.md
+  s_7d8082243eebf8::t_93a1911300ff0f 213
+examples/pages/src/main.aivl
+  s_7d8082243eebf8::t_a1cb004f00da8b 10
+tools/cli/tests/lessons.rs
+  s_7d8082243eebf8::t_a1cb004f00da8b 94,99,101
+packages/core/html.gleam
+  s_7d8082243eebf8::t_b633b9f66c4f5c 380-399
+tools/cli/tests/form_files.rs
+  s_7d8082243eebf8::t_a1cb004f00da8b 23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "14ff325f3fd55d37c543ab8ae511a3a345fc0fdd",
+  "prompts": {},
+  "sessions": {
+    "s_7d8082243eebf8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "895cf1e0-32d6-4748-82d3-d4acbffc207c",
+        "model": "unknown"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
