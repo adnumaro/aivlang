@@ -1,0 +1,42 @@
+tools/cli/src/backend.rs
+  s_9d3ed192a3e3d4::t_9b72e5f848b35b 372
+  s_9d3ed192a3e3d4::t_614d100ccee274 337
+  s_9d3ed192a3e3d4::t_fddcf3564efb72 373-382,390
+tools/cli/tests/fixtures/lists.txt
+  s_9d3ed192a3e3d4::t_7c8df7a5332673 1
+tools/cli/tests/fixtures/lists.aivl
+  s_9d3ed192a3e3d4::t_7c8df7a5332673 11-12,28
+tools/cli/tests/access_postgres/repartition.rs
+  s_9d3ed192a3e3d4::t_4025bd0c0ffa5a 451-456
+tools/cli/tests/lists.rs
+  s_9d3ed192a3e3d4::t_7c8df7a5332673 86-101
+docs/research/evidence.md
+  s_9d3ed192a3e3d4::t_22ff3e72ad0c3d 1169-1170
+tools/cli/src/loops.rs
+  s_9d3ed192a3e3d4::t_c713f756d1460a 463,465
+  s_9d3ed192a3e3d4::t_162cc4ef67f273 221,409,461-462,464,466-469,486-487
+  s_9d3ed192a3e3d4::t_7c8df7a5332673 252
+tools/cli/src/repartition.rs
+  s_9d3ed192a3e3d4::t_adf78e2c2d64d6 265-268
+  s_9d3ed192a3e3d4::t_43a32819154197 269-270
+  s_9d3ed192a3e3d4::t_fddcf3564efb72 9,94-95,258-264
+tools/cli/tests/delivery_postgres/sequence.rs
+  s_9d3ed192a3e3d4::t_02ccd4c7c75801 200,284
+  s_9d3ed192a3e3d4::t_614d100ccee274 285
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8dc7805b7f26c169c49cee55f882fef8b6938d51",
+  "prompts": {},
+  "sessions": {
+    "s_9d3ed192a3e3d4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "513d2bc6-1986-414b-85b7-26f00872e981",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
