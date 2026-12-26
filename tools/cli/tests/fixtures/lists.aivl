@@ -8,7 +8,8 @@ answers =
   b = tasks |> map(row("Bo", #)) join
   c = [] |> map(number) join
   d = flag(all(tasks, named)) <> flag(all(tasks, open)) <> flag(all([], open))
-  e = flag(any(tasks, open)) <> flag(any(tasks, over(9))) <> flag(any([], open))
+  least = 6
+  e = flag(any(tasks, open)) <> flag(any(tasks, over(9))) <> flag(any([], open)) <> flag(any(tasks, between(least, least + 2)))
   f = title(find(tasks, over(5))) <> title(find(tasks, over(9)))
   g = number(fold([5, 3, 1], 100, less)) <> number(fold([5, 3, 1], 0, place(#)))
   h = [[1, 2], [], [3]] |> map(fold(0, add)) map(number) join
@@ -24,6 +25,7 @@ answers =
 open t Task = t.open
 named t Task = t.title != ""
 over t Task n = t.id > n
+between t Task low high = low < t.id && t.id < high
 row t Task who n = f"$n:d $who $t.title"
 title found = case found
   Ok(Task(title, ..)) -> title

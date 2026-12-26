@@ -218,7 +218,7 @@ impl Writer<'_> {
         if let TypedExpr::Call { arguments, .. } = &mut call {
             for argument in arguments {
                 if !stays(&argument.value) {
-                    let value = variable(&format!("value_{}", once.len()), argument.value.type_());
+                    let value = variable(once.len(), argument.value.type_());
                     once.push(std::mem::replace(&mut argument.value, value));
                 }
             }
@@ -249,8 +249,7 @@ impl Writer<'_> {
             arg.type_ = concrete(&arg.type_, &types);
         }
         for (i, value) in once.iter().enumerate() {
-            copy.arguments
-                .push(parameter(&format!("value_{i}"), value.type_()));
+            copy.arguments.push(parameter(i, value.type_()));
         }
         copy.return_type = concrete(&copy.return_type, &types);
         copy.location = self.inside;
@@ -407,7 +406,7 @@ impl Body<'_> {
                 if called == format!("{MODULE}.{}", self.form) {
                     *arguments = self.kept(std::mem::take(arguments));
                     let once = self.once.iter().enumerate();
-                    let once = once.map(|(i, ty)| variable(&format!("value_{i}"), ty.clone()));
+                    let once = once.map(|(i, ty)| variable(i, ty.clone()));
                     arguments.extend(once.map(argument));
                     rename(fun, self.name, self.module, arguments.len());
                 } else {
@@ -459,8 +458,15 @@ fn local(expr: &TypedExpr) -> Option<&str> {
     }
 }
 
-fn variable(name: &str, type_: Arc<Type>) -> TypedExpr {
-    let at = SrcSpan::default();
+/// The name and the place of a value that goes along. The generator for Erlang tells two
+/// variables apart by their places alone, so each one has its own, behind those of the template.
+fn value(i: usize) -> (String, SrcSpan) {
+    let at = (SOURCE.len() + i) as u32;
+    (format!("value_{i}"), SrcSpan::new(at, at))
+}
+
+fn variable(i: usize, type_: Arc<Type>) -> TypedExpr {
+    let (name, at) = value(i);
     TypedExpr::Var {
         location: at,
         constructor: ValueConstructor::local_variable(at, VariableOrigin::generated(), type_),
@@ -477,8 +483,8 @@ fn argument(value: TypedExpr) -> CallArg<TypedExpr> {
     }
 }
 
-fn parameter(name: &str, type_: Arc<Type>) -> TypedArg {
-    let location = SrcSpan::default();
+fn parameter(i: usize, type_: Arc<Type>) -> TypedArg {
+    let (name, location) = value(i);
     TypedArg {
         names: ArgNames::Named {
             name: name.into(),

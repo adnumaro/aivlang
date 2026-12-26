@@ -1166,6 +1166,8 @@ What an author has to read grew too. The lesson `aivk teach --lists` is new, and
 
 Three tests run one program on the three targets and expect the same answers, and one of its lists has 200,000 elements. Nobody measured the time of either way.
 
+**What failed on the way.** A use with two or more computed values, such as `any(nodes, is_node(edge.source, edge.flow))`, gave the last value in place of each on Erlang/OTP. The generator for Erlang tells two variables apart by their places in the source, and these had the same one. So `examples/narrative` refused every connection. The checks without a database passed, because no test of the functions had two such values, and a test of the service found it. The administrative command that moves the records of a project to another layout did not build at all: it generated the program that it leaves behind without the loops. The program for the three targets has a use with two computed values now, and a test has one for each function.
+
 ## A spread anywhere in a list
 
 Two dots put a list in another one, as in `[a, ..xs, b, ..ys]`. Until now they could only stand last. This section has what the sources did without it, on the same day and computer as the section before.

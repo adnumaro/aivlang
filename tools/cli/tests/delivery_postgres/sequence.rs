@@ -197,7 +197,7 @@ fn a_program_cannot_stretch_a_sequence() {
 #[test]
 fn an_answer_that_the_program_ignores_is_not_finished() {
     let served = feed(|text| {
-        text.swap("Answered(reply: Page(entries, next: Error(Nil)), ..) -> Feed(..f, stage: Complete, titles: joined(f.titles,entries))", "Answered(reply: Page(next: Error(Nil), ..), ..) -> f")
+        text.swap("Answered(reply: Page(entries, next: Error(Nil)), ..) -> Feed(..f, stage: Complete, titles: [..f.titles, ..entries])", "Answered(reply: Page(next: Error(Nil), ..), ..) -> f")
     });
     read(&served, "p1", "long-1");
     let report = served.pass();
@@ -281,8 +281,8 @@ fn a_list_longer_than_a_record_keeps_the_pages_it_read() {
 fn a_reply_that_repeats_the_credential_leaves_no_copy() {
     let keeps = |text: String| {
         text.swap("keep=none", "keep=x-echo")
-            .swap("Answered(reply: Page(entries, next: Error(Nil)), ..) -> Feed(..f, stage: Complete, titles: joined(f.titles,entries))", "Answered(reply: Page(entries, next: Error(Nil)), kept) -> Feed(..f, stage: Complete, titles: joined(entries,seen(outbound.header(kept,\"x-echo\"))))")
-            .swap("joined old ", "seen header = case header\n  Ok(text) -> [text]\n  Error(Nil) -> [\"no header\"]\n\njoined old ")
+            .swap("Answered(reply: Page(entries, next: Error(Nil)), ..) -> Feed(..f, stage: Complete, titles: [..f.titles, ..entries])", "Answered(reply: Page(entries, next: Error(Nil)), kept) -> Feed(..f, stage: Complete, titles: [..entries, ..seen(outbound.header(kept,\"x-echo\"))])")
+            .swap("took f result ", "seen header = case header\n  Ok(text) -> [text]\n  Error(Nil) -> [\"no header\"]\n\ntook f result ")
     };
     let served = feed(keeps);
     read(&served, "p1", "echo-apart");

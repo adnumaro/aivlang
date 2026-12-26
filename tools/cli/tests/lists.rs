@@ -83,6 +83,22 @@ fn the_further_values_are_computed_once() {
     prints(source, "once\na once 0\nb once 1\nalso\nend\n");
 }
 
+/// The generator for Erlang tells two variables apart by their places, so each value needs one.
+#[test]
+fn several_computed_values_go_along_each_as_itself() {
+    let more = "row x a b c = f\"$x$a$b$c \"\nadd text row = text <> row\nput text x a b = text <> x <> a <> b <> \" \"\nis x a b = x == a <> b\nnot_is x a b = x != a <> b\nflag b =\n  b -> \"y\"\n  _ -> \"n\"\nor_none found = case found\n  Ok(x) -> x\n  Error(Nil) -> \"none\"\n";
+    for (use_of, wanted) in [
+        ("map([\"x\", \"y\"], row(p.a, p.b, p.a <> p.b)) |> fold(\"\", add)", "x1212 y1212 "),
+        ("filter([\"12\", \"21\", \"22\"], is(p.a, p.b)) |> fold(\"\", add)", "12"),
+        ("any([\"11\", \"12\"], is(p.a, p.b)) |> flag", "y"),
+        ("all([\"11\", \"22\"], not_is(p.a, p.b)) |> flag", "y"),
+        ("find([\"22\", \"12\"], is(p.a, p.b)) |> or_none", "12"),
+        ("fold([\"x\", \"y\"], p.b, put(p.a, p.b))", "2x12 y12 "),
+    ] {
+        prints(&format!("P(a String, b String)\nmain!Print = P(a: \"1\", b: \"2\") |> shown print\nshown p P = {use_of}\n{more}"), &format!("{wanted}\n"));
+    }
+}
+
 #[test]
 fn one_of_them_can_be_the_function_of_another() {
     prints(

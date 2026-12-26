@@ -6,8 +6,7 @@ use crate::{
     project::{self, Checked},
     runtime,
 };
-use camino::Utf8Path;
-use erlang_generation::{ErlangModuleName, ErlangSourceBuilder};
+use erlang_generation::ErlangModuleName;
 use serde_json::Value;
 use std::{
     fs,
@@ -92,14 +91,8 @@ fn compile_old(app: &Checked, dir: &Path) -> Result<(), Diagnostic> {
     let mut files = Vec::new();
     for (name, module) in &app.modules {
         let file = format!("{}.erl", old_name(name));
-        let code = aiv_core::erlang::module_with_names(
-            ErlangSourceBuilder::default(),
-            module,
-            &module.type_info.line_numbers,
-            Utf8Path::new(""),
-            |name| ErlangModuleName::new(&old_name(name)),
-            &backend::kept(module, &app.effects),
-        );
+        let own = |name: &str| ErlangModuleName::new(&old_name(name));
+        let (code, _) = backend::generate_as(module, &app.effects, false, own);
         fs::write(dir.join(&file), code)?;
         files.push(file);
     }
@@ -260,6 +253,19 @@ mod tests {
                 .contains("infrastructure")
         );
         assert!(checked(root).is_err());
+    }
+
+    /// The old program runs under other names, and its lists need the loops of any program.
+    #[test]
+    fn the_old_program_has_the_loops_for_its_lists() {
+        let (old, _) = checked(Path::new("../../examples/narrative")).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        compile_old(&old, dir.path()).unwrap();
+        let code = fs::read_to_string(dir.path().join("aivold@@project.erl")).unwrap();
+        assert!(
+            code.contains("'$any_1'(") && !code.contains("$list"),
+            "{code}"
+        );
     }
 
     #[test]

@@ -334,7 +334,7 @@ pub(crate) fn values(module: &TypedModule, effects: &crate::Effects) -> HashSet<
 }
 
 /// Those that a program for the Erlang virtual machine has to keep. The others are literals.
-pub(crate) fn kept(module: &TypedModule, effects: &crate::Effects) -> HashSet<String> {
+fn kept(module: &TypedModule, effects: &crate::Effects) -> HashSet<String> {
     let kept = pure(module, effects).filter(
         |(_, f)| !matches!(f.body.as_slice(), [Statement::Expression(e)] if written_out(e)),
     );
@@ -370,13 +370,24 @@ pub fn generate_with_features(
     effects: &crate::Effects,
     placed: bool,
 ) -> (String, aiv_core::erlang::EmissionFeatures) {
+    let own = |name: &str| ErlangModuleName::new(&beam_name(name));
+    generate_as(module, effects, placed, own)
+}
+
+/// The same code when a host gives its modules other names.
+pub(crate) fn generate_as(
+    module: &TypedModule,
+    effects: &crate::Effects,
+    placed: bool,
+    name: fn(&str) -> ErlangModuleName,
+) -> (String, aiv_core::erlang::EmissionFeatures) {
     let module = &*crate::loops::direct(module);
     aiv_core::erlang::module_with_features(
         ErlangSourceBuilder::default(),
         module,
         &module.type_info.line_numbers,
         Utf8Path::new(""),
-        |name| ErlangModuleName::new(&beam_name(name)),
+        name,
         &kept(module, effects),
         placed,
     )
