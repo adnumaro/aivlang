@@ -1,0 +1,83 @@
+docs/research/status.md
+  s_4e21cd4b543535::t_5f637bf4d4eb88 19-21
+compiler/core/src/erlang.rs
+  s_4e21cd4b543535::t_5f637bf4d4eb88 138-154,253,654-657,2207-2208,2225,2227-2229,2321,2329-2331,2338-2369,3902,3913,3917
+runtime/beam/judge.hrl
+  s_4e21cd4b543535::t_5f637bf4d4eb88 1-17
+tools/cli/src/judge.rs
+  s_4e21cd4b543535::t_5f637bf4d4eb88 1-281
+tools/cli/src/main.rs
+  s_4e21cd4b543535::t_5f637bf4d4eb88 43,651-652,936,1225-1230,1431
+tools/cli/src/runtime.rs
+  s_4e21cd4b543535::t_5f637bf4d4eb88 8,541-582,599-603,659-660
+docs/guide/pages/trust-and-known-limits.md
+  s_4e21cd4b543535::t_5f637bf4d4eb88 51-58
+tools/cli/src/backend.rs
+  s_4e21cd4b543535::t_5f637bf4d4eb88 291-304,371,381
+tools/cli/src/judge/tests.rs
+  s_4e21cd4b543535::t_5f637bf4d4eb88 1-621
+tools/cli/tests/verdicts.rs
+  s_4e21cd4b543535::t_5f637bf4d4eb88 50-51
+docs/research/evidence.md
+  s_4e21cd4b543535::t_5f637bf4d4eb88 1212,1435-1525
+  s_4e21cd4b543535::t_96c87932df8647 1526
+docs/guide/pages/diagnostics.md
+  s_4e21cd4b543535::t_5f637bf4d4eb88 39-44
+docs/guide/pages/judging-a-page.md
+  s_4e21cd4b543535::t_5f637bf4d4eb88 1-210
+tools/cli/src/pages.rs
+  s_4e21cd4b543535::t_5f637bf4d4eb88 263-272,777-780
+  s_4e21cd4b543535::t_aeaa30aaa90c1d 781-782
+tools/cli/tests/every_command.rs
+  s_4e21cd4b543535::t_5f637bf4d4eb88 92-93
+CHANGELOG.md
+  s_4e21cd4b543535::t_5f637bf4d4eb88 50-63
+tools/cli/src/teach.rs
+  s_4e21cd4b543535::t_5f637bf4d4eb88 401-402,414,1170-1199
+tools/cli/src/equations/html.rs
+  s_4e21cd4b543535::t_5f637bf4d4eb88 819-830
+docs/guide/menu.json
+  s_4e21cd4b543535::t_5f637bf4d4eb88 22
+docs/guide/pages/a-site.md
+  s_4e21cd4b543535::t_5f637bf4d4eb88 232
+runtime/beam/src/lib.rs
+  s_4e21cd4b543535::t_5f637bf4d4eb88 52-53
+tools/cli/src/judge/pages.rs
+  s_4e21cd4b543535::t_5f637bf4d4eb88 1-202
+tools/cli/src/judge/tree.rs
+  s_4e21cd4b543535::t_5f637bf4d4eb88 1-591
+tools/cli/src/web.rs
+  s_4e21cd4b543535::t_5f637bf4d4eb88 444
+docs/guide/pages/aivk-commands.md
+  s_4e21cd4b543535::t_5f637bf4d4eb88 9
+docs/research/current.md
+  s_4e21cd4b543535::t_5f637bf4d4eb88 5
+tools/cli/tests/judge.rs
+  s_4e21cd4b543535::t_5f637bf4d4eb88 1-640
+docs/guide/modules/aiv-html.md
+  s_4e21cd4b543535::t_5f637bf4d4eb88 76,283
+tools/cli/src/judge/rules.rs
+  s_4e21cd4b543535::t_5f637bf4d4eb88 1-423
+tools/cli/src/pages/build.rs
+  s_4e21cd4b543535::t_5f637bf4d4eb88 4,26-29,153
+justfile
+  s_4e21cd4b543535::t_5f637bf4d4eb88 83-86
+docs/research/roadmap.md
+  s_4e21cd4b543535::t_5f637bf4d4eb88 35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1aeedbca63e8bc53bfd37ae4ba2a58ba5305b8b3",
+  "prompts": {},
+  "sessions": {
+    "s_4e21cd4b543535": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "25acfd9d-fb09-404d-aa8b-c11c387837ff",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
