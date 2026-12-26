@@ -1,0 +1,25 @@
+docs/research/current.md
+  s_4e21cd4b543535::t_c2527cbe62ce0e 5
+docs/research/roadmap.md
+  s_4e21cd4b543535::t_c2527cbe62ce0e 28,30,36
+docs/research/status.md
+  s_4e21cd4b543535::t_c2527cbe62ce0e 15-17
+bench/pages/scale.mjs
+  s_4e21cd4b543535::t_c2527cbe62ce0e 52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "158592cb075caaa6ddccac9a507a5ed2d8907650",
+  "prompts": {},
+  "sessions": {
+    "s_4e21cd4b543535": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "25acfd9d-fb09-404d-aa8b-c11c387837ff",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
