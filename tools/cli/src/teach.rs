@@ -87,6 +87,7 @@ const KINDS: &[(&str, &str, &str)] = &[
         "syntax library",
         "layout function call pipe bind parameter returns constructor payload variant conditions lists loops matching branch fallback logic matches boolean string text dict print trace effect failure single discover repair",
     ),
+    ("an HTML page", "html", ""),
     ("JSON input", "worker field array", "decode items object kind size presence batch"),
     ("an outside service", "contract alternatives approval", "outbound queue"),
     (
@@ -386,6 +387,17 @@ step rest n v =
     matching => "first xs = case xs\n  [] -> 0\n  [x, .._] -> x",
     lists => "map(xs,f) gives f(x) for each x. filter(xs,f) keeps the x with True. all(xs,f) and any(xs,f) give a Bool. find(xs,f) gives Result(x,Nil). fold(xs,0,f) starts with 0 and goes on with f(so_far,x).\nf is the name of an equation, never a value. Further values follow it: map(xs,row(user)) calls row(x,user) once for each x, in order. # is the position, from 0: map(xs,row(#)).\npage tasks user = tasks |> filter(open) map(row(user)) join",
     dict => "Import aiv/dict. A map that never changes: keys of one type, values of one type.\ndict.new is empty. dict.insert(d,key,value) and dict.delete(d,key) give a new one. dict.get(d,key)->Result(value,Nil). dict.size(d)->Int. It has no order and gives no list of its keys. Pass them along beside it.\ncount ids = dict.size(fold(ids, dict.new, seen))\nseen ids id = dict.insert(ids, id, Nil)\nmain = count([\"a\", \"b\", \"a\"])",
+    html => r#"Import aiv/html. A page is a value, and html.render(page)->String writes its HTML. Its body has before, one main element and after.
+page names = Html(lang: "en", title: "People", head: [html.stylesheet(html.path(["site.css"]))], before: [], main: [html.h1([html.text("People")]), html.ul([html.class("wide"), ..map(names, item)])], after: [])
+item name = html.li([html.a(html.path(["people", name]), [html.text(name)])])
+main = ["Ada", "Bo"] |> page html.render
+An element has its name in HTML and takes one list. html.class("a b"), html.id("x") and html.lang("fr") stand in that list with the children. html.id("x") writes id="x".
+Text, inline elements and links stand in p h1 h2 h3 h4 h5 h6 pre dt caption, and in the inline elements span strong em small mark cite q code kbd sub sup.
+Everything stands in header nav section article aside footer div blockquote figure figcaption li dd th td.
+ul and ol take li. dl takes dt and dd. table takes caption, thead, tbody and tfoot, these three take tr, and tr takes th and td.
+html.a(url, [...]) holds what may stand in its place, without another link. html.img(url, Alt("A boat"), [html.class("wide")]), or Decoration in place of Alt. html.br and html.hr are values.
+html.path(["blog", slug]) is a Url of this site and html.fragment(id) a place in the page, with any String. html.url(text)->Result(Url,Nil) reads an address from data.
+html.description(text) goes in head. There is no raw HTML, script, style, form or event."#,
     branch => "Use exhaustive case for patterns. One aligned pattern -> result per line. Move complex arms to helpers.",
     ;
     conditions {

@@ -211,6 +211,7 @@ fn unapproved_targets_and_services_never_emit_a_client() {
     for spec in [
         CLIENT.replace("imports=", "grants=['Machine']\nimports="),
         CLIENT.replace("['shared/domain']", "['shared/domain','aiv/console']"),
+        CLIENT.replace("['shared/domain']", "['shared/domain','aiv/html']"),
         // A program with a key is a service.
         format!("{CLIENT}[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_KEY'\n[postgres]\nrole='aiv_tour'\n"),
     ] {

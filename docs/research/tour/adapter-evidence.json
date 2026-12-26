@@ -1,6 +1,6 @@
 {
   "version": "0.3.0-dev.39",
-  "fingerprint": "ea37bd64210f28efe331d1b182350d4689952cd1bef4eb230bc85694e6cce3d1",
+  "fingerprint": "fa57c5a717570f45d811ca210f3fe95581b1255305d24d8a62ff3fd164f68fa4",
   "policy": {
     "effects": [],
     "output": "Reply",
@@ -34,11 +34,11 @@
       "ok": false
     },
     "Principal(\"operator\")": {
-      "code": "T001",
+      "code": "T008",
       "column": 37,
       "file": "src/main.aivl",
       "line": 1,
-      "message": "Use of private value\n`aiv/privacy` does define `Principal`, but it is private and cannot be\naccessed by other modules.",
+      "message": "Only aiv/privacy builds Principal. No function of aiv/privacy gives one.",
       "ok": false
     },
     "email": {

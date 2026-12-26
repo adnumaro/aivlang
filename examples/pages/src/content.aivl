@@ -1,0 +1,7 @@
+Plan(name String, price String, points List(String))
+Piece = Heading(id String, title String) | Paragraph(List(Run)) | Code(language String, source String) | Picture(file String, alt String, caption String) | Quote(words String, from String)
+Run = Plain(String) | Strong(String) | Mono(String) | Link(label String, to String)
+Post(slug String, title String, summary String, author String, date String, pieces List(Piece))
+Section(id String, title String, body List(String))
+Fact(name String, year Int, length String)
+Topic(title String, summary String, sections List(Section), facts List(Fact), sources List(Run))

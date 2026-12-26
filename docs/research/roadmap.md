@@ -25,7 +25,17 @@ Track [Aiv source, manifests and infrastructure](tour.md#inventory) separately. 
 
 **Distribution.** [Component selection](external.md#prepare-a-project) avoids installing the full library set. Compare cold download bytes, advisory traffic, warm verification and final executable size separately. The optional [JavaScript backend](../../backends/javascript/README.md) has a distinct [compiler identity](../../tools/cli/tests/kit_sources.rs).
 
-**Restart the frontend.** Design it from the ground up. An application must own its content, routes, forms, actions and data model. Test the same primitives on a public landing page, forms with different kinds of input, a dashboard, a blog and a wiki. Include a static site without a database or sign-in. A new application must require no change to the Kit.
+**Restart the frontend.** Design it from the ground up. An application must own its content, routes, forms, actions and data model. Test the same primitives on a public landing page, forms with different kinds of input, a dashboard, a blog and a wiki. Include a static site without a database or sign-in. A new application must require no change to the Kit. The work has seven pieces, and each one is a development version of its own:
+
+1. A general form for lists in the language: a named function that is applied to each element. The compiler turns it into direct recursion.
+2. **Built.** The module [aiv/html](../guide/modules/aiv-html.md): a page as a value, and its renderer. Every page that compiles has a text, and [a parser reads the same tree](evidence.md#a-page-as-a-value) from it. Three pages exist as [real programs](../../examples/pages/src/site.aivl).
+3. The pages of an application as one closed type with derived addresses, a contract form for them and a static file for each page without effects.
+4. The host serves pages. It deduces from the effects whether a page is public, private or can be kept.
+5. Acts and forms. An act is a value of a closed type of the application that names what somebody asks. One without effects is a link to the next page. One with effects is a submission that is decoded into that type.
+6. A judge that computes the accessible tree from the value and walks over every state that a person can reach.
+7. The whole page again after each act, applied by one small fixed script of the Kit.
+
+The style is the application's own CSS for now. A tool that turns HTML into Aiv is separate and comes later. The compiler understands only Aiv.
 
 Require server-rendered HTML with safe defaults, accessible controls and an adaptive layout derived from the compatibility target. Check reading and submitting with scripts disabled, keyboard navigation, small screens and data that contains markup. Test authorization, request origin and replay at the server. Keep each experiment outside the language until independent applications can use it without inheriting a particular workflow.
 

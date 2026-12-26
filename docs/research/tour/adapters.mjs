@@ -59,7 +59,7 @@ function verify() {
     assert(Object.values(api.types).every(x=>x.opaque));
     const checks = {};
     for (const [vote,expected] of [['privacy.deny','ok'],['privacy.reply(email,viewer)','T001'],
-      ['Principal("operator")','T001'],['email','P410']]) {
+      ['Principal("operator")','T008'],['email','P410']]) {
       // Without the right reply, only the header says what the two inputs are.
       save(main,privacy.source.replace('viewer email','viewer Principal email Email').replace('privacy.reply(viewer,email)',vote));
       const diagnostic = JSON.parse(run(['check','--json'],expected==='ok'));

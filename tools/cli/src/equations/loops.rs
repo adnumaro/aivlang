@@ -539,6 +539,17 @@ pub(super) fn explain(
     Some((place, why))
 }
 
+/// Where the elements of the result of a form come from: the function of map, or the list of
+/// filter.
+pub(super) fn elements(tokens: &[Spanned], i: usize) -> Option<Range<usize>> {
+    let found = arguments(tokens, i + 1).filter(|_| is_form(tokens, i))?;
+    match word(&tokens[i]) {
+        "map" if found.len() == 2 => found.last().cloned(),
+        "filter" if found.len() == 2 => found.first().cloned(),
+        _ => None,
+    }
+}
+
 /// How many values the form around this name gives to it, if it is the function of one.
 pub(super) fn given(tokens: &[Spanned], at: usize) -> Option<usize> {
     let mut forms = (0..at).filter(|i| is_form(tokens, *i));

@@ -1,6 +1,6 @@
 {
   "version": "0.3.0-dev.39",
-  "fingerprint": "458e6e999d339caa0a5937184f7df1e37744ab8bdff72e41661aab3b56b8fce7",
+  "fingerprint": "742f430dff2d60d2623fccde648480198482dbbff6e6ee765f2cd7fc652bf477",
   "reference": {
     "api": {
       "available": {
@@ -2177,7 +2177,7 @@
         "column": 16,
         "file": "src/main.aivl",
         "line": 2,
-        "message": "Unknown module value\nDid you mean `get`?\nThe module `aiv/dict` does not have a `set` value.",
+        "message": "aiv/dict has no set. Did you mean get? aivk teach --library=dict prints what it has.",
         "ok": false
       }
     },
@@ -2457,7 +2457,7 @@
         "column": 16,
         "file": "src/main.aivl",
         "line": 3,
-        "message": "Unknown module value\nDid you mean `length`?\nThe module `aiv/list` does not have a `size` value.",
+        "message": "aiv/list has no size. Did you mean length? aivk teach --library=list prints what it has.",
         "ok": false
       }
     },
@@ -2496,7 +2496,7 @@
         "column": 15,
         "file": "src/main.aivl",
         "line": 4,
-        "message": "Unknown module value\nThe module `aiv/text` does not have a `strip` value.",
+        "message": "aiv/text has no strip. aivk teach --library=text prints what it has.",
         "ok": false
       }
     },

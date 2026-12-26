@@ -8,6 +8,7 @@ pub(crate) mod endless;
 pub(crate) mod explain;
 mod fit;
 mod foreign;
+pub(crate) mod html;
 mod loops;
 pub(crate) mod names;
 pub(crate) mod owned;

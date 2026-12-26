@@ -7,6 +7,23 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - Removed Aiv UI, the built-in `aiv/ui` module, the web page renderer, `aivk new --ui` and the browser and native interface demos. The Kit rejects projects with `[ui]` or `contracts/pages`. Keep the matching Kit for an earlier application until its interface can run separately. The JavaScript compiler, native targets and HTTP services remain available.
 
 - `map`, `filter`, `all`, `any`, `find` and `fold` go through a list and belong to the language, so they need no import and no permission. Each takes the name of a function, as in `map(tasks, row)`, with its further values behind the name, as in `map(tasks, row(user))`, and `#` there is the position of the element. A function is still not a value: the Kit writes each use as a loop that calls the function directly. They work on Erlang/OTP, in a JavaScript client and on Linux ARM64, and a long list needs no stack. A function or value of a project can no longer have one of these six names. `aivk build` writes `map`, `all`, `any` or `fold` in place of a recursion that only calls a function for each element. A program can no longer drop a list of results without looking at it, as in `_ = map(orders, save)`. The [guide](docs/guide/pages/going-through-a-list.md) explains them, and the [evidence](docs/research/evidence.md#six-functions-for-a-list) has the count of the sources that decided which ones are in.
+- Added the module `aiv/html`. A pure function builds a page as a value, and `html.render` writes its HTML. Every element has a function with its HTML name that takes one list, in which `class`, `id` and `lang` stand beside the children: `html.p([html.class("lead"), html.text("Hello")])`. The module has the elements of pages that people read: 48 kinds of text and elements, and no form, button, script, style or HTML as a string.
+
+  - The types say where each part may stand. Aiv refuses a paragraph in a paragraph, a link in a link, text in a `ul` or a `tr` outside a `tbody`, because the parser of a browser would close or move an element there. An image needs a text or `Decoration`, and a page a language and a title. The document takes the content of its `main` element as a field, so it has exactly one. No function writes the attribute `name`, with which an image or a form replaces a property of the document for a script. Every page that compiles has a text.
+
+  - A refusal names the two elements and the repair, as in `html.ul cannot hold html.p. Put html.p in html.li.` The Kit derives each sentence from the definitions of the module. A hole says which parts fit, and `aivk repair` now explains every error that it lists and not only the first one. This last change holds for every program.
+
+  - A String or an Int among the parts of a page becomes text. `aivk build` leaves `html.text("Hello")` in the file.
+
+  - `T001` for a function that a module of Aiv does not have names the command that lists its functions. `T008` covers the closed types of these modules too.
+
+  - Text and attributes are always escaped. A link and an image take a `Url` and no string. `html.path` and `html.fragment` build one from any string, and `html.url` returns a `Result`, with `Error(Nil)` for `javascript:` and every other scheme except `https`, `http`, `mailto` and `tel`.
+
+  - We compared the value with the tree that an HTML parser reads from the text, for each of the 1,736 pairs of parent and child that the types accept and for 2,000 random pages. None was different, in parse5 and in Chromium 156. The Kit refused the other 2,488 pairs. Rendering 20,000 rows of a table, 2.9 MB, took 0.08 seconds on one computer. The [evidence](docs/research/evidence.md#a-page-as-a-value) has the numbers and the limits.
+
+  - Nothing serves a page yet. A console program can print one. The JavaScript Kit refuses the module with `J001`, and the native Kit with `N003`.
+
+  - `aivk teach --html` is the lesson, and `aivk teach --library=html` lists the functions. The guide has a page on [HTML pages](docs/guide/pages/html-pages.md) and one on [the module](docs/guide/modules/aiv-html.md). `examples/pages` has a front page, an article and a page of a wiki.
 
 ## 0.3.0-dev.39
 

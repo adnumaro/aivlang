@@ -1166,6 +1166,73 @@ What an author has to read grew too. The lesson `aivk teach --lists` is new, and
 
 Three tests run one program with the same 12 answers on the three targets, and one of its lists has 200,000 elements. Nobody measured the time of either way.
 
+## A page as a value
+
+The module [aiv/html](../guide/modules/aiv-html.md) builds a page as a value of closed types, and `html.render` writes its text. The earlier renderer took a tree of open nodes and failed on a node that it did not know, while it ran. This section asks whether every page that compiles has a text, whether a browser reads that text as the same tree, how long it takes and what the spelling costs. The author of the module, an AI agent, made every measurement on 26 December 2026 with OTP 29.0.6 on an Apple computer with 10 cores that was doing other work too. The [scripts](../../bench/html/README.md) are in the repository.
+
+**The types.** A `Node(place, act)` carries the place where it may stand as a type that no value holds. A `p` takes `Inside(PhrasingContent, links)` and gives `Inside(FlowContent, links)`, a `strong` gives any kind, and a link takes `NoLinks` and gives `WithLinks`. The types come from the rules of the HTML standard for what an element may hold. The compiler already compares types, so nothing in it changed. The function that writes a page has a row for each kind of node, and the compiler refuses it if one is missing.
+
+**The same tree.** `node bench/html/check.mjs 2000` takes the types from `aivk teach --library=html` and writes pages that they accept. The Kit renders them, and [parse5](https://github.com/inikulin/parse5) 8.0.1, a parser that follows the HTML standard, reads the text.
+
+| Check | Cases | Result |
+|---|---|---|
+| Each parent with each child that the types accept, in a whole page | 1,736 | The same tree |
+| Random pages of up to seven levels, with strings such as `</p>`, `<!--`, U+0000 and a line break first | 2,000 | The same tree |
+| Each parent with each child that the types do not accept | 2,488 | The Kit refuses all of them |
+| Random strings given to `html.url` | 13,282 | It accepted 797, and a browser finds no address in 10 of them. None leads to another scheme than `https`, `http`, `mailto` or `tel`, or to another site when it starts with `/` or `#` |
+| Random paths given to `html.path` | 4,000 | Each one keeps its parts and stays on the site |
+
+A parent counts once for each place in which it can stand, so a `div` inside a link is another parent than one outside. Of the 2,488 pairs that the Kit refuses, parse5 would read another tree from 1,179. The others are only against the rules of HTML, such as a `li` in a `div`. The `DOMParser` of Chromium 156 read the same 1,736 pairs and 2,000 other random pages, and none was different. Each of them had one `main`, as a child of the `body`, and no element of the `body` had a `name`.
+
+Two trees count as the same after three changes. A parser joins two texts that touch and drops an empty one. U+0000 becomes U+FFFD, because no HTML text can hold it. Several classes in one list are one attribute, and of several `id` or `lang` the last one counts.
+
+**Where it stops.** The types cannot count. Chromium 156 puts what is nested deeper than 511 `div` beside them, so a deeper page is another tree there. A page with two `h1`, a `caption` after the rows, an empty `ul` or the same `id` twice compiles. The parsers keep all of them, and the HTML standard does not allow them.
+
+**One main element.** The document takes the content of `main` as a field of its own, beside `before` and `after`, and no function makes a `main` element. So every page has exactly one, always as a child of the `body`. In the three pages this costs three tokens, once, in the function that lays out all of them. An application cannot put `main` inside a wrapper with other elements, as in `<div><aside></aside><main></main></div>`. The grid of a style sheet can stand on the `body`. The types do not count the `h1`. A field for it would fix where it stands, and the article and the front page of the example have it inside a `header` and a `section`.
+
+**Time.** `sh bench/html/time.sh` renders a table with five elements, a class, an address and one string to escape in each row. The time is the median of five runs in one VM.
+
+| Page | Bytes | Build the value | Render it |
+|---|---|---|---|
+| 5,000 rows | 700,860 | 7 ms | 16 ms |
+| 10,000 rows | 1,405,864 | 11 ms | 36 ms |
+| 20,000 rows | 2,855,864 | 24 ms | 80 ms |
+| 40,000 rows | 5,755,864 | 50 ms | 151 ms |
+| 100,000 `div`, one inside the other | 1,100,186 | 4 ms | 18 ms |
+| 1,000,000 `div`, one inside the other | 11,000,186 | 63 ms | 268 ms |
+
+An earlier prototype of a renderer needed about 4 seconds for 20,000 rows. The same 20,000 rows took 19 to 27 ms with the templates of Phoenix LiveView 1.2.11, which are compiled and run on the same VM, and 49 to 50 ms with the server renderer of Vue 3.5.44 on Node.js 22.15.1. Neither of them checks where an element stands, and the time of Vue leaves out the building of its nodes. The first version of our renderer gave every string to `binary:replace` and took 265 ms. Now it first looks at the bytes of a string and calls that function only if there is something to escape. A [test](../../tools/cli/tests/html.rs) compares two sizes of both pages, and it failed as it should with a renderer that joins its text at each element.
+
+**One list or two.** An element could take its attributes and its children in one list or in two. The three pages of [examples/pages](../../examples/pages/src/site.aivl) were written with one, and a test writes them again with two. The rewritten pages gave the same HTML, byte for byte, in a copy of the module with two lists.
+
+| Module | Tokens with one list | With two |
+|---|---|---|
+| `site` | 260 | 273 |
+| `landing` | 444 | 476 |
+| `article` | 192 | 206 |
+| `wiki` | 288 | 318 |
+| All | 1,184 | 1,273 |
+
+The count uses `o200k_base`, with `cargo test --locked -p aivlang --test html one_list -- --nocapture`. Two lists refuse an attribute among the children, which one list accepts with the same result. Both accept two `id` in one list. So one list stays: it is 7 % shorter, and it lets nothing more through that changes a page. A third form gives the attributes by name, as in `html.p(class: "lead")`. Aiv has no names for the arguments of a function and no arguments that can be left out, so it was not tried.
+
+**What a refusal says.** The Kit reads the definitions of the module: what each element takes and where each part stands. From them it finds the two elements that do not go together, also behind the name of an equation, and one of these repairs. `node bench/html/check.mjs` counts them over the 2,488 refused pairs.
+
+| Repair | Pairs | Example |
+|---|---|---|
+| Put an element between the two | 551 | `html.ul cannot hold html.p. Put html.p in html.li.` |
+| Take the inner one out, or replace the outer one | 1,347 | `html.p cannot hold html.ul. Take html.ul out, or replace html.p with one of these: article, ...` |
+| Take the inner one out | 205 | `html.a cannot hold html.div. Take html.div out. Here html.a takes these parts: br, ...`, for a link inside a paragraph |
+| The one element that takes it | 338 | `html.div cannot hold html.td. html.td goes in html.tr.` |
+| Take out one of two links | 47 | `html.a cannot stand inside html.a, however deep. Take one of them out.` |
+
+None of these messages shows a type of a place. A test adds an element to the definitions and finds it in the sentences without another change. A String or an Int among the parts is no refusal: only one function makes a part of it, so the Kit writes `html.text` with the mechanism that turns an Int into a String. The types still show in signatures, as in `html.ul(List(Node(InList(a),b)))->Node(Inside(FlowContent,a),b)`, which `aivk discover`, `aivk context`, `aivk describe`, `aivk teach --library=html` and the card of one function print.
+
+**The wrapper of text.** The three pages have 46 calls of `html.text`, 20 of them around a literal. Without `html.text(` and its closing parenthesis their 1,184 tokens would be 1,054. So the wrapper costs 130 tokens, 11 %.
+
+**What an author reads.** The lesson `aivk teach --html` has 388 tokens. The list of every function, `aivk teach --library=html`, has 1,249, and 268 of them are the type of the acts that no part uses yet. In the sources of the three pages that type costs nothing, because no function there has to name it.
+
+**The three pages.** A front page, an article with code and images and a page of a wiki with a table compiled with what the module has. Each of them had functions of three lines that only went through a list, nine in all. With [`map`](#six-functions-for-a-list) in their place the pages went from 1,385 to 1,184 tokens and give the same HTML, byte for byte. The page of the wiki needed one `div` without a purpose, because a list from a function can only stand at the end of another one. Four things that such pages often have are not possible: text with markup from a database, a drawing in SVG, a video of another site and a script of a third party.
+
 ## Public evidence and its limits
 
 | Claim | Reproducible evidence | Boundary |

@@ -79,9 +79,7 @@ pub(crate) fn explain(
     acts: impl Fn(&str, &str) -> bool,
 ) -> Option<(&'static str, String)> {
     let owned = |module: &str, holds: &dyn Fn(&TypedCustomType) -> bool| {
-        let module = modules
-            .get(module)
-            .filter(|_| !module.starts_with("aiv/"))?;
+        let module = modules.get(module)?;
         let mut types = module.definitions.custom_types.iter();
         Some((module, types.find(|t| t.opaque && holds(t))?))
     };
@@ -97,7 +95,11 @@ pub(crate) fn explain(
             name,
             module_name,
         } => {
-            let builds = |t: &TypedCustomType| t.constructors.iter().any(|c| c.name == *name);
+            // The constructors of a module of the Kit are its own affair, so its author writes the type.
+            let kit = module_name.starts_with("aiv/");
+            let builds = |t: &TypedCustomType| {
+                t.constructors.iter().any(|c| c.name == *name) || kit && t.name == *name
+            };
             let (module, ty) = owned(module_name, &builds)?;
             let mut patterns = Patterns::default();
             for item in &ast.definitions {
@@ -144,7 +146,12 @@ pub(crate) fn explain(
         false => ("T008", "builds", "gives"),
     };
     let next = match calls.is_empty() {
+        false if path.starts_with("aiv/") && calls.len() > 3 => {
+            let name = &path["aiv/".len()..];
+            format!("{} aivk teach --library={name} prints them.", listed(&calls))
+        }
         false => listed(&calls),
+        true if path.starts_with("aiv/") => format!("No function of {path} {missing} one."),
         true => format!(
             "{path} exports nothing that {missing} one. Export an equation that does, or declare {name} in a module that holds only types."
         ),

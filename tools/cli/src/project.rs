@@ -1904,7 +1904,16 @@ fn infer_modules(
                     known.for_each(|error| held.hold(error));
                     Ok(())
                 });
-                known.err().unwrap_or_else(|| explain(error))
+                known.err().unwrap_or_else(|| {
+                    let mut first = error;
+                    let others = first.cause.as_mut().map(|cause| std::mem::take(&mut cause.others));
+                    let mut first = explain(first);
+                    // `aivk repair` prints these too, so they need the same words.
+                    if let Some(cause) = first.cause.as_mut() {
+                        cause.others = others.into_iter().flatten().map(explain).collect();
+                    }
+                    first
+                })
             }
             _ => error,
         },

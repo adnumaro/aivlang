@@ -474,7 +474,7 @@ fn the_tools_know_them() {
     );
     let library = ask(whole, &["teach", "--library"]);
     assert!(
-        library.contains("map, filter, all, any, find and fold need no module."),
+        library.contains("map, filter, all, any, find and fold need no module, see --lists."),
         "{library}"
     );
 }
