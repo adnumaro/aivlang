@@ -25,28 +25,25 @@ mixed = [1, "two"]
 T001 · Expected Int and found String.
 ```
 
-Two dots put values in front of a list that already exists:
-
-```values
-["Ada", ..["Bo", "Cy"]] == ["Ada", "Bo", "Cy"]
-[0, ..[]] == [0]
-```
-
-This does not change the old list. It gives a new one, because no value in Aiv ever changes.
-
-The dots work only at the end. There is no form that adds a value after a list that has a name:
+Two dots put all the values of another list in their place. They can stand anywhere in a list, and more than once:
 
 ```aiv
-main!Print = print("Ready")
-people = [..team, "Cy"]
-team = ["Ada", "Bo"]
+main!Print = ["Ada", ..team, "Eve", ..guests] |> line print
+team = ["Bo", "Cy"]
+guests = ["Dan"]
+line names = fold(names, "", add)
+add text name = text <> name <> "."
 ```
 
 ```output
-P003 · A list ends with ..rest. Elements go before it, as in [x, ..rest]. To add an element at the end, write an equation that calls itself.
+Ada.Bo.Cy.Eve.Dan.
 ```
 
-If all the values are in the source, there is nothing to add. The Kit writes them as one list:
+So `[..team, "Eve"]` adds a value at the end, and `[..team, ..guests]` joins two lists. This does not change the old lists. It gives a new one, because no value in Aiv ever changes.
+
+Values in front of a list cost the same however long the list is. Whatever stands after the dots makes Aiv copy that list, so a longer one takes longer. If you add many values one after the other, add them at the front.
+
+If all the values are in the source, there is nothing to join. The Kit writes them as one list:
 
 ```aiv
 main!Print = people |> size print

@@ -322,6 +322,8 @@ struct Forms<'a> {
     issue: Option<(u32, &'static str)>,
     /// Reads of fields whose names stand in the source.
     fields: Vec<Change>,
+    /// The places of lists that are written out behind a spread.
+    spreads: std::collections::BTreeSet<u32>,
 }
 
 /// `json.get(json.get(data,"seat"),"row")` is `data@seat@row`. What a stage of a chain
@@ -370,6 +372,23 @@ pub(super) fn stage_argument(source: &str, arg: &aiv_core::type_::TypedCallArg) 
         })
 }
 
+impl Forms<'_> {
+    /// The rest of a list that goes on after a spread has no bracket in the source.
+    fn spread(&mut self, list: &TypedExpr) {
+        let at = list.location().start;
+        let written = match list {
+            TypedExpr::List { .. } => true,
+            TypedExpr::Call { fun, .. } => {
+                crate::effects::function_name(fun).is_some_and(|name| crate::loops::joins(&name))
+            }
+            _ => false,
+        };
+        if written && self.source[at as usize..].starts_with('[') {
+            self.spreads.insert(at);
+        }
+    }
+}
+
 // Only a complete, linear RHS has a chain spelling. Constructors, branches
 // and calls with independently computed side inputs retain their own syntax.
 impl<'ast> Visit<'ast> for Forms<'_> {
@@ -398,8 +417,15 @@ impl<'ast> Visit<'ast> for Forms<'_> {
     fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
         match expr {
             TypedExpr::PositionalAccess { record, .. } => return self.visit_typed_expr(record),
+            TypedExpr::List {
+                tail: Some(tail), ..
+            } => self.spread(tail),
             TypedExpr::Call { fun, arguments, .. } => {
                 let at = fun.location();
+                let name = crate::effects::function_name(fun);
+                if name.is_some_and(|name| crate::loops::joins(&name)) {
+                    arguments.iter().for_each(|arg| self.spread(&arg.value));
+                }
                 if at.start != at.end {
                     match crate::effects::function_name(fun).as_deref() {
                         Some("aiv/console.println") => {
@@ -451,6 +477,7 @@ pub(crate) fn typed(module: &str, source: &str, ast: &TypedModule) -> Result<(),
         source,
         issue: None,
         fields: Vec::new(),
+        spreads: Default::default(),
     };
     for fun in &ast.definitions.functions {
         forms.visit_typed_function(fun);
@@ -461,6 +488,9 @@ pub(crate) fn typed(module: &str, source: &str, ast: &TypedModule) -> Result<(),
     if let Some((first, _)) = forms.fields.first() {
         let at = first.start;
         return Err(respelled("P007", module, source, at, FIELD, forms.fields).known());
+    }
+    if let Some(refused) = super::foreign::written_out(module, source, &forms.spreads) {
+        return Err(refused);
     }
     super::patterns::check(module, source, ast)?;
     super::pipes::check_typed(module, source, ast)

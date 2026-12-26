@@ -40,7 +40,7 @@ The [one-spelling principle](principles.md) asks how many ways an author can wri
 | Sugar or explicit expansion | 16 | Yes |
 | Spacing or layout only | 65 | No |
 | Redundant grouping | 10 | No |
-| Accepted with a different meaning | 61 | No |
+| Accepted with a different meaning | 62 | No |
 | Accepted and corrected by `aivk build` | 172 | No |
 | Rejected | 203 | No |
 
@@ -54,7 +54,7 @@ Open [multiple forms](Aiv-tour.html#tour-multiple) for all 25 rows. The count fi
 
 ## Evidence and limits
 
-There are **617 inputs**. Each of the 69 base programs is checked once. Each of the 548 variants, which replace one part of a base program, is checked on its own. The Kit runs 369 accepted programs and workers on BEAM and compares their full standard output, including the final newline. The Kit corrects 162 of them. Their output must match the output of the same program in Aiv syntax. Another 41 inputs pass static service checks and route inspection. The verifier checks eight SQL fragments against deployment dry runs. Four infrastructure inputs generate SQL or route plans. The remaining 203 return the expected first diagnostic. The service lessons never start a listener or contact PostgreSQL.
+There are **618 inputs**. Each of the 69 base programs is checked once. Each of the 549 variants, which replace one part of a base program, is checked on its own. The Kit runs 370 accepted programs and workers on BEAM and compares their full standard output, including the final newline. The Kit corrects 162 of them. Their output must match the output of the same program in Aiv syntax. Another 41 inputs pass static service checks and route inspection. The verifier checks eight SQL fragments against deployment dry runs. Four infrastructure inputs generate SQL or route plans. The remaining 203 return the expected first diagnostic. The service lessons never start a listener or contact PostgreSQL.
 
 Nine field guides sit outside that denominator. The [example context](tour/reference.json) lists 10 imported types and 51 available calls under a specific module policy. This is a snapshot of `context main --types --json`. The [effect checker](../../tools/cli/src/effects.rs) restricts indirect calls. A named pure callback in `flow.run` has a designated position. Passing a function to an arbitrary helper can produce E203. An effectful flow callback produces E207. A field-compatible record from another type can still produce T001. Changing a rule behind an identical nominal signature can change the answer.
 

@@ -1,1 +1,1 @@
-0 Ada Paint;1 Ada Read;;0 Bo Paint;1 Bo Cook;2 Bo Read;;;yny;ynn;Cooknone;91543;3;0;3;;2;1;;3;1;2;;40000000000;
+0 Ada Paint;1 Ada Read;;0 Bo Paint;1 Bo Cook;2 Bo Read;;;yny;ynn;Cooknone;91543;3;0;3;;2;1;;3;1;2;;40000000000;0;1;2;9;1;2;3;;60000300009;

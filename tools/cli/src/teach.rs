@@ -385,7 +385,7 @@ step rest n v =
   _ -> total(rest,n+v)"#,
     fallback => r#"r@key is Value, missing becomes null. Only r@key(-1) Int, r@key("") String, r@key(False) Bool allow literal defaults on missing/wrong type. No coercion, [] or null defaults."#,
     matching => "first xs = case xs\n  [] -> 0\n  [x, .._] -> x",
-    lists => "map(xs,f) gives f(x) for each x. filter(xs,f) keeps the x with True. all(xs,f) and any(xs,f) give a Bool. find(xs,f) gives Result(x,Nil). fold(xs,0,f) starts with 0 and goes on with f(so_far,x).\nf is the name of an equation, never a value. Further values follow it: map(xs,row(user)) calls row(x,user) once for each x, in order. # is the position, from 0: map(xs,row(#)).\npage tasks user = tasks |> filter(open) map(row(user)) join",
+    lists => "map(xs,f) gives f(x) for each x. filter(xs,f) keeps the x with True. all(xs,f) and any(xs,f) give a Bool. find(xs,f) gives Result(x,Nil). fold(xs,0,f) starts with 0 and goes on with f(so_far,x).\nf is the name of an equation, never a value. Further values follow it: map(xs,row(user)) calls row(x,user) once for each x, in order. # is the position, from 0: map(xs,row(#)).\npage tasks user = tasks |> filter(open) map(row(user)) join\n[a, ..xs, b, ..ys] joins lists. A spread stands anywhere in a list, and in a pattern once, at its end.",
     dict => "Import aiv/dict. A map that never changes: keys of one type, values of one type.\ndict.new is empty. dict.insert(d,key,value) and dict.delete(d,key) give a new one. dict.get(d,key)->Result(value,Nil). dict.size(d)->Int. It has no order and gives no list of its keys. Pass them along beside it.\ncount ids = dict.size(fold(ids, dict.new, seen))\nseen ids id = dict.insert(ids, id, Nil)\nmain = count([\"a\", \"b\", \"a\"])",
     html => r#"Import aiv/html. A page is a value, and html.render(page)->String writes its HTML. Its body has before, one main element and after.
 page names = Html(lang: "en", title: "People", head: [html.stylesheet(html.path(["site.css"]))], before: [], main: [html.h1([html.text("People")]), html.ul([html.class("wide"), ..map(names, item)])], after: [])
@@ -1340,7 +1340,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Object fields accept String, Int, Bool or Value. Type unresolved parameters, as in n Int. Wrap a List(Value) with json.array(xs)."
         }
         "P003" => {
-            "Write name x y = expression on one line. Indent continuation lines for case arms, leading bindings and decisions. One guard per line, then _ -> value. Never nest rows inside a case arm."
+            "Write name x y = expression on one line. Indent continuation lines for case arms, leading bindings and decisions. One guard per line, then _ -> value. Never nest rows inside a case arm. A pattern for a list has one ..rest, at its end."
         }
         "P002" | "E202" => {
             "Match the approved public contract. Queries cannot write. In equations, omit ! for pure functions and attach required effects to the header, as in main!Print = print(\"ok\")."

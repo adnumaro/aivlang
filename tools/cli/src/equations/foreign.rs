@@ -5,7 +5,7 @@ use super::{
     Diagnostic, Spanned, Token, scan,
     words::{Change, respelled},
 };
-use std::ops::Range;
+use std::{collections::BTreeSet, ops::Range};
 
 type Found = (&'static str, Vec<Change>);
 
@@ -151,7 +151,7 @@ fn without(source: &str, parts: Vec<Range<usize>>) -> Vec<Change> {
 }
 
 /// The elements between the delimiters that open here, and the place of the closing one.
-fn elements(tokens: &[Spanned], open: usize) -> Option<(Vec<Range<usize>>, usize)> {
+pub(super) fn elements(tokens: &[Spanned], open: usize) -> Option<(Vec<Range<usize>>, usize)> {
     use Token::*;
     let mut depth = 0usize;
     let mut start = open + 1;
@@ -176,26 +176,64 @@ fn elements(tokens: &[Spanned], open: usize) -> Option<(Vec<Range<usize>>, usize
     None
 }
 
-/// The elements of a list that is spread before others, as in `[..["Ada"], "Bo"]`.
-fn spread(tokens: &[Spanned], i: usize) -> Option<Vec<Change>> {
+const WRITTEN: &str = "A list writes its elements without a list inside.";
+
+/// The element that starts here, if it is the first one after a spread, as in `[..xs, x]`. The
+/// core takes it and what follows for a list of its own.
+pub(super) fn after_spread(tokens: &[Spanned], first: usize) -> Option<Range<usize>> {
+    let open = around(tokens, first).filter(|open| tokens[*open].1 == Token::LeftSquare)?;
+    let (all, _) = elements(tokens, open)?;
+    let place = all.iter().position(|one| one.start == first)?;
+    let before = &all[place.checked_sub(1)?];
+    (tokens[before.start].1 == Token::DotDot).then(|| all[place].clone())
+}
+
+/// `[..["Ada"], "Bo"]`. Each place is the bracket of a list behind a spread.
+pub(super) fn written_out(
+    module: &str,
+    source: &str,
+    places: &BTreeSet<u32>,
+) -> Option<Diagnostic> {
     use Token::*;
-    let open = (i..=i + 1).find(|i| matches!(tokens.get(*i), Some((_, LeftSquare, _))))?;
-    let dots = open.checked_sub(1).filter(|i| tokens[*i].1 == DotDot)?;
-    let (own, close) = elements(tokens, open)?;
-    if own.iter().any(|element| tokens[element.start].1 == DotDot) {
-        return None;
-    }
-    let range = |from: usize, to: usize| tokens[from].0 as usize..tokens[to].2 as usize;
-    let none = || std::string::String::new();
-    Some(match own.is_empty() {
-        true => {
-            let next = tokens
-                .get(close + 2)
-                .filter(|_| tokens[close + 1].1 == Comma)?;
-            vec![(tokens[dots].0 as usize..next.0 as usize, none())]
+    let first = *places.first()? as usize;
+    let tokens = scan("", source).ok()?;
+    let mut changes = Vec::new();
+    for open in places
+        .iter()
+        .filter_map(|at| tokens.iter().position(|t| t.0 == *at))
+    {
+        let dots = open.checked_sub(1).filter(|i| tokens[*i].1 == DotDot)?;
+        let (own, close) = elements(&tokens, open)?;
+        let none = std::string::String::new;
+        if !own.is_empty() {
+            changes.push((tokens[dots].0 as usize..tokens[open].2 as usize, none()));
+            changes.push((tokens[close].0 as usize..tokens[close].2 as usize, none()));
+        } else if tokens[close + 1].1 == Comma {
+            changes.push((
+                tokens[dots].0 as usize..tokens[close + 2].0 as usize,
+                none(),
+            ));
+        } else {
+            // The comma before it goes too.
+            let before = &tokens[dots.checked_sub(1)?];
+            changes.push((before.0 as usize..tokens[close].2 as usize, none()));
         }
-        false => vec![(range(dots, open), none()), (range(close, close), none())],
-    })
+    }
+    Some(respelled("P007", module, source, first, WRITTEN, changes).known())
+}
+
+/// `[..names]`, which is `names`.
+fn alone(tokens: &[Spanned], open: usize) -> Option<Vec<Change>> {
+    let (own, close) = elements(tokens, open)?;
+    let [only] = own.as_slice() else { return None };
+    let first = tokens
+        .get(only.start + 1)
+        .filter(|_| tokens[only.start].1 == Token::DotDot)?;
+    let none = std::string::String::new;
+    Some(vec![
+        (tokens[open].0 as usize..first.0 as usize, none()),
+        (tokens[close].0 as usize..tokens[close].2 as usize, none()),
+    ])
 }
 
 /// The delimiter that is open at this token.
@@ -277,11 +315,10 @@ fn token(source: &str, tokens: &[Spanned], i: usize) -> Option<Found> {
     let operand = before.is_some_and(|t| super::rows::ends(&t.1));
     let replace = |why, text: &str| Some((why, vec![(own.clone(), text.to_owned())]));
     match &tokens[i].1 {
-        DotDot | LeftSquare | RightSquare | Comma | String { .. }
-            if let Some(changes) = spread(tokens, i) =>
-        {
-            Some(("A list writes its elements without a list inside.", changes))
-        }
+        LeftSquare if let Some(changes) = alone(tokens, i) => Some((
+            "A list without other elements needs no brackets around it.",
+            changes,
+        )),
         VbarVbar => replace("A pattern joins its alternatives with |.", "|"),
         Name { name } if matches!(name.as_str(), "when" | "rem") && named(source, tokens, i) => {
             None
@@ -406,43 +443,85 @@ pub(super) fn strict(source: &str, at: usize) -> Option<Found> {
     (!rest.starts_with('=')).then(|| (why, vec![(at..at + 1, "".into())]))
 }
 
-/// `["Ada"] ++ queue` puts elements before a list, if they are written there. `at` is the
-/// place of the sign.
+/// Where the name, field or call that ends with this token starts, if it is a whole operand.
+fn operand(tokens: &[Spanned], last: usize) -> Option<usize> {
+    use Token::*;
+    let mut start = last;
+    if tokens[last].1 == RightParen {
+        let mut depth = 0usize;
+        start = tokens[..=last].iter().rposition(|t| {
+            match t.1 {
+                RightParen | RightSquare | RightBrace => depth += 1,
+                LeftParen | LeftSquare | LeftBrace => depth -= 1,
+                _ => {}
+            }
+            depth == 0
+        })?;
+        start = start.checked_sub(1)?;
+    }
+    matches!(tokens[start].1, Name { .. }).then_some(())?;
+    while let Some([(_, Name { .. }, _), (_, Dot, _)]) =
+        start.checked_sub(2).map(|from| &tokens[from..start])
+    {
+        start -= 2;
+    }
+    let before = start.checked_sub(1).map(|i| &tokens[i].1);
+    let whole = matches!(
+        before,
+        Some(Equal | RArrow | LeftParen | Comma | LeftSquare | DotDot)
+    );
+    whole.then_some(start)
+}
+
+/// `["Ada"] ++ queue` and `queue ++ ["Ada"]` join two lists, and the one that is written there
+/// says that they are lists. `at` is the place of the sign.
 pub(super) fn joined(source: &str, at: usize) -> Option<Vec<Change>> {
     use Token::*;
     let rest = source.get(at..)?.strip_prefix("++")?;
-    // The lexer knows no such sign, so read the rest without it.
-    let text = format!("{}, {rest}", &source[..at]);
+    // The lexer knows no such sign, so a comma stands in for each. The places stay the same.
+    let text = format!("{}, {}", &source[..at], rest.replace("++", ", "));
     let tokens = scan("", &text).ok()?;
     let sign = tokens.iter().position(|t| t.0 as usize == at)?;
-    let close = sign
-        .checked_sub(1)
-        .filter(|i| tokens[*i].1 == RightSquare)?;
-    let open = around(&tokens, close)?;
-    let (own, _) = elements(&tokens, open)?;
-    let spreads = own.iter().any(|element| tokens[element.start].1 == DotDot);
-    let ends = |i: usize| {
-        matches!(
-            tokens.get(i),
-            None | Some((_, NewLine | RightParen | Comma | Pipe, _))
-        )
+    let last = sign.checked_sub(1)?;
+    // What goes in front of the first list and where it ends. A list that is written out
+    // gives its elements, and any other one stands behind two dots.
+    let (left, from) = match tokens[last].1 {
+        RightSquare => {
+            let (own, _) = elements(&tokens, around(&tokens, last)?)?;
+            (!own.is_empty()).then_some((None, tokens[last].0 as usize))?
+        }
+        _ => {
+            let start = tokens[operand(&tokens, last)?].0 as usize;
+            (
+                Some((start..start, "[..".to_owned())),
+                tokens[last].2 as usize,
+            )
+        }
     };
-    if own.is_empty() || spreads {
-        return None;
-    }
-    let range = tokens[close].0 as usize..tokens.get(sign + 1)?.0 as usize;
-    match &tokens[sign + 1] {
-        (_, Name { .. }, end) if ends(sign + 2) => {
-            let end = *end as usize;
-            Some(vec![(range, ", ..".into()), (end..end, "]".into())])
-        }
+    let next = sign + 1;
+    let (end, right) = match &tokens.get(next)? {
         (_, LeftSquare, after) => {
-            let (more, close) = elements(&tokens, sign + 1)?;
-            (!more.is_empty() && ends(close + 1))
-                .then(|| vec![(range.start..*after as usize, ", ".into())])
+            let (own, close) = elements(&tokens, next)?;
+            (!own.is_empty()).then_some(())?;
+            (close, vec![(from..*after as usize, ", ".to_owned())])
         }
-        _ => None,
-    }
+        (start, Name { .. }, _) if left.is_none() => {
+            let mut end = next;
+            while let Some([(_, Dot, _), (_, Name { .. }, _)]) = tokens.get(end + 1..end + 3) {
+                end += 2;
+            }
+            if let Some(found) = super::names::arguments(&tokens, end + 1) {
+                end = found.last()?.end;
+            }
+            let after = tokens[end].2 as usize;
+            let dots = (from..*start as usize, ", ..".to_owned());
+            (end, vec![dots, (after..after, "]".to_owned())])
+        }
+        _ => return None,
+    };
+    let after = tokens.get(end + 1).map(|t| &t.1);
+    let ends = matches!(after, None | Some(NewLine | RightParen | Comma | Pipe));
+    ends.then(|| left.into_iter().chain(right).collect())
 }
 
 /// `List<List<a>>` and `List[a]` with the parentheses of Aiv. `[a]` alone is a list too.

@@ -21,6 +21,7 @@ impl<'ast, F: FnMut(String, &'ast TypedExpr, &'ast [TypedCallArg])> Visit<'ast> 
         }
         if let TypedExpr::Call { fun, arguments, .. } = expr
             && let Some(key) = function_name(fun)
+            && !crate::loops::joins(&key)
         {
             (self.0)(key, fun, arguments);
         }

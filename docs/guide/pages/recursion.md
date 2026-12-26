@@ -96,7 +96,7 @@ greet_all names = map(names, greet)
 greet name = "Hello " <> name
 ```
 
-It does this for `map`, `all`, `any` and `fold`.
+It does this for `map`, `all`, `any` and `fold`, and for a recursion that puts one list before another, which is `[..first, ..second]`.
 
 ## When it never ends
 

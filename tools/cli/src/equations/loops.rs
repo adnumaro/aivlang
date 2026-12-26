@@ -214,7 +214,21 @@ pub(super) fn unnamed(module: &str, source: &str, tokens: &[Spanned]) -> Option<
     Some(respelled("P007", module, source, first, why, changes).known())
 }
 
-/// Write every form as a call of the loops. The place tells where the first one is.
+/// The first list that goes on after a spread, as in `[..xs, x]`. In a pattern the parser of
+/// the core refuses it.
+fn joined(tokens: &[Spanned]) -> Option<u32> {
+    let lists = (0..tokens.len()).filter(|i| tokens[*i].1 == Token::LeftSquare);
+    let mut spreads = lists.filter_map(|i| {
+        let (elements, _) = super::foreign::elements(tokens, i)?;
+        let (_, before) = elements.split_last()?;
+        let spread = |one: &&Range<usize>| tokens[one.start].1 == Token::DotDot;
+        Some(tokens[before.iter().find(spread)?.start].0)
+    });
+    spreads.next()
+}
+
+/// Write every form as a call of the loops. The place tells where the source first needs them,
+/// for a form or for a list that goes on after a spread.
 pub(super) fn lower(
     module: &str,
     source: &str,
@@ -222,7 +236,8 @@ pub(super) fn lower(
 ) -> Result<(Vec<Spanned>, Option<u32>), Diagnostic> {
     let first = (0..tokens.len()).find(|i| is_form(&tokens, *i));
     let Some(first) = first else {
-        return Ok((tokens, None));
+        let place = joined(&tokens);
+        return Ok((tokens, place));
     };
     let mut out = Vec::with_capacity(tokens.len() + 16);
     Lower {
@@ -607,6 +622,7 @@ pub(super) fn elsewhere(tokens: &[Spanned], at: usize) -> Option<&'static str> {
         "keep" | "select" | "where" => "filter",
         "each" | "foreach" | "for_each" | "collect" => "map",
         "detect" | "first" => "find",
+        "append" | "concat" => return Some("[..xs, ..ys]"),
         _ => return None,
     };
     // It takes the name of an equation as its last value.
@@ -625,6 +641,19 @@ pub(super) fn mark(module: &str, tokens: &[Spanned], at: usize) -> Option<Diagno
     let i = i.checked_sub(1).filter(|i| tokens[*i].1 == Hash)?;
     let opens = matches!(tokens[i + 1].1, LeftParen | LeftBrace);
     (!opens).then(|| Diagnostic::at("P003", module, tokens[i].0, MARK))
+}
+
+/// `list.append(xs, ys)`, as in another language.
+pub(super) fn append(source: &str, tokens: &[Spanned], i: usize) -> Option<Change> {
+    let name = tokens.get(i + 2).map_or("", word);
+    let found = arguments(tokens, i + 3).filter(|_| matches!(name, "append" | "concat"))?;
+    let [xs, ys] = found.as_slice() else {
+        return None;
+    };
+    let text =
+        |own: &Range<usize>| &source[tokens[own.start].0 as usize..tokens[own.end - 1].2 as usize];
+    let whole = tokens[i].0 as usize..tokens[ys.end].2 as usize;
+    Some((whole, format!("[..{}, ..{}]", text(xs), text(ys))))
 }
 
 pub(super) const TAKEN: &str = "means the same in every module. Choose another name here.";

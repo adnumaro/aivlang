@@ -30,7 +30,7 @@
     ],
     [
       "List(a)",
-      "Ordered elements of one type. Match [] or [first, ..rest].",
+      "Ordered elements of one type. Join lists with [..xs, ..ys]. Match [] or [first, ..rest].",
       "type-variables"
     ],
     [

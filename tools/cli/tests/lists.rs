@@ -207,6 +207,41 @@ fn a_single_use_value_never_goes_along() {
     assert!(text.starts_with("L002"), "{text}");
 }
 
+/// The parts of a list run in the order of the source, each one once.
+#[test]
+fn a_spread_stands_anywhere_in_a_list() {
+    prints(
+        "main!Print = [print(\"a\"), ..two(\"b\"), print(\"c\"), ..two(\"d\"), ..none] |> fold(\"\", add) print\ntwo x!Print = [print(x), x]\nnone = []\nadd a b = a <> b\n",
+        "a\nb\nc\nd\nabbcdd\n",
+    );
+    // Inside another list, and as the last value of a call.
+    prints(
+        "main!Print = rows([\"a\"]) |> map(fold(\"\", add)) map(print) fold(\"\", add) print\nrows xs = [[..xs, \"b\"], ..map([[\"c\"]], more(xs)), [..xs, ..xs]]\nmore x xs = [..x, ..xs]\nadd a b = a <> b\n",
+        "ab\nca\naa\nabcaaa\n",
+    );
+    let end = "\nxs = [1]\nys = [\"a\"]\n";
+    for (list, why) in [
+        ("[..xs, \"b\"]", "Expected Int and found String."),
+        ("[..xs, 2, \"b\"]", "Expected Int and found String."),
+        ("[\"b\", ..xs, 2]", "Expected List(String) and found List(Int)."),
+        ("[[1], ..[xs], ys]", "Expected List(Int) and found List(String)."),
+        ("[..xs, ..ys]", "Expected List(Int) and found List(String)."),
+        ("[..xs, ..3, 4]", "Expected List(Int) and found Int."),
+    ] {
+        let error = refused(&format!("main = {list}{end}"), "T001", why);
+        assert_eq!(error["line"], 1, "{error}");
+    }
+}
+
+/// A pattern reads the start of a list, so its refusal says how to reach the end.
+#[test]
+fn a_pattern_keeps_its_one_spread_at_the_end() {
+    for pattern in ["[..a, b]", "[a, ..b, c]", "[..a, ..b]", "[a, ..b, ..c]"] {
+        let source = format!("main = f([1])\nf xs = case xs\n  {pattern} -> 1\n  _ -> 2\n");
+        refused(&source, "P003", "For the last element write a row for [x] and one for [_, ..rest].");
+    }
+}
+
 #[test]
 fn a_function_is_still_no_value() {
     let hint = "For each element of a list, name the function in map(xs, f) or map(xs, f(y)).";
@@ -387,10 +422,6 @@ fn any_other_recursion_stays_as_it_is() {
         (
             "f xs n",
             "[] -> []\n  [x, ..rest] -> [add(x, n), ..f(rest, n + 1)]",
-        ),
-        (
-            "f xs n",
-            "[] -> [n]\n  [x, ..rest] -> [add(x, n), ..f(rest, n)]",
         ),
         ("f xs", "[] -> []\n  [x, ..rest] -> [x + 1, ..f(rest)]"),
         ("f xs", "[] -> 0\n  [x, ..rest] -> add(x, f(rest))"),

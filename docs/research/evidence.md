@@ -1121,7 +1121,7 @@ After each run `aivk audit --deep` opened every row that it can read with the ne
 | Count all | 3 | 1 | Not built |
 | Join its own value with what the rest gives | 32 | 14 | A recursion |
 | Look at the rest, or change a value on the way | 22 | 4 | A recursion |
-| Put one list before another one | 7 | 1 | A recursion |
+| Put one list before another one | 7 | 1 | [`[..first, ..second]`](#a-spread-anywhere-in-a-list) |
 | Another mixture, such as a row for a list with one element | 27 | 14 | A recursion |
 | Together | 159 | 63 | |
 | Of these, with the position of the element | 4 | 0 | `#` |
@@ -1164,7 +1164,28 @@ What an author has to read grew too. The lesson `aivk teach --lists` is new, and
 | JavaScript in Node.js 22 | 5,000 end, 10,000 stop with `RangeError` | 2,000,000 end |
 | Linux ARM64 | 100,000 end, 200,000 stop with status 139 | 1,500,000 end, 2,000,000 stop because the 128 MiB of a program are full |
 
-Three tests run one program with the same 12 answers on the three targets, and one of its lists has 200,000 elements. Nobody measured the time of either way.
+Three tests run one program on the three targets and expect the same answers, and one of its lists has 200,000 elements. Nobody measured the time of either way.
+
+## A spread anywhere in a list
+
+Two dots put a list in another one, as in `[a, ..xs, b, ..ys]`. Until now they could only stand last. This section has what the sources did without it, on the same day and computer as the section before.
+
+**What the sources did.** The first two rows come from the test that counts the recursions, and here an equation counts in each file that has it. The other two are a search for the names and a reading by hand. "Now" leaves out three equations of a test, which has them because the Kit corrects them.
+
+| | 0.3.0-dev.39, which still had the interface | The commit before the six functions | Now |
+|---|---|---|---|
+| Equations that only join two lists | 6 | 1 | 0 |
+| Equations that change each element and put another list behind them | 2 | 0 | 0 |
+| Equations that only add an element at the end | 0 | 0 | 0 |
+| Equations with a parameter for nothing but the list that comes after theirs | 19 | 0 | 0 |
+
+The 19 equations built the interface that is gone and its measurements. Each one got the rest of the list from its caller, because the caller could not write anything after a list from a function. Nobody wrote them again with the spread. So the tree of today gains little: `examples/feed/src/reading.aivl` lost the equation `joined` and went from 214 to 190 tokens. The reason to build it is the next frontend, whose views have lists between other parts.
+
+**The spelling.** `[..old, ..new]` has 6 tokens, `list.append(old, new)` has 6 and a call of an equation of its own has 5, with 29 more for that equation. There is no function beside it. Where `names ++ ["Cy"]` or `list.append(names, more)` stands, the Kit writes the dots, and also in place of a recursion that only puts one list before another. It keeps the calls in the order of the source.
+
+**What it costs.** The parser reads what follows a spread as a list of its own, and the list of the spread goes before it. Two loops of the module do that: one turns the list around, and the other puts it back in front of the rest. So a list with nothing after it is not copied, every other one is copied twice, and no step needs a stack. A test joins two lists of 200,000 elements in the program that runs on Erlang/OTP, in JavaScript and on Linux ARM64, with the same 14 answers. Nobody measured the time.
+
+A pattern keeps its one `..rest` at the end. To reach the last element it would have to go through the whole list, so its refusal gives the two rows that do this. A guard joins no lists either, because Erlang allows no call there.
 
 ## A page as a value
 

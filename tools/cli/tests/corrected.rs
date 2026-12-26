@@ -45,6 +45,24 @@ const ACCEPTED: &[(&str, &str, &str)] = &[
         "shown = [\"a\", \"b\"] |> map(line(#)) fold(\"\", add)\nline x at = f\"$at:d$x\"\nadd a b = a <> b\n",
         "0a1b",
     ),
+    // A recursion that puts one list before another.
+    (
+        "shown = join([\"a\", \"b\"], [\"c\"]) |> end marks(\"?\") fold(\"\", add)\njoin xs ys = case xs\n  [] -> ys\n  [x, ..rest] -> [x, ..join(rest, ys)]\nend xs = case xs\n  [] -> [\"!\"]\n  [x, ..rest] -> [x, ..end(rest)]\nmarks xs m = case xs\n  [] -> [m]\n  [x, ..rest] -> [add(x, m), ..marks(rest, m)]\nadd a b = a <> b\n",
+        "shown = [\"a\", \"b\"], [\"c\"] |> join end marks(\"?\") fold(\"\", add)\njoin xs ys = [..xs, ..ys]\nend xs = [..xs, \"!\"]\nmarks xs m = [..map(xs, add(m)), m]\nadd a b = a <> b\n",
+        "a?b?c?!??",
+    ),
+    // The sign and the function of another language that join two lists.
+    (
+        "shown = more([\"a\"], [\"b\"]) |> fold(\"\", add)\nmore xs ys = list.append(xs ++ [\"-\"], [\"+\"] ++ ys)\nadd a b = a <> b\n",
+        "shown = [\"a\"], [\"b\"] |> more fold(\"\", add)\nmore xs ys = [..xs, \"-\", \"+\", ..ys]\nadd a b = a <> b\n",
+        "a-+b",
+    ),
+    // A list inside a list that says nothing.
+    (
+        "shown = fold([..one, ..[\"b\", ..[]], ..[]], \"\", add) <> fold([..one], \"\", add)\none = [\"a\"]\nadd a b = a <> b\n",
+        "shown = fold([..one, \"b\"], \"\", add) <> fold(one, \"\", add)\none = [\"a\"]\nadd a b = a <> b\n",
+        "aba",
+    ),
     // The spellings of a method, of a module and of a place that is marked.
     (
         "Box(xs List(String))\nshown = Box([\"a\"]) |> texts fold(\"\", add(_, _))\ntexts b Box = b.xs.map(twice(_))\ntwice x = x <> x\nadd a b = a <> b\n",
@@ -589,7 +607,7 @@ fn changed(before: &str, after: &str) -> usize {
 
 /// `main` prints what each module shows.
 fn all(pick: fn(&(&'static str, &'static str, &'static str)) -> &'static str) -> TempDir {
-    let names: Vec<_> = (0..ACCEPTED.len()).map(|i| format!("m{i:02}")).collect();
+    let names: Vec<_> = (0..ACCEPTED.len()).map(|i| format!("m{i:03}")).collect();
     let row = |(name, (_, right, _)): (&String, &(&str, &str, &str))| match right
         .contains("shown!Print")
     {
@@ -613,7 +631,7 @@ fn check_and_run_go_on_with_the_corrected_program_and_build_leaves_it() {
         .map(|case| format!("{}\n", case.2))
         .collect();
     assert_eq!(prints(&dir, &["run"]), format!("{shown}end\n"));
-    let file = |i: usize| format!("src/m{i:02}.aivl");
+    let file = |i: usize| format!("src/m{i:03}.aivl");
     for (i, (wrong, ..)) in ACCEPTED.iter().enumerate() {
         assert_eq!(text(&dir, &file(i)), *wrong, "only build writes");
     }
@@ -773,7 +791,7 @@ fn a_correction_that_leaves_its_row_wrong_is_refused_as_before() {
         ),
         (
             "main!Print = print(\"a\" ++ f(1))\nf n = n + 1\n",
-            "P001 · <> joins two Strings.\n  With that corrected, this row still has T001:\n    Expected String and found Int.",
+            "P001 · <> joins two Strings, and [..xs, ..ys] two lists.\n  With that corrected, this row still has T001:\n    Expected String and found Int.",
         ),
         (
             "main!Print = println(1.5)\n",
@@ -1004,18 +1022,23 @@ fn what_the_author_has_to_settle_stays_a_refusal() {
             "main!Print = print(\"a\")\nf r = json.items(r@rows([]))\n",
             "P004 · A field without a fallback gives its value, or null if it is absent.\n",
         ),
-        // Two inputs or one tuple, and a list that only an equation can join.
+        // Two inputs or one tuple, a pattern for the end of a list, and a sign that does not say
+        // whether it joins lists.
         (
             "main!Print = (\"a\", \"b\") |> f print\nf a b = a <> b\n",
             "P003 · ",
         ),
         (
-            "main!Print = print(\"a\")\nf xs = [..xs, 1]\n",
-            "P003 · A list ends with ..rest. Elements go before it, as in [x, ..rest]. To add an element at the end, write an equation that calls itself.\n",
+            "main!Print = print(\"a\")\nf xs = case xs\n  [.._, x] -> x\n  _ -> 1\n",
+            "P003 · A pattern for a list ends with ..rest. It reads the start of the list, as in [x, ..rest]. For the last element write a row for [x] and one for [_, ..rest].\n",
         ),
         (
-            "main!Print = print(\"a\")\nf xs = xs ++ [1]\n",
-            "P001 · A List takes new elements at its start, as in [x, ..rest]. To join two Lists, write an equation that calls itself.\n",
+            "main!Print = print(\"a\")\nf xs ys = case xs\n  a if a == [..ys, 1] -> 1\n  _ -> 2\n",
+            "P003 · The condition of a row joins no lists. Give the list a name before the case, and compare with that name.\n",
+        ),
+        (
+            "main!Print = print(\"a\")\nf xs = (xs |> g) ++ [1]\ng xs = xs\n",
+            "P001 · Two lists join as [..xs, ..ys], and one more element goes in as [..xs, x].\n",
         ),
         (
             "Order(id String, total Int)\nmain!Print = print(\"a\")\nf o = case o\n  Order(..o) -> 1\n",

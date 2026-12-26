@@ -690,7 +690,7 @@ fn sign(mut error: Diagnostic, source: &str) -> Diagnostic {
                     .trim_start()
                     .starts_with('[') =>
         {
-            let why = "A List takes new elements at its start, as in [x, ..rest]. To join two Lists, write an equation that calls itself.";
+            let why = "Two lists join as [..xs, ..ys], and one more element goes in as [..xs, x].";
             if let Some(changes) = foreign::joined(source, at) {
                 return words::respelled("P001", &error.module, source, at, why, changes).known();
             }
@@ -699,8 +699,10 @@ fn sign(mut error: Diagnostic, source: &str) -> Diagnostic {
         Some('=') if let Some((why, changes)) = foreign::strict(source, at) => {
             return words::respelled("P001", &error.module, source, at, why, changes).known();
         }
-        Some('+') if rest.starts_with("++") => ("<> joins two Strings.", Some((2, "<>".into()))),
-        Some('+') if source[..at].ends_with('+') => ("<> joins two Strings.", None),
+        Some('+') if rest.starts_with("++") || source[..at].ends_with('+') => (
+            "<> joins two Strings, and [..xs, ..ys] two lists.",
+            rest.starts_with("++").then(|| (2, "<>".into())),
+        ),
         Some('\\') => (NO_LAMBDA, None),
         Some(sign) => {
             error.message = format!("{sign} means nothing in an equation.").into();
@@ -1070,20 +1072,17 @@ const NO_LAMBDA: &str = "A function is no value. Give it a name as an equation o
 
 const PATHS: &str = "There is no ::. A module takes a point, as in store.find(x). A constructor stands alone, as in Paid.";
 
+const CONDITION: &str = "The condition of a row joins no lists. Give the list a name before the case, and compare with that name.";
+
 /// What the parser of the core says in the first person, in the words of the Kit.
 const PLAIN: &[(&str, &str)] = &[
     (
         "Pattern\nmatch on the start",
-        "A pattern for a list ends with ..rest. It reads the start of the list, as in [x, ..rest].",
+        "A pattern for a list ends with ..rest. It reads the start of the list, as in [x, ..rest]. For the last element write a row for [x] and one for [_, ..rest].",
     ),
-    (
-        "expecting elements after",
-        "A list ends with ..rest. Elements go before it, as in [x, ..rest]. To add an element at the end, write an equation that calls itself.",
-    ),
-    (
-        "expecting a second list",
-        "A list has one ..rest, at its end. An equation that calls itself joins two lists.",
-    ),
+    // Only a condition still reads a list as the parser of the core does.
+    ("expecting elements after", CONDITION),
+    ("expecting a second list", CONDITION),
     (
         "after this spread",
         "A list is missing after the dots, as in [x, ..rest].",
