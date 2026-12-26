@@ -6,11 +6,12 @@
 
 %% Write the rows of a large namespace for COPY, sealed as the service seals them.
 %% `aivk audit --deep` opens every one, so a difference from the host would show.
-%% Usage: rows.escript NAMESPACE SHAPE RECORDS GRANTS PEOPLE DIRECTORY, with the key in AIV_TASKS_KEY.
+%% Usage: rows.escript NAMESPACE SHAPE RECORDS GRANTS PEOPLE BYTES DIRECTORY, with the key in AIV_TASKS_KEY.
 aiv_shape() -> error(shape).
 parse(_) -> error(parse).
 
-main([Ns, Shape, Records, Grants, People, Dir]) ->
+main([Ns, Shape, Records, Grants, People, Bytes, Dir]) ->
+    Notes = binary:copy(<<"n">>, list_to_integer(Bytes)),
     Seal = seal_keys(iolist_to_binary(["postgres", Ns]),
                      {<<"aes-256-gcm">>, <<"v1">>, "AIV_TASKS_KEY", undefined}, list_to_binary(Shape)),
     [R, G, P] = [list_to_integer(N) || N <- [Records, Grants, People]],
@@ -45,7 +46,7 @@ main([Ns, Shape, Records, Grants, People, Dir]) ->
     Rows("ledger", R, fun(N) ->
         Command = #{<<"id">> => hex(crypto:hash(sha256, key(N))), <<"key">> => key(N), <<"version">> => 0,
             <<"actor">> => hex(crypto:hash(sha256, name(N))),
-            <<"value">> => #{<<"title">> => <<"Task">>, <<"status">> => <<"Open">>, <<"effort">> => 3, <<"notes">> => <<"n">>}},
+            <<"value">> => #{<<"title">> => <<"Task">>, <<"status">> => <<"Open">>, <<"effort">> => 3, <<"notes">> => Notes}},
         [Request, Entity, 1, Frame] = seal_frame(Seal, 0, Command, iolist_to_binary(json:encode(Command))),
         line([x(Request), x(Entity), <<"1">>, x(Frame)])
     end).

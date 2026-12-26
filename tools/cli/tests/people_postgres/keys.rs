@@ -391,3 +391,120 @@ fn an_operator_lists_the_people() {
     let (ok, out, err) = app.told(&mut app.command(&["people", "list"]), None);
     assert!(!ok && out.is_empty() && err.contains("P404"), "{err}");
 }
+
+fn sized(id: &str, bytes: usize) -> Value {
+    let mut value = creation(id);
+    value["value"]["notes"] = json!("n".repeat(bytes));
+    value
+}
+
+/// Six records of almost a megabyte are more than one batch holds, and 1,100 small
+/// ones are more rows than one has.
+#[test]
+fn records_of_every_size_change_their_key_in_batches() {
+    let mut app = App::new("owner", "2000", &["alice"]);
+    let host = app.serve();
+    let mut keys = Vec::new();
+    for n in 0..1106 {
+        let id = n.to_string();
+        // The large ones lie among the others, because their keys are hashes.
+        let bytes = if n % 200 == 0 { 1_000_000 } else { 10 };
+        let (code, made) = host.ask("alice", "POST", "", &sized(&id, bytes));
+        assert_eq!(code, 200, "{made}");
+        keys.push((made["key"].as_str().unwrap().to_owned(), id, bytes));
+    }
+    for (key, id, bytes) in keys.iter().step_by(100) {
+        let mut next = done("end", id);
+        next["value"]["notes"] = json!("n".repeat(*bytes));
+        assert_eq!(host.ask("alice", "PUT", &format!("/{key}"), &next).0, 200);
+    }
+    drop(host);
+    let rows = 1106 + 12;
+    // Before the change, a version that is missing stops it.
+    let last = "(SELECT entity_key FROM $S.ledger WHERE revision = 2 LIMIT 1)";
+    app.space.run(&format!(
+        "CREATE SCHEMA kept_$S;
+         CREATE TABLE kept_$S.ledger AS SELECT * FROM $S.ledger WHERE revision = 1 AND entity_key = {last};
+         DELETE FROM $S.ledger WHERE revision = 1 AND entity_key = {last}"
+    ));
+    let (mut migrate, _) = renew(&mut app);
+    let (ok, _, err) = app.told(&mut migrate, None);
+    assert!(!ok && err.contains("P405"), "{err}");
+    app.space
+        .run("INSERT INTO $S.ledger SELECT * FROM kept_$S.ledger; DROP SCHEMA kept_$S CASCADE");
+    assert_eq!(app.ok(&mut migrate, None)["rows"], rows);
+    let report = app.ok(app.kit("audit").args(["--deep", "--json"]), None);
+    assert_eq!(report["history_rows"], rows);
+    let host = app.serve();
+    for (key, _, bytes) in keys.iter().step_by(50) {
+        let value = host.get("alice", &format!("/{key}"))["value"].clone();
+        assert_eq!(value["notes"].as_str().unwrap().len(), *bytes);
+    }
+}
+
+/// A way to PostgreSQL that changes one byte of what it says it has stored.
+fn flipping(app: &App) -> u16 {
+    let place = app.space.url("serve");
+    let place = place.split_once('@').unwrap().1.split_once('/').unwrap().0;
+    let place = place.to_owned();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    thread::spawn(move || {
+        for client in listener.incoming() {
+            let mut client = client.unwrap();
+            let mut server = TcpStream::connect(&place).unwrap();
+            let (mut back, mut answer) = (server.try_clone().unwrap(), client.try_clone().unwrap());
+            let stored = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let seen = stored.clone();
+            thread::spawn(move || {
+                let mut bytes = vec![0; 1 << 16];
+                while let Ok(size @ 1..) = back.read(&mut bytes) {
+                    // The description of the statement is short, and the row is long.
+                    if size > 4000 && seen.swap(false, std::sync::atomic::Ordering::SeqCst) {
+                        bytes[size / 2] ^= 1;
+                    }
+                    if answer.write_all(&bytes[..size]).is_err() {
+                        break;
+                    }
+                }
+                let _ = answer.shutdown(Shutdown::Both);
+            });
+            thread::spawn(move || {
+                let mut bytes = vec![0; 1 << 16];
+                while let Ok(size @ 1..) = client.read(&mut bytes) {
+                    let sent = &bytes[..size];
+                    if sent.windows(9).any(|part| part == b"aiv_rekey") {
+                        stored.store(true, std::sync::atomic::Ordering::SeqCst);
+                    }
+                    if server.write_all(sent).is_err() {
+                        break;
+                    }
+                }
+                let _ = server.shutdown(Shutdown::Both);
+            });
+        }
+    });
+    port
+}
+
+#[test]
+fn a_record_that_comes_back_changed_stops_the_change() {
+    let mut app = App::new("owner", "5", &["alice"]);
+    let host = app.serve();
+    assert_eq!(host.ask("alice", "POST", "", &sized("one", 20_000)).0, 200);
+    drop(host);
+    app.through = Some(flipping(&app));
+    let (mut migrate, key) = renew(&mut app);
+    app.through = None;
+    let (ok, _, err) = app.told(&mut migrate, None);
+    assert!(!ok && err.contains("P405"), "{err}");
+    app.key = key;
+    projects::edit(app.project(), "aiv.toml", "\"v2\"", "\"v1\"");
+    projects::edit(
+        app.project(),
+        "aiv.toml",
+        "chacha20-poly1305",
+        "aes-256-gcm",
+    );
+    app.ok(app.kit("audit").args(["--deep", "--json"]), None);
+}

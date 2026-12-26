@@ -396,7 +396,7 @@ people_walk(Conn, Size, From, Visit, Acc) ->
     people_fetch(Conn, <<"FETCH FORWARD ", (integer_to_binary(Size))/binary, " FROM aiv_people">>, Visit, Acc).
 
 people_fetch(Conn, Fetch, Visit, Acc) ->
-    case pg_query(Conn, Fetch, []) of
+    case pg_cached(Conn, <<"aiv_people">>, Fetch, []) of
         #{rows := Rows} when Rows =:= []; is_list(Acc), length(Acc) >= ?PEOPLE_NAMED ->
             pg_query(Conn, <<"CLOSE aiv_people">>, []),
             Acc;
@@ -437,10 +437,6 @@ people_tables(Schema, #{people := true}) ->
 people_tables(_, _) -> [].
 
 people_rotate(Conn, Schema, Old, #{people := true} = New) ->
-    %% Each batch finds its rows by an index or by their place. Another join would read
-    %% the whole table for every batch.
-    pg_query(Conn, <<"SET LOCAL enable_hashjoin = off">>, []),
-    pg_query(Conn, <<"SET LOCAL enable_mergejoin = off">>, []),
     #{rows := Parts} = pg_query(Conn, <<
         "SELECT c.relname FROM pg_catalog.pg_inherits i JOIN pg_catalog.pg_class c ON c.oid=i.inhrelid "
         "JOIN pg_catalog.pg_class h ON h.oid=i.inhparent JOIN pg_catalog.pg_namespace n ON n.oid=h.relnamespace "
@@ -477,7 +473,7 @@ people_reseal(Conn, Schema, Kind, Table, Old, New) ->
         Next = [case Place of none -> [At]; _ -> Place(Row) end ++ people_renew(Kind, New, Row, Open)
                 || {At, Row, Open} <- Good],
         Size = length(Next),
-        #{num_rows := Size} = pg_query(Conn, Update,
+        #{num_rows := Size} = pg_cached(Conn, <<"aiv_reseal">>, Update,
             [[lists:nth(N, Values) || Values <- Next] || N <- lists:seq(1, Count)]),
         Bad ++ [people_where(Kind, Row) || {_, Row, _} <- Unread]
     end, []).
@@ -500,8 +496,8 @@ people_renew(<<"grant_history">>, New, [_, _, _, Role, _, _], {Key, Names}) ->
 %% the records say both. A part at a time keeps each statement short.
 people_count(Conn, Schema, First) ->
     Range = [<<First, 0:248>>, <<First, -1:248>>],
-    pg_query(Conn, <<"DELETE FROM ", Schema/binary, ".people WHERE person>=$1 AND person<=$2">>, Range),
-    pg_query(Conn, <<
+    pg_cached(Conn, <<"aiv_count_old">>, <<"DELETE FROM ", Schema/binary, ".people WHERE person>=$1 AND person<=$2">>, Range),
+    pg_cached(Conn, <<"aiv_count_new">>, <<
         "INSERT INTO ", Schema/binary, ".people (person, owned) "
         "SELECT x.person, pg_catalog.sum(x.n)::integer FROM ("
         "SELECT person, 0 AS n FROM ", Schema/binary, ".tokens WHERE person>=$1 AND person<=$2 "

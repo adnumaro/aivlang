@@ -4,6 +4,7 @@
 -define(AIV_COLUMNS, "request_id, entity_key, revision, frame, visible").
 -define(AIV_LATEST, "latest.request_id, latest.entity_key, latest.revision, latest.frame, latest.visible").
 -define(AIV_VALUES, "VALUES ($1,$2,$3,$4,$5)").
+-define(AIV_SIZE, "pg_catalog.octet_length(frame)+pg_catalog.octet_length(visible)").
 
 pg_projection(#{<<"value">> := Value}) ->
     Pairs = [{K, maps:get(K, Value)} || K <- ?AIV_PROJECTED],
@@ -18,6 +19,7 @@ pg_auth_frame(Seal, [I,K,V,F,Visible]) ->
 -define(AIV_COLUMNS, "request_id, entity_key, revision, frame").
 -define(AIV_LATEST, "latest.request_id, latest.entity_key, latest.revision, latest.frame").
 -define(AIV_VALUES, "VALUES ($1,$2,$3,$4)").
+-define(AIV_SIZE, "pg_catalog.octet_length(frame)").
 pg_parameters(Seal, Command, Bytes) -> seal_frame(Seal, 0, Command, Bytes).
 pg_auth_frame(Seal, Frame) -> open_frame(Seal, 0, Frame).
 -endif.
@@ -578,9 +580,13 @@ pg_rotate(Conn, Ns, Schema, Old, New) ->
     >>, []),
     pg_check_policy(Conn, pg_policy(Ns, New)),
     pg_contract(Conn, Schema, Old, <<"read committed">>),
+    %% Each batch finds its rows by an index or by their place. Another join would read
+    %% the whole table for every batch. What follows the batches joins nothing.
+    pg_query(Conn, <<"SET LOCAL enable_hashjoin = off">>, []),
+    pg_query(Conn, <<"SET LOCAL enable_mergejoin = off">>, []),
     Bad = people_rotate(Conn, Schema, Old, New),
     N = people_records(Conn, Schema, [Old, New], Bad, fun() ->
-        pg_cursor(Conn, Schema),
+        pg_sized_cursor(Conn, <<?AIV_COLUMNS>>, <<?AIV_SIZE>>, <<Schema/binary, ".ledger">>, []),
         pg_convert(Conn, Schema, Old, New)
     end),
     #{num_rows := 1} = pg_query(Conn, <<
@@ -613,11 +619,9 @@ pg_import(Conn, Ns, Schema, New) ->
     lists:foreach(fun(Sql) -> pg_query(Conn, Sql, []) end, lists:reverse(Ddl)),
     #{rows := [[true]]} = pg_query(Conn, Audit, []),
     #{num_rows := 1} = pg_query(Conn, Insert, pg_binding(New)),
-    pg_query(Conn, <<
-        "DECLARE aiv_history NO SCROLL CURSOR FOR "
-        "SELECT request_id, entity_key, revision, frame, checksum FROM public.aiv_ledger_v1 "
-        "WHERE namespace=$1 ORDER BY entity_key, revision"
-    >>, [Ns]),
+    pg_sized_cursor(Conn, <<"request_id, entity_key, revision, frame, checksum">>,
+                    <<"pg_catalog.octet_length(frame)">>,
+                    <<"public.aiv_ledger_v1 WHERE namespace=$1">>, [Ns]),
     N = pg_convert(Conn, Schema, legacy, New),
     #{num_rows := N} = pg_query(Conn, <<
         "DELETE FROM public.aiv_ledger_v1 WHERE namespace=$1"
@@ -650,16 +654,63 @@ pg_legacy_tables(Conn) ->
     >>, []),
     ok.
 
-%% The cursor sees the original rows even as their indexes are replaced.
-%% Keep only one bounded batch in memory. Reject gaps and verify each record
-%% returned by PostgreSQL against the original bytes, including old receipts.
+%% One cursor over the rows, and one that tells their sizes in the same order. A
+%% size does not read the frame. The caller holds the table, so both see the same.
+pg_sized_cursor(Conn, Columns, Size, From, Params) ->
+    lists:foreach(fun({Name, Fields}) ->
+        pg_query(Conn, <<
+            "DECLARE ", Name/binary, " NO SCROLL CURSOR FOR "
+            "SELECT ", Fields/binary, " FROM ", From/binary, " ORDER BY entity_key, revision"
+        >>, Params)
+    end, [{<<"aiv_history">>, Columns}, {<<"aiv_sizes">>, Size}]).
+
+%% The cursors see the original rows even as their indexes are replaced. One
+%% statement replaces a batch. It ends with the number of rows or with their size,
+%% so that rows of the largest size need no more memory than small ones. Reject
+%% gaps and verify each record returned by PostgreSQL against the original bytes.
+-define(AIV_CONVERT_ROWS, 1000).
+-define(AIV_CONVERT_BYTES, 4194304).
 pg_convert(Conn, Schema, Old, New) ->
-    pg_walk(Conn, Old, fun(Id, Command, Bytes) ->
-        Params = seal_frame(New, 0, Command, Bytes),
-        #{rows := [Saved]} = pg_replace(Conn, Schema, Old, Id, Params),
-        {Command, Bytes} = pg_auth_frame(New, Saved),
-        ok
-    end).
+    Count = pg_convert(Conn, Schema, Old, New, [], {none, 0, 0}),
+    pg_query(Conn, <<"CLOSE aiv_history">>, []),
+    pg_query(Conn, <<"CLOSE aiv_sizes">>, []),
+    Count.
+
+pg_convert(Conn, Schema, Old, New, [], {_, _, Count} = State) ->
+    case pg_forward(Conn, <<"aiv_sizes">>, ?AIV_CONVERT_ROWS) of
+        [] -> [] = pg_forward(Conn, <<"aiv_history">>, 1), Count;
+        Rows -> pg_convert(Conn, Schema, Old, New, [Size || [Size] <- Rows], State)
+    end;
+pg_convert(Conn, Schema, Old, New, Sizes, State) ->
+    {Many, Rest} = pg_fitting(Sizes, 0, 0),
+    Rows = pg_forward(Conn, <<"aiv_history">>, Many),
+    Many = length(Rows),
+    {Batch, Next} = lists:mapfoldl(fun([Id, Key, V | _] = Row, {LastKey, LastV, N}) ->
+        V = case Key of LastKey -> LastV + 1; _ -> 1 end,
+        {Command, Bytes} = pg_original(Old, Row),
+        %% Keep the bytes only. A decoded record can take many times their space.
+        {{Id, seal_frame(New, 0, Command, Bytes), Bytes}, {Key, V, N + 1}}
+    end, State, Rows),
+    #{rows := Saved, num_rows := Many} = pg_replace(Conn, Schema, Old, Batch),
+    ByRequest = #{Request => Row || [Request | _] = Row <- Saved},
+    lists:foreach(fun({_, [Request | _], Bytes}) ->
+        {_, Bytes} = pg_auth_frame(New, maps:get(Request, ByRequest))
+    end, Batch),
+    pg_convert(Conn, Schema, Old, New, Rest, Next).
+
+%% At least one row, because none is larger than a batch.
+pg_fitting([Size | Rest], Many, Bytes) when Many =:= 0; Bytes + Size =< ?AIV_CONVERT_BYTES ->
+    pg_fitting(Rest, Many + 1, Bytes + Size);
+pg_fitting(Rest, Many, _) -> {Many, Rest}.
+
+%% A full batch always has the same text, so the connection knows it.
+pg_forward(Conn, Cursor, Many) ->
+    Sql = <<"FETCH FORWARD ", (integer_to_binary(Many))/binary, " FROM ", Cursor/binary>>,
+    #{rows := Rows} = case Many of
+        ?AIV_CONVERT_ROWS -> pg_cached(Conn, Cursor, Sql, []);
+        _ -> pg_query(Conn, Sql, [])
+    end,
+    Rows.
 
 pg_walk(Conn, Old, Visit) ->
     Count = pg_batch(Conn, Old, Visit, {none, 0, 0}),
@@ -687,13 +738,22 @@ pg_original(legacy, [Id, Key, Revision, Bytes, Checksum]) ->
     {Command, Bytes};
 pg_original(Old, Row) -> pg_auth_frame(Old, Row).
 
-pg_replace(Conn, Schema, legacy, _, Params) ->
+pg_replace(Conn, Schema, Old, Batch) ->
+    Arrays = [[Id || {Id, _, _} <- Batch] |
+              [[lists:nth(N, Params) || {_, Params, _} <- Batch] || N <- [1, 2, 3, 4]]],
+    pg_replace_all(Conn, Schema, Old, Arrays).
+
+pg_replace_all(Conn, Schema, legacy, [_ | Arrays]) ->
     pg_cached(Conn, <<"aiv_copy">>, <<
         "INSERT INTO ", Schema/binary, ".ledger(request_id, entity_key, revision, frame) "
-        "VALUES ($1,$2,$3,$4) RETURNING request_id, entity_key, revision, frame"
-    >>, Params);
-pg_replace(Conn, Schema, _, Id, Params) ->
+        "SELECT * FROM ROWS FROM (unnest($1::bytea[]),unnest($2::bytea[]),unnest($3::bigint[]),"
+        "unnest($4::bytea[])) AS x(request,entity,number,sealed) "
+        "RETURNING request_id, entity_key, revision, frame"
+    >>, Arrays);
+pg_replace_all(Conn, Schema, _, Arrays) ->
     pg_cached(Conn, <<"aiv_rekey">>, <<
-        "UPDATE ", Schema/binary, ".ledger SET request_id=$1, entity_key=$2, revision=$3, "
-        "frame=$4 WHERE request_id=$5 RETURNING " ?AIV_COLUMNS
-    >>, Params ++ [Id]).
+        "UPDATE ", Schema/binary, ".ledger AS t SET request_id=x.request, entity_key=x.entity, "
+        "frame=x.sealed FROM ROWS FROM (unnest($1::bytea[]),unnest($2::bytea[]),unnest($3::bytea[]),"
+        "unnest($4::bigint[]),unnest($5::bytea[])) AS x(was,request,entity,number,sealed) "
+        "WHERE t.request_id=x.was AND t.revision=x.number RETURNING " ?AIV_COLUMNS
+    >>, Arrays).
