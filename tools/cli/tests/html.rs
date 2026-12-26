@@ -25,10 +25,10 @@ fn asked(command: &str, root: &Path) -> (bool, String) {
     (out.status.success(), String::from_utf8(text).unwrap())
 }
 
-/// A program that prints a page with these parts in its body, and more equations.
+/// A program that prints a page with these parts in its main element, and more equations.
 fn page(body: &str, more: &str) -> String {
     format!(
-        "main!Print = page |> html.render print\npage = Html(lang: \"en\", title: \"T\", head: [], body: [{body}])\n{more}"
+        "main!Print = page |> html.render print\npage = Html(lang: \"en\", title: \"T\", head: [], before: [], main: [{body}], after: [])\n{more}"
     )
 }
 
@@ -36,9 +36,9 @@ fn page(body: &str, more: &str) -> String {
 fn rendered(body: &str, more: &str) -> String {
     let (ok, text) = asked("run", project(&page(body, more)).path());
     assert!(ok, "{body}\n{text}");
-    let start = format!(r#"<!doctype html><html lang="en"><head>{HEAD}<title>T</title></head><body>"#);
+    let start = format!(r#"<!doctype html><html lang="en"><head>{HEAD}<title>T</title></head><body><main>"#);
     let text = text.strip_prefix(&start).unwrap_or_else(|| panic!("{text}"));
-    text.strip_suffix("</body></html>\n").unwrap_or_else(|| panic!("{text}")).to_owned()
+    text.strip_suffix("</main></body></html>\n").unwrap_or_else(|| panic!("{text}")).to_owned()
 }
 
 #[track_caller]
@@ -72,7 +72,7 @@ fn every_part_has_its_text() {
         names.split(' ').map(one).collect()
     };
     parts.extend(plain(
-        "header nav main section article aside footer div blockquote figure figcaption h1 h2 h3 h4 h5 h6 p span strong em small mark cite q code kbd sub sup",
+        "header nav section article aside footer div blockquote figure figcaption h1 h2 h3 h4 h5 h6 p span strong em small mark cite q code kbd sub sup",
         ["", ""],
         ["", ""],
     ));
@@ -89,8 +89,7 @@ fn every_part_has_its_text() {
     let expected: String = parts.iter().map(|(.., text)| text.as_str()).collect();
     assert_eq!(rendered(&bodies.join(", "), ""), expected);
 
-    let out = Command::new(KIT).args(["teach", "--library=html"]).output().unwrap();
-    let listed = String::from_utf8(out.stdout).unwrap();
+    let listed = listed();
     let used = bodies.join(" ");
     let others = ["html.render(", "html.stylesheet(", "html.description(", "html.url("];
     for line in listed.lines().filter(|line| line.starts_with("html.")) {
@@ -99,17 +98,64 @@ fn every_part_has_its_text() {
     }
 }
 
+/// The functions of the module, as an author sees them.
+fn listed() -> String {
+    let out = Command::new(KIT).args(["teach", "--library=html"]).output().unwrap();
+    String::from_utf8(out.stdout).unwrap()
+}
+
+/// An image, a form or a frame with a name replaces a property of the document for every
+/// script, such as its title. The attributes of every element are the functions whose part
+/// stands anywhere, and none of them writes a name.
+#[test]
+fn no_element_has_a_name() {
+    let listed = listed();
+    let has = |name: &str| listed.contains(&format!("\nhtml.{name}(")) || listed.contains(&format!("\nhtml.{name}-"));
+    assert!(has("img") && has("br"));
+    for absent in ["name", "form", "iframe", "object", "embed"] {
+        assert!(!has(absent), "{absent}");
+    }
+    let anywhere = listed.lines().filter_map(|line| line.strip_suffix("(String)->Node(a,b)"));
+    assert_eq!(anywhere.collect::<Vec<_>>(), ["html.class", "html.id", "html.lang"]);
+    let odd = r#"x\" name=\"title"#;
+    let all = format!("[html.class(\"{odd}\"), html.id(\"{odd}\"), html.lang(\"{odd}\")]");
+    let image = format!("html.img(html.path([\"{odd}\"]), Alt(\"{odd}\"), {all})");
+    let link = format!("html.a(html.fragment(\"{odd}\"), {all})");
+    for (part, own) in [(image, vec!["img src", "alt"]), (link, vec!["a href"])] {
+        let text = rendered(&part, "");
+        let tag = text.split(['<', '>']).nth(1).unwrap();
+        // What stands outside the quotes.
+        let names: Vec<_> = tag.split('"').step_by(2).map(|name| name.trim().trim_end_matches('=')).collect();
+        assert_eq!(names, [own, vec!["class", "id", "lang", ""]].concat(), "{text}");
+    }
+}
+
+/// No function makes a main element and the document takes one, so there is no page with
+/// none or with two.
+#[test]
+fn a_document_has_one_main_element() {
+    assert_eq!(repair("html.main([])", "").split_once('.').unwrap().0, "aiv/html has no main");
+    let start = "main!Print = page |> html.render print\npage = Html(lang: \"en\", title: \"T\", head: [], before: [], after: []";
+    let text = refused(&format!("{start})\n"));
+    assert!(text.starts_with("P009") && text.contains("Missing main."), "{text}");
+    let text = refused(&format!("{start}, main: [], main: [])\n"));
+    assert!(text.starts_with("P009") && text.contains("main occurs twice"), "{text}");
+    let source = format!("{start}, main: [])\n");
+    let (ok, text) = asked("run", project(&source).path());
+    assert!(ok && text.ends_with("<body><main></main></body></html>\n"), "{text}");
+}
+
 #[test]
 fn the_document_has_its_head_and_no_text_after_its_end() {
     let source = r##"main!Print = page |> html.render print
-page = Html(lang: "a\"b", title: "</title> & \"x\"", head: [html.stylesheet(html.path(["a b.css"])), html.description("1 < 2 & \"3\"")], body: [html.class("dark"), html.text(" x")])
+page = Html(lang: "a\"b", title: "</title> & \"x\"", head: [html.stylesheet(html.path(["a b.css"])), html.description("1 < 2 & \"3\"")], before: [html.class("dark"), html.text(" x")], main: [html.id("m"), html.text("y ")], after: [html.hr, html.lang("fr")])
 "##;
     let (ok, text) = asked("run", project(source).path());
     assert!(ok, "{text}");
     assert_eq!(
         text,
         format!(
-            "<!doctype html><html lang=\"a&quot;b\"><head>{HEAD}<title>&lt;/title&gt; &amp; &quot;x&quot;</title><link rel=\"stylesheet\" href=\"/a%20b.css\"><meta name=\"description\" content=\"1 &lt; 2 &amp; &quot;3&quot;\"></head><body class=\"dark\"> x</body></html>\n"
+            "<!doctype html><html lang=\"a&quot;b\"><head>{HEAD}<title>&lt;/title&gt; &amp; &quot;x&quot;</title><link rel=\"stylesheet\" href=\"/a%20b.css\"><meta name=\"description\" content=\"1 &lt; 2 &amp; &quot;3&quot;\"></head><body class=\"dark\" lang=\"fr\"> x<main id=\"m\">y </main><hr></body></html>\n"
         )
     );
 }
@@ -194,7 +240,7 @@ fn repair(part: &str, more: &str) -> String {
 }
 
 const LINE: &str = "a, br, cite, code, em, img, kbd, mark, q, small, span, strong, sub, sup, text";
-const BLOCKS: &str = "article, aside, blockquote, div, figcaption, figure, footer, header, main, nav, section";
+const BLOCKS: &str = "article, aside, blockquote, div, figcaption, figure, footer, header, nav, section";
 
 /// A parser would close, move or drop an element in each of these. One element between the
 /// two makes the page right, and the message names it.
@@ -206,7 +252,7 @@ fn a_part_in_the_wrong_place_gets_the_element_that_it_needs() {
         ("html.ul([html.ul([])])", "html.ul cannot hold html.ul. Put html.ul in html.li."),
         (r#"html.ul([html.text("a")])"#, "html.ul cannot hold html.text. Put html.text in html.li."),
         ("html.div([html.li([])])", "html.div cannot hold html.li. Put html.li in html.ol or html.ul."),
-        ("html.li([])", "The body of Html cannot hold html.li. Put html.li in html.ol or html.ul."),
+        ("html.li([])", "The main of Html cannot hold html.li. Put html.li in html.ol or html.ul."),
         ("html.dl([html.p([])])", "html.dl cannot hold html.p. Put html.p in html.dd."),
         ("html.table([html.tr([])])", "html.table cannot hold html.tr. Put html.tr in html.tbody, html.tfoot or html.thead."),
         ("html.table([html.tbody([html.td([])])])", "html.tbody cannot hold html.td. Put html.td in html.tr."),
@@ -294,7 +340,7 @@ fn a_value_of_another_type_gets_the_way_to_its_place() {
         ("html.p([True])", "html.p takes parts, and this is of type Bool. Turn it into a String for html.text(text)."),
         ("html.p(names)", "html.p takes parts, and this is a list of String values. Write an equation that gives html.text(text) for each of them."),
         (r#"html.ul(["a"])"#, "A String goes in as html.text(text). html.ul cannot hold html.text. Put html.text in html.li."),
-        ("html.stylesheet(html.path([]))", "The body of Html takes parts, and this is of type Head. It goes in the head of Html."),
+        ("html.stylesheet(html.path([]))", "The main of Html takes parts, and this is of type Head. It goes in the head of Html."),
         ("html.p([html.path([])])", "html.p takes parts, and this is of type Url. It goes in html.a(href, children), html.img(src, alt, attributes) or html.stylesheet(href)."),
         (r#"html.a("javascript:alert(1)", [])"#, "Expected Url and found String. Write html.fragment(id) or html.path(segments). For a String from data, html.url(text) gives a Result."),
         (r#"html.a(html.url("https://example.org"), [])"#, "Expected Url and found a Result with one. Match it with case, Ok(x) and Error(_)."),
@@ -314,7 +360,7 @@ fn a_value_of_another_type_gets_the_way_to_its_place() {
     let chain = |chain: &str| repair("html.br", &format!("card = {chain}\nsame x = x\n"));
     assert_eq!(chain(r#""a" |> html.text html.p"#), "html.p takes a list, and the chain gives it one part. Write html.p([...]) around that part.");
     assert_eq!(chain("[html.br] |> html.ul same"), "html.ul cannot hold what the chain gives it. Put what the chain gives it in html.li.");
-    assert_eq!(chain("html.br |> same html.render"), "html.render takes Html, and the chain gives it a part of a page. Write Html(lang: ..., title: ..., head: ..., body: ...).");
+    assert_eq!(chain("html.br |> same html.render"), "html.render takes Html, and the chain gives it a part of a page. Write Html(lang: ..., title: ..., head: ..., before: ..., main: ..., after: ...).");
 }
 
 /// Only one function makes a part of a String, so the Kit writes it.
@@ -337,7 +383,7 @@ fn a_string_among_the_parts_goes_in_as_text() {
     let dir = project(&written);
     let (ok, text) = asked("run", dir.path());
     assert!(ok, "{text}");
-    let body = "<body><br><p>a&lt;b&gt;</p><p><br><span><em>c</em>d!4<strong>e5<br></strong></span></p></body>";
+    let body = "<body><main><br><p>a&lt;b&gt;</p><p><br><span><em>c</em>d!4<strong>e5<br></strong></span></p></main></body>";
     assert!(text.contains(body), "{text}");
     let file = dir.path().join("src/main.aivl");
     assert_eq!(fs::read_to_string(&file).unwrap(), written);
@@ -365,14 +411,17 @@ fn a_hole_names_the_parts_that_fit() {
 
 #[test]
 fn only_the_kit_builds_a_part() {
-    let built = "Only aiv/html builds Node. Call html.text(text), html.class(names) or one of 50 more. aivk teach --library=html prints them.";
+    // How many more there are changes with each new element.
+    let built = "Only aiv/html builds Node. Call html.text(text), html.class(names) or one of N more. aivk teach --library=html prints them.";
     for (part, says) in [
         (r#"Node("script", [])"#, built),
         (r#"html.Element("script", [])"#, built),
         (r#"html.a(Url("javascript:alert(1)"), [])"#, "Only aiv/html builds Url. Call html.path(segments), html.fragment(id) or html.url(text)."),
     ] {
         let text = refused(&page(part, ""));
-        assert_eq!(text.lines().next().unwrap(), format!("T008 · {says}"), "{part}");
+        let first = text.lines().next().unwrap();
+        let first = first.split(' ').map(|word| if word.parse::<u8>().is_ok() { "N" } else { word });
+        assert_eq!(first.collect::<Vec<_>>().join(" "), format!("T008 · {says}"), "{part}");
     }
     for name in ["raw", "element", "script", "style", "onclick", "iframe", "svg"] {
         let says = format!("aiv/html has no {name}. aivk teach --library=html prints what it has.");
@@ -384,7 +433,7 @@ fn only_the_kit_builds_a_part() {
     }
     // The language and the title are fields, so a page always has both.
     for (fields, missing) in [(r#"title: "T""#, "Missing lang."), (r#"lang: "en""#, "Missing title.")] {
-        let text = refused(&format!("main!Print = page |> html.render print\npage = Html({fields}, head: [], body: [])\n"));
+        let text = refused(&format!("main!Print = page |> html.render print\npage = Html({fields}, head: [], before: [], main: [], after: [])\n"));
         assert!(text.starts_with("P009") && text.contains(missing), "{text}");
     }
 }
@@ -470,7 +519,7 @@ fn a_program_with_a_credential_can_write_a_page() {
     projects::fill(root, "modules/main", &["imports+=aiv/html"]);
     projects::edit(root, "src/main.aivl", "print(f\"$placed, then $found\")", "f\"$placed, then $found\" |> page print\n");
     let mut source = fs::read_to_string(root.join("src/main.aivl")).unwrap();
-    source += "page text = Html(lang: \"en\", title: text, head: [], body: [html.a(html.path([text]), [link(text)])]) |> html.render\n";
+    source += "page text = Html(lang: \"en\", title: text, head: [], before: [], main: [html.a(html.path([text]), [link(text)])], after: []) |> html.render\n";
     source += "link text = case html.url(text)\n  Ok(to) -> html.img(to, Alt(text), [])\n  Error(_) -> html.text(text)\n";
     fs::write(root.join("src/main.aivl"), source).unwrap();
     let (ok, text) = asked("build", root);
@@ -564,8 +613,8 @@ fn one_list_for_each_element_takes_fewer_tokens() {
 fn rendering_takes_time_in_proportion_to_the_text() {
     let dir = project(
         r#"main!Print = 1 |> rows html.render print
-rows n = Html(lang: "en", title: "T", head: [], body: [html.table([html.tbody(all(n))])])
-deep n = Html(lang: "en", title: "T", head: [], body: [nest(n)])
+rows n = Html(lang: "en", title: "T", head: [], before: [], main: [html.table([html.tbody(all(n))])], after: [])
+deep n = Html(lang: "en", title: "T", head: [], before: [], main: [nest(n)], after: [])
 all n =
   n == 0 -> []
   _ -> [html.tr([html.class("row"), html.td([html.text(f"$n:d")]), html.td([html.a(html.path(["people", f"$n:d"]), [html.text(f"Name <$n:d>")])]), html.td([html.text("12.50")])]), ..all(n - 1)]

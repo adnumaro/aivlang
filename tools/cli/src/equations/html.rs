@@ -819,7 +819,7 @@ pub(super) fn explain(
             ));
         }
         let what = match gives.place().is_some() {
-            true => "a part of the body",
+            true => "a part of a page",
             false => gives.name.as_str(),
         };
         let tried = match tried.is_empty() {

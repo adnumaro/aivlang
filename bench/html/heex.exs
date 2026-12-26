@@ -5,7 +5,7 @@ defmodule Table do
   use Phoenix.Component
   def page(assigns) do
     ~H"""
-    <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>T</title></head><body><table><thead><tr><th>Id</th><th>Name</th><th>Mail</th><th>Total</th></tr></thead><tbody><tr :for={n <- @rows} class="row"><td>{Integer.to_string(n)}</td><td><a href={"/people/" <> Integer.to_string(n)}>{"Name <" <> Integer.to_string(n) <> "> & Co"}</a></td><td>{"person" <> Integer.to_string(n) <> "@example.org"}</td><td>12.50</td></tr></tbody></table></body></html>
+    <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>T</title></head><body><main><table><thead><tr><th>Id</th><th>Name</th><th>Mail</th><th>Total</th></tr></thead><tbody><tr :for={n <- @rows} class="row"><td>{Integer.to_string(n)}</td><td><a href={"/people/" <> Integer.to_string(n)}>{"Name <" <> Integer.to_string(n) <> "> & Co"}</a></td><td>{"person" <> Integer.to_string(n) <> "@example.org"}</td><td>12.50</td></tr></tbody></table></main></body></html>
     """
   end
 end

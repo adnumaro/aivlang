@@ -80,7 +80,7 @@ fn lessons_and_discovery_use_the_checked_program() {
     assert!(kit(&own, &["check"]).starts_with("OK · 1 module · 2 functions"));
     // So are the equations of this one, from the first to the last.
     let html = kit(root, &["teach", "--html"]);
-    let program = html.split_once("its HTML.\n").unwrap().1.split_once("An element").unwrap().0;
+    let program = html.split_once("and after.\n").unwrap().1.split_once("An element").unwrap().0;
     let own = root.join("page");
     fs::create_dir_all(own.join("src")).unwrap();
     projects::modules(&own, &grants.replace("aiv/dict", "aiv/html"));

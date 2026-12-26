@@ -6,9 +6,9 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - Removed Aiv UI, the built-in `aiv/ui` module, the web page renderer, `aivk new --ui` and the browser and native interface demos. The Kit rejects projects with `[ui]` or `contracts/pages`. Keep the matching Kit for an earlier application until its interface can run separately. The JavaScript compiler, native targets and HTTP services remain available.
 
-- Added the module `aiv/html`. A pure function builds a page as a value, and `html.render` writes its HTML. Every element has a function with its HTML name that takes one list, in which `class`, `id` and `lang` stand beside the children: `html.p([html.class("lead"), html.text("Hello")])`. The module has the elements of pages that people read: 49 kinds of text and elements, and no form, button, script, style or HTML as a string.
+- Added the module `aiv/html`. A pure function builds a page as a value, and `html.render` writes its HTML. Every element has a function with its HTML name that takes one list, in which `class`, `id` and `lang` stand beside the children: `html.p([html.class("lead"), html.text("Hello")])`. The module has the elements of pages that people read: 48 kinds of text and elements, and no form, button, script, style or HTML as a string.
 
-  - The types say where each part may stand. Aiv refuses a paragraph in a paragraph, a link in a link, text in a `ul` or a `tr` outside a `tbody`, because the parser of a browser would close or move an element there. An image needs a text or `Decoration`, and a page a language and a title. Every page that compiles has a text.
+  - The types say where each part may stand. Aiv refuses a paragraph in a paragraph, a link in a link, text in a `ul` or a `tr` outside a `tbody`, because the parser of a browser would close or move an element there. An image needs a text or `Decoration`, and a page a language and a title. The document takes the content of its `main` element as a field, so it has exactly one. No function writes the attribute `name`, with which an image or a form replaces a property of the document for a script. Every page that compiles has a text.
 
   - A refusal names the two elements and the repair, as in `html.ul cannot hold html.p. Put html.p in html.li.` The Kit derives each sentence from the definitions of the module. A hole says which parts fit, and `aivk repair` now explains every error that it lists and not only the first one. This last change holds for every program.
 
@@ -18,7 +18,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - Text and attributes are always escaped. A link and an image take a `Url` and no string. `html.path` and `html.fragment` build one from any string, and `html.url` returns a `Result`, with `Error(Nil)` for `javascript:` and every other scheme except `https`, `http`, `mailto` and `tel`.
 
-  - We compared the value with the tree that an HTML parser reads from the text, for each of the 1,842 pairs of parent and child that the types accept and for 2,000 random pages. None was different, in parse5 and in Chromium 156. The Kit refused the other 2,568 pairs. Rendering 20,000 rows of a table, 2.9 MB, took 0.08 seconds on one computer. The [evidence](docs/research/evidence.md#a-page-as-a-value) has the numbers and the limits.
+  - We compared the value with the tree that an HTML parser reads from the text, for each of the 1,736 pairs of parent and child that the types accept and for 2,000 random pages. None was different, in parse5 and in Chromium 156. The Kit refused the other 2,488 pairs. Rendering 20,000 rows of a table, 2.9 MB, took 0.08 seconds on one computer. The [evidence](docs/research/evidence.md#a-page-as-a-value) has the numbers and the limits.
 
   - Nothing serves a page yet. A console program can print one. The JavaScript Kit refuses the module with `J001`, and the native Kit with `N003`.
 

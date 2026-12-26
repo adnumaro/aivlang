@@ -71,12 +71,16 @@ pub opaque type Node(place, act) {
   Void(String)
 }
 
+/// The body holds `before`, one main element with `main` in it, and `after`. No function
+/// makes a main element, so a page has exactly one.
 pub type Html(act) {
   Html(
     lang: String,
     title: String,
     head: List(Head),
-    body: List(Node(Inside(FlowContent, WithLinks), act)),
+    before: List(Node(Inside(FlowContent, WithLinks), act)),
+    main: List(Node(Inside(FlowContent, WithLinks), act)),
+    after: List(Node(Inside(FlowContent, WithLinks), act)),
   )
 }
 
@@ -143,12 +147,6 @@ pub fn nav(
   children: List(Node(Inside(FlowContent, links), act)),
 ) -> Node(Inside(FlowContent, links), act) {
   Element("nav", placed(children))
-}
-
-pub fn main(
-  children: List(Node(Inside(FlowContent, links), act)),
-) -> Node(Inside(FlowContent, links), act) {
-  Element("main", placed(children))
 }
 
 pub fn section(
@@ -412,6 +410,8 @@ pub fn url(text: String) -> Result(Url, Nil) {
 const address = "(?i)\\A(?=https?://[a-z0-9._\\x80-\\xff-]+(:[0-9]+)?([/?#]|\\z)|mailto:.|tel:.|/(?!/)|#)[^\\x00-\\x20\\x7f\"<>\\\\^`{|}]+\\z"
 
 pub fn render(page: Html(act)) -> String {
+  let main = Element("main", placed(page.main))
+  let body = both(placed(page.before), [main, ..placed(page.after)])
   join([
     "<!doctype html><html lang=\"",
     escaped(page.lang),
@@ -420,7 +420,7 @@ pub fn render(page: Html(act)) -> String {
     "</title>",
     ..heads(page.head, [
       "</head>",
-      ..node(Element("body", placed(page.body)), ["</html>"])
+      ..node(Element("body", body), ["</html>"])
     ])
   ])
 }
@@ -568,6 +568,9 @@ fn digit(n: Int) -> Int {
 // The identity. The compiler has compared the place by now.
 @external(erlang, "aiv_json", "value")
 fn placed(children: List(Node(place, act))) -> List(Node(Anywhere, act))
+
+@external(erlang, "lists", "append")
+fn both(first: List(a), second: List(a)) -> List(a)
 
 @external(erlang, "erlang", "iolist_to_binary")
 fn join(parts: List(part)) -> String

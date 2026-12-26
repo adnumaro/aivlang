@@ -10,14 +10,14 @@ aivk form modules/main exports=main imports=aiv/console,aiv/html grants=Print
 
 ```aiv
 main!Print = page |> html.render print
-page = Html(lang: "en", title: "Menu", head: [], body: [html.p([html.class("lead"), html.text("Fish & "), html.strong([html.text("chips")])])])
+page = Html(lang: "en", title: "Menu", head: [], before: [], main: [html.p([html.class("lead"), html.text("Fish & "), html.strong([html.text("chips")])])], after: [])
 ```
 
 ```output
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Menu</title></head><body><p class="lead">Fish &amp; <strong>chips</strong></p></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Menu</title></head><body><main><p class="lead">Fish &amp; <strong>chips</strong></p></main></body></html>
 ```
 
-An element has the name that it has in HTML and takes one list. The children stand in that list, and so do the attributes that every element can have: `class`, `id` and `lang`.
+An element has the name that it has in HTML and takes one list. The children stand in that list, and so do the attributes `class`, `id` and `lang`. `br` and `hr` take no list, so they have no attributes.
 
 This module works on Erlang. The Kits for [browser clients](browser-clients.md) and [Linux ARM64](linux-arm64.md) refuse a program that uses it.
 
@@ -29,7 +29,7 @@ aivk form modules/show exports=part,takes imports=aiv/html,aiv/json
 ```
 
 ```aiv show
-part one = Html(lang: "en", title: "", head: [], body: [one]) |> html.render after("<body>") before("</body>")
+part one = Html(lang: "en", title: "", head: [], before: [], main: [one], after: []) |> html.render after("<main>") before("</main>")
 after text mark = case json.split(text, mark)
   [_, rest] -> rest
   _ -> text
@@ -63,7 +63,7 @@ Something that belongs in the `head` of the document. `stylesheet` and `descript
 
 A whole document. It is the only thing that `render` takes.
 
-`lang` is its language, such as `"en"`, and `title` is its title. An attribute in the list of `body` belongs to the `body` of the document. A page without one of them does not compile. Aiv does not check that `lang` is the code of a language, or that `title` says anything. `act` is the type of what a person can ask for in the page. No part of a page uses it yet.
+`lang` is its language, such as `"en"`, and `title` is its title. The body has what `before` holds, then one `main` element with what `main` holds, and then what `after` holds. No function makes a `main` element, so a page has exactly one. An attribute in the list of `main` belongs to that element, and one in `before` or `after` to the `body`. A page without one of them does not compile. Aiv does not check that `lang` is the code of a language, or that `title` says anything. `act` is the type of what a person can ask for in the page. No part of a page uses it yet.
 
 ### InList
 
@@ -283,9 +283,15 @@ An `hr`, a line between two parts of a text. It is a value and has no parenthese
 
 ### id
 
-Gives an id to the element whose list it stands in, so that `fragment` can lead there.
+Writes the attribute `id` on the element whose list it stands in.
 
-If one list has several, the last one counts. Aiv does not check that two elements of the page have different ids.
+Every element that takes a list can have one. If one list has several, the last one counts, and an empty string writes no attribute. Aiv does not check that two elements of a page have different ids.
+
+```values
+show.part(html.p([html.id("fares")])) == "<p id=\"fares\"></p>"
+show.part(html.p([html.id("a"), html.id("b")])) == "<p id=\"b\"></p>"
+show.part(html.p([html.id("")])) == "<p></p>"
+```
 
 ### img
 
@@ -313,12 +319,6 @@ If one list has several, the last one counts.
 ### li
 
 An `li`, an item of a `ul` or an `ol`.
-
-It takes text and any element that is no part of a list or a table.
-
-### main
-
-The `main` part of the page. Use one in each page. Aiv does not count them.
 
 It takes text and any element that is no part of a list or a table.
 

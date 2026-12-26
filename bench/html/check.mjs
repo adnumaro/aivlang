@@ -100,12 +100,12 @@ function some(place, depth) {
   })
   return [all.map(([source]) => source), all.map(([, tree]) => tree)]
 }
-function page([parts, children]) {
+function page([parts, children], [before, first] = [[], []], [after, rest] = [[], []]) {
   const [lang, title, about] = [pick(words), pick(words), pick(words)]
-  const [own, attrs] = attributes()
+  const [[own, attrs], [inner, main]] = [attributes(), attributes()]
   const element = (name, attrs, children = []) => ({ name, attrs, children })
   return [
-    `Html(lang: ${literal(lang)}, title: ${literal(title)}, head: [html.stylesheet(html.path(["a.css"])), html.description(${literal(about)})], body: [${[...own, ...parts].join(", ")}])`,
+    `Html(lang: ${literal(lang)}, title: ${literal(title)}, head: [html.stylesheet(html.path(["a.css"])), html.description(${literal(about)})], before: [${[...own, ...before].join(", ")}], main: [${[...inner, ...parts].join(", ")}], after: [${after.join(", ")}])`,
     element("html", { lang: read(lang) }, [
       element("head", {}, [
         element("meta", { charset: "utf-8" }),
@@ -114,7 +114,7 @@ function page([parts, children]) {
         element("link", { rel: "stylesheet", href: "/a.css" }),
         element("meta", { name: "description", content: read(about) }),
       ]),
-      element("body", attrs, children),
+      element("body", attrs, [...first, element("main", main, children), ...rest]),
     ]),
   ]
 }
@@ -194,7 +194,7 @@ const pair = ({ takes, within }, child) => {
 const every = [...reached.values()].flatMap((parent) => Object.keys(elements).map((child) => [parent, child]))
 const accepted = ([{ takes }, child]) => new Map(allowed(takes)).has(child)
 const pairs = every.filter(accepted).map((both) => pair(...both))
-const pages = Array.from({ length: count }, () => page(some(body, 7)))
+const pages = Array.from({ length: count }, () => page(some(body, 7), some(body, 3), some(body, 3)))
 await compare("pairs", pairs)
 console.log(`${Object.keys(elements).length} parts. ${pairs.length} pairs of parent and child that the types accept, rendered and read back`)
 await compare("random", pages)
@@ -232,11 +232,11 @@ for (const message of unclear.slice(0, 5)) console.log(`UNCLEAR ${message}`)
 const pieces = ["javascript:", "JAVASCRIPT:", "java\tscript:", "data:text/html,", "vbscript:", "https:", "https://", "HTTPS://", "http://", "//", "/", "\\", "/\\", "/.", "..", ":", "@", "?", "#", "evil.example", "example.org", ":80", ":x", "mailto:", "tel:", "alert(1)", " ", "\n", "\t", "\0", "\x01", "\u00a0", "é", "%", "%2f", "&#58;", "&colon;", "\"", "<", "a", "1"]
 const made = () => Array.from({ length: 1 + random(5) }, () => pick(pieces)).join("")
 const site = "https://site.example/one/two"
-const href = (html) => /<a href="([^"]*)"/.exec(html) && JSON.parse(reads(html))[2][1][2][0][1][0][1]
+const href = (html) => /<a href="([^"]*)"/.exec(html) && JSON.parse(reads(html))[2][1][2][0][2][0][1][0][1]
 const wrongly = []
 let [taken, dead] = [0, 0]
 const texts = [...new Set(Array.from({ length: 10 * count }, made))]
-const link_to = (to) => `Html(lang: "en", title: "", head: [], body: [${to}])`
+const link_to = (to) => `Html(lang: "en", title: "", head: [], before: [], main: [${to}], after: [])`
 await split(texts, 1000, async (texts, i) => {
   const pages = await rendered("url" + i, texts.map((text) => link_to(`link(${literal(text)})`)), "link text = case html.url(text)\n  Ok(to) -> html.a(to, [])\n  Error(_) -> html.br\n")
   pages.forEach((html, i) => {
