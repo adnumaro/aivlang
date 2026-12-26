@@ -45,6 +45,13 @@ None of this says that a program does what you wanted. A rule can have the right
 
 - If nobody reads the output of a program any more, as in `aivk run shop | head -1`, the program [ends at its next print](introduction-to-the-kit.md#answers-for-programs) and does nothing that comes after it. It cannot tell whether anybody read what it printed before.
 
+### Pages
+
+- [aiv/html](aiv-html.md) has the elements of a page that people read. It has no form, button, dialog, video, drawing or frame, and no attribute besides those that its page describes.
+- Browsers limit how deep a page can be. Chromium 156 puts what is nested deeper than 511 elements beside them and not inside. Aiv does not count the levels, so limit the depth of data such as answers to answers.
+- Aiv does not check that `lang` is the code of a language, that a title or the text for an image says something, that each `id` is there once, or that a link leads somewhere.
+- Aiv does not check everything that the HTML standard asks for. A `ul` without items compiles, and so do two `main` in one page or a `caption` after the rows. A browser shows them in the order in which they stand.
+
 ### Services
 
 - Each record lives on a single PostgreSQL server. If that server fails, nothing takes its place.

@@ -16,6 +16,7 @@
       ["results-and-errors", "Results and errors"],
       ["effects", "Effects"],
       ["modules-and-permissions", "Modules and permissions"],
+      ["html-pages", "HTML pages"],
       ["json-and-workers", "JSON and workers"]
     ]],
     ["How a program runs", [
@@ -64,7 +65,7 @@
   ],
   "modules": [
     ["", [["kernel", "Kernel"], ["kernel-forms", "Kernel forms"]]],
-    ["Data", [["aiv-text", "aiv/text"], ["aiv-list", "aiv/list"], ["aiv-dict", "aiv/dict"], ["aiv-json", "aiv/json"]]],
+    ["Data", [["aiv-text", "aiv/text"], ["aiv-list", "aiv/list"], ["aiv-dict", "aiv/dict"], ["aiv-json", "aiv/json"], ["aiv-html", "aiv/html"]]],
     ["Effects", [["aiv-console", "aiv/console"], ["aiv-observe", "aiv/observe"], ["aiv-clock", "aiv/clock"], ["aiv-store", "aiv/store"], ["aiv-store-name", "aiv/store/NAME"]]],
     ["Streams and protocols", [["aiv-flow", "aiv/flow"], ["aiv-protocol", "aiv/protocol"], ["aiv-once-name", "aiv/once/NAME"]]],
     ["Services", [["aiv-tx", "aiv/tx"], ["aiv-privacy", "aiv/privacy"], ["aiv-outbound", "aiv/outbound"]]],

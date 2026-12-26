@@ -2,6 +2,7 @@
 pub const FLOW: &str = include_str!("../flow.gleam");
 pub const TX: &str = include_str!("../tx.gleam");
 pub const PRIVACY: &str = include_str!("../privacy.gleam");
+pub const HTML: &str = include_str!("../html.gleam");
 
 pub fn once(name: &str) -> String {
     include_str!("../once.gleam").replace("$resource", name)

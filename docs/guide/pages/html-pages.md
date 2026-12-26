@@ -1,0 +1,147 @@
+# HTML pages
+
+In this guide we build a page as a value and turn it into HTML. We see what Aiv refuses in a page, and what happens to the strings and the addresses that come from data.
+
+## A page is a value
+
+A page has a language, a title, a head and a body. The type `Html` of the module [aiv/html](aiv-html.md) holds them, and `html.render` writes the HTML:
+
+```forms
+aivk form modules/main exports=main imports=aiv/console,aiv/html grants=Print
+```
+
+```aiv
+main!Print = page |> html.render print
+page = Html(lang: "en", title: "Fares", head: [html.stylesheet(html.path(["site.css"]))], body: [html.h1([html.text("Fares")])])
+```
+
+```output
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fares</title><link rel="stylesheet" href="/site.css"></head><body><h1>Fares</h1></body></html>
+```
+
+The function for an element has the name of the element, and it takes one list. A string goes in with `html.text`. The first line of the result, the character set and the width of the screen are always there, so we never write them.
+
+`html.render` has no effects. A program can print the result, and another one can compare it with what it expects.
+
+## Attributes
+
+The attributes `class`, `id` and `lang` stand in the list too, next to the children. This function takes a town and builds a paragraph:
+
+```aiv
+main!Print = Html(lang: "en", title: "Fares", head: [], body: [fare("Lima", 30)]) |> html.render print
+fare town euros = html.p([html.class("fare"), html.strong([html.text(town)]), html.text(f" costs $euros:d euros")])
+```
+
+```output
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fares</title></head><body><p class="fare"><strong>Lima</strong> costs 30 euros</p></body></html>
+```
+
+What only one element needs goes before its list. A link needs an address, and an image needs an address and a text for people who do not see it:
+
+```aiv
+main!Print = Html(lang: "en", title: "Lima", head: [], body: [photo, more]) |> html.render print
+photo = html.img(html.path(["lima.webp"]), Alt("The coast of Lima from the air"), [html.class("wide")])
+more = html.p([html.a(html.path(["towns", "lima"]), [html.text("More about Lima")])])
+```
+
+```output
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Lima</title></head><body><img src="/lima.webp" alt="The coast of Lima from the air" class="wide"><p><a href="/towns/lima">More about Lima</a></p></body></html>
+```
+
+If the image is there only to look nice, write `Decoration` in place of `Alt`. An image without either of them does not compile.
+
+## Lists of things
+
+A function that calls itself builds the rows of a table or the items of a list, as in the guide on [recursion](recursion.md). Two dots put them after what is already there:
+
+```aiv
+main!Print = ["Lima", "Quito"] |> page html.render print
+page towns = Html(lang: "en", title: "Towns", head: [], body: [html.ul([html.class("towns"), ..items(towns)])])
+items towns = case towns
+  [] -> []
+  [town, ..rest] -> [html.li([html.text(town)]), ..items(rest)]
+```
+
+```output
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Towns</title></head><body><ul class="towns"><li>Lima</li><li>Quito</li></ul></body></html>
+```
+
+The dots work only at the end of a list. If something has to come after the items, give each part an element of its own, such as a `div`.
+
+## What does not go together
+
+A browser does not read every HTML text as it was written. It closes a paragraph where another one starts, for example, so a paragraph inside a paragraph turns into something else. Aiv refuses a page like that:
+
+```aiv
+main!Print = Html(lang: "en", title: "Fares", head: [], body: [note]) |> html.render print
+note = html.p([html.text("Note"), html.p([html.text("Prices change on Monday")])])
+```
+
+```output
+T001 · Expected List(Node(Inside(PhrasingContent, a), b)) and found List(Node(Inside(FlowContent, c), d)).
+  src/main.aivl:2:15
+  | note = html.p([html.text("Note"), html.p([html.text("Prices change on Mond
+  |               ^
+```
+
+The message names two places. `PhrasingContent` is the place inside a line, where text, `strong` and links stand. `FlowContent` is the place of paragraphs, lists and tables. The list of the outer `p` has something that is not allowed inside a line, and that is the other `p`. With a `div` outside, the page compiles.
+
+These rules hold however deep an element is:
+
+- `p`, the headings and `pre` take text and inline elements.
+- A link takes what the place around it takes, but no other link.
+- `ul` and `ol` take `li`, and `dl` takes `dt` and `dd`.
+- `table` takes `caption`, `thead`, `tbody` and `tfoot`. The last three take `tr`, and `tr` takes `th` and `td`.
+
+A name for a part is good for one kind of place. Here `town` stands in a paragraph and in a `div`:
+
+```aiv
+main!Print = "Lima" |> page html.render print
+page name =
+  town = html.text(name)
+  Html(lang: "en", title: "Fares", head: [], body: [html.p([town]), html.div([town])])
+```
+
+```output
+T001 · Expected List(Node(Inside(FlowContent, WithLinks), a)) and found List(Node(Inside(PhrasingContent, WithLinks), a)).
+```
+
+Give the name to the string and write `html.text(name)` twice, or make `town` a function. Each call of a function can stand in another place.
+
+## Strings from data
+
+Text can hold anything. The browser shows it and never reads it as HTML:
+
+```aiv
+main!Print = Html(lang: "en", title: "Note", head: [], body: [html.p([html.text(note)])]) |> html.render print
+note = "<script>alert(1)</script> & more"
+```
+
+```output
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Note</title></head><body><p>&lt;script&gt;alert(1)&lt;/script&gt; &amp; more</p></body></html>
+```
+
+There is no way around this. The module has no function that takes HTML as a string, and none for a script, a style or an event.
+
+## Addresses from data
+
+A string is not an address either, because one such as `javascript:alert(1)` runs code. There are three ways to get a `Url`:
+
+- `html.path` takes the parts of an address of the same site. Any string can be a part.
+- `html.fragment` takes the `id` of an element in the same page.
+- `html.url` reads a whole address, and its result is a `Result`. So we decide what the page shows if the address is not good.
+
+```aiv
+main!Print = Html(lang: "en", title: "Links", head: [], body: [link("Rules", "https://example.org/rules"), link("Rules", "javascript:alert(1)")]) |> html.render print
+link label to = case html.url(to)
+  Ok(address) -> html.a(address, [html.text(label)])
+  Error(_) -> html.text(label)
+```
+
+```output
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Links</title></head><body><a href="https://example.org/rules">Rules</a>Rules</body></html>
+```
+
+The project `examples/pages` in the repository has three whole pages: the front page of a site, an article with code and images, and a page of a wiki with a table. The page on [aiv/html](aiv-html.md) describes every element.
+
+What a page cannot say yet is in [What you trust and known limits](trust-and-known-limits.md#pages). In the last guide of this group we write a program that answers requests in [JSON](json-and-workers.md).

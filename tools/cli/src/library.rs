@@ -12,6 +12,7 @@ const MODULES: &[(&str, &str)] = &[
     ("aiv/external/decimal", "adds decimal numbers exactly, with an Elixir package"),
     ("aiv/external/gleam_string", "reverses text and writes it in capitals, with a Gleam package"),
     ("aiv/flow", "processes events in order, with safe repeats"),
+    ("aiv/html", "builds a page as a value and writes it as HTML. See --html"),
     ("aiv/json", "reads and builds JSON. See --field --decode --array --object"),
     ("aiv/list", "counts the elements of a list"),
     #[cfg(feature = "native")]

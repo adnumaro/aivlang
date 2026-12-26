@@ -34,6 +34,7 @@ A replay runs saved answers. It makes no model call and is not a new trial. Revi
 | What does an HTTP request to PostgreSQL cost? | `just postgres-bench` with a dedicated database |
 | How many statements does each guarded request send, with the people in a file or in the database? | `bash bench/grants/run.sh` starts its own disposable database |
 | How long does another key take with a million roles in the database? | `bash bench/keys/run.sh` starts its own disposable database |
+| Does a parser read the page that a value of `aiv/html` describes, and how long does it take to write one? | `node bench/html/check.mjs` and `sh bench/html/time.sh`, see [the scripts](html/README.md) |
 
 `just --list` shows the other checks, such as the ones for ARM64 and Qwen.
 

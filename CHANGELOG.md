@@ -6,6 +6,18 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - Removed Aiv UI, the built-in `aiv/ui` module, the web page renderer, `aivk new --ui` and the browser and native interface demos. The Kit rejects projects with `[ui]` or `contracts/pages`. Keep the matching Kit for an earlier application until its interface can run separately. The JavaScript compiler, native targets and HTTP services remain available.
 
+- Added the module `aiv/html`. A pure function builds a page as a value, and `html.render` writes its HTML. Every element has a function with its HTML name that takes one list, in which `class`, `id` and `lang` stand beside the children: `html.p([html.class("lead"), html.text("Hello")])`. The module has the elements of pages that people read: 49 kinds of text and elements, and no form, button, script, style or HTML as a string.
+
+  - The types say where each part may stand. Aiv refuses a paragraph in a paragraph, a link in a link, text in a `ul` or a `tr` outside a `tbody`, because the parser of a browser would close or move an element there. An image needs a text or `Decoration`, and a page a language and a title. Every page that compiles has a text.
+
+  - Text and attributes are always escaped. A link and an image take a `Url` and no string. `html.path` and `html.fragment` build one from any string, and `html.url` returns a `Result`, with `Error(Nil)` for `javascript:` and every other scheme except `https`, `http`, `mailto` and `tel`.
+
+  - We compared the value with the tree that an HTML parser reads from the text, for each of the 1,842 pairs of parent and child that the types accept and for 2,000 random pages. None was different, in parse5 and in Chromium 156. The Kit refused the other 2,568 pairs. Rendering 20,000 rows of a table, 2.9 MB, took 0.08 seconds on one computer. The [evidence](docs/research/evidence.md#a-page-as-a-value) has the numbers and the limits.
+
+  - Nothing serves a page yet. A console program can print one. The JavaScript Kit refuses the module with `J001`, and the native Kit with `N003`.
+
+  - `aivk teach --html` is the lesson, and `aivk teach --library=html` lists the functions. The guide has a page on [HTML pages](docs/guide/pages/html-pages.md) and one on [the module](docs/guide/modules/aiv-html.md). `examples/pages` has a front page, an article and a page of a wiki.
+
 ## 0.3.0-dev.39
 
 In this version the records of a service get a new key sooner, because `aivk migrate` sends them to the database in batches. A service is a program that Aiv builds from a project and that keeps its records in PostgreSQL. A namespace is the part of a database that belongs to one service. A service knows the people who may use it. Each person has a token, which is the secret that the person sends with each request, and roles: each record has an owner and can have editors and members. The operator keeps the people either in a file or in tables of the database. A service encrypts its records with a key that its operator keeps. `aivk migrate` changes that key: it encrypts every version of every record again, in one transaction. While it runs, the service keeps running and refuses every request.

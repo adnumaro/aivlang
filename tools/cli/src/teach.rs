@@ -87,6 +87,7 @@ const KINDS: &[(&str, &str, &str)] = &[
         "syntax library",
         "layout function call pipe bind parameter returns constructor payload variant conditions loops matching branch fallback logic matches boolean string text dict print trace effect failure single discover repair",
     ),
+    ("an HTML page", "html", ""),
     ("JSON input", "worker field array", "decode items object kind size presence batch"),
     ("an outside service", "contract alternatives approval", "outbound queue"),
     (
@@ -385,6 +386,19 @@ step rest n v =
     fallback => r#"r@key is Value, missing becomes null. Only r@key(-1) Int, r@key("") String, r@key(False) Bool allow literal defaults on missing/wrong type. No coercion, [] or null defaults."#,
     matching => "first xs = case xs\n  [] -> 0\n  [x, .._] -> x",
     dict => "Import aiv/dict. A map that never changes: keys of one type, values of one type.\ndict.new is empty. dict.insert(d,key,value) and dict.delete(d,key) give a new one. dict.get(d,key)->Result(value,Nil). dict.size(d)->Int. It has no order and gives no list of its keys. Pass them along beside it.\ncount ids seen = case ids\n  [] -> dict.size(seen)\n  [id, ..rest] -> count(rest, dict.insert(seen, id, Nil))\nmain = count([\"a\", \"b\", \"a\"], dict.new)",
+    html => r#"Import aiv/html. A page is a value, and html.render(page)->String writes its HTML.
+page names = Html(lang: "en", title: "People", head: [html.stylesheet(html.path(["site.css"]))], body: [html.main([html.h1([html.text("People")]), html.ul([html.class("wide"), ..items(names)])])])
+items names = case names
+  [] -> []
+  [name, ..rest] -> [html.li([html.a(html.path(["people", name]), [html.text(name)])]), ..items(rest)]
+main = ["Ada", "Bo"] |> page html.render
+An element has its name in HTML and takes one list. html.class("a b"), html.id("x") and html.lang("fr") stand in that list with the children.
+Text, inline elements and links stand in p h1 h2 h3 h4 h5 h6 pre dt caption, and in the inline elements span strong em small mark cite q code kbd sub sup.
+Everything stands in header nav main section article aside footer div blockquote figure figcaption li dd th td.
+ul and ol take li. dl takes dt and dd. table takes caption, thead, tbody and tfoot, these three take tr, and tr takes th and td.
+html.a(url, [...]) holds what may stand in its place, without another link. html.img(url, Alt("A boat"), [html.class("wide")]), or Decoration in place of Alt. html.br and html.hr are values.
+html.path(["blog", slug]) is a Url of this site and html.fragment(id) a place in the page, with any String. html.url(text)->Result(Url,Nil) reads an address from data.
+html.description(text) goes in head. There is no raw HTML, script, style, form or event."#,
     branch => "Use exhaustive case for patterns. One aligned pattern -> result per line. Move complex arms to helpers.",
     ;
     conditions {

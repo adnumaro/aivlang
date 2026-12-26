@@ -1,0 +1,10 @@
+article post Post = site.page(post.title, post.summary, [html.article([html.header([html.h1([html.text(post.title)]), html.p([html.class("byline"), html.text(post.author <> ", " <> post.date)])]), ..pieces(post.pieces)])])
+pieces all = case all
+  [] -> []
+  [piece, ..rest] -> [block(piece), ..pieces(rest)]
+block piece = case piece
+  Heading(id, title) -> html.h2([html.id(id), html.text(title)])
+  Paragraph(all) -> all |> site.runs html.p
+  Code(language, source) -> html.pre([html.code([html.class("language-" <> language), html.text(source)])])
+  Picture(file, alt, caption) -> html.figure([html.img(html.path(["images", file]), Alt(alt), []), html.figcaption([html.text(caption)])])
+  Quote(words, from) -> html.blockquote([html.p([html.text(words)]), html.p([html.cite([html.text(from)])])])

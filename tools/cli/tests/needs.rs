@@ -152,6 +152,7 @@ const NEEDS: &[(&str, &str, &[&str])] = &[
 /// The most that the lessons for one kind of program may cost, in o200k tokens.
 const KINDS: &[(&str, usize)] = &[
     ("every program", 700),
+    ("an HTML page", 1400),
     ("JSON input", 850),
     ("an outside service", 1900),
     ("a web service", 1000),

@@ -78,6 +78,19 @@ fn lessons_and_discovery_use_the_checked_program() {
     )
     .unwrap();
     assert!(kit(&own, &["check"]).starts_with("OK · 1 module · 2 functions"));
+    // So are the equations of this one, from the first to the last.
+    let html = kit(root, &["teach", "--html"]);
+    let program = html.split_once("its HTML.\n").unwrap().1.split_once("An element").unwrap().0;
+    let own = root.join("page");
+    fs::create_dir_all(own.join("src")).unwrap();
+    projects::modules(&own, &grants.replace("aiv/dict", "aiv/html"));
+    fs::write(own.join("src/main.aivl"), program).unwrap();
+    assert!(kit(&own, &["check"]).starts_with("OK · 1 module · 3 functions"));
+    // Every function of the module is in the lesson.
+    for line in kit(root, &["teach", "--library=html"]).lines().filter(|line| line.starts_with("html.")) {
+        let name = line["html.".len()..].split(['(', '-']).next().unwrap();
+        assert!(html.split(|c: char| !c.is_ascii_alphanumeric()).any(|word| word == name), "{name}");
+    }
     fs::write(
         app.join("src/main.aivl"),
         "main!Print = print(ready)\nready = greet(\"Ana\")\ngreet name String = name\n",

@@ -1103,6 +1103,57 @@ After each run `aivk audit --deep` opened every row that it can read with the ne
 
 **Limits.** Only a web service in which people create their own records can keep its people in the database. In such a service only the owner writes a record: an editor cannot change it and reads more fields than a member. Services with a page, a publication, collections, a queue, several databases or records with operations of their own use the file. A namespace cannot change from one to the other. To move a service to the database, deploy a new namespace. No command moves the records of one namespace to another. While `aivk migrate` runs, the service keeps running and refuses every request. In one run each on one computer, with PostgreSQL on it too, a million roles with their history took 54 seconds, 100,000 records 8 seconds and a million records about two minutes. Each record was small and had one version. The command converts every version, so a record with twenty versions counts twenty times, and the time grows with the number of versions. A namespace that keeps its people in a file took about as long for its records. The command waits for the database three times for each batch of up to 1,000 versions, and not once for each version. With a program between the command and the database that held everything back for a millisecond in each direction, 100,000 records took 13 seconds. Nobody has tried it over a real network. Before a change of the key, make sure that the disk of the database has room for the write-ahead log and for a second copy of the tables. The change of a million small records wrote 7,586 MB of log, and right after it the tables took 1,191 MB instead of 595. According to its documentation, PostgreSQL reuses the space of the old rows for later rows after a vacuum, and the files do not get smaller by that. Almost all of the log was whole pages, which PostgreSQL writes again after each of its checkpoints. In one run with a `max_wal_size` of 32 GB and a `checkpoint_timeout` of an hour there was no checkpoint during the change, and it wrote 1,337 MB. That is a measurement and not advice: the documentation of PostgreSQL says that larger values of both can make the recovery after a crash take longer. How much of the log stays on the disk depends on the checkpoints, the archive and the replicas of the installation. `aivk migrate` seals the tokens and the roles again as they are. So a role that somebody made with a leaked key stays, and no command finds it. The owner of a record sees it in the list of the people of the record and can take it away. A token that somebody added with a leaked key stays too, until the operator replaces the tokens of that person. `aivk audit --deep` does not open the history of the roles, because the login that it uses cannot read that table. A row of the history that does not open shows only when `aivk migrate` stops and names it. Somebody who can change the tables and has an old copy of a row can still put back a token or a role that was removed, and `aivk audit --deep` does not notice. A new key ends that only for the copies made before it. They can also set back the count of the records that a person owns, and that person can then create more than the limit. Sharing has no limit of its own. Whoever may share a record can add any number of names, and each change adds a row to the history in the database. Somebody who has the password of the service login and reads the log of PostgreSQL with the parameters of the statements can repeat what a person sent. Keep the logging of parameters off. If the connection to the database breaks, or PostgreSQL needs more than a second to write or to answer, a change can be there although the service refused the request. Send the same request again: it changes nothing a second time. Nobody measured a database on another computer. Nobody tried a service with many people: only single statements were tried, in `psql`, with 100,000 people on one record.
 
+## A page as a value
+
+The module [aiv/html](../guide/modules/aiv-html.md) builds a page as a value of closed types, and `html.render` writes its text. The earlier renderer took a tree of open nodes and failed on a node that it did not know, while it ran. This section asks whether every page that compiles has a text, whether a browser reads that text as the same tree, how long it takes and what the spelling costs. The author of the module, an AI agent, made every measurement on 26 December 2026 with OTP 29.0.6 on an Apple computer with 10 cores that was doing other work too. The [scripts](../../bench/html/README.md) are in the repository.
+
+**The types.** A `Node(place, act)` carries the place where it may stand as a type that no value holds. A `p` takes `Inside(PhrasingContent, links)` and gives `Inside(FlowContent, links)`, a `strong` gives any kind, and a link takes `NoLinks` and gives `WithLinks`. The types come from the rules of the HTML standard for what an element may hold. The compiler already compares types, so nothing in it changed. The function that writes a page has a row for each kind of node, and the compiler refuses it if one is missing.
+
+**The same tree.** `node bench/html/check.mjs 2000` takes the types from `aivk teach --library=html` and writes pages that they accept. The Kit renders them, and [parse5](https://github.com/inikulin/parse5) 8.0.1, a parser that follows the HTML standard, reads the text.
+
+| Check | Cases | Result |
+|---|---|---|
+| Each parent with each child that the types accept, in a whole page | 1,842 | The same tree |
+| Random pages of up to seven levels, with strings such as `</p>`, `<!--`, U+0000 and a line break first | 2,000 | The same tree |
+| Each parent with each child that the types do not accept | 2,568 | The Kit refuses all of them |
+| Random strings given to `html.url` | 13,473 | It accepted 788, and a browser finds no address in 10 of them. None leads to another scheme than `https`, `http`, `mailto` or `tel`, or to another site when it starts with `/` or `#` |
+| Random paths given to `html.path` | 4,000 | Each one keeps its parts and stays on the site |
+
+A parent counts once for each place in which it can stand, so a `div` inside a link is another parent than one outside. Of the 2,568 pairs that the Kit refuses, parse5 would read another tree from 1,206. The others are only against the rules of HTML, such as a `li` in a `div`. The `DOMParser` of Chromium 156 read the same 1,842 pairs and 2,000 other random pages, and none was different.
+
+Two trees count as the same after three changes. A parser joins two texts that touch and drops an empty one. U+0000 becomes U+FFFD, because no HTML text can hold it. Several classes in one list are one attribute, and of several `id` or `lang` the last one counts.
+
+**Where it stops.** The types cannot count. Chromium 156 puts what is nested deeper than 511 `div` beside them, so a deeper page is another tree there. A page with two `main`, a `caption` after the rows, an empty `ul` or the same `id` twice compiles. The parsers keep all of them, and the HTML standard does not allow them.
+
+**Time.** `sh bench/html/time.sh` renders a table with five elements, a class, an address and one string to escape in each row. The time is the median of five runs in one VM.
+
+| Page | Bytes | Build the value | Render it |
+|---|---|---|---|
+| 5,000 rows | 700,847 | 8 ms | 16 ms |
+| 10,000 rows | 1,405,851 | 11 ms | 37 ms |
+| 20,000 rows | 2,855,851 | 30 ms | 80 ms |
+| 40,000 rows | 5,755,851 | 69 ms | 138 ms |
+| 100,000 `div`, one inside the other | 1,100,173 | 4 ms | 17 ms |
+| 1,000,000 `div`, one inside the other | 11,000,173 | 63 ms | 265 ms |
+
+An earlier prototype of a renderer needed about 4 seconds for 20,000 rows. The same 20,000 rows took 19 to 27 ms with the templates of Phoenix LiveView 1.2.11, which are compiled and run on the same VM, and 49 to 50 ms with the server renderer of Vue 3.5.44 on Node.js 22.15.1. Neither of them checks where an element stands, and the time of Vue leaves out the building of its nodes. The first version of our renderer gave every string to `binary:replace` and took 265 ms. Now it first looks at the bytes of a string and calls that function only if there is something to escape. A [test](../../tools/cli/tests/html.rs) compares two sizes of both pages, and it failed as it should with a renderer that joins its text at each element.
+
+**One list or two.** An element could take its attributes and its children in one list or in two. The three pages of [examples/pages](../../examples/pages/src/site.aivl) were written with one, and a test writes them again with two. The rewritten pages gave the same HTML, byte for byte, in a copy of the module with two lists.
+
+| Module | Tokens with one list | With two |
+|---|---|---|
+| `site` | 275 | 289 |
+| `landing` | 487 | 519 |
+| `article` | 216 | 230 |
+| `wiki` | 404 | 432 |
+| All | 1,382 | 1,470 |
+
+The count uses `o200k_base`, with `cargo test --locked -p aivlang --test html one_list -- --nocapture`. Two lists refuse an attribute among the children, which one list accepts with the same result. Both accept two `id` in one list. So one list stays: it is 6 % shorter, and it lets nothing more through that changes a page. A third form gives the attributes by name, as in `html.p(class: "lead")`. Aiv has no names for the arguments of a function and no arguments that can be left out, so it was not tried.
+
+**What an author reads.** The lesson `aivk teach --html` has 384 tokens. The list of every function, `aivk teach --library=html`, has 1,245, and 270 of them are the type of the acts that no part uses yet. In the sources of the three pages that type costs nothing, because no function there has to name it.
+
+**The three pages.** A front page, an article with code and images and a page of a wiki with a table compiled with what the module has. Each of them needed functions of three lines that only go through a list, nine in all. The page of the wiki needed one `div` without a purpose, because a list from a function can only stand at the end of another one. Four things that such pages often have are not possible: text with markup from a database, a drawing in SVG, a video of another site and a script of a third party.
+
 ## Public evidence and its limits
 
 | Claim | Reproducible evidence | Boundary |

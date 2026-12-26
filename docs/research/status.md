@@ -6,7 +6,11 @@ The Kit generates [finite decision functions](reference.md#generate-a-finite-dec
 
 ## Interface support
 
-**Unreleased.** The server handles JSON requests. It has no HTML presenter, browser sessions, live editor or draft storage. Applications can still use the [document and room APIs](collaboration.md) and compile pure logic for [JavaScript](workspace.md#build-a-browser-client).
+**Unreleased.** The module [aiv/html](../guide/modules/aiv-html.md) builds a page as a value and writes its HTML. It has the elements of pages that people read. It has no forms or buttons, and nothing in it runs in a browser. Its types refuse a part where the parser of a browser would move it, and [the check](evidence.md#a-page-as-a-value) compared the value with what two parsers read. It works on Erlang only.
+
+The server still handles only JSON requests. It serves no pages and has no browser sessions, live editor or draft storage. Applications can still use the [document and room APIs](collaboration.md) and compile pure logic for [JavaScript](workspace.md#build-a-browser-client).
+
+**Open:** The Kit refuses a wrong page with the two types that do not fit. It does not name the element at fault or the repair. A name for a part inside a function is good for one kind of place, so the same name cannot stand in a paragraph and in a `div`. Browsers put what is nested deeper than about 511 elements in another place, and Aiv does not count the levels. An address that stands in the source takes the same `case` as one from data, unless it is a path of the site.
 
 The Kit stops at a `[ui]` section or a `contracts/pages` directory. Keep the original application with its matching Kit. Removing the declaration alone does not replace the interface or its access checks. The [last source snapshot with the old interface](https://github.com/adnumaro/aivlang/tree/f49f97c0d90e9cd02fc9ee21b28b78e095b9d0a9) preserves the experiments.
 
