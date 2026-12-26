@@ -1,8 +1,8 @@
 # Aiv today
 
-**0.3.0-dev.38 · 25 December 2026**
+**0.3.0-dev.39 · 26 December 2026**
 
-**New in this build** · `aivk migrate` changes the key of a service that keeps its people in the database. Until now such a service kept its first key. The command encrypts every record again and makes the seal of every token and every role again, in one transaction. The service makes these seals with its key and ignores a row whose seal does not fit. The service no longer accepts a copy of a row from before the change, and `aivk people list` prints the people for the check after a leak. A role that somebody made with a leaked key stays. The service refuses every request while the command runs, for six and a half minutes with a million records and the database on the same computer. The [measurement](evidence.md#people-and-roles-as-rows-of-the-database) has the numbers. The [changelog](../../CHANGELOG.md) lists each change.
+**New in this build** · `aivk migrate` sends the records to the database up to 1,000 versions at a time, so the records of a service get a new key sooner. The service refuses every request while the command runs. In one run each, with the database on the same computer and small records of one version, that was about two minutes for a million records instead of six and a half minutes. With a program that held everything back for a millisecond in each direction, 100,000 records took 13 seconds instead of 567. Nobody has tried a real network. What the command does for the people of a service and their roles takes as long as before. Every version still comes back from the database and is opened with the new key. The [measurement](evidence.md#people-and-roles-as-rows-of-the-database) has the numbers. The [changelog](../../CHANGELOG.md) lists each change.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 
