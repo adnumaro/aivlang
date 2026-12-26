@@ -858,7 +858,7 @@ impl Target {
     pub fn deploy(&self, app: &Checked, dry: bool, upgrade: bool, people: bool) -> Result<()> {
         if people && !crate::web::people(app) {
             return Err(people_needed(
-                "--people-in-database needs a web service in which people create their own records, with owned in its form. Services with a page, a publication, a collection, a queue, shards or records of their own operations read their people from the file of the operator.",
+                "--people-in-database needs a web service in which people create their own records, with owned in its form. Services with a publication, a collection, a queue, shards or records of their own operations read their people from the file of the operator.",
             ));
         }
         if !people {
@@ -1292,6 +1292,8 @@ fn alone(config: String) -> String {
     let Ok(mut own) = config.parse::<toml::Table>() else {
         return config;
     };
+    // A previous key may come from a release that served pages. Only this
+    // old key descriptor ignores that setting. The live manifest rejects it.
     own.remove("ui");
     if let Some(postgres) = own.get_mut("postgres").and_then(|own| own.as_table_mut()) {
         postgres.remove("shards");

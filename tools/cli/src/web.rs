@@ -4,7 +4,6 @@ mod openapi;
 mod projection;
 mod records;
 mod related;
-mod ui;
 use aiv_transition::show::{Message};
 use crate::{
     Diagnostic, backend, operation::InterfaceType as Ty, project::Checked, runtime, typed_vote,
@@ -30,7 +29,6 @@ pub(crate) const OWNED_IN_FILE: u32 = 64;
 /// being there only when a person creates it.
 pub(crate) fn people(app: &Checked) -> bool {
     app.dispatch.is_none()
-        && !runtime::has_ui(app)
         && app.shards().is_empty()
         && app
             .gate
@@ -338,15 +336,6 @@ pub(crate) fn check(
     let mut authority = format!("aiv/web v1\n{}\n{dispatch}", gate.digest);
     let mut report = json!({"base":base,"transport":"loopback","authentication":"bearer",
         "get":"filtered","put":"owner","publish":published,"queries":routes});
-    if let Some(ui) = &config.ui {
-        let page = ui::check(app, &visible, base, ui)?;
-        report["transport"] = json!("https");
-        authority.push_str(&page.authority);
-        dispatch.push_str(&page.dispatch);
-        // Keep browser routes outside the JSON API's global bearer scheme.
-        spec["x-aiv-ui"] = page.report.clone();
-        report["ui"] = page.report;
-    }
     if !config.shards.is_empty() {
         let binding = format!(
             "aiv/shards/v1\n{}\n",

@@ -6,14 +6,16 @@ cd "$(dirname "$0")/.."
 work=$(cd "${TMPDIR:-/tmp}" && mktemp -d "$PWD/aiv-client.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
-project="$work/browser client"
+project="$work/pure client"
 dest="$work/javascript kit"
-mkdir "$project" "$work/empty"
-cp -R examples/selector/aiv.toml examples/selector/contracts examples/selector/src "$project/"
-bash packages/ui/install.sh "$project" --components
-test ! -e "$project/src/layout.aivl"
+mkdir -p "$project/src/shared" "$work/empty"
+printf '%s\n' 'entry = "app"' >"$project/aiv.toml"
+printf '%s\n' 'Model(title String)' >"$project/src/shared/domain.aivl"
+printf '%s\n' 'main = Model("Ready")' >"$project/src/app.aivl"
+bin/console/aivk form modules/shared/domain exports=none --project "$project" >/dev/null
+bin/console/aivk form modules/app exports=main imports=shared/domain --project "$project" >/dev/null
 
-# Installing UI does not opt the application into a different compiler.
+# A project with a local dependency still defaults to the console Kit.
 CARGO=false sh packaging/kit.sh "$project" "$work/default"
 cmp bin/console/aivk "$work/default/bin/aivk"
 if CARGO=false sh packaging/kit.sh examples/tasks "$dest" javascript >"$work/out" 2>"$work/issue"; then
@@ -30,8 +32,8 @@ test ! -e "$dest/notices/native"
 test -z "$(find "$dest/bin" ! -path "$dest/bin" ! -path "$dest/bin/aivk" -print)"
 test ! -e "$project/build"
 PATH="$work/empty" "$dest/bin/aivk" build "$project" --target javascript
-test -f "$project/build/js/selector.mjs"
-test -f "$project/build/js/ui.mjs"
-test ! -e "$project/build/js/layout.mjs"
+test -f "$project/build/js/app.mjs"
+test -f "$project/build/js/shared/domain.mjs"
+test -f "$project/build/js/aiv-runtime.mjs"
 test -f "$project/build/js/LICENCE"
 echo 'The same client selected console by default and JavaScript on request.'

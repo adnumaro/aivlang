@@ -33,13 +33,6 @@ tools/cli/src/javascript.rs
 !packages/*/*.hrl
 !packages/*/*.escript
 !packages/adapters/install.sh
-!packages/ui/src/*.aivl
-!packages/ui/src/*.mjs
-!examples/editor/aiv.toml
-!examples/editor/src/domain.aivl
-!examples/editor/src/page.aivl
-!examples/editor/src/screen.aivl
-!examples/editor/contracts
 !examples/hello/aiv.toml
 !examples/hello/src/main.aivl
 !examples/equations/aiv.toml

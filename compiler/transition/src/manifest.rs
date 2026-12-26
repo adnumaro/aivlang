@@ -51,13 +51,6 @@ pub struct Postgres {
     pub rebalance: bool,
 }
 
-/// What the browsers of a service need. It says nothing about who sees what.
-#[derive(Default, Deserialize)]
-#[serde(deny_unknown_fields, default)]
-struct Browser {
-    compatibility: UiCompatibility,
-}
-
 /// SQL projections require explicit visibility for every named column.
 /// No wildcard or plaintext variant exists for transaction entries.
 #[derive(Clone, Debug, Deserialize)]
@@ -130,46 +123,6 @@ pub struct Records {
     pub nullable: Vec<String>,
 }
 
-/// Select the CSS emitted for the service, independently of browser identity.
-#[derive(Default, Deserialize)]
-#[serde(try_from = "String")]
-pub enum UiCompatibility {
-    #[default]
-    Baseline,
-    Modern,
-}
-
-// TOML also decodes a unit variant from a table. Accept only the string form.
-impl TryFrom<String> for UiCompatibility {
-    type Error = &'static str;
-
-    fn try_from(value: String) -> Result<Self, Self::Error> {
-        match value.as_str() {
-            "baseline" => Ok(Self::Baseline),
-            "modern" => Ok(Self::Modern),
-            _ => Err("Invalid web.ui.compatibility"),
-        }
-    }
-}
-
-/// Two explicit operations share one nominal, member-visible projection.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Ui {
-    pub view: String,
-    pub update: String,
-    /// Opt in to an ordered page of readable records at the web base.
-    pub row: Option<String>,
-    /// Explicit opt-in for editors to submit the member projection.
-    #[serde(default)]
-    pub shared: bool,
-    #[serde(default)]
-    pub multiline: Vec<String>,
-    /// aiv.toml says it, because it grants nothing.
-    #[serde(skip)]
-    pub compatibility: UiCompatibility,
-}
-
 /// Opt in to a resource listener. Exporting an operation alone never gives it a route.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -177,7 +130,6 @@ pub struct Web {
     /// The form of the service, as web/pages.
     pub form: String,
     pub base: String,
-    pub ui: Option<Ui>,
     #[serde(default)]
     pub records: BTreeMap<String, Records>,
     #[serde(default)]
@@ -263,8 +215,6 @@ struct Source {
     dispatch: Option<Delivery>,
     access: Option<Access>,
     web: Option<WebSource>,
-    #[serde(default)]
-    ui: Browser,
     encryption: Option<Encryption>,
     postgres: Option<Postgres>,
     entry: Option<String>,
@@ -282,7 +232,6 @@ struct Source {
 struct WebSource {
     form: String,
     base: String,
-    ui: Option<Ui>,
     records: Option<BTreeMap<String, Records>>,
     #[serde(default)]
     collection: bool,
@@ -337,20 +286,6 @@ impl Source {
             .postgres
             .as_ref()
             .map_or((&[][..], false), |own| (&own.shards[..], own.rebalance));
-        let shared = web.collection
-            || web.owned.is_some()
-            || web.records.is_some()
-            || web.collections.is_some();
-        if web.ui.is_some()
-            && (shared
-                || !shards.is_empty()
-                || self.postgres.is_none()
-                || self.access.as_ref().is_none_or(|a| a.publish.is_some()))
-        {
-            return refuse(
-                "A page serves one record on PostgreSQL. Take out publication, lists, owned records, record operations and shards. Name a function in row to list the records.",
-            );
-        }
         if web.records.is_some()
             && (web.collection
                 || web.owned.is_some()
@@ -402,14 +337,9 @@ impl Source {
                 "A service has at most 32 forms in contracts/queries/.",
             ));
         }
-        let mut ui = web.ui;
-        if let Some(ui) = &mut ui {
-            ui.compatibility = std::mem::take(&mut self.ui.compatibility);
-        }
         Ok(Web {
             form: web.form,
             base: web.base,
-            ui,
             records: web.records.unwrap_or_default(),
             collection: web.collection,
             owned: web.owned,
@@ -436,26 +366,6 @@ impl Source {
             .take()
             .map(|web| self.expand_web(web))
             .transpose()?;
-        if web
-            .as_ref()
-            .is_some_and(|w| w.ui.is_some() && w.post.contains_key("ui"))
-        {
-            return Err(Diagnostic::project(
-                "H001",
-                "A service with a page has the route ui. Give queries/ui another name.",
-            ));
-        }
-        if web.as_ref().is_some_and(|w| {
-            w.ui.as_ref().is_some_and(|ui| ui.row.is_some())
-                && ["login", "logout"]
-                    .iter()
-                    .any(|name| w.post.contains_key(*name))
-        }) {
-            return Err(Diagnostic::project(
-                "H001",
-                "A page with a row has the routes login and logout. Give the query another name.",
-            ));
-        }
         if web
             .as_ref()
             .is_some_and(|web| !web.documents.is_empty() && !web.post.is_empty())
@@ -509,18 +419,24 @@ pub fn configuration(config: &str) -> Result<(), Diagnostic> {
     let Ok(table) = config.parse::<toml::Table>() else {
         return Ok(());
     };
+    if table.contains_key("ui") || table.get("web").is_some_and(|web| web.get("ui").is_some()) {
+        return Err(Diagnostic::project(
+            "A000",
+            "aiv.toml · This Kit cannot serve UI pages. Use a matching earlier Kit to run this project.",
+        ));
+    }
     let moved = MOVED.iter().find(|(name, _)| table.contains_key(*name));
     let visible = || table.get("encryption")?.get("visible");
     let (name, form) = match moved {
         Some((name, form)) => (*name, *form),
         None if visible().is_some() => ("encryption.visible", "visible/TABLE"),
         None => {
-            let known = ["entry", "encryption", "postgres", "ui", "edition"];
+            let known = ["entry", "encryption", "postgres", "edition"];
             return match table.keys().find(|name| !known.contains(&name.as_str())) {
                 Some(name) => Err(Diagnostic::project(
                     "A000",
                     format!(
-                        "aiv.toml · It has no {name}. It holds entry, [encryption], [postgres] and [ui], and a contract is a form in contracts/."
+                        "aiv.toml · It has no {name}. It holds entry, [encryption] and [postgres], and a contract is a form in contracts/."
                     ),
                 )),
                 None => Ok(()),
@@ -577,14 +493,6 @@ pub fn manifest(config: &str) -> Result<Manifest, Diagnostic> {
                 return Diagnostic::project("A000", format!(
                     "contracts/modules/{module}.aivf · effects is for a source in Gleam. The header of an Aiv function names its effects, so write effects=none."
                 ));
-            }
-            if let Some(ui) = table.as_ref().and_then(|t| t.get("ui"))
-                && Browser::deserialize(ui.clone()).is_err()
-            {
-                return Diagnostic::project(
-                    "A000",
-                    "The table [ui] of aiv.toml has compatibility alone, and that accepts \"baseline\" (default) or \"modern\".",
-                );
             }
             // Escaped table names can hide a sensitive section from a text search.
             if ["encryption", "postgres", "outbound", "\\"].iter().any(|key| config.contains(key)) {

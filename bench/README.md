@@ -15,6 +15,7 @@ just cold-check
 ```
 
 - Tag [v0.3.0-dev.3](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.3/bench) holds the trials since dev.12. Its recipes are `bench-check`, `cold-check`, `chain-check`, `decision-check`, `parcels-check`, `stock-check`, `readings-check` and `revision-check`. `bench-check` needs stock Gleam and Go.
+- Tag [v0.3.0-dev.38](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.38/bench) retains the browser and graphics trials, the shared editor and the version of the call-counting trial that exercised two graphical programs.
 - Tag [v0.2.0-dev.11](https://github.com/adnumaro/aivlang/tree/v0.2.0-dev.11/bench) holds the trials through dev.11 and their Python scripts. Run `just bench-check` there with uv, Gleam, Go, Elixir and Clang.
 
 The trial of [nine authors and three outside services](outside-services/README.md) used the Kits of v0.3.0-dev.12 and v0.3.0-dev.3. Its record holds the task, the protocol and the measures, and no program to replay.
@@ -30,12 +31,11 @@ A replay runs saved answers. It makes no model call and is not a new trial. Revi
 | Do Aiv, Erlang, Elixir and Gleam share values on one VM? | `just beam-check`, see [shared values](beam/README.md) |
 | Does a stock Gleam predicate give the same votes? | `just vote-host`, see [one replaced vote](vote_host/README.md) |
 | Does a guarded service refuse, retry and store as declared? | `just observe`, see [the observer](observer/README.md) |
-| Do two browsers see the same live document? | `just live-check`, see [the live editor](live/README.md) |
 | What does an HTTP request to PostgreSQL cost? | `just postgres-bench` with a dedicated database |
 | How many statements does each guarded request send, with the people in a file or in the database? | `bash bench/grants/run.sh` starts its own disposable database |
 | How long does another key take with a million roles in the database? | `bash bench/keys/run.sh` starts its own disposable database |
 
-`just --list` shows the other checks, such as the ones for ARM64, Qwen, Savia and Aiv UI.
+`just --list` shows the other checks, such as the ones for ARM64 and Qwen.
 
 ## Document storage on PostgreSQL 19
 

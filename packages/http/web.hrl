@@ -5,15 +5,9 @@
 -error("Web routes require guarded access").
 -endif.
 
--ifdef(AIV_SSR).
--define(UI_STREAM(Socket, Reply), ssr_stream_handoff(Socket, Reply)).
--else.
--define(UI_STREAM(_Socket, _Reply), error(invalid_reply)).
--endif.
-
-http_request(Socket, Owner, Host, Request) ->
+http_request(Socket, Owner, _, Request) ->
     Start = erlang:monotonic_time(microsecond),
-    {Kind, Status, Reply, Head} = try web_request(Owner, Host, Socket, Request)
+    {Kind, Status, Reply, Head} = try web_api(Owner, Request)
         catch _:_ -> {invalid, 400, #{<<"error">> => <<"invalid">>}, false}
     end,
     %% An authorized read may still lead to a missing record, a malformed
@@ -21,8 +15,6 @@ http_request(Socket, Owner, Host, Request) ->
     case Reply of
         {stream, _, _, _, _} ->
             web_admission(live_handoff(Socket, Reply), Kind, Start);
-        {ssr_stream, _, _} ->
-            web_admission(?UI_STREAM(Socket, Reply), Kind, Start);
         _ ->
             Code = case Status of {405, _} -> 405; _ -> Status end,
             request_trace(http, route, Kind, Code, Start),
@@ -40,16 +32,6 @@ web_admission(Result, Kind, Start) ->
 -else.
 -define(RESOURCE(Key,Rest), web_resource(Key,Rest)).
 -define(RECORD_CALL(Action,Headers,Body,Call), web_missing()).
--endif.
-
--ifdef(AIV_SSR).
-web_request(Owner, Host, Socket, {Method, Path, Headers, Bytes} = Request) ->
-    case ssr_route(Path) of
-        api -> web_api(Owner, Request);
-        Route -> ssr_request(Route, Socket, Owner, Host, Method, Headers, Bytes)
-    end.
--else.
-web_request(Owner, _, _, Request) -> web_api(Owner, Request).
 -endif.
 
 web_api(Owner, {Method, Path, Headers, Bytes}) ->
@@ -372,14 +354,6 @@ web_evaluate(Name, Key, V, Value, Request) ->
 
 respond(Socket, Code, Reply) -> web_respond(Socket, Code, Reply, false).
 
--ifdef(AIV_SSR).
--define(UI_REPLY(Socket, Code, Reply, Head), ssr_send(Socket, Code, Reply, Head)).
--else.
--define(UI_REPLY(_Socket, _Code, _Reply, _Head), error(invalid_reply)).
--endif.
-
-web_respond(_Socket, _Code, {ui, _, _, _} = _Reply, _Head) ->
-    ?UI_REPLY(_Socket, _Code, _Reply, _Head);
 web_respond(Socket, Code, Reply, Head) ->
     {Status, Extra} = case Code of
         200 -> {<<"200 OK">>, []};

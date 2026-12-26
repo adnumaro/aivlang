@@ -413,9 +413,6 @@ enum Action {
         /// Start a project with typed child operations and host-assigned keys.
         #[arg(long, conflicts_with = "web")]
         records: bool,
-        /// Start a server-rendered Aiv UI editor with HTTPS and PostgreSQL.
-        #[arg(long, conflicts_with_all = ["web", "records"])]
-        ui: bool,
     },
     /// List the fields of a form in contracts/, each with its value or with what it takes, or fill them.
     Form {
@@ -525,7 +522,7 @@ enum Action {
         /// List requirements without downloading or installing components.
         #[arg(long)]
         plan: bool,
-        /// Request a JavaScript client explicitly. UI sources alone do not select a target.
+        /// Request a JavaScript client explicitly.
         #[arg(long, value_parser = ["javascript"])]
         target: Option<String>,
     },
@@ -864,15 +861,8 @@ fn execute(
             }
             return Ok(());
         }
-        New {
-            path,
-            web,
-            records,
-            ui,
-        } => {
-            return if *ui {
-                starter::web(path, starter::Profile::Ui)
-            } else if *records {
+        New { path, web, records } => {
+            return if *records {
                 starter::web(path, starter::Profile::Records)
             } else if *web {
                 starter::web(path, starter::Profile::Tasks)

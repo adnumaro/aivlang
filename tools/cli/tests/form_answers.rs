@@ -64,7 +64,6 @@ fn a_fill_compares_what_is_there_and_leaves_out_what_is_open() {
         // A state that the program has, with three fields to come.
         ("checkout", "queue/payment", &["Unknown.send=gateway.charge"][..]),
         ("tasks", "queries/other", &["reads=effort"]),
-        ("editor", "pages/pages", &["multiline=body"]),
     ] {
         let (_dir, refused) = filled(example, form, values);
         assert_eq!(refused, "", "{form} {values:?}");

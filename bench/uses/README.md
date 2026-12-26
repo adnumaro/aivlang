@@ -2,7 +2,9 @@
 
 This measurement asks whether Aiv should count the calls of a program's functions while it runs, and look for functions that compute the same result many times. It changes nothing in the compiler, the Kit or the runtime.
 
-`sh bench/uses/run.sh` runs all parts, and `sh bench/uses/run.sh cost` one of them. It needs `just build` and Erlang, and it downloads nothing. Set `AIVK` to use another Kit. All parts together take about four minutes, without `places.sh`.
+The figures below include the graphical programs from [v0.3.0-dev.38](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.38/bench/uses). Check out that tag for the full input set. The current scripts retain the call counters, the source scan and the workloads without a graphical interface.
+
+`sh bench/uses/run.sh` runs all parts, and `sh bench/uses/run.sh cost` one of them. It needs `just build` and Erlang, and it downloads nothing. Set `AIVK` to use another Kit. The original run took about four minutes, excluding `places.sh`.
 
 A small `escript` on the `PATH` keeps the Erlang that `aivk build` generates. [measure.escript](measure.escript) adds something at the start of each function of that Erlang, compiles it with the options of the Kit and loads it. So the numbers come from the code that the Kit really generates.
 

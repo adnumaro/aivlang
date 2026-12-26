@@ -129,7 +129,7 @@ export function renderTour(read,version) {
     `<optgroup label="Field guides">${list(extras,g=>`<option value="${g.id}">${h(g.title)}</option>`)}</optgroup>`;
   const shortcuts = [['linear-chain','Pipes'],['syntax-review','Parentheses'],['explicit-parameters','Typed functions'],
     ['api','Library'],['policy-module','Modules'],['server-setup','aiv.toml'],['postgres-ledger','PostgreSQL'],
-    ['deployment','Access & HTTPS'],['ui-projection','Frontend'],['native','Native']];
+    ['deployment','Access & HTTPS'],['native','Native']];
   const start = `<nav class="quick-start" aria-label="Selected topics">${list(shortcuts,([id,name])=>`<a href="#tour-${id}">${h(name)} ↗</a>`)}</nav>`;
   const rail = list(Object.entries(groups), ([key,group])=>`<div><h3>${h(group)}</h3>${list(lessons.filter(l=>l.key===key),l=>`<a href="#tour-${l.id}"><span>${two(lessons.indexOf(l)+1)}</span>${h(l.title)}</a>`)}</div>`);
   const page = (bookMode) => `<a class="tour-skip" href="#tour-hello">Skip to first lesson</a>

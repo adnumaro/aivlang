@@ -30,13 +30,6 @@ pub(crate) fn kit_bin() -> std::io::Result<PathBuf> {
     Ok(parent.to_path_buf())
 }
 
-/// Only a checked UI requires the browser templates and an HTTPS-only listener.
-pub(crate) fn has_ui(app: &Checked) -> bool {
-    app.web
-        .as_ref()
-        .is_some_and(|web| web.report.get("ui").is_some())
-}
-
 /// Service and maintenance workers use the same embedded PostgreSQL client.
 pub(crate) fn service_command(inputs: &[&str]) -> std::process::Command {
     let mut cmd = aivlang::beam_command("escript", inputs);
@@ -97,7 +90,6 @@ pub fn uppercase(text: String) -> Result(String, Nil)
     ("aiv/privacy", aiv_standard::PRIVACY),
     ("aiv/tx", TX),
     (outbound::OUTCOME, aiv_outbound::OUTCOME),
-    ("aiv/ui", include_str!("../../../packages/ui/src/ui.aivl")),
     ("aiv/json", JSON),
     (
         "aiv/text",
@@ -142,7 +134,7 @@ pub(crate) fn tool(
     args: &[String],
 ) -> Result<(), Diagnostic> {
     // Offline probes can request debug_info on ordinary application builds.
-    let plain = has_ui(app) || !app.external.is_empty();
+    let plain = !app.external.is_empty();
     beam(program, plain, dir, args)
 }
 
@@ -433,8 +425,6 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                 "-define(AIV_GATED,true)."
             } else if records {
                 "-define(AIV_GATED,true).\n-define(AIV_WEB,true).\n-define(AIV_RECORD_HOST,true)."
-            } else if has_ui(app) {
-                "-define(AIV_GATED,true).\n-define(AIV_WEB,true).\n-define(AIV_HTTPS_ONLY,true)."
             } else if app.web.is_some() {
                 "-define(AIV_GATED,true).\n-define(AIV_WEB,true)."
             } else if app.gate.is_some() {
@@ -465,24 +455,9 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                 .as_ref()
                 .filter(|_| !queue)
                 .map(|web| {
-                    let ui = if has_ui(app) {
-                        [
-                            aiv_http::SSR_FORM,
-                            aiv_http::SSR_HTML,
-                            aiv_http::SSR_PRESENCE,
-                            aiv_http::SSR_SESSIONS,
-                            aiv_http::SSR_STREAM,
-                            aiv_http::SSR_SYNC,
-                            aiv_http::SSR,
-                        ]
-                        .join("\n")
-                    } else {
-                        String::new()
-                    };
                     format!(
-                        "{}\n{}\n{}\n{}",
+                        "{}\n{}\n{}",
                         web.host(),
-                        ui,
                         aiv_http::HTTPS,
                         if records { aiv_server::RECORDS } else { "" }
                     )
@@ -788,12 +763,6 @@ pub(crate) fn serve(
     app: &Checked,
     https: Option<&Path>,
 ) -> Result<(), Diagnostic> {
-    if has_ui(app) && https.is_none() {
-        return Err(Diagnostic::project(
-            "H001",
-            "A server with a page requires HTTPS. Supply --https with a private listener configuration.",
-        ));
-    }
     let urls = database_inputs(app);
     if let Some(missing) = urls
         .iter()
@@ -839,14 +808,13 @@ pub(crate) fn serve(
 
 #[cfg(all(test, feature = "server"))]
 #[test]
-fn postgres_hosts_always_embed_the_client_but_only_ui_selects_browser_code() {
+fn postgres_hosts_embed_the_client_without_browser_code() {
     use crate::project;
     for name in [
         "booking",
         "privacy",
         "review",
         "tasks",
-        "editor",
         "records",
         "documents",
     ] {
@@ -863,19 +831,8 @@ fn postgres_hosts_always_embed_the_client_but_only_ui_selects_browser_code() {
         ] {
             assert_eq!(storage.matches(fragment).count(), 1, "{name}");
         }
-        let ui = name == "editor";
-        assert_eq!(has_ui(&app), ui, "{name}");
-        for fragment in [
-            "-define(AIV_HTTPS_ONLY,true).",
-            aiv_http::SSR_FORM,
-            aiv_http::SSR_HTML,
-            aiv_http::SSR_PRESENCE,
-            aiv_http::SSR_SESSIONS,
-            aiv_http::SSR_STREAM,
-            aiv_http::SSR_SYNC,
-            aiv_http::SSR,
-        ] {
-            assert_eq!(host.contains(fragment), ui, "{name}");
+        for fragment in ["AIV_SSR", "__Host-aiv-session", "ssr_html("] {
+            assert!(!host.contains(fragment), "{name}");
         }
     }
 }
@@ -902,7 +859,7 @@ mod compiling {
         for name in [
             #[cfg(feature = "server")]
             "checkout",
-            "savia",
+            "approval",
             "values",
         ] {
             let dir = tempfile::tempdir().unwrap();

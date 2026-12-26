@@ -234,15 +234,11 @@ fn web_lifecycle_cards_are_separate_and_composable() {
     let starter = read(&["teach", "--starter"]);
     assert!(starter.starts_with("aivk new app --web\naivk prepare app\naivk dev app\n"));
     assert!(!starter.contains("bundle") && !starter.contains("collection"));
-    let ui = read(&["teach", "--ui"]);
-    assert!(ui.starts_with("aivk new app --ui\naivk prepare app --plan\n"));
-    assert!(ui.contains("aiv/ui") && ui.contains("HTTPS") && !ui.contains("aivk dev"));
-    assert!(ui.contains("compatibility=\"modern\"") && ui.contains("baseline"));
     let pages = read(&["teach", "--collection"]);
     assert!(pages.contains("list=true") && !pages.contains("aivk dev"));
     assert!(pages.contains("--collaborate"));
     let related = read(&["teach", "--related"]);
-    assert!(related.contains("refs='flow flows'"));
+    assert!(related.contains("refs='plan plans'"));
     assert!(!related.contains("presence") && !related.contains("document="));
     assert_eq!(
         read(&["teach", "--collection", "--related"]),
@@ -300,10 +296,10 @@ fn collaboration_card_declares_rooms_and_edits_a_related_list() {
     record_service(root);
     fs::write(
         root.join("src/domain.aivl"),
-        "Flow(id String)
-Scene(id String)
-Node(id String, flow String, text String)
-Project(title String, flows List(Flow), scenes List(Scene), nodes List(Node))
+        "Plan(id String)
+Team(id String)
+Task(id String, plan String, text String)
+Project(title String, plans List(Plan), teams List(Team), tasks List(Task))
 ",
     )
     .unwrap();
@@ -315,7 +311,7 @@ Project(title String, flows List(Flow), scenes List(Scene), nodes List(Node))
     fill(root, forms);
     let report: Value = serde_json::from_str(&success(root, &["inspect", "--json"])).unwrap();
     let rooms = &report["web"]["collaborate"];
-    assert_eq!(rooms["rooms"], serde_json::json!(["flows", "scenes"]));
+    assert_eq!(rooms["rooms"], serde_json::json!(["plans", "teams"]));
     assert_eq!(rooms["ttl_seconds"], 15);
     assert_eq!(rooms["edit_window"], 16);
     let (_, body) = usage.split_once("POST /projects/{key}/changes\n").unwrap();
@@ -323,9 +319,9 @@ Project(title String, flows List(Flow), scenes List(Scene), nodes List(Node))
     let edit = &batch["changes"][0];
     let list = &report["web"]["collections"][edit["collection"].as_str().unwrap()];
     assert_eq!(list["write"], "editor");
-    assert_eq!(list["refs"]["flow"], "flows");
+    assert_eq!(list["refs"]["plan"], "plans");
     assert!(edit["edit"].is_string() && edit["set"]["text"].is_string());
-    assert!(usage.contains("/flows/{item}/presence") && usage.contains("/flows/{item}/events"));
+    assert!(usage.contains("/plans/{item}/presence") && usage.contains("/plans/{item}/events"));
     assert!(usage.contains("409") && usage.contains("403"));
 }
 
@@ -469,6 +465,7 @@ fn an_unknown_topic_is_named_and_the_others_are_answered() {
         (&["--library=int,dict"], &["--library=dict"], "--library=int"),
         (&["--library=int"], &["--library"], "--library=int"),
         (&["--unknown"], &[], "--unknown"),
+        (&["--ui"], &[], "--ui"),
     ] {
         let out = run(dir.path(), &[&["teach"], asked].concat());
         assert!(!out.status.success(), "{asked:?}");
@@ -800,25 +797,25 @@ fn document_card_infers_the_root_and_routes_the_create_to_its_own_revision() {
     record_service(root);
     fs::write(
         root.join("src/domain.aivl"),
-        "Flow(id String, name String)
-Sheet(id String, name String)
-Node(id String, flow String, text String, speaker Result(String, Nil))
-Project(flows List(Flow), nodes List(Node), sheets List(Sheet))
+        "Plan(id String, name String)
+Team(id String, name String)
+Task(id String, plan String, text String, team Result(String, Nil))
+Project(plans List(Plan), tasks List(Task), teams List(Team))
 ",
     )
     .unwrap();
     fs::write(root.join("src/project.aivl"), "main next Project = True\n").unwrap();
     fill(root, forms);
     let report: Value = serde_json::from_str(&success(root, &["inspect", "--json"])).unwrap();
-    assert_eq!(report["web"]["collections"]["nodes"]["within"], "flow");
+    assert_eq!(report["web"]["collections"]["tasks"]["within"], "plan");
     let body = usage
-        .split_once("POST /projects/demo/flows/main/changes\n")
+        .split_once("POST /projects/demo/plans/main/changes\n")
         .unwrap()
         .1;
     let batch: Value = serde_json::from_str(body.lines().next().unwrap()).unwrap();
     assert_eq!(batch["version"], 0);
     assert_eq!(batch["changes"][0]["put"]["id"], "main");
-    assert_eq!(batch["changes"][1]["put"]["flow"], "main");
+    assert_eq!(batch["changes"][1]["put"]["plan"], "main");
 }
 
 /// Every text of the Kit that sends a reader to a lesson.

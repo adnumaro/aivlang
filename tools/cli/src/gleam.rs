@@ -65,7 +65,7 @@ fn read(config: &str) -> Result<(Manifest, BTreeMap<String, Rows>), Diagnostic> 
     let Ok(mut tables) = config.parse::<toml::Table>() else {
         return Ok((aiv_transition::manifest(config)?, effects));
     };
-    let known = ["entry", "encryption", "postgres", "ui", "modules"];
+    let known = ["entry", "encryption", "postgres", "modules"];
     if let Some(other) = tables.keys().find(|name| !known.contains(&name.as_str())) {
         return Err(invalid(format!(
             "A program in Gleam has the forms of its modules, with exports, imports, calls, grants and effects, and those in contracts/visible/. This project says more, for {other}."

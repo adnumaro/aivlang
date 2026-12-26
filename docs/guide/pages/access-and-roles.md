@@ -291,7 +291,7 @@ A role that somebody made with the leaked key is still there. No command finds i
 
 A client that is reading a list in pages has to start again after the change. The service answers with status 400 and `{"error":"position"}` to a `next` from before.
 
-Services with a page, a publication, collections, a queue, several databases or records with operations of their own read their people from a file. The Kit says so if a form asks for more than the file can do:
+Services with a publication, collections, a queue, several databases or records with operations of their own read their people from a file. The Kit says so if a form asks for more than the file can do:
 
 ```run
 cd shop

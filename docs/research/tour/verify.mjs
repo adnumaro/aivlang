@@ -114,7 +114,6 @@ for (const {id,lesson,v,files} of cases(lessons)) {
       const spec = JSON.parse(r.stdout);
       const routes = Object.entries(spec.paths).flatMap(([path,methods]) =>
         Object.keys(methods).map(method => method.toUpperCase()+' '+path));
-      for (const {method,path} of spec['x-aiv-ui']?.routes || []) routes.push(method+' '+path);
       assert(routes.includes(lesson.route), lesson.route);
       results[id] = {checked:true, routes};
       if (!v && lesson.sql) {

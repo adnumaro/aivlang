@@ -50,18 +50,6 @@ const RECORD_FORMS: Filled = &[
     ),
 ];
 
-const EDITOR_FORMS: Filled = &[
-    ("modules/domain", &["exports=none"]),
-    ("modules/page", &["exports=main", "imports=aiv/text, aiv/tx, domain"]),
-    ("modules/screen", &["exports=view, update", "imports=domain, aiv/ui"]),
-    ("access/page", &["title=member", "body=member", "stage=member"]),
-    ("web/pages", &["list=false"]),
-    (
-        "pages/pages",
-        &["view=screen.view", "update=screen.update", "shared=true", "multiline=body"],
-    ),
-];
-
 fn forms(filled: Filled) -> Forms {
     let form = |(whole, values): &(&str, &[&str])| {
         let values: Vec<_> = values.iter().map(|value| (*value).to_owned()).collect();
@@ -85,24 +73,7 @@ pub(crate) fn hello(root: &Path) -> Result<(), Diagnostic> {
 pub(crate) enum Profile {
     Tasks,
     Records,
-    Ui,
 }
-
-const EDITOR: &[(&str, &str)] = &[
-    (MANIFEST, include_str!("../../../examples/editor/aiv.toml")),
-    (
-        "src/domain.aivl",
-        include_str!("../../../examples/editor/src/domain.aivl"),
-    ),
-    (
-        "src/page.aivl",
-        include_str!("../../../examples/editor/src/page.aivl"),
-    ),
-    (
-        "src/screen.aivl",
-        include_str!("../../../examples/editor/src/screen.aivl"),
-    ),
-];
 
 const RECORDS: &[(&str, &str)] = &[
     (MANIFEST, include_str!("../../../examples/records/aiv.toml")),
@@ -152,12 +123,6 @@ pub(crate) fn web(path: &Path, profile: Profile) -> Result<(), Diagnostic> {
             RECORD_FORMS,
             &["records with roles"][..],
             "Created a record service. Inside the project, run aivk prepare then aivk dev. Use aivk inspect --web for the API.",
-        ),
-        Profile::Ui => (
-            EDITOR,
-            EDITOR_FORMS,
-            &["a web service", "a page that the server draws"][..],
-            "Created a server-rendered Aiv UI editor. Inside the project, run aivk prepare --plan to confirm the server Kit needs no optional components. Review the routes with aivk inspect --web. Serving requires HTTPS, PostgreSQL and active grants.",
         ),
     };
     install(path, files, own)?;

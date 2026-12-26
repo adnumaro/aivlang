@@ -123,13 +123,7 @@ fn each_kit_tracks_only_its_enabled_packages() {
         }
         write(root, path, "baseline");
     }
-    for path in [
-        "packages/ui/src/layout.aivl",
-        "packages/ui/web/project.mjs",
-        "runtime/surface/pack.mjs",
-    ] {
-        write(root, path, "presentation");
-    }
+    write(root, "docs/guide/pages/introduction.md", "documentation");
     assert_eq!(signatures, profiles.map(digest));
 }
 

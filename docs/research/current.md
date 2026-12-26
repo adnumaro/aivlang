@@ -2,6 +2,8 @@
 
 **0.3.0-dev.39 · 26 December 2026**
 
+**Unreleased work** · The Kit no longer builds interfaces or renders pages. It still serves [JSON over HTTPS](web.md) and compiles [pure programs to JavaScript](workspace.md#build-a-browser-client). See [what changed for existing projects](status.md#interface-support).
+
 **New in this build** · `aivk migrate` sends the records to the database up to 1,000 versions at a time, so the records of a service get a new key sooner. The service refuses every request while the command runs. In one run each, with the database on the same computer and small records of one version, that was about two minutes for a million records instead of six and a half minutes. With a program that held everything back for a millisecond in each direction, 100,000 records took 13 seconds instead of 567. Nobody has tried a real network. What the command does for the people of a service and their roles takes as long as before. Every version still comes back from the database and is opened with the new key. The [measurement](evidence.md#people-and-roles-as-rows-of-the-database) has the numbers. The [changelog](../../CHANGELOG.md) lists each change.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
@@ -22,7 +24,6 @@ Aiv is an experimental language for software written by an agent from product re
 
 - Start [a guarded web service](starter.md) with `aivk new workshop --web` and `aivk dev workshop`. The host owns the exact write, encryption, revision checks and retry receipt.
 - Start [records under a project](records.md) with `aivk new app --records`. The host derives allocation, actor binding, time, atomic batches and replay. A quota can [count records or units](records.md#count-records-or-units).
-- Start [a server-rendered editor](ssr.md) with `aivk new notebook --ui`, or try it with `just editor`. Committed changes and cursors appear in other browsers without reloading. Forms work without scripts. A service can [list records across pages](ssr.md#list-records-across-pages).
 - Choose what changes together: [related lists](related.md) in one revision or [independent documents](documents.md). Add [live rooms](collaboration.md) or [private records](owned.md) for each owner.
 - [Group approved reads by role](access.md#group-approved-reads-by-role). Mark a field of an [entity projection](storage.md#entity-projections) with `PII` to keep it out of SQL.
 - [Package the service](bundle.md) in one OTP archive with the [PostgreSQL client](../../packages/postgres/README.md) and [deploy it across hosts](transport.md) with verified TLS. Place the projects of a document service on [several primaries](shards.md) and [move them online](rebalance.md).
@@ -40,10 +41,10 @@ Aiv is an experimental language for software written by an agent from product re
 
 **Build a client or a standalone program** · These targets are experimental, and `just kit-for` [selects a Kit](workspace.md#select-a-kit) for each one.
 
-- [Aiv UI](ui.md) gives each point of a view [one owner or none](ui.md#covered-controls), for the browser and for Linux ARM64 pixels. Run `just ui` for two standalone pages and `just savia` for the [Savia task manager](savia.md).
+- A [JavaScript Kit](workspace.md#build-a-browser-client) compiles pure programs to JavaScript modules.
 - The [native backend](arm64.md) builds static Linux ARM64 programs from a subset of the language and refuses every pattern outside [its list](arm64.md#supported-patterns). `aivk check-targets` in the native Kit [compares a pure rule on both targets](arm64.md#compare-a-rule-on-both-targets).
 
-**What the evidence supports** · Read [which objectives have evidence](evidence.md#which-objectives-have-evidence) and [what review found](escapes.md) after the authors' tests passed. `aivk repair`, `aivk check-rule`, `aivk reading`, server lists and outbound calls were not tried with a fresh author. Total delivery cost and general throughput remain open.
+**What the evidence supports** · Read [which objectives have evidence](evidence.md#which-objectives-have-evidence) and [what review found](escapes.md) after the authors' tests passed. `aivk repair`, `aivk check-rule`, `aivk reading`, and outbound calls were not tried with a fresh author. Total delivery cost and general throughput remain open.
 
 ```diagram
 Product owner | Defines outcomes, authority, permitted visibility and independent acceptance cases

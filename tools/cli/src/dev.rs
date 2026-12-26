@@ -203,11 +203,6 @@ fn serve(mut server: Server, route: &str, mut info: Value) -> Result<()> {
 pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<()> {
     *sources = project::load(root)?;
     let app = project::check(root, sources)?;
-    if runtime::has_ui(&app) {
-        return Err(fail(
-            "A service with a page requires HTTPS. Use serve with --https or run just editor for the local example.",
-        ));
-    }
     if !app.shards().is_empty() {
         return Err(fail(
             "Development mode starts one temporary database. Use deploy, grants and serve for postgres.shards.",

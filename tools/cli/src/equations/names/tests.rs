@@ -77,8 +77,7 @@ fn every_example_survives_what_a_refusal_prints() {
         let config = project::config(&root).unwrap();
         let sources = project::load(&root).unwrap();
         let beside = project::Beside::read(&root).unwrap();
-        // The native programs need another Kit, two lack a generated module and one is
-        // an example of a refusal.
+        // Native programs need another Kit. One example intentionally fails.
         let Ok(app) = project::check_config(&config, &mut sources.clone(), &beside) else {
             skipped.push(root.file_name().unwrap().to_owned());
             continue;
@@ -96,9 +95,9 @@ fn every_example_survives_what_a_refusal_prints() {
     }
     let native = cfg!(feature = "native");
     let expected: &[&str] = if native {
-        &["prisma", "rejected", "selector"]
+        &["rejected"]
     } else {
-        &["arm64", "prisma", "qwen", "rejected", "selector"]
+        &["arm64", "qwen", "rejected"]
     };
     assert_eq!(skipped, expected);
     // Every equation as it stands, on one row, and with its pipe on several rows.

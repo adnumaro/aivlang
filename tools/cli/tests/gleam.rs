@@ -379,14 +379,14 @@ fn a_program_in_gleam_reads_the_settings_and_no_form_of_a_service() {
     fs::create_dir(root.join("src/aiv")).unwrap();
     fs::write(root.join("src/aiv/json.gleam"), include_str!("../../../packages/json/json.gleam")).unwrap();
     fs::write(root.join("src/aiv/tx.gleam"), include_str!("../../../packages/core/tx.gleam")).unwrap();
-    for more in ["", sealed, "[ui]\ncompatibility = \"modern\"\n"] {
+    for more in ["", sealed] {
         fs::write(root.join("aiv.toml"), config(more)).unwrap();
         check(root, None);
     }
     for (more, code) in [
         ("[modules.app]\nexports = [\"main\"]\n", "A000"),
         ("[web]\nbase = \"/app\"\n", "A000"),
-        ("[ui]\ncompatibility = \"old\"\n", "A000"),
+        ("[ui]\ncompatibility = \"modern\"\n", "A000"),
         ("color = \"red\"\n", "A000"),
         ("[encryption]\ncipher = \"none\"\nkey_id = \"v1\"\nkey_env = \"AIV_KEY\"\n[postgres]\nrole = \"aiv_app\"\n", "P401"),
         ("[postgres]\nrole = \"aiv_app\"\nshards = [\"east\", \"west\"]\n", "H001"),

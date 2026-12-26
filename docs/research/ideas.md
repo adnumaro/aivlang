@@ -158,7 +158,7 @@ Nothing of this is built. The Kit refuses [a recursion that cannot end](referenc
 
 ## A control that nobody can reach
 
-A view in [Aiv UI](ui.md#covered-controls) can declare a control that a cover always hides. It is a mistake. `layout.faults` reports it for one view at one size, and nothing reports it across the states of a program. Looking at the first screen alone is the wrong check. It would refuse a page that opens with a dialog, and it would miss most real cases, which appear after a press.
+A view in the retired [Aiv UI](https://github.com/adnumaro/aivlang/blob/f49f97c0d90e9cd02fc9ee21b28b78e095b9d0a9/docs/research/ui.md#covered-controls) can declare a control that a cover always hides. It is a mistake. `layout.faults` reports it for one view at one size, and nothing reports it across the states of a program. Looking at the first screen alone is the wrong check. It would refuse a page that opens with a dialog, and it would miss most real cases, which appear after a press.
 
 The view and the update are pure functions. So the build can walk. Start from the first model. Press every live control, keep each new model and repeat. A control that some view declares and that is live in no visited view fails the build.
 
@@ -168,7 +168,7 @@ The view and the update are pure functions. So the build can walk. Start from th
 
 **Why it is not built.** No recorded defect stands behind it, and it is a model checker rather than a fix.
 
-**First experiment.** Run the walk on Prisma and on the [keyboard fixture](../../bench/ui/activation/src/app.aivl). Count the states and the time. That number decides.
+**First experiment.** Use the archived sources to run the walk on Prisma and on the [keyboard fixture](https://github.com/adnumaro/aivlang/blob/f49f97c0d90e9cd02fc9ee21b28b78e095b9d0a9/bench/ui/activation/src/app.aivl). Count the states and the time. That number decides.
 
 ## Is this quantum programming?
 

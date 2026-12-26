@@ -27,38 +27,19 @@ impl Served {
     }
 
     fn with(edit: impl Fn(String) -> String) -> Self {
-        Self::start("checkout", "/payments", edit, None)
+        Self::start("checkout", "/payments", edit)
     }
 
-    /// With a screen the service has pages, so it answers only over HTTPS.
-    pub fn start(
-        example: &str,
-        base: &'static str,
-        edit: impl Fn(String) -> String,
-        screen: Option<&str>,
-    ) -> Self {
+    pub fn start(example: &str, base: &'static str, edit: impl Fn(String) -> String) -> Self {
         let trial = Trial::empty();
         let app = trial.copy(example, "app", edit);
-        if let Some(screen) = screen {
-            fs::write(app.join("src/screen.aivl"), screen).unwrap();
-            let own = ["exports=row, update, view", "imports=aiv/ui, domain"];
-            projects::fill(&app, "modules/screen", &own);
-            let page = ["row=screen.row", "view=screen.view", "update=screen.update"];
-            projects::fill(&app, &format!("pages{base}"), &page);
-            certificate(trial.dir.path());
-        }
         trial.operator("deploy", &app, &[]);
         let (owner, member) = (random(), random());
         directory(&trial, &app, &[(&owner, "alice"), (&member, "reader")]);
         grant(&trial, &app, &["--expect", "0"]);
         assert_eq!(trial.install(&[])["skipped"], 0);
-        let mut serve = trial.command("serve", &app);
-        if screen.is_some() {
-            serve
-                .arg("--https")
-                .arg(trial.dir.path().join("https.json"));
-        }
-        let mut host = serve
+        let mut host = trial
+            .command("serve", &app)
             .args(["--port", "0"])
             .env_remove("AIV_DISPATCH_DATABASE_URL")
             .env_remove("AIV_DISPATCH_KEY")
@@ -145,20 +126,6 @@ impl Served {
 
     pub fn pass(&self) -> Value {
         self.trial.dispatch(&self.app)
-    }
-}
-
-fn certificate(dir: &Path) {
-    let made = Command::new("openssl")
-        .current_dir(dir)
-        .args("req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout key.pem -out cert.pem".split(' '))
-        .output()
-        .unwrap();
-    assert!(made.status.success(), "{made:?}");
-    let config = json!({"host":"localhost","bind":"127.0.0.1","cert_file":dir.join("cert.pem"),"key_file":dir.join("key.pem")});
-    fs::write(dir.join("https.json"), config.to_string()).unwrap();
-    for file in ["cert.pem", "key.pem", "https.json"] {
-        fs::set_permissions(dir.join(file), fs::Permissions::from_mode(0o600)).unwrap();
     }
 }
 
@@ -860,112 +827,6 @@ fn every_operator_command_accepts_a_served_queue() {
     let attempts =
         ["good-1", "good-2"].map(|o| seen[format!("attempts {o}")].as_u64().unwrap_or(0));
     assert_eq!(attempts.iter().sum::<u64>(), 1, "{seen}");
-}
-
-/// One browser session. curl keeps the cookies, as a browser would.
-struct Browser<'a>(&'a Served);
-
-impl Browser<'_> {
-    fn curl(&self, args: &[&str]) -> (u16, String) {
-        let dir = self.0.trial.dir.path();
-        let origin = format!("https://{}", self.0.address);
-        let out = Command::new("curl")
-            .current_dir(dir)
-            .args([
-                "--silent",
-                "--cacert",
-                "cert.pem",
-                "--cookie",
-                "jar",
-                "--cookie-jar",
-                "jar",
-            ])
-            .args(["--resolve", &format!("{}:127.0.0.1", self.0.address)])
-            .args(["--header", &format!("Origin: {origin}")])
-            .args(["--write-out", "\n%{http_code}"])
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(out.status.success(), "{out:?}");
-        let text = String::from_utf8(out.stdout).unwrap();
-        assert!(
-            ![TOKEN, HELD].iter().any(|held| text.contains(held)),
-            "The page shows the credential"
-        );
-        let (page, code) = text.rsplit_once('\n').unwrap();
-        (code.parse().unwrap(), page.to_owned())
-    }
-
-    #[track_caller]
-    fn page(&self) -> String {
-        let (code, page) = self.curl(&[&format!("https://{}/payments/p1/ui", self.0.address)]);
-        assert_eq!(code, 200, "{page}");
-        page
-    }
-
-    /// Submit the first form of the page with these fields.
-    fn submit(&self, path: &str, page: &str, fields: &str) -> u16 {
-        let value = |name: &str| {
-            let input = page
-                .split("<input")
-                .find(|i| i.contains(&format!("name=\"{name}\"")));
-            input
-                .and_then(|i| i.split_once("value=\""))
-                .map(|(_, rest)| rest.split_once('"').unwrap().0.to_owned())
-        };
-        let mut body = format!("csrf={}&{fields}", value("csrf").unwrap());
-        if let Some(version) = value("version") {
-            body += &format!("&version={version}");
-        }
-        let url = format!("https://{}/payments/p1/ui{path}", self.0.address);
-        self.curl(&["--data", &body, &url]).0
-    }
-}
-
-/// The decision is a button on a page. The page shows the answer, and it
-/// refuses a second press while the first decision waits.
-#[test]
-fn a_button_on_a_page_decides_and_the_page_shows_the_answer() {
-    let mut served = Served::start(
-        "checkout",
-        "/payments",
-        |text| {
-            text.swap("Payment(stage", "Summary(order String, stage Stage)\nEdit(order String)\nPayment(stage")
-        },
-        Some(include_str!("screen.aivl")),
-    );
-    let browser = Browser(&served);
-    let create = json!({"id":"seed","version":0,"value":payment("Draft", "good-1")});
-    let (code, _) = browser.curl(&[
-        "--request",
-        "PUT",
-        "--header",
-        &format!("Authorization: Bearer {}", served.owner),
-        "--json",
-        &create.to_string(),
-        &format!("https://{}/payments/p1", served.address),
-    ]);
-    assert_eq!(code, 200);
-    let login = browser.page();
-    assert_eq!(
-        browser.submit("/login", &login, &format!("token={}", served.owner)),
-        303
-    );
-    let page = browser.page();
-    assert!(page.contains("Draft"), "{page}");
-    assert_eq!(browser.submit("", &page, "order=good-1"), 303);
-    let waiting = browser.page();
-    assert!(waiting.contains("Waiting"), "{waiting}");
-    assert_eq!(browser.submit("", &waiting, "order=good-1"), 403);
-    assert_eq!(
-        counts(&served.trial.dispatch(&served.app)),
-        BTreeMap::from([("claims", 1), ("sent", 1)])
-    );
-    let answered = browser.page();
-    assert!(answered.contains("Confirmed"), "{answered}");
-    // The same button asks for a second charge. The rule refuses it.
-    assert_eq!(browser.submit("", &answered, "order=good-1"), 403);
-    assert_eq!(served.trial.seen()["attempts good-1"], 1);
 }
 
 /// A second call has a tag of its own. It is the queue's until the operator

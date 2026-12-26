@@ -422,13 +422,8 @@ fn split(root: &Path, text: &str) -> (String, Vec<(String, Values)>, Vec<(String
                         forms.push((format!("collections/{list}"), values));
                     }
                 }
-                "records" | "ui" => {
-                    let tables = match name.as_str() {
-                        "ui" => Table::from_iter([(base.clone(), value.clone())]),
-                        _ => value.as_table().unwrap().clone(),
-                    };
-                    let folder = if name == "ui" { "pages" } else { "records" };
-                    for (own, about) in &tables {
+                "records" => {
+                    for (own, about) in value.as_table().unwrap() {
                         let mut values = Values::new();
                         for (name, value) in about.as_table().unwrap() {
                             let text = match value {
@@ -439,7 +434,7 @@ fn split(root: &Path, text: &str) -> (String, Vec<(String, Values)>, Vec<(String
                             };
                             values.push((name.clone(), text));
                         }
-                        forms.push((format!("{folder}/{own}"), values));
+                        forms.push((format!("records/{own}"), values));
                     }
                 }
                 other => panic!("no web.{other}"),

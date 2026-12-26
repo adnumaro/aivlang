@@ -279,6 +279,8 @@ All three are open on `ce0328c`. S13 had counted blanks in quoted text only. The
 
 ## Eight in the Aiv UI library
 
+**Historical review.** The library and its tests are preserved in [the last release that included them](https://github.com/adnumaro/aivlang/blob/f49f97c0d90e9cd02fc9ee21b28b78e095b9d0a9/docs/research/ui.md). Each result below refers to the version reviewed.
+
 The review of the UI pull request pressed a button that nobody could see. The library is an Aiv source package with a web host in JavaScript. The first two defects were in the shared layout and in that host, from `75cfa72`, where they were first written down, to `7b4d186`. A question of the owner found the third while the fix was in review.
 
 | Id | What was accepted | Pattern | State |
@@ -290,7 +292,7 @@ The review of the UI pull request pressed a button that nobody could see. The li
 
 Think of `Delete` under a confirmation panel. `layout.hit` looked for the last control at a point and skipped every layer that was not a control. The web host asked only whether a button had area inside the canvas.
 
-**The author had seen both.** The browser check printed them as observations and passed, and the [chapter](ui.md#covered-controls) listed them in a table as a known limit. This is [K5, N1 and N2](#comparing-two-targets) again: a declared limit that accepts something wrong is an escape that its author has already found. A check that prints a wrong result and exits 0 is the same thing in code. The two observations are now assertions.
+**The author had seen both.** The browser check printed them as observations and passed, and the [chapter](https://github.com/adnumaro/aivlang/blob/f49f97c0d90e9cd02fc9ee21b28b78e095b9d0a9/docs/research/ui.md#covered-controls) listed them in a table as a known limit. This is [K5, N1 and N2](#comparing-two-targets) again: a declared limit that accepts something wrong is an escape that its author has already found. A check that prints a wrong result and exits 0 is the same thing in code. The two observations are now assertions.
 
 **The rule existed twice.** The canvas limit was in the web host and the hit test was in Aiv, so neither could see that a control was half outside and half covered. Each host would have needed the same fix. Now the shared layout computes the open part of a control and both hosts read it.
 
@@ -303,7 +305,7 @@ Two things would have refused it.
 - **A type.** The rectangle of a control and its open part are made of the same `design.Rect`. If only the covering rule could build a value of a type `Open`, and the test for paint asked for that type, the version with the whole rectangle would not have compiled. This is not built.
 - **The promise as a check.** "No control is live unless its own paint shows" can be run on random views without knowing any scene. A fuzzer found the whole rectangle at view 45 of its first seed. The next escape shows what was wrong with it.
 
-The same review found that ARM64 dropped texts that the browser drew. The [layout now decides](ui.md#controls-that-paint-nothing) for both.
+The same review found that ARM64 dropped texts that the browser drew. The [layout now decides](https://github.com/adnumaro/aivlang/blob/f49f97c0d90e9cd02fc9ee21b28b78e095b9d0a9/docs/research/ui.md#controls-that-paint-nothing) for both.
 
 | Id | What was accepted | Pattern | State |
 |---|---|---|---|
@@ -319,7 +321,7 @@ What Aiv could have refused:
 - A type can say that. If only a fill or a letter box could be used as paint, and a caption gave neither until its letters were measured, the test against its box would not have compiled. This is not built.
 - The pixel check cannot be fooled in this way, but it needs a surface. It belongs beside any rule about what a person sees.
 
-The attack on this fix, before review, found five more holes of the same class. Three were colors: a white button on white, letters in the color of the button below and a child that hid the only visible part of its own button. One was a root without a fill. One was a browser that drew a padded text wider than its box. All are fixed and have a case. A label made only of tag characters was a sixth, first declared as a limit and then closed for the whole range. Labels of 23 unassigned code points [stay open](ui.md#limits-of-the-rule).
+The attack on this fix, before review, found five more holes of the same class. Three were colors: a white button on white, letters in the color of the button below and a child that hid the only visible part of its own button. One was a root without a fill. One was a browser that drew a padded text wider than its box. All are fixed and have a case. A label made only of tag characters was a sixth, first declared as a limit and then closed for the whole range. Labels of 23 unassigned code points [stay open](https://github.com/adnumaro/aivlang/blob/f49f97c0d90e9cd02fc9ee21b28b78e095b9d0a9/docs/research/ui.md#limits-of-the-rule).
 
 | Id | What was accepted | Pattern | State |
 |---|---|---|---|
@@ -330,11 +332,11 @@ The attack on this fix, before review, found five more holes of the same class. 
 
 A third reviewer broke `bab757b` in minutes. That version also cut short labels on ARM64, because its table gave the letter `I` less room than the font needs.
 
-**Three fixes, three breaks.** U4, U5 and U6 are one mistake at three depths: first the box of a control, then the box of a text, then the letters. Each fix answered "can a person see it?" a little better, and each passed its own oracle. The question was wrong. Ink of the same color, near colors, the shapes of letters and fonts are perception, and no layout computes perception. The [rule](ui.md#covered-controls) now decides by boxes, fills and order, and an ambiguous point has no owner. It gives up more buttons than a person would, and it names each one.
+**Three fixes, three breaks.** U4, U5 and U6 are one mistake at three depths: first the box of a control, then the box of a text, then the letters. Each fix answered "can a person see it?" a little better, and each passed its own oracle. The question was wrong. Ink of the same color, near colors, the shapes of letters and fonts are perception, and no layout computes perception. The [rule](https://github.com/adnumaro/aivlang/blob/f49f97c0d90e9cd02fc9ee21b28b78e095b9d0a9/docs/research/ui.md#covered-controls) now decides by boxes, fills and order, and an ambiguous point has no owner. It gives up more buttons than a person would, and it names each one.
 
 What Aiv could have refused:
 
-- **A promise that the program cannot compute.** "What a person cannot see, they cannot activate" reads like a rule and has no function behind it. Each check tested a stand-in for it. A rule in the book should name the function that decides it, and the check should be a second way to compute that same function. Here [the oracle](ui.md#an-oracle-that-shares-nothing) does that. The pixels are a third.
+- **A promise that the program cannot compute.** "What a person cannot see, they cannot activate" reads like a rule and has no function behind it. Each check tested a stand-in for it. A rule in the book should name the function that decides it, and the check should be a second way to compute that same function. Here [the oracle](https://github.com/adnumaro/aivlang/blob/f49f97c0d90e9cd02fc9ee21b28b78e095b9d0a9/docs/research/ui.md#an-oracle-that-shares-nothing) does that. The pixels are a third.
 - **A view with two owners.** The layout knows that two controls share a point. If `layout.project` returned its faults with the items, and a host had to handle them the way a caller must handle `Unknown`, a view like that could not be drawn in silence. Today `layout.faults` is a separate function that a test has to call. This is not built.
 
 | Id | What was accepted | Pattern | State |
@@ -347,7 +349,7 @@ What Aiv could have refused:
 
 A fourth reviewer read `7cfeac49`. The rule held in 740 random scenes on both surfaces. What failed was around it. The author found U7b while testing the fix for U7a.
 
-**U7a is a check at one width.** The pixel check of U6 was a good question asked in one place: 412 wide, scale 1, whole pixels. There the units of the layout and the pixels of the screen are the same thing. The code had two judges, the browser and the layout, and used only the first. The [new check](ui.md#the-painted-pixel) asks at 28 combinations of window and scale.
+**U7a is a check at one width.** The pixel check of U6 was a good question asked in one place: 412 wide, scale 1, whole pixels. There the units of the layout and the pixels of the screen are the same thing. The code had two judges, the browser and the layout, and used only the first. The [new check](https://github.com/adnumaro/aivlang/blob/f49f97c0d90e9cd02fc9ee21b28b78e095b9d0a9/docs/research/ui.md#the-painted-pixel) asks at 28 combinations of window and scale.
 
 **U7c is a list of causes.** `faults` was filled where the code retired a control for a known reason. A control that lost its points in another way was not in the list. It now starts from the result and looks for a reason afterwards.
 
@@ -356,8 +358,8 @@ A fourth reviewer read `7cfeac49`. The rule held in 740 random scenes on both su
 What Aiv could have refused:
 
 - **Two units with one type.** A position in the layout and a position on the screen are both an `Int` or a number. With a type for each, the browser could not have used its own point to pick a control of the layout without a conversion, and the conversion is where the half pixel is. The host is JavaScript today, so Aiv sees none of this. This is not built.
-- **A result with a hole.** "Every control either owns a point or has a fault" is a law over two results of the layout. A test of laws on random views finds a break at once. The [independent oracle](../../bench/ui/activation/oracle.mjs) states it now. Aiv has no form for such a law in the module itself. This is not built.
-- **A number without a command.** The sentence about 200 controls had no check behind it. [One script](../../bench/ui/frame/memory.sh) now prints the numbers of the book.
+- **A result with a hole.** "Every control either owns a point or has a fault" is a law over two results of the layout. A test of laws on random views finds a break at once. The [independent oracle](https://github.com/adnumaro/aivlang/blob/f49f97c0d90e9cd02fc9ee21b28b78e095b9d0a9/bench/ui/activation/oracle.mjs) states it now. Aiv has no form for such a law in the module itself. This is not built.
+- **A number without a command.** The sentence about 200 controls had no check behind it. [One script](https://github.com/adnumaro/aivlang/blob/f49f97c0d90e9cd02fc9ee21b28b78e095b9d0a9/bench/ui/frame/memory.sh) now prints the numbers of the book.
 
 | Id | What was accepted | Pattern | State |
 |---|---|---|---|
@@ -367,7 +369,7 @@ What Aiv could have refused:
 
 A fifth reviewer read `887b0657` and found no press on another control in 855,000 presses and 3,293 taps on ARM64. `faults` was right in 440 views, on 61 million points. What was wrong was what the book and the author said about the edges.
 
-**U8a is U7d again.** The author wrote the limit from one case in mind, a canvas scaled or on half a pixel, and did not measure it. A window of 412 with a zoom of 90 % is neither. The number of units came from reading the code. A limit in the book needs a command that prints it, as the memory limit has since U7d. [The replay](../../bench/escapes/ui.sh) has three of the cases.
+**U8a is U7d again.** The author wrote the limit from one case in mind, a canvas scaled or on half a pixel, and did not measure it. A window of 412 with a zoom of 90 % is neither. The number of units came from reading the code. A limit in the book needs a command that prints it, as the memory limit has since U7d. [The replay](https://github.com/adnumaro/aivlang/blob/f49f97c0d90e9cd02fc9ee21b28b78e095b9d0a9/bench/escapes/ui.sh) has three of the cases.
 
 **U8c is a check that never stood on the line.** The edge check aims at the start, the middle and the end of a pixel, and never exactly at its border. The line that nobody protects is the one that handles the border. The author broke eight parts of the host by hand and did not break these.
 
@@ -376,7 +378,7 @@ What Aiv could have refused:
 - **A limit without a source.** "One or two units" is a number in a sentence. If the book took its limits from the output of a named command, as it takes its digests, a guess could not stand there. This is not built.
 - **A line that no check needs.** The Kit could remove each line of a host in a copy and run its checks, as the author did by hand for some. It costs one run of the checks for each line. This is not built.
 
-The author of the fix removed each guard and looked for the check that fails. One removal was accepted at first, because the fixture had no button without a fill. [The record](ui.md#covered-controls) keeps it.
+The author of the fix removed each guard and looked for the check that fails. One removal was accepted at first, because the fixture had no button without a fill. [The record](https://github.com/adnumaro/aivlang/blob/f49f97c0d90e9cd02fc9ee21b28b78e095b9d0a9/docs/research/ui.md#covered-controls) keeps it.
 
 ## A private name in the public book
 
@@ -947,7 +949,7 @@ For a role carried by ordinary data, such as the actor, use a nominal type and n
 
 ### Write the Kit's decisions as rows
 
-**Evidence.** Several escapes sit in a function that is a decision table in Rust: which action a diagnostic gets, whether an operation needs cases, whether a use of an outcome is allowed. The browser decisions are already compiled from [Aiv](../../packages/ui/src/live.aivl).
+**Evidence.** Several escapes sit in a function that is a decision table in Rust: which action a diagnostic gets, whether an operation needs cases, whether a use of an outcome is allowed. The browser decisions are already compiled from [Aiv](https://github.com/adnumaro/aivlang/blob/f49f97c0d90e9cd02fc9ee21b28b78e095b9d0a9/packages/ui/src/live.aivl).
 
 **Proposal.** Write the decision core of each new Kit command as Aiv rows. Have two authors write it and compare them with `aivk reading compare`.
 

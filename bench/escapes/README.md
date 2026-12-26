@@ -2,6 +2,8 @@
 
 Each case here passed its author's tests and was then shown to be wrong by somebody else. The [review record](../../docs/research/escapes.md) explains the patterns and what Aiv could do about them. This directory keeps the smallest input that reproduces each case and the commit where it escaped.
 
+The entries about graphical interfaces describe earlier checkouts. [v0.3.0-dev.38](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.38/bench/escapes) retains the interface examples and their checks.
+
 All data is synthetic. No real provider, service or person appears.
 
 ## Replay
@@ -227,7 +229,7 @@ S14 to S16 came with their fix. On dev.5 the server Kit prints `55 closed, 10 op
 
 Cases K1 to K7 use the base and approved projects under `rule/`. The case files hold data only. K6 and K7 carry a wanted change with its own case, except `rule/negated`, so the input isolates the part that no case decides.
 
-`bash bench/escapes/ui.sh` replays the open cases of the Aiv UI library in this checkout. It needs the JavaScript and ARM64 Kits, Chromium and Docker. On `887b0657` it prints `0 closed, 4 open`.
+`bash bench/escapes/ui.sh` replays the open cases of the Aiv UI library on the tag above. It needs the JavaScript and ARM64 Kits, Chromium and Docker. On `887b0657` it prints `0 closed, 4 open`.
 
 ## What is missing
 

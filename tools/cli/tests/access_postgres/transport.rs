@@ -2,9 +2,6 @@
 use super::*;
 use std::{os::unix::fs::PermissionsExt, process::Output};
 
-#[path = "ssr.rs"]
-mod ssr;
-
 // Bound both the client and startup refusal checks. Replies fit in a pipe.
 fn finish(mut child: Child) -> Output {
     let deadline = Instant::now() + Duration::from_secs(12);

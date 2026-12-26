@@ -1472,7 +1472,7 @@ fn check_once(
             return Err(Diagnostic::project(
                 "P430",
                 format!(
-                    "contracts/{}.aivf · share.by goes with a web service in which people create their own records, as aivk form web/tasks list=true owned=100. It cannot have a page, a collection, a queue or records with operations of their own.",
+                    "contracts/{}.aivf · share.by goes with a web service in which people create their own records, as aivk form web/tasks list=true owned=100. It cannot have a collection, a queue or records with operations of their own.",
                     gate.policy.form
                 ),
             ));
@@ -1734,7 +1734,7 @@ fn infer_modules(
         sources.insert(name.to_string(), src.to_string());
         parsed.insert(
             name.to_string(),
-            crate::equations::canonical::library(name, src)?,
+            crate::backend::parse(name, src)?,
         );
     }
     for resource in &stores {

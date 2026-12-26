@@ -56,9 +56,8 @@ Operator commands use it for statements that run once.
 
 ## Verification
 
-Run `just editor-check` with Docker, OpenSSL and OTP 29. It uses disposable
-PostgreSQL 19 instances for the [HTTPS editor and relocated bundle](../../tools/cli/tests/access_postgres/ssr.rs)
-and [embedded client checks](../../tools/cli/tests/embedded_postgres.rs).
+Run `just embedded-check` with Docker, OpenSSL and OTP 29. It uses a disposable
+PostgreSQL 19 instance for the [embedded client checks](../../tools/cli/tests/embedded_postgres.rs).
 The [OTP probe](../../tools/cli/tests/fixtures/embedded_postgres.escript)
 exercises parameter round trips, integer overflow, cancelled writes,
 connection loss, wrong credentials, TLS refusal and hostname mismatch.

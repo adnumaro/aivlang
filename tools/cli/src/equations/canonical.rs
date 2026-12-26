@@ -256,14 +256,6 @@ pub(super) fn field(key: &str) -> bool {
     aiv_transition::valid_name(key) && !key.contains('/') && string_to_keyword(key).is_none()
 }
 
-/// A module of the Kit. The types of Aiv UI are Aiv, and the others are core source.
-pub(crate) fn library(path: &str, source: &str) -> Result<UntypedModule, Diagnostic> {
-    match path {
-        "aiv/ui" => declared_types(path, source, &Default::default(), &Policy::default()),
-        _ => backend::parse(path, source),
-    }
-}
-
 /// The public types of a module that holds no equation.
 pub(crate) fn declared_types(
     module: &str,

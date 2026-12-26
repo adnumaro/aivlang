@@ -140,15 +140,15 @@ pub static COLLECTIONS: Kind = Kind {
             "field list, .. | none",
             NONE,
             Take::Pairs(own_name, own_name),
-            "Write a field of the item and the list whose id it holds, as speaker sheets.",
+            "Write a field of the item and the list whose id it holds, as team teams.",
         )
         .told(
             "The fields of an item that hold the id of an item of another list. The service refuses an id that is not there.",
-            "flow flows, speaker sheets",
+            "plan plans, team teams",
         ),
         field("within", "field | none", NONE, Take::One(own_name), "Name a field from refs.").told(
             "The reference to the document that owns the item, if several could.",
-            "scene",
+            "plan",
         ),
         field("document", TRUTH, "false", Take::Word, "").told(
             "true gives each item a version of its own, with everything that lies within it.",
@@ -422,40 +422,6 @@ fn whole_number(text: &str) -> bool {
 fn route(text: &str) -> bool {
     text.split_once("->").is_some_and(|(from, to)| service_name(from) && service_name(to) && from != to)
 }
-
-/// The page that the server renders for a web service of the same name.
-pub static PAGES: Kind = Kind {
-    folder: "pages",
-    about: "the page that the server renders for a web service of the same name",
-    fields: &[
-        field(
-            "view",
-            "module.function",
-            "?",
-            Take::One(operation),
-            "It is an exported pure function from fields that a member may read to a Node of aiv/ui.",
-        )
-        .told("The function that draws a record.", "screen.view"),
-        field(
-            "update",
-            "module.function",
-            "?",
-            Take::One(operation),
-            "It is an exported pure function (view, form) -> view.",
-        )
-        .told("The function that says what the record is after a form was sent.", "screen.update"),
-        field("row", "module.function | none", NONE, Take::One(operation), "It is an exported pure function from the same fields to a Node.").told(
-            "The function that draws a record in the list of all that a person may read.",
-            "screen.row",
-        ),
-        field("shared", TRUTH, "false", Take::Word, "").told("true lets an editor send the form. Without it only the owner can.", "true"),
-        field("multiline", "input, .. | none", NONE, Take::Each(own_name), "Name inputs of the form.").told(
-            "The inputs that take more than one line of text.",
-            "body",
-        ),
-    ],
-    ..PLAIN
-};
 
 /// The columns of a table that SQL shows as they are.
 pub static VISIBLE: Kind = Kind {

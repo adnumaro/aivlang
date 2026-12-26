@@ -3,7 +3,7 @@
 use super::{served::Served, *};
 
 fn feed(edit: impl Fn(String) -> String) -> Served {
-    Served::start("feed", "/feeds", edit, None)
+    Served::start("feed", "/feeds", edit)
 }
 
 fn read(served: &Served, key: &str, source: &str) {

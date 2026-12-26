@@ -13,7 +13,6 @@ fn run(dir: &Path, args: &[&str], success: bool) -> String {
         .env("PATH", std::env::var_os("PATH").unwrap())
         .env("AIV_TASKS_KEY", CANARY)
         .env("AIV_RECORDS_KEY", CANARY)
-        .env("AIV_EDITORIAL_KEY", CANARY)
         .env("AIV_DATABASE_URL", CANARY)
         .env("AIV_ADMIN_DATABASE_URL", CANARY)
         .env("AIV_IDENTITY_FILE", CANARY)
@@ -173,104 +172,36 @@ fn web_starter_refuses_symlinks_even_if_the_target_is_missing() {
 }
 
 #[test]
-fn ui_starter_matches_the_editor_and_needs_no_optional_packages() {
-    let dir = tempfile::tempdir().unwrap();
-    run(dir.path(), &["new", "page editor", "--ui"], true);
-    let app = dir.path().join("page editor");
-    let reference = Path::new("../../examples/editor");
-    let sources = [
-        "aiv.toml",
-        "src/domain.aivl",
-        "src/page.aivl",
-        "src/screen.aivl",
-    ];
-    for file in sources {
-        let contents = fs::read_to_string(app.join(file)).unwrap();
-        assert_eq!(contents, fs::read_to_string(reference.join(file)).unwrap());
-        assert!(!contents.contains(CANARY));
-    }
-    let common = [".gitattributes", ".gitignore", "AGENTS.md", "CLAUDE.md", "GEMINI.md"];
-    for file in common {
-        assert!(!fs::read_to_string(app.join(file)).unwrap().contains(CANARY));
-    }
-    // The Kit provides aiv/ui. The starter needs no local copy or deployment inputs.
-    assert_eq!(fs::read_dir(&app).unwrap().count(), common.len() + 3);
-    assert_eq!(
-        fs::read_dir(app.join("src")).unwrap().count(),
-        sources.len() - 1
-    );
-    let report = inspect(&app, "--json");
-    assert_eq!(report, inspect(reference, "--json"));
-    let ui = &report["web"]["ui"];
-    assert_eq!(ui["path"], "/pages/{key}/ui");
-    assert_eq!(ui["transport"], "https");
-    assert_eq!(ui["authentication"], "cookie");
-    assert_eq!(ui["postgres"], "embedded");
-    assert_eq!(ui["fields"], json!(["body", "stage", "title"]));
-    assert_eq!(ui["inputs"], json!(["body", "stage", "title"]));
-    assert_eq!(ui["multiline"], json!(["body"]));
-    assert_eq!(ui["writers"], json!(["owner", "editor"]));
-    assert_eq!(ui["merge_window"], 16);
-    assert_eq!(ui["live"]["script"], "/pages/ui/live.mjs");
-    assert_eq!(ui["live"]["stream"], "text/event-stream");
-    assert_eq!(ui["live"]["draft_scope"], "session-tab");
-    assert_eq!(report["access"]["read"]["notes"], "owner");
-    assert_eq!(report["access"]["sql_plaintext"], json!([]));
-    assert_eq!(&inspect(&app, "--web")["x-aiv-ui"], ui);
-    let plan: Value = serde_json::from_str(&run(&app, &["prepare", "--plan"], true)).unwrap();
-    assert_eq!(
-        plan,
-        json!({"ok":true,"plan":true,"kit":"server","required":[],"installed":[]})
-    );
-}
-
-#[test]
-fn ui_compatibility_is_closed_and_only_changes_presentation() {
-    let dir = tempfile::tempdir().unwrap();
-    run(dir.path(), &["new", "editor", "--ui"], true);
-    let root = dir.path().join("editor");
-    let manifest = root.join("aiv.toml");
-    let config = fs::read_to_string(&manifest).unwrap();
-    let set = |value: &str| {
-        fs::write(&manifest, format!("{config}\n[ui]\ncompatibility = {value}\n")).unwrap();
-    };
-    let mut report = inspect(&root, "--json");
-    assert_eq!(report["web"]["ui"]["compatibility"], "baseline");
-    set("\"baseline\"");
-    assert_eq!(inspect(&root, "--json"), report);
-    set("\"modern\"");
-    report["web"]["ui"]["compatibility"] = json!("modern");
-    assert_eq!(inspect(&root, "--json"), report);
-    assert_eq!(inspect(&root, "--web")["x-aiv-ui"], report["web"]["ui"]);
-    for bad in [
-        "true",
-        "[]",
-        "{modern = {}}",
-        "'Modern'",
-        &format!("'{CANARY}'"),
-    ] {
-        set(bad);
-        let error = run(&root, &["check"], false);
-        assert!(error.starts_with("A000") && error.contains("compatibility"));
-        assert!(error.contains("baseline") && error.contains("modern"));
-    }
-}
-
-#[test]
-fn ui_starter_requires_one_profile_and_a_new_directory() {
+fn an_old_page_cannot_become_a_json_service_by_accident() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
-    for other in ["--web", "--records"] {
-        for flags in [["--ui", other], [other, "--ui"]] {
-            run(root, &["new", "app", flags[0], flags[1]], false);
-            assert!(!root.join("app").exists());
-        }
+    assert!(run(root, &["new", "old", "--ui"], false).contains("--ui"));
+    assert!(!root.join("old").exists());
+    run(root, &["new", "app", "--web"], true);
+    let app = root.join("app");
+    let report = inspect(&app, "--json");
+    assert!(report["web"].get("ui").is_none());
+    let api = inspect(&app, "--web");
+    assert!(api.get("x-aiv-ui").is_none());
+    assert!(api["paths"].as_object().unwrap().keys().all(|route| !route.contains("/ui")));
+
+    let manifest = app.join("aiv.toml");
+    let original = fs::read_to_string(&manifest).unwrap();
+    for section in ["[ui]", "[web.ui]"] {
+        fs::write(&manifest, format!("{original}\n{section}\ncompatibility = 'modern'\n")).unwrap();
+        let refusal = run(&app, &["check"], false);
+        assert!(refusal.contains("A000") && refusal.contains("cannot serve UI pages"), "{refusal}");
     }
-    run(root, &["new", "app", "--ui"], true);
-    let screen = root.join("app/src/screen.aivl");
-    fs::write(&screen, "local edits").unwrap();
-    assert!(run(root, &["new", "app", "--ui"], false).contains("IO02"));
-    assert_eq!(fs::read_to_string(screen).unwrap(), "local edits");
+    fs::write(&manifest, original).unwrap();
+    let pages = app.join("contracts/pages");
+    fs::create_dir(&pages).unwrap();
+    fs::write(pages.join("tasks.aivf"), b"legacy input").unwrap();
+    for command in [&["check"][..], &["inspect", "--web"], &["build"]] {
+        let refusal = run(&app, command, false);
+        assert!(refusal.contains("U000") && refusal.contains("contracts/pages"), "{refusal}");
+    }
+    assert!(!app.join("build/task.escript").exists());
+    assert_eq!(fs::read(pages.join("tasks.aivf")).unwrap(), b"legacy input");
 }
 
 #[test]

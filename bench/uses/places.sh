@@ -41,11 +41,7 @@ for folder in "$work"/src/*; do
     name=$(basename "$folder")
     if [ -d "$folder/contracts/modules" ]; then machine "$folder"; fi
     rm -f "$work/kept"/*
-    if ! PATH="$work/bin:$PATH" "$aivk" build "$folder" > "$work/log" 2>&1; then
-        # The interface library of this repository, where a project uses it.
-        bash "$root/packages/ui/install.sh" "$folder" > /dev/null 2>&1 || true
-        PATH="$work/bin:$PATH" "$aivk" build "$folder" > "$work/log" 2>&1 || true
-    fi
+    PATH="$work/bin:$PATH" "$aivk" build "$folder" > "$work/log" 2>&1 || true
     if ls "$work/kept"/*.erl > /dev/null 2>&1; then
         mkdir -p "$work/erl/$name"
         cp "$work/kept"/*.erl "$work/erl/$name/"

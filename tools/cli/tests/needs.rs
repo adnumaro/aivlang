@@ -155,7 +155,6 @@ const KINDS: &[(&str, usize)] = &[
     ("JSON input", 850),
     ("an outside service", 1900),
     ("a web service", 1000),
-    ("a page that the server draws", 900),
     ("records with roles", 1250),
     ("a running service", 850),
     ("a reviewed rule", 1000),

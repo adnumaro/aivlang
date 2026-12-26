@@ -261,7 +261,7 @@ pub(super) fn both_named(config: &str, beside: &project::Beside, sources: &Sourc
 #[test]
 fn the_lines_printed_for_a_starter_check() {
     let mut totals = [0; 3];
-    for profile in [Profile::Tasks, Profile::Records, Profile::Ui] {
+    for profile in [Profile::Tasks, Profile::Records] {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("starter");
         crate::starter::web(&root, profile).unwrap();

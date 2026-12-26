@@ -94,7 +94,6 @@ const KINDS: &[(&str, &str, &str)] = &[
         "service access encryption starter",
         "web transaction vote collection related documents collaborate document identity privacy protocol transfer bundle",
     ),
-    ("a page that the server draws", "ui", ""),
     (
         "records with roles",
         "records[=start,types,context,capacity,clock,request,batch,evolve]",
@@ -230,17 +229,16 @@ For each operation with both identities, include one action allowed for one acto
     call => "add(2,3)",
     pipe => "main!Print = [1,2],0 |> sum label print\nWhole result. One |> for 2+ stages. First takes all inputs. Later f or round(2) takes prior value first, then literals or variables. print and constructors with one field are stages too.",
     starter => "aivk new app --web\naivk prepare app\naivk dev app\nFresh local PostgreSQL via Docker. Read url, owner and member from stdout. Stop resets data.",
-    ui => "aivk new app --ui\naivk prepare app --plan\naivk inspect app --web\naivk form pages/pages view=screen.view update=screen.update # the name of the form in contracts/web/\nview: member projection -> Node, update: (same projection, form) -> same projection. Pure. Import aiv/ui. One guarded PostgreSQL resource, HTTPS only. shared=true lets editors submit matching String fields. Shared views stream committed edits and UTF-16 cursors, and restore encrypted drafts in the same authenticated tab. Give multiline=body for Area. Optional row=screen.row, a member projection -> Node of text, meters and boxes, lists readable records at the web base in pages of 20. Layout adapts automatically. Optional compatibility=\"modern\" under [ui] in aiv.toml adds CSS container queries to the baseline layout. Preview from the checkout with just editor app.",
     bundle => "aivk bundle app --out dist\ndist/app.escript --check\nUse a new directory. Ship app.escript to compatible OTP. Supply secrets only at runtime. The operator sets AIV_PRIVATE_TERMS.",
     collection => "aivk form web/pages list=true\nGET /pages?limit=20&after=KEY. Existing readable keys and versions only. Follow next until null. Requires new grant approval. Lists: --related. Rooms: --collaborate. Independent revisions: --documents.",
     related => r#"aivk form web/projects list=true
-aivk form collections/flows limit=64
-aivk form collections/nodes limit=128 write=editor refs='flow flows'
+aivk form collections/plans limit=64
+aivk form collections/tasks limit=128 write=editor refs='plan plans'
 
 Extend an existing web service in a new namespace. Use List records with id String. Reference fields: String or Result(String,Nil). Writers need read access. Default writer: owner. PUT the full project first.
-POST /base/{key}/changes
-{"id":"r1","version":1,"changes":[{"collection":"nodes","remove":"a"}]}
-Use the current project version. One complete put or remove per item. All references must resolve after the batch. GET /base/{key}/nodes?flow=main or /base/{key}/flows/main/references."#,
+POST /projects/{key}/changes
+{"id":"r1","version":1,"changes":[{"collection":"tasks","remove":"a"}]}
+Use the current project version. One complete put or remove per item. All references must resolve after the batch. GET /projects/{key}/tasks?plan=main or /projects/{key}/plans/main/references."#,
     shards => r#"[postgres] # in aiv.toml, with documents
 shards=['east','west']
 One owner per project. Use a fresh namespace. Deploy and activate grants separately on each AIV_SHARD. Serve with AIV_DATABASE_URL_EAST and AIV_DATABASE_URL_WEST. Predict initial placement with aivk placement PATH --postgres NS --key ID. For online moves see --rebalance."#,
@@ -252,30 +250,30 @@ Use the same service URLs, key and directory as serve. Omit --watch-seconds for 
 aivk repartition AGGREGATE DOCUMENTS --postgres SOURCE --into FRESH --expect DISABLED_EPOCH
 Audit both before activating only one. Roll back an unchanged split with the same command using current disabled epochs and --rollback --expect-documents EPOCH. One PostgreSQL primary."#,
     documents => r#"With --encryption:
-aivk form access/project flows=member nodes=member sheets=member
+aivk form access/project plans=member tasks=member teams=member
 aivk form web/projects list=true
-aivk form collections/flows limit=64 write=editor document=true rooms=true
-aivk form collections/nodes limit=128 write=editor refs='flow flows, speaker sheets'
-aivk form collections/sheets limit=64 write=editor document=true
+aivk form collections/plans limit=64 write=editor document=true rooms=true
+aivk form collections/tasks limit=128 write=editor refs='plan plans, team teams'
+aivk form collections/teams limit=64 write=editor document=true
 
-Use a new namespace. Each root item has its own version. Each list item has id String. A single required reference to a root determines ownership. With several, give within=flow in the form of the child list. Use identical roles inside each document. Keep optional links like speaker Result(String, Nil) in refs.
+Use a new namespace. Each root item has its own version. Each list item has id String. A single required reference to a root determines ownership. With several, give within=plan in the form of the child list. Use identical roles inside each document. Keep optional links like team Result(String, Nil) in refs.
 PUT /projects/demo once as owner at version 0 with metadata only. Omit lists. main checks metadata plus one document at a time. Other lists are empty.
-POST /projects/demo/flows/main/changes
-{"id":"create","version":0,"changes":[{"collection":"flows","put":{"id":"main","name":"Opening"}},{"collection":"nodes","put":{"id":"a","flow":"main","text":"Hello","speaker":null}}]}
-GET the document before editing. On 409 reload just that document. GET /projects/demo/sheets/captain/references lists visible links from other documents. See examples/documents and aivk inspect --web."#,
+POST /projects/demo/plans/main/changes
+{"id":"create","version":0,"changes":[{"collection":"plans","put":{"id":"main","name":"Quarterly review"}},{"collection":"tasks","put":{"id":"a","plan":"main","text":"Review schedule","team":null}}]}
+GET the document before editing. On 409 reload just that document. GET /projects/demo/teams/operations/references lists visible links from other documents. Run aivk inspect --web to see the routes."#,
     collaborate => r#"With --encryption:
-aivk form access/project flows=member scenes=member nodes=member
+aivk form access/project plans=member teams=member tasks=member
 aivk form web/projects list=true
-aivk form collections/flows limit=64 write=editor rooms=true
-aivk form collections/scenes limit=64 write=editor rooms=true
-aivk form collections/nodes limit=64 write=editor refs='flow flows'
+aivk form collections/plans limit=64 write=editor rooms=true
+aivk form collections/teams limit=64 write=editor rooms=true
+aivk form collections/tasks limit=64 write=editor refs='plan plans'
 
 Use List records with id String. Rooms apply to selected lists. Partial edits apply to all writable lists. Omit owned, publish.field and sql.plaintext.
-aivk dev examples/narrative prints owner, editor and member config paths. First PUT the full project as owner at version 0.
-GET /projects/{key}/flows/{item}/presence for an existing flow. Readers can POST {"session":"tab1","cursor":{"x":1,"y":2}} there. Use a distinct session per tab and integer coordinates or a null cursor. Renew before 15s. POST {"session":"tab1","leave":true} to exit.
-GET /projects/{key}/flows/{item}/events streams SSE snapshots of key, version, self and peers. Reread the project when version changes.
+aivk dev PROJECT prints owner, editor and member config paths. First PUT the full project as owner at version 0.
+GET /projects/{key}/plans/{item}/presence for an existing plan. Readers can POST {"session":"tab1","cursor":{"x":1,"y":2}} there. Use a distinct session per tab and integer coordinates or a null cursor. Renew before 15s. POST {"session":"tab1","leave":true} to exit.
+GET /projects/{key}/plans/{item}/events streams SSE snapshots of key, version, self and peers. Reread the project when version changes.
 POST /projects/{key}/changes
-{"id":"r1","version":1,"changes":[{"collection":"nodes","edit":"a","set":{"text":"Hello"}}]}
+{"id":"r1","version":1,"changes":[{"collection":"tasks","edit":"a","set":{"text":"Review schedule"}}]}
 Use the project version. Rebasing up to 16 revisions requires a batch of edits only and unchanged fields throughout. On 409 reread and reconcile. 403 means denied."#,
     beam => "A console program. aivk form modules/main imports+=aiv/external/decimal,aiv/external/gleam_string grants+=External, and declare !External. decimal.add(String,String), gleam_string.reverse(String), gleam_string.uppercase(String) return Result(String,Nil). advisories defaults to strict. No @external or arbitrary BEAM packages.",
     contract => r#"An external HTTPS service. You name things and choose what to read.
@@ -893,13 +891,13 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "The form needs types that nobody has declared. Write them in the file NAME.aivl beside the form, as ChargeInput(order Order, amount Int), or State(free Int) for a transition. If a call sends nothing, give CALL.inputs=none. Ask what the provider sends. Never guess a field of a reply."
         }
         "U015" => {
-            "A form is missing on which this file rests: a web service needs access/RECORD, a query, list or page needs web/NAME, and a file of types needs its form. Fill the form that the message names with aivk form, or remove the file that nothing uses."
+            "A form is missing on which this file rests: a web service needs access/RECORD, a query or list needs web/NAME, and a file of types needs its form. Fill the form that the message names with aivk form, or remove the file that nothing uses."
         }
         "U016" => {
             "Two branches decided two things about one form. The message has both values and a command for each. Ask whoever knows which one holds, run that command, and then git add the file. Never take the wider value only to go on."
         }
         "U017" => {
-            "The project has two forms where it can have one, or a page whose name is not that of its web service. Keep the form that the program uses and remove the other file, or fill it under the right name."
+            "The project has two forms where it can have one. Keep the form that the program uses and remove the other file, or fill it under the right name."
         }
         "U018" => {
             "Each value is allowed, and they do not fit together, or not the types of the project. The message names one field. Change it or the other one, both in one aivk form command. Do not widen a role, a grant or a destination to make them fit."
@@ -947,7 +945,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Run aivk prepare PROJECT --plan. Check the trusted Kit directory and required build tools. Repair an invalid installation separately before retrying."
         }
         "A000" => {
-            "aiv.toml holds entry, [encryption], [postgres] and [ui], and nothing else. Write entry = \"main\" for a program that starts in src/main.aivl. Put each text in quotes. A contract is a form in contracts/, and aivk form lists and fills them. See aivk teach --service --encryption for a service."
+            "aiv.toml holds entry, [encryption] and [postgres], and nothing else. Write entry = \"main\" for a program that starts in src/main.aivl. Put each text in quotes. A contract is a form in contracts/, and aivk form lists and fills them. See aivk teach --service --encryption for a service."
         }
         "A001" | "A004" | "A005" => {
             "Check the names of the sources and their forms in contracts/modules/. Aiv uses .aivl and checked Gleam uses .gleam."

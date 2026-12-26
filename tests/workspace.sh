@@ -64,7 +64,7 @@ export ERL_FLAGS="+S 1:1 +A 1 -no_dot_erlang" ERL_CRASH_DUMP_SECONDS=0
 mkdir console server empty
 cp "$root/bin/aivk" server/
 cp "$root/bin/console/aivk" console/
-for name in hello worker tasks records booking privacy documents entities; do
+for name in hello worker tasks booking privacy documents entities; do
     mkdir "$name"
     cp "$root/examples/$name/aiv.toml" "$name/"
     cp -R "$root/examples/$name/src" "$name/"
@@ -72,14 +72,13 @@ for name in hello worker tasks records booking privacy documents entities; do
 done
 # The console Kit writes the complete starter without any external tool.
 # No compiler checkout, package tool or network installer is on PATH.
-PATH="$PWD/empty" console/aivk new editor --ui >created
-cmp "$root/examples/editor/aiv.toml" editor/aiv.toml
-diff -r "$root/examples/editor/src" editor/src
-diff -r "$root/examples/editor/contracts" editor/contracts
-test ! -e editor/src/ui.aivl
+PATH="$PWD/empty" console/aivk new records --records >created
+cmp "$root/examples/records/aiv.toml" records/aiv.toml
+diff -r "$root/examples/records/src" records/src
+diff -r "$root/examples/records/contracts" records/contracts
 cp -R "$root/examples/entities/infra" entities/
 printf '%s\n' '{"page":1}' '{"page":0}' >worker.input
-services="tasks records booking privacy documents editor"
+services="tasks records booking privacy documents"
 for profile in console server; do
     kit="$PWD/$profile/aivk"
     "$kit" run hello >"$profile.hello"

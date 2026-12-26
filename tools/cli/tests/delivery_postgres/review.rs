@@ -340,7 +340,7 @@ const FAULTS: [Fault; 6] = [
 /// Either the record or a later review has the answer, or the host fails and
 /// its message has the ticket and the answer.
 fn arrives(fault: &Fault, order: &str, proof: &str, withdrawn: bool) -> &'static str {
-    let mut served = Served::start("checkout", "/payments", without_lookup, None);
+    let mut served = Served::start("checkout", "/payments", without_lookup);
     served.decide("p1", order);
     let (path, pause) = served.trial.paused_host(ANSWER);
     let mut host = served.trial.command("dispatch", &served.app);
@@ -443,7 +443,7 @@ fn an_answer_in_hand_never_goes_in_silence() {
 #[test]
 fn a_host_that_fails_while_it_concludes_keeps_the_answer() {
     for (order, proof) in ORDERS {
-        let served = Served::start("checkout", "/payments", without_lookup, None);
+        let served = Served::start("checkout", "/payments", without_lookup);
         served.decide("p1", order);
         let line = "case delivery_conclude(State,Ticket,Kind,Key,Role,Outcome,Source) of";
         let path = std::env::var("PATH").unwrap();
@@ -476,7 +476,7 @@ fn a_host_that_fails_while_it_concludes_keeps_the_answer() {
 /// give up must not take the others along.
 #[test]
 fn every_answer_of_a_pass_is_named_when_the_database_stays_away() {
-    let mut served = Served::start("checkout", "/payments", without_lookup, None);
+    let mut served = Served::start("checkout", "/payments", without_lookup);
     let keys = ["p1", "p2", "p3", "p4"];
     for key in keys {
         served.decide(key, &format!("good-{key}"));
@@ -515,7 +515,7 @@ fn every_answer_of_a_pass_is_named_when_the_database_stays_away() {
 /// The call and a lookup answer the same request. The first one that arrives
 /// settles the record, and the other one is still in the hand of its host.
 fn two_answers(case: &str, call_first: bool) -> (Served, Value) {
-    let served = Served::start("checkout", "/payments", |text| text, None);
+    let served = Served::start("checkout", "/payments", |text| text);
     let order = format!("{case}-1");
     served.decide("p1", &order);
     let (path, call) = served.trial.paused_host_in("call", ANSWER);
@@ -610,7 +610,7 @@ fn an_answer_opens_only_in_its_own_row() {
 /// So the host prints it, and the review names the record.
 #[test]
 fn a_second_charge_under_a_new_key_is_printed_and_named() {
-    let mut served = Served::start("checkout", "/payments", |text| text, None);
+    let mut served = Served::start("checkout", "/payments", |text| text);
     served.decide("p1", "twin-1");
     let (path, pause) = served.trial.paused_host(ANSWER);
     let mut slow = served.trial.command("dispatch", &served.app);
@@ -649,7 +649,7 @@ fn an_answer_without_a_delivery_goes_through_every_installation() {
         (true, "renewed"),
         (true, "lost"),
     ] {
-        let mut served = Served::start("checkout", "/payments", |text| text, None);
+        let mut served = Served::start("checkout", "/payments", |text| text);
         let second = served.trial.copy("checkout", "second", retry);
         let third = served.trial.copy("checkout", "third", renamed);
         served.decide("p1", "twin-1");
@@ -734,7 +734,7 @@ fn a_charge_behind_a_refusal_is_shown() {
 fn a_kept_answer_is_compared_with_the_later_conclusion() {
     for (case, entries) in [("good", 0), ("twin", 2)] {
         let order = format!("{case}-1");
-        let mut served = Served::start("checkout", "/payments", |text| text, None);
+        let mut served = Served::start("checkout", "/payments", |text| text);
         served.decide("p1", &order);
         let pass = |served: &Served, name: &str, line: &str| {
             let (path, pause) = served.trial.paused_host_in(name, line);
@@ -790,7 +790,7 @@ fn conclusion(kind: &str, ticket: &str) -> String {
 #[test]
 fn a_decision_with_the_id_of_a_conclusion_is_a_decision() {
     for kind in ["random", "answered", "lookup", "refused", "unknown"] {
-        let mut served = Served::start("checkout", "/payments", without_lookup, None);
+        let mut served = Served::start("checkout", "/payments", without_lookup);
         served.decide("p1", "lost-1");
         let ticket = tickets(&served.pass()).remove(0);
         close_all(&served.trial, &served.app, std::slice::from_ref(&ticket));
@@ -821,7 +821,7 @@ fn a_decision_with_the_id_of_a_conclusion_is_a_decision() {
 /// waits under such an id is named, and not taken for something finished.
 #[test]
 fn an_installation_sees_a_decision_with_the_id_of_a_conclusion() {
-    let mut served = Served::start("checkout", "/payments", without_lookup, None);
+    let mut served = Served::start("checkout", "/payments", without_lookup);
     served.decide("p1", "lost-1");
     let ticket = tickets(&served.pass()).remove(0);
     close_all(&served.trial, &served.app, std::slice::from_ref(&ticket));
@@ -851,7 +851,7 @@ fn retry(text: String) -> String {
 /// The book says so. Without the flag the installation names it and stops.
 #[test]
 fn the_history_includes_a_payment_that_the_queue_declined() {
-    let mut served = Served::start("checkout", "/payments", |text| text, None);
+    let mut served = Served::start("checkout", "/payments", |text| text);
     served.decide("p1", "declined-1");
     assert_eq!(
         counts(&served.pass()),
@@ -1010,7 +1010,7 @@ fn an_escaped_credential_does_not_get_into_the_review() {
         format!("{{\"note\":\"x\",\"note\":\"{spelled}\"}}"),
         format!("{{\"note\":\"x\"}}\n{{\"note\":\"{spelled}\"}}"),
     ] {
-        let served = Served::start("checkout", "/payments", without_lookup, None);
+        let served = Served::start("checkout", "/payments", without_lookup);
         let hex: String = body.bytes().map(|b| format!("{b:02x}")).collect();
         served.decide("p1", &format!("raw-{hex}"));
         let report = served.pass();
@@ -1026,7 +1026,7 @@ fn an_escaped_credential_does_not_get_into_the_review() {
 /// worth keeping. Its reply stays, because nobody asks after it.
 #[test]
 fn the_last_lookup_before_the_deadline_is_kept() {
-    let mut served = Served::start("checkout", "/payments", |text| text, None);
+    let mut served = Served::start("checkout", "/payments", |text| text);
     served.decide("p1", "garbled-1");
     for _ in 0..3 {
         let report = served.pass();
@@ -1058,7 +1058,7 @@ fn the_last_lookup_before_the_deadline_is_kept() {
 /// first one again, and closing the first does not cover it.
 #[test]
 fn two_replies_that_were_cut_off_are_two_answers() {
-    let served = Served::start("checkout", "/payments", |text| text, None);
+    let served = Served::start("checkout", "/payments", |text| text);
     let blind = served.trial.copy("checkout", "blind", without_lookup);
     served.decide("p1", "cut-1");
     let report = served.trial.dispatch(&blind);
@@ -1081,7 +1081,7 @@ fn two_replies_that_were_cut_off_are_two_answers() {
 /// put its own ticket there, the payment would leave twice.
 #[test]
 fn a_pass_of_a_former_queue_sends_nothing_from_the_next_one() {
-    let mut served = Served::start("checkout", "/payments", |text| text, None);
+    let mut served = Served::start("checkout", "/payments", |text| text);
     let renamed = served.trial.copy("checkout", "renamed", renamed);
     served.decide("p1", "good-1");
     let line = "execute(Args,Reader,Ns,Seal,Selection,Writer,Schema)";
@@ -1102,7 +1102,7 @@ fn a_pass_of_a_former_queue_sends_nothing_from_the_next_one() {
 /// page, so only its mark tells that it is another queue.
 #[test]
 fn a_pass_does_not_take_the_next_page_to_another_queue() {
-    let mut served = Served::start("feed", "/feeds", |text| text, None);
+    let mut served = Served::start("feed", "/feeds", |text| text);
     let next = served
         .trial
         .copy("feed", "next", |text| also(text, "Reading", "Partial"));
@@ -1130,7 +1130,7 @@ fn a_pass_does_not_take_the_next_page_to_another_queue() {
 /// call for the tag of the note.
 #[test]
 fn a_remark_after_the_note_does_not_decide_again() {
-    let mut served = Served::start("checkout", "/payments", without_lookup, None);
+    let mut served = Served::start("checkout", "/payments", without_lookup);
     let again = served.trial.copy("checkout", "again", |text| {
         also(without_lookup(text), "Pending", "Unknown")
     });
@@ -1150,7 +1150,7 @@ fn a_remark_after_the_note_does_not_decide_again() {
 /// A limit that says so. The reference has more than 256 bytes.
 #[test]
 fn a_long_field_stays_out_of_the_review() {
-    let served = Served::start("checkout", "/payments", without_lookup, None);
+    let served = Served::start("checkout", "/payments", without_lookup);
     let order = format!("good-{}", "9".repeat(300));
     served.decide("p1", &order);
     let (path, pause) = served.trial.paused_host(ANSWER);

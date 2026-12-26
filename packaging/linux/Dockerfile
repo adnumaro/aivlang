@@ -83,7 +83,7 @@ USER 10001:10001
 WORKDIR /work
 RUN --network=none set -eu; \
     test ! -e /usr/local/bin/aiv-libs; test ! -e /usr/local/bin/aiv-beam; test ! -e /usr/local/bin/aivc; \
-    for profile in web records ui; do \
+    for profile in web records; do \
         aivk new workshop "--$profile"; \
         aivk prepare workshop >report.json; \
         grep -F '"required":[]' report.json; grep -F '"installed":[]' report.json; \

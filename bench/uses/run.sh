@@ -24,12 +24,10 @@ keep() {
     # The compiled modules of Aiv itself, such as aiv@dict.
     if ls "$2"/build/*.escript > /dev/null 2>&1; then cp "$2"/build/*.escript "$work/$1/program.escript"; fi
 }
-for name in values savia prisma narrative; do
+for name in values narrative; do
     mkdir -p "$work/src"
     cp -R "$root/examples/$name" "$work/src/$name"
     rm -rf "$work/src/$name/build"
-    # The picture uses the interface library of this repository.
-    if [ "$name" = prisma ]; then bash "$root/packages/ui/install.sh" "$work/src/$name" > /dev/null; fi
     keep "$name" "$work/src/$name"
 done
 for name in cost slow; do

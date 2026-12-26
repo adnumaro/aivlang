@@ -1,6 +1,6 @@
 # Workspace and packages
 
-The offline tour separates [Aiv UI on the server](Aiv-tour.html#tour-ui-projection), [generated read plans](Aiv-tour.html#tour-native-reads) and the [standalone integer transition](Aiv-tour.html#tour-native). Run `just tour-native-check` to reproduce the last example with the local transition compiler.
+The offline tour separates [generated read plans](Aiv-tour.html#tour-native-reads) and the [standalone integer transition](Aiv-tour.html#tour-native). Run `just tour-native-check` to reproduce the last example with the local transition compiler.
 
 An application owns its manifest and Aiv sources. It can live outside the compiler checkout. The operator chooses a trusted Kit for the build machine. A deployed [service bundle](bundle.md) only needs a compatible OTP installation, its configured database and operator inputs.
 
@@ -24,7 +24,6 @@ just kit-for examples/tasks /tmp/aiv-tasks-kit
 | [Hello](../../examples/hello/aiv.toml) or a [worker](../../examples/worker/aiv.toml) | Console | None |
 | [Standalone Machine program](../../examples/arm64/aiv.toml) | Native | None. The Kit includes the [Unicode notice](../../runtime/native/UNICODE-LICENSE.txt). |
 | [Infrastructure](../../examples/entities/aiv.toml) using the Rust database client | Server | None |
-| [Server-rendered UI](ssr.md) with an embedded PostgreSQL client | Server | None |
 | [Transaction service](../../examples/tasks/aiv.toml), [protected email](../../examples/privacy/aiv.toml) or [documents](documents.md) | Server | None |
 | Pure client with an explicit `javascript` target | JavaScript | None |
 | Typed references to external functions | As above | Only the referenced adapters, including references in helper bodies |
@@ -40,23 +39,9 @@ For the [freestanding ARM64 experiment](arm64.md), the console Kit reports `N001
 
 The same pure program can run on OTP or become a browser client. Choose JavaScript explicitly. Preparing a client checks its manifest, imports, types and effects. Services, infrastructure plans, external adapters and grants are rejected before installation. Emission checks JavaScript integer precision when you build.
 
-```sh
-just console-kit
-bin/console/aivk prepare examples/savia --target javascript --plan
-just kit-for examples/savia /tmp/aiv-savia-kit javascript
-/tmp/aiv-savia-kit/bin/aivk build examples/savia --target javascript
-```
+Run `just javascript-check` to [build the same pure project](../../tests/javascript-kit.sh) with two Kit selections. Without an explicit target it selects the console Kit. With `javascript` it selects the JavaScript Kit. A Kit without the emitter can plan a JavaScript client but returns X107 if asked to prepare it.
 
-The plan reports `"kit":"javascript"` and empty component lists. Without the target, Savia selects the console Kit. A Kit without the emitter can plan a JavaScript client but returns X107 if asked to prepare it. Run `just javascript-check` to [check both selections](../../tests/javascript-kit.sh) on one client with a minimal UI installation.
-
-For local development, build the [JavaScript Kit](../../backends/javascript/README.md) separately. It enables the `javascript` feature with default features disabled and leaves both OTP installations in place.
-
-```sh
-just javascript-kit
-bin/javascript/aivk build examples/savia --target javascript
-```
-
-Module generation needs no Node installation. The [Savia](savia.md#build-boundary) and [Prisma](ui.md#choose-the-dependencies) web recipes use Node and npm for packaging. Applications can [install the Aiv UI sources](../../packages/ui/INSTALL.md) independently of the build target.
+For local development run `just javascript-kit` and use `bin/javascript/aivk build PROJECT --target javascript`. The [JavaScript backend](../../backends/javascript/README.md) emits modules without a Node installation. The [client guide](../guide/pages/browser-clients.md) shows how to call them.
 
 ## Develop a component
 
@@ -76,17 +61,14 @@ The [root manifest](../../Cargo.toml) is a virtual workspace. Its default member
 | [backends/native](../../backends/native/Cargo.toml) | Optional ARM64 encoder, instruction layout and static ELF writer |
 | [runtime/beam](../../runtime/beam/Cargo.toml) | OTP invocation, workers and execution templates |
 | [runtime/native](../../runtime/native/mem.aivl) | Freestanding runtime written in Aiv and embedded by the native Kit |
-| [runtime/surface](../../runtime/surface/pack.mjs) | Browser host and page packer for the [Savia](savia.md) client |
 | [packages/core](../../packages/core/Cargo.toml), [collections](../../packages/collections/Cargo.toml) and [json](../../packages/json/Cargo.toml) | Built-in language modules and codecs |
-| [packages/ui](../../packages/ui/src/ui.aivl) | Built-in `aiv/ui` node types shared with the HTTPS presenter |
 | [packages/adapters](../../packages/adapters/Cargo.toml) | External signatures, pins, linking and installer |
 | [packages/http](../../packages/http/Cargo.toml) and [server](../../packages/server/Cargo.toml) | Optional listener, request, transaction and maintenance templates |
 | [packages/outbound](../../packages/outbound/Cargo.toml) | [Restricted HTTPS client](outbound.md) template |
 | [packages/postgres](../../packages/postgres/Cargo.toml) | Rust client, catalog checks, embedded OTP client and database exercises |
-| [packages/ui](../../packages/ui/INSTALL.md) | Standalone source library with optional browser and native adapters |
 | [tools/cli](../../tools/cli/Cargo.toml) | Project checks, effect analysis, planning, generation, commands and integration tests |
 
-The [build identity](../../tools/cli/build.rs) includes compiler inputs and the selected `server`, `native` and `javascript` features. The [identity tests](../../tools/cli/tests/kit_sources.rs) change server, native and JavaScript sources independently across eight feature combinations. Each change affects only Kits that enable the corresponding feature. The identity covers each file that a Kit embeds, such as the HTTPS client for outside services, the module `aiv/ui` and the browser scripts of a shared form. The rest of the UI library and the browser packers stay outside it. Refresh scoped approvals when changing profiles.
+The [build identity](../../tools/cli/build.rs) includes compiler inputs and the selected `server`, `native` and `javascript` features. The [identity tests](../../tools/cli/tests/kit_sources.rs) change server, native and JavaScript sources independently across eight feature combinations. Each change affects only Kits that enable the corresponding feature. The identity covers each file that a Kit embeds, such as the HTTPS client for outside services. Refresh scoped approvals when changing profiles.
 
 ## Check the boundary
 
@@ -124,7 +106,6 @@ cargo test --release --locked --offline -p aivlang --no-default-features --featu
 | [`just qwen-parity`](../../bench/qwen/parity/check.sh) | The same, `config.json`, `tokenizer_config.json` and the crates of its own workspace | `huggingface.co`, `crates.io` | Only with `AIV_FETCH=1` |
 | [`just beam-libs`](../../packages/adapters/install.sh), also from `just external-check` | `decimal-3.2.1.tar` and `gleam_stdlib-0.65.0.tar` | `repo.hex.pm` | Every run |
 | `just external-check` | The release records of both packages | `hex.pm` | Every run |
-| `just savia-tools`, `just ui-tools` and `just ui-chromium` | The npm packages of each lock file | The npm registry | What the npm cache lacks |
 | [`tools/web-standards/check.sh`](../../tools/web-standards/check.sh), run by a maintainer | Two specifications and three browser support files | `html.spec.whatwg.org`, `www.w3.org`, `raw.githubusercontent.com` | Every run |
 | [`packaging/linux/build.sh`](../../packaging/linux/Dockerfile) | Base images, Debian packages, crates and Gleam 1.19.2 | Docker Hub, `snapshot.debian.org`, `crates.io`, `github.com` | What the build cache lacks |
 

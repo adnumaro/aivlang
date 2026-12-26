@@ -1,6 +1,6 @@
 # Aiv language tour
 
-**0.3.0-dev.39.** Run `just docs` and open `docs/research/Aiv-tour.html`, or choose **Language tour** in `Aiv.html`. Both copies contain the same programs, output and comparisons. The browser does no compilation. Use `#tour-hello` for the first lesson, `#tour-op-print-dollar` for a comparison and `#tour-rejected` for diagnostics. Keep lesson and operation IDs stable when rearranging topics.
+**Working tree after 0.3.0-dev.39.** Run `just docs` and open `docs/research/Aiv-tour.html`, or choose **Language tour** in `Aiv.html`. Both copies contain the same programs, output and comparisons. The browser does no compilation. Use `#tour-hello` for the first lesson, `#tour-op-print-dollar` for a comparison and `#tour-rejected` for diagnostics. Keep lesson and operation IDs stable when rearranging topics.
 
 The continuous reading order and topic index take inspiration from the [Gleam language tour](https://tour.gleam.run/everything/#standard-library-option-module). All examples target Aiv. The [compiler attribution](../../compiler/README.md) applies to the upstream parser and its messages.
 
@@ -19,44 +19,44 @@ Open these anchors in the [offline tour](Aiv-tour.html) or the full book. Each l
 | Which other package boundaries exist? | [Opaque email replies](Aiv-tour.html#tour-privacy) | [Gleam and Elixir adapters](Aiv-tour.html#tour-adapters) |
 | Where do I configure a service? | [aiv.toml](Aiv-tour.html#tour-server-setup) | [Publication](Aiv-tour.html#tour-publication) and [HTTPS activation](Aiv-tour.html#tour-deployment) |
 | How does PostgreSQL fit in? | [Adapter and SQL](Aiv-tour.html#tour-postgres-ledger) | [Field visibility](Aiv-tour.html#tour-postgres-reads) and [private creation](Aiv-tour.html#tour-postgres-private) |
-| How do I build a frontend? | [Project a screen](Aiv-tour.html#tour-ui-projection) | [Shared editing](Aiv-tour.html#tour-ui-sharing) and [autosave](Aiv-tour.html#tour-ui-autosave) |
 | What does native mean here? | [Generated SQL](Aiv-tour.html#tour-entity-schema) and [read plans](Aiv-tour.html#tour-native-reads) | [Compile an integer transition](Aiv-tour.html#tour-native) |
 | Can I inspect or replace one function? | [Describe, discover and fill](Aiv-tour.html#tour-tooling) | [Check a finite decision](Aiv-tour.html#tour-decisions) |
 
 ## Inventory
 
-The [one-spelling principle](principles.md) asks how many ways an author can write the same operation under the same guarantees. The sample covers **172 operations in 76 lessons**. Each row selects a fragment in one fixed program. The canonical column gives the recommended form. Some recommendations are teaching choices among accepted alternatives. Count the canonical fragment once per row, even when several rows share one base program.
+The [one-spelling principle](principles.md) asks how many ways an author can write the same operation under the same guarantees. The sample covers **150 operations in 68 lessons**. Each row selects a fragment in one fixed program. The canonical column gives the recommended form. Some recommendations are teaching choices among accepted alternatives. Count the canonical fragment once per row, even when several rows share one base program.
 
 | File family | Operations | Multiple forms | Counted spellings |
 |---|---:|---:|---:|
-| Aiv program modules | 147 | 26 | 184 |
-| Project manifest | 21 | 4 | 25 |
+| Aiv program modules | 129 | 23 | 164 |
+| Project manifest | 3 | 0 | 3 |
+| Contract commands | 14 | 2 | 16 |
 | Infrastructure files | 4 | 0 | 4 |
 
 | Category | Examples | Counted per row |
 |---|---:|---|
-| Canonical | 172 | Once |
-| Equivalent in the stated context | 24 | Yes |
-| Sugar or explicit expansion | 18 | Yes |
-| Spacing or layout only | 66 | No |
-| Redundant grouping | 11 | No |
-| Accepted with a different meaning | 70 | No |
-| Accepted and corrected by `aivk build` | 178 | No |
-| Rejected | 235 | No |
+| Canonical | 150 | Once |
+| Equivalent in the stated context | 21 | Yes |
+| Sugar or explicit expansion | 16 | Yes |
+| Spacing or layout only | 63 | No |
+| Redundant grouping | 10 | No |
+| Accepted with a different meaning | 60 | No |
+| Accepted and corrected by `aivk build` | 170 | No |
+| Rejected | 200 | No |
 
-**142 rows have one counted spelling and 30 have several.** Of those 30, 17 have an equivalent beyond syntactic sugar. The other 13 have only a shorthand or its expansion. There are 214 counted fragments, including alternative number literals. These counts cover only the selected operations, not all possible programs. Formatting and literal spellings can vary further. A spelling in a pattern need not work as a constructor. A matching output alone cannot establish equivalence. Interpret the notes under the exact types, bindings, effects and evaluation order shown. Review the [language reference](reference.md) before generalizing.
+**125 rows have one counted spelling and 25 have several.** Of those 25, 14 have an equivalent beyond syntactic sugar. The other 11 have only a shorthand or its expansion. There are 187 counted fragments, including alternative number literals. These counts cover only the selected operations, not all possible programs. Formatting and literal spellings can vary further. A spelling in a pattern need not work as a constructor. A matching output alone cannot establish equivalence. Interpret the notes under the exact types, bindings, effects and evaluation order shown. Review the [language reference](reference.md) before generalizing.
 
-Open [multiple forms](Aiv-tour.html#tour-multiple) for all 30 rows. The count filter gives 24 operations with two forms, three with three, two with four and one with seven. The last is a literal for 1000. Its count includes alternative number formats.
+Open [multiple forms](Aiv-tour.html#tour-multiple) for all 25 rows. The count filter gives 19 operations with two forms, three with three, two with four and one with seven. The last is a literal for 1000. Its count includes alternative number formats.
 
 - `print(f"Ticket $$5")` and `print("Ticket $5")` both print a literal dollar. `print(f"Ticket $5")` fails with P004. With a String `s`, `print(s)` prints its value while `print("$s")` prints two literal characters.
 - `Error(code)` builds a failure and also matches one. The Result lesson executes success and failure. The pattern lesson exercises both alternatives, a guard and the fallback.
-- `"seat:" as prefix <> id` binds one more name than `"seat:" <> id`. In the example a parameter already has the name `prefix`, so the Kit refuses the alias with P012. A record update and construction agree in the form example only because the projection has one field.
+- `"seat:" as prefix <> id` binds one more name than `"seat:" <> id`. In the example a parameter already has the name `prefix`, so the Kit refuses the alias with P012.
 
 ## Evidence and limits
 
-There are **678 inputs**. Each of the 76 base programs is checked once. Each of the 602 variants, which replace one part of a base program, is checked on its own. The Kit runs 368 accepted programs and workers on BEAM and compares their full standard output, including the final newline. The Kit corrects 161 of them. Their output must match the output of the same program in Aiv syntax. Another 71 inputs pass static service checks and route inspection. The verifier checks eight SQL fragments against deployment dry runs. Four infrastructure inputs generate SQL or route plans. The remaining 235 return the expected first diagnostic. The service lessons never start a listener, render a page or contact PostgreSQL.
+There are **608 inputs**. Each of the 68 base programs is checked once. Each of the 540 variants, which replace one part of a base program, is checked on its own. The Kit runs 363 accepted programs and workers on BEAM and compares their full standard output, including the final newline. The Kit corrects 160 of them. Their output must match the output of the same program in Aiv syntax. Another 41 inputs pass static service checks and route inspection. The verifier checks eight SQL fragments against deployment dry runs. Four infrastructure inputs generate SQL or route plans. The remaining 200 return the expected first diagnostic. The service lessons never start a listener or contact PostgreSQL.
 
-Nine field guides sit outside that denominator. The [example context](tour/reference.json) lists 15 imported types and 51 available calls under a specific module policy. This is a snapshot of `context main --types --json`. The [effect checker](../../tools/cli/src/effects.rs) restricts indirect calls. A named pure callback in `flow.run` has a designated position. Passing a function to an arbitrary helper can produce E203. An effectful flow callback produces E207. A field-compatible record from another type can still produce T001. Changing a rule behind an identical nominal signature can change the answer.
+Nine field guides sit outside that denominator. The [example context](tour/reference.json) lists 10 imported types and 51 available calls under a specific module policy. This is a snapshot of `context main --types --json`. The [effect checker](../../tools/cli/src/effects.rs) restricts indirect calls. A named pure callback in `flow.run` has a designated position. Passing a function to an arbitrary helper can produce E203. An effectful flow callback produces E207. A field-compatible record from another type can still produce T001. Changing a rule behind an identical nominal signature can change the answer.
 
 The [adapter replay](tour/adapters.mjs) checks the [privacy entry](../../examples/privacy/src/main.aivl) and runs the [external program](../../examples/external/src/main.aivl) with already prepared decimal and Gleam packages. Only the disposable replay copy uses `policy = "skip"` to avoid advisory network traffic. The published project retains strict checks. The output supplies no release advisory evidence.
 
@@ -64,7 +64,7 @@ The [native transition](tour/native.json) uses the separate [transition compiler
 
 For a failed example, use the canonical column as the repair. The first Kit error can come from the lexer, parser, type checker or policy checks. Some inherited messages mention Gleam and suggest forms unavailable in Aiv. Preserve the message as evidence. For `single`, the Kit uses its own [console manifest](../../tools/cli/src/single.rs).
 
-The [token rules](../../compiler/core/src/parse/token.rs), [lexer](../../compiler/core/src/parse/lexer.rs), [parser](../../compiler/core/src/parse.rs), [equations](../../tools/cli/src/equations.rs), [canonical checks](../../tools/cli/src/equations/canonical.rs), [chains](../../tools/cli/src/equations/chain.rs), [names](../../tools/cli/src/equations/names.rs) and [types](../../tools/cli/src/equations/types.rs) define the main boundaries. Check the [string](../../compiler/frontend/src/string_syntax.rs), [object](../../compiler/frontend/src/object_syntax.rs) and [field](../../compiler/frontend/src/field_syntax.rs) expansions before calling two forms equivalent. Compare the tests of the [syntax](../../tools/cli/tests/syntax.rs), the [types](../../tools/cli/tests/types.rs) and the [refusals](../../tools/cli/tests/refusals.rs), and the [UI contract](../../tools/cli/src/web/ui.rs).
+The [token rules](../../compiler/core/src/parse/token.rs), [lexer](../../compiler/core/src/parse/lexer.rs), [parser](../../compiler/core/src/parse.rs), [equations](../../tools/cli/src/equations.rs), [canonical checks](../../tools/cli/src/equations/canonical.rs), [chains](../../tools/cli/src/equations/chain.rs), [names](../../tools/cli/src/equations/names.rs) and [types](../../tools/cli/src/equations/types.rs) define the main boundaries. Check the [string](../../compiler/frontend/src/string_syntax.rs), [object](../../compiler/frontend/src/object_syntax.rs) and [field](../../compiler/frontend/src/field_syntax.rs) expansions before calling two forms equivalent. Compare the tests of the [syntax](../../tools/cli/tests/syntax.rs), the [types](../../tools/cli/tests/types.rs) and the [refusals](../../tools/cli/tests/refusals.rs).
 
 This is a compiler replay. It measures neither language-wide uniqueness, source-token savings, repair effort nor total delivery cost. It makes no claim about a new author trial, live database behavior or production readiness.
 
@@ -72,7 +72,7 @@ This is a compiler replay. It measures neither language-wide uniqueness, source-
 
 Use the local Kit and OTP. `just tour-check` runs without network access, database credentials or third-party packages. `just docs` and `just docs-check` use Node and Git with the saved evidence. The book's source inventory contains the sample and verifier.
 
-1. Choose the [lesson group](tour/model.mjs), such as [types](tour/types.json), [modules](tour/authority.json), [policies](tour/strategies.json), [services](tour/setup.json), [PostgreSQL](tour/postgres.json), [frontend](tour/frontend.json) or [infrastructure](tour/infrastructure.json). Set the source, manifest, expected output or route, exact fragment and one replacement per probe. Keep product decisions in Aiv.
+1. Choose the [lesson group](tour/model.mjs), such as [types](tour/types.json), [modules](tour/authority.json), [policies](tour/strategies.json), [services](tour/setup.json), [PostgreSQL](tour/postgres.json) or [infrastructure](tour/infrastructure.json). Set the source, manifest, expected output or route, exact fragment and one replacement per probe. Keep product decisions in Aiv.
 2. Run `just tour-check`. Review failures, including changed diagnostic locations and unexpected successes. An early capture expected P003 for `not (2 != 2)`. The Kit instead reported T001, because it looked up a function named `not`.
 3. After reviewing the inputs and expected results, run `node docs/research/tour/verify.mjs --record`. Inspect the [captured output](tour/evidence.json) and rerun `just tour-check`. The [model](tour/model.mjs) fingerprints selected grammar, package and fixture sources. A change elsewhere in the compiler still needs a fresh replay with a matching Kit.
 4. Run `just tour-native-check` with the separate local `aivc` and C++ toolchain. Review changes before using `node docs/research/tour/native.mjs --record` to refresh [native evidence](tour/native-evidence.json).

@@ -5,7 +5,7 @@
 //! checker for a contract, and no person writes the tables. A service outside the
 //! program needs its types and its recordings too, and `aivk` lowers it.
 use super::{
-    ACCESS, COLLECTIONS, KINDS, Kind, MODULES, OUTBOUND, PAGES, Problem, QUERIES, QUEUE, RECORDS,
+    ACCESS, COLLECTIONS, KINDS, Kind, MODULES, OUTBOUND, Problem, QUERIES, QUEUE, RECORDS,
     TRANSITIONS, VISIBLE, WEB,
     file::{AIVF, Sheet},
     problem, split, store,
@@ -166,16 +166,12 @@ impl Forms {
                 let why = "A web service needs the roles of its record. Fill them with aivk form access/RECORD, as access/page for a record Page.";
                 refuse(&WEB, name, problem("U015", 0, "", why));
             }
-            for (own, _) in self.of(PAGES.folder).filter(|(own, _)| *own != name) {
-                let why = format!("A page has the name of its web service, and that is {name}.");
-                refuse(&PAGES, own, problem("U017", 0, "", why));
-            }
             if self.of(RECORDS.folder).nth(1).is_some() {
                 self.only(&RECORDS, &mut refuse);
             }
             tables.insert("web".into(), self.web(name, sheet).into());
         } else {
-            for kind in [&QUERIES, &COLLECTIONS, &RECORDS, &PAGES] {
+            for kind in [&QUERIES, &COLLECTIONS, &RECORDS] {
                 for (own, _) in self.of(kind.folder) {
                     let why = "It belongs to a web service, and the project has none. Fill one with aivk form web/NAME list=false.";
                     refuse(kind, own, problem("U015", 0, "", why));
@@ -335,14 +331,6 @@ impl Forms {
                 })
                 .collect(),
         );
-        if let Some((_, page)) = self.of(PAGES.folder).next() {
-            let mut own = table([
-                ("shared", is(page, "shared").into()),
-                ("multiline", list(page, "multiline").into()),
-            ]);
-            given(&mut own, page, &["view", "update", "row"]);
-            add("ui", own);
-        }
         for (key, field) in [("documents", "document"), ("collaborate", "rooms")] {
             let own = lists().filter(|(_, sheet)| is(sheet, field));
             let own: Vec<_> = own.map(|(name, _)| Value::from(name)).collect();

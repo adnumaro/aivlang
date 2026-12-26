@@ -45,14 +45,13 @@ const GLEAM: &str = "main!External = gleam_string.reverse(\"abc\")\n";
 fn plans_come_from_checked_types_and_storage_without_installing() {
     let dir = tempfile::tempdir().unwrap();
     let binary = kit(dir.path());
-    // The two Kits agree on every server plan, including UI and non-UI hosts.
+    // The two Kits agree on every server plan.
     for name in [
         "tasks",
         "records",
         "booking",
         "privacy",
         "documents",
-        "editor",
         "notebook",
         "entities",
     ] {
@@ -293,7 +292,6 @@ fn server_preparation_needs_no_installation_tools_or_library_path() {
         "booking",
         "records",
         "documents",
-        "editor",
         "entities",
     ] {
         let out = Command::new(&binary)

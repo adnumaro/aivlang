@@ -43,7 +43,6 @@ The [search](../../tools/cli/src/terms.rs) reads each path, part by part, and th
 | `aivc` | No | Nothing |
 | `just docs` | **Yes** | Each source of the book with its path, then both pages |
 | `node pages/build.mjs`, also with `--check` | **Yes, and refuses `none`** | The sources of the site, then each file of the site |
-| `just savia`, `just ui` | No | The Aiv project and `build/js`, through `aivk build`. Not the page that the bundler writes |
 | `just build`, the other Kits and the [Linux images](linux.md) | No | Nothing. The images carry examples |
 | The recordings of the [language tour](tour.md) | No | Nothing when they are recorded. `just docs` reads them later as sources |
 | A file of a release, the text of a release or of a pull request | No | Nothing. Name the file in `aivk check-private -- FILE` before you send it |

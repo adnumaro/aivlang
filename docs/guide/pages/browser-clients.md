@@ -4,7 +4,7 @@
 
 In this guide we compile an Aiv program to JavaScript, so that it runs in a browser or in Node.js.
 
-> **Experiment.** This target works for programs that only compute. It has one larger example, a task list, and no product uses it.
+> **Experiment.** This target works for programs that only compute. It produces JavaScript modules. The caller supplies the interface.
 
 ## Another Kit
 
@@ -120,8 +120,4 @@ Everybody who opens the page can read the whole client, including its private fu
 
 The Kit does not make the JavaScript small. In a measurement, a decision with 4,900 rows such as `x == 1 -> "1"` was a file of 214 kB.
 
-## A complete page
-
-The folder `examples/savia` of the repository has a task list that runs in the browser without a server. Its model, its view and its rules are in Aiv. A small adapter turns the view into HTML and stores the tasks in the browser. `just savia` builds it as a single file, and needs Node.js and npm.
-
-@checks just javascript-check, just savia-check, tools/cli/tests/javascript.rs
+@checks just javascript-check, tools/cli/tests/javascript.rs

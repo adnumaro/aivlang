@@ -1,7 +1,0 @@
-{
-  "name": "aiv-ui-activation-check",
-  "private": true,
-  "devDependencies": {
-    "playwright-core": "1.66.0"
-  }
-}

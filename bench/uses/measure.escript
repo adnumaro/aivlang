@@ -153,7 +153,7 @@ hash() ->
         {"a record of 9 fields", [{task, 1, <<"Send the budget">>, 2, 20807, 2, true, <<>>, false}]},
         {"a dictionary of 100 entries", [Table(100)]}, {"a dictionary of 1,000 entries", [Table(1000)]},
         {"a list of 1,000 integers", [lists:seq(1, 1000)]}, {"the project of one vote in narrative", [narrative()]},
-        {"300 tasks of savia", [tasks()]}]].
+        {"300 task records", [tasks()]}]].
 
 %% ---- Memory of call_time, which keeps its numbers for each process
 
@@ -206,14 +206,7 @@ tasks() ->
 
 requests() ->
     Project = narrative(),
-    Savia = 'aivapp@@app',
-    Tasks = tasks(),
     [{"narrative", "one vote of project.main, 64 items in each list", fun() -> true = 'aivapp@@project':main(Project) end},
-     {"savia", "app.update and app.view, 300 tasks", fun() ->
-        Model = Savia:update(Savia:restore(Tasks, 301, 20807), {event, <<"star">>, 5, <<>>, 0, 0, 0, <<>>}),
-        Savia:view(Model)
-     end},
-     {"prisma", "app.draw of one picture", fun() -> 'aivapp@@app':draw('aivapp@@app':start(1), 1200, 800) end},
      {"values", "prices.inside, named and passed", fun() ->
         forget(),
         P = 'aivapp@@shop@prices',
@@ -324,7 +317,7 @@ repeats(Program, What, Request) ->
     end || {I, N, T} <- lists:sublist(Costs, 4)].
 
 %% The same from OTP's own tracing: a message with the arguments of each call.
-traced(Program, Request, Plain) when Program =:= "narrative"; Program =:= "values"; Program =:= "slow" ->
+traced(Program, Request, Plain) ->
     load(Program, [], none()),
     All = [M || {M, _} <- code:all_loaded(), lists:prefix("aivapp@@", atom_to_list(M))],
     [erlang:trace_pattern({M, '_', '_'}, true, [local]) || M <- All],
@@ -337,9 +330,7 @@ traced(Program, Request, Plain) when Program =:= "narrative"; Program =:= "value
     end || _ <- [1, 2, 3, 4, 5]]),
     Tracer ! stop,
     [erlang:trace_pattern({M, '_', '_'}, false, [local]) || M <- All],
-    io:format("    trace        a message for each call: ~.1f times as slow~n", [Time / Plain]);
-%% The arguments are lists of hundreds of records. One message for each call would copy them.
-traced(_, _, _) -> ok.
+    io:format("    trace        a message for each call: ~.1f times as slow~n", [Time / Plain]).
 
 %% ---- The time of the functions that places.sh found, with everything that they call
 
@@ -370,8 +361,6 @@ places() ->
                 [Program, lists:nthtail(8, atom_to_list(Module)), F, Calls, 100 * Time / Plain])
         end || {Module, F} <- Functions]
     end || {Program, Functions} <- [
-        {"prisma", [{'aivapp@@compose', rgb}, {'aivapp@@layout', bright}, {'aivapp@@compose', rule}, {'aivapp@@layout', caption}]},
-        {"savia", [{'aivapp@@screen', starred_nav}]},
         {"slow", [{'aivapp@@price', fares}]}]].
 
 time(Work) ->

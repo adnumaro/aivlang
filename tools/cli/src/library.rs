@@ -25,7 +25,6 @@ const MODULES: &[(&str, &str)] = &[
     ("aiv/store/name", "keeps one kind of data in memory, with permissions of its own"),
     ("aiv/text", "measures, trims and matches strings. See --text"),
     ("aiv/tx", "the answer of a service that stores a change. See --transaction"),
-    ("aiv/ui", "the pieces of a page. See --ui"),
 ];
 
 /// One line for each module.

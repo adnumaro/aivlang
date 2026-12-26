@@ -20,7 +20,6 @@ fn values(kind: &Kind) -> &'static [&'static str] {
         "queries" => &["operation=page.length", "reads=title"],
         "collections" => &["limit=64", "refs=flow flows"],
         "records" => &["create=a.b", "defaults=effort 1, tag \"x\""],
-        "pages" => &["view=a.b", "multiline=body"],
         "visible" => &["columns=id, title"],
         "transitions" => &["balances=free, held"],
         "modules" => &["exports=main", "grants=Print", "main.via=main.total"],
@@ -163,38 +162,38 @@ fn a_form_of_another_version_is_written_again_by_one_command() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir_all(root.join("src")).unwrap();
-    fs::create_dir_all(root.join("contracts/pages")).unwrap();
+    fs::create_dir_all(root.join("contracts/queries")).unwrap();
     fs::write(root.join("aiv.toml"), "entry = \"main\"\n").unwrap();
     let kit = |args: &[&str]| {
         let out = Command::new(KIT).args(args).current_dir(root).output().unwrap();
         let text = [out.stdout, out.stderr].concat();
         (out.status.success(), String::from_utf8(text).unwrap())
     };
-    assert!(kit(&["form", "pages/order", "view=a.b", "update=a.c", "multiline=body"]).0);
-    let form = root.join("contracts/pages/order.aivf");
+    assert!(kit(&["form", "queries/order", "operation=a.c", "reads=body"]).0);
+    let form = root.join("contracts/queries/order.aivf");
     let whole = fs::read(&form).unwrap();
     let text = std::str::from_utf8(&whole[START..whole.len() - MARK]).unwrap();
-    let older = text.replacen("[\"update\",\"a.c\"]", "[\"color\",\"red\"]", 1);
+    let older = text.replacen("[\"operation\",\"a.c\"]", "[\"color\",\"red\"]", 1);
     assert_ne!(older, text);
     fs::write(&form, marked(&whole[..START], older.as_bytes())).unwrap();
     let (ok, said) = kit(&["check"]);
     assert_eq!(
         said,
-        "U012 · contracts/pages/order.aivf · Another version of the Kit wrote this form, for other fields. This one has no field color. It asks for update. This writes it for this Kit and keeps every other value: aivk form pages/order --update\n"
+        "U012 · contracts/queries/order.aivf · Another version of the Kit wrote this form, for other fields. This one has no field color. It asks for operation. This writes it for this Kit and keeps every other value: aivk form queries/order --update\n"
     );
     assert!(!ok);
     // git shows such a version too.
-    let (ok, said) = kit(&["form", "--file", "contracts/pages/order.aivf"]);
+    let (ok, said) = kit(&["form", "--file", "contracts/queries/order.aivf"]);
     assert!(ok && said.contains("color=\"red\" · This Kit does not take it."), "{said}");
-    let (ok, said) = kit(&["form", "pages/order", "--update"]);
+    let (ok, said) = kit(&["form", "queries/order", "--update"]);
     assert!(ok && said.contains("color=\"red\" · This Kit does not take it."), "{said}");
-    assert!(said.contains("left: update"), "{said}");
-    let (ok, said) = kit(&["form", "pages/order", "update=a.c"]);
+    assert!(said.contains("left: operation"), "{said}");
+    let (ok, said) = kit(&["form", "queries/order", "operation=a.c"]);
     assert!(ok, "{said}");
     assert!(fs::read(&form).unwrap() == whole);
     // For a form of this version the command changes nothing.
-    assert!(kit(&["form", "pages/order", "--update"]).0 && fs::read(&form).unwrap() == whole);
-    assert!(!kit(&["form", "pages/none", "--update"]).0);
+    assert!(kit(&["form", "queries/order", "--update"]).0 && fs::read(&form).unwrap() == whole);
+    assert!(!kit(&["form", "queries/none", "--update"]).0);
 }
 
 /// Each field of each kind says what it is for and has an example that it takes. It

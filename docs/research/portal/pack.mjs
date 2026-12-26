@@ -41,8 +41,6 @@ const chapters = [
   ['Design', 'advice', 'Product decisions'],
   ['Build', 'setup', 'Get started', 'README.md'],
   ['Build', 'starter', 'Start a web application'],
-  ['Build', 'savia', 'One view for browser, pixels and terminal'],
-  ['Build', 'ui', 'Design a shared interface with Aiv UI'],
   ['Build', 'linux', 'Linux distribution'],
   ['Build', 'arm64', 'Freestanding Linux ARM64'],
   ['Build', 'external', 'Gleam and Elixir packages'],
@@ -55,7 +53,6 @@ const chapters = [
   ['Run', 'issuer', 'Online issuer'],
   ['Run', 'publication', 'Publication races'],
   ['Run', 'web', 'Typed HTTP services'],
-  ['Run', 'ssr', 'Server-rendered Aiv UI'],
   ['Run', 'record-operations', 'Typed record operations', docs + '/records.md'],
   ['Run', 'collection', 'List accessible records'],
   ['Run', 'owned', 'Create private records'],
@@ -154,7 +151,6 @@ const groups = [
 ];
 
 function permitted(path) {
-  if (path === 'runtime/surface/art.svg') return true;
   if (path === '.github/workflows/linux.yml' || path === 'packaging/kit.sh') return true;
   if (path === 'tools/web-standards/review.jq') return true;
   if (!path.includes('/')) return ['.gitignore', 'AGENTS.md', 'Cargo.toml', 'Cargo.lock', 'build.rs', 'README.md', 'CHANGELOG.md', 'justfile'].includes(path);
@@ -222,10 +218,17 @@ const folders = new Set(paths.map(path => posix.dirname(path)));
 const sourceIds = new Set(paths.map(sourceId));
 if (sourceIds.size !== paths.length) throw Error('Duplicate source anchors');
 
+// A frozen chapter can still cite the withdrawn interface. Keep its references
+// on the last release that shipped those files, outside current navigation.
+const formerInterface = new Set([
+  'docs/research/ui.md', 'docs/research/savia.md', 'docs/research/ssr.md', 'packages/ui/src/ui.aivl'
+]);
 function link(href, origin) {
   if (/^https?:\/\//.test(href) || href.startsWith('#')) return href;
   const [file, fragment] = href.split('#');
   const path = file.startsWith('/') ? file.slice(1) : posix.join(posix.dirname(origin), file);
+  if (formerInterface.has(path) && /^# .+\n\n> \*\*Frozen at /.test(read(origin)))
+    return 'https://github.com/adnumaro/aivlang/blob/f49f97c0d90e9cd02fc9ee21b28b78e095b9d0a9/' + path + (fragment ? '#' + fragment : '');
   if (path === docs + '/Aiv.html') return '#' + (fragment || 'current');
   if (path === docs + '/Aiv-tour.html') return '#' + (fragment || 'tour');
   const chapter = byFile.get(path);

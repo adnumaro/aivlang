@@ -97,7 +97,7 @@
     "method": "Count each starter file including its last newline with o200k_base. Account for the Kit and the manifest separately.",
     "result": "The unchanged application used 538 source tokens and the manifest 166. The Kit supplied 272 decision tokens and 7,040 adapter tokens before compilation of the decisions.",
     "limit": "No fresh author, repair budget or total model cost was measured in this replay.",
-    "source": "source-bench-live-README-md"
+    "source": "evidence-live-editor-in-0-3-0-dev-2"
   },
   {
     "version": "0.3.0-dev.1",

@@ -265,7 +265,7 @@ fn kill(child: &mut Child) {
 
 impl World {
     fn new(seed: u64) -> Self {
-        let served = Served::start("checkout", "/payments", |text| project("app", text), None);
+        let served = Served::start("checkout", "/payments", |text| project("app", text));
         let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let (here, there) = (
             served.trial.port.clone(),

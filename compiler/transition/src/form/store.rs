@@ -100,6 +100,12 @@ fn misplaced(folder: &str, file: &str) -> Diagnostic {
     let own = folder.strip_prefix(DIR).unwrap_or("").trim_start_matches('/');
     let own = own.split('/').next().unwrap_or("");
     let why = match KINDS.iter().find(|kind| kind.folder == own) {
+        None if folder == DIR && file == "pages" => {
+            return Diagnostic::project(
+                "U000",
+                "contracts/pages · This Kit cannot serve UI pages. Use a matching earlier Kit to run this project.",
+            );
+        }
         None => {
             let folders: Vec<_> = KINDS.iter().map(|kind| kind.folder).collect();
             format!("{DIR}/ holds {APPROVED} and the folders {}.", folders.join(", "))

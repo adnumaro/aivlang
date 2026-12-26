@@ -55,7 +55,7 @@ export function guides({read, h, text, source, lessons, ev}) {
       <p>For a choice at runtime, ${link('select-policy','match a policy value')}. To change the rule behind a stable call, ${link('policy-module','replace a policy module')}.</p>`},
     {id:'api',title:'Imported types and calls',body:`
       <p>These are the names the Kit lists for the ${link('tooling','example manifest')}. In source, drop the package prefix. For instance, ${text('aiv/text.trim')} becomes ${text('text.trim')}. For separate profiles see ${link('privacy','opaque privacy types')} and ${link('adapters','external calls')}.</p>
-      <p>A signature alone cannot guarantee a call. ${text('json.value')} requires a concrete String, Int, Bool or JSON value. A presenter can restrict ${link('ui-projection','UI nodes')}. The list leaves out ${link('trace-values','trace')}, which takes any value and gives it back.</p>
+      <p>A signature alone cannot guarantee a call. ${text('json.value')} requires a concrete String, Int, Bool or JSON value. The list leaves out ${link('trace-values','trace')}, which takes any value and gives it back.</p>
       <div class="api-search"><input type="search" aria-label="Filter types and calls" autocomplete="off" placeholder="Find a name, type, constructor or effect…"><span role="status"></span></div>
       ${catalogue('Imported types · '+types.length,types)}
       ${catalogue('Available calls · '+calls.length,calls)}`},
@@ -80,7 +80,7 @@ export function guides({read, h, text, source, lessons, ev}) {
       <div class="outcome-line"><span>Offline output</span>${text(adapters.stdout.trimEnd())}</div>
       <p>Repeat the offline checks with ${text('just tour-adapters-check')}. This guide and the privacy checks are separate from the syntax counts.</p>`},
     {id:'native',title:'Compile a native transition',body:`
-      <p>Three targets are easy to confuse. ${link('ui-projection','Server-rendered UI')} produces HTML. A ${link('native-reads','native read plan')} describes database queries. This standalone compiler builds an integer transition. The release includes no independent native app or mobile renderer.</p>
+      <p>A ${link('native-reads','native read plan')} describes database queries. This standalone compiler builds an integer transition. The release includes no independent native app or mobile renderer.</p>
       <h3>Standalone compiler</h3>
       <p>Here the input columns are free, held, revision, action and qty. Action 1 holds units and action 2 releases them. Each line starts from its own balances.</p>
       ${source('src/stock.aivl',input.files['src/stock.aivl'])}

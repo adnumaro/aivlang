@@ -150,7 +150,6 @@ pub static KINDS: &[&Kind] = &[
     &QUERIES,
     &COLLECTIONS,
     &RECORDS,
-    &PAGES,
     &QUEUE,
     &OUTBOUND,
     &VISIBLE,

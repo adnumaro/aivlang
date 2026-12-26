@@ -9,7 +9,7 @@ export const groups = {
   authority: 'Modules & authority', strategies: 'Policy modules',
   server: 'Contracts & services', setup: 'Server setup',
   postgres: 'PostgreSQL & policies', documents: 'Documents & collaboration',
-  frontend: 'Frontend & live UI', infrastructure: 'Infrastructure & SQL'
+  infrastructure: 'Infrastructure & SQL'
 };
 export const labels = {
   equivalent: 'Equivalent', sugar: 'Sugar / expansion', spacing: 'Spacing',
@@ -30,13 +30,13 @@ const inputs = [
   'compiler/core/src/parse/token.rs', 'compiler/core/src/type_/expression.rs', 'compiler/core/src/type_/prelude.rs',
   'compiler/transition/src/manifest.rs', 'packages/postgres/src/policy.rs',
   ...['lib','field_syntax','object_syntax','string_syntax'].map(s => 'compiler/frontend/src/' + s + '.rs'),
-  ...['equations','equations/canonical','equations/pipes','equations/names','equations/types','single','web/ui','web/projection',
+  ...['equations','equations/canonical','equations/pipes','equations/names','equations/types','single','web/projection',
       'effects','inputs','runtime','context','protocol','protocol/check','access','web/records','infra/entities',
       'infra/reads','infra/http','web/related'].map(s => 'tools/cli/src/' + s + '.rs'),
   'packages/core/flow.gleam','packages/core/scoped_store.gleam','packages/core/privacy.gleam',
-  'packages/json/json.gleam','packages/ui/src/live.aivl','packages/http/ssr_html.hrl',
+  'packages/json/json.gleam',
   'examples/decisions/visibility.toml','examples/decisions/invariants.toml',
-  'packages/collections/dict.gleam', 'packages/json/aiv_json.erl', 'packages/json/aiv_search.erl', 'packages/ui/src/ui.aivl',
+  'packages/collections/dict.gleam', 'packages/json/aiv_json.erl', 'packages/json/aiv_search.erl',
   directory + 'reference.json', directory + 'model.mjs', directory + 'verify.mjs', ...Object.keys(groups).map(k => directory + k + '.json')
 ];
 

@@ -18,7 +18,7 @@ main = 1
 ```
 
 ```output
-A000 · aiv.toml · It has no start. It holds entry, [encryption], [postgres] and [ui], and a contract is a form in contracts/.
+A000 · aiv.toml · It has no start. It holds entry, [encryption] and [postgres], and a contract is a form in contracts/.
 ```
 
 ## Settings
@@ -28,9 +28,8 @@ A000 · aiv.toml · It has no start. It holds entry, [encryption], [postgres] an
 | `entry` | the module in which the program starts. It has to export `main` |
 | `encryption` | the cipher, a name for the key, and the variable that holds it. The key itself never goes into the file |
 | `postgres` | the role of the database that the service uses |
-| `ui` | with `compatibility`, for which browsers the page of the service is made: `baseline` or `modern` |
 
-Only a service on PostgreSQL needs the last three. `postgres` can also name [several servers](deployment.md), with `shards` and `rebalance`.
+Only a service on PostgreSQL needs the last two. `postgres` can also name [several servers](deployment.md), with `shards` and `rebalance`.
 
 A transaction needs `encryption` and `postgres`, and Aiv refuses a project that leaves them out:
 
@@ -67,7 +66,6 @@ The file of a form holds the names of its fields and their values. If a later ve
 | [`queries/NAME`](access-and-roles.md) | a function that the service offers, and the fields that it reads |
 | [`collections/NAME`](lists-and-documents.md) | a list inside a record, with its size and who changes it |
 | [`records/NAME`](records.md) | child records that only operations of the program create and change |
-| [`pages/NAME`](server-rendered-pages.md) | the functions that draw and change the page of a service |
 | [`outbound/NAME`](contracts.md) | a service outside the program, with its address and its calls |
 | [`queue/RECORD`](delivery-and-recovery.md) | which call a record asks for in each state |
 | `visible/TABLE` | the columns of a table that SQL can show |

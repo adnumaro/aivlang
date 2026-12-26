@@ -36,7 +36,6 @@
       ["records", "Records under a project"],
       ["access-and-roles", "Access and roles"],
       ["lists-and-documents", "Related lists and documents"],
-      ["server-rendered-pages", "Server-rendered pages"],
       ["outside-services", "Calling an outside service"],
       ["delivery-and-recovery", "Delivery and recovery"],
       ["storage-keys-and-audit", "Storage, keys and audit"],
@@ -45,7 +44,6 @@
     ["Experimental targets", [
       ["browser-clients", "Browser clients"],
       ["linux-arm64", "Linux ARM64"],
-      ["aiv-ui-library", "Aiv UI"],
       ["gleam-and-elixir-packages", "Gleam and Elixir packages"]
     ]],
     ["Assumptions", [
@@ -70,7 +68,6 @@
     ["Effects", [["aiv-console", "aiv/console"], ["aiv-observe", "aiv/observe"], ["aiv-clock", "aiv/clock"], ["aiv-store", "aiv/store"], ["aiv-store-name", "aiv/store/NAME"]]],
     ["Streams and protocols", [["aiv-flow", "aiv/flow"], ["aiv-protocol", "aiv/protocol"], ["aiv-once-name", "aiv/once/NAME"]]],
     ["Services", [["aiv-tx", "aiv/tx"], ["aiv-privacy", "aiv/privacy"], ["aiv-outbound", "aiv/outbound"]]],
-    ["Interface", [["aiv-ui", "aiv/ui"]]],
     ["Experimental", [["aiv-machine", "aiv/machine"], ["aiv-external-decimal", "aiv/external/decimal"], ["aiv-external-gleam-string", "aiv/external/gleam_string"]]]
   ]
 }
