@@ -1,0 +1,85 @@
+docs/guide/pages/syntax-reference.md
+  s_9d3ed192a3e3d4::t_523d66de205863 98-99,148
+tools/cli/tests/fixtures/lists.txt
+  s_9d3ed192a3e3d4::t_523d66de205863 1
+docs/guide/modules/kernel.md
+  s_9d3ed192a3e3d4::t_523d66de205863 180,186-200
+  s_9d3ed192a3e3d4::t_c46f3d1171e8d8 201
+  s_9d3ed192a3e3d4::t_536d4ecf9db8a4 202
+docs/research/tour.md
+  s_9d3ed192a3e3d4::t_523d66de205863 43,57
+docs/research/evidence.md
+  s_9d3ed192a3e3d4::t_523d66de205863 1124,1167-1172,1174-1181,1183-1188
+  s_9d3ed192a3e3d4::t_a1cb237cdd4891 1173,1182
+tools/cli/src/equations/words.rs
+  s_9d3ed192a3e3d4::t_523d66de205863 313-324
+  s_9d3ed192a3e3d4::t_15827241d5b5e4 312
+compiler/core/src/parse.rs
+  s_9d3ed192a3e3d4::t_523d66de205863 184-187,193,261-287,295-296,313,579-641,761-765,1754-1762
+docs/research/tour/data.json
+  s_9d3ed192a3e3d4::t_523d66de205863 228,256,258,279-284
+tools/cli/src/equations/shapes.rs
+  s_9d3ed192a3e3d4::t_523d66de205863 297-307,327-330,363-367,382-384
+  s_9d3ed192a3e3d4::t_6f32a5461d4d33 385
+tools/cli/src/equations/explain.rs
+  s_9d3ed192a3e3d4::t_523d66de205863 4-5,825-834
+tools/cli/src/equations/canonical.rs
+  s_9d3ed192a3e3d4::t_523d66de205863 325-326,375-391,420-422,425-428,480,492-494
+tools/cli/tests/corrected.rs
+  s_9d3ed192a3e3d4::t_523d66de205863 48-65,610,634,794,1025-1026,1032-1037,1040-1041
+examples/feed/src/reading.aivl
+  s_9d3ed192a3e3d4::t_523d66de205863 4-5
+docs/research/tour/reference.json
+  s_9d3ed192a3e3d4::t_523d66de205863 33
+tools/cli/src/loops.rs
+  s_9d3ed192a3e3d4::t_523d66de205863 12,33-36,39-45,183-187,298-327,644-647,655-657
+CHANGELOG.md
+  s_9d3ed192a3e3d4::t_523d66de205863 10
+tools/cli/src/check_rule/identity.rs
+  s_9d3ed192a3e3d4::t_523d66de205863 287-290
+packages/collections/loops.gleam
+  s_9d3ed192a3e3d4::t_523d66de205863 87-92
+tools/cli/src/equations/loops.rs
+  s_9d3ed192a3e3d4::t_523d66de205863 217-231,239-240,625,646-657
+  s_9d3ed192a3e3d4::t_bc2892d23b14b6 658
+tools/cli/src/equations/foreign.rs
+  s_9d3ed192a3e3d4::t_523d66de205863 8,154,179-196,198-219,221-236,318-321,446-477,481-482,485-491,493-502,504-506,508-524
+docs/guide/pages/recursion.md
+  s_9d3ed192a3e3d4::t_523d66de205863 99
+docs/guide/pages/patterns-and-guards.md
+  s_9d3ed192a3e3d4::t_523d66de205863 125
+tools/cli/src/equations.rs
+  s_9d3ed192a3e3d4::t_523d66de205863 693,702-705,1075-1076,1081,1083-1085
+tools/cli/src/effects.rs
+  s_9d3ed192a3e3d4::t_523d66de205863 41
+tools/cli/tests/meaning.rs
+  s_9d3ed192a3e3d4::t_523d66de205863 355-357
+tools/cli/tests/fixtures/lists.aivl
+  s_9d3ed192a3e3d4::t_523d66de205863 19-22,50
+  s_9d3ed192a3e3d4::t_967a259f111aa8 51
+docs/guide/pages/lists-and-tuples.md
+  s_9d3ed192a3e3d4::t_523d66de205863 28,32-35,39,42-46
+  s_9d3ed192a3e3d4::t_5712fc59ee07ed 31
+tools/cli/src/teach.rs
+  s_9d3ed192a3e3d4::t_523d66de205863 388,1343
+tools/cli/tests/lists.rs
+  s_9d3ed192a3e3d4::t_523d66de205863 210-244
+tools/cli/src/describe.rs
+  s_9d3ed192a3e3d4::t_523d66de205863 24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5ef012bac9c2450032e76d176f347709458f553d",
+  "prompts": {},
+  "sessions": {
+    "s_9d3ed192a3e3d4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "513d2bc6-1986-414b-85b7-26f00872e981",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
