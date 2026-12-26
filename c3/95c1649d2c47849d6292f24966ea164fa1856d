@@ -1,0 +1,48 @@
+tools/cli/src/teach.rs
+  s_cd608a02181509::t_872325c4a7ae40 402,414,1198
+docs/research/evidence.md
+  s_cd608a02181509::t_cbaefd10bdd923 1421
+tools/cli/tests/judge.rs
+  s_cd608a02181509::t_872325c4a7ae40 472
+  s_cd608a02181509::t_8873f8712e9082 456,458-466,470-471,475,477-502
+  s_cd608a02181509::t_cf36ec20521aae 503-506,524-526,561,565,572-573
+CHANGELOG.md
+  s_cd608a02181509::t_872325c4a7ae40 53-55
+docs/guide/pages/judging-a-page.md
+  s_cd608a02181509::t_cbaefd10bdd923 95-97,109-111
+  s_cd608a02181509::t_872325c4a7ae40 80,84,98-104,106,115,121
+  s_cd608a02181509::t_7e342c04132a6e 105,107-108
+tools/cli/src/pages.rs
+  s_cd608a02181509::t_3f5e13cbd57d66 778
+tools/cli/src/pages/build.rs
+  s_cd608a02181509::t_3f5e13cbd57d66 27-28
+docs/guide/pages/trust-and-known-limits.md
+  s_cd608a02181509::t_872325c4a7ae40 53
+docs/research/roadmap.md
+  s_cd608a02181509::t_872325c4a7ae40 35
+tools/cli/src/judge/tests.rs
+  s_cd608a02181509::t_3f5e13cbd57d66 21,33-34,402
+tools/cli/src/judge/pages.rs
+  s_cd608a02181509::t_8873f8712e9082 190
+  s_cd608a02181509::t_3f5e13cbd57d66 13,18,25-31,53-55,57,60-75,78-102,107-109,130,134-144,146,157,161,163-168,171-176,178-189,191-201
+docs/research/status.md
+  s_cd608a02181509::t_872325c4a7ae40 19
+tools/cli/src/judge.rs
+  s_cd608a02181509::t_3f5e13cbd57d66 53-70,76-79,81-87,92-93,97-99,101,107,224,237-238,240,242,247-252,269-270,272-278
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c395c1649d2c47849d6292f24966ea164fa1856d",
+  "prompts": {},
+  "sessions": {
+    "s_cd608a02181509": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9a85af8b-05ae-4cbf-adf2-1e6837075669",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
