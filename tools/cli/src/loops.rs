@@ -9,6 +9,7 @@ use aiv_core::{
         TypedStatement,
     },
     build::Target,
+    parse::JOIN,
     type_::{
         Type, TypeVar, ValueConstructor, ValueConstructorVariant,
         error::VariableOrigin,
@@ -29,9 +30,19 @@ pub(crate) const RESULT: &str = "_aiv_done";
 pub(crate) const ELEMENT: &str = "_aiv_first";
 pub(crate) const POSITION: &str = "_aiv_at";
 
+fn own(name: &str) -> Option<&str> {
+    name.strip_prefix(MODULE)?.strip_prefix('.')
+}
+
 /// The form that this name of the checked tree stands for.
 pub(crate) fn form(name: &str) -> Option<&str> {
-    name.strip_prefix(MODULE)?.strip_prefix('.')
+    own(name).filter(|name| FORMS.contains(name))
+}
+
+/// Whether this name puts a list before another one, as in `[..xs, ..ys]`. The parser of the
+/// core writes the call, and a source has no name for it.
+pub(crate) fn joins(name: &str) -> bool {
+    own(name) == Some(JOIN.1)
 }
 
 /// The call that a form repeats, from its last argument. A hole has none.
@@ -169,6 +180,11 @@ impl Writer<'_> {
             return;
         };
         let name = function_name(fun);
+        if name.as_deref().is_some_and(joins) {
+            let given = std::mem::take(arguments).into_iter().map(|arg| arg.value);
+            *expr = self.join(given.collect());
+            return;
+        }
         let Some(form) = name.as_deref().and_then(form) else {
             return;
         };
@@ -277,6 +293,36 @@ impl Writer<'_> {
             arguments,
             open_parenthesis: Some(at.start),
         }
+    }
+
+    /// Put a list before the rest. The template says how, and each part runs once, in order.
+    fn join(&mut self, given: Vec<TypedExpr>) -> TypedExpr {
+        fn fill(expr: &mut TypedExpr, given: &mut Vec<(String, TypedExpr)>, module: &str) {
+            let place = given.iter().position(|(name, _)| local(expr) == Some(name));
+            if let Some(place) = place {
+                *expr = given.remove(place).1;
+                return;
+            }
+            if let TypedExpr::Call { fun, arguments, .. } = expr {
+                rename(fun, REVERSE, module, arguments.len());
+            }
+            parts(expr)
+                .into_iter()
+                .for_each(|part| fill(part, given, module));
+        }
+        self.reverses.get_or_insert(self.inside);
+        let template = named(self.loops, JOIN.1);
+        let names = template
+            .arguments
+            .iter()
+            .filter_map(|a| a.get_variable_name());
+        let mut given = names.map(|name| name.to_string()).zip(given).collect();
+        let [Statement::Expression(body)] = template.body.as_slice() else {
+            unreachable!("one expression joins two lists");
+        };
+        let mut body = body.clone();
+        fill(&mut body, &mut given, &self.module);
+        body
     }
 
     /// The function that turns a finished list around, if a loop needs it.
@@ -615,7 +661,10 @@ mod tests {
         // A value without parameters is computed once, in a function that OTP keeps.
         let code = code.replace("}, fun() ->", "}, KEPT ->");
         assert!(!code.contains("fun(") && !code.contains("fun "), "{code}");
-        assert!(!code.contains("$list") && code.contains("'$fold_"), "{code}");
+        assert!(
+            !code.contains("$list") && code.contains("'$fold_"),
+            "{code}"
+        );
     }
 
     /// Unused equations leave the program, and so do their loops.
@@ -623,7 +672,9 @@ mod tests {
     fn an_unused_equation_takes_its_loop_along() {
         let config = "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\n";
         for (main, used) in [("main = 1", false), ("main = names([1])", true)] {
-            let source = format!("{main}\nnames xs = map(xs, id)\nid x = x\n");
+            // The first equation joins two lists, and nothing uses it.
+            let source =
+                format!("{main}\nlonger xs = [..xs, 1]\nnames xs = map(xs, id)\nid x = x\n");
             let mut sources = BTreeMap::from([("main".to_owned(), source)]);
             let app =
                 crate::project::check_config(config, &mut sources, &Default::default()).unwrap();

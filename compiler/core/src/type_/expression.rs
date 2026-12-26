@@ -1340,16 +1340,26 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
         }
 
         // Type check the ..tail, if there is one
-        let type_ = list(type_);
+        let mut type_ = list(type_);
         let tail = match tail {
             Some(tail) => {
                 let tail = self.infer(*tail);
                 // Ensure the tail has the same type as the preceding elements
                 if let Err(error) = unify(type_.clone(), tail.type_()) {
-                    self.problems.error(convert_unify_error(
-                        error.list_tail_mismatch(),
-                        tail.location(),
-                    ));
+                    // The elements can still be turned into those of the tail.
+                    let fitted = tail.type_().list_type().and_then(|to| {
+                        let elements = inferred_elements.iter().map(|one| self.fitted(one, &to));
+                        elements.collect::<Option<_>>()
+                    });
+                    if let Some(elements) = fitted {
+                        inferred_elements = elements;
+                        type_ = tail.type_();
+                    } else {
+                        self.problems.error(convert_unify_error(
+                            error.list_tail_mismatch(),
+                            tail.location(),
+                        ));
+                    }
                 }
                 Some(Box::new(tail))
             }

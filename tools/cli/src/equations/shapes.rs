@@ -294,6 +294,17 @@ fn taken<'a>(walk: &Walk, row: &Row<'a>) -> Taken<'a> {
     plain(Step::Join, result)
 }
 
+/// What stands behind the last element, as a part of a longer list.
+fn behind(base: &[Spanned], source: &str) -> Option<String> {
+    let (first, last) = (base.first()?, base.last()?);
+    let text = &source[first.0 as usize..last.2 as usize];
+    let whole = |base| super::foreign::elements(base, 0).is_some_and(|(_, i)| i + 1 == base.len());
+    Some(match first.1 {
+        Token::LeftSquare if whole(base) => text[1..text.len() - 1].trim().to_owned(),
+        _ => format!("..{text}"),
+    })
+}
+
 /// The form that says the same as this recursion, if its step is one call that takes the
 /// element first and nothing but values that stay the same.
 fn form(walk: &Walk, source: &str) -> Option<String> {
@@ -313,7 +324,10 @@ fn form(walk: &Walk, source: &str) -> Option<String> {
     );
     let (form, call, start) = match (taken.step, taken.changed.as_slice()) {
         _ if taken.counts => return None,
-        (Step::New, []) if empty => ("map", taken.own, None),
+        (Step::Same, []) if !empty => {
+            return Some(format!("[..{list}, {}]", behind(walk.base, source)?));
+        }
+        (Step::New, []) => ("map", taken.own, None),
         (Step::And, []) if base("True") => ("all", taken.own, None),
         (Step::Or, []) if base("False") => ("any", taken.own, None),
         (Step::Carry, [i]) => {
@@ -346,7 +360,11 @@ fn form(walk: &Walk, source: &str) -> Option<String> {
         false => format!("{function_name}({})", more.join(", ")),
     };
     let start = start.map_or(String::new(), |start| format!("{start}, "));
-    Some(format!("{form}({list}, {start}{function})"))
+    let text = format!("{form}({list}, {start}{function})");
+    Some(match form {
+        "map" if !empty => format!("[..{text}, {}]", behind(walk.base, source)?),
+        _ => text,
+    })
 }
 
 /// Write the form in place of each recursion that says the same.
@@ -361,8 +379,10 @@ pub(super) fn check(module: &str, source: &str, tokens: &[Spanned]) -> Result<()
     let Some(at) = changes.first().map(|(range, _)| range.start) else {
         return Ok(());
     };
-    let form = changes[0].1.split('(').next().unwrap_or_default();
-    let why = format!("{form} says the same in one row.");
+    let why = match changes[0].1.split_once('(') {
+        Some((form, _)) if !form.starts_with('[') => format!("{form} says the same in one row."),
+        _ => "A list can have a spread at any place, as in [..xs, x].".to_owned(),
+    };
     Err(respelled("P007", module, source, at, why, changes).known())
 }
 

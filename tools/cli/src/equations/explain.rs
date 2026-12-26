@@ -1,7 +1,8 @@
 //! The checker of the core says what is wrong in its own words. Aiv says what to
 //! write, and prints the line when only one is possible.
 use super::{
-    Spanned, Token, declarations, fit, html, loops, names::Index, pipes, scan, words::respelled,
+    Spanned, Token, declarations, fit, foreign, html, loops, names::Index, pipes, scan,
+    words::respelled,
 };
 use crate::{Diagnostic, Policy, project, repair::Evidence};
 use aiv_transition::show::Message;
@@ -834,7 +835,16 @@ pub(crate) fn explain(
             return better;
         }
         let span = error.cause.as_ref().and_then(|cause| cause.span);
-        let own = span.map(|span| span.start as usize..span.end as usize);
+        let mut own = span.map(|span| span.start as usize..span.end as usize);
+        let place = tokens.iter().position(|t| t.0 as usize == at);
+        let (mut wanted, mut given) = (wanted, given);
+        let element = |ty: &str| Some(ty.strip_prefix("List(")?.strip_suffix(')')?.to_owned());
+        if let Some(one) = place.and_then(|i| foreign::after_spread(&tokens, i))
+            && let (Some(wants), Some(gives)) = (element(&wanted), element(&given))
+        {
+            (wanted, given) = (wants, gives);
+            own = Some(at..tokens[one.end - 1].2 as usize);
+        }
         if page
             && let Some(own) = own.clone()
             && let Some(better) = html::explain(&error.module, source, &tokens, own, (&wanted, &given))
@@ -845,7 +855,6 @@ pub(crate) fn explain(
             }
             return error;
         }
-        let place = tokens.iter().position(|t| t.0 as usize == at);
         let beside = place.into_iter().flat_map(|i| [i + 1, i.wrapping_sub(1)]);
         let plus = |i: &usize| matches!(tokens.get(*i), Some((_, Token::Plus, _)));
         let text = |i: usize| matches!(tokens.get(i), Some((_, Token::String { .. }, _)));

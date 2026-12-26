@@ -122,7 +122,7 @@ Fine
 
 A row does not apply if its guard makes a `Float` too large.
 
-It cannot call a function that takes values. Calculate the result first and give it a name:
+It cannot call a function that takes values, and in a list it has two dots only at the end. Calculate the result first and give it a name:
 
 ```aiv
 main!Print = 3 |> size print

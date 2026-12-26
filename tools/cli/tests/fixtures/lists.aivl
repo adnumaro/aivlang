@@ -16,7 +16,10 @@ answers =
   j = number(dots(Row([Dot, Row([Dot, Dot]), Row([])])))
   k = [1, 2] |> map(Ok) map(value) map(number) join
   l = number(long(200000))
-  join([a, b, c, d, e, f, g, h, i, j, k, l])
+  m = both([1, 2], [3]) |> map(number) join
+  many = count_down(200000, [])
+  o = both(many, many) |> fold(0, add) number
+  join([a, b, c, d, e, f, g, h, i, j, k, l, m, o])
 
 open t Task = t.open
 named t Task = t.title != ""
@@ -43,6 +46,8 @@ value found = case found
   Error(Nil) -> 0
 join parts = fold(parts, "", beside)
 beside text part = text <> part <> ";"
+
+both xs ys = [0, ..xs, 9, ..xs, ..ys]
 
 long n =
   ns = count_down(n, [])

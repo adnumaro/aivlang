@@ -284,6 +284,10 @@ impl Walk<'_> {
     /// A form gives each element of its list to a named function, as a recursion would.
     fn form(&mut self, fun: &Expr, arguments: &[CallArg<Expr>]) -> Option<Flow> {
         let name = effects::function_name(fun)?;
+        if crate::loops::joins(&name) {
+            let flows = self.values(arguments.iter().map(|arg| &arg.value));
+            return Some(self.hidden(&flows));
+        }
         let form = crate::loops::form(&name)?;
         let (own, given) = arguments.split_last()?;
         let Expr::Fn {

@@ -352,8 +352,9 @@ fn a_finished_row_keeps_what_the_author_wrote() {
     let (_, _, message) = refused(USER, "main!Print =\n  s = \"a\"\n  print (s) <> \"!\"\n");
     assert!(message.contains("write print(s) <> \"!\"\n"), "{message}");
     assert!(message.ends_with("write print(s <> \"!\")"), "{message}");
-    let (_, _, message) = refused(USER, "main = [1] ++ f(2)\nf x = [x]\n");
-    assert!(!message.contains("Write "), "{message}");
+    // The whole call stands behind the dots.
+    let joined = "main!Print = [\"a\"] ++ f(\"b\") |> fold(\"\", add) print\nf x = [x, \"c\"]\nadd a b = a <> b\n";
+    runs(joined, "abc\n");
 }
 
 /// The refusal is certain: whatever led to the call stays the same, so the equation takes

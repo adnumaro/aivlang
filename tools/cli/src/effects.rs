@@ -39,6 +39,7 @@ pub(crate) fn primitive(name: &str) -> Option<Primitive> {
         || name.starts_with("aiv/protocol.")
         || name == "aiv/outbound.header"
         || loops::form(name).is_some()
+        || loops::joins(name)
     {
         return Some(Primitive::Pure);
     }

@@ -84,6 +84,12 @@ fn fold_loop(list, f, at, done) {
   }
 }
 
+/// `[..list, ..rest]`. Turning the list around twice puts it before the rest, and only `list`
+/// is copied.
+pub fn join(list: List(a), rest: List(a)) -> List(a) {
+  reverse(reverse(list, []), rest)
+}
+
 fn reverse(list, done) {
   case list {
     [] -> done

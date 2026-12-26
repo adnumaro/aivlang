@@ -225,7 +225,7 @@
   {
     "id": "list-head",
     "title": "Add someone to a queue",
-    "intro": "A list holds values of one type. Put a new element before ..queue and match the result with square brackets.",
+    "intro": "A list holds values of one type. The two dots of ..queue put another list in it. Match the result with square brackets.",
     "source": "main!Print =\n  queue = [\"Bo\",\"Cy\"]\n  [\"Ada\", ..queue] |> first print\n\nfirst names = case names\n  [] -> \"empty\"\n  [name, ..] -> name\n",
     "output": "Ada",
     "operations": [
@@ -253,9 +253,9 @@
       },
       {
         "id": "list-prepend",
-        "title": "Prepend an element",
+        "title": "Add an element",
         "canonical": "[\"Ada\", ..queue]",
-        "note": "A final spread provides the rest of the list.",
+        "note": "The spread puts the elements of the queue in its place, here behind Ada.",
         "variants": [
           {
             "code": "[\"Ada\",..queue]",
@@ -276,6 +276,12 @@
             "code": "[\"Ada\"] ++ queue",
             "kind": "corrected",
             "note": "No operator joins two lists."
+          },
+          {
+            "code": "[..queue, \"Ada\"]",
+            "kind": "different",
+            "output": "Bo",
+            "note": "A spread stands anywhere in a list. Here Ada is the last one."
           }
         ]
       },

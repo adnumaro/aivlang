@@ -97,7 +97,7 @@ A `nav` and an `aside` take a name before the list, as in `html.nav("Contents", 
 
 ## Lists of things
 
-`map` builds the rows of a table or the items of a list, as in the guide on [going through a list](going-through-a-list.md). Two dots put them after what is already there:
+`map` builds the rows of a table or the items of a list, as in the guide on [going through a list](going-through-a-list.md). Two dots put them beside what is already there:
 
 ```aiv
 main!Print = ["Lima", "Quito"] |> page html.render print
@@ -109,7 +109,7 @@ item town = html.li([html.text(town)])
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Towns</title></head><body><main><ul class="towns"><li>Lima</li><li>Quito</li></ul></main></body></html>
 ```
 
-The dots work only at the end of a list. If something has to come after the items, give each part an element of its own, such as a `div`.
+The dots can stand anywhere in the list, so more parts can come after the items.
 
 ## What does not go together
 

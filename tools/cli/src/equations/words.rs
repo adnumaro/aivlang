@@ -310,6 +310,19 @@ fn read(
             hold(*at, why, changes);
             continue;
         }
+        // list.append(xs, ys)
+        if name == "list"
+            && !matches!(before, Some(Dot | At))
+            && !policy
+                .imports
+                .iter()
+                .any(|p| p != "aiv/list" && p.rsplit('/').next() == Some(name))
+            && let Some(change) = loops::append(source, &tokens, i)
+        {
+            let why = "Two lists join as [..xs, ..ys].".to_owned();
+            hold(*at, why, vec![change]);
+            continue;
+        }
         // list.map(xs, f)
         if name == "list"
             && !matches!(before, Some(Dot | At))

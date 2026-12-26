@@ -153,6 +153,35 @@ pairs rows = case rows
     );
 }
 
+/// Links on both sides of a spread, and pages, addresses and classes out of lists that a
+/// spread puts together. The Kit reads each text of such a list.
+#[test]
+fn links_stand_beside_a_spread() {
+    let more = "menu = [Home, Pricing]
+others = [\"https://example.org\"]
+link to = html.li([html.a(to, [])])
+tone class = html.li([html.class(class)])
+places = [html.at(Pricing, \"plans\")]
+list links = map(links, link)
+";
+    let links = |all: &[&str]| all.iter().map(|to| format!("<li><a href=\"{to}\"></a></li>")).collect::<String>();
+    for (list, to) in [
+        ("[link(Post(\"first\")), ..map(menu, link), link(\"#top\"), ..map(others, link), link(Home)]", &["/blog/first/", "/", "/pricing/", "#top", "https://example.org", "/"][..]),
+        ("map([Post(\"first\"), ..menu, Home], link)", &["/blog/first/", "/", "/pricing/", "/"]),
+        ("map([\"#top\", ..others, \"tel:+34600000000\"], link)", &["#top", "https://example.org", "tel:+34600000000"]),
+        // Beside a list of addresses a page becomes one, before it and after it.
+        ("list([Home, ..places, Pricing, ..places])", &["/", "/pricing/#plans", "/pricing/", "/pricing/#plans"]),
+    ] {
+        assert_eq!(home(&format!("html.ul({list})"), more), format!("<ul>{}</ul>", links(to)), "{list}");
+    }
+    let tones = "tones = [\"wide\"]\n";
+    let own = home("html.ul(map([..tones, \"lead\", ..tones], tone))", &format!("{more}{tones}"));
+    assert_eq!(own, "<ul><li class=\"wide\"></li><li class=\"lead\"></li><li class=\"wide\"></li></ul>");
+    let wrong = |list: &str| wrong(&format!("html.ul(map({list}, link))"), &more.replace("example.org", "example"));
+    let form = "is no address. An address in the source starts with https://, http://, mailto: or tel:, with / for a file of static/, or with # for a place in the page.";
+    assert_eq!(wrong("[\"#top\", ..others, \"#end\"]"), format!("H008 · \"https://example\" {form}"));
+}
+
 /// The address of a page can only mean that page, so the Kit writes its value.
 #[test]
 fn the_address_of_a_page_becomes_its_value() {

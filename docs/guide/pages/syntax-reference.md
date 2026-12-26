@@ -95,7 +95,8 @@ The Kit also understands these forms, because each one can mean only one thing. 
 | conditions below the arrow of another row | a `case` on each condition, with `True` and `False` |
 | `1 || 2 ->` and `m when m > 4 ->` in a `case` | `1 | 2 ->` and `m if m > 4 ->` |
 | `return line` where the function ends, also in a branch | `line` |
-| `[x | rest]`, `[x, ...rest]`, `["Ada"] ++ names` | `[x, ..rest]`, `["Ada", ..names]` |
+| `[x | rest]`, `[x, ...rest]` | `[x, ..rest]` |
+| `["Ada"] ++ names`, `names ++ ["Ada"]`, `list.append(names, more)` | `["Ada", ..names]`, `[..names, "Ada"]`, `[..names, ..more]` |
 | `Order { id: "a", total: 3 }` | `Order(id: "a", total: 3)` |
 | `Error "missing"`, `Err("missing")` | `Error("missing")` |
 | `Stage::Paid`, `store::find(x)` | `Paid`, `store.find(x)` |
@@ -144,7 +145,7 @@ Other forms stay refused. Most of them can mean two things. `n mod 3` and `n div
 | `Bool` | `True`, `False` |
 | `String` | `"Ada"`, `"two\nlines"`, `"\u{41}"` |
 | `Nil` | `Nil` |
-| `List` | `[]`, `[1, 2]`, `[0, ..rest]` |
+| `List` | `[]`, `[1, 2]`, `[0, ..rest]`, `[..first, 0, ..second]` |
 | tuple | `#("Lima", 4)` |
 | `BitArray` | `<<1, 2>>`, `<<"Ada":utf8>>` |
 

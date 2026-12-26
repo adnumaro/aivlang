@@ -177,12 +177,28 @@ nothing
 
 ### List(a)
 
-Any number of elements of one type, in order. The `a` stands for that type, as in `List(Int)`. Two dots put elements in front of a list that already exists:
+Any number of elements of one type, in order. The `a` stands for that type, as in `List(Int)`. Two dots put the elements of another list in their place, anywhere in a list and more than once:
 
 ```values
-[1, ..[2, 3]] == [1, 2, 3]
 [1, 2] != [2, 1]
 ```
+
+```aiv
+main!Print = [first, last, []] |> map(both) map(print)
+first = [1, 2]
+last = [3]
+both ns = [0, ..ns, 9, ..ns] |> map(digit) fold("", add)
+digit n = f"$n:d"
+add text part = text <> part
+```
+
+```output
+012912
+0393
+09
+```
+
+Only the lists that something follows are copied. In [a pattern](pattern-matching.md#lists-and-tuples) the dots stand once, at the end.
 
 All elements have the same type:
 
