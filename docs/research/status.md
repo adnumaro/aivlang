@@ -12,7 +12,9 @@ The pages of a program are the constructors of one type, and [a form in contract
 
 The server still handles only JSON requests. It serves no pages, so a page with effects or with a state can be checked and not opened. It has no browser sessions, live editor or draft storage. Applications can still use the [document and room APIs](collaboration.md) and compile pure logic for [JavaScript](workspace.md#build-a-browser-client).
 
-A wrong page is refused with the two elements that do not go together and the repair, such as `html.ul cannot hold html.p. Put html.p in html.li.` The Kit derives these sentences from the definitions of the module. A String among the parts of a page becomes `html.text`, and one part where a list goes gets its brackets.
+A wrong page is refused with the two elements that do not go together and the repair, such as `html.ul cannot hold html.p. Put html.p in html.li.` The Kit derives these sentences from the definitions of the module. A String among the parts of a page becomes `html.text`, one part where a list goes gets its brackets, and a list of parts among other parts gets its two dots.
+
+**Lists.** Six functions go through a list, and a spread stands anywhere in one. [One program](evidence.md#a-spread-anywhere-in-a-list) gives the same 14 answers on Erlang/OTP, in JavaScript and on Linux ARM64, also with 200,000 elements. A pattern keeps its one `..rest` at the end, and a guard joins no lists. Nobody has timed them, and no fresh author has used them.
 
 No text of the Kit shows the types that say where a part may stand. A signature shows a part as `Node(a)`, where `a` is the type of the acts, and a line such as `html.ol ul take html.li` has the rule.
 

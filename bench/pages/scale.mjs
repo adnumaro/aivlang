@@ -49,7 +49,7 @@ frame title body = Html(lang: "en", title, head: [html.stylesheet("/site.css")],
 run("form", "modules/sitemap", "exports=none")
 modules.forEach((own, m) => run("form", `modules/m${m}`, `exports=${own.map((n) => `v${n}`)}`, "imports=aiv/html,sitemap"))
 run("form", "modules/main", "exports=view,posts", `imports=aiv/html,sitemap,${modules.map((_, m) => `m${m}`)}`, "calls=any")
-run("form", "pages/sitemap", "view=main.view", "files=main.posts", ...all.map((n) => `P${n}.path=/section-${n % 10}/p${n}`), "Post.path=/blog/{slug}", "Listing.path=/list", "Listing.state=sort Date, page 1")
+run("form", "pages/sitemap", "view=main.view", "write=main.posts", ...all.map((n) => `P${n}.path=/section-${n % 10}/p${n}`), "Post.path=/blog/{slug}", "Listing.path=/list", "Listing.state=sort Date, page 1")
 console.log(`${pages} kinds of pages, ${pages * links} links and classes, ${values} values of one kind`)
 time("check")
 console.log(time("build").trim())
