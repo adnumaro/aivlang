@@ -198,7 +198,9 @@ increase n = n + 1",
     expect(&dir, "app.route", &["--args", "x"], &["none"]);
     expect(&dir, "app.route", &["--to", "x"], choose);
     expect(&dir, "app.route", &["--from", "xs", "--to", "x"], choose);
-    expect(&dir, "app.route", &["--from", "xs", "--to", "y"], &["none"]);
+    // No function of the project does it, and a fold ends with the type that it starts with.
+    let fold = &["fold(List(a),b,f(b,a)->b)->b"];
+    expect(&dir, "app.route", &["--from", "xs", "--to", "y"], fold);
 }
 
 #[test]

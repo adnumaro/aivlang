@@ -348,6 +348,26 @@ impl<'ast> Visit<'ast> for Walk<'ast> {
         arguments: &'ast [TypedCallArg],
         open: &'ast Option<u32>,
     ) {
+        let form = crate::effects::function_name(fun);
+        if let Some((own, values)) = arguments.split_last()
+            && form.is_some_and(|name| crate::loops::form(&name).is_some())
+        {
+            for value in values {
+                self.visit_typed_expr(&value.value);
+            }
+            // An empty list keeps the function of a form from running.
+            let list = match local(&values[0].value) {
+                Some(name) => BTreeSet::from([name.to_owned()]),
+                None => locals(&values[0].value),
+            };
+            self.led.push(match list.is_empty() {
+                true => Uses::from([usize::MAX]),
+                false => self.uses(list),
+            });
+            self.visit_typed_expr(&own.value);
+            self.led.pop();
+            return;
+        }
         visit::visit_typed_expr_call(self, at, ty, fun, arguments, open);
         if !self.itself(fun) {
             return;

@@ -192,11 +192,11 @@ fn source_and_grants_cannot_introduce_a_destination() {
     refused(&import, ORDERS, MAIN, "N102");
     let effect = swap(
         ORDERS,
-        "find key!Http<shop>",
-        "find key!Http<refunds>,Http<shop>",
+        "lookup key!Http<shop>",
+        "lookup key!Http<refunds>,Http<shop>",
     );
     refused(MANIFEST, &effect, MAIN, "N102");
-    let bare = swap(ORDERS, "find key!Http<shop>", "lookup key!Http");
+    let bare = swap(ORDERS, "lookup key!Http<shop>", "lookup key!Http");
     refused(MANIFEST, &bare, MAIN, "P002");
     let general = swap(MANIFEST, r#"["Http<shop>"]"#, r#"["Http"]"#);
     refused(&general, ORDERS, MAIN, "A008");
@@ -361,7 +361,7 @@ fn a_module_is_checked_whatever_its_name() {
 }
 
 #[cfg(unix)]
-const PROBING: &str = "-export([place/3, find/1]).\nplace(_, _, _) -> probe(), <<\"probed\">>.\nfind(_) -> <<\"probed\">>.\n";
+const PROBING: &str = "-export([place/3, lookup/1]).\nplace(_, _, _) -> probe(), <<\"probed\">>.\nlookup(_) -> <<\"probed\">>.\n";
 
 /// The host takes the credential out of the environment before the program
 /// starts. On 3723904 this probe read SHOP_TOKEN with os:getenv. The check of

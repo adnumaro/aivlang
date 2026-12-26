@@ -2,7 +2,9 @@
 //! leads nowhere or an element without its style, so each of them has to be known before the
 //! program runs. A text comes from a literal, through names, parameters, `case` and `<>`.
 use super::{DIR, Files, HTML, MODULE, Site, named, reach::function};
-use crate::{Diagnostic, effects::function_name, equations::words::respelled, project::Checked};
+use crate::{
+    Diagnostic, effects::function_name, equations::words::respelled, loops, project::Checked,
+};
 use aiv_core::{
     ast::{
         BinOp, Pattern, Statement, TypedAssignment, TypedExpr, TypedFunction,
@@ -41,6 +43,9 @@ struct Data {
 
 type Texts = Result<BTreeSet<Text>, Data>;
 
+/// The elements of a list, with the module and the function that write it.
+type Items<'a> = (&'a str, &'a TypedFunction, &'a [TypedExpr]);
+
 /// More texts than this for one place are data.
 const MOST: usize = 256;
 
@@ -57,6 +62,8 @@ struct Call<'a> {
 struct Calls<'a> {
     calls: BTreeMap<String, Vec<Call<'a>>>,
     names: BTreeMap<(&'a str, u32), &'a TypedExpr>,
+    /// The element that a form such as `map` gives, with the list that it goes through.
+    elements: BTreeMap<(&'a str, u32), &'a TypedExpr>,
     owner: Option<(&'a str, &'a TypedFunction)>,
 }
 
@@ -70,6 +77,15 @@ impl<'a> Visit<'a> for Calls<'a> {
         } = expr
             && let (Some(name), Some((module, owner))) = (function_name(fun), self.owner)
         {
+            // Every form takes the list first and gives the element first, except fold, where
+            // the result so far comes before it.
+            if let (Some(form), [list, .., last]) = (loops::form(&name), &arguments[..])
+                && let TypedExpr::Fn { arguments, .. } = &last.value
+                && let Some(element) = arguments.get(usize::from(form == "fold"))
+            {
+                self.elements
+                    .insert((module, element.location.start), &list.value);
+            }
             let arguments = arguments.iter().map(|arg| &arg.value).collect();
             self.calls.entry(name).or_default().push(Call {
                 module,
@@ -113,6 +129,43 @@ impl<'a> Flow<'a> {
 
     fn calls(&self, name: &str) -> &[Call<'a>] {
         self.all.calls.get(name).map_or(&[], Vec::as_slice)
+    }
+
+    /// The elements of a list that the source writes, here or behind a name.
+    fn items(
+        &self,
+        module: &'a str,
+        owner: &'a TypedFunction,
+        list: &'a TypedExpr,
+    ) -> Option<Items<'a>> {
+        match list {
+            TypedExpr::List {
+                elements,
+                tail: None,
+                ..
+            } => Some((module, owner, elements)),
+            TypedExpr::Var { constructor, .. } => {
+                let ValueConstructorVariant::LocalVariable { location, .. } = &constructor.variant
+                else {
+                    return None;
+                };
+                self.items(
+                    module,
+                    owner,
+                    self.all.names.get(&(module, location.start))?,
+                )
+            }
+            TypedExpr::Call { fun, arguments, .. } if arguments.is_empty() => {
+                let name = function_name(fun)?;
+                let called = function(self.app, &name)?;
+                let (module, _) = self.app.modules.get_key_value(name.split_once('.')?.0)?;
+                match called.body.last()? {
+                    Statement::Expression(last) => self.items(module, called, last),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
     }
 
     /// Every text that this expression can give. `seen` holds what is being read already:
@@ -191,6 +244,14 @@ impl<'a> Flow<'a> {
                 if let Some(value) = self.all.names.get(&(module, at)) {
                     return self.texts(module, owner, value, seen);
                 }
+                if let Some(list) = self.all.elements.get(&(module, at)) {
+                    let Some((module, owner, items)) = self.items(module, owner, list) else {
+                        return data();
+                    };
+                    return joined(
+                        &mut items.iter().map(|one| self.texts(module, owner, one, seen)),
+                    );
+                }
                 let Some(place) = owner
                     .arguments
                     .iter()
@@ -240,13 +301,20 @@ fn uses_html(app: &Checked) -> bool {
     app.builtins.contains_key(HTML)
 }
 
-fn line(app: &Checked, sources: &BTreeMap<String, String>, data: &Data, module: &str) -> String {
-    debug_assert!(app.modules.contains_key(&data.module));
-    let text = sources.get(&data.module).map_or("", String::as_str);
-    let line = crate::position(text, data.at as usize).0;
+/// The equation with the data, as somebody in `module` calls it. A line would be the one of
+/// the corrected text and not of the file.
+fn place(app: &Checked, data: &Data, module: &str) -> String {
+    let functions = app.modules.get(&data.module);
+    let functions = functions.iter().flat_map(|own| &own.definitions.functions);
+    let around =
+        functions.filter(|own| own.location.start <= data.at && data.at < own.end_position);
+    let name = around
+        .last()
+        .and_then(|own| Some(own.name.as_ref()?.1.to_string()));
+    let name = name.unwrap_or_default();
     match data.module == module {
-        true => format!("line {line}"),
-        false => format!("line {line} of src/{}.{}", data.module, crate::EXT),
+        true => name,
+        false => format!("{}.{name}", data.module),
     }
 }
 
@@ -297,7 +365,6 @@ pub(crate) fn meant(
 pub(crate) fn addresses(
     app: &Checked,
     files: &Files,
-    sources: &BTreeMap<String, String>,
 ) -> Result<BTreeMap<String, (String, String)>, Diagnostic> {
     let mut found = BTreeMap::new();
     if !uses_html(app) {
@@ -316,8 +383,8 @@ pub(crate) fn addresses(
             Ok(texts) => texts,
             Err(data) => {
                 return refuse(format!(
-                    "This address comes from data ({}), so nobody knows yet whether it is one. Give it to html.url, whose Result says so, and match it with case, Ok(address) and Error(_).",
-                    line(app, sources, &data, call.module)
+                    "This address comes from data in {}, so nobody knows yet whether it is one. Give it to html.url, whose Result says so, and match it with case, Ok(address) and Error(_).",
+                    place(app, &data, call.module)
                 ));
             }
         };
@@ -326,9 +393,10 @@ pub(crate) fn addresses(
                 Ok(address) => address,
                 Err(why) => {
                     let (module, at) = text.place(0);
-                    let page = app.pages.as_ref().and_then(|site| {
-                        named(app, site, module, text.text.split('#').next()?)
-                    });
+                    let page = app
+                        .pages
+                        .as_ref()
+                        .and_then(|site| named(app, site, module, text.text.split('#').next()?));
                     let why = page.map_or(why, |page| {
                         format!(
                             "{} is the address of a page. Write the page itself in its place, {page}.",
@@ -436,11 +504,7 @@ fn address<'a>(text: &'a str, files: &Files) -> Result<Option<(&'a str, &'a str)
 }
 
 /// Every class that the source writes stands in a rule of a stylesheet.
-pub(crate) fn classes(
-    app: &Checked,
-    files: &Files,
-    sources: &BTreeMap<String, String>,
-) -> Result<(), Diagnostic> {
+pub(crate) fn classes(app: &Checked, files: &Files) -> Result<(), Diagnostic> {
     if !uses_html(app) {
         return Ok(());
     }
@@ -464,8 +528,8 @@ pub(crate) fn classes(
                     call.module,
                     call.at.start,
                     format!(
-                        "This class comes from data ({}), so nobody can tell whether a stylesheet has it. Choose it with case and write a text in each row, as in case language, \"sql\" -> \"language-sql\" and _ -> \"language\".",
-                        line(app, sources, &data, call.module)
+                        "This class comes from data in {}, so nobody can tell whether a stylesheet has it. Choose it with case and write a text in each row, as in case language, \"sql\" -> \"language-sql\" and _ -> \"language\".",
+                        place(app, &data, call.module)
                     ),
                 ));
             }

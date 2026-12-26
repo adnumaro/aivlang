@@ -100,15 +100,24 @@ fn every_part_has_its_text() {
 
     let listed = listed();
     let used = bodies.join(" ");
-    let others = ["html.render(", "html.stylesheet(", "html.description(", "html.url(", "html.at("];
-    for line in listed.lines().filter(|line| line.starts_with("html.")) {
-        let name = line.split_inclusive(['(', '-']).next().unwrap().trim_end_matches('-');
-        assert!(used.contains(name) || others.contains(&name), "{line}");
+    let words: Vec<_> = used.split(|c: char| !c.is_ascii_alphanumeric()).collect();
+    for name in listed {
+        let other = ["render", "stylesheet", "description", "url", "at"].contains(&name.as_str());
+        assert!(other || words.contains(&name.as_str()), "{name}");
     }
 }
 
-/// The functions of the module, as an author sees them.
-fn listed() -> String {
+/// The names of the functions of the module, from the checked program.
+fn listed() -> Vec<String> {
+    let dir = project(&page("html.br", ""));
+    let out = Command::new(KIT).args(["context", "main", "--json"]).arg(dir.path()).output().unwrap();
+    let report: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let names = report["available"].as_object().unwrap().keys();
+    names.filter_map(|name| Some(name.strip_prefix("aiv/html.")?.to_owned())).collect()
+}
+
+/// What the lesson on the library says about the module.
+fn lesson() -> String {
     let out = Command::new(KIT).args(["teach", "--library=html"]).output().unwrap();
     String::from_utf8(out.stdout).unwrap()
 }
@@ -119,13 +128,12 @@ fn listed() -> String {
 #[test]
 fn no_element_has_a_name() {
     let listed = listed();
-    let has = |name: &str| listed.contains(&format!("\nhtml.{name}(")) || listed.contains(&format!("\nhtml.{name}-"));
+    let has = |name: &str| listed.iter().any(|own| own == name);
     assert!(has("img") && has("br"));
     for absent in ["name", "form", "iframe", "object", "embed"] {
         assert!(!has(absent), "{absent}");
     }
-    let anywhere = listed.lines().filter_map(|line| line.strip_suffix("(String)->Node(a,b)"));
-    assert_eq!(anywhere.collect::<Vec<_>>(), ["html.class", "html.id", "html.lang"]);
+    assert!(lesson().contains("\nhtml.class id lang go in the list of any element\n"), "{}", lesson());
     let odd = r#"x\" name=\"title"#;
     let all = format!("[html.class(\"{odd}\"), html.id(\"{odd}\"), html.lang(\"{odd}\")]");
     let image = format!("html.img(html.fragment(\"{odd}\"), Alt(\"{odd}\"), {all})");
@@ -200,7 +208,7 @@ fn an_address_from_data_never_runs_code() {
     // The guard of the site takes a whole address of a local file in the sources for a leak.
     let not = [
         "", " ", "javascript:alert(1)", "JavaScript:alert(1)", " javascript:alert(1)", "java\\tscript:alert(1)", "\\u{1}javascript:alert(1)",
-        "data:text/html,<script>alert(1)</script>", "vbscript:x", concat!("file:", "///etc/passwd"), "blob:x", "//evil.example", "/\\\\evil.example", "\\\\\\\\evil.example",
+        "data:text/html,<script>alert(1)</script>", "vbscript:x", "file:/etc/passwd", "blob:x", "//evil.example", "/\\\\evil.example", "\\\\\\\\evil.example",
         "/\\t/evil.example", "/\\n/evil.example", "https:evil.example", "https:/evil.example", "https:///evil.example", "https://", "https://user@evil.example",
         "https://good.example@evil.example/", "https://a b", "https://a.example/ b", "https://a.example/\\\"onclick=x", "https://a.example/\\u{0}", "https://a.example\\n",
         "pricing", "example.org", "?a=b", "mailto:", "tel:", "&#106;avascript:alert(1)", "javascript&colon;alert(1)",
@@ -226,9 +234,6 @@ fn an_id_is_a_place_in_a_page() {
 #[track_caller]
 fn repair(part: &str, more: &str) -> String {
     let text = refused(&page(part, more));
-    for word in ["Inside", "Content", "WithLinks", "NoLinks", "InList", "InRow", "InTable", "InTerms"] {
-        assert!(!text.contains(word), "{part}\n{text}");
-    }
     let first = text.lines().next().unwrap();
     first.strip_prefix("T001 · ").unwrap_or_else(|| panic!("{part}\n{text}")).to_owned()
 }
@@ -307,6 +312,16 @@ fn a_part_from_an_equation_is_found_behind_its_name() {
     assert_eq!(repair(r#"html.ul(rows(["a"]))"#, more), says);
     assert_eq!(repair(r#"html.ul([html.li([]), ..rows(["a"])])"#, more), says);
     assert_eq!(repair("html.p([cell])", more), "html.p cannot hold html.td. html.td goes in html.tr. cell gives html.td.");
+    // The function of map gives each part.
+    let more = "item x = html.p([html.text(x)])\n";
+    let says = "html.ul cannot hold html.p. Put html.p in html.li. item gives html.p.";
+    assert_eq!(repair(r#"html.ul(map(["a"], item))"#, more), says);
+    assert_eq!(repair(r#"html.ul([html.li([]), ..map(["a"], item)])"#, more), says);
+    // map gives one value, and an element takes a list.
+    let says = "html.li takes a list of parts, and map gives it one String. Write an equation for it and name it here, as in item x = html.li([html.text(x)]).";
+    assert_eq!(repair(r#"html.ul(map(["a"], html.li))"#, ""), says);
+    let says = "html.li takes a list of parts, and map gives it one part. Write an equation for it and name it here, as in item x = html.li([x]).";
+    assert_eq!(repair("html.ul(map([html.br], html.li))", ""), says);
     // An equation of its own that takes a part.
     let more = "wrap inner = html.ul([inner])\n";
     assert_eq!(repair("wrap(html.p([]))", more), "wrap cannot hold html.p. Put html.p in html.li.");
@@ -329,11 +344,10 @@ fn a_name_that_stands_in_two_kinds_of_place_becomes_an_equation() {
 fn a_value_of_another_type_gets_the_way_to_its_place() {
     let more = "names = [\"a\", \"b\"]\nitems = [html.li([])]\nhome = html.fragment(\"\")\n";
     for (part, says) in [
-        ("html.p(html.br)", "html.p takes a list. Write [html.br]."),
         ("html.ul([items])", "html.ul takes one list, and items is a list already. Write it without brackets around it, or as ..rest at the end of the list."),
         ("html.ul([html.li([]), items])", "html.ul takes one list, and items is a list already. Write it as ..rest at the end of the list."),
         ("html.p([True])", "html.p takes parts, and this is of type Bool. Turn it into a String for html.text(text)."),
-        ("html.p(names)", "html.p takes parts, and this is a list of String values. Write an equation that gives html.text(text) for each of them."),
+        ("html.p(names)", "html.p takes parts, and this is a list of String values. Write map(names, html.text)."),
         (r#"html.ul(["a"])"#, "A String goes in as html.text(text). html.ul cannot hold html.text. Put html.text in html.li."),
         (r#"html.stylesheet("/x")"#, "The main of Html takes parts, and this is of type Head. It goes in the head of Html."),
         ("html.p([home])", "html.p takes parts, and this is of type Url. It goes in html.a(href, children), html.at(page, id), html.img(src, alt, attributes) or html.stylesheet(href)."),
@@ -341,16 +355,24 @@ fn a_value_of_another_type_gets_the_way_to_its_place() {
         (r#"html.a(html.url("https://example.org"), [])"#, "Expected Url and found a Result with one. Match it with case, Ok(x) and Error(_)."),
         (r#"html.img(home, "a", [])"#, "Expected Alt and found String. Write Alt(String) or Decoration."),
         ("html.img(home, [])", "html.img(src, alt, attributes) takes 3 values, and this call has 2. For src write a page of the program, an address in quotes as \"https://example.org\", or html.fragment(id). For alt write Alt(String) or Decoration."),
-        ("html.text(html.br)", "Expected String and found Node. html.render(page) gives String, for a whole page."),
+        ("html.text(html.br)", "Expected String and found a part of a page. html.render(page) gives String, for a whole page."),
         ("html.button([])", "aiv/html has no button. aivk teach --library=html prints what it has."),
     ] {
         assert_eq!(repair(part, more), says, "{part}");
     }
     // A part inside a larger type.
     let pair = "pair = first(#(html.br, \"a\"))\nfirst all #(String, String) = all.0\n";
-    assert_eq!(repair("html.br", pair), "Expected #(String, String) and found #(Node, String).");
-    let rows = "all = [Ok(html.li([])), Ok(html.p([]))]\n";
+    assert_eq!(repair("html.br", pair), "Expected #(String, String) and found #(Node(c), String).");
+    let rows = "both = [Ok(html.li([])), Ok(html.p([]))]\n";
     assert_eq!(repair("html.br", rows), "This place cannot hold what stands here. Put what stands here in html.li.");
+    // The type of a part never has to be written.
+    let kept = "Tab(title String, body List(Node(Nil)))\n";
+    assert_eq!(repair("html.br", kept), "A type that holds a part takes the type of the part as a variable, as in Card(part) = Card(title String, body List(part)). Read its fields with case.");
+    let kept = "Tab(part) = Tab(title String, body List(part))\ntab one Tab(part) = html.section(one.body)\n";
+    assert_eq!(repair("html.br", kept), "html.section takes parts, and the header says that this can be of any type. Take the type out of the header, and read the value with case.");
+    let kept = kept.replace("one Tab(part) = html.section(one.body)", "one = case one\n  Tab(title, body) -> html.section([html.h2([html.text(title)]), ..body])");
+    let shown = rendered("tab(Tab(title: \"a\", body: [html.br, html.hr]))", &kept);
+    assert_eq!(shown, "<section><h2>a</h2><br><hr></section>");
     // In a chain the message names the stage.
     let chain = |chain: &str| repair("html.br", &format!("card = {chain}\nsame x = x\n"));
     assert_eq!(chain(r#""a" |> html.text html.p"#), "html.p takes a list, and the chain gives it one part. Write html.p([...]) around that part.");
@@ -387,6 +409,91 @@ fn a_string_among_the_parts_goes_in_as_text() {
     assert_eq!(fs::read_to_string(&file).unwrap(), corrected);
 }
 
+/// One part where a list of them goes can only be a list with that part.
+#[test]
+fn a_part_where_a_list_goes_gets_its_brackets() {
+    let written = "main!Print = Html(lang: \"en\", title: \"\", head: html.description(\"d\"), before: html.header(html.text(\"top\")), main: html.p(html.strong(\"a\")), after: []) |> html.render print\ncard inside Node(Act) more List(Node(Act)) title String = html.section([html.h2(title), html.p([inside]), ..more])\nAct = Go | Stop\n";
+    let corrected = "main!Print = Html(lang: \"en\", title: \"\", head: [html.description(\"d\")], before: [html.header([html.text(\"top\")])], main: [html.p([html.strong([html.text(\"a\")])])], after: []) |> html.render print\ncard inside more title = html.section([html.h2([html.text(title)]), html.p([inside]), ..more])\nAct = Go | Stop\n";
+    let dir = project(written);
+    let (ok, text) = asked("build", dir.path());
+    assert!(ok, "{text}");
+    assert_eq!(fs::read_to_string(dir.path().join("src/main.aivl")).unwrap(), corrected);
+    // The next refusal is about the part itself.
+    assert_eq!(repair("html.ul(html.p([]))", ""), "html.ul cannot hold html.p. Put html.p in html.li.");
+}
+
+/// The types that say where a part stands are for the compiler. What an author asks the Kit
+/// shows a part as Node, with the application's type of acts, and has the rules in words.
+#[test]
+fn no_text_for_an_author_names_the_type_of_a_place() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir(root.join("src")).unwrap();
+    let view = "row name = html.li([html.text(name)])\npage rows = Html(lang: \"en\", title: \"\", head: [], before: [], main: [html.ul(rows)], after: [])\ntable rows = html.table([html.tbody(rows)])\ncard name = html.section([html.text(name)])\nword name = html.em([html.text(name)])\n";
+    fs::write(root.join("src/view.aivl"), view).unwrap();
+    let main = |body: &str| fs::write(root.join("src/main.aivl"), format!("main!Print = print(\"\")\n{body}\n")).unwrap();
+    main("");
+    projects::modules(root, "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/console','view']\ngrants=['Print']\ncalls=['view.row','view.page','view.table','view.card','view.word']\n[modules.view]\nexports=['row','page','table','card','word']\nimports=['aiv/html']\n");
+    let ask = |args: &str, input: &str| {
+        use std::io::Write;
+        let mut kit = Command::new(KIT);
+        let kit = kit.args(args.split(' ')).current_dir(root).stdin(std::process::Stdio::piped());
+        let mut kit = kit.stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn().unwrap();
+        kit.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+        let out = kit.wait_with_output().unwrap();
+        let text = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
+        for hidden in ["Inside", "InList", "InTerms", "InTable", "InRow", "FlowContent", "PhrasingContent", "WithLinks", "NoLinks", "NoContent"] {
+            assert!(!text.contains(hidden), "aivk {args}\n{text}");
+        }
+        text
+    };
+    let says = |args: &str, lines: &[&str]| {
+        let text = ask(args, "");
+        for line in lines {
+            assert!(text.lines().any(|own| own.trim() == *line), "aivk {args}\n{text}");
+        }
+    };
+    let card = "view.card goes in before, main and after of Html, and in these elements: a, article, aside, blockquote, dd, div, figcaption, figure, footer, header, li, nav, section, td, th";
+    let word = "view.word goes in before, main and after of Html, and in every element except these: dl, img, ol, table, tbody, tfoot, thead, tr, ul";
+    says("describe view.row", &["public view.row(name String) -> Node(a)", "view.row goes in html.ol or html.ul"]);
+    says("describe view.page --signature", &["view.page(rows List(Node(a)))->Html(a)", "view.page takes html.li"]);
+    says("describe view.card", &[card]);
+    says("describe view.word", &[word]);
+    says("teach view.page", &["page rows List(Node(a))->Html(a)", "html.ul(List(Node(a)))->Node(a)", "html.ul takes html.li", "view.page takes html.li"]);
+    says("discover view.page --from rows", &["html.ol(List(Node(a)))->Node(a)", "html.ol ul take html.li"]);
+    says("discover main.main --from String", &["view.row(String)->html.Node(a)", "view.row goes in html.ol or html.ul", card, word]);
+    says("context view --types", &["view.row goes in html.ol or html.ul", "html.ol ul take html.li", "html.li goes in html.ol or html.ul", "opaque aiv/html.Node(act)"]);
+    says("teach --library=html", &[
+        "html.ELEMENT(List(Node(a)))->Node(a) for each element without a line of its own.",
+        "html.a takes what its own place takes, except html.a",
+        "html.ol ul take html.li",
+        "html.tr takes html.td or html.th",
+    ]);
+    for args in ["describe view.table --json", "teach view.table --reference", "discover view.row --all", "discover view.row --all --json", "discover view.row --name Html", "context view --types --json", "context main --types", "ticket view.page", "skeleton view.page", "form modules/view"] {
+        ask(args, "");
+    }
+    assert!(ask("fill view.word", "html.dd([html.text(name)])").contains("which goes in html.dl."));
+    // A module that puts parts together and does not import aiv/html.
+    main("bad = view.table([view.row(\"a\")])");
+    for args in ["check", "check --json", "repair"] {
+        assert!(ask(args, "").contains("goes in html.ol or html.ul."), "{args}");
+    }
+    main("bad = view.table(?)");
+    for args in ["check", "check --json"] {
+        assert!(ask(args, "").contains("? a list of html.tr"), "{args}");
+    }
+}
+
+/// An application can use one of these words for a type of its own, also beside aiv/html.
+#[test]
+fn the_words_for_a_place_stay_free_for_an_application() {
+    let own = "FlowContent = Inside | Outside\nstate = Inside\n";
+    let text = refused(&page("html.text(state)", own));
+    assert!(text.starts_with("T001 · Expected String and found FlowContent."), "{text}");
+    let own = "Inside(String)\nInList = Ends | Goes(Inside)\nshown list = case list\n  Ends -> html.li([])\n  Goes(Inside(text)) -> html.li([html.text(text)])\n";
+    assert_eq!(rendered("html.ul([shown(Goes(Inside(\"a\"))), shown(Ends)])", own), "<ul><li>a</li><li></li></ul>");
+}
+
 /// What a hole needs, in the names of the elements.
 #[test]
 fn a_hole_names_the_parts_that_fit() {
@@ -396,7 +503,7 @@ fn a_hole_names_the_parts_that_fit() {
         ("html.p([?])", format!("these parts: {LINE}")),
         ("html.div([?])", "every part except these: caption, dd, dt, li, tbody, td, tfoot, th, thead, tr".into()),
         ("html.a(?, [])", "Url".into()),
-        ("card(html.br, [html.hr])", "a list of html.dd or html.dt from one Node, more List(Node)".into()),
+        ("card(html.br, [html.hr])", "a list of html.dd or html.dt from one Node(b), more List(Node(b))".into()),
     ] {
         let more = "card one more = html.div([html.p([one]), html.section(more), html.dl(?)])\n";
         let text = refused(&page(part, if part.starts_with("card") { more } else { "" }));
@@ -468,7 +575,7 @@ fn discovery_finds_the_parts_by_type_and_hides_the_renderer() {
 #[test]
 fn a_page_names_the_acts_of_its_application() {
     let body = "card(html.text(\"a\"))";
-    let more = "Act = Open(Int) | Close\ncard inside html.Node(html.Inside(html.PhrasingContent, html.WithLinks), Act) = html.p([inside])\n";
+    let more = "Act = Open(Int) | Close\ncard inside html.Node(Act) = html.p([inside])\n";
     assert_eq!(rendered(body, more), "<p>a</p>");
 }
 
@@ -574,11 +681,11 @@ fn one_list_for_each_element_takes_fewer_tokens() {
 fn rendering_takes_time_in_proportion_to_the_text() {
     let dir = project(
         r#"main!Print = 1 |> rows html.render print
-rows n = Html(lang: "en", title: "T", head: [], before: [], main: [html.table([html.tbody(all(n))])], after: [])
+rows n = Html(lang: "en", title: "T", head: [], before: [], main: [html.table([html.tbody(lines(n))])], after: [])
 deep n = Html(lang: "en", title: "T", head: [], before: [], main: [nest(n)], after: [])
-all n =
+lines n =
   n == 0 -> []
-  _ -> [html.tr([html.class("row"), html.td([html.text(f"$n:d")]), html.td([html.a(html.fragment(f"$n:d"), [html.text(f"Name <$n:d>")])]), html.td([html.text("12.50")])]), ..all(n - 1)]
+  _ -> [html.tr([html.class("row"), html.td([html.text(f"$n:d")]), html.td([html.a(html.fragment(f"$n:d"), [html.text(f"Name <$n:d>")])]), html.td([html.text("12.50")])]), ..lines(n - 1)]
 nest n =
   n == 0 -> html.text("end")
   _ -> html.div([nest(n - 1)])

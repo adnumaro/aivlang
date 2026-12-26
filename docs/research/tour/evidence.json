@@ -1,6 +1,6 @@
 {
   "version": "0.3.0-dev.39",
-  "fingerprint": "fd1917a36f2b0f644c80f7d04de841aad5567df096d9b750339539b1e1010824",
+  "fingerprint": "d62bb6faa5c0063d4c284d871820981598bf95673d71f1943fa5c00183f5e4d0",
   "reference": {
     "api": {
       "available": {
@@ -1792,41 +1792,90 @@
     "list-first/2": {
       "stdout": "Ada\n"
     },
+    "list-functions": {
+      "stdout": "0 Hi Ada;1 Hi Bo;\n"
+    },
+    "list-map/0": {
+      "stdout": "0 Hi Ada;1 Hi Bo;\n"
+    },
+    "list-map/1": {
+      "stdout": "0 Hi Ada;1 Hi Bo;\n"
+    },
+    "list-map/2": {
+      "stdout": "0 Hi Ada;1 Hi Bo;\n"
+    },
+    "list-map/3": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 34,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "line takes 3 values, and map gives it 1 value: the element. Write the others after its name, as in map(xs, f(y)).",
+        "ok": false
+      }
+    },
+    "list-map/4": {
+      "diagnostic": {
+        "code": "P007",
+        "column": 30,
+        "file": "<stdin>",
+        "hint": "See aivk teach --error P007 for the layout of a source.",
+        "line": 1,
+        "message": "map takes one list before |>, and its function stands in its parentheses, as in xs |> map(f) g.",
+        "ok": false
+      }
+    },
+    "list-fold/0": {
+      "stdout": "0 Hi Ada;1 Hi Bo;\n"
+    },
+    "list-fold/1": {
+      "stdout": "Now 0 Hi Ada;1 Hi Bo;\n"
+    },
+    "list-fold/2": {
+      "diagnostic": {
+        "code": "T001",
+        "column": 55,
+        "file": "<stdin>",
+        "line": 1,
+        "message": "The result of fold is Int, as its first result is, and add gives String.",
+        "ok": false
+      }
+    },
     "list-recursion": {
-      "stdout": "ABC\n"
+      "stdout": "A,B,C\n"
     },
     "list-tail/0": {
-      "stdout": "ABC\n"
+      "stdout": "A,B,C\n"
     },
     "list-tail/1": {
-      "stdout": "ABC\n"
+      "stdout": "A,B,C\n"
     },
     "list-tail/2": {
-      "stdout": "ABC\n"
+      "stdout": "A,B,C\n"
     },
     "list-tail/3": {
       "diagnostic": {
         "code": "T001",
-        "column": 15,
+        "column": 11,
         "file": "<stdin>",
         "line": 3,
-        "message": "This case lacks rows. Add\n  [_] -> ?\n  [_, _, _, ..] -> ?",
+        "message": "This case lacks rows. Add\n  [_, _, _, ..] -> ?",
         "ok": false
       }
     },
     "recur-tail/0": {
-      "stdout": "ABC\n"
+      "stdout": "A,B,C\n"
     },
     "recur-tail/1": {
-      "stdout": "CBA\n"
+      "stdout": "C,B,A\n"
     },
     "recur-tail/2": {
       "diagnostic": {
-        "code": "T001",
-        "column": 18,
+        "code": "T006",
+        "column": 30,
         "file": "<stdin>",
-        "line": 5,
-        "message": "Incorrect arity\nExpected 2 arguments, got 1",
+        "line": 6,
+        "message": "join(xs) never ends. It gets the same xs and takes this row again. Pass rest.",
         "ok": false
       }
     },
@@ -2824,7 +2873,7 @@
         "column": 14,
         "file": "src/main.aivl",
         "line": 5,
-        "message": "main.decide accepts a function without an effect contract. Use a direct call.",
+        "message": "main.decide accepts a function without an effect contract. Use a direct call. For each element of a list, name the function in map(xs, f) or map(xs, f(y)).",
         "ok": false
       }
     },
@@ -3559,10 +3608,10 @@
     "linked-duration/1": {
       "diagnostic": {
         "code": "T001",
-        "column": 41,
+        "column": 16,
         "file": "src/main.aivl",
-        "line": 5,
-        "message": "Expected List(Talk) and found Talk.",
+        "line": 3,
+        "message": "Expected Int and found Talk.",
         "ok": false
       }
     },

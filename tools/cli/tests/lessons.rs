@@ -77,7 +77,7 @@ fn lessons_and_discovery_use_the_checked_program() {
         program.trim_end().to_owned() + "\n",
     )
     .unwrap();
-    assert!(kit(&own, &["check"]).starts_with("OK · 1 module · 2 functions"));
+    assert!(kit(&own, &["check"]).starts_with("OK · 1 module · 3 functions"));
     // So are the equations of this one, from the first to the last.
     let html = kit(root, &["teach", "--html"]);
     let program = html.split_once("and after.\n").unwrap().1.split_once("An element").unwrap().0;
@@ -92,16 +92,16 @@ fn lessons_and_discovery_use_the_checked_program() {
     let (_, view) = pages.split_once("view which").unwrap();
     let view = view.split_once("It gives").unwrap().0;
     let more = "home = frame(\"Home\")\npost slug = case slug\n  \"first\" -> Ok(frame(slug))\n  _ -> Error(Nil)\ntasks sort page = frame(f\"$page:d\" <> sorted(sort))\nsorted sort = case sort\n  Due -> \"due\"\n  Name -> \"name\"\nposts = [Post(\"first\")]\nframe title = Html(lang: \"en\", title: title, head: [], before: [], main: [html.a(Post(\"first\"), [html.text(\"First\")])], after: [])\n";
-    let own = root.join("site");
-    fs::create_dir_all(own.join("src")).unwrap();
-    fs::write(own.join("src/sitemap.aivl"), format!("{}\n{}\n", line("Page ="), line("Sort ="))).unwrap();
-    fs::write(own.join("src/site.aivl"), format!("view which{view}{more}")).unwrap();
-    projects::modules(&own, "entry='site'\n[modules.sitemap]\nexports=[]\n[modules.site]\nexports=['view','posts']\nimports=['aiv/html','sitemap']\ncalls=[]\n");
-    projects::command(&own, line("aivk form"));
-    assert!(kit(&own, &["build"]).ends_with(" · 2 pages · 0 other files\nTasks · No file, because its address has a state, and a host of files does not read one.\n"));
+    let site = root.join("site");
+    fs::create_dir_all(site.join("src")).unwrap();
+    fs::write(site.join("src/sitemap.aivl"), format!("{}\n{}\n", line("Page ="), line("Sort ="))).unwrap();
+    fs::write(site.join("src/site.aivl"), format!("view which{view}{more}")).unwrap();
+    projects::modules(&site, "entry='site'\n[modules.sitemap]\nexports=[]\n[modules.site]\nexports=['view','posts']\nimports=['aiv/html','sitemap']\ncalls=[]\n");
+    projects::command(&site, line("aivk form"));
+    assert!(kit(&site, &["build"]).ends_with(" · 2 pages · 0 other files\nTasks · No file, because its address has a state, and a host of files does not read one.\n"));
     // Every function of the module is in the lesson.
-    for line in kit(root, &["teach", "--library=html"]).lines().filter(|line| line.starts_with("html.")) {
-        let name = line["html.".len()..].split(['(', '-']).next().unwrap();
+    let context: serde_json::Value = serde_json::from_str(&kit(&own, &["context", "main", "--json"])).unwrap();
+    for name in context["available"].as_object().unwrap().keys().filter_map(|name| name.strip_prefix("aiv/html.")) {
         assert!(html.split(|c: char| !c.is_ascii_alphanumeric()).any(|word| word == name), "{name}");
     }
     fs::write(

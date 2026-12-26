@@ -1,6 +1,6 @@
 # What the trials establish
 
-These are development observations from builds up to 0.3.0-dev.2. There are six exceptions. The two on [a page as a value](#a-page-as-a-value) and [the pages of a site](#the-pages-of-a-site) used the source after 0.3.0-dev.39. The [trial with outside services](#nine-authors-and-three-outside-services) used 0.3.0-dev.12, the measurement of [counting the uses of a function](#counting-the-uses-of-a-function) used 0.3.0-dev.26, the one of [building a long decision](#building-a-long-decision) used 0.3.0-dev.31, 0.3.0-dev.32 and 0.3.0-dev.33, and the one of [the cost of a type annotation](#the-cost-of-a-type-annotation) used 0.3.0-dev.33 and 0.3.0-dev.34. Service timings from 0.2.0 and earlier say nothing about the speed of the current version. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate 0.2.0-dev.15 builds. Their measurements predate the final change to draft authorship. Token counts of Aiv programs on this page belong to the syntax of the release that each section names. Today the same programs have [one syntax](reference.md#functions-and-decisions) and other counts.
+These are development observations from builds up to 0.3.0-dev.2. There are eight exceptions. The one on [the pages of a site](#the-pages-of-a-site) used the source after 0.3.0-dev.39. The [trial with outside services](#nine-authors-and-three-outside-services) used 0.3.0-dev.12, the measurement of [counting the uses of a function](#counting-the-uses-of-a-function) used 0.3.0-dev.26, the one of [building a long decision](#building-a-long-decision) used 0.3.0-dev.31, 0.3.0-dev.32 and 0.3.0-dev.33, the one of [the cost of a type annotation](#the-cost-of-a-type-annotation) used 0.3.0-dev.33 and 0.3.0-dev.34, and those of [six functions for a list](#six-functions-for-a-list), [a page as a value](#a-page-as-a-value) and [putting a page over the open one](#putting-a-page-over-the-open-one) used the work after 0.3.0-dev.39. Service timings from 0.2.0 and earlier say nothing about the speed of the current version. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate 0.2.0-dev.15 builds. Their measurements predate the final change to draft authorship. Token counts of Aiv programs on this page belong to the syntax of the release that each section names. Today the same programs have [one syntax](reference.md#functions-and-decisions) and other counts.
 
 ## Which objectives have evidence
 
@@ -1103,13 +1103,76 @@ After each run `aivk audit --deep` opened every row that it can read with the ne
 
 **Limits.** Only a web service in which people create their own records can keep its people in the database. In such a service only the owner writes a record: an editor cannot change it and reads more fields than a member. Services with a page, a publication, collections, a queue, several databases or records with operations of their own use the file. A namespace cannot change from one to the other. To move a service to the database, deploy a new namespace. No command moves the records of one namespace to another. While `aivk migrate` runs, the service keeps running and refuses every request. In one run each on one computer, with PostgreSQL on it too, a million roles with their history took 54 seconds, 100,000 records 8 seconds and a million records about two minutes. Each record was small and had one version. The command converts every version, so a record with twenty versions counts twenty times, and the time grows with the number of versions. A namespace that keeps its people in a file took about as long for its records. The command waits for the database three times for each batch of up to 1,000 versions, and not once for each version. With a program between the command and the database that held everything back for a millisecond in each direction, 100,000 records took 13 seconds. Nobody has tried it over a real network. Before a change of the key, make sure that the disk of the database has room for the write-ahead log and for a second copy of the tables. The change of a million small records wrote 7,586 MB of log, and right after it the tables took 1,191 MB instead of 595. According to its documentation, PostgreSQL reuses the space of the old rows for later rows after a vacuum, and the files do not get smaller by that. Almost all of the log was whole pages, which PostgreSQL writes again after each of its checkpoints. In one run with a `max_wal_size` of 32 GB and a `checkpoint_timeout` of an hour there was no checkpoint during the change, and it wrote 1,337 MB. That is a measurement and not advice: the documentation of PostgreSQL says that larger values of both can make the recovery after a crash take longer. How much of the log stays on the disk depends on the checkpoints, the archive and the replicas of the installation. `aivk migrate` seals the tokens and the roles again as they are. So a role that somebody made with a leaked key stays, and no command finds it. The owner of a record sees it in the list of the people of the record and can take it away. A token that somebody added with a leaked key stays too, until the operator replaces the tokens of that person. `aivk audit --deep` does not open the history of the roles, because the login that it uses cannot read that table. A row of the history that does not open shows only when `aivk migrate` stops and names it. Somebody who can change the tables and has an old copy of a row can still put back a token or a role that was removed, and `aivk audit --deep` does not notice. A new key ends that only for the copies made before it. They can also set back the count of the records that a person owns, and that person can then create more than the limit. Sharing has no limit of its own. Whoever may share a record can add any number of names, and each change adds a row to the history in the database. Somebody who has the password of the service login and reads the log of PostgreSQL with the parameters of the statements can repeat what a person sent. Keep the logging of parameters off. If the connection to the database breaks, or PostgreSQL needs more than a second to write or to answer, a change can be there although the service refused the request. Send the same request again: it changes nothing a second time. Nobody measured a database on another computer. Nobody tried a service with many people: only single statements were tried, in `psql`, with 100,000 people on one record.
 
+## Six functions for a list
+
+`map`, `filter`, `all`, `any`, `find` and `fold` go through a list and take the name of a function. This section has what decided their names, their number and their spelling. It was measured on 26 December 2026 with the work after 0.3.0-dev.39, on an Apple computer with 10 cores and OTP 29.0.6. No author wrote a program for it.
+
+**What the sources did.** A test reads every Aiv source of a tree, with the blocks of the documentation and the strings of the tests, and puts each recursion over a list into one class. It counts a repeated equation once.
+
+| What the recursion does | 0.3.0-dev.39, which still had the interface | The commit before this change | Now |
+|---|---|---|---|
+| Ask whether one element holds | 15 | 5 | `any` |
+| Ask whether all of them hold | 10 | 4 | `all` |
+| Carry one result, the last call being the one to itself | 19 | 16 | `fold` |
+| Give the first element that holds, or something made of it | 12 | 1 | `find` |
+| Make a new list from each element | 9 | 2 | `map` |
+| Keep some elements | 1 | 0 | `filter` |
+| Count those that hold | 2 | 1 | Not built |
+| Count all | 3 | 1 | Not built |
+| Join its own value with what the rest gives | 32 | 14 | A recursion |
+| Look at the rest, or change a value on the way | 22 | 4 | A recursion |
+| Put one list before another one | 7 | 1 | A recursion |
+| Another mixture, such as a row for a list with one element | 27 | 14 | A recursion |
+| Together | 159 | 63 | |
+| Of these, with the position of the element | 4 | 0 | `#` |
+
+Repeat it with `AIV_CORPUS="$PWD/examples $PWD/bench" cargo test --locked -p aivlang --bin aivk the_recursions_of_a_tree -- --ignored --nocapture`. `AIV_CORPUS` takes whole paths with spaces between them, and `AIV_LIST` with the name of a class prints its equations. The output also counts the uses of each of the six names. For the first two columns, unpack `v0.3.0-dev.39` and the commit `5c27fc9e` with `git archive` and name their folders `examples`, `docs/guide`, `bench`, `tools`, `packages` and `runtime`. The classes come from rules about the text of an equation, and nobody checked every equation by hand.
+
+`filter` is in for another reason than its one use. A page keeps some of its elements all the time. Three more equations of 0.3.0-dev.39 did it in two steps, with a second equation that got the result of the rest, and the table has them under "Join its own value". Counting is out because two equations needed it, and 21 equations of the same tree already had the name `count`.
+
+**What a spelling costs**, in tokens of `o200k_base`. Each row says the same with one equation.
+
+| | Rows for each task | With the person who is signed in | With the position |
+|---|---|---|---|
+| The recursion | 26 | 31 | 34 |
+| `map(tasks, row(user))` | 8 | 10 | 9 |
+| `map(tasks, row(_, user))`, as in Gleam | 8 | 11 | |
+| `list.map(tasks, row(user))`, a function of a module | 9 | 11 | |
+| `[row(t, user) for t in tasks]` | 12 | 15 | |
+
+The function of a module costs one token more. It also needs a line in the form of each module and does not reach a JavaScript client, which refuses every import of `aiv/`. The first spelling needs no new rule for the further values, because a [later function of a chain](../guide/pages/chains.md#more-values-later-on) already gets its first value in the same way. The six names are the same in Rust, Kotlin and Gleam. JavaScript and Python call `fold` `reduce`.
+
+**What it saved.** Seven sources of the tree had one of the six shapes and were written again. Together they went from 2,692 to 2,311 tokens.
+
+| Source | Before | After |
+|---|---|---|
+| `examples/narrative/src/project.aivl` | 522 | 368 |
+| `examples/documents/src/project.aivl` | 174 | 123 |
+| `examples/values/src/shop/prices.aivl` | 206 | 171 |
+| `examples/booking/src/reserve.aivl` | 116 | 97 |
+| `examples/values/src/shop/catalog.aivl` | 343 | 326 |
+| `examples/approval/src/main.aivl` | 132 | 115 |
+| `tools/cli/tests/delivery/oracle.aivl` | 1,199 | 1,111 |
+
+What an author has to read grew too. The lesson `aivk teach --lists` is new, and the first lessons of every program name it.
+
+**A long list.** Each program adds one to every element, keeps those above zero and adds them up. One wrote three recursions, and the other `map`, `filter` and `fold`.
+
+| Target | Three recursions | `map`, `filter` and `fold` |
+|---|---|---|
+| Erlang/OTP | 1,000,000 elements end | 1,000,000 end |
+| JavaScript in Node.js 22 | 5,000 end, 10,000 stop with `RangeError` | 2,000,000 end |
+| Linux ARM64 | 100,000 end, 200,000 stop with status 139 | 1,500,000 end, 2,000,000 stop because the 128 MiB of a program are full |
+
+Three tests run one program with the same 12 answers on the three targets, and one of its lists has 200,000 elements. Nobody measured the time of either way.
+
 ## A page as a value
 
 The module [aiv/html](../guide/modules/aiv-html.md) builds a page as a value of closed types, and `html.render` writes its text. The earlier renderer took a tree of open nodes and failed on a node that it did not know, while it ran. This section asks whether every page that compiles has a text, whether a browser reads that text as the same tree, how long it takes and what the spelling costs. The author of the module, an AI agent, made every measurement on 26 December 2026 with OTP 29.0.6 on an Apple computer with 10 cores that was doing other work too. The [scripts](../../bench/html/README.md) are in the repository.
 
 **The types.** A `Node(place, act)` carries the place where it may stand as a type that no value holds. A `p` takes `Inside(PhrasingContent, links)` and gives `Inside(FlowContent, links)`, a `strong` gives any kind, and a link takes `NoLinks` and gives `WithLinks`. The types come from the rules of the HTML standard for what an element may hold. The compiler already compares types, so nothing in it changed. The function that writes a page has a row for each kind of node, and the compiler refuses it if one is missing.
 
-**The same tree.** `node bench/html/check.mjs 2000` takes the types from `aivk teach --library=html` and writes pages that they accept. The Kit renders them, and [parse5](https://github.com/inikulin/parse5) 8.0.1, a parser that follows the HTML standard, reads the text.
+**The same tree.** `node bench/html/check.mjs 2000` takes the types from the source of the module and writes pages that they accept. The Kit renders them, and [parse5](https://github.com/inikulin/parse5) 8.0.1, a parser that follows the HTML standard, reads the text.
 
 | Check | Cases | Result |
 |---|---|---|
@@ -1143,31 +1206,131 @@ An earlier prototype of a renderer needed about 4 seconds for 20,000 rows. The s
 
 | Module | Tokens with one list | With two |
 |---|---|---|
-| `site` | 278 | 291 |
-| `landing` | 487 | 519 |
-| `article` | 216 | 230 |
-| `wiki` | 404 | 432 |
-| All | 1,385 | 1,472 |
+| `site` | 260 | 273 |
+| `landing` | 444 | 476 |
+| `article` | 192 | 206 |
+| `wiki` | 288 | 318 |
+| All | 1,184 | 1,273 |
 
-The count uses `o200k_base`, with `cargo test --locked -p aivlang --test html one_list -- --nocapture`. Two lists refuse an attribute among the children, which one list accepts with the same result. Both accept two `id` in one list. So one list stays: it is 6 % shorter, and it lets nothing more through that changes a page. A third form gives the attributes by name, as in `html.p(class: "lead")`. Aiv has no names for the arguments of a function and no arguments that can be left out, so it was not tried.
+The count uses `o200k_base`, with `cargo test --locked -p aivlang --test html one_list -- --nocapture`. Two lists refuse an attribute among the children, which one list accepts with the same result. Both accept two `id` in one list. So one list stays: it is 7 % shorter, and it lets nothing more through that changes a page. A third form gives the attributes by name, as in `html.p(class: "lead")`. Aiv has no names for the arguments of a function and no arguments that can be left out, so it was not tried.
 
 **What a refusal says.** The Kit reads the definitions of the module: what each element takes and where each part stands. From them it finds the two elements that do not go together, also behind the name of an equation, and one of these repairs. `node bench/html/check.mjs` counts them over the 2,488 refused pairs.
 
 | Repair | Pairs | Example |
 |---|---|---|
-| Put an element between the two | 551 | `html.ul cannot hold html.p. Put html.p in html.li.` |
-| Take the inner one out, or replace the outer one | 1,347 | `html.p cannot hold html.ul. Take html.ul out, or replace html.p with one of these: article, ...` |
+| Put an element between the two | 548 | `html.ul cannot hold html.p. Put html.p in html.li.` |
+| Take the inner one out, or replace the outer one | 1,352 | `html.p cannot hold html.ul. Take html.ul out, or replace html.p with one of these: article, ...` |
 | Take the inner one out | 205 | `html.a cannot hold html.div. Take html.div out. Here html.a takes these parts: br, ...`, for a link inside a paragraph |
-| The one element that takes it | 338 | `html.div cannot hold html.td. html.td goes in html.tr.` |
-| Take out one of two links | 47 | `html.a cannot stand inside html.a, however deep. Take one of them out.` |
+| The one element that takes it | 335 | `html.div cannot hold html.td. html.td goes in html.tr.` |
+| Take out one of two links | 48 | `html.a cannot stand inside html.a, however deep. Take one of them out.` |
 
-None of these messages shows a type of a place. A test adds an element to the definitions and finds it in the sentences without another change. A String or an Int among the parts is no refusal: only one function makes a part of it, so the Kit writes `html.text` with the mechanism that turns an Int into a String. The types still show in signatures, as in `html.ul(List(Node(InList(a),b)))->Node(Inside(FlowContent,a),b)`, which `aivk discover`, `aivk context`, `aivk describe`, `aivk teach --library=html` and the card of one function print.
+None of these messages shows a type of a place. A test adds an element to the definitions and finds it in the sentences without another change. A String or an Int among the parts is no refusal: only one function makes a part of it, so the Kit writes `html.text` with the mechanism that turns an Int into a String. One part where a list of parts goes gets its brackets in the same way.
 
-**The wrapper of text.** The three pages have 46 calls of `html.text`, 20 of them around a literal. Without `html.text(` and its closing parenthesis their 1,385 tokens would be 1,253. So the wrapper costs 132 tokens, 9.5 %.
+**The wrapper of text.** The three pages have 46 calls of `html.text`, 20 of them around a literal. Without `html.text(` and its closing parenthesis their 1,184 tokens would be 1,054. So the wrapper costs 130 tokens, 11 %.
 
-**What an author reads.** The lesson `aivk teach --html` had 406 tokens. The list of every function, `aivk teach --library=html`, has 1,249, and 268 of them are the type of the acts that no part uses yet. In the sources of the three pages that type costs nothing, because no function there has to name it.
+**What an author reads.** The lesson `aivk teach --html` has 388 tokens. The list of every function, `aivk teach --library=html`, has 404. It had 1,249 while each element had a line with the types of its places, as in `html.ul(List(Node(InList(a),b)))->Node(Inside(FlowContent,a),b)`. Now the elements with the same signature share one line, and each kind of element has a line in the words of the refusals, as in `html.ol ul take html.li`. The Kit derives them from the same definitions. `aivk discover`, `context`, `describe`, the card of one function and `aivk repair` show a part as `Node(a)` and add these lines for the functions that they print. A [test](../../tools/cli/tests/html.rs) asks each of these commands and searches the answers for the types of the places. The type of the acts stays, because an application chooses it. In the sources of the three pages it costs nothing, because no function there has to name it.
 
-**The three pages.** A front page, an article with code and images and a page of a wiki with a table compiled with what the module has. Each of them needed functions of three lines that only go through a list, nine in all. The page of the wiki needed one `div` without a purpose, because a list from a function can only stand at the end of another one. Four things that such pages often have are not possible: text with markup from a database, a drawing in SVG, a video of another site and a script of a third party.
+**The three pages.** A front page, an article with code and images and a page of a wiki with a table compiled with what the module has. Each of them had functions of three lines that only went through a list, nine in all. With [`map`](#six-functions-for-a-list) in their place the pages went from 1,385 to 1,184 tokens and give the same HTML, byte for byte. The page of the wiki needed one `div` without a purpose, because a list from a function can only stand at the end of another one. Four things that such pages often have are not possible: text with markup from a database, a drawing in SVG, a video of another site and a script of a third party.
+
+## Putting a page over the open one
+
+A page works without a script: a link asks for the next page, and a form sends what a person typed. The answer is always a whole page. [`packages/http/page.mjs`](../../packages/http/page.mjs) is a script for the browser that makes the same requests and changes in the open page only what differs. It is one file for every application and has no settings. Nothing serves it yet, so no application can use it.
+
+**When it acts.** It takes a link or a search form that leads to the path of the open page, every form sent with `POST`, and a step back or forward between pages that it showed. Everything else is a plain navigation of the browser: a link to another path, a reload, a download, a fragment and another origin. It uses the Navigation API with `precommitHandler`, which Chromium has since version 141, Firefox since 147 and Safari since 27.3, according to the compatibility data of MDN. An older browser navigates as if the script were not there. The address changes when the new page is there, and not before.
+
+**What wins when the new page and the person disagree.**
+
+| What the person did | What happens |
+|---|---|
+| Typed or chose something and has not sent it | It stays. The form also keeps its hidden values and its address, so that the server can see which version the person started from |
+| Sent a form that the server accepted | Its fields take what the new page has. Text typed after sending stays |
+| Sent a form that the server refused, with a status from 400 | Text, choices and chosen files stay. The hidden values come from the answer |
+| Sent a form whose answer never came | The script asks for the open page again and never sends the form again. The form stays as it was, with its old hidden values |
+| Chose an option that the new page does not have | The choice of the server |
+| Opened or closed a `details` or a `dialog` | It stays until the server changes that attribute |
+| Opened a popover | It stays open |
+| Acted from a `dialog` or a popover | It closes, unless the answer has the dialog open or refuses the form |
+| Has the focus on something that is gone | The focus goes to the nearest list, table, section or dialog around it, then to the `main`. Without one it goes to the first `h1`, and without that to the first visible part of the page |
+
+Focus, caret, selected text, the scroll of the page and of its parts, and media that plays stay because their elements stay. A link with a fragment scrolls to it. After each act of the person the title of the page is announced, and the script never animates anything. When the answer is another page or an error page, it replaces the whole page, and one step back has the old one with its text.
+
+**How it knows that two elements are the same.** Text, focus and open parts go with an element, so a wrong pair would hand them to a neighbour. The script compares the children of two elements that are the same, in this order.
+
+1. The same `id` is the same element, wherever it is in the page. A form without an `id` is known by its address and by the nearest `id` around it. A page has one `main`.
+2. The cells of a table row are paired by column.
+3. The only child with its tag is the same one, unless both have identities inside and share no more than half of them. An identity is an `id`, a form or the address of a link. A link that only changes the query of the open page shows a state of it, so it does not make two elements different.
+4. Equal markup is the same element, so that nobody moves up when a row goes. Markup that is there several times counts only when it is there equally often.
+5. Otherwise the identities inside decide. One that several brothers have, such as a link to the same help page, identifies none of them. Forms count before links.
+
+What is left is replaced, and its state goes with it. A row of a list never counts as the only child. The text of a form stays only when the form is certain: two forms with one address and no `id` lose it, unless nothing changed in them or in their order.
+
+**Where a link is not enough.** A link can lead to something that a row only mentions. In a list of messages that have a link to their author and none to themselves, an author writes a new message while the old one goes. The script then takes the new one for the old one and leaves its `details` open. The same happens in a list with a single row whose only link is one that every row would have. A typed text does not move in either case, because it follows its form. With a second link, to the message, the script sees that the row is another one, and a test covers that. A row that is known only by a link such as `?open=3`, which opens it, loses the focus to the list when somebody presses that link, because the address of the link changes. An `id` on the row repairs all three.
+
+**What it buys.** The script keeps what the person was doing. Time is no reason for it: on pages of up to 1,000 rows it is at most 13 milliseconds faster and up to 19 slower. The test fills a field, ticks a box, chooses an option, opens a `details`, a `dialog` and a popover, plays a sound, scrolls the page and a text box, and puts the caret in the field. Of these eleven things, a plain navigation to the same page left none, after a link and after a form. With the script all eleven were left.
+
+The times are milliseconds from the click until a frame with the new page was drawn, the median of 11 runs. The delay is the one that Chromium adds to each request.
+
+| Rows, size of the page | Delay | Link, plain | Script | Form, plain | Script | Step back, plain | Script |
+|---|---|---|---|---|---|---|---|
+| 50, 5 KB | 0 | 7 | 26 | 17 | 25 | 6 | 13 |
+| 50, 5 KB | 40 | 55 | 58 | 112 | 112 | 6 | 60 |
+| 1,000, 104 KB | 0 | 24 | 27 | 38 | 33 | 23 | 13 |
+| 1,000, 104 KB | 40 | 71 | 62 | 134 | 121 | 24 | 61 |
+| 10,000, 1,076 KB | 0 | 157 | 118 | 175 | 125 | 180 | 120 |
+| 10,000, 1,076 KB | 40 | 239 | 159 | 259 | 218 | 169 | 153 |
+
+On a small page without a delay the script waits for the next frame of the open page, which takes up to 17 milliseconds, and a new document does not. A step back inside one path asks the server again, so it costs a request that the browser alone does not make. We chose that because the page then shows what the server has now, also after somebody signed out.
+
+**Why another page is left to the browser.** We also measured a changed script that puts another page in place.
+
+| Rows | Delay | Plain | In place | Plain, asked for while the pointer rests on the link |
+|---|---|---|---|---|
+| 50 | 0 | 7 | 27 | 7 |
+| 50 | 40 | 57 | 57 | 7 |
+| 1,000 | 0 | 24 | 32 | 24 |
+| 1,000 | 40 | 73 | 69 | 23 |
+| 10,000 | 0 | 161 | 241 | 114 |
+| 10,000 | 40 | 242 | 278 | 102 |
+
+The browser is about as fast on small pages and faster on large ones, keeps the page before for a step back, and carries no text of one page into another. The last column needs no script: the host sends the header `Speculation-Rules` with the address of a file that names the links. An open page keeps such a page over an act, though, and shows it as it was before. With `Clear-Site-Data: "prefetchCache", "prerenderCache"` on the answer to the form the browser asks for it again.
+
+The measurement ran on 26 December 2026 with Chromium 160 without a window, on an Apple computer with 10 cores, while other work kept it busy. The variants took turns, so that a busy moment met all of them. An earlier run gave the plain navigation a style sheet that the browser had to ask for each time. It showed 104 against 54 milliseconds in favour of the script for another page, and that was the fault of the test. `just page-bench` repeats the times and the list of what is left.
+
+**Size.** The file has 28,897 bytes, 9,348 with `gzip -9` and 8,074 with `brotli`. More than a quarter of it is comments and indentation.
+
+| Library | Bytes | With `gzip -9` | What it does |
+|---|---|---|---|
+| Idiomorph 0.8.0, minified | 10,587 | 3,772 | Only makes one tree equal to another. No requests, history or focus of a new page |
+| morphdom 2.7.8, minified | 12,396 | 3,085 | The same |
+| htmx 2.0.11, minified | 52,182 | 16,873 | Requests and history. Replaces parts of a page |
+| Turbo 8.0.23, as published | 203,701 | 44,957 | Requests and history of whole pages. Uses Idiomorph when the path stays the same |
+| Unpoly 3.15.0, minified | 199,188 | 63,603 | Requests, history and parts of a page |
+
+We read the source of the first two and of Turbo for the cases above, and did not run them. Without settings or code of the application, all three write the value of the new page over a text that was not sent. They take the attribute `open` away from a `details` or a `dialog` that the person opened. Idiomorph and Turbo give the focus back to a field with an `id`. None of the three looks for a new place when the element is gone or treats the hidden values of a form in a special way. Their trackers have the consequences: a text that is lost ([Idiomorph 27](https://github.com/bigskysoftware/idiomorph/issues/27), [Turbo 1199](https://github.com/hotwired/turbo/issues/1199)), a page that a dialog blocks ([Turbo 1239](https://github.com/hotwired/turbo/issues/1239)) and changes of page that a screen reader does not say ([Turbo 774](https://github.com/hotwired/turbo/issues/774)). The script has no code of theirs.
+
+**What the script and the host say to each other.** All of it is ordinary HTTP.
+
+1. The script asks with `GET`, or with `POST` and the same body and `Content-Type` that the browser would send. It adds no header that the browser would not send with a form. Its requests say `Accept: text/html`, `Sec-Fetch-Mode: same-origin` and `Sec-Fetch-Dest: empty`, where a navigation says `navigate` and `document`. The host answers both alike. A check of where a form comes from can use `Origin` or `Sec-Fetch-Site`, which are the same in both.
+2. A page is `text/html; charset=utf-8`. It may say how long the browser can keep it. From the first form on, the script asks the server again for every page, with `Cache-Control: max-age=0`, which Chromium by itself sends with a form and with the page after it. A plain navigation to another page does not ask again, so a page that shows what a form can change needs `no-cache`. With `no-store` Chromium gives a reason not to keep the page for a step back, and one more because a script made a request.
+3. A form that was accepted answers `303` with an address of the same origin and without a fragment, which no script can read. A form that was refused answers a status from 400 with the page and the form in it. Under `form-action 'self'` Chromium refuses a redirect to another origin after a form, also without the script. A page with `<meta http-equiv="refresh">` and a link gets there in both cases.
+4. Every page loads the script as a module from an address that changes with its content, and so do the style sheets. Both can be cached for ever. A page that names another script is loaded by the browser. That is how an open page meets a new version of the service.
+5. The policy of the tests allows scripts, styles and requests from the same origin and nothing inline. It also has `require-trusted-types-for 'script'` and `trusted-types aiv-page`, so that no other code can turn a string into markup.
+6. A form should carry a value that is used once, and the host should answer a repeat with the first answer. When a connection that Chromium had used before ended without an answer, it sent the form a second time by itself, with and without the script.
+
+**The reload during development.** A page that is served for development has `<link rel="alternate" type="text/event-stream" href="ADDRESS">` in its head, and a page in production has not. The script opens that address with `EventSource`. The host answers `200` with `Content-Type: text/event-stream`, keeps the connection open and sends the line `data: changed` and an empty line when a view may have changed. The script does not read the content. When the service starts again the connection ends and the browser opens a new one, after about three seconds in Chromium, or sooner if the host has sent a line such as `retry: 200`. A connection after the first also counts as a change. Then the script asks for the address of the open page and shows the answer by the rules above, without an announcement. A new style sheet arrives before the page that needs it. A page that says that the program does not compile needs the script and the link as well, or the person has to reload by hand.
+
+**What was checked.** `just page-check` runs 52 tests in Chromium against a server inside the test, under the policy of point 5. One of them sends the same steps with and without the script and compares what the server received. Another puts 600 random pages over each other and compares each result with a new document. We also broke the script in 87 ways, one at a time. The tests noticed 86, and the other one only makes the script slower. In WebKit 27.2, which has no `precommitHandler`, the script stayed out of the way. With a stand-in for that function, the update kept text, caret, focus, scroll and an open `details` there too, in rows without an `id` that changed their order. No script repeats the check in WebKit or the 87 changes.
+
+**Limits.**
+
+- Nobody has run it in Firefox or in a Safari with `precommitHandler`, and nobody has listened to it with a screen reader. The tests only see that the title is handed to the browser.
+- Chromium without a window keeps no page for a step back. The test compares the reasons that it gives with and without the script, and they are the same.
+- Rows that only mention what their link leads to can pass on focus and open parts, as described above. A part of a page without an `id`, a form or a link, such as one of two `details`, closes when both change.
+- A form that the server never answers holds back the next links to the same page. A reload always goes to the browser.
+- What an extension of the browser added to the page is gone after each update.
+- Text in an element with `contenteditable` is not kept.
+- The script shows a page when all of it has arrived. Nobody measured a page that the server sends slowly.
+- The headers of the first document, such as its policy, stay in force until the next plain navigation.
 
 ## The pages of a site
 
@@ -1209,7 +1372,7 @@ Only the first pair gives the page everywhere and without a redirect, so an addr
 | A class without a rule, `url()` in a stylesheet without a file | Refused with the line |
 | A link to an article that nobody wrote | Refused by the build of the files |
 
-The Kit follows a class or an address through names, parameters, the rows of a `case` and `<>`. It does not follow a field of a record or an element of a list, and refuses such a class as data. [Tailwind](https://tailwindcss.com/docs/detecting-classes-in-source-files) asks for whole names in the source for the same reason, and drops the others without a message. The Kit reads the selectors of a stylesheet and not what they match.
+The Kit follows a class or an address through names, parameters, the rows of a `case`, `<>` and a function that goes through a list of the source, as in `map(tones, box)`. It does not follow a field of a record or an element that a pattern takes out of a list, and refuses such a class as data. [Tailwind](https://tailwindcss.com/docs/detecting-classes-in-source-files) asks for whole names in the source for the same reason, and drops the others without a message. The Kit reads the selectors of a stylesheet and not what they match.
 
 **What the spelling costs.** A site of three pages, with one link to each and one to a mailbox, counted with `o200k_base`.
 
@@ -1222,7 +1385,7 @@ The Kit follows a class or an address through names, parameters, the rows of a `
 
 The first one stays. The second saves four tokens for each page and has a flaw that nobody would see: somebody who renames a page in the type changes a public address. The type could also stand beside the form. Then the types of its fields, such as the order of a list, could not be those of the module that sorts the list.
 
-`examples/pages` had 2,006 tokens and printed three texts. It has 2,018 as a site with three addresses, whose links and classes the Kit checks. The lesson `aivk teach --pages` has 337 tokens, and `aivk teach --html` has 466.
+`examples/pages` had 1,805 tokens and printed three texts. It has 1,817 as a site with three addresses, whose links and classes the Kit checks. Before the [functions for a list](#six-functions-for-a-list) the two counts were 2,006 and 2,018. The lesson `aivk teach --pages` has 337 tokens, and `aivk teach --html` has 448.
 
 **The effects of a page.** The language names the effects of `view` as a whole. The Kit works out those of one page: it reads the function as if the page were a certain constructor, takes only the rows of a `case` that this one reaches and follows it into the functions that get the page. A test has one function for the title of every page and one for the body, and only the page that reads the clock has `Clock`.
 
@@ -1235,7 +1398,7 @@ The first one stays. The second saves four tokens for each page and has a flaw t
 
 With 20 kinds of pages and one of them with many values, a build took 1.96 s of processor time for 500 pages, 2.49 s for 1,000, 3.46 s for 2,000 and 4.8 s for 4,000. The same builds took between 20 and 73 seconds on the clock, because they waited for the disk. Making a folder and a file took about 3 ms there, without the Kit. Nobody has measured a quiet computer. Writing an address took about 1 µs. Reading one took 3 µs with 10 kinds of pages and 32 µs with 1,000 whose paths have the same number of parts, because the reader tries one after the other.
 
-**What failed on the way.** The first version of the build wrote the article `/` over the list of articles, because it dropped the empty parts at the end of a path. A site whose pages used no element did not build, because the packager had left out a helper. A project without a folder `static` no longer matched the inputs of a decision that the Kit had written. Tests found all three.
+**What failed on the way.** The first version of the build wrote the article `/` over the list of articles, because it dropped the empty parts at the end of a path. A site whose pages used no element did not build, because the packager had left out a helper. A project without a folder `static` no longer matched the inputs of a decision that the Kit had written. Tests found all three. After the merge with the functions for a list, `map([Home, Pricing], link)` passed every check and then stopped the Kit while it wrote the program, because the loop looked for the element itself and found the address around it. A program that we wrote to try both together found that one.
 
 **Where it stops.** No program serves a page yet, so what a host does with a second spelling of an address is a plan. The checks follow what the source writes and what the build writes as a file. An address from data on a page that needs a server can lead nowhere. The Kit does not look whether the place after a `#` exists, whether another site still answers or whether a rule of a stylesheet applies to the element. A path has a fixed number of parts. An address that changes in the contract leaves no redirect behind.
 

@@ -2071,13 +2071,15 @@ fn the_example_of_a_call_checks_as_it_stands() {
                 "  Succeeded -> \"succeeded \" <> reply.id\n  Failed -> \"failed \" <> reply.id\n";
             assert!(program.ends_with(rows), "{program}");
         }
+        // Every module has a find, so the example gives its own one a longer name.
+        let own = if call == "find" { "find_gateway" } else { call };
         fs::remove_dir_all(root.join("src")).unwrap();
         fs::create_dir(root.join("src")).unwrap();
         // A console program has no queue.
         let _ = fs::remove_dir_all(root.join("contracts/queue"));
         projects::modules(&root, &manifest);
         let main = format!(
-            "main!Http<gateway>,Print =\n  result = {call}({given})\n  print(result)\n\n{program}"
+            "main!Http<gateway>,Print =\n  result = {own}({given})\n  print(result)\n\n{program}"
         );
         fs::write(root.join("src/main.aivl"), &main).unwrap();
         let (ok, said) = environment(root, &["check"], None);
@@ -2120,7 +2122,7 @@ Moved(id String, told State, step Step)
     let asked = "-> find_told_told(reply) <> \", \" <> find_told_step_stage(reply)\n";
     assert!(program.contains(asked), "{program}");
     let main = format!(
-        "main!Http<gateway>,Print =\n  result = find(\"a\",1)\n  print(result)\n\n{program}"
+        "main!Http<gateway>,Print =\n  result = find_gateway(\"a\",1)\n  print(result)\n\n{program}"
     );
     fs::write(root.join("src/main.aivl"), &main).unwrap();
     let (ok, said) = environment(root, &["check"], None);

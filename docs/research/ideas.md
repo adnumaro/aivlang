@@ -1,6 +1,6 @@
 # What could a program leave undecided?
 
-**Ideas to explore · 22 December 2026.** Nothing on this page is language syntax or a promised language feature. One idea has a [small prototype](../../bench/readings/README.md), one has a [first step in the Kit](#read-a-request-before-implementing-it) and one failed its first attempt. The rest are proposals.
+**Ideas to explore · 22 December 2026.** Nothing on this page is a promised language feature. One idea is [part of the language](#five-forms-for-a-list) now, one has a [small prototype](../../bench/readings/README.md), one has a [first step in the Kit](#read-a-request-before-implementing-it) and one failed its first attempt. The rest are proposals.
 
 Objects model things. Functions model transformations. These ideas start from something an AI author changes. Writing six versions of a rule costs a person six times the work. For an AI it is cheap. So a program could hold **decisions**, including the ones that nobody has made yet.
 
@@ -12,7 +12,7 @@ Objects model things. Functions model transformations. These ideas start from so
 | [Forget the code every night](#forget-the-code-every-night) | Decisions persist and code is rewritten | Proposal |
 | [Born with an opponent](#born-with-an-opponent) | Each operation grows up with its attacker | Proposal |
 | [A language without text](#a-language-without-text) | The compiler offers legal moves and the author picks | First attempt failed |
-| [Five forms for a list](#five-forms-for-a-list) | A list question names its rule instead of its recursion | Measured by hand |
+| [Five forms for a list](#five-forms-for-a-list) | A list question names its rule instead of its recursion | Built, as six functions of the language |
 | [A control that nobody can reach](#a-control-that-nobody-can-reach) | The build presses every button and refuses one that is never live | Proposal |
 
 ## Keep every reading alive
@@ -134,27 +134,11 @@ Every fact was legal and the result was still wrong. Single letters removed the 
 
 ## Five forms for a list
 
-An equation that asks something of a list is a recursion of three or four rows. Only one of them holds the rule. The examples have 25 of these recursions, outside the model runtime.
+The idea was that a question about a list names its rule and leaves the recursion to the Kit. It is now part of the language, with other names and one more function. `map`, `filter`, `all`, `any`, `find` and `fold` [go through a list](../guide/pages/going-through-a-list.md) and take the name of a function. The Kit writes each one as a loop that calls that function directly, so no function value exists.
 
-| Shape | Count |
-|---|---|
-| Every element holds | 6 |
-| One of them holds | 4 |
-| The first that holds | 4 |
-| How many hold | 3 |
-| Keep or change each one | 2 |
-| Carry a state or look at the rest | 6 |
+The [count of the recursions in the sources](evidence.md#six-functions-for-a-list) decided which ones are in. The idea had `count`, which two different equations of 0.3.0-dev.39 needed. It is out, and `fold` or a `filter` says the same. The idea had no `map` and no `fold`.
 
-Five forms with a named function would write 17 of the 25 with little change: `all`, `any`, `count`, `keep` and `first`. The Kit would write each one as a direct recursion, so no function value would exist. In 12 of the 17 the rule needs more than the element, so the function takes its other arguments the way a stage does.
-
-```text
-in_flow id flow nodes = any(nodes,holds(id,flow))
-holds node Node id flow = node.id == id && node.flow == flow
-```
-
-Six equations rewritten by hand go from 225 to 122 tokens in o200k_base. That is the case for it. Against it, an author must learn five more names, and no recorded diagnostic comes from a wrong recursion.
-
-Nothing of this is built. The Kit refuses [a recursion that cannot end](reference.md#a-recursion-that-cannot-end), which needs no new name. The next author trial counts how many list recursions an author writes, how many are wrong and what they cost. That number decides.
+**What is still open.** No fresh author has written a program with them. The next author trial counts how many list recursions an author still writes, how many are wrong and what they cost.
 
 ## A control that nobody can reach
 

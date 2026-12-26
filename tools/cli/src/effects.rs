@@ -6,14 +6,14 @@ use crate::equations::{
     patterns::GUARD,
     words::{Change, respelled},
 };
-use crate::{Diagnostic, Policy, once, outbound, project::Held, record::Record, resources};
+use crate::{Diagnostic, Policy, loops, once, outbound, project::Held, record::Record, resources};
 use aiv_core::{
     ast::{
         AssignmentKind, Constant, Pattern, Statement, TypedAssert, TypedAssignment,
         TypedClauseGuard, TypedConstant, TypedExpr, TypedModule, TypedStatement,
         visit::{self, Visit},
     },
-    type_::{ModuleValueConstructor, ValueConstructorVariant},
+    type_::{ModuleValueConstructor, Type, ValueConstructorVariant},
 };
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
@@ -38,6 +38,7 @@ pub(crate) fn primitive(name: &str) -> Option<Primitive> {
         || name.starts_with("aiv/pages.")
         || name.starts_with("aiv/protocol.")
         || name == "aiv/outbound.header"
+        || loops::form(name).is_some()
     {
         return Some(Primitive::Pure);
     }
@@ -104,6 +105,9 @@ pub(crate) fn is_constructor(expr: &TypedExpr) -> bool {
     }
 }
 
+/// Where the name of a function can stand.
+const FORM: &str = "For each element of a list, name the function in map(xs, f) or map(xs, f(y)).";
+
 #[derive(Default)]
 struct Body {
     // (effect, primitive, position) or (callee, position)
@@ -122,6 +126,11 @@ struct Body {
     discarded: Option<u32>,
 }
 
+/// A Result, or a list of them as `map(orders, save)` gives it.
+fn holds_result(ty: &Type) -> bool {
+    ty.is_result() || ty.list_type().is_some_and(|item| holds_result(&item))
+}
+
 impl Body {
     fn results(&mut self, statements: &[TypedStatement]) {
         // The last expression is returned, even inside a nested block.
@@ -129,7 +138,7 @@ impl Body {
             return;
         };
         for s in prefix {
-            if !s.type_().is_result() {
+            if !holds_result(&s.type_()) {
                 continue;
             }
             let at = s.location().start;
@@ -265,6 +274,17 @@ impl<'ast> Visit<'ast> for Body {
                             self.invalid_json.get_or_insert(arg.value.location().start);
                         }
                     }
+                    // A form calls its function for each element, in order. So the caller has
+                    // the effects of that call, and it needs the same approvals.
+                    if loops::form(&name).is_some() {
+                        for arg in arguments {
+                            match loops::repeated(&arg.value) {
+                                Some(call) => self.visit_typed_expr(call),
+                                None => self.visit_typed_expr(&arg.value),
+                            }
+                        }
+                        return;
+                    }
                     if name == "aiv/flow.run" || name == "aiv/protocol.inspect" {
                         // Only resolved callback positions of compiler-owned
                         // functions can receive a direct reference to a pure step.
@@ -321,7 +341,9 @@ impl<'ast> Visit<'ast> for Body {
             }
             TypedExpr::Fn { .. } => self.reject(
                 at,
-                "Closures and callbacks require an effect contract. Use a direct call.",
+                format!(
+                    "Closures and callbacks require an effect contract. Use a direct call. {FORM}"
+                ),
             ),
             TypedExpr::ModuleSelect {
                 constructor: ModuleValueConstructor::Constant { .. },
@@ -334,7 +356,7 @@ impl<'ast> Visit<'ast> for Body {
                     self.reject(
                         at,
                         format!(
-                            "Cannot pass {} as a value. Call the operation directly.",
+                            "Cannot pass {} as a value. Call the operation directly. {FORM}",
                             public_name(&name)
                         ),
                     );
@@ -567,7 +589,7 @@ pub(crate) fn public_name(key: &str) -> &str {
     match key {
         "aiv/console.print" => "print",
         "aiv/observe.trace" => "trace",
-        _ => key,
+        _ => loops::form(key).unwrap_or(key),
     }
 }
 
@@ -693,7 +715,7 @@ pub fn analyze(
                     module,
                     arg.location.start,
                     format!(
-                        "{key} accepts a function without an effect contract. Use a direct call."
+                        "{key} accepts a function without an effect contract. Use a direct call. {FORM}"
                     ),
                 ));
             }

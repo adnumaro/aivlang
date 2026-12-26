@@ -7,10 +7,8 @@ main!Print =
 
 allowed chapter policy = distinct_count(chapter.approvers) >= policy.minimum
 
-distinct_count ids = collect(ids, dict.new)
-collect ids seen = case ids
-  [] -> dict.size(seen)
-  [id, ..rest] -> collect(rest, dict.insert(seen, id, Nil))
+distinct_count ids = dict.size(fold(ids, dict.new, add))
+add seen id = dict.insert(seen, id, Nil)
 
 announce permit!Print = case permit
   True -> print("allowed")

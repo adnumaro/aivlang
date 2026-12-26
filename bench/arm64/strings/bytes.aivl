@@ -2,7 +2,7 @@ main!Print = lines(["","a","aé","é","\u{e0000}","\u{e0041}x","\u{e0fff}","\u{e
 
 lines texts!Print = case texts
   [] -> 0
-  [text, ..rest] -> line(tag(text) <> " " <> exact(text) <> " " <> any(text),rest)
+  [text, ..rest] -> line(tag(text) <> " " <> exact(text) <> " " <> ending(text),rest)
 
 line text rest!Print =
   _ = print(text)
@@ -19,7 +19,7 @@ exact text = case <<text:utf8>>
   <<_, _>> -> "two"
   _ -> "more"
 
-any text = case <<text:utf8>>
+ending text = case <<text:utf8>>
   <<_, 195, 169>> -> "second"
   <<_:bytes>> -> "any"
   _ -> "none"

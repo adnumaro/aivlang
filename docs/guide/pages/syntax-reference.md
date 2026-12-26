@@ -60,7 +60,7 @@ A function of another module carries the last part of the module's name, as in `
 
 ## Words you cannot use as names
 
-`as`, `assert`, `case`, `const`, `fn`, `if`, `import`, `let`, `opaque`, `panic`, `pub`, `todo`, `type` and `use` are reserved. `print` and `trace` mean the same in every module, so they cannot be names either.
+`as`, `assert`, `case`, `const`, `fn`, `if`, `import`, `let`, `opaque`, `panic`, `pub`, `todo`, `type` and `use` are reserved. `print`, `trace`, `map`, `filter`, `all`, `any`, `find` and `fold` mean the same in every module, so no function or value can have one of these names. A parameter or a field can.
 
 Only `as`, `case`, `if` and `panic` have a meaning in Aiv. The others come from other languages. If you write a function as you would there, the Kit understands it and `aivk build` writes it as here:
 
@@ -105,6 +105,9 @@ The Kit also understands these forms, because each one can mean only one thing. 
 | `f"${seat}s"` | `f"$seat" <> "s"` |
 | `List<String>`, `[String]` and `Boolean` as a type | `List(String)`, `Bool` |
 | `board(town: "Lima", gate: "B2")`, in the order of the parameters | `board("Lima", "B2")` |
+| `map(names, fn(x) { greet(x, 2) })`, also as `x => greet(x, 2)` | `map(names, greet(2))` |
+| `map(names, (x, i) => line(x, i))` | `map(names, line(#))` |
+| `names.map(greet)`, `list.map(names, greet)` | `map(names, greet)` |
 
 Here are some of them together:
 

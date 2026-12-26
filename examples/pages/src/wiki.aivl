@@ -1,22 +1,9 @@
-wiki topic Subject = site.page(topic.title, topic.summary, [html.article([html.h1([html.text(topic.title)]), html.p([html.text(topic.summary)]), html.nav([html.class("contents"), html.h2([html.text("Contents")]), html.ol(contents(topic.sections))]), table(topic.facts), html.div(sections(topic.sections)), html.section([html.h2([html.text("Sources")]), html.ul(sources(topic.sources))])])])
-contents all = case all
-  [] -> []
-  [one, ..rest] -> [entry(one), ..contents(rest)]
+wiki topic Subject = site.page(topic.title, topic.summary, [html.article([html.h1([html.text(topic.title)]), html.p([html.text(topic.summary)]), html.nav([html.class("contents"), html.h2([html.text("Contents")]), html.ol(map(topic.sections, entry))]), table(topic.facts), html.div(map(topic.sections, section)), html.section([html.h2([html.text("Sources")]), html.ul(map(topic.sources, source))])])])
 entry one Section = html.li([html.a(html.fragment(one.id), [html.text(one.title)])])
-sections all = case all
-  [] -> []
-  [one, ..rest] -> [section(one), ..sections(rest)]
-section one Section = html.section([html.h2([html.id(one.id), html.text(one.title)]), ..paragraphs(one.body)])
-paragraphs all = case all
-  [] -> []
-  [words, ..rest] -> [html.p([html.text(words)]), ..paragraphs(rest)]
-table facts = html.table([html.class("facts"), html.caption([html.text("Lighthouses still in use")]), html.thead([html.tr([html.th([html.text("Name")]), html.th([html.text("Lit in")]), html.th([html.text("Range")])])]), html.tbody(rows(facts))])
-rows facts = case facts
-  [] -> []
-  [fact, ..rest] -> [row(fact), ..rows(rest)]
+section one Section = html.section([html.h2([html.id(one.id), html.text(one.title)]), ..map(one.body, paragraph)])
+paragraph words = html.p([html.text(words)])
+table facts = html.table([html.class("facts"), html.caption([html.text("Lighthouses still in use")]), html.thead([html.tr([html.th([html.text("Name")]), html.th([html.text("Lit in")]), html.th([html.text("Range")])])]), html.tbody(map(facts, row))])
 row fact Fact =
   year = fact.year
   html.tr([html.th([html.text(fact.name)]), html.td([html.text(f"$year:d")]), html.td([html.text(fact.length)])])
-sources all = case all
-  [] -> []
-  [run, ..rest] -> [html.li([site.inline(run)]), ..sources(rest)]
+source run = html.li([site.inline(run)])

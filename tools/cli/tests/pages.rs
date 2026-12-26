@@ -137,14 +137,14 @@ fn a_link_takes_a_page_or_an_address() {
     // The same inside a helper, a record, a list and a tuple.
     let more = "Nav(to Url, label String)
 item to label = html.a(to, [html.text(label)])
-all rows = case rows
+menu rows = case rows
   [] -> []
-  [Nav(to, label), ..rest] -> [item(to, label), ..all(rest)]
+  [Nav(to, label), ..rest] -> [item(to, label), ..menu(rest)]
 pairs rows = case rows
   [] -> []
   [#(to, label), ..rest] -> [item(to, label), ..pairs(rest)]
 ";
-    let own = "item(Pricing, \"a\"), html.div(all([Nav(to: Home, label: \"b\"), Nav(to: \"#x\", label: \"c\")])), html.div(pairs([#(Home, \"d\"), #(Pricing, \"e\")]))";
+    let own = "item(Pricing, \"a\"), html.div(menu([Nav(to: Home, label: \"b\"), Nav(to: \"#x\", label: \"c\")])), html.div(pairs([#(Home, \"d\"), #(Pricing, \"e\")]))";
     assert_eq!(
         home(own, more),
         "<a href=\"/pricing/\">a</a><div><a href=\"/\">b</a><a href=\"#x\">c</a></div><div><a href=\"/\">d</a><a href=\"/pricing/\">e</a></div>"
@@ -195,7 +195,7 @@ fn an_address_that_leads_nowhere_is_refused() {
     assert!(!ok && text.contains("Write \"https://rules.example.org\".\n  src/site.aivl:13:9"), "{text}");
     assert_eq!(wrong("html.a(best, [])", "best = \"/pricing\"\n"), "H008 · \"/pricing\" is the address of a page. Write the page itself in its place, Pricing.");
     let data = wrong("link(\"a\")", "link text = html.a(text <> f\"$text\", [])\nmore all = case all\n  [] -> []\n  [one, ..rest] -> [link(one), ..more(rest)]\n");
-    assert_eq!(data, "H008 · This address comes from data (line 16), so nobody knows yet whether it is one. Give it to html.url, whose Result says so, and match it with case, Ok(address) and Error(_).");
+    assert_eq!(data, "H008 · This address comes from data in more, so nobody knows yet whether it is one. Give it to html.url, whose Result says so, and match it with case, Ok(address) and Error(_).");
     for (part, says) in [
         ("html.a(Post, [])", "T001 · Post needs its values here. Write them after it, as Post(...)."),
         ("html.a(to(Due), [])", "T001 · Expected Page and found String. If both are addresses, write the link in each row: a page or a text becomes an address only as an argument."),
@@ -232,7 +232,7 @@ fn every_class_stands_in_a_stylesheet() {
     let (ok, text) = asked(&["check"], site("box(\"wide led\")", "box class = html.p([html.class(\"lead \" <> class)])\n").path());
     assert!(!ok && text.starts_with(&format!("H009 · The class \"led\" does nothing, {none}\n  src/site.aivl:2:")), "{text}");
     let data = wrong("box([\"a\"])", "box all = case all\n  [] -> html.br\n  [one, ..] -> html.p([html.class(\"tone-\" <> one)])\n");
-    assert_eq!(data, "H009 · This class comes from data (line 15), so nobody can tell whether a stylesheet has it. Choose it with case and write a text in each row, as in case language, \"sql\" -> \"language-sql\" and _ -> \"language\".");
+    assert_eq!(data, "H009 · This class comes from data in box, so nobody can tell whether a stylesheet has it. Choose it with case and write a text in each row, as in case language, \"sql\" -> \"language-sql\" and _ -> \"language\".");
     let dir = site("html.p([html.class(\"lead\")])", "");
     fs::write(dir.path().join("static/other.css"), "").unwrap();
     fs::write(dir.path().join("static/site.css"), "").unwrap();
@@ -458,4 +458,20 @@ fn a_site_of_three_pages() {
     ] {
         assert!(pages[page].contains(part), "{part}\n{}", pages[page]);
     }
+}
+
+/// The forms for a list give their elements to a function. A page there is a link too, and
+/// the texts of a list that stands in the source are known.
+#[test]
+fn a_form_for_a_list_links_its_elements() {
+    let own = "html.div(map([Home, Pricing], link)), html.div(map(menu, numbered(#))), html.div(map([\"https://a.example\", \"/site.css\"], link)), html.div(map(tones, box)), fold([Home, Pricing], html.br, more)";
+    let more = "menu = [Pricing]\ntones = [\"lead\", \"wide\"]\nlink to = html.a(to, [])\nnumbered to n = html.a(to, [html.text(f\"$n:d\")])\nbox class = html.em([html.class(class)])\nmore done to = html.div([done, html.a(to, [])])\n";
+    let text = home(own, more);
+    let digest = text.split("?v=").nth(1).unwrap()[..12].to_owned();
+    assert_eq!(
+        text.replace(&digest, "V"),
+        "<div><a href=\"/\"></a><a href=\"/pricing/\"></a></div><div><a href=\"/pricing/\">0</a></div><div><a href=\"https://a.example\"></a><a href=\"/site.css?v=V\"></a></div><div><em class=\"lead\"></em><em class=\"wide\"></em></div><div><div><br><a href=\"/\"></a></div><a href=\"/pricing/\"></a></div>"
+    );
+    let missing = wrong("html.div(map(tones, box))", "tones = [\"lead\", \"led\"]\nbox class = html.em([html.class(class)])\n");
+    assert!(missing.starts_with("H009 · The class \"led\" does nothing"), "{missing}");
 }

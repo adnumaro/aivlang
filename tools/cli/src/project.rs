@@ -430,22 +430,18 @@ pub fn check_open(
     let files = files(sources);
     let mut app = check_target(config, sources, Target::Erlang)?;
     app.files = files;
-    whole(app, sources, beside)
+    whole(app, beside)
 }
 
-pub(crate) fn whole(
-    mut app: Checked,
-    sources: &BTreeMap<String, String>,
-    beside: &Beside,
-) -> Result<Checked, Diagnostic> {
+pub(crate) fn whole(mut app: Checked, beside: &Beside) -> Result<Checked, Diagnostic> {
     app.files.extend(crate::infra::files(&beside.infra));
     app.bundle = crate::infra::compile(&beside.infra, &app, &beside.contracts)?;
     app.replies = crate::samples::check(&beside.samples, &app.outbound)?;
     app.contracts = beside.contracts.verdict(&app)?;
     // A hole can stand where the text of an address or of a class goes.
     if let Some(files) = beside.statics.as_ref().filter(|_| app.holes.is_empty()) {
-        app.addresses = crate::pages::addresses(&app, files, sources)?;
-        crate::pages::classes(&app, files, sources)?;
+        app.addresses = crate::pages::addresses(&app, files)?;
+        crate::pages::classes(&app, files)?;
         app.statics = Some(files.clone());
     }
     Ok(app)
@@ -497,7 +493,7 @@ pub(crate) fn check_client(
         ));
     }
     let app = check_target(&config(root)?, sources, Target::JavaScript)?.finished(sources)?;
-    let app = whole(app, sources, &beside)?;
+    let app = whole(app, &beside)?;
     if app.mode != Entry::Console
         || !app.builtins.is_empty()
         || app.effects.values().any(|row| !row.is_empty())
@@ -616,7 +612,7 @@ pub(crate) fn check_given(
     let files = files(sources);
     let mut app = corrected::check(config, sources, Target::Erlang, check_once)?;
     app.files = files;
-    whole(app, sources, beside)?.finished(sources)
+    whole(app, beside)?.finished(sources)
 }
 
 /// Generated headers name every type. Remove the ones that the body already gives.
@@ -1224,7 +1220,8 @@ fn broken_promise(written: &BTreeMap<String, String>, app: &Checked) -> Vec<Mess
             let mut own = functions.filter(|f| f.name.as_ref().is_some_and(|(_, n)| *n == name));
             let Some(fun) = own.next() else { continue };
             let mut printer = aiv_core::type_::printer::Printer::new(&ast.names);
-            let given = printer.print_type(&fun.return_type).to_string();
+            let given = crate::equations::html::plain(&fun.return_type);
+            let given = printer.print_type(&given).to_string();
             // The author can write a module before the type.
             let plain = |text: &str| -> String {
                 let text: String = text.split_whitespace().collect();
@@ -1718,7 +1715,7 @@ fn infer_modules(
                 }
             };
             for (dep, span) in ast.dependencies(target) {
-                if !policy.imports.contains(dep.as_str()) {
+                if dep != crate::loops::MODULE && !policy.imports.contains(dep.as_str()) {
                     return Err(Diagnostic::at(
                         "A002",
                         name,
@@ -1735,6 +1732,15 @@ fn infer_modules(
         }
         Ok(())
     })?;
+    let uses = |ast: &aiv_core::ast::UntypedModule| {
+        let mut all = ast.dependencies(target).into_iter();
+        all.any(|(dep, _)| dep == crate::loops::MODULE)
+    };
+    if parsed.values().any(uses) {
+        let (name, src) = (crate::loops::MODULE, crate::loops::SOURCE);
+        parsed.insert(name.to_owned(), backend::parse(name, src)?);
+        sources.insert(name.to_owned(), src.to_owned());
+    }
     let uses_flow = policies.values().any(|p| p.imports.contains("aiv/flow"));
     if uses_flow {
         let name = "aiv/flow";
@@ -1930,7 +1936,9 @@ fn infer_modules(
                         error.message = crate::equations::explain::NUMBERS.into();
                         return error;
                     }
-                    crate::equations::explain::explain(error, source, &names, &policies, narrow)
+                    let explained =
+                        crate::equations::explain::explain(error, source, &names, &policies, narrow);
+                    crate::equations::html::told(explained)
                 };
                 let known = Held::all(|held| {
                     let known = all.map(|error| explain(error.copy()));
@@ -1958,8 +1966,10 @@ fn infer_modules(
     needless.extend(given.into_iter().filter(|n| !known(n)));
     // The author did not write the annotations of a generated body.
     needless.retain(|n| !policies.get(&n.cut.module).is_some_and(|p| p.generated));
+    // The loops are written into the modules that use them, and no program has their module.
     let (builtins, modules): (BTreeMap<_, _>, BTreeMap<_, _>) = inferred
         .into_iter()
+        .filter(|(name, _)| name != crate::loops::MODULE)
         .partition(|(name, _)| name.starts_with("aiv/"));
     crate::inputs::verify(&inputs, &modules)?;
     if !is_gleam {

@@ -1,5 +1,7 @@
 //! Describe resolved calls without guessing product intent from source text.
-use crate::{Diagnostic, effects::function_name, operation, project::Checked};
+use crate::{
+    Diagnostic, effects::function_name, equations::html, operation, project::Checked,
+};
 use aiv_core::{
     ast::{
         AssignmentKind, TypedAssignment, TypedExpr, TypedFunction,
@@ -158,12 +160,13 @@ pub fn show(app: &Checked, key: &str, machine: bool, signature: bool) -> Result<
         .iter()
         .map(|arg| {
             let name = arg.get_variable_name().map_or("_", |n| n.as_str());
-            let ty = printer.print_type(&arg.type_);
+            let ty = printer.print_type(&html::plain(&arg.type_));
             // Aiv writes a type after its name in every place, and Gleam after a colon.
             format!("{name}{}{ty}", if app.canonical { ' ' } else { ':' })
         })
         .collect();
-    let result = printer.print_type(&fun.return_type).to_string();
+    let result = printer.print_type(&html::plain(&fun.return_type)).to_string();
+    let rules = html::rules([(key, key.to_owned(), &html::places(fun))], false);
     let effects = &app.effects[key];
     let list = |items: &BTreeSet<String>| items.iter().cloned().collect::<Vec<_>>().join(",");
     if signature {
@@ -174,6 +177,9 @@ pub fn show(app: &Checked, key: &str, machine: bool, signature: bool) -> Result<
             line.push_str(&list(effects));
         }
         show::say(Name(&line).into());
+        for rule in &rules {
+            show::say(Name(rule).into());
+        }
         return Ok(());
     }
     let direct = source_calls(fun);
@@ -189,11 +195,15 @@ pub fn show(app: &Checked, key: &str, machine: bool, signature: bool) -> Result<
     }
     let declared = app.intent.get(key);
     if machine {
-        show::json(&json!({
+        let mut report = json!({
             "ok":true, "operation":key, "declared":declared,
             "inferred":{"params":params,"returns":result,"public":fun.publicity.is_public(),
                         "effects":effects,"calls":direct,"called_by":callers}
-        }));
+        });
+        if !rules.is_empty() {
+            report["inferred"]["parts"] = json!(rules);
+        }
+        show::json(&report);
     } else {
         let visibility = if fun.publicity.is_public() {
             "public"
@@ -205,6 +215,9 @@ pub fn show(app: &Checked, key: &str, machine: bool, signature: bool) -> Result<
             " ",
             Name(&format!("{key}({}) -> {result}", params.join(",")))
         ]);
+        for rule in &rules {
+            show::say(Name(rule).into());
+        }
         if effects.is_empty() {
             show::say("Pure".into());
         } else {

@@ -1,7 +1,7 @@
 //! The checker of the core says what is wrong in its own words. Aiv says what to
 //! write, and prints the line when only one is possible.
 use super::{
-    Spanned, Token, declarations, fit, html, names::Index, pipes, scan, words::respelled,
+    Spanned, Token, declarations, fit, html, loops, names::Index, pipes, scan, words::respelled,
 };
 use crate::{Diagnostic, Policy, project, repair::Evidence};
 use aiv_transition::show::Message;
@@ -508,6 +508,25 @@ pub(crate) fn explain(
     };
     super::reserved::free(source, &mut tokens);
     let at = error.offset as usize;
+    if error.message.starts_with("Unknown type for record access")
+        || error.message.contains("Gleam is not object oriented")
+    {
+        if let Some(better) = loops::method(&error.module, source, &tokens, at) {
+            return better;
+        }
+    }
+    let contract = error.cause.as_ref().and_then(|cause| cause.evidence.as_ref());
+    let contract = contract.and_then(|evidence| match evidence {
+        Evidence::Contract(contract) => Some(contract),
+        _ => None,
+    });
+    let ty = |key: &str| contract?.get(key)?.as_str();
+    let types = ty("type").zip(ty("given"));
+    let message = error.message.to_string();
+    if let Some((place, why)) = loops::explain(source, &tokens, at, &message, types) {
+        (error.offset, error.message) = (place, why.into());
+        return error;
+    }
     if error.message.starts_with("Unknown type for record access") {
         if let Some(better) = owner(&error.module, source, &tokens, at, index, policy) {
             return better;
@@ -610,6 +629,17 @@ pub(crate) fn explain(
         return respelled("T001", &error.module, source, at, why, change).known();
     }
     let page = policy.imports.contains(html::MODULE);
+    if error.message.starts_with("Incorrect arity")
+        && error.message.contains("type arguments")
+        && page
+        && let Some(better) = html::header(&error.module, source, &tokens, at)
+    {
+        match better {
+            Ok(corrected) => return corrected,
+            Err(why) => error.message = why.into(),
+        }
+        return error;
+    }
     if error.message.starts_with("Unknown module value")
         && let Some((start, rest)) = error.message.split_once("The module `aiv/")
         && let [name, _, value, ..] = rest.split('`').collect::<Vec<_>>()[..]
@@ -688,7 +718,7 @@ pub(crate) fn explain(
         };
         let instead = match name.as_str() {
             "int" | "string" | "float" => TEMPLATE,
-            "list" => " An equation goes through a list with case xs, [] and [x, ..rest].",
+            "list" => " map(xs, f), filter, all, any, find and fold go through a list and need no module.",
             _ => "",
         };
         let (why, enough) = beyond.unwrap_or_else(|| {
@@ -718,6 +748,10 @@ pub(crate) fn explain(
             let change = vec![(at..at + name.len(), "print".into())];
             let why = "print writes a String.";
             return respelled("T001", module, source, at, why, change).likely();
+        }
+        if let Some(form) = loops::elsewhere(&tokens, at) {
+            error.message = format!("{name} does not exist. Aiv has {form} for the elements of a list.").into();
+            return error;
         }
         error.message = format!(
             "{name} does not exist. If it is a missing equation, aivk skeleton {module}.{name} writes it."
@@ -782,6 +816,8 @@ pub(crate) fn explain(
     if let (Some(wanted), Some(given)) = (ty("type"), ty("given"))
         && error.message.starts_with("Type mismatch")
     {
+        // A module can put parts together that come from others.
+        let page = page || html::mentioned(&wanted) || html::mentioned(&given);
         let arrow = |t: &Spanned| t.0 as usize == at && t.1 == Token::RArrow;
         if given == "Bool" && tokens.iter().any(arrow) {
             error.message = format!(

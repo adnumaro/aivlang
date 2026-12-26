@@ -24,27 +24,27 @@ Open these anchors in the [offline tour](Aiv-tour.html) or the full book. Each l
 
 ## Inventory
 
-The [one-spelling principle](principles.md) asks how many ways an author can write the same operation under the same guarantees. The sample covers **150 operations in 68 lessons**. Each row selects a fragment in one fixed program. The canonical column gives the recommended form. Some recommendations are teaching choices among accepted alternatives. Count the canonical fragment once per row, even when several rows share one base program.
+The [one-spelling principle](principles.md) asks how many ways an author can write the same operation under the same guarantees. The sample covers **152 operations in 69 lessons**. Each row selects a fragment in one fixed program. The canonical column gives the recommended form. Some recommendations are teaching choices among accepted alternatives. Count the canonical fragment once per row, even when several rows share one base program.
 
 | File family | Operations | Multiple forms | Counted spellings |
 |---|---:|---:|---:|
-| Aiv program modules | 129 | 23 | 164 |
+| Aiv program modules | 131 | 23 | 166 |
 | Project manifest | 3 | 0 | 3 |
 | Contract commands | 14 | 2 | 16 |
 | Infrastructure files | 4 | 0 | 4 |
 
 | Category | Examples | Counted per row |
 |---|---:|---|
-| Canonical | 150 | Once |
+| Canonical | 152 | Once |
 | Equivalent in the stated context | 21 | Yes |
 | Sugar or explicit expansion | 16 | Yes |
-| Spacing or layout only | 63 | No |
+| Spacing or layout only | 65 | No |
 | Redundant grouping | 10 | No |
-| Accepted with a different meaning | 60 | No |
-| Accepted and corrected by `aivk build` | 170 | No |
-| Rejected | 200 | No |
+| Accepted with a different meaning | 61 | No |
+| Accepted and corrected by `aivk build` | 172 | No |
+| Rejected | 203 | No |
 
-**125 rows have one counted spelling and 25 have several.** Of those 25, 14 have an equivalent beyond syntactic sugar. The other 11 have only a shorthand or its expansion. There are 187 counted fragments, including alternative number literals. These counts cover only the selected operations, not all possible programs. Formatting and literal spellings can vary further. A spelling in a pattern need not work as a constructor. A matching output alone cannot establish equivalence. Interpret the notes under the exact types, bindings, effects and evaluation order shown. Review the [language reference](reference.md) before generalizing.
+**127 rows have one counted spelling and 25 have several.** Of those 25, 14 have an equivalent beyond syntactic sugar. The other 11 have only a shorthand or its expansion. There are 189 counted fragments, including alternative number literals. These counts cover only the selected operations, not all possible programs. Formatting and literal spellings can vary further. A spelling in a pattern need not work as a constructor. A matching output alone cannot establish equivalence. Interpret the notes under the exact types, bindings, effects and evaluation order shown. Review the [language reference](reference.md) before generalizing.
 
 Open [multiple forms](Aiv-tour.html#tour-multiple) for all 25 rows. The count filter gives 19 operations with two forms, three with three, two with four and one with seven. The last is a literal for 1000. Its count includes alternative number formats.
 
@@ -54,7 +54,7 @@ Open [multiple forms](Aiv-tour.html#tour-multiple) for all 25 rows. The count fi
 
 ## Evidence and limits
 
-There are **608 inputs**. Each of the 68 base programs is checked once. Each of the 540 variants, which replace one part of a base program, is checked on its own. The Kit runs 363 accepted programs and workers on BEAM and compares their full standard output, including the final newline. The Kit corrects 160 of them. Their output must match the output of the same program in Aiv syntax. Another 41 inputs pass static service checks and route inspection. The verifier checks eight SQL fragments against deployment dry runs. Four infrastructure inputs generate SQL or route plans. The remaining 200 return the expected first diagnostic. The service lessons never start a listener or contact PostgreSQL.
+There are **617 inputs**. Each of the 69 base programs is checked once. Each of the 548 variants, which replace one part of a base program, is checked on its own. The Kit runs 369 accepted programs and workers on BEAM and compares their full standard output, including the final newline. The Kit corrects 162 of them. Their output must match the output of the same program in Aiv syntax. Another 41 inputs pass static service checks and route inspection. The verifier checks eight SQL fragments against deployment dry runs. Four infrastructure inputs generate SQL or route plans. The remaining 203 return the expected first diagnostic. The service lessons never start a listener or contact PostgreSQL.
 
 Nine field guides sit outside that denominator. The [example context](tour/reference.json) lists 10 imported types and 51 available calls under a specific module policy. This is a snapshot of `context main --types --json`. The [effect checker](../../tools/cli/src/effects.rs) restricts indirect calls. A named pure callback in `flow.run` has a designated position. Passing a function to an arbitrary helper can produce E203. An effectful flow callback produces E207. A field-compatible record from another type can still produce T001. Changing a rule behind an identical nominal signature can change the answer.
 

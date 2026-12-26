@@ -1,11 +1,11 @@
 // Does a browser read the tree that the value describes? This script takes the types of
-// aiv/html from the Kit and writes pages that they accept. The Kit renders each page, an
+// aiv/html from its source and writes pages that they accept. The Kit renders each page, an
 // HTML parser reads the text, and both trees have to be the same. Then it writes every
 // pair of parent and child that the types do not accept, and the Kit has to refuse it.
 //
 //   PARSE5=/path/to/parse5 node bench/html/check.mjs [pages] [seed]
 import { execFile, execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { availableParallelism, tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -17,7 +17,7 @@ const [count, seed] = [Number(process.argv[2] ?? 1000), Number(process.argv[3] ?
 const work = mkdtempSync(join(tmpdir(), "aiv-html-"))
 process.on("exit", () => rmSync(work, { recursive: true }))
 
-// ---- The types, as the Kit prints them.
+// ---- The types, as the module declares them.
 function term(text) {
   let at = 0
   const read = () => {
@@ -40,11 +40,11 @@ const same = (wanted, given, known) => free(given)
 const show = (t) => t.args.length ? `${t.name}(${t.args.map(show)})` : t.name
 
 const elements = {}
-for (const line of execFileSync(kit, ["teach", "--library=html"], { encoding: "utf8" }).split("\n")) {
-  const found = /^html\.(\w+)(?:\((.*)\))?->Node\((.*),\w\)$/.exec(line)
-  if (!found || ["class", "id", "lang"].includes(found[1])) continue
-  const children = /List\(Node\((.*),\w\)\)$/.exec(found[2] ?? "")
-  elements[found[1]] = { gives: term(found[3]), takes: children && term(children[1]) }
+const module = readFileSync(join(root, "packages/core/html.gleam"), "utf8")
+for (const [, name, inputs, gives] of module.matchAll(/^pub fn (\w+)\(([^)]*(?:\([^{]*\))?[^)]*)\) -> Node\((.*), act\) \{$/gm)) {
+  if (["class", "id", "lang"].includes(name)) continue
+  const children = /List\(Node\((.*), act\)\),?\s*$/.exec(inputs)
+  elements[name] = { gives: term(gives.replaceAll(", ", ",")), takes: children && term(children[1].replaceAll(", ", ",")) }
 }
 const body = term("Inside(FlowContent,WithLinks)")
 /// What may stand at a place, with the place of its own children.

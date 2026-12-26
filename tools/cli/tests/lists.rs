@@ -1,0 +1,480 @@
+//! map, filter, all, any, find and fold go through a list. They take the name of a function,
+//! and no other place does, so no program holds a function as a value.
+mod projects;
+use serde_json::Value;
+use std::{
+    io::Write,
+    path::Path,
+    process::{Command, Output, Stdio},
+};
+use tempfile::{TempDir, tempdir};
+
+fn kit(root: &Path, args: &[&str], input: &str) -> Output {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_aivk"))
+        .current_dir(root)
+        .args(args)
+        .env("ERL_FLAGS", "+S 1")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let _ = child.stdin.take().unwrap().write_all(input.as_bytes());
+    child.wait_with_output().unwrap()
+}
+
+/// What a program prints.
+#[track_caller]
+fn prints(source: &str, wanted: &str) {
+    let out = kit(tempdir().unwrap().path(), &["single"], source);
+    assert!(out.status.success(), "{source}\n{out:?}");
+    assert_eq!(String::from_utf8(out.stdout).unwrap(), wanted, "{source}");
+}
+
+#[track_caller]
+fn refused(source: &str, code: &str, why: &str) -> Value {
+    let out = kit(
+        tempdir().unwrap().path(),
+        &["single", "--check", "--json"],
+        source,
+    );
+    assert!(!out.status.success(), "{source}\n{out:?}");
+    let error: Value = serde_json::from_slice(&out.stderr).unwrap();
+    assert_eq!(error["code"], code, "{source}\n{error}");
+    let message = error["message"].as_str().unwrap();
+    assert!(message.contains(why), "{source}\n{message}");
+    error
+}
+
+fn project(toml: &str, files: &[(&str, &str)]) -> TempDir {
+    let dir = tempdir().unwrap();
+    projects::modules(dir.path(), toml);
+    for (name, source) in files {
+        projects::write(dir.path(), &format!("src/{name}.aivl"), source);
+    }
+    dir
+}
+
+const APP: &str = "entry = \"main\"\n[modules.main]\nexports = [\"main\", \"page\"]\nimports = [\"aiv/console\"]\ngrants = [\"Print\"]\n";
+
+/// tests/javascript.rs runs this source in Node.js and bench/arm64/check.sh on Linux ARM64. It
+/// ends with a list of 200,000 elements.
+#[test]
+fn the_answers_are_those_of_the_other_targets() {
+    let source = format!(
+        "main!Print = print(answers)\n{}",
+        include_str!("fixtures/lists.aivl")
+    );
+    prints(&source, include_str!("fixtures/lists.txt"));
+}
+
+/// The order of the list, and nothing after the element that decides.
+#[test]
+fn the_named_function_acts_in_order_and_stops_with_the_answer() {
+    let say = "say x!Print = print(x)\nis x wanted!Print = print(x) == wanted\nblank x!Print = print(x) == \"\"\nis_ok found = found != Error(Nil)\n";
+    let main = "main!Print =\n  _ = map([\"a\", \"b\"], say)\n  _ = any([\"c\", \"d\", \"e\"], is(\"d\"))\n  _ = all([\"f\", \"g\"], blank)\n  _ = is_ok(find([\"h\", \"i\", \"j\"], is(\"i\")))\n  _ = fold([\"k\", \"l\"], \"\", last)\n  print(\"end\")\nlast _ x!Print = print(x)\n";
+    prints(&format!("{main}{say}"), "a\nb\nc\nd\nf\nh\ni\nk\nl\nend\n");
+}
+
+/// As the arguments of a call, they are there before the first element, also without one.
+#[test]
+fn the_further_values_are_computed_once() {
+    let source = "main!Print =\n  _ = map([\"a\", \"b\"], both(print(\"once\"), #))\n  _ = map([], both(print(\"also\"), #))\n  print(\"end\")\nboth x y at!Print = print(f\"$x $y $at:d\")\n";
+    prints(source, "once\na once 0\nb once 1\nalso\nend\n");
+}
+
+#[test]
+fn one_of_them_can_be_the_function_of_another() {
+    prints(
+        "main!Print = [[1, 2], [3]] |> map(filter(over(1))) map(map(text)) map(fold(\"\", add)) map(print)\nover n least = n > least\ntext n = f\"$n:d\"\nadd a b = a <> b\n",
+        "2\n3\n",
+    );
+    // A position belongs to the list that is nearest.
+    prints(
+        "main!Print = [[\"a\", \"b\"], [\"c\"]] |> map(row(#)) map(print)\nrow cells at = map(cells, cell(at, #)) |> fold(\"\", add)\ncell x row column = f\"$row:d$column:d$x \"\nadd a b = a <> b\n",
+        "00a 01b \n10c \n",
+    );
+}
+
+#[test]
+fn a_function_can_use_itself_for_the_parts_of_its_value() {
+    prints(
+        "Node(name String, below List(Node))\nmain!Print = Node(name: \"a\", below: [Node(name: \"b\", below: []), Node(name: \"c\", below: [])]) |> size text print\nsize node Node = node.below |> map(size) fold(1, add)\nadd a b = a + b\ntext n = f\"$n:d\"\n",
+        "3\n",
+    );
+    // Its own list again never ends.
+    refused(
+        "main!Print = print(text(size(1, [1])))\nsize n list = list |> map(size(list)) fold(n, add)\nadd a b = a + b\ntext n = f\"$n:d\"\n",
+        "T006",
+        "never ends",
+    );
+}
+
+#[test]
+fn a_program_of_the_virtual_machine_can_use_any_named_function() {
+    // A constructor, a function of the Kit and one of the language.
+    prints(
+        "Held(name String)\nmain!Print = [\"a\", \"b\"] |> map(Held) map(open) map(print) fold(\"\", add) print\nopen h Held = h.name\nadd a b = a <> b\n",
+        "a\nb\nab\n",
+    );
+    // An equation that nobody uses can have one too.
+    prints(
+        "main!Print = print(\"a\")\nunused xs = map(xs, id)\nid x = x\n",
+        "a\n",
+    );
+}
+
+#[test]
+fn effects_and_permissions_are_those_of_a_call() {
+    let main = "main!Print = print(\"a\")\npage names = map(names, show)\nshow name!Print = greet(name)\ngreet name!Print = print(\"Hi \" <> name)\n";
+    let dir = project(APP, &[("main", main)]);
+    let error = kit(dir.path(), &["check"], "");
+    let text = String::from_utf8(error.stderr).unwrap();
+    assert!(
+        text.contains(
+            "Print exceeds the contract of main.page (main.page → main.show → main.greet → print)."
+        ),
+        "{text}"
+    );
+    let inspected = project(
+        APP,
+        &[("main", &main.replace("page names =", "page names!Print ="))],
+    );
+    let out = kit(inspected.path(), &["inspect"], "");
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        text.contains("page ! {Print}") && !text.contains("$"),
+        "{text}"
+    );
+    let silent = APP.replace("grants = [\"Print\"]", "grants = []");
+    let dir = project(
+        &silent,
+        &[("main", "main = 1\npage names = map(names, print)\n")],
+    );
+    let text = String::from_utf8(kit(dir.path(), &["check"], "").stderr).unwrap();
+    assert!(text.starts_with("E301 · main.page uses print"), "{text}");
+    // The form of the module has to allow a function of another one.
+    let two = "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"names\"]\ncalls = [CALLS]\n[modules.names]\nexports = [\"short\"]\n";
+    let files = [
+        ("main", "main = map([\"a\"], names.short(1))\n"),
+        ("names", "short name n = #(name, n)\n"),
+    ];
+    let dir = project(&two.replace("CALLS", ""), &files);
+    let text = String::from_utf8(kit(dir.path(), &["check"], "").stderr).unwrap();
+    assert!(
+        text.starts_with("A010 · main.main calls names.short"),
+        "{text}"
+    );
+    let dir = project(&two.replace("CALLS", "\"names.short\""), &files);
+    assert!(kit(dir.path(), &["check"], "").status.success());
+}
+
+/// A list of results is as easy to lose as one of them.
+#[test]
+fn a_program_cannot_drop_the_results_of_each_element() {
+    let end = "save n =\n  n > 1 -> Error(\"full\")\n  _ -> Ok(n)\nis_ok found = found != Error(\"full\")\nlabel yes =\n  yes -> \"saved\"\n  _ -> \"failed\"\n";
+    for row in ["_ = map([1, 2], save)", "saved = map([1, 2], save)"] {
+        let why = "main.main discards a Result.";
+        refused(
+            &format!("main!Print =\n  {row}\n  print(\"end\")\n{end}"),
+            "T004",
+            why,
+        );
+    }
+    prints(
+        &format!("main!Print = [1, 2] |> map(save) all(is_ok) label print\n{end}"),
+        "failed\n",
+    );
+}
+
+/// A value to use exactly once cannot go to every element.
+#[test]
+fn a_single_use_value_never_goes_along() {
+    let dir = projects::example("protocol");
+    let source = std::fs::read_to_string(dir.path().join("src/reserve.aivl")).unwrap();
+    let begin = source
+        .lines()
+        .find(|line| line.contains("protocol.begin"))
+        .unwrap();
+    let name = begin.trim().split(' ').next().unwrap();
+    let change = format!("{begin}\n  _ = map([1], keep({name}))");
+    projects::write(
+        dir.path(),
+        "src/reserve.aivl",
+        &(source.replace(begin, &change) + "\nkeep n handle = n\n"),
+    );
+    let text = String::from_utf8(kit(dir.path(), &["check"], "").stderr).unwrap();
+    assert!(text.starts_with("L002"), "{text}");
+}
+
+#[test]
+fn a_function_is_still_no_value() {
+    let hint = "For each element of a list, name the function in map(xs, f) or map(xs, f(y)).";
+    refused(
+        "main = apply(1, add)\napply x f = f(x)\nadd x = x\n",
+        "E203",
+        hint,
+    );
+    refused(
+        "main = map([1], g)\nf xs h = map(xs, h)\ng x = x\n",
+        "E203",
+        hint,
+    );
+    for source in [
+        "main = map(add)\nadd x = x\n",
+        "main = tally(filter(open))\ntally f = 1\nopen x = x\n",
+        "main = 1\nkeep = fold(0, add)\nadd a b = a + b\n",
+    ] {
+        refused(
+            source,
+            "P003",
+            "needs its list and gives a result, never a function.",
+        );
+    }
+}
+
+/// Each refusal says what to write.
+#[test]
+fn a_refusal_carries_its_repair() {
+    let end = "\nadd x y = x + y\ntext x = x <> \"a\"\nlist = [1, 2]\n";
+    for (row, code, why) in [
+        (
+            "map(list, 3)",
+            "P003",
+            "map ends with the name of a function, as in map(xs, f).",
+        ),
+        (
+            "map(list, add())",
+            "P003",
+            "The function of map has no () without further values. Write map(xs, f).",
+        ),
+        (
+            "map(list, add, 3)",
+            "P003",
+            "Further values go to the function, as in map(xs, f(y)).",
+        ),
+        (
+            "fold(list, add, 0, 1)",
+            "P003",
+            "fold takes a list, the first result and the name of a function, as in fold(xs, 0, f).",
+        ),
+        (
+            "map(list, add(3, _))",
+            "P003",
+            "The element is always the first value",
+        ),
+        (
+            "add(#, 1)",
+            "P003",
+            "# is the position of an element, from 0.",
+        ),
+        (
+            "map(list, fn(x) { x + 1 })",
+            "P007",
+            "Write an equation and name it here, as in map(xs, f), or map(xs, f(y)) with a further value.",
+        ),
+        (
+            "map(list, x => x + 1)",
+            "P007",
+            "Write an equation and name it here",
+        ),
+        (
+            "list |> map add(1) text",
+            "P007",
+            "map takes one list before |>, and its function stands in its parentheses, as in xs |> map(f) g.",
+        ),
+        (
+            "list, add |> map text",
+            "P007",
+            "map takes one list before |>",
+        ),
+        (
+            "list |> map(add(1 + 1)) text",
+            "P007",
+            "Name any other value in a row above.",
+        ),
+        (
+            "map(list, add)",
+            "T001",
+            "add takes 2 values, and map gives it 1 value: the element. Write the others after its name, as in map(xs, f(y)).",
+        ),
+        (
+            "map(list, add(1, 2))",
+            "T001",
+            "add takes 2 values, and map gives it 3 values: the element and 2 from its parentheses.",
+        ),
+        (
+            "fold(list, 0, text)",
+            "T001",
+            "text takes 1 value, and fold gives it 2 values: the result so far, the element.",
+        ),
+        (
+            "map(list, text)",
+            "T001",
+            "text takes String, and map gives it Int.",
+        ),
+        (
+            "map(list, add(\"a\"))",
+            "T001",
+            "Expected Int and found String.",
+        ),
+        (
+            "filter(list, add(1))",
+            "T001",
+            "add gives Int, and filter needs a function that gives Bool.",
+        ),
+        (
+            "fold(list, \"\", add)",
+            "T001",
+            "The result of fold is String, as its first result is, and add gives Int.",
+        ),
+        (
+            "map(3, add(1))",
+            "T001",
+            "Expected List(Int) and found Int.",
+        ),
+        (
+            "map(list, missing(1))",
+            "T001",
+            "aivk skeleton main.missing writes it.",
+        ),
+        (
+            "reduce(list, 0, add)",
+            "T001",
+            "reduce does not exist. Aiv has fold(xs, 0, f)",
+        ),
+        (
+            "every(list, text)",
+            "T001",
+            "every does not exist. Aiv has all(xs, f)",
+        ),
+    ] {
+        let error = refused(&format!("main = 1\nshown = {row}{end}"), code, why);
+        assert_eq!(error["line"], 2, "{row} {error}");
+    }
+    refused(
+        "main = map([1], n)\nn = 3\nf n Int = map([1], n)\n",
+        "T001",
+        "n is a value here, and map needs the name of a function",
+    );
+    for name in ["map", "filter", "all", "any", "find", "fold"] {
+        refused(
+            &format!("main = 1\n{name} x = x\n"),
+            "P007",
+            "means the same in every module. Choose another name here.",
+        );
+    }
+}
+
+/// The names are taken for equations alone.
+#[test]
+fn a_parameter_and_a_field_can_have_these_names() {
+    prints(
+        "Page(all Int, find Int)\nmain!Print = Page(all: 3, find: 4) |> total text print\ntotal page Page = add(page.all, page.find)\nadd map any = map + any\ntext n = f\"$n:d\"\n",
+        "7\n",
+    );
+}
+
+/// The step has to be one call that takes the element, and values that stay the same.
+#[test]
+fn any_other_recursion_stays_as_it_is() {
+    let end = "\nadd a b = a + b\nover a b = a > b\n";
+    for (header, body) in [
+        (
+            "f xs n",
+            "[] -> []\n  [x, ..rest] -> [add(n, x), ..f(rest, n)]",
+        ),
+        (
+            "f xs n",
+            "[] -> []\n  [x, ..rest] -> [add(x, n), ..f(rest, n + 1)]",
+        ),
+        (
+            "f xs n",
+            "[] -> [n]\n  [x, ..rest] -> [add(x, n), ..f(rest, n)]",
+        ),
+        ("f xs", "[] -> []\n  [x, ..rest] -> [x + 1, ..f(rest)]"),
+        ("f xs", "[] -> 0\n  [x, ..rest] -> add(x, f(rest))"),
+        (
+            "f xs n",
+            "[] -> False\n  [x, ..rest] -> over(x, n) && f(rest, n)",
+        ),
+        (
+            "f xs n",
+            "[] -> True\n  [x, ..rest] -> over(x, add(n, 1)) && f(rest, n)",
+        ),
+        ("f xs n", "[] -> n\n  [x, ..rest] -> f(rest, add(x, n))"),
+        ("f xs n", "[] -> 0\n  [x, ..rest] -> f(rest, add(n, x))"),
+        ("f xs", "[] -> 0\n  [x] -> x\n  [_, ..rest] -> f(rest)"),
+    ] {
+        let source = format!("main = 1\n{header} = case xs\n  {body}{end}");
+        let toml = "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\n";
+        let dir = project(toml, &[("main", &source)]);
+        let out = kit(dir.path(), &["build"], "");
+        assert!(out.status.success(), "{source}\n{out:?}");
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("src/main.aivl")).unwrap(),
+            source
+        );
+    }
+}
+
+#[test]
+fn the_tools_know_them() {
+    let main = "Task(title String, open Bool)\nmain!Print = print(\"a\")\npage tasks List(Task) user = tasks |> filter(open) HOLE join\nopen t Task = t.open\njoin lines = fold(lines, \"\", add)\nadd a b = a <> b\n";
+    let ask = |hole: &str, args: &[&str]| {
+        let app = APP.replace("\"main\", \"page\"", "\"main\"");
+        let dir = project(&app, &[("main", &main.replace("HOLE", hole))]);
+        let out = kit(dir.path(), args, "");
+        String::from_utf8([out.stdout, out.stderr].concat()).unwrap()
+    };
+    let found = ask("map(row(user))", &["skeleton", "main.row"]);
+    assert_eq!(found, "row task user = ?\n");
+    let found = ask("map(?)", &["check"]);
+    assert!(
+        found.contains("? f(Task) -> String from tasks List(Task), user"),
+        "{found}"
+    );
+    let found = ask("map(row(?))\nrow t Task who = who <> t.title", &["check"]);
+    assert!(found.starts_with("P0"), "{found}");
+    let whole = "map(row(user))";
+    let row = |text: &str| {
+        text.replace(
+            " join\nopen",
+            " join\nrow t Task who = who <> t.title\nopen",
+        )
+    };
+    let app = APP.replace("\"main\", \"page\"", "\"main\"");
+    let dir = project(&app, &[("main", &row(&main.replace("HOLE", whole)))]);
+    let discover = |args: &[&str]| {
+        let out = kit(dir.path(), &[&["discover", "main.page"], args].concat(), "");
+        String::from_utf8([out.stdout, out.stderr].concat()).unwrap()
+    };
+    let all = discover(&["--from", "tasks"]);
+    for line in [
+        "map(List(a),f(a)->b)->List(b)\n",
+        "filter(List(a),f(a)->Bool)->List(a)\n",
+        "find(List(a),f(a)->Bool)->Result(a,Nil)\n",
+        "fold(List(a),b,f(b,a)->b)->b\n",
+    ] {
+        assert!(all.contains(line), "{all}");
+    }
+    let asks = discover(&["--from", "tasks", "--to", "Bool"]);
+    assert!(
+        asks.contains("any(") && asks.contains("all(") && !asks.contains("map("),
+        "{asks}"
+    );
+    assert_eq!(
+        discover(&["--name", "map"]),
+        "map(List(a),f(a)->b)->List(b)\n"
+    );
+    let lesson = ask(whole, &["teach", "--lists"]);
+    assert!(
+        lesson.contains("map(xs,row(user)) calls row(x,user) once for each x, in order."),
+        "{lesson}"
+    );
+    let library = ask(whole, &["teach", "--library"]);
+    assert!(
+        library.contains("map, filter, all, any, find and fold need no module, see --lists."),
+        "{library}"
+    );
+}

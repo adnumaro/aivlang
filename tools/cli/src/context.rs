@@ -1,5 +1,5 @@
 //! Expose local contracts and available operations without sending function bodies to the agent.
-use crate::equations::names;
+use crate::equations::{html, names};
 use crate::{
     Diagnostic,
     effects::{Primitive, primitive},
@@ -21,6 +21,9 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) struct Signature {
     pub signature: String,
     pub effects: BTreeSet<String>,
+    /// What it takes and gives of a page. See `html::rules`.
+    #[serde(skip)]
+    pub places: html::Places,
 }
 
 impl Signature {
@@ -93,7 +96,7 @@ fn parameters(names: &[SpannedString]) -> Vec<String> {
 
 // Print the checked annotations in their defining module. This preserves
 // parameter names and aliases without copying comments or implementation text.
-fn constructor_signature(variant: &TypedRecordConstructor) -> String {
+fn constructor_signature(variant: &TypedRecordConstructor, page: bool) -> String {
     let mut text = variant.name.clone();
     if !variant.arguments.is_empty() {
         text.push('(');
@@ -105,7 +108,10 @@ fn constructor_signature(variant: &TypedRecordConstructor) -> String {
                 text.push_str(label);
                 text.push_str(": ");
             }
-            field.ast.print(&mut text);
+            match page {
+                true => text.push_str(&html::field(&field.ast)),
+                false => field.ast.print(&mut text),
+            }
         }
         text.push(')');
     }
@@ -119,8 +125,9 @@ fn collect_types(
     canonical: bool,
     types: &mut BTreeMap<String, PublicType>,
 ) {
+    let page = ast.name == html::MODULE;
     for data in &ast.definitions.custom_types {
-        if !data.publicity.is_public() {
+        if !data.publicity.is_public() || page && html::hidden(&data.name) {
             continue;
         }
         // A module looks inside its own types.
@@ -130,7 +137,7 @@ fn collect_types(
             Definition::Constructors(
                 data.constructors
                     .iter()
-                    .map(constructor_signature)
+                    .map(|variant| constructor_signature(variant, page))
                     .map(|text| match bare {
                         Some(bare) => names::respell(&text, bare),
                         None => text,
@@ -143,10 +150,12 @@ fn collect_types(
                     .collect(),
             )
         };
+        // The first parameter of a part is its place.
+        let place = usize::from(page && data.name == "Node");
         types.insert(
             format!("{}.{}", ast.name, data.name),
             PublicType {
-                parameters: parameters(&data.parameters),
+                parameters: parameters(&data.parameters[place..]),
                 definition,
             },
         );
@@ -269,8 +278,12 @@ pub(crate) fn interface(
             let Some(value) = ast.type_info.values.get(name) else {
                 continue;
             };
-            let signature = Printer::new(&names).print_type(&value.type_).to_string();
-            let symbol = Signature { signature, effects };
+            let signature = Printer::new(&names).print_type(&html::plain(&value.type_));
+            let symbol = Signature {
+                signature: signature.to_string(),
+                effects,
+                places: html::places(fun),
+            };
             if own {
                 local.insert(key, symbol);
             } else {
@@ -301,11 +314,16 @@ pub fn show(
         .map(|(key, value)| (crate::effects::public_name(&key).to_owned(), value))
         .collect();
     let policy = &app.policies[module];
+    let shown = local.iter().chain(&available);
+    let rules = html::rules(shown.map(|(key, info)| (key.as_str(), key.clone(), &info.places)), false);
     if as_json {
         let mut report = serde_json::json!({
             "ok": true, "module": module, "grants": policy.grants,
             "local": local, "available": available
         });
+        if !rules.is_empty() {
+            report["parts"] = serde_json::json!(rules);
+        }
         if include_types {
             report["types"] = serde_json::json!(types);
         }
@@ -337,6 +355,12 @@ pub fn show(
                     ),
                     "}"
                 ]);
+            }
+        }
+        if !rules.is_empty() {
+            show::say("Parts of a page".into());
+            for rule in &rules {
+                show::say(shown!["  ", Name(rule)]);
             }
         }
         if include_types {

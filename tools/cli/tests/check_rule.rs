@@ -825,7 +825,7 @@ mod records {
         );
         const BOSS: &str = "ctx.actor == project.boss";
         const OWNER: &str = "ctx.actor == old.owner";
-        const MEMBER: &str = "member(ctx.actor, project.members)";
+        const MEMBER: &str = "any(project.members, is(ctx.actor))";
         let rules = RULES
             .replace(
                 "  open(project, ctx.now) && input.title",
@@ -838,7 +838,7 @@ mod records {
             .replace("create ctx Time project", "create ctx Time project Project")
             .replace("edit ctx Review", "edit ctx Time")
             .replace(OWN, &format!("{OWNER} && {MEMBER}"))
-            + "\nmember name names = case names\n  [] -> False\n  [x, ..rest] -> x == name || member(name, rest)\n";
+            + "\nis member name = member == name\n";
         let base = service(&manifest, &domain, &rules);
         let stored = |suites: &[usize]| {
             edit(CASES, |v| {

@@ -1,7 +1,7 @@
 //! Experimental whole-project emitter for purpose-built, pure clients.
 //! All source modules are distributed, including private helpers in those files.
 //! Never build a client by stripping effects or access checks from a service.
-use crate::{Diagnostic, backend, project, runtime, terms};
+use crate::{Diagnostic, backend, loops, project, runtime, terms};
 use aiv_javascript as javascript;
 use std::{
     collections::BTreeMap,
@@ -35,7 +35,7 @@ pub(super) fn build(root: &Path, sources: &mut BTreeMap<String, String>) -> Resu
     for (name, module) in &app.modules {
         let kept = backend::values(module, &app.effects);
         keeps |= !kept.is_empty();
-        let output = javascript::emit(module, &sources[name], &kept);
+        let output = javascript::emit(&loops::direct(module), &sources[name], &kept);
         let output = output.map_err(|error| {
             let why = "This integer exceeds JavaScript's safe precision.";
             let error = Diagnostic::at("J002", name, error.offset, why);

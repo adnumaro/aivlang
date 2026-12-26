@@ -41,6 +41,7 @@ mod inputs;
 #[cfg(feature = "javascript")]
 mod javascript;
 mod library;
+mod loops;
 mod once;
 mod operation;
 mod outbound;

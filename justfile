@@ -84,6 +84,14 @@ kit-for project destination target="": console-kit
 workspace-check: build console-kit
     sh tests/workspace.sh
 
+# Drive the script that updates an open page in Chromium. Opens loopback sockets.
+page-check:
+    {{ CARGO }} test --release --locked --offline -p aivlang --test page_script -- --ignored --skip measure
+
+# Time the same change of a page by plain navigation and by that script. Needs a quiet machine.
+page-bench:
+    {{ CARGO }} test --release --locked --offline -p aivlang --test page_script -- --ignored --nocapture --test-threads=1 measure
+
 # Exercise explicit client selection without browser tools or downloads.
 javascript-check: console-kit
     CARGO_NET_OFFLINE=true sh tests/javascript-kit.sh
@@ -206,7 +214,7 @@ offline:
     for file in tools/cli/tests/*.rs; do
         name=$(basename "$file" .rs)
         case "$name" in
-            infra_*|outbound_tls|delivery_postgres|access_postgres|embedded_postgres|grant_upgrade|dispatch|entity_storage|native_host|people_postgres|privacy_postgres|history_import|shards|shard_load|shard_moves|rebalance|move_rooms|transfer) continue ;;
+            infra_*|outbound_tls|delivery_postgres|access_postgres|embedded_postgres|grant_upgrade|dispatch|entity_storage|native_host|people_postgres|privacy_postgres|history_import|shards|shard_load|shard_moves|rebalance|move_rooms|transfer|page_script) continue ;;
         esac
         set -- "$@" --test "$name"
     done

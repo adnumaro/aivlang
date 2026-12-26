@@ -375,9 +375,10 @@ fn selectors_are_additive_in_request_order_and_examples_check_together() {
     let tail = one("--loops=tail");
     let list = one("--loops=list");
     assert_eq!(one("--conditions"), format!("{guard}{pattern}"));
-    assert_eq!(one("--loops"), format!("{tail}{list}"));
+    let each = one("--loops=each");
+    assert_eq!(one("--loops"), format!("{each}{tail}{list}"));
     let card = success(root, &["teach", "--function", "--loops", "--conditions"]);
-    assert_eq!(card, format!("{function}{tail}{list}{guard}{pattern}"));
+    assert_eq!(card, format!("{function}{each}{tail}{list}{guard}{pattern}"));
     assert_eq!(
         success(root, &["teach", "--conditions=guard,case", "--loops=tail"]),
         format!("{guard}{pattern}{tail}")
@@ -396,7 +397,7 @@ fn selectors_are_additive_in_request_order_and_examples_check_together() {
             ],
             None
         ),
-        format!("{list}{pattern}{guard}{function}{tail}")
+        format!("{list}{pattern}{guard}{function}{each}{tail}")
     );
     assert_eq!(
         success(root, &["teach", "--field=bool,raw", "--field=raw,int"]),

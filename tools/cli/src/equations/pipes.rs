@@ -1,8 +1,8 @@
 //! Chains occupy a complete expression row. A template can feed one.
 //! Reuse the checked string expansion, retaining all source spans.
 use super::{
-    Diagnostic, Spanned, Token, canonical, canonical::error, chain, grouped, names::arguments,
-    positions, scan, words::respelled,
+    Diagnostic, Spanned, Token, canonical, canonical::error, chain, grouped, loops,
+    names::arguments, positions, scan, words::respelled,
 };
 use crate::project::Held;
 use aiv_core::{
@@ -166,7 +166,7 @@ fn template(
 
 // Only a resolved, explicit call with a seed is movable. Compiler-generated
 // calls, variables and bare nullary producers stay in place.
-fn stage(expr: &TypedExpr) -> Option<Vec<&TypedCallArg>> {
+fn stage<'a>(source: &str, expr: &'a TypedExpr) -> Option<Vec<&'a TypedCallArg>> {
     let TypedExpr::Call { fun, arguments, .. } = canonical::ungroup(expr) else {
         return None;
     };
@@ -174,6 +174,12 @@ fn stage(expr: &TypedExpr) -> Option<Vec<&TypedCallArg>> {
     let written = arguments.iter().filter(|a| !a.value.location().is_empty());
     let written: Vec<_> = written.collect();
     if written.is_empty() || fun.location().is_empty() {
+        return None;
+    }
+    // A value that no stage can hold keeps a form as a call.
+    let form = crate::effects::function_name(fun);
+    let form = form.is_some_and(|name| crate::loops::form(&name).is_some());
+    if form && !written[1..].iter().all(|arg| canonical::stage_argument(source, arg)) {
         return None;
     }
     // Several fields are written by name, so a pipe cannot supply them.
@@ -190,14 +196,14 @@ fn nested<'a>(source: &str, arguments: &[&'a TypedCallArg]) -> Option<&'a TypedE
     let simple = rest
         .iter()
         .all(|arg| canonical::stage_argument(source, arg));
-    (simple && stage(&first.value).is_some()).then_some(&first.value)
+    (simple && stage(source, &first.value).is_some()).then_some(&first.value)
 }
 
 fn steps(source: &str, expr: &TypedExpr) -> bool {
     let TypedExpr::Call { fun, .. } = canonical::ungroup(expr) else {
         return false;
     };
-    let inner = stage(expr).and_then(|arguments| nested(source, &arguments));
+    let inner = stage(source, expr).and_then(|arguments| nested(source, &arguments));
     crate::effects::function_name(fun).is_some() || inner.is_some_and(|e| steps(source, e))
 }
 
@@ -240,6 +246,9 @@ pub(super) fn moved(source: &str) -> Option<String> {
     let source = slice(source, &tokens);
     chained(source).or_else(|| {
         let tokens = scan("", source).ok()?;
+        if let Some((list, stage)) = loops::stage(&tokens, source) {
+            return Some(format!("{} |> {stage}", slice(source, &tokens[list])));
+        }
         let (name, found) = movable(&tokens)?;
         let inputs = &tokens[found[0].start..found.last()?.end];
         Some(format!(
@@ -253,6 +262,17 @@ pub(super) fn moved(source: &str) -> Option<String> {
 /// The chain that says the same as nested calls, if at least one is a step.
 pub(super) fn chained(source: &str) -> Option<String> {
     fn walk(source: &str, tokens: &[Spanned]) -> Option<(String, Vec<String>, bool)> {
+        if loops::is_form(tokens, 0) {
+            let (list, stage) = loops::stage(tokens, source)?;
+            let mut list = &tokens[list];
+            while let [(_, Token::LeftParen, _), rest @ .., (_, Token::RightParen, _)] = list {
+                list = rest;
+            }
+            let (inputs, mut stages, _) =
+                walk(source, list).unwrap_or_else(|| (slice(source, list).to_owned(), vec![], true));
+            stages.push(stage);
+            return Some((inputs, stages, true));
+        }
         let (name, found) = movable(tokens)?;
         let step = matches!(name[name.len() - 1].1, Token::Name { .. });
         let mut inner = &tokens[found[0].clone()];
@@ -296,7 +316,7 @@ fn result<'a>(source: &str, expr: &'a TypedExpr, found: &mut Vec<&'a TypedExpr>)
             clauses.iter().for_each(|c| result(source, &c.then, found));
         }
         top => {
-            if let Some(arguments) = stage(top)
+            if let Some(arguments) = stage(source, top)
                 && nested(source, &arguments).is_some()
                 && steps(source, top)
             {
