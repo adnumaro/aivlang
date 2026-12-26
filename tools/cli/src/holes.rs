@@ -149,6 +149,15 @@ pub fn find(modules: &BTreeMap<String, aiv_core::ast::TypedModule>) -> Vec<Hole>
                 let mut printer = Printer::new(&ast.names);
                 let mut print = |ty: &Type| printer.print_type(ty).to_string();
                 let written = print(&ty);
+                // A form needs a function here, and its last value is only there for a #.
+                let written = match ty.fn_types() {
+                    Some((arguments, result)) => {
+                        let given = arguments.iter().take(arguments.len().saturating_sub(1));
+                        let given: Vec<_> = given.map(|ty| print(ty)).collect();
+                        format!("f({}) -> {}", given.join(", "), print(&result))
+                    }
+                    None => written,
+                };
                 let any = written.bytes().all(|b| b.is_ascii_lowercase());
                 holes.push(Hole {
                     module: module.clone(),

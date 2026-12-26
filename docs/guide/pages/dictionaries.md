@@ -55,13 +55,11 @@ main!Print =
 
 A second insert with the same key replaces the value in the new dictionary. Keys and values can have any type, but all the keys have the same one, and so do all the values.
 
-We can fill a dictionary from a list with what we learned in the last guide:
+We can fill a dictionary from a list with [`fold`](going-through-a-list.md#one-result-from-a-list). The first result is an empty dictionary, and each word gives a new one:
 
 ```aiv
-main!Print = ["tea", "rum", "tea", "tea"], dict.new |> count label print
-count words totals = case words
-  [] -> totals
-  [word, ..rest] -> count(rest, dict.insert(totals, word, seen(totals, word) + 1))
+main!Print = fold(["tea", "rum", "tea", "tea"], dict.new, count) |> label print
+count totals word = dict.insert(totals, word, seen(totals, word) + 1)
 seen totals word = case dict.get(totals, word)
   Ok(n) -> n
   Error(_) -> 0

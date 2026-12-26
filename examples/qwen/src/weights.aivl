@@ -1,4 +1,4 @@
-map path bytes!Machine =
+mapped path bytes!Machine =
   fd = machine.sys(56,0-100,machine.ptr(path)+8,524288,0,0,0)
   fd < 0 -> 0
   _ -> attach(fd,bytes)
@@ -13,7 +13,7 @@ attach fd bytes!Machine =
   _ -> p
 
 load path!Machine =
-  file = map(path,988097824)
+  file = mapped(path,988097824)
   file == 0 -> 0
   _ -> header(file,machine.load(file))
 

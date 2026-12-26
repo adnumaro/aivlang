@@ -8,12 +8,14 @@ pub(crate) mod endless;
 pub(crate) mod explain;
 mod fit;
 mod foreign;
+mod loops;
 pub(crate) mod names;
 pub(crate) mod owned;
 pub(crate) mod patterns;
 mod pipes;
 mod reserved;
 mod rows;
+mod shapes;
 pub(crate) mod types;
 pub(crate) mod words;
 use crate::{Diagnostic, Effects, Policy, backend, syntax};
@@ -519,6 +521,11 @@ fn lower<'a>(
     })
 }
 
+/// Whether this name means the same in every module, so that no equation can have it.
+pub(crate) fn taken(name: &str) -> bool {
+    crate::loops::FORMS.contains(&name) || words::library(name).is_some()
+}
+
 /// Nested calls as the chain that a row needs, if it needs one.
 pub(crate) fn chained(source: &str) -> Option<std::string::String> {
     pipes::chained(source)
@@ -894,6 +901,9 @@ pub(crate) fn arity(module: &str, source: &str, name: &str) -> Option<usize> {
                 continue;
             };
             let written = names::arguments(row, at + 1).map_or(0, |args| args.len());
+            if let Some(given) = loops::given(row, at) {
+                return Some(given + written);
+            }
             let start = row[..at]
                 .iter()
                 .rposition(|t| matches!(t.1, Equal | RArrow));
@@ -1002,6 +1012,12 @@ fn finished_rows(
         || !matches!(error.code.as_str(), "P003" | "P004" | "P006" | "P007")
     {
         return error;
+    }
+    if error.code == "P003"
+        && let Ok(tokens) = scan(&error.module, source)
+        && let Some(refused) = loops::mark(&error.module, &tokens, error.offset as usize)
+    {
+        return refused;
     }
     let found = match error.code.as_str() {
         "P003" => foreign::spelled(source, error.offset as usize),
@@ -1326,10 +1342,12 @@ pub fn parse(
     let names::Lowered { tokens, aliases } =
         names::lower(module, source, &typed, names, policy, false)?;
     let (kinds, tokens) = types::split(source, &tokens);
+    shapes::check(module, source, &tokens)?;
     let (tokens, sites) = words::lower(module, source, tokens, policy)?;
     let tokens = blocks::lower(source, tokens);
     let tokens = crate::case_layout::lower(module, source, tokens)?;
     let tokens = words::place(pipes::lower(module, source, tokens)?, &sites);
+    let (tokens, forms) = loops::lower(module, source, tokens)?;
     let tokens = lower_expressions(module, source, tokens, &policy.imports)?;
     let mut paths = imports(module, &tokens, policy)?;
     for kind in &kinds {
@@ -1339,6 +1357,10 @@ pub fn parse(
     }
     for (path, (_, at)) in &aliases {
         paths.entry(path).or_insert((*at, *at));
+    }
+    // The forms belong to the language, so no contract lists their module.
+    if let Some(at) = forms {
+        paths.insert(crate::loops::MODULE, (at, at));
     }
     // An input type can be the sole reference to an approved module.
     if let Some(inputs) = inputs {

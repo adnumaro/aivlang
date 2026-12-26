@@ -332,16 +332,16 @@ fn a_client_computes_a_value_once() {
     let dir = tempdir().unwrap();
     let root = dir.path();
     fs::create_dir_all(root.join("src/shared")).unwrap();
-    projects::modules(&root, &"entry='app'\n[modules.app]\nexports=['main','value','delete','pair','nothing','deep','title','of','tide']\nimports=['shared/seats']\ncalls=['any']\n[modules.'shared/seats']\nexports=['all']\n");
+    projects::modules(&root, &"entry='app'\n[modules.app]\nexports=['main','value','delete','pair','nothing','deep','title','of','tide']\nimports=['shared/seats']\ncalls=['any']\n[modules.'shared/seats']\nexports=['each']\n");
     fs::write(
         root.join("src/shared/seats.aivl"),
-        "all = count(1000, [])\ncount n acc = case n\n  0 -> acc\n  _ -> count(n - 1, [n, ..acc])\n",
+        "each = count(1000, [])\ncount n acc = case n\n  0 -> acc\n  _ -> count(n - 1, [n, ..acc])\n",
     )
     .unwrap();
     // `value` and `delete` are names that the generated code or JavaScript could take.
     fs::write(
         root.join("src/app.aivl"),
-        "main = #(value, seats.all)\nvalue = title <> \"!\"\ndelete = #(value, 1)\npair = #(\"A\", 1)\nnothing = none(3)\nnone n = case n\n  0 -> Nil\n  _ -> none(n - 1)\ndeep = down(1000000)\ndown n = case n\n  0 -> 0\n  _ -> 1 + down(n - 1)\ntitle = \"Board\"\nof n = #(title, n)\ntide = pick(9)\npick n =\n  n > 5 -> moon\n  _ -> \"x\"\nmoon = tide <> \"!\"\n",
+        "main = #(value, seats.each)\nvalue = title <> \"!\"\ndelete = #(value, 1)\npair = #(\"A\", 1)\nnothing = none(3)\nnone n = case n\n  0 -> Nil\n  _ -> none(n - 1)\ndeep = down(1000000)\ndown n = case n\n  0 -> 0\n  _ -> 1 + down(n - 1)\ntitle = \"Board\"\nof n = #(title, n)\ntide = pick(9)\npick n =\n  n > 5 -> moon\n  _ -> \"x\"\nmoon = tide <> \"!\"\n",
     )
     .unwrap();
     success(root);
@@ -356,7 +356,7 @@ assert.deepEqual(app.pair(), ["A", 1]);
 const [remove] = Object.keys(app).filter(name => name.startsWith("delete"));
 assert.deepEqual(app[remove](), ["Board!", 1]);
 ["main", "pair", remove].forEach(once);
-assert.equal(app.main()[1], seats.all());
+assert.equal(app.main()[1], seats.each());
 assert.equal(app.nothing(), undefined);
 // A function with a parameter builds its result in each call.
 assert.notEqual(app.of(1), app.of(1));
@@ -375,6 +375,23 @@ console.log("ok");
     assert!(run.status.success(), "{run:?}");
     let code = fs::read_to_string(root.join("build/js/app.mjs")).unwrap();
     assert_eq!(code.matches("$once = ").count(), 8, "{code}");
+}
+
+/// tests/lists.rs runs the same source on OTP, and bench/arm64/check.sh on Linux ARM64. The
+/// last answer comes from a list of 200,000 elements, which a recursion does not survive here.
+#[cfg(feature = "javascript")]
+#[test]
+fn a_client_goes_through_a_list_without_a_function_value_or_a_stack() {
+    let source = format!("main = answers\n{}", include_str!("fixtures/lists.aivl"));
+    let wanted = include_str!("fixtures/lists.txt").trim_end();
+    let script = r#"import { readFileSync } from "node:fs";
+assert.equal(app.main(), "WANTED");
+// A value that is computed once and a number in a template have a function of their own.
+const own = /\$once\("app", "\w+", \(\) =>|\(\(n\) => BigInt/g;
+const code = readFileSync("build/js/app.mjs", "utf8").replace(own, "");
+assert(!code.includes("=>") && !code.includes("$list.") && !/function *\(/.test(code), code);
+"#;
+    node("main", &source, &script.replace("WANTED", wanted));
 }
 
 /// Whoever gets the client gets what the forms grant, so an environment that trusts keys

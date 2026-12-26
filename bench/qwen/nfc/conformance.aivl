@@ -1,5 +1,5 @@
 main!Machine,Print =
-  base = weights.map("/vectors",spec.size)
+  base = weights.mapped("/vectors",spec.size)
   base == 0 -> 71
   _ -> check(base,base+spec.size,machine.mark(),0)
 

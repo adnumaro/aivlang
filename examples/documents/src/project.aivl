@@ -1,17 +1,11 @@
-has_text nodes List(Node) = case nodes
-  [] -> True
-  [node, ..rest] -> node.text != "" && has_text(rest)
+has_text node Node = node.text != ""
 
 same_ports a Connection b Connection = a.source == b.source && a.source_port == b.source_port && a.target == b.target && a.target_port == b.target_port
-
-unique edge others = case others
-  [] -> True
-  [other, ..rest] -> !same_ports(edge, other) && unique(edge, rest)
 
 valid_edge edge Connection = edge.source != edge.target && edge.source_port != "" && edge.target_port != ""
 
 connected edges = case edges
   [] -> True
-  [edge, ..rest] -> valid_edge(edge) && unique(edge, rest) && connected(rest)
+  [edge, ..rest] -> valid_edge(edge) && !any(rest, same_ports(edge)) && connected(rest)
 
-main next Project = next.title != "" && has_text(next.nodes) && connected(next.connections)
+main next Project = next.title != "" && all(next.nodes, has_text) && connected(next.connections)

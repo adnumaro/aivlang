@@ -77,7 +77,7 @@ fn lessons_and_discovery_use_the_checked_program() {
         program.trim_end().to_owned() + "\n",
     )
     .unwrap();
-    assert!(kit(&own, &["check"]).starts_with("OK · 1 module · 2 functions"));
+    assert!(kit(&own, &["check"]).starts_with("OK · 1 module · 3 functions"));
     fs::write(
         app.join("src/main.aivl"),
         "main!Print = print(ready)\nready = greet(\"Ana\")\ngreet name String = name\n",

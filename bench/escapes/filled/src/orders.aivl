@@ -1,4 +1,4 @@
-find key!Http<shop> = key |> shop.find describe
+lookup key!Http<shop> = key |> shop.find describe
 
 describe result = case result
   Unsent(_) -> "not sent"

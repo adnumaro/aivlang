@@ -1,6 +1,9 @@
 //! One physical pipe introduces an entire equation chain. Zero-width pipes
 //! are compiler output only. Ordinary call, effect and grant checks still run.
-use super::{Diagnostic, Spanned, Token, canonical::error, grouped, positions, words::respelled};
+use super::{
+    Diagnostic, Spanned, Token, canonical::error, grouped, loops, names::arguments, positions,
+    words::respelled,
+};
 
 const FORM: &str = "Use one complete, single-line equation: result x y = x,y |> first second.";
 const EXTRA: &str = "Attach fixed arguments to a later stage, as in x |> first next(2,limit). Use only numbers, strings, Booleans or variables.";
@@ -40,6 +43,10 @@ fn stage_name(token: &Token) -> bool {
 pub(super) fn hidden_stage(input: &[Spanned]) -> Option<u32> {
     use Token::*;
     let start = input.iter().position(|t| t.1 != LeftParen)?;
+    // A value that no stage can hold keeps the form in its parentheses.
+    if loops::is_form(input, start) && !stage_form(&input[start..], 1)? {
+        return None;
+    }
     let args = match &input[start..] {
         [(_, Name { .. }, _), (_, Dot, _), (_, name, _), args @ ..] if stage_name(name) => args,
         [(_, name, _), args @ ..] if stage_name(name) => args,
@@ -63,6 +70,22 @@ pub(super) fn hidden_stage(input: &[Spanned]) -> Option<u32> {
         }
     }
     None
+}
+
+/// Whether the values in the parentheses of a list form can stand in a chain, after the first
+/// `lists`. The form refuses another number of values itself.
+fn stage_form(tokens: &[Spanned], lists: usize) -> Option<bool> {
+    let found = arguments(tokens, 1)?;
+    let Some((function, values)) = found.split_last() else {
+        return Some(true);
+    };
+    let mut values = values
+        .iter()
+        .skip(lists)
+        .map(|value| &tokens[value.clone()]);
+    let function = &tokens[function.clone()];
+    let hole = matches!(function, [(_, Token::Todo, _)]);
+    Some(values.all(|value| simple_arguments(value, false)) && (hole || loops::simple(function)))
 }
 
 /// `single` tells whether one stage is enough.
@@ -166,6 +189,31 @@ pub(super) fn expand(
             [(_, name, _), ..] if stage_name(name) => 1,
             _ => return Err(error(module, rest[0].0, stage_help)),
         };
+        if n == 1
+            && let (at, Name { name }, _) = &rest[0]
+            && crate::loops::FORMS.contains(&name.as_str())
+        {
+            let own = loops::is_form(rest, 0) && !(stages.is_empty() && multiple);
+            let stage = loops::stage_of(name);
+            let Some(simple) = stage_form(rest, 0).filter(|_| own) else {
+                let why = format!(
+                    "{name} takes one list before |>, and its function stands in its parentheses, as in xs |> {stage} g."
+                );
+                return Err(Diagnostic::at("P007", module, *at, why));
+            };
+            if !simple {
+                let why = format!(
+                    "In a chain, the function of {name} takes only numbers, strings, Booleans, variables or #, as in xs |> {} g. Name any other value in a row above.",
+                    stage.replace("f)", "f(2))")
+                );
+                return Err(Diagnostic::at("P007", module, *at, why));
+            }
+            let found = arguments(rest, 1).unwrap_or_default();
+            n = found.last().map_or(3, |last| last.end + 1);
+            stages.push(&rest[..n]);
+            rest = &rest[n..];
+            continue;
+        }
         if let Some((at, LeftParen, _)) = rest.get(n) {
             // x |> f(y) reads as f(x,y), and that is what the author means.
             if stages.is_empty()
@@ -237,7 +285,11 @@ pub(super) fn expand(
         let to = body.last().expect("a stage").2 as usize;
         let inputs = &source[from..inputs.last().expect("an input").2 as usize];
         let word = &source[body[split + 1].0 as usize..to];
-        let changes = vec![(from..to, format!("{word}({inputs})"))];
+        let form = loops::called(source, stages[0], inputs);
+        let changes = vec![(
+            from..to,
+            form.unwrap_or_else(|| format!("{word}({inputs})")),
+        )];
         let why = "One stage is an ordinary call.";
         let refused = respelled("P007", module, source, marker as usize, why, changes);
         return Err(refused.known());

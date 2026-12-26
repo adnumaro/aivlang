@@ -47,6 +47,12 @@ done
 cp tools/cli/tests/fixtures/arm64/decimal.aivl "$stage/src/main.aivl"
 compile
 test "$(run_elf)" = "$(printf '%s\n' '0 and 42' '[-9223372036854775808]' '[9223372036854775807]' '500000!')"
+# The functions that go through a list give what they give on OTP and in a client. One of the
+# lists has 200,000 elements, which is too long for the stack of a recursion.
+{ echo 'main!Print = print(answers)'; cat tools/cli/tests/fixtures/lists.aivl; } >"$stage/src/main.aivl"
+compile
+test "$(run_elf)" = "$(cat tools/cli/tests/fixtures/lists.txt)"
+echo 'Lists passed.'
 "$kit" form modules/main --project "$stage" imports+=aiv/json
 cp tools/cli/tests/fixtures/arm64/prefix_bounds.aivl "$stage/src/main.aivl"
 compile

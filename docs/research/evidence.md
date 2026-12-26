@@ -1,6 +1,6 @@
 # What the trials establish
 
-These are development observations from builds up to 0.3.0-dev.2. There are four exceptions. The [trial with outside services](#nine-authors-and-three-outside-services) used 0.3.0-dev.12, the measurement of [counting the uses of a function](#counting-the-uses-of-a-function) used 0.3.0-dev.26, the one of [building a long decision](#building-a-long-decision) used 0.3.0-dev.31, 0.3.0-dev.32 and 0.3.0-dev.33, and the one of [the cost of a type annotation](#the-cost-of-a-type-annotation) used 0.3.0-dev.33 and 0.3.0-dev.34. Service timings from 0.2.0 and earlier say nothing about the speed of the current version. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate 0.2.0-dev.15 builds. Their measurements predate the final change to draft authorship. Token counts of Aiv programs on this page belong to the syntax of the release that each section names. Today the same programs have [one syntax](reference.md#functions-and-decisions) and other counts.
+These are development observations from builds up to 0.3.0-dev.2. There are five exceptions. The [trial with outside services](#nine-authors-and-three-outside-services) used 0.3.0-dev.12, the measurement of [counting the uses of a function](#counting-the-uses-of-a-function) used 0.3.0-dev.26, the one of [building a long decision](#building-a-long-decision) used 0.3.0-dev.31, 0.3.0-dev.32 and 0.3.0-dev.33, the one of [the cost of a type annotation](#the-cost-of-a-type-annotation) used 0.3.0-dev.33 and 0.3.0-dev.34, and the one of [six functions for a list](#six-functions-for-a-list) used the work after 0.3.0-dev.39. Service timings from 0.2.0 and earlier say nothing about the speed of the current version. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate 0.2.0-dev.15 builds. Their measurements predate the final change to draft authorship. Token counts of Aiv programs on this page belong to the syntax of the release that each section names. Today the same programs have [one syntax](reference.md#functions-and-decisions) and other counts.
 
 ## Which objectives have evidence
 
@@ -1102,6 +1102,69 @@ The write-ahead log did not get smaller. The agent that wrote the change looked 
 After each run `aivk audit --deep` opened every row that it can read with the new key. It cannot read the history of the roles. `tools/cli/tests/people_postgres/keys.rs` has the tests: a request during the change is refused, a change that is stopped before its end leaves the old key, a write that began before the change does not end after it, and a row that does not open stops the command until it is removed. Two more are for the batches: records of every size change their key and a missing version stops the command, and a record that comes back changed stops it. The command makes five checks on each batch. A test fails when one of two of them is removed: that the versions of a record come in order, and that what comes back from the database opens with the new key and holds the same record. Three of them have no test: that the database changed every row of the batch, that it sent as many rows as the command asked for, and that no row is left at the end. For these three there is only a reading of the code by the agent that leads the work. The command opens every row that comes back and counts the rows of the table at the end, and that stops the same faults.
 
 **Limits.** Only a web service in which people create their own records can keep its people in the database. In such a service only the owner writes a record: an editor cannot change it and reads more fields than a member. Services with a page, a publication, collections, a queue, several databases or records with operations of their own use the file. A namespace cannot change from one to the other. To move a service to the database, deploy a new namespace. No command moves the records of one namespace to another. While `aivk migrate` runs, the service keeps running and refuses every request. In one run each on one computer, with PostgreSQL on it too, a million roles with their history took 54 seconds, 100,000 records 8 seconds and a million records about two minutes. Each record was small and had one version. The command converts every version, so a record with twenty versions counts twenty times, and the time grows with the number of versions. A namespace that keeps its people in a file took about as long for its records. The command waits for the database three times for each batch of up to 1,000 versions, and not once for each version. With a program between the command and the database that held everything back for a millisecond in each direction, 100,000 records took 13 seconds. Nobody has tried it over a real network. Before a change of the key, make sure that the disk of the database has room for the write-ahead log and for a second copy of the tables. The change of a million small records wrote 7,586 MB of log, and right after it the tables took 1,191 MB instead of 595. According to its documentation, PostgreSQL reuses the space of the old rows for later rows after a vacuum, and the files do not get smaller by that. Almost all of the log was whole pages, which PostgreSQL writes again after each of its checkpoints. In one run with a `max_wal_size` of 32 GB and a `checkpoint_timeout` of an hour there was no checkpoint during the change, and it wrote 1,337 MB. That is a measurement and not advice: the documentation of PostgreSQL says that larger values of both can make the recovery after a crash take longer. How much of the log stays on the disk depends on the checkpoints, the archive and the replicas of the installation. `aivk migrate` seals the tokens and the roles again as they are. So a role that somebody made with a leaked key stays, and no command finds it. The owner of a record sees it in the list of the people of the record and can take it away. A token that somebody added with a leaked key stays too, until the operator replaces the tokens of that person. `aivk audit --deep` does not open the history of the roles, because the login that it uses cannot read that table. A row of the history that does not open shows only when `aivk migrate` stops and names it. Somebody who can change the tables and has an old copy of a row can still put back a token or a role that was removed, and `aivk audit --deep` does not notice. A new key ends that only for the copies made before it. They can also set back the count of the records that a person owns, and that person can then create more than the limit. Sharing has no limit of its own. Whoever may share a record can add any number of names, and each change adds a row to the history in the database. Somebody who has the password of the service login and reads the log of PostgreSQL with the parameters of the statements can repeat what a person sent. Keep the logging of parameters off. If the connection to the database breaks, or PostgreSQL needs more than a second to write or to answer, a change can be there although the service refused the request. Send the same request again: it changes nothing a second time. Nobody measured a database on another computer. Nobody tried a service with many people: only single statements were tried, in `psql`, with 100,000 people on one record.
+
+## Six functions for a list
+
+`map`, `filter`, `all`, `any`, `find` and `fold` go through a list and take the name of a function. This section has what decided their names, their number and their spelling. It was measured on 26 December 2026 with the work after 0.3.0-dev.39, on an Apple computer with 10 cores and OTP 29.0.6. No author wrote a program for it.
+
+**What the sources did.** A test reads every Aiv source of a tree, with the blocks of the documentation and the strings of the tests, and puts each recursion over a list into one class. It counts a repeated equation once.
+
+| What the recursion does | 0.3.0-dev.39, which still had the interface | The commit before this change | Now |
+|---|---|---|---|
+| Ask whether one element holds | 15 | 5 | `any` |
+| Ask whether all of them hold | 10 | 4 | `all` |
+| Carry one result, the last call being the one to itself | 19 | 16 | `fold` |
+| Give the first element that holds, or something made of it | 12 | 1 | `find` |
+| Make a new list from each element | 9 | 2 | `map` |
+| Keep some elements | 1 | 0 | `filter` |
+| Count those that hold | 2 | 1 | Not built |
+| Count all | 3 | 1 | Not built |
+| Join its own value with what the rest gives | 32 | 14 | A recursion |
+| Look at the rest, or change a value on the way | 22 | 4 | A recursion |
+| Put one list before another one | 7 | 1 | A recursion |
+| Another mixture, such as a row for a list with one element | 27 | 14 | A recursion |
+| Together | 159 | 63 | |
+| Of these, with the position of the element | 4 | 0 | `#` |
+
+Repeat it with `AIV_CORPUS="$PWD/examples $PWD/bench" cargo test --locked -p aivlang --bin aivk the_recursions_of_a_tree -- --ignored --nocapture`. `AIV_CORPUS` takes whole paths with spaces between them, and `AIV_LIST` with the name of a class prints its equations. The output also counts the uses of each of the six names. For the first two columns, unpack `v0.3.0-dev.39` and the commit `5c27fc9e` with `git archive` and name their folders `examples`, `docs/guide`, `bench`, `tools`, `packages` and `runtime`. The classes come from rules about the text of an equation, and nobody checked every equation by hand.
+
+`filter` is in for another reason than its one use. A page keeps some of its elements all the time. Three more equations of 0.3.0-dev.39 did it in two steps, with a second equation that got the result of the rest, and the table has them under "Join its own value". Counting is out because two equations needed it, and 21 equations of the same tree already had the name `count`.
+
+**What a spelling costs**, in tokens of `o200k_base`. Each row says the same with one equation.
+
+| | Rows for each task | With the person who is signed in | With the position |
+|---|---|---|---|
+| The recursion | 26 | 31 | 34 |
+| `map(tasks, row(user))` | 8 | 10 | 9 |
+| `map(tasks, row(_, user))`, as in Gleam | 8 | 11 | |
+| `list.map(tasks, row(user))`, a function of a module | 9 | 11 | |
+| `[row(t, user) for t in tasks]` | 12 | 15 | |
+
+The function of a module costs one token more. It also needs a line in the form of each module and does not reach a JavaScript client, which refuses every import of `aiv/`. The first spelling needs no new rule for the further values, because a [later function of a chain](../guide/pages/chains.md#more-values-later-on) already gets its first value in the same way. The six names are the same in Rust, Kotlin and Gleam. JavaScript and Python call `fold` `reduce`.
+
+**What it saved.** Seven sources of the tree had one of the six shapes and were written again. Together they went from 2,692 to 2,311 tokens.
+
+| Source | Before | After |
+|---|---|---|
+| `examples/narrative/src/project.aivl` | 522 | 368 |
+| `examples/documents/src/project.aivl` | 174 | 123 |
+| `examples/values/src/shop/prices.aivl` | 206 | 171 |
+| `examples/booking/src/reserve.aivl` | 116 | 97 |
+| `examples/values/src/shop/catalog.aivl` | 343 | 326 |
+| `examples/approval/src/main.aivl` | 132 | 115 |
+| `tools/cli/tests/delivery/oracle.aivl` | 1,199 | 1,111 |
+
+What an author has to read grew too. The lesson `aivk teach --lists` is new, and the first lessons of every program name it.
+
+**A long list.** Each program adds one to every element, keeps those above zero and adds them up. One wrote three recursions, and the other `map`, `filter` and `fold`.
+
+| Target | Three recursions | `map`, `filter` and `fold` |
+|---|---|---|
+| Erlang/OTP | 1,000,000 elements end | 1,000,000 end |
+| JavaScript in Node.js 22 | 5,000 end, 10,000 stop with `RangeError` | 2,000,000 end |
+| Linux ARM64 | 100,000 end, 200,000 stop with status 139 | 1,500,000 end, 2,000,000 stop because the 128 MiB of a program are full |
+
+Three tests run one program with the same 12 answers on the three targets, and one of its lists has 200,000 elements. Nobody measured the time of either way.
 
 ## Public evidence and its limits
 

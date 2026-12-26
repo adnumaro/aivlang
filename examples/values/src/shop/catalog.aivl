@@ -20,7 +20,7 @@ ladder = climb(1000, [])
 load = weigh(3)
 
 price amount = amount * 2 + tax
-total amounts = sum(amounts, 0)
+total amounts = fold(amounts, 0, add)
 
 shout text = text <> secret
 secret = " with every seat that is left"
@@ -37,6 +37,4 @@ weigh n =
 climb n acc = case n
   0 -> acc
   _ -> climb(n - 1, [n, ..acc])
-sum amounts acc = case amounts
-  [] -> acc
-  [amount, ..rest] -> sum(rest, acc + amount)
+add acc amount = acc + amount

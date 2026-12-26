@@ -35,7 +35,7 @@ fn index() -> String {
     for (path, what) in MODULES {
         writeln!(text, "{} · {what}", &path["aiv/".len()..]).unwrap();
     }
-    text.push_str("Aiv has no other functions. Write the rest as equations, as --loops shows.\n");
+    text.push_str("map, filter, all, any, find and fold need no module. See --lists. Aiv has no other functions. Write the rest as equations.\n");
     text
 }
 
