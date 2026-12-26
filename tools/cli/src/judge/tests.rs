@@ -18,7 +18,7 @@ fn pages(source: &str, names: &[String]) -> Vec<String> {
         .iter()
         .map(|name| ("main".to_owned(), name.clone()))
         .collect();
-    texts(&judged::equations(&app, &names).unwrap())
+    texts(&judged::judged(&app, None, &names).unwrap())
 }
 
 fn texts(judged: &judged::Judged) -> Vec<String> {
@@ -30,7 +30,8 @@ fn texts(judged: &judged::Judged) -> Vec<String> {
 fn example() -> (project::Checked, judged::Judged) {
     let root = Path::new("../../examples/pages");
     let app = project::check(root, &mut project::load(root).unwrap()).unwrap();
-    let judged = judged::site(&app, app.pages.as_ref().unwrap(), None).unwrap();
+    let site = app.pages.as_ref().unwrap();
+    let judged = judged::judged(&app, Some((site, None)), &[]).unwrap();
     (app, judged)
 }
 
@@ -398,7 +399,7 @@ fn the_judge_reads_the_page_that_the_program_writes() {
         .into_iter()
         .map(|name| ("main".to_owned(), name))
         .collect();
-    let judged = texts(&judged::equations(&app, &names).unwrap());
+    let judged = texts(&judged::judged(&app, None, &names).unwrap());
     let written = printed(&app);
     let written = written.split_inclusive("</html>\n");
     let written: Vec<_> = written.map(|page| page.trim_end_matches('\n')).collect();

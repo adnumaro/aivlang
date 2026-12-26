@@ -453,23 +453,57 @@ fn site(form: &[&str]) -> TempDir {
     built(types, SITE, &[&paths, form].concat())
 }
 
-/// A script must not take it for a success.
+/// A script must not take it for a success. With a sample there is a page to judge.
 #[test]
-fn a_site_of_which_nothing_was_judged_is_refused() {
-    let source = "view which!Clock = case which\n  Home -> now()\nnow!Clock =\n  time = clock.now()\n  Html(lang: \"en\", title: f\"$time:d\", head: [], before: [], main: [], after: [])\ntowns = []\nlost = \"\"\n";
-    let dir = built("Page = Home\n", source, &["view=site.view", "Home.path=/"]);
+fn a_page_with_an_effect_is_judged_by_its_sample() {
+    let way = "the data comes from an effect: Clock. Put what builds the page into a function without effects that takes the data, and call it with sample values in an equation without parameters, as sample = tasks([Task(\"Paint\")])";
+    let source = |more: &str| {
+        format!(
+            "view which!Clock = case which\n  Home -> now()\nnow!Clock = clock.now() |> page\npage time Int = Html(lang: \"en\", title: \"Now\", head: [], before: [], main: [html.h1([f\"$time:d\"])], after: [])\ntowns = []\nlost = \"\"\n{more}"
+        )
+    };
+    let form = ["view=site.view", "Home.path=/"];
+    let dir = built("Page = Home\n", &source(""), &form);
     let text = said(&judge(dir.path(), &[]));
     assert_eq!(
         text,
-        "Y010 · Nothing of this site was judged.\nHome · Not judged, because its view has the effect Clock.\n1 finding in 0 pages\n"
+        format!(
+            "Y010 · Nothing of this site was judged.\nHome · Not judged, because {way}.\n1 finding in 0 pages · 1 not judged\n"
+        )
     );
     let all = report(dir.path(), &[]);
+    assert_eq!(all["ok"], false);
     assert_eq!(
-        (&all["ok"], &all["not_judged"]),
-        (
-            &false.into(),
-            &serde_json::json!([{"page":"Home", "why":"its view has the effect Clock"}])
-        )
+        all["not_judged"],
+        serde_json::json!([{"pages":["Home"], "why":way}])
+    );
+
+    let dir = built("Page = Home\n", &source("sample = page(7)\n"), &form);
+    let out = judge(dir.path(), &[]);
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(
+        text,
+        format!("Home · Not judged, because {way}.\nOK · 1 page · 1 not judged\n")
+    );
+    let line = text.lines().next().unwrap();
+    let count = tiktoken_rs::o200k_base_singleton().encode_ordinary(line);
+    println!("not judged o200k_base {}", count.len());
+    let sample = report(dir.path(), &["--tree"]);
+    assert_eq!(
+        sample["trees"]["site.sample"],
+        "page \"Now\" en\n main\n  heading 1 \"7\"\n"
+    );
+    let one = report(dir.path(), &["--page", "site.sample"]);
+    assert_eq!(one["pages"], serde_json::json!(["site.sample"]));
+
+    // A defect of the function is found in its sample, and no real data is needed.
+    let blank = source("sample = page(7)\n").replace("title: \"Now\"", "title: \"\"");
+    let text = said(&judge(built("Page = Home\n", &blank, &form).path(), &[]));
+    assert!(
+        text.starts_with("Y001 · The page has a blank title.")
+            && text.contains(" · site.page · site.sample\n"),
+        "{text}"
     );
 }
 
@@ -487,9 +521,9 @@ Y002 · html.h2 has no text, and a screen reader stops at it. Give it a text or 
   src/site.aivl:15:31 · site.lost · 404.html
   | lost = whole(\"Nothing here\", [html.h2([])])
   |                               ^
-Home · Not judged, because its view has the effect Clock.
-Member · Not judged, because its address has a field, and site.towns has no value of it. Add one there, or judge one address with --page.
-2 findings in 4 pages
+Home · Not judged, because the data comes from an effect: Clock. Put what builds the page into a function without effects that takes the data, and call it with sample values in an equation without parameters, as sample = tasks([Task(\"Paint\")]).
+Member · Not judged, because the address has a field, and site.towns has no value for it. Add one there, or judge one address with --page.
+2 findings in 4 pages · 2 not judged
 ");
     let all = report(dir.path(), &["--tree"]);
     assert_eq!(
@@ -524,19 +558,19 @@ fn one_address_is_judged_also_without_a_file() {
     for (address, why) in [
         (
             "/",
-            "/ cannot be judged, because its view has the effect Clock.",
+            "/ cannot be judged, because the data comes from an effect: Clock. Put what builds the page into a function without effects that takes the data, and call it with sample values in an equation without parameters, as sample = tasks([Task(\"Paint\")]).",
         ),
         (
             "/towns/Atlantis/",
-            "/towns/Atlantis/ cannot be judged, because site.view gives an Error for it.",
+            "/towns/Atlantis/ cannot be judged, because site.view gives an Error there.",
         ),
         (
             "/nowhere/",
             "/nowhere/ leads to no page of this site. aivk inspect lists the address of each page.",
         ),
         (
-            "site.lost",
-            "site.lost leads to no page of this site. aivk inspect lists the address of each page.",
+            "prices",
+            "prices is no equation without parameters and effects that gives an Html, and an address of this site starts with /. aivk judge without --page finds all of them.",
         ),
     ] {
         let text = said(&judge(dir.path(), &["--page", address]));

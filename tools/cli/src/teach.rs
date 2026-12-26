@@ -399,7 +399,7 @@ ul and ol take li. dl takes dt and dd. table takes caption, thead, tbody and tfo
 html.a(url, [...]) holds what may stand in its place, without another link. html.img(url, Alt("A boat"), [html.class("wide")]), or Decoration in place of Alt. html.br and html.hr are values.
 A Url is a page of the program (see --pages) or a text that the Kit checks: "https://example.org", "mailto:ada@example.org", "/boat.webp" for static/boat.webp, "#people". html.fragment(id) and html.at(url, id) take an id from data. html.url(text)->Result(Url,Nil) reads an address from data. html.path(["uploads", name]) is for a name from data that is no page, and name stays one segment.
 html.stylesheet("/site.css") and html.description(text) go in head. Each class has a rule in a stylesheet of static/ and comes from a literal, also through case. There is no raw HTML, script, style, form or event.
-aivk judge refuses a page that somebody who hears it cannot use. It judges the pages of a site (see --pages). Without a site it judges each equation without parameters that gives an Html, so write one with example values: front = page(["Ada", "Bo"]). A page has one h1 and skips no level after it. Each link has a text of its own for its address. A table has th in thead or first in each row. Without items, write a sentence and no empty ul."##,
+aivk judge refuses a page that somebody who hears it cannot use. It judges the pages of a site (see --pages) and each other equation without parameters that gives an Html, so write one with sample values: front = page(["Ada", "Bo"]). A page has one h1 and skips no level after it. Each link has a text of its own for its address. A table has th in thead or first in each row. Without items, write a sentence and no empty ul."##,
     pages => r#"The pages of a site are one type, Page, in a module without equations:
 Page = Home | Post(slug String) | Tasks(sort Sort, page Int)
 Sort = Due | Name
@@ -411,7 +411,7 @@ view which = case which
 It gives an Html, or a Result(Html, Nil) with Error(Nil) for a page that does not exist, as a slug that nobody wrote.
 aivk form pages/sitemap view=site.view write=site.posts missing=site.lost Home.path=/ Post.path=/blog/{slug}/ Tasks.path=/tasks/ Tasks.state='sort Due, page 1'
 sitemap is the module of Page. path names the page and each field outside state. state is the query, each field with its value at the start: a number, a "text", true, Due, or none. A field is a String, an Int, a Bool, a type whose constructors have no fields or a type around one of the first three. In state it can also be a Result(T, Nil) or a List(T).
-posts = [Post("first")] is a List(Page) without effects. aivk build writes these pages and every page without fields into build/, if their view has no effects and their address no state, with the files of static/. lost is an Html for an address that leads to no page, and becomes 404.html. Such a program needs no main. aivk judge judges the pages in posts, lost, and each page whose path has no field, with its state at the start. --page /blog/first/ judges one address. aivk inspect lists the address and the effects of each page."#,
+posts = [Post("first")] is a List(Page) without effects. aivk build writes these pages and every page without fields into build/, if their view has no effects and their address no state, with the files of static/. lost is an Html for an address that leads to no page, and becomes 404.html. Such a program needs no main. aivk judge judges the pages in posts, lost, and each page whose path has no field, with its state at the start. Of a page with an effect it judges the function that builds it, in an equation with sample values: sample = tasks([Task("Paint")]). --page /blog/first/ judges one address. aivk inspect lists the address and the effects of each page."#,
     branch => "Use exhaustive case for patterns. One aligned pattern -> result per line. Move complex arms to helpers.",
     ;
     conditions {
@@ -1195,7 +1195,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "When the page changes, the browser script of the Kit has to find the part again in which a person typed, opened or plays something. Give it an html.id from its item. A link is not enough, because it can lead to something that the part only mentions."
         }
         "Y010" => {
-            "aivk judge judges the pages of a site that contracts/pages can name without a request, and --page judges one address. Without a site it judges every equation without parameters that gives an Html, and all that it calls. Write one for each kind of page, with example values, as front = page(\"Lima\", 30), and one for the case without data."
+            "aivk judge judges the pages of a site whose view has no effect, and every other equation without parameters that gives an Html. Write one for each kind of page, with sample values, as front = page(\"Lima\", 30), and one for the case without data. A page with an effect needs a function without effects that takes its data."
         }
         "P421" => {
             "Audit the epoch. Validate the private directory against the namespace and policy. Use grants --expect N as the operator."

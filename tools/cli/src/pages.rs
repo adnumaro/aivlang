@@ -260,11 +260,6 @@ impl Page {
         self.fields.iter().any(|field| field.start.is_some())
     }
 
-    /// Why nobody can compute this page before somebody asks for it.
-    pub(crate) fn acts(&self) -> Option<String> {
-        acts(&self.effects).map(|why| format!("its view {why}"))
-    }
-
     /// Its address with the state at the start, if no field stands in the path.
     pub(crate) fn fixed(&self) -> Option<String> {
         let word = |part: &Part| match part {
@@ -780,7 +775,7 @@ pub(crate) fn binary(text: &str) -> String {
 }
 
 /// The effects of a function in a sentence about it.
-pub(crate) fn acts(effects: &BTreeSet<String>) -> Option<String> {
+fn acts(effects: &BTreeSet<String>) -> Option<String> {
     let names = sentence(effects.iter().map(String::as_str));
     (!effects.is_empty()).then(|| format!("has the effect {names}"))
 }

@@ -24,7 +24,8 @@ impl Page {
     /// Why a file cannot hold this page, whatever its values are.
     fn served(&self) -> Option<String> {
         let state = "its address has a state, and a host of files does not read one";
-        self.acts()
+        acts(&self.effects)
+            .map(|why| format!("its view {why}"))
             .or_else(|| self.has_state().then(|| state.into()))
     }
 }

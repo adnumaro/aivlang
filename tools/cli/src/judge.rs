@@ -50,32 +50,61 @@ struct Defect {
 
 type Functions<'a> = Vec<(&'a String, &'a str, &'a TypedFunction)>;
 
-/// The pages of the site, or without one those that equations without parameters give.
+/// These functions and all that they use.
+fn reached(functions: &Functions, mut next: Vec<String>) -> BTreeSet<String> {
+    let all = functions.iter();
+    let all: BTreeMap<_, _> = all
+        .map(|(module, name, fun)| (format!("{module}.{name}"), *fun))
+        .collect();
+    let mut reached = BTreeSet::new();
+    while let Some(name) = next.pop() {
+        if let Some(fun) = all.get(&name).filter(|_| reached.insert(name.clone())) {
+            next.extend(describe::uses(fun));
+        }
+    }
+    reached
+}
+
+/// The pages of the site, and those that equations without parameters give. In a site such an
+/// equation counts if no page uses it: it is there to be judged, with sample values for a page
+/// whose data only a request gives.
 fn judged(
     app: &Checked,
     functions: &Functions,
     wanted: Option<&str>,
 ) -> Result<pages::Judged, Diagnostic> {
-    if let Some(site) = &app.pages {
-        return pages::site(app, site, wanted);
+    let site = app.pages.as_ref();
+    let address = wanted.is_some_and(|page| page.starts_with('/') || page == pages::LOST);
+    if let Some(site) = site.filter(|_| address) {
+        return pages::judged(app, Some((site, wanted)), &[]);
     }
+    let used = match site {
+        Some(site) if wanted.is_none() => {
+            let own = [Some(&site.view), site.missing.as_ref()];
+            reached(functions, own.into_iter().flatten().cloned().collect())
+        }
+        _ => BTreeSet::new(),
+    };
     let mut all = Vec::new();
     for (module, name, fun) in functions.iter().filter(|(.., fun)| gives_page(fun)) {
         let key = format!("{module}.{name}");
         let pure = app.effects.get(&key).is_none_or(BTreeSet::is_empty);
-        if fun.arguments.is_empty() && pure && wanted.is_none_or(|page| page == key) {
+        let own = wanted.is_none_or(|page| page == key) && !used.contains(&key);
+        if fun.arguments.is_empty() && pure && own {
             all.push((module.to_string(), name.to_string()));
         }
     }
-    if all.is_empty() {
+    all.sort();
+    let site = site.filter(|_| wanted.is_none());
+    if all.is_empty() && site.is_none() {
         let why = match wanted {
+            Some(page) if app.pages.is_some() => shown![Name(page), " is no equation without parameters and effects that gives an Html, and an address of this site starts with /. aivk judge without --page finds all of them."],
             Some(page) => shown![Name(page), " is no equation without parameters and effects that gives an Html. aivk judge without --page finds them all."],
             None => "No equation without parameters gives an Html, so there is nothing to judge. Write one with example values, as front = page(\"Lima\", 30).".into(),
         };
         return Err(Diagnostic::project("Y010", why));
     }
-    all.sort();
-    pages::equations(app, &all)
+    pages::judged(app, site.map(|site| (site, None)), &all)
 }
 
 /// Judge the pages of a project. The answer says whether all of them are right.
@@ -192,7 +221,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
     if args.json {
         let left = judged.left.iter();
         let left: Vec<_> = left
-            .map(|(page, why)| json!({"page":page, "why":why}))
+            .map(|left| json!({"pages":left.pages, "why":left.why}))
             .collect();
         let mut answer = json!({"ok":good, "pages":names, "findings":report, "not_judged":left});
         if args.tree {
@@ -205,16 +234,22 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
         show::page(tree);
     }
     let say = if good { show::say } else { show::warn };
-    for (name, why) in &judged.left {
+    for left in &judged.left {
+        let pages = left.pages.iter().map(|page| Name(page).into());
         say(shown![
-            Name(name),
+            Shown::list(pages, ", "),
             " · Not judged, because ",
-            &Message::from(why.clone()),
+            &Message::from(left.why.clone()),
             "."
         ]);
     }
     let count = names.len();
-    let pages = shown![count, if count == 1 { " page" } else { " pages" }];
+    let left: usize = judged.left.iter().map(|left| left.pages.len()).sum();
+    let left = match left {
+        0 => "".into(),
+        left => shown![" · ", left, " not judged"],
+    };
+    let pages = shown![count, if count == 1 { " page" } else { " pages" }, left];
     if good {
         show::say(shown!["OK · ", pages]);
     } else {
@@ -231,23 +266,16 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
 
 /// The functions that give a page from parameters and that no judged page comes from.
 fn unjudged(functions: &Functions, pages: &[String]) -> Vec<(String, Message)> {
-    let all = functions.iter();
-    let all: BTreeMap<_, _> = all
-        .map(|(module, name, fun)| (format!("{module}.{name}"), *fun))
-        .collect();
-    let mut reached: BTreeSet<String> = BTreeSet::new();
-    let mut next: Vec<String> = pages.to_vec();
-    while let Some(name) = next.pop() {
-        if let Some(fun) = all.get(&name).filter(|_| reached.insert(name.clone())) {
-            next.extend(describe::uses(fun));
-        }
-    }
-    let left = all
+    let reached = reached(functions, pages.to_vec());
+    let left = functions
         .iter()
-        .filter(|(name, fun)| gives_page(fun) && !reached.contains(*name));
-    left.map(|(name, _)| {
-        let why: Shown = shown![Name(name), " gives an Html, and no page that was judged comes from it. Call it with example values in an equation without parameters."];
-        (name.clone(), why.into())
+        .filter(|(.., fun)| gives_page(fun))
+        .map(|(module, name, _)| format!("{module}.{name}"))
+        .filter(|name| !reached.contains(name));
+    left.map(|name| {
+        let why: Shown = shown![Name(&name), " gives an Html, and no page that was judged comes from it. Call it with example values in an equation without parameters."];
+        let why = why.into();
+        (name, why)
     })
     .collect()
 }

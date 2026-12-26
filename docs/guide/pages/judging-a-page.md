@@ -77,37 +77,48 @@ It cannot know every town that somebody can ask for, and a page that reads somet
 
 ```text shop/src/main.aivl
 view page!Clock = case page
-  Home -> frame("Towns", [html.p([html.text(now())])])
+  Home -> clock.now() |> front
   Town(name) -> frame(name, [])
 towns = []
 lost = frame("Nothing here", [])
-now!Clock =
-  time = clock.now()
-  f"$time:d"
+front time Int = frame("Towns", [html.p([html.text(f"Read at $time:d")])])
 frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
 ```
 
 ```run
 aivk form modules/main --project shop imports+=aiv/clock grants=Clock
 aivk judge shop
-aivk judge shop --page /towns/Cusco/
 ```
 
 ```output
 modules/main · 5 of 5 filled.
-Home · Not judged, because its view has the effect Clock.
-Town · Not judged, because its address has a field, and main.towns has no value of it. Add one there, or judge one address with --page.
-OK · 1 page
+Home · Not judged, because the data comes from an effect: Clock. Put what builds the page into a function without effects that takes the data, and call it with sample values in an equation without parameters, as sample = tasks([Task("Paint")]).
+Town · Not judged, because the address has a field, and main.towns has no value for it. Add one there, or judge one address with --page.
+OK · 1 page · 2 not judged
+```
+
+These lines are no findings, and the last one counts them. A page with an effect is judged through an equation that calls its function with sample values, here `front`. The Kit judges every equation without parameters that gives an `Html` and that no page uses:
+
+```run
+echo 'sample = front(1700000000)' >> shop/src/main.aivl
+aivk judge shop
+aivk judge shop --page /towns/Cusco/
+```
+
+```output
+Home · Not judged, because the data comes from an effect: Clock. Put what builds the page into a function without effects that takes the data, and call it with sample values in an equation without parameters, as sample = tasks([Task("Paint")]).
+Town · Not judged, because the address has a field, and main.towns has no value for it. Add one there, or judge one address with --page.
+OK · 2 pages · 2 not judged
 OK · 1 page
 ```
 
-These lines are no findings. With `--page` the command judges the page at one address, also if no file is written for it. The address can have a state, as in `--page '/tasks/?sort=price'`.
+The page itself is still not judged with its real data, because no program can serve a page yet. With `--page` the command judges the page at one address, also if no file is written for it. The address can have a state, as in `--page '/tasks/?sort=price'`.
 
 `aivk build` does not run the judge, and nothing is printed or stored while it judges.
 
 ## Pages without a site
 
-A program can build a page without being a site, such as one that a command writes into a file. Then the Kit judges every equation without parameters and without effects that gives an `Html`. For a function such as `page` we write one that calls it with example values. The case without data is worth one of its own. Here that is `empty`:
+A program can build a page without being a site, such as one that a command writes into a file. Then the Kit judges only equations: every one without parameters and without effects that gives an `Html`. For a function such as `page` we write one that calls it with example values. The case without data is worth one of its own. Here that is `empty`:
 
 ```forms
 aivk form modules/main exports=main imports=aiv/console,aiv/html grants=Print

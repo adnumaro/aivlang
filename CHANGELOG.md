@@ -50,7 +50,9 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - It refuses a blank title, a language that does not exist, a page without an `h1` or with two, a heading without text or one that skips a level, a link without a name, one text for links to different addresses, a link to an `id` that is not there, an `Alt` or the name of a `nav` or an `aside` that is blank in the data, the same `id` twice, a table that a person cannot follow, landmarks that nothing tells apart, and an empty list. The codes are `Y001` to `Y010`.
 
-  - In a site it judges each page without a field in its path, with its state at the start, the values that the contract names in `write`, and the page for a wrong address. A finding has the address of the page. A page whose view has an effect, and one with a field for which there is no value, is named with the reason. `--page /blog/first/` judges one address, also without a file for it.
+  - In a site it judges each page without a field in its path, with its state at the start, the values that the contract names in `write`, and the page for a wrong address. A finding has the address of the page. `--page /blog/first/` judges one address, also without a file for it.
+
+  - A page whose view has an effect is judged through an equation that calls its function with sample values, as `sample = tasks([Task("Paint")])`: in a site the command also judges every equation without parameters that gives an `Html` and that no page uses. Such a page, and one with a field for which there is no value, is named with the reason. The last line counts them, as in `OK · 3 pages · 2 not judged`. If nothing at all was judged, the command fails.
 
   - Without a site it judges every equation without parameters that gives an `Html`, and refuses a project with a page that no judged one comes from. `--tree` prints what a person gets, and `--json` gives the answer for a program.
 
