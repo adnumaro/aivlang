@@ -12,7 +12,7 @@ use aiv_core::{
     build::{Origin, Outcome, Target},
     config::PackageConfig,
     error::FailedModule,
-    type_::{PRELUDE_MODULE_NAME, build_prelude, error::Error as TypeError, printer::Names},
+    type_::{Conversion, PRELUDE_MODULE_NAME, build_prelude, error::Error as TypeError, printer::Names},
     uid::UniqueIdGenerator,
     warning::{TypeWarningEmitter, WarningEmitter},
 };
@@ -154,6 +154,7 @@ pub(crate) fn infer(
     sources: &BTreeMap<String, String>,
     target: Target,
     bare: Option<&names::Bare>,
+    conversions: &[Conversion],
 ) -> Result<Inferred, Diagnostic> {
     // Types across modules must share the same ID space.
     let ids = UniqueIdGenerator::new();
@@ -199,7 +200,8 @@ pub(crate) fn infer(
                 package_config: &config,
             };
             let lines = LineNumbers::new(source);
-            analyzer.infer_module_with_probes(ast, lines, path(name), aiv, probes)
+            let conversions = if aiv { conversions } else { &[] };
+            analyzer.infer_module_with_probes(ast, lines, path(name), aiv, conversions, probes)
         };
         let written = aiv.then(|| ast.clone());
         // What each equation is without one of its annotations is inferred with the module.
@@ -382,7 +384,7 @@ mod tests {
             .iter()
             .map(|(name, code)| (name.clone(), parse(name, code).unwrap()))
             .collect();
-        let (modules, _) = infer(&names, parsed, &sources, Target::Erlang, None).unwrap();
+        let (modules, _) = infer(&names, parsed, &sources, Target::Erlang, None, &[]).unwrap();
         assert!(
             generate(&modules["domain/item"], &Default::default())
                 .contains("-module(aivapp@@domain@item).")
@@ -399,7 +401,7 @@ mod tests {
         let code = "// byte offset →\npub fn main() -> String { 27 }";
         let parsed = BTreeMap::from([(name.clone(), parse(&name, code).unwrap())]);
         let sources = BTreeMap::from([(name.clone(), code.to_string())]);
-        let err = infer(&[name], parsed, &sources, Target::Erlang, None).unwrap_err();
+        let err = infer(&[name], parsed, &sources, Target::Erlang, None, &[]).unwrap_err();
         assert_eq!(err.code, "T001");
         assert_eq!(err.offset as usize, code.find("27").unwrap());
         assert!(err.message.contains("String") && err.message.contains("Int"));

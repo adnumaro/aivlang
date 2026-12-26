@@ -151,6 +151,7 @@ pub static KINDS: &[&Kind] = &[
     &COLLECTIONS,
     &RECORDS,
     &QUEUE,
+    &PAGES,
     &OUTBOUND,
     &VISIBLE,
     &TRANSITIONS,
@@ -272,6 +273,7 @@ impl Kind {
         match self.folder {
             "outbound" => "has at most 48 lowercase letters, digits and _ and is no word of the language",
             "modules" => "is the path of a module under src/, as shop/order",
+            "pages" => "is the path of the module with the type Page, as shop/site",
             "transitions" => "is the path of a module under src/, as shop/order, and has no word that a transition keeps for itself, as test",
             _ => "has at most 48 lowercase letters, digits and _",
         }

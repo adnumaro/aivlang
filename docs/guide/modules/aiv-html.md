@@ -2,7 +2,7 @@
 
 Build a page as a value and write its HTML.
 
-A page is an ordinary value. `render` turns it into a string, which a program can print and compare. The guide on [HTML pages](html-pages.md) builds one step by step.
+A page is an ordinary value. `render` turns it into a string, which a program can print and compare. The guide on [HTML pages](html-pages.md) builds one step by step, and the one on [a site](a-site.md) links several of them.
 
 ```forms
 aivk form modules/main exports=main imports=aiv/console,aiv/html grants=Print
@@ -10,11 +10,11 @@ aivk form modules/main exports=main imports=aiv/console,aiv/html grants=Print
 
 ```aiv
 main!Print = page |> html.render print
-page = Html(lang: "en", title: "Menu", head: [], before: [], main: [html.p([html.class("lead"), html.text("Fish & "), html.strong([html.text("chips")])])], after: [])
+page = Html(lang: "en", title: "Menu", head: [], before: [], main: [html.p([html.id("today"), html.text("Fish & "), html.strong([html.text("chips")])])], after: [])
 ```
 
 ```output
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Menu</title></head><body><main><p class="lead">Fish &amp; <strong>chips</strong></p></main></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Menu</title></head><body><main><p id="today">Fish &amp; <strong>chips</strong></p></main></body></html>
 ```
 
 An element has the name that it has in HTML and takes one list. The children stand in that list, and so do the attributes `class`, `id` and `lang`. `br` and `hr` take no list, so they have no attributes.
@@ -26,6 +26,10 @@ The examples below use a module of our own, `show`. `show.part` gives the HTML o
 ```forms
 aivk form modules/main exports=main imports=aiv/console,aiv/html,show calls=show.part,show.takes grants=Print
 aivk form modules/show exports=part,takes imports=aiv/html,aiv/json
+```
+
+```css
+.lead, .wide { margin: 0 }
 ```
 
 ```aiv show
@@ -109,7 +113,9 @@ The place of text and of the elements that go inside a line, such as in a `p` or
 
 ### Url
 
-An address. `path`, `fragment` and `url` build one, and a string is none.
+An address, for a link, an image or a stylesheet.
+
+Two other values can stand wherever a function or a field takes a `Url`, and Aiv turns them into one. The first is [a page of the program](a-site.md#one-type-lists-the-pages), a value of its type `Page`. The second is a string that stands in the program, such as `"https://example.org"`, `"mailto:ada@example.org"`, `"/boat.png"` for the file `static/boat.png` or `"#top"`. Aiv checks it before the program runs, and refuses one that leads nowhere. For a string from data there are `url` and `fragment`.
 
 ### WithLinks
 
@@ -124,7 +130,7 @@ A link to an address, around its children.
 It takes what its own place takes, but no other link. In a `p` it holds text and inline elements, and in a `div` it can hold a heading or a whole card.
 
 ```values
-show.part(html.a(html.path(["pricing"]), [html.text("Prices")])) == "<a href=\"/pricing\">Prices</a>"
+show.part(html.a("https://example.org/", [html.text("Prices")])) == "<a href=\"https://example.org/\">Prices</a>"
 ```
 
 ### article
@@ -138,6 +144,14 @@ It takes text and any element that is no part of a list or a table.
 An `aside`, for something beside the main text.
 
 It takes text and any element that is no part of a list or a table.
+
+### at
+
+The place with this `id` in another page or file.
+
+```values
+show.part(html.a(html.at("https://example.org/rules", "part 2"), [])) == "<a href=\"https://example.org/rules#part%202\"></a>"
+```
 
 ### blockquote
 
@@ -165,7 +179,7 @@ It takes text, inline elements and links.
 
 Gives one or more classes to the element whose list it stands in.
 
-With several of them in one list, the element has all the classes. An empty string adds none.
+With several of them in one list, the element has all the classes. An empty string adds none. Each class needs a rule in a stylesheet of the folder `static`, and each text for it stands in the program, also in the rows of a `case` or as the value of a parameter. Aiv refuses a class without a rule and one that is made of data.
 
 ```values
 show.part(html.p([html.class("lead"), html.class("wide")])) == "<p class=\"lead wide\"></p>"
@@ -300,8 +314,8 @@ An image, with its address, what takes its place and its attributes.
 The list takes `class`, `id` and `lang` only.
 
 ```values
-show.part(html.img(html.path(["boat.png"]), Alt("A boat"), [])) == "<img src=\"/boat.png\" alt=\"A boat\">"
-show.part(html.img(html.path(["line.png"]), Decoration, [])) == "<img src=\"/line.png\" alt=\"\">"
+show.part(html.img("https://example.org/boat.png", Alt("A boat"), [])) == "<img src=\"https://example.org/boat.png\" alt=\"A boat\">"
+show.part(html.img("https://example.org/line.png", Decoration, [])) == "<img src=\"https://example.org/line.png\" alt=\"\">"
 ```
 
 ### kbd
@@ -343,17 +357,6 @@ An `ol`, a list with an order. It takes `li`.
 A `p`, a paragraph.
 
 It takes text, inline elements and links.
-
-### path
-
-The address of a page or a file of the same site, from its parts.
-
-Every string is allowed as a part. The characters that mean something in an address are written with `%`, so a part from data never becomes another part, a query or another site. An empty list is the start of the site. A browser reads the parts `.` and `..` as steps in the folders of the site, so check a part from data against them if that matters.
-
-```values
-show.part(html.a(html.path(["blog", "a/b?"]), [])) == "<a href=\"/blog/a%2Fb%3F\"></a>"
-show.part(html.a(html.path([]), [])) == "<a href=\"/\"></a>"
-```
 
 ### pre
 
@@ -403,7 +406,7 @@ It takes text, inline elements and links.
 
 ### stylesheet
 
-Loads a file with CSS. It goes in the `head` of the document.
+Loads a file with CSS, such as `"/site.css"` for the file `static/site.css`. It goes in the `head` of the document.
 
 ### sub
 

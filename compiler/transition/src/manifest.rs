@@ -167,6 +167,28 @@ impl Web {
     }
 }
 
+/// The pages of a program, for the type `Page` of a module.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Pages {
+    pub module: String,
+    pub view: String,
+    /// The value with the pages that have fields and become files.
+    pub files: Option<String>,
+    #[serde(default)]
+    pub page: BTreeMap<String, Address>,
+}
+
+/// The address of one page: its path, and the fields of its query with what each is at the
+/// start, as the form has them.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Address {
+    pub path: String,
+    #[serde(default)]
+    pub state: BTreeMap<String, String>,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
@@ -176,6 +198,7 @@ pub struct Manifest {
     pub dispatch: Option<Delivery>,
     pub access: Option<Access>,
     pub web: Option<Web>,
+    pub pages: Option<Pages>,
     pub encryption: Option<Encryption>,
     pub postgres: Option<Postgres>,
     pub entry: String,
@@ -215,6 +238,7 @@ struct Source {
     dispatch: Option<Delivery>,
     access: Option<Access>,
     web: Option<WebSource>,
+    pages: Option<Pages>,
     encryption: Option<Encryption>,
     postgres: Option<Postgres>,
     entry: Option<String>,
@@ -388,6 +412,7 @@ impl Source {
             dispatch: self.dispatch,
             access: self.access,
             web,
+            pages: self.pages,
             encryption: self.encryption,
             postgres: self.postgres,
             entry,
@@ -409,6 +434,7 @@ const MOVED: &[(&str, &str)] = &[
     ("dispatch", "queue/RECORD"),
     ("access", "access/RECORD"),
     ("web", "web/NAME"),
+    ("pages", "pages/MODULE"),
     ("transitions", "transitions/MODULE"),
 ];
 

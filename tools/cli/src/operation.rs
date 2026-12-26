@@ -475,7 +475,10 @@ pub(crate) fn open(
     // The checker installs generated and trusted modules in its working copy.
     let mut sources = sources.clone();
     if is_gleam {
-        project::whole(gleam::check_config(config, &mut sources)?, beside)
+        {
+            let app = gleam::check_config(config, &mut sources)?;
+            project::whole(app, &sources, beside)
+        }
     } else {
         project::check_open(config, &mut sources, beside)
     }

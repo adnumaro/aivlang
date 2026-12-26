@@ -87,7 +87,7 @@ const KINDS: &[(&str, &str, &str)] = &[
         "syntax library",
         "layout function call pipe bind parameter returns constructor payload variant conditions loops matching branch fallback logic matches boolean string text dict print trace effect failure single discover repair",
     ),
-    ("an HTML page", "html", ""),
+    ("an HTML page", "html", "pages"),
     ("JSON input", "worker field array", "decode items object kind size presence batch"),
     ("an outside service", "contract alternatives approval", "outbound queue"),
     (
@@ -386,19 +386,31 @@ step rest n v =
     fallback => r#"r@key is Value, missing becomes null. Only r@key(-1) Int, r@key("") String, r@key(False) Bool allow literal defaults on missing/wrong type. No coercion, [] or null defaults."#,
     matching => "first xs = case xs\n  [] -> 0\n  [x, .._] -> x",
     dict => "Import aiv/dict. A map that never changes: keys of one type, values of one type.\ndict.new is empty. dict.insert(d,key,value) and dict.delete(d,key) give a new one. dict.get(d,key)->Result(value,Nil). dict.size(d)->Int. It has no order and gives no list of its keys. Pass them along beside it.\ncount ids seen = case ids\n  [] -> dict.size(seen)\n  [id, ..rest] -> count(rest, dict.insert(seen, id, Nil))\nmain = count([\"a\", \"b\", \"a\"], dict.new)",
-    html => r#"Import aiv/html. A page is a value, and html.render(page)->String writes its HTML. Its body has before, one main element and after.
-page names = Html(lang: "en", title: "People", head: [html.stylesheet(html.path(["site.css"]))], before: [], main: [html.h1([html.text("People")]), html.ul([html.class("wide"), ..items(names)])], after: [])
+    html => r##"Import aiv/html. A page is a value, and html.render(page)->String writes its HTML. Its body has before, one main element and after.
+page names = Html(lang: "en", title: "People", head: [html.description("Who works here")], before: [], main: [html.h1([html.text("People")]), html.ul([html.id("people"), ..items(names)])], after: [])
 items names = case names
   [] -> []
-  [name, ..rest] -> [html.li([html.a(html.path(["people", name]), [html.text(name)])]), ..items(rest)]
+  [name, ..rest] -> [html.li([html.a(html.fragment(name), [html.text(name)])]), ..items(rest)]
 main = ["Ada", "Bo"] |> page html.render
 An element has its name in HTML and takes one list. html.class("a b"), html.id("x") and html.lang("fr") stand in that list with the children. html.id("x") writes id="x".
 Text, inline elements and links stand in p h1 h2 h3 h4 h5 h6 pre dt caption, and in the inline elements span strong em small mark cite q code kbd sub sup.
 Everything stands in header nav section article aside footer div blockquote figure figcaption li dd th td.
 ul and ol take li. dl takes dt and dd. table takes caption, thead, tbody and tfoot, these three take tr, and tr takes th and td.
 html.a(url, [...]) holds what may stand in its place, without another link. html.img(url, Alt("A boat"), [html.class("wide")]), or Decoration in place of Alt. html.br and html.hr are values.
-html.path(["blog", slug]) is a Url of this site and html.fragment(id) a place in the page, with any String. html.url(text)->Result(Url,Nil) reads an address from data.
-html.description(text) goes in head. There is no raw HTML, script, style, form or event."#,
+A Url is a page of the program (see --pages) or a text that the Kit checks: "https://example.org", "mailto:ada@example.org", "/boat.webp" for static/boat.webp, "#people". html.fragment(id) and html.at(url, id) take an id from data. html.url(text)->Result(Url,Nil) reads an address from data.
+html.stylesheet("/site.css") and html.description(text) go in head. Each class has a rule in a stylesheet of static/ and comes from a literal, also through case. There is no raw HTML, script, style, form or event."##,
+    pages => r#"The pages of a site are one type, Page, in a module without equations:
+Page = Home | Post(slug String) | Tasks(sort Sort, page Int)
+Sort = Due | Name
+A page value is a link: html.a(Post("first"), [html.text("First")]). One exported function of another module gives every page:
+view which = case which
+  Home -> Ok(home)
+  Post(slug) -> post(slug)
+  Tasks(sort, page) -> Ok(tasks(sort, page))
+It gives an Html, or a Result(Html, Nil) with Error(Nil) for a page that does not exist, as a slug that nobody wrote.
+aivk form pages/sitemap view=site.view files=site.posts Home.path=/ Post.path=/blog/{slug} Tasks.path=/tasks Tasks.state='sort Due, page 1'
+sitemap is the module of Page. path names the page and each field outside state. state is the query, each field with its value at the start: a number, a "text", true, Due, or none. A field is a String, an Int, a Bool, a type whose constructors have no fields or a type around one of the first three. In state it can also be a Result(T, Nil) or a List(T).
+posts = [Post("first")] is a List(Page) without effects. aivk build writes these pages and every page without fields into build/, if their view has no effects and their address no state, with the files of static/. Such a program needs no main. aivk inspect lists the address and the effects of each page."#,
     branch => "Use exhaustive case for patterns. One aligned pattern -> result per line. Move complex arms to helpers.",
     ;
     conditions {
@@ -1122,6 +1134,21 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "H003" => {
             "A service has at most 32 queries, each with a form in contracts/queries/. Preserve the approved access policy. See aivk teach --service."
+        }
+        "H006" => {
+            "The form in contracts/pages/ and the type Page say the same pages and fields. Each page has a path. Each of its fields is in path or in state, once. See aivk teach --pages."
+        }
+        "H007" => {
+            "Give the page a field that one text says, as an Int for a number or a String for a name. Read the rest in the view of the page. See aivk teach --pages."
+        }
+        "H008" => {
+            "Write a value of Page for a page, \"/name\" for a file of static/, or a whole address such as \"https://example.org\". An address from data goes through html.url. See aivk teach --html."
+        }
+        "H009" => {
+            "Write a rule for the class in a stylesheet of static/, or correct its name. Choose a class with case, never from data. See aivk teach --html."
+        }
+        "H010" => {
+            "aivk build writes the pages without fields and those in files. Every link of them leads to one of these pages, to a page that needs a server or to a file of static/. See aivk teach --pages."
         }
         "H005" => {
             "A query gets a view with the fields that its form reads. Name that type on the first parameter, and the Kit makes it in domain. Keep the approved fields fixed. See aivk teach --service."

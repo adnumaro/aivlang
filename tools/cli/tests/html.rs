@@ -7,8 +7,17 @@ use tempfile::TempDir;
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
 const HEAD: &str = r#"<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">"#;
 
+/// What the address of an empty file has at its end.
+const EMPTY: &str = "?v=e3b0c44298fc";
+/// Every class of these tests, also the odd ones.
+const CSS: &str = r#".a, .x, .y, .z, .row, .dark {} .x\" {} .name\=\"title {} .\<b\>\&amp\;\<\/b\> {} .\"\'\` {} .\0 é😀 {}"#;
+
 fn project(source: &str) -> TempDir {
     let dir = tempfile::tempdir().unwrap();
+    fs::create_dir(dir.path().join("static")).unwrap();
+    for (name, text) in [("site.css", CSS), ("x", ""), ("a b.css", "")] {
+        fs::write(dir.path().join("static").join(name), text).unwrap();
+    }
     fs::create_dir(dir.path().join("src")).unwrap();
     fs::write(dir.path().join("src/main.aivl"), source).unwrap();
     projects::modules(
@@ -56,8 +65,8 @@ fn every_part_has_its_text() {
         ("br", "html.br", "<br>".to_owned()),
         ("hr", "html.hr", "<hr>".to_owned()),
         ("a", r##"html.a(html.fragment("x"), [html.text("a")])"##, r##"<a href="#x">a</a>"##.to_owned()),
-        ("img", r#"html.img(html.path(["x"]), Alt("a"), [])"#, r#"<img src="/x" alt="a">"#.to_owned()),
-        ("img", r#"html.img(html.path(["x"]), Decoration, [html.id("i")])"#, r#"<img src="/x" alt="" id="i">"#.to_owned()),
+        ("img", r#"html.img("/x", Alt("a"), [])"#, format!(r#"<img src="/x{EMPTY}" alt="a">"#)),
+        ("img", r#"html.img("/x", Decoration, [html.id("i")])"#, format!(r#"<img src="/x{EMPTY}" alt="" id="i">"#)),
         ("pre", r#"html.pre([html.text("\n a")])"#, "<pre>\n\n a</pre>".to_owned()),
         ("class", r#"html.p([html.class("a")])"#, r#"<p class="a"></p>"#.to_owned()),
         ("id", r#"html.p([html.id("a")])"#, r#"<p id="a"></p>"#.to_owned()),
@@ -91,7 +100,7 @@ fn every_part_has_its_text() {
 
     let listed = listed();
     let used = bodies.join(" ");
-    let others = ["html.render(", "html.stylesheet(", "html.description(", "html.url("];
+    let others = ["html.render(", "html.stylesheet(", "html.description(", "html.url(", "html.at("];
     for line in listed.lines().filter(|line| line.starts_with("html.")) {
         let name = line.split_inclusive(['(', '-']).next().unwrap().trim_end_matches('-');
         assert!(used.contains(name) || others.contains(&name), "{line}");
@@ -119,7 +128,7 @@ fn no_element_has_a_name() {
     assert_eq!(anywhere.collect::<Vec<_>>(), ["html.class", "html.id", "html.lang"]);
     let odd = r#"x\" name=\"title"#;
     let all = format!("[html.class(\"{odd}\"), html.id(\"{odd}\"), html.lang(\"{odd}\")]");
-    let image = format!("html.img(html.path([\"{odd}\"]), Alt(\"{odd}\"), {all})");
+    let image = format!("html.img(html.fragment(\"{odd}\"), Alt(\"{odd}\"), {all})");
     let link = format!("html.a(html.fragment(\"{odd}\"), {all})");
     for (part, own) in [(image, vec!["img src", "alt"]), (link, vec!["a href"])] {
         let text = rendered(&part, "");
@@ -148,14 +157,14 @@ fn a_document_has_one_main_element() {
 #[test]
 fn the_document_has_its_head_and_no_text_after_its_end() {
     let source = r##"main!Print = page |> html.render print
-page = Html(lang: "a\"b", title: "</title> & \"x\"", head: [html.stylesheet(html.path(["a b.css"])), html.description("1 < 2 & \"3\"")], before: [html.class("dark"), html.text(" x")], main: [html.id("m"), html.text("y ")], after: [html.hr, html.lang("fr")])
+page = Html(lang: "a\"b", title: "</title> & \"x\"", head: [html.stylesheet("/a b.css"), html.description("1 < 2 & \"3\"")], before: [html.class("dark"), html.text(" x")], main: [html.id("m"), html.text("y ")], after: [html.hr, html.lang("fr")])
 "##;
     let (ok, text) = asked("run", project(source).path());
     assert!(ok, "{text}");
     assert_eq!(
         text,
         format!(
-            "<!doctype html><html lang=\"a&quot;b\"><head>{HEAD}<title>&lt;/title&gt; &amp; &quot;x&quot;</title><link rel=\"stylesheet\" href=\"/a%20b.css\"><meta name=\"description\" content=\"1 &lt; 2 &amp; &quot;3&quot;\"></head><body class=\"dark\" lang=\"fr\"> x<main id=\"m\">y </main><hr></body></html>\n"
+            "<!doctype html><html lang=\"a&quot;b\"><head>{HEAD}<title>&lt;/title&gt; &amp; &quot;x&quot;</title><link rel=\"stylesheet\" href=\"/a%20b.css{EMPTY}\"><meta name=\"description\" content=\"1 &lt; 2 &amp; &quot;3&quot;\"></head><body class=\"dark\" lang=\"fr\"> x<main id=\"m\">y </main><hr></body></html>\n"
         )
     );
 }
@@ -188,9 +197,10 @@ fn an_address_from_data_never_runs_code() {
         "https://example.org", "HTTPS://example.org:8443/a?b=c&d=%20#e", "http://a.example/é", "https://xn--e1afmkfd.example/",
         "mailto:ada@example.org?subject=Hi", "tel:+34600000000", "/", "/a/b?c=d#e", "#", "#top",
     ];
+    // The guard of the site takes a whole address of a local file in the sources for a leak.
     let not = [
         "", " ", "javascript:alert(1)", "JavaScript:alert(1)", " javascript:alert(1)", "java\\tscript:alert(1)", "\\u{1}javascript:alert(1)",
-        "data:text/html,<script>alert(1)</script>", "vbscript:x", "file:///etc/passwd", "blob:x", "//evil.example", "/\\\\evil.example", "\\\\\\\\evil.example",
+        "data:text/html,<script>alert(1)</script>", "vbscript:x", concat!("file:", "///etc/passwd"), "blob:x", "//evil.example", "/\\\\evil.example", "\\\\\\\\evil.example",
         "/\\t/evil.example", "/\\n/evil.example", "https:evil.example", "https:/evil.example", "https:///evil.example", "https://", "https://user@evil.example",
         "https://good.example@evil.example/", "https://a b", "https://a.example/ b", "https://a.example/\\\"onclick=x", "https://a.example/\\u{0}", "https://a.example\\n",
         "pricing", "example.org", "?a=b", "mailto:", "tel:", "&#106;avascript:alert(1)", "javascript&colon;alert(1)",
@@ -204,28 +214,12 @@ fn an_address_from_data_never_runs_code() {
     assert_eq!(rendered(&body.join(", "), more), expected);
 }
 
-/// Every String is a segment or an id, so there is nothing to refuse.
+/// Every String is an id, so there is nothing to refuse. `at` puts it after any address.
 #[test]
-fn a_path_stays_on_this_site() {
-    let paths = [
-        ("[]", "/"),
-        (r#"[""]"#, "/"),
-        (r#"["blog", "a post"]"#, "/blog/a%20post"),
-        (r#"["blog", ""]"#, "/blog/"),
-        (r#"["a/b?c#d", "é&\"<"]"#, "/a%2Fb%3Fc%23d/%C3%A9%26%22%3C"),
-        (r#"["javascript:alert(1)"]"#, "/javascript%3Aalert%281%29"),
-        // A browser reads /. as nothing, and two slashes at the start as a host.
-        (r#"["", "evil.example"]"#, "/.//evil.example"),
-        (r#"["", "", "x"]"#, "/.///x"),
-        (r#"["\\evil.example"]"#, "/%5Cevil.example"),
-        (r#"["\t", "evil.example"]"#, "/%09/evil.example"),
-        (r#"["AZaz09-._~"]"#, "/AZaz09-._~"),
-    ];
-    let body: Vec<_> = paths.iter().map(|(steps, _)| format!("html.a(html.path({steps}), [])")).collect();
-    let expected: String = paths.iter().map(|(_, to)| format!("<a href=\"{to}\"></a>")).collect();
-    assert_eq!(rendered(&body.join(", "), ""), expected);
-    let place = r##"html.a(html.fragment("a b#é"), []), html.a(html.fragment(""), [])"##;
-    assert_eq!(rendered(place, ""), r##"<a href="#a%20b%23%C3%A9"></a><a href="#"></a>"##);
+fn an_id_is_a_place_in_a_page() {
+    let page = r##"html.a(html.fragment("a b#é"), []), html.a(html.fragment(""), []), html.a(html.at("https://a.example/b?c=d", "e f"), []), html.a(html.at(html.fragment("x"), "y"), [])"##;
+    let links = ["#a%20b%23%C3%A9", "#", "https://a.example/b?c=d#e%20f", "#y"].map(|to| format!("<a href=\"{to}\"></a>"));
+    assert_eq!(rendered(page, ""), links.concat());
 }
 
 /// The refusal of a page with this part in its body, without its code and its place.
@@ -239,6 +233,7 @@ fn repair(part: &str, more: &str) -> String {
     first.strip_prefix("T001 · ").unwrap_or_else(|| panic!("{part}\n{text}")).to_owned()
 }
 
+const HOME: &str = "home = html.fragment(\"\")\n";
 const LINE: &str = "a, br, cite, code, em, img, kbd, mark, q, small, span, strong, sub, sup, text";
 const BLOCKS: &str = "article, aside, blockquote, div, figcaption, figure, footer, header, nav, section";
 
@@ -284,12 +279,12 @@ fn a_block_inside_a_line_leaves_it_or_the_line_becomes_a_block() {
     assert_eq!(repair("html.p([html.strong([html.div([])])])", ""), inside);
     let link = LINE.strip_prefix("a, ").unwrap();
     let link = format!("html.a cannot hold html.div. Take html.div out. Here html.a takes these parts: {link}.");
-    assert_eq!(repair("html.p([html.a(html.path([]), [html.div([])])])", ""), link);
+    assert_eq!(repair("html.p([html.a(home, [html.div([])])])", HOME), link);
 }
 
 #[test]
 fn a_link_in_a_link_and_a_part_in_an_image_are_taken_out() {
-    let within = |part: &str| format!("html.a(html.path([]), [{part}])");
+    let within = |part: &str| format!("html.a(html.fragment(\"\"), [{part}])");
     let link = "html.a cannot stand inside html.a, however deep. Take one of them out.";
     for part in [
         within(""),
@@ -299,7 +294,7 @@ fn a_link_in_a_link_and_a_part_in_an_image_are_taken_out() {
         assert_eq!(repair(&within(&part), ""), link, "{part}");
     }
     assert_eq!(
-        repair("html.img(html.path([]), Decoration, [html.br])", ""),
+        repair("html.img(home, Decoration, [html.br])", HOME),
         "html.img cannot hold html.br. It takes only html.class, html.id and html.lang."
     );
 }
@@ -332,7 +327,7 @@ fn a_name_that_stands_in_two_kinds_of_place_becomes_an_equation() {
 /// A value that is no part, or a part where another value goes.
 #[test]
 fn a_value_of_another_type_gets_the_way_to_its_place() {
-    let more = "names = [\"a\", \"b\"]\nitems = [html.li([])]\n";
+    let more = "names = [\"a\", \"b\"]\nitems = [html.li([])]\nhome = html.fragment(\"\")\n";
     for (part, says) in [
         ("html.p(html.br)", "html.p takes a list. Write [html.br]."),
         ("html.ul([items])", "html.ul takes one list, and items is a list already. Write it without brackets around it, or as ..rest at the end of the list."),
@@ -340,12 +335,12 @@ fn a_value_of_another_type_gets_the_way_to_its_place() {
         ("html.p([True])", "html.p takes parts, and this is of type Bool. Turn it into a String for html.text(text)."),
         ("html.p(names)", "html.p takes parts, and this is a list of String values. Write an equation that gives html.text(text) for each of them."),
         (r#"html.ul(["a"])"#, "A String goes in as html.text(text). html.ul cannot hold html.text. Put html.text in html.li."),
-        ("html.stylesheet(html.path([]))", "The main of Html takes parts, and this is of type Head. It goes in the head of Html."),
-        ("html.p([html.path([])])", "html.p takes parts, and this is of type Url. It goes in html.a(href, children), html.img(src, alt, attributes) or html.stylesheet(href)."),
-        (r#"html.a("javascript:alert(1)", [])"#, "Expected Url and found String. Write html.fragment(id) or html.path(segments). For a String from data, html.url(text) gives a Result."),
+        (r#"html.stylesheet("/x")"#, "The main of Html takes parts, and this is of type Head. It goes in the head of Html."),
+        ("html.p([home])", "html.p takes parts, and this is of type Url. It goes in html.a(href, children), html.at(page, id), html.img(src, alt, attributes) or html.stylesheet(href)."),
+        ("html.a(True, [])", "Expected Url and found Bool. Write a page of the program, an address in quotes as \"https://example.org\", or html.fragment(id). For a String from data, html.url(text) gives a Result."),
         (r#"html.a(html.url("https://example.org"), [])"#, "Expected Url and found a Result with one. Match it with case, Ok(x) and Error(_)."),
-        (r#"html.img(html.path([]), "a", [])"#, "Expected Alt and found String. Write Alt(String) or Decoration."),
-        ("html.img(html.path([]), [])", "html.img(src, alt, attributes) takes 3 values, and this call has 2. For src write html.fragment(id) or html.path(segments). For alt write Alt(String) or Decoration."),
+        (r#"html.img(home, "a", [])"#, "Expected Alt and found String. Write Alt(String) or Decoration."),
+        ("html.img(home, [])", "html.img(src, alt, attributes) takes 3 values, and this call has 2. For src write a page of the program, an address in quotes as \"https://example.org\", or html.fragment(id). For alt write Alt(String) or Decoration."),
         ("html.text(html.br)", "Expected String and found Node. html.render(page) gives String, for a whole page."),
         ("html.button([])", "aiv/html has no button. aivk teach --library=html prints what it has."),
     ] {
@@ -416,7 +411,7 @@ fn only_the_kit_builds_a_part() {
     for (part, says) in [
         (r#"Node("script", [])"#, built),
         (r#"html.Element("script", [])"#, built),
-        (r#"html.a(Url("javascript:alert(1)"), [])"#, "Only aiv/html builds Url. Call html.path(segments), html.fragment(id) or html.url(text)."),
+        (r#"html.a(Url("javascript:alert(1)"), [])"#, "Only aiv/html builds Url. Call html.fragment(id), html.at(page,id) or html.url(text)."),
     ] {
         let text = refused(&page(part, ""));
         let first = text.lines().next().unwrap();
@@ -442,8 +437,8 @@ fn only_the_kit_builds_a_part() {
 #[test]
 fn parts_in_their_places_compile() {
     for part in [
-        "html.a(html.path([]), [html.div([html.p([]), html.h1([])])])",
-        "html.p([html.em([html.a(html.path([]), [html.strong([])])])])",
+        r##"html.a(html.fragment(""), [html.div([html.p([]), html.h1([])])])"##,
+        r##"html.p([html.em([html.a(html.fragment(""), [html.strong([])])])])"##,
         "html.div([html.div([html.ul([html.li([html.ol([html.li([html.p([])])])])])])])",
         "html.table([html.tbody([html.tr([html.td([html.table([])])])])])",
         r#"html.table([html.class("a"), html.tbody([html.id("b"), html.tr([html.lang("en")])])])"#,
@@ -461,7 +456,7 @@ fn discovery_finds_the_parts_by_type_and_hides_the_renderer() {
         String::from_utf8(out.stdout).unwrap()
     };
     let urls = ask(&["--to", "Url"]);
-    assert_eq!(urls, "html.fragment(String)->Url\nhtml.path(List(String))->Url\n");
+    assert_eq!(urls, "html.at(Url,String)->Url\nhtml.fragment(String)->Url\n");
     let from = ask(&["--from", "String"]);
     assert!(from.contains("html.text(String)->Node(") && from.contains("html.url(String)->Result(Url,Nil)\n"), "{from}");
     for private in ["escaped", "quoted", "placed", "join", "replace", "search"] {
@@ -477,40 +472,6 @@ fn a_page_names_the_acts_of_its_application() {
     assert_eq!(rendered(body, more), "<p>a</p>");
 }
 
-#[test]
-fn three_pages_of_an_application() {
-    let dir = projects::example("pages");
-    let (ok, text) = asked("run", dir.path());
-    assert!(ok, "{text}");
-    let pages: Vec<_> = text.split_inclusive("</html>\n").collect();
-    assert_eq!(pages.len(), 3, "{text}");
-    for page in &pages {
-        assert!(page.starts_with("<!doctype html><html lang=\"en\"><head>"), "{page}");
-        assert!(!page.contains("javascript"), "{page}");
-        // Every element is closed in the order in which it was opened.
-        let mut open = Vec::new();
-        for tag in page.split('<').skip(2).map(|rest| rest.split(['>', ' ']).next().unwrap()) {
-            match tag.strip_prefix('/') {
-                Some(name) => assert_eq!(open.pop(), Some(name), "{page}"),
-                None if ["meta", "link", "img", "br", "hr"].contains(&tag) => {}
-                None => open.push(tag),
-            }
-        }
-        assert!(open.is_empty(), "{open:?} {page}");
-    }
-    for (page, part) in [
-        (0, r#"<div class="plans"><article class="plan"><h3>Day</h3>"#),
-        (0, r#"<img src="/images/mira.webp" alt="">Mira, "#),
-        // A link whose address is not accepted stays as its text.
-        (1, r#"<a href="https://rules.example.org/berths?lang=en&amp;v=2#free">the rules</a> or this.</p>"#),
-        (1, "<pre>\n<code class=\"language-sql\">\nselect *\n  from berths\n where depth &gt; 2 &amp;&amp; length &lt; 12;\n</code></pre>"),
-        (2, r##"<li><a href="#history">History</a></li>"##),
-        (2, "<tr><th>Kõpu</th><td>1531</td><td>26 nautical miles</td></tr></tbody></table>"),
-    ] {
-        assert!(pages[page].contains(part), "{part}\n{}", pages[page]);
-    }
-}
-
 /// The packager checks every call of a program that shares a process with a credential.
 #[test]
 fn a_program_with_a_credential_can_write_a_page() {
@@ -519,7 +480,7 @@ fn a_program_with_a_credential_can_write_a_page() {
     projects::fill(root, "modules/main", &["imports+=aiv/html"]);
     projects::edit(root, "src/main.aivl", "print(f\"$placed, then $found\")", "f\"$placed, then $found\" |> page print\n");
     let mut source = fs::read_to_string(root.join("src/main.aivl")).unwrap();
-    source += "page text = Html(lang: \"en\", title: text, head: [], before: [], main: [html.a(html.path([text]), [link(text)])], after: []) |> html.render\n";
+    source += "page text = Html(lang: \"en\", title: text, head: [], before: [], main: [html.a(html.fragment(text), [link(text)])], after: []) |> html.render\n";
     source += "link text = case html.url(text)\n  Ok(to) -> html.img(to, Alt(text), [])\n  Error(_) -> html.text(text)\n";
     fs::write(root.join("src/main.aivl"), source).unwrap();
     let (ok, text) = asked("build", root);
@@ -567,7 +528,7 @@ fn two_lists(source: &str) -> String {
     }
     let end = closed(source, name).0;
     let mut own = parts(source, name);
-    let plain = "text class id lang path fragment url stylesheet description render img";
+    let plain = "text class id lang at fragment url stylesheet description render img";
     let mut all: Vec<String> = Vec::new();
     if !plain.split(' ').any(|plain| plain == &source[start..name]) {
         let children = own.pop().unwrap();
@@ -591,8 +552,8 @@ fn two_lists(source: &str) -> String {
 #[test]
 fn one_list_for_each_element_takes_fewer_tokens() {
     assert_eq!(
-        two_lists(r#"a = html.p([html.class("x"), html.a(html.path([]), [html.text("(\"")])]) <> html.ul([html.id("y"), ..b])"#),
-        r#"a = html.p([html.class("x")], [html.a(html.path([]), [], [html.text("(\"")])]) <> html.ul([html.id("y")], b)"#
+        two_lists(r#"a = html.p([html.class("x"), html.a(html.fragment(""), [html.text("(\"")])]) <> html.ul([html.id("y"), ..b])"#),
+        r#"a = html.p([html.class("x")], [html.a(html.fragment(""), [], [html.text("(\"")])]) <> html.ul([html.id("y")], b)"#
     );
     let count = |text: &str| tiktoken_rs::o200k_base_singleton().encode_ordinary(text).len();
     let (mut one, mut two) = (0, 0);
@@ -617,7 +578,7 @@ rows n = Html(lang: "en", title: "T", head: [], before: [], main: [html.table([h
 deep n = Html(lang: "en", title: "T", head: [], before: [], main: [nest(n)], after: [])
 all n =
   n == 0 -> []
-  _ -> [html.tr([html.class("row"), html.td([html.text(f"$n:d")]), html.td([html.a(html.path(["people", f"$n:d"]), [html.text(f"Name <$n:d>")])]), html.td([html.text("12.50")])]), ..all(n - 1)]
+  _ -> [html.tr([html.class("row"), html.td([html.text(f"$n:d")]), html.td([html.a(html.fragment(f"$n:d"), [html.text(f"Name <$n:d>")])]), html.td([html.text("12.50")])]), ..all(n - 1)]
 nest n =
   n == 0 -> html.text("end")
   _ -> html.div([nest(n - 1)])

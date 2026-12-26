@@ -5,6 +5,9 @@ pieces all = case all
 block piece = case piece
   Heading(id, title) -> html.h2([html.id(id), html.text(title)])
   Paragraph(all) -> all |> site.runs html.p
-  Code(language, source) -> html.pre([html.code([html.class("language-" <> language), html.text(source)])])
-  Picture(file, alt, caption) -> html.figure([html.img(html.path(["images", file]), Alt(alt), []), html.figcaption([html.text(caption)])])
+  Code(language, source) -> html.pre([html.code([html.class(coloured(language)), html.text(source)])])
+  Picture(file, alt, caption) -> html.figure([html.img(file, Alt(alt), []), html.figcaption([html.text(caption)])])
   Quote(words, from) -> html.blockquote([html.p([html.text(words)]), html.p([html.cite([html.text(from)])])])
+coloured language = case language
+  "sql" -> "language-sql"
+  _ -> "language-text"

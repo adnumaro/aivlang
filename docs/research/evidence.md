@@ -1,6 +1,6 @@
 # What the trials establish
 
-These are development observations from builds up to 0.3.0-dev.2. There are four exceptions. The [trial with outside services](#nine-authors-and-three-outside-services) used 0.3.0-dev.12, the measurement of [counting the uses of a function](#counting-the-uses-of-a-function) used 0.3.0-dev.26, the one of [building a long decision](#building-a-long-decision) used 0.3.0-dev.31, 0.3.0-dev.32 and 0.3.0-dev.33, and the one of [the cost of a type annotation](#the-cost-of-a-type-annotation) used 0.3.0-dev.33 and 0.3.0-dev.34. Service timings from 0.2.0 and earlier say nothing about the speed of the current version. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate 0.2.0-dev.15 builds. Their measurements predate the final change to draft authorship. Token counts of Aiv programs on this page belong to the syntax of the release that each section names. Today the same programs have [one syntax](reference.md#functions-and-decisions) and other counts.
+These are development observations from builds up to 0.3.0-dev.2. There are six exceptions. The two on [a page as a value](#a-page-as-a-value) and [the pages of a site](#the-pages-of-a-site) used the source after 0.3.0-dev.39. The [trial with outside services](#nine-authors-and-three-outside-services) used 0.3.0-dev.12, the measurement of [counting the uses of a function](#counting-the-uses-of-a-function) used 0.3.0-dev.26, the one of [building a long decision](#building-a-long-decision) used 0.3.0-dev.31, 0.3.0-dev.32 and 0.3.0-dev.33, and the one of [the cost of a type annotation](#the-cost-of-a-type-annotation) used 0.3.0-dev.33 and 0.3.0-dev.34. Service timings from 0.2.0 and earlier say nothing about the speed of the current version. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate 0.2.0-dev.15 builds. Their measurements predate the final change to draft authorship. Token counts of Aiv programs on this page belong to the syntax of the release that each section names. Today the same programs have [one syntax](reference.md#functions-and-decisions) and other counts.
 
 ## Which objectives have evidence
 
@@ -1117,7 +1117,6 @@ The module [aiv/html](../guide/modules/aiv-html.md) builds a page as a value of 
 | Random pages of up to seven levels, with strings such as `</p>`, `<!--`, U+0000 and a line break first | 2,000 | The same tree |
 | Each parent with each child that the types do not accept | 2,488 | The Kit refuses all of them |
 | Random strings given to `html.url` | 13,282 | It accepted 797, and a browser finds no address in 10 of them. None leads to another scheme than `https`, `http`, `mailto` or `tel`, or to another site when it starts with `/` or `#` |
-| Random paths given to `html.path` | 4,000 | Each one keeps its parts and stays on the site |
 
 A parent counts once for each place in which it can stand, so a `div` inside a link is another parent than one outside. Of the 2,488 pairs that the Kit refuses, parse5 would read another tree from 1,179. The others are only against the rules of HTML, such as a `li` in a `div`. The `DOMParser` of Chromium 156 read the same 1,736 pairs and 2,000 other random pages, and none was different. Each of them had one `main`, as a child of the `body`, and no element of the `body` had a `name`.
 
@@ -1166,9 +1165,79 @@ None of these messages shows a type of a place. A test adds an element to the de
 
 **The wrapper of text.** The three pages have 46 calls of `html.text`, 20 of them around a literal. Without `html.text(` and its closing parenthesis their 1,385 tokens would be 1,253. So the wrapper costs 132 tokens, 9.5 %.
 
-**What an author reads.** The lesson `aivk teach --html` has 406 tokens. The list of every function, `aivk teach --library=html`, has 1,249, and 268 of them are the type of the acts that no part uses yet. In the sources of the three pages that type costs nothing, because no function there has to name it.
+**What an author reads.** The lesson `aivk teach --html` had 406 tokens. The list of every function, `aivk teach --library=html`, has 1,249, and 268 of them are the type of the acts that no part uses yet. In the sources of the three pages that type costs nothing, because no function there has to name it.
 
 **The three pages.** A front page, an article with code and images and a page of a wiki with a table compiled with what the module has. Each of them needed functions of three lines that only go through a list, nine in all. The page of the wiki needed one `div` without a purpose, because a list from a function can only stand at the end of another one. Four things that such pages often have are not possible: text with markup from a database, a drawing in SVG, a video of another site and a script of a third party.
+
+## The pages of a site
+
+The pages of a program are one closed type, and a contract gives each its address. This section asks whether an address and a page say the same in both directions, which files any host serves, what the Kit finds in the links and classes of a site, what the spelling costs and how a large site behaves. The author, an AI agent, made every measurement on 26 December 2026 with OTP 29.0.6 on an Apple computer with 10 cores. Four other agents built and tested on it at the same time, and its load was between 80 and 350. So the times say how the work grows and not how fast it can be. The [scripts](../../bench/pages/README.md) are in the repository.
+
+**Both directions.** A test takes the module that the Kit makes of a contract with six kinds of pages. It gives it about 4,000 generated pages with strings such as `/`, `?`, `#`, `%`, `..`, an empty one, U+0000, Japanese and one of 40,000 characters. Each page has another address, and each address reads back as its page. An address has only characters that a browser keeps, and no part of it is `.` or `..`. A first run with other numbers did the same for 10,498 pages.
+
+| Question | Answer |
+|---|---|
+| Which spelling is the address of a page? | One. The fields of the state stand in the order of the type, and one with its value at the start is left out |
+| What if the address has another order, a parameter that nobody knows, no slash at the end or `%70` for `p`? | It reads as the same page. The host can compare it with the one address |
+| What if a field of the state says nothing good, as `page=x`? | It has its value at the start. Only the path decides whether a page exists |
+| What if a value is a word that another page has in its place, as the article `new` beside `/blog/new`? | Its address has a mark, `/blog/~new/`. The same mark keeps an empty string, `.` and `..`, which browsers take out of a path even if they are written with `%` |
+
+Most routers ignore an unknown parameter and the order. A strict reader would answer 404 to every link that a newsletter extends with a parameter of its own. [TanStack Router](https://tanstack.com/router/latest/docs/api/router/stripSearchParamsFunction) can leave out a value that is the default, and there each route has to ask for it. In most routers a user with the name `new` or `me` cannot be reached beside a page of that name.
+
+**Which files a host serves.** A page can be the file `prices/index.html` or `prices.html`, and a link can end with a slash or not. A [comparison of hosts](https://github.com/slorber/trailing-slash-guide/blob/main/docs/Hosting-Providers.md), [another one](https://www.zachleat.com/web/trailing-slash/) and the documentation of [Cloudflare Workers](https://developers.cloudflare.com/workers/static-assets/routing/advanced/html-handling) and of [Amazon S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/IndexDocumentSupport.html) say what eight hosts do with their default settings.
+
+| File and link | GitHub Pages | Netlify | Vercel | Cloudflare Pages and Workers | Render | Azure | S3 |
+|---|---|---|---|---|---|---|---|
+| `prices/index.html`, `/prices/` | page | page | page | page | page | page | page |
+| `prices/index.html`, `/prices` | redirect | redirect | page | redirect | page | page | redirect |
+| `prices.html`, `/prices` | page | page | 404 | page | page | page | not said |
+| `prices.html`, `/prices/` | 404 | redirect | 404 | redirect | page | 404 | not said |
+
+Only the first pair gives the page everywhere and without a redirect, so an address ends with a slash. We tried one host ourselves, the server of Python, with the example: the address with a slash gave 200 and the one without 301. The [static adapter of SvelteKit](https://svelte.dev/docs/kit/adapter-static) writes `about.html` unless a setting asks for the other form.
+
+**The address of a file.** It has `?v=` and 12 characters of the SHA-256 of the content, 15 bytes for each address. The front page of the example has three, which are 45 of its 1,938 bytes and 39 of 950 after gzip. A list of 50 images grows from 3,030 to 3,780 bytes, and from 318 to 769 after gzip, because a digest does not compress. The task `mix phx.digest` of [Phoenix](https://hexdocs.pm/phoenix/Mix.Tasks.Phx.Digest.html) puts the digest into the name of the file and keeps the file under both names. Then the addresses in every stylesheet have to change too, and an open page asks for a name that is gone after a new version. With the digest in the query a file has one name. A server must say "keep it for ever" only if the digest is the one of its own file. Otherwise a server with the old version can fix the old file under the new address.
+
+**What the Kit finds.** Each of these compiled before and showed a page that looked right.
+
+| In the source | Now |
+|---|---|
+| A link to a page that does not exist, or without a field | Refused by the type |
+| `"/pricing"` for a page | Becomes `Pricing`, and `aivk build` writes that into the source |
+| `"site.css"`, `"ada@example.org"`, `"example.org"` | Refused with the address to write |
+| `"mailto:ada.example.org"`, `"htps://example.org"`, a file that is not there | Refused |
+| `"language-" <> language` as a class | Refused with the repair, a `case` with a text in each row |
+| A class without a rule, `url()` in a stylesheet without a file | Refused with the line |
+| A link to an article that nobody wrote | Refused by the build of the files |
+
+The Kit follows a class or an address through names, parameters, the rows of a `case` and `<>`. It does not follow a field of a record or an element of a list, and refuses such a class as data. [Tailwind](https://tailwindcss.com/docs/detecting-classes-in-source-files) asks for whole names in the source for the same reason, and drops the others without a message. The Kit reads the selectors of a stylesheet and not what they match.
+
+**What the spelling costs.** A site of three pages, with one link to each and one to a mailbox, counted with `o200k_base`.
+
+| Form | Source | Contract |
+|---|---|---|
+| A page or a string stands where an address goes | 160 | 28 |
+| The same, and the Kit derives each address without a record | 160 | 24 |
+| A function around each page, as `address(Pricing)` | 165 | 28 |
+| By hand, with a function in each direction and a `case` for the mailbox | 263 | 0 |
+
+The first one stays. The second saves four tokens for each page and has a flaw that nobody would see: somebody who renames a page in the type changes a public address. The type could also stand beside the form. Then the types of its fields, such as the order of a list, could not be those of the module that sorts the list.
+
+`examples/pages` had 2,006 tokens and printed three texts. It has 2,018 as a site with three addresses, whose links and classes the Kit checks. The lesson `aivk teach --pages` has 337 tokens, and `aivk teach --html` has 466.
+
+**The effects of a page.** The language names the effects of `view` as a whole. The Kit works out those of one page: it reads the function as if the page were a certain constructor, takes only the rows of a `case` that this one reaches and follows it into the functions that get the page. A test has one function for the title of every page and one for the body, and only the page that reads the clock has `Clock`.
+
+**A large site.** Every page has ten links and ten classes.
+
+| Kinds of pages | Links | `aivk check` | `aivk build`, processor time |
+|---|---|---|---|
+| 400 | 4,000 | 0.21 s | 4.7 s |
+| 800 | 8,000 | 0.44 s | 8.8 s |
+
+With 20 kinds of pages and one of them with many values, a build took 1.96 s of processor time for 500 pages, 2.49 s for 1,000, 3.46 s for 2,000 and 4.8 s for 4,000. The same builds took between 20 and 73 seconds on the clock, because they waited for the disk. Making a folder and a file took about 3 ms there, without the Kit. Nobody has measured a quiet computer. Writing an address took about 1 µs. Reading one took 3 µs with 10 kinds of pages and 32 µs with 1,000 whose paths have the same number of parts, because the reader tries one after the other.
+
+**What failed on the way.** The first version of the build wrote the article `/` over the list of articles, because it dropped the empty parts at the end of a path. A site whose pages used no element did not build, because the packager had left out a helper. A project without a folder `static` no longer matched the inputs of a decision that the Kit had written. Tests found all three.
+
+**Where it stops.** No program serves a page yet, so what a host does with a second spelling of an address is a plan. The checks follow what the source writes and what the build writes as a file. An address from data on a page that needs a server can lead nowhere. The Kit does not look whether the place after a `#` exists, whether another site still answers or whether a rule of a stylesheet applies to the element. A path has a fixed number of parts. An address that changes in the contract leaves no redirect behind.
 
 ## Public evidence and its limits
 

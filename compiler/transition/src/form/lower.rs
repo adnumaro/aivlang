@@ -5,7 +5,7 @@
 //! checker for a contract, and no person writes the tables. A service outside the
 //! program needs its types and its recordings too, and `aivk` lowers it.
 use super::{
-    ACCESS, COLLECTIONS, KINDS, Kind, MODULES, OUTBOUND, Problem, QUERIES, QUEUE, RECORDS,
+    ACCESS, COLLECTIONS, KINDS, Kind, MODULES, OUTBOUND, PAGES, Problem, QUERIES, QUEUE, RECORDS,
     TRANSITIONS, VISIBLE, WEB,
     file::{AIVF, Sheet},
     problem, split, store,
@@ -183,6 +183,9 @@ impl Forms {
                 Ok(table) => drop(tables.insert("dispatch".into(), table.into())),
                 Err(problem) => refuse(&QUEUE, name, problem),
             }
+        }
+        if let Some((name, sheet)) = self.only(&PAGES, &mut refuse) {
+            tables.insert("pages".into(), pages(name, sheet).into());
         }
         let visible: Table = self
             .of(VISIBLE.folder)
@@ -618,6 +621,25 @@ fn transition(
         );
     }
     Ok((function, all))
+}
+
+/// The pages of a program. What fits its type is a question for the checked program.
+fn pages(name: &str, sheet: &Sheet) -> Table {
+    let page = |page: &String| {
+        let field = |own: &str| format!("{page}.{own}");
+        let own = table([
+            ("path", text(sheet, &field("path")).into()),
+            ("state", pairs(sheet, &field("state"), |start| start.into()).into()),
+        ]);
+        (page.clone(), own.into())
+    };
+    let mut all = table([
+        ("module", name.into()),
+        ("view", text(sheet, "view").into()),
+        ("page", Value::Table(sheet.parts().iter().map(page).collect())),
+    ]);
+    given(&mut all, sheet, &["files"]);
+    all
 }
 
 /// The queue of the records of a program. The first state is the one that a person

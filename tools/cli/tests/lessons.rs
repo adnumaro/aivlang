@@ -86,6 +86,19 @@ fn lessons_and_discovery_use_the_checked_program() {
     projects::modules(&own, &grants.replace("aiv/dict", "aiv/html"));
     fs::write(own.join("src/main.aivl"), program).unwrap();
     assert!(kit(&own, &["check"]).starts_with("OK · 1 module · 3 functions"));
+    // And this one is a whole site, with the command that fills its contract.
+    let pages = kit(root, &["teach", "--pages"]);
+    let line = |start: &str| pages.lines().find(|line| line.starts_with(start)).unwrap();
+    let (_, view) = pages.split_once("view which").unwrap();
+    let view = view.split_once("It gives").unwrap().0;
+    let more = "home = frame(\"Home\")\npost slug = case slug\n  \"first\" -> Ok(frame(slug))\n  _ -> Error(Nil)\ntasks sort page = frame(f\"$page:d\" <> sorted(sort))\nsorted sort = case sort\n  Due -> \"due\"\n  Name -> \"name\"\nposts = [Post(\"first\")]\nframe title = Html(lang: \"en\", title: title, head: [], before: [], main: [html.a(Post(\"first\"), [html.text(\"First\")])], after: [])\n";
+    let own = root.join("site");
+    fs::create_dir_all(own.join("src")).unwrap();
+    fs::write(own.join("src/sitemap.aivl"), format!("{}\n{}\n", line("Page ="), line("Sort ="))).unwrap();
+    fs::write(own.join("src/site.aivl"), format!("view which{view}{more}")).unwrap();
+    projects::modules(&own, "entry='site'\n[modules.sitemap]\nexports=[]\n[modules.site]\nexports=['view','posts']\nimports=['aiv/html','sitemap']\ncalls=[]\n");
+    projects::command(&own, line("aivk form"));
+    assert!(kit(&own, &["build"]).ends_with(" · 2 pages · 0 other files\nTasks · No file, because its address has a state, and a host of files does not read one.\n"));
     // Every function of the module is in the lesson.
     for line in kit(root, &["teach", "--library=html"]).lines().filter(|line| line.starts_with("html.")) {
         let name = line["html.".len()..].split(['(', '-']).next().unwrap();

@@ -1,5 +1,5 @@
 landing plans = site.page("Berths for small boats", "Find and book a berth in 140 harbours.", [hero, steps, html.section([html.id("pricing"), html.h2([html.text("Pricing")]), html.div([html.class("plans"), ..cards(plans)])]), voice])
-hero = html.section([html.class("hero"), html.h1([html.text("A berth for tonight, "), html.em([html.text("before you cast off")])]), html.p([html.class("lead"), html.text("Harbour shows the free berths on your route and books the one you choose.")]), html.p([html.a(html.fragment("pricing"), [html.class("button"), html.text("See the prices")]), html.text(" "), html.a(html.path(["blog", "how-we-count-berths"]), [html.text("How we count berths")])]), html.img(html.path(["images", "harbour.webp"]), Alt("Six sailing boats in a small harbour at dusk"), [html.class("wide")])])
+hero = html.section([html.class("hero"), html.h1([html.text("A berth for tonight, "), html.em([html.text("before you cast off")])]), html.p([html.class("lead"), html.text("Harbour shows the free berths on your route and books the one you choose.")]), html.p([html.a(html.fragment("pricing"), [html.class("button"), html.text("See the prices")]), html.text(" "), html.a(Article("how-we-count-berths"), [html.text("How we count berths")])]), html.img("/images/harbour.svg", Alt("Six sailing boats in a small harbour at dusk"), [html.class("wide")])])
 steps = html.section([html.h2([html.text("Three steps")]), html.ol([step("Draw your route", "We know the depth and the length of every berth."), step("Pick a berth", "The map shows only those that fit your boat."), step("Moor", "The harbour master has your name.")])])
 step title words = html.li([html.h3([html.text(title)]), html.p([html.text(words)])])
 cards plans = case plans
@@ -9,4 +9,4 @@ card plan Plan = html.article([html.class("plan"), html.h3([html.text(plan.name)
 points all = case all
   [] -> []
   [point, ..rest] -> [html.li([html.text(point)]), ..points(rest)]
-voice = html.figure([html.class("voice"), html.blockquote([html.p([html.text("We had stopped sailing in August. Now we go again.")])]), html.figcaption([html.img(html.path(["images", "mira.webp"]), Decoration, []), html.text("Mira, "), html.cite([html.text("Bavaria 32")])])])
+voice = html.figure([html.class("voice"), html.blockquote([html.p([html.text("We had stopped sailing in August. Now we go again.")])]), html.figcaption([html.img("/images/mira.svg", Decoration, []), html.text("Mira, "), html.cite([html.text("Bavaria 32")])])])

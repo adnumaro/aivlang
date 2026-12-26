@@ -1,10 +1,7 @@
-page title summary body = Html(lang: "en", title: title <> " · Harbour", head: [html.stylesheet(html.path(["site.css"])), html.description(summary)], before: [header], main: body, after: [footer])
-header = html.header([html.a(html.path([]), [html.class("brand"), html.text("Harbour")]), html.nav([html.ul([item("pricing", "Pricing"), item("blog", "Blog"), item("wiki", "Wiki")])])])
-item place label = html.li([html.a(html.path([place]), [html.text(label)])])
-footer = html.footer([html.p([html.small([html.text("Harbour, since 2019. "), link("Write to us", "mailto:hello@harbour.example"), html.text(".")])])])
-link label to = case html.url(to)
-  Ok(address) -> html.a(address, [html.text(label)])
-  Error(_) -> html.text(label)
+page title summary body = Html(lang: "en", title: title <> " · Harbour", head: [html.stylesheet("/site.css"), html.description(summary)], before: [header], main: body, after: [footer])
+header = html.header([html.a(Home, [html.class("brand"), html.text("Harbour")]), html.nav([html.ul([item(html.at(Home, "pricing"), "Pricing"), item(Article("how-we-count-berths"), "Blog"), item(Topic("lighthouses"), "Wiki")])])])
+item to label = html.li([html.a(to, [html.text(label)])])
+footer = html.footer([html.p([html.small([html.text("Harbour, since 2019. "), html.a("mailto:hello@harbour.example", [html.text("Write to us")]), html.text(".")])])])
 runs all = case all
   [] -> []
   [run, ..rest] -> [inline(run), ..runs(rest)]
@@ -12,4 +9,4 @@ inline run = case run
   Plain(words) -> html.text(words)
   Strong(words) -> html.strong([html.text(words)])
   Mono(words) -> html.code([html.text(words)])
-  Link(label, to) -> link(label, to)
+  Link(label, to) -> html.a(to, [html.text(label)])
