@@ -8,7 +8,7 @@ use crate::{
     ast::{
         Arg, Assert, Assignment, AssignmentKind, BinOp, BitArrayOption, BitArraySegment,
         CAPTURE_VARIABLE, CallArg, Clause, Constant, FunctionLiteralKind, HasLocation,
-        ImplicitCallArgOrigin, InvalidExpression, Layer, RECORD_UPDATE_VARIABLE,
+        ImplicitCallArgOrigin, InvalidExpression, Layer, PIPE_VARIABLE, RECORD_UPDATE_VARIABLE,
         RecordBeingUpdated, Statement, TodoKind, TypeAst, TypedArg, TypedAssert, TypedAssignment,
         TypedClause, TypedClauseGuard, TypedConstant, TypedExpr, TypedMultiPattern, TypedStatement,
         USE_ASSIGNMENT_VARIABLE, UntypedArg, UntypedAssert, UntypedAssignment, UntypedClause,
@@ -302,6 +302,81 @@ pub(crate) struct ExprTyper<'a, 'b> {
 
     // Accumulated errors and warnings found while typing the expression
     pub(crate) problems: &'a mut Problems,
+
+    /// The values without a type yet that stand where a list of parts goes.
+    unsettled_parts: Vec<UnsettledPart>,
+}
+
+/// Aiv lets one part of a page, or one text, stand where a function takes a list of parts.
+/// The checker marks such a value with a call of a function that no source can name, and the
+/// Kit writes the list in its place.
+pub const ONE_PART: (&str, &str) = ("aiv/html", "$one");
+/// The same around a list of one part that is written out, or that comes through a pipe. Not
+/// if only the brackets say that a value is a part.
+pub const LISTED_PART: (&str, &str) = ("aiv/html", "$listed");
+/// A part of the body and one of the head.
+const PARTS: [(&str, &str); 2] = [("aiv/html", "Node"), ("aiv/html", "Head")];
+const TEXT: (&str, &str) = ("aiv/html", "text");
+
+#[derive(Debug)]
+struct UnsettledPart {
+    given: Arc<Type>,
+    wanted: Arc<Type>,
+    location: SrcSpan,
+    kind: ArgumentKind,
+}
+
+/// The call of a function that the compiler puts around a value.
+pub fn call_around(value: TypedExpr, type_: Arc<Type>, by: (&str, &str)) -> TypedExpr {
+    let location = value.location();
+    let point = SrcSpan::new(location.start, location.start);
+    let (module, name): (EcoString, EcoString) = (by.0.into(), by.1.into());
+    let fun = TypedExpr::ModuleSelect {
+        location: point,
+        field_start: location.start,
+        type_: fn_(vec![value.type_()], type_.clone()),
+        label: name.clone(),
+        module_name: module.clone(),
+        module_alias: module.clone(),
+        constructor: ModuleValueConstructor::Fn {
+            location: point,
+            module,
+            name,
+            external_erlang: None,
+            external_javascript: None,
+            field_map: None,
+            documentation: None,
+            purity: Purity::TrustedPure,
+        },
+    };
+    TypedExpr::Call {
+        location,
+        type_,
+        fun: Box::new(fun),
+        arguments: vec![CallArg {
+            label: None,
+            location,
+            value,
+            implicit: None,
+        }],
+        open_parenthesis: None,
+    }
+}
+
+/// Whether two types agree wherever both of them say something.
+fn alike(one: &Arc<Type>, other: &Arc<Type>) -> bool {
+    let (one, other) = (collapse_links(one.clone()), collapse_links(other.clone()));
+    if one.is_variable() || other.is_variable() {
+        return true;
+    }
+    match (one.named_type_information(), other.named_type_information()) {
+        (Some((module, name, own)), Some((other, same, arguments))) => {
+            module == other
+                && name == same
+                && own.iter().zip(&arguments).all(|(a, b)| alike(a, b))
+        }
+        _ => false,
+    }
 }
 
 impl<'a, 'b> ExprTyper<'a, 'b> {
@@ -349,6 +424,7 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
             current_function_definition: definition,
             minimum_required_version: Version::new(0, 1, 0),
             problems,
+            unsettled_parts: Vec::new(),
         }
     }
 
@@ -4134,18 +4210,157 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
             (_, argument) => self.infer(argument),
         };
 
-        if let Err(error) = unify(type_.clone(), value.type_()) {
-            if let Some(value) = self.fitted(&value, &type_) {
-                return value;
+        let location = value.location();
+        match self.fit(called_function, value, &type_, kind) {
+            Ok(value) => value,
+            Err((value, error)) => {
+                self.problems
+                    .error(convert_unify_call_error(error, location, kind));
+                value
             }
-            if let Some(value) = self.fitted_for(called_function, &value, &type_) {
-                return value;
-            }
-            self.problems
-                .error(convert_unify_call_error(error, value.location(), kind));
         }
+    }
 
-        value
+    /// The value of an argument, with what the compiler of Aiv puts around it.
+    pub(crate) fn fit(
+        &mut self,
+        called_function: &TypedExpr,
+        value: TypedExpr,
+        type_: &Arc<Type>,
+        kind: ArgumentKind,
+    ) -> Result<TypedExpr, (TypedExpr, UnifyError)> {
+        let part = self.part_of(type_);
+        if part.is_some() {
+            let given = collapse_links(value.type_());
+            if given.is_unbound() {
+                self.unsettled_parts.push(UnsettledPart {
+                    given,
+                    wanted: type_.clone(),
+                    location: value.location(),
+                    kind,
+                });
+                return Ok(call_around(value, type_.clone(), ONE_PART));
+            }
+        }
+        let listed = part.is_some() && Self::lists_one_part(&value);
+        let Err(error) = unify(type_.clone(), value.type_()) else {
+            return Ok(match listed {
+                true => call_around(value, type_.clone(), LISTED_PART),
+                false => value,
+            });
+        };
+        if let Some(part) = part
+            && self.is_one_part(&part, &value.type_())
+        {
+            return Ok(call_around(value, type_.clone(), ONE_PART));
+        }
+        if let Some(value) = self.fitted(&value, type_) {
+            return Ok(value);
+        }
+        if let Some(value) = self.fitted_for(called_function, &value, type_) {
+            return Ok(value);
+        }
+        Err((value, error))
+    }
+
+    /// The type of a part, if this is a list of them.
+    fn part_of(&self, list: &Type) -> Option<Arc<Type>> {
+        if self.environment.conversions.is_empty() {
+            return None;
+        }
+        let part = collapse_links(list.list_type()?);
+        let (module, name) = part.named_type_name()?;
+        PARTS
+            .iter()
+            .any(|own| module == own.0 && name == own.1)
+            .then_some(part)
+    }
+
+    /// Whether this is a list of one, or a list from the stage before. Without its brackets a
+    /// value of no type yet would be a text, unless each caller gives it.
+    fn lists_one_part(value: &TypedExpr) -> bool {
+        let parameter = |one: &TypedExpr| {
+            matches!(one, TypedExpr::Var { constructor, .. }
+                if matches!(&constructor.variant, ValueConstructorVariant::LocalVariable { origin, .. }
+                    if matches!(origin.declaration, VariableDeclaration::FunctionParameter { .. })))
+        };
+        match value {
+            TypedExpr::List {
+                elements,
+                tail: None,
+                ..
+            } => matches!(elements.as_slice(), [one] if !one.type_().is_unbound() || parameter(one)),
+            TypedExpr::Var { name, .. } => name == PIPE_VARIABLE,
+            _ => false,
+        }
+    }
+
+    /// Whether one value of this type is good where a list of such parts goes.
+    fn is_one_part(&mut self, part: &Arc<Type>, given: &Arc<Type>) -> bool {
+        match given.is_string() {
+            true => self.takes_text(part),
+            false => unify(part.clone(), given.clone()).is_ok(),
+        }
+    }
+
+    /// A list holds a text wherever the function for one gives a part that fits.
+    fn takes_text(&mut self, part: &Arc<Type>) -> bool {
+        let module = self.environment.importable_modules.get(TEXT.0);
+        let Some(text) = module.and_then(|module| module.values.get(TEXT.1)) else {
+            return false;
+        };
+        let text = text.type_.clone();
+        let text = self
+            .environment
+            .instantiate(text, &mut imbl::HashMap::new(), &self.hydrator);
+        let own = text.return_type();
+        own.is_some_and(|own| unify(part.clone(), own).is_ok())
+    }
+
+    /// Give every unsettled part its type once the whole function is known. What nothing
+    /// decides is a list if it is a parameter itself, because then each caller can give one
+    /// text too. Inside another type no caller can, and then it is a text. The result of a
+    /// function that calls this one is not known yet, and it stays a list.
+    pub(crate) fn settle_parts(&mut self, parameters: &[TypedArg]) {
+        let all = std::mem::take(&mut self.unsettled_parts);
+        for i in 0..all.len() {
+            let UnsettledPart {
+                given,
+                wanted,
+                location,
+                kind,
+            } = &all[i];
+            let part = self.part_of(wanted).expect("a list of parts");
+            let given = collapse_links(given.clone());
+            if given.is_unbound() {
+                let same = |other: &Arc<Type>| collapse_links(other.clone()) == given;
+                let parameter = parameters.iter().any(|own| same(&own.type_));
+                // One list is good for one kind of place, and a text for all of them.
+                let mut others = all[i + 1..].iter().filter(|other| same(&other.given));
+                let one_place = others.all(|other| alike(wanted, &other.wanted));
+                let result = |own: &ValueConstructor| {
+                    matches!(own.variant, ValueConstructorVariant::ModuleFn { .. })
+                        && own.type_.return_type().is_some_and(|own| same(&own))
+                };
+                let list = parameter && one_place
+                    || self.environment.scope.values().any(result)
+                    || !self.takes_text(&part);
+                let own = if list { wanted.clone() } else { string() };
+                let _ = unify(given, own);
+                continue;
+            }
+            if given.is_list() {
+                if let Err(error) = unify(wanted.clone(), given) {
+                    self.problems
+                        .error(convert_unify_call_error(error, *location, *kind));
+                }
+            } else if !self.is_one_part(&part, &given)
+                && let Err(error) = unify(wanted.clone(), given)
+            {
+                self.problems
+                    .error(convert_unify_call_error(error, *location, *kind));
+            }
+        }
     }
 
     /// This value as one of the other type, if a conversion gives it. The elements of a list
@@ -4232,39 +4447,8 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
     }
 
     fn converted(value: TypedExpr, type_: Arc<Type>, conversion: &Conversion) -> TypedExpr {
-        let location = value.location();
-        let point = SrcSpan::new(location.start, location.start);
-        let (module, name) = conversion.by.clone();
-        let fun = TypedExpr::ModuleSelect {
-            location: point,
-            field_start: location.start,
-            type_: fn_(vec![value.type_()], type_.clone()),
-            label: name.clone(),
-            module_name: module.clone(),
-            module_alias: module.clone(),
-            constructor: ModuleValueConstructor::Fn {
-                location: point,
-                module,
-                name,
-                external_erlang: None,
-                external_javascript: None,
-                field_map: None,
-                documentation: None,
-                purity: Purity::TrustedPure,
-            },
-        };
-        TypedExpr::Call {
-            location,
-            type_,
-            fun: Box::new(fun),
-            arguments: vec![CallArg {
-                label: None,
-                location,
-                value,
-                implicit: None,
-            }],
-            open_parenthesis: None,
-        }
+        let (module, name) = &conversion.by;
+        call_around(value, type_, (module, name))
     }
 
     fn infer_variable_call_arg(

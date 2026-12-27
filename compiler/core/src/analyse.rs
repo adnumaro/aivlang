@@ -732,6 +732,7 @@ impl<'a, A> ModuleAnalyzer<'a, A> {
                 body,
                 Some(prereg_return_type.clone()),
             )?;
+            expr_typer.settle_parts(&arguments);
             let arguments_types = arguments.iter().map(|a| a.type_.clone()).collect();
             let return_type = body
                 .last()

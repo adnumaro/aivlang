@@ -2,7 +2,7 @@
 //! as a call that takes a function. Here each use becomes a loop of its module that calls the
 //! named function directly, so no target ever has a value that is a function. The loops
 //! stand once, in packages/collections/loops.gleam.
-use crate::{backend, effects::function_name};
+use crate::{backend, effects::function_name, equations};
 use aiv_core::{
     ast::{
         ArgNames, CallArg, Publicity, Statement, TypedArg, TypedExpr, TypedFunction, TypedModule,
@@ -424,28 +424,40 @@ impl Body<'_> {
 fn stays(value: &TypedExpr) -> bool {
     match value {
         TypedExpr::Int { .. } | TypedExpr::Float { .. } | TypedExpr::String { .. } => true,
-        TypedExpr::List { elements, tail, .. } => elements.is_empty() && tail.is_none(),
-        TypedExpr::Call { arguments, .. } if converts(value) => {
-            matches!(local(&arguments[0].value), Some(ELEMENT))
+        TypedExpr::Call { .. } | TypedExpr::List { .. } if converts(value) => {
+            matches!(local(given(&mut value.clone())), Some(ELEMENT))
         }
+        TypedExpr::List { elements, tail, .. } => elements.is_empty() && tail.is_none(),
         _ => matches!(local(value), Some(ELEMENT | POSITION | RESULT)),
     }
 }
 
-/// Whether the compiler put this call around a value, to make an address of it.
+/// Whether the compiler put this call or list around a value, to make an address of it or the
+/// parts of an element. The source has nothing at the place of such a function.
 fn converts(value: &TypedExpr) -> bool {
-    matches!(value, TypedExpr::Call { fun, .. }
-        if function_name(fun).is_some_and(|name| name.split('.').next() == Some(crate::pages::MODULE)))
+    match value {
+        TypedExpr::Call { fun, .. } => function_name(fun).is_some_and(|name| {
+            let made = name == equations::html::TEXT && fun.location().is_empty();
+            made || name.split('.').next() == Some(crate::pages::MODULE)
+        }),
+        TypedExpr::List {
+            elements,
+            tail: None,
+            ..
+        } => matches!(elements.as_slice(), [one] if converts(one) || local(one) == Some(ELEMENT)),
+        _ => false,
+    }
 }
 
-/// The value itself, or the one inside such a call.
+/// The value itself, or the one inside such a call or list.
 fn given(value: &mut TypedExpr) -> &mut TypedExpr {
-    match converts(value) {
-        true => match value {
-            TypedExpr::Call { arguments, .. } => &mut arguments[0].value,
-            value => value,
-        },
-        false => value,
+    if !converts(value) {
+        return value;
+    }
+    match value {
+        TypedExpr::Call { arguments, .. } => given(&mut arguments[0].value),
+        TypedExpr::List { elements, .. } => given(&mut elements[0]),
+        value => value,
     }
 }
 
@@ -574,7 +586,7 @@ fn concrete(ty: &Arc<Type>, types: &BTreeMap<u64, Arc<Type>>) -> Arc<Type> {
     }
 }
 
-fn statement_parts(statement: &mut TypedStatement) -> Vec<&mut TypedExpr> {
+pub(crate) fn statement_parts(statement: &mut TypedStatement) -> Vec<&mut TypedExpr> {
     match statement {
         Statement::Expression(expr) => vec![expr],
         Statement::Assignment(assignment) => vec![&mut assignment.value],
@@ -587,7 +599,7 @@ fn statement_parts(statement: &mut TypedStatement) -> Vec<&mut TypedExpr> {
 }
 
 /// The expressions directly inside this one.
-fn parts(expr: &mut TypedExpr) -> Vec<&mut TypedExpr> {
+pub(crate) fn parts(expr: &mut TypedExpr) -> Vec<&mut TypedExpr> {
     use TypedExpr::*;
     fn values(arguments: &mut [CallArg<TypedExpr>]) -> impl Iterator<Item = &mut TypedExpr> {
         arguments.iter_mut().map(|arg| &mut arg.value)

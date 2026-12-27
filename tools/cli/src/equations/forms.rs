@@ -16,9 +16,9 @@ pub(crate) const SOURCE: &str = aiv_standard::FORM;
 /// The function for a value that a person still has to give.
 pub(crate) const BLANK: &str = "blank";
 
-const SHAPE: &str = "html.form takes what it asks and the name of a function, as in html.form(Rename(key: task.key, title: task.title), renaming). The function gets the fields: renaming _ title = [html.input(title, \"Title\", []), html.submit([html.text(\"Rename\")])].";
-const SIGN_IN: &str = "html.sign_in takes the words for a key that is not known and the name of a function, as in html.sign_in(\"This key is not known.\", signing). The function gets one field: signing token = [html.password(token, \"Your key\", []), html.submit([html.text(\"Sign in\")])].";
-const WRITTEN: &str = "html.form needs its act or its page written out here, as in html.form(Rename(key: task.key, title: task.title), renaming), because the function gets its fields. A button takes any act, as in html.button(act, [html.text(\"Delete\")]).";
+const SHAPE: &str = "html.form takes what it asks and the name of a function, as in html.form(Rename(key: task.key, title: task.title), renaming). The function gets the fields: renaming _ title = [html.input(title, \"Title\", []), html.submit(\"Rename\")].";
+const SIGN_IN: &str = "html.sign_in takes the words for a key that is not known and the name of a function, as in html.sign_in(\"This key is not known.\", signing). The function gets one field: signing token = [html.password(token, \"Your key\", []), html.submit(\"Sign in\")].";
+const WRITTEN: &str = "html.form needs its act or its page written out here, as in html.form(Rename(key: task.key, title: task.title), renaming), because the function gets its fields. A button takes any act, as in html.button(act, \"Delete\").";
 
 fn hidden() -> &'static str {
     MODULE.rsplit('/').next().unwrap_or_default()
@@ -41,16 +41,45 @@ fn signs_in(tokens: &[Spanned], i: usize) -> bool {
     calls(tokens, i, "sign_in")
 }
 
+/// Whether the chain with this pipe starts with a form.
+pub(super) fn starts(tokens: &[Spanned], pipe: usize) -> bool {
+    use Token::*;
+    matches!(&tokens[pipe..], [(_, Pipe, _), (_, Name { name: from }, _), (_, Dot, _), (_, Name { name }, _), ..]
+        if from == "html" && name == "form")
+}
+
+/// What the form at this place asks: its first argument, or the first input of the chain that
+/// starts with it.
+fn asks(tokens: &[Spanned], i: usize) -> Option<Range<usize>> {
+    use Token::*;
+    if is_form(tokens, i) {
+        return arguments(tokens, i + 3)?.into_iter().next();
+    }
+    if !starts(tokens, i) {
+        return None;
+    }
+    let before = |t: &Spanned| matches!(t.1, NewLine | Equal | RArrow);
+    let start = tokens[..i].iter().rposition(before)? + 1;
+    let mut depth = 0usize;
+    let end = (start..i).find(|i| {
+        match tokens[*i].1 {
+            LeftParen | LeftSquare | LeftBrace | LtLt => depth += 1,
+            RightParen | RightSquare | RightBrace | GtGt => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        depth == 0 && tokens[*i].1 == Comma
+    });
+    Some(start..end.unwrap_or(i))
+}
+
 /// A `_` in the first argument stands for a value that a person gives. Everywhere else it
 /// skips the field of a pattern, so take it away before a pass reads it so.
 pub(super) fn blanks(mut tokens: Vec<Spanned>, policy: &Policy) -> Vec<Spanned> {
     if !policy.imports.contains(html::MODULE) {
         return tokens;
     }
-    let forms = (0..tokens.len()).filter(|i| is_form(&tokens, *i));
-    let first = |i: usize| arguments(&tokens, i + 3)?.into_iter().next();
-    let marks: Vec<_> = forms
-        .filter_map(first)
+    let marks: Vec<_> = (0..tokens.len())
+        .filter_map(|i| asks(&tokens, i))
         .flatten()
         .filter(|i| matches!(&tokens[*i].1, Token::DiscardName { name } if name == "_"))
         .collect();
@@ -462,17 +491,24 @@ impl Lower<'_> {
         let at = self.tokens[i].0;
         let shape = || self.error(at, SIGN_IN);
         let found = arguments(self.tokens, i + 3).ok_or_else(shape)?;
-        let [words, function] = &found[..] else {
-            return Err(shape());
+        let piped = i.checked_sub(1).is_some_and(|i| self.tokens[i].1 == Token::Pipe);
+        // The stage before gives the words.
+        let (words, function) = match (&found[..], piped) {
+            ([words, function], false) => (Some(words), function),
+            ([function], true) => (None, function),
+            _ => return Err(shape()),
         };
         let own = named(self.tokens, function.clone()).ok_or_else(shape)?;
         out.extend_from_slice(&self.tokens[i..i + 4]);
-        self.copy(words.start..words.end + 1, out)?;
-        let place = self.tokens[words.start].0;
+        if let Some(words) = words {
+            self.copy(words.start..words.end + 1, out)?;
+        }
+        let first = words.unwrap_or(function);
+        let place = self.tokens[first.start].0;
         let field = Field {
             name: "token".into(),
             at: place,
-            value: words.clone(),
+            value: first.clone(),
             shape: Shape::Named("secret"),
         };
         let fields = [field];

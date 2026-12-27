@@ -4,6 +4,7 @@ pub(crate) mod annotations;
 mod blocks;
 pub(crate) mod canonical;
 mod chain;
+mod closers;
 pub(crate) mod endless;
 pub(crate) mod explain;
 mod fit;
@@ -953,6 +954,7 @@ pub(crate) fn laid_out(
     source: &str,
     parses: impl Fn(&str) -> Option<Diagnostic>,
 ) -> Diagnostic {
+    let error = closers::parsed(error, source, &parses);
     let first = finished_rows(error, source, &parses, FAULTS);
     if !matches!(first.code.as_str(), "P003" | "P004" | "P006" | "P007") || !first.is_known() {
         return first;
@@ -1013,6 +1015,7 @@ fn finished_rows(
         };
     }
     if crate::project::mechanical(&error).is_some()
+        || closers::found(&error)
         || !matches!(error.code.as_str(), "P003" | "P004" | "P006" | "P007")
     {
         return error;
@@ -1305,6 +1308,7 @@ pub fn parse(
 ) -> Result<Option<(UntypedModule, Effects)>, Diagnostic> {
     let mut tokens = scan(module, source)?;
     foreign::unneeded(module, source, &tokens)?;
+    closers::check(module, source, &tokens)?;
     reserved::free(source, &mut tokens);
     let types::Lowered {
         tokens: typed,

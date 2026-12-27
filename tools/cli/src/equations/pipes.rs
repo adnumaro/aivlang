@@ -1,7 +1,7 @@
 //! Chains occupy a complete expression row. A template can feed one.
 //! Reuse the checked string expansion, retaining all source spans.
 use super::{
-    Diagnostic, Spanned, Token, canonical, canonical::error, chain, grouped, loops,
+    Diagnostic, Spanned, Token, canonical, canonical::error, chain, grouped, html, loops,
     names::arguments, positions, scan, words::respelled,
 };
 use crate::project::Held;
@@ -196,7 +196,8 @@ fn nested<'a>(source: &str, arguments: &[&'a TypedCallArg]) -> Option<&'a TypedE
     let simple = rest
         .iter()
         .all(|arg| canonical::stage_argument(source, arg));
-    (simple && stage(source, &first.value).is_some()).then_some(&first.value)
+    let first = html::alone::inside(&first.value);
+    (simple && stage(source, first).is_some()).then_some(first)
 }
 
 fn steps(source: &str, expr: &TypedExpr) -> bool {

@@ -89,6 +89,9 @@ pub enum Evidence {
     /// A row that can mean several programs. Only its author knows which one, so no repair
     /// writes any of them.
     Readings(Vec<Reading>),
+    /// Every place where a missing closer can stand, or where one too many can go. The project
+    /// check tries them, see `project::decided`. If one alone is right it is the correction.
+    Places(Vec<Reading>),
 }
 
 /// How sure the Kit is that the only option is what the author meant. It accepts a program
@@ -149,7 +152,7 @@ impl Evidence {
                     .iter_mut()
                     .for_each(|(_, edits)| corrections.edits(edits));
             }
-            Self::Readings(readings) => {
+            Self::Readings(readings) | Self::Places(readings) => {
                 let edits = readings.iter_mut().flat_map(|reading| &mut reading.edits);
                 edits.for_each(|edits| corrections.edits(edits));
             }
@@ -838,7 +841,7 @@ fn plan(project: &Project, before: &[Diagnostic], own: usize) -> (Value, Action)
         }) => {
             (contract.clone(), respell(project, before, own, options))
         }
-        Some(Evidence::Readings(_)) => (
+        Some(Evidence::Readings(_) | Evidence::Places(_)) => (
             rule(d),
             Action::Decide(
                 "This row has several readings, and only its author knows which one is meant. Write the row of that one.".into(),

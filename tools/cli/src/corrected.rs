@@ -4,7 +4,8 @@
 //! correction is certain with `Diagnostic::known`, or with `Diagnostic::likely` if only the
 //! rest of the program shows that the Kit read it well. Every other refusal stays.
 use super::{
-    Checked, broken_promise, changes, check_rules, clauses, mechanical, moved, rows, settle, shared,
+    Checked, broken_promise, changes, check_rules, clauses, decided, mechanical, moved, rows,
+    settle, shared,
 };
 use crate::{
     Diagnostic, contract,
@@ -48,14 +49,14 @@ pub(super) fn check(
     target: Target,
     rules: fn(&str, &mut Sources, Target) -> Result<Checked, Diagnostic>,
 ) -> Result<Checked, Diagnostic> {
-    accept(config, sources, |next| rules(config, next, target))
+    accept(config, sources, target, |next| rules(config, next, target))
         .map_err(|(done, error)| done.on_disk(settle(config, &done, target, error)))
 }
 
 /// What the Kit corrects in a project, also if a refusal stays.
 pub(super) fn of(config: &str, sources: &Sources) -> Corrections {
     let rules = |next: &mut Sources| check_rules(config, next, Target::Erlang);
-    match accept(config, &mut sources.clone(), rules) {
+    match accept(config, &mut sources.clone(), Target::Erlang, rules) {
         Ok(app) => app.corrections,
         Err((done, _)) => done,
     }
@@ -65,11 +66,12 @@ pub(super) fn of(config: &str, sources: &Sources) -> Corrections {
 fn accept(
     config: &str,
     sources: &mut Sources,
+    target: Target,
     rules: impl Fn(&mut Sources) -> Result<Checked, Diagnostic>,
 ) -> Result<Checked, (Corrections, Diagnostic)> {
-    let checked = match rounds(config, sources, &rules, true) {
+    let checked = match rounds(config, sources, target, &rules, true) {
         // A likely correction left its row wrong, so its author decides.
-        Err(None) => rounds(config, sources, &rules, false),
+        Err(None) => rounds(config, sources, target, &rules, false),
         checked => checked,
     };
     super::forget_cut();
@@ -80,6 +82,7 @@ fn accept(
 fn rounds(
     config: &str,
     sources: &mut Sources,
+    target: Target,
     rules: impl Fn(&mut Sources) -> Result<Checked, Diagnostic>,
     trust: bool,
 ) -> Result<Checked, Option<(Corrections, Diagnostic)>> {
@@ -119,7 +122,7 @@ fn rounds(
                     ..app
                 });
             }
-            Err(error) => error,
+            Err(error) => decided(config, &done, target, error),
         };
         let sure = error.how_known();
         let known = sure == Known::Yes || sure == Known::Likely && trust;
@@ -560,7 +563,7 @@ mod tests {
 
     fn attempt(rules: impl Fn(&str) -> Option<Diagnostic>) -> Result<String, (String, String)> {
         let mut sources = Sources::from([("main".into(), "main = 1\n".into())]);
-        let checked = accept(CONFIG, &mut sources, |next| match rules(&next["main"]) {
+        let checked = accept(CONFIG, &mut sources, Target::Erlang, |next| match rules(&next["main"]) {
             Some(error) => Err(error),
             None => check_once(CONFIG, next, Target::Erlang),
         });

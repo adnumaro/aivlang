@@ -667,6 +667,12 @@ pub(crate) fn explain(
     }
     if page
         && error.message.starts_with("Incorrect arity")
+        && let Some(better) = html::several(&error.module, source, &tokens, at)
+    {
+        return better;
+    }
+    if page
+        && error.message.starts_with("Incorrect arity")
         && let Some(why) = html::arity(&tokens, at)
     {
         error.message = why.into();

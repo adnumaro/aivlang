@@ -1247,7 +1247,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "The view leaves something out that the service still does for this person, who can send it without the page. Put the condition into the rule in main, or into the form of access, and keep it in the view too. If the service may do it, offer it on the page."
         }
         "Y017" => {
-            "A person who comes to this page can only go back. Lead them on: put a link to another page into the part that all pages share, or into the row of this page, as html.a(Home, [html.text(\"All towns\")]). A link to the page itself leads nowhere."
+            "A person who comes to this page can only go back. Lead them on: put a link to another page into the part that all pages share, or into the row of this page, as html.a(Home, \"All towns\"). A link to the page itself leads nowhere."
         }
         "P421" => {
             "Audit the epoch. Validate the private directory against the namespace and policy. Use grants --expect N as the operator."

@@ -1,7 +1,7 @@
 //! Match immutable snapshots of the checked types. Only the candidate's
 //! variables may be instantiated. Caller type variables remain rigid.
 use super::{Scope, invalid};
-use crate::{Diagnostic, operation::InterfaceType as Ty};
+use crate::{Diagnostic, equations::html, operation::InterfaceType as Ty};
 use aiv_core::type_::{self, PRELUDE_MODULE_NAME, PRELUDE_PACKAGE_NAME, Type};
 use std::collections::BTreeMap;
 
@@ -237,6 +237,25 @@ impl Filter {
         if key != "aiv/protocol.inspect" && args.iter().any(|a| matches!(a, Ty::Fn(..))) {
             return false;
         }
+        // A list of parts takes a text by itself. The elements of the Kit have one line for
+        // all of them, see --library=html.
+        let accepts = |a: &Ty, v: &Ty, bound: &mut Bindings| {
+            let named = |ty: &Ty, own: [&str; 2]| {
+                matches!(ty, Ty::Named(_, module, name, _) if [module.as_str(), name.as_str()] == own)
+            };
+            let inner = |ty: &Ty, own: [&str; 2]| match ty {
+                Ty::Named(.., all) if named(ty, own) => all.first().cloned(),
+                _ => None,
+            };
+            let text = || {
+                let part = inner(a, [PRELUDE_MODULE_NAME, "List"])?;
+                inner(&part, [html::MODULE, "Node"])
+            };
+            accepts(a, v, bound)
+                || !key.starts_with("aiv/")
+                    && named(v, [PRELUDE_MODULE_NAME, "String"])
+                    && text().is_some_and(|place| named(&place, [html::MODULE, "Inside"]))
+        };
         let mut bound = Bindings::new();
         if let Some(required) = &self.returns
             && !accepts(&ret, required, &mut bound)

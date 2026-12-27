@@ -148,8 +148,9 @@ pub(super) fn expand(
     let multiple = first_end < split;
     // A call can become the first stage only if the other inputs can be
     // represented verbatim as fixed arguments. Preserve evaluation order
-    // when several input expressions perform work.
-    if (!multiple || simple_arguments(&inputs[first_end + 1..], true))
+    // when several input expressions perform work. A form reads its act where it stands.
+    if !super::forms::starts(body, split)
+        && (!multiple || simple_arguments(&inputs[first_end + 1..], true))
         && let Some(at) = hidden_stage(&inputs[..first_end])
     {
         if !multiple {
