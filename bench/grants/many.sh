@@ -3,6 +3,7 @@
 # runs, a visitor asks for one post again and again, and the script counts the answers.
 # It starts one disposable PostgreSQL 19 and removes it. Needs Docker, OTP, curl, jq, openssl.
 # Usage: bash bench/grants/many.sh [POSTS] [REQUESTS]. AIVK names another Kit.
+# aivk deploy needs the declaration of private terms, which only the operator sets.
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")/../.."
@@ -39,8 +40,7 @@ AIV_ADMIN_DATABASE_URL="postgresql://deployer:$login@127.0.0.1:$port/many"
 AIV_DATABASE_URL="postgresql://aiv_blog:$login@127.0.0.1:$port/many"
 AIV_BLOG_KEY=$(random)
 owner=$(random)
-# Everything here is disposable and never published.
-export AIV_ADMIN_DATABASE_URL AIV_DATABASE_URL AIV_BLOG_KEY AIV_PRIVATE_TERMS=none
+export AIV_ADMIN_DATABASE_URL AIV_DATABASE_URL AIV_BLOG_KEY
 printf 'header = "Authorization: Bearer %s"\nheader = "Content-Type: application/json"\n' "$owner" > "$run/owner"
 app=$run/blog
 cp -R examples/blog/. "$app"
