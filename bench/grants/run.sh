@@ -192,7 +192,7 @@ line "page with 20 orders, for the staff" sales
 # The same page with two buttons for each order. The host runs the operation of each one first.
 kill "$pid"
 wait "$pid" 2>/dev/null || true
-awk '/^sale found/ { print "sale found order.Found = html.li([html.a(Receipt(found.key), called(found.value)), html.text(staged(found.value.stage)), html.button(Send(found.key), [html.text(\"Sent\")]), html.button(Cancel(found.key), [html.text(\"Cancel\")])])"; next } { print }' \
+awk '/^sale found/ { print "sale found order.Found = [html.a(Receipt(found.key), called(found.value)), html.text(staged(found.value.stage)), html.button(Send(found.key), \"Sent\"), html.button(Cancel(found.key), \"Cancel\")] |> html.li"; next } { print }' \
     "$app/src/site.aivl" > "$run/site" && cp "$run/site" "$app/src/site.aivl"
 start
 line "the same with 40 buttons" sales

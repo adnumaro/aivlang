@@ -308,8 +308,8 @@ fn a_button_publishes_what_others_have_approved() {
             ("src/task.aivl", "old.status == Open", "old.status == Draft"),
             ("src/task.aivl", "task.status == Done", "task.status == Published"),
             ("src/asks.aivl", " | Find(", " | Publish(key task.Key) | Find("),
-            ("src/site.aivl", "one found task.Found =\n", "one found task.Found =\n  publish = html.button(Publish(found.key), [html.text(\"Publish\")])\n"),
-            ("src/site.aivl", "Version $version:d, $notes\")]), ", "Version $version:d, $notes\")]), publish, "),
+            ("src/site.aivl", "one found task.Found =\n", "one found task.Found =\n  publish = html.button(Publish(found.key), \"Publish\")\n"),
+            ("src/site.aivl", "Version $version:d, $notes\"), ", "Version $version:d, $notes\"), publish, "),
             ("src/site.aivl", "  Find(name) ->", "  Publish(_) -> html.done(One(task.key(key)), \"Published.\")\n  Find(name) ->"),
         ] {
             projects::edit(root, file, from, to);

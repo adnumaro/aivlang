@@ -6,7 +6,7 @@ In this guide we correct a program with the help of the Kit. It corrects some mi
 
 Aiv aims to have one way to write each thing. If a program has another one, the Kit accepts it when three things are true. It knows the complete correction, no other one is possible, and the correction does not decide what the program does.
 
-`aivk check` and `aivk run` then go on with the corrected program and, with one exception below, say nothing about it. They do not touch your files. `aivk build` writes the corrections into them before it generates the program, and prints one line for each file:
+`aivk check` and `aivk run` then go on with the corrected program and, with one exception below, say nothing about it. They do not touch your files. `aivk build` writes the corrections into them before it generates the program, and says what it wrote:
 
 ```forms
 aivk form modules/main exports=main imports=aiv/console grants=Print
@@ -30,12 +30,27 @@ cat shop/src/main.aivl
 OK · 1 module · 2 functions · types, architecture, and effects
 3 seats left
 Corrected src/main.aivl · 3 lines
+  1 line in src/main.aivl · A name needs no let.
+    -   let seats = free(12, 9)
+    +   seats = free(12, 9)
+  1 line in src/main.aivl · seats is an Int. A template writes it with :d.
+  1 line in src/main.aivl · print is called like every function.
+    -   print f"$seats seats left"
+    +   print(f"$seats:d seats left")
+  1 line in src/main.aivl · Use indented case arms or leading bindings. Braces in equations are for #{...} only.
+  1 line in src/main.aivl · The type of all is inferred without this annotation.
+  1 line in src/main.aivl · An equation starts with its name.
+    - fn free(all: Int, taken: Int) -> Int { all - taken }
+    + free all taken = all - taken
+The files on disk have the new lines. A copy from before this build is out of date.
 Built · …
 main!Print =
   seats = free(12, 9)
   print(f"$seats:d seats left")
 free all taken = all - taken
 ```
+
+Each kind of correction has one line, with the number of lines of your files that had it and the files. Only the effects that a build writes in the first line of a private function have no line of their own, because the first line of the report names those functions. Below it stands one example from your source, before and after. Kinds with the same example stand together above it. So an agent that wrote the program reads the right form once and can write the next row in it. The line about the files on disk is for an agent that edits by exact text: the rows that it remembers can be gone.
 
 A few more examples:
 
@@ -61,7 +76,7 @@ A few more examples:
 
 The Kit asks you about one kind of correction. If a change gives a private function an [effect](effects.md#when-a-private-function-does-not-say-it) that its first line does not name, the next `aivk check`, `aivk run`, `aivk build` or `aivk bundle` that accepts the project asks about it once, with the code `E208`. It says which other functions have the effect because of that and asks whether you intended it. The question does not stop the command. When a build writes the first line of a private function because of its effects, its report names the function after the number of lines, as in `2 lines · headers of board, label`.
 
-When any of the three things is not true, the program is refused as always. So the Kit never invents a name, never chooses between two types that fit and never fills in a row that nobody wrote. If the program has another mistake, `aivk check` reports only that one, at its place in your file, and `aivk build` writes nothing.
+When any of the three things is not true, the program is refused as always. So the Kit makes up a name only for [a nested part of a page](html-pages.md#a-name-for-each-part), never chooses between two types that fit and never fills in a row that nobody wrote. If the program has another mistake, `aivk check` reports only that one, at its place in your file, and `aivk build` writes nothing.
 
 `aivk build` writes no corrections if it refuses the program, with one exception. If the program only lacks the signature on a [contract](contracts.md), `aivk build` writes the corrections and then refuses the program. So the operator signs the corrected files. A file that somebody has already signed stays as it was signed, and `aivk build` says so and builds from the corrected text.
 

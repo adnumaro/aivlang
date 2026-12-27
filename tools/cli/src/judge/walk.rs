@@ -598,7 +598,7 @@ impl Walk {
         }
         let mut others = plan.site.pages.iter().filter(|page| page.plain());
         let other = others.find(|page| page.fixed().as_deref() != Some(&*answer.address));
-        let other = other.map(|page| format!(", as html.a({}, [html.text(\"...\")])", page.name));
+        let other = other.map(|page| format!(", as html.a({}, \"...\")", page.name));
         let place = placed(page, page.find("main").unwrap_or_default());
         let message = format!(
             "{} has no link to another page, no form and no button for {}, who can only go back. Put a link into it{}.",
@@ -1060,7 +1060,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
             "{kind}.{name} gets each {wanted} that a {of} names, and the service gives one operation at most {limit} records in all. The rule accepts a {of} with {} in {field}, and the service refuses {kind}.{name} for it each time. Let the rule refuse it before, as list.length(next.{field}) <= {most}.",
             most.parse::<usize>().unwrap_or_default() + 1
         );
-        walk.say("Y019", "too-many-records", line.to_owned(), place, "", message);
+        walk.say("Y020", "too-many-records", line.to_owned(), place, "", message);
     }
     let mut tours: Vec<_> = people
         .iter()

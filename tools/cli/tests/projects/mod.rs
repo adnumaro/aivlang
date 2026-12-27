@@ -575,26 +575,26 @@ pub fn acting(root: &Path) {
         ("asks", "Act = Rename(key task.Key, title String) | Finish(key task.Key, status Status) | Note(key task.Key, notes Result(String, Nil)) | Find(name String)\n"),
         ("sitemap", "Page = Home | Tasks(after Result(String, Nil)) | One(key task.Key) | Other(key task.Key)\n"),
         ("site", r#"view page!Read<task> = case page
-  Home -> Ok(frame("Desk", [html.form(Find(_), finding)]))
+  Home -> Ok(frame("Desk", html.form(Find(_), finding)))
   Tasks(after) -> after |> task.list tasks Ok
   One(key) -> case task.get(key)
     Ok(found) -> found |> one Ok
     Error(Nil) -> Error(Nil)
   Other(key) -> case task.get(key)
-    Ok(_) -> Ok(frame("Other", [html.button(Finish(key: task.key("b"), status: Done), [html.text("Finish")])]))
+    Ok(_) -> Ok(frame("Other", html.button(Finish(key: task.key("b"), status: Done), "Finish")))
     Error(Nil) -> Error(Nil)
 tasks page task.Listed = frame("Tasks", map(page.items, row))
-row found task.Found = html.div([html.id(found.key), html.text(found.value.title), html.button(Finish(key: found.key, status: Done), [html.text("Finish")])])
+row found task.Found = [html.id(found.key), html.text(found.value.title), html.button(Finish(key: found.key, status: Done), "Finish")] |> html.div
 one found task.Found =
   version = found.version
   notes = noted(found.value.notes)
-  frame(found.value.title, [html.p([html.text(f"Version $version:d, $notes")]), html.form(Rename(key: found.key, title: found.value.title), renaming), html.form(Note(key: found.key, notes: Error(Nil)), noting), html.button(Finish(key: found.key, status: Done), [html.text("Finish")])])
+  found.value.title, [html.p(f"Version $version:d, $notes"), html.form(Rename(key: found.key, title: found.value.title), renaming), html.form(Note(key: found.key, notes: Error(Nil)), noting), html.button(Finish(key: found.key, status: Done), "Finish")] |> frame
 noted notes = case notes
   Ok(text) -> text
   Error(Nil) -> "notes hidden"
-renaming _ title = [html.input(title, "Title", []), html.submit([html.text("Rename")])]
-noting _ notes = [html.textarea(notes, "Notes", []), html.submit([html.text("Save")])]
-finding name = [html.input(name, "Name", []), html.submit([html.text("Go")])]
+renaming _ title = [html.input(title, "Title", []), html.submit("Rename")]
+noting _ notes = [html.textarea(notes, "Notes", []), html.submit("Save")]
+finding name = [html.input(name, "Name", []), html.submit("Go")]
 done act key page = case act
   Rename(title:, ..) -> html.done(One(task.key(key)), "Now it is " <> title <> ".")
   Finish(..) -> html.done(page, "Finished.")
@@ -619,10 +619,10 @@ say trouble page = case trouble
   SentBefore -> place(page) <> " has this form already."
   Unknown -> "Nobody knows whether that was saved."
 lost = frame("Nothing here", [])
-enter page = frame(place(page) <> " needs a key", [html.sign_in("This key is not known.", signing)])
-signing token = [html.password(token, "Your key", []), html.submit([html.text("Sign in")])]
+enter page = frame(place(page) <> " needs a key", html.sign_in("This key is not known.", signing))
+signing token = [html.password(token, "Your key", []), html.submit("Sign in")]
 sorry = frame("Later", [])
-frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
+frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1(title), ..parts], after: [])
 "#),
     ];
     for (name, text) in texts {
@@ -643,8 +643,8 @@ frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1
 /// Both forms of a session on every page of `acting`, also on the one that asks for a key.
 #[track_caller]
 pub fn doors(root: &Path) {
-    edit(root, "src/site.aivl", "[html.h1([html.text(title)]), ..parts]", "[html.h1([html.text(title)]), html.sign_in(\"This key is not known.\", signing), html.sign_out([html.text(\"Leave\")]), ..parts]");
-    edit(root, "src/site.aivl", "\" needs a key\", [html.sign_in(\"This key is not known.\", signing)])", "\" needs a key\", [])");
+    edit(root, "src/site.aivl", "[html.h1(title), ..parts]", "[html.h1(title), html.sign_in(\"This key is not known.\", signing), html.sign_out(\"Leave\"), ..parts]");
+    edit(root, "src/site.aivl", "\" needs a key\", html.sign_in(\"This key is not known.\", signing))", "\" needs a key\", [])");
 }
 
 /// The same service, where each person may add two tasks, with a form for it on the first page.
@@ -652,8 +652,8 @@ pub fn doors(root: &Path) {
 pub fn adding(root: &Path) {
     acting(root);
     edit(root, "src/asks.aivl", " | Find(", " | Add(title String, status Status, effort Int, notes String) | Find(");
-    edit(root, "src/site.aivl", "[html.form(Find(_), finding)]", "[html.form(Find(_), finding), html.form(Add(title: _, status: Open, effort: 3, notes: \"Mine\"), adding)]");
-    edit(root, "src/site.aivl", "finding name =", "adding title _ _ _ = [html.input(title, \"Title\", []), html.submit([html.text(\"Add\")])]\nfinding name =");
+    edit(root, "src/site.aivl", "\"Desk\", html.form(Find(_), finding)", "\"Desk\", [html.form(Find(_), finding), html.form(Add(title: _, status: Open, effort: 3, notes: \"Mine\"), adding)]");
+    edit(root, "src/site.aivl", "finding name =", "adding title _ _ _ = [html.input(title, \"Title\", []), html.submit(\"Add\")]\nfinding name =");
     edit(root, "src/site.aivl", "  Find(name) ->", "  Add(..) -> html.done(One(task.key(key)), \"Added.\")\n  Find(name) ->");
     fill(root, "web/tasks", &["owned=2"]);
     fill(root, "acts/asks", &["Add.does=task.create"]);
@@ -687,7 +687,7 @@ pub fn public(root: &Path) {
     let site = "src/site.aivl";
     edit(root, site, "view page!Read<task>", "view page!Person,Read<task>");
     edit(root, site, "frame(\"Desk\", [])", "frame(\"Desk\", [who()])");
-    let who = "who!Person = case person.signed_in()\n  True -> html.p([html.text(\"Signed in\")])\n  False -> html.p([html.text(\"A visitor\")])\n";
+    let who = "who!Person = case person.signed_in()\n  True -> html.p(\"Signed in\")\n  False -> html.p(\"A visitor\")\n";
     edit(root, site, "lost = frame(\"Nothing here\", [])", &format!("{who}lost!Person = frame(\"Nothing here\", [who()])"));
     fill(root, "modules/site", &["imports+=aiv/person", "grants+=Person"]);
     fill(root, "access/task", &["title=public"]);
@@ -703,14 +703,14 @@ pub fn desk(root: &Path) {
     Ok(found) -> found |> one Ok
     Error(Nil) -> Error(Nil)
   Many(n) -> Ok(frame("Many", rows(n)))
-tasks page task.Listed = frame("Tasks", [html.ul(map(page.items, row)), more(page.next)])
+tasks page task.Listed = "Tasks", [html.ul(map(page.items, row)), more(page.next)] |> frame
 more next = case next
-  Ok(key) -> html.p([html.a(Tasks(Ok(key)), [html.text("More")])])
-  Error(Nil) -> html.p([html.text("No more")])
-row found task.Found = html.li([html.a(One(found.key), [html.text(found.value.title)])])
+  Ok(key) -> html.p(html.a(Tasks(Ok(key)), "More"))
+  Error(Nil) -> html.p("No more")
+row found task.Found = html.li(html.a(One(found.key), found.value.title))
 one found task.Found =
   version = found.version
-  frame(found.value.title, [html.p([html.text(f"Version $version:d, " <> noted(found.value.notes))])])
+  frame(found.value.title, html.p(f"Version $version:d, " <> noted(found.value.notes)))
 noted notes = case notes
   Ok(text) -> text
   Error(Nil) -> "notes hidden"
@@ -720,12 +720,12 @@ rows n =
 read text =
   key = task.key(text)
   case task.get(key)
-    Ok(_) -> html.p([html.text(text)])
-    Error(Nil) -> html.p([html.text("none")])
+    Ok(_) -> html.p(text)
+    Error(Nil) -> html.p("none")
 lost = frame("Nothing here", [])
 enter _ = frame("Sign in", [])
 sorry = frame("Later", [])
-frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
+frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1(title), ..parts], after: [])
 "#;
     let pages = "Page = Home | Tasks(after Result(String, Nil)) | One(key task.Key) | Many(n Int)\n";
     fs::write(root.join("src/sitemap.aivl"), pages).unwrap();

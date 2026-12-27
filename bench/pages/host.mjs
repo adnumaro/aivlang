@@ -13,14 +13,15 @@ const kit = resolve(process.argv[2] ?? 'bin/aivk'), dir = realpathSync(mkdtempSy
 const aivk = (...args) => execFileSync(kit, args, {cwd: dir, stdio: ['ignore', 'ignore', 'pipe']});
 const form = (name, ...values) => aivk('form', name, '--project', 'shop', ...values);
 const write = (name, text) => writeFileSync(join(shop, name), text);
-const frame = 'frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])\n';
+const frame = 'frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1(title), ..parts], after: [])\n';
 const rows = `numbers n all =
   n > 0 -> numbers(n - 1, [n, ..all])
   _ -> all
-number n = html.li([html.text(f"Row $n:d")])
+number n = html.li(f"Row $n:d")
+list n = n, [] |> numbers map(number) html.ul
 now!Clock =
   time = clock.now()
-  html.p([html.text(f"$time:d")])
+  html.p(f"$time:d")
 `;
 
 aivk('new', 'shop', '--web');
@@ -30,19 +31,27 @@ write('src/sitemap.aivl', 'Page = Rows | Now | Who | All | Each | One(key task.K
 write('src/asks.aivl', 'Act = Rename(key task.Key, title String) | Add(title String, status Status, effort Int, notes String)\n');
 write('src/task.aivl', readFileSync(join(shop, 'src/task.aivl'), 'utf8').replace(' && next == Task(..old, status: Done)', ''));
 write('src/site.aivl', `view page!Clock,Person,Read<task> = case page
-  Rows -> Ok(frame("Rows", [html.ul(map(numbers(50, []), number))]))
-  Now -> Ok(frame("Now", [now()]))
-  Who -> Ok(frame(hello(person.signed_in()), []))
-  All -> Ok(frame("All", [html.ul(map(mine(), title))]))
-  Each -> Ok(frame("Each", [html.ul(map(mine(), again))]))
+  Rows -> "Rows", list(50) |> frame Ok
+  Now -> "Now", now() |> frame Ok
+  Who -> hello(person.signed_in()), [] |> frame Ok
+  All ->
+    all = mine() |> map(title) html.ul
+    "All", all |> frame Ok
+  Each ->
+    each = mine() |> map(again) html.ul
+    "Each", each |> frame Ok
   One(key) -> case task.get(key)
-    Ok(found) -> Ok(frame(found.value.title, []))
+    Ok(found) -> found.value.title, [] |> frame Ok
     Error(Nil) -> Error(Nil)
   Desk(key) -> case task.get(key)
-    Ok(found) -> Ok(frame(found.value.title, [html.form(Rename(key: found.key, title: found.value.title), renaming), html.form(Add(title: _, status: Open, effort: 9, notes: "x"), adding)]))
+    Ok(found) -> found |> desk Ok
     Error(Nil) -> Error(Nil)
-renaming _ title = [html.input(title, "Title", []), html.submit([html.text("Rename")])]
-adding title _ _ _ = [html.input(title, "Title", []), html.submit([html.text("Add")])]
+desk found task.Found =
+  rename = html.form(Rename(key: found.key, title: found.value.title), renaming)
+  add = html.form(Add(title: _, status: Open, effort: 9, notes: "x"), adding)
+  found.value.title, [rename, add] |> frame
+renaming _ title = [html.input(title, "Title", []), html.submit("Rename")]
+adding title _ _ _ = [html.input(title, "Title", []), html.submit("Add")]
 done act key _ = case act
   Rename(..) -> html.done(Desk(task.key(key)), "Renamed.")
   Add(..) -> html.done(Desk(task.key(key)), "Added.")
@@ -59,12 +68,12 @@ hello there =
   there -> "Welcome back"
   _ -> "Welcome"
 mine!Read<task> =
-  page = task.list(Error(Nil))
+  page = Nil |> Error task.list
   page.items
-title found task.Found = html.li([html.text(found.value.title)])
+title found task.Found = html.li(found.value.title)
 again found task.Found!Read<task> = case task.get(found.key)
   Ok(own) -> title(own)
-  Error(Nil) -> html.li([html.text("none")])
+  Error(Nil) -> html.li("none")
 enter _ = frame("Sign in", [])
 ${rows}${frame}`);
 form('modules/sitemap', 'exports=none', 'imports=aiv/store/task');
@@ -122,7 +131,7 @@ const only = join(dir, 'only');
 mkdirSync(join(only, 'src'), {recursive: true});
 writeFileSync(join(only, 'aiv.toml'), 'entry = "site"\n');
 writeFileSync(join(only, 'src/sitemap.aivl'), 'Page = Rows\n');
-writeFileSync(join(only, 'src/site.aivl'), `view page = case page\n  Rows -> frame("Rows", [html.ul(map(numbers(50, []), number))])\n${rows.split('now!Clock')[0]}${frame}`);
+writeFileSync(join(only, 'src/site.aivl'), `view page = case page\n  Rows -> frame("Rows", list(50))\n${rows.split('now!Clock')[0]}${frame}`);
 aivk('form', 'modules/sitemap', '--project', 'only', 'exports=none');
 aivk('form', 'modules/site', '--project', 'only', 'exports=view', 'imports=aiv/html,sitemap');
 aivk('form', 'pages/sitemap', '--project', 'only', 'view=site.view', 'Rows.path=/');

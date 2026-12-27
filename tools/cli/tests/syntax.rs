@@ -577,7 +577,8 @@ fn every_command_refuses_the_same_program() {
                 );
                 let text = String::from_utf8(out.stdout).unwrap();
                 // A ticket is of the files as they are, and a build says what it corrected.
-                let own = |line: &&str| !line.starts_with("Corrected ");
+                let note = ["Corrected ", "  ", "The files on disk "];
+                let own = |line: &&str| args[0] != "build" || !note.iter().any(|start| line.starts_with(start));
                 let text: Vec<_> = text.lines().filter(own).map(str::to_owned).collect();
                 match serde_json::from_str::<Value>(&text.join("\n")) {
                     Ok(mut card) if card.get("base").is_some() => {

@@ -1240,7 +1240,7 @@ An earlier prototype of a renderer needed about 4 seconds for 20,000 rows. The s
 | `wiki` | 290 | 319 |
 | All | 1,181 | 1,271 |
 
-The count uses `o200k_base`, with `cargo test --locked -p aivlang --test html one_list -- --nocapture`. Two lists refuse an attribute among the children, which one list accepts with the same result. Both accept two `id` in one list. So one list stays: it is 7 % shorter, and it lets nothing more through that changes a page. A third form gives the attributes by name, as in `html.p(class: "lead")`. Aiv has no names for the arguments of a function and no arguments that can be left out, so it was not tried.
+The count uses `o200k_base`, with `cargo test --locked -p aivlang --test html one_list -- --nocapture` at [v0.3.0-dev.40](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.40), where each element was a call with its list. Two lists refuse an attribute among the children, which one list accepts with the same result. Both accept two `id` in one list. So one list stays: it is 7 % shorter, and it lets nothing more through that changes a page. A third form gives the attributes by name, as in `html.p(class: "lead")`. Aiv has no names for the arguments of a function and no arguments that can be left out, so it was not tried.
 
 **What a refusal says.** The Kit reads the definitions of the module: what each element takes and where each part stands. From them it finds the two elements that do not go together, also behind the name of an equation, and one of these repairs. `node bench/html/check.mjs` counts them over the 3,244 refused pairs. Five of these pages have two sentences.
 
@@ -1252,13 +1252,98 @@ The count uses `o200k_base`, with `cargo test --locked -p aivlang --test html on
 | The one element that takes it | 620 | `html.div cannot hold html.td. html.td goes in html.tr.` |
 | Take out one of two parts that can be pressed | 80 | `html.a cannot stand inside html.a, however deep. Take one of them out.` |
 
-None of these messages shows a type of a place. A test adds an element to the definitions and finds it in the sentences without another change. A String or an Int among the parts is no refusal: only one function makes a part of it, so the Kit writes `html.text` with the mechanism that turns an Int into a String. One part where a list of parts goes gets its brackets in the same way, and a list of parts inside another list gets its two dots.
+None of these messages shows a type of a place. A test adds an element to the definitions and finds it in the sentences without another change. A String or an Int among the parts is no refusal: only one function makes a part of it, so the Kit writes `html.text` with the mechanism that turns an Int into a String. A list of parts inside another list gets its two dots in the same way.
 
-**The wrapper of text.** The three pages have 46 calls of `html.text`, 21 of them around a literal. Without `html.text(` and its closing parenthesis their 1,181 tokens would be 1,049. So the wrapper costs 132 tokens, 11 %.
+**The wrapper of text.** At v0.3.0-dev.40 the three pages had 46 calls of `html.text`, 21 of them around a literal. Without `html.text(` and its closing parenthesis their 1,181 tokens would have been 1,049, so the wrapper cost 132 tokens, 11 %. A text that is the whole content of an element [no longer needs it](#the-closers-of-a-view).
 
-**What an author reads.** The lesson `aivk teach --html` has 726 tokens. The list of every function, `aivk teach --library=html`, has 862 with the forms. Without them it had 463, and 1,249 while each element had a line with the types of its places, as in `html.ul(List(Node(InList(a),b)))->Node(Inside(FlowContent,a),b)`. Now the elements with the same signature share one line, and each kind of element has a line in the words of the refusals, as in `html.ol ul take html.li`. The Kit derives them from the same definitions. `aivk discover`, `context`, `describe`, the card of one function and `aivk repair` show a part as `Node(a)` and add these lines for the functions that they print. A [test](../../tools/cli/tests/html.rs) asks each of these commands and searches the answers for the types of the places. The type of the acts stays, because an application chooses it. In the sources of the three pages it costs nothing, because no function there has to name it.
+**What an author reads.** The lesson `aivk teach --html` has 739 tokens. The list of every function, `aivk teach --library=html`, has 890 with the forms. Without them it had 463, and 1,249 while each element had a line with the types of its places, as in `html.ul(List(Node(InList(a),b)))->Node(Inside(FlowContent,a),b)`. Now the elements with the same signature share one line, and each kind of element has a line in the words of the refusals, as in `html.ol ul take html.li`. The Kit derives them from the same definitions. `aivk discover`, `context`, `describe`, the card of one function and `aivk repair` show a part as `Node(a)` and add these lines for the functions that they print. A [test](../../tools/cli/tests/html.rs) asks each of these commands and searches the answers for the types of the places. The type of the acts stays, because an application chooses it. In the sources of the three pages it costs nothing, because no function there has to name it.
 
 **The three pages.** A front page, an article with code and images and a page of a wiki with a table compiled with what the module has. Each of them had functions of three lines that only went through a list, nine in all. With [`map`](#six-functions-for-a-list) in their place the pages went from 1,385 to 1,184 tokens and gave the same HTML, byte for byte. The names of the two `nav` added six. The page of the wiki then needed one `div` without a purpose, because a list from a function could only stand at the end of another one. It is gone since a [spread stands anywhere](#a-spread-anywhere-in-a-list). Four things that such pages often have are not possible: text with markup from a database, a drawing in SVG, a video of another site and a script of a third party.
+
+## The closers of a view
+
+A view that nests its elements closes all of them at the end of the row. In version dev.40 a row of the example sites ended in up to eight closing brackets, and other code seldom in more than two. This section counts them before and after the spelling of today, and says what the Kit does with a bracket that is missing.
+
+**What is known about the mistake.** Nobody has recorded one in a view. The two authors who wrote a site and a service from the guide made none, so the count below shows how often a mistake is possible and not how often it happens. The only recorded mistakes with brackets are older. In [three first drafts per language](benchmarks.md) all six fee programs in Aiv and Gleam failed because they grouped an expression with parentheses, which the language did not have then.
+
+**The count.** A row of a view is one with a call of `aiv/html`. The sources are the example projects, the `aiv` and `built` blocks of the guide and the programs in `bench`. The guide has a new section with five programs, so its second row leaves those out.
+
+| Rows of views | How many | End in 3 or more | End in 4 or more | Open 5 or more at once | At most open | All closers |
+|---|---|---|---|---|---|---|
+| Examples, dev.40 | 57 | 45 | 29 | 27 | 9 | 444 |
+| Examples, dev.40 after one build of today | 75 | 0 | 0 | 0 | 3 | 236 |
+| Examples, today | 89 | 0 | 0 | 0 | 3 | 209 |
+| Guide, dev.40 | 82 | 33 | 21 | 36 | 9 | 458 |
+| Guide, today, without the new section | 91 | 0 | 0 | 0 | 4 | 254 |
+| Bench, dev.40 | 5 | 1 | 0 | 2 | 11 | 49 |
+| Bench, today | 8 | 0 | 0 | 0 | 3 | 14 |
+
+Three rows of the new section end in three closers or more. They show what a build rewrites and a bracket that is missing. In the examples of today a person chose the names. The row above them is what `aivk build` made alone of the sources of dev.40.
+
+**The tokens.** Counted with `o200k_base`, as everywhere in this book, for the files that have a view:
+
+| Sources | dev.40 | Today |
+|---|---|---|
+| Examples | 2,869 | 2,893 |
+| Guide, without the new section | 2,672 | 2,553 |
+| Bench | 246 | 236 |
+
+What the build made of the examples of dev.40 has 2,825 tokens. In the examples of today the short form of one part and one text took 255 tokens away. The names and the chains added 279. The chain of a row with several parts is 68 of those: `[a, b] |> html.p` has a pipe that `html.p([a, b])` does not need. So the names are not free, and here they cost what the short forms save. A text that stands among other parts keeps `html.text`. The examples have 15 of them, and writing the String alone there would save 34 tokens, about 1 %. It would also hide a class that somebody writes as a text. No repair is in these numbers, because no author has written a view in this spelling yet.
+
+`cargo test --locked -p aivlang --test html no_row_of_a_view -- --nocapture` prints the counts, and fails if a row of the examples ends in more than two closers. With `AIV_VIEWS=FOLDER` it reads another tree, such as the one of v0.3.0-dev.40. `aivk build` wrote the same pages and the same files beside them for `examples/pages` and `examples/desk` with both versions, byte for byte, and the walks of both sites give the same answer. `aivk dev` served `examples/desk` with four tasks from both versions. The 14 answers, for a visitor and for the owner, were the same after we replaced the keys, the tokens and the port, which are new each time.
+
+**A bracket that is missing or wrong.** The openers decide the kind and the order of a run of closers, so the Kit corrects a run with the right number. If closers are missing, or there are too many, it puts them in every place of the row, or takes them out of every run, and checks the whole program each time. The answer is certain only if one place is right:
+
+| Written | What the Kit does |
+|---|---|
+| `html.p([html.text("b"), html.br)` | Writes `])`. Any other place gives a call with two values |
+| `html.section([html.ul([html.li("x"), html.p("b")])` | Closes the `ul` before the paragraph, which it cannot hold |
+| `html.section([html.div([html.h2("x"), html.p("b")])` | Refuses it and shows two rows, because a `div` holds the paragraph too |
+| `2 * (3 + 4` | Writes `2 * (3 + 4)`. Nobody groups one number |
+| `g((x + 1) * 2` | Refuses it and shows two rows |
+| `f([x), y]` | Refuses it. Two brackets in two places are wrong |
+
+**Each closer once.** We took every closer of the views in the two example sites away, one at a time, wrote each one twice, and exchanged each two beside each other that differ. That gives 455 programs with one mistake. `aivk build` gave back the source in 450 of them, letter by letter. It refused the other 5 and showed the rows to choose from. In none it wrote another program. A check of a wrong source took 0.04 seconds in the middle and 0.2 seconds at most, on a machine with other work. [A test](../../tools/cli/tests/closers.rs) does the same with four rows. These are mistakes that a script made. Those of a model can be different, and several can fall together.
+
+A program with exactly one right place can still have been meant otherwise, if its author made a second mistake in the same equation. The Kit cannot see that. Two mistakes can also hide each other: if one row of a `case` misses a closer and a later row has one too many, all of them close, and the message is about the row between them.
+
+**How long the search takes.** The Kit tries all the places in one check: each one gives the equation another text, and all of them stand in one program under names of their own. The first version checked the project once or more for each place. The times are for one `aivk check`, on a machine with other work:
+
+| Project | Right | 2 places | 12 places | 12 places, one is right |
+|---|---|---|---|---|
+| 3 equations, first version | 0.04 s | | 0.55 s | |
+| 3 equations | 0.05 s | | 0.08 s | 0.09 s |
+| 8,000 equations in one module, first version | 1.8 s | 12.1 s | 47.9 s | 18.1 s |
+| 8,000 equations in one module | 2.0 s | 4.5 s | 4.5 s | 7.4 s |
+
+The columns with 2 and with 12 places end in a refusal. In the last one the program is accepted, and after a build it costs what a right one costs. An equation whose types come from a form cannot stand there twice. For one, the Kit still checks each place by itself, and only while the places times the rows of the module stay under 4,000.
+
+**A row and a name for a nested part.** `aivk build` takes an element with several parts of its own out of its row, and any element where a row opens more than three brackets or ends in more than two. In the 57 rows of views of dev.40 it did that in 15. It made 24 names. Six are the class of the element and the others are its function. Three needed a number, and they are the worst ones: `article2` and `section2`, because the module has a function with that name, and `found2` for the result of `found`. The rows of the examples changed in this way:
+
+| What the build rewrote in the examples of dev.40 | Rows |
+|---|---|
+| One part, or one text, without its list | 45 |
+| Several parts before their function | 20 |
+| A nested part with a row and a name | 15 |
+| Two calls or more as a chain | 6 |
+
+In the sources outside of views it rewrote nothing, because dev.40 has already written `n |> double double` for `double(double(n))`. A row can be in several lines of this table. The HTML files and the answers of the service are those of dev.40. A [test](../../tools/cli/tests/html.rs) builds each result again and finds nothing to change. On 8,000 equations that are flat already the pass takes no time that we could measure.
+
+A part does not move if it has an effect and something before it in its row has one too. It does not leave what a `case` asks, or a row with `&&` or `||`. If the program with the new rows did not pass, the build would keep the old ones. No source of the repository has any of these.
+
+**What the build says.** Until dev.40 it said `Corrected src/site.aivl · 2 lines`. Now each kind of correction has one line, with the number of rows, the files and one example from the source, before and after. This holds for every correction of the Kit, because all of them go through one place. [One test](../../tools/cli/tests/corrected.rs) builds a project with more than 100 modules that need 45 kinds. The words of a line are those that the refusal of the same correction uses. Only the effects in the header of a private function have no line of their own, because the first line names those functions. Nobody has measured yet whether a model writes its next view flat after it has read this.
+
+**A part that goes down.** A parameter that only goes where parts go is a text until a caller gives it a part. Then the project is analysed once more. The first version did that for each function on the way. The table has one `aivk check` of a project where N functions hand their parameter on to the next one:
+
+| N | A part, first version | A part | A text |
+|---|---|---|---|
+| 50 | 0.97 s | 0.07 s | 0.03 s |
+| 100 | 1.97 s | 0.07 s | 0.03 s |
+| 200 | 4.16 s | 0.07 s | 0.03 s |
+| 400 | 9.62 s | 0.08 s | 0.04 s |
+| 800 | 25.5 s | 0.11 s | 0.05 s |
+
+**A fault of the chain that dev.40 has too.** The Kit writes `html.div(map(["https://a.example"], link))` as a chain, and then it refused the address as one from data. It did the same to a page or an address inside a list or a tuple before `|>`. A row with a call was right and the same row as a chain was not. A list before `|>` now gets what it gets between the parentheses of a call.
 
 ## Putting a page over the open one
 
@@ -1324,7 +1409,7 @@ The browser is about as fast on small pages and faster on large ones, keeps the 
 
 The measurement ran on 26 December 2026 with Chromium 160 without a window, on an Apple computer with 10 cores, while other work kept it busy. The variants took turns, so that a busy moment met all of them. An earlier run gave the plain navigation a style sheet that the browser had to ask for each time. It showed 104 against 54 milliseconds in favour of the script for another page, and that was the fault of the test. `just page-bench` repeats the times and the list of what is left.
 
-**Size.** The file has 28,897 bytes, 9,348 with `gzip -9` and 8,074 with `brotli`. More than a quarter of it is comments and indentation.
+**Size.** The file has 31,534 bytes, 10,179 with `gzip -9` and 8,790 with `brotli`. More than a quarter of it is comments and indentation.
 
 | Library | Bytes | With `gzip -9` | What it does |
 |---|---|---|---|
@@ -1345,9 +1430,9 @@ We read the source of the first two and of Turbo for the cases above, and did no
 5. The policy of the tests allows scripts, styles and requests from the same origin and nothing inline. It also has `require-trusted-types-for 'script'` and `trusted-types aiv-page`, so that no other code can turn a string into markup.
 6. A form should carry a value that is used once, and the host should answer a repeat with the first answer. When a connection that Chromium had used before ended without an answer, it sent the form a second time by itself, with and without the script.
 
-**The reload during development.** A page that is served for development has `<link rel="alternate" type="text/event-stream" href="ADDRESS">` in its head, and a page in production has not. The script opens that address with `EventSource`. The host answers `200` with `Content-Type: text/event-stream`, keeps the connection open and sends the line `data: changed` and an empty line when a view may have changed. The script does not read the content. When the service starts again the connection ends and the browser opens a new one, after about three seconds in Chromium, or sooner if the host has sent a line such as `retry: 200`. A connection after the first also counts as a change. Then the script asks for the address of the open page and shows the answer by the rules above, without an announcement. A new style sheet arrives before the page that needs it. A page that says that the program does not compile needs the script and the link as well, or the person has to reload by hand.
+**The reload during development.** A page that is served for development has `<link rel="alternate" type="text/event-stream" href="ADDRESS">` in its head, and a page in production has not. The script opens that address with `EventSource`. The host answers `200` with `Content-Type: text/event-stream`, keeps the connection open and sends the line `data: changed` and an empty line when a view may have changed. The script does not read the content. When the service starts again the connection ends and the browser opens a new one, after about three seconds in Chromium, or sooner if the host has sent a line such as `retry: 200`. A connection after the first also counts as a change. Then the script asks for the address of the open page and shows the answer by the rules above, without an announcement. It does not ask while a form is on its way. The answer to the form is the new page then, and no other request brings what it says, such as "Fill this in." A new style sheet arrives before the page that needs it. A page that says that the program does not compile needs the script and the link as well, or the person has to reload by hand.
 
-**What was checked.** `just page-check` runs 52 tests in Chromium against a server inside the test, under the policy of point 5. One of them sends the same steps with and without the script and compares what the server received. Another puts 600 random pages over each other and compares each result with a new document. We also broke the script in 87 ways, one at a time. The tests noticed 86, and the other one only makes the script slower. In WebKit 27.2, which has no `precommitHandler`, the script stayed out of the way. With a stand-in for that function, the update kept text, caret, focus, scroll and an open `details` there too, in rows without an `id` that changed their order. No script repeats the check in WebKit or the 87 changes.
+**What was checked.** `just page-check` runs 60 tests in Chromium against a server inside the test, under the policy of point 5. One of them sends the same steps with and without the script and compares what the server received. Another puts 600 random pages over each other and compares each result with a new document. We also broke the script in 87 ways, one at a time. The tests noticed 86, and the other one only makes the script slower. In WebKit 27.2, which has no `precommitHandler`, the script stayed out of the way. With a stand-in for that function, the update kept text, caret, focus, scroll and an open `details` there too, in rows without an `id` that changed their order. No script repeats the check in WebKit or the 87 changes.
 
 **Limits.**
 
@@ -1694,6 +1779,9 @@ A service can keep [several kinds of record](../guide/pages/several-kinds.md) si
 - Somebody has a role on 2,000 orders of another shop. Their lists, a single order and a new one in this shop read none of those rows.
 - A blog changes who sees its posts and which field is their name while it has some. The new forms count for the old posts and for the comments on them. If two posts would have the same name, nothing changes.
 - A copy of the tables is searched for every name, key and text of the test, and has none of them.
+- Somebody who writes the tables without the key changes each column by which PostgreSQL chooses rows: whether everybody may see a record, its name, and the kind and the place of a role. Nobody gets the record or the role, and `aivk audit --deep` names each row once. Another test does what the service cannot notice, such as putting an older role back. [The guide](../guide/pages/storage-keys-and-audit.md#somebody-who-writes-the-tables) lists both.
+- `aivk grants` without `--expect` says how many posts and comments a change would show to everybody, and changes nothing.
+- One person places two orders, and an operation stores the reference to whoever acts in each. The two references differ.
 - One person sends two forms for a cart at once and gets one cart.
 - An editor loses the role while a new product is on its way, and the product is not stored.
 - A cart gets another type. `aivk grants` names it and stops, and the version before goes on. After `--leave cart` the orders and the products are as they were.

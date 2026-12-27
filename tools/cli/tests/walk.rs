@@ -33,7 +33,7 @@ fn site(pages: &str, view: &str, paths: &[&str]) -> TempDir {
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
     fs::write(root.join("src/sitemap.aivl"), pages).unwrap();
-    let frame = "frame title parts = Html(lang: \"en\", title, head: [], before: [], main: [html.h1([html.text(title)]), html.p([html.a(Home, [html.text(\"The start\")])]), ..parts], after: [])\n";
+    let frame = "frame title parts = Html(lang: \"en\", title, head: [], before: [], main: [html.h1(title), html.p(html.a(Home, \"The start\")), ..parts], after: [])\n";
     fs::write(root.join("src/site.aivl"), format!("view page!Abort = case page\n{view}{frame}")).unwrap();
     projects::modules(root, "entry='site'\n[modules.sitemap]\nexports=[]\n[modules.site]\nexports=['view']\nimports=['aiv/html','sitemap']\ncalls=[]\ngrants=['Abort']\n");
     projects::fill(root, "pages/sitemap", &[&["view=site.view"], paths].concat());
@@ -41,28 +41,28 @@ fn site(pages: &str, view: &str, paths: &[&str]) -> TempDir {
 }
 
 const TASKS: &str = r#"view page!Abort,Read<task> = case page
-  Home -> Ok(frame("Welcome", [html.p([html.a(Desk(Error(Nil)), [html.text("Your tasks")])])]))
+  Home -> Ok(frame("Welcome", html.p(html.a(Desk(Error(Nil)), "Your tasks"))))
   Desk(after) -> after |> task.list desk Ok
   One(key) -> case task.get(key)
     Ok(found) -> found |> one Ok
     Error(Nil) -> Error(Nil)
 desk page task.Listed = frame("Your tasks", [rows(page.items), more(page.next)])
 rows items = case items
-  [] -> html.p([html.text("There are no tasks yet.")])
+  [] -> html.p("There are no tasks yet.")
   _ -> html.ul(map(items, row))
-row found task.Found = html.li([html.a(One(found.key), [html.text(found.value.title)])])
+row found task.Found = html.li(html.a(One(found.key), found.value.title))
 more next = case next
-  Ok(key) -> html.p([html.a(Desk(Ok(key)), [html.text("More")])])
-  Error(Nil) -> html.p([html.text("These are all.")])
-one found task.Found = frame(found.value.title, [html.p([html.text(noted(found.value.notes))]), html.p([html.text(stated(found.value.status))])])
+  Ok(key) -> html.p(html.a(Desk(Ok(key)), "More"))
+  Error(Nil) -> html.p("These are all.")
+one found task.Found = found.value.title, [html.p(noted(found.value.notes)), html.p(stated(found.value.status))] |> frame
 stated status = case status
   Open -> "It is open."
   Done -> "It is done."
 noted notes = case notes
   Ok(text) -> "Notes: " <> text
   Error(Nil) -> "The notes are for the owner."
-enter _ = frame("Sign in", [html.p([html.text("This page is for people of the service.")])])
-frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), html.p([html.a(Home, [html.text("The start")])]), ..parts], after: [])
+enter _ = frame("Sign in", html.p("This page is for people of the service."))
+frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1(title), html.p(html.a(Home, "The start")), ..parts], after: [])
 "#;
 
 /// The service that `aivk new` writes, with a list of its tasks and a page for each.
@@ -93,15 +93,15 @@ fn the_example_is_walked_through_without_a_finding() {
 fn two_pages_together_show_what_one_does_not() {
     let paths = ["Home.path=/", "Town.path=/towns/{name}/", "About.path=/about/"];
     let pages = "Page = Home | Town(name String) | About\n";
-    let home = |more: &str| format!("  Home -> frame(\"Trips\", [html.p([html.a(Town(\"Lima\"), [html.text(\"Lima\")])]), html.p([html.a(Town(\"Cusco\"), [html.text(\"Cusco\")])]){more}])\n");
-    let about = "  About -> frame(\"About\", [html.p([html.id(\"team\"), html.text(\"We.\")])])\n";
-    let right = site(pages, &format!("{}  Town(name) -> frame(name, [])\n{about}", home(", html.p([html.a(html.at(About, \"team\"), [html.text(\"Us\")])])")), &paths);
+    let home = |more: &str| format!("  Home -> \"Trips\", [html.p(html.a(Town(\"Lima\"), \"Lima\")), html.p(html.a(Town(\"Cusco\"), \"Cusco\")){more}] |> frame\n");
+    let about = "  About -> frame(\"About\", html.p([html.id(\"team\"), html.text(\"We.\")]))\n";
+    let right = site(pages, &format!("{}  Town(name) -> frame(name, [])\n{about}", home(", html.p(html.a(html.at(About, \"team\"), \"Us\"))")), &paths);
     let report = walked(right.path(), &[]);
     assert_eq!((&report["ok"], &report["complete"], &report["pages"]), (&json!(true), &json!(true), &json!(4)), "{report}");
     for (more, town, about, code, says) in [
-        ("", "frame(\"Town\", [html.text(name)])", about, "Y013", "/towns/Cusco/ and /towns/Lima/ have the title \"Town\", and so has every page of the kind Town."),
+        ("", "frame(\"Town\", name)", about, "Y013", "/towns/Cusco/ and /towns/Lima/ have the title \"Town\", and so has every page of the kind Town."),
         ("", "frame(name, [])", "  About -> frame(\"Trips\", [])\n", "Y013", "/about/ and / have the title \"Trips\""),
-        (", html.p([html.a(html.at(About, \"people\"), [html.text(\"Us\")])])", "frame(name, [])", about, "Y003", "The link leads to the part \"people\" of /about/, and that page has no part with this id."),
+        (", html.p(html.a(html.at(About, \"people\"), \"Us\"))", "frame(name, [])", about, "Y003", "The link leads to the part \"people\" of /about/, and that page has no part with this id."),
         ("", "case name\n    \"Lima\" -> frame(name, [])\n    _ -> panic as \"no town\"", about, "Y015", "The view stops in site.view"),
     ] {
         let dir = site(pages, &format!("{}  Town(name) -> {town}\n{about}", home(more)), &paths);
@@ -114,7 +114,7 @@ fn two_pages_together_show_what_one_does_not() {
 /// A link to a page that the view does not have, found on the way.
 #[test]
 fn a_link_that_leads_nowhere_is_a_finding() {
-    let view = "  Home -> Ok(frame(\"Home\", [html.form(Find(\"\"), finding)]))\n  Find(\"\") -> Error(Nil)\n  Find(words) -> Ok(frame(words, []))\nfinding words = [html.input(words, \"Words\", []), html.submit([html.text(\"Find\")])]\n";
+    let view = "  Home -> Ok(frame(\"Home\", html.form(Find(\"\"), finding)))\n  Find(\"\") -> Error(Nil)\n  Find(words) -> Ok(frame(words, []))\nfinding words = [html.input(words, \"Words\", []), html.submit(\"Find\")]\n";
     let dir = site("Page = Home | Find(words String)\n", view, &["Home.path=/", "Find.path=/find/", "Find.state=words \"all\""]);
     let found = findings(&walked(dir.path(), &[]));
     assert!(found.len() == 1 && found[0].0 == "Y014" && found[0].1.starts_with("/ leads to /find/?words=, and somebody who has not signed in gets no page there"), "{found:?}");
@@ -123,7 +123,7 @@ fn a_link_that_leads_nowhere_is_a_finding() {
 /// The same with a link, on a site without a service: `aivk check` and `aivk judge` accept it.
 #[test]
 fn a_town_that_does_not_exist_is_found_on_the_way() {
-    let view = "  Home -> Ok(frame(\"Home\", [html.p([html.a(Town(\"Atlantis\"), [html.text(\"Atlantis\")])])]))\n  Town(\"Lima\") -> Ok(frame(\"Lima\", []))\n  _ -> Error(Nil)\n";
+    let view = "  Home -> Ok(frame(\"Home\", html.p(html.a(Town(\"Atlantis\"), \"Atlantis\"))))\n  Town(\"Lima\") -> Ok(frame(\"Lima\", []))\n  _ -> Error(Nil)\n";
     let dir = site("Page = Home | Town(name String)\n", view, &["Home.path=/", "Town.path=/towns/{name}/"]);
     for before in ["check", "judge"] {
         assert!(asked(dir.path(), &[before]).0);
@@ -135,7 +135,7 @@ fn a_town_that_does_not_exist_is_found_on_the_way() {
 /// Somebody who comes to such a page can only go back. It can depend on the person.
 #[test]
 fn a_page_without_a_way_out_is_a_finding() {
-    let dir = site("Page = Home | About\n", "  Home -> frame(\"Home\", [html.p([html.a(About, [html.text(\"About\")])])])\n  About -> Html(lang: \"en\", title: \"About\", head: [], before: [], main: [html.h1([html.text(\"About\")]), html.p([html.a(About, [html.text(\"This page\")])])], after: [])\n", &["Home.path=/", "About.path=/about/"]);
+    let dir = site("Page = Home | About\n", "  Home -> frame(\"Home\", html.p(html.a(About, \"About\")))\n  About -> Html(lang: \"en\", title: \"About\", head: [], before: [], main: [html.h1(\"About\"), html.p(html.a(About, \"This page\"))], after: [])\n", &["Home.path=/", "About.path=/about/"]);
     let found = findings(&walked(dir.path(), &[]));
     assert!(found.len() == 1 && found[0].0 == "Y017" && found[0].1.starts_with("/about/ has no link to another page, no form and no button for somebody who has not signed in"), "{found:?}");
 }
@@ -147,7 +147,7 @@ fn a_page_that_asks_too_often_is_a_finding() {
     let root = &dir.path().join("shop");
     let view = TASKS
         .replace("_ -> html.ul(map(items, row))", "_ -> html.ul([..map(items, asked), ..map(items, row), ..map(items, again)])")
-        .replace("row found task.Found", "asked found task.Found!Read<task> = counted(task.list(Ok(found.value.title)), \"First \" <> found.value.title)\nagain found task.Found!Read<task> = counted(task.list(Ok(\"x\" <> found.value.title)), \"Then \" <> found.value.title)\ncounted page task.Listed name = case page.items\n  [] -> html.li([html.text(name)])\n  [_, ..] -> html.li([html.text(\"More than \" <> name)])\nrow found task.Found");
+        .replace("row found task.Found", "asked found task.Found!Read<task> = counted(task.list(Ok(found.value.title)), \"First \" <> found.value.title)\nagain found task.Found!Read<task> = counted(task.list(Ok(\"x\" <> found.value.title)), \"Then \" <> found.value.title)\ncounted page task.Listed name = case page.items\n  [] -> html.li(name)\n  [_, ..] -> html.li(\"More than \" <> name)\nrow found task.Found");
     fs::write(root.join("src/site.aivl"), view).unwrap();
     let report = walked(root, &[]);
     let found = findings(&report);
@@ -159,7 +159,7 @@ fn a_page_that_asks_too_often_is_a_finding() {
 /// left out. It never says that all is right then.
 #[test]
 fn a_limit_is_said_and_never_a_pass() {
-    let view = "  Home -> frame(\"Home\", [html.p([html.a(Days(1), [html.text(\"Days\")])]), html.p([html.a(About, [html.text(\"About\")])])])\n  Days(from) -> frame(f\"Day $from:d\", [html.p([html.a(Days(from + 1), [html.text(\"The next day\")])])])\n  About -> frame(\"About\", [])\n";
+    let view = "  Home -> \"Home\", [html.p(html.a(Days(1), \"Days\")), html.p(html.a(About, \"About\"))] |> frame\n  Days(from) -> frame(f\"Day $from:d\", html.p(html.a(Days(from + 1), \"The next day\")))\n  About -> frame(\"About\", [])\n";
     let dir = site("Page = Home | Days(from Int) | About\n", view, &["Home.path=/", "Days.path=/days/", "Days.state=from 1", "About.path=/about/"]);
     let (good, text) = asked(dir.path(), &["walk", "--limit", "30"]);
     assert!(good && !text.contains("OK"), "{text}");
@@ -172,7 +172,7 @@ fn a_limit_is_said_and_never_a_pass() {
 /// The form of a search goes out once as it stands and once for each other choice.
 #[test]
 fn a_search_shows_each_of_its_choices() {
-    let view = "  Home -> frame(\"Home\", [html.form(Trips(sort: Date, open: False), choosing)])\n  Trips(sort, open) -> frame(title(sort, open), [])\nchoosing sort open = [html.select(sort, \"Sort\", [html.option(Date, \"Date\"), html.option(Price, \"Price\"), html.option(Name, \"Name\")], []), html.checkbox(open, \"Open\", []), html.submit([html.text(\"Show\")])]\ntitle sort open = case sort, open\n  Date, False -> \"By date\"\n  Date, True -> panic as \"open by date\"\n  Price, _ -> \"By price\"\n  Name, _ -> \"By name\"\n";
+    let view = "  Home -> frame(\"Home\", html.form(Trips(sort: Date, open: False), choosing))\n  Trips(sort, open) -> frame(title(sort, open), [])\nchoosing sort open = [html.select(sort, \"Sort\", [html.option(Date, \"Date\"), html.option(Price, \"Price\"), html.option(Name, \"Name\")], []), html.checkbox(open, \"Open\", []), html.submit(\"Show\")]\ntitle sort open = case sort, open\n  Date, False -> \"By date\"\n  Date, True -> panic as \"open by date\"\n  Price, _ -> \"By price\"\n  Name, _ -> \"By name\"\n";
     let dir = site("Page = Home | Trips(sort Sort, open Bool)\nSort = Date | Price | Name\n", view, &["Home.path=/", "Trips.path=/trips/", "Trips.state=sort Date, open false"]);
     let report = walked(dir.path(), &[]);
     assert_eq!(report["pages"], 5, "{report:#}");
@@ -199,7 +199,7 @@ fn each_person_walks_through_the_records_of_a_service() {
     for (from, to, says) in [
         ("\"It is done.\"", "panic as \"done\"", "The view stops in site.stated"),
         ("\"The notes are for the owner.\"", "panic as \"notes\"", "The view stops in site.noted"),
-        ("  [] -> html.p([html.text(\"There are no tasks yet.\")])\n  _ -> html.ul", "  _ -> html.ul", "html.ul is empty"),
+        ("  [] -> html.p(\"There are no tasks yet.\")\n  _ -> html.ul", "  _ -> html.ul", "html.ul is empty"),
     ] {
         assert!(TASKS.contains(from));
         fs::write(&site, TASKS.replace(from, to)).unwrap();
@@ -215,7 +215,7 @@ fn each_person_walks_through_the_records_of_a_service() {
     // else, and nobody but the people of the service gets the list.
     projects::fill(root, "access/task", &["title=public"]);
     let stated = "stated status = case status\n  Open -> \"It is open.\"\n  Done -> \"It is done.\"\n";
-    let shown = TASKS.replace(", html.p([html.text(stated(found.value.status))])", "").replace(stated, "");
+    let shown = TASKS.replace(", html.p(stated(found.value.status))", "").replace(stated, "");
     fs::write(&site, shown).unwrap();
     let report = walked(root, &[]);
     assert_eq!((&report["ok"], &report["complete"]), (&json!(true), &json!(true)), "{report:#}");
@@ -229,7 +229,7 @@ const SAY: &str = "say trouble _ = case trouble\n  Empty -> \"Fill this in.\"\n 
 fn acting(act: &str, offer: &str) -> TempDir {
     let dir = service();
     let root = &dir.path().join("shop");
-    let view = TASKS.replace("html.p([html.text(stated(found.value.status))])", "offer(found.key, found.value.status, found.value.effort)");
+    let view = TASKS.replace("html.p(stated(found.value.status))", "offer(found.key, found.value.status, found.value.effort)");
     fs::write(root.join("src/asks.aivl"), format!("Act = {act}\n")).unwrap();
     fs::write(root.join("src/site.aivl"), format!("{view}done _ _ _ = html.done(Desk(Error(Nil)), \"Done.\")\nrefused _ _ _ = html.refused(\"No.\")\n{SAY}{offer}")).unwrap();
     projects::fill(root, "modules/asks", &["exports=none", "imports=aiv/store/task,domain"]);
@@ -240,7 +240,7 @@ fn acting(act: &str, offer: &str) -> TempDir {
 }
 
 const FINISH: &str = "Finish(key task.Key, status Status)";
-const FINISHING: &str = "finish key status = case status\n  Open -> html.button(Finish(key, status: Done), [html.text(\"Finish\")])\n  Done -> html.p([html.text(\"This is done.\")])\n";
+const FINISHING: &str = "finish key status = case status\n  Open -> html.button(Finish(key, status: Done), \"Finish\")\n  Done -> html.p(\"This is done.\")\n";
 
 /// The signature of a form stops whoever sends what no page offered. So the walk asks whether
 /// the service would do it without that signature: then only the view knows the condition.
@@ -250,7 +250,7 @@ fn a_condition_that_stands_only_in_the_view_is_a_finding() {
     let report = walked(&right.path().join("shop"), &[]);
     assert_eq!((&report["ok"], &report["complete"]), (&json!(true), &json!(true)), "{report:#}");
 
-    let hidden = format!("offer key status effort =\n  effort > 5 -> html.p([html.text(\"Ask somebody else.\")])\n  _ -> finish(key, status)\n{FINISHING}");
+    let hidden = format!("offer key status effort =\n  effort > 5 -> html.p(\"Ask somebody else.\")\n  _ -> finish(key, status)\n{FINISHING}");
     let dir = acting(FINISH, &hidden);
     let root = &dir.path().join("shop");
     let report = walked(root, &[]);
@@ -274,7 +274,7 @@ fn a_condition_that_stands_only_in_the_view_is_a_finding() {
 /// A control shows some choices, and somebody can send any of the type.
 #[test]
 fn a_choice_that_a_control_does_not_show_is_no_limit() {
-    let form = |more: &str| format!("offer key status _ = case status\n  Open -> html.form(Move(key, status: Open), moving)\n  Done -> html.p([html.text(\"This is done.\")])\nmoving _ status = [html.select(status, \"Status\", [html.option(Open, \"Open\"){more}], []), html.submit([html.text(\"Move\")])]\n");
+    let form = |more: &str| format!("offer key status _ = case status\n  Open -> html.form(Move(key, status: Open), moving)\n  Done -> html.p(\"This is done.\")\nmoving _ status = [html.select(status, \"Status\", [html.option(Open, \"Open\"){more}], []), html.submit(\"Move\")]\n");
     let act = "Move(key task.Key, status Status)";
     let dir = acting(act, &form(""));
     let report = walked(&dir.path().join("shop"), &[]);
@@ -293,7 +293,7 @@ fn an_act_that_the_walk_cannot_ask_about_is_named() {
     let dir = tempfile::tempdir().unwrap();
     let root = &dir.path().join("shop");
     assert!(asked(dir.path(), &["new", "shop", "--records"]).0);
-    let site = |form: &str| format!("view page!Read<project> = case page\n  Home -> Ok(frame(\"Projects\", [html.p([html.a(Site, [html.text(\"About\")])])]))\n  Site -> Ok(frame(\"About\", []))\n  One(key) -> case project.get(key)\n    Ok(found) -> Ok(numbered(found.value.quota, offer(found.key, found.value.quota)))\n    Error(Nil) -> Error(Nil)\noffer key quota = {form}\nadding _ title = [html.input(title, \"Title\", []), html.submit([html.text(\"Add\")])]\ndone _ key _ = html.done(One(project.key(key)), \"Added.\")\nrefused _ _ _ = html.refused(\"No.\")\nenter _ = frame(\"Sign in\", [])\nnumbered quota part = frame(f\"Up to $quota:d\", [part])\n{SAY}frame title parts = Html(lang: \"en\", title, head: [], before: [], main: [html.h1([html.text(title)]), html.p([html.a(Home, [html.text(\"The start\")])]), ..parts], after: [])\n");
+    let site = |form: &str| format!("view page!Read<project> = case page\n  Home -> Ok(frame(\"Projects\", html.p(html.a(Site, \"About\"))))\n  Site -> Ok(frame(\"About\", []))\n  One(key) -> case project.get(key)\n    Ok(found) -> Ok(numbered(found.value.quota, offer(found.key, found.value.quota)))\n    Error(Nil) -> Error(Nil)\noffer key quota = {form}\nadding _ title = [html.input(title, \"Title\", []), html.submit(\"Add\")]\ndone _ key _ = html.done(One(project.key(key)), \"Added.\")\nrefused _ _ _ = html.refused(\"No.\")\nenter _ = frame(\"Sign in\", [])\nnumbered quota part = frame(f\"Up to $quota:d\", [part])\n{SAY}frame title parts = Html(lang: \"en\", title, head: [], before: [], main: [html.h1(title), html.p(html.a(Home, \"The start\")), ..parts], after: [])\n");
     let always = "html.form(AddTask(project: key, title: _), adding)";
     fs::write(root.join("src/asks.aivl"), "Act = AddTask(project project.Key, title String)\n").unwrap();
     fs::write(root.join("src/sitemap.aivl"), "Page = Home | Site | One(key project.Key)\n").unwrap();
@@ -310,7 +310,7 @@ fn an_act_that_the_walk_cannot_ask_about_is_named() {
     }
     let report = walked(root, &[]);
     assert_eq!(report["not_shown"], json!([]), "{report:#}");
-    let hidden = site(&format!("case quota\n  0 -> html.p([html.text(\"This one is full.\")])\n  _ -> {always}"));
+    let hidden = site(&format!("case quota\n  0 -> html.p(\"This one is full.\")\n  _ -> {always}"));
     fs::write(root.join("src/site.aivl"), hidden).unwrap();
     let report = walked(root, &[]);
     assert_eq!((&report["complete"], &report["not_shown"]), (&json!(false), &json!(["what the service says to AddTask where no page offers it"])), "{report:#}");
@@ -336,27 +336,27 @@ fn the_host_says_who_gets_a_form_in_the_walk_too() {
         });
         fs::write(&site, text).unwrap();
     };
-    let nav = "before: [html.nav(\"Site\", [html.a(Home, [html.text(\"The start\")])])]";
-    let done = "Done -> [html.p([html.text(\"This task is done, so nobody can change it.\")])]";
-    write(&[(nav, "before: []"), (done, "Done -> [html.p([html.a(Home, [html.text(\"The start\")])])]")]);
+    let nav = "before: menu";
+    let done = "Done -> [html.p(\"This task is done, so nobody can change it.\")]";
+    write(&[(nav, "before: []"), (done, "Done -> [html.p(html.a(Home, \"The start\"))]")]);
     let report = walked(root, &[]);
     let found = findings(&report);
     assert!(found.len() == 1 && found[0].0 == "Y017" && found[0].1.contains("for a member, who can only go back"), "{report:#}");
     // The owner gets them, and with a link for the other two nothing is left to say.
-    let open = "Open -> [html.form(Change(";
-    write(&[(nav, "before: []"), (done, "Done -> [html.p([html.a(Home, [html.text(\"The start\")])])]"), (open, "Open -> [html.p([html.a(Home, [html.text(\"The start\")])]), html.form(Change(")]);
+    let open = "[change, html.button(Finish(";
+    write(&[(nav, "before: []"), (done, "Done -> [html.p(html.a(Home, \"The start\"))]"), (open, "[html.p(html.a(Home, \"The start\")), change, html.button(Finish(")]);
     let report = walked(root, &[]);
     assert_eq!((&report["ok"], &report["complete"]), (&json!(true), &json!(true)), "{report:#}");
 
     // A visitor can go on where the form to sign in stands, and a person cannot where only the
     // button to sign out does.
-    write(&[(nav, "before: []"), ("[html.p([html.a(Desk(Error(Nil)), [html.text(\"Go to your tasks\")])])] |> frame Ok", "[html.p([html.text(\"Welcome\")])] |> frame Ok"), (done, "Done -> [html.p([html.a(Home, [html.text(\"The start\")])])]"), (open, "Open -> [html.p([html.a(Home, [html.text(\"The start\")])]), html.form(Change(")]);
+    write(&[(nav, "before: []"), ("\"A desk with tasks\", tasks |> frame Ok", "\"A desk with tasks\", html.p(\"Welcome\") |> frame Ok"), (done, "Done -> [html.p(html.a(Home, \"The start\"))]"), (open, "[html.p(html.a(Home, \"The start\")), change, html.button(Finish(")]);
     let report = walked(root, &[]);
     let found = findings(&report);
     assert!(found.len() == 1 && found[0].0 == "Y017" && found[0].1.starts_with("/ has no link") && found[0].1.contains("for a member, who can only go back"), "{report:#}");
 
     // The view hides from the owner what the rule accepts.
-    write(&[("case found.value.status\n  Open -> [", "case found.value.status\n  Open if found.value.effort > 5 -> [html.p([html.text(\"This one takes too long.\")])]\n  Open -> [")]);
+    write(&[("case found.value.status\n  Open ->\n", "case found.value.status\n  Open if found.value.effort > 5 -> [html.p(\"This one takes too long.\")]\n  Open ->\n")]);
     let report = walked(root, &[]);
     let found = findings(&report);
     assert!(found.len() == 2 && found.iter().all(|(code, says)| code == "Y018" && says.contains(" for a record that /desk/r0") && says.contains("offers the owner ")), "{report:#}");
@@ -398,7 +398,7 @@ fn a_rule_that_accepts_more_records_than_an_operation_gets_is_a_finding() {
     let root = dir.path();
     assert!(findings(&changed(root, &[("src/cart.aivl", "<= 50", "<= 98")], &[])).is_empty());
     let report = changed(root, &[("src/cart.aivl", "<= 50", "<= 99")], &[]);
-    finds(&report, "Y019", &["order.create gets each product that a cart names", "a cart with 99 in lines", "list.length(next.lines) <= 98"]);
+    finds(&report, "Y020", &["order.create gets each product that a cart names", "a cart with 99 in lines", "list.length(next.lines) <= 98"]);
 }
 
 /// Write these files anew with each pair replaced, and walk.
@@ -428,7 +428,7 @@ fn finds(report: &Value, code: &str, parts: &[&str]) {
 /// It does not count a page that nobody gets.
 #[test]
 fn a_page_that_nobody_gets_is_never_shown() {
-    let home = "  Home -> Ok(frame(\"Home\", [html.p([html.a(Old, [html.text(\"Old\")])])]))\n  Old -> Error(Nil)\n";
+    let home = "  Home -> Ok(frame(\"Home\", html.p(html.a(Old, \"Old\"))))\n  Old -> Error(Nil)\n";
     let dir = site("Page = Home | Old\n", home, &["Home.path=/", "Old.path=/old/"]);
     let report = walked(dir.path(), &[]);
     finds(&report, "Y014", &["/ leads to /old/, and somebody who has not signed in gets no page there, because"]);
@@ -443,7 +443,7 @@ fn a_page_that_nobody_gets_is_never_shown() {
 /// Nobody types a word when a form goes out as it stands.
 #[test]
 fn a_search_gets_a_word_that_something_has_and_one_that_nothing_has() {
-    let view = "  Home -> frame(\"Home\", [html.p([html.a(Search(\"\"), [html.text(\"Search\")])])])\n  Search(words) -> frame(\"Towns\", [html.form(Search(words), searching), html.ul(map(filter([\"Lima\", \"Cusco\"], fits(words)), item))])\nfits name words = words == \"\" || name == words\nitem name = html.li([html.text(name)])\nsearching words = [html.input(words, \"Town\", []), html.submit([html.text(\"Look\")])]\n";
+    let view = "  Home -> frame(\"Home\", html.p(html.a(Search(\"\"), \"Search\")))\n  Search(words) -> \"Towns\", [html.form(Search(words), searching), html.ul(map(filter([\"Lima\", \"Cusco\"], fits(words)), item))] |> frame\nfits name words = words == \"\" || name == words\nitem name = html.li(name)\nsearching words = [html.input(words, \"Town\", []), html.submit(\"Look\")]\n";
     let dir = site("Page = Home | Search(words String)\n", view, &["Home.path=/", "Search.path=/search/", "Search.state=words \"\""]);
     let report = walked(dir.path(), &[]);
     finds(&report, "Y008", &["html.ul is empty"]);
@@ -457,18 +457,18 @@ fn every_page_that_somebody_can_open_is_shown() {
     let dir = service();
     let root = &dir.path().join("shop");
     let (site, empty) = ("src/site.aivl", "html.ul([])");
-    let status = "html.p([html.text(stated(found.value.status))])";
+    let status = "html.p(stated(found.value.status))";
     let done = (site, status, "listed(found.value.status)");
-    let listed = (site, "stated status = case status\n  Open -> \"It is open.\"\n  Done -> \"It is done.\"\n", "listed status = case status\n  Open -> html.p([html.text(\"It is open.\")])\n  Done -> html.ul([])\n");
+    let listed = (site, "stated status = case status\n  Open -> \"It is open.\"\n  Done -> \"It is done.\"\n", "listed status = case status\n  Open -> html.p(\"It is open.\")\n  Done -> html.ul([])\n");
     // No link leads to a finished task, and to an open one it does.
-    let row = (site, "row found task.Found = html.li([html.a(One(found.key), [html.text(found.value.title)])])", "row found task.Found = case found.value.status\n  Open -> html.li([html.a(One(found.key), [html.text(found.value.title)])])\n  Done -> html.li([html.text(found.value.title)])");
+    let row = (site, "row found task.Found = html.li(html.a(One(found.key), found.value.title))", "row found task.Found = case found.value.status\n  Open -> html.li(html.a(One(found.key), found.value.title))\n  Done -> html.li(found.value.title)");
     finds(&changed(root, &[done, listed, row], &[]), "Y008", &["html.ul is empty"]);
 
     // A calendar without an end, in the world without records too.
     fs::write(root.join("src/sitemap.aivl"), "Page = Home | Desk(after Result(String, Nil)) | One(key task.Key) | Week(number Int)\n").unwrap();
     projects::fill(root, "pages/sitemap", &["Week.path=/weeks/{number}/"]);
     let old = fs::read_to_string(root.join(site)).unwrap();
-    let rows = old.replace("html.text(\"Your tasks\")])])]))", "html.text(\"Your tasks\")])]), html.p([html.a(Week(1), [html.text(\"Weeks\")])])]))").replace("  One(key) ->", "  Week(number) -> Ok(frame(f\"Week $number:d\", [html.p([html.a(Week(number + 1), [html.text(\"The next one\")])])]))\n  One(key) ->");
+    let rows = old.replace("html.p(html.a(Desk(Error(Nil)), \"Your tasks\"))))", "[html.p(html.a(Desk(Error(Nil)), \"Your tasks\")), html.p(html.a(Week(1), \"Weeks\"))]))").replace("  One(key) ->", "  Week(number) -> Ok(frame(f\"Week $number:d\", html.p(html.a(Week(number + 1), \"The next one\"))))\n  One(key) ->");
     fs::write(root.join(site), &rows).unwrap();
     let report = changed(root, &[done, listed], &["--limit", "100"]);
     finds(&report, "Y008", &["html.ul is empty"]);
@@ -476,9 +476,9 @@ fn every_page_that_somebody_can_open_is_shown() {
     assert!(left.len() == 1 && left[0].as_str().unwrap().contains("of Week past the limit of 100"), "{report:#}");
 
     // Only the owner reads the notes, and has the link. A member can get its address.
-    let week = rows.replace("html.p([html.a(Week(1), [html.text(\"Weeks\")])])", "html.p([html.text(\"Hello\")])").replace("Week(number) -> Ok(frame(f\"Week $number:d\", [html.p([html.a(Week(number + 1), [html.text(\"The next one\")])])]))", "Week(number) -> Error(Nil) |> task.list week(_, number) Ok");
-    let week = week.replace("html.p([html.text(noted(found.value.notes))])", "noted(found.value.notes)").replace("  Ok(text) -> \"Notes: \" <> text\n  Error(Nil) -> \"The notes are for the owner.\"", "  Ok(_) -> html.p([html.a(Week(1), [html.text(\"The first week\")])])\n  Error(Nil) -> html.p([html.text(\"The notes are for the owner.\")])");
-    fs::write(root.join(site), format!("{week}week page task.Listed number = frame(f\"Week $number:d\", [notes(page.items)])\nnotes items = case items\n  [] -> html.p([html.text(\"Nothing yet.\")])\n  [first, .._] -> only(first)\nonly found task.Found = case found.value.notes\n  Ok(_) -> html.p([html.text(\"The notes of the week.\")])\n  Error(Nil) -> {empty}\n")).unwrap();
+    let week = rows.replace("html.p(html.a(Week(1), \"Weeks\"))", "html.p(\"Hello\")").replace("Week(number) -> Ok(frame(f\"Week $number:d\", html.p(html.a(Week(number + 1), \"The next one\"))))", "Week(number) -> Error(Nil) |> task.list week(_, number) Ok");
+    let week = week.replace("html.p(noted(found.value.notes))", "noted(found.value.notes)").replace("  Ok(text) -> \"Notes: \" <> text\n  Error(Nil) -> \"The notes are for the owner.\"", "  Ok(_) -> html.p(html.a(Week(1), \"The first week\"))\n  Error(Nil) -> html.p(\"The notes are for the owner.\")");
+    fs::write(root.join(site), format!("{week}week page task.Listed number = frame(f\"Week $number:d\", [notes(page.items)])\nnotes items = case items\n  [] -> html.p(\"Nothing yet.\")\n  [first, .._] -> only(first)\nonly found task.Found = case found.value.notes\n  Ok(_) -> html.p(\"The notes of the week.\")\n  Error(Nil) -> {empty}\n")).unwrap();
     let report = walked(root, &[]);
     finds(&report, "Y008", &["html.ul is empty"]);
     assert_eq!(report["findings"][0]["pages"], json!(["/weeks/1/"]), "{report:#}");
@@ -491,9 +491,9 @@ fn records_reach_what_the_view_tells_apart() {
     let dir = service();
     let root = &dir.path().join("shop");
     let (site, domain) = ("src/site.aivl", "src/domain.aivl");
-    let one = "html.p([html.text(stated(found.value.status))])";
+    let one = "html.p(stated(found.value.status))";
     let gone = (site, "stated status = case status\n  Open -> \"It is open.\"\n  Done -> \"It is done.\"\n", "");
-    let shown = |parts: &str| parts.replace("EMPTY", "html.ul([])").replace("FINE", "html.p([html.text(\"Fine.\")])");
+    let shown = |parts: &str| parts.replace("EMPTY", "html.ul([])").replace("FINE", "html.p(\"Fine.\")");
     let both = shown("both(found.value.status, found.value.effort)");
     let rows = shown("both status effort =\n  status == Done && effort > 41 -> EMPTY\n  _ -> FINE\n");
     finds(&changed(root, &[gone, (site, one, &both), (site, "noted notes =", &format!("{rows}noted notes ="))], &[]), "Y008", &[]);
@@ -518,7 +518,7 @@ fn records_reach_what_the_view_tells_apart() {
 #[test]
 fn an_offer_is_what_it_would_change() {
     // Each of the two acts does what the other one could, and no rule can tell them apart.
-    let two = "finish key status = case status\n  Open -> html.button(Finish(key, status: Done), [html.text(\"Finish\")])\n  Done -> html.button(Reopen(key, status: Open), [html.text(\"Reopen\")])\n";
+    let two = "finish key status = case status\n  Open -> html.button(Finish(key, status: Done), \"Finish\")\n  Done -> html.button(Reopen(key, status: Open), \"Reopen\")\n";
     let dir = acting("Finish(key task.Key, status Status) | Reopen(key task.Key, status Status)", &format!("offer key status _ = finish(key, status)\n{two}"));
     let root = &dir.path().join("shop");
     projects::fill(root, "acts/asks", &["Reopen.does=task.change"]);
@@ -528,7 +528,7 @@ fn an_offer_is_what_it_would_change() {
     assert_eq!((&report["ok"], &report["complete"]), (&json!(true), &json!(true)), "{report:#}");
 
     // The same act with another value is another offer.
-    let three = "finish key status = case status\n  Open -> html.button(Finish(key, status: Dropped), [html.text(\"Drop\")])\n  _ -> html.p([html.text(\"This is over.\")])\n";
+    let three = "finish key status = case status\n  Open -> html.button(Finish(key, status: Dropped), \"Drop\")\n  _ -> html.p(\"This is over.\")\n";
     let dir = acting(FINISH, &format!("offer key status _ = finish(key, status)\n{three}"));
     let rule = ("src/task.aivl", "next == Task(..old, status: Done)", "next.status != Open");
     let gone = ("src/site.aivl", "  Done -> \"It is done.\"", "  Done -> \"It is done.\"\n  Dropped -> \"It is gone.\"");
@@ -542,9 +542,9 @@ fn an_offer_is_what_it_would_change() {
     fs::write(root.join("src/asks.aivl"), format!("Act = {FINISH} | Add(title String, effort Int, status Status, notes String)\n")).unwrap();
     projects::fill(root, "acts/asks", &["Add.does=task.create"]);
     let edits = [
-        ("src/site.aivl", "html.text(noted(found.value.notes))", "html.text(\"Notes: \" <> found.value.notes)"),
+        ("src/site.aivl", "html.p(noted(found.value.notes))", "html.p(\"Notes: \" <> found.value.notes)"),
         ("src/site.aivl", "[rows(page.items), more(page.next)]", "[rows(page.items), more(page.next), adds(page.items)]"),
-        ("src/site.aivl", "done _ _ _ = html.done(Desk(Error(Nil)), \"Done.\")", "adds items = case items\n  [] -> html.form(Add(title: _, effort: _, status: Open, notes: \"-\"), adding)\n  _ -> html.p([html.text(\"One at a time.\")])\nadding title effort _ _ = [html.input(title, \"Title\", []), html.number(effort, \"Hours\", []), html.submit([html.text(\"Add\")])]\ndone act _ _ = case act\n  Finish(..) -> html.done(Desk(Error(Nil)), \"Done.\")\n  Add(..) -> html.done(Desk(Error(Nil)), \"Added.\")"),
+        ("src/site.aivl", "done _ _ _ = html.done(Desk(Error(Nil)), \"Done.\")", "adds items = case items\n  [] -> html.form(Add(title: _, effort: _, status: Open, notes: \"-\"), adding)\n  _ -> html.p(\"One at a time.\")\nadding title effort _ _ = [html.input(title, \"Title\", []), html.number(effort, \"Hours\", []), html.submit(\"Add\")]\ndone act _ _ = case act\n  Finish(..) -> html.done(Desk(Error(Nil)), \"Done.\")\n  Add(..) -> html.done(Desk(Error(Nil)), \"Added.\")"),
     ];
     finds(&changed(root, &edits, &[]), "Y018", &["No page offers the owner Add. The service does it for the owner who asks."]);
 }
@@ -552,7 +552,7 @@ fn an_offer_is_what_it_would_change() {
 /// The rule can ask more of the other fields than a plain value.
 #[test]
 fn a_choice_is_asked_with_the_values_of_a_real_record() {
-    let form = "offer key status effort = case status\n  Open -> html.form(Move(key, status: Open, effort:), moving)\n  Done -> html.p([html.text(\"This is done.\")])\nmoving _ status effort = [html.select(status, \"Status\", [html.option(Open, \"Open\")], []), html.number(effort, \"Hours\", []), html.submit([html.text(\"Move\")])]\n";
+    let form = "offer key status effort = case status\n  Open -> html.form(Move(key, status: Open, effort:), moving)\n  Done -> html.p(\"This is done.\")\nmoving _ status effort = [html.select(status, \"Status\", [html.option(Open, \"Open\")], []), html.number(effort, \"Hours\", []), html.submit(\"Move\")]\n";
     let dir = acting("Move(key task.Key, status Status, effort Int)", form);
     let root = &dir.path().join("shop");
     let rule = |text: &str| ("src/task.aivl".to_owned(), "Ok(old) -> old.status == Open && next == Task(..old, status: Done)".to_owned(), text.to_owned());
