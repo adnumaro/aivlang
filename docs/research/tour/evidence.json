@@ -1,6 +1,6 @@
 {
   "version": "0.3.0-dev.39",
-  "fingerprint": "5129b802d085395960c7a42736ee9543c77257d438bec7f99cdfec088685abee",
+  "fingerprint": "2bd99b6a56f7a8a73424a9f55aa9e0cf1766733f64a99667d7b1f4dafe753f36",
   "reference": {
     "api": {
       "available": {
@@ -3263,7 +3263,7 @@
       "diagnostic": {
         "ok": false,
         "code": "U003",
-        "message": "contracts/access/ticket.aivf · open · This value is not accepted. open takes owner | editor | member."
+        "message": "contracts/access/ticket.aivf · open · This value is not accepted. open takes owner | editor | member | public."
       }
     },
     "postgres-sql-exposure/0": {
