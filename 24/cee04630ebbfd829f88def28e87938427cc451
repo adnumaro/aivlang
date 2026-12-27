@@ -1,0 +1,19 @@
+docs/guide/live.json
+  s_2abc93c0436d63::t_cf67fd4b7df466 3,7,18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "24cee04630ebbfd829f88def28e87938427cc451",
+  "prompts": {},
+  "sessions": {
+    "s_2abc93c0436d63": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "212c4a19-b748-4873-b0b7-29d1864e98d4",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
