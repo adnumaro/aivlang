@@ -633,7 +633,7 @@ fn the_answers_are_short() {
         println!("{file} o200k_base {}\n{text}", count(&text));
         assert!(
             text.contains(&format!("  src/{file}.aivl:"))
-                && text.ends_with("1 finding in 4 pages\n"),
+                && text.ends_with("1 finding in 5 pages\n"),
             "{text}"
         );
     }
