@@ -891,6 +891,8 @@ struct Found<'a> {
     refused: Vec<(u32, Option<String>)>,
     /// The acts that stand in a button.
     buttons: Vec<(u32, String)>,
+    /// Where a case names the act that a page answers.
+    answered: BTreeSet<u32>,
     /// The first form of a session.
     session: Option<(u32, &'static str)>,
 }
@@ -986,9 +988,13 @@ impl<'ast> Visit<'ast> for Found<'_> {
                 fields,
             });
         }
+        if let Some(given) = call(expr, html::MODULE, "after_refused") {
+            self.answered.extend(given.get(1).map(|act| act.location().start));
+        }
         // What the compiler makes of an act for a button, also for a function around one.
         if let Some(act) = call(expr, pages::MODULE, "asked")
             && named(&expr.type_(), html::MODULE, "Asked")
+            && !self.answered.contains(&expr.location().start)
             && let Some((_, name, _)) = constructor(act[0])
         {
             self.buttons.push((expr.location().start, name));
@@ -1050,6 +1056,7 @@ pub(crate) fn forms(app: &Checked) -> Result<(), Diagnostic> {
             forms: Vec::new(),
             refused: Vec::new(),
             buttons: Vec::new(),
+            answered: BTreeSet::new(),
             session: None,
         };
         found.visit_typed_module(ast);

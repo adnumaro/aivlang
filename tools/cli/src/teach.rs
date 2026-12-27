@@ -87,7 +87,7 @@ const KINDS: &[(&str, &str, &str)] = &[
         "syntax library",
         "layout function call pipe bind parameter returns constructor payload variant conditions lists loops matching branch fallback logic matches boolean string text dict print trace effect failure single discover repair",
     ),
-    ("an HTML page", "html", "pages acts"),
+    ("an HTML page", "html", "pages acts cases"),
     ("JSON input", "worker field array", "decode items object kind size presence batch"),
     ("an outside service", "contract alternatives approval", "outbound queue"),
     (
@@ -434,6 +434,23 @@ refused _ why _ = case why
 say trouble page = case trouble has the words for Empty, NoNumber, NoDay, NoChoice, Stale (somebody changed the record), SentBefore (this form was sent before, with other values) and Unknown (no answer came).
 page is the one with the form, key a String, and why the text of the Reject of the rule or Error(Nil). html.go is for an act without does. done and say take no row _.
 html.sign_in("This key is not known.", signing) gives signing one field for html.password. html.sign_out([...]) is a button. Put both on every page: a visitor gets only the first, a person only the second, and no view asks. enter page = Html(...) in sign_in gets the page that somebody asked for. A form for a record needs a view that has read it, as Rename(key: found.key, ...), and no control for the key."#,
+    cases => r#"A case says what a person hears on a page who does not see it. It is an equation without parameters, and aivk judge holds each one:
+boat status = task.Found(key: task.key("boat"), version: 1, value: task.Shown(title: "Boat", status:, effort: 3, notes: Ok("Buy paint")))
+page = One(task.key("boat"))
+finish = Finish(key: task.key("boat"), status: Done)
+change = Change(key: task.key("boat"), title: "Boat", effort: 0)
+open_task = html.expect(site.one(boat(Open)), ["heading 1 Boat", "text Buy paint", "form", " textbox Title", "  value Boat", " button Save"])
+closed_task = html.expect(site.one(boat(Done)), ["no button Save"])
+finished =
+  done = site.done(finish, "boat", page)
+  html.expect(html.after_done(site.one(boat(Done)), done), ["status", " text Finished."])
+too_short =
+  why = site.refused(change, Ok("invalid_task"), page)
+  html.expect(html.after_refused(site.one(boat(Open)), change, why), ["textbox Hours", " wrong", " value 0", " text At least one hour."])
+A view gets what somebody has read, so a case writes that value and needs no service. html.after_done(page, done) is the page after an act with its words, html.after_refused(page, act, why) the page with the form of the act come back. For an empty field why is html.wrong("title", site.say(Empty, page)).
+A line is a role and the whole name. One more space puts it inside the line above. The lines of one parent are heard in that order, others may stand between them, and a line with no holds for the whole parent. What has no order goes into two cases. text X are whole words in any part. item X is the part of a list or a table with these words, as in ["item Boat", " no text done", "item Shed", " text done"].
+aivk judge --tree prints the lines of each page, --page cases.open_task those of one case, and html.heard(page)->String gives them to a program. With a name: page, heading 1, link, image, button, textbox, date, combobox, option, checkbox, radio, radiogroup, group, summary, table, cell, columnheader, rowheader, term, navigation, complementary. Without: main, banner, contentinfo, article, form, figure, figcaption, blockquote, terms, definition, listitem, row, separator, alert, status. About a part, in no order: required, wrong, checked, chosen, value 3, to /desk/boat/.
+Somebody other than the author of the view writes the cases from the request, in a module of its own: aivk form modules/cases exports=none imports=aiv/html,aiv/store/task,asks,domain,site,sitemap calls=site.done,site.one,site.refused. A build leaves out a module that exports nothing."#,
     branch => "Use exhaustive case for patterns. One aligned pattern -> result per line. Move complex arms to helpers.",
     ;
     conditions {
@@ -1222,8 +1239,11 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "Y009" => {
             "When the page changes, the browser script of the Kit has to find the part again in which a person typed, opened or plays something. Give it an html.id from its item. A link is not enough, because it can lead to something that the part only mentions."
         }
+        "Y019" => {
+            "A case says what a person hears on a page, and nobody hears this line there. If the request asks for it, repair the view and leave the case. aivk judge --page MODULE.CASE --tree prints everything that a person hears on the page of this case. See aivk teach --cases."
+        }
         "Y010" => {
-            "aivk judge judges the pages of a site whose view has no effect, and every other equation without parameters that gives an Html. Write one for each kind of page, with sample values, as front = page(\"Lima\", 30), and one for the case without data. A page with an effect needs a function without effects that takes its data."
+            "aivk judge judges the pages of a site whose view has no effect, and every other equation without parameters that gives an Html or a case. Write one for each kind of page, with sample values, as front = page(\"Lima\", 30), and one for the case without data. A page with an effect needs a function without effects that takes its data."
         }
         "Y011" => {
             "A screen reader says the label with each control, and nobody hears a control without one. Each control, group, choice, button and html.summary needs words, and two in one form need different ones. When a list from data has no choices, write a sentence in its place."

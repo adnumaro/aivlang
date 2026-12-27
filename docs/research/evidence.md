@@ -1515,13 +1515,13 @@ The host sends the second and the third together. The same steps with `aivk dev`
 
 [`aivk judge`](../guide/pages/judging-a-page.md) works out from the value of a page which roles, names and order a screen reader gives, and refuses what is wrong with the repair. This section asks whether its tree is the one of a browser, which rules a page alone can decide, what the judge costs and what it costs to read. The author of the judge, an AI agent, made every measurement on 26 December 2026 with OTP 29.0.6 on an Apple computer with 10 cores. Four other agents built and tested on it, and `uptime` showed a load between 30 and 340.
 
-**Where the tree comes from.** The Kit reads the text that `html.render` writes. aiv/html writes each thing in one way, so reading it back takes about 60 lines of Rust, and whatever is written in another way stops the judge with `N105`. The judge and a browser therefore start from the same bytes. Three other ways were rejected. A second function beside `node` in the module would read the value again, and it would be compiled into every program with a page. The Erlang term of the value would make the Kit repeat what the renderer does with `main`, with several classes and with the last `id`. Judging what `main` prints needs the effects of the program, and it ends when the host renders the pages.
+**Where the tree comes from.** The module `aiv/html` reads the text that its `render` writes, or that a host has written with it. It writes each thing in one way, and whatever is written in another way stops the judge with `N105`. The judge and a browser therefore start from the same bytes. The judge, the walk, `--tree`, `html.heard` and the cases of a program all take the tree from this one reader. The programs of the judge and of the walk write each part with its role and its name, and Rust applies the rules to them. Until 0.3.0-dev.40 the reader was written in Rust, and no program could ask it. The packager leaves out the functions of the module that a program does not call, so a program that only renders does not carry the reader. Three other ways were rejected. A second function beside `node` that reads the value would have to repeat what the renderer writes for each control, and what a host adds would be missing. The Erlang term of the value would make the Kit repeat what the renderer does with `main`, with several classes and with the last `id`. Judging what `main` prints needs the effects of the program, and it ends when the host renders the pages.
 
 **Where a defect is.** In the build of the judge alone, the code generator puts the module and the offset of the call in front of each list of parts that aiv/html takes, as one more class. So every element knows the call that built it, and so does the page. So the judge must not judge another program than the one that ships. A test takes these classes out and compares the text with what the normal build writes: the four files of `examples/pages`, each with the address of the page in its head, and 150 random pages that have every element of the module between them. They are the same, byte for byte, and the normal text has no such class. A class does not get in the way of another rule: several classes in one list add up, and the marks exist only in a folder that the command deletes. Two attempts failed first. An equation that only the judge uses was missing from the program, because the compiler writes no code for what nobody uses. And a list that came as a parameter got no place until the generator followed the link to its type.
 
 **The pages of a site.** The judge asks for the same text that `aivk build` writes into a file, from the same two functions: the view of the project, and the one that puts the address into the head. It gets each page by its address, through the function with which a host will read a request. So a page with a state has the values at the start, although no file is written for it, and `--page` can ask for any other address. Rust reads one page after the other, and a large site is never in memory at once. A page whose view has an effect is not computed. In a service that reads its pages from a database that is most of them, and the first version of the judge only named them. So a site can have samples: every equation without parameters that gives an `Html`, and that neither the view nor the page for a wrong address uses, is judged as well. Then the function that builds the page is judged with the values that its author wrote, and not with real ones. The pages without a judge stand in one line for each reason, with the way out once, because a large service would otherwise read the same sentence for each page on every run. That line has 52 tokens for one page, and each further page adds its name.
 
-**The same tree.** `just judge-check` gives the pages of the example and random pages that the types accept to Chromium and compares the role and the name of each node with `Accessibility.getFullAXTree`. With headless Chromium 160.0.8195.19 and 3,000 random pages there were 55,032 nodes and no difference. The test in the repository runs 800 random pages.
+**The same tree.** `just judge-check` gives the pages of the example and random pages that the types accept to Chromium and compares the role and the name of each node with `Accessibility.getFullAXTree`. It also compares the lines that an author reads, with what a control holds and what is wrong with it. With headless Chromium 160.0.8195.19 and 3,000 random pages there were 57,497 nodes and 23,265 lines and no difference. `AIV_JUDGE_SEEDS=15 just judge-check` repeats that. Without the variable the test runs 800 random pages.
 
 | Run | Random pages | Pages with a difference | What we changed |
 |---|---|---|---|
@@ -1534,6 +1534,7 @@ The host sends the second and the third together. The same steps with `aivk dev`
 | 10 | 3,000 | 1 | An image with `alt=""` and a `lang` is a part of a name that says nothing |
 | 11 | 3,000 | 0 | |
 | 12 | 800 | 0 | The example is a site now, with four pages |
+| 13 | 3,000 | 0 | The reader is in `aiv/html`, and the lines are compared too |
 
 The second row is a defect that no test of ours looked for. A card that is a link around an `article` with a heading has no name in Chromium, although the heading is there to read. The judge refuses it and says to put the link into the heading.
 
@@ -1544,6 +1545,7 @@ These differences remain, and the test leaves them out of the comparison.
 | Chromium gives the bullets and numbers of a list as nodes | They come from the style, and the role already says that it is an item |
 | The marks around a `q` | The browser chooses them by the language |
 | Spaces inside a text | A browser takes them away at the edge of a line. In names they are compared |
+| The address of a link, the language, the size of a cell and the choice of a `select` | The lines have them, and Chromium has them in other places |
 | Wrappers such as `div` and `section`, and the groups of a table | They have no role that a screen reader says |
 | A paragraph or a `caption` without content | Chromium gives one only if it has a height |
 | A table without a `th` has the role `LayoutTable` | Chromium guesses that it is no table. The judge refuses such a table |
@@ -1581,7 +1583,7 @@ These differences remain, and the test leaves them out of the comparison.
 
 **Limits.** A judged view gets a second and the memory of a served one. Its program marks each part, which takes 1.6 times the memory for a table, so it has that much more. With one cell in a row, a page of 16,000 rows passed and one of 17,000 did not. A served page of 14,000 passed and one of 17,000 did not. Before, a view that never ended kept the judge busy for ever.
 
-**Time.** We measured this before there was a limit. The Kit read and judged a table of 20,000 rows with a link in each in 68 ms, and in 107 ms with its printed tree. That is 2.9 MB of HTML, and 5.8 MB with the places. 5,000 rows took 15 and 24 ms. `html.render` needs 73 ms for 20,000 such rows. Each number is the fastest of five runs, with a load of 9 on the 10 cores. A test requires that four times the rows take less than ten times as long. `aivk judge` also builds the program, and that is most of its time. A made project with 103 modules and 100 pages took 3.9 seconds of processor time, and `aivk build` 3.0. These are medians of three runs. On a site the judge takes less time than a build, because it writes no folder for each page and does not follow the links. These are one run each, with a load of 5, except for the example, which is the median of five.
+**Time.** We measured this paragraph and the table with the reader in Rust, before there was a limit. The Kit read and judged a table of 20,000 rows with a link in each in 68 ms, and in 107 ms with its printed tree. That is 2.9 MB of HTML, and 5.8 MB with the places. 5,000 rows took 15 and 24 ms. `html.render` needs 73 ms for 20,000 such rows. Each number is the fastest of five runs, with a load of 9 on the 10 cores. A test requires that four times the rows take less than ten times as long. `aivk judge` also builds the program, and that is most of its time. A made project with 103 modules and 100 pages took 3.9 seconds of processor time, and `aivk build` 3.0. These are medians of three runs. On a site the judge takes less time than a build, because it writes no folder for each page and does not follow the links. These are one run each, with a load of 5, except for the example, which is the median of five.
 
 | Site | Pages judged | `aivk judge` | `aivk build` |
 |---|---|---|---|
@@ -1595,15 +1597,59 @@ These differences remain, and the test leaves them out of the comparison.
 
 | Page | HTML | Tree | One defect in this page |
 |---|---|---|---|
-| Front page | 621 | 338 | 90, for a level of headings left out |
-| Article | 462 | 244 | 78, for a heading without text |
-| Wiki | 523 | 280 | 105, for a row with a cell too few |
+| Front page | 633 | 383 | 90, for a level of headings left out |
+| Article | 474 | 275 | 78, for a heading without text |
+| Wiki | 531 | 328 | 105, for a row with a cell too few |
 
-The answer for the four pages without a defect is `OK · 4 pages`, 6 tokens.
+Until 0.3.0-dev.40 a tree had its texts between quotes and several parts in one line, and these three had 338, 244 and 280 tokens. Now each part has a line of its own, so that an author can copy a line of the tree into a case. The answer for the pages of this example and its ten cases, all without a defect, has 10 tokens.
 
 **What the example pages had.** One defect. The page of the wiki had two `nav`, the menu of the site and its own contents, and `aiv/html` had no way to name them. That is why `nav` and `aside` take a name now.
 
 **Not tried.** Nobody compared the tree with Firefox, with Safari or with what a screen reader says. No fresh author has used the command, so we do not know how often a message leads to the right repair. The judge sees the data of its example, and other data can give a page with a defect.
+
+## Cases of a page
+
+The rules of the judge are the same for every page, so a view that throws its content away passes them. A [case](../guide/pages/cases-of-a-page.md) says what a person has to hear on one page. This section asks what a case costs, whether it outlives a rewritten view and which faults it notices. An AI agent built this on 27 December 2026. The same agent wrote the cases and the faults, so nobody independent has tried them.
+
+**The spelling.** Counted with `o200k_base`. The first case asks for a heading, a text, a control and a button. The second one asks whether two tasks in a list are done.
+
+| Spelling | First case | Second case |
+|---|---|---|
+| Lines of a role and a name, as built | 32 | 34 |
+| The same with quotes around the names | 35 | |
+| A constructor for each role | 36 | 49 |
+| One call for each part | 49 | |
+
+The constructors would also take about 40 names, such as `Form`, `Table` and `Article`, from the types of an application. With a line in a string the compiler does not know the roles. So the Kit checks each line that stands in the source, and a line that is built makes its case fail if no page could have it.
+
+**The same view in other words.** `examples/desk` has 16 cases. We wrote its two views again in three other ways: a table with the button before the form, cards with the form before them, and a list of terms. Each has other elements, another order and other names for its functions. The 16 cases hold each time, and nobody changed them. The first draft of the third way had lost the word `done`, and a case found that before the test was finished.
+
+**What the rules let through.** Six planted faults passed the rules of the judge, and the cases named each.
+
+| Fault | Cases that fail |
+|---|---|
+| A sentence in the place of the list of tasks | 2 |
+| A layout that shows only the first of its parts | 8 |
+| No button for a member, who may use it | 1 |
+| Other words for a field that was refused | 1 |
+| The right words at another field | 1 |
+| A form for a task without its title | 1 |
+
+**The page after an act.** `html.after_refused` and `html.after_done` give the page that the host answers. A test compares the two for a form with every control, after four refusals, after an act that was done and after one without words.
+
+**Every line holds.** A test copies all lines of 150 random pages into a case of the same page. Each case holds. Another one has 53 lists of lines about a page with a list, a table, terms, cards and a sentence with a link, with what the Kit has to say about each. The first version read `text 4` in `4.50`, and the test has such numbers now.
+
+**Time.** The fastest of nine runs, with a load of 16 on the 10 cores.
+
+| Parts of the page | `html.render` | `html.heard` | A case with three lines |
+|---|---|---|---|
+| 2,500 | 0.9 ms | 8 ms | 8 ms |
+| 10,000 | 4 ms | 34 ms | 34 ms |
+| 40,000 | 17 ms | 173 ms | 197 ms |
+
+MEASURED
+
+**Where it stops.** A case calls the function that builds a page, and not the view that chooses it. It has the forms of everybody. It does not know which form a person had before them, so it does not see that a changed `id` loses what they typed. Nothing says that a page has no case, and nothing has shown yet that an author who has not seen the view writes good ones.
 
 ## Forms and acts
 

@@ -73,6 +73,10 @@ T001 · Alt needs the words that a person hears in place of the image. Write the
 
 A text from data can still be blank. Then `render` writes no `alt`, because the image is not decoration and nobody has said what it shows.
 
+### Case
+
+What a page has to say, for `aivk judge`. `expect` builds one, and the guide on [cases of a page](cases-of-a-page.md) shows how to write it.
+
 ### Choice
 
 One of the values that a person can choose, with its words. `option` builds one.
@@ -153,6 +157,18 @@ It takes what its own place takes, but nothing else that can be pressed: no othe
 ```values
 show.part(html.a("https://example.org/", [html.text("Prices")])) == "<a href=\"https://example.org/\">Prices</a>"
 ```
+
+### after_done
+
+The page that a person gets after an act that was done, for a case. The words of `done` stand at its start, as the service puts them there.
+
+The first value is the page that comes next. With `go`, which has no words, it stays as it is.
+
+### after_refused
+
+The page that a person gets after an act that was refused, for a case. The form of this act comes back with what the act holds, as if somebody had typed it, and with the words of `wrong` or `refused`.
+
+The page has to have a form or a button for this act. Otherwise the words stand at its start, as in a service that does not find the form. Of several forms it is the one with the same fixed values, such as the key of a record.
 
 ### article
 
@@ -306,6 +322,12 @@ An `em`, for words that you stress.
 
 It takes text, inline elements and links.
 
+### expect
+
+Says what a person has to hear on a page. An equation without parameters that calls it is a case, and [`aivk judge`](cases-of-a-page.md) holds it.
+
+Each line has a role and a name, as `heard` writes them, and one more space puts it inside the line above. `no` in front says that nobody hears it, `text` finds whole words in any part, and `item` a part of a list or a table with these words. Aiv refuses a line of the source that no page could have.
+
 ### figcaption
 
 A `figcaption`, the caption of a `figure`. It goes in no other element.
@@ -383,6 +405,16 @@ It takes text, inline elements and links.
 A `header`, for the start of the page or of a part of it.
 
 It takes text and any element that is no part of a list, a table or a figure.
+
+### heard
+
+What a person hears who does not see the page: the lines that [`aivk judge --tree`](judging-a-page.md#what-a-person-gets) prints.
+
+The time that it needs grows with the length of the page.
+
+```values
+html.heard(Html(lang: "en", title: "Fares", head: [], before: [], main: [html.h1([html.text("Fares")])], after: [])) == "page Fares\n language en\n main\n  heading 1 Fares"
+```
 
 ### hint
 

@@ -2,6 +2,24 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+- A program can say what a page has to contain. A case is an equation without parameters, as `finish = html.expect(site.one(boat), ["heading 1 Boat", "button Finish this task"])`, and `aivk judge` holds every case and applies its rules to the page of each. The new [guide](docs/guide/pages/cases-of-a-page.md) shows how to write one, `aivk teach --cases` is the lesson, and `examples/desk` and `examples/pages` have cases.
+
+  - Each line has a role and a name, as a screen reader announces them. One more space puts a line inside the one above. `text` finds whole words in any part, `item` a part of a list or a table with these words, and `no` says that nobody hears the line. The lines of one part are heard in their order, and a line with `no` holds for the whole part.
+
+  - `html.after_done` and `html.after_refused` give the page that a person gets after an act, with the words of `done` or `refused` and with what somebody typed.
+
+  - A case that does not hold is a finding with the new code `Y019`. It names the line and what a person hears in its place. Aiv refuses a line of the source that no page could have, such as `no buton Save`, and a line that the program builds makes its case fail then.
+
+- `html.heard(page)` gives what a person hears on a page as text. The module `aiv/html` reads the tree of a page itself now, and `aivk judge` and `aivk walk` take it from there. It is still [the tree of Chromium](docs/research/evidence.md#what-a-person-gets-from-a-page).
+
+- `aivk judge --tree` prints the lines that a case can have: one part in each line, without quotes, as `button Add` and not `button "Add"`. What a part is stands in a line inside it, such as `required`, `to /desk/` or `value 3`. The value of a control and the role `status` are new there. The field `trees` of `--json` has the same text, without a line break at the end.
+
+- `aivk build` and `aivk bundle` leave out a module that exports nothing and is not the entry. No other module could use it, and now the cases of a program are not in what runs.
+
+- A program with pages is packed faster, because the Kit compiles its own modules at the same time and `aiv/html` only once. `aivk judge` takes longer than before, because its program has the reader.
+
 ## 0.3.0-dev.40
 
 In this version a program has web pages. A page is a value that a function builds with the new module `aiv/html`. A program lists all its pages in one type, and a contract, which is a file of the project, gives each page its address. A site is a program with pages and without a database, and `aivk build` writes the pages that need no server as files. A service is a program that Aiv builds from a project and that keeps its records in PostgreSQL. Its pages show each person their records and take forms. A form is built from an act, which is a value that names what a person asks for. `aivk judge` checks one page, and `aivk walk` checks every page that a person can reach. Both work out what a person who uses a screen reader or a keyboard gets, and no browser runs for that. Aiv UI, the interface library of earlier versions, is removed. AI agents wrote all of this. Seven AI readers that had not written the code checked it once, and the agents that wrote it repaired what the readers found. Nobody read the repairs again, and nobody outside the project has reviewed this version.

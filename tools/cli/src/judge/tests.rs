@@ -340,7 +340,12 @@ main(_) ->
     Done = H:heard(H:after_done(View, H:done(home, <<"Booked.">>))),
     Done = Host({error, nil}, <<"Booked.">>),
     Plain = H:heard(H:after_done(View, H:go(home))),
-    Plain = Host({error, nil}, <<>>).
+    Plain = Host({error, nil}, <<>>),
+    %% The host knows a form by its id. If the page has given it another one since, the text is
+    %% lost, and no case can tell, because it has only the page that comes back.
+    Lost = Host({ok, P:refused({{refused, <<"No.">>}, <<"book">>, <<"berth-book">>, P:pairs(Sent)}, home)}, <<>>),
+    nomatch = binary:match(Lost, <<"value Ada">>),
+    {_, _} = binary:match(Host({ok, P:refused({{refused, <<"No.">>}, <<"book">>, <<"book">>, P:pairs(Sent)}, home)}, <<>>), <<"value Ada">>).
 "##;
 
 #[test]
@@ -1021,7 +1026,7 @@ fn a_page_holds_its_own_lines() {
         if let Some(missing) = judged.missing(at) {
             let own = tree::read(&tree).unwrap().lines;
             panic!(
-                "{}: {} in {}\n{own}",
+                "{}: {} in {:?}\n{own}",
                 missing.why, missing.line, missing.around
             );
         }

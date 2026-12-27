@@ -68,7 +68,10 @@ const LINES: &[(&[&str], &str)] = &[
     (&["text taken"], ""),
     (&["text This berth is taken, see all berths here."], ""),
     (&["text berth"], ""),
-    (&["text ber"], "Nobody hears \"text ber\", and nothing like it."),
+    (
+        &["text ber"],
+        "Nobody hears \"text ber\", and nothing like it.",
+    ),
     (&["text Prices"], ""),
     (
         &["text Harbour Boat"],
@@ -77,7 +80,10 @@ const LINES: &[(&[&str], &str)] = &[
     // A number is no part of another one.
     (&["text 4.50"], ""),
     (&["text 4"], "Nobody hears \"text 4\", and nothing like it."),
-    (&["text 50"], "Nobody hears \"text 50\", and nothing like it."),
+    (
+        &["text 50"],
+        "Nobody hears \"text 50\", and nothing like it.",
+    ),
     (&["text -4"], ""),
     (&["cell 4.5"], "Nobody hears \"cell 4.5\"."),
     (&["no text 4"], ""),
@@ -481,13 +487,65 @@ const FAULTS: &[(Change, &[&str], &str)] = &[
     ),
 ];
 
+/// An act that changes nothing cannot stand in a button, and a case may still ask what a person
+/// hears if somebody typed something wrong into its form.
+#[test]
+fn a_case_names_an_act_and_offers_none() {
+    let dir = desk(
+        None,
+        &[
+            (
+                "  Finish(..) -> html.done(page, \"Finished.\")",
+                "  Finish(..) -> html.done(page, \"Finished.\")\n  Find(_) -> html.go(Home)",
+            ),
+            (
+                "html.p([html.a(Desk(Error(Nil)), [html.text(\"Go to your tasks\")])])] |> frame Ok",
+                "home] |> frame Ok",
+            ),
+            (
+                "\ndesk page",
+                "\nhome = html.form(Find(number: _), finding)\nfinding number = [html.number(number, \"Number\", []), html.submit([html.text(\"Find\")])]\nstart = frame(\"A desk with tasks\", [home])\ndesk page",
+            ),
+        ],
+    );
+    let asks = dir.path().join("src/asks.aivl");
+    let act = fs::read_to_string(&asks).unwrap().trim_end().to_owned();
+    fs::write(asks, act + " | Find(number Int)\n").unwrap();
+    fs::write(dir.path().join("src/finds.aivl"), "no_number =\n  why = html.wrong(\"number\", site.say(NoNumber, Home))\n  html.expect(html.after_refused(site.start, Find(0), why), [\"textbox Number\", \" wrong\", \" text Write a whole number.\"])\n").unwrap();
+    projects::fill(dir.path(), "modules/site", &["exports+=start"]);
+    projects::fill(
+        dir.path(),
+        "modules/finds",
+        &[
+            "exports=none",
+            "imports=aiv/html,asks,site,sitemap",
+            "calls=site.say,site.start",
+        ],
+    );
+    let out = kit(dir.path(), &["judge", "--page", "finds.no_number"]);
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(
+        text,
+        "OK · 0 pages · 1 case\n",
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
 #[test]
 fn cases_outlive_a_rewritten_view() {
     for views in REWRITTEN {
         let out = kit(desk(Some(views), &[]).path(), &["judge"]);
-        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
         let text = String::from_utf8(out.stdout).unwrap();
-        assert!(text.ends_with("OK · 7 pages · 16 cases · 2 not judged\n"), "{text}");
+        assert!(
+            text.ends_with("OK · 7 pages · 16 cases · 2 not judged\n"),
+            "{text}"
+        );
     }
 }
 

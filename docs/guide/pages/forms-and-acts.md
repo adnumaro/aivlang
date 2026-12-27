@@ -108,19 +108,27 @@ aivk judge shop --page / --tree
 
 ```output
 acts/asks · 6 of 6 filled.
-page "Tasks" en /
+page Tasks
+ language en
+ address /
  main
-  heading 1 "Tasks"
+  heading 1 Tasks
   form
-   textbox "Your key" required
-   button "Sign in"
+   textbox Your key
+    required
+   button Sign in
   form
-   textbox "Title" required "At most 80 letters"
-   textbox "Hours" required
-   textbox "Notes"
-   button "Add"
+   textbox Title
+    required
+    text At most 80 letters
+   textbox Hours
+    required
+    value 1
+   textbox Notes
+   button Add
  contentinfo
-  form button "Sign out"
+  form
+   button Sign out
 Nobody asks for a page here, so it has the forms of everybody. aivk walk judges it as each person gets it.
 OK · 1 page
 ```
@@ -400,22 +408,31 @@ aivk judge shop --page rows.sample --tree
 
 ```output
 modules/rows · 5 of 5 filled.
-page "Tasks" en
+page Tasks
+ language en
  main
-  heading 1 "Tasks"
-  - form
-     textbox "New title of Shelves" required
-     button "Rename Shelves"
-    form button "Finish Shelves"
-  - form
-     textbox "New title of Boat" required
-     button "Rename Boat"
-    form button "Finish Boat"
+  heading 1 Tasks
+  listitem
+   form
+    textbox New title of Shelves
+     required
+     value Shelves
+    button Rename Shelves
+   form
+    button Finish Shelves
+  listitem
+   form
+    textbox New title of Boat
+     required
+     value Boat
+    button Rename Boat
+   form
+    button Finish Boat
 Nobody asks for a page here, so it has the forms of everybody. aivk walk judges it as each person gets it.
 OK · 1 page
 ```
 
-The page has these rows for `task.list`, and `sample` has two tasks that we wrote.
+The page has these rows for `task.list`, and `sample` has two tasks that we wrote. A [case](cases-of-a-page.md) says in the same way what the page has to have, also after an act.
 
 ## Signing in
 

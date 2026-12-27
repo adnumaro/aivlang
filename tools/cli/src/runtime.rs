@@ -782,8 +782,9 @@ fn assemble(
         Entry::Console | Entry::Worker | Entry::Pages => ("", ""),
     };
     // Whoever asks for its pages has no secret and nothing to protect.
-    let held = if values.is_some() { "" } else { held };
-    if !held.is_empty() {
+    if values.is_some() {
+        args.push("once".into());
+    } else if !held.is_empty() {
         fs::write(dir.join("aiv_apply.erl"), aiv_runtime::APPLY)?;
         args.push(held.into());
     }
