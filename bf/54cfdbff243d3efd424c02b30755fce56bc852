@@ -1,0 +1,86 @@
+tools/cli/src/equations/html/alone.rs
+  s_ba90bcba4cb7b8::t_5c3d9f2b478b37 69,71-92,96-101,118-120,137-146
+  s_ba90bcba4cb7b8::t_10d2bcfbea2b3c 21,34-38
+  s_ba90bcba4cb7b8::t_2620c8ff8e430a 1-13,15-16,18,20,22-33,39-68,70,93-95,102-117,121-136,147-201,203-211
+  s_ba90bcba4cb7b8::t_a91e29e0db8de5 14,17,19,202
+tools/cli/src/repair.rs
+  s_ba90bcba4cb7b8::t_8fc59cead8758b 92-94,155,844
+tools/cli/src/corrected.rs
+  s_ba90bcba4cb7b8::t_8fc59cead8758b 7-8,52,59,69,72,74,85,125,566
+tools/cli/src/discover/typed.rs
+  s_ba90bcba4cb7b8::t_5c3d9f2b478b37 4,240-258
+tools/cli/src/teach.rs
+  s_ba90bcba4cb7b8::t_5c3d9f2b478b37 1250
+tools/cli/src/project.rs
+  s_ba90bcba4cb7b8::t_9fc2a8f03706db 677-679,742,787-788,810-814
+  s_ba90bcba4cb7b8::t_10d2bcfbea2b3c 1277,2070,2099,2110,2116,2120
+  s_ba90bcba4cb7b8::t_8fc59cead8758b 726-741,743-768
+  s_ba90bcba4cb7b8::t_a91e29e0db8de5 3
+compiler/core/src/analyse.rs
+  s_ba90bcba4cb7b8::t_7b406ebe6b2f39 735
+compiler/core/src/type_.rs
+  s_ba90bcba4cb7b8::t_a91e29e0db8de5 25
+tools/cli/src/equations/explain.rs
+  s_ba90bcba4cb7b8::t_5c3d9f2b478b37 670-673
+  s_ba90bcba4cb7b8::t_c974b2b3cd8d80 668-669
+tools/cli/src/equations/closers.rs
+  s_ba90bcba4cb7b8::t_3903549a724c29 144,146-148,161-162,164-200,202,338-341
+  s_ba90bcba4cb7b8::t_52620851a1a234 223-228
+  s_ba90bcba4cb7b8::t_f8ca2ffa51c3cb 233,249-250
+  s_ba90bcba4cb7b8::t_8fc59cead8758b 88,221-222,229-232,234-248,251-255
+  s_ba90bcba4cb7b8::t_7010f43661dac4 320-321,326,343-344
+  s_ba90bcba4cb7b8::t_f92c1948c6c819 1-87,89-143,145,149-160,163,201,203-220,256-319,322-325,327-337,342,345-350
+tools/cli/src/equations.rs
+  s_ba90bcba4cb7b8::t_8fc59cead8758b 7,957,1311
+  s_ba90bcba4cb7b8::t_52620851a1a234 1018
+tools/cli/src/equations/chain.rs
+  s_ba90bcba4cb7b8::t_fb89fe1d13bc49 151-153
+tools/cli/src/judge/walk.rs
+  s_ba90bcba4cb7b8::t_5c3d9f2b478b37 582
+tools/cli/src/loops.rs
+  s_ba90bcba4cb7b8::t_2620c8ff8e430a 5,436,439-442
+  s_ba90bcba4cb7b8::t_a91e29e0db8de5 454-456,458-459
+  s_ba90bcba4cb7b8::t_9c058e02c2bdb2 427-428,430,435,438,443-449,452,457,460,589,602
+compiler/core/src/type_/pipe.rs
+  s_ba90bcba4cb7b8::t_10d2bcfbea2b3c 4
+  s_ba90bcba4cb7b8::t_9c058e02c2bdb2 376-397
+tools/cli/src/equations/html.rs
+  s_ba90bcba4cb7b8::t_2620c8ff8e430a 18,23-24
+  s_ba90bcba4cb7b8::t_5c3d9f2b478b37 20,852
+  s_ba90bcba4cb7b8::t_8fc59cead8758b 473
+tools/cli/src/equations/forms.rs
+  s_ba90bcba4cb7b8::t_ebd4d23eb64f01 51-57,59-60,63-74,81-82
+  s_ba90bcba4cb7b8::t_fb89fe1d13bc49 19-21,44-50,58,61-62,494-499,503-507,511
+tools/cli/src/equations/html/refused.rs
+  s_ba90bcba4cb7b8::t_5c3d9f2b478b37 354-355,357-361,425,586,751-755,768-801,826-833,835
+compiler/core/src/type_/expression.rs
+  s_ba90bcba4cb7b8::t_7b406ebe6b2f39 305-313,316,319-328,366-379,427,4213-4219,4221-4241,4246,4251-4254,4256-4264,4266-4272,4296-4321,4324-4340,4348-4363,4450
+  s_ba90bcba4cb7b8::t_3e4905b37135ce 4322-4323,4341,4344-4347
+  s_ba90bcba4cb7b8::t_22370c779b5b99 4342-4343
+  s_ba90bcba4cb7b8::t_5c3d9f2b478b37 317-318,4273-4276
+  s_ba90bcba4cb7b8::t_2620c8ff8e430a 11
+  s_ba90bcba4cb7b8::t_a91e29e0db8de5 329-365,4242,4248,4255,4451
+  s_ba90bcba4cb7b8::t_9c058e02c2bdb2 314-315,4245,4247,4249-4250,4277-4295
+tools/cli/src/judge/rules.rs
+  s_ba90bcba4cb7b8::t_5c3d9f2b478b37 273,390,457,570
+tools/cli/src/equations/pipes.rs
+  s_ba90bcba4cb7b8::t_10d2bcfbea2b3c 4,199-200
+tools/cli/src/equations/loops.rs
+  s_ba90bcba4cb7b8::t_98085178381fc2 552-554
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bf54cfdbff243d3efd424c02b30755fce56bc852",
+  "prompts": {},
+  "sessions": {
+    "s_ba90bcba4cb7b8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ad27be27-fcd7-46b7-85fa-0e86104bd072",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
