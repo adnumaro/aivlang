@@ -1,0 +1,42 @@
+compiler/core/src/type_/expression.rs
+  s_ba90bcba4cb7b8::t_2128f2f7aa960d 4347,4349-4350,4352-4367,4389
+  s_ba90bcba4cb7b8::t_ce3530520fda7a 4348,4351
+tools/cli/src/repair.rs
+  s_ba90bcba4cb7b8::t_fc70db0acfb24a 121-122
+tools/cli/src/equations.rs
+  s_ba90bcba4cb7b8::t_fc70db0acfb24a 768-789,806-807
+compiler/core/src/type_/environment.rs
+  s_ba90bcba4cb7b8::t_2128f2f7aa960d 74-96
+tools/cli/src/backend.rs
+  s_ba90bcba4cb7b8::t_2128f2f7aa960d 167-168,171
+tools/cli/src/tried.rs
+  s_ba90bcba4cb7b8::t_fc70db0acfb24a 1-5,7-38,41-92,94-111,115-171
+  s_ba90bcba4cb7b8::t_8168d7b29b43dd 6,39-40,93,112-114
+  s_ba90bcba4cb7b8::t_159d7407232e65 172-200
+tools/cli/src/project.rs
+  s_ba90bcba4cb7b8::t_4bb6057dd01390 30-31,684-686,731-734,745-751,753-754
+tools/cli/src/equations/names.rs
+  s_ba90bcba4cb7b8::t_86eb4073505dc0 1448
+tools/cli/src/equations/closers.rs
+  s_ba90bcba4cb7b8::t_8168d7b29b43dd 279,281-282,284-287,289-290
+tools/cli/src/equations/words.rs
+  s_ba90bcba4cb7b8::t_fc70db0acfb24a 75
+tools/cli/tests/html.rs
+  s_ba90bcba4cb7b8::t_5c02cdedb12ed0 592-607
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6a08deb6638abcdfc4d4f04cd44a223332e43a6c",
+  "prompts": {},
+  "sessions": {
+    "s_ba90bcba4cb7b8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ad27be27-fcd7-46b7-85fa-0e86104bd072",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
