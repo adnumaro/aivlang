@@ -1,0 +1,34 @@
+docs/research/roadmap.md
+  s_ba90bcba4cb7b8::t_22ee5faea9c03a 31
+docs/research/status.md
+  s_ba90bcba4cb7b8::t_22ee5faea9c03a 15,19
+  s_ba90bcba4cb7b8::t_e72cae6a93d6d0 20
+docs/guide/pages/cost-and-authorship.md
+  s_ba90bcba4cb7b8::t_22ee5faea9c03a 41,47
+docs/research/current.md
+  s_ba90bcba4cb7b8::t_22ee5faea9c03a 5
+docs/research/evidence.md
+  s_ba90bcba4cb7b8::t_8dd6a2f0c52fea 1274-1275,1277,1281,1287-1288,1291,1310,1312-1320,1322-1333,1335-1344,1346
+  s_ba90bcba4cb7b8::t_22ee5faea9c03a 1321,1334
+CHANGELOG.md
+  s_ba90bcba4cb7b8::t_22ee5faea9c03a 7-11,33
+  s_ba90bcba4cb7b8::t_5d8662700b46c7 34
+docs/research/principles.md
+  s_ba90bcba4cb7b8::t_22ee5faea9c03a 47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1c93a6805d8d884ced3d0d605c9289f9988fe30a",
+  "prompts": {},
+  "sessions": {
+    "s_ba90bcba4cb7b8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ad27be27-fcd7-46b7-85fa-0e86104bd072",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
