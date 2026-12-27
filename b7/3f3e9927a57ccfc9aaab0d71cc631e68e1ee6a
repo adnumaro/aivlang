@@ -1,0 +1,23 @@
+docs/research/independent.md
+  s_b761624552504c::t_dda41c143c58fc 15
+bench/keys/rows.escript
+  s_b761624552504c::t_a00657b0c2d434 48,52
+tools/cli/tests/dispatch.rs
+  s_b761624552504c::t_891f59cb776f0b 90,93,236
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b73f3e9927a57ccfc9aaab0d71cc631e68e1ee6a",
+  "prompts": {},
+  "sessions": {
+    "s_b761624552504c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02c8b7cb-8ba9-4bca-84b1-f9ae54323915",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
