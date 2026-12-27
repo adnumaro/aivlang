@@ -151,15 +151,15 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - Added `aivk walk`. It goes from page to page as each person of a site or a service does, judges every page and finds what one page alone cannot show. No browser, no server and no database runs.
 
-  - It follows the links and the searches of each page, also into another state, once for somebody who has not signed in and once for each role of the form of access. Which record and which field a person gets comes from the functions that serve the pages.
+  - It follows the links and the searches of each page, also into another state, once for somebody who has not signed in and once for each role of the form of access. It opens the page of every record and every address that somebody else came to, and gives each search a word that a record has and one that nothing has. Which record and which field a person gets comes from the functions that serve the pages.
 
-  - The records of a service come from the types and the rule. The Kit changes one field after the other and keeps what the rule accepts, so nobody writes them, and no page shows a record that cannot exist. It also visits the service without any record.
+  - The records of a service come from the types and the rule. The Kit changes one field after the other until nothing new comes up, with the numbers of the rule and of the view, and keeps what the rule accepts. So nobody writes them, and no page shows a record that cannot exist. It also visits the service without any record.
 
   - New codes: `Y013` for one title on two kinds of pages or on every page of a kind, `Y014` for a link to a page that this person does not get, `Y015` for a view that stops or asks too much, `Y016` for an act that no page offers, `Y017` for a page that leads nowhere else, and `Y018` for an act or a choice that a view leaves out and the service accepts all the same. `Y003` covers a link to a part that another page does not have.
 
-  - Each person gets at most 1,000 pages, or as many as `--limit` says, and a list without an end takes nothing from the other kinds of pages. If anything was left out, the answer never says `OK`, and the line `Not shown` names it. `--json` has the field `complete`.
+  - Each person gets at most 1,000 pages, or as many as `--limit` says, and as many again in the service without records, and a list without an end takes nothing from the other kinds of pages. If anything was left out, the answer never says `OK`, and the line `Not shown` names it. `--json` has the field `complete`.
 
-  - For every record that a page shows, the walk asks the service in memory about the acts that no page offered this person with it, and about the choices that a control does not show. If the rights and the rule accept one, the condition stands only in the view. No act is sent.
+  - For every record that a page shows, the walk asks the service in memory about each change that an act could make and that no page offered this person, and about the choices that a control does not show. If the rights and the rule accept one, the condition stands only in the view. No act is sent.
 
   - `aivk judge` and the walk stop a view that takes more than a second or too much memory, and name it with `Y015`. Before, a view that never ended kept the judge busy for ever. `aivk check` of a site says how many pages are not judged and with which commands. The `AGENTS.md` of a new project and `aivk teach` name them too. The tree of a date no longer says that it is required, because Chromium does not.
 

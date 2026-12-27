@@ -84,7 +84,8 @@ fn the_example_is_walked_through_without_a_finding() {
     let dir = projects::example("pages");
     let (good, text) = asked(dir.path(), &["walk"]);
     assert!(good, "{text}");
-    assert_eq!(text, "OK · 5 pages of 5 kinds\n");
+    // The search is sent empty, with a word of its results and with one that nothing has.
+    assert_eq!(text, "OK · 7 pages of 5 kinds\n");
 }
 
 /// What one page alone cannot show, each once.
@@ -256,8 +257,8 @@ fn a_condition_that_stands_only_in_the_view_is_a_finding() {
     let found = findings(&report);
     assert!(found.len() == 1 && found[0].0 == "Y018", "{report:#}");
     let says = &found[0].1;
-    assert!(says.starts_with("No page offers the owner Finish for a record that /desk/r0"), "{says}");
-    assert!(says.contains(" shows, with status Open and effort ") && says.contains("The service does it for the owner who asks and stores status Done."), "{says}");
+    assert!(says.starts_with("No page offers the owner Finish with status Done for a record that /desk/r0"), "{says}");
+    assert!(says.contains(" shows, with status Open and effort 6. The service does it for the owner who asks. The same holds for "), "{says}");
     assert_eq!(report, walked(root, &[]));
 
     // The same condition in the rule, and the walk has nothing to say.
@@ -361,6 +362,169 @@ fn the_host_says_who_gets_a_form_in_the_walk_too() {
     assert!(found.len() == 2 && found.iter().all(|(code, says)| code == "Y018" && says.contains(" for a record that /desk/r0") && says.contains("offers the owner ")), "{report:#}");
 }
 
+/// Write these files anew with each pair replaced, and walk.
+fn changed(root: &Path, edits: &[(&str, &str, &str)], more: &[&str]) -> Value {
+    let mut old = Vec::new();
+    for (file, from, to) in edits {
+        let path = root.join(file);
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains(from), "{from}");
+        fs::write(&path, text.replace(from, to)).unwrap();
+        old.push((path, text));
+    }
+    let report = walked(root, more);
+    for (path, text) in old.iter().rev() {
+        fs::write(path, text).unwrap();
+    }
+    report
+}
+
+/// The only finding has this code, and its text all of these parts.
+fn finds(report: &Value, code: &str, parts: &[&str]) {
+    let found = findings(report);
+    assert!(found.len() == 1 && found[0].0 == code && parts.iter().all(|part| found[0].1.contains(part)), "{parts:?} {report:#}");
+}
+
+/// The walk starts at a page without a field, and still knows that a link to it leads nowhere.
+/// It does not count a page that nobody gets.
+#[test]
+fn a_page_that_nobody_gets_is_never_shown() {
+    let home = "  Home -> Ok(frame(\"Home\", [html.p([html.a(Old, [html.text(\"Old\")])])]))\n  Old -> Error(Nil)\n";
+    let dir = site("Page = Home | Old\n", home, &["Home.path=/", "Old.path=/old/"]);
+    let report = walked(dir.path(), &[]);
+    finds(&report, "Y014", &["/ leads to /old/, and somebody who has not signed in gets no page there, because"]);
+    assert_eq!((&report["kinds"], &report["not_shown"]), (&json!(1), &json!(["Old, for which the view gives everybody an Error"])));
+    // A list that is there only with a record leads a new person nowhere.
+    let dir = service();
+    let root = &dir.path().join("shop");
+    let new = [("src/site.aivl", "after |> task.list desk Ok", "after |> task.list listed"), ("src/site.aivl", "desk page task.Listed =", "listed page task.Listed = case page.items\n  [] -> Error(Nil)\n  _ -> page |> desk Ok\ndesk page task.Listed =")];
+    finds(&changed(root, &new, &[]), "Y014", &["/ leads to /desk/, and a member gets no page there, as long as there is no record, because"]);
+}
+
+/// Nobody types a word when a form goes out as it stands.
+#[test]
+fn a_search_gets_a_word_that_something_has_and_one_that_nothing_has() {
+    let view = "  Home -> frame(\"Home\", [html.p([html.a(Search(\"\"), [html.text(\"Search\")])])])\n  Search(words) -> frame(\"Towns\", [html.form(Search(words), searching), html.ul(map(filter([\"Lima\", \"Cusco\"], fits(words)), item))])\nfits name words = words == \"\" || name == words\nitem name = html.li([html.text(name)])\nsearching words = [html.input(words, \"Town\", []), html.submit([html.text(\"Look\")])]\n";
+    let dir = site("Page = Home | Search(words String)\n", view, &["Home.path=/", "Search.path=/search/", "Search.state=words \"\""]);
+    let report = walked(dir.path(), &[]);
+    finds(&report, "Y008", &["html.ul is empty"]);
+    let pages = report["findings"][0]["pages"].as_array().unwrap();
+    assert_eq!((&report["pages"], pages), (&json!(4), &vec![json!("/search/?words=qxzzyv")]), "{report:#}");
+}
+
+/// What the walk of one person, of one world or of one kind knows, the others need too.
+#[test]
+fn every_page_that_somebody_can_open_is_shown() {
+    let dir = service();
+    let root = &dir.path().join("shop");
+    let (site, empty) = ("src/site.aivl", "html.ul([])");
+    let status = "html.p([html.text(stated(found.value.status))])";
+    let done = (site, status, "listed(found.value.status)");
+    let listed = (site, "stated status = case status\n  Open -> \"It is open.\"\n  Done -> \"It is done.\"\n", "listed status = case status\n  Open -> html.p([html.text(\"It is open.\")])\n  Done -> html.ul([])\n");
+    // No link leads to a finished task, and to an open one it does.
+    let row = (site, "row found task.Found = html.li([html.a(One(found.key), [html.text(found.value.title)])])", "row found task.Found = case found.value.status\n  Open -> html.li([html.a(One(found.key), [html.text(found.value.title)])])\n  Done -> html.li([html.text(found.value.title)])");
+    finds(&changed(root, &[done, listed, row], &[]), "Y008", &["html.ul is empty"]);
+
+    // A calendar without an end, in the world without records too.
+    fs::write(root.join("src/sitemap.aivl"), "Page = Home | Desk(after Result(String, Nil)) | One(key task.Key) | Week(number Int)\n").unwrap();
+    projects::fill(root, "pages/sitemap", &["Week.path=/weeks/{number}/"]);
+    let old = fs::read_to_string(root.join(site)).unwrap();
+    let rows = old.replace("html.text(\"Your tasks\")])])]))", "html.text(\"Your tasks\")])]), html.p([html.a(Week(1), [html.text(\"Weeks\")])])]))").replace("  One(key) ->", "  Week(number) -> Ok(frame(f\"Week $number:d\", [html.p([html.a(Week(number + 1), [html.text(\"The next one\")])])]))\n  One(key) ->");
+    fs::write(root.join(site), &rows).unwrap();
+    let report = changed(root, &[done, listed], &["--limit", "100"]);
+    finds(&report, "Y008", &["html.ul is empty"]);
+    let left = report["not_shown"].as_array().unwrap();
+    assert!(left.len() == 1 && left[0].as_str().unwrap().contains("of Week past the limit of 100"), "{report:#}");
+
+    // Only the owner reads the notes, and has the link. A member can get its address.
+    let week = rows.replace("html.p([html.a(Week(1), [html.text(\"Weeks\")])])", "html.p([html.text(\"Hello\")])").replace("Week(number) -> Ok(frame(f\"Week $number:d\", [html.p([html.a(Week(number + 1), [html.text(\"The next one\")])])]))", "Week(number) -> Error(Nil) |> task.list week(_, number) Ok");
+    let week = week.replace("html.p([html.text(noted(found.value.notes))])", "noted(found.value.notes)").replace("  Ok(text) -> \"Notes: \" <> text\n  Error(Nil) -> \"The notes are for the owner.\"", "  Ok(_) -> html.p([html.a(Week(1), [html.text(\"The first week\")])])\n  Error(Nil) -> html.p([html.text(\"The notes are for the owner.\")])");
+    fs::write(root.join(site), format!("{week}week page task.Listed number = frame(f\"Week $number:d\", [notes(page.items)])\nnotes items = case items\n  [] -> html.p([html.text(\"Nothing yet.\")])\n  [first, .._] -> only(first)\nonly found task.Found = case found.value.notes\n  Ok(_) -> html.p([html.text(\"The notes of the week.\")])\n  Error(Nil) -> {empty}\n")).unwrap();
+    let report = walked(root, &[]);
+    finds(&report, "Y008", &["html.ul is empty"]);
+    assert_eq!(report["findings"][0]["pages"], json!(["/weeks/1/"]), "{report:#}");
+}
+
+/// A number that only the view compares, an alternative together with a number, the time of the
+/// clock, the last field of a large type, and three fields that change together.
+#[test]
+fn records_reach_what_the_view_tells_apart() {
+    let dir = service();
+    let root = &dir.path().join("shop");
+    let (site, domain) = ("src/site.aivl", "src/domain.aivl");
+    let one = "html.p([html.text(stated(found.value.status))])";
+    let gone = (site, "stated status = case status\n  Open -> \"It is open.\"\n  Done -> \"It is done.\"\n", "");
+    let shown = |parts: &str| parts.replace("EMPTY", "html.ul([])").replace("FINE", "html.p([html.text(\"Fine.\")])");
+    let both = shown("both(found.value.status, found.value.effort)");
+    let rows = shown("both status effort =\n  status == Done && effort > 41 -> EMPTY\n  _ -> FINE\n");
+    finds(&changed(root, &[gone, (site, one, &both), (site, "noted notes =", &format!("{rows}noted notes ="))], &[]), "Y008", &[]);
+
+    let rule = ("src/task.aivl", "next.title == \"\" ||", "next.title == \"\" || (next.place == \"\") != (next.day == 0) || (next.day == 0) != (next.price == 0) ||");
+    let wide = "a1 String, a2 String, a3 String, a4 String, a5 String, a6 Int, a7 Int, notes String, place String, day Int, price Int, due Int)";
+    let text = fs::read_to_string(root.join(domain)).unwrap();
+    fs::write(root.join(domain), text.replace("notes String)", wide)).unwrap();
+    let edits = [rule, gone];
+    projects::fill(root, "access/task", &["a1=member", "a2=member", "a3=member", "a4=member", "a5=member", "a6=member", "a7=member", "place=member", "day=member", "price=member", "due=member"]);
+    // Every task begins without a plan.
+    let planned = shown("planned(found.value.place)");
+    let rows = shown("planned place = case place\n  \"\" -> EMPTY\n  _ -> FINE\nnoted notes =");
+    finds(&changed(root, &[&edits[..], &[(site, one, &planned), (site, "noted notes =", &rows)]].concat(), &[]), "Y008", &[]);
+    projects::fill(root, "modules/site", &["grants=Abort,Clock,Read<task>", "imports+=aiv/clock"]);
+    let late = [(site, "view page!Abort,Read<task>", "view page!Abort,Clock,Read<task>"), (site, "found |> one Ok", "found |> one(_, clock.now()) Ok"), (site, "one found task.Found =", "one found task.Found now ="), (site, one, "late(found.value.due, now)")];
+    let rows = shown("late due now =\n  due > now -> EMPTY\n  _ -> FINE\nnoted notes =");
+    finds(&changed(root, &[&edits[..], &late, &[(site, "noted notes =", &rows)]].concat(), &[]), "Y008", &[]);
+}
+
+/// What a page offers is a change of one record, and not the name of an act.
+#[test]
+fn an_offer_is_what_it_would_change() {
+    // Each of the two acts does what the other one could, and no rule can tell them apart.
+    let two = "finish key status = case status\n  Open -> html.button(Finish(key, status: Done), [html.text(\"Finish\")])\n  Done -> html.button(Reopen(key, status: Open), [html.text(\"Reopen\")])\n";
+    let dir = acting("Finish(key task.Key, status Status) | Reopen(key task.Key, status Status)", &format!("offer key status _ = finish(key, status)\n{two}"));
+    let root = &dir.path().join("shop");
+    projects::fill(root, "acts/asks", &["Reopen.does=task.change"]);
+    let rule = ("src/task.aivl", "Ok(old) -> old.status == Open && next == Task(..old, status: Done)", "Ok(old) -> next == Task(..old, status: next.status)");
+    let done = ("src/site.aivl", "done _ _ _ = html.done(Desk(Error(Nil)), \"Done.\")", "done act _ _ = case act\n  Finish(..) -> html.done(Desk(Error(Nil)), \"Done.\")\n  Reopen(..) -> html.done(Desk(Error(Nil)), \"Open again.\")");
+    let report = changed(root, &[rule, done], &[]);
+    assert_eq!((&report["ok"], &report["complete"]), (&json!(true), &json!(true)), "{report:#}");
+
+    // The same act with another value is another offer.
+    let three = "finish key status = case status\n  Open -> html.button(Finish(key, status: Dropped), [html.text(\"Drop\")])\n  _ -> html.p([html.text(\"This is over.\")])\n";
+    let dir = acting(FINISH, &format!("offer key status _ = finish(key, status)\n{three}"));
+    let rule = ("src/task.aivl", "next == Task(..old, status: Done)", "next.status != Open");
+    let gone = ("src/site.aivl", "  Done -> \"It is done.\"", "  Done -> \"It is done.\"\n  Dropped -> \"It is gone.\"");
+    let report = changed(&dir.path().join("shop"), &[("src/domain.aivl", "Open | Done", "Open | Done | Dropped"), rule, gone], &[]);
+    finds(&report, "Y018", &["No page offers the owner Finish with status Done for a record that /desk/r"]);
+
+    // A form for a new record that is there only while the list is empty.
+    let dir = acting(FINISH, &format!("offer key status _ = finish(key, status)\n{FINISHING}"));
+    let root = &dir.path().join("shop");
+    projects::fill(root, "web/tasks", &["owned=100"]);
+    fs::write(root.join("src/asks.aivl"), format!("Act = {FINISH} | Add(title String, effort Int, status Status, notes String)\n")).unwrap();
+    projects::fill(root, "acts/asks", &["Add.does=task.create"]);
+    let edits = [
+        ("src/site.aivl", "html.text(noted(found.value.notes))", "html.text(\"Notes: \" <> found.value.notes)"),
+        ("src/site.aivl", "[rows(page.items), more(page.next)]", "[rows(page.items), more(page.next), adds(page.items)]"),
+        ("src/site.aivl", "done _ _ _ = html.done(Desk(Error(Nil)), \"Done.\")", "adds items = case items\n  [] -> html.form(Add(title: _, effort: _, status: Open, notes: \"-\"), adding)\n  _ -> html.p([html.text(\"One at a time.\")])\nadding title effort _ _ = [html.input(title, \"Title\", []), html.number(effort, \"Hours\", []), html.submit([html.text(\"Add\")])]\ndone act _ _ = case act\n  Finish(..) -> html.done(Desk(Error(Nil)), \"Done.\")\n  Add(..) -> html.done(Desk(Error(Nil)), \"Added.\")"),
+    ];
+    finds(&changed(root, &edits, &[]), "Y018", &["No page offers the owner Add. The service does it for the owner who asks."]);
+}
+
+/// The rule can ask more of the other fields than a plain value.
+#[test]
+fn a_choice_is_asked_with_the_values_of_a_real_record() {
+    let form = "offer key status effort = case status\n  Open -> html.form(Move(key, status: Open, effort:), moving)\n  Done -> html.p([html.text(\"This is done.\")])\nmoving _ status effort = [html.select(status, \"Status\", [html.option(Open, \"Open\")], []), html.number(effort, \"Hours\", []), html.submit([html.text(\"Move\")])]\n";
+    let dir = acting("Move(key task.Key, status Status, effort Int)", form);
+    let root = &dir.path().join("shop");
+    let rule = |text: &str| ("src/task.aivl".to_owned(), "Ok(old) -> old.status == Open && next == Task(..old, status: Done)".to_owned(), text.to_owned());
+    let (file, from, to) = rule("Ok(old) -> old.status == Open && next.effort == 77");
+    finds(&changed(root, &[(&file, &from, &to)], &[]), "Y018", &["does not show Done, and the service takes it from the owner"]);
+    // The service takes nothing at all here, so nobody knows about the choice.
+    let (file, from, to) = rule("Ok(old) -> old.status == Open && next.title != old.title");
+    let report = changed(root, &[(&file, &from, &to)], &[]);
+    assert_eq!((&report["ok"], &report["complete"], &report["not_shown"]), (&json!(true), &json!(false), &json!(["a change by Move that the service stores", "whether the service takes Done for status of Move, which no control shows"])), "{report:#}");
+}
+
 /// The walk names what no accepted record has, and a rule that accepts nothing.
 #[test]
 fn what_no_record_has_is_not_shown() {
@@ -371,7 +535,7 @@ fn what_no_record_has_is_not_shown() {
     let (_, rest) = old.split_once("\n\n").unwrap();
     fs::write(&rule, format!("main _ next Task _ =\n  next.title == \"\" -> Reject(\"empty\")\n  next.status == Done -> Reject(\"never\")\n  _ -> Commit\n\n{rest}")).unwrap();
     let report = walked(root, &[]);
-    assert_eq!((&report["ok"], &report["complete"], &report["not_shown"]), (&json!(true), &json!(false), &json!(["no record with status Done"])), "{report:#}");
+    assert_eq!((&report["ok"], &report["complete"], &report["not_shown"]), (&json!(true), &json!(false), &json!(["found no record with status Done"])), "{report:#}");
     fs::write(&rule, format!("main _ next Task _ =\n  next.title == \"a\" && next.title == \"b\" -> Commit\n  _ -> Reject(\"never\")\n\n{rest}")).unwrap();
     let report = walked(root, &[]);
     assert_eq!(report["complete"], false);

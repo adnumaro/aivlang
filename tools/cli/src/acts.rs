@@ -76,6 +76,13 @@ impl Acts {
         self.named(own).map(|(act, _)| &*act.name)
     }
 
+    /// Whether this act publishes a record.
+    #[cfg(feature = "server")]
+    pub(crate) fn publishes(&self, name: &str) -> bool {
+        let mut all = self.all.iter();
+        all.any(|act| act.name == name && act.host.starts_with("{publish,"))
+    }
+
     /// Every value of a field, as a form and as the source write it, if its type has a few
     /// with names.
     #[cfg(feature = "server")]

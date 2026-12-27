@@ -21,7 +21,7 @@ use aiv_transition::show::{self, Message, Name, Shown};
 use aiv_transition::shown;
 use serde_json::json;
 use std::{
-    collections::{BTreeMap, BTreeSet, HashSet, VecDeque},
+    collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque},
     fs,
     io::{BufRead, BufReader, Read, Write},
     path::{Path, PathBuf},
@@ -49,6 +49,9 @@ pub(crate) struct Args {
 struct Literals {
     texts: BTreeSet<String>,
     numbers: BTreeSet<i64>,
+    /// Whether this is a view. A number that aiv/html gets, as for the size of an image, is no
+    /// condition.
+    view: bool,
 }
 
 impl Literals {
@@ -57,11 +60,31 @@ impl Literals {
     }
 }
 
+fn is_reject(fun: &TypedExpr) -> bool {
+    match fun {
+        TypedExpr::Var { name, .. } => name == "Reject",
+        TypedExpr::ModuleSelect { label, .. } => label == "Reject",
+        _ => false,
+    }
+}
+
 impl<'ast> Visit<'ast> for Literals {
     fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
         match expr {
             TypedExpr::String { value, .. } => drop(self.texts.insert(value.to_string())),
             TypedExpr::Int { value, .. } => self.number(value),
+            // What a rule says when it refuses something is no condition either.
+            TypedExpr::Call { fun, .. } if is_reject(fun) => {}
+            TypedExpr::Call { fun, arguments, .. }
+                if self.view
+                    && crate::effects::function_name(fun)
+                        .is_some_and(|name| name.starts_with("aiv/html.")) =>
+            {
+                let written = |arg: &&_| !matches!(arg, TypedExpr::Int { .. });
+                for value in arguments.iter().map(|arg| &arg.value).filter(written) {
+                    self.visit_typed_expr(value);
+                }
+            }
             _ => visit::visit_typed_expr(self, expr),
         }
     }
@@ -81,23 +104,47 @@ impl<'ast> Visit<'ast> for Literals {
     }
 }
 
-/// What the rule of the service compares, and the pages that the contract names in `write`.
+/// The time at which the clock of a walk stands still (`runtime::assemble`).
+const NOW: i64 = 1_767_225_600;
+
+/// What the rule of the service and the view compare, and the pages that the contract names in
+/// `write`.
 fn given(app: &Checked, functions: &Functions, site: &Site) -> String {
+    let main = format!("{}.main", app.entry);
     let mut found = Literals::default();
-    let rule = super::reached(functions, vec![format!("{}.main", app.entry)]);
-    for (module, name, fun) in functions {
-        if app.web.is_some() && rule.contains(&format!("{module}.{name}")) {
-            found.visit_typed_function(fun);
+    let rule = super::reached(functions, vec![main.clone()]);
+    let own = [
+        Some(&site.view),
+        site.missing.as_ref(),
+        site.sign_in.as_ref(),
+    ];
+    let view = super::reached(functions, own.into_iter().flatten().cloned().collect());
+    if app.web.is_some() {
+        for (own, is_view) in [(&rule, false), (&view, true)] {
+            let texts = found.texts.clone();
+            found.view = is_view;
+            for (module, name, fun) in functions {
+                if own.contains(&format!("{module}.{name}")) {
+                    found.visit_typed_function(fun);
+                }
+            }
+            // The texts of a view are for a person, and no condition.
+            if is_view {
+                found.texts = texts;
+            }
+        }
+        let clock = |name: &String| {
+            app.effects
+                .get(name)
+                .is_some_and(|all| all.contains("Clock"))
+        };
+        if clock(&main) || clock(&site.view) {
+            found.numbers.insert(NOW);
         }
     }
-    // The walk has texts of its own for these, and a sentence for a person is no condition.
-    let texts = found
-        .texts
-        .iter()
-        .filter(|text| (1..=40).contains(&text.len()));
-    let texts: Vec<_> = texts.take(12).map(|text| binary(text)).collect();
-    let numbers = found.numbers.iter().take(12).map(i64::to_string);
-    let numbers: Vec<_> = numbers.collect();
+    let texts = found.texts.iter().filter(|text| !text.is_empty());
+    let texts: Vec<_> = texts.map(|text| binary(text)).collect();
+    let numbers: Vec<_> = found.numbers.iter().map(i64::to_string).collect();
     let written = match &site.write {
         None => "[]".to_owned(),
         Some(name) => {
@@ -202,7 +249,7 @@ struct Way {
 }
 
 /// Where a person can go from a page without changing anything: its links and its searches.
-fn ways(page: &Page, from: &str) -> Vec<Way> {
+fn ways(page: &Page, from: &str, word: &str) -> Vec<Way> {
     let way = |to: &str, at: usize| Way {
         to: to.to_owned(),
         from: from.to_owned(),
@@ -215,7 +262,13 @@ fn ways(page: &Page, from: &str) -> Vec<Way> {
             all.push(way(get("href").split('#').next().unwrap_or_default(), at));
         }
         if node.tag == "form" && get("method") != "post" && get("action").starts_with('/') {
-            let sent = searches(page, at);
+            let own = word_of(page);
+            let word = if word.is_empty() {
+                own.as_deref().unwrap_or("the")
+            } else {
+                word
+            };
+            let sent = searches(page, at, word);
             all.extend(
                 sent.iter()
                     .map(|query| way(&format!("{}{query}", get("action")), at)),
@@ -283,25 +336,71 @@ fn query(own: &[(String, String)], changed: Option<(&str, Option<&str>)>) -> Str
     pairs.collect::<Vec<_>>().join("&")
 }
 
-/// What a browser sends from this search as it stands, and once for each other choice in it.
-fn searches(page: &Page, form: usize) -> Vec<String> {
-    let (own, other) = sent(page, form);
-    let other = other
-        .iter()
-        .map(|(name, value)| Some((&**name, value.as_deref())));
-    std::iter::once(None)
-        .chain(other)
-        .map(|changed| format!("?{}", query(&own, changed)))
+/// The names of the controls in which a person types a text.
+fn typed<'a>(page: &'a Page<'a>, form: usize) -> BTreeSet<&'a str> {
+    let nodes = page.inside(form).map(|at| &page.nodes[at]);
+    let text = |node: &&tree::Node| match node.tag {
+        "input" => matches!(node.get("type"), None | Some("text" | "search")),
+        tag => tag == "textarea",
+    };
+    nodes
+        .filter(text)
+        .filter_map(|node| node.get("name"))
         .collect()
 }
 
-/// A form with a value that its control does not show: the act, the field, the value and what
-/// somebody could send.
+/// A word that no page has.
+const NOWHERE: &str = "qxzzyv";
+
+/// What a browser sends from this search as it stands, once for each other choice in it, and
+/// with two words in place of the text: one that something has and one that nothing has.
+fn searches(page: &Page, form: usize, word: &str) -> Vec<String> {
+    let (own, other) = sent(page, form);
+    let changed = other
+        .iter()
+        .map(|(name, value)| query(&own, Some((name, value.as_deref()))));
+    let mut all: Vec<_> = std::iter::once(query(&own, None)).chain(changed).collect();
+    let typed = typed(page, form);
+    // On the page of a word the results say nothing new about others.
+    let empty = |(name, value): &&(String, String)| typed.contains(&**name) && value.is_empty();
+    if !typed.is_empty() && own.iter().filter(empty).count() == typed.len() {
+        for word in [word, NOWHERE] {
+            let with = |(name, value): &(String, String)| {
+                let value = if typed.contains(&**name) { word } else { value };
+                (name.clone(), value.to_owned())
+            };
+            all.push(query(&own.iter().map(with).collect::<Vec<_>>(), None));
+        }
+    }
+    all.iter().map(|query| format!("?{query}")).collect()
+}
+
+/// A word that stands in what a page shows, for the search of a site without records: the last
+/// long one outside its forms.
+fn word_of(page: &Page) -> Option<String> {
+    let main = page.find("main")?;
+    let forms = page.inside(main).filter(|at| page.nodes[*at].tag == "form");
+    let forms: HashSet<_> = forms.flat_map(|at| page.inside(at)).collect();
+    let items = page.inside(main).filter(|at| {
+        !forms.contains(at) && matches!(page.nodes[*at].tag, "a" | "li" | "td" | "h2")
+    });
+    let texts: Vec<_> = items.map(|at| page.words(at)).collect();
+    let words = texts
+        .iter()
+        .flat_map(|text| text.split(|c: char| !c.is_alphanumeric()));
+    words
+        .filter(|word| word.chars().count() > 3)
+        .last()
+        .map(str::to_owned)
+}
+
+/// A form with a value that its control does not show: the act, the field, the value and the
+/// question for the program, with what somebody could send.
 struct Unshown {
     act: String,
     field: String,
     value: String,
-    body: String,
+    ask: String,
 }
 
 /// A control shows the choices that the view gives it, and the type can have more.
@@ -323,11 +422,16 @@ fn unshown(page: &Page, acts: &Acts) -> Vec<Unshown> {
             matches!(node.tag, "select" | "button")
                 || matches!(node.get("type"), Some("radio" | "checkbox"))
         };
-        let nodes = page.inside(form).map(|at| &page.nodes[at]);
-        let fields: BTreeSet<_> = nodes
+        let nodes = || page.inside(form).map(|at| &page.nodes[at]);
+        let fields: BTreeSet<_> = nodes()
             .filter(chooses)
             .filter_map(|node| node.get("name"))
             .collect();
+        let open: BTreeSet<_> = nodes()
+            .filter(|node| node.get("type") != Some("hidden"))
+            .filter_map(|node| node.get("name"))
+            .collect();
+        let open = open.into_iter().collect::<Vec<_>>().join(",");
         for field in fields {
             let shown = |value: &String| {
                 other
@@ -348,12 +452,17 @@ fn unshown(page: &Page, acts: &Acts) -> Vec<Unshown> {
                     rest.extend(value.clone().map(|value| (name.clone(), value)));
                 }
             }
-            for (value, name) in values.into_iter().filter(|(value, _)| !shown(value)) {
+            // A choice that the control has says whether the service takes this form at all.
+            let known = values.iter().find(|(value, _)| shown(value));
+            let known = known.map(|(value, _)| query(&rest, Some((field, Some(value)))));
+            let known = known.unwrap_or_else(|| "-".into());
+            for (value, name) in values.iter().filter(|(value, _)| !shown(value)) {
+                let hidden = query(&rest, Some((field, Some(value))));
                 all.push(Unshown {
                     act: act.clone(),
                     field: field.to_owned(),
-                    body: query(&rest, Some((field, Some(&value)))),
-                    value: name,
+                    ask: format!("!{open} {field} {hidden} {known}"),
+                    value: name.clone(),
                 });
             }
         }
@@ -387,10 +496,14 @@ struct Walk {
     judged: HashSet<String>,
     /// The acts that some page offers, as the hidden value of a form names them.
     offered: BTreeSet<String>,
-    /// Kinds of pages that somebody got.
+    /// Kinds of pages that somebody got, and those whose view failed.
     kinds: BTreeSet<String>,
-    /// The known addresses of each kind that were left out.
-    left: BTreeMap<String, usize>,
+    failed: BTreeSet<String>,
+    /// The known addresses of each kind that somebody did not get because of the limit.
+    left: BTreeMap<String, BTreeSet<String>>,
+    /// The address and the kind of the page behind each address that a page writes, and nothing
+    /// for a file.
+    read: HashMap<String, Option<(String, String)>>,
     /// What the walk could not ask the service.
     unasked: BTreeSet<String>,
 }
@@ -437,236 +550,324 @@ fn who(person: &str) -> String {
 struct Plan<'a> {
     site: &'a Site,
     acts: Option<&'a Acts>,
+    /// The pages without a field, and those in `write`.
     starts: Vec<String>,
-    /// The keys of the records, for a page of one that no other page leads to. Somebody gets
-    /// its address in a message.
-    keys: Vec<String>,
+    /// The page of each record. Somebody gets its address in a message, also if no page leads
+    /// there.
+    keyed: Vec<String>,
+    /// A word that some record has, if there is one.
+    word: String,
+    /// Where each function begins, by its name.
+    places: BTreeMap<String, (String, u32)>,
     limit: usize,
 }
 
 impl Walk {
-    /// A page that leads nowhere else, for this person. A link to itself is no way out, and the
-    /// button to sign out is none either.
-    fn dead_end(&mut self, page: &Page, answer: &Answer, person: &str) {
+    /// A page that leads nowhere else, for this person. A link to itself is no way out, one to
+    /// another website is none back into this one, and the button to sign out is none either.
+    fn dead_end(&mut self, plan: &Plan, page: &Page, answer: &Answer, person: &str) {
         let own = |to: &str| to.split('#').next() == Some(&*answer.address);
         let leads = |node: &tree::Node| match node.tag {
             "form" => node.get("action") != Some("/aiv/session/end"),
             "a" => node
                 .get("href")
-                .is_some_and(|to| !to.starts_with('#') && !own(to)),
+                .is_some_and(|to| to.starts_with('/') && !own(to)),
             _ => false,
         };
-        if !page.nodes.iter().any(leads) {
-            let place = placed(page, page.find("main").unwrap_or_default());
-            let message = format!(
-                "{} has no link to another page, no form and no button for {}, who can only go back. Put a link into it, as html.a(Home, [html.text(\"...\")]).",
-                answer.address,
-                who(person)
-            );
-            self.say(
-                "Y017",
-                "dead-end",
-                answer.kind.clone(),
-                place,
-                &answer.address,
-                message,
-            );
+        if plan.site.pages.len() < 2 || page.nodes.iter().any(leads) {
+            return;
         }
+        let mut others = plan.site.pages.iter().filter(|page| page.plain());
+        let other = others.find(|page| page.fixed().as_deref() != Some(&*answer.address));
+        let other = other.map(|page| format!(", as html.a({}, [html.text(\"...\")])", page.name));
+        let place = placed(page, page.find("main").unwrap_or_default());
+        let message = format!(
+            "{} has no link to another page, no form and no button for {}, who can only go back. Put a link into it{}.",
+            answer.address,
+            who(person),
+            other.unwrap_or_default()
+        );
+        self.say(
+            "Y017",
+            "dead-end",
+            answer.kind.clone(),
+            place,
+            &answer.address,
+            message,
+        );
     }
 }
 
-/// Go through every page that this person reaches in this world, and give their kinds.
-fn person(
-    program: &mut Program,
-    walk: &mut Walk,
-    plan: &Plan,
-    (world, person): (&str, &str),
-    count: &mut usize,
-) -> Result<BTreeSet<String>, Diagnostic> {
-    let limit = plan.limit;
-    let mut met = BTreeSet::new();
-    let mut asked = HashSet::new();
-    let mut known = HashSet::new();
-    let mut queues = BTreeMap::<String, VecDeque<(String, Option<Way>)>>::new();
-    let mut seen = Vec::<Seen>::new();
-    let mut anchors = Vec::<(String, String, Way)>::new();
-    let starts = plan.starts.iter();
-    let mut open: Vec<_> = starts.map(|start| (start.clone(), None)).collect();
-    let mut keyed = world == "empty";
-    loop {
-        for (to, way) in open.drain(..) {
-            if !asked.insert(to.clone()) {
-                continue;
-            }
-            let own = program.page(world, "-", &to)?;
-            // Any other address on the site is a file, which `aivk check` has looked for.
-            if own.what == "page" && known.insert(own.address.clone()) {
-                met.insert(own.kind.clone());
-                queues
-                    .entry(own.kind)
-                    .or_default()
-                    .push_back((own.address, way));
-            }
-        }
-        if *count >= limit {
-            for (kind, rest) in &queues {
-                *walk.left.entry(kind.clone()).or_default() += rest.len();
-            }
-            break;
-        }
-        // One page of each kind in turn, so a list without an end takes nothing from the others.
-        let turn: Vec<_> = queues
-            .values_mut()
-            .filter_map(VecDeque::pop_front)
-            .collect();
-        if turn.is_empty() {
-            if std::mem::replace(&mut keyed, true) {
-                break;
-            }
-            let alone = plan
-                .site
-                .pages
-                .iter()
-                .filter(|page| !met.contains(&page.name));
-            let own =
-                alone.flat_map(|page| plan.keys.iter().filter_map(|key| page.filled(Some(key))));
-            open.extend(own.map(|address| (address, None)));
-            continue;
-        }
-        for (address, way) in turn {
-            if *count >= limit {
-                let kind = program.page(world, "-", &address)?.kind;
-                *walk.left.entry(kind).or_default() += 1;
-                continue;
-            }
-            let answer = program.page(world, person, &address)?;
-            *count += usize::from(matches!(&*answer.what, "page" | "failed"));
-            walk.kinds.insert(answer.kind.clone());
-            match &*answer.what {
-                "page" => {
-                    let page = read(walk, &answer)?;
-                    if plan.site.pages.len() > 1 {
-                        walk.dead_end(&page, &answer, person);
-                    }
-                    let get = |node: &tree::Node, name: &str| node.get(name).map(str::to_owned);
-                    for node in &page.nodes {
-                        if node.get("name") == Some("Act") {
-                            let act = node.get("value").unwrap_or_default();
-                            let act = act.split(' ').next().unwrap_or_default();
-                            walk.offered.insert(act.to_owned());
-                        }
-                    }
-                    for (at, node) in page.nodes.iter().enumerate() {
-                        if node.tag == "a"
-                            && let Some((to, id)) =
-                                node.get("href").and_then(|to| to.split_once('#'))
-                            && to.starts_with('/')
-                            && !id.is_empty()
-                        {
-                            let way = Way {
-                                to: to.to_owned(),
-                                from: answer.address.clone(),
-                                place: placed(&page, at),
-                            };
-                            anchors.push((answer.address.clone(), rules::decoded(id), way));
-                        }
-                    }
-                    let more = plan.acts.filter(|_| person != "nobody");
-                    for one in more.map(|acts| unshown(&page, acts)).unwrap_or_default() {
-                        let once = format!("{} {} {}", one.act, one.field, one.value);
-                        // The body of a form is no address, and none begins with this sign.
-                        if walk.known.contains_key(&("hidden-choice", once.clone())) {
-                            continue;
-                        }
-                        let name = plan
-                            .acts
-                            .and_then(|acts| acts.spelled(&one.act))
-                            .unwrap_or(&one.act);
-                        match &*program.page(world, person, &format!("!{}", one.body))?.what {
-                            "page" => {}
-                            "unasked" => {
-                                walk.unasked.insert(format!("what the service says to {name} with {}, which no control shows", one.value));
-                                continue;
-                            }
-                            _ => continue,
-                        }
-                        let message = format!(
-                            "The control of {} in the form for {name} on {} does not show {}, and the service takes it from {}. What a control shows is no limit for what somebody sends. Put the condition in the rule or the rights, or show the choice.",
-                            one.field,
-                            answer.address,
-                            one.value,
-                            who(person)
-                        );
-                        walk.say(
-                            "Y018",
-                            "hidden-choice",
-                            once,
-                            None,
-                            &answer.address,
-                            message,
-                        );
-                    }
-                    open.extend(
-                        ways(&page, &answer.address)
-                            .into_iter()
-                            .map(|way| (way.to.clone(), Some(way))),
-                    );
-                    seen.push(Seen {
-                        address: answer.address.clone(),
-                        kind: answer.kind.clone(),
-                        title: page.title(),
-                        place: placed(&page, page.find("main").unwrap_or_default()),
-                        ids: page
-                            .nodes
-                            .iter()
-                            .filter_map(|node| get(node, "id"))
-                            .collect(),
-                    });
-                }
-                "lost" => {
-                    if let Some(way) = way {
-                        let once = format!("{:?}{}", way.place, answer.kind);
-                        walk.say("Y014", "lost-page", once, way.place, &way.from, format!("{} leads to {address}, and {} gets no page there, because the view gives an Error. Leave the link out where there is nothing to show, or give the page a text for this case.", way.from, who(person)));
-                    }
-                }
-                "failed" => {
-                    let (why, place) = answer.text.split_once('\t').unwrap_or_default();
-                    let why = super::stopped(why, place);
-                    let once = format!("{}{why}", answer.kind);
-                    walk.say("Y015", "failed-page", once, None, &address, format!("The view {why} for {address}, so {} gets the page for a failure. The service accepts the records that this page shows. Give the view a row for them.", who(person)));
-                }
-                // The page for signing in stands there, which the contract names.
-                "closed" => {
-                    if !answer.text.is_empty() {
-                        *count += usize::from(!walk.judged.contains(&answer.text));
-                        let page = read(walk, &answer)?;
-                        walk.dead_end(&page, &answer, person);
-                    }
-                }
-                _ => {}
-            }
+/// The way of one person through one world.
+struct Tour<'a> {
+    world: &'a str,
+    person: &'a str,
+    /// The addresses that are known, as their pages write them.
+    known: HashSet<String>,
+    queues: BTreeMap<String, VecDeque<String>>,
+    /// Every link that this person has seen to a page, once for each place in the source.
+    links: BTreeMap<(Place, String), Way>,
+    anchors: Vec<(String, String, Way)>,
+    seen: Vec<Seen>,
+    /// The addresses at which the view gives this person an Error.
+    lost: BTreeSet<String>,
+    count: usize,
+    /// Whether the limit left something out.
+    cut: bool,
+}
+
+impl<'a> Tour<'a> {
+    fn new(person: &'a str, world: &'a str) -> Self {
+        Tour {
+            world,
+            person,
+            known: HashSet::new(),
+            queues: BTreeMap::new(),
+            links: BTreeMap::new(),
+            anchors: Vec::new(),
+            seen: Vec::new(),
+            lost: BTreeSet::new(),
+            count: 0,
+            cut: false,
         }
     }
-    let pages: BTreeMap<&str, &Seen> = seen.iter().map(|page| (&*page.address, page)).collect();
-    for (from, id, way) in anchors {
-        let to = program.page(world, "-", &way.to)?.address;
-        // Whether the part is there shows only on a page that this person got.
-        let Some(own) = pages.get(&*to) else {
-            continue;
+
+    /// Take an address for later, and give the one that its page writes. Anything else on the
+    /// site is a file, which `aivk check` has looked for.
+    fn open(
+        &mut self,
+        program: &mut Program,
+        walk: &mut Walk,
+        to: &str,
+    ) -> Result<Option<String>, Diagnostic> {
+        if !walk.read.contains_key(to) {
+            let own = program.page("full", "-", to)?;
+            let own = (own.what == "page").then_some((own.address, own.kind));
+            walk.read.insert(to.to_owned(), own);
+        }
+        let Some((address, kind)) = &walk.read[to] else {
+            return Ok(None);
         };
-        if !own.ids.contains(&id) && !id.eq_ignore_ascii_case("top") {
-            let once = format!("{:?}{id}", way.place);
-            let message = format!(
-                "The link leads to the part {} of {}, and that page has no part with this id. Put html.id({}) in the list of the part that it means.",
-                quoted(&id),
-                own.address,
-                quoted(&id)
-            );
-            walk.say("Y003", "far-fragment", once, way.place, &from, message);
+        if self.known.insert(address.clone()) {
+            let queue = self.queues.entry(kind.clone()).or_default();
+            queue.push_back(address.clone());
+        }
+        Ok(Some(address.clone()))
+    }
+
+    /// Get every page that is open, and those to which it leads.
+    fn go(
+        &mut self,
+        program: &mut Program,
+        walk: &mut Walk,
+        plan: &Plan,
+    ) -> Result<(), Diagnostic> {
+        loop {
+            // One page of each kind in turn, so a list without an end takes nothing from the
+            // others.
+            let turn: Vec<_> = self
+                .queues
+                .iter_mut()
+                .filter_map(|(kind, queue)| Some((kind.clone(), queue.pop_front()?)))
+                .collect();
+            if turn.is_empty() {
+                return Ok(());
+            }
+            for (kind, address) in turn {
+                if self.count >= plan.limit {
+                    self.cut = true;
+                    walk.left.entry(kind).or_default().insert(address);
+                } else {
+                    self.page(program, walk, plan, &address)?;
+                }
+            }
         }
     }
-    titles(walk, &seen);
-    Ok(met)
+
+    fn page(
+        &mut self,
+        program: &mut Program,
+        walk: &mut Walk,
+        plan: &Plan,
+        address: &str,
+    ) -> Result<(), Diagnostic> {
+        let answer = program.page(self.world, self.person, address)?;
+        match &*answer.what {
+            "page" => {
+                self.count += 1;
+                walk.kinds.insert(answer.kind.clone());
+                self.shown(program, walk, plan, &answer)?;
+            }
+            "lost" => drop(self.lost.insert(answer.address)),
+            "failed" => {
+                self.count += 1;
+                walk.failed.insert(answer.kind.clone());
+                let (why, place) = answer.text.split_once('\t').unwrap_or_default();
+                let once = format!("{}{why}{place}", answer.kind);
+                let own = plan.places.get(place).or(plan.places.get(&plan.site.view));
+                let message = format!(
+                    "The view {} for {address}, so {} gets the page for a failure. {}",
+                    super::stopped(why, place),
+                    who(self.person),
+                    super::repair(why)
+                );
+                walk.say("Y015", "failed-page", once, own.cloned(), address, message);
+            }
+            // The page for signing in stands there, which the contract names.
+            "closed" if !answer.text.is_empty() => {
+                self.count += usize::from(!walk.judged.contains(&answer.text));
+                walk.kinds.insert(answer.kind.clone());
+                let page = read(walk, &answer)?;
+                walk.dead_end(plan, &page, &answer, self.person);
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn shown(
+        &mut self,
+        program: &mut Program,
+        walk: &mut Walk,
+        plan: &Plan,
+        answer: &Answer,
+    ) -> Result<(), Diagnostic> {
+        let page = read(walk, answer)?;
+        walk.dead_end(plan, &page, answer, self.person);
+        let get = |node: &tree::Node, name: &str| node.get(name).map(str::to_owned);
+        for node in &page.nodes {
+            if node.get("name") == Some("Act") {
+                let act = node.get("value").unwrap_or_default();
+                let act = act.split(' ').next().unwrap_or_default();
+                walk.offered.insert(act.to_owned());
+            }
+        }
+        for (at, node) in page.nodes.iter().enumerate() {
+            if node.tag == "a"
+                && let Some((to, id)) = node.get("href").and_then(|to| to.split_once('#'))
+                && to.starts_with('/')
+                && !id.is_empty()
+            {
+                let way = Way {
+                    to: to.to_owned(),
+                    from: answer.address.clone(),
+                    place: placed(&page, at),
+                };
+                self.anchors
+                    .push((answer.address.clone(), rules::decoded(id), way));
+            }
+        }
+        if let Some(acts) = plan.acts.filter(|_| self.person != "nobody") {
+            for one in unshown(&page, acts) {
+                self.choice(program, walk, acts, answer, one)?;
+            }
+        }
+        for way in ways(&page, &answer.address, &plan.word) {
+            if let Some(to) = self.open(program, walk, &way.to)? {
+                self.links.entry((way.place.clone(), to)).or_insert(way);
+            }
+        }
+        self.seen.push(Seen {
+            address: answer.address.clone(),
+            kind: answer.kind.clone(),
+            title: page.title(),
+            place: placed(&page, page.find("main").unwrap_or_default()),
+            ids: page
+                .nodes
+                .iter()
+                .filter_map(|node| get(node, "id"))
+                .collect(),
+        });
+        Ok(())
+    }
+
+    /// Whether the service takes a choice that the control does not show.
+    fn choice(
+        &self,
+        program: &mut Program,
+        walk: &mut Walk,
+        acts: &Acts,
+        answer: &Answer,
+        one: Unshown,
+    ) -> Result<(), Diagnostic> {
+        let once = format!("{} {} {}", one.act, one.field, one.value);
+        if walk.known.contains_key(&("hidden-choice", once.clone())) {
+            return Ok(());
+        }
+        let name = acts.spelled(&one.act).unwrap_or(&one.act);
+        match &*program.page(self.world, self.person, &one.ask)?.what {
+            "page" => {
+                let message = format!(
+                    "The control of {} in the form for {name} on {} does not show {}, and the service takes it from {}. What a control shows is no limit for what somebody sends. Put the condition in the rule or the rights, or show the choice.",
+                    one.field,
+                    answer.address,
+                    one.value,
+                    who(self.person)
+                );
+                walk.say(
+                    "Y018",
+                    "hidden-choice",
+                    once,
+                    None,
+                    &answer.address,
+                    message,
+                );
+            }
+            "unasked" => {
+                walk.unasked.insert(format!(
+                    "whether the service takes {} for {} of {name}, which no control shows",
+                    one.value, one.field
+                ));
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// What only the whole way shows.
+    fn end(&self, walk: &mut Walk) {
+        for ((place, to), way) in &self.links {
+            if self.lost.contains(to) {
+                let kind = &walk.read[&way.to].as_ref().expect("a page").1;
+                let once = format!("{place:?}{kind}");
+                let empty = match self.world {
+                    "empty" => ", as long as there is no record",
+                    _ => "",
+                };
+                walk.say("Y014", "lost-page", once, place.clone(), &way.from, format!("{} leads to {to}, and {} gets no page there{empty}, because the view gives an Error. Leave the link out where there is nothing to show, or give the page a text for this case.", way.from, who(self.person)));
+            }
+        }
+        let pages: BTreeMap<&str, &Seen> = self
+            .seen
+            .iter()
+            .map(|page| (&*page.address, page))
+            .collect();
+        for (from, id, way) in &self.anchors {
+            // Whether the part is there shows only on a page that this person got.
+            let to = walk.read.get(&way.to).and_then(Option::as_ref);
+            let Some(own) = to.and_then(|(to, _)| pages.get(&**to)) else {
+                continue;
+            };
+            if !own.ids.contains(id) && !id.eq_ignore_ascii_case("top") {
+                let once = format!("{:?}{id}", way.place);
+                let message = format!(
+                    "The link leads to the part {} of {}, and that page has no part with this id. Put html.id({}) in the list of the part that it means.",
+                    quoted(id),
+                    own.address,
+                    quoted(id)
+                );
+                walk.say(
+                    "Y003",
+                    "far-fragment",
+                    once,
+                    way.place.clone(),
+                    from,
+                    message,
+                );
+            }
+        }
+        titles(walk, &self.seen);
+    }
 }
 
 /// The page in the text of an answer, with what is wrong in it.
@@ -739,15 +940,8 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
     };
     let functions = functions(app);
     let mut program = Program::start(app, &given(app, &functions, site))?;
-    let mut missing = Vec::new();
     let records = program.answer()?;
-    for line in records.text.lines() {
-        missing.push(match line.split_once('\t') {
-            Some((field, "")) => format!("no record with a value in {field}"),
-            Some((field, value)) => format!("no record with {field} {value}"),
-            None => line.to_owned(),
-        });
-    }
+    let mut missing: Vec<_> = records.text.lines().map(str::to_owned).collect();
     let written = program.answer()?;
     let mut starts: Vec<_> = site
         .pages
@@ -760,11 +954,26 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
     let known: usize = records.address.parse().unwrap_or_default();
     let own = (1..known).map(|at| format!("r{at:03}"));
     let theirs = (known > 0).then(|| "theirs".to_owned());
+    let keys = own.chain(theirs);
     let plan = Plan {
         site,
         acts: app.acts.as_ref(),
         starts,
-        keys: own.chain(theirs).collect(),
+        keyed: keys
+            .flat_map(|key| {
+                site.pages
+                    .iter()
+                    .filter_map(move |page| page.filled(Some(&key)))
+            })
+            .collect(),
+        word: written.address,
+        places: functions
+            .iter()
+            .map(|(module, name, fun)| {
+                let begin = (module.to_string(), fun.location.start);
+                (format!("{module}.{name}"), begin)
+            })
+            .collect(),
         limit: args.limit,
     };
     let people = match (&app.web, &app.gate) {
@@ -783,58 +992,86 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
         &["full"]
     };
     let mut walk = Walk::default();
-    let mut counts = Vec::new();
-    // What the service would do for somebody whom no page offers it.
-    let mut open = Vec::<(&str, String)>::new();
-    let mut unmet = Vec::<(&str, &str)>::new();
-    let acting = |page: &&crate::pages::Page| !page.asks.is_empty();
-    for who in &people {
-        let mut count = 0;
-        let left: usize = walk.left.values().sum();
-        let mut met = BTreeSet::new();
-        for world in worlds {
-            // Nobody finds these by a link.
-            for own in ALONE {
-                let answer = program.page(world, who, own)?;
-                if answer.what == "page" {
-                    count += 1;
-                    walk.kinds.insert(answer.kind.clone());
-                    let page = read(&mut walk, &answer)?;
-                    if site.pages.len() > 1 {
-                        walk.dead_end(&page, &answer, who);
-                    }
+    let mut tours: Vec<_> = people
+        .iter()
+        .flat_map(|who| worlds.iter().map(|world| Tour::new(who, world)))
+        .collect();
+    for tour in &mut tours {
+        // Nobody finds these by a link.
+        for own in ALONE {
+            let answer = program.page(tour.world, tour.person, own)?;
+            if answer.what == "page" {
+                tour.count += 1;
+                walk.kinds.insert(answer.kind.clone());
+                let page = read(&mut walk, &answer)?;
+                walk.dead_end(&plan, &page, &answer, tour.person);
+            }
+        }
+        let full = tour.world == "full";
+        let keyed = plan.keyed.iter().filter(|_| full);
+        for to in plan.starts.iter().chain(keyed) {
+            tour.open(&mut program, &mut walk, to)?;
+        }
+        tour.go(&mut program, &mut walk, &plan)?;
+    }
+    // One person can send another the address of any page.
+    loop {
+        let got: Vec<_> = tours
+            .iter()
+            .map(|tour| {
+                let got = tour.seen.iter().map(|page| page.address.clone());
+                (tour.world, got.collect::<Vec<_>>())
+            })
+            .collect();
+        let known = |tours: &[Tour]| tours.iter().map(|tour| tour.known.len()).sum::<usize>();
+        let before = known(&tours);
+        // Whoever has reached the limit has pages of their own left.
+        for tour in tours.iter_mut().filter(|tour| !tour.cut) {
+            let world = tour.world;
+            for (_, all) in got.iter().filter(|(own, _)| *own == world) {
+                for to in all {
+                    tour.open(&mut program, &mut walk, to)?;
                 }
             }
-            met.extend(person(
-                &mut program,
-                &mut walk,
-                &plan,
-                (world, who),
-                &mut count,
-            )?);
+            tour.go(&mut program, &mut walk, &plan)?;
         }
-        // A page that this person does not come to could offer an act too.
-        let whole = left == walk.left.values().sum::<usize>();
-        if whole && *who != "nobody" {
-            let other = site.pages.iter().filter(acting);
-            let other: Vec<_> = other.filter(|page| !met.contains(&page.name)).collect();
-            if other.is_empty() {
-                let told = program.page("full", who, "!acts")?;
-                open.extend(told.text.lines().map(|line| (*who, line.to_owned())));
-            }
-            unmet.extend(other.iter().map(|page| (&*page.name, *who)));
+        if before == known(&tours) {
+            break;
         }
-        counts.push((*who, count));
+    }
+    // What the service would do for somebody whom no page offers it.
+    let mut open = Vec::<(&str, String)>::new();
+    let mut counts = Vec::<(&str, usize)>::new();
+    // A link that leads nowhere with records and without any is one finding, and not one of the
+    // world without.
+    for world in worlds.iter().rev() {
+        for tour in tours.iter().filter(|tour| tour.world == *world) {
+            tour.end(&mut walk);
+        }
+    }
+    for tour in &tours {
+        if tour.world == "full" && tour.person != "nobody" && !tour.cut {
+            let told = program.page("full", tour.person, "!acts")?;
+            open.extend(told.text.lines().map(|line| (tour.person, line.to_owned())));
+        }
+        match counts.last_mut().filter(|(who, _)| *who == tour.person) {
+            Some((_, count)) => *count += tour.count,
+            None => counts.push((tour.person, tour.count)),
+        }
     }
     if service && known == 0 {
         missing.push("no record at all, because the rule of the service accepted none".into());
     }
 
     let mut out: Vec<Shown> = Vec::new();
-    for (kind, known) in walk.left.iter().filter(|(_, known)| **known > 0) {
-        let more = if *known == 1 { "address" } else { "addresses" };
+    for (kind, known) in &walk.left {
+        let more = if known.len() == 1 {
+            "address"
+        } else {
+            "addresses"
+        };
         out.push(shown![
-            *known,
+            known.len(),
             " more ",
             more,
             " of ",
@@ -843,16 +1080,34 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
             args.limit
         ]);
     }
-    for page in site
-        .pages
+    // Every page that the view gives to nobody, and of a kind with a page of its own the address.
+    let kind = |to: &String| walk.read.get(to).and_then(Option::as_ref).map(|own| &own.1);
+    let got: HashSet<_> = tours
         .iter()
-        .filter(|page| !walk.kinds.contains(&page.name))
-    {
-        let why = match walk.left.is_empty() {
-            true => ", to which no page leads",
-            false => ", which the limit left out",
-        };
-        out.push(shown![Name(&page.name), why]);
+        .flat_map(|tour| tour.seen.iter().map(|page| &page.address))
+        .collect();
+    let lost: BTreeSet<_> = tours.iter().flat_map(|tour| &tour.lost).collect();
+    for page in &site.pages {
+        let shown = walk.kinds.contains(&page.name) || walk.failed.contains(&page.name);
+        if shown || walk.left.contains_key(&page.name) {
+            continue;
+        }
+        out.push(match lost.iter().any(|to| kind(to) == Some(&page.name)) {
+            true => shown![
+                Name(&page.name),
+                ", for which the view gives everybody an Error"
+            ],
+            false => shown![Name(&page.name), ", to which no page leads"],
+        });
+    }
+    let alone = lost
+        .iter()
+        .filter(|to| plan.starts.contains(to) && !got.contains(*to));
+    for to in alone.filter(|to| kind(to).is_some_and(|kind| walk.kinds.contains(kind))) {
+        out.push(shown![
+            Name(to),
+            ", for which the view gives everybody an Error"
+        ]);
     }
     out.extend(missing.iter().map(|text| Name(text).into()));
     let doing: Vec<_> = app.acts.iter().flat_map(|acts| acts.doing()).collect();
@@ -861,13 +1116,6 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
         match out.is_empty() {
             true => walk.say("Y016", "unoffered-act", (*act).to_owned(), None, "", format!("No page offers {act} to anybody, so nobody can ask for it. Put it in a form or a button of a page, or take it out of the type Act.")),
             false => out.push(shown![Name(act), ", which no page offered"]),
-        }
-    }
-    for (page, person) in unmet {
-        // If nobody comes to this page, it stands in the list already.
-        if walk.kinds.contains(page) {
-            let own = format!("{page} for {}, to which no page leads", who(person));
-            walk.unasked.insert(own);
         }
     }
     for (person, line) in &open {
@@ -879,9 +1127,11 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
         let Some(name) = name.filter(|_| offered.contains(act)) else {
             continue;
         };
-        if count == "-" {
-            let own = format!("what the service says to {name} where no page offers it");
-            walk.unasked.insert(own);
+        if let "?" | "-" = count {
+            walk.unasked.insert(match count {
+                "?" => format!("a change by {name} that the service stores"),
+                _ => format!("what the service says to {name} where no page offers it"),
+            });
             continue;
         }
         let who = who(person);
@@ -894,17 +1144,22 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
             (page, "") => format!(" for a record that {page} shows"),
             (page, state) => format!(" for a record that {page} shows, with {state}"),
         };
-        let change = if change.is_empty() {
-            String::new()
+        let published = app.acts.as_ref().is_some_and(|acts| acts.publishes(name));
+        let with = match published || change.is_empty() {
+            true => String::new(),
+            false => format!(" with {change}"),
+        };
+        let agreed = if published {
+            ", as soon as enough people have agreed"
         } else {
-            format!(" and stores {change}")
+            ""
         };
         let more = match count.parse().unwrap_or(0) {
             0 | 1 => String::new(),
             n => format!(" The same holds for {} more.", n - 1),
         };
         let message = format!(
-            "No page offers {who} {name}{about}. The service does it for {who} who asks{change}.{more} The condition stands only in the view. Put it in the rule or the rights."
+            "No page offers {who} {name}{with}{about}. The service does it for {who} who asks{agreed}.{more} The condition stands only in the view. Put it in the rule or the rights."
         );
         walk.say(
             "Y018",

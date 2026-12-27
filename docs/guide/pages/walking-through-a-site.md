@@ -77,7 +77,9 @@ Y008 · html.ul is empty, so nobody can tell whether there is nothing or somethi
 The walk divides a list into pages itself. Which record and which field a person gets comes from the service.
 ```
 
-The walk starts at every page whose address has no field, and at those that the contract names in `write`. From there it follows each link and each [search](a-site.md#a-search), also to a page in another state. If no page leads to the one of a record, it tries the key of each record. It goes once for somebody who has not signed in, and once for each role of [the form of access](access-and-roles.md).
+The walk starts at every page whose address has no field, at those that the contract names in `write`, and at the page of each record. From there it follows each link, also to a page in another state. It sends each [search](a-site.md#a-search) as it stands, once for each other choice in it, once with a word that a record has and once with a word that nothing has.
+
+It goes once for somebody who has not signed in, and once for each role of [the form of access](access-and-roles.md). People send each other links, so every address that one of them comes to is tried for the others too.
 
 It first visits a service without any record. Nobody had thought of that here, and the list is empty. We write a sentence for this case:
 
@@ -95,7 +97,9 @@ The walk divides a list into pages itself. Which record and which field a person
 
 ## Where the records come from
 
-Nobody writes them. The Kit starts from a plain task and changes one field after the other: each alternative of a type, a value and none, a list with nothing in it, the numbers next to those in the rule, a very long word and a text with `<` in it. The [rule of the service](transactions-and-votes.md) then decides. Only what it accepts is a record, as a new one or as a change of another one. So the walk never shows a finished task that nobody could finish.
+Nobody writes them. The Kit starts from a plain task and changes one field after the other. It tries each alternative of a type, a value and none, a list with nothing in it, a very long word and a text with `<` in it. It also tries each number that stands in the rule or in the view, with the one before and the one after it. If the program asks for the time, that is one of these numbers. The [rule of the service](transactions-and-votes.md) then decides. Only what it accepts is a record, as a new one or as a change of another one. So the walk never shows a finished task that nobody could finish.
+
+The Kit goes on until nothing new comes up: no value of a field, no two alternatives of two fields together, and no alternative together with a number. If an alternative is still missing then, it changes up to three fields at once to find it.
 
 The view asks for these records as it asks in the service. Which record a person gets, which of its fields and which forms comes from the same functions that serve them. There is one exception, and the last line says it: the walk itself divides a list into pages. No database runs and no address is opened. A clock stands still, so the same program gives the same answer.
 
@@ -111,12 +115,14 @@ aivk walk shop
 ```
 
 ```output
-Y018 · No page offers the owner Finish for a record that /desk/r008/ shows, with status Open and effort 1000000. The service does it for the owner who asks and stores status Done. The same holds for 1 more. The condition stands only in the view. Put it in the rule or the rights.
+Y018 · No page offers the owner Finish with status Done for a record that /desk/r008/ shows, with status Open and effort 6. The service does it for the owner who asks. The same holds for 1 more. The condition stands only in the view. Put it in the rule or the rights.
 1 finding in 84 pages of 4 kinds · nobody 3 · member 27 · editor 27 · owner 27 · 23 records
 The walk divides a list into pages itself. Which record and which field a person gets comes from the service.
 ```
 
-No page offers this button, so nobody can press it. But the service also has a [route in JSON](first-web-service.md), and there the owner finishes the task of 1,000,000 hours. For every record that a page shows to a person, the walk takes the acts that no page offered them with it. It puts other values into the fields of the act and asks the service in memory whether it would store them. Nothing is sent and nothing is stored.
+No page offers this button, so nobody can press it. But the service also has a [route in JSON](first-web-service.md), and there the owner finishes the task of 6 hours. For every record that a page shows to a person, the walk puts other values into the fields of each act. If no page offered that change to this person, it asks the service in memory whether it would store it. Nothing is sent and nothing is stored.
+
+An offer is what a form would change, and not the name of its act. So a button that drops a task offers nothing to somebody who wants to finish it. If two acts can make the same change, one of them is enough. Only a number or a text counts as offered whatever its value is, because it can come from the record, as in one hour more. For a new record the walk asks only whether some page offers the act.
 
 If the five hours are a condition, they belong in the rule. The button can stay hidden in the view, so that nobody presses it in vain:
 
@@ -131,25 +137,25 @@ OK · 84 pages of 4 kinds · nobody 3 · member 27 · editor 27 · owner 27 · 2
 The walk divides a list into pages itself. Which record and which field a person gets comes from the service.
 ```
 
-The same holds for a control with choices. If a `select` shows three of the four alternatives of a type, somebody can send the fourth one. The walk asks the service about it, and it is a finding if the service takes it.
+The same holds for a control with choices. If a `select` shows three of the four alternatives of a type, somebody can send the fourth one. The walk asks the service about it, with the values of real records in the other fields, and it is a finding if the service takes it. A `select` for a number or a text has no list of all values, so the walk does not ask about one.
 
 ## What it could not show
 
-A walk that left something out never ends with `OK`. The line `Not shown` has one of four reasons.
+A walk that knows that it left something out never ends with `OK`. The line `Not shown` says what that was.
 
-**A limit.** Each person gets at most 1,000 pages. The kinds of pages take turns, so a calendar without an end does not use up the pages of the others:
+**A limit.** Each person gets at most 1,000 pages, and as many again in the service without any record. The kinds of pages take turns, so a calendar without an end does not use up the pages of the others:
 
 ```run
 aivk walk shop --limit 12
 ```
 
 ```output
-No finding in 39 pages of 4 kinds · nobody 3 · member 12 · editor 12 · owner 12 · 23 records
-Not shown · 45 more addresses of One past the limit of 12
+No finding in 45 pages of 4 kinds · nobody 3 · member 14 · editor 14 · owner 14 · 23 records
+Not shown · 14 more addresses of One past the limit of 12
 The walk divides a list into pages itself. Which record and which field a person gets comes from the service.
 ```
 
-**A record that the rule does not accept.** We add an alternative to the type of the task and forget the rule. No task can ever have it, so nobody has seen its page:
+**A record that the walk did not find.** We add an alternative to the type of the task and forget the rule. No task can ever have it, so nobody has seen its page:
 
 ```run
 sed 's/^Status = Open | Done$/Status = Open | Done | Archived/' shop/src/domain.aivl > domain.txt
@@ -159,15 +165,15 @@ aivk walk shop
 
 ```output
 No finding in 84 pages of 4 kinds · nobody 3 · member 27 · editor 27 · owner 27 · 23 records
-Not shown · no record with status Archived
+Not shown · found no record with status Archived
 The walk divides a list into pages itself. Which record and which field a person gets comes from the service.
 ```
 
-A value that only fits together with several others can be missing in the same way.
+The rule can also be right, and ask for more than three changes at once. The walk cannot tell the two apart.
 
-**A page to which no page leads.** Its address has a field that is no key of a record, so the walk cannot guess it. Name one such page in [`write`](a-site.md), and the walk starts there too. If only some people come to a page with an act, the line names the others.
+**A page.** The address of a page can have a field that is no key of a record. If no page leads there, the walk cannot guess it. Name one such page in [`write`](a-site.md), and the walk starts there too. A page for which the view gives everybody an `Error` stands here as well, and a link to it is a finding.
 
-**An act.** The walk has no [record inside another one](forms-and-acts.md). So it cannot ask what the service says to an act on such a record where no page offers it, and names the act. If something else was left out, an act that no page offered to anybody stands here too. Otherwise that is a finding.
+**An act.** The walk names an act if it has never seen the service store what the act changes, because then it does not know who else could ask for it. It also has no [record inside another one](forms-and-acts.md), so it cannot ask about an act on one. If something else was left out, an act that no page offered to anybody stands here too. Otherwise that is a finding.
 
 With `--json`, the field `complete` says whether everything was shown. The command fails if there is a finding, as `aivk judge` does.
 
@@ -181,11 +187,36 @@ The walk has every rule of [`aivk judge`](judging-a-page.md#what-it-refuses), an
 | [`Y013`](diagnostics.md#y013) | One title for two kinds of pages, or for every page of a kind |
 | [`Y014`](diagnostics.md#y014) | A link to a page that this person does not get |
 | [`Y015`](diagnostics.md#y015) | A view that stops for a record that the service accepts, takes more than a second or asks the service more than 32 times |
-| [`Y016`](diagnostics.md#y016) | An act that no page offers to anybody |
-| [`Y017`](diagnostics.md#y017) | A page without a link to another one, a form or a button for this person |
+| [`Y016`](diagnostics.md#y016) | An act that does something in the service and that no page offers to anybody |
+| [`Y017`](diagnostics.md#y017) | A page without a link to another page of the site, a form or a button for this person. The button to sign out is none |
 | [`Y018`](diagnostics.md#y018) | An act or a choice that the view leaves out and the service accepts from this person |
 
-It cannot know whether a text means what it should. The titles of its records are words with a number, so an address or a name in a string looks like any other word. It does not put two records in relation to each other. For a [publication](access-and-roles.md) it asks for the role and the rule, and not whether enough people have agreed. For such a page write [an equation with sample values](judging-a-page.md#which-pages-it-judges).
+## What it does not reach
+
+The walk is a search with made-up records, so `OK` does not prove that a site is right. We take the last change of the type back and give the page of a task a fault that hides from it:
+
+```run
+sed 's/ | Archived//' shop/src/domain.aivl > domain.txt
+mv domain.txt shop/src/domain.aivl
+sed 's/^one found.*/one found task.Found = frame(found.value.title, [stars(found.value.effort * 2), short(found.key, found.value.status, found.value.effort)])/' shop/src/site.aivl > site.txt
+mv site.txt shop/src/site.aivl
+printf 'stars halves =\n  halves == 62 -> html.ul([])\n  _ -> html.p([html.text("Half an hour is one star.")])\n' >> shop/src/site.aivl
+aivk walk shop
+```
+
+```output
+OK · 84 pages of 4 kinds · nobody 3 · member 27 · editor 27 · owner 27 · 23 records
+The walk divides a list into pages itself. Which record and which field a person gets comes from the service.
+```
+
+A task of 31 hours has an empty list on its page. The number 62 stands in the source and 31 does not, so no record has it. The walk also misses these faults:
+
+- One that needs two numbers or two texts together, or a certain value in each of three fields.
+- One that needs a text with a meaning. The titles of the records are words with a number, so an address or a name in a string looks like any other word.
+- One that needs two records that belong together.
+- A record that people can reach only through its address, because no list has a link to it. The walk opens its page and does not say that nobody leads there.
+
+For a [publication](access-and-roles.md) the walk asks for the role and the rule, and not whether enough people have agreed. For a page with such a fault write [an equation with sample values](judging-a-page.md#which-pages-it-judges).
 
 In the last guide of this group we write a program that answers requests in [JSON](json-and-workers.md).
 

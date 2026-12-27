@@ -1678,21 +1678,22 @@ The first version of this rule left a visitor at the first page without any form
 
 [`aivk walk`](../guide/pages/walking-through-a-site.md) judges every page that a person can reach. This section asks whether records can come from a rule, what a walk finds that the judge does not, and how long it takes. The author of the walk, an AI agent, made every measurement on 27 December 2026 with OTP 29.0.6 on an Apple computer with 10 cores.
 
-**Records from the type and the rule.** Before we built it we tried the idea on the compiled rules of five examples. It starts from a plain record and changes up to three fields until the rule accepts one as new. Then it changes one field of each accepted record, or two if one gives nothing new, up to 200 records.
+**Records from the type and the rule.** The walk starts from a plain record and changes up to three fields until the rule accepts one as new. Then it changes one field of each accepted record in every way that it knows. A record counts if it brings something new: a value of a field, two alternatives of two fields together, or an alternative together with a number. So the search ends by itself. An alternative that is still missing is then looked for with up to three changes at once. We gave four examples of the repository a page for each record:
 
-| Example | Records | Questions to the rule | What came up |
-|---|---|---|---|
-| `tasks` | 24 | 760 | Both alternatives of the state |
-| `checkout` | 207 | 2,209 | All five stages of a payment |
-| `feed` | 202 | 2,646 | All six stages |
-| `documents` | 205 | 682 | A list for seven of the eight fields with one. No record has a connection, because that needs two different ends and two ports |
-| `shipments` | 203 | 996 | Both priorities, with and without a delivery |
+| Example | Records | Questions to the rule | Time | What is missing |
+|---|---|---|---|---|
+| `checkout` | 32 | 3,418 | 6 ms | |
+| `feed` | 27 | 1,404 | 6 ms | |
+| `documents` | 29 | 29,031 | 210 ms | A connection, because it needs two different ends and two ports |
+| `shipments` | 57 | 844 | 7 ms | |
 
-All five took 0.3 seconds together. The first version began with -1 for every number, and `shipments` got no record at all, because three of its numbers have to be positive. It begins with 1 now. The walk names each alternative, list and `Result` that no record has a value for.
+The first version stopped at 40 records for each step and 200 in all, and said nothing about it. In a type with 11 fields or more the first fields used up the 40, and the last ones never changed. It also began with -1 for every number. Then `shipments` got no record at all, because three of its numbers have to be positive. It begins with 1 now. The walk names each alternative, list and `Result` that no record has a value for.
 
 **Two records with one text.** The first walks had many records with the same words, so a list of tasks had several links with one text. That is a finding for the judge and no fault of the page. Each record now gets its number into its texts, if the rule still accepts it.
 
 **What it finds.** The first walk through a service that we had written to try the forms found an empty list without a sentence, in the service without records. `aivk judge` had passed that project, because it does not compute a page that reads a record. The tests plant one fault of each kind, and each comes back once: a title for two kinds of pages, one for every page of a kind, a link to a part that another page lacks, a link to a page with an `Error`, a view that stops only for a finished task, and one that stops only for a member.
+
+**An independent reading.** Another AI agent, which had not built the walk, read it and ran it on about 60 small projects with planted faults. It said `OK` to 21 of them that had a fault, and it named a fault in two that had none. There were two causes. The walk dropped things that it knew: a link to a page without a field in its address, a record to which no link leads, an address that only one person has. And it cut its search without a word. It now says `OK` to two of the 21. In one a `select` shows two numbers and the service takes any, and in the other the list has no link to its second page. The page about the walk names both. The projects with the faults that weighed most are tests.
 
 **One source for what a person reads.** The program of the walk is the host of the pages with one more entry, in a folder that is deleted at the end. `gate_seen` and `page_typed` answer each question of a view, as in the service. The walk gives them the role and the record. `page_offer` says whether a person gets a form. One of its questions goes to the database, whether somebody may add a record. The walk asks the same function with a list of people in memory. It has a copy of one thing, how a list is divided into pages, because the host does that in SQL.
 
@@ -1707,13 +1708,13 @@ All five took 0.3 seconds together. The first version began with -1 for every nu
 
 With `--limit 2` the service took 2.0 seconds too. So nearly all of the time goes into compiling it, and the pages and the questions about acts take almost none.
 
-**A condition that only the view has.** The host refuses every form that no page has offered, because it lacks the signature. So the walk asks another question: would the service do the act without the signature? The route in JSON takes the same change from the same person, by the same role and the same rule. For each record that a page showed and each act that no page offered with it, the walk calls `gate_change`, the function of the host for a change by a form. The record lies in memory, in a ledger without a key, so the function runs up to the point where it stores the change and stops there. If the people of a service are in the database, the host has another function for this, which needs SQL. It checks the same role, version and rule, and the walk calls `gate_change` there too. For a publication the walk asks `page_offer`, the function that says whether a page shows a form to somebody. It has no history of a record, so there somebody else wrote each draft and enough people have agreed. In the test the view hides a button for a task of more than five hours, the rule allows it, and the walk names it. With the five hours in the rule it says nothing.
+**A condition that only the view has.** The host refuses every form that no page has offered, because it lacks the signature. So the walk asks another question: would the service do the act without the signature? The route in JSON takes the same change from the same person, by the same role and the same rule. For each record that a page showed, the walk takes every change that an act could make and that no page offered to this person, and calls `gate_change`, the function of the host for a change by a form. The record lies in memory, in a ledger without a key, so the function runs up to the point where it stores the change and stops there. If the people of a service are in the database, the host has another function for this, which needs SQL. It checks the same role, version and rule, and the walk calls `gate_change` there too. For a publication the walk asks `page_offer`, the function that says whether a page shows a form to somebody. It has no history of a record, so there somebody else wrote each draft and enough people have agreed. In the test the view hides a button for a task of more than five hours, the rule allows it, and the walk names it. With the five hours in the rule it says nothing.
 
-The first version named two records that the owner could never see, because a list had no link to its second page. The condition did not stand in the view there. The walk asks only about the records that a page has read for this person.
+The first version compared the names of the acts. So it named `Reopen` for an open task although `Finish` was offered, and no rule can tell two acts apart that change the same field. It took a button that drops a task for an offer to finish it. It also named two records that the owner could never see. Now an offer is what it would change, and the walk asks only about records that a page has shown to this person.
 
-A control with choices goes through the reader of the forms and the same function, once with each value of the type that it does not show.
+A control with choices goes through the reader of the forms and the same function, once with each value of the type that it does not show. The other fields get the values of each record, because a rule can ask more of them than a plain value. If the service then takes nothing at all, the walk says that it does not know.
 
-**Where it stops.** The walk makes no record inside another one, so it says of such an act only that it did not ask. For an act with several fields it tries other values for one field or for two, so it can miss a change that needs three. Its texts have no meaning. A view that takes about a second can pass in one run and fail in the next one, so there the answer depends on the computer. No fresh author has used it.
+**Where it stops.** The walk makes no record inside another one, so it says of such an act only that it did not ask. Two numbers together, or a number that a function computes, can hide a fault. Its texts have no meaning. A view that takes about a second can pass in one run and fail in the next one, so there the answer depends on the computer. No fresh author has used it.
 
 ## Public evidence and its limits
 

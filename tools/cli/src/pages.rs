@@ -409,6 +409,12 @@ impl Page {
         self.fields.iter().any(|field| field.start.is_some())
     }
 
+    /// Whether the name alone is a value of this page.
+    #[cfg(feature = "server")]
+    pub(crate) fn plain(&self) -> bool {
+        self.fields.is_empty()
+    }
+
     /// Its address with the state at the start, if no field stands in the path.
     pub(crate) fn fixed(&self) -> Option<String> {
         self.filled(None)
