@@ -244,14 +244,29 @@ fn a_page_has_an_icon_and_a_preview() {
     };
     let og = |name: &str, text: &str| format!("<meta property=\"og:{name}\" content=\"{text}\">");
     let card = "<meta name=\"twitter:card\" content=\"summary_large_image\">";
-    let image = og("image", &format!("/x{EMPTY}"));
+    let image = og("image", "https://a.example/b.png?c=d&amp;e");
     assert_eq!(
-        page("A & b", r#"html.icon("/x"), html.preview("/x", Alt("A \"boat\"")), html.description("1 < 2")"#, ""),
+        page("A & b", r#"html.icon("/x"), html.preview("https://a.example/b.png?c=d&e", Alt("A \"boat\"")), html.description("1 < 2")"#, ""),
         format!("<link rel=\"icon\" href=\"/x{EMPTY}\">{card}{}{}{image}{}<meta name=\"description\" content=\"1 &lt; 2\">", og("title", "A &amp; b"), og("description", "1 &lt; 2"), og("image:alt", "A &quot;boat&quot;"))
     );
     // What nobody has written is not there, also when a blank text comes from data.
     for alt in ["Decoration", "Alt(none)"] {
-        assert_eq!(page(" ", &format!("html.preview(\"/x\", {alt})"), "none = \" \"\n"), format!("{card}{image}"));
+        assert_eq!(page(" ", &format!("html.preview(\"https://a.example/b.png?c=d&e\", {alt})"), "none = \" \"\n"), format!("{card}{image}"));
+    }
+    // Another website does not know where a short address begins.
+    let data = "shown text = case html.url(text)\n  Ok(to) -> html.preview(to, Decoration)\n  Error(_) -> html.description(\"none\")\n";
+    assert_eq!(page(" ", r#"shown("/b.png"), shown("https://a.example/b.png?c=d&e")"#, data), format!("{card}{image}"));
+    let says = "H008 · Another website reads the image of html.preview, and it takes only a whole address. Write the one that the image has on the internet, as \"https://example.org/boat.png\".";
+    for (part, more) in [
+        ("html.preview(\"/x\", Decoration)", ""),
+        ("html.preview(\"/no.png\", Decoration)", ""),
+        ("html.preview(\"http://a.example/b.png\", Decoration)", ""),
+        ("html.preview(html.path([name, name]), Decoration)", "name = \"a\" <> \"b\"\n"),
+        // Behind a parameter and a case.
+        ("shown(True), shown(False)", "shown own = html.preview(image(own), Decoration)\nimage own = case own\n  True -> html.fragment(\"a\")\n  False -> html.at(\"/x\", \"b\")\n"),
+    ] {
+        let text = refused(&format!("main!Print = page |> html.render print\npage = Html(lang: \"en\", title: \"T\", head: [{part}], before: [], main: [], after: [])\n{more}"));
+        assert_eq!(text.lines().next().unwrap(), says, "{part}");
     }
 }
 

@@ -518,7 +518,7 @@ show.part(html.pre([html.text("a\n  b")])) == "<pre>\na\n  b</pre>"
 
 The image that a chat or a social network shows for a link to the page.
 
-It goes in the `head` of the document, as in `html.preview("/boat.png", Alt("A boat"))`. The title and the description beside the image are those of the page. `render` writes all of them in the form that the Open Graph protocol gives them, and asks the network X for a large image.
+It goes in the `head` of the document. The first value is the whole address of the image, with `https://` and the name of the site, also if it is a file of the folder `static`. The title and the description beside the image are those of the page. `render` writes all of them in the form that the Open Graph protocol gives them, and asks the network X for a large image.
 
 ```aiv
 main!Print = Html(lang: "en", title: "Boats", head: [html.description("Boats by the hour"), html.preview("https://example.org/boat.png", Alt("A boat"))], before: [], main: [], after: []) |> show.head print
@@ -528,7 +528,17 @@ main!Print = Html(lang: "en", title: "Boats", head: [html.description("Boats by 
 <meta name="description" content="Boats by the hour"><meta name="twitter:card" content="summary_large_image"><meta property="og:title" content="Boats"><meta property="og:description" content="Boats by the hour"><meta property="og:image" content="https://example.org/boat.png"><meta property="og:image:alt" content="A boat">
 ```
 
-The protocol asks for the whole address of the image. For a file of the folder `static`, [a host with a certificate](serving-a-site.md#on-a-server) knows the name of the site and writes it in front. Without a certificate and in the files of `aivk build` the address stays short. There, write the whole address yourself, as `"https://example.org/boat.png"`.
+Another website reads this address, and nothing in the program says at which name the site will be. So Aiv refuses a shorter one:
+
+```aiv
+main!Print = Html(lang: "en", title: "Boats", head: [html.preview("/boat.png", Alt("A boat"))], before: [], main: [], after: []) |> show.head print
+```
+
+```output
+H008 · Another website reads the image of html.preview, and it takes only a whole address. Write the one that the image has on the internet, as "https://example.org/boat.png".
+```
+
+Aiv does not know whether an image is at the whole address. If the address comes from data and is not whole, `render` leaves the preview out.
 
 ### q
 

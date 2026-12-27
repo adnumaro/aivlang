@@ -32,10 +32,7 @@ document(Page, Html, Origin, Host) -> headed(Page, shown(Html, Host), Origin).
 
 headed(Page, Text, Origin) ->
     {url, Address} = address(Page),
-    [Own, Rest] = binary:split(Text, <<"</head>">>),
-    %% A chat asks for the whole address of the image too. No text of a page has a bare quote.
-    Image = <<"<meta property=\"og:image\" content=\"">>,
-    Head = binary:replace(Own, <<Image/binary, $/>>, <<Image/binary, Origin/binary, $/>>, [global]),
+    [Head, Rest] = binary:split(Text, <<"</head>">>),
     Href = binary:replace(Address, <<"&">>, <<"&amp;">>, [global]),
     iolist_to_binary([Head, "<link rel=\"canonical\" href=\"", Origin, Href, "\"></head>", Rest]).
 

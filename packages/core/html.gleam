@@ -894,7 +894,7 @@ fn heads(head: List(Head), page: Html, rest: List(String)) -> List(String) {
       "\">",
       ..heads(more, page, rest)
     ]
-    [Preview(Url(image), alt), ..more] -> {
+    [Preview(Url("https://" <> _ as image), alt), ..more] -> {
       let words = case alt {
         Alt(text) -> text
         Decoration -> ""
@@ -904,6 +904,9 @@ fn heads(head: List(Head), page: Html, rest: List(String)) -> List(String) {
       // X shows a large image only if the page asks for it.
       ["<meta name=\"twitter:card\" content=\"summary_large_image\">", ..graph("title", page.title, rest)]
     }
+    // Another website reads it, and does not know what a shorter address begins with. The Kit
+    // refuses one in the source, so this one comes from data.
+    [Preview(_, _), ..more] -> heads(more, page, rest)
   }
 }
 
