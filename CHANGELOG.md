@@ -79,6 +79,12 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - `aivk check` asks once when an edit shows something to more people: a field that becomes public, or a page that needed a person and now opens for everybody. The question is `H013`. It names the pages and the way back.
 
+  - A browser signs in with a form that sends the field `token` to `/aiv/session`, and out with one to `/aiv/session/end`. The service keeps the session as a row, with the SHA-256 of a random cookie and the token sealed with the key of the service. The cookie is `HttpOnly` and `SameSite=Lax`, and with a certificate also `Secure` with the prefix `__Host-`. A session ends after 12 hours, when the person signs out, when the operator takes the token away or when the key changes. The JSON routes never accept the cookie. `html.sign_in` and `html.sign_out` write these two forms.
+
+  - `aivk deploy` creates the table `sessions` for a service with pages. A service without pages has none, so an existing one changes nothing. If it gets its first pages, run `aivk deploy` once more with the deployment login. `aivk audit` accepts the table also when a later version has no pages.
+
+  - The script for the browser asks the server again when a page comes out of the memory of the browser, so a private page does not stay on the screen after somebody has signed out. A test in Chromium makes that event itself, because the headless browser does not use this memory.
+
   - `aivk dev` prints the address of the pages as `site`, and `aivk inspect` says who opens each page and which fields it can show. A service with several databases has no pages yet.
 
 - Added `aivk judge`. It works out from the value of a page what somebody gets who hears it or uses a keyboard: the role and the name of each part, the headings, the links with their text and the tables with their headers. It refuses what is wrong, names the repair in the words of `aiv/html` and gives the place of the call that built the part. No browser runs.
@@ -111,7 +117,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - A type of a store always carries the name of the store, as in `task.Key` or `pages.Key`. `aivk build` writes it where only one store can be meant. So a second store changes nothing in a source.
 
-  - `Html` and `Node` have no parameter for the acts any more. `aivk teach --acts` is the lesson, and the guide has a page on [forms and acts](docs/guide/pages/forms-and-acts.md). `examples/pages` has a search. The [evidence](docs/research/evidence.md#forms-and-acts) has the checks and the limits. A served site answers a search. No program can receive an act yet.
+  - `Html` and `Node` have no parameter for the acts any more. `aivk teach --acts` is the lesson, and the guide has a page on [forms and acts](docs/guide/pages/forms-and-acts.md). `examples/pages` has a search. The [evidence](docs/research/evidence.md#forms-and-acts) has the checks and the limits. A served site answers a search, and a service takes the form to sign in. No program can receive an act yet.
 
   - It does not know the style of a page. So it says nothing about contrast or about whether a part is visible. The guide has a page on [judging a page](docs/guide/pages/judging-a-page.md).
 

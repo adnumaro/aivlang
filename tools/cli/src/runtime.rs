@@ -298,6 +298,7 @@ pub(crate) fn storage_host(app: &Checked) -> Result<String, Diagnostic> {
             app.projected(),
             app.gate.is_some(),
             people,
+            crate::web::sessions(app),
         )
     };
     let mut policy = template(false)?;
@@ -476,6 +477,7 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                     [
                         "-define(AIV_PAGES,true).",
                         &crate::pages::host(app),
+                        aiv_server::SESSION,
                         aiv_http::PAGES,
                         aiv_runtime::FAILURE,
                     ]

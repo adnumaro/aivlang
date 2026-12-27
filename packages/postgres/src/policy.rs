@@ -16,6 +16,8 @@ pub struct Plan<'a> {
     pub guarded: bool,
     /// People and their grants are rows of this namespace, and no file of the operator.
     pub people: bool,
+    /// People sign in to the pages of this service with a browser.
+    pub sessions: bool,
     pub shape: &'a str,
     pub cipher: &'a str,
     pub key_id: &'a str,
@@ -42,12 +44,18 @@ pub fn guard(
     projected: bool,
     guarded: bool,
     people: bool,
+    sessions: bool,
 ) -> Result<String, String> {
     let schema = checked_schema(namespace, role)?;
-    Ok(format!(
-        "SELECT NOT EXISTS ({})",
-        catalog::issues(&schema, role, read_only, projected, guarded, people)
-    ))
+    let fits = |sessions| {
+        let issues = catalog::issues(&schema, role, read_only, projected, guarded, people, sessions);
+        format!("NOT EXISTS ({issues})")
+    };
+    // The namespace keeps its sessions when a later version has no pages.
+    Ok(match sessions || !guarded {
+        true => format!("SELECT {}", fits(sessions)),
+        false => format!("SELECT {} OR {}", fits(false), fits(true)),
+    })
 }
 
 impl Plan<'_> {
@@ -108,14 +116,31 @@ fn grants(guarded: bool) -> impl Iterator<Item = Column> {
     GRANTS.iter().copied().filter(move |_| guarded)
 }
 const TABLES: &[(&str, &[Column])] = &[("contract", CONTRACT), ("ledger", LEDGER)];
+/// The browsers that have signed in. The service keeps the SHA-256 of what a cookie holds, and
+/// seals whose session it is. It can add and delete a row, and never change one.
+const SESSIONS: &str = "sessions";
+const SESSION: &[Column] = &[
+    ("id", "bytea", "(octet_length(id) = 32)"),
+    ("ends", "timestamp with time zone", "(ends IS NOT NULL)"),
+    (
+        "sealed",
+        "bytea",
+        "((octet_length(sealed) >= 29) AND (octet_length(sealed) <= 1024))",
+    ),
+];
+fn session_index(schema: &str) -> String {
+    format!("CREATE INDEX sessions_ends ON {schema}.{SESSIONS} USING btree (ends)")
+}
 /// The tables of a namespace, each with its columns in order.
 fn tables(
     projected: bool,
     guarded: bool,
     people: bool,
+    sessions: bool,
 ) -> impl Iterator<Item = (&'static str, Vec<Column>)> {
     let rows = people.then_some(people::TABLES).into_iter().flatten();
-    TABLES.iter().chain(rows).map(move |&(table, columns)| {
+    let own = sessions.then_some(&(SESSIONS, SESSION));
+    TABLES.iter().chain(rows).chain(own).map(move |&(table, columns)| {
         let mut columns = columns.to_vec();
         match table {
             "ledger" => columns.extend(projections(projected)),
@@ -128,14 +153,17 @@ fn tables(
         (table, columns)
     })
 }
-fn keys(people: bool) -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> {
+type Key = (&'static str, &'static str, &'static str);
+fn keys(people: bool, sessions: bool) -> impl Iterator<Item = &'static Key> {
+    const OWN: &Key = &(SESSIONS, "sessions_pkey", "PRIMARY KEY (id)");
     KEYS.iter()
         .chain(people.then_some(people::KEYS).into_iter().flatten())
+        .chain(sessions.then_some(OWN))
 }
 fn readable(table: &str) -> bool {
-    matches!(table, "contract" | "ledger") || people::READ.contains(&table)
+    matches!(table, "contract" | "ledger" | SESSIONS) || people::READ.contains(&table)
 }
-const KEYS: &[(&str, &str, &str)] = &[
+const KEYS: &[Key] = &[
     ("contract", "contract_pkey", "PRIMARY KEY (singleton)"),
     ("ledger", "ledger_pkey", "PRIMARY KEY (request_id)"),
     (
@@ -163,52 +191,68 @@ fn ddl(
     projected: bool,
     guarded: bool,
     people: bool,
+    sessions: bool,
 ) -> Vec<String> {
     let mut statements = vec![
         format!("CREATE SCHEMA {schema}"),
         format!("REVOKE ALL ON SCHEMA {schema} FROM PUBLIC"),
         format!(r#"GRANT USAGE ON SCHEMA {schema} TO "{role}""#),
     ];
-    let allowed = service(role);
-    for (table, columns) in tables(projected, guarded, people) {
-        let name = format!("{schema}.{table}");
-        let fields = columns.iter().map(|&(column, ty, check)| {
-            let collation = if ty == "text" { r#" COLLATE "C""# } else { "" };
-            format!("{column} {ty}{collation} NOT NULL CHECK ({check})")
-        });
-        let keys = keys(people)
-            .filter(|k| k.0 == table)
-            .map(|&(_, key, def)| format!("CONSTRAINT {key} {def}"));
-        let fields = fields.chain(keys).collect::<Vec<_>>().join(",\n    ");
-        statements.extend([
-            format!(
-                "CREATE TABLE {name} (\n    {fields}\n){}",
-                if table == people::HISTORY { " PARTITION BY RANGE (at)" } else { "" }
-            ),
-            format!("REVOKE ALL ON TABLE {name} FROM PUBLIC"),
-            format!("ALTER TABLE {name} ENABLE ROW LEVEL SECURITY"),
-            format!("ALTER TABLE {name} FORCE ROW LEVEL SECURITY"),
-            format!("CREATE POLICY deployment ON {name} FOR ALL TO CURRENT_USER USING {OWNER} WITH CHECK {OWNER}"),
-        ]);
-        if readable(table) {
-            statements.extend([
-                format!(
-                    r#"CREATE POLICY service_read ON {name} FOR SELECT TO "{role}" USING {allowed}"#
-                ),
-                format!(r#"GRANT SELECT ON TABLE {name} TO "{role}""#),
-            ]);
-        }
-        if people {
-            let caller = people::caller(role);
-            statements.push(format!("CREATE POLICY service_function ON {name} FOR ALL TO CURRENT_USER USING {caller} WITH CHECK {caller}"));
-        }
-    }
+    let all = tables(projected, guarded, people, sessions);
+    statements.extend(all.flat_map(|(table, columns)| create(schema, role, people, table, &columns)));
     if people {
         statements.extend(people::ddl(schema, role));
     } else if !read_only {
+        let allowed = service(role);
         statements.extend([
             format!(r#"CREATE POLICY service_append ON {schema}.ledger FOR INSERT TO "{role}" WITH CHECK {allowed}"#),
             format!(r#"GRANT INSERT ON TABLE {schema}.ledger TO "{role}""#),
+        ]);
+    }
+    statements
+}
+
+/// One table with everything that belongs to it alone.
+fn create(schema: &str, role: &str, people: bool, table: &str, columns: &[Column]) -> Vec<String> {
+    let mut statements = Vec::new();
+    let allowed = service(role);
+    let name = format!("{schema}.{table}");
+    let fields = columns.iter().map(|&(column, ty, check)| {
+        let collation = if ty == "text" { r#" COLLATE "C""# } else { "" };
+        format!("{column} {ty}{collation} NOT NULL CHECK ({check})")
+    });
+    let keys = keys(people, true)
+        .filter(|k| k.0 == table)
+        .map(|&(_, key, def)| format!("CONSTRAINT {key} {def}"));
+    let fields = fields.chain(keys).collect::<Vec<_>>().join(",\n    ");
+    statements.extend([
+        format!(
+            "CREATE TABLE {name} (\n    {fields}\n){}",
+            if table == people::HISTORY { " PARTITION BY RANGE (at)" } else { "" }
+        ),
+        format!("REVOKE ALL ON TABLE {name} FROM PUBLIC"),
+        format!("ALTER TABLE {name} ENABLE ROW LEVEL SECURITY"),
+        format!("ALTER TABLE {name} FORCE ROW LEVEL SECURITY"),
+        format!("CREATE POLICY deployment ON {name} FOR ALL TO CURRENT_USER USING {OWNER} WITH CHECK {OWNER}"),
+    ]);
+    if readable(table) {
+        statements.extend([
+            format!(
+                r#"CREATE POLICY service_read ON {name} FOR SELECT TO "{role}" USING {allowed}"#
+            ),
+            format!(r#"GRANT SELECT ON TABLE {name} TO "{role}""#),
+        ]);
+    }
+    if people {
+        let caller = people::caller(role);
+        statements.push(format!("CREATE POLICY service_function ON {name} FOR ALL TO CURRENT_USER USING {caller} WITH CHECK {caller}"));
+    }
+    if table == SESSIONS {
+        statements.extend([
+            session_index(schema),
+            format!(r#"CREATE POLICY service_open ON {name} FOR INSERT TO "{role}" WITH CHECK {allowed}"#),
+            format!(r#"CREATE POLICY service_close ON {name} FOR DELETE TO "{role}" USING {allowed}"#),
+            format!(r#"GRANT INSERT, DELETE ON TABLE {name} TO "{role}""#),
         ]);
     }
     statements
@@ -241,6 +285,7 @@ pub fn sql(plan: &Plan<'_>) -> Result<String, String> {
         plan.projected,
         plan.guarded,
         plan.people,
+        plan.sessions,
     )
     .join(";\n");
     let bind = insert(&schema, plan.guarded, plan.people);
@@ -265,6 +310,7 @@ pub fn import_sql(plan: &Plan<'_>) -> Result<Vec<String>, String> {
         plan.projected,
         plan.guarded,
         plan.people,
+        plan.sessions,
     ));
     statements.push(guard(
         plan.namespace,
@@ -273,6 +319,7 @@ pub fn import_sql(plan: &Plan<'_>) -> Result<Vec<String>, String> {
         plan.projected,
         plan.guarded,
         plan.people,
+        plan.sessions,
     )?);
     statements.push(insert(&schema, plan.guarded, plan.people));
     Ok(statements)
@@ -293,11 +340,28 @@ fn configure(tx: &mut Transaction<'_>) -> Result<(), String> {
     tx.batch_execute(&SETUP.join("; ")).map_err(failure)
 }
 
+/// Only whether something has the name of the table. The audit says whether it is the table.
+fn has_sessions(tx: &mut Transaction<'_>, schema: &str) -> Result<bool, String> {
+    tx.query_one(
+        "SELECT EXISTS (SELECT FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = $1 AND c.relname = $2)",
+        &[&schema, &SESSIONS],
+    )
+    .map(|row| row.get(0))
+    .map_err(failure)
+}
+
 fn findings(
     tx: &mut Transaction<'_>,
     plan: &Plan<'_>,
     schema: &str,
 ) -> Result<Vec<String>, String> {
+    // The namespace keeps its sessions when a later version has no pages.
+    let sessions = plan.guarded && has_sessions(tx, schema)?;
+    if plan.sessions && !sessions {
+        let missing = "This service has pages now, and its namespace has no table for their sessions. Run aivk deploy once more, which adds it.";
+        return Ok(vec![missing.into()]);
+    }
     let query = catalog::issues(
         schema,
         plan.role,
@@ -305,6 +369,7 @@ fn findings(
         plan.projected,
         plan.guarded,
         plan.people,
+        sessions,
     );
     let mut issues: Vec<String> = tx
         .query(&query, &[])
@@ -641,6 +706,11 @@ pub fn deploy_with_issuer(
         tx.batch_execute(&people::months(&schema))
             .map_err(failure)?;
     }
+    // The first version with pages.
+    if exists && plan.sessions && !has_sessions(&mut tx, &schema)? {
+        let table = create(&schema, plan.role, plan.people, SESSIONS, SESSION);
+        tx.batch_execute(&table.join("; ")).map_err(failure)?;
+    }
     if !exists {
         if legacy(&mut tx, plan.namespace)? {
             return Err(
@@ -656,6 +726,7 @@ pub fn deploy_with_issuer(
                 plan.projected,
                 plan.guarded,
                 plan.people,
+                plan.sessions,
             )
             .join("; "),
         )

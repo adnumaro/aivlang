@@ -40,9 +40,9 @@ Keep the old key for as long as you keep a backup from before the change, becaus
 Two logins of the database keep two kinds of work apart:
 
 - The **deployment** login creates the tables and activates the roles. It is for a person, and only for that moment.
-- The **service** login can add rows and read them. It cannot change a row, delete one or change the rules of the tables.
+- The **service** login can add rows and read them. It cannot change a row, delete one or change the rules of the tables. In the table with [the sessions of browsers](pages-of-a-service.md#signing-in-with-a-browser) it can delete a row, to end a session.
 
-With the people in the database, the service login cannot even add a row by itself. It reads the tables and calls three functions that `aivk deploy` installs: one writes a version, one creates a record and one shares it. Each function checks the token and the role in the same step in which it writes.
+With the people in the database, the service login cannot even add a version of a record by itself. It reads the tables and calls three functions that `aivk deploy` installs: one writes a version, one creates a record and one shares it. Each function checks the token and the role in the same step in which it writes.
 
 ```sh
 aivk deploy shop --postgres shop

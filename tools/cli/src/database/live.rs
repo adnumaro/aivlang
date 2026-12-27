@@ -64,11 +64,12 @@ pub(crate) fn policy_template(
     projected: bool,
     guarded: bool,
     people: bool,
+    sessions: bool,
 ) -> Result<String> {
     let placeholder = "namespace_for_aiv_generated_policy_000000";
     let token = format!("aiv_tx_{placeholder}");
-    let query =
-        db_policy::guard(placeholder, role, read_only, projected, guarded, people).map_err(invalid)?;
+    let query = db_policy::guard(placeholder, role, read_only, projected, guarded, people, sessions)
+        .map_err(invalid)?;
     let embed = |sql: &str| {
         let escaped = sql
             .replace('\\', "\\\\")
@@ -82,6 +83,7 @@ pub(crate) fn policy_template(
         projected,
         guarded,
         people,
+        sessions,
         role,
         shape: "",
         cipher: "",
@@ -661,6 +663,7 @@ impl Target {
             projected: app.projected(),
             guarded: app.gate.is_some(),
             people,
+            sessions: crate::web::sessions(app),
             role,
             shape,
             cipher: &seal.cipher,

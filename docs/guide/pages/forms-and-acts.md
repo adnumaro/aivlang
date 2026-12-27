@@ -2,7 +2,7 @@
 
 In this guide people change the records of a service from a page. We list what they can ask in one type, build a form and a button from it, and say what they read afterwards.
 
-> **Preview.** A served site answers [a search](a-site.md#a-search). No program can receive an act or a key yet. The Kit checks everything on this page, and `aivk judge` shows what a person gets.
+> **Preview.** A served site answers [a search](a-site.md#a-search), and a service takes [the form to sign in](#signing-in). No program can receive an act yet. The Kit checks everything on this page, and `aivk judge` shows what a person gets.
 
 ## One type lists what people can ask
 
@@ -211,7 +211,7 @@ A class or an `id` in the list of a control belongs to the `div` or the `fieldse
 
 ## Signing in
 
-Two forms go to the service itself. `html.sign_in` takes the words for a key that nobody has, and a function that gets one field. Only `html.password` takes that field, so no act can carry a key. `html.sign_out` is a button:
+Two forms go to the service itself. `html.sign_in` takes the words for a key that nobody has, and a function that gets one field. Only `html.password` takes that field, so no act can carry a key. `html.sign_out` is a button. The service [keeps the person signed in](pages-of-a-service.md#signing-in-with-a-browser):
 
 ```text shop/src/entry.aivl
 door = Html(lang: "en", title: "Sign in", head: [], before: [], main: [html.h1([html.text("Sign in")]), html.sign_in("This key is not known.", signing), html.sign_out([html.text("Sign out")])], after: [])

@@ -20,7 +20,7 @@ const MODULES: &[(&str, &str)] = &[
     ("aiv/machine", "reads and writes memory in a native program"),
     ("aiv/observe", "logs where a value passes. See --trace"),
     ("aiv/once/name", "saves each version once"),
-    ("aiv/outbound", "the outcomes of a call to an outside service. See --contract"),
+    ("aiv/outbound", "the outcomes of an outside call. See --contract"),
     ("aiv/person", "whether somebody has signed in"),
     ("aiv/privacy", "shows a stored address to its owner. See --privacy"),
     ("aiv/protocol", "values to use exactly once. See --protocol --transfer"),

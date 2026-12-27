@@ -122,8 +122,8 @@ impl Args {
                 "Provision a distinct restricted PostgreSQL login for the document namespace.",
             ));
         }
-        let policy = db_policy::guard(&self.postgres, role, false, false, true, false).map_err(invalid)?;
-        db_policy::guard(&self.into, new_role, false, false, true, false).map_err(invalid)?;
+        let policy = db_policy::guard(&self.postgres, role, false, false, true, false, false).map_err(invalid)?;
+        db_policy::guard(&self.into, new_role, false, false, true, false, false).map_err(invalid)?;
         if self.postgres == self.into {
             return Err(invalid("Use two distinct PostgreSQL namespaces."));
         }

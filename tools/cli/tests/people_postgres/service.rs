@@ -841,6 +841,52 @@ fn a_person_leaves_a_record_whatever_the_form_says() {
 
 /// The same pages when the people are in the database: whoever creates a record owns it, and a
 /// person who gets a role sees what the form gives to that role.
+/// With a certificate the cookie is for this host alone and never travels without it.
+#[test]
+fn a_browser_signs_in_with_a_certificate() {
+    let app = App::placed("owner", "30");
+    projects::desk(app.project());
+    app.ok(app.kit("deploy").arg("--people-in-database"), None);
+    app.activate(0);
+    app.add("alice", "alice");
+    let keys = tempdir().unwrap();
+    let config = projects::certificate(keys.path());
+    let host = app.serve_with(&["--https", config.to_str().unwrap()]);
+    let jar = keys.path().join("jar");
+    let ask = |path: &str, more: &[&str]| {
+        let out = Command::new("curl")
+            .args(["-q", "--silent", "--show-error", "--noproxy", "*", "--max-time", "10", "--include", "--http1.1"])
+            .arg("--cacert")
+            .arg(config.with_file_name("cert.pem"))
+            .arg("--cookie-jar").arg(&jar).arg("--cookie").arg(&jar)
+            .args(more)
+            .arg(format!("https://{}{path}", host.1))
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+        String::from_utf8(out.stdout).unwrap()
+    };
+    assert!(ask("/desk/", &[]).starts_with("HTTP/1.1 401 "));
+    let refused = ask("/aiv/session", &["--data", &format!("token={NOBODY}")]);
+    assert!(refused.starts_with("HTTP/1.1 401 ") && !refused.contains("Set-Cookie"), "{refused}");
+    let form = format!("token={}&Back=%2Fdesk%2F", token("alice"));
+    let moved = ask("/aiv/session", &["--data", &form]);
+    assert!(moved.starts_with("HTTP/1.1 303 "), "{moved}");
+    assert_eq!(projects::header(&moved, "Location"), "/desk/");
+    let set = projects::header(&moved, "Set-Cookie");
+    assert!(set.starts_with("__Host-aiv-session=") && set.ends_with("; Path=/; Max-Age=43200; HttpOnly; SameSite=Lax; Secure"), "{set}");
+    let list = ask("/desk/", &[]);
+    assert!(list.starts_with("HTTP/1.1 200 ") && list.contains("<h1>Tasks</h1>"), "{list}");
+    assert!(ask("/tasks", &[]).starts_with("HTTP/1.1 403 "));
+    assert!(ask("/aiv/session/end", &["--data", ""]).starts_with("HTTP/1.1 303 "));
+    assert!(ask("/desk/", &[]).starts_with("HTTP/1.1 401 "));
+    // Without the token there is no session, whatever the cookie says.
+    ask("/aiv/session", &["--data", &form]);
+    assert!(ask("/desk/", &[]).starts_with("HTTP/1.1 200 "));
+    app.ok(&mut app.command(&["people", "remove", "alice"]), None);
+    assert!(ask("/desk/", &[]).starts_with("HTTP/1.1 401 "));
+}
+
 #[test]
 fn pages_show_what_is_public_to_everybody() {
     let app = App::placed("owner", "30");

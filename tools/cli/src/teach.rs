@@ -427,7 +427,7 @@ done act key = case act
   Find(number) -> html.go(One(number))
   _ -> html.done(One(key), "Saved.")
 html.go is for an act without does. refused act gives html.wrong("title", "Too long.") for a field or html.refused("Not allowed."). say trouble = case trouble has the words for Empty, NoNumber, NoDay, NoChoice, Stale (the page is out of date) and Unknown (no answer came).
-html.sign_in("This key is not known.", signing) gives signing one field for html.password. html.sign_out([...]) is a button. A served site answers a search. No program receives an act or a key yet."#,
+html.sign_in("This key is not known.", signing) gives signing one field for html.password. html.sign_out([...]) is a button. A served site answers a search, and a service takes the key. No program receives an act yet."#,
     branch => "Use exhaustive case for patterns. One aligned pattern -> result per line. Move complex arms to helpers.",
     ;
     conditions {

@@ -1564,7 +1564,7 @@ The second one is built. A server takes an act wherever it comes from, so a line
 
 **What it costs to read.** `aivk teach --acts` has 563 tokens. `examples/pages` had 1,873 and has 2,126 with a page for a search.
 
-**Where it stops.** The host answers a search, which we tried with `examples/pages`. It receives no act yet, so nothing here has stored a record. What happens with a form that somebody sends twice, or after somebody else changed the record, is a plan. `refused` explains a decision that the rule of the service has made, and nothing compares the two: if the rule changes, the words can be wrong. The page was not tried in Firefox, Safari or with a screen reader. The choices of a `select` that come from data do not limit what somebody can send. There is no form for a visitor who has not signed in, and none for a file.
+**Where it stops.** The host answers a search, which we tried with `examples/pages`. It takes the form to sign in and receives no act yet, so nothing here has stored a record. What happens with a form that somebody sends twice, or after somebody else changed the record, is a plan. `refused` explains a decision that the rule of the service has made, and nothing compares the two: if the rule changes, the words can be wrong. The page was not tried in Firefox, Safari or with a screen reader. The choices of a `select` that come from data do not limit what somebody can send. There is no form for a visitor who has not signed in, and none for a file.
 
 ## Public evidence and its limits
 

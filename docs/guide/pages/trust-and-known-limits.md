@@ -48,7 +48,7 @@ None of this says that a program does what you wanted. A rule can have the right
 ### Pages
 
 - [aiv/html](aiv-html.md) has the elements of a page that people read. It has no dialog, video, drawing or frame, and no attribute besides those that its page describes.
-- No program can receive [an act](forms-and-acts.md) or a key to sign in yet. Only a search works. A visitor who has not signed in will not be able to send an act either, because every operation of a service belongs to a person.
+- No program can receive [an act](forms-and-acts.md) yet. A search and the form to sign in work. A visitor who has not signed in will not be able to send an act either, because every operation of a service belongs to a person.
 - A form cannot take a file, a decimal number or a time. It cannot get another row without a new page.
 - Without a script, a browser shows its own error page if the answer to a form never arrives, and not the words of the program.
 - Chromium does not say of an `html.select` that a person has to choose something. The words of the program say it after the form was sent.
@@ -65,7 +65,9 @@ None of this says that a program does what you wanted. A rule can have the right
 - [A site](serving-a-site.md) speaks HTTP/1.1. It does not listen on port 80 for addresses that begin with `http://`, and browsers load at most six files at a time from it. A proxy in front of it can do both.
 - [A page of a service](pages-of-a-service.md) reads the main record alone. It cannot read the items of a list with documents of their own or the records of a family, and a service with several databases has no pages.
 - Each question of a view to the service is a transaction of its own, so two of them can see two moments. A page may ask 32 questions.
-- Nobody can sign in with a browser yet. A page with a record needs the token in a header, as the JSON routes do.
+- After somebody [signs in with a browser](pages-of-a-service.md#signing-in-with-a-browser), they see the front page and not the page that they asked for. A key that nobody has brings the form back without the words that you gave `html.sign_in`.
+- A session of a browser ends 12 hours after it began. No contract changes that time in this version.
+- A browser can keep a whole page in its memory for a step back. After somebody has signed out, the service asks the browser to drop such pages, and the script of a private page asks again when it comes out of that memory. Nobody has tried this memory in a real browser: the Chromium of the tests does not use it, and Firefox and Safari did not run.
 - Somebody who has not signed in can read [the public fields](pages-of-a-service.md#what-everybody-may-read) of a record whose address they have. There is no list of the public records for them yet, and the JSON routes ask for a token also for a public field.
 - The files of `static` are in memory while a site runs, so 200 MB of images need 200 MB.
 - A program cannot change the headers of its pages. A page can load no script, font or stylesheet of another site.
