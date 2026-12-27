@@ -1,0 +1,104 @@
+tools/cli/tests/people_postgres/service.rs
+  s_96bd962c383a69::t_896e64449ef3f2 886-909,953,956-959
+tools/cli/src/pages/tests.rs
+  s_96bd962c383a69::t_896e64449ef3f2 206,218
+packages/server/access.hrl
+  s_96bd962c383a69::t_896e64449ef3f2 267-268,276,286-300,353-365,433-442
+runtime/beam/pages.escript
+  s_96bd962c383a69::t_896e64449ef3f2 17-22
+tools/cli/src/judge/tests.rs
+  s_96bd962c383a69::t_896e64449ef3f2 207,224,240-244,258,352,398-402
+  s_96bd962c383a69::t_4d2131a1b139b0 225
+packages/server/owned.hrl
+  s_96bd962c383a69::t_896e64449ef3f2 24,52-56
+packages/http/acts.hrl
+  s_96bd962c383a69::t_896e64449ef3f2 26-28,91,93,168-169,171-183,187-195,199-204,206-241
+tools/cli/tests/access_postgres/records.rs
+  s_96bd962c383a69::t_896e64449ef3f2 112-113
+tools/cli/tests/access_postgres/acts.rs
+  s_96bd962c383a69::t_896e64449ef3f2 122,125,161-192,324-327,329-331,335-336,342-344
+docs/guide/pages/pages-of-a-service.md
+  s_96bd962c383a69::t_896e64449ef3f2 55-56,94-111,136,142,154,238
+docs/research/current.md
+  s_96bd962c383a69::t_4d2131a1b139b0 5
+docs/guide/pages/aiv-toml.md
+  s_96bd962c383a69::t_896e64449ef3f2 70-71
+packages/http/web.hrl
+  s_96bd962c383a69::t_896e64449ef3f2 268
+packages/server/people.hrl
+  s_96bd962c383a69::t_896e64449ef3f2 261-264,315
+tools/cli/src/runtime.rs
+  s_96bd962c383a69::t_d808c863e7f65a 633
+  s_96bd962c383a69::t_3f4003120a39db 628-632,634-635
+docs/research/roadmap.md
+  s_96bd962c383a69::t_896e64449ef3f2 28,34,36
+tools/cli/tests/serve_site.rs
+  s_96bd962c383a69::t_896e64449ef3f2 363-408,507-510,512,536,538-540,547
+docs/research/status.md
+  s_96bd962c383a69::t_896e64449ef3f2 25,35
+tools/cli/src/teach.rs
+  s_96bd962c383a69::t_896e64449ef3f2 1190
+packages/core/html.gleam
+  s_96bd962c383a69::t_896e64449ef3f2 735-736,744,750-757,842-843,845,1193-1200,1233-1250,1363-1366
+docs/research/evidence.md
+  s_96bd962c383a69::t_896e64449ef3f2 1263,1498,1642,1646-1647,1652-1654
+  s_96bd962c383a69::t_30fb5bfc50cf3b 1655,1693,1706
+tools/cli/src/equations/explain.rs
+  s_96bd962c383a69::t_896e64449ef3f2 650-654,656
+tools/cli/tests/pages.rs
+  s_96bd962c383a69::t_896e64449ef3f2 529-546
+runtime/beam/walk.hrl
+  s_96bd962c383a69::t_cbc4c2d3cd4068 52,59,69,74,84,89,102,104,106,112,122-132,135-152,162,168,178-180,184,186,190,193-194
+  s_96bd962c383a69::t_3f4003120a39db 91-98,100,163-167,182-183,187,191
+packages/core/pages.erl
+  s_96bd962c383a69::t_896e64449ef3f2 39-40,43-44,217-220,250-251,253
+CHANGELOG.md
+  s_96bd962c383a69::t_896e64449ef3f2 31,40,44,52,56,64,68-69,112-113,128-129,138
+  s_96bd962c383a69::t_4d2131a1b139b0 146
+docs/guide/pages/serving-a-site.md
+  s_96bd962c383a69::t_896e64449ef3f2 64,76,101-104,108-109,125,127,177,179,201
+tools/cli/src/pages/build.rs
+  s_96bd962c383a69::t_896e64449ef3f2 174-180,211-213
+  s_96bd962c383a69::t_db4c468dda8be4 214
+docs/guide/pages/deployment.md
+  s_96bd962c383a69::t_896e64449ef3f2 63-70
+tools/cli/tests/acts.rs
+  s_96bd962c383a69::t_896e64449ef3f2 358-362,607-614,616,625-627
+tools/cli/src/acts.rs
+  s_96bd962c383a69::t_896e64449ef3f2 887-888,989-993,1046,1049-1054
+docs/guide/pages/trust-and-known-limits.md
+  s_96bd962c383a69::t_896e64449ef3f2 52-55,57,82-83,85
+  s_96bd962c383a69::t_4d2131a1b139b0 68
+packages/http/https.hrl
+  s_96bd962c383a69::t_896e64449ef3f2 12-30,40-45
+packages/http/pages.hrl
+  s_96bd962c383a69::t_896e64449ef3f2 127,240,274,337-338,359-362,364,454,475,585,594-595,600,604-610,617
+docs/guide/pages/forms-and-acts.md
+  s_96bd962c383a69::t_4d2131a1b139b0 434
+  s_96bd962c383a69::t_896e64449ef3f2 120,204-219,271,273,288-289,318,368-404,406,410
+packages/http/listen.hrl
+  s_96bd962c383a69::t_896e64449ef3f2 30-31,202
+tools/cli/src/pages.rs
+  s_96bd962c383a69::t_896e64449ef3f2 22,870-879,906-928
+  s_96bd962c383a69::t_13013a7f112571 929-930
+tools/cli/tests/walk.rs
+  s_96bd962c383a69::t_9e312cdbd198e9 318-319,321-325,327-354
+docs/guide/pages/walking-through-a-site.md
+  s_96bd962c383a69::t_7ab5860dd03209 100
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ea5b87473384561847e04e01204d017e496d806d",
+  "prompts": {},
+  "sessions": {
+    "s_96bd962c383a69": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3f197276-012f-4bbe-b280-1cf9fd0e337b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
