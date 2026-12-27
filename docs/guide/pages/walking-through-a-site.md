@@ -165,7 +165,7 @@ The walk divides a list into pages itself. Which record and which field a person
 
 A value that only fits together with several others can be missing in the same way.
 
-**A page to which no page leads.** Its address has a field that is no key of a record, so the walk cannot guess it. Name one such page in [`write`](a-site.md), and the walk starts there too.
+**A page to which no page leads.** Its address has a field that is no key of a record, so the walk cannot guess it. Name one such page in [`write`](a-site.md), and the walk starts there too. If only some people come to a page with an act, the line names the others.
 
 **An act.** The walk has no [record inside another one](forms-and-acts.md). So it cannot ask what the service says to an act on such a record where no page offers it, and names the act. If something else was left out, an act that no page offered to anybody stands here too. Otherwise that is a finding.
 
