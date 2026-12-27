@@ -3,6 +3,7 @@
 mod projects;
 use serde_json::{Value, json};
 use std::{
+    collections::BTreeSet,
     fs,
     io::Write,
     path::Path,
@@ -661,6 +662,12 @@ fn check_and_run_go_on_with_the_corrected_program_and_build_leaves_it() {
             "{line}\n{wrong}"
         );
     }
+    // Each kind has one line, with one example under it that has both texts.
+    let kinds: Vec<_> = lines.by_ref().take_while(|line| line.starts_with("  ")).collect();
+    let said = |line: &&&str| !line.starts_with("    ");
+    let all: BTreeSet<_> = kinds.iter().filter(said).map(|line| line.split_once(" · ").unwrap().1).collect();
+    assert_eq!(all.len(), kinds.iter().filter(said).count(), "{built}");
+    assert!(kinds.iter().any(|line| line.starts_with("    - ")) && kinds.iter().any(|line| line.starts_with("    + ")), "{built}");
     assert!(lines.next().unwrap().starts_with("Built · "), "{built}");
     assert_eq!(lines.next(), None);
 

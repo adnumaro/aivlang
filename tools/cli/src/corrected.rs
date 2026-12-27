@@ -4,14 +4,15 @@
 //! correction is certain with `Diagnostic::known`, or with `Diagnostic::likely` if only the
 //! rest of the program shows that the Kit read it well. Every other refusal stays.
 use super::{
-    Checked, broken_promise, changes, check_rules, clauses, mechanical, moved, rows, settle, shared,
+    Checked, broken_promise, changes, check_rules, clauses, decided, mechanical, moved, rows,
+    settle, shared, told,
 };
 use crate::{
     Diagnostic, contract,
     effects::Unnamed,
     operation::Sources,
     position,
-    repair::{self, Edit, Known},
+    repair::{self, Edit, Known, Why},
 };
 use aiv_core::build::Target;
 use aiv_transition::{
@@ -35,6 +36,9 @@ pub struct Corrections {
     edits: Vec<Edit>,
     /// Each module and private function whose effects the Kit wrote in the header.
     headers: Vec<(String, String)>,
+    /// The elements of a page that stay inside another one, because a row of their own could
+    /// change what the program does.
+    nested: Vec<(String, usize)>,
     /// What the headers did not name before that.
     pub(crate) unnamed: Unnamed,
 }
@@ -48,14 +52,14 @@ pub(super) fn check(
     target: Target,
     rules: fn(&str, &mut Sources, Target) -> Result<Checked, Diagnostic>,
 ) -> Result<Checked, Diagnostic> {
-    accept(config, sources, |next| rules(config, next, target))
+    accept(config, sources, target, |next| rules(config, next, target))
         .map_err(|(done, error)| done.on_disk(settle(config, &done, target, error)))
 }
 
 /// What the Kit corrects in a project, also if a refusal stays.
 pub(super) fn of(config: &str, sources: &Sources) -> Corrections {
     let rules = |next: &mut Sources| check_rules(config, next, Target::Erlang);
-    match accept(config, &mut sources.clone(), rules) {
+    match accept(config, &mut sources.clone(), Target::Erlang, rules) {
         Ok(app) => app.corrections,
         Err((done, _)) => done,
     }
@@ -65,23 +69,48 @@ pub(super) fn of(config: &str, sources: &Sources) -> Corrections {
 fn accept(
     config: &str,
     sources: &mut Sources,
+    target: Target,
     rules: impl Fn(&mut Sources) -> Result<Checked, Diagnostic>,
 ) -> Result<Checked, (Corrections, Diagnostic)> {
-    let checked = match rounds(config, sources, &rules, true) {
+    let checked = match rounds(config, sources, target, &rules, true) {
         // A likely correction left its row wrong, so its author decides.
-        Err(None) => rounds(config, sources, &rules, false),
+        Err(None) => rounds(config, sources, target, &rules, false),
         checked => checked,
     };
     super::forget_cut();
     checked.map_err(|failed| failed.expect("only a likely correction can be in doubt"))
 }
 
+/// A program that was right with its corrections, and its sources after them.
+type Right = (Corrections, Sources, Checked);
+
 /// Nothing if a likely correction is in doubt. Without `trust` those are refusals.
 fn rounds(
     config: &str,
     sources: &mut Sources,
+    target: Target,
     rules: impl Fn(&mut Sources) -> Result<Checked, Diagnostic>,
     trust: bool,
+) -> Result<Checked, Option<(Corrections, Diagnostic)>> {
+    let mut right = None;
+    let checked = every_round(config, sources, target, rules, trust, &mut right);
+    match (checked, right) {
+        // The program was right before its nested parts had rows, so they stay where they were.
+        (Err(_), Some((corrections, text, app))) => {
+            *sources = text;
+            Ok(Checked { corrections, ..app })
+        }
+        (checked, _) => checked,
+    }
+}
+
+fn every_round(
+    config: &str,
+    sources: &mut Sources,
+    target: Target,
+    rules: impl Fn(&mut Sources) -> Result<Checked, Diagnostic>,
+    trust: bool,
+    right: &mut Option<Right>,
 ) -> Result<Checked, Option<(Corrections, Diagnostic)>> {
     let written = Corrections {
         written: sources.clone(),
@@ -112,14 +141,25 @@ fn rounds(
                 }
                 continue;
             }
+            // The program is right, and a row for a part of a page does not change what it does.
+            Ok(mut app) if !app.named.is_empty() => {
+                let named = std::mem::take(&mut app.named);
+                let mut kept = done.clone();
+                let places = named.iter().map(|edit| (edit.module.clone(), edit.start));
+                kept.nested = places.chain(app.nested.clone()).collect();
+                *right = Some((kept, next, app));
+                named.into_iter().for_each(|edit| done.apply(edit));
+                continue;
+            }
             Ok(app) => {
+                done.nested.clone_from(&app.nested);
                 *sources = next;
                 return Ok(Checked {
                     corrections: done,
                     ..app
                 });
             }
-            Err(error) => error,
+            Err(error) => decided(config, &done, target, error),
         };
         let sure = error.how_known();
         let known = sure == Known::Yes || sure == Known::Likely && trust;
@@ -156,7 +196,8 @@ fn rounds(
         if text && likely.iter().any(joins) {
             return Err(None);
         }
-        for edit in edits {
+        for mut edit in edits {
+            edit.why.get_or_insert_with(|| Why::of(&error));
             for (_, at, _) in likely.iter_mut().filter(|(own, ..)| *own == edit.module) {
                 *at = moved(*at, &edit);
             }
@@ -262,7 +303,11 @@ impl Held {
             let shared = own
                 .iter()
                 .any(|a| found.iter().any(|b| a.module == b.module));
-            found.extend(own.iter().cloned());
+            let own = own.iter().cloned().map(|mut edit| {
+                edit.why.get_or_insert_with(|| Why::of(error));
+                edit
+            });
+            found.extend(own);
             if shared {
                 found.sort_by_key(|edit| std::cmp::Reverse(edit.start));
             }
@@ -441,6 +486,7 @@ impl Corrections {
         }
         let _lock = repair::lock(root)?;
         let signed = contract::signed_files(root)?;
+        let mut corrected = Vec::new();
         for (module, text) in &self.text {
             let written = &self.written[module];
             let file = super::file(module);
@@ -475,7 +521,24 @@ impl Corrections {
                 line.push(shown![" · ", word, " of ", Shown::list(own, ", ")]);
             }
             show::whole(Shown::join(line));
+            corrected.push(told::Rewritten {
+                file,
+                written,
+                text,
+                edits: self
+                    .edits
+                    .iter()
+                    .filter(|edit| edit.module == *module)
+                    .collect(),
+                nested: self
+                    .nested
+                    .iter()
+                    .filter(|(own, _)| own == module)
+                    .map(|(_, at)| *at)
+                    .collect(),
+            });
         }
+        told::tell(&corrected);
         Ok(())
     }
 }
@@ -560,9 +623,11 @@ mod tests {
 
     fn attempt(rules: impl Fn(&str) -> Option<Diagnostic>) -> Result<String, (String, String)> {
         let mut sources = Sources::from([("main".into(), "main = 1\n".into())]);
-        let checked = accept(CONFIG, &mut sources, |next| match rules(&next["main"]) {
-            Some(error) => Err(error),
-            None => check_once(CONFIG, next, Target::Erlang),
+        let checked = accept(CONFIG, &mut sources, Target::Erlang, |next| {
+            match rules(&next["main"]) {
+                Some(error) => Err(error),
+                None => check_once(CONFIG, next, Target::Erlang),
+            }
         });
         match checked {
             Ok(_) => Ok(sources["main"].clone()),
@@ -649,6 +714,7 @@ mod tests {
             start: 4,
             from: "print(label(order))".into(),
             to: "order |> label print".into(),
+            why: None,
         };
         let from = "x = print(label(order)) + y";
         let to = "x = order |> label print + y";

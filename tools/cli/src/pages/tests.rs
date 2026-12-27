@@ -88,10 +88,10 @@ Name = Name(String)
 #[cfg(feature = "server")]
 const SITE: &str = "view which!Read<note> = case which
   Home -> Ok(shown(note.get(note.key(\"9\"))))
-shown _ = frame([html.div([html.id(\"a\"), row(\"1\")]), html.div([html.id(\"b\"), row(\"2\")]), html.button(Mark(note.key(\"9\")), [html.text(\"Mark\")])])
+shown _ = [html.div([html.id(\"a\"), row(\"1\")]), html.div([html.id(\"b\"), row(\"2\")]), html.button(Mark(note.key(\"9\")), \"Mark\")] |> frame
 enter _ = frame([])
 row key = html.form(Rename(key, title: \"old\"), renaming)
-renaming _ title = [html.input(title, \"Title\", []), html.submit([html.text(\"Rename\")])]
+renaming _ title = [html.input(title, \"Title\", []), html.submit(\"Rename\")]
 done act _ _ = case act
   Mark(_) -> html.done(Home, \"Published.\")
   Rename(..) -> html.go(Home)

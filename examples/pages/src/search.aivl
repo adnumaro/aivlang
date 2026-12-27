@@ -1,9 +1,14 @@
-results words entries = site.page("Search", "Find an article or a topic.", [html.h1([html.text("Search")]), html.form(Search(words), asking), ..found(filter(entries, has(words)))])
-asking words = [html.input(words, "Words", [html.hint("Leave it empty to see everything.")]), html.submit([html.text("Search")])]
+results words entries =
+  form = html.form(Search(words), asking)
+  list = entries |> filter(has(words)) found
+  "Search", "Find an article or a topic.", [html.h1("Search"), form, list] |> site.page
+asking words =
+  hint = html.hint("Leave it empty to see everything.")
+  [html.input(words, "Words", hint), html.submit("Search")]
 has entry Entry words = case json.split(entry.title <> " " <> entry.summary, words)
   [_] -> words == ""
   _ -> True
 found entries = case entries
-  [] -> [html.p([html.text("Nothing here has these words.")])]
-  _ -> [html.ul(map(entries, line))]
-line entry Entry = html.li([html.a(entry.to, [html.text(entry.title)]), html.text(". " <> entry.summary)])
+  [] -> html.p("Nothing here has these words.")
+  _ -> entries |> map(line) html.ul
+line entry Entry = [html.a(entry.to, entry.title), html.text(". " <> entry.summary)] |> html.li

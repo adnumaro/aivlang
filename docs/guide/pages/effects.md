@@ -164,6 +164,7 @@ cat shop/src/main.aivl
 
 ```output
 Corrected src/main.aivl · 2 lines · headers of board, label
+The files on disk have the new lines. A copy from before this build is out of date.
 Built · …
 main!Print,Write =
   _ = store.put("title", "Map")

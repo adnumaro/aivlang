@@ -270,7 +270,7 @@ impl<'a> Judge<'_, 'a> {
             let own: Vec<_> = of("button").collect();
             let chooses = |at: &usize| page.nodes[*at].get("name").is_some();
             if own.is_empty() {
-                self.say("Y012", "no-button", form, "This form has no button, so somebody without a keyboard cannot send it. Put html.submit([html.text(\"...\")]) at its end.".into());
+                self.say("Y012", "no-button", form, "This form has no button, so somebody without a keyboard cannot send it. Put html.submit(\"...\") at its end.".into());
             }
             if let Some(plain) = own
                 .iter()
@@ -387,7 +387,7 @@ impl<'a> Judge<'_, 'a> {
             .map(|part| page.name(part))
             .collect();
         if all.is_empty() {
-            self.say("Y011", "no-choices", at, format!("{} has nothing to choose from. When there are no choices, write a sentence in its place, as html.p([html.text(\"There is nobody to choose yet\")]).", named(name)));
+            self.say("Y011", "no-choices", at, format!("{} has nothing to choose from. When there are no choices, write a sentence in its place, as html.p(\"There is nobody to choose yet\").", named(name)));
         }
         let mut seen = HashSet::new();
         if let Some(twice) = all
@@ -454,7 +454,7 @@ impl<'a> Judge<'_, 'a> {
                     self.say("Y004", "blank-alt", at, format!("The Alt of the image {} is blank. Say what the image shows, or write Decoration if it adds nothing.", named(node.get("src").unwrap_or_default())));
                 }
                 "ul" | "ol" | "dl" if page.children(at).next().is_none() => {
-                    self.say("Y008", "empty-list", at, format!("html.{} is empty, so nobody can tell whether there is nothing or something is missing. When the list has no items, write a sentence in its place, as html.p([html.text(\"No results\")]).", node.tag));
+                    self.say("Y008", "empty-list", at, format!("html.{} is empty, so nobody can tell whether there is nothing or something is missing. When the list has no items, write a sentence in its place, as html.p(\"No results\").", node.tag));
                 }
                 "dl" => self.terms(at),
                 "figcaption" => {
@@ -567,7 +567,7 @@ impl<'a> Judge<'_, 'a> {
             }
         }
         if !data {
-            self.say("Y006", "empty-table", table, "html.table has no row of data, so nobody can tell whether there is nothing or something is missing. When there are no rows, write a sentence in its place, as html.p([html.text(\"No results\")]).".into());
+            self.say("Y006", "empty-table", table, "html.table has no row of data, so nobody can tell whether there is nothing or something is missing. When there are no rows, write a sentence in its place, as html.p(\"No results\").".into());
         } else if !heads {
             self.say("Y006", "no-heads", table, "html.table has no html.th, so nothing says what a cell means, and a browser can read it as no table. Put a row of html.th in html.thead, or make the first cell of each row html.th.".into());
         }

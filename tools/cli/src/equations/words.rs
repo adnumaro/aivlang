@@ -3,7 +3,7 @@
 //! names the module behind each word, so a local name still shadows it, and refuses
 //! every sigil with the line that replaces it.
 use super::{Diagnostic, Policy, Spanned, Token, declarations, loops, names::arguments};
-use crate::repair::{Edit, Evidence, Known, Reading};
+use crate::repair::{Edit, Evidence, Known, Reading, Why};
 use crate::project::Held;
 use aiv_transition::show::Message;
 use serde_json::json;
@@ -24,6 +24,7 @@ pub(super) fn library(word: &str) -> Option<(&'static str, &'static str)> {
 
 /// Refuse a spelling whose replacement needs no decision. The project check applies
 /// it with every other one in the module and adds the finished line to the message.
+#[track_caller]
 pub(crate) fn respelled(
     code: &str,
     module: &str,
@@ -33,6 +34,7 @@ pub(crate) fn respelled(
     mut changes: Vec<Change>,
 ) -> Diagnostic {
     let why = why.into();
+    let reason = Why::new(&why);
     // Apply from the end, so that earlier offsets stay valid.
     changes.sort_by_key(|(range, _)| std::cmp::Reverse((range.start, range.end)));
     let edits = changes.into_iter().map(|(range, to)| Edit {
@@ -40,6 +42,7 @@ pub(crate) fn respelled(
         start: range.start,
         from: source[range].into(),
         to,
+        why: Some(reason.clone()),
     });
     let contract = json!({"here":why});
     Diagnostic::at(code, module, at as u32, why).because(Evidence::Edits {
@@ -63,6 +66,7 @@ pub(super) fn reading(
         start: range.start,
         from: source[range].into(),
         to,
+        why: None,
     };
     let ways = ways.into_iter();
     Reading {
@@ -72,6 +76,7 @@ pub(super) fn reading(
             .collect(),
         note: None,
         otherwise: otherwise.into(),
+        row: None,
     }
 }
 

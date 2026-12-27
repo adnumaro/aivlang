@@ -40,6 +40,8 @@ Hello
 main!Print = print("Hello")
 ```
 
+There is one exception. A row that builds an element of a page from several parts has its list first, as in `[title, tasks] |> html.section`. The guide on [HTML pages](html-pages.md#a-name-for-each-part) shows it.
+
 ## Several values at the start
 
 If the first function takes more than one value, we write them all before the `|>`, with commas between them:

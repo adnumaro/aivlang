@@ -375,7 +375,7 @@ fn the_contract_is_specific_to_the_failure() {
     let dir = project();
     write(dir.path(), "src/rules.aivl", &format!("{RULES}extra = (\n"));
     let found = decides(dir.path(), "P003");
-    assert_eq!(found["expected"]["here"], "Expected a closing delimiter.");
+    assert_eq!(found["expected"]["here"], format!("extra ends, and ( at {}:9 is still open. Its closer is missing.", RULES.lines().count() + 1));
     let dir = broken("src/domain.aivl", "label String)", "label String");
     let found = decides(dir.path(), "P003");
     assert_eq!(

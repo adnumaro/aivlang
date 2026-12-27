@@ -15,10 +15,14 @@ use aiv_core::{
 use aiv_transition::show::Message;
 use std::sync::{Arc, OnceLock};
 
+pub(crate) mod alone;
+pub(crate) mod named;
 mod refused;
-pub(super) use refused::{arity, explain, header, stage};
+pub(super) use refused::{arity, explain, header, several, stage};
 
 pub(crate) const MODULE: &str = "aiv/html";
+/// The function that makes a part of a String.
+pub(crate) const TEXT: &str = "aiv/html.text";
 
 /// The types that no source writes, with the words that an author reads for them. The name
 /// itself stays free for a type of the application, so the printer puts the module in front
@@ -186,6 +190,16 @@ impl std::fmt::Display for Term {
 pub(crate) struct Places {
     takes: Vec<(String, Term)>,
     gives: Option<Term>,
+}
+
+/// Whether an element takes a value of this type as its parts.
+/// A part or a list of them.
+fn gives_parts(ty: &Arc<Type>) -> bool {
+    Term::typed(ty).place().is_some()
+}
+
+pub(super) fn is_list_of_parts(ty: &Arc<Type>) -> bool {
+    Term::typed(ty).place().is_some_and(|(_, listed)| listed)
 }
 
 /// Where a part of this type goes, for a sentence that has named the type.
@@ -467,7 +481,7 @@ impl Module {
 }
 
 /// `a, b or c`.
-fn joined(names: &[String], word: &str) -> String {
+pub(super) fn joined(names: &[String], word: &str) -> String {
     match names {
         [] => String::new(),
         [only] => only.clone(),
@@ -846,7 +860,7 @@ impl Module {
                 ""
             };
             let sure = format!(
-                "an act{page} of the program. An act is a value of the type Act in the module whose form is in contracts/acts/, as in html.button(Delete(task.id), [html.text(\"Delete\")])"
+                "an act{page} of the program. An act is a value of the type Act in the module whose form is in contracts/acts/, as in html.button(Delete(task.id), \"Delete\")"
             );
             return Some((sure, String::new()));
         }

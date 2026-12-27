@@ -389,22 +389,24 @@ step rest n v =
     lists => "map(xs,f) gives f(x) for each x. filter(xs,f) keeps the x with True. all(xs,f) and any(xs,f) give a Bool. find(xs,f) gives Result(x,Nil). fold(xs,0,f) starts with 0 and goes on with f(so_far,x).\nf is the name of an equation, never a value. Further values follow it: map(xs,row(user)) calls row(x,user) once for each x, in order. # is the position, from 0: map(xs,row(#)).\npage tasks user = tasks |> filter(open) map(row(user)) join\n[a, ..xs, b, ..ys] joins lists. A spread stands anywhere in a list, and in a pattern once, at its end.",
     dict => "Import aiv/dict. A map that never changes: keys of one type, values of one type.\ndict.new is empty. dict.insert(d,key,value) and dict.delete(d,key) give a new one. dict.get(d,key)->Result(value,Nil). dict.size(d)->Int. It has no order and gives no list of its keys. Pass them along beside it.\ncount ids = dict.size(fold(ids, dict.new, seen))\nseen ids id = dict.insert(ids, id, Nil)\nmain = count([\"a\", \"b\", \"a\"])",
     html => r##"Import aiv/html. A page is a value, and html.render(page)->String writes its HTML. Its body has before, one main element and after.
-page names = Html(lang: "en", title: "People", head: [html.description("Who works here")], before: [], main: [html.h1([html.text("People")]), html.ul([html.id("people"), ..map(names, item)])], after: [])
-item name = html.li([html.a(html.fragment(name), [html.text(name)])])
+page names =
+  people = [html.id("people"), ..map(names, item)] |> html.ul
+  Html(lang: "en", title: "People", head: [], before: [], main: [html.h1("People"), people], after: [])
+item name = html.fragment(name), name |> html.a html.li
 main = ["Ada", "Bo"] |> page html.render
-An element has its name in HTML and takes one list. html.class("a b"), html.id("x") and html.lang("fr") stand in that list with the children. html.id("x") writes id="x".
+An element has its name in HTML. It takes one part or text, as html.h1("People"), or a list with html.class("a b"), html.id("x"), html.lang("fr"), html.text("a") and the children. html.id("x") writes id="x". Name parts, as people above, with the list before its element, so that no row ends in many closers.
 Text, inline elements and links stand in p h1 h2 h3 h4 h5 h6 pre dt caption, and in the inline elements span strong em small mark cite q code kbd sub sup. html.time(day, [...]) is one too, with a Day of aiv/day.
 Everything stands in header nav section article aside footer div blockquote figure figcaption li dd th td. figcaption goes in figure. html.details(html.summary([...]), [...]) opens when somebody presses the summary.
-html.nav("Contents", [...]) and html.aside("Tips", [...]) take the name that a person hears for them first.
+html.nav("Contents", [...]) and html.aside("Tips", [...]) take first the name that a person hears.
 ul and ol take li. dl takes dt and dd. table takes caption, thead, tbody and tfoot, these three take tr, and tr takes th and td. A cell also takes html.colspan(2) and html.rowspan(2).
-html.a(url, [...]) holds what may stand in its place, without another link. html.img(url, Alt("A boat"), [html.size(640, 480), html.lazy]), or Decoration in place of Alt. The size is in pixels, and html.lazy loads the image when it is near. html.br, html.hr and html.lazy are values.
-A Url is a page of the program (see --pages) or a text that the Kit checks: "https://example.org", "mailto:ada@example.org", "/boat.webp" for static/boat.webp, "#people". html.fragment(id) and html.at(url, id) take an id from data. html.url(text)->Result(Url,Nil) reads an address from data. html.path(["uploads", name]) is for a name from data that is no page, and name stays one segment.
-html.stylesheet("/site.css"), html.icon("/icon.svg"), html.description(text) and html.preview("https://example.org/boat.webp", Alt("A boat")) go in head. A chat shows the preview for a link, and takes only a whole address. Each class has a rule in a stylesheet of static/ and comes from a literal, also through case. There is no raw HTML, script, style or event. Forms and buttons: --acts.
-aivk judge refuses a page that somebody who hears it cannot use. It judges the pages of a site (see --pages) and each other equation without parameters that gives an Html, so write one with sample values: front = page(["Ada", "Bo"]). A page has one h1 and skips no level after it. Each link has a text of its own for its address. A table has th in thead or first in each row. Without items, write a sentence and no empty ul."##,
+html.a(url, [...]) holds what may stand in its place, without another link. html.img(url, Alt("A boat"), [html.size(640, 480), html.lazy]), or Decoration in place of Alt. Sizes are in pixels. html.lazy loads the image when it is near. html.br, html.hr and html.lazy are values.
+A Url is a page of the program (see --pages) or a text that the Kit checks: "https://example.org", "mailto:ada@example.org", "/boat.webp" for static/boat.webp, "#people". html.fragment(id) and html.at(url, id) take an id from data. html.url(text)->Result(Url,Nil) reads an address from data. html.path(["uploads", name]) is for a name from data that is no page.
+html.stylesheet("/site.css"), html.icon("/icon.svg"), html.description(text) and html.preview("https://example.org/boat.webp", Alt("A boat")) go in head. A chat shows the preview for a link, and needs a whole address. Each class has a rule in a stylesheet of static/ and comes from a literal, also through case. There is no raw HTML, script, style or event. Forms and buttons: --acts.
+aivk judge refuses a page that somebody who hears it cannot use. It judges the pages of a site and each other equation without parameters that gives an Html, so write one with sample values: front = page(["Ada", "Bo"]). A page has one h1 and skips no level after it. Each link has a text of its own for its address. A table has th in thead or first in each row. Without items, write a sentence and no empty ul."##,
     pages => r#"The pages of a site are one type, Page, in a module without equations:
 Page = Home | Post(slug String) | Tasks(sort Sort, page Int)
 Sort = Due | Name
-A page value is a link: html.a(Post("first"), [html.text("First")]). One exported function of another module gives every page:
+A page value is a link: html.a(Post("first"), "First"). One exported function of another module gives every page:
 view which = case which
   Home -> Ok(home)
   Post(slug) -> post(slug)
@@ -415,9 +417,9 @@ sitemap is the module of Page. path names the page and each field outside state.
 posts = [Post("first")] is a List(Page) without effects. aivk build writes these pages and every page without fields into build/, if their view has no effects and their address no state, with the files of static/. lost is an Html for an address that leads to no page, and becomes 404.html. sorry is one for a view that stops or takes more than a second. aivk dev serves the site without Docker and shows each saved change in the open page, and aivk bundle makes one file that serves it. A view may have the effects Clock and Trace. In a service with access/task the grant Read<task> gives it the store task: task.get(task.Key)->Result(task.Found, Nil) with found.key, found.version and found.value.title, and with list=true in web/ task.list(after)->task.Listed with page.items and page.next for the state after Result(String, Nil). A field that not every reader may see is a Result(T, Nil). Such pages need sign_in=site.sign_in, a function that gets the page and gives an Html for somebody who has not signed in. With title=public in access/task, task.get shows them the title, and every field that is not public is a Result. aiv/person with the grant Person has person.signed_in()->Bool. A program with pages and no service needs no main. aivk judge judges the pages in posts, lost, and each page whose path has no field, with its state at the start. Of a page with an effect it judges the function that builds it, in an equation with sample values: sample = tasks([Task("Paint")]). --page /blog/first/ judges one address. aivk inspect lists the address and the effects of each page. aivk walk judges every page that a person can reach, in a service with records that its rule accepts."#,
     acts => r#"What a person can ask is one type, Act, in a module without equations:
 Act = Rename(key task.Key, title String) | Finish(key task.Key, status Status) | Find(number Int)
-html.button(Finish(key: task.key, status: Done), [html.text("Finish " <> task.title)]) is a whole form.
+html.button(Finish(key: task.key, status: Done), "Finish " <> task.title) is a whole form.
 html.form(Rename(key: task.key, title: task.title), renaming) gives renaming the fields in their order, and further values after them, as in renaming(user). _ in the function keeps a field as it is. _ in the act leaves its control empty.
-renaming _ title = [html.input(title, "Title", [html.hint("At most 80 letters")]), html.submit([html.text("Rename")])]
+renaming _ title = [html.input(title, "Title", html.hint("At most 80 letters")), html.submit("Rename")]
 html.input and html.textarea take a String, html.number an Int, html.date a Day of aiv/day and html.checkbox a Bool, each with a label and a list of settings: html.hint(text), html.autocomplete("email"), html.signed for a number below zero.
 html.select(size, "Size", [html.option(Small, "Small")], []) and html.radios take any type, html.checkboxes a List(T). html.choose(then, Publish, [...]) is a button that fills a field.
 A field that may stay empty is a Result(T, Nil), because in an act a String always has a word in it.
@@ -433,7 +435,7 @@ refused _ why _ = case why
   _ -> html.refused("That is not allowed.")
 say trouble page = case trouble has the words for Empty, NoNumber, NoDay, NoChoice, Stale (somebody changed the record), SentBefore (this form was sent before, with other values) and Unknown (no answer came).
 page is the one with the form, key a String, and why the text of the Reject of the rule or Error(Nil). html.go is for an act without does. done and say take no row _.
-html.sign_in("This key is not known.", signing) gives signing one field for html.password. html.sign_out([...]) is a button. Put both on every page: a visitor gets only the first, a person only the second, and no view asks. enter page = Html(...) in sign_in gets the page that somebody asked for. A form for a record needs a view that has read it, as Rename(key: found.key, ...), and no control for the key."#,
+html.sign_in("This key is not known.", signing) gives signing one field for html.password. html.sign_out("Sign out") is a button. Put both on every page: a visitor gets only the first, a person only the second, and no view asks. enter page = Html(...) in sign_in gets the page that somebody asked for. A form for a record needs a view that has read it, as Rename(key: found.key, ...), and no control for the key."#,
     branch => "Use exhaustive case for patterns. One aligned pattern -> result per line. Move complex arms to helpers.",
     ;
     conditions {
@@ -1247,7 +1249,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "The view leaves something out that the service still does for this person, who can send it without the page. Put the condition into the rule in main, or into the form of access, and keep it in the view too. If the service may do it, offer it on the page."
         }
         "Y017" => {
-            "A person who comes to this page can only go back. Lead them on: put a link to another page into the part that all pages share, or into the row of this page, as html.a(Home, [html.text(\"All towns\")]). A link to the page itself leads nowhere."
+            "A person who comes to this page can only go back. Lead them on: put a link to another page into the part that all pages share, or into the row of this page, as html.a(Home, \"All towns\"). A link to the page itself leads nowhere."
         }
         "P421" => {
             "Audit the epoch. Validate the private directory against the namespace and policy. Use grants --expect N as the operator."
@@ -1424,7 +1426,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Indent pattern -> result rows two spaces under case and align them. Keep each pattern on one line. Move complex arms to helpers."
         }
         "P007" => {
-            "Start equations in column 1. Keep a lone expression or case header inline. Indent bindings such as y = x + 1, Boolean rows ending in _ -> result and case arms two spaces. Use direct f(x) calls, x,y |> f g(2) for whole chains, constructor fields by name, declarations without parameters by name unless they have effects, True/False. List effects once, in alphabetical order, as in main!Print,Read."
+            "Start equations in column 1. Keep a lone expression or case header inline. Indent bindings such as y = x + 1, Boolean rows ending in _ -> result and case arms two spaces. Use direct f(x) calls, x,y |> f g(2) or [a, b] |> html.p for a whole row, constructor fields by name, declarations without parameters by name unless they have effects, True/False. List effects once, in alphabetical order, as in main!Print,Read."
         }
         "P008" => {
             "Write a type or constructor without its module when one authorised module declares it. When two declare it, write module.Name at each use. A type of a store always has its module, as in task.Key. A module cannot declare a name that a module in its imports declares. aivk repair rewrites every use in a module at once. Functions always keep their module."
@@ -1463,7 +1465,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Object fields accept String, Int, Bool or Value. Type unresolved parameters, as in n Int. Wrap a List(Value) with json.array(xs)."
         }
         "P003" => {
-            "Write name x y = expression on one line. Indent continuation lines for case arms, leading bindings and decisions. One guard per line, then _ -> value. Never nest rows inside a case arm. A pattern for a list has one ..rest, at its end."
+            "Close each ( [ and { in the order in which they open. The Kit writes a closer if only one place is right, and otherwise shows the rows. Write name x y = expression on one line. Indent continuation lines for case arms, leading bindings and decisions. One guard per line, then _ -> value. Never nest rows inside a case arm. A pattern for a list has one ..rest, at its end."
         }
         "P002" | "E202" => {
             "Match the approved public contract. Queries cannot write. In equations, omit ! for pure functions and attach required effects to the header, as in main!Print = print(\"ok\")."

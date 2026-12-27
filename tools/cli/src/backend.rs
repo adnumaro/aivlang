@@ -12,7 +12,7 @@ use aiv_core::{
     build::{Origin, Outcome, Target},
     config::PackageConfig,
     error::FailedModule,
-    type_::{Conversion, PRELUDE_MODULE_NAME, build_prelude, error::Error as TypeError, printer::Names},
+    type_::{Conversion, Conversions, PRELUDE_MODULE_NAME, build_prelude, error::Error as TypeError, printer::Names},
     uid::UniqueIdGenerator,
     warning::{TypeWarningEmitter, WarningEmitter},
 };
@@ -150,11 +150,43 @@ fn too_long(source: &str) -> Option<(usize, &str)> {
 /// `bare` selects Aiv: names without a module and declarations without ().
 pub(crate) fn infer(
     order: &[String],
-    mut parsed: BTreeMap<String, UntypedModule>,
+    parsed: BTreeMap<String, UntypedModule>,
     sources: &BTreeMap<String, String>,
     target: Target,
     bare: Option<&names::Bare>,
     conversions: &[Conversion],
+) -> Result<Inferred, Diagnostic> {
+    if conversions.is_empty() {
+        return analyse(order, parsed, sources, target, bare, None);
+    }
+    let mut own = Conversions {
+        all: conversions.to_vec(),
+        ..Conversions::default()
+    };
+    // A parameter that only goes where parts go is a text, until a caller gives it a part.
+    // Then everything is inferred again, so the order of the callers decides nothing. A part
+    // that goes down through many functions asks for one more analysis and not for one each.
+    loop {
+        let found = analyse(order, parsed.clone(), sources, target, bare, Some(&own));
+        let wanted = own.wanted();
+        if wanted.is_subset(&own.listed) {
+            return found;
+        }
+        own = Conversions {
+            all: own.all,
+            listed: &own.listed | &wanted,
+            ..Conversions::default()
+        };
+    }
+}
+
+fn analyse(
+    order: &[String],
+    mut parsed: BTreeMap<String, UntypedModule>,
+    sources: &BTreeMap<String, String>,
+    target: Target,
+    bare: Option<&names::Bare>,
+    conversions: Option<&Conversions>,
 ) -> Result<Inferred, Diagnostic> {
     // Types across modules must share the same ID space.
     let ids = UniqueIdGenerator::new();
@@ -200,7 +232,7 @@ pub(crate) fn infer(
                 package_config: &config,
             };
             let lines = LineNumbers::new(source);
-            let conversions = if aiv { conversions } else { &[] };
+            let conversions = conversions.filter(|_| aiv);
             analyzer.infer_module_with_probes(ast, lines, path(name), aiv, conversions, probes)
         };
         let written = aiv.then(|| ast.clone());

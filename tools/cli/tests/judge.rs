@@ -42,50 +42,50 @@ const OUTSIDE: &str = "head: [], before: [], after: []";
 const DEFECTS: &[(&str, &str, &[&str])] = &[
     (
         "Y002 no-h1",
-        r#"html.p(["a"])"#,
+        r#"html.p("a")"#,
         &["The page has no html.h1. Put one in main: that says what the page is about."],
     ),
     (
         "Y002 second-h1",
-        r#"html.h1(["A"]), html.h1(["B"])"#,
+        r#"html.h1("A"), html.h1("B")"#,
         &[
             "html.h1 \"B\" is the second html.h1, after \"A\". One says what the page is about. Write html.h2 here.",
         ],
     ),
     (
         "Y002 skipped-heading",
-        r#"html.h1(["A"]), html.h3(["B"])"#,
+        r#"html.h1("A"), html.h3("B")"#,
         &[
             "html.h3 \"B\" comes after html.h1 \"A\", so a level is missing between them. Write html.h2 here.",
         ],
     ),
     (
         "Y002 empty-heading",
-        r#"html.h1(["A"]), html.h2([" "])"#,
+        r#"html.h1("A"), html.h2(" ")"#,
         &["html.h2 has no text, and a screen reader stops at it. Give it a text or take it out."],
     ),
     (
         "Y002 empty-heading",
-        r#"html.h1([" "]), html.h2(["B"])"#,
+        r#"html.h1(" "), html.h2("B")"#,
         &["html.h1 has no text, and a screen reader stops at it. Give it a text or take it out."],
     ),
     (
         "Y003 empty-link",
-        r#"html.h1(["A"]), html.a("https://b.example", [])"#,
+        r#"html.h1("A"), html.a("https://b.example", [])"#,
         &[
             "The link to \"https://b.example\" has no text, so a screen reader reads its address. Put html.text in html.a, or an html.img whose Alt says where it leads.",
         ],
     ),
     (
         "Y003 empty-link",
-        r#"html.h1(["A"]), html.a("https://b.example", [html.article([html.h2(["B"])])])"#,
+        r#"html.h1("A"), html.a("https://b.example", html.article(html.h2("B")))"#,
         &[
             "The link to \"https://b.example\" has no name, because browsers leave out the text of an html.article, html.figure or html.header inside a link. Put html.a inside that part, around the words that name it, such as its heading.",
         ],
     ),
     (
         "Y003 same-link-text",
-        r#"html.h1(["A"]), html.a("https://b.example", ["Edit"]), html.a("https://c.example", [" Edit"]), html.a("https://d.example", ["Edit"])"#,
+        r#"html.h1("A"), html.a("https://b.example", "Edit"), html.a("https://c.example", " Edit"), html.a("https://d.example", "Edit")"#,
         &[
             "Two links say \"Edit\" and lead to \"https://b.example\" and \"https://c.example\". In a list of links nobody can tell them apart. Put in each text what the link is about, such as the name of the item.",
         ],
@@ -99,7 +99,7 @@ const DEFECTS: &[(&str, &str, &[&str])] = &[
     ),
     (
         "Y004 blank-alt",
-        r#"html.h1(["A"]), html.img("https://x.example/b.png", Alt(same(" ")), [])"#,
+        r#"html.h1("A"), html.img("https://x.example/b.png", Alt(same(" ")), [])"#,
         &[
             "The Alt of the image \"https://x.example/b.png\" is blank. Say what the image shows, or write Decoration if it adds nothing.",
         ],
@@ -113,14 +113,14 @@ const DEFECTS: &[(&str, &str, &[&str])] = &[
     ),
     (
         "Y006 no-heads",
-        r#"html.h1(["A"]), html.table([html.tbody([html.tr([html.td(["1"])])])])"#,
+        r#"html.h1("A"), html.table(html.tbody(html.tr(html.td("1"))))"#,
         &[
             "html.table has no html.th, so nothing says what a cell means, and a browser can read it as no table. Put a row of html.th in html.thead, or make the first cell of each row html.th.",
         ],
     ),
     (
         "Y006 uneven-rows",
-        r#"html.h1(["A"]), html.table([html.thead([html.tr([html.th(["B"]), html.th(["C"])])]), html.tbody([html.tr([html.td(["1"])])])])"#,
+        r#"html.h1("A"), html.table([html.thead(html.tr([html.th("B"), html.th("C")])), html.tbody(html.tr(html.td("1")))])"#,
         &[
             "The number of columns in this html.tr is 1 and in the first one of the table 2, so cells stand under the wrong column. Give each row 2. An empty cell is html.td([]).",
         ],
@@ -128,61 +128,61 @@ const DEFECTS: &[(&str, &str, &[&str])] = &[
     (
         // Its first cell holds the first column of the last row too.
         "Y006 uneven-rows",
-        r#"html.h1(["A"]), html.table([html.thead([html.tr([html.th(["B"]), html.th([html.colspan(2), "C"])])]), html.tbody([html.tr([html.th([html.rowspan(2), "D"]), html.td(["1"]), html.td(["2"])]), html.tr([html.td(["3"]), html.td(["4"]), html.td(["5"])])])])"#,
+        r#"html.h1("A"), html.table([html.thead(html.tr([html.th("B"), html.th([html.colspan(2), "C"])])), html.tbody([html.tr([html.th([html.rowspan(2), "D"]), html.td("1"), html.td("2")]), html.tr([html.td("3"), html.td("4"), html.td("5")])])])"#,
         &[
             "The number of columns in this html.tr is 4 and in the first one of the table 3, so cells stand under the wrong column. Give each row 3. An empty cell is html.td([]).",
         ],
     ),
     (
         "Y006 heads-in-body",
-        r#"html.h1(["A"]), html.table([html.tbody([html.tr([html.th(["B"])]), html.tr([html.td(["1"])])])])"#,
+        r#"html.h1("A"), html.table(html.tbody([html.tr(html.th("B")), html.tr(html.td("1"))]))"#,
         &[
             "Every cell of this html.tr is html.th, and the row stands in html.tbody. Put it in html.thead if it names the columns, or write html.td for what is data.",
         ],
     ),
     (
         "Y006 empty-th",
-        r#"html.h1(["A"]), html.table([html.thead([html.tr([html.th([]), html.th(["B"])])]), html.tbody([html.tr([html.th(["C"]), html.td(["1"])])])])"#,
+        r#"html.h1("A"), html.table([html.thead(html.tr([html.th([]), html.th("B")])), html.tbody(html.tr([html.th("C"), html.td("1")]))])"#,
         &[
             "This html.th has no text, so it names nothing. Write html.td([]) for a corner without a name.",
         ],
     ),
     (
         "Y006 empty-table",
-        r#"html.h1(["A"]), html.table([html.thead([html.tr([html.th(["B"])])]), html.tbody([])])"#,
+        r#"html.h1("A"), html.table([html.thead(html.tr(html.th("B"))), html.tbody([])])"#,
         &[
-            "html.table has no row of data, so nobody can tell whether there is nothing or something is missing. When there are no rows, write a sentence in its place, as html.p([html.text(\"No results\")]).",
+            "html.table has no row of data, so nobody can tell whether there is nothing or something is missing. When there are no rows, write a sentence in its place, as html.p(\"No results\").",
         ],
     ),
     (
         "Y006 table-order",
-        r#"html.h1(["A"]), html.table([html.tbody([html.tr([html.th(["B"]), html.td(["1"])])]), html.caption(["C"])])"#,
+        r#"html.h1("A"), html.table([html.tbody(html.tr([html.th("B"), html.td("1")])), html.caption("C")])"#,
         &[
             "html.caption stands after html.tbody, so what a person hears first depends on the browser. html.table takes html.caption, html.thead, html.tbody and html.tfoot in this order.",
         ],
     ),
     (
         "Y006 second-group",
-        r#"html.h1(["A"]), html.table([html.caption(["B"]), html.caption(["C"]), html.tbody([html.tr([html.th(["B"]), html.td(["1"])])])])"#,
+        r#"html.h1("A"), html.table([html.caption("B"), html.caption("C"), html.tbody(html.tr([html.th("B"), html.td("1")]))])"#,
         &["html.table has a second html.caption, and it takes one. Put what is in both in one."],
     ),
     (
         "Y007 same-landmark",
-        r#"html.h1(["A"]), html.nav("Main", ["B"]), html.nav(" Main", ["C"]), html.nav("Other", ["D"])"#,
+        r#"html.h1("A"), html.nav("Main", "B"), html.nav(" Main", "C"), html.nav("Other", "D")"#,
         &[
             "The page has two html.nav with the name \"Main\", and a person who jumps from one to the next cannot tell them apart. Give each a name of its own.",
         ],
     ),
     (
         "Y007 same-landmark",
-        r#"html.h1(["A"]), html.aside("Related", ["B"]), html.section([html.aside("Related", ["C"])])"#,
+        r#"html.h1("A"), html.aside("Related", "B"), html.section(html.aside("Related", "C"))"#,
         &[
             "The page has two html.aside with the name \"Related\", and a person who jumps from one to the next cannot tell them apart. Give each a name of its own.",
         ],
     ),
     (
         "Y007 blank-name",
-        r#"html.h1(["A"]), html.nav(same(" "), ["B"])"#,
+        r#"html.h1("A"), html.nav(same(" "), ["B"])"#,
         &[
             "The name of this html.nav is blank, so a person who jumps to it does not hear what it is. Give it a name, as in html.nav(\"Contents\", [...]).",
         ],
@@ -190,38 +190,38 @@ const DEFECTS: &[(&str, &str, &[&str])] = &[
     // Without a name it is no landmark here, and a zero width space is no word.
     (
         "Y007 blank-name",
-        r#"html.h1(["A"]), html.section([html.aside(same("\u{200B}"), ["B"])])"#,
+        r#"html.h1("A"), html.section(html.aside(same("\u{200B}"), ["B"]))"#,
         &[
             "The name of this html.aside is blank, so a person who jumps to it does not hear what it is. Give it a name, as in html.aside(\"Contents\", [...]).",
         ],
     ),
     (
         "Y008 empty-list",
-        r#"html.h1(["A"]), html.ul([])"#,
+        r#"html.h1("A"), html.ul([])"#,
         &[
-            "html.ul is empty, so nobody can tell whether there is nothing or something is missing. When the list has no items, write a sentence in its place, as html.p([html.text(\"No results\")]).",
+            "html.ul is empty, so nobody can tell whether there is nothing or something is missing. When the list has no items, write a sentence in its place, as html.p(\"No results\").",
         ],
     ),
     (
         "Y008 no-term",
-        r#"html.h1(["A"]), html.dl([html.dd(["B"])])"#,
+        r#"html.h1("A"), html.dl(html.dd("B"))"#,
         &[
             "html.dd \"B\" has no html.dt before it, so it describes nothing. Put html.dt with the term before it.",
         ],
     ),
     (
         "Y008 no-description",
-        r#"html.h1(["A"]), html.dl([html.dt(["B"]), html.dd(["b"]), html.dt(["C"])])"#,
+        r#"html.h1("A"), html.dl([html.dt("B"), html.dd("b"), html.dt("C")])"#,
         &["html.dt \"C\" has no html.dd after it. Put html.dd with what the term means after it."],
     ),
     (
         "Y008 second-caption",
-        r#"html.h1(["A"]), html.figure([html.figcaption(["B"]), html.figcaption(["C"])])"#,
+        r#"html.h1("A"), html.figure([html.figcaption("B"), html.figcaption("C")])"#,
         &["html.figcaption \"C\" is the second one of its html.figure. Put both texts in one."],
     ),
     (
         "Y011 empty-summary",
-        r#"html.h1(["A"]), html.details(html.summary([html.strong([])]), [html.p(["B"])])"#,
+        r#"html.h1("A"), html.details(html.summary(html.strong([])), html.p("B"))"#,
         &["This html.summary has no text, so nobody hears what it opens. Put html.text into it."],
     ),
     (
@@ -243,10 +243,10 @@ fn each_defect_is_refused_with_its_repair() {
     }
     for (name, lang, title) in [("tongue", "jp", "T"), ("blank", "en", " ")] {
         source += &format!(
-            "{name} = Html(lang: \"{lang}\", title: \"{title}\", main: [html.h1([\"A\"])], {OUTSIDE})\n"
+            "{name} = Html(lang: \"{lang}\", title: \"{title}\", main: html.h1(\"A\"), {OUTSIDE})\n"
         );
     }
-    source += "heads = Html(lang: \"en\", title: \"T\", head: [], before: [html.header([\"a\"]), html.header([\"b\"])], main: [html.h1([\"A\"])], after: [])\n";
+    source += "heads = Html(lang: \"en\", title: \"T\", head: [], before: [html.header(\"a\"), html.header(\"b\")], main: html.h1(\"A\"), after: [])\n";
     let dir = project(&source);
     let report = report(dir.path(), &[]);
     assert_eq!(report["ok"], false);
@@ -282,25 +282,25 @@ fn each_defect_is_refused_with_its_repair() {
 #[test]
 fn what_a_person_can_use_is_accepted() {
     let mut source = String::from(
-        "main!Print = \"\" |> print\nrow id = html.li([html.id(id), html.a(\"https://ana.example\", [\"Ana\"])])\nplain text = html.li([text])\nto name = html.li([html.a(html.path([\"people\", name]), [name])])\n",
+        "main!Print = \"\" |> print\nrow id = [html.id(id), html.a(\"https://ana.example\", \"Ana\")] |> html.li\nplain text = html.li([text])\nto name = html.li(html.a(html.path([\"people\", name]), [name]))\n",
     );
     let clean = [
         // A card whose link holds a heading, and two links with one text and one address.
-        r#"html.a("https://b.example", [html.h2(["B"]), html.p(["C"])]), html.a("https://c.example", ["C"]), html.a("https://c.example", ["C"])"#,
+        r#"html.a("https://b.example", [html.h2("B"), html.p("C")]), html.a("https://c.example", "C"), html.a("https://c.example", "C")"#,
         r##"html.a(html.fragment(""), ["Start"]), html.a(html.fragment("top"), ["Up"]), html.p([html.id("a b"), html.a(html.fragment("a b"), ["Here"])])"##,
-        r#"html.table([html.thead([html.tr([html.td([]), html.th(["B"])])]), html.tbody([html.tr([html.th(["C"]), html.td(["1"])])]), html.tbody([html.tr([html.th(["D"]), html.td([])])]), html.tfoot([html.tr([html.th(["Sum"]), html.td(["1"])])])])"#,
-        r#"html.article([html.header([html.h2(["B"])]), html.footer(["C"])]), html.article([html.header([html.h2(["D"])]), html.aside("G", ["E"]), html.aside("H", ["F"])])"#,
-        r#"html.a("https://b.example", [html.img("https://x.example/b.png", Alt("B"), [])]), html.img("https://x.example/c.png", Decoration, [])"#,
-        r#"html.h2(["B"]), html.h3(["C"]), html.h2(["D"]), html.dl([html.dt(["E"]), html.dt(["F"]), html.dd(["G"]), html.dd(["H"])])"#,
+        r#"html.table([html.thead(html.tr([html.td([]), html.th("B")])), html.tbody(html.tr([html.th("C"), html.td("1")])), html.tbody(html.tr([html.th("D"), html.td([])])), html.tfoot(html.tr([html.th("Sum"), html.td("1")]))])"#,
+        r#"html.article([html.header(html.h2("B")), html.footer("C")]), html.article([html.header(html.h2("D")), html.aside("G", "E"), html.aside("H", "F")])"#,
+        r#"html.a("https://b.example", html.img("https://x.example/b.png", Alt("B"), [])), html.img("https://x.example/c.png", Decoration, [])"#,
+        r#"html.h2("B"), html.h3("C"), html.h2("D"), html.dl([html.dt("E"), html.dt("F"), html.dd("G"), html.dd("H")])"#,
         // Cells over several columns and rows, and one that goes past the end of its group.
-        r#"html.table([html.thead([html.tr([html.th([html.rowspan(2), "B"]), html.th([html.colspan(2), "C"])]), html.tr([html.th(["D"]), html.th(["E"])])]), html.tbody([html.tr([html.th(["F"]), html.td([html.colspan(2), html.rowspan(9), "1"])]), html.tr([html.th(["G"])])]), html.tbody([html.tr([html.th(["H"]), html.td(["2"]), html.td(["3"])])])])"#,
-        r#"html.details(html.summary(["B"]), [html.id("b"), html.p(["C"])]), html.details(html.summary(["D"]), [html.id("d"), html.a("https://e.example", ["E"])])"#,
+        r#"html.table([html.thead([html.tr([html.th([html.rowspan(2), "B"]), html.th([html.colspan(2), "C"])]), html.tr([html.th("D"), html.th("E")])]), html.tbody([html.tr([html.th("F"), html.td([html.colspan(2), html.rowspan(9), "1"])]), html.tr(html.th("G"))]), html.tbody(html.tr([html.th("H"), html.td("2"), html.td("3")]))])"#,
+        r#"html.details(html.summary("B"), [html.id("b"), html.p("C")]), html.details(html.summary("D"), [html.id("d"), html.a("https://e.example", "E")])"#,
         // Only one of these holds a link, or their ids or their links tell them apart.
         r#"html.ul([plain("b"), plain("c")]), html.ul([row("d"), row("e")]), html.ol([to("f"), to("g")])"#,
     ];
     for (at, main) in clean.iter().enumerate() {
         source += &format!(
-            "page{at} = Html(lang: \"en\", title: \"T\", head: [], before: [html.header([\"a\"])], main: [html.h1([\"A\"]), {main}], after: [html.footer([\"z\"])])\n"
+            "page{at} = Html(lang: \"en\", title: \"T\", head: [], before: html.header(\"a\"), main: [html.h1(\"A\"), {main}], after: html.footer(\"z\"))\n"
         );
     }
     let dir = project(&source);
@@ -323,9 +323,9 @@ fn said(out: &Output) -> String {
 #[test]
 fn a_finding_names_the_call_and_the_function() {
     let source = "main!Print = \"\" |> print
-one = page([html.p([\"a\"])])
-two = page([html.p([\"b\"]), html.h1([\"B\"])])
-page parts = Html(lang: \"en\", title: \"T\", head: [], before: [html.nav(\"Site\", [\"c\"]), menu(\"d\")], main: parts, after: [])
+one = page(html.p(\"a\"))
+two = [html.p(\"b\"), html.h1(\"B\")] |> page
+page parts = Html(lang: \"en\", title: \"T\", head: [], before: [html.nav(\"Site\", \"c\"), menu(\"d\")], main: parts, after: [])
 menu name = html.nav(\"Site\", [name])
 ";
     let dir = project(source);
@@ -361,7 +361,7 @@ Y007 · The page has two html.nav with the name \"Site\", and a person who jumps
 #[test]
 fn a_page_that_nobody_judged_is_no_success() {
     let page = |name: &str| {
-        format!("Html(lang: \"en\", title: \"T\", main: [html.h1([{name}])], {OUTSIDE})")
+        format!("Html(lang: \"en\", title: \"T\", main: html.h1([{name}]), {OUTSIDE})")
     };
     let dir = project("main!Print = \"\" |> print\n");
     let text = said(&judge(dir.path(), &[]));
@@ -390,9 +390,9 @@ fn a_page_that_nobody_judged_is_no_success() {
 
 #[test]
 fn the_tree_says_what_a_person_gets() {
-    let main = r#"html.h1(["Fares"]), html.p(["From ", html.strong(["Lima"]), ". ", html.a("https://rules.example", ["The rules"]), "."]), html.ul([html.li(["Cash"]), html.li([html.h2(["Card"]), html.p(["Say \"yes\""])])]), html.table([html.caption(["Prices"]), html.thead([html.tr([html.th(["To"]), html.th(["Euros"])])]), html.tbody([html.tr([html.th([html.a("https://quito.example", ["Quito"])]), html.td(["30"])])])]), html.a("https://help.example", [html.h2(["Help"]), html.p(["Ask us"])]), html.img("https://x.example/a.png", Alt("A map"), []), html.img("https://x.example/b.png", Decoration, []), html.details(html.summary([html.strong(["Who"]), " pays?"]), [html.p(["You, until ", html.time(Day(year: 2027, month: 1, day: 4), ["Monday"]), "."])]), html.table([html.tbody([html.tr([html.th([html.rowspan(2), "Bus"]), html.td([html.colspan(3)])])])]), html.div([html.div(["End"])]), html.hr"#;
+    let main = r#"html.h1("Fares"), html.p(["From ", html.strong("Lima"), ". ", html.a("https://rules.example", "The rules"), "."]), html.ul([html.li("Cash"), html.li([html.h2("Card"), html.p("Say \"yes\"")])]), html.table([html.caption("Prices"), html.thead(html.tr([html.th("To"), html.th("Euros")])), html.tbody(html.tr([html.th(html.a("https://quito.example", "Quito")), html.td("30")]))]), html.a("https://help.example", [html.h2("Help"), html.p("Ask us")]), html.img("https://x.example/a.png", Alt("A map"), []), html.img("https://x.example/b.png", Decoration, []), html.details(html.summary([html.strong("Who"), " pays?"]), html.p(["You, until ", html.time(Day(year: 2027, month: 1, day: 4), ["Monday"]), "."])), html.table(html.tbody(html.tr([html.th([html.rowspan(2), "Bus"]), html.td(html.colspan(3))]))), html.div(html.div("End")), html.hr"#;
     let dir = project(&format!(
-        "main!Print = \"\" |> print\npage = Html(lang: \"en\", title: \"Fares\", head: [], before: [], main: [{main}], after: [html.footer([\"2026\"])])\n"
+        "main!Print = \"\" |> print\npage = Html(lang: \"en\", title: \"Fares\", head: [], before: [], main: [{main}], after: html.footer(\"2026\"))\n"
     ));
     projects::fill(dir.path(), "modules/main", &["imports+=aiv/day"]);
     let out = judge(dir.path(), &["--tree"]);
@@ -428,10 +428,10 @@ fn the_tree_says_what_a_person_gets() {
 
 const SITE: &str = r#"view which!Clock = case which
   Home -> frame("Home", [now()])
-  Prices -> frame("Prices", [html.p(["90 euros"])])
-  Tasks(sort, page) -> frame(f"Tasks, page $page:d", [html.h3([sorted(sort)])])
+  Prices -> frame("Prices", html.p("90 euros"))
+  Tasks(sort, page) -> frame(f"Tasks, page $page:d", html.h3([sorted(sort)]))
   Town("Atlantis") -> Error(Nil)
-  Town(name) -> frame(name, [html.img("https://x.example/a.png", Alt(name), [])])
+  Town(name) -> frame(name, html.img("https://x.example/a.png", Alt(name), []))
   Member(..) -> frame("Member", [])
 now!Clock =
   time = clock.now()
@@ -440,7 +440,7 @@ sorted sort = case sort
   Due -> "By date"
   Price -> "By price"
 towns = [Town("São Paulo")]
-lost = whole("Nothing here", [html.h2([])])
+lost = whole("Nothing here", html.h2([]))
 frame title parts = whole(title, parts) |> Ok
 whole title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([title]), ..parts], after: [])
 "#;
@@ -481,7 +481,7 @@ fn a_page_with_an_effect_is_judged_by_its_sample() {
     let way = "the data comes from an effect: Clock. Put what builds the page into a function without effects that takes the data, and call it with sample values in an equation without parameters, as sample = tasks([Task(\"Paint\")])";
     let source = |more: &str| {
         format!(
-            "view which!Clock = case which\n  Home -> now()\nnow!Clock = clock.now() |> page\npage time Int = Html(lang: \"en\", title: \"Now\", head: [], before: [], main: [html.h1([f\"$time:d\"])], after: [])\ntowns = []\nlost = \"\"\n{more}"
+            "view which!Clock = case which\n  Home -> now()\nnow!Clock = clock.now() |> page\npage time Int = Html(lang: \"en\", title: \"Now\", head: [], before: [], main: html.h1(f\"$time:d\"), after: [])\ntowns = []\nlost = \"\"\n{more}"
         )
     };
     let form = ["view=site.view", "Home.path=/"];
@@ -536,13 +536,13 @@ fn a_site_is_judged_page_by_page() {
     let dir = site(&["write=site.towns", "missing=site.lost"]);
     let text = said(&judge(dir.path(), &[]));
     assert_eq!(text, "Y002 · html.h3 \"By date\" comes after html.h1 \"Tasks, page 1\", so a level is missing between them. Write html.h2 here.
-  src/site.aivl:4:55 · site.view · /tasks/
-  |   Tasks(sort, page) -> frame(f\"Tasks, page $page:d\", [html.h3([sorted(sort
-  |                                                       ^
+  src/site.aivl:4:54 · site.view · /tasks/
+  |   Tasks(sort, page) -> frame(f\"Tasks, page $page:d\", html.h3([sorted(sort)
+  |                                                      ^
 Y002 · html.h2 has no text, and a screen reader stops at it. Give it a text or take it out.
-  src/site.aivl:15:31 · site.lost · 404.html
-  | lost = whole(\"Nothing here\", [html.h2([])])
-  |                               ^
+  src/site.aivl:15:30 · site.lost · 404.html
+  | lost = whole(\"Nothing here\", html.h2([]))
+  |                              ^
 Home · Not judged, because the data comes from an effect: Clock. Put what builds the page into a function without effects that takes the data, and call it with sample values in an equation without parameters, as sample = tasks([Task(\"Paint\")]).
 Member · Not judged, because the address has a field, and site.towns has no value for it. Add one there, or judge one address with --page.
 2 findings in 4 pages · 2 not judged
@@ -639,15 +639,15 @@ fn the_answers_are_short() {
     for (file, from, to) in [
         (
             "landing",
-            "html.h2([html.text(\"Three steps\")])",
-            "html.h4([html.text(\"Three steps\")])",
+            "html.h2(\"Three steps\")",
+            "html.h4(\"Three steps\")",
         ),
         (
             "article",
-            "html.h2([html.id(id), html.text(title)])",
-            "html.h2([html.id(id)])",
+            "[html.id(id), html.text(title)] |> html.h2",
+            "html.h2(html.id(id))",
         ),
-        ("wiki", "html.td([html.text(f\"$year:d\")]), ", ""),
+        ("wiki", "html.td(f\"$year:d\"), ", ""),
     ] {
         let dir = projects::example("pages");
         projects::edit(dir.path(), &format!("src/{file}.aivl"), from, to);
@@ -669,7 +669,7 @@ fn a_page_that_never_ends_is_a_finding() {
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
     fs::write(root.join("src/sitemap.aivl"), "Page = Home | Slow | Large\n").unwrap();
-    let view = "view page = case page\n  Home -> frame(\"Home\")\n  Slow -> 0 |> forever frame\n  Large -> 0,[] |> more frame\nforever n =\n  n < 0 -> \"never\"\n  _ -> forever(n + 1)\nmore n all =\n  n < 0 -> last(all)\n  _ -> more(n + 1, [n, ..all])\nlast all = case all\n  [] -> \"none\"\n  _ -> \"some\"\nsample = 0 |> forever frame\nframe title = Html(lang: \"en\", title, head: [], before: [], main: [html.h1([html.text(title)])], after: [])\n";
+    let view = "view page = case page\n  Home -> frame(\"Home\")\n  Slow -> 0 |> forever frame\n  Large -> 0,[] |> more frame\nforever n =\n  n < 0 -> \"never\"\n  _ -> forever(n + 1)\nmore n all =\n  n < 0 -> last(all)\n  _ -> more(n + 1, [n, ..all])\nlast all = case all\n  [] -> \"none\"\n  _ -> \"some\"\nsample = 0 |> forever frame\nframe title = Html(lang: \"en\", title, head: [], before: [], main: html.h1(title), after: [])\n";
     fs::write(root.join("src/site.aivl"), view).unwrap();
     projects::modules(root, "entry='site'\n[modules.sitemap]\nexports=[]\n[modules.site]\nexports=['view','sample']\nimports=['aiv/html','sitemap']\ncalls=[]\n");
     projects::fill(root, "pages/sitemap", &["view=site.view", "Home.path=/", "Slow.path=/slow/", "Large.path=/large/"]);

@@ -91,6 +91,7 @@ fn functions(path: &str) -> Result<String, Diagnostic> {
     let parts = parts.map(|(key, call)| (key.as_str(), String::new(), &call.places));
     if let Some(same) = same {
         writeln!(text, "{same} for each element without a line of its own.").unwrap();
+        writeln!(text, "One part, or one text, stands without a list, as in html.p(html.br) and html.p(\"a\").").unwrap();
     }
     for rule in html::rules(parts, true) {
         writeln!(text, "{rule}").unwrap();
