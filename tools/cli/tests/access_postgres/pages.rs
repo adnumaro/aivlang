@@ -204,6 +204,15 @@ fn a_browser_signs_in_and_out() {
     assert_eq!((code, main), (200, format!("<h1>Paint &lt;it&gt;</h1><p>Version 1, {PRIVATE}</p>")));
     assert_eq!(header(&head, "Cache-Control"), "private, no-cache");
     assert!(head.contains("script-src 'self'"), "{head}");
+    // Neither the cookie of another program nor the login of a proxy stands in the way.
+    let mut socket = TcpStream::connect(url).unwrap();
+    write!(socket, "GET /desk/a/ HTTP/1.1\r\nHost: {url}\r\nConnection: close\r\nAuthorization: Basic eDp5\r\nCookie: x=").unwrap();
+    socket.write_all(b"\xff\xfe; ").unwrap();
+    write!(socket, "{name}={owner}\r\n\r\n").unwrap();
+    let mut answer = String::new();
+    socket.read_to_string(&mut answer).unwrap();
+    assert!(answer.starts_with("HTTP/1.1 200 "), "{answer}");
+    assert_eq!(enter("token=%FF%FE", "").0, 400);
     // A copy of the table has neither the cookie nor the token.
     let all = admin.query(&rows, &[]).unwrap();
     assert_eq!(all.len(), 5);

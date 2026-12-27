@@ -414,8 +414,8 @@ page_alone(_) -> [{<<"Cache-Control">>, <<"private, no-cache">>}, {<<"Vary">>, ?
 
 %% Who asks, as the digest of their token. The service resolves it at each question, so a token
 %% that somebody took away ends here at once.
-page_person(#{<<"authorization">> := Given}, _, _) ->
-    case Given of <<"Bearer ", Token/binary>> -> page_digest(Token); _ -> nobody end;
+%% A proxy can have an Authorization of its own, so only this kind says who asks.
+page_person(#{<<"authorization">> := <<"Bearer ", Token/binary>>}, _, _) -> page_digest(Token);
 page_person(Headers, Origin, Owner) ->
     case page_cookie(Headers, Origin) of
         none -> nobody;
@@ -439,10 +439,14 @@ page_cookie(Headers, Origin) ->
     Name = page_cookie_name(Headers, Origin),
     Size = byte_size(Name),
     Pairs = binary:split(maps:get(<<"cookie">>, Headers, <<>>), <<";">>, [global]),
-    case [Value || Pair <- Pairs, <<Own:Size/binary, "=", Value/binary>> <- [string:trim(Pair)], Own =:= Name] of
+    case [Value || Pair <- Pairs, <<Own:Size/binary, "=", Value/binary>> <- [page_unspaced(Pair)], Own =:= Name] of
         [Value | _] -> Value;
         [] -> none
     end.
+
+%% The cookie of another program can have bytes that are no text.
+page_unspaced(<<" ", Rest/binary>>) -> page_unspaced(Rest);
+page_unspaced(Pair) -> Pair.
 
 %% No script needs the cookie. A form on another website does not send it, and a link there does.
 page_set_cookie(Headers, Origin, Value, Seconds) ->
@@ -469,7 +473,8 @@ page_form(_, <<>>) -> #{};
 page_form(_, _) -> invalid.
 
 page_sign_in(Form, Headers, Origin, Owner) ->
-    Digest = page_digest(string:trim(maps:get(<<"token">>, Form, <<>>))),
+    %% Whoever copies a token can take a space or a line end with it.
+    Digest = try page_digest(string:trim(maps:get(<<"token">>, Form, <<>>))) catch _:_ -> nobody end,
     Known = case Digest of nobody -> nobody; _ -> page_knows(Digest, Owner, known, nobody) end,
     try Known =:= known andalso session_open(Digest, Owner) of
         false when Known =:= nobody -> page_closed(Headers, Origin, Owner);
