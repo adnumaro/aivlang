@@ -500,7 +500,7 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
             let modes = if app.rows.is_some() {
                 let start = head.split_once("main(").expect("worker entry").0;
                 format!(
-                    "{start}main([\"--people-check\",Name]) -> people_check(Name);\nmain([\"--people-kinds\",Name]) -> people_kinds(Name);\nmain([\"--people-row\",Name,Person]) -> people_row(Name,Person);\nmain([\"--people-start\",Name,Person,Kind,Key,Role]) -> people_start(Name,Person,Kind,Key,Role);\nmain([\"--people-list\",Name]) -> people_list(Name);\nmain([\"--people-told\",Name]) -> people_told(Name);\n"
+                    "{start}main([\"--people-check\",Name]) -> people_check(Name);\nmain([\"--people-kinds\",Name]) -> people_kinds(Name);\nmain([\"--people-row\",Name,Person]) -> people_row(Name,Person);\nmain([\"--people-start\",Name,Person,Kind,Key,Role]) -> people_start(Name,Person,Kind,Key,Role);\nmain([\"--people-list\",Name]) -> people_list(Name);\nmain([\"--people-told\",Name,Kinds]) -> people_corrected(Name,Kinds);\n"
                 )
             } else if app.gate.is_some() {
                 // A guarded program has neither a raw decision channel nor a file host.

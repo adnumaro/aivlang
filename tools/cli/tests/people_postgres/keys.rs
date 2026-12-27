@@ -17,7 +17,7 @@ use std::{
 const NEXT: &str = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
 
 /// Give the project another key and cipher. The command still has to run.
-fn renew(app: &mut App) -> (Command, String) {
+pub(super) fn renew(app: &mut App) -> (Command, String) {
     let root = app.project().to_owned();
     let previous = root.join("previous.toml");
     let config = fs::read_to_string(root.join("aiv.toml")).unwrap();

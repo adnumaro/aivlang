@@ -206,7 +206,7 @@ aivk context site shop --types | grep 'store/product\.[a-z]\|store/order\.[a-z]'
 
 A page of the cart asks `product.get` for each line. That is one question to the database and not one for each line: the service has read the cart, so it knows which products it names, and it fetches all of them with the first one.
 
-On one computer that also had the database, a read of a product took 2.2 to 2.5 ms, a change 6 to 7 ms, an order with five products 9 to 12 ms and a list of 20 products 4 to 5 ms. A read and a list are one question to the database, a change is two, and the order is three. Nobody has measured a large shop or many people at once.
+On one computer that also had the database, a read of a product took about 2 ms, a change 7 ms, an order with five products 9 to 10 ms and a list of 20 products 4 to 5 ms. A read and a list are one question to the database, a change is two, and the order is three. Nobody has measured a large shop or many people at once.
 
 ## Acts name their kind
 
@@ -304,7 +304,7 @@ No command moves records from one type to another. What you leave stays in the d
 
 ## When the forms change
 
-Another `public.when` or `name.field` counts for the records that are there already. `aivk grants` reads the last version of each of them and corrects what the database says about it. Every request waits for that, so a visitor never sees a draft that the old form showed. If two posts in one blog would get the same name, the command stops and names one of them, and the version before goes on.
+Another `public.when` or `name.field` counts for the records that are there already. `aivk grants` reads the last version of each of them and corrects what the database says about it. Every request waits for that, so a visitor never sees a draft that the old form showed. With 6,000 posts it took less than a second on one computer. No other change of the forms reads the records again. If two posts in one blog would get the same name, the command stops and names one of them, and the version before goes on.
 
 ## What this cannot do
 

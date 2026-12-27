@@ -85,7 +85,12 @@ serve() {
         done
     fi
     [ "$mode" != shop ] || "$kit" people own alice shop=main "$app" --postgres shop >/dev/null
+    start
+}
+
+start() {
     # A named pipe gives the address without a wait.
+    rm -f "$run/$mode.address"
     mkfifo "$run/$mode.address"
     "$kit" serve "$app" --postgres "$mode" --port 0 > "$run/$mode.address" 2>"$run/$mode.error" &
     pid=$!
@@ -157,8 +162,8 @@ line "create in the shop, by the staff" create
 # Several people of the staff add a product at the same moment, all to this one shop.
 for people in 1 4 8; do
     for i in $(seq 1 "$times"); do tea "at$people-$i" 5 > "$run/at$i"; done
-    seq 1 "$times" | xargs -P "$people" -I @ curl -q --noproxy '*' -sfS --max-time 12 --config "$run/alice" \
-        --data @"$run/at@" -o /dev/null -w '%{time_total}\n' "$url/products" > "$run/times"
+    seq 1 "$times" | xargs -P "$people" -I '{}' curl -q --noproxy '*' -sfS --max-time 12 --config "$run/alice" \
+        --data @"$run/at{}" -o /dev/null -w '%{time_total}\n' "$url/products" > "$run/times"
     [ "$(wc -l < "$run/times" | tr -d ' ')" = "$times" ]
     printf '%-6s %-34s %10s %6s %11s\n' shop "create in the shop, $people at once" - - "$(median < "$run/times")"
 done
@@ -181,5 +186,16 @@ line "list of 20 orders, by the customer" orders
 page() { local path=$1; shift 2; by bob "$url$path" "$@"; }
 line "page with 20 products" page /
 line "page of the cart" page /cart/
+sales() { shift; ask "$url/desk/orders/" "$@"; }
+line "page with 20 orders, for the staff" sales
+[ "$(grep -o '<button>' "$run/made" | wc -l | tr -d ' ')" = 1 ]
+# The same page with two buttons for each order. The host runs the operation of each one first.
+kill "$pid"
+wait "$pid" 2>/dev/null || true
+awk '/^sale found/ { print "sale found order.Found = html.li([html.a(Receipt(found.key), called(found.value)), html.text(staged(found.value.stage)), html.button(Send(found.key), [html.text(\"Sent\")]), html.button(Cancel(found.key), [html.text(\"Cancel\")])])"; next } { print }' \
+    "$app/src/site.aivl" > "$run/site" && cp "$run/site" "$app/src/site.aivl"
+start
+line "the same with 40 buttons" sales
+[ "$(grep -o '<button>' "$run/made" | wc -l | tr -d ' ')" = 41 ]
 echo
 echo "One client, with a new connection for each request. The median is of $times requests."

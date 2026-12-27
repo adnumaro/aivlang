@@ -21,7 +21,8 @@ const KIND: &str = "(kind <> 0)";
 
 pub(super) const TABLES: &[(&str, &[Column])] = &[
     // What the forms say about each kind. `parent` is the kind of the record above, or 0, and
-    // `lowest` the role that changes one. An operator writes this table.
+    // `lowest` the role that changes one. `said` is a keyed digest of which field is the name and
+    // what a record has to say before everybody may see it, or empty. An operator writes this table.
     (
         "kinds",
         &[
@@ -34,6 +35,11 @@ pub(super) const TABLES: &[(&str, &[Column])] = &[
                 "((share = 'none'::text) OR (share = 'editor'::text) OR (share = 'owner'::text))",
             ),
             ("owned", "integer", "(owned >= 0)"),
+            (
+                "said",
+                "bytea",
+                "((octet_length(said) = 0) OR (octet_length(said) = 32))",
+            ),
             ("sealed", "bytea", LARGE),
         ],
     ),

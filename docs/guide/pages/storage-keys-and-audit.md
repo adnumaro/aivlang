@@ -17,7 +17,7 @@ With [the people in the database](access-and-roles.md#people-in-the-database), t
 
 | Table | What it tells |
 |---|---|
-| `kinds` | how many kinds of record there are, which kind lies in which other one, the values of `write.by` and `share.by`, how many records each person may have, and about how long the description of the type is |
+| `kinds` | how many kinds of record there are, which kind lies in which other one, the values of `write.by` and `share.by`, how many records each person may have, whether it has a `public.when` or a `name.field` and when one of them changed, and about how long the description of the type is |
 | `records` | of which kind each record is, in which records it lies, in what order all of them were created, and whether everybody may see it now. If the kind has a `name.field`, which records have a name, and that a record has again a name that it or another one in the same place had before |
 | `people` | how many records of each kind a person owns |
 | `tokens` | which tokens belong to the same person |

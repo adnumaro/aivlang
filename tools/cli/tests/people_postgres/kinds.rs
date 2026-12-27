@@ -1,6 +1,6 @@
 //! Services with several kinds of record: the shop, the wiki and the blog of the examples. Who
 //! gets what through JSON and on the pages, and what two people do at once.
-use super::keys::{WAIT, between};
+use super::keys::{WAIT, between, renew};
 use super::pages::{get, send};
 use super::service::{App, Host};
 use crate::projects::{self, header, sending};
@@ -906,6 +906,15 @@ fn other_forms_count_for_the_records_that_are_there() {
     let (ok, _, err) = site.app.told(site.app.kit("grants").args(["--expect", "5"]), None);
     assert!(!ok && err.contains("P430") && err.contains("post/") && err.contains("has the same name as another record"), "{err}");
     assert!(site.page("editor", "/post/two/").contains("First"));
+    projects::fill(&root, "access/post", &["name.field=slug"]);
+
+    // With another key every name has another digest, and the same page.
+    let (mut migrate, _) = renew(&mut site.app);
+    assert_eq!(site.app.ok(&mut migrate, None)["ok"], true);
+    site.host = site.app.serve();
+    audit(&site);
+    assert!(site.page("editor", "/post/one/").contains("Hello") && sees(&site) == [false, false]);
+    assert_eq!(site.ask("editor", "GET", "/posts?within=main", &NONE).1["items"].as_array().unwrap().len(), 2);
 }
 
 /// An operator starts a record that nobody can create, and gives it to somebody else later.

@@ -1725,26 +1725,34 @@ Publishing after approvals still needs a service with one kind. The list is the 
 
 ### What it costs
 
-`bash bench/grants/run.sh 60` was run three times on 27 December 2026, on one computer with 10 processor cores, PostgreSQL 19 in a container on it and one client with a new connection for each request. The computer ran on its battery, and other work ran at the same time: the load was 10, 13 and 21 at the start of the three runs. Each time is the median of 60 requests. A statement is one round trip to the database.
+`bash bench/grants/run.sh 100` was run three times on 27 December 2026, on one computer with 10 processor cores, PostgreSQL 19 in a container on it and a new connection for each request. No other database suite ran. The load was 3, 5 and 4 at the start of the three runs. Each time is the median of 100 requests of one client, if the line does not say something else. A statement is one round trip to the database.
 
-| Request | Statements | Median in the first and the second run |
+| Request | Statements | Median of each run |
 |---|---|---|
-| Read a product, by the staff | 1 | 2.2 and 2.5 ms |
-| Change a product, by the staff | 2 | 5.9 and 6.6 ms |
-| Create a product, by the staff | 2 | 6.0 and 6.9 ms |
-| List 20 products, by the staff | 1 | 4.3 and 4.8 ms |
-| Put a product into a cart | 2 | 8.0 and 6.9 ms |
-| Order a cart with five products | 3 | 11.7 and 8.7 ms |
-| Read an order, by its customer | 1 | 3.4 and 2.4 ms |
-| List 20 of the 61 orders of a customer | 1 | 6.7 and 5.4 ms |
-| The page with 20 products | 2 | 7.9 and 6.7 ms |
-| The page of a cart with five products | 2 | 6.2 and 4.4 ms |
+| Read a product, by the staff | 1 | 2.3, 2.2 and 2.2 ms |
+| Change a product, by the staff | 2 | 6.8 ms, three times |
+| Create a product, by the staff | 2 | 7.1, 6.8 and 6.4 ms |
+| The same, four people at once in one shop | 2 | 9.0, 8.8 and 9.1 ms |
+| The same, eight people at once in one shop | 2 | 9.0, 5.0 and 5.6 ms |
+| List 20 products, by the staff | 1 | 4.4, 4.5 and 4.4 ms |
+| Put a product into a cart | 2 | 6.4, 7.1 and 7.0 ms |
+| Order a cart with five products | 3 | 8.5, 8.6 and 9.8 ms |
+| Read an order, by its customer | 1 | 2.2, 2.2 and 2.1 ms |
+| List 20 of the 101 orders of a customer | 1 | 4.4, 4.5 and 4.2 ms |
+| The page with 20 products | 2 | 5.7, 5.5 and 5.3 ms |
+| The page of a cart with five products | 2 | 4.2, 4.1 and 3.9 ms |
+| The page with 20 orders, for the staff | 1 | 5.0, 4.9 and 5.0 ms |
+| The same page with two buttons for each order | 1 | 5.9, 5.8 and 5.9 ms |
 
-One kind of record costs the same as one of the four of the shop: a read took 2.3 and 2.6 ms, a write 6.0 and 6.8 ms, and a list of 20 took 4.7 and 5.0 ms. In 0.3.0-dev.40, measured in the same quarter of an hour with the script of that version at a load of 8 and 7, a read took 1.9 and 1.7 ms and a write 5.7 and 6.0 ms. So a read costs about half a millisecond more than before. It looks up where the record lies and the role in each record around it, also with one kind.
+The page with buttons runs 40 operations before it shows them, one for each button, and that costs 0.9 ms in all. People who create something in one shop at the same moment do not wait for each other: with eight of them a request took no longer than with four.
+
+One kind of record costs the same as one of the four of the shop: a read took 2.2 ms, a write 6.7, 6.2 and 6.3 ms, and a list of 20 took 4.3, 4.1 and 4.2 ms. In 0.3.0-dev.40, measured some hours before with the script of that version at a load of 8 and 7, a read took 1.9 and 1.7 ms and a write 5.7 and 6.0 ms. So a read costs about half a millisecond more than before. It looks up where the record lies and the role in each record around it, also with one kind.
 
 The first measurement gave 3 ms for a read, and the comparison with 0.3.0-dev.40 showed that something was wrong. PostgreSQL planned the statement anew for each request, for 0.8 to 1.1 ms, because one of its parameters is a list of names. The connections of the requests now ask for one plan, and planning is gone. In the same measurement an order took four statements, and the page of a cart three. One statement now brings the shop and the products together, and a page that knows the person does not ask who it is.
 
-**Not measured:** a large shop, many clients at once and a database on another computer.
+**When the forms change.** After a change of `public.when` or `name.field`, `aivk grants` opens the last version of every record of that kind while the requests wait. With 6,000 posts that took 0.8 seconds more than a change of a reader, which reads no record (one run of each, at a load of 13). A million posts would take about two minutes at that rate, which nobody has tried.
+
+**Not measured:** a large shop, more than eight clients at once and a database on another computer.
 
 ## A walk through a site
 

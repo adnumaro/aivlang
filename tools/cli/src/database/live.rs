@@ -245,14 +245,12 @@ fn with_people(app: &Checked) -> Result<()> {
 struct Confirmed {
     proof: String,
     kinds: Vec<KindRow>,
-    /// The kinds with a name or with something that not everybody may see.
-    says: Vec<i64>,
 }
 
 fn confirmed(app: &Checked, bytes: &[u8]) -> Result<Confirmed> {
     if app.rows.is_none() {
         let proof = check_proof(bytes)?.to_owned();
-        return Ok(Confirmed { proof, kinds: Vec::new(), says: Vec::new() });
+        return Ok(Confirmed { proof, kinds: Vec::new() });
     }
     let bad = || Diagnostic::project("P403", "The host did not confirm the key.");
     let all: Value = serde_json::from_slice(bytes).map_err(|_| bad())?;
@@ -264,14 +262,13 @@ fn confirmed(app: &Checked, bytes: &[u8]) -> Result<Confirmed> {
             lowest: row["lowest"].as_i64()?.try_into().ok()?,
             share: row["share"].as_str()?.to_owned(),
             owned: row["owned"].as_i64()?.try_into().ok()?,
+            said: unhex(row["said"].as_str()?)?,
             sealed: unhex(row["sealed"].as_str()?)?,
         })
     };
     let kinds = all["kinds"].as_array().ok_or_else(bad)?.iter().map(kind);
     let kinds = kinds.collect::<Option<_>>().ok_or_else(bad)?;
-    let says = all["kinds"].as_array().into_iter().flatten().filter(|row| row["says"] == true);
-    let says = says.filter_map(|row| row["kind"].as_i64()).collect();
-    Ok(Confirmed { proof, kinds, says })
+    Ok(Confirmed { proof, kinds })
 }
 
 fn unhex(text: &str) -> Option<Vec<u8>> {
@@ -332,7 +329,7 @@ fn left_kinds(app: &Checked, program: &Path, plan: &Plan<'_>, leave: &[String]) 
 /// What an operator activates.
 fn activation<'a>(app: &'a Checked, own: &'a Confirmed) -> Result<db_policy::Forms<'a>> {
     let rows = app.rows.as_ref().ok_or_else(unconfirmed_directory)?;
-    Ok(db_policy::Forms { digest: &rows.digest, kinds: &own.kinds, says: &own.says })
+    Ok(db_policy::Forms { digest: &rows.digest, kinds: &own.kinds })
 }
 
 fn unchanged(why: db_policy::Unchanged) -> Diagnostic {
@@ -343,6 +340,10 @@ fn unchanged(why: db_policy::Unchanged) -> Diagnostic {
             "Grant change unconfirmed. Audit the binding and epoch before retrying.",
         ),
     }
+}
+
+fn numbers(kinds: &[i64]) -> String {
+    kinds.iter().map(i64::to_string).collect::<Vec<_>>().join(",")
 }
 
 /// The records about which these forms say something else than the table has.
@@ -455,7 +456,7 @@ fn host_input(
         | ["--people-row", _, _]
         | ["--people-start", _, _, _, _, _] => (),
         ["--verify", _] => inputs.push("AIV_DATABASE_URL"),
-        ["--import-v1" | "--people-kinds" | "--people-told", _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
+        ["--import-v1" | "--people-kinds", _] | ["--people-told", _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
         ["--migrate", _, _, _, previous] => inputs.extend(["AIV_ADMIN_DATABASE_URL", *previous]),
         _ => return Err(error()),
     }
@@ -985,9 +986,9 @@ impl Target {
         let mut client = connect_with_roots(true, role, db.admin_url(), None)?;
         let failed = |e| Diagnostic::project("P407", e);
         db_policy::deploy(&mut client, &plan).map_err(failed)?;
-        let again = || {
+        let again = |kinds: &[i64]| {
             let mode = HostInputs::Development(key, db.admin_url());
-            told(host_input(program, seal, &["--people-told", &self.postgres], mode, None))
+            told(host_input(program, seal, &["--people-told", &self.postgres, &numbers(kinds)], mode, None))
         };
         db_policy::activate_people(&mut client, &plan, epoch, &activation(app, &own)?, &[], again).map_err(unchanged)?;
         for (person, digest) in people {
@@ -1078,7 +1079,7 @@ impl Target {
                 }
                 let left = left_kinds(app, program, plan, leave)?;
                 let seal = contract(app)?.0;
-                let again = || told(host(app, program, seal, &["--people-told", plan.namespace]));
+                let again = |kinds: &[i64]| told(host(app, program, seal, &["--people-told", plan.namespace, &numbers(kinds)]));
                 let epoch = db_policy::activate_people(&mut db, plan, expect, &activation(app, own)?, &left, again)
                     .map_err(unchanged)?;
                 show::json(&json!({"ok":true,"namespace":plan.namespace,"epoch":epoch,"enabled":true}));

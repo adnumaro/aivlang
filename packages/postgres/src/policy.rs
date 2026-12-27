@@ -780,6 +780,8 @@ pub struct KindRow {
     pub lowest: i16,
     pub share: String,
     pub owned: i32,
+    /// Empty if no value says who may see a record or what its name is.
+    pub said: Vec<u8>,
     pub sealed: Vec<u8>,
 }
 
@@ -790,7 +792,7 @@ impl KindRow {
 }
 
 fn kind_rows(tx: &mut Transaction<'_>, schema: &str) -> Result<Vec<KindRow>, String> {
-    let query = format!("SELECT kind, parent, lowest, share, owned, sealed FROM {schema}.kinds ORDER BY kind");
+    let query = format!("SELECT kind, parent, lowest, share, owned, said, sealed FROM {schema}.kinds ORDER BY kind");
     let rows = tx.query(&query, &[]).map_err(failure)?;
     let one = |row: postgres::Row| KindRow {
         kind: row.get(0),
@@ -798,7 +800,8 @@ fn kind_rows(tx: &mut Transaction<'_>, schema: &str) -> Result<Vec<KindRow>, Str
         lowest: row.get(2),
         share: row.get(3),
         owned: row.get(4),
-        sealed: row.get(5),
+        said: row.get(5),
+        sealed: row.get(6),
     };
     Ok(rows.into_iter().map(one).collect())
 }
@@ -807,8 +810,6 @@ fn kind_rows(tx: &mut Transaction<'_>, schema: &str) -> Result<Vec<KindRow>, Str
 pub struct Forms<'a> {
     pub digest: &'a str,
     pub kinds: &'a [KindRow],
-    /// The kinds whose records have a name, or are not for everybody each time.
-    pub says: &'a [i64],
 }
 
 /// What these forms say about a record that the table has in another way: whether everybody may
@@ -837,15 +838,15 @@ impl<T: Into<String>> From<T> for Unchanged {
 /// Open the service for exactly these forms. Every request waits for the change. `leave` has the
 /// kinds that the operator gives up: their records stay, and nobody reaches them. A kind that
 /// has records and is neither in the forms nor given up stops the change. Other forms can say
-/// another thing about a record that is there. `said` reads that from the values, which only the
-/// host opens, while nobody can write.
+/// another thing about a record that is there. `said` reads that from the values of these kinds,
+/// which only the host opens, while nobody can write.
 pub fn activate_people(
     db: &mut Client,
     plan: &Plan<'_>,
     expected: i64,
     forms: &Forms<'_>,
     leave: &[i64],
-    said: impl FnOnce() -> Result<Vec<Said>, String>,
+    said: impl FnOnce(&[i64]) -> Result<Vec<Said>, String>,
 ) -> Result<i64, Unchanged> {
     let schema = plan.schema()?;
     let mut tx = lock_grants(db, plan, &schema)?;
@@ -876,14 +877,15 @@ pub fn activate_people(
     if others.get(0) {
         return Err("A kind of record without a form has got records. Look again.".into());
     }
+    let before = kind_rows(&mut tx, &schema)?;
     for kind in forms.kinds {
         tx.execute(
             &format!(
-                "INSERT INTO {schema}.kinds (kind, parent, lowest, share, owned, sealed) VALUES ($1, $2, $3, $4, $5, $6)
+                "INSERT INTO {schema}.kinds (kind, parent, lowest, share, owned, said, sealed) VALUES ($1, $2, $3, $4, $5, $6, $7)
                  ON CONFLICT (kind) DO UPDATE SET parent = EXCLUDED.parent, lowest = EXCLUDED.lowest,
-                   share = EXCLUDED.share, owned = EXCLUDED.owned, sealed = EXCLUDED.sealed"
+                   share = EXCLUDED.share, owned = EXCLUDED.owned, said = EXCLUDED.said, sealed = EXCLUDED.sealed"
             ),
-            &[&kind.kind, &kind.parent, &kind.lowest, &kind.share, &kind.owned, &kind.sealed],
+            &[&kind.kind, &kind.parent, &kind.lowest, &kind.share, &kind.owned, &kind.said, &kind.sealed],
         )
         .map_err(failure)?;
     }
@@ -897,19 +899,17 @@ pub fn activate_people(
         )
         .map_err(failure)?
         .ok_or("Grant epoch changed. Audit before retrying.")?;
+    // Reading every record takes time, and most changes of the forms are about something else.
+    let other = |kind: &&KindRow| before.iter().any(|old| old.kind == kind.kind && old.said != kind.said);
+    let (bare, says): (Vec<_>, Vec<_>) = forms.kinds.iter().filter(other).partition(|kind| kind.said.is_empty());
+    let numbers = |all: Vec<&KindRow>| all.iter().map(|kind| kind.kind).collect::<Vec<_>>();
     tx.execute(
-        &format!(
-            "UPDATE {schema}.records SET shown = true, name = '' WHERE kind <> ALL ($1::bigint[]) AND kind = ANY ($2::bigint[])
-               AND NOT (shown AND name = '')"
-        ),
-        &[&forms.says, &own],
+        &format!("UPDATE {schema}.records SET shown = true, name = '' WHERE kind = ANY ($1::bigint[]) AND NOT (shown AND name = '')"),
+        &[&numbers(bare)],
     )
     .map_err(failure)?;
-    let some = tx
-        .query_one(&format!("SELECT EXISTS (SELECT FROM {schema}.records WHERE kind = ANY ($1::bigint[]))"), &[&forms.says])
-        .map_err(failure)?;
-    if some.get(0) {
-        say_again(&mut tx, &schema, &said()?)?;
+    if !says.is_empty() {
+        say_again(&mut tx, &schema, &said(&numbers(says))?)?;
     }
     tx.commit().map_err(failure)?;
     Ok(row.get(0))
