@@ -50,7 +50,7 @@ main!Print =
 free all taken = all - taken
 ```
 
-Each kind of correction has one line, with the number of lines of your files that had it and the files. Below it stands one example from your source, before and after. Kinds with the same example stand together above it. So an agent that wrote the program reads the right form once and can write the next row in it. The last line is for an agent that edits by exact text: the rows that it remembers can be gone.
+Each kind of correction has one line, with the number of lines of your files that had it and the files. Only the effects that a build writes in the first line of a private function have no line of their own, because the first line of the report names those functions. Below it stands one example from your source, before and after. Kinds with the same example stand together above it. So an agent that wrote the program reads the right form once and can write the next row in it. The line about the files on disk is for an agent that edits by exact text: the rows that it remembers can be gone.
 
 A few more examples:
 

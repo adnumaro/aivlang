@@ -22,6 +22,8 @@ const WHY: &str = "A part that holds several parts, or that nests deep, has a ro
 /// How many brackets a row of a view has open at once, and how many it closes at its end.
 const DEEP: usize = 3;
 const ENDS: usize = 2;
+/// Words that are no keywords, and that a row still cannot have as its name.
+const REFUSED: [&str; 5] = ["print", "trace", "else", "true", "false"];
 
 /// Where the source writes a list with several parts, and where it names a function with an
 /// effect.
@@ -376,7 +378,7 @@ pub(crate) fn rows(
     }
     let functions = ast.definitions.functions.iter();
     let functions = functions.filter_map(|fun| Some(fun.name.as_ref()?.1.to_string()));
-    let shared: BTreeSet<String> = functions.collect();
+    let shared: BTreeSet<String> = functions.chain(REFUSED.map(str::to_owned)).collect();
     let (mut edits, mut kept) = (Vec::new(), Vec::new());
     let (mut last, mut taken) = (0..0, BTreeSet::new());
     for (home, Range { start, end }) in lines {

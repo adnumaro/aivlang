@@ -10,7 +10,7 @@ const HEAD: &str = r#"<meta charset="utf-8"><meta name="viewport" content="width
 /// What the address of an empty file has at its end.
 const EMPTY: &str = "?v=e3b0c44298fc";
 /// Every class of these tests, also the odd ones.
-const CSS: &str = r#".a, .x, .y, .z, .row, .dark, .lead, .wide, .wide-lead, .case, .Lead {} .x\" {} .name\=\"title {} .\<b\>\&amp\;\<\/b\> {} .\"\'\` {} .\0 é😀 {}"#;
+const CSS: &str = r#".a, .x, .y, .z, .row, .dark, .lead, .wide, .wide-lead, .case, .print, .else, .Lead {} .x\" {} .name\=\"title {} .\<b\>\&amp\;\<\/b\> {} .\"\'\` {} .\0 é😀 {}"#;
 
 fn project(source: &str) -> TempDir {
     let dir = tempfile::tempdir().unwrap();
@@ -1089,6 +1089,8 @@ fn a_part_has_the_name_of_its_class_or_of_its_function() {
         ("html.div([html.class(\"wide-lead\"), html.br])", "", "wide_lead"),
         ("html.div([html.class(\"lead\"), html.class(\"wide\")])", "", "div"),
         ("html.div([html.class(\"case\"), html.br])", "", "div"),
+        ("html.div([html.class(\"print\"), html.br])", "", "div"),
+        ("html.div([html.class(\"else\"), html.br])", "", "div"),
         ("html.div([html.class(\"Lead\"), html.br])", "", "div"),
         ("html.div([html.p(html.class(\"lead\")), html.br])", "", "div"),
         ("html.div([html.class(\"lead\"), html.br])", "lead = html.br\n", "div"),

@@ -24,7 +24,7 @@ Page = Home | Tasks(after Result(String, Nil)) | One(key task.Key)
 ```text shop/src/site.aivl
 view page!Person,Read<task> = case page
   Home ->
-    line = html.p([welcome()])
+    line = html.p(welcome())
     "Desk", line |> frame Ok
   Tasks(after) -> after |> task.list tasks Ok
   One(key) -> case task.get(key)
@@ -33,7 +33,7 @@ view page!Person,Read<task> = case page
 welcome!Person = case person.signed_in()
   True -> html.a(Tasks(Error(Nil)), "Your tasks")
   False -> html.text("Sign in to see your tasks.")
-tasks page task.Listed = frame("Tasks", [rows(page.items)])
+tasks page task.Listed = frame("Tasks", rows(page.items))
 rows items = case items
   [] -> html.p("There are no tasks yet.")
   _ -> items |> map(row) html.ul

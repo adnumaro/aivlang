@@ -63,7 +63,7 @@ H009 · The class "fair" does nothing, because static/site.css has no rule for i
 
 The class can also come from a `case` or from a parameter, as long as each text for it stands in the program. A class that is made of data is refused, and the message says how to choose one with `case`.
 
-If a string stands in a list with other parts, it can only be text. The Kit writes `html.text` around it. A number, or a name that holds an integer, becomes a string first:
+The Kit takes a string among other parts for text and writes `html.text` around it. So a class needs `html.class`: as a plain string, its name would show on the page. A number, or a name that holds an integer, becomes a string first:
 
 ```aiv
 main!Print = Html(lang: "en", title: "Fares", head: [], before: [], main: [fare("Lima", 30)], after: []) |> html.render print
@@ -101,7 +101,7 @@ A `nav` and an `aside` take a name before the list, as in `html.nav("Contents", 
 
 ## A name for each part
 
-Inside another call an element is a call itself, so the brackets of a nested page all close at the end of its row. A view gives its parts names in place of that. Each row builds one element, with the list before it, and no row ends in more than two closing brackets:
+Inside another call an element is a call itself, so the brackets of a nested page all close at the end of its row. A view, which is the function that builds a page, gives its parts names instead. Each row is one chain or one call, and no row here ends in more than two closing brackets:
 
 ```aiv
 main!Print = Html(lang: "en", title: "Tasks", head: [], before: [], main: card, after: []) |> html.render print
@@ -117,7 +117,7 @@ card =
 
 The link needs no list, so the chain goes on from `html.a` to `html.li`.
 
-A row that builds an element from several parts has their list first, as in `[title, tasks] |> html.section`. An element stays a call if it has one part, as `html.h2("Today")`, if its list has a name, as in `html.nav("Main", items)`, or if it stands inside another expression.
+A row that builds an element from several parts has their list first, as in `[title, tasks] |> html.section`. So does a row that calls a function of your program that takes its parts last, as `frame` in `title, [rename, finish] |> frame`. An element stays a call if it has one part, as `html.h2("Today")`, if its list has a name, as in `html.nav("Main", items)`, or if it stands inside another expression.
 
 If we nest the parts, `aivk build` writes those rows for us, and the page stays the same:
 
@@ -140,11 +140,11 @@ card =
 
 An element with several parts of its own gets a row and a name. So does an element in a row that has more than three brackets open at once, or that would end in more than two. The name is the class of the element, if it has exactly one, and otherwise the name of its function. It gets a number if the name is taken. The build never changes a name that you wrote, so write your own where you know a better one.
 
-The new row stands just above the old one, in the same row of a `case`. If the element has an [effect](effects.md) and something before it has one too, the order would change. Then the element stays where it is, and the build names the place.
+The new row stands just above the old one. In a `case` it stays with the pattern that it belongs to. If the element has an [effect](effects.md) and something before it has one too, the order would change. Then the element stays where it is, and the build names the place.
 
 The build also prints [what it rewrote](repairing-a-project.md#what-the-kit-corrects-itself), with an example of each kind from your source.
 
-If one closing bracket is missing, the Kit tries each place where it can stand. Here only one place gives a page that the rules allow, because `ul` holds no paragraph:
+If closing brackets are missing in one place, the Kit tries each place where they can stand. Here only one place gives a page that the rules allow, because `ul` holds no paragraph:
 
 ```aiv
 main!Print = Html(lang: "en", title: "Tasks", head: [], before: [], main: card, after: []) |> html.render print
