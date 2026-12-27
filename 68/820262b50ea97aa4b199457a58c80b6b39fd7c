@@ -1,0 +1,105 @@
+tools/cli/tests/pages.rs
+  s_55ab8401dc7297::t_56b830295f11d0 276-298,300-336
+packages/http/pages.hrl
+  s_55ab8401dc7297::t_11f42c87472a3d 12,260,391,401,411-414,419
+  s_55ab8401dc7297::t_fe614ba8b50f9a 259,402-403
+tools/cli/src/judge/rules.rs
+  s_55ab8401dc7297::t_30b54b6107ed96 5,76-77,91,480-482,484-485,491-492
+  s_55ab8401dc7297::t_158e247a3f3ec7 483,486-490
+  s_55ab8401dc7297::t_611d51bd15173a 493-496
+docs/guide/pages/aiv-toml.md
+  s_55ab8401dc7297::t_744af1b229fe17 70
+docs/guide/modules/aiv-person.md
+  s_55ab8401dc7297::t_b9c94d21424969 34
+docs/guide/pages/forms-and-acts.md
+  s_55ab8401dc7297::t_b9c94d21424969 100
+tools/cli/src/judge.rs
+  s_55ab8401dc7297::t_30b54b6107ed96 227
+docs/guide/pages/trust-and-known-limits.md
+  s_55ab8401dc7297::t_a585e7b91faab3 88
+  s_55ab8401dc7297::t_fb3e11538020f8 89-93
+compiler/transition/src/form/lower.rs
+  s_55ab8401dc7297::t_d7eda9d992f7f7 650
+tools/cli/src/pages/css.rs
+  s_55ab8401dc7297::t_92355a2259a757 4-8,58-59,63-64,109-111,130-134,136-143,145-146,153-161,182-192,208-210,214-215,218-220,225-227,233-234,237-242,248,252-253,257-262,264-272,275-285,287-305,307-316,324-328,333-349,351-353,355-356,360-366,368,371-372,374
+  s_55ab8401dc7297::t_549f5e9c24efdb 135,306,369-370,416-507
+tools/cli/src/judge/walk.rs
+  s_55ab8401dc7297::t_30b54b6107ed96 735,750,889,892,1021
+tools/cli/tests/serve_site.rs
+  s_55ab8401dc7297::t_36d82cc6d689e4 596
+  s_55ab8401dc7297::t_ac5c34f5b81a86 14,21,37-39,65,199,222-231,350,367,412
+  s_55ab8401dc7297::t_5988cf1f87b755 215
+docs/guide/pages/html-pages.md
+  s_55ab8401dc7297::t_744af1b229fe17 98-99
+docs/guide/pages/serving-a-site.md
+  s_55ab8401dc7297::t_744af1b229fe17 191-192,195-196,198,200-208,210-213,215-231,233,235,237-241
+  s_55ab8401dc7297::t_b9c94d21424969 40
+  s_55ab8401dc7297::t_fb3e11538020f8 187,197,199,214,232,234,236
+  s_55ab8401dc7297::t_1085253309ad91 209
+  s_55ab8401dc7297::t_a585e7b91faab3 243-250
+  s_55ab8401dc7297::t_12cb950695899b 242
+tools/cli/tests/walk.rs
+  s_55ab8401dc7297::t_5988cf1f87b755 151-152
+  s_55ab8401dc7297::t_d0e747af44510e 135-150,153-154
+compiler/transition/src/manifest.rs
+  s_55ab8401dc7297::t_d7eda9d992f7f7 184-186
+docs/guide/pages/a-site.md
+  s_55ab8401dc7297::t_744af1b229fe17 78,131
+  s_55ab8401dc7297::t_b9c94d21424969 52,65,167,217,255
+tools/cli/src/teach.rs
+  s_55ab8401dc7297::t_744af1b229fe17 402,404,1183
+tools/cli/src/pages/texts.rs
+  s_55ab8401dc7297::t_11f42c87472a3d 563-572
+docs/guide/pages/judging-a-page.md
+  s_55ab8401dc7297::t_b9c94d21424969 37
+  s_55ab8401dc7297::t_744af1b229fe17 212
+compiler/transition/src/form/kinds.rs
+  s_55ab8401dc7297::t_d7eda9d992f7f7 458-466,528-537
+  s_55ab8401dc7297::t_d9387faa4d2428 538
+docs/guide/pages/pages-of-a-service.md
+  s_55ab8401dc7297::t_b9c94d21424969 81
+compiler/transition/src/tests.rs
+  s_55ab8401dc7297::t_56b830295f11d0 248-268
+docs/guide/modules/aiv-html.md
+  s_55ab8401dc7297::t_a585e7b91faab3 398,416,732
+tools/cli/src/pages/host.rs
+  s_55ab8401dc7297::t_11f42c87472a3d 141,143,147-148
+docs/guide/pages/walking-through-a-site.md
+  s_55ab8401dc7297::t_b9c94d21424969 73
+tools/cli/tests/page_script/other_site.rs
+  s_55ab8401dc7297::t_6daa025a09dc47 1-153
+tools/cli/src/pages.rs
+  s_55ab8401dc7297::t_11f42c87472a3d 346-347,369-392,767
+tools/cli/src/judge/tests.rs
+  s_55ab8401dc7297::t_30b54b6107ed96 380,792,824
+tools/cli/tests/judge.rs
+  s_55ab8401dc7297::t_158e247a3f3ec7 583-589
+  s_55ab8401dc7297::t_e0aecc36e13435 474,565-582,590-592
+  s_55ab8401dc7297::t_242d48e895c65f 593-594
+tools/cli/tests/page_script.rs
+  s_b761624552504c::t_2a4af1be9d8c1d 8-12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "68820262b50ea97aa4b199457a58c80b6b39fd7c",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_b761624552504c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02c8b7cb-8ba9-4bca-84b1-f9ae54323915",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
