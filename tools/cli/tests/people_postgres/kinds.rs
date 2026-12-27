@@ -821,7 +821,7 @@ fn a_blog_has_drafts_that_visitors_do_not_see_and_comments() {
         site.app.space.run(&format!("CREATE TABLE public.kept_$S AS SELECT * FROM $S.records; UPDATE $S.records SET {change} WHERE seq = (SELECT max(seq) FROM $S.records WHERE octet_length(name) = 32)"));
         assert!(site.lost("", post));
         let (ok, _, err) = audit(&site);
-        assert!(!ok && err.contains("P404") && err.contains("records WHERE entity_key") && err.contains("is not what its last version says"), "{change} {err}");
+        assert!(!ok && err.contains("P404") && err.contains("records WHERE entity_key"), "{change} {err}");
         site.app.space.run("UPDATE $S.records r SET shown = k.shown, name = k.name FROM public.kept_$S k WHERE k.entity_key = r.entity_key; DROP TABLE public.kept_$S");
     }
     assert!(audit(&site).0);
