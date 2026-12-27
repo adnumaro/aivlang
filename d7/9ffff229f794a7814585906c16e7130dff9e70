@@ -1,0 +1,100 @@
+docs/guide/menu.json
+  s_55ab8401dc7297::t_e14ec848a200df 24
+docs/research/current.md
+  s_55ab8401dc7297::t_0eff8f9b75631e 9
+  s_55ab8401dc7297::t_2759657f6f644c 10
+CHANGELOG.md
+  s_55ab8401dc7297::t_e14ec848a200df 51-65
+  s_55ab8401dc7297::t_d7a4e7250f1e6b 66
+docs/guide/pages/cases-of-a-page.md
+  s_55ab8401dc7297::t_e14ec848a200df 1-180
+docs/guide/pages/trust-and-known-limits.md
+  s_55ab8401dc7297::t_e14ec848a200df 71
+docs/research/status.md
+  s_55ab8401dc7297::t_e14ec848a200df 25-27
+docs/guide/modules/aiv-html.md
+  s_55ab8401dc7297::t_e14ec848a200df 77-80,162-173,326-331,410-418
+  s_55ab8401dc7297::t_75743e16802ed9 419
+docs/guide/pages/judging-a-page.md
+  s_55ab8401dc7297::t_e14ec848a200df 84,88,158,177-181,183-189,191-195,199,201,221,225-226,231
+examples/desk/src/cases.aivl
+  s_55ab8401dc7297::t_e14ec848a200df 1-43
+docs/research/roadmap.md
+  s_55ab8401dc7297::t_e14ec848a200df 35
+tools/cli/src/judge.rs
+  s_55ab8401dc7297::t_ddd3744feebdbd 3,5-8,24,32,42-43,45-51,58,80-82,101-105,114-119,122,126-127,139-141,170-172,190,226,231,247,249,251-253,265,273-276,278,285,296-298,324,339,345-355,370-458
+  s_55ab8401dc7297::t_26c8edf7849fca 459
+tools/cli/tests/syntax.rs
+  s_55ab8401dc7297::t_ddd3744feebdbd 904-912
+docs/research/evidence.md
+  s_55ab8401dc7297::t_e14ec848a200df 1269,1603,1609,1622,1633,1671,1685-1687,1689,1695-1745
+  s_55ab8401dc7297::t_782666fbc1a134 1746
+tools/cli/tests/lessons.rs
+  s_55ab8401dc7297::t_ddd3744feebdbd 143-155
+docs/guide/pages/forms-and-acts.md
+  s_55ab8401dc7297::t_e14ec848a200df 118-120,122,124-126,128-135,137-138,407,414,424-425,427-443,448
+examples/pages/src/cases.aivl
+  s_55ab8401dc7297::t_0b93fb440f2651 1-17
+packages/core/html.gleam
+  s_55ab8401dc7297::t_9ed55943d24e1c 143-144,802-803,811-873,907-910,913,920-940,1160-1161,1497,1508-1512,1515-1517,1523-1531,1535-1537,1541,1545-1546,1548-1555,1931-1936,1939-1941,1957-3461
+runtime/beam/judge.hrl
+  s_55ab8401dc7297::t_7a0b9fb17b3a40 20,31,34-51
+runtime/beam/package.escript
+  s_55ab8401dc7297::t_22d24a51fa8633 5-7,9-11,15,80,84-91,96,109
+runtime/beam/walk.hrl
+  s_55ab8401dc7297::t_c53d0cfb84b9b0 31,39-43
+tools/cli/src/acts.rs
+  s_55ab8401dc7297::t_68e60ef46c67e8 946-947,1043-1045,1049,1111
+tools/cli/src/equations/explain.rs
+  s_55ab8401dc7297::t_85a7835fbe96cd 658-666
+tools/cli/src/equations/html.rs
+  s_55ab8401dc7297::t_b977b289972118 30,39,880-883,909,923-925,982-1067
+tools/cli/src/equations/html/refused.rs
+  s_55ab8401dc7297::t_a55d511238294b 502-505
+tools/cli/src/javascript.rs
+  s_55ab8401dc7297::t_c71d0cafc585af 2-3,36
+tools/cli/src/judge/pages.rs
+  s_55ab8401dc7297::t_c7c383fbd45cd3 24-25,42-59,61,63-64,66-90,105,109,123,125-126,129-136,138-145,151,167-169,186,240
+tools/cli/src/judge/tests.rs
+  s_55ab8401dc7297::t_58e9ddbe492776 4,13-27,30-31,35-65,68-82,289-290,301-307,318-357,388,461-462,469-470,482-484,487-526,528-530,533-537,600,624,627,639-653,671-680,683,685-688,707-784,786,794-796,803-804,806,827-847,857,867,896-897,899-900,905,924-925,931-932,937-938,942-945,973-993,996-997,1002-1034,1050,1058,1080-1082,1084,1086,1088-1089,1091,1095,1102,1115,1133-1137,1144,1178-1181,1190
+tools/cli/src/judge/tree.rs
+  s_55ab8401dc7297::t_1d321e2c42baf8 2-3,15-26,38,45-46,49-53,55-62,65-66,68-75,81,85-101,103,138,148,151-155,160
+tools/cli/src/judge/walk.rs
+  s_55ab8401dc7297::t_392222179fa34b 335-338,547
+tools/cli/src/project.rs
+  s_55ab8401dc7297::t_198ab5db492569 126-135
+tools/cli/src/runtime.rs
+  s_55ab8401dc7297::t_6b71371aa42e07 695,709-712,785-787
+tools/cli/src/teach.rs
+  s_55ab8401dc7297::t_29c90b1af36246 90,470-486,1275-1277,1279
+tools/cli/tests/acts.rs
+  s_55ab8401dc7297::t_0ead630dd25bc9 576-578
+tools/cli/tests/html.rs
+  s_55ab8401dc7297::t_66db534f4beb4f 115-116,849-850
+tools/cli/tests/judge.rs
+  s_55ab8401dc7297::t_65285f1a636cfe 399-400,402-424,426-427,429-434,436-437,440,533,576,594,611,670-672
+tools/cli/tests/page_cases.rs
+  s_55ab8401dc7297::t_929c1abe43ba2c 1-597
+tools/cli/tests/pages.rs
+  s_55ab8401dc7297::t_85465c57aa117f 467
+tools/cli/tests/resources.rs
+  s_55ab8401dc7297::t_2ae30fd1eaa32f 77-79
+tools/cli/tests/teaching.rs
+  s_55ab8401dc7297::t_afa0409edba923 63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d79ffff229f794a7814585906c16e7130dff9e70",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
