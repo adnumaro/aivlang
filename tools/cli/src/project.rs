@@ -90,6 +90,7 @@ pub struct Checked {
     pub gate: Option<crate::access::Gate>,
     pub web: Option<crate::web::Service>,
     pub(crate) pages: Option<crate::pages::Site>,
+    pub(crate) acts: Option<crate::acts::Acts>,
     /// The files that a page can name, and each address of the source that names one, with
     /// the file and the place in it.
     pub(crate) statics: Option<crate::pages::Files>,
@@ -138,6 +139,7 @@ pub enum Profile<'a> {
         &'a crate::outbound::Destinations,
         Option<&'a aiv_transition::Delivery>,
         Option<&'a aiv_transition::Pages>,
+        Option<&'a aiv_transition::Acts>,
     ),
     Gleam(Effects),
 }
@@ -449,10 +451,10 @@ pub(crate) fn whole(mut app: Checked, beside: &Beside) -> Result<Checked, Diagno
 
 // Check the declared boundary before resolving any external dependency.
 fn validate_client(spec: &Manifest) -> Result<(), Diagnostic> {
-    if spec.pages.is_some() {
+    if spec.pages.is_some() || spec.acts.is_some() {
         return Err(Diagnostic::project(
             "J001",
-            "The pages of contracts/pages/ are HTML that a server or a file gives, and the Kit writes them only from a program on OTP. Build them without --target, and keep the JavaScript client in a separate project.",
+            "The pages of contracts/pages/ and their forms are HTML that a server or a file gives, and the Kit writes them only from a program on OTP. Build them without --target, and keep the JavaScript client in a separate project.",
         ));
     }
     if spec.access.is_some()
@@ -1456,6 +1458,7 @@ fn check_once(
         access,
         web,
         pages,
+        acts,
         entry,
         mut modules,
         transitions,
@@ -1519,10 +1522,13 @@ fn check_once(
     // The type and its contract, and then the links that the source could mean only so.
     let paged = |app: &mut Checked, sources: &BTreeMap<String, String>| {
         if app.holes.is_empty() {
+            let asked = acts.as_ref().map(|spec| crate::acts::check(app, spec));
+            app.acts = asked.transpose()?;
             let site = pages.as_ref().map(|spec| crate::pages::check(app, spec));
             app.pages = site.transpose()?;
             crate::pages::asks(app)?;
             crate::pages::meant(app, app.pages.as_ref(), sources)?;
+            crate::acts::forms(app)?;
         }
         Ok::<_, Diagnostic>(())
     };
@@ -1533,6 +1539,7 @@ fn check_once(
         &outbound,
         dispatch.as_ref(),
         pages.as_ref(),
+        acts.as_ref(),
     );
     if transitions.is_empty() {
         let mut app = check_modules_inner(entry, modules, sources, profile, false, target)?;
@@ -1691,11 +1698,11 @@ fn infer_modules(
     let none = crate::outbound::Destinations::new();
     let mut destinations = &none;
     let mut dispatch = None;
-    let mut paged = None;
+    let (mut paged, mut asked) = (None, None);
     match profile {
         Profile::Gleam(sidecar) => contracts = sidecar,
-        Profile::Aiv(contracts, _, config, approved, queued, pages) => {
-            paged = pages;
+        Profile::Aiv(contracts, _, config, approved, queued, pages, acts) => {
+            (paged, asked) = (pages, acts);
             inputs = contracts;
             web = config;
             destinations = approved;
@@ -1762,7 +1769,8 @@ fn infer_modules(
                 }
             };
             for (dep, span) in ast.dependencies(target) {
-                if dep != crate::loops::MODULE && !policy.imports.contains(dep.as_str()) {
+                let own = [crate::loops::MODULE, crate::equations::forms::MODULE];
+                if !own.contains(&dep.as_str()) && !policy.imports.contains(dep.as_str()) {
                     return Err(Diagnostic::at(
                         "A002",
                         name,
@@ -1779,14 +1787,18 @@ fn infer_modules(
         }
         Ok(())
     })?;
-    let uses = |ast: &aiv_core::ast::UntypedModule| {
-        let mut all = ast.dependencies(target).into_iter();
-        all.any(|(dep, _)| dep == crate::loops::MODULE)
-    };
-    if parsed.values().any(uses) {
-        let (name, src) = (crate::loops::MODULE, crate::loops::SOURCE);
-        parsed.insert(name.to_owned(), backend::parse(name, src)?);
-        sources.insert(name.to_owned(), src.to_owned());
+    for (name, src) in [
+        (crate::loops::MODULE, crate::loops::SOURCE),
+        (crate::equations::forms::MODULE, crate::equations::forms::SOURCE),
+    ] {
+        let uses = |ast: &aiv_core::ast::UntypedModule| {
+            let mut all = ast.dependencies(target).into_iter();
+            all.any(|(dep, _)| dep == name)
+        };
+        if parsed.values().any(uses) {
+            parsed.insert(name.to_owned(), backend::parse(name, src)?);
+            sources.insert(name.to_owned(), src.to_owned());
+        }
     }
     let uses_flow = policies.values().any(|p| p.imports.contains("aiv/flow"));
     if uses_flow {
@@ -1817,7 +1829,9 @@ fn infer_modules(
     for (name, src) in runtime::BUILTINS {
         if !(policies.values().any(|p| p.imports.contains(*name))
             || machine && *name == "aiv/json"
-            || uses_protocol && *name == "aiv/tx")
+            || uses_protocol && *name == "aiv/tx"
+            // The field of a date has its type.
+            || *name == "aiv/day" && policies.values().any(|p| p.imports.contains("aiv/html")))
         {
             continue;
         }
@@ -1968,7 +1982,7 @@ fn infer_modules(
         sources,
         target,
         (!is_gleam).then_some(&bare),
-        &crate::pages::conversions(&policies, paged),
+        &crate::pages::conversions(&policies, paged, asked),
     )
     .map_err(
         |error| match (policies.get(&error.module), sources.get(&error.module)) {
@@ -1985,7 +1999,9 @@ fn infer_modules(
                     }
                     let explained =
                         crate::equations::explain::explain(error, source, &names, &policies, narrow);
-                    crate::equations::html::told(explained)
+                    let page = policies.get(&explained.module);
+                    let page = page.is_some_and(|own| own.imports.contains("aiv/html"));
+                    crate::equations::html::told(explained, page)
                 };
                 let known = Held::all(|held| {
                     let known = all.map(|error| explain(error.copy()));
@@ -2016,7 +2032,7 @@ fn infer_modules(
     // The loops are written into the modules that use them, and no program has their module.
     let (builtins, modules): (BTreeMap<_, _>, BTreeMap<_, _>) = inferred
         .into_iter()
-        .filter(|(name, _)| name != crate::loops::MODULE)
+        .filter(|(name, _)| ![crate::loops::MODULE, crate::equations::forms::MODULE].contains(&name.as_str()))
         .partition(|(name, _)| name.starts_with("aiv/"));
     crate::inputs::verify(&inputs, &modules)?;
     if !is_gleam {
@@ -2144,6 +2160,7 @@ fn infer_modules(
         gate: None,
         web: None,
         pages: None,
+        acts: None,
         statics: None,
         addresses: BTreeMap::new(),
         storage: None,

@@ -715,7 +715,7 @@ mod tests {
             "mem".into(),
             BTreeMap::from([("mem".to_owned(), policy)]),
             &mut BTreeMap::from([("mem".to_owned(), body.to_owned())]),
-            Profile::Aiv(Default::default(), None, None, &Default::default(), None, None),
+            Profile::Aiv(Default::default(), None, None, &Default::default(), None, None, None),
             true,
             aiv_core::build::Target::Erlang,
         )

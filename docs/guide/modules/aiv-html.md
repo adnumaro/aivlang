@@ -19,6 +19,8 @@ page = Html(lang: "en", title: "Menu", head: [], before: [], main: [html.p([html
 
 An element has the name that it has in HTML and takes one list. The children stand in that list, and so do the attributes `class`, `id` and `lang`. `nav` and `aside` take a name before the list. `br` and `hr` take no list, so they have no attributes.
 
+What people ask from a page has a guide of its own, [Forms and acts](forms-and-acts.md). In the signatures below, `Page` and `Act` are the types of your program with those names, and `ActOrPage` stands for both.
+
 This module works on Erlang. The Kits for [browser clients](browser-clients.md) and [Linux ARM64](linux-arm64.md) refuse a program that uses it.
 
 The examples below use a module of our own, `show`. `show.part` gives the HTML of one part, and `show.takes` says whether `url` accepts a string, and `show.pictures` gives the links to uploaded pictures:
@@ -65,6 +67,20 @@ T001 · Alt needs the words that a person hears in place of the image. Write the
 
 A text from data can still be blank. Then `render` writes no `alt`, because the image is not decoration and nobody has said what it shows.
 
+### Choice
+
+One of the values that a person can choose, with its words. `option` builds one.
+
+### Done
+
+What a person gets after an act. `done` and `go` build one.
+
+### Field
+
+A field of what a form asks.
+
+Only the function of a form gets one, so no control can stand without its form or name a field that does not exist. `value` is the type of the field.
+
 ### Head
 
 Something that belongs in the `head` of the document. `stylesheet` and `description` build one.
@@ -73,13 +89,13 @@ Something that belongs in the `head` of the document. `stylesheet` and `descript
 
 A whole document. It is the only thing that `render` takes.
 
-`lang` is its language, such as `"en"`, and `title` is its title. The body has what `before` holds, then one `main` element with what `main` holds, and then what `after` holds. No function makes a `main` element, so a page has exactly one. An attribute in the list of `main` belongs to that element, and one in `before` or `after` to the `body`. A page without one of them does not compile. The types do not see whether `lang` is the code of a language or whether `title` says anything. [`aivk judge`](judging-a-page.md) does. `act` is the type of what a person can ask for in the page. No part of a page uses it yet.
+`lang` is its language, such as `"en"`, and `title` is its title. The body has what `before` holds, then one `main` element with what `main` holds, and then what `after` holds. No function makes a `main` element, so a page has exactly one. An attribute in the list of `main` belongs to that element, and one in `before` or `after` to the `body`. A page without one of them does not compile. The types do not see whether `lang` is the code of a language or whether `title` says anything. [`aivk judge`](judging-a-page.md) does.
 
 ### Node
 
 A text, an element or an attribute.
 
-`act` is the type of what a person can ask for in the page. Aiv also knows where each part may stand, and checks it. The signature does not show that. `aivk teach --library=html` and `aivk describe` say it in words, such as `html.ol ul take html.li`, and so does the message about a part in the wrong place. A header does not need this type, and `aivk build` takes it out.
+Aiv knows where each part may stand, and checks it. The signature does not show that. `aivk teach --library=html` and `aivk describe` say it in words, such as `html.ol ul take html.li`, and so does the message about a part in the wrong place. A header does not need this type, and `aivk build` takes it out.
 
 A type of your own that holds a part takes the type of the part as a variable. Read its fields with `case`:
 
@@ -93,6 +109,25 @@ tab one = case one
 ```output
 <section><h2>Fares</h2><p>From 30 euros</p></section>
 ```
+
+### Refusal
+
+Why an act was refused, in words for a person. `wrong` and `refused` build one.
+
+### Secret
+
+What a person signs in with. Only `password` takes a field of this type, and no act can have one.
+
+### Trouble
+
+What the Kit finds wrong in a form before the program gets an act, and an answer that never arrives.
+
+- `Empty`: a field that has to be filled has no word in it.
+- `NoNumber`: the text is no whole number.
+- `NoDay`: the text is no day of the calendar.
+- `NoChoice`: nobody chose one of the values.
+- `Stale`: the form comes from a page that is out of date.
+- `Unknown`: no answer came, so nobody knows whether the act was done.
 
 ### Url
 
@@ -134,6 +169,12 @@ The place with this `id` in another page or file.
 show.part(html.a(html.at("https://example.org/rules", "part 2"), [])) == "<a href=\"https://example.org/rules#part%202\"></a>"
 ```
 
+### autocomplete
+
+Says what a control asks about a person, such as `"email"` or `"postal-code"`, so that a browser can offer it.
+
+The words are those of the HTML standard, and [`aivk judge`](judging-a-page.md) refuses others. With `"email"`, `"tel"` and `"url"` a phone shows the keys for it.
+
 ### blockquote
 
 A `blockquote`, for a long quote.
@@ -144,11 +185,31 @@ It takes text and any element that is no part of a list, a table or a figure.
 
 A `br`, a line break. It is a value and has no parentheses.
 
+### button
+
+A button that asks an act. It is a whole form.
+
+It takes text and inline elements. Inside a form there is [`submit`](#submit).
+
 ### caption
 
 The `caption` of a table.
 
 It takes text, inline elements and links.
+
+### checkbox
+
+A box to tick, for a Boolean.
+
+The last value is the list of its settings, as for every control. It can hold `hint`, `autocomplete` and `signed`, and `class`, `id` and `lang` for the part around the control.
+
+### checkboxes
+
+Several boxes, for a list of the values that a person ticks.
+
+### choose
+
+A button of a form that fills a field with a value, for a form with several buttons.
 
 ### cite
 
@@ -172,6 +233,10 @@ A `code`, a piece of code. Inside a `pre` it keeps its lines.
 
 It takes text, inline elements and links.
 
+### date
+
+A control for a [`Day`](aiv-day.md#day-type).
+
 ### dd
 
 A `dd`, the description of a term in a `dl`.
@@ -191,6 +256,10 @@ It takes text and any element that is no part of a list, a table or a figure.
 ### dl
 
 A `dl`, a list of terms and their descriptions. It takes `dt` and `dd`.
+
+### done
+
+The page and the words after an act that changed something.
 
 ### dt
 
@@ -222,6 +291,12 @@ A `footer`, for the end of the page or of a part of it.
 
 It takes text and any element that is no part of a list, a table or a figure.
 
+### form
+
+A form for an act, or for the state of a page.
+
+The second value is the name of a function, which gets the fields of the first one in their order. The guide on [forms and acts](forms-and-acts.md#a-form-and-a-button) explains it.
+
 ### fragment
 
 The address of the element with this id in the same page.
@@ -229,6 +304,10 @@ The address of the element with this id in the same page.
 ```values
 show.part(html.a(html.fragment("the end"), [])) == "<a href=\"#the%20end\"></a>"
 ```
+
+### go
+
+The page after an act that changed nothing.
 
 ### h1
 
@@ -272,6 +351,10 @@ A `header`, for the start of the page or of a part of it.
 
 It takes text and any element that is no part of a list, a table or a figure.
 
+### hint
+
+A short text that helps with a control. A screen reader says it with the control.
+
 ### hr
 
 An `hr`, a line between two parts of a text. It is a value and has no parentheses.
@@ -298,6 +381,12 @@ The list takes `class`, `id` and `lang` only.
 show.part(html.img("https://example.org/boat.png", Alt("A boat"), [])) == "<img src=\"https://example.org/boat.png\" alt=\"A boat\">"
 show.part(html.img("https://example.org/line.png", Decoration, [])) == "<img src=\"https://example.org/line.png\" alt=\"\">"
 ```
+
+### input
+
+A control for a line of text.
+
+The second value is its label, which stands beside it.
 
 ### kbd
 
@@ -335,15 +424,29 @@ It takes text and any element that is no part of a list, a table or a figure.
 show.part(html.nav("Contents", [html.class("wide")])) == "<nav aria-label=\"Contents\" class=\"wide\"></nav>"
 ```
 
+### number
+
+A control for a whole number.
+
+A phone shows the keys for digits, which can lack a minus. Give it [`signed`](#signed) if a number can be negative.
+
 ### ol
 
 An `ol`, a list with an order. It takes `li`.
+
+### option
+
+One value of a `select`, of `radios` or of `checkboxes`, with its words.
 
 ### p
 
 A `p`, a paragraph.
 
 It takes text, inline elements and links.
+
+### password
+
+The control for what a person signs in with. The page never shows it again.
 
 ### path
 
@@ -371,6 +474,14 @@ A `q`, a short quote. The browser adds the quotation marks.
 
 It takes text, inline elements and links.
 
+### radios
+
+Several values of which a person chooses one, all of them on the screen.
+
+### refused
+
+Words about the whole form, for an act that was refused.
+
 ### render
 
 Writes the HTML of a document, with its type, its character set and the width of the screen.
@@ -382,6 +493,26 @@ It accepts every page that compiles. The result has no line break at the end. Th
 A `section`, a part of the page with a heading.
 
 It takes text and any element that is no part of a list, a table or a figure.
+
+### select
+
+Several values of which a person chooses one, in a list that opens.
+
+If the value at the start is none of them, nothing is chosen. The choices from data do not limit what somebody can send, so the rule of the service has to decide.
+
+### sign_in
+
+The form for signing in.
+
+The first value has the words for a key that nobody has. The second is the name of a function, which gets one field for `password`.
+
+### sign_out
+
+The button for signing out.
+
+### signed
+
+Says that a number can be negative, so a phone shows all its keys. It is a value and has no parentheses.
 
 ### small
 
@@ -410,6 +541,12 @@ Loads a file with CSS, such as `"/site.css"` for the file `static/site.css`. It 
 A `sub`, for text below the line.
 
 It takes text, inline elements and links.
+
+### submit
+
+The button that sends a form.
+
+It takes text and inline elements.
 
 ### sup
 
@@ -440,6 +577,10 @@ Whatever the string holds, the browser shows it and never reads it as HTML. If a
 ```values
 show.part(html.text("<b> & \"")) == "&lt;b&gt; &amp; &quot;"
 ```
+
+### textarea
+
+A control for a text of several lines.
 
 ### tfoot
 
@@ -481,3 +622,9 @@ show.takes("https://example.org/a?b=c")
 !show.takes("//example.org")
 !show.takes("example.org")
 ```
+
+### wrong
+
+Words for a field, for an act that was refused.
+
+The field is a string that stands in the program. Aiv refuses the name of a field that the act does not have.

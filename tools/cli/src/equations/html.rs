@@ -17,6 +17,19 @@ pub(super) use refused::{arity, explain, header, stage};
 
 pub(crate) const MODULE: &str = "aiv/html";
 
+/// The types that no source writes, with the words that an author reads for them. The name
+/// itself stays free for a type of the application.
+pub(crate) const SILENT: [(&str, &str); 8] = [
+    ("Asked", "Act"),
+    ("Target", "ActOrPage"),
+    ("Goal", "Page"),
+    ("Field", "Field"),
+    ("Choice", "Choice"),
+    ("Secret", "Secret"),
+    ("Done", "Done"),
+    ("Refusal", "Refusal"),
+];
+
 /// A type. A name in lowercase stands for any type.
 #[derive(Clone, Debug, PartialEq)]
 struct Term {
@@ -132,7 +145,7 @@ impl Term {
 
     /// The type as an author reads it, without the place of a part.
     fn plain(&self) -> Term {
-        let skip = usize::from(self.name == "Node" && self.args.len() == 2);
+        let skip = usize::from(self.name == "Node" && self.args.len() == 1);
         let args = self.args[skip..].iter().map(Term::plain).collect();
         Term {
             name: self.name.clone(),
@@ -143,7 +156,7 @@ impl Term {
     /// The place of a part, and whether it is a list of parts.
     fn place(&self) -> Option<(&Term, bool)> {
         match (self.name.as_str(), self.args.as_slice()) {
-            ("Node", [place, _]) => Some((place, false)),
+            ("Node", [place]) => Some((place, false)),
             ("List", [inner]) => inner
                 .place()
                 .filter(|(_, listed)| !listed)
@@ -202,7 +215,7 @@ pub(crate) fn plain(ty: &Type) -> Arc<Type> {
             arguments,
             inferred_variant,
         } => {
-            let skip = usize::from(module == MODULE && name == "Node" && arguments.len() == 2);
+            let skip = usize::from(module == MODULE && name == "Node" && arguments.len() == 1);
             Type::Named {
                 publicity: *publicity,
                 package: package.clone(),
@@ -231,7 +244,7 @@ pub(crate) fn plainly(text: &str) -> String {
     let mut out = String::new();
     let mut rest = text;
     while let Some(at) = rest.find("Node(") {
-        let (before, inner) = rest.split_at(at + "Node(".len());
+        let (before, inner) = rest.split_at(at + "Node".len());
         out += before;
         rest = inner;
         let mut depth = 0i32;
@@ -241,12 +254,12 @@ pub(crate) fn plainly(text: &str) -> String {
                 ')' => -1,
                 _ => 0,
             };
-            depth < 0 || depth == 0 && *c == ','
+            depth == 0
         });
-        if let Some((end, ',')) = end
-            && Term::read(&inner[..end]).is_some_and(|place| place.open() || module().has(&place))
+        if let Some((end, _)) = end
+            && Term::read(&inner[1..end]).is_some_and(|place| place.open() || module().has(&place))
         {
-            rest = inner[end + 1..].trim_start();
+            rest = &inner[end + 1..];
         }
     }
     out + rest
@@ -259,7 +272,10 @@ pub(crate) fn mentioned(text: &str) -> bool {
 }
 
 /// A refusal as an author reads it. What the Kit says about a part has used its place by now.
-pub(crate) fn told(mut error: Diagnostic) -> Diagnostic {
+/// In a module that builds no page, only the names of the places tell such a type from one of
+/// the application.
+pub(crate) fn told(mut error: Diagnostic, page: bool) -> Diagnostic {
+    let mentioned = |text: &str| mentioned(text) || page && text.contains("Node(");
     if mentioned(&error.message) {
         error.message = Message::compiler(&plainly(&error.message));
     }
@@ -284,9 +300,10 @@ pub(crate) fn field(ast: &TypeAst) -> String {
     Term::of(ast).plain().to_string()
 }
 
-/// Whether this public type only says where a part may stand.
+/// Whether this public type only says where a part may stand, or has another name in a signature.
 pub(crate) fn hidden(name: &str) -> bool {
-    module().hides(name)
+    let other = |(own, words): &(&str, &str)| *own == name && own != words;
+    SILENT.iter().any(other) || module().hides(name)
 }
 
 /// Whether this function is an element that takes one list and nothing else.
@@ -325,6 +342,11 @@ impl Part {
         last.place().map(|(place, _)| place)
     }
 
+    /// Whether it stands only in a form.
+    fn asks(&self) -> bool {
+        self.stands().is_some_and(in_form)
+    }
+
     /// Whether it takes such a part while it stands in `place`. A link takes what its own
     /// place takes.
     fn holds(&self, place: &Term, gives: &Term) -> bool {
@@ -338,6 +360,17 @@ impl Part {
         let inputs: Vec<_> = self.inputs.iter().map(|(name, _)| name.as_str()).collect();
         format!("html.{}({})", self.name, inputs.join(", "))
     }
+}
+
+/// What stands around a place, unless anything can: whether it can be pressed and whether a
+/// form is around it.
+fn beside(place: &Term) -> Option<&[Term; 2]> {
+    let around = place.args.last().filter(|around| around.name == "Around")?;
+    around.args.as_slice().try_into().ok()
+}
+
+fn in_form(place: &Term) -> bool {
+    beside(place).is_some_and(|[_, form]| form.name == "InForm")
 }
 
 /// A public constructor with its type and its fields.
@@ -444,8 +477,18 @@ impl Module {
             .filter(|part| part.stands().is_some_and(|place| !place.open()))
     }
 
+    /// The same for this place. What stands only in a form or sets a control is no answer
+    /// anywhere else.
+    fn known(&self, place: &Term) -> impl Iterator<Item = &Part> {
+        let (asked, set) = (in_form(place), place.name == "InControl");
+        self.content().filter(move |part| {
+            let sets = part.stands().is_some_and(|place| place.name == "InControl");
+            (asked || !part.asks()) && (set || !sets)
+        })
+    }
+
     fn fitting(&self, place: &Term) -> Vec<&Part> {
-        self.content()
+        self.known(place)
             .filter(|part| part.stands().unwrap().fits(place))
             .collect()
     }
@@ -476,7 +519,7 @@ impl Module {
     fn taken(&self, place: &Term) -> String {
         let fitting = self.fitting(place);
         let others: Vec<_> = self
-            .content()
+            .known(place)
             .filter(|part| !part.stands().unwrap().fits(place))
             .collect();
         if fitting.is_empty() {
@@ -498,7 +541,13 @@ impl Module {
         if stands.open() {
             return "the list of any element".to_owned();
         }
-        let elements = self.content().filter(|part| part.takes().is_some());
+        if in_form(stands) {
+            return "html.form, in the list that its function gives".to_owned();
+        }
+        // What a form takes comes from its function, and its message says so.
+        let elements = self
+            .known(stands)
+            .filter(|part| part.takes().is_some_and(|own| !in_form(own)));
         let (take, others): (Vec<_>, Vec<_>) =
             elements.partition(|part| part.takes().is_some_and(|takes| takes.fits(stands)));
         let elements = match others.len() < take.len() {
@@ -556,6 +605,12 @@ impl Module {
                             short,
                         );
                     }
+                    (_, Some(place)) if in_form(place) && part.inputs.len() == 2 => add(
+                        takes,
+                        "the name of a function that gives the list, see --acts".into(),
+                        true,
+                        short,
+                    ),
                     (_, Some(place)) => add(takes, self.taken(place), true, short),
                     (Some(stands), None) if stands.open() => {
                         add(goes, self.goes_in(stands), true, short)
@@ -598,25 +653,41 @@ impl Module {
 
     /// The function that turns a String into a part.
     fn text(&self) -> Option<&Part> {
-        self.content()
-            .find(|part| matches!(&part.inputs[..], [(_, input)] if input.name == "String"))
+        self.content().find(|part| {
+            let line = part.stands().is_some_and(|place| place.name == "Inside");
+            line && matches!(&part.inputs[..], [(_, input)] if input.name == "String")
+        })
     }
 
     /// The element that takes no part of the kind that `gives` brings with it, however deep,
-    /// if that is all that keeps the two apart.
-    fn within(&self, place: &Term, gives: &Term) -> Option<(&Part, &Part)> {
-        let (inner, outer) = (gives.args.last()?, place.args.last()?);
+    /// if that is all that keeps the two apart, and what the part brings.
+    fn within(&self, place: &Term, gives: &Term) -> Option<(&Part, String)> {
+        let (inner, outer) = (beside(gives)?, beside(place)?);
         let kind = |term: &Term| term.args[..term.args.len() - 1].to_vec();
         let same = place.name == gives.name
             && kind(place).iter().zip(&kind(gives)).all(|(a, b)| a.fits(b));
-        let last = |term: Option<&Term>| term.and_then(|term| term.args.last()).cloned();
-        let bringing = self
-            .content()
-            .find(|part| last(part.stands()).as_ref() == Some(inner));
-        let refusing = self
-            .content()
-            .find(|part| last(part.takes()).as_ref() == Some(outer));
-        (same && !inner.fits(outer)).then_some((refusing?, bringing?))
+        let at = (0..inner.len()).find(|at| !inner[*at].fits(&outer[*at]));
+        let at = at.filter(|_| same)?;
+        // This element has the mark in what it takes, and not where it stands itself.
+        let marks = |place: Option<&Term>| {
+            let around = place.and_then(beside);
+            around.is_some_and(|around| around[at] == outer[at])
+        };
+        let whole = |part: &&Part| {
+            let around = part.takes().and_then(beside);
+            around.is_some_and(|around| around.iter().zip(outer).all(|(a, b)| a.fits(b)))
+        };
+        let refusing = || {
+            let all = self.content();
+            all.filter(|part| marks(part.takes()) && !marks(part.stands()))
+        };
+        let refusing = refusing().find(whole).or_else(|| refusing().next())?;
+        let brings = match &inner[1] {
+            form if form.open() => "html.a",
+            form if form.name == "InForm" => "A control",
+            _ => "html.form or html.button",
+        };
+        Some((refusing, brings.to_owned()))
     }
 
     /// What is wrong between an element and a part, and the ways to repair it. `around` is the
@@ -629,10 +700,28 @@ impl Module {
         child: &str,
         gives: &Term,
     ) -> String {
-        if let Some((outer, inner)) = self.within(place, gives) {
+        if in_form(gives) && beside(place).is_some_and(|[_, form]| form.name == "NoForm") {
+            let alone = match child {
+                "html.submit" | "html.choose" => {
+                    " To ask something by itself, write html.button(act, [...])."
+                }
+                _ => "",
+            };
             return format!(
-                "html.{} cannot stand inside html.{}, however deep. Take one of them out.",
-                inner.name, outer.name
+                "{child} goes in html.form only, in the list that its function gives.{alone}"
+            );
+        }
+        if let Some((outer, inner)) = self.within(place, gives) {
+            // The part itself says more than what it can hold.
+            let own = child.strip_prefix("html.").and_then(|name| self.part(name));
+            let own = own.filter(|part| part.stands().and_then(beside).is_some());
+            let inner = own.map_or(inner, |part| format!("html.{}", part.name));
+            if (outer.name.as_str(), inner.as_str()) == ("form", "html.button") {
+                return "html.button is a form of its own, and no form stands inside another one. Take it out, or write html.submit([...]) for a button of this form.".into();
+            }
+            return format!(
+                "{inner} cannot stand inside html.{}, however deep. Take one of them out.",
+                outer.name
             );
         }
         let start = format!("{holder} cannot hold {child}.");
@@ -655,7 +744,10 @@ impl Module {
         let stands = holder
             .strip_prefix("html.")
             .and_then(|name| self.part(name)?.stands());
-        let mut instead = around.or(stands).map(holding).unwrap_or_default();
+        // Nothing takes the place of a control.
+        let wrapper = place.name != "InControl";
+        let mut instead = around.or(stands).filter(|_| wrapper);
+        let mut instead = instead.take().map(holding).unwrap_or_default();
         // The place may be known only in part. An element that stands in fewer places than
         // another one of them could be wrong there.
         let all = instead.clone();
@@ -707,6 +799,22 @@ impl Module {
             let sure = "a page of the program, an address in quotes as \"https://example.org\", or html.fragment(id)";
             return Some((sure.into(), "html.url(text)".into()));
         }
+        if ty.name == "Goal" {
+            let sure = "a page of the program, such as Home. An act leads nowhere else";
+            return Some((sure.into(), String::new()));
+        }
+        // And what a form or a button asks. See crate::acts.
+        if matches!(ty.name.as_str(), "Asked" | "Target") {
+            let page = if ty.name == "Target" {
+                " or a page"
+            } else {
+                ""
+            };
+            let sure = format!(
+                "an act{page} of the program. An act is a value of the type Act in the module whose form is in contracts/acts/, as in html.button(Delete(task.id), [html.text(\"Delete\")])"
+            );
+            return Some((sure, String::new()));
+        }
         let own = self.constructors.iter().filter(|one| one.owner == ty.name);
         let own = own.map(|Constructor { name, fields, .. }| {
             let fields = fields.iter().map(|(label, ty)| match label {
@@ -755,11 +863,11 @@ struct Blank(Option<(u32, String)>);
 impl<'ast> Visit<'ast> for Blank {
     fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
         if let TypedExpr::Call { fun, arguments, .. } = expr
+            && let Some((at, why)) = wordless(fun)
             && let Some(TypedExpr::String {
                 value, location, ..
-            }) = arguments.first().map(|arg| &arg.value)
+            }) = arguments.get(at).map(|arg| &arg.value)
             && value.trim().is_empty()
-            && let Some(why) = wordless(fun)
         {
             self.0.get_or_insert((location.start, why));
         }
@@ -767,8 +875,9 @@ impl<'ast> Visit<'ast> for Blank {
     }
 }
 
-/// What to write in place of a blank text, if this function or constructor needs words.
-fn wordless(fun: &TypedExpr) -> Option<String> {
+/// Which value of this function or constructor needs words, and what to write in place of a
+/// blank text.
+fn wordless(fun: &TypedExpr) -> Option<(usize, String)> {
     let alt = match fun {
         TypedExpr::Var { constructor, .. } => matches!(&constructor.variant,
             ValueConstructorVariant::Record { name, module, .. } if name == "Alt" && module == MODULE),
@@ -780,13 +889,30 @@ fn wordless(fun: &TypedExpr) -> Option<String> {
         _ => false,
     };
     if alt {
-        return Some("Alt needs the words that a person hears in place of the image. Write them, or write Decoration if the image adds nothing to the page.".into());
+        return Some((0, "Alt needs the words that a person hears in place of the image. Write them, or write Decoration if the image adds nothing to the page.".into()));
     }
     let key = crate::effects::function_name(fun)?;
     let name = key.strip_prefix(MODULE)?.strip_prefix('.')?;
-    let labelled = module().part(name)?.inputs.first()?.0 == "label";
-    labelled.then(|| {
-        format!("html.{name} needs the name that a person hears for it, as in html.{name}(\"Contents\", [...]).")
+    let part = module().part(name)?;
+    let label = part.inputs.iter().position(|(input, _)| input == "label");
+    let text =
+        matches!(name, "option" | "wrong" | "refused" | "done").then(|| part.inputs.len() - 1);
+    let text = text.or((name == "sign_in").then_some(0));
+    Some(match (label, text) {
+        (Some(0), _) => (
+            0,
+            format!(
+                "html.{name} needs the name that a person hears for it, as in html.{name}(\"Contents\", [...])."
+            ),
+        ),
+        (Some(at), _) => (
+            at,
+            format!(
+                "html.{name} needs the words that stand beside it and that a person hears for it, as in html.{name}(title, \"Title\", ...)."
+            ),
+        ),
+        (None, Some(at)) => (at, format!("html.{name} needs words that a person reads.")),
+        (None, None) => return None,
     })
 }
 
@@ -843,10 +969,10 @@ mod tests {
     #[test]
     fn a_new_element_is_in_the_sentences_from_the_start() {
         let menu = "
-pub fn menu(children: List(Node(InList(links), act))) -> Node(Inside(FlowContent, caption, links), act) {
+pub fn menu(children: List(Node(InList(around)))) -> Node(Inside(FlowContent, caption, around)) {
   Element(\"menu\", placed(children))
 }
-pub fn time(children: List(Node(Inside(PhrasingContent, NoCaption, links), act))) -> Node(Inside(kind, caption, links), act) {
+pub fn time(children: List(Node(Inside(PhrasingContent, NoCaption, around)))) -> Node(Inside(kind, caption, around)) {
   Element(\"time\", placed(children))
 }
 ";
@@ -888,9 +1014,18 @@ pub fn time(children: List(Node(Inside(PhrasingContent, NoCaption, links), act))
                 assert!(kind.is_some(), "{text}");
                 kinds.extend(kind);
                 assert!(
-                    !["Node", "Content", "Links", "Caption"]
-                        .iter()
-                        .any(|word| text.contains(word)),
+                    ![
+                        "Node",
+                        "Content",
+                        "Links",
+                        "Caption",
+                        "Around",
+                        "InForm",
+                        "InControl",
+                        "InButton"
+                    ]
+                    .iter()
+                    .any(|word| text.contains(word)),
                     "{text}"
                 );
                 if let Some((_, offered)) = text.split_once(" in html.") {

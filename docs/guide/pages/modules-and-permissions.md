@@ -162,7 +162,7 @@ label n = f"$n:d euros"
 24 euros
 ```
 
-We write `Order`, without the module. Functions carry the name of their module, and types do not, unless two modules declare a type with the same name.
+We write `Order`, without the module. Functions carry the name of their module, and types do not, unless two modules declare a type with the same name. The types of [a store](aiv-store-name.md) always do, as in `pages.Key`, because every store has its own.
 
 ## Types that belong to a module
 

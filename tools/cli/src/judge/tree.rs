@@ -6,7 +6,7 @@ use std::{borrow::Cow, fmt::Write};
 /// The class that the build of the judge puts first in each list of parts, before the module
 /// and the offset of the call. See `aiv_core::erlang::PLACE`.
 const PLACE: &str = aiv_core::erlang::PLACE;
-const VOID: &str = "meta link img br hr";
+const VOID: &str = "meta link img br hr input";
 /// Whether a browser puts it on lines of its own.
 fn block(tag: &str) -> bool {
     matches!(
@@ -46,6 +46,9 @@ fn block(tag: &str) -> bool {
             | "tr"
             | "th"
             | "td"
+            | "form"
+            | "fieldset"
+            | "legend"
     )
 }
 
@@ -181,7 +184,7 @@ pub(crate) fn read(html: &str) -> Option<Page<'_>> {
             node.attributes.push((name, plain(value)?));
         }
         rest = more.strip_prefix('>')?;
-        if tag == "pre" {
+        if matches!(tag, "pre" | "textarea") {
             rest = rest.strip_prefix('\n')?;
         }
         if !is(tag, VOID) {
@@ -224,7 +227,23 @@ impl<'a> Page<'a> {
                 "aside" if section && self.nodes[at].get("aria-label").is_none() => "",
                 "aside" => "complementary",
                 "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => "heading",
+                "p" if self.nodes[at].get("role") == Some("alert") => "alert",
                 "p" => "paragraph",
+                "form" => "form",
+                "fieldset" if self.nodes[at].get("role") == Some("radiogroup") => "radiogroup",
+                "fieldset" => "group",
+                "button" => "button",
+                "textarea" => "textbox",
+                "select" => "combobox",
+                "option" => "option",
+                "input" => match self.nodes[at].get("type")? {
+                    "text" | "email" | "tel" | "url" | "password" => "textbox",
+                    "date" => "date",
+                    "checkbox" => "checkbox",
+                    "radio" => "radio",
+                    "hidden" => "",
+                    _ => return None,
+                },
                 "blockquote" => "blockquote",
                 "figure" => "figure",
                 "figcaption" => "figcaption",
@@ -262,7 +281,7 @@ impl<'a> Page<'a> {
                 "sup" => "superscript",
                 // Nothing tells a person that these are there.
                 "div" | "section" | "thead" | "tbody" | "tfoot" | "pre" | "span" | "small"
-                | "cite" | "q" | "kbd" => "",
+                | "cite" | "q" | "kbd" | "label" | "legend" => "",
                 _ => return None,
             };
             self.nodes[at].role = role;
@@ -306,7 +325,7 @@ impl<'a> Page<'a> {
                 if !self.nodes[at].text.is_empty() {
                     shown = Some(Some(at));
                 }
-            } else if matches!(tag, "img" | "q") {
+            } else if matches!(tag, "img" | "q" | "input" | "select" | "textarea") {
                 shown = Some(None);
             }
         }
@@ -342,6 +361,57 @@ impl<'a> Page<'a> {
         self.nodes[0].get("lang").unwrap_or_default()
     }
 
+    /// What nobody gets until something shows it.
+    pub fn hidden(&self, at: usize) -> bool {
+        self.nodes[at].get("hidden").is_some()
+    }
+
+    /// The parts of this form, in the order of the page.
+    pub fn inside(&self, at: usize) -> impl Iterator<Item = usize> + '_ {
+        at + 1..self.nodes[at].end
+    }
+
+    /// The label of a control: the one that names its id, or the one around it.
+    fn label(&self, at: usize) -> Option<usize> {
+        let own = self.nodes[at].get("id");
+        let named = |node: &&Node| node.tag == "label" && own.is_some() && node.get("for") == own;
+        let named = self.nodes.iter().position(|node| named(&node));
+        let mut around = self.nodes[at].parent;
+        while around > 0 && self.nodes[around].tag != "label" {
+            around = self.nodes[around].parent;
+        }
+        named.or((around > 0).then_some(around))
+    }
+
+    /// The words that belong to a control or a group and stand beside it: its hint and what is
+    /// wrong with it.
+    pub fn described(&self, at: usize) -> String {
+        let ids = self.nodes[at].get("aria-describedby").unwrap_or_default();
+        let part = |id: &str| {
+            self.nodes
+                .iter()
+                .position(|node| node.get("id") == Some(id))
+        };
+        let words = ids.split(' ').filter_map(part).map(|at| self.words(at));
+        words.collect::<Vec<_>>().join(" ")
+    }
+
+    /// Whether these words are said with a control, and not by themselves.
+    fn noted(&self, at: usize) -> bool {
+        let node = &self.nodes[at];
+        let Some(id) = node
+            .get("id")
+            .filter(|_| matches!(node.tag, "small" | "strong"))
+        else {
+            return false;
+        };
+        let says = |at: usize| {
+            let ids = self.nodes[at].get("aria-describedby").unwrap_or_default();
+            ids.split(' ').any(|own| own == id)
+        };
+        says(node.parent) || self.children(node.parent).any(says)
+    }
+
     /// The text in a part, with one space for each gap.
     pub fn words(&self, at: usize) -> String {
         let mut out = String::new();
@@ -370,6 +440,10 @@ impl<'a> Page<'a> {
 
     fn within(&self, at: usize, naming: bool, before: &mut Before, out: &mut String) {
         let node = &self.nodes[at];
+        // What a control holds is its value and no text of the page.
+        if matches!(node.tag, "textarea" | "select") || self.hidden(at) {
+            return;
+        }
         // The browser writes these around the text.
         let mark = |mark: &str, before: &mut Before, out: &mut String| {
             if node.tag == "q" {
@@ -389,12 +463,23 @@ impl<'a> Page<'a> {
             return collapsed(label);
         }
         match node.role {
-            "link" | "heading" | "term" | "cell" | "columnheader" | "rowheader" => {
+            "link" | "heading" | "term" | "cell" | "columnheader" | "rowheader" | "button"
+            | "option" => {
                 let mut out = String::new();
                 self.gather(at, true, &mut Before::nothing(""), &mut out);
                 collapsed(&out)
             }
             "image" => collapsed(node.get("alt").unwrap_or_default()),
+            "textbox" | "date" | "combobox" | "checkbox" | "radio" => {
+                let label = self.label(at);
+                label.map(|label| self.words(label)).unwrap_or_default()
+            }
+            "radiogroup" | "group" => {
+                let legend = self
+                    .children(at)
+                    .find(|child| self.nodes[*child].tag == "legend");
+                legend.map(|legend| self.words(legend)).unwrap_or_default()
+            }
             "table" => {
                 let caption = self
                     .children(at)
@@ -450,6 +535,10 @@ impl<'a> Page<'a> {
 
     fn block(&self, at: usize, depth: usize, out: &mut String) {
         let node = &self.nodes[at];
+        // The group has said its legend, and a hidden part says nothing.
+        if node.tag == "legend" || self.hidden(at) {
+            return;
+        }
         let children: Vec<_> = self.children(at).collect();
         let label = match node.role {
             "" | "paragraph" | "list" | "sectionheader" | "sectionfooter" => {
@@ -484,6 +573,7 @@ impl<'a> Page<'a> {
         if !name.is_empty() {
             line += &format!(" {}", quoted(&name));
         }
+        line += &self.state(at);
         if children.iter().all(|child| self.inline(*child)) {
             let run = self.run(&children);
             line += if run.is_empty() { "" } else { " " };
@@ -515,6 +605,16 @@ impl<'a> Page<'a> {
                 said(items, text);
                 items.push(format!("image {}", quoted(&self.name(at))));
             }
+            "textbox" | "date" | "combobox" | "checkbox" | "radio" | "button" => {
+                said(items, text);
+                items.push(self.control(at));
+            }
+            // A control says its label and its notes itself.
+            _ if node.tag == "label" => {
+                let inputs = self.inside(at).filter(|at| self.nodes[*at].tag == "input");
+                inputs.for_each(|input| self.item(input, items, text));
+            }
+            _ if self.noted(at) || node.tag == "input" => {}
             _ if node.tag == "q" || node.end == at + 1 => {
                 self.gather(at, false, &mut Before::nothing(text), text);
             }
@@ -526,6 +626,42 @@ impl<'a> Page<'a> {
                 *text += gap;
             }
         }
+    }
+
+    /// Whether a person hears that a control needs a value. Chromium does not say it of a
+    /// select, and with the attribute of HTML it would call one wrong that nobody touched.
+    pub fn required(&self, at: usize) -> bool {
+        self.nodes[at].get("aria-required").is_some() && self.nodes[at].tag != "select"
+    }
+
+    /// What a screen reader says of a control after its name.
+    fn state(&self, at: usize) -> String {
+        let node = &self.nodes[at];
+        let mut out = String::new();
+        if self.required(at) {
+            out += " required";
+        }
+        for (name, word) in [("checked", " checked"), ("aria-invalid", " wrong")] {
+            out += if node.get(name).is_some() { word } else { "" };
+        }
+        let described = self.described(at);
+        if !described.is_empty() {
+            out += &format!(" {}", quoted(&described));
+        }
+        out
+    }
+
+    fn control(&self, at: usize) -> String {
+        let node = &self.nodes[at];
+        let mut out = format!("{} {}{}", node.role, quoted(&self.name(at)), self.state(at));
+        if node.tag == "select" {
+            let options = self.children(at).map(|option| {
+                let chosen = self.nodes[option].get("selected").map_or("", |_| " chosen");
+                format!("{}{chosen}", quoted(&self.name(option)))
+            });
+            out += &format!(" ({})", options.collect::<Vec<_>>().join(" | "));
+        }
+        out
     }
 
     fn link(&self, at: usize) -> String {

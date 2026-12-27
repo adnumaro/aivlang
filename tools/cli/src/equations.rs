@@ -8,6 +8,7 @@ pub(crate) mod endless;
 pub(crate) mod explain;
 mod fit;
 mod foreign;
+pub(crate) mod forms;
 pub(crate) mod html;
 mod loops;
 pub(crate) mod names;
@@ -1339,8 +1340,10 @@ pub fn parse(
         let why = "Keep strings on one physical line in equations.";
         return Err(error(module, *at, why));
     }
+    let typed = forms::blanks(typed, policy);
+    let index = names;
     let names::Lowered { tokens, aliases } =
-        names::lower(module, source, &typed, names, policy, false)?;
+        names::lower(module, source, &typed, index, policy, false)?;
     let (kinds, tokens) = types::split(source, &tokens);
     shapes::check(module, source, &tokens)?;
     let (tokens, sites) = words::lower(module, source, tokens, policy)?;
@@ -1348,6 +1351,7 @@ pub fn parse(
     let tokens = crate::case_layout::lower(module, source, tokens)?;
     let tokens = words::place(pipes::lower(module, source, tokens)?, &sites);
     let (tokens, forms) = loops::lower(module, source, tokens)?;
+    let (tokens, asked) = forms::lower(module, source, tokens, index, policy, &aliases)?;
     let tokens = lower_expressions(module, source, tokens, &policy.imports)?;
     let mut paths = imports(module, &tokens, policy)?;
     for kind in &kinds {
@@ -1361,6 +1365,9 @@ pub fn parse(
     // The forms belong to the language, so no contract lists their module.
     if let Some(at) = forms {
         paths.insert(crate::loops::MODULE, (at, at));
+    }
+    if let Some(at) = asked {
+        paths.insert(forms::MODULE, (at, at));
     }
     // An input type can be the sole reference to an approved module.
     if let Some(inputs) = inputs {

@@ -53,6 +53,8 @@ pub struct Conversion {
     pub from: (EcoString, EcoString),
     pub to: (EcoString, EcoString),
     pub by: (EcoString, EcoString),
+    /// The only functions whose arguments it is for. Empty is for every place.
+    pub only: Vec<(EcoString, EcoString)>,
 }
 
 #[derive(Debug, Clone)]

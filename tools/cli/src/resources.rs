@@ -74,11 +74,16 @@ impl<'a> Record<'a> {
         let fields: Vec<_> = fields.map(field).collect();
         write!(
             out,
-            r#"pub type Shown {{ Shown({}) }}
-pub type Found {{ Found(key: String, version: Int, value: Shown) }}
+            r#"pub opaque type Key {{ Key(String) }}
+pub fn key(id: String) -> Key {{ Key(id) }}
+pub type Shown {{ Shown({}) }}
+pub type Found {{ Found(key: Key, version: Int, value: Shown) }}
 @external(erlang, "aiv_rt", "asked")
 fn found(question: String, record: String, key: String) -> Result(Found, Nil)
-pub fn get(key: String) -> Result(Found, Nil) {{ found("get", "{name}", key) }}
+pub fn get(key: Key) -> Result(Found, Nil) {{
+  let Key(id) = key
+  found("get", "{name}", id)
+}}
 "#,
             fields.join(", ")
         )

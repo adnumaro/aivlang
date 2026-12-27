@@ -157,6 +157,40 @@ The state stands after the `?`, and a field with its value at the start is left 
 
 An address carries a string, an integer, a Boolean or a type whose alternatives have no fields. It can also carry a type with one of the first three in it, if that type stands in a module without functions. A field of the state can be a list or a `Result(T, Nil)` of these.
 
+## A search
+
+A person can change the state of a page too. `html.form` takes the page and the name of a function, which gets the fields of the page in their order. A control stands for each field that a person can change, and `_` for one that stays:
+
+```text shop/src/sitemap.aivl
+Page = Home | Trips(sort Sort, words String)
+Sort = Date | Price
+```
+
+```text shop/src/main.aivl
+view which = case which
+  Home -> frame("Welcome", [html.form(Trips(sort: Price, words: ""), searching)])
+  Trips(words, ..) -> frame(f"Trips with $words", [])
+searching _ words = [html.input(words, "Search", []), html.submit([html.text("Search")])]
+towns = []
+lost = frame("Nothing here", [])
+frame title parts = Html(lang: "en", title, head: [], before: [], main: parts, after: [])
+```
+
+```run
+aivk form pages/sitemap --project shop 'Trips.state=sort Date, words ""'
+aivk build shop
+grep -o '<form.*</form>' shop/build/main/index.html
+```
+
+```output
+pages/sitemap · 9 of 9 filled.
+Built · shop/build/main · 1 page · 404.html · 1 other file
+Trips · No file, because its address has a state, and a host of files does not read one.
+<form action="/trips/" id="trips"><input type="hidden" name="sort" value="price" autocomplete="off"><div><label for="trips-words">Search</label><input type="text" id="trips-words" name="words" value=""></div><button>Search</button></form>
+```
+
+The browser writes what somebody types into the address, as `/trips/?sort=price&words=lima`. So a search is a page like any other, and people can share it. In the state of a page a `String` can be empty. Somebody who asks a service to change something fills a form for an act, and there [an empty field](forms-and-acts.md#which-fields-can-stay-empty) is a mistake, unless its type says otherwise.
+
 ## A page that does not exist
 
 The name of a town can be any string, so somebody can ask for a town that we do not have. Then `view` gives a `Result`, with `Ok` for a page and `Error(Nil)` for none:

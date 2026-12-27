@@ -25,6 +25,7 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Found by the owner after a publication | 1, [the name of a private project](#a-private-name-in-the-public-book), fixed |
 | Found in the review of that fix | 10, all fixed |
 | Found in the reviews of the Aiv UI library | 17. Fourteen are fixed or withdrawn with the rule that had them, and three are open |
+| Found by the tests with a database, after the functions for a list were merged | 2, [G1 and G2](#a-wrong-answer-on-one-target), both fixed |
 
 ## What happened
 
@@ -870,6 +871,31 @@ A replacement in a test can also match nothing after a conversion, and then the 
 **N17 is about integers and came out of the work on Float.** The question was what OTP does with an error inside a guard. The chapter had said nothing about guards, and the integer row was one line away.
 
 **N18 was on OTP, in every service, and the comparison with ARM64 found it.** The backend wrote `==` as `=:=` and `!=` as `/=`, as the Gleam compiler does that it comes from. The first asks for the same number, the second for the same value. So two numbers could be neither equal nor different, and a rule that rejects on `!=` let one through that `==` did not accept. Before the fix for N16 both targets said `false`, each for its own reason. None of the 3,506 compiler tests covered `!=` outside a guard, where it was right. Now two do, and the pair of zeros is back in the rows that both targets compare.
+
+## A wrong answer on one target
+
+The functions for a list, `map` and the five others, came in `fd836c36` on 26 December 2026, before any release. About 4,900 tests without a database passed. The author left the suite with a database to the lead and did not say that only that suite serves the examples that had been written again. The lead merged the work before it had run. It ran later the same day, and 15 of its tests failed. Two of the causes were in the Kit.
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| G1 | A use with two or more computed values, as in `any(nodes, is_node(edge.source, edge.flow))`, got the last value in place of each. The program compiled, and its answer on Erlang/OTP was wrong | Wrong model | Fixed in `8dc7805b` |
+| G2 | `aivk repartition` stopped with B002 for every project with one of these functions in its rule | Another shape | Fixed in `8dc7805b` |
+
+**G1 was silent, and only on one target.** The Kit writes each use as a loop, and the values that no element changes go along as parameters. The generator for Erlang finds a variable by its place in the source and not by its name. The author did not know that and gave all of these values the same place. The generators for JavaScript and ARM64 go by the name, so there the answer was right. In `examples/narrative` the rule looked for a node with the id of the flow, so it refused the connections of every test. In another rule the same mistake could have allowed something.
+
+**The tests had one value where two were needed.** One program runs on the three targets and has to give the same answers. It used the functions in 14 answers and never with two computed values. A literal stays in the loop as it is, so a use such as `row("Ada", #)` looked like the missing case and was not. Of the sources that were written again, only `narrative` had such a use, and only a test of the service asks it about a connection.
+
+**G2 is the way that nobody listed.** Every program gets its loops in the function that generates it. `aivk repartition` generates the program of the old layout under other names, with a call of its own to the compiler. That call did not write the loops.
+
+**What Aiv could have done.** Nothing in the source was wrong, so no rule of the language would have refused it. What was missing is in the Kit and in the work around it.
+
+- **The generator stops now.** A second variable with another name at the same place ends the build with an internal error that names both and their function. The mistake was possible because the generator replaced the first name without a word. This guard does not see two variables with the same name at one place. That is no fault by itself: the code for a row with several patterns is written once for each of them, with the same variables. Four tests of the compiler do that.
+- **There is one way to generate a module.** `aivk repartition` uses the function of every other program. Nothing in the Kit stops the next command from calling the compiler by itself.
+- **The shared program has such a use now**, and a test has one for each of the six functions. `just offline` runs that program on Erlang/OTP and in JavaScript and compares both with the same saved answers. Linux ARM64 is compared by `just arm64-check` only, which nobody has to run before a merge. The program still shows only the uses that somebody thought of. Programs that the Kit writes itself, as in the [sweep of the patterns](#patterns-that-missed), would not depend on that. This is not built.
+- **A check without a database builds the program of `aivk repartition`** and stops at the connection. Before the fix no check without one ran the command further than its first refusals.
+- **The lead accepted the work without the suite that needs a database.** The briefs now say that a session that rewrites an example runs the tests with a database that serve it.
+
+The mistake had a warning. While the functions were written, the check of a rule had taken three names at one place for one variable. The author gave those names places of their own and wrote that down for others, and did not look for the same mistake in the code of the loops. It is [the fix that closed the case and not the pattern](#the-fix-closed-the-case-and-not-the-pattern).
 
 ## Where the defects lived
 

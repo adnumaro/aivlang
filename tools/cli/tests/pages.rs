@@ -322,7 +322,7 @@ fn the_contract_fits_the_type() {
 /// An address carries what a text can say, and no value that only its module can build.
 #[test]
 fn a_field_that_an_address_cannot_carry_is_refused() {
-    let carried = "It can be a String, an Int, a Bool, a type whose constructors have no fields, or a type around one String, Int or Bool in a module without equations. In the state of a page it can also be a Result(T, Nil) or a List(T) with one of these.";
+    let carried = "It can be a String, an Int, a Bool, a Day of aiv/day, a type whose constructors have no fields, or a type around one String, Int or Bool in a module without equations. In the state of a page it can also be a Result(T, Nil) or a List(T) with one of these.";
     for ty in ["Float", "Box", "#(Int, Int)", "List(List(Int))", "Result(Int, String)"] {
         let dir = site("", "");
         projects::edit(dir.path(), "src/sitemap.aivl", "slug String", &format!("slug {ty}"));
@@ -373,7 +373,7 @@ frame title body = Html(lang: "en", title: title, head: [], before: [], main: bo
         "  Home / ! {}\n  Pricing /pricing/ ! {Clock}\n  Post /blog/{slug}/ ! {}\n  NewPost /blog/new/ ! {}\n  Tasks /tasks/?sort={sort}&page={page}&tags={tags}&team={team} ! {}\n  Member /teams/{team}/{role}/{name}/{active}/ ! {Trace}\n"
     );
     let report: serde_json::Value = serde_json::from_str(&accepted(&["inspect", "--json"], root)).unwrap();
-    assert_eq!(report["pages"]["pages"][1], serde_json::json!({"page":"Pricing","address":"/pricing/","effects":["Clock"],"open_to":"everybody"}));
+    assert_eq!(report["pages"]["pages"][1], serde_json::json!({"page":"Pricing","address":"/pricing/","effects":["Clock"],"asks":[],"open_to":"everybody"}));
     let text = accepted(&["build"], root);
     let (_, text) = text.split_once("Built · ").unwrap();
     assert_eq!(

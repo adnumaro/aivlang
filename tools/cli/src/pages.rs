@@ -23,9 +23,10 @@ use aiv_core::{
     strings::to_snake_case,
     type_::{Conversion, PRELUDE_MODULE_NAME, Type, TypeVar, collapse_links},
 };
-use aiv_transition::{Pages, form, form::argument, show::Message};
+use aiv_transition::{Acts, Pages, form, form::argument, show::Message};
 pub(crate) use build::write;
 pub(crate) use css::{DIR, Files};
+pub(crate) use reach::{function, said};
 #[cfg(feature = "server")]
 pub(crate) use host::{host, sited, stage};
 use std::{
@@ -41,11 +42,15 @@ pub(crate) const OWN: &str = "aiv";
 /// The Kit alone calls it. No source can import it.
 pub(crate) const MODULE: &str = "aiv/pages";
 pub(crate) const PAGE: &str = "Page";
+/// Each store has a type of its own for the keys of its records.
+pub(crate) const STORE: &str = crate::resources::PREFIX;
 
-/// What the compiler puts around a value that stands where a `Url` goes.
+/// What the compiler puts around a value that stands where a `Url` goes, or where a form or a
+/// button takes what it asks.
 pub(crate) fn conversions(
     policies: &BTreeMap<String, Policy>,
     spec: Option<&Pages>,
+    acts: Option<&Acts>,
 ) -> Vec<Conversion> {
     if !policies
         .values()
@@ -53,14 +58,38 @@ pub(crate) fn conversions(
     {
         return Vec::new();
     }
-    let one = |from: (&str, &str), by: &str| Conversion {
+    let one = |from: (&str, &str), to: &str, by: &str| Conversion {
         from: (from.0.into(), from.1.into()),
-        to: (HTML.into(), "Url".into()),
+        to: (HTML.into(), to.into()),
         by: (MODULE.into(), by.into()),
+        only: Vec::new(),
     };
-    let page = spec.map(|spec| one((&spec.module, PAGE), "address"));
-    let text = one((PRELUDE_MODULE_NAME, "String"), "written");
-    page.into_iter().chain([text]).collect()
+    let mut all = vec![one((PRELUDE_MODULE_NAME, "String"), "Url", "written")];
+    if let Some(spec) = spec {
+        let page = (spec.module.as_str(), PAGE);
+        all.extend([
+            one(page, "Url", "address"),
+            one(page, "Target", "searched"),
+            one(page, "Goal", "goal"),
+        ]);
+    }
+    // The key of a record names the part that shows it. Nowhere else is a key a text.
+    let imports = policies.values().flat_map(|policy| &policy.imports);
+    let stores: BTreeSet<_> = imports.filter(|path| path.starts_with(STORE)).collect();
+    all.extend(stores.into_iter().map(|store| {
+        Conversion {
+            to: (PRELUDE_MODULE_NAME.into(), "String".into()),
+            only: ["id", "fragment", "at"]
+                .map(|name| (HTML.into(), name.into()))
+                .into(),
+            ..one((store, "Key"), "", "id")
+        }
+    }));
+    if let Some(spec) = acts {
+        let act = (spec.module.as_str(), crate::acts::ACT);
+        all.extend([one(act, "Asked", "asked"), one(act, "Target", "asked")]);
+    }
+    all
 }
 
 /// How a text says a value, in an address or in a form.
@@ -69,6 +98,8 @@ pub(crate) enum Kind {
     Text,
     Int,
     Bool,
+    /// A day of aiv/day.
+    Day,
     /// The constructors of a type that has no fields.
     Set(Vec<String>),
     /// The constructor of a type around one value.
@@ -78,7 +109,7 @@ pub(crate) enum Kind {
 }
 
 /// What such a text can say, for whoever chose another type.
-pub(crate) const CARRIED: &str = "It can be a String, an Int, a Bool, a type whose constructors have no fields, or a type around one String, Int or Bool in a module without equations.";
+pub(crate) const CARRIED: &str = "It can be a String, an Int, a Bool, a Day of aiv/day, a type whose constructors have no fields, or a type around one String, Int or Bool in a module without equations.";
 
 impl Kind {
     pub(crate) fn of(ty: &Type, modules: &BTreeMap<String, TypedModule>) -> Option<Kind> {
@@ -109,6 +140,13 @@ impl Kind {
                 _ => None,
             };
         }
+        if module == "aiv/day" && name == "Day" {
+            return Some(Kind::Day);
+        }
+        // The key of a record is a type around one String, and only its store has it.
+        if module.starts_with(STORE) && name == "Key" {
+            return Some(Kind::Own("Key".into(), Box::new(Kind::Text)));
+        }
         let own = declared(modules.get(module.as_str())?, name)?;
         if own.constructors.iter().all(|one| one.arguments.is_empty()) {
             let names = own.constructors.iter().map(|one| one.name.to_string());
@@ -137,6 +175,7 @@ impl Kind {
             Kind::Text => "string".into(),
             Kind::Int => "int".into(),
             Kind::Bool => "bool".into(),
+            Kind::Day => "day".into(),
             Kind::Set(names) => {
                 let one =
                     |name: &String| format!("{{<<\"{}\">>,'{}'}}", word(name), to_snake_case(name));
@@ -164,6 +203,13 @@ impl Kind {
                 let aiv = if text == "true" { "True" } else { "False" };
                 (term, aiv.into())
             }),
+            Kind::Day => {
+                let (year, month, day) = day(text.strip_prefix('"')?.strip_suffix('"')?)?;
+                Some((
+                    format!("{{day,{year},{month},{day}}}"),
+                    format!("Day(year: {year}, month: {month}, day: {day})"),
+                ))
+            }
             Kind::Set(names) => names
                 .iter()
                 .any(|name| name == text)
@@ -188,6 +234,7 @@ impl Kind {
             Kind::Text => "a text in quotes, as \"all\"".into(),
             Kind::Int => "a whole number".into(),
             Kind::Bool => "true or false".into(),
+            Kind::Day => "a day in quotes, as \"2026-12-31\"".into(),
             Kind::Set(names) => names.join(" or "),
             Kind::Own(_, kind) => kind.starts(),
             Kind::Optional(_) | Kind::List(_) => "none".into(),
@@ -202,6 +249,7 @@ impl Kind {
             Kind::Bool => matches!(text, "true" | "false")
                 .then(|| self.start(text))?
                 .map(|(_, aiv)| aiv),
+            Kind::Day => self.start(&format!("\"{text}\"")).map(|(_, aiv)| aiv),
             Kind::Set(names) => names.iter().find(|name| word(name) == text).cloned(),
             Kind::Own(name, kind) => Some(format!("{name}({})", kind.read(text)?)),
             Kind::Optional(_) | Kind::List(_) => None,
@@ -209,12 +257,34 @@ impl Kind {
     }
 }
 
+/// The day that a text such as 2026-12-31 says, if the calendar has it.
+fn day(text: &str) -> Option<(u32, u32, u32)> {
+    let parts: Vec<_> = text.split('-').collect();
+    let [year, month, day] = parts[..] else {
+        return None;
+    };
+    let digits = |text: &str, length| {
+        (text.len() == length && text.bytes().all(|b| b.is_ascii_digit()))
+            .then(|| text.parse().ok())?
+    };
+    let (year, month, day): (u32, u32, u32) =
+        (digits(year, 4)?, digits(month, 2)?, digits(day, 2)?);
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let last = match month {
+        2 => 28 + u32::from(leap),
+        4 | 6 | 9 | 11 => 30,
+        1..=12 => 31,
+        _ => return None,
+    };
+    (1..=last).contains(&day).then_some((year, month, day))
+}
+
 /// How an address writes the name of a constructor: `how-it-works` for `HowItWorks`.
 pub(crate) fn word(name: &str) -> String {
     form::text_of(name).replace('_', "-")
 }
 
-fn declared<'a>(module: &'a TypedModule, name: &str) -> Option<&'a TypedCustomType> {
+pub(crate) fn declared<'a>(module: &'a TypedModule, name: &str) -> Option<&'a TypedCustomType> {
     let mut types = module.definitions.custom_types.iter();
     types.find(|ty| ty.name == name && ty.parameters.is_empty())
 }
@@ -242,6 +312,8 @@ pub(crate) struct Page {
     pub(crate) path: Vec<Part>,
     /// What its view does, for this page and no other one.
     pub(crate) effects: BTreeSet<String>,
+    /// The acts that its view offers.
+    pub(crate) asks: BTreeSet<String>,
     /// Whether nobody opens it without signing in.
     pub(crate) closed: bool,
 }
@@ -256,22 +328,35 @@ pub(crate) struct Site {
     /// What gives the page for an address that leads to none.
     pub(crate) missing: Option<String>,
     /// What gives the page for a view that fails.
-    #[cfg(feature = "server")]
     pub(crate) failed: Option<String>,
     /// What gives the page for somebody who has to sign in first.
-    #[cfg(feature = "server")]
     pub(crate) sign_in: Option<String>,
     /// Whether the view gives a Result, so that a page may not exist.
     pub(crate) tries: bool,
     pub(crate) pages: Vec<Page>,
 }
 
+const MISSING: &str = "at an address that leads to no page";
+const FAILED: &str = "when a view fails";
+const SIGN_IN: &str = "who has to sign in first";
+
 impl Site {
+    /// The pages without an address of their own, and when a person sees each of them.
+    pub(crate) fn others(&self) -> impl Iterator<Item = (&str, &'static str)> {
+        let all = [
+            (&self.missing, MISSING),
+            (&self.failed, FAILED),
+            (&self.sign_in, SIGN_IN),
+        ];
+        all.into_iter()
+            .filter_map(|(name, when)| Some((name.as_deref()?, when)))
+    }
+
     /// The pages for whoever asks what the program has. A page that reads a record says who
     /// opens it, and each field that it can show with who reads that field.
     pub(crate) fn report(&self, gate: Option<&crate::access::Gate>) -> serde_json::Value {
         let page = |page: &Page| {
-            let mut report = serde_json::json!({"page":page.name,"address":page.shown(),"effects":page.effects});
+            let mut report = serde_json::json!({"page":page.name,"address":page.shown(),"effects":page.effects,"asks":page.asks});
             report["open_to"] = serde_json::json!(if page.closed { "signed_in" } else { "everybody" });
             if let (true, Some(gate)) = (page.reads(), gate) {
                 report["can_show"] = serde_json::json!(gate.readers());
@@ -290,6 +375,19 @@ pub(crate) fn base(app: &Checked) -> Option<&str> {
 }
 
 impl Page {
+    pub(crate) fn kind(&self, name: &str) -> Option<&Kind> {
+        let mut fields = self.fields.iter();
+        fields
+            .find(|field| field.name == name)
+            .map(|field| &field.kind)
+    }
+
+    pub(crate) fn in_path(&self, name: &str) -> bool {
+        let field =
+            |part: &Part| matches!(part, Part::Field(at, _) if self.fields[*at].name == name);
+        self.path.iter().any(field)
+    }
+
     /// Whether its view reads records of the service.
     pub(crate) fn reads(&self) -> bool {
         self.effects.iter().any(|effect| effect.starts_with("Read<"))
@@ -526,6 +624,7 @@ pub(crate) fn check(app: &Checked, spec: &Pages) -> Result<Site, Diagnostic> {
             fields,
             path,
             effects: BTreeSet::new(),
+            asks: BTreeSet::new(),
             closed: false,
         });
     }
@@ -575,9 +674,9 @@ pub(crate) fn check(app: &Checked, spec: &Pages) -> Result<Site, Diagnostic> {
     let tries = view(app, spec, &pages)?;
     let reach = |page: &Page| reach::effects(app, &spec.view, &page.name);
     let found: Vec<_> = pages.iter().map(reach).collect();
-    for (page, effects) in pages.iter_mut().zip(found) {
+    for (page, (effects, asks)) in pages.iter_mut().zip(found) {
         reads(app, &spec.view, Some(&page.name), &effects)?;
-        page.effects = effects;
+        (page.effects, page.asks) = (effects, asks);
     }
     for name in [&spec.missing, &spec.sign_in].into_iter().flatten() {
         reads(app, name, None, &app.effects[name])?;
@@ -609,9 +708,7 @@ pub(crate) fn check(app: &Checked, spec: &Pages) -> Result<Site, Diagnostic> {
         view: spec.view.clone(),
         write: spec.write.clone(),
         missing: spec.missing.clone(),
-        #[cfg(feature = "server")]
         failed: spec.failed.clone(),
-        #[cfg(feature = "server")]
         sign_in: spec.sign_in.clone(),
         tries,
         pages,
@@ -713,9 +810,9 @@ fn view(app: &Checked, spec: &Pages, pages: &[Page]) -> Result<bool, Diagnostic>
         ));
     }
     let others = [
-        ("missing", &spec.missing, "at an address that leads to no page"),
-        ("failed", &spec.failed, "when a view fails"),
-        ("sign_in", &spec.sign_in, "who has to sign in first"),
+        ("missing", &spec.missing, MISSING),
+        ("failed", &spec.failed, FAILED),
+        ("sign_in", &spec.sign_in, SIGN_IN),
     ];
     for (field, value, when) in others {
         let Some(value) = value else { continue };
@@ -862,7 +959,7 @@ pub(crate) fn source(app: &Checked) -> Result<String, Diagnostic> {
         )
         .unwrap();
     }
-    Ok(out + "file(Text) -> Text.\n")
+    Ok(out + "file(Text) -> Text.\n" + &crate::acts::source(app.acts.as_ref()))
 }
 
 /// Any text as an Erlang binary.

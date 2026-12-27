@@ -56,7 +56,7 @@ T001 · Invalid function name
   Try: total_price
 ```
 
-A function of another module carries the last part of the module's name, as in `order.total` for the module `shop/order`. Types and alternatives stand alone, unless two modules declare the same one.
+A function of another module carries the last part of the module's name, as in `order.total` for the module `shop/order`. Types and alternatives stand alone, unless two modules declare the same one. Those of [a store](aiv-store-name.md) always carry its name, as in `task.Key`.
 
 ## Words you cannot use as names
 

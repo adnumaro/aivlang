@@ -1,6 +1,10 @@
 //! Describe resolved calls without guessing product intent from source text.
 use crate::{
-    Diagnostic, effects::function_name, equations::html, operation, project::Checked,
+    Diagnostic,
+    effects::function_name,
+    equations::{forms, html},
+    operation, pages,
+    project::Checked,
 };
 use aiv_core::{
     ast::{
@@ -183,7 +187,11 @@ pub fn show(app: &Checked, key: &str, machine: bool, signature: bool) -> Result<
         }
         return Ok(());
     }
-    let direct = source_calls(fun);
+    let mut direct = source_calls(fun);
+    // The Kit writes these calls, and no source can.
+    direct.retain(|name| {
+        ![forms::MODULE, pages::MODULE].contains(&name.split('.').next().unwrap_or_default())
+    });
     let mut callers = BTreeSet::new();
     for (path, ast) in &app.modules {
         for f in &ast.definitions.functions {

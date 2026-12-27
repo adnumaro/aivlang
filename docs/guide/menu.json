@@ -41,6 +41,7 @@
       ["transactions-and-votes", "Transactions and votes"],
       ["records", "Records under a project"],
       ["access-and-roles", "Access and roles"],
+      ["forms-and-acts", "Forms and acts"],
       ["lists-and-documents", "Related lists and documents"],
       ["outside-services", "Calling an outside service"],
       ["delivery-and-recovery", "Delivery and recovery"],
@@ -70,7 +71,7 @@
   ],
   "modules": [
     ["", [["kernel", "Kernel"], ["kernel-forms", "Kernel forms"]]],
-    ["Data", [["aiv-text", "aiv/text"], ["aiv-list", "aiv/list"], ["aiv-dict", "aiv/dict"], ["aiv-json", "aiv/json"], ["aiv-html", "aiv/html"]]],
+    ["Data", [["aiv-text", "aiv/text"], ["aiv-list", "aiv/list"], ["aiv-dict", "aiv/dict"], ["aiv-day", "aiv/day"], ["aiv-json", "aiv/json"], ["aiv-html", "aiv/html"]]],
     ["Effects", [["aiv-console", "aiv/console"], ["aiv-observe", "aiv/observe"], ["aiv-clock", "aiv/clock"], ["aiv-store", "aiv/store"], ["aiv-store-name", "aiv/store/NAME"]]],
     ["Streams and protocols", [["aiv-flow", "aiv/flow"], ["aiv-protocol", "aiv/protocol"], ["aiv-once-name", "aiv/once/NAME"]]],
     ["Services", [["aiv-tx", "aiv/tx"], ["aiv-person", "aiv/person"], ["aiv-privacy", "aiv/privacy"], ["aiv-outbound", "aiv/outbound"]]],

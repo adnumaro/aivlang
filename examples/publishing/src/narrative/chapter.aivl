@@ -1,4 +1,4 @@
-Reviewed(key Key, title String)
+Reviewed(key chapters.Key, title String)
 
 sample = Reviewed(key: chapters.key("42:7"), title: "The Threshold")
 

@@ -1,7 +1,7 @@
 //! The checker of the core says what is wrong in its own words. Aiv says what to
 //! write, and prints the line when only one is possible.
 use super::{
-    Spanned, Token, declarations, fit, foreign, html, loops, names::Index, pipes, scan,
+    Spanned, Token, declarations, fit, foreign, forms, html, loops, names::Index, pipes, scan,
     words::respelled,
 };
 use crate::{Diagnostic, Policy, project, repair::Evidence};
@@ -631,7 +631,7 @@ pub(crate) fn explain(
     }
     let page = policy.imports.contains(html::MODULE);
     if error.message.starts_with("Incorrect arity")
-        && error.message.contains("type arguments")
+        && error.message.contains("type argument")
         && page
         && let Some(better) = html::header(&error.module, source, &tokens, at)
     {
@@ -653,6 +653,12 @@ pub(crate) fn explain(
         )
         .into();
         return error;
+    }
+    if page
+        && error.message.starts_with("Incorrect arity")
+        && let Some(better) = forms::settings(&error.module, source, &tokens, at)
+    {
+        return better;
     }
     if page
         && error.message.starts_with("Incorrect arity")
@@ -844,6 +850,11 @@ pub(crate) fn explain(
         {
             (wanted, given) = (wants, gives);
             own = Some(at..tokens[one.end - 1].2 as usize);
+        }
+        if page
+            && let Some(better) = forms::explain(&error.module, source, &tokens, at, (&wanted, &given))
+        {
+            return better;
         }
         if page
             && let Some(own) = own.clone()

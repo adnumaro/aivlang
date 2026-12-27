@@ -53,9 +53,15 @@ pub(super) fn calls(app: &Checked, view: &str, page: &str, effect: &str, operati
 struct Reach<'a> {
     app: &'a Checked,
     constructor: &'a str,
+    /// The functions that were read for their acts alone.
+    whole: BTreeSet<String>,
     /// Each function and the parameter that had the value.
     seen: BTreeSet<(String, usize)>,
     found: BTreeSet<String>,
+    /// The acts that it builds, each of which it offers.
+    asks: BTreeSet<String>,
+    /// Each call of aiv/html with its module, its place and a text that comes first.
+    calls: Vec<Said>,
     /// Where the names that hold the value were given, in the function that is read.
     held: BTreeSet<u32>,
     /// The function that is read, and who called each one first.
@@ -69,16 +75,37 @@ struct Reach<'a> {
     operations: BTreeSet<String>,
 }
 
-pub(super) fn function<'a>(app: &'a Checked, name: &str) -> Option<&'a TypedFunction> {
+pub(crate) fn function<'a>(app: &'a Checked, name: &str) -> Option<&'a TypedFunction> {
     let (module, own) = name.split_once('.')?;
     let mut all = app.modules.get(module)?.definitions.functions.iter();
     all.find(|fun| fun.name.as_ref().is_some_and(|(_, name)| name == own))
 }
 
-pub(super) fn effects(app: &Checked, view: &str, constructor: &str) -> BTreeSet<String> {
+/// A call of a function of aiv/html.
+pub(crate) struct Said {
+    pub(crate) name: String,
+    pub(crate) module: String,
+    pub(crate) at: u32,
+    /// Its first value, if it is a text in the source.
+    pub(crate) first: Option<String>,
+}
+
+/// What a function says with aiv/html if its first value is this constructor.
+pub(crate) fn said(app: &Checked, function: &str, constructor: &str) -> Vec<Said> {
+    let mut reach = Reach::new(app, constructor);
+    reach.enter(function, 0);
+    reach.calls
+}
+
+/// What the view does for this constructor, and the acts that it offers there.
+pub(super) fn effects(
+    app: &Checked,
+    view: &str,
+    constructor: &str,
+) -> (BTreeSet<String>, BTreeSet<String>) {
     let mut reach = Reach::new(app, constructor);
     reach.enter(view, 0);
-    reach.found
+    (reach.found, reach.asks)
 }
 
 /// Whether a pattern takes the value, and whether it takes every one of this constructor.
@@ -113,8 +140,11 @@ impl<'a> Reach<'a> {
         Reach {
             app,
             constructor,
+            whole: BTreeSet::new(),
             seen: BTreeSet::new(),
             found: BTreeSet::new(),
+            asks: BTreeSet::new(),
+            calls: Vec::new(),
             held: BTreeSet::new(),
             owner: String::new(),
             callers: BTreeMap::new(),
@@ -139,10 +169,30 @@ impl<'a> Reach<'a> {
         self.owner = caller;
     }
 
+    /// The module of the function that is read.
+    fn module(&self) -> &str {
+        self.owner.split('.').next().unwrap_or_default()
+    }
+
     fn holds(&self, expr: &TypedExpr) -> bool {
         matches!(expr, TypedExpr::Var { constructor, .. }
             if matches!(&constructor.variant, ValueConstructorVariant::LocalVariable { location, .. }
                 if self.held.contains(&location.start)))
+    }
+
+    /// The acts of a function that does not get the value, and of all that it calls.
+    fn offers(&mut self, name: &str) {
+        let (Some(acts), app) = (&self.app.acts, self.app) else {
+            return;
+        };
+        let mut next = vec![name.to_owned()];
+        while let Some(name) = next.pop() {
+            if let Some(fun) = function(app, &name).filter(|_| self.whole.insert(name.clone())) {
+                self.asks
+                    .extend(crate::acts::built(&fun.body, &acts.module));
+                next.extend(crate::describe::uses(fun));
+            }
+        }
     }
 
     fn abort(&mut self) {
@@ -152,6 +202,9 @@ impl<'a> Reach<'a> {
 
 impl<'ast> Visit<'ast> for Reach<'_> {
     fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
+        if let Some(acts) = &self.app.acts {
+            self.asks.extend(crate::acts::offered(expr, &acts.module));
+        }
         match expr {
             TypedExpr::Call {
                 fun,
@@ -160,6 +213,18 @@ impl<'ast> Visit<'ast> for Reach<'_> {
                 ..
             } => {
                 if let Some(name) = function_name(fun) {
+                    if let Some(own) = name.strip_prefix("aiv/html.") {
+                        let first = match arguments.first().map(|arg| &arg.value) {
+                            Some(TypedExpr::String { value, .. }) => Some(value.to_string()),
+                            _ => None,
+                        };
+                        self.calls.push(Said {
+                            name: own.to_owned(),
+                            module: self.module().to_owned(),
+                            at: expr.location().start,
+                            first,
+                        });
+                    }
                     let own = primitive(&name);
                     if own.is_none() && name != self.owner {
                         let owner = self.owner.clone();
@@ -180,6 +245,8 @@ impl<'ast> Visit<'ast> for Reach<'_> {
                             _ => {
                                 let own = self.app.effects.get(&name).into_iter().flatten();
                                 self.found.extend(own.cloned());
+                                // Its effects are known, and what it offers is not.
+                                self.offers(&name);
                                 self.outside.insert(name);
                             }
                         },

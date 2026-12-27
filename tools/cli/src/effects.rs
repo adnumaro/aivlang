@@ -36,6 +36,7 @@ pub(crate) fn primitive(name: &str) -> Option<Primitive> {
     if name.starts_with("aiv/json.")
         || name.starts_with("aiv/html.")
         || name.starts_with("aiv/pages.")
+        || name.starts_with("aiv/$form.")
         || name.starts_with("aiv/protocol.")
         || name == "aiv/outbound.header"
         || loops::form(name).is_some()

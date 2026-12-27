@@ -4138,6 +4138,9 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
             if let Some(value) = self.fitted(&value, &type_) {
                 return value;
             }
+            if let Some(value) = self.fitted_for(called_function, &value, &type_) {
+                return value;
+            }
             self.problems
                 .error(convert_unify_call_error(error, value.location(), kind));
         }
@@ -4196,7 +4199,36 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
     fn conversion(&self, to: &Type, from: &Type) -> Option<&'b Conversion> {
         let (to, from) = (to.named_type_name()?, from.named_type_name()?);
         let mut all = self.environment.conversions.iter();
-        all.find(|own| own.to == to && own.from == from)
+        all.find(|own| own.to == to && own.from == from && own.only.is_empty())
+    }
+
+    /// The same for a conversion that only this function has.
+    fn fitted_for(
+        &self,
+        function: &TypedExpr,
+        value: &TypedExpr,
+        to: &Arc<Type>,
+    ) -> Option<TypedExpr> {
+        let function = match function {
+            TypedExpr::Var { constructor, .. } => match &constructor.variant {
+                ValueConstructorVariant::ModuleFn { module, name, .. } => (module, name),
+                _ => return None,
+            },
+            TypedExpr::ModuleSelect {
+                constructor: ModuleValueConstructor::Fn { module, name, .. },
+                ..
+            } => (module, name),
+            _ => return None,
+        };
+        let to = collapse_links(to.clone());
+        let from = value.type_().named_type_name()?;
+        let wanted = to.named_type_name()?;
+        let mut all = self.environment.conversions.iter();
+        let conversion = all.find(|own| {
+            let for_it = |(module, name): &(EcoString, EcoString)| (module, name) == function;
+            own.to == wanted && own.from == from && own.only.iter().any(for_it)
+        })?;
+        Some(Self::converted(value.clone(), to, conversion))
     }
 
     fn converted(value: TypedExpr, type_: Arc<Type>, conversion: &Conversion) -> TypedExpr {

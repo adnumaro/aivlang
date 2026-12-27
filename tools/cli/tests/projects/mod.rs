@@ -587,12 +587,12 @@ pub fn desk(root: &Path) {
     Ok(found) -> found |> one Ok
     Error(Nil) -> Error(Nil)
   Many(n) -> Ok(frame("Many", rows(n)))
-tasks page Listed = frame("Tasks", [html.ul(map(page.items, row)), more(page.next)])
+tasks page task.Listed = frame("Tasks", [html.ul(map(page.items, row)), more(page.next)])
 more next = case next
   Ok(key) -> html.p([html.a(Tasks(Ok(key)), [html.text("More")])])
   Error(Nil) -> html.p([html.text("No more")])
-row found Found = html.li([html.a(One(found.key), [html.text(found.value.title)])])
-one found Found =
+row found task.Found = html.li([html.a(One(found.key), [html.text(found.value.title)])])
+one found task.Found =
   version = found.version
   frame(found.value.title, [html.p([html.text(f"Version $version:d, " <> noted(found.value.notes))])])
 noted notes = case notes
@@ -601,18 +601,20 @@ noted notes = case notes
 rows n =
   n > 0 -> [read(f"none$n:d"), ..rows(n - 1)]
   _ -> []
-read key = case task.get(key)
-  Ok(found) -> html.p([html.text(found.key)])
-  Error(Nil) -> html.p([html.text("none")])
+read text =
+  key = task.key(text)
+  case task.get(key)
+    Ok(_) -> html.p([html.text(text)])
+    Error(Nil) -> html.p([html.text("none")])
 lost = frame("Nothing here", [])
 enter = frame("Sign in", [])
 sorry = frame("Later", [])
 frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
 "#;
-    let pages = "Page = Home | Tasks(after Result(String, Nil)) | One(key String) | Many(n Int)\n";
+    let pages = "Page = Home | Tasks(after Result(String, Nil)) | One(key task.Key) | Many(n Int)\n";
     fs::write(root.join("src/sitemap.aivl"), pages).unwrap();
     fs::write(root.join("src/site.aivl"), view).unwrap();
-    fill(root, "modules/sitemap", &["exports=none"]);
+    fill(root, "modules/sitemap", &["exports=none", "imports=aiv/store/task"]);
     fill(
         root,
         "modules/site",

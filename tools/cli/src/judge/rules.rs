@@ -12,9 +12,15 @@ pub(crate) struct Finding<'a> {
     pub message: String,
 }
 
-/// The elements that hold what a person typed, opened or plays. aiv/html has none of them yet,
-/// and each one counts from the day on which it has a row in `Page::roles`.
+/// The elements that hold what a person typed, opened or plays. aiv/html has only the last
+/// three, and each other one counts from the day on which it has a row in `Page::roles`.
 const STATE: &str = "details dialog video audio input select textarea";
+
+/// What a control can ask about the person, in the words of the HTML standard.
+const PURPOSES: &str = "off on name honorific-prefix given-name additional-name family-name honorific-suffix nickname username organization-title organization street-address address-line1 address-line2 address-line3 address-level4 address-level3 address-level2 address-level1 country country-name postal-code language bday bday-day bday-month bday-year sex url photo tel tel-country-code tel-national tel-area-code tel-local tel-extension email impp one-time-code transaction-currency transaction-amount";
+
+/// The hidden values that the Kit writes itself.
+const KIT: &str = "Act Version Once Back";
 
 /// The languages with a code of two letters in ISO 639-1.
 const LANGUAGES: &str = "aa ab ae af ak am an ar as av ay az ba be bg bi bm bn bo br bs ca ce ch co cr cs cu cv cy da de dv dz ee el en eo es et eu fa ff fi fj fo fr fy ga gd gl gn gu gv ha he hi ho hr ht hu hy hz ia id ie ig ii ik io is it iu ja jv ka kg ki kj kk kl km kn ko kr ks ku kv kw ky la lb lg li ln lo lt lu lv mg mh mi mk ml mn mr ms mt my na nb nd ne ng nl nn no nr nv ny oc oj om or os pa pi pl ps pt qu rm rn ro ru rw sa sc sd se sg sh si sk sl sm sn so sq sr ss st su sv sw ta te tg th ti tk tl tn to tr ts tt tw ty ug uk ur uz ve vi vo wa wo xh yi yo za zh zu";
@@ -76,6 +82,7 @@ pub(crate) fn judge<'a>(page: &Page<'a>) -> Vec<Finding<'a>> {
         judge.document();
         judge.headings();
         judge.links();
+        judge.forms();
         judge.parts();
         judge.landmarks();
         judge.kept(STATE);
@@ -232,14 +239,207 @@ impl<'a> Judge<'_, 'a> {
         }
     }
 
+    /// Every form by itself, and the buttons of all of them together.
+    fn forms(&mut self) {
+        let page = self.page;
+        let mut buttons: HashMap<String, (Vec<(&str, &str)>, bool)> = HashMap::new();
+        for form in self.each("form") {
+            let of = |tag: &'static str| {
+                page.inside(form)
+                    .filter(move |at| page.nodes[*at].tag == tag)
+            };
+            let get = |at: usize, name: &str| page.nodes[at].get(name).unwrap_or_default();
+            let hidden: Vec<_> = of("input")
+                .filter(|at| get(*at, "type") == "hidden")
+                .map(|at| {
+                    (
+                        at,
+                        page.nodes[at].get("name").unwrap_or_default(),
+                        page.nodes[at].get("value").unwrap_or_default(),
+                    )
+                })
+                .collect();
+            let post = get(form, "method") == "post";
+            let kit = |name: &str| KIT.split(' ').any(|own| own == name);
+            for (_, name, _) in hidden
+                .iter()
+                .filter(|(_, name, value)| post && !kit(name) && blank(value))
+            {
+                self.say("Y012", "empty-value", form, format!("The field {name} of this form is empty and has no control, so the form can only be refused. Give {name} a value where the act is written, or a control in the function of the form. If it may be empty, make it a Result(String, Nil)."));
+            }
+            let own: Vec<_> = of("button").collect();
+            let chooses = |at: &usize| page.nodes[*at].get("name").is_some();
+            if own.is_empty() {
+                self.say("Y012", "no-button", form, "This form has no button, so somebody without a keyboard cannot send it. Put html.submit([html.text(\"...\")]) at its end.".into());
+            }
+            if let Some(plain) = own
+                .iter()
+                .find(|at| own.iter().any(&chooses) && !chooses(at))
+            {
+                self.say("Y012", "two-ways", *plain, format!("The button {} sends the form without a value for the field that its other buttons fill. Write html.choose for this one too, or give the field a control.", named(&page.name(*plain))));
+            }
+            self.controls(form);
+            for button in own {
+                let name = page.name(button);
+                if blank(&name) {
+                    self.say("Y011", "empty-button", button, "This button has no text, so nobody hears what it does. Put html.text into it.".into());
+                    continue;
+                }
+                if !post {
+                    continue;
+                }
+                let mut asks: Vec<_> = hidden
+                    .iter()
+                    .filter(|(_, name, _)| !matches!(*name, "Version" | "Once"))
+                    .map(|(_, name, value)| (*name, *value))
+                    .collect();
+                asks.push((
+                    page.nodes[button].get("name").unwrap_or_default(),
+                    page.nodes[button].get("value").unwrap_or_default(),
+                ));
+                match buttons.get_mut(&name) {
+                    None => drop(buttons.insert(name, (asks, false))),
+                    Some((other, said)) if *other != asks && !*said => {
+                        *said = true;
+                        self.say("Y003", "same-button-text", button, format!("Two buttons say {} and ask different things. In a list of buttons nobody can tell them apart. Put in each text what it is about, such as the name of the item.", named(&name)));
+                    }
+                    Some(_) => {}
+                }
+            }
+        }
+    }
+
+    /// The controls of a form: their words, their choices and the field that each one fills.
+    fn controls(&mut self, form: usize) {
+        let page = self.page;
+        let (mut names, mut fields) = (HashMap::new(), HashMap::new());
+        for at in page.inside(form) {
+            let node = &page.nodes[at];
+            let group = node.tag == "fieldset";
+            let choice =
+                matches!(node.role, "radio") || node.role == "checkbox" && node.get("id").is_none();
+            let control = matches!(
+                node.role,
+                "textbox" | "date" | "combobox" | "checkbox" | "radio"
+            );
+            if !group && !control {
+                continue;
+            }
+            let field = match group {
+                true => page
+                    .inside(at)
+                    .find_map(|input| page.nodes[input].get("name")),
+                false => node.get("name").filter(|_| !choice),
+            };
+            if let Some(field) = field
+                && fields.insert(field, at).is_some()
+            {
+                self.say("Y012", "two-controls", at, format!("Two controls of this form fill the field {field}, and a form sends one value for it. Take one out."));
+                // A browser gives both labels to the first one.
+                continue;
+            }
+            let name = page.name(at);
+            if blank(&name) {
+                let what = if choice {
+                    "One of the choices"
+                } else {
+                    "A control"
+                };
+                self.say("Y011", "empty-label", at, format!("{what} of this form has no words, so nobody knows what it asks for. Give it a label, or a text for each choice."));
+            } else if !choice && names.insert(name.clone(), at).is_some() {
+                self.say("Y011", "same-label", at, format!("Two controls of this form have the label {}. Say in each what it asks for.", named(&name)));
+            }
+            // The Kit writes the one of a secret.
+            if let Some(purpose) = node
+                .get("autocomplete")
+                .filter(|_| node.get("type") != Some("password"))
+            {
+                let known = |word: &str| PURPOSES.split(' ').any(|own| own == word);
+                let words: Vec<_> = purpose.split(' ').collect();
+                let before = |word: &&str| {
+                    matches!(*word, "shipping" | "billing" | "home" | "work" | "mobile")
+                        || word.starts_with("section-")
+                };
+                let good = words
+                    .split_last()
+                    .is_some_and(|(last, first)| known(last) && first.iter().all(before));
+                if !good {
+                    self.say("Y011", "purpose", at, format!("html.autocomplete({}) names nothing that a browser can fill in. Write one of the words of the HTML standard, as \"email\", \"name\", \"tel\" or \"postal-code\".", quoted(purpose)));
+                }
+            }
+            if group || node.tag == "select" {
+                self.choices(at, &name);
+            }
+        }
+    }
+
+    fn choices(&mut self, at: usize, name: &str) {
+        let page = self.page;
+        let own = |part: &usize| match page.nodes[at].tag {
+            "select" => {
+                page.nodes[*part].tag == "option" && page.nodes[*part].get("value") != Some("")
+            }
+            _ => matches!(page.nodes[*part].role, "radio" | "checkbox"),
+        };
+        let all: Vec<_> = page
+            .inside(at)
+            .filter(own)
+            .map(|part| page.name(part))
+            .collect();
+        if all.is_empty() {
+            self.say("Y011", "no-choices", at, format!("{} has nothing to choose from. When there are no choices, write a sentence in its place, as html.p([html.text(\"There is nobody to choose yet\")]).", named(name)));
+        }
+        let mut seen = HashSet::new();
+        if let Some(twice) = all
+            .iter()
+            .find(|text| !blank(text) && !seen.insert(text.as_str()))
+        {
+            self.say(
+                "Y011",
+                "same-choice",
+                at,
+                format!(
+                    "Two choices of {} say {}. Say in each what makes it different.",
+                    named(name),
+                    named(twice)
+                ),
+            );
+        }
+        if page.nodes[at].tag == "select" && all.iter().any(|text| blank(text)) {
+            self.say(
+                "Y011",
+                "empty-label",
+                at,
+                format!(
+                    "One of the choices of {} has no words. Give each html.option a text.",
+                    named(name)
+                ),
+            );
+        }
+    }
+
     /// Images, ids, lists, tables and figures, each by itself.
     fn parts(&mut self) {
         let page = self.page;
         let mut ids: HashMap<&str, usize> = HashMap::new();
         for at in 0..page.nodes.len() {
             let node = &page.nodes[at];
-            if let Some(id) = node.get("id") {
-                if let Some(first) = ids.get(id) {
+            // The Kit makes these of the id of the form, and the form says it once.
+            let made = |id: &str| {
+                let mut around = node.parent;
+                while around > 0 && page.nodes[around].tag != "form" {
+                    around = page.nodes[around].parent;
+                }
+                let form = page.nodes[around].get("id").filter(|_| around > 0);
+                form.is_some_and(|form| {
+                    id.strip_prefix(form)
+                        .is_some_and(|rest| rest.starts_with('-'))
+                })
+            };
+            if let Some(id) = node.get("id").filter(|id| !made(id)) {
+                if node.tag == "form" && ids.contains_key(id) {
+                    self.say("Y005", "same-form", at, format!("Two forms of this page have the id {}, because they ask the same and nothing around them says which is which. What somebody typed into one could end in the other. Put each into a part with an html.id from its data, as html.li([html.id(task.key), ...]).", quoted(id)));
+                } else if let Some(first) = ids.get(id) {
                     let other = page.nodes[*first].tag;
                     self.say("Y005", "same-id", at, format!("html.id({}) stands on two parts, an html.{other} and this html.{}. A link to it finds only the first. Give each its own id, from its data if a list builds them.", quoted(id), node.tag));
                 } else {
@@ -398,10 +598,19 @@ impl<'a> Judge<'_, 'a> {
             }
         }
         for (at, node) in page.nodes.iter().enumerate() {
-            if node.tag.is_empty() || !state.split(' ').any(|tag| tag == node.tag) {
+            let held = node.get("type") != Some("hidden");
+            if node.tag.is_empty() || !held || !state.split(' ').any(|tag| tag == node.tag) {
                 continue;
             }
             let mut part = at;
+            // A choice belongs to its group, and the group has an id.
+            let mut group = node.parent;
+            while group > 0 && page.nodes[group].tag != "fieldset" {
+                group = page.nodes[group].parent;
+            }
+            if matches!(node.role, "radio" | "checkbox") && node.get("id").is_none() && group > 0 {
+                part = group;
+            }
             while !several[part] && part > 0 {
                 part = page.nodes[part].parent;
             }

@@ -579,7 +579,7 @@ page_typed(#{<<"version">> := 0}) -> {error, nil};
 page_typed(#{<<"key">> := Key, <<"version">> := Version, <<"value">> := Value}) ->
     {record, _, _, Fields} = aiv_schema(),
     Own = own_shown(),
-    try {ok, {found, Key, Version, list_to_tuple([shown | [
+    try {ok, {found, {key, Key}, Version, list_to_tuple([shown | [
         case {maps:get(Field, Own), Value} of
             {true, #{Field := Given}} -> decode_record(Shape, Given);
             {false, #{Field := Given}} -> {ok, decode_record(Shape, Given)};

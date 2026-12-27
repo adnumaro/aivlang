@@ -15,10 +15,10 @@ aivk form web/tasks --project shop list=true
 web/tasks · 2 of 2 filled.
 ```
 
-A page shows the tasks of a person, and another one shows a single task. The key of the task is in its address:
+A page shows the tasks of a person, and another one shows a single task. The key of the task is in its address, and `task.Key` is the type of that key:
 
 ```text shop/src/sitemap.aivl
-Page = Home | Tasks(after Result(String, Nil)) | One(key String)
+Page = Home | Tasks(after Result(String, Nil)) | One(key task.Key)
 ```
 
 ```text shop/src/site.aivl
@@ -31,12 +31,12 @@ view page!Person,Read<task> = case page
 welcome!Person = case person.signed_in()
   True -> html.a(Tasks(Error(Nil)), [html.text("Your tasks")])
   False -> html.text("Sign in to see your tasks.")
-tasks page Listed = frame("Tasks", [rows(page.items)])
+tasks page task.Listed = frame("Tasks", [rows(page.items)])
 rows items = case items
   [] -> html.p([html.text("There are no tasks yet.")])
   _ -> html.ul(map(items, row))
-row found Found = html.li([html.a(One(found.key), [html.text(found.value.title)])])
-one found Found = frame(found.value.title, [html.p([html.text(noted(found.value.notes))])])
+row found task.Found = html.li([html.a(One(found.key), [html.text(found.value.title)])])
+one found task.Found = frame(found.value.title, [html.p([html.text(noted(found.value.notes))])])
 noted notes = case notes
   Ok(text) -> text
   Error(Nil) -> "The notes are for the owner."
@@ -45,10 +45,12 @@ sign_in = frame("Sign in", [html.p([html.text("This page is for people of the se
 frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
 ```
 
-The grant `Read<task>` brings the store `task`, which holds the records of the form `access/task`. It has two functions:
+The grant `Read<task>` brings the store `task`, which holds the records of the form `access/task`. Its types always carry its name, as in `task.Found`. Two of its functions read:
 
-- `task.get(key)` gives a `Found` with the `key`, the `version` and the `value` of the record.
-- `task.list(after)` gives a `Listed` with up to 20 records in `items`, and in `next` what to pass for the following ones. It exists only if the form of the service has `list=true`.
+- `task.get(key)` takes a `task.Key` and gives a `task.Found` with the `key`, the `version` and the `value` of the record.
+- `task.list(after)` gives a `task.Listed` with up to 20 records in `items`, and in `next` what to pass for the following ones, which is a string and no key. It exists only if the form of the service has `list=true`.
+
+A third one, `task.key("demo")`, makes a key from a string.
 
 The front page asks something else, and we come to it [below](#a-page-for-visitors-and-for-people).
 
@@ -59,7 +61,7 @@ The front page asks something else, and we come to it [below](#a-page-for-visito
 In the form `access/task` a member reads the title and only the owner the notes. So `found.value.title` is a string, and `found.value.notes` is a `Result(String, Nil)`. The view has to say what a member sees in their place, as `noted` does. Aiv takes these types from the form:
 
 ```run
-aivk form modules/sitemap --project shop exports=none
+aivk form modules/sitemap --project shop exports=none imports=aiv/store/task
 aivk form modules/site --project shop exports=view,lost,sign_in imports=aiv/html,aiv/person,domain,sitemap 'grants=Person,Read<task>'
 aivk form pages/sitemap --project shop view=site.view missing=site.lost sign_in=site.sign_in Home.path=/ Tasks.path=/desk/ 'Tasks.state=after none' 'One.path=/desk/{key}/'
 aivk check shop
@@ -77,7 +79,7 @@ Only the owner reads notes.
 Written, and aivk check refuses it:
 T001 · Expected String and found Result(String, Nil).
   Also T001 on line 15: the same.
-  src/site.aivl:14:62
+  src/site.aivl:14:67
   | l.li([html.a(One(found.key), [html.text(found.value.title)])])
   |                                         ^
 access/task · 8 of 8 filled.
@@ -149,7 +151,7 @@ curl -b jar -o /dev/null -w '%{http_code}' $site/desk/demo/
 401
 ```
 
-`aiv/html` has no element for such a form yet, so a page cannot offer it.
+A page offers the two forms with [`html.sign_in` and `html.sign_out`](forms-and-acts.md#signing-in).
 
 The cookie holds a random number and nothing about the person. No script can read it, and a form on another website does not send it. The JSON routes never accept it. They need the token, as before.
 

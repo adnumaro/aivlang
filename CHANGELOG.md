@@ -8,7 +8,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - `map`, `filter`, `all`, `any`, `find` and `fold` go through a list and belong to the language, so they need no import and no permission. Each takes the name of a function, as in `map(tasks, row)`, with its further values behind the name, as in `map(tasks, row(user))`, and `#` there is the position of the element. A function is still not a value: the Kit writes each use as a loop that calls the function directly. They work on Erlang/OTP, in a JavaScript client and on Linux ARM64, and a long list needs no stack. A function or value of a project can no longer have one of these six names. `aivk build` writes `map`, `all`, `any` or `fold` in place of a recursion that only calls a function for each element. A program can no longer drop a list of results without looking at it, as in `_ = map(orders, save)`. The [guide](docs/guide/pages/going-through-a-list.md) explains them, and the [evidence](docs/research/evidence.md#six-functions-for-a-list) has the count of the sources that decided which ones are in.
 - Two dots put a list anywhere in another one, and as often as needed, as in `[first, ..names, "and", ..more]`. Until now they could only stand last, so a program needed a function of its own to add an element at the end or to join two lists. Aiv copies a list only if something follows it, and a long one needs no stack. This works on Erlang/OTP, in a JavaScript client and on Linux ARM64. There is no other way to join lists: `aivk build` writes the dots in place of `names ++ ["Cy"]`, `list.append(names, more)` and a recursion that only puts one list before another. A pattern still has one `..rest`, at its end, and its refusal now says how to reach the last element. The [evidence](docs/research/evidence.md#a-spread-anywhere-in-a-list) has the count of the sources.
-- Added the module `aiv/html`. A pure function builds a page as a value, and `html.render` writes its HTML. Every element has a function with its HTML name that takes one list, in which `class`, `id` and `lang` stand beside the children: `html.p([html.class("lead"), html.text("Hello")])`. The module has the elements of pages that people read: 48 kinds of text and elements, and no form, button, script, style or HTML as a string.
+- Added the module `aiv/html`. A pure function builds a page as a value, and `html.render` writes its HTML. Every element has a function with its HTML name that takes one list, in which `class`, `id` and `lang` stand beside the children: `html.p([html.class("lead"), html.text("Hello")])`. The module has the elements of pages that people read: 48 kinds of text and elements, and no script, style or HTML as a string. Forms and buttons have an entry of their own below.
 
   - The types say where each part may stand. Aiv refuses a paragraph in a paragraph, a link in a link, text in a `ul` or a `tr` outside a `tbody`, because the parser of a browser would close or move an element there. An image needs a text or `Decoration`, and a page a language and a title. The document takes the content of its `main` element as a field, so it has exactly one. No function writes the attribute `name`, with which an image or a form replaces a property of the document for a script. Every page that compiles has a text.
 
@@ -16,7 +16,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - A String or an Int among the parts of a page becomes text. `aivk build` leaves `html.text("Hello")` in the file. One part where a list goes, as in `html.p(html.br)`, becomes `html.p([html.br])`. A list of parts without its two dots gets them, so `[html.br, parts]` becomes `[html.br, ..parts]`, and a list of Strings behind two dots goes through `html.text`.
 
-  - The types that say where a part may stand are for the compiler only. `aivk discover`, `context`, `describe`, `repair` and the lessons show a part as `Node(a)` and say the rules in words, such as `html.ol ul take html.li`.
+  - The types that say where a part may stand are for the compiler only. `aivk discover`, `context`, `describe`, `repair` and the lessons show a part as `Node` and say the rules in words, such as `html.ol ul take html.li`.
 
   - `T001` for a function that a module of Aiv does not have names the command that lists its functions. `T008` covers the closed types of these modules too.
 
@@ -67,7 +67,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - A service with its people in the database can start with `--https`. Before, it stopped with "Aiv HTTPS unavailable", whatever the deployment file said.
 
-- The pages of a program can show the records of its service. The grant `Read<task>` gives a view the store `task` with the records of the form `access/task`: `task.get(key)` for one and `task.list(after)` for 20 of them. The [guide](docs/guide/pages/pages-of-a-service.md) has a page on it.
+- The pages of a program can show the records of its service. The grant `Read<task>` gives a view the store `task` with the records of the form `access/task`: `task.get(key)` for one and `task.list(after)` for 20 of them. A key is a `task.Key`, in the record, in the address of a page and in an act. The [guide](docs/guide/pages/pages-of-a-service.md) has a page on it.
 
   - A view gets what the person may read who asks. A field that not everybody has is a `Result(T, Nil)`, so the view has to say what the others see. Aiv takes these types from the form: if somebody takes a field away from members, each view that shows it stops compiling.
 
@@ -83,7 +83,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - `aivk check` asks once when an edit shows something to more people: a field that becomes public, or a page that needed a person and now opens for everybody. The question is `H013`. It names the pages and the way back.
 
-  - A browser signs in with a form that sends the field `token` to `/aiv/session`, and out with one to `/aiv/session/end`. The service keeps the session as a row, with the SHA-256 of a random cookie and the token sealed with the key of the service. The cookie is `HttpOnly` and `SameSite=Lax`, and with a certificate also `Secure` with the prefix `__Host-`. A session ends after 12 hours, when the person signs out, when the operator takes the token away or when the key changes. The JSON routes never accept the cookie. `aiv/html` has no form for it yet.
+  - A browser signs in with a form that sends the field `token` to `/aiv/session`, and out with one to `/aiv/session/end`. The service keeps the session as a row, with the SHA-256 of a random cookie and the token sealed with the key of the service. The cookie is `HttpOnly` and `SameSite=Lax`, and with a certificate also `Secure` with the prefix `__Host-`. A session ends after 12 hours, when the person signs out, when the operator takes the token away or when the key changes. The JSON routes never accept the cookie. `html.sign_in` and `html.sign_out` write these two forms.
 
   - `aivk deploy` creates the table `sessions` for a service with pages. A service without pages has none, so an existing one changes nothing. If it gets its first pages, run `aivk deploy` once more with the deployment login. `aivk audit` accepts the table also when a later version has no pages.
 
@@ -106,6 +106,26 @@ This is the canonical version history for the language, compiler, Kit and runtim
   - Without a site it judges every equation without parameters that gives an `Html`, and refuses a project with a page that no judged one comes from. `--tree` prints what a person gets, and `--json` gives the answer for a program.
 
   - We compared the tree with the one of headless Chromium 160 for the pages of the example and 3,000 random ones. The roles and names of their 55,032 nodes were the same. The [evidence](docs/research/evidence.md#what-a-person-gets-from-a-page) lists what the comparison leaves out. `just judge-check` repeats it with 800 random pages. Judging a table of 20,000 rows took 0.07 seconds on one computer, about as long as rendering it.
+
+- Added forms and acts. An act names what a person asks for, as a value of a closed type: `Act = Rename(key task.Key, title String) | Finish(key task.Key, status Status)`. `html.form(Rename(key, title), renaming)` builds a form from an act and the name of a function, which gets one field for each field of the act and makes the controls: `renaming _ title = [html.input(title, "Title", []), html.submit([html.text("Rename")])]`. `html.button(Finish(key, status: Done), [html.text("Finish")])` is a whole form with nothing to fill in. A page in place of the act makes a search, whose words stand in the address.
+
+  - The type of a field says which controls it can have, and a wrong one is refused with those that fit. If only one takes the same values, `aivk build` writes it. The new controls are `input`, `textarea`, `number`, `date`, `checkbox`, `select`, `radios`, `checkboxes` and `choose`. Each takes its label, so none can be without one. `aiv/day` is a new module with the type `Day`.
+
+  - A field of the type `Result(T, Nil)` can stay empty, and every other one has to be filled. The Kit reads what somebody sends back into the act, and a form with a mistake comes back with everything that the person typed.
+
+  - A new kind of contract, `contracts/acts`, says what each act does: `aivk form acts/asks done=site.done refused=site.refused say=site.say Rename.does=task.change`. The Kit proposes the operation whose fields fit. It refuses an act without one that claims to have changed something, and a field that the operation would lose. The new code is `H012`.
+
+  - Every outcome has words, or the program does not compile. `done` has a row for each act, and `say` one for each mistake and for an answer that never arrived. A row with `_` that hides `Unknown` is refused.
+
+  - `html.sign_in` and `html.sign_out` are the forms of a session. Only `html.password` takes the key, and no act can carry one.
+
+  - `aivk judge` reads forms and controls as Chromium does. `Y011` is new and refuses a control without words, and `Y012` a form that nobody can send. `aivk inspect` lists the acts that each page offers and those that no page offers.
+
+  - The function of a form has a parameter for each field, with its name and in its order, or `_`. `aivk check` says which parameter gets which field, also in another module. If only the order is wrong, `aivk build` corrects it.
+
+  - A type of a store always carries the name of the store, as in `task.Key` or `pages.Key`. `aivk build` writes it where only one store can be meant. So a second store changes nothing in a source.
+
+  - `Html` and `Node` have no parameter for the acts any more. `aivk teach --acts` is the lesson, and the guide has a page on [forms and acts](docs/guide/pages/forms-and-acts.md). `examples/pages` has a search. The [evidence](docs/research/evidence.md#forms-and-acts) has the checks and the limits. A served site answers a search, and a service takes the form to sign in. No program can receive an act yet.
 
   - It does not know the style of a page. So it says nothing about contrast or about whether a part is visible. The guide has a page on [judging a page](docs/guide/pages/judging-a-page.md).
 

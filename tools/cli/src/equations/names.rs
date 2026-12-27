@@ -1,5 +1,6 @@
 //! Names. A type or constructor is written without its module when
-//! exactly one authorised module declares it. A value with two or more fields is
+//! exactly one authorised module declares it. A type of a store always has it, because
+//! every store has a Key and another one can come later. A value with two or more fields is
 //! built and matched by field name. Both rules insert zero-width tokens only, so
 //! every later pass sees the tree of a program with every module written out.
 use super::{
@@ -64,9 +65,43 @@ pub(crate) struct Index(
     BTreeMap<String, Mixed>,
     /// The module and name of each record, whose fields any equation can read.
     BTreeSet<(String, String)>,
+    /// The types around one value, with the type of that value. A name with two such types
+    /// that differ has none.
+    BTreeMap<String, Option<String>>,
+    /// The parameters of each equation, by its module and its name.
+    BTreeMap<(String, String), Vec<Parameter>>,
     /// The source of the store with the record of a service.
     Option<(String, String)>,
 );
+
+/// A parameter in the head of an equation. It has no name if it is a `_`.
+pub(super) struct Parameter {
+    pub name: Option<String>,
+    /// Where it stands, with its type.
+    pub span: Range<usize>,
+}
+
+/// The name and the parameters of the equation on this line, after the pass that reads types.
+fn head(module: &str, line: &[Spanned]) -> Option<(String, Vec<Parameter>)> {
+    let Token::Name { name } = &line[0].1 else {
+        return None;
+    };
+    let end = line
+        .iter()
+        .position(|t| matches!(t.1, Token::Equal | Token::Bang))?;
+    let (line, mut at, mut all) = (&line[..end], 1, Vec::new());
+    while let Some((start, token, _)) = line.get(at) {
+        let name = match token {
+            Token::Name { name } => Some(name.to_string()),
+            Token::DiscardName { .. } => None,
+            _ => return None,
+        };
+        at = super::parameter_end(module, line, at).ok()?;
+        let span = *start as usize..line[at - 1].2 as usize;
+        all.push(Parameter { name, span });
+    }
+    Some((name.to_string(), all))
+}
 
 /// A module with types and equations.
 struct Mixed {
@@ -94,6 +129,11 @@ enum Found<'a> {
     Nowhere,
 }
 
+/// Whether this module is a store, whose types are always written behind its name.
+fn stored(path: &str) -> bool {
+    path.starts_with(resources::PREFIX)
+}
+
 fn last(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
 }
@@ -105,6 +145,11 @@ fn declared(ast: &UntypedModule, private: bool) -> Names {
             // These are words of the compiler. An application can use them for its own types.
             Definition::CustomType(t)
                 if ast.name == super::html::MODULE && super::html::hidden(&t.name) => {}
+            // Aiv works out what these functions give, so no source names their types. Words
+            // such as Done and Choice belong to the application.
+            Definition::CustomType(t)
+                if ast.name == super::html::MODULE
+                    && super::html::SILENT.iter().any(|(name, _)| t.name == *name) => {}
             Definition::CustomType(t) if private || t.publicity.is_importable() => {
                 names.entry(t.name.to_string()).or_default();
                 for c in t.constructors.iter().filter(|_| private || !t.opaque) {
@@ -171,11 +216,11 @@ impl Index {
             }
             Ok(())
         })?;
-        index.3 = record.and_then(|record| index.shown(record, policies));
+        index.5 = record.and_then(|record| index.shown(record, policies));
         for path in policies.values().flat_map(|p| &p.imports) {
             if path.starts_with("aiv/")
                 && !index.0.contains_key(path)
-                && let Some(source) = library(path, destinations, &index.3)
+                && let Some(source) = library(path, destinations, &index.5)
             {
                 let ast = crate::backend::parse(path, &source)?;
                 let types = declared(&ast, false);
@@ -242,7 +287,7 @@ impl Index {
 
     /// The source of the store with this name.
     pub(crate) fn store(&self, name: &str) -> String {
-        let own = self.3.as_ref().filter(|(path, _)| {
+        let own = self.5.as_ref().filter(|(path, _)| {
             path.strip_prefix(resources::PREFIX).is_some_and(|own| own == name)
         });
         own.map_or_else(|| resources::source(name), |(_, source)| source.clone())
@@ -263,6 +308,15 @@ impl Index {
         let own = variants(source, &lines);
         self.2
             .extend(records(&lines).map(|record| (name.to_owned(), record)));
+        for (own, inner) in lines.iter().filter_map(|line| around(source, line)) {
+            let known = self.3.entry(own).or_insert_with(|| Some(inner.clone()));
+            if known.as_ref() != Some(&inner) {
+                *known = None;
+            }
+        }
+        for (own, all) in lines.iter().filter_map(|line| head(name, line)) {
+            self.4.insert((name.to_owned(), own), all);
+        }
         if lowered.data {
             canonical::surface(name, source, &tokens, true, false)?;
             self.0.insert(name.to_owned(), own);
@@ -367,12 +421,55 @@ impl Index {
             {
                 match self.find(policy, own, &name) {
                     Found::Many(_) => found.push(format!("{}.{name}", last(path))),
+                    Found::One(_) if stored(path) => found.push(format!("{}.{name}", last(path))),
                     Found::One(_) => found.push(name),
                     _ => {}
                 }
             }
         }
         found
+    }
+
+    /// The module of the equation that a source calls so, and its parameters.
+    pub(super) fn parameters<'a>(
+        &'a self,
+        module: &'a str,
+        policy: &'a Policy,
+        from: Option<&str>,
+        name: &str,
+    ) -> Option<(&'a str, &'a [Parameter])> {
+        let home = match from {
+            None => module,
+            Some(from) => policy.imports.iter().find(|path| last(path) == from)?,
+        };
+        let own = self.4.get(&(home.to_owned(), name.to_owned()))?;
+        Some((home, own))
+    }
+
+    /// The type of the one value that this type of the project holds.
+    pub(super) fn around(&self, ty: &str) -> Option<&str> {
+        self.3.get(last_word(ty))?.as_deref()
+    }
+
+    /// The fields of a constructor that a module writes, after the pass that puts each name
+    /// behind its module.
+    pub(super) fn fields(
+        &self,
+        module: &str,
+        policy: &Policy,
+        aliases: &BTreeMap<String, (String, u32)>,
+        from: Option<&str>,
+        name: &str,
+    ) -> Option<&Fields> {
+        let Some(from) = from else {
+            return self.1.get(module)?.types.get(name);
+        };
+        let named = |path: &&String| match aliases.get(*path) {
+            Some((alias, _)) => alias == from,
+            None => last(path) == from,
+        };
+        let mut paths = policy.imports.iter().filter(named);
+        paths.find_map(|path| self.0.get(path)?.get(name))
     }
 
     /// The type module of the project that declares this name.
@@ -390,9 +487,16 @@ impl Index {
         }
         let declares = |path: &&str| self.0.get(*path).is_some_and(|n| n.contains_key(name));
         let paths = policy.imports.iter().map(String::as_str).filter(declares);
+        // The name alone means a type of a store only if it can mean nothing else.
+        let (stores, paths): (Vec<_>, Vec<_>) = paths.partition(|path| stored(path));
         // A type that belongs to its module can be a helper. It hides no shared one.
-        let (owned, shared): (Vec<_>, Vec<_>) = paths.partition(|path| self.1.contains_key(*path));
-        let mut paths = if shared.is_empty() { owned } else { shared };
+        let own = |path: &&str| self.1.contains_key(*path);
+        let (owned, shared): (Vec<_>, Vec<_>) = paths.into_iter().partition(own);
+        let known = [shared, owned, stores];
+        let mut paths = known
+            .into_iter()
+            .find(|all| !all.is_empty())
+            .unwrap_or_default();
         match paths.len() {
             0 => Found::Nowhere,
             1 => Found::One(paths.remove(0)),
@@ -403,7 +507,7 @@ impl Index {
     /// A name as a module writes it that imports only these and declares none itself.
     pub(crate) fn spelled(&self, policy: &Policy, path: &str, name: &str) -> String {
         match self.find(policy, &Names::new(), name) {
-            Found::One(owner) if owner == path => name.into(),
+            Found::One(owner) if owner == path && !stored(path) => name.into(),
             _ => format!("{}.{name}", last(path)),
         }
     }
@@ -425,7 +529,7 @@ impl Index {
             let found = names
                 .into_iter()
                 .filter_map(|name| match self.find(policy, &own, name) {
-                    Found::One(path) => Some((name.clone(), path.to_owned())),
+                    Found::One(path) if !stored(path) => Some((name.clone(), path.to_owned())),
                     _ => None,
                 });
             bare.insert(module.clone(), found.collect());
@@ -462,6 +566,9 @@ pub(crate) fn print(names: &mut printer::Names, bare: &BTreeMap<String, String>)
     for (name, path) in bare {
         names.named_type_in_scope(path.into(), name.into(), name.into());
         names.named_constructor_in_scope(path.into(), name.into(), name.into());
+    }
+    for (name, words) in super::html::SILENT {
+        names.named_type_in_scope(super::html::MODULE.into(), name.into(), words.into());
     }
 }
 
@@ -568,6 +675,26 @@ fn records<'a>(lines: &'a [&[Spanned]]) -> impl Iterator<Item = String> + 'a {
         let alone = line.get(end).is_some_and(|t| t.1 == RightBrace);
         (name == only && alone && !rest.is_empty()).then(|| name.to_string())
     })
+}
+
+/// A type with one constructor around one value, and the type of that value.
+fn around(source: &str, line: &[Spanned]) -> Option<(String, String)> {
+    use Token::*;
+    let name = declared_type(line)?;
+    let open = line.iter().position(|t| t.1 == LeftBrace)?;
+    let args = arguments(line, open + 2).filter(|_| matches!(line[open + 1].1, UpName { .. }))?;
+    let [only] = &args[..] else { return None };
+    let alone = line.get(only.end + 1).is_some_and(|t| t.1 == RightBrace);
+    let own = match &line[only.clone()] {
+        [(_, Name { .. }, _), (_, Colon, _), own @ ..] => own,
+        own => own,
+    };
+    let ty = source.get(own.first()?.0 as usize..own.last()?.2 as usize)?;
+    alone.then(|| (name, ty.to_owned()))
+}
+
+fn last_word(ty: &str) -> &str {
+    ty.rsplit('.').next().unwrap_or(ty)
 }
 
 /// The name of the type that a line declares.
@@ -746,6 +873,7 @@ pub(super) fn lower(
         let owner = match (qualifier, found) {
             (Some((start, q)), Found::One(path))
                 if last(path) == q
+                    && !stored(path)
                     && !(places[i] == Place::Value && index.1.contains_key(path)) =>
             {
                 issues.push(Issue {
@@ -778,7 +906,9 @@ pub(super) fn lower(
                     let names = index.0.get(*path);
                     names.is_some_and(|names| names.contains_key(name.as_str()))
                 };
-                let shared = |path: &&String| !index.1.contains_key(*path) && declares(path);
+                let shared = |path: &&String| {
+                    !index.1.contains_key(*path) && !stored(path) && declares(path)
+                };
                 // Nothing qualifies a name of this module, so its use could mean either.
                 if own.contains_key(name.as_str())
                     && !PRELUDE.contains(&name.as_str())
@@ -795,6 +925,17 @@ pub(super) fn lower(
                     });
                 }
                 None
+            }
+            (None, Found::One(path)) if stored(path) => {
+                let long = format!("{}.", last(path));
+                issues.push(Issue {
+                    code: "P008",
+                    at: *at,
+                    message: format!("{name} is a type of {path}. Write {long}{name}."),
+                    edit: Some((*at as usize..*at as usize, long)),
+                    ..Issue::default()
+                });
+                continue;
             }
             (None, Found::One(path)) => {
                 let alias = if shared(path) {
@@ -832,7 +973,17 @@ pub(super) fn lower(
                 continue;
             }
             (None, Found::Nowhere) => {
-                if let Some(path) = owned(name, *at, None, &mut issues) {
+                // An author reads this name in a message. It means the type of aiv/html only
+                // if the program has none.
+                let html = super::html::MODULE;
+                let read = policy.imports.contains(html) && places[i] == Place::Type;
+                let known = |(own, words): &(&str, &str)| own == words && name == own;
+                let read = read && super::html::SILENT.iter().any(known);
+                let own = match read {
+                    true => Some(html.to_owned()),
+                    false => owned(name, *at, None, &mut issues),
+                };
+                if let Some(path) = own {
                     let alias = Name {
                         name: last(&path).into(),
                     };
@@ -880,6 +1031,8 @@ pub(super) fn lower(
                 });
                 let module = match (needless, start) {
                     (Some(start), _) => Module::Goes(start as usize..*at as usize),
+                    // Aiv asks for this one, so it says nothing about the author.
+                    (None, Some(_)) if owner.is_some_and(stored) => Module::None,
                     (None, Some(_)) => Module::Stays,
                     (None, None) => Module::None,
                 };

@@ -1,6 +1,6 @@
 //! The part of a page that the types refuse: where it stands in the source, and the
 //! sentence or the correction for it.
-use super::{Module, Term, module, plainly};
+use super::{Module, SILENT, Term, module, plainly};
 use crate::{
     Diagnostic,
     equations::{Spanned, Token, declarations, loops, names::arguments, words::respelled},
@@ -321,7 +321,25 @@ pub(in crate::equations) fn explain(
             "{name} needs its values here. Write them after it, as {name}(...)."
         )));
     }
-    let (wants, gives) = (Term::read(wanted)?, Term::read(given)?);
+    let (mut wants, gives) = (Term::read(wanted)?, Term::read(given)?);
+    let at = own.start;
+    let first = tokens.iter().position(|t| t.0 as usize == at)?;
+    let reader = Reader {
+        module: page,
+        source,
+        tokens,
+    };
+    // The words of an author for a type of the module, which an application can have too.
+    let words = SILENT.iter().find(|(_, words)| *words == wants.name);
+    let named = match reader.holder(first).as_deref() {
+        Some("html.button") => "Asked",
+        Some("html.form") => "Target",
+        Some("html.done" | "html.go") => "Goal",
+        _ => "",
+    };
+    if words.is_some_and(|(name, _)| *name == named) {
+        wants.name = named.to_owned();
+    }
     // The compiler makes an address of a page and of a text, and only of an argument.
     if let ("Page", "String") | ("String", "Page") = (wants.name.as_str(), gives.name.as_str()) {
         return Some(Err(format!(
@@ -340,15 +358,8 @@ pub(in crate::equations) fn explain(
             from.name
         )));
     }
-    let at = own.start;
-    let first = tokens.iter().position(|t| t.0 as usize == at)?;
     let last = tokens.iter().position(|t| t.2 as usize == own.end)?;
     let range = first..last + 1;
-    let reader = Reader {
-        module: page,
-        source,
-        tokens,
-    };
     let text = page.text()?;
     let say = |text: String| Some(Err(text));
     // Each of these becomes a part, with something around all of them.
@@ -425,6 +436,15 @@ pub(in crate::equations) fn explain(
             _ => &wants,
         };
         let name = &ty.name;
+        if name == "Asked" && gives.name == "Page" {
+            let own = reader.text(&range);
+            return say(format!(
+                "{own} is a page, and a button asks an act. Write a link, as html.a({own}, [...])."
+            ));
+        }
+        if matches!(name.as_str(), "Asked" | "Target") && gives.name == "Act" {
+            return say("Nothing says yet what an act does here. Fill the contract of the module with the type Act, as aivk form acts/asks done=site.done say=site.say.".into());
+        }
         let Some((sure, tried)) = page.made(ty) else {
             // Two parts inside a larger type, or a part where any other value goes.
             if let Some((place, stands)) = apart(&wants, &gives) {
@@ -493,7 +513,11 @@ pub(in crate::equations) fn explain(
             false => format!(" For a String from data, {tried} gives a Result."),
         };
         return say(format!(
-            "Expected {name} and found {what}. Write {sure}.{tried}"
+            "Expected {} and found {what}. Write {sure}.{tried}",
+            SILENT
+                .iter()
+                .find(|(own, _)| own == name)
+                .map_or(name.as_str(), |(_, words)| words)
         ));
     };
 

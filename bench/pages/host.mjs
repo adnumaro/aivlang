@@ -25,7 +25,7 @@ now!Clock =
 aivk('new', 'shop', '--web');
 mkdirSync(join(shop, 'static'));
 write('static/a.txt', 'x'.repeat(6000));
-write('src/sitemap.aivl', 'Page = Rows | Now | Who | All | Each | One(key String)\n');
+write('src/sitemap.aivl', 'Page = Rows | Now | Who | All | Each | One(key task.Key)\n');
 write('src/site.aivl', `view page!Clock,Person,Read<task> = case page
   Rows -> Ok(frame("Rows", [html.ul(map(numbers(50, []), number))]))
   Now -> Ok(frame("Now", [now()]))
@@ -41,13 +41,13 @@ hello there =
 mine!Read<task> =
   page = task.list(Error(Nil))
   page.items
-title found Found = html.li([html.text(found.value.title)])
-again found Found!Read<task> = case task.get(found.key)
+title found task.Found = html.li([html.text(found.value.title)])
+again found task.Found!Read<task> = case task.get(found.key)
   Ok(own) -> title(own)
   Error(Nil) -> html.li([html.text("none")])
 enter = frame("Sign in", [])
 ${rows}${frame}`);
-form('modules/sitemap', 'exports=none');
+form('modules/sitemap', 'exports=none', 'imports=aiv/store/task');
 form('modules/site', 'exports=view,enter', 'imports=aiv/html,aiv/clock,aiv/person,domain,sitemap', 'grants=Clock,Person,Read<task>');
 form('web/tasks', 'list=true', 'owned=30');
 form('pages/sitemap', 'view=site.view', 'sign_in=site.enter', 'Rows.path=/', 'Now.path=/now/', 'Who.path=/who/', 'All.path=/list/', 'Each.path=/each/', 'One.path=/one/{key}/');
