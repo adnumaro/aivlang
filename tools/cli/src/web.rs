@@ -98,6 +98,12 @@ pub(crate) fn fields(app: &Checked, record: &Ty) -> BTreeMap<String, Ty> {
         .collect()
 }
 
+/// Whether a browser signs in to the pages of this service, which need a table for that.
+#[cfg(feature = "server")]
+pub(crate) fn sessions(app: &Checked) -> bool {
+    app.gate.is_some() && app.pages.is_some()
+}
+
 /// Every stored value with the lowest role that reads it and its type. Named
 /// queries only receive member fields, so these rows already bound them.
 pub(crate) fn readers(app: &Checked) -> BTreeMap<String, (String, String)> {

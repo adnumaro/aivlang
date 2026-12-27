@@ -2069,6 +2069,37 @@ fn the_script_asks_only_its_own_origin() {
     assert_eq!(asked[0].headers["sec-fetch-mode"], "navigate");
 }
 
+/// The browser of this test has no such memory, so the event is made here. A private page of
+/// somebody who has signed out is gone then, and the page of somebody who is there keeps its text.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_page_out_of_the_memory_of_the_browser_asks_the_server_again() {
+    let who = Arc::new(Mutex::new("Ann"));
+    let now = who.clone();
+    let site = Site::start(move |_| match *now.lock().unwrap() {
+        "" => reply(401, "text/html; charset=utf-8", "<!DOCTYPE html><title>Sign in</title><main>Sign in</main>"),
+        name => html(page(name, &format!("<p id=\"name\">{name}</p><input id=\"field\">"))),
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    tab.fill("#field", "typed");
+    let back = "dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))";
+    let asked = site.count("GET", "/list");
+    tab.js("dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false }))");
+    tab.js(back);
+    site.wait_for("GET", "/list", asked + 1);
+    assert_eq!(tab.js("[document.title, field.value]"), json!(["Ann", "typed"]));
+    *who.lock().unwrap() = "Ben";
+    tab.js(back);
+    tab.wait("document.title === 'Ben'");
+    assert_eq!(tab.js("document.querySelector('#name').textContent"), "Ben");
+    assert!(tab.same_document());
+    *who.lock().unwrap() = "";
+    tab.js(back);
+    tab.wait("document.title === 'Sign in'");
+}
+
 // 8. A reload during development.
 
 const STREAM: &str = "<link rel=\"alternate\" type=\"text/event-stream\" href=\"/changes\">";

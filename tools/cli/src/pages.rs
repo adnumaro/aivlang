@@ -924,7 +924,7 @@ pub(crate) fn asks(app: &Checked) -> Result<(), Diagnostic> {
 }
 
 /// The code of a question about who opens a page.
-const OPENED: &str = "H012";
+const OPENED: &str = "H013";
 
 /// Who opens each page and who reads each field that a page can show.
 pub(crate) fn readers(app: &Checked) -> Vec<(String, &str)> {

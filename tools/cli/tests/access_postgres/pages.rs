@@ -1,6 +1,6 @@
 //! Pages of a service show each person what they may read, and nothing to anybody else.
 use super::*;
-use projects::{header, page};
+use projects::{ask, header, page};
 
 const VALUE: &str = r#"{"id":"one","version":0,"value":{"title":"Paint <it>","status":"Open","effort":3,"notes":"private-content-marker"}}"#;
 
@@ -146,6 +146,143 @@ fn a_visitor_reads_what_is_public_in_a_record_of_its_own() {
         let (code, _, main) = page(url, token, &one, "");
         assert_eq!((code, main), shown(notes));
         assert_eq!(page(url, token, "/desk/other/", "").0, 404);
+    }
+}
+
+const FORM: &str = "Content-Type: application/x-www-form-urlencoded\r\nSec-Fetch-Site: same-origin\r\n";
+
+/// A browser has a random cookie, and the database a row that names nobody without the key.
+#[test]
+fn a_browser_signs_in_and_out() {
+    let mut f = Fixture::new();
+    let (project, policy) = tasks_with(&f, projects::desk);
+    let host = f.start(&project);
+    let url = host.address.as_str();
+    request(url, &f.owner, "PUT", TASK, VALUE, 200);
+    let rows = format!("SELECT id, sealed, ends > now() + interval '11 hours 59 minutes' AND ends <= now() + interval '12 hours' FROM aiv_tx_{}.sessions ORDER BY ends", f.ns);
+    let table = format!("aiv_tx_{}.sessions", f.ns);
+    let mut admin = Client::connect(&f.admin_url, NoTls).unwrap();
+    let count = |admin: &mut Client| admin.query(&rows, &[]).unwrap().len();
+    let enter = |form: &str, cookie: &str| ask(url, "", "POST", "/aiv/session", &format!("{FORM}{cookie}"), form);
+    let name = format!("aiv-session-{}", url.split_once(':').unwrap().1);
+    // The page that asks for the token comes back for one that nobody has, and no session begins.
+    for token in ["", "nonsense", &secret()] {
+        let (code, head, main) = enter(&format!("token={token}&Back=%2Fdesk%2Fa%2F"), "");
+        assert_eq!((code, main.as_str()), (401, "<h1>Sign in</h1>"));
+        assert!(!head.contains("Set-Cookie"), "{head}");
+    }
+    // Another website cannot sign somebody in, and only the two addresses take a form.
+    let form = format!("token={}", f.owner);
+    for from in ["Sec-Fetch-Site: cross-site\r\nSec-Fetch-Mode: navigate\r\nSec-Fetch-Dest: document\r\n", "Origin: https://example.com\r\n", "Sec-Fetch-Site: same-site\r\n"] {
+        let headers = format!("Content-Type: application/x-www-form-urlencoded\r\n{from}");
+        assert_eq!(ask(url, "", "POST", "/aiv/session", &headers, &form).0, 400, "{from}");
+    }
+    assert_eq!(ask(url, "", "POST", "/aiv/session", "Content-Type: application/json\r\n", "{}").0, 400);
+    assert_eq!(ask(url, "", "POST", "/desk/", FORM, &form).0, 405);
+    assert_eq!(count(&mut admin), 0);
+    let begin = |token: &str, back: &str, cookie: &str| {
+        let (code, head, _) = enter(&format!("token=+{token}%0A&Back={back}"), cookie);
+        assert_eq!((code, header(&head, "Cache-Control")), (303, "no-store"), "{head}");
+        let set = header(&head, "Set-Cookie").to_owned();
+        let value = set.strip_prefix(&format!("{name}=")).unwrap().split(';').next().unwrap().to_owned();
+        assert_eq!(set, format!("{name}={value}; Path=/; Max-Age=43200; HttpOnly; SameSite=Lax"));
+        assert_eq!(value.len(), 64);
+        (value, header(&head, "Location").to_owned())
+    };
+    let (owner, place) = begin(&f.owner, "%2Fdesk%2Fa%2F", "");
+    assert_eq!(place, "/desk/a/");
+    // Only a page of this site is a place to go back to.
+    for back in ["https%3A%2F%2Fexample.com%2F", "%2F%2Fexample.com%2F", "%2Fnowhere%2F", "%2Fdesk%2Fa%2F%0D%0AX%3A%201"] {
+        assert_eq!(begin(&f.member, back, "").1, "/", "{back}");
+    }
+    let cookie = |value: &str| format!("Cookie: other=1; {name}={value}\r\n");
+    let get = |value: &str, path: &str| {
+        let (code, head, main) = page(url, "", path, &cookie(value));
+        (code, main, head)
+    };
+    let (code, main, head) = get(&owner, "/desk/a/");
+    assert_eq!((code, main), (200, format!("<h1>Paint &lt;it&gt;</h1><p>Version 1, {PRIVATE}</p>")));
+    assert_eq!(header(&head, "Cache-Control"), "private, no-cache");
+    assert!(head.contains("script-src 'self'"), "{head}");
+    // A copy of the table has neither the cookie nor the token.
+    let all = admin.query(&rows, &[]).unwrap();
+    assert_eq!(all.len(), 5);
+    for row in &all {
+        assert!(row.get::<_, bool>(2));
+        let (id, sealed): (Vec<u8>, Vec<u8>) = (row.get(0), row.get(1));
+        let id: String = id.iter().map(|byte| format!("{byte:02x}")).collect();
+        assert_eq!(get(&id, "/desk/a/").0, 401);
+        let known = digest(&f.owner);
+        assert!(!sealed.windows(8).any(|part| known.as_bytes().windows(8).any(|own| own == part)));
+    }
+    // The routes in JSON take a token and never a cookie, which a browser sends by itself.
+    let (code, _, _) = page(url, "", TASK, &cookie(&owner));
+    assert_eq!(code, 403);
+    // A row of another person under this id does not open.
+    let id = |value: &str| {
+        let hex: Vec<u8> = (0..32).map(|at| u8::from_str_radix(&value[2 * at..2 * at + 2], 16).unwrap()).collect();
+        Sha256::digest(hex).to_vec()
+    };
+    let (member, _) = begin(&f.member, "", "");
+    let swap = format!("UPDATE {table} SET sealed = (SELECT sealed FROM {table} WHERE id = $1) WHERE id = $2");
+    admin.execute(&swap, &[&id(&owner), &id(&member)]).unwrap();
+    assert_eq!(get(&member, "/desk/a/").0, 401);
+    // The login of the service adds and deletes a row, and changes none.
+    let mut service = Client::connect(&f.db, NoTls).unwrap();
+    let refused = service.execute(&format!("UPDATE {table} SET ends = now()"), &[]).unwrap_err();
+    assert_eq!(refused.code().unwrap().code(), "42501");
+    // A browser has one session. Another sign-in ends it, and takes away what has ended.
+    admin.execute(&format!("UPDATE {table} SET ends = now() WHERE id <> $1"), &[&id(&owner)]).unwrap();
+    assert_eq!(get(&member, "/desk/a/").0, 401);
+    let (again, _) = begin(&f.owner, "", &cookie(&owner));
+    assert_eq!((get(&owner, "/desk/a/").0, get(&again, "/desk/a/").0), (401, 200));
+    assert_eq!(count(&mut admin), 1);
+    // Whoever signs out leaves nothing behind, not in the database and not in the browser.
+    let (code, head, _) = ask(url, "", "POST", "/aiv/session/end", &format!("{FORM}{}", cookie(&again)), "Back=%2F");
+    assert_eq!((code, header(&head, "Location"), header(&head, "Clear-Site-Data")), (303, "/", "\"cache\""));
+    assert_eq!(header(&head, "Set-Cookie"), format!("{name}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax"));
+    assert_eq!((get(&again, "/desk/a/").0, count(&mut admin)), (401, 0));
+    assert_eq!(ask(url, "", "POST", "/aiv/session/end", FORM, "").0, 303);
+    // Whoever takes a token away ends the sessions that it opened.
+    let (editor, _) = begin(&f.editor, "", "");
+    assert_eq!(get(&editor, "/desk/a/").0, 200);
+    f.directory(&policy, 0, &[], true);
+    f.activate(&project, 1);
+    assert_eq!(get(&editor, "/desk/a/").0, 401);
+    // Another key opens no row of before.
+    let (owner, _) = begin(&f.owner, "", "");
+    drop(host);
+    f.rotate_and_audit(&project, 1);
+    let host = f.start(&project);
+    let port = host.address.split_once(':').unwrap().1;
+    assert_eq!(page(&host.address, "", "/desk/a/", &format!("Cookie: aiv-session-{port}={owner}\r\n")).0, 401);
+    assert_eq!(page(&host.address, &f.owner, "/desk/a/", "").0, 200);
+}
+
+/// A service gets its first pages in a namespace that exists, and it can lose them again.
+#[test]
+fn a_deployment_adds_the_table_of_the_sessions() {
+    let f = Fixture::new();
+    let (project, _) = tasks_with(&f, |root| projects::fill(root, "web/tasks", &["list=true"]));
+    let without = f.root.path().join("without");
+    projects::copy(&project, &without);
+    projects::desk(&project);
+    let forgotten = f.cli(&project, "audit").output().unwrap();
+    let said = String::from_utf8(forgotten.stderr).unwrap();
+    assert!(said.contains("no table for their sessions. Run aivk deploy once more"), "{said}");
+    assert!(!f.cli(&project, "serve").output().unwrap().status.success());
+    output(&mut f.cli(&project, "deploy"), true);
+    output(&mut f.cli(&project, "deploy"), true);
+    for root in [&project, &without] {
+        output(f.cli(root, "audit").arg("--json"), true);
+        let host = f.start(root);
+        request(&host.address, &f.owner, "GET", "/tasks", "", 200);
+    }
+    // One right more than the service needs is found, whether or not it has pages.
+    let mut admin = Client::connect(&f.admin_url, NoTls).unwrap();
+    admin.batch_execute(&format!("GRANT UPDATE ON aiv_tx_{}.sessions TO {}", f.ns, f.login)).unwrap();
+    for root in [&project, &without] {
+        output(f.cli(root, "audit").arg("--json"), false);
     }
 }
 

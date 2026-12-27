@@ -25,6 +25,7 @@ pub const RECORDS: &str = include_str!("../records.hrl");
 pub const RELATED: &str = include_str!("../related.hrl");
 pub const REPARTITION: &str = include_str!("../repartition.hrl");
 pub const SEAL: &str = include_str!("../seal.hrl");
+pub const SESSION: &str = include_str!("../session.hrl");
 pub const SHARDS: &str = include_str!("../shards.hrl");
 pub const TRANSACTION: &str = include_str!("../transaction.hrl");
 pub const TRANSFER: &str = include_str!("../transfer.hrl");
@@ -53,6 +54,7 @@ pub const TEMPLATES: &[(&str, &str)] = &[
     ("related.hrl", RELATED),
     ("repartition.hrl", REPARTITION),
     ("seal.hrl", SEAL),
+    ("session.hrl", SESSION),
     ("shards.hrl", SHARDS),
     ("transaction.hrl", TRANSACTION),
     ("transfer.hrl", TRANSFER),

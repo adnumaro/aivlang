@@ -1428,7 +1428,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "E208" => {
             "An edit gave a private function an effect that its header does not name. The message shows the calls that lead to the effect, and the other functions that now have it. Is the effect intended in all of them? If it is, do nothing: aivk build writes it in the headers. You can also write it there yourself. If not, remove the first of these calls, in which the private function gets the effect. The program is accepted. The Kit asks once, and never about a new function or in aivk single."
         }
-        "H012" => {
+        "H013" => {
             "An edit lets more people see a page or a field of it. The message says what changed and who saw it at the last check. Is that intended? If it is, do nothing. If not, undo the edit, or run the command at the end of the message. The program is accepted. The Kit asks once, and never about a new page or a new field."
         }
         "E204" => {

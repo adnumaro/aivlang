@@ -488,9 +488,10 @@ function onSubmit(event) {
 }
 
 // While an application is being written, its pages name a stream of events. Each event, and each
-// connection after the first, says that the page may have changed.
+// connection after the first, says that the page may have changed. So does a page that comes out of
+// the memory of the browser.
 async function refresh() {
-    await navigation.transition?.finished.catch(() => {});
+    await window.navigation?.transition?.finished.catch(() => {});
     asking?.abort();
     const { signal } = asking = new AbortController();
     try {
@@ -513,6 +514,13 @@ function listen(address, before) {
     stream.onerror = () => stream.readyState === EventSource.CLOSED && setTimeout(listen, 1000, address, true);
 }
 
+// A browser takes a page out of its memory without a question, also after the person has signed out or
+// somebody else has signed in. This holds for the browsers without the interface below too.
+addEventListener("pageshow", event => {
+    if (!event.persisted) return;
+    if (Map.groupBy) refresh();
+    else location.reload();
+});
 if (window.NavigationPrecommitController) {
     remember();
     navigation.addEventListener("navigate", onNavigate);

@@ -272,12 +272,12 @@ fn a_page_that_opens_to_more_people_is_a_question() {
     };
     assert_eq!(asked(root), [""; 0]);
     projects::fill(root, "access/task", &["title=public"]);
-    let field = "H012 · title in the form access/task is public now, also for somebody who has not signed in. At the last check it was for the role member. Many, One can show it to them. Is this intended? If it is, do nothing. If not: aivk form access/task title=member";
+    let field = "H013 · title in the form access/task is public now, also for somebody who has not signed in. At the last check it was for the role member. Many, One can show it to them. Is this intended? If it is, do nothing. If not: aivk form access/task title=member";
     let said: serde_json::Value = serde_json::from_str(&kit(root, &["check", "--json"], true)).unwrap();
     let notice = &said["notices"][0];
-    assert_eq!((said["notices"].as_array().unwrap().len(), &notice["code"], &notice["before"]), (1, &json!("H012"), &json!("member")));
+    assert_eq!((said["notices"].as_array().unwrap().len(), &notice["code"], &notice["before"]), (1, &json!("H013"), &json!("member")));
     assert_eq!((&notice["field"], &notice["pages"]), (&json!("access/task.title"), &json!(["One", "Many"])));
-    assert_eq!(format!("H012 · {}", notice["message"].as_str().unwrap()), field);
+    assert_eq!(format!("H013 · {}", notice["message"].as_str().unwrap()), field);
     // It asked, so the next command does not.
     assert_eq!(asked(root), [""; 0]);
     projects::fill(root, "access/task", &["title=member"]);
@@ -288,7 +288,7 @@ fn a_page_that_opens_to_more_people_is_a_question() {
     projects::edit(root, "src/site.aivl", "after |> task.list tasks Ok", "Ok(frame(\"Tasks\", [more(after)]))");
     projects::edit(root, "src/site.aivl", "tasks page Listed = frame(\"Tasks\", [html.ul(map(page.items, row)), more(page.next)])\n", "");
     projects::edit(root, "src/site.aivl", "row found Found = html.li([html.a(One(found.key), [html.text(found.value.title)])])\n", "");
-    assert_eq!(asked(root), ["H012 · Everybody can open Tasks now, because its view reads no record any more, and what stands in the source is for everybody. At the last check somebody had to sign in. Is this intended? If it is, do nothing. If not, undo that edit."]);
+    assert_eq!(asked(root), ["H013 · Everybody can open Tasks now, because its view reads no record any more, and what stands in the source is for everybody. At the last check somebody had to sign in. Is this intended? If it is, do nothing. If not, undo that edit."]);
 }
 
 /// Only the host of the pages of a service knows who is there.

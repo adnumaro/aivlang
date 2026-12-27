@@ -112,7 +112,7 @@ curl -q --config $owner -o /dev/null -w '%{http_code}' $site/desk/other/
 
 Nobody writes this check. The Kit knows that `Tasks` and `One` read a record, so they are for people of the service. Somebody who has not signed in gets the status 401 with the page that the contract names in `sign_in`, whether or not the task exists. `Home` reads no record, so it is for everybody. So is every text that stands in the source of such a page: write nothing confidential there. `aivk inspect shop` says who opens each page, in `open_to`, and which fields it can show, in `can_show`.
 
-The person is known by the same token as in the JSON routes. A browser cannot send it yet, because a page has no form to sign in.
+The person is known by the same token as in the JSON routes. A browser does not send a token by itself, so it [signs in](#signing-in-with-a-browser).
 
 ## What nobody keeps
 
@@ -129,6 +129,33 @@ public, max-age=0, s-maxage=60
 ```
 
 If the operator takes the token of somebody away, or the role in a record, their next request sees that.
+
+## Signing in with a browser
+
+A browser sends the token once, as the field `token` of a form, to the address `/aiv/session`. The service answers with a cookie and goes to the page in the field `Back`. An example with curl, which keeps its cookies in the file `jar`:
+
+```live
+token=$(sed -n 's/.*Bearer \([0-9a-f]*\).*/\1/p' $owner)
+curl -c jar -w '%{http_code} %header{location}' --data "token=$token&Back=/desk/demo/" $site/aiv/session
+curl -b jar $site/desk/demo/ | grep -o '<main>.*</main>'
+curl -b jar -w '%{http_code} %header{location}' --data 'Back=/' $site/aiv/session/end
+curl -b jar -o /dev/null -w '%{http_code}' $site/desk/demo/
+```
+
+```output
+303 /desk/demo/
+<main><h1>Build shelves</h1><p>Buy screws</p></main>
+303 /
+401
+```
+
+`aiv/html` has no element for such a form yet, so a page cannot offer it.
+
+The cookie holds a random number and nothing about the person. No script can read it, and a form on another website does not send it. The JSON routes never accept it. They need the token, as before.
+
+A session ends 12 hours after it began, however often the person comes back. It also ends when they sign out, when the operator takes the token away, and when [the key](storage-keys-and-audit.md#the-key) changes. After that a step back in the browser asks the service again and shows the page in `sign_in`.
+
+The sessions are rows of the database. If a service gets its first pages after it was deployed, run `aivk deploy` once more. It adds the table, and `aivk audit` says so if somebody forgot it. Each sign-in deletes up to 100 sessions that have ended, and nothing else does.
 
 ## A page for visitors and for people
 
@@ -162,7 +189,7 @@ aivk check shop
 ```output
 access/task · 8 of 8 filled.
 Only the owner reads notes.
-H012 · title in the form access/task is public now, also for somebody who has not signed in. At the last check it was for the role member. One can show it to them. Is this intended? If it is, do nothing. If not: aivk form access/task title=member
+H013 · title in the form access/task is public now, also for somebody who has not signed in. At the last check it was for the role member. One can show it to them. Is this intended? If it is, do nothing. If not: aivk form access/task title=member
 OK · 4 modules · 12 functions · types, architecture, and effects
 ```
 

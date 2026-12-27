@@ -631,6 +631,11 @@ frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1
 
 /// The status, the head and the text of the main element of a page, for whoever has this token.
 pub fn page(address: &str, token: &str, path: &str, headers: &str) -> (u16, String, String) {
+    ask(address, token, "GET", path, headers, "")
+}
+
+/// The same for every kind of request.
+pub fn ask(address: &str, token: &str, method: &str, path: &str, headers: &str, body: &str) -> (u16, String, String) {
     use std::io::{Read, Write};
     let mut socket = std::net::TcpStream::connect(address).unwrap();
     socket.set_read_timeout(Some(std::time::Duration::from_secs(9))).unwrap();
@@ -638,7 +643,8 @@ pub fn page(address: &str, token: &str, path: &str, headers: &str) -> (u16, Stri
         "" => String::new(),
         token => format!("Authorization: Bearer {token}\r\n"),
     };
-    write!(socket, "GET {path} HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n{bearer}{headers}\r\n").unwrap();
+    let size = if body.is_empty() { String::new() } else { format!("Content-Length: {}\r\n", body.len()) };
+    write!(socket, "{method} {path} HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n{bearer}{headers}{size}\r\n{body}").unwrap();
     let mut answer = String::new();
     socket.read_to_string(&mut answer).unwrap();
     assert!(token.is_empty() || !answer.contains(token));

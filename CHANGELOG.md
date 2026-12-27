@@ -77,7 +77,13 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - `person.signed_in()` of the new module `aiv/person` says whether somebody has signed in, with the grant `Person`. So one page can have a part for visitors and one for people. What a visitor gets can be kept and shared like a page without that question. If the view reads for nobody what is for a person, the host stops it and shows the page in `sign_in`.
 
-  - `aivk check` asks once when an edit shows something to more people: a field that becomes public, or a page that needed a person and now opens for everybody. The question is `H012`. It names the pages and the way back.
+  - `aivk check` asks once when an edit shows something to more people: a field that becomes public, or a page that needed a person and now opens for everybody. The question is `H013`. It names the pages and the way back.
+
+  - A browser signs in with a form that sends the field `token` to `/aiv/session`, and out with one to `/aiv/session/end`. The service keeps the session as a row, with the SHA-256 of a random cookie and the token sealed with the key of the service. The cookie is `HttpOnly` and `SameSite=Lax`, and with a certificate also `Secure` with the prefix `__Host-`. A session ends after 12 hours, when the person signs out, when the operator takes the token away or when the key changes. The JSON routes never accept the cookie. `aiv/html` has no form for it yet.
+
+  - `aivk deploy` creates the table `sessions` for a service with pages. A service without pages has none, so an existing one changes nothing. If it gets its first pages, run `aivk deploy` once more with the deployment login. `aivk audit` accepts the table also when a later version has no pages.
+
+  - The script for the browser asks the server again when a page comes out of the memory of the browser, so a private page does not stay on the screen after somebody has signed out. A test in Chromium makes that event itself, because the headless browser does not use this memory.
 
   - `aivk dev` prints the address of the pages as `site`, and `aivk inspect` says who opens each page and which fields it can show. A service with several databases has no pages yet.
 

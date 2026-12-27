@@ -1,7 +1,7 @@
 //! One read-only query shared by deployment, live audit and v1 import.
 //! Return only fixed findings. Database object names and definitions may
 //! themselves contain untrusted or private data.
-use super::{OWNER, people, service};
+use super::{OWNER, people, service, session_index};
 
 /// Match both directions, including duplicate rows. Casting names to text
 /// avoids truncating definitions to PostgreSQL's identifier length.
@@ -23,11 +23,12 @@ pub(super) fn issues(
     projected: bool,
     guarded: bool,
     rows: bool,
+    sessions: bool,
 ) -> String {
     let mut columns = vec![];
     let mut constraints = vec![];
     let mut indexes = vec![];
-    let tables: Vec<_> = super::tables(projected, guarded, rows).collect();
+    let tables: Vec<_> = super::tables(projected, guarded, rows, sessions).collect();
     for (table, fields) in &tables {
         for (i, (column, ty, check)) in fields.iter().enumerate() {
             let collation = if *ty == "text" { "C" } else { "" };
@@ -40,7 +41,7 @@ pub(super) fn issues(
             ));
         }
     }
-    for &(table, name, key) in super::keys(rows) {
+    for &(table, name, key) in super::keys(rows, sessions) {
         constraints.push(format!("('{table}', '{name}', '{key}')"));
         let (_, fields) = key.split_once('(').unwrap();
         indexes.push(format!(
@@ -52,6 +53,7 @@ pub(super) fn issues(
         let own = people::indexes(schema);
         indexes.extend(own.into_iter().map(|index| format!("('{index}')")));
     }
+    indexes.extend(sessions.then(|| format!("('{}')", session_index(schema))));
     let named = |all: Vec<&str>| {
         let all: Vec<_> = all.iter().map(|name| format!("('{name}')")).collect();
         all.join(", ")
@@ -114,6 +116,22 @@ pub(super) fn issues(
             ),
         )
     };
+    let (session_grants, session_policies) = if sessions {
+        (
+            "('sessions','SELECT'), ('sessions','INSERT'), ('sessions','DELETE'), ",
+            format!(
+                "
+                 UNION ALL
+                 SELECT 'sessions', 'service_open', 'a', ARRAY[a.oid], NULL, $app${service}$app$, true
+                 FROM app a
+                 UNION ALL
+                 SELECT 'sessions', 'service_close', 'd', ARRAY[a.oid], $app${service}$app$, NULL, true
+                 FROM app a"
+            ),
+        )
+    } else {
+        ("", String::new())
+    };
     let mut checks = vec![
         compare(
             "Unexpected columns, types, defaults, nullability or column grants.",
@@ -151,7 +169,7 @@ pub(super) fn issues(
              UNION ALL
              SELECT g.object, n.nspowner, a.oid, g.priv, false
              FROM ns n, app a, (VALUES ('schema','USAGE'), ('ledger','SELECT'),
-                                    {append_grant}('contract','SELECT')) g(object,priv)"
+                                    {append_grant}{session_grants}('contract','SELECT')) g(object,priv)"
             ),
         ),
         compare(
@@ -165,7 +183,7 @@ pub(super) fn issues(
                  FROM ns n, (VALUES {all_tables}) tables(t)
                  UNION ALL
                  SELECT t, 'service_read', 'r', ARRAY[a.oid], $app${service}$app$, NULL, true
-                 FROM app a, (VALUES {read_tables}) tables(t){append_policy}"
+                 FROM app a, (VALUES {read_tables}) tables(t){append_policy}{session_policies}"
             ),
         ),
     ];
