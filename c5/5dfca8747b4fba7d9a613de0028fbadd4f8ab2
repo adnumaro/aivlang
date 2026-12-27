@@ -1,0 +1,63 @@
+docs/guide/pages/access-and-roles.md
+  s_b761624552504c::t_3d9e07241d601e 56,73,93,141,181,311,316,360-361,432
+docs/guide/pages/delivery-and-recovery.md
+  s_b761624552504c::t_3d9e07241d601e 54-55
+docs/research/tour/native-evidence.json
+  s_b761624552504c::t_aa08a9fd8455df 3
+docs/guide/pages/first-web-service.md
+  s_b761624552504c::t_3d9e07241d601e 47
+docs/guide/pages/forms-and-acts.md
+  s_b761624552504c::t_3d9e07241d601e 15
+docs/guide/live.json
+  s_b761624552504c::t_38dcdd7cc1b5b8 2-3,6-10
+docs/research/tour/server.json
+  s_b761624552504c::t_66878bbd0aebcc 121,124,179,182
+docs/research/portal/tour.mjs
+  s_b761624552504c::t_66878bbd0aebcc 3,95
+docs/research/tour/model.mjs
+  s_b761624552504c::t_66878bbd0aebcc 22-26,28,62,70,89
+docs/research/tour/adapter-evidence.json
+  s_b761624552504c::t_aa08a9fd8455df 3
+packages/postgres/src/policy.rs
+  s_b761624552504c::t_aa08a9fd8455df 906,908-911
+docs/guide/pages/deployment.md
+  s_b761624552504c::t_3d9e07241d601e 117-118
+docs/research/tour/postgres.json
+  s_b761624552504c::t_66878bbd0aebcc 7,10,120,123,197,200,278,281-282,381,384-385
+docs/research/tour/evidence.json
+  s_b761624552504c::t_4eb131eb22d2c3 3,2965,2975,2999,3019,3027,3086,3106,3121,3155,3165,3167,3197,3206,3239,3369,3388,3441,3484,3615,3713,3802
+docs/research/specification.md
+  s_b761624552504c::t_2aaadb207b1e2e 49
+docs/guide/pages/pages-of-a-service.md
+  s_b761624552504c::t_3d9e07241d601e 15,80,88,213
+docs/guide/pages/walking-through-a-site.md
+  s_b761624552504c::t_3d9e07241d601e 15
+docs/research/current.md
+  s_b761624552504c::t_b4293a67775062 7
+docs/research/status.md
+  s_b761624552504c::t_b4293a67775062 33,35
+docs/guide/pages/lists-and-documents.md
+  s_b761624552504c::t_3d9e07241d601e 46-47,135-136
+docs/research/access.md
+  s_b761624552504c::t_2aaadb207b1e2e 7
+docs/research/tour/documents.json
+  s_b761624552504c::t_66878bbd0aebcc 7,10,105,108,202,205
+docs/research/tour/setup.json
+  s_b761624552504c::t_66878bbd0aebcc 7,10,77,99,102,145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c55dfca8747b4fba7d9a613de0028fbadd4f8ab2",
+  "prompts": {},
+  "sessions": {
+    "s_b761624552504c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02c8b7cb-8ba9-4bca-84b1-f9ae54323915",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
