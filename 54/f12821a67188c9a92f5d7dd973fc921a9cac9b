@@ -1,0 +1,61 @@
+runtime/beam/sign.escript
+  s_55ab8401dc7297::t_e7cb80539f431f 4,6-9,14-19,28-44,47-73
+tools/cli/src/contract/approve.rs
+  s_55ab8401dc7297::t_e8a0ae13af70ee 8-9,11,17,21,66,78,164-165,168,192,196,219-220,222-226,250-254
+tools/cli/tests/project_seal.rs
+  s_55ab8401dc7297::t_ef364ce384c558 141,143,147-149,151-154,218,343-346,430-431,486-489,500,576-798
+README.md
+  s_55ab8401dc7297::t_2bceeb128b7012 39
+tools/cli/src/contract/merge.rs
+  s_55ab8401dc7297::t_ffe53c2e23b371 8-9,193-213,225-226,241-248,301,305,307-313,316,321-325,335
+tools/cli/tests/outbound_tls.rs
+  s_55ab8401dc7297::t_f13a13a24b452e 970-980,1029-1033,1043-1045,1072
+tools/cli/src/contract/seal.rs
+  s_55ab8401dc7297::t_6fa9c9e53348e8 15,214-216,486,532
+tools/cli/src/contract/store.rs
+  s_55ab8401dc7297::t_714a06abc730f2 8,22,25,30-47,59-60,73,88,92
+docs/guide/pages/trust-and-known-limits.md
+  s_55ab8401dc7297::t_7531c7b086cc85 136-138
+tools/cli/src/teach.rs
+  s_55ab8401dc7297::t_f117d39f0cc58f 317-318,911,944,971,980
+tools/cli/src/contract/record.rs
+  s_55ab8401dc7297::t_06139b0baf1d41 82,93-94,98,242,244-245,258-260
+tools/cli/src/contract.rs
+  s_55ab8401dc7297::t_0adfb8adc04c03 49,236-250,254,260,262,309,311,604-611,709,1024,1036,1038-1039,1042,1061-1062,1069-1070,1073-1076,1079-1093,1297,1318-1319,1322,1336-1337,1339-1343,1377-1382,2025-2047
+tools/cli/src/contract/evidence.rs
+  s_55ab8401dc7297::t_783c274d51db84 10,38-39,41,74,76,113,122-123,901
+tools/cli/tests/contract_review.rs
+  s_55ab8401dc7297::t_1c472c31b666b5 888-892,894,1206,1241-1243
+tools/cli/src/contract/judge.rs
+  s_55ab8401dc7297::t_fd9c150a3a05e9 93
+docs/guide/pages/contracts.md
+  s_55ab8401dc7297::t_4c033df4e5c30b 123,189,197-198,270-294,362
+tools/cli/tests/projects/mod.rs
+  s_55ab8401dc7297::t_70d100bfb0be0b 74-99
+tools/cli/src/contract/trust.rs
+  s_55ab8401dc7297::t_37d49b24dc2c82 6-11,14,28-30,74-103,217-222,225,232,283-292,294,298-310,314-315,317,319,321-363,380,456-466
+compiler/transition/src/form/store.rs
+  s_55ab8401dc7297::t_ff589655009714 41-42,95-105,117-120,124-127,145-146,170-173
+tools/cli/tests/contracts.rs
+  s_55ab8401dc7297::t_88d08534321be8 23,124,1468-1469,1487,2789,2938,2945,2948-2949,2951,3638-3666,3668-3679,3865-3869
+tools/cli/src/samples.rs
+  s_55ab8401dc7297::t_df9ff1faa6b3d0 110-111
+docs/guide/pages/access-and-roles.md
+  s_55ab8401dc7297::t_0360cde3cbc603 420
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "54f12821a67188c9a92f5d7dd973fc921a9cac9b",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
