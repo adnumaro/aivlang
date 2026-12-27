@@ -5,6 +5,7 @@
 -compile(nowarn_unused_function).
 -define(AIV_GATED,true).
 -include("../../../../packages/server/ledger.hrl").
+-include("../../../../packages/http/listen.hrl").
 -include("../../../../packages/server/identity.hrl").
 -include("../../../../packages/server/access.hrl").
 -include("../../../../packages/server/seal.hrl").

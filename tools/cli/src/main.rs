@@ -1248,7 +1248,7 @@ fn execute(
                 info["web"] = web.report.clone();
             }
             if let Some(site) = &app.pages {
-                info["pages"] = site.report();
+                info["pages"] = site.report(app.gate.as_ref());
             }
             if app.vote_shape.is_some() {
                 info["transaction"] = json!({"namespace_shape": runtime::storage_shape(&app), "entry":"typed", "writes":if app.web.as_ref().is_some_and(|web|web.records.is_some()) {"parent_vote_and_record_operations"} else {"exact_value"}, "storage":"postgres"});
@@ -1297,7 +1297,17 @@ fn execute(
                 for page in &site.pages {
                     let row = page.effects.iter().map(|effect| Name(effect).into());
                     let address = &show::Message::from(page.shown());
-                    show::say(shown!["  ", Name(&page.name), " ", address, " ! {", Shown::list(row, ", "), "}"]);
+                    let who = match (page.private(), &app.gate) {
+                        (true, Some(gate)) => {
+                            let field = |(field, role): (&&str, &&str)| match *role {
+                                "member" => Name(field).into(),
+                                role => shown![Name(field), " (", Name(role), ")"],
+                            };
+                            shown![" · signed in · can show ", Shown::list(gate.readers().iter().map(field), ", ")]
+                        }
+                        _ => shown![""],
+                    };
+                    show::say(shown!["  ", Name(&page.name), " ", address, " ! {", Shown::list(row, ", "), "}", who]);
                 }
             }
         }

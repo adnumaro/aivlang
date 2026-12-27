@@ -162,6 +162,6 @@ curl -q --config $member $url/estimate --data '{"hours_per_day": "4"}'
 
 The first answer is a `Plan`. The second is the `Error` of the function, and the service turns it into an answer with the HTTP status 422. The third never reaches the function, because `"4"` is not an integer.
 
-`estimate` cannot read the notes even when the owner asks. They are not in its list.
+`estimate` cannot read the notes even when the owner asks. They are not in its list. In the next guide the service gets [pages](pages-of-a-service.md).
 
 @checks tools/cli/tests/dev_web.rs, just tasks-check

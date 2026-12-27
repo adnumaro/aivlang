@@ -562,3 +562,81 @@ fn labels(all: &str, name: &str) -> Vec<String> {
     let first = |field: &String| field.trim().split(' ').next().unwrap().to_owned();
     fields.iter().map(first).collect()
 }
+
+/// Give the service of the example `tasks` a page with its list and one for each task.
+#[track_caller]
+pub fn desk(root: &Path) {
+    let view = r#"view page!Read<task> = case page
+  Home -> Ok(frame("Desk", []))
+  Tasks(after) -> after |> task.list tasks Ok
+  One(key) -> case task.get(key)
+    Ok(found) -> found |> one Ok
+    Error(Nil) -> Error(Nil)
+  Many(n) -> Ok(frame("Many", rows(n)))
+tasks page Listed = frame("Tasks", [html.ul(map(page.items, row)), more(page.next)])
+more next = case next
+  Ok(key) -> html.p([html.a(Tasks(Ok(key)), [html.text("More")])])
+  Error(Nil) -> html.p([html.text("No more")])
+row found Found = html.li([html.a(One(found.key), [html.text(found.value.title)])])
+one found Found =
+  version = found.version
+  frame(found.value.title, [html.p([html.text(f"Version $version:d, " <> noted(found.value.notes))])])
+noted notes = case notes
+  Ok(text) -> text
+  Error(Nil) -> "notes hidden"
+rows n =
+  n > 0 -> [read(f"none$n:d"), ..rows(n - 1)]
+  _ -> []
+read key = case task.get(key)
+  Ok(found) -> html.p([html.text(found.key)])
+  Error(Nil) -> html.p([html.text("none")])
+lost = frame("Nothing here", [])
+enter = frame("Sign in", [])
+sorry = frame("Later", [])
+frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
+"#;
+    let pages = "Page = Home | Tasks(after Result(String, Nil)) | One(key String) | Many(n Int)\n";
+    fs::write(root.join("src/sitemap.aivl"), pages).unwrap();
+    fs::write(root.join("src/site.aivl"), view).unwrap();
+    fill(root, "modules/sitemap", &["exports=none"]);
+    fill(
+        root,
+        "modules/site",
+        &["exports=view,lost,enter,sorry", "imports=aiv/html,domain,sitemap", "grants=Read<task>", "calls=none"],
+    );
+    fill(root, "web/tasks", &["list=true"]);
+    fill(
+        root,
+        "pages/sitemap",
+        &[
+            "view=site.view", "missing=site.lost", "sign_in=site.enter", "failed=site.sorry", "Home.path=/",
+            "Tasks.path=/desk/", "Tasks.state=after none", "One.path=/desk/{key}/", "Many.path=/many/{n}/",
+        ],
+    );
+}
+
+/// The status, the head and the text of the main element of a page, for whoever has this token.
+pub fn page(address: &str, token: &str, path: &str, headers: &str) -> (u16, String, String) {
+    use std::io::{Read, Write};
+    let mut socket = std::net::TcpStream::connect(address).unwrap();
+    socket.set_read_timeout(Some(std::time::Duration::from_secs(9))).unwrap();
+    let bearer = match token {
+        "" => String::new(),
+        token => format!("Authorization: Bearer {token}\r\n"),
+    };
+    write!(socket, "GET {path} HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n{bearer}{headers}\r\n").unwrap();
+    let mut answer = String::new();
+    socket.read_to_string(&mut answer).unwrap();
+    assert!(token.is_empty() || !answer.contains(token));
+    let (head, body) = answer.split_once("\r\n\r\n").unwrap();
+    let code = head.split(' ').nth(1).unwrap().parse().unwrap();
+    let main = body.split_once("<main>").and_then(|(_, rest)| rest.split_once("</main>"));
+    (code, head.to_owned(), main.map_or(body, |(main, _)| main).to_owned())
+}
+
+/// One header of an answer.
+#[track_caller]
+pub fn header<'a>(head: &'a str, name: &str) -> &'a str {
+    let found = head.lines().find_map(|line| line.strip_prefix(&format!("{name}: ")));
+    found.unwrap_or_else(|| panic!("no {name}\n{head}"))
+}

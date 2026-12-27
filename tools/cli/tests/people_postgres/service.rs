@@ -838,3 +838,56 @@ fn a_person_leaves_a_record_whatever_the_form_says() {
     host.share("carol", &key, "carol", "none");
     assert!(host.keys("carol").is_empty());
 }
+
+/// The same pages when the people are in the database: whoever creates a record owns it, and a
+/// person who gets a role sees what the form gives to that role.
+#[test]
+fn pages_show_the_records_of_a_person_and_what_others_share() {
+    let app = App::placed("owner", "30");
+    projects::desk(app.project());
+    let done = app.ok(app.kit("deploy").arg("--people-in-database"), None);
+    assert_eq!(done["people"], "database");
+    app.activate(0);
+    for name in ["alice", "bob"] {
+        app.add(name, name);
+    }
+    let host = app.serve();
+    let get = |name: &str, path: &str| {
+        let secret = if name == "nobody" { NOBODY.into() } else { token(name) };
+        let (code, _, main) = projects::page(&host.1, &secret, path, "");
+        (code, main)
+    };
+    let empty = "<h1>Tasks</h1><ul></ul><p>No more</p>";
+    assert_eq!(get("alice", "/desk/"), (200, empty.into()));
+    assert_eq!(get("nobody", "/desk/"), (401, "<h1>Sign in</h1>".into()));
+    let keys: Vec<_> = (0..21).map(|n| host.create("alice", &format!("n{n}"))).collect();
+    let (code, first) = get("alice", "/desk/");
+    assert_eq!((code, first.matches("<li>").count()), (200, 20));
+    assert!(first.contains(&format!("<li><a href=\"/desk/{}/\">Task n0</a></li>", keys[0])), "{first}");
+    let next = first.split_once("<p><a href=\"").unwrap().1.split_once('"').unwrap().0;
+    assert!(next.starts_with("/desk/?after="), "{next}");
+    let (code, second) = get("alice", next);
+    assert_eq!((code, second.matches("<li>").count()), (200, 1));
+    assert!(second.contains("Task n20") && second.ends_with("<p>No more</p>"), "{second}");
+    // A place in the list that nobody gave out leads to the start. The same place has the same
+    // address each time, so a browser that has the page gets no second copy.
+    assert_eq!(get("alice", "/desk/?after=zz").1, first);
+    let (_, head, _) = projects::page(&host.1, &token("alice"), "/desk/", "");
+    let tag = format!("If-None-Match: {}\r\n", projects::header(&head, "ETag"));
+    assert_eq!(projects::page(&host.1, &token("alice"), "/desk/", &tag).0, 304);
+    let one = format!("/desk/{}/", keys[3]);
+    let shown = |notes: &str| (200, format!("<h1>Task n3</h1><p>Version 1, {notes}</p>"));
+    assert_eq!(get("alice", &one), shown("Mine"));
+    assert_eq!(get("bob", &one).0, 404);
+    assert_eq!(get("nobody", &one).0, 401);
+    assert_eq!(get("bob", "/desk/").1, empty);
+    host.share("alice", &keys[3], "bob", "member");
+    assert_eq!(get("bob", &one), shown("notes hidden"));
+    assert_eq!(get("bob", "/desk/").1.matches("<li>").count(), 1);
+    host.share("alice", &keys[3], "bob", "none");
+    assert_eq!(get("bob", &one).0, 404);
+    // Without its token a person is nobody.
+    let removed = app.ok(&mut app.command(&["people", "remove", "bob"]), None);
+    assert_eq!(removed["removed"], 1);
+    assert_eq!(get("bob", &one).0, 401);
+}

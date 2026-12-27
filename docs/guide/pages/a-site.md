@@ -43,7 +43,7 @@ aivk form pages/sitemap --project shop view=main.view write=main.towns missing=m
 ```
 
 ```output
-pages/sitemap · 8 of 8 filled.
+pages/sitemap · 9 of 9 filled.
 Written, and aivk check refuses it:
 H006 · contracts/pages/sitemap.aivf · Prices has no address yet. Give one, as aivk form pages/sitemap Prices.path=/prices/.
 ```
@@ -56,7 +56,7 @@ aivk build shop
 ```
 
 ```output
-pages/sitemap · 10 of 10 filled.
+pages/sitemap · 11 of 11 filled.
 Built · shop/build/main · 4 pages · 404.html · 1 other file
 ```
 
@@ -147,7 +147,7 @@ grep -o '<main>.*</main>' shop/build/main/index.html
 ```output
 pages/sitemap.Town · removed.
 pages/sitemap.Prices · removed.
-pages/sitemap · 8 of 8 filled.
+pages/sitemap · 9 of 9 filled.
 Built · shop/build/main · 1 page · 404.html · 1 other file
 Trips · No file, because its address has a state, and a host of files does not read one.
 <main><a href="/trips/?sort=price">The cheapest trips</a></main>
@@ -183,7 +183,7 @@ aivk build shop
 
 ```output
 pages/sitemap.Trips · removed.
-pages/sitemap · 8 of 8 filled.
+pages/sitemap · 9 of 9 filled.
 H010 · main.towns holds the page "/towns/Atlantis/", and main.view gives an Error for it. Take the page out of main.towns, or give it a view.
 ```
 

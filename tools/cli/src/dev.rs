@@ -150,7 +150,14 @@ fn bound_address(line: &str) -> Option<String> {
 }
 
 /// `broken` says what to look at if the service ends by itself.
-fn serve(mut server: Server, route: &str, mut info: Value, broken: &'static str) -> Result<()> {
+/// With `site` the service has pages too, and the answer says where.
+fn serve(
+    mut server: Server,
+    route: &str,
+    mut info: Value,
+    site: bool,
+    broken: &'static str,
+) -> Result<()> {
     let output = server.0.stdout.take().expect("piped server stdout");
     let (send, ready) = mpsc::sync_channel(1);
     thread::spawn(move || {
@@ -179,6 +186,9 @@ fn serve(mut server: Server, route: &str, mut info: Value, broken: &'static str)
         match ready.recv_timeout(Duration::from_millis(100)) {
             Ok(address) => {
                 info["url"] = json!(format!("{address}{route}"));
+                if site {
+                    info["site"] = json!(address);
+                }
                 show::json(&info);
                 // Nobody knows the address, so nobody can use the service.
                 if !show::intact() {
@@ -223,7 +233,7 @@ fn site(app: &project::Checked) -> Result<()> {
     #[cfg(unix)]
     std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
     let broken = "The site stopped. Check OTP, and that the page in failed can be built.";
-    serve(Server(cmd.spawn()?), "", json!({}), broken)?;
+    serve(Server(cmd.spawn()?), "", json!({}), false, broken)?;
     work.close()?;
     Ok(())
 }
@@ -285,7 +295,7 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
         if stopped() {
             return Ok(());
         }
-        let mut cmd = runtime::service_command(&[]);
+        let mut cmd = runtime::service_command(&["AIV_TRACE"]);
         cmd.arg(service)
             .args(["--postgres", NAMESPACE, "--port", "0"])
             .current_dir(&dir)
@@ -301,7 +311,7 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
         let mut info = paths;
         info["disposable"] = json!(true);
         let broken = "The development service exited. Check OTP and PostgreSQL availability.";
-        serve(Server(cmd.spawn()?), &route, info, broken)
+        serve(Server(cmd.spawn()?), &route, info, app.pages.is_some(), broken)
     })();
     db.close()?;
     work.close()?;

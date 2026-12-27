@@ -51,7 +51,7 @@ pub(crate) fn primitive(name: &str) -> Option<Primitive> {
         let (resource, op) = path.split_once('.')?;
         return match op {
             "key" | "key_of" | "value" => Some(Primitive::Pure),
-            "get" => Some(Primitive::Effect(format!("Read<{resource}>"))),
+            "get" | "list" => Some(Primitive::Effect(format!("Read<{resource}>"))),
             "put" => Some(Primitive::Effect(format!("Write<{resource}>"))),
             _ => None,
         };

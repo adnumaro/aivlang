@@ -52,7 +52,14 @@ host(Backend, Location, Mode) ->
         halt(74)
     end.
 
+-ifdef(AIV_PAGES).
+-define(START_PAGES(Mode), case Mode of pipe -> ok; _ -> pages_ready() end).
+-else.
+-define(START_PAGES(Mode), ok).
+-endif.
+
 run_host(Mode, State) ->
+    ok = ?START_PAGES(Mode),
     ok = web_start(Mode, State),
     %% Only derived keys are needed after opening storage. This limits
     %% further inheritance and does not guarantee erasure from OS memory.

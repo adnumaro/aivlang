@@ -52,33 +52,36 @@ fn media(name: &str) -> &'static str {
     }
 }
 
-/// The functions of this program for the host. Its files go into `dir`, where the packager
-/// takes them into the archive.
-pub(crate) fn host(app: &Checked, dir: &Path) -> Result<String, Diagnostic> {
-    let site = app.pages.as_ref().expect("a program with pages");
+/// Put the files of the program into `dir`, where the packager takes them into the archive.
+pub(crate) fn stage(app: &Checked, dir: &Path) -> Result<(), Diagnostic> {
     let folder = dir.join(FOLDER);
     fs::create_dir(&folder)?;
     let files = app.statics.clone().unwrap_or_default();
-    let mut rows = Vec::new();
-    for name in &files.names {
-        let entry = rows.len().to_string();
-        files.copy(name, &folder.join(&entry))?;
-        rows.push(row(&format!("/{name}"), &entry, media(name)));
+    for (at, name) in files.names.iter().enumerate() {
+        files.copy(name, &folder.join(at.to_string()))?;
     }
-    let entry = rows.len().to_string();
-    fs::write(folder.join(&entry), aiv_http::SCRIPT)?;
-    rows.push(row(&format!("/{OWN}/page.mjs"), &entry, media("page.mjs")));
-    Ok(format!(
-        "{}own_files() -> [{}].\n",
-        functions(site),
-        rows.join(",\n    ")
-    ))
+    fs::write(folder.join(files.names.len().to_string()), aiv_http::SCRIPT)?;
+    Ok(())
 }
 
-fn row(path: &str, entry: &str, media: &str) -> String {
+/// The functions of this program for the host.
+pub(crate) fn host(app: &Checked) -> String {
+    let site = app.pages.as_ref().expect("a program with pages");
+    let files = app.statics.clone().unwrap_or_default();
+    let script = format!("{OWN}/page.mjs");
+    let row = |(at, name): (usize, &String)| {
+        let path = binary(&format!("/{name}"));
+        format!("{{{path},\"{FOLDER}/{at}\",<<\"{}\">>}}", media(name))
+    };
+    let rows: Vec<_> = files.names.iter().chain([&script]).enumerate().map(row).collect();
+    let shown = app.gate.iter().flat_map(|gate| &gate.shown);
+    let shown = shown.map(|(field, plain)| format!("<<\"{field}\">> => {plain}"));
+    let shown: Vec<_> = shown.collect();
     format!(
-        "{{{},\"{FOLDER}/{entry}\",<<\"{media}\">>}}",
-        binary(path)
+        "{}own_files() -> [{}].\nown_shown() -> #{{{}}}.\n",
+        functions(site),
+        rows.join(",\n    "),
+        shown.join(",")
     )
 }
 
@@ -97,8 +100,13 @@ fn functions(site: &Site) -> String {
             "own_page('{}') -> {{<<\"{}\">>, {}, {}}}",
             to_snake_case(&page.name),
             page.name,
-            if page.kept() { "kept" } else { "asked" },
-            page.has_state()
+            match (page.private(), page.kept()) {
+                (true, _) => "private",
+                (_, true) => "kept",
+                _ => "asked",
+            },
+            // A private page needs the script when it comes back from the memory of a browser.
+            page.has_state() || page.private()
         )
     };
     let pages: Vec<_> = site.pages.iter().map(page).collect();
@@ -107,9 +115,10 @@ fn functions(site: &Site) -> String {
         None => format!("{own}() -> none.\n"),
     };
     format!(
-        "{view}{}.\n{}{}",
+        "{view}{}.\n{}{}{}",
         pages.join(";\n"),
         value("own_missing", &site.missing),
-        value("own_failed", &site.failed)
+        value("own_failed", &site.failed),
+        value("own_sign_in", &site.sign_in)
     )
 }

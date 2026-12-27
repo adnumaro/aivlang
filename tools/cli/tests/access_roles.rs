@@ -139,3 +139,94 @@ fn the_access_lesson_fills_a_form_that_checks() {
     assert_eq!(fs::read(form).unwrap(), filled);
     kit(root, &["check"], true);
 }
+
+fn first(root: &Path) -> String {
+    kit(root, &["check"], false).lines().next().unwrap().to_owned()
+}
+
+/// A page shows a person what they may read already, so it gives nobody a right and an operator
+/// has nothing to activate. In a service with records the rule is part of the policy, and a
+/// page is no part of the rule.
+#[test]
+fn a_page_changes_no_right() {
+    let policy = |root: &Path| report(root)["access"]["policy"].clone();
+    let tasks = projects::example("tasks");
+    let without = policy(tasks.path());
+    projects::fill(tasks.path(), "web/tasks", &["list=true"]);
+    let listed = policy(tasks.path());
+    projects::desk(tasks.path());
+    assert_ne!(without, listed);
+    assert_eq!(policy(tasks.path()), listed);
+
+    let records = projects::example("records");
+    let root = records.path();
+    let view = "view page!Read<project> = case page\n  One(key) -> case project.get(key)\n    Ok(found) -> found |> one Ok\n    Error(Nil) -> Error(Nil)\none found Found =\n  version = found.version\n  frame(f\"$version:d\")\nenter = frame(\"Sign in\")\nframe title = Html(lang: \"en\", title, head: [], before: [], main: [html.h1([html.text(title)])], after: [])\n";
+    fs::write(root.join("src/sitemap.aivl"), "Page = One(key String)\n").unwrap();
+    fs::write(root.join("src/site.aivl"), view).unwrap();
+    projects::fill(root, "modules/sitemap", &["exports=none"]);
+    projects::fill(root, "modules/site", &["exports=view,enter", "imports=aiv/html,sitemap", "grants=Read<project>", "calls=none"]);
+    projects::fill(root, "pages/sitemap", &["view=site.view", "sign_in=site.enter", "One.path=/one/{key}/"]);
+    let first = policy(root);
+    projects::edit(root, "src/site.aivl", "\"Sign in\"", "\"Come in\"");
+    projects::fill(root, "pages/sitemap", &["One.path=/plan/{key}/"]);
+    assert_eq!(policy(root), first);
+    projects::edit(root, "src/project.aivl", "project.quota >= 0", "project.quota > 0");
+    assert_ne!(policy(root), first);
+}
+
+/// A field that not everybody has is a Result, so no view shows it without a word for the
+/// others. In a service where nobody else reads a record every field is plain.
+#[test]
+fn a_view_gets_the_fields_of_the_form() {
+    let dir = projects::example("tasks");
+    let root = dir.path();
+    projects::desk(root);
+    kit(root, &["check"], true);
+    let pages = &report(root)["pages"]["pages"];
+    assert_eq!((&pages[0]["open_to"], &pages[0]["can_show"]), (&json!("everybody"), &Value::Null));
+    assert_eq!(pages[2]["open_to"], "signed_in");
+    let fields = json!({"effort":"member","notes":"owner","status":"member","title":"member"});
+    assert_eq!(pages[2]["can_show"], fields);
+    projects::edit(root, "src/site.aivl", "noted(found.value.notes)", "found.value.notes");
+    assert_eq!(first(root), "T001 · Expected String and found Result(String, Nil).");
+    projects::fill(root, "access/task", &["notes=member"]);
+    kit(root, &["check"], true);
+    // The form takes a field away, and the view that shows it says so.
+    projects::fill(root, "access/task", &["title=editor"]);
+    assert_eq!(first(root), "T001 · Expected String and found Result(String, Nil).");
+    projects::fill(root, "web/tasks", &["owned=2"]);
+    projects::fill(root, "access/task", &["title=owner", "notes=owner"]);
+    kit(root, &["check"], true);
+    projects::fill(root, "access/task", &["share.by=owner"]);
+    assert_eq!(first(root), "T001 · Expected String and found Result(String, Nil).");
+    // Without a list in the service there is none for a page.
+    projects::fill(root, "access/task", &["share.by=none"]);
+    projects::fill(root, "web/tasks", &["list=false", "owned=none"]);
+    projects::fill(root, "access/task", &["title=member", "notes=member"]);
+    assert!(first(root).starts_with("T00") && first(root).contains("list"), "{}", first(root));
+}
+
+#[test]
+fn a_page_of_a_service_has_a_way_in_and_an_address_of_its_own() {
+    let dir = projects::example("tasks");
+    let root = dir.path();
+    projects::desk(root);
+    projects::fill(root, "pages/sitemap", &["sign_in=none"]);
+    assert_eq!(
+        first(root),
+        "H006 · contracts/pages/sitemap.aivf · Tasks shows a record of the service, so somebody has to sign in first. Name the page that asks for it, as aivk form pages/sitemap sign_in=site.sign_in."
+    );
+    projects::fill(root, "pages/sitemap", &["sign_in=site.enter", "Tasks.path=/tasks/"]);
+    assert_eq!(
+        first(root),
+        "H006 · contracts/pages/sitemap.aivf · Tasks.path · The service answers in JSON at /tasks. Begin with another word, or give the form web/tasks another name."
+    );
+    projects::fill(root, "pages/sitemap", &["Tasks.path=/desk/"]);
+    fs::create_dir_all(root.join("static/tasks")).unwrap();
+    fs::write(root.join("static/tasks/a.txt"), "").unwrap();
+    assert_eq!(first(root), "H008 · \"static/tasks/a.txt\" · The addresses that begin with /tasks/ are for the service. Put the file in another folder.");
+    fs::remove_dir_all(root.join("static")).unwrap();
+    // Nobody is there yet whose record this page could show.
+    projects::edit(root, "src/site.aivl", "enter = frame(\"Sign in\", [])", "enter!Read<task> = frame(\"Sign in\", [read(\"a\")])");
+    assert!(first(root).starts_with("H011 · site.enter has the effect Read<task> (site.enter → site.read → aiv/store/task.get), and this page is for somebody of whom the service knows nothing."), "{}", first(root));
+}

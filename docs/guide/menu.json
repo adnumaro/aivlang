@@ -37,6 +37,7 @@
     ]],
     ["Services on PostgreSQL", [
       ["first-web-service", "Your first web service"],
+      ["pages-of-a-service", "The pages of a service"],
       ["transactions-and-votes", "Transactions and votes"],
       ["records", "Records under a project"],
       ["access-and-roles", "Access and roles"],

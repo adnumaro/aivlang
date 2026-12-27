@@ -1,7 +1,7 @@
 //! Derive a field filter and a separately bound storage format. The voter
 //! never receives credentials, the identity directory or the disclosure map.
-use crate::{Diagnostic, project::Checked, runtime};
-use aiv_transition::{Access, form::text_of};
+use crate::{Diagnostic, project::Checked, resources::Record, runtime};
+use aiv_transition::{Access, Web, form::text_of};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -13,6 +13,8 @@ pub(crate) struct Gate {
     pub related: Option<String>,
     pub documents: bool,
     pub exposed: Vec<String>,
+    /// The fields that a page gets, each with whether every reader has it.
+    pub shown: Vec<(String, bool)>,
     roles: BTreeMap<String, String>,
 }
 
@@ -20,8 +22,15 @@ fn invalid(reason: &'static str) -> Diagnostic {
     Diagnostic::project("P420", reason)
 }
 
-pub(crate) fn check(app: &Checked, policy: Access) -> Result<Gate, Diagnostic> {
-    if app.vote_shape.is_none() || app.effects.values().any(|e| !e.is_empty()) {
+/// The rule and the queries are pure, which their own checks say. With pages (`paged`) other
+/// functions can have an effect, and crate::pages says which one a view may have.
+pub(crate) fn check(
+    app: &Checked,
+    policy: Access,
+    web: Option<&Web>,
+    paged: bool,
+) -> Result<Gate, Diagnostic> {
+    if app.vote_shape.is_none() || !paged && app.effects.values().any(|e| !e.is_empty()) {
         return Err(invalid(
             "Access requires a typed transaction and pure application modules.",
         ));
@@ -131,6 +140,7 @@ pub(crate) fn check(app: &Checked, policy: Access) -> Result<Gate, Diagnostic> {
         ]);
     }
     let digest = runtime::shape_id(&terms.to_string());
+    let shown = Record::new(&policy, web).shown(roles.keys());
     Ok(Gate {
         policy,
         digest,
@@ -138,6 +148,7 @@ pub(crate) fn check(app: &Checked, policy: Access) -> Result<Gate, Diagnostic> {
         related: None,
         documents: false,
         exposed,
+        shown,
         roles,
         unary,
     })
@@ -148,6 +159,13 @@ impl Gate {
         self.roles.get(field).is_some_and(|label| {
             role == "owner" || label == "member" || (role == "editor" && label == "editor")
         })
+    }
+
+    /// The fields that a page gets, each with who reads it.
+    pub(crate) fn readers(&self) -> BTreeMap<&str, &str> {
+        let reader = |(field, _): &'_ (String, bool)| self.roles.get_key_value(field);
+        let named = self.shown.iter().filter_map(reader);
+        named.map(|(field, role)| (field.as_str(), role.as_str())).collect()
     }
 
     pub fn report(&self) -> Value {

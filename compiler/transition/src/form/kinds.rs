@@ -505,6 +505,17 @@ pub static PAGES: Kind = Kind {
             "What a person sees when the view of a page stops or takes too long. The host builds it when it starts. Without it the answer is only the number and the phrase of HTTP.",
             "site.failed",
         ),
+        field(
+            "sign_in",
+            "module.value | none",
+            NONE,
+            Take::One(callee),
+            "It is exported, takes nothing and gives an Html.",
+        )
+        .told(
+            "What somebody sees who has not signed in and asks for a page with a record of the service. Only such a page needs it.",
+            "site.sign_in",
+        ),
     ],
     part: Part {
         fields: &[

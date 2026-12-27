@@ -63,6 +63,18 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - A service with its people in the database can start with `--https`. Before, it stopped with "Aiv HTTPS unavailable", whatever the deployment file said.
 
+- The pages of a program can show the records of its service. The grant `Read<task>` gives a view the store `task` with the records of the form `access/task`: `task.get(key)` for one and `task.list(after)` for 20 of them. The [guide](docs/guide/pages/pages-of-a-service.md) has a page on it.
+
+  - A view gets what the person may read who asks. A field that not everybody has is a `Result(T, Nil)`, so the view has to say what the others see. Aiv takes these types from the form: if somebody takes a field away from members, each view that shows it stops compiling.
+
+  - The Kit knows from the effects which pages show a record. Somebody without a token gets the status 401 and the page that the contract names in the new field `sign_in`, whether or not the record exists. A record that is not there and one of somebody else give the same 404. No shared cache keeps such a page, and the browser of the person asks each time.
+
+  - The view runs in a process of its own, without the database, the key or the token. It asks the host, which reads with the rights of the person as for the JSON route. A page may ask 32 questions, and each is a transaction of its own.
+
+  - A function with an effect no longer keeps a program from being a service, if the program has pages. The rule and the queries of the service stay pure. A page gives nobody a right, so an operator has nothing to activate for it.
+
+  - `aivk dev` prints the address of the pages as `site`, and `aivk inspect` says who opens each page and which fields it can show. A service with several databases has no pages yet.
+
 - Added `aivk judge`. It works out from the value of a page what somebody gets who hears it or uses a keyboard: the role and the name of each part, the headings, the links with their text and the tables with their headers. It refuses what is wrong, names the repair in the words of `aiv/html` and gives the place of the call that built the part. No browser runs.
 
   - It refuses a blank title, a language that does not exist, a page without an `h1` or with two, a heading without text or one that skips a level, a link without a name, one text for links to different addresses, a link to an `id` that is not there, an `Alt` or the name of a `nav` or an `aside` that is blank in the data, the same `id` twice, a table that a person cannot follow, landmarks that nothing tells apart, and an empty list. The codes are `Y001` to `Y010`.

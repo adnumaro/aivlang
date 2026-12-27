@@ -1,7 +1,7 @@
 //! The files of a project that a page can name: everything in `static/`, and what its
 //! stylesheets say.
 use crate::Diagnostic;
-use aiv_transition::{form::quote, shown};
+use aiv_transition::{form::quote, show::Name, shown};
 use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -100,16 +100,22 @@ impl Files {
     }
 
     /// The first address of a stylesheet that leads to no file.
-    pub(crate) fn check(&self) -> Result<(), Diagnostic> {
-        let own = format!("{}/", super::OWN);
-        if let Some(name) = self.names.iter().find(|name| name.starts_with(&own)) {
-            let why = shown![
-                quote(&format!("{DIR}/{name}")),
-                " · The addresses that begin with /",
-                super::OWN,
-                "/ are for the host. Put the file in another folder."
-            ];
-            return Err(Diagnostic::project("H008", why));
+    /// `base` is the first word of the addresses of the service.
+    pub(crate) fn check(&self, base: Option<&str>) -> Result<(), Diagnostic> {
+        for (own, who) in [(Some(super::OWN), "the host"), (base, "the service")] {
+            let Some(own) = own else { continue };
+            let taken = |name: &&String| name.split('/').next() == Some(own);
+            if let Some(name) = self.names.iter().find(taken) {
+                let why = shown![
+                    quote(&format!("{DIR}/{name}")),
+                    " · The addresses that begin with /",
+                    Name(own),
+                    "/ are for ",
+                    who,
+                    ". Put the file in another folder."
+                ];
+                return Err(Diagnostic::project("H008", why));
+            }
         }
         for (name, text) in &self.styles {
             for (at, address) in Sheet::read(text).addresses {

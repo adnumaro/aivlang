@@ -465,6 +465,18 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                     )
                 })
                 .unwrap_or_default();
+            // The pages of a service. An operator's worker has none.
+            let pages = served(app, admin)
+                .then(|| {
+                    [
+                        "-define(AIV_PAGES,true).",
+                        &crate::pages::host(app),
+                        aiv_http::PAGES,
+                        aiv_runtime::FAILURE,
+                    ]
+                    .join("\n")
+                })
+                .unwrap_or_default();
             let fallback = "main(_) -> halt(64).";
             let (head, tail) = worker.split_once(fallback).expect("worker main fallback");
             let modes = if app.gate.is_some() {
@@ -494,7 +506,7 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                  main([\"--verify\",Name]) -> seal_verify(Name);\n\
                  main([\"--key-check\",Name]) -> seal_check(Name);\n\
                  main([\"--migrate\",Name,Cipher,Id,Env]) -> seal_migrate(Name,Cipher,Id,Env);\n\
-                 {fallback}{tail}\n{topology}{guarded}{asks}\n{}\n{}\n{access}\n{web}\n{storage}\n{routing}\n{admin}",
+                 {fallback}{tail}\n{topology}{guarded}{asks}\n{pages}\n{}\n{}\n{access}\n{web}\n{storage}\n{routing}\n{admin}",
                 aiv_server::LEDGER,
                 aiv_http::LISTEN
             )
@@ -539,14 +551,25 @@ pub(crate) fn compile_with_admin(
             aiv_runtime::FAILURE
         ),
     };
+    #[cfg(feature = "server")]
+    if served(app, admin) {
+        crate::pages::stage(app, dir)?;
+    }
     assemble(app, dir, admin, &wrapper, None, false)
+}
+
+/// Whether this is a service that also has pages, and no worker of an operator.
+#[cfg(feature = "server")]
+fn served(app: &Checked, admin: &str) -> bool {
+    admin.is_empty() && app.web.is_some() && app.pages.is_some()
 }
 
 /// The host of a program that has pages and no service.
 #[cfg(feature = "server")]
 pub(crate) fn site(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
     portable(app)?;
-    let own = crate::pages::host(app, dir)?;
+    crate::pages::stage(app, dir)?;
+    let own = crate::pages::host(app);
     let wrapper = [
         "-module(aiv_entry).\n-export([main/1]).\nmain([\"--site\" | Args]) -> site(Args);\nmain(_) -> halt(64).",
         "-include_lib(\"kernel/include/file.hrl\").\n-define(MAX_FRAME, 1048576).\n-define(LOCAL, {127,0,0,1}).",

@@ -487,7 +487,7 @@ pub(crate) fn addresses(
     if !uses_html(app) {
         return Ok(found);
     }
-    files.check()?;
+    files.check(super::base(app))?;
     let flow = Flow::new(app);
     for call in flow.calls(&format!("{MODULE}.written")) {
         let refuse = |why: String| Err(Diagnostic::at("H008", call.module, call.at.start, why));

@@ -95,6 +95,16 @@ people_decrypt(_, _, _, _) -> error.
 people_position(Seal, Bound, Bytes) ->
     binary:encode_hex(seal_original(Seal, people_aad(Seal, <<"position">>, Bound), Bytes), lowercase).
 
+%% The same for a link in a page. The same place has the same link, or a page with one would
+%% differ each time and a browser would never hear that it has the page already. The nonce is a
+%% keyed digest of the place: two places share one as seldom as two random ones do. It tells
+%% whether two pages end with the same row, which both of them show.
+people_place(#{algorithm := Cipher, data := Key} = Seal, Bound, Bytes) ->
+    AAD = people_aad(Seal, <<"position">>, Bound),
+    <<Nonce:12/binary, _/binary>> = seal_index(Seal, <<"position">>, [AAD, 0, Bytes]),
+    {Body, Tag} = crypto:crypto_one_time_aead(Cipher, Key, Nonce, Bytes, AAD, 16, true),
+    binary:encode_hex(<<Nonce/binary, Tag/binary, Body/binary>>, lowercase).
+
 %% A position of another key opens nothing. Ask for the first page anyway, and say
 %% so only to somebody who may see that page.
 people_after(_, _, <<>>, First) -> {known, First};
@@ -231,23 +241,34 @@ people_apply({create, Id, Value}, Ns, Digest, {postgres, _, {Schema, Seal}} = Li
         %% An accepted request keeps its receipt, also under another rule.
         people_again(Live, Digest, Command, Bound, Refusal)
     end;
-people_apply({collection, After, Limit}, _, Digest, {postgres, _, {Schema, Seal}} = Live) ->
+people_apply({What, After, Limit}, _, Digest, {postgres, _, {Schema, Seal}} = Live)
+        when What =:= collection; What =:= shown ->
+    {Name, Columns} = case What of
+        collection -> {<<"aiv_people_list">>, <<"revision">>};
+        shown -> {<<"aiv_people_shown">>, <<?AIV_COLUMNS>>}
+    end,
     {Known, <<From:64>>} = people_after(Seal, <<"list">>, After, <<0:64>>),
-    {#{name := Subject, person := Person}, Rows} = people_select(Live, Digest, <<"aiv_people_list">>,
-        <<", m.entity_key, m.role, m.seq, m.sealed, l.revision">>,
+    {#{name := Subject, person := Person}, Rows} = people_select(Live, Digest, Name,
+        <<", m.entity_key, m.role, m.seq, m.sealed, l.*">>,
         <<" LEFT JOIN LATERAL (", (people_walk_sql(Schema, <<"g.person=t.person">>, <<"g.person=w.person">>,
                                                    <<"seq">>, <<"$2">>, <<"$3">>))/binary,
-          ") AS m ON true LEFT JOIN LATERAL (SELECT revision FROM ", Schema/binary,
+          ") AS m ON true LEFT JOIN LATERAL (SELECT ", Columns/binary, " FROM ", Schema/binary,
           ".ledger WHERE entity_key=m.entity_key ORDER BY revision DESC LIMIT 1) AS l ON true "
           "ORDER BY m.seq">>,
         [From, Limit + 1]),
     people_position_known(Known),
     {Page, Next} = people_page(Rows, Limit, fun([_, _, Seq | _]) ->
-        people_position(Seal, <<"list">>, <<Seq:64>>)
+        case What of
+            collection -> people_position(Seal, <<"list">>, <<Seq:64>>);
+            shown -> people_place(Seal, <<"list">>, <<Seq:64>>)
+        end
     end),
-    Items = lists:flatmap(fun([Entity, Number, _, Sealed, Revision]) ->
+    Items = lists:flatmap(fun([Entity, Number, _, Sealed | [First | _] = Latest]) ->
         case people_unseal(Seal, <<"grant">>, [Entity, Person, Number], Sealed) of
-            {Key, Subject} when Revision =/= nil -> [#{<<"key">> => Key, <<"version">> => Revision}];
+            {Key, Subject} when What =:= collection, First =/= nil -> [#{<<"key">> => Key, <<"version">> => First}];
+            {Key, Subject} when First =/= nil ->
+                {Version, Value} = people_value(Seal, Key, Latest),
+                [#{<<"key">> => Key, <<"version">> => Version, <<"value">> => gate_read(people_role(Number), Value)}];
             _ -> []
         end
     end, Page),
@@ -296,6 +317,11 @@ people_apply({share, Key, Subject, Given}, _, Digest, {postgres, _, {Schema, Sea
          people_change(Seal, Key, Entity, Self, Subject, Person, Role), atom_to_binary(web_share())])),
     {#{<<"key">> => Key, <<"person">> => Subject, <<"role">> => Given}, commit};
 people_apply(_, _, _, _) -> throw(aiv_invalid).
+
+%% Whether the token belongs to somebody, after a refusal that does not say it.
+people_knows(Digest, Db) ->
+    try people_select(people_timed(Db), Digest, <<"aiv_people_who">>, <<>>, <<>>, []) of _ -> true
+    catch throw:aiv_denied -> false end.
 
 people_shares(Role) ->
     case web_share() of
@@ -556,4 +582,5 @@ pg_old_keys(_, Ns, Policy) -> pg_keys(Ns, Policy).
 people_tables(_, _) -> [].
 people_rotate(_, _, _, _) -> [].
 people_apply(_, _, _, _) -> throw(aiv_invalid).
+people_knows(_, _) -> false.
 -endif.

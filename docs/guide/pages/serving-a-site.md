@@ -36,7 +36,7 @@ aivk form pages/sitemap --project shop view=main.view missing=main.lost failed=m
 ```
 
 ```output
-pages/sitemap · 10 of 10 filled.
+pages/sitemap · 11 of 11 filled.
 ```
 
 This command serves the site until you press Ctrl-C. It needs Erlang and nothing else, because a site has no database:
@@ -92,6 +92,7 @@ no-cache
 |---|---|---|
 | has no effects | keeps the page and asks each time whether it is still the one | gives it to everybody for 60 seconds without asking |
 | has an effect, such as `Clock` | keeps the page and asks each time | keeps it and asks each time |
+| reads a [record of a service](pages-of-a-service.md) | keeps the page and asks each time | does not keep it |
 
 If nothing has changed, the answer is the status 304 without the page. For a page without effects the host knows that without calling the view. So after a new version everybody sees the new page at once, and only a shared cache can be a minute behind.
 
@@ -129,7 +130,7 @@ H011 · main.view has the effect Write for the page Town (main.view → main.not
 modules/main · 5 of 5 filled.
 ```
 
-The effects that a view may have are `Clock`, [`Trace`](aiv-observe.md) and `Abort`. The message names the page and the way from the view to the call.
+The effects that a view may have are `Clock`, [`Trace`](aiv-observe.md) and `Abort`. In a service it can also [read the record](pages-of-a-service.md). The message names the page and the way from the view to the call.
 
 ## When a view fails
 

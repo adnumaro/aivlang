@@ -638,7 +638,7 @@ fn pages(name: &str, sheet: &Sheet) -> Table {
         ("view", text(sheet, "view").into()),
         ("page", Value::Table(sheet.parts().iter().map(page).collect())),
     ]);
-    given(&mut all, sheet, &["write", "missing", "failed"]);
+    given(&mut all, sheet, &["write", "missing", "failed", "sign_in"]);
     all
 }
 

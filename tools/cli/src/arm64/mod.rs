@@ -77,7 +77,7 @@ fn runtime() -> Result<Checked> {
         "mem".into(),
         policies,
         &mut sources,
-        Profile::Aiv(Default::default(), false, None, &Default::default(), None, None),
+        Profile::Aiv(Default::default(), None, None, &Default::default(), None, None),
         true,
         aiv_core::build::Target::Erlang,
     )

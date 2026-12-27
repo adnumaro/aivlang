@@ -373,7 +373,7 @@ frame title body = Html(lang: "en", title: title, head: [], before: [], main: bo
         "  Home / ! {}\n  Pricing /pricing/ ! {Clock}\n  Post /blog/{slug}/ ! {}\n  NewPost /blog/new/ ! {}\n  Tasks /tasks/?sort={sort}&page={page}&tags={tags}&team={team} ! {}\n  Member /teams/{team}/{role}/{name}/{active}/ ! {Trace}\n"
     );
     let report: serde_json::Value = serde_json::from_str(&accepted(&["inspect", "--json"], root)).unwrap();
-    assert_eq!(report["pages"]["pages"][1], serde_json::json!({"page":"Pricing","address":"/pricing/","effects":["Clock"]}));
+    assert_eq!(report["pages"]["pages"][1], serde_json::json!({"page":"Pricing","address":"/pricing/","effects":["Clock"],"open_to":"everybody"}));
     let text = accepted(&["build"], root);
     let (_, text) = text.split_once("Built · ").unwrap();
     assert_eq!(
