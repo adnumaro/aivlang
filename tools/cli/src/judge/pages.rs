@@ -51,8 +51,8 @@ pub(super) struct Equation {
 pub(super) struct Missing {
     pub why: String,
     pub line: String,
-    /// The lines that it stands in.
-    pub around: String,
+    /// The lines that it stands in, the outermost first.
+    pub around: Vec<String>,
     /// What a person hears there.
     pub heard: Vec<String>,
 }
@@ -85,7 +85,7 @@ impl Judged {
         Some(Missing {
             why: parts.next()?,
             line: parts.next()?,
-            around: parts.next()?,
+            around: parts.next()?.lines().map(str::to_owned).collect(),
             heard: parts.collect(),
         })
     }

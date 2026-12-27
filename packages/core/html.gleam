@@ -2817,10 +2817,10 @@ type Wanted {
   Wanted(line: String, no: Bool, role: String, name: String, inside: List(Wanted))
 }
 
-/// Why a case fails: a word for the Kit, the line, the lines around it, and what a person
-/// hears there.
+/// Why a case fails: a word for the Kit, the line, the lines around it, what a person hears
+/// there, and how many lines hold before it.
 type Miss {
-  Miss(why: String, line: String, around: List(String), heard: List(String))
+  Miss(why: String, line: String, around: List(String), heard: List(String), held: Int)
 }
 
 /// Something heard with its place in the page: the parts that begin before it and before its
@@ -2840,9 +2840,11 @@ pub fn missing(case_: Case) -> List(#(String, String, String, List(String))) {
       let #(spans, flow) = laid([spoken(page)], Flow([], 0, 0, 0))
       let text = join(reversed(flow.out, []))
       let whole = Span("", "", 0, flow.count, 0, flow.at, spans)
-      case holding(wanted, whole, text, [], After(0, 0, "")) {
+      case holding(wanted, whole, text, [], After(0, 0, "", 0)) {
         Ok(_) -> []
-        Error(Miss(why, line, around, heard)) -> [#(why, line, commas(reversed(around, [])), heard)]
+        Error(Miss(why, line, around, heard, _)) -> [
+          #(why, line, below(reversed(around, [])), heard),
+        ]
       }
     }
   }
@@ -2855,7 +2857,7 @@ pub fn page_of(case_: Case) -> Html {
 }
 
 fn missed(why: String, line: String) -> Result(value, Miss) {
-  Error(Miss(why, line, [], []))
+  Error(Miss(why, line, [], [], 0))
 }
 
 fn wanted(lines: List(String)) -> Result(List(Wanted), Miss) {
@@ -2965,9 +2967,9 @@ fn laid(all: List(Heard), flow: Flow) -> #(List(Span), Flow) {
 }
 
 /// Where the next line of a case has to be heard: after so many parts and so much text, and
-/// the line before it.
+/// the line before it, which is the last of so many.
 type After {
-  After(parts: Int, text: Int, line: String)
+  After(parts: Int, text: Int, line: String, held: Int)
 }
 
 /// Whether these lines are heard in this part, one after the other.
@@ -2978,29 +2980,35 @@ fn holding(
   around: List(String),
   after: After,
 ) -> Result(Nil, Miss) {
+  let held = after.held + 1
+  let miss = fn(why, line, heard) { Error(Miss(why, line, around, heard, after.held)) }
   case all {
     [] -> Ok(Nil)
     [Wanted(no: True, line:, ..) as one, ..rest] ->
       case standing(one, scope, text) {
-        [] -> holding(rest, scope, text, around, after)
-        [span, ..] -> Error(Miss("there", line, around, some(said_by([span], "", False, []), 8)))
+        [] -> holding(rest, scope, text, around, After(..after, held:))
+        [span, ..] -> miss("there", line, some(said_by([span], "", False, []), 8))
       }
     [Wanted(role: "text", name:, line:, ..) as one, ..rest] -> {
       let places = places(text, name, scope)
       case next_place(places, after.text), places {
-        Ok(end), _ -> holding(rest, scope, text, around, After(after.parts, end, line))
-        _, [] -> Error(Miss("absent", line, around, near(one, scope)))
-        _, _ -> Error(Miss("order", line, around, [after.line]))
+        Ok(end), _ -> {
+          let after = After(..after, text: end, line:, held:)
+          holding(rest, scope, text, around, after)
+        }
+        _, [] -> miss("absent", line, near(one, scope))
+        _, _ -> miss("order", line, [after.line])
       }
     }
     [Wanted(role:, line:, ..) as one, ..rest] ->
       case meant(one, scope, text, around) {
-        Error(miss) -> Error(miss)
+        Error(inner) -> Error(Miss(..inner, held: inner.held + after.held))
         Ok(spans) ->
           case is_about(role), next_span(spans, after, Error(Nil)) {
-            True, _ -> holding(rest, scope, text, around, after)
-            _, Ok(span) -> holding(rest, scope, text, around, After(span.last, span.to, line))
-            _, Error(_) -> Error(Miss("order", line, around, [after.line]))
+            True, _ -> holding(rest, scope, text, around, After(..after, held:))
+            _, Ok(span) ->
+              holding(rest, scope, text, around, After(span.last, span.to, line, held))
+            _, Error(_) -> miss("order", line, [after.line])
           }
       }
   }
@@ -3047,11 +3055,11 @@ fn meant(
 ) -> Result(List(Span), Miss) {
   let around_it = [one.line, ..around]
   case matching(one, scope, text), one {
-    [], _ -> Error(Miss("absent", one.line, around, near(one, scope)))
+    [], _ -> Error(Miss("absent", one.line, around, near(one, scope), 0))
     spans, Wanted(inside: [], ..) -> Ok(spans)
     // What is inside it would be about any of them.
     [_, _, ..] as spans, Wanted(role: "item", name:, ..) if name != "" ->
-      Error(Miss("several", one.line, around, some(first_names(spans), 8)))
+      Error(Miss("several", one.line, around, some(first_names(spans), 8), 0))
     spans, _ -> {
       let #(yes, no) = apart(one.inside, [], [])
       case good(spans, yes, text, around_it, [], Error(Nil)) {
@@ -3075,7 +3083,8 @@ fn apart(all: List(Wanted), yes: List(Wanted), no: List(Wanted)) -> #(List(Wante
   }
 }
 
-/// The parts in which these lines hold, and what the first of the others misses.
+/// The parts in which these lines hold, and what is missing in the one of the others that has
+/// the most of them.
 fn good(
   spans: List(Span),
   lines: List(Wanted),
@@ -3087,10 +3096,13 @@ fn good(
   case spans {
     [] -> #(reversed(found, []), miss)
     [span, ..rest] ->
-      case holding(lines, span, text, around, After(span.first, span.from, "")), miss {
+      case holding(lines, span, text, around, After(span.first, span.from, "", 0)), miss {
         Ok(_), _ -> good(rest, lines, text, around, [span, ..found], miss)
-        Error(own), Error(_) -> good(rest, lines, text, around, found, Ok(own))
-        _, _ -> good(rest, lines, text, around, found, miss)
+        // The part itself is a line that holds.
+        Error(own), Ok(other) if other.held > own.held ->
+          good(rest, lines, text, around, found, miss)
+        Error(own), _ ->
+          good(rest, lines, text, around, found, Ok(Miss(..own, held: own.held + 1)))
       }
   }
 }
@@ -3276,17 +3288,23 @@ fn shifted(all: List(List(#(Int, Int))), by: Int) -> List(#(Int, Int)) {
 }
 
 /// What a person hears in place of a line that is not there: the parts with its role or its
-/// name, or for a text the parts that share a word with it. Without any of them it is what
-/// comes first.
+/// name, or for a text those that share a word with it. Without any it is all that a small
+/// part has.
 fn near(one: Wanted, scope: Span) -> List(String) {
-  case one.role {
-    "item" -> some(first_names(items(scope.inside, [])), 8)
-    "text" ->
-      case some(sharing(scope.inside, long_words(cut(one.name, [" "], [Global])), []), 8) {
-        [] -> some(said_by(scope.inside, "", False, []), 8)
-        lines -> lines
+  let like = case one.role {
+    "item" -> first_names(items(scope.inside, []))
+    "text" -> sharing(scope.inside, long_words(cut(one.name, [" "], [Global])), [])
+    role -> with_role(scope.inside, role, one.name, [])
+  }
+  case some(like, 8) {
+    [] -> {
+      let all = said_by(scope.inside, "", False, [])
+      case count(all, 0) > 12 {
+        True -> []
+        False -> all
       }
-    role -> some(with_role(scope.inside, role, one.name, []), 8)
+    }
+    like -> like
   }
 }
 
@@ -3385,11 +3403,11 @@ fn some(lines: List(String), count: Int) -> List(String) {
   }
 }
 
-fn commas(texts: List(String)) -> String {
-  case texts {
+fn below(lines: List(String)) -> String {
+  case lines {
     [] -> ""
-    [text] -> text
-    [text, ..rest] -> text <> ", " <> commas(rest)
+    [line] -> line
+    [line, ..rest] -> line <> "\n" <> below(rest)
   }
 }
 

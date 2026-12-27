@@ -392,9 +392,10 @@ fn failed_case(functions: &Functions, name: &str, missing: &pages::Missing) -> D
     let pages::Missing {
         why, line: text, ..
     } = missing;
-    let around = match &*missing.around {
-        "" => String::new(),
-        around => format!(" inside {}", quoted(around)),
+    let around: Vec<_> = missing.around.iter().map(|line| quoted(line)).collect();
+    let around = match around.is_empty() {
+        true => String::new(),
+        false => format!(" inside {}", around.join(", ")),
     };
     let text = quoted(text.strip_prefix("no ").unwrap_or(text));
     let first = missing.heard.first().map_or("", String::as_str);

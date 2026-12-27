@@ -62,13 +62,13 @@ const LINES: &[(&[&str], &str)] = &[
     (&["page Harbour", " table Prices", "  cell 14"], ""),
     (
         &["navigation Site", " table Prices"],
-        "Nobody hears \"table Prices\" inside \"navigation Site\", and nothing like it.",
+        "Nobody hears \"table Prices\" inside \"navigation Site\".",
     ),
     // Whole words, in whatever element, also over a link in a sentence.
     (&["text taken"], ""),
     (&["text This berth is taken, see all berths here."], ""),
     (&["text berth"], ""),
-    (&["text ber"], "Nobody hears \"text ber\"."),
+    (&["text ber"], "Nobody hears \"text ber\", and nothing like it."),
     (&["text Prices"], ""),
     (
         &["text Harbour Boat"],
@@ -76,8 +76,8 @@ const LINES: &[(&[&str], &str)] = &[
     ),
     // A number is no part of another one.
     (&["text 4.50"], ""),
-    (&["text 4"], "Nobody hears \"text 4\"."),
-    (&["text 50"], "Nobody hears \"text 50\"."),
+    (&["text 4"], "Nobody hears \"text 4\", and nothing like it."),
+    (&["text 50"], "Nobody hears \"text 50\", and nothing like it."),
     (&["text -4"], ""),
     (&["cell 4.5"], "Nobody hears \"cell 4.5\"."),
     (&["no text 4"], ""),
@@ -317,5 +317,191 @@ fn every_case_is_held_and_its_page_judged() {
             text.starts_with("Y010 · main.about gives a case, and nobody holds it."),
             "{text}"
         );
+    }
+}
+
+/// `examples/desk` with the equations of its two views replaced, from `desk` to `open`.
+fn desk(views: Option<&str>, change: &[(&str, &str)]) -> TempDir {
+    let dir = projects::example("desk");
+    let file = dir.path().join("src/site.aivl");
+    let mut source = fs::read_to_string(&file).unwrap();
+    if let Some(views) = views {
+        let (before, rest) = source.split_once("\ndesk page").unwrap();
+        let (_, after) = rest.split_once("\nadding ").unwrap();
+        source = format!("{before}\n{views}\nadding {after}");
+    }
+    for (from, to) in change {
+        assert!(source.contains(from), "{from}");
+        source = source.replacen(from, to, 1);
+    }
+    fs::write(file, source).unwrap();
+    dir
+}
+
+/// The two views of the desk in three other ways: a table, cards with the form before them, and
+/// a list of terms. Each has other elements, another order and other names.
+const REWRITTEN: [&str; 3] = [
+    r#"desk page task.Listed = frame("Your tasks", [table(page.items), forward(page.next), fresh])
+fresh = html.form(Add(title: _, effort: 1, status: Open, notes: _), adding)
+table all = case all
+  [] -> html.p([html.em([html.text("You have no tasks yet.")])])
+  _ -> html.table([heads, html.tbody(map(all, line))])
+heads = html.thead([html.tr([html.th([html.text("Task")]), html.th([html.text("State")])])])
+line own task.Found = html.tr([html.th([html.a(One(own.key), [html.text(own.value.title)])]), html.td([html.text(state(own.value.status))])])
+state now = case now
+  Open -> "to do"
+  Done -> "done"
+forward next = case next
+  Ok(after) -> html.nav("Pages", [html.a(Desk(Ok(after)), [html.text("More tasks")])])
+  Error(Nil) -> html.div([])
+one own task.Found = frame(own.value.title, [html.div(acting(own)), html.section([html.h2([html.text("Notes")]), remarks(own.value.notes)])])
+remarks notes = case notes
+  Ok("") -> html.p([html.text("None.")])
+  Ok(text) -> html.pre([html.text(text)])
+  Error(Nil) -> html.p([html.text("Only the owner reads "), html.strong([html.text("the notes")]), html.text(".")])
+acting own task.Found = case own.value.status
+  Open -> [html.button(Finish(key: own.key, status: Done), [html.text("Finish this task")]), html.form(Change(key: own.key, title: own.value.title, effort: own.value.effort), changing)]
+  Done -> [html.p([html.strong([html.text("This task is done")]), html.text(", so nobody can change it.")])]
+"#,
+    r#"desk page task.Listed = frame("Your tasks", [html.section([html.h2([html.text("Add one")]), html.form(Add(title: _, effort: 1, status: Open, notes: _), adding)]), ..cards(page)])
+cards page task.Listed = case page.items, page.next
+  [], _ -> [html.blockquote([html.p([html.text("You have no tasks yet.")])])]
+  items, Ok(after) -> [html.div(map(items, card)), html.footer([html.a(Desk(Ok(after)), [html.span([html.text("More ")]), html.text("tasks")])])]
+  items, Error(Nil) -> map(items, card)
+card it task.Found = html.article([html.h2([html.a(One(it.key), [html.text(it.value.title)])]), ..mark(it.value.status)])
+mark status = case status
+  Open -> []
+  Done -> [html.p([html.text("It is "), html.em([html.text("done")]), html.text(".")])]
+one it task.Found = frame(it.value.title, [html.aside("Notes", [html.p([html.text(told(it.value.notes))])]), ..steps(it)])
+told notes = case notes
+  Ok(text) -> text
+  Error(Nil) -> "Only the owner reads the notes."
+steps it task.Found = case it.value.status
+  Done -> [html.p([html.text("This task is done, so nobody can change it.")])]
+  Open -> [html.details(html.summary([html.text("Change it")]), [html.form(Change(key: it.key, title: it.value.title, effort: it.value.effort), changing)]), html.button(Finish(key: it.key, status: Done), [html.strong([html.text("Finish")]), html.text(" this task")])]
+"#,
+    r#"desk page task.Listed = frame("Your tasks", both(page.next, [terms(page.items), html.form(Add(title: _, effort: 1, status: Open, notes: _), adding)]))
+both next parts = case next
+  Ok(after) -> [html.p([html.a(Desk(Ok(after)), [html.text("More tasks")])]), ..parts]
+  Error(Nil) -> parts
+terms tasks = case tasks
+  [] -> html.div([html.text("You have no tasks yet.")])
+  _ -> html.dl(pairs(tasks))
+pairs tasks = case tasks
+  [] -> []
+  [each, ..rest] -> [name(each), html.dd([html.text(stage(each.value.status))]), ..pairs(rest)]
+name each task.Found = html.dt([html.a(One(each.key), [html.text(each.value.title)])])
+stage status = case status
+  Open -> "Still open"
+  Done -> "Already done"
+one each task.Found = frame(each.value.title, [html.dl([html.dt([html.text("Notes")]), html.dd([html.text(words(each.value.notes))])]), ..rest(each)])
+words notes = case notes
+  Ok(text) -> text
+  Error(Nil) -> "Only the owner reads the notes."
+rest each task.Found = case each.value.status
+  Open -> [html.form(Change(key: each.key, title: each.value.title, effort: each.value.effort), changing), html.hr, html.button(Finish(key: each.key, status: Done), [html.text("Finish this task")])]
+  Done -> [html.p([html.text("This task is done, so nobody can change it.")])]
+"#,
+];
+
+type Change = &'static [(&'static str, &'static str)];
+
+/// Faults that the fixed rules let through. Each has the cases that fail and what the last one
+/// says.
+const FAULTS: &[(Change, &[&str], &str)] = &[
+    // A view that throws its content away.
+    (
+        &[(
+            "  _ -> items |> map(row) html.ul",
+            "  _ -> html.p([html.text(\"Here are your tasks.\")])",
+        )],
+        &["last_page_leads_nowhere", "list_names_each_task"],
+        "Nobody hears \"item Boat\" inside \"page Your tasks\", and nothing like it.",
+    ),
+    (
+        &[
+            (", ..parts]", ", ..first(parts)]"),
+            (
+                "\nlost =",
+                "\nfirst parts = case parts\n  [one, .._] -> [one]\n  [] -> []\nlost =",
+            ),
+        ],
+        &[
+            "list_leads_to_the_next_page",
+            "list_takes_a_new_task",
+            "member_finishes_a_task",
+            "no_hours_come_back_with_what_was_typed",
+            "no_title_is_asked_for",
+            "nobody_changes_a_finished_task",
+            "owner_changes_a_task",
+            "owner_finishes_a_task",
+        ],
+        "Nobody hears \"button Finish this task\". What a person hears there:\nbutton Sign in\nbutton Sign out",
+    ),
+    // A button that is gone for a member, who may use it.
+    (
+        &[
+            (
+                "  Open -> [html.form(Change(",
+                "  Open if found.value.notes != Error(Nil) -> [html.form(Change(",
+            ),
+            (
+                "  Done -> [html.p([html.text(\"This task is done",
+                "  _ -> [html.p([html.text(\"This task is done",
+            ),
+        ],
+        &["member_finishes_a_task"],
+        "Nobody hears \"button Finish this task\". What a person hears there:\nbutton Sign in\nbutton Sign out",
+    ),
+    // The wrong words, and the right ones at another field, after a refusal.
+    (
+        &[(
+            "\"effort\", \"At least one hour.\"",
+            "\"effort\", \"Fill this in.\"",
+        )],
+        &["no_hours_come_back_with_what_was_typed"],
+        "Nobody hears \"text At least one hour.\" inside \"textbox Hours\". What a person hears there:\nrequired\nwrong\nvalue 0\ntext Fill this in.",
+    ),
+    (
+        &[(
+            "\"effort\", \"At least one hour.\"",
+            "\"title\", \"At least one hour.\"",
+        )],
+        &["no_hours_come_back_with_what_was_typed"],
+        "Nobody hears \"wrong\" inside \"textbox Hours\". What a person hears there:\nrequired\nvalue 0",
+    ),
+    // The form of a task without the title that the task has.
+    (
+        &[(
+            "title: found.value.title, effort: found.value.effort",
+            "title: _, effort: found.value.effort",
+        )],
+        &["owner_changes_a_task"],
+        "Nobody hears \"value Boat\" inside \"form\", \"textbox Title\". What a person hears there:\nrequired",
+    ),
+];
+
+#[test]
+fn cases_outlive_a_rewritten_view() {
+    for views in REWRITTEN {
+        let out = kit(desk(Some(views), &[]).path(), &["judge"]);
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        let text = String::from_utf8(out.stdout).unwrap();
+        assert!(text.ends_with("OK · 7 pages · 16 cases · 2 not judged\n"), "{text}");
+    }
+}
+
+#[test]
+fn cases_notice_what_the_fixed_rules_let_through() {
+    for (change, cases, said) in FAULTS {
+        let mut found = findings(desk(None, change).path());
+        assert!(found.iter().all(|one| one["code"] == "Y019"), "{found:?}");
+        found.sort_by_key(|one| one["function"].to_string());
+        let names: Vec<_> = found
+            .iter()
+            .map(|one| one["function"].as_str().unwrap()["cases.".len()..].to_owned())
+            .collect();
+        assert_eq!(names, *cases);
+        assert_eq!(found.last().unwrap()["message"], *said);
     }
 }

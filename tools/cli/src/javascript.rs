@@ -1,5 +1,6 @@
 //! Experimental whole-project emitter for purpose-built, pure clients.
-//! All source modules are distributed, including private helpers in those files.
+//! All source modules that others can use are distributed, including private helpers in those
+//! files.
 //! Never build a client by stripping effects or access checks from a service.
 use crate::{Diagnostic, backend, loops, project, runtime, terms};
 use aiv_javascript as javascript;
@@ -32,7 +33,7 @@ pub(super) fn build(root: &Path, sources: &mut BTreeMap<String, String>) -> Resu
     fs::write(next.join("LICENCE"), javascript::LICENCE)?;
     let mut keeps = false;
     let mut computes = false;
-    for (name, module) in &app.modules {
+    for (name, module) in app.modules.iter().filter(|(name, _)| app.ships(name)) {
         let kept = backend::values(module, &app.effects);
         keeps |= !kept.is_empty();
         let output = javascript::emit(&loops::direct(module), &sources[name], &kept);

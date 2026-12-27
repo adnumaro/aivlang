@@ -1,0 +1,42 @@
+found title status notes = task.Found(key: task.key(title), version: 1, value: task.Shown(title:, status:, effort: 3, notes:))
+boat = found("Boat", Open, Ok("Buy paint"))
+shed = found("Shed", Done, Ok(""))
+page = One(task.key("Boat"))
+finish = Finish(key: task.key("Boat"), status: Done)
+listed items next = task.Listed(items, next) |> site.desk
+two_tasks = listed([boat, shed], Ok("Shed"))
+owner = site.one(boat)
+member = found("Boat", Open, Error(Nil)) |> site.one
+over = site.one(shed)
+
+list_names_each_task = html.expect(two_tasks, ["page Your tasks", " item Boat", "  link Boat", "  no text done", " item Shed", "  link Shed", "  text done"])
+list_leads_to_the_next_page = html.expect(two_tasks, ["link More tasks", " to /desk/?after=Shed"])
+last_page_leads_nowhere = html.expect(listed([boat], Error(Nil)), ["item Boat", "no link More tasks"])
+list_without_tasks = html.expect(listed([], Error(Nil)), ["text You have no tasks yet.", "no item"])
+list_takes_a_new_task = html.expect(two_tasks, ["form", " textbox Title", "  required", " textbox Hours", "  value 1", " textbox Notes", "  no required", " button Add"])
+
+task_has_its_title = html.expect(owner, ["page Boat", " heading 1 Boat"])
+owner_reads_the_notes = html.expect(owner, ["text Buy paint"])
+member_reads_who_has_the_notes = html.expect(member, ["text Only the owner reads the notes."])
+owner_changes_a_task = html.expect(owner, ["form", " textbox Title", "  value Boat", " textbox Hours", "  value 3", " button Save"])
+owner_finishes_a_task = html.expect(owner, ["button Finish this task"])
+member_finishes_a_task = html.expect(member, ["button Finish this task"])
+nobody_changes_a_finished_task = html.expect(over, ["text This task is done, so nobody can change it.", "no button Save", "no button Finish this task"])
+
+finishing_says_so =
+  done = site.done(finish, "Boat", page)
+  html.expect(html.after_done(over, done), ["status", " text Finished.", "no button Finish this task"])
+
+finishing_twice_says_why =
+  why = site.refused(finish, Ok("bad_transition"), page)
+  html.expect(html.after_refused(owner, finish, why), ["alert", " text This task is done, so nobody can change it."])
+
+no_hours_come_back_with_what_was_typed =
+  change = Change(key: task.key("Boat"), title: "Boat house", effort: 0)
+  why = site.refused(change, Ok("invalid_task"), page)
+  html.expect(html.after_refused(owner, change, why), ["textbox Title", " value Boat house", "textbox Hours", " wrong", " value 0", " text At least one hour."])
+
+no_title_is_asked_for =
+  add = Add(title: "", effort: 2, status: Open, notes: Error(Nil))
+  why = html.wrong("title", site.say(Empty, Desk(Error(Nil))))
+  html.expect(html.after_refused(two_tasks, add, why), ["textbox Title", " wrong", " text Fill this in.", "textbox Hours", " value 2"])

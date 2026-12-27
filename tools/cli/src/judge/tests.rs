@@ -286,9 +286,8 @@ say trouble _ = case trouble
 frame main = Html(lang: \"en\", title: \"T\", head: [], before: [], main:, after: [])
 ";
 
-/// A page with every control, as it comes and after two refusals, a search, and the forms of a
-/// session.
-fn forms() -> Vec<String> {
+/// The program with a form that has every control, and the folder with its modules.
+fn asking() -> (project::Checked, tempfile::TempDir) {
     let sources = [
         ("sitemap", "Page = Home | Tasks(words String)\n"),
         ("asks", ACT),
@@ -299,6 +298,13 @@ fn forms() -> Vec<String> {
     let app = project::check_config(ASKED, &mut sources, &Default::default()).unwrap();
     let dir = tempfile::tempdir().unwrap();
     runtime::compile(&app, dir.path()).unwrap();
+    (app, dir)
+}
+
+/// A page with every control, as it comes and after two refusals, a search, and the forms of a
+/// session.
+fn forms() -> Vec<String> {
+    let (app, dir) = asking();
     std::fs::write(dir.path().join("asked.escript"), ANSWERS).unwrap();
     runtime::tool(&app, "escript", dir.path(), &["asked.escript".into()]).unwrap();
     let text = std::fs::read_to_string(dir.path().join("answers")).unwrap();
@@ -307,6 +313,41 @@ fn forms() -> Vec<String> {
     let door = "door = Html(lang: \"en\", title: \"T\", head: [], before: [], main: [html.sign_in(\"no\", signing), html.sign_out([html.text(\"Sign out\")])], after: [])\nsigning token = [html.password(token, \"Your key\", []), html.submit([html.text(\"Sign in\")])]\nmain!Print = door |> html.render print\n";
     texts.extend(pages(door, &["door".into()]));
     texts
+}
+
+/// The page of a case after an act, beside the one that the host gives for the same form.
+const AFTER: &str = r##"#!/usr/bin/env escript
+%%! -noinput +fnu
+-mode(compile).
+main(_) ->
+    [begin
+        {ok, M, Beam} = compile:file(File, [binary, report_errors]),
+        {module, M} = code:load_binary(M, "", Beam)
+    end || File <- filelib:wildcard("aiv*.erl")],
+    P = 'aiv@pages',
+    H = 'aiv@html',
+    View = 'aivapp@@site':view(home),
+    Sent = <<"Act=book+book&name=Ada&note=&size=large&cabin=small&seats=3&on=2026-12-31&insured=false&tags=large&then=small">>,
+    {ok, Act, <<"book">>, <<"book">>, _} = P:sent(Sent),
+    Host = fun(Refused, Said) ->
+        {ok, {Lines, _}} = H:read(H:answer(View, fun(_) -> true end, fun(_, _, _) -> [{<<"Once">>, <<"1">>}] end, <<>>, Refused, Said)),
+        Lines
+    end,
+    [begin
+        Own = H:heard(H:after_refused(View, P:asked(Act), Why)),
+        Own = Host({ok, P:refused({Why, <<"book">>, <<"book">>, P:pairs(Sent)}, home)}, <<>>)
+    end || Why <- [{refused, <<"Not allowed.">>}, {wrong, <<"seats">>, <<"Too many.">>}, {wrong, <<"size">>, <<"None left.">>}, {wrong, <<"cabin">>, <<"None left.">>}]],
+    Done = H:heard(H:after_done(View, H:done(home, <<"Booked.">>))),
+    Done = Host({error, nil}, <<"Booked.">>),
+    Plain = H:heard(H:after_done(View, H:go(home))),
+    Plain = Host({error, nil}, <<>>).
+"##;
+
+#[test]
+fn a_case_gets_the_page_that_the_host_answers() {
+    let (app, dir) = asking();
+    std::fs::write(dir.path().join("after.escript"), AFTER).unwrap();
+    runtime::tool(&app, "escript", dir.path(), &["after.escript".into()]).unwrap();
 }
 
 /// What the program makes of a submission: the act, or the faults and the page again.
@@ -339,16 +380,7 @@ main(_) ->
 #[ignore = "requires Chromium"]
 fn a_browser_sends_what_the_reader_understands() {
     use std::sync::{Arc, Mutex};
-    let sources = [
-        ("sitemap", "Page = Home | Tasks(words String)\n"),
-        ("asks", ACT),
-        ("site", ASKING),
-    ];
-    let mut sources =
-        BTreeMap::from(sources.map(|(name, text)| (name.to_owned(), text.to_owned())));
-    let app = project::check_config(ASKED, &mut sources, &Default::default()).unwrap();
-    let dir = tempfile::tempdir().unwrap();
-    runtime::compile(&app, dir.path()).unwrap();
+    let (app, dir) = asking();
     std::fs::write(dir.path().join("reads.escript"), READS).unwrap();
     let read = |body: &str| {
         std::fs::write(dir.path().join("body"), body).unwrap();
