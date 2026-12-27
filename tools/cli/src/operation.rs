@@ -153,7 +153,7 @@ pub(crate) fn signature(
                     | ArgNames::Discard { name, .. }
                     | ArgNames::LabelledDiscard { name, .. } => name,
                 };
-                let ty = printer.print_type(&html::plain(&arg.type_));
+                let ty = html::shown(&mut printer, &arg.type_);
                 // A lone type variable would read as another parameter.
                 match ty.bytes().all(|b| b.is_ascii_lowercase()) {
                     true => name.to_string(),
@@ -161,7 +161,7 @@ pub(crate) fn signature(
                 }
             })
             .collect::<Vec<_>>();
-        let result = printer.print_type(&html::plain(&fun.return_type));
+        let result = html::shown(&mut printer, &fun.return_type);
         let head = std::iter::once(name)
             .chain(args.iter().map(String::as_str))
             .collect::<Vec<_>>()

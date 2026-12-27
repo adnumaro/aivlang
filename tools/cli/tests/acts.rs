@@ -274,6 +274,23 @@ fn the_build_puts_the_parameters_of_a_form_in_order() {
     assert!(asked(&["run"], dir.path()).1.contains("name=\"due\""));
 }
 
+/// The Kit says Page and Done of types that aiv/html hides. A program without a page can have
+/// types with these names, and they are its own.
+#[test]
+fn a_hidden_type_takes_no_name_from_the_program() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir(root.join("src")).unwrap();
+    fs::write(root.join("src/domain.aivl"), "Page(title String)\nDone(at Int)\n").unwrap();
+    projects::modules(root, "entry='main'\n[modules.domain]\nexports=[]\n[modules.main]\nexports=['main']\nimports=['aiv/console','domain']\ncalls=[]\ngrants=['Print']\n");
+    for ty in ["Page(\"a\")", "Done(1)"] {
+        fs::write(root.join("src/main.aivl"), format!("main!Print = print({ty})\n")).unwrap();
+        let (ok, text) = asked(&["check"], root);
+        let name = ty.split('(').next().unwrap();
+        assert!(!ok && text.starts_with(&format!("T001 · Expected String and found {name}.")), "{text}");
+    }
+}
+
 /// Every store has a Key, so a source always says whose. The build writes it if only one can
 /// be meant.
 #[test]
@@ -326,7 +343,7 @@ fn a_view_offers_acts_on_the_record_that_it_reads() {
     let (ok, text) = asked(&["inspect"], root);
     assert!(ok && text.contains("  One · Rename\n"), "{text}");
     let types = asked(&["context", "site", "--types"], root).1;
-    for line in ["aiv/store/task.Found(key task.Key, version Int, value task.Shown)", "aiv/store/task.Listed(items List(task.Found), next Result(String, Nil))", "opaque aiv/store/task.Key", "status Status"] {
+    for line in ["aiv/store/task.Found(key task.Key, version Int, value task.Shown)", "aiv/store/task.Listed(items List(task.Found), next Result(String, Nil))", "opaque aiv/store/task.Key", "status Status", "site.view  fn(Page) -> Result(Html, Nil)", "aiv/html.go  fn(Page) -> Done", "aiv/html.button  fn(Act, List(Node)) -> Node"] {
         assert!(types.contains(line), "{line}\n{types}");
     }
     let calls = asked(&["describe", "site.one"], root).1;

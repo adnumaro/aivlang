@@ -286,7 +286,7 @@ pub(crate) fn interface(
             let Some(value) = ast.type_info.values.get(name) else {
                 continue;
             };
-            let signature = Printer::new(&names).print_type(&html::plain(&value.type_));
+            let signature = html::shown(&mut Printer::new(&names), &value.type_);
             let symbol = Signature {
                 signature: signature.to_string(),
                 effects,

@@ -7,7 +7,10 @@ use aiv_core::{
         Definition, TypeAst, TypeAstConstructorName, TypedExpr, TypedFunction, TypedModule,
         visit::{self, Visit},
     },
-    type_::{ModuleValueConstructor, Type, TypeVar, ValueConstructorVariant, collapse_links},
+    type_::{
+        ModuleValueConstructor, Type, TypeVar, ValueConstructorVariant, collapse_links,
+        printer::Printer,
+    },
 };
 use aiv_transition::show::Message;
 use std::sync::{Arc, OnceLock};
@@ -18,7 +21,8 @@ pub(super) use refused::{arity, explain, header, stage};
 pub(crate) const MODULE: &str = "aiv/html";
 
 /// The types that no source writes, with the words that an author reads for them. The name
-/// itself stays free for a type of the application.
+/// itself stays free for a type of the application, so the printer puts the module in front
+/// and `plainly` takes it away.
 pub(crate) const SILENT: [(&str, &str); 8] = [
     ("Asked", "Act"),
     ("Target", "ActOrPage"),
@@ -262,7 +266,22 @@ pub(crate) fn plainly(text: &str) -> String {
             rest = &inner[end + 1..];
         }
     }
-    out + rest
+    out += rest;
+    for (name, words) in SILENT {
+        out = out.replace(&format!("html.{name}"), words);
+    }
+    out
+}
+
+/// A type of the checked program as an author reads it.
+pub(crate) fn shown(printer: &mut Printer, ty: &Type) -> String {
+    plainly(&printer.print_type(&plain(ty)))
+}
+
+/// Whether a printed type names one that no source writes.
+fn silent(text: &str) -> bool {
+    let own = |(name, _): &(&str, &str)| text.contains(&format!("html.{name}"));
+    SILENT.iter().any(own)
 }
 
 /// Whether a printed type names a place of the module.
@@ -275,7 +294,7 @@ pub(crate) fn mentioned(text: &str) -> bool {
 /// In a module that builds no page, only the names of the places tell such a type from one of
 /// the application.
 pub(crate) fn told(mut error: Diagnostic, page: bool) -> Diagnostic {
-    let mentioned = |text: &str| mentioned(text) || page && text.contains("Node(");
+    let mentioned = |text: &str| mentioned(text) || silent(text) || page && text.contains("Node(");
     if mentioned(&error.message) {
         error.message = Message::compiler(&plainly(&error.message));
     }

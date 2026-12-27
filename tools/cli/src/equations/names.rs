@@ -257,7 +257,9 @@ impl Index {
         let imports = policies.get(home).map(|policy| &policy.imports);
         let known = |name: &str| {
             let has = |path: &&String| self.0.get(*path).is_some_and(|own| own.contains_key(name));
-            std::iter::once(home).chain(imports.into_iter().flatten()).find(has)
+            std::iter::once(home)
+                .chain(imports.into_iter().flatten())
+                .find(has)
         };
         // Every name of a type with the module that declares it.
         let mut whole = |ty: &str| {
@@ -266,7 +268,9 @@ impl Index {
             let mut rest = ty;
             while let Some(start) = rest.find(word) {
                 out.push_str(&rest[..start]);
-                let end = rest[start..].find(|c| !word(c)).map_or(rest.len(), |end| start + end);
+                let end = rest[start..]
+                    .find(|c| !word(c))
+                    .map_or(rest.len(), |end| start + end);
                 let bare = rest[start..end].rsplit('.').next().unwrap_or_default();
                 match known(bare).filter(|_| !PRELUDE.contains(&bare)) {
                     Some(module) => out.push_str(&format!("{}.{bare}", place(module))),
@@ -288,7 +292,8 @@ impl Index {
     /// The source of the store with this name.
     pub(crate) fn store(&self, name: &str) -> String {
         let own = self.5.as_ref().filter(|(path, _)| {
-            path.strip_prefix(resources::PREFIX).is_some_and(|own| own == name)
+            path.strip_prefix(resources::PREFIX)
+                .is_some_and(|own| own == name)
         });
         own.map_or_else(|| resources::source(name), |(_, source)| source.clone())
     }
@@ -566,9 +571,6 @@ pub(crate) fn print(names: &mut printer::Names, bare: &BTreeMap<String, String>)
     for (name, path) in bare {
         names.named_type_in_scope(path.into(), name.into(), name.into());
         names.named_constructor_in_scope(path.into(), name.into(), name.into());
-    }
-    for (name, words) in super::html::SILENT {
-        names.named_type_in_scope(super::html::MODULE.into(), name.into(), words.into());
     }
 }
 

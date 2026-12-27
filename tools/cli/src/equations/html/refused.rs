@@ -321,7 +321,7 @@ pub(in crate::equations) fn explain(
             "{name} needs its values here. Write them after it, as {name}(...)."
         )));
     }
-    let (mut wants, gives) = (Term::read(wanted)?, Term::read(given)?);
+    let (wants, gives) = (Term::read(wanted)?, Term::read(given)?);
     let at = own.start;
     let first = tokens.iter().position(|t| t.0 as usize == at)?;
     let reader = Reader {
@@ -329,17 +329,6 @@ pub(in crate::equations) fn explain(
         source,
         tokens,
     };
-    // The words of an author for a type of the module, which an application can have too.
-    let words = SILENT.iter().find(|(_, words)| *words == wants.name);
-    let named = match reader.holder(first).as_deref() {
-        Some("html.button") => "Asked",
-        Some("html.form") => "Target",
-        Some("html.done" | "html.go") => "Goal",
-        _ => "",
-    };
-    if words.is_some_and(|(name, _)| *name == named) {
-        wants.name = named.to_owned();
-    }
     // The compiler makes an address of a page and of a text, and only of an argument.
     if let ("Page", "String") | ("String", "Page") = (wants.name.as_str(), gives.name.as_str()) {
         return Some(Err(format!(

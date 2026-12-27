@@ -165,12 +165,12 @@ pub fn show(app: &Checked, key: &str, machine: bool, signature: bool) -> Result<
         .iter()
         .map(|arg| {
             let name = arg.get_variable_name().map_or("_", |n| n.as_str());
-            let ty = printer.print_type(&html::plain(&arg.type_));
+            let ty = html::shown(&mut printer, &arg.type_);
             // Aiv writes a type after its name in every place, and Gleam after a colon.
             format!("{name}{}{ty}", if app.canonical { ' ' } else { ':' })
         })
         .collect();
-    let result = printer.print_type(&html::plain(&fun.return_type)).to_string();
+    let result = html::shown(&mut printer, &fun.return_type);
     let rules = html::rules([(key, key.to_owned(), &html::places(fun))], false);
     let effects = &app.effects[key];
     let list = |items: &BTreeSet<String>| items.iter().cloned().collect::<Vec<_>>().join(",");
