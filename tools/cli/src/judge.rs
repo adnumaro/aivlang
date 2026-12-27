@@ -1,8 +1,11 @@
 //! The judge of a page. It works out from the page what a person with a screen reader or a
 //! keyboard gets, and refuses what is wrong with the repair. No browser runs.
-use crate::{Diagnostic, describe, project::Checked};
+use crate::{Diagnostic, describe, equations::html, project::Checked};
 use aiv_core::{
-    ast::TypedFunction,
+    ast::{
+        TypedExpr, TypedFunction,
+        visit::{self, Visit},
+    },
     type_::{Type, collapse_links},
 };
 use aiv_transition::show::{self, Message, Name, Shown};
@@ -18,6 +21,7 @@ mod rules;
 #[cfg(test)]
 mod tests;
 mod tree;
+pub(crate) use tree::quoted;
 #[cfg(feature = "server")]
 pub(crate) mod walk;
 
@@ -25,7 +29,7 @@ pub(crate) mod walk;
 pub(crate) struct Args {
     #[arg(default_value = ".")]
     pub path: PathBuf,
-    /// Judge only this page: an address of the site, or an equation without parameters.
+    /// Judge only this page or case: an address of the site, or an equation without parameters.
     #[arg(long, value_name = "PAGE")]
     page: Option<String>,
     /// Print what a screen reader gets from each page.
@@ -35,17 +39,23 @@ pub(crate) struct Args {
     pub json: bool,
 }
 
-/// Whether a function gives a document of aiv/html.
-fn gives_page(fun: &TypedFunction) -> bool {
+/// Whether a function gives this type of aiv/html: a document, or a case about one.
+fn gives(fun: &TypedFunction, ty: &str) -> bool {
     matches!(&*collapse_links(fun.return_type.clone()),
-        Type::Named { module, name, .. } if module == "aiv/html" && name == "Html")
+        Type::Named { module, name, .. } if module == "aiv/html" && name == ty)
+}
+fn gives_page(fun: &TypedFunction) -> bool {
+    gives(fun, "Html")
+}
+fn gives_case(fun: &TypedFunction) -> bool {
+    gives(fun, "Case")
 }
 
 /// A finding with everything that says where it is, once for all pages that have it.
 struct Defect {
     code: &'static str,
     rule: &'static str,
-    message: String,
+    message: Message,
     place: Option<(String, u32)>,
     pages: BTreeSet<String>,
 }
@@ -67,9 +77,9 @@ fn reached(functions: &Functions, mut next: Vec<String>) -> BTreeSet<String> {
     reached
 }
 
-/// The pages of the site, and those that equations without parameters give. In a site such an
-/// equation counts if no page uses it: it is there to be judged, with sample values for a page
-/// whose data only a request gives.
+/// The pages of the site, and those that equations without parameters give, with the cases. In
+/// a site such an equation counts if no page uses it: it is there to be judged, with sample
+/// values for a page whose data only a request gives.
 fn judged(
     app: &Checked,
     functions: &Functions,
@@ -88,7 +98,11 @@ fn judged(
         _ => BTreeSet::new(),
     };
     let mut all = Vec::new();
-    for (module, name, fun) in functions.iter().filter(|(.., fun)| gives_page(fun)) {
+    for (module, name, fun) in functions {
+        let case = gives_case(fun);
+        if !case && !gives_page(fun) {
+            continue;
+        }
         let key = format!("{module}.{name}");
         let pure = app.effects.get(&key).is_none_or(BTreeSet::is_empty);
         let own = wanted.is_none_or(|page| page == key) && !used.contains(&key);
@@ -97,15 +111,20 @@ fn judged(
             None => fun.arguments.is_empty().then(String::new),
         };
         if let Some(given) = given.filter(|_| pure && own) {
-            all.push((module.to_string(), name.to_string(), given));
+            all.push(pages::Equation {
+                module: module.to_string(),
+                name: name.to_string(),
+                given,
+                case,
+            });
         }
     }
-    all.sort();
+    all.sort_by(|a, b| (&a.module, &a.name).cmp(&(&b.module, &b.name)));
     let site = site.filter(|_| wanted.is_none());
     if all.is_empty() && site.is_none() {
         let why = match wanted {
-            Some(page) if app.pages.is_some() => shown![Name(page), " is no equation without parameters and effects that gives an Html, and an address of this site starts with /. aivk judge without --page finds all of them."],
-            Some(page) => shown![Name(page), " is no equation without parameters and effects that gives an Html. aivk judge without --page finds them all."],
+            Some(page) if app.pages.is_some() => shown![Name(page), " is no equation without parameters and effects that gives an Html or a case, and an address of this site starts with /. aivk judge without --page finds all of them."],
+            Some(page) => shown![Name(page), " is no equation without parameters and effects that gives an Html or a case. aivk judge without --page finds them all."],
             None => "No equation without parameters gives an Html, so there is nothing to judge. Write one with example values, as front = page(\"Lima\", 30).".into(),
         };
         return Err(Diagnostic::project("Y010", why));
@@ -117,7 +136,9 @@ fn judged(
 /// address with a field says nothing about its value, so then somebody calls it with one.
 fn asked_for(site: &crate::pages::Site) -> Option<String> {
     let of = |closed: bool| site.pages.iter().filter(move |page| page.closed == closed);
-    let address = of(true).chain(of(false)).find_map(crate::pages::Page::fixed)?;
+    let address = of(true)
+        .chain(of(false))
+        .find_map(crate::pages::Page::fixed)?;
     let address = crate::pages::binary(&address);
     Some(format!("element(2, 'aiv@pages':read({address}))"))
 }
@@ -146,7 +167,9 @@ fn stopped(why: &str, place: &str) -> String {
 fn unread(name: &str) -> Diagnostic {
     Diagnostic::project(
         "N105",
-        format!("aiv/html wrote the page {name} in a way that the judge does not know. The Kit is at fault. Report it."),
+        format!(
+            "aiv/html wrote the page {name} in a way that the judge does not know. The Kit is at fault. Report it."
+        ),
     )
 }
 
@@ -164,7 +187,7 @@ fn tell(
         let Defect {
             code, rule, place, ..
         } = defect;
-        let message = Message::from(defect.message.clone());
+        let message = &defect.message;
         let mut entry = json!({"code":code, "rule":rule, "message":message, "pages":defect.pages});
         let mut lines = Vec::new();
         if let Some((module, offset)) = place
@@ -200,12 +223,12 @@ fn tell(
                 page
             ]);
             if !quiet {
-                show::refusal(code, &message, None);
+                show::refusal(code, message, None);
                 lines.into_iter().for_each(show::warn);
                 show::excerpt(source.lines().nth(row - 1).unwrap_or_default(), column);
             }
         } else if !quiet {
-            show::refusal(code, &message, None);
+            show::refusal(code, message, None);
         }
         report.push(entry);
     }
@@ -221,9 +244,13 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
     let mut forms = false;
     let mut found = Vec::<Defect>::new();
     let mut known = BTreeMap::new();
+    let pages = names.len() - judged.cases();
     for (at, name) in names.iter().enumerate() {
-        let text = judged.text(at)?;
+        let text = judged.tree(at);
         let page = tree::read(&text).ok_or_else(|| unread(name))?;
+        if let Some(missing) = judged.missing(at) {
+            found.push(failed_case(&functions, name, &missing));
+        }
         for finding in rules::judge(&page) {
             let place = finding
                 .place
@@ -235,7 +262,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
                     found.push(Defect {
                         code: finding.code,
                         rule: finding.rule,
-                        message: finding.message,
+                        message: finding.message.into(),
                         place,
                         pages: BTreeSet::new(),
                     });
@@ -243,17 +270,19 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
                 });
             found[at].pages.insert(name.clone());
         }
-        if args.tree {
-            let sends = |node: &tree::Node| node.tag == "form" && node.get("method") == Some("post");
+        // The page of a case shows only if somebody asks for that case.
+        if args.tree && (at < pages || args.page.is_some()) {
+            let sends =
+                |node: &tree::Node| node.tag == "form" && node.get("method") == Some("post");
             forms |= app.web.is_some() && page.nodes.iter().any(sends);
-            trees.push(page.print());
+            trees.push(page.lines.to_owned());
         }
     }
     for page in &judged.stopped {
         found.push(Defect {
             code: "Y015",
             rule: "failed-page",
-            message: format!("The view {} for {}. A served page has a second and 32 MB, and it has to come for every value.", page.why, page.page),
+            message: format!("The view {} for {}. A served page has a second and 32 MB, and it has to come for every value.", page.why, page.page).into(),
             place: None,
             pages: BTreeSet::from([page.page.clone()]),
         });
@@ -264,6 +293,9 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
         None if args.page.is_none() => unjudged(&functions, &names),
         _ => Vec::new(),
     };
+    if args.page.is_none() {
+        unjudged.extend(unheld(&functions, &names));
+    }
     if names.is_empty() && judged.stopped.is_empty() {
         unjudged.push(("".into(), "Nothing of this site was judged.".into()));
     }
@@ -289,7 +321,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
         return Ok(good);
     }
     for tree in &trees {
-        show::page(tree);
+        show::page(&format!("{tree}\n"));
     }
     if forms {
         show::say("Nobody asks for a page here, so it has the forms of everybody. aivk walk judges it as each person gets it.".into());
@@ -304,13 +336,23 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
             "."
         ]);
     }
-    let count = names.len() + judged.stopped.len();
+    let count = pages + judged.stopped.len();
     let left: usize = judged.left.iter().map(|left| left.pages.len()).sum();
     let left = match left {
         0 => "".into(),
         left => shown![" · ", left, " not judged"],
     };
-    let pages = shown![count, if count == 1 { " page" } else { " pages" }, left];
+    let cases = match judged.cases() {
+        0 => "".into(),
+        1 => " · 1 case".into(),
+        cases => shown![" · ", cases, " cases"],
+    };
+    let pages = shown![
+        count,
+        if count == 1 { " page" } else { " pages" },
+        cases,
+        left
+    ];
     if good {
         show::say(shown!["OK · ", pages]);
     } else {
@@ -323,6 +365,95 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
         ]);
     }
     Ok(good)
+}
+
+/// A case that does not hold, at the line that a person does not hear.
+fn failed_case(functions: &Functions, name: &str, missing: &pages::Missing) -> Defect {
+    struct Line<'a>(&'a str, Option<u32>);
+    impl<'ast> Visit<'ast> for Line<'_> {
+        fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
+            if let TypedExpr::String {
+                value, location, ..
+            } = expr
+                && tree::collapsed(value) == self.0
+            {
+                self.1.get_or_insert(location.start);
+            }
+            visit::visit_typed_expr(self, expr);
+        }
+    }
+    let (module, own) = name.split_once('.').expect("a judged name");
+    let case = functions
+        .iter()
+        .find(|(other, name, _)| *other == module && *name == own);
+    let (.., fun) = case.expect("a judged case");
+    let mut line = Line(&missing.line, None);
+    line.visit_typed_function(fun);
+    let pages::Missing {
+        why, line: text, ..
+    } = missing;
+    let around = match &*missing.around {
+        "" => String::new(),
+        around => format!(" inside {}", quoted(around)),
+    };
+    let text = quoted(text.strip_prefix("no ").unwrap_or(text));
+    let first = missing.heard.first().map_or("", String::as_str);
+    let (says, heard) = match &**why {
+        "absent" if missing.heard.is_empty() => (
+            format!("Nobody hears {text}{around}, and nothing like it."),
+            false,
+        ),
+        "absent" => (
+            format!("Nobody hears {text}{around}. What a person hears there:"),
+            true,
+        ),
+        "there" => (
+            format!(
+                "A person hears {text}{around}, and the case says that nobody does. It is there:"
+            ),
+            true,
+        ),
+        "several" => (
+            format!(
+                "{text}{around} means more than one part, so nobody knows which one the lines inside it are about. Give the case names that only one of them has. The parts are:"
+            ),
+            true,
+        ),
+        "order" => (
+            format!(
+                "A person hears {text}{around}, but not after {}. The lines of a case stand in the order in which they are heard. What has no order goes into a case of its own.",
+                quoted(first)
+            ),
+            false,
+        ),
+        why => (html::unfit(why, &missing.line), false),
+    };
+    let lines = missing.heard.iter().filter(|_| heard);
+    let message = lines.fold(Message::from(says), |all, line| all.and(line.clone()));
+    Defect {
+        code: "Y019",
+        rule: "failed-case",
+        message,
+        place: Some((module.to_owned(), line.1.unwrap_or(fun.location.start))),
+        pages: BTreeSet::from([name.to_owned()]),
+    }
+}
+
+/// The functions that give a case and that nobody holds, because they take a value or have an
+/// effect. An author would take each for a case that holds.
+fn unheld(functions: &Functions, held: &[String]) -> Vec<(String, Message)> {
+    let reached = reached(functions, held.to_vec());
+    let left = functions
+        .iter()
+        .filter(|(.., fun)| gives_case(fun))
+        .map(|(module, name, _)| format!("{module}.{name}"))
+        .filter(|name| !reached.contains(name));
+    left.map(|name| {
+        let why = shown![Name(&name), " gives a case, and nobody holds it. A case is an equation without parameters and without effects."];
+        let why = why.into();
+        (name, why)
+    })
+    .collect()
 }
 
 /// The functions that give a page from parameters and that no judged page comes from.

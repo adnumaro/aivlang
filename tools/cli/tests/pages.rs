@@ -440,7 +440,7 @@ fn the_page_for_a_failure_needs_nothing() {
     projects::fill(root, "pages/sitemap", &["failed=site.sorry"]);
     accepted(&["check"], root);
     // The judge has it, because no page of the site gives it.
-    assert!(accepted(&["judge", "--page", "site.sorry", "--tree"], root).starts_with("page \"Later\""));
+    assert!(accepted(&["judge", "--page", "site.sorry", "--tree"], root).starts_with("page Later\n"));
     projects::fill(root, "pages/sitemap", &["failed=site.late"]);
     assert_eq!(refused(&["check"], root), "H006 · site.late is what a person sees when a view fails, so it needs nothing else, and it has the effect Clock. Write it without one.");
     projects::fill(root, "pages/sitemap", &["failed=site.written"]);

@@ -24,13 +24,18 @@ walk_next(Worlds) ->
             [World, Person, Address] = binary:split(binary:part(Line, 0, byte_size(Line) - 1), <<"\t">>, [global]),
             put(walk_world, World),
             {What, Own, Kind, Text} = walk_page(Address, maps:get(binary_to_existing_atom(World), Worlds), binary_to_atom(Person)),
-            walk_tell(What, Own, Kind, Text),
+            walk_tell(What, Own, Kind, walk_heard(Text)),
             walk_next(Worlds)
     end.
 
 walk_tell(What, Own, Kind, Text) ->
     Bytes = iolist_to_binary(Text),
     ok = file:write(standard_io, [atom_to_binary(What), $\t, Own, $\t, Kind, $\t, integer_to_binary(byte_size(Bytes)), $\n, Bytes]).
+
+%% What aiv/html reads in the text of a page: its lines and its parts. Other answers stay.
+walk_heard(<<"<!doctype html>", _/binary>> = Text) ->
+    case 'aiv@html':read(Text) of {ok, {Lines, Parts}} -> [Lines, 0, Parts]; {error, nil} -> <<>> end;
+walk_heard(Text) -> Text.
 
 %% Two pages have no address, and their names are none. A question about an act begins with a
 %% sign that no address has.

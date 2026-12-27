@@ -21,6 +21,8 @@ pub(super) struct Judged {
     dir: TempDir,
     /// The address of a page, or the equation that gives it, and its file.
     pages: Vec<(String, String)>,
+    /// The same for the equations that give a case.
+    cases: Vec<(String, String)>,
     pub left: Vec<Left>,
     pub stopped: Vec<Stopped>,
 }
@@ -37,12 +39,55 @@ pub(super) struct Left {
     pub why: String,
 }
 
+/// An equation without effects, with what it gets and whether it gives a case.
+pub(super) struct Equation {
+    pub module: String,
+    pub name: String,
+    pub given: String,
+    pub case: bool,
+}
+
+/// The line of a case that does not hold, as aiv/html says it.
+pub(super) struct Missing {
+    pub why: String,
+    pub line: String,
+    /// The lines that it stands in.
+    pub around: String,
+    /// What a person hears there.
+    pub heard: Vec<String>,
+}
+
 impl Judged {
+    /// The pages, and after them those of the cases.
     pub fn names(&self) -> Vec<String> {
-        self.pages.iter().map(|(name, _)| name.clone()).collect()
+        let all = self.pages.iter().chain(&self.cases);
+        all.map(|(name, _)| name.clone()).collect()
     }
-    pub fn text(&self, at: usize) -> Result<String, Diagnostic> {
-        Ok(fs::read_to_string(self.dir.path().join(&self.pages[at].1))?)
+    pub fn cases(&self) -> usize {
+        self.cases.len()
+    }
+    fn file(&self, at: usize, kind: &str) -> Option<String> {
+        let mut all = self.pages.iter().chain(&self.cases);
+        let (_, file) = all.nth(at)?;
+        fs::read_to_string(self.dir.path().join(format!("{file}.{kind}"))).ok()
+    }
+    #[cfg(test)]
+    pub fn text(&self, at: usize) -> String {
+        self.file(at, "html").expect("a judged page")
+    }
+    /// What aiv/html reads in the page, and nothing if it cannot.
+    pub fn tree(&self, at: usize) -> String {
+        self.file(at, "parts").unwrap_or_default()
+    }
+    pub fn missing(&self, at: usize) -> Option<Missing> {
+        let text = self.file(at, "missing").filter(|text| !text.is_empty())?;
+        let mut parts = text.split('\0').map(str::to_owned);
+        Some(Missing {
+            why: parts.next()?,
+            line: parts.next()?,
+            around: parts.next()?,
+            heard: parts.collect(),
+        })
     }
 }
 
@@ -57,11 +102,11 @@ fn called(key: &str) -> String {
 }
 
 /// The pages of the site, or the one at the address `wanted`, and those that these equations
-/// without effects give. Each has its module, its name and what it gets.
+/// give.
 pub(super) fn judged(
     app: &Checked,
     site: Option<(&Site, Option<&str>)>,
-    equations: &[(String, String, String)],
+    equations: &[Equation],
 ) -> Result<Judged, Diagnostic> {
     let mut body = Vec::new();
     let mut lost = None;
@@ -75,22 +120,35 @@ pub(super) fn judged(
         let name = binary(name);
         format!("alone(\"{file}\", {name}, fun() -> 'aiv@html':render({page}({given})) end)")
     };
-    let mut own = Vec::new();
+    let (mut own, mut cases) = (Vec::new(), Vec::new());
     if let Some(name) = lost {
-        body.push(render("lost.html", LOST, called(name), ""));
-        own.push((LOST.to_owned(), "lost.html".to_owned()));
+        body.push(render("lost", LOST, called(name), ""));
+        own.push((LOST.to_owned(), "lost".to_owned()));
     }
     let mut values = BTreeMap::<&str, Vec<String>>::new();
-    for (at, (module, name, given)) in equations.iter().enumerate() {
-        let file = format!("equation{at}.html");
+    for (at, equation) in equations.iter().enumerate() {
+        let Equation {
+            module,
+            name,
+            given,
+            case,
+        } = equation;
+        let file = format!("equation{at}");
         let key = format!("{module}.{name}");
-        body.push(render(&file, &key, call(module, name), given));
+        body.push(match case {
+            true => format!(
+                "cased(\"{file}\", {}, fun() -> {}() end)",
+                binary(&key),
+                call(module, name)
+            ),
+            false => render(&file, &key, call(module, name), given),
+        });
         // The contract has the function with a parameter, so its module exports it already.
         if given.is_empty() {
             let value = escape_erlang_existing_name(name).to_owned();
             values.entry(module).or_default().push(value);
         }
-        own.push((key, file));
+        if *case { &mut cases } else { &mut own }.push((key, file));
     }
     let dir = runtime::judged(app, &body.join(",\n        "), &values)?;
     let told = fs::read_to_string(dir.path().join("pages")).unwrap_or_default();
@@ -106,7 +164,9 @@ pub(super) fn judged(
         Some((site, wanted)) => given(app, site, wanted, &told)?,
         None => Default::default(),
     };
-    pages.extend(own.into_iter().filter(|(name, _)| stopped.iter().all(|page| page.page != *name)));
+    let runs = |(name, _): &(String, String)| stopped.iter().all(|page| page.page != *name);
+    pages.extend(own.into_iter().filter(runs));
+    cases.retain(runs);
     if let Some((site, Some(address))) = site.filter(|_| pages.is_empty() && stopped.is_empty()) {
         let why = match left.first() {
             Some(Left { why, .. }) => format!("{address} cannot be judged, because {why}."),
@@ -123,6 +183,7 @@ pub(super) fn judged(
     Ok(Judged {
         dir,
         pages,
+        cases,
         left,
         stopped,
     })
@@ -176,7 +237,7 @@ fn given(
         };
         seen.insert(tag);
         match what {
-            "page" => pages.push((address.to_owned(), format!("{}.html", pages.len()))),
+            "page" => pages.push((address.to_owned(), pages.len().to_string())),
             "absent" => absent.push(address.to_owned()),
             _ => {}
         }
