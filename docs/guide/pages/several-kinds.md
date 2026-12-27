@@ -314,13 +314,9 @@ Without `--expect` the command changes nothing. It says what everybody would see
 aivk grants blog --postgres blog
 ```
 
-```text
-48 records of the kind post become visible to everybody.
-310 records of the kind comment become visible to everybody.
-Nothing has changed yet. To activate these forms: aivk grants PROJECT --postgres blog --expect 3
-```
+For a blog with one draft that has one comment, a change to `public.when=none` prints `1 record of the kind post becomes visible to everybody.` and the same for the comment. The last line has the whole command with the number for `--expect`.
 
-With `--expect 3` it reads the records and activates the forms in one step. If two posts in one blog would get the same name, the command stops and names one of them, and the version before goes on.
+With that number it reads the records and activates the forms in one step. If two posts in one blog would get the same name, the command stops and names one of them, and the version before goes on.
 
 ## What this cannot do
 

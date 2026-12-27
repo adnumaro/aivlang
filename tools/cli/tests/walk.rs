@@ -381,11 +381,11 @@ fn a_service_with_several_kinds_of_record_is_walked_through() {
         findings(&walked(dir.path(), &[]))
     };
     // Only somebody without a cart sees this, while the shop has products.
-    let found = walk(&[("[] -> html.button(Start(place), [html.text(\"Open a cart\")])", "[] -> html.ul([])")]);
+    let found = walk(&[("[] -> html.button(Start(place), \"Open a cart\")", "[] -> html.ul([])")]);
     assert!(found.iter().any(|(code, _)| code == "Y008"), "{found:?}");
     // An order that the staff cannot send from its page, and the operation would.
-    let send = "html.button(Send(found.key), [html.text(\"Mark as sent\")])";
-    let sending = "sending key total =\n  total > 5 -> html.p([html.text(\"Too much to send.\")])\n  _ -> html.button(Send(key), [html.text(\"Mark as sent\")])\nbought line Bought =";
+    let send = "html.button(Send(found.key), \"Mark as sent\")";
+    let sending = "sending key total =\n  total > 5 -> html.p(\"Too much to send.\")\n  _ -> html.button(Send(key), \"Mark as sent\")\nbought line Bought =";
     let found = walk(&[(send, "sending(found.key, found.value.total)"), ("bought line Bought =", sending)]);
     assert!(found.len() == 1 && found[0].0 == "Y018" && found[0].1.starts_with("No page offers an editor Send"), "{found:?}");
 }
