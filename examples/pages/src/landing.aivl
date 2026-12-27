@@ -14,7 +14,8 @@ steps =
   route = step("Draw your route", "We know the depth and the length of every berth.")
   pick = step("Pick a berth", "The map shows only those that fit your boat.")
   moor = step("Moor", "The harbour master has your name.")
-  [html.h2("Three steps"), html.ol([route, pick, moor])] |> html.section
+  ol = [route, pick, moor] |> html.ol
+  [html.h2("Three steps"), ol] |> html.section
 step title words = [html.h3(title), html.p(words)] |> html.li
 card plan Plan =
   price = [html.class("price"), html.text(plan.price)] |> html.p

@@ -207,7 +207,7 @@ fn nested(expr: &mut TypedExpr) {
     else {
         return;
     };
-    let mut value = (*first_value.value).clone();
+    let mut value = ungroup(&first_value.value).clone();
     let stages = assignments.iter().map(|(stage, _)| &*stage.value);
     for stage in stages.chain([&**finally]) {
         let mut stage = stage.clone();

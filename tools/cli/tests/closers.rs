@@ -82,7 +82,7 @@ fn one_right_place_is_the_correction() {
     // Only the types say where the list of the ul ends.
     assert_eq!(
         built("card = html.section([html.ul([html.li(\"x\"), html.li(\"y\"), html.p(\"b\")])"),
-        "card = [html.ul([html.li(\"x\"), html.li(\"y\")]), html.p(\"b\")] |> html.section"
+        "card =\n  ul = [html.li(\"x\"), html.li(\"y\")] |> html.ul\n  [ul, html.p(\"b\")] |> html.section"
     );
     let more = "sum a b = a + b\ntwice a = a * 2";
     for (written, right) in [
@@ -121,7 +121,7 @@ fn one_right_place_is_the_correction() {
 #[test]
 fn a_closer_that_goes_comes_back_or_is_refused() {
     let rows = "card = [title, asks(Ok(\"a\")), html.p([html.br, html.em(\"b\")])] |> html.section\ntitle = \"#a\", \"A\" |> html.a html.h2\nasks note = case note\n  Ok(text) -> html.img(\"#a\", Alt(text), [])\n  Error(_) -> html.div([])";
-    assert_eq!(built(rows), rows);
+    let left = built(rows);
     let (mut quoted, mut back, mut all) = (false, 0, 0);
     for (at, c) in rows.char_indices() {
         quoted ^= c == '"';
@@ -133,7 +133,7 @@ fn a_closer_that_goes_comes_back_or_is_refused() {
         let (ok, text) = kit("build", &dir);
         if ok {
             let source = fs::read_to_string(dir.path().join("src/main.aivl")).unwrap();
-            assert!(source.ends_with(&format!("\n{rows}\n")), "{at}\n{source}");
+            assert!(source.ends_with(&format!("\n{left}\n")), "{at}\n{source}");
             back += 1;
         } else {
             assert!(

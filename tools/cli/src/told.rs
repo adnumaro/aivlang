@@ -150,7 +150,15 @@ fn places<'a>(file: &'a Rewritten<'_>) -> Vec<Place<'a>> {
 }
 
 pub(super) fn tell(files: &[Rewritten<'_>]) {
-    let places: Vec<_> = files.iter().flat_map(places).collect();
+    let mut places: Vec<_> = files.iter().flat_map(places).collect();
+    // Two places in the Kit can give the same reason.
+    let mut same: BTreeMap<Arc<str>, Arc<str>> = BTreeMap::new();
+    for place in &mut places {
+        let kinds = std::mem::take(&mut place.kinds).into_iter();
+        place.kinds = kinds
+            .map(|(kind, text)| (same.entry(text.clone()).or_insert(kind).clone(), text))
+            .collect();
+    }
     let mut kinds: Vec<&Arc<str>> = Vec::new();
     for kind in places.iter().flat_map(|place| place.kinds.keys()) {
         if !kinds.contains(&kind) {

@@ -4407,7 +4407,7 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
 
     /// This value as one of the other type, if a conversion gives it. The elements of a list
     /// or a tuple that is written here are converted one by one.
-    fn fitted(&self, value: &TypedExpr, to: &Arc<Type>) -> Option<TypedExpr> {
+    pub(crate) fn fitted(&self, value: &TypedExpr, to: &Arc<Type>) -> Option<TypedExpr> {
         let _ = self.environment.conversions?;
         let to = collapse_links(to.clone());
         if let Some(conversion) = self.conversion(&to, &value.type_()) {

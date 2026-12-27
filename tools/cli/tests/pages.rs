@@ -182,6 +182,30 @@ list links = map(links, link)
     assert_eq!(wrong("[\"#top\", ..others, \"#end\"]"), format!("H008 · \"https://example\" {form}"));
 }
 
+/// A list before |> gets the addresses that it gets between the parentheses of a call. The
+/// build writes both rows in the same way.
+#[test]
+fn a_chain_takes_the_addresses_that_a_call_takes() {
+    let more = "link to = html.a(to, [])
+pairs all List(#(Url, String)) = map(all, pair)
+pair one #(Url, String) = html.a(one.0, one.1)
+under all List(Url) word = [html.text(word), ..map(all, link)]
+";
+    for (call, chain, shown) in [
+        ("html.p(map([\"#a\", \"#b\"], link))", "[\"#a\", \"#b\"] |> map(link) html.p", "<p><a href=\"#a\"></a><a href=\"#b\"></a></p>"),
+        ("html.p(pairs([#(Home, \"a\"), #(Pricing, \"b\")]))", "[#(Home, \"a\"), #(Pricing, \"b\")] |> pairs html.p", "<p><a href=\"/\">a</a><a href=\"/pricing/\">b</a></p>"),
+        ("html.p(under([\"#a\", \"#b\"], \"c\"))", "[\"#a\", \"#b\"], \"c\" |> under html.p", "<p>c<a href=\"#a\"></a><a href=\"#b\"></a></p>"),
+    ] {
+        for row in [call, chain] {
+            assert_eq!(home("card", &format!("card = {row}\n{more}")), shown, "{row}");
+        }
+        let dir = site("card", &format!("card = {call}\n{more}"));
+        accepted(&["build"], dir.path());
+        let source = fs::read_to_string(dir.path().join("src/site.aivl")).unwrap();
+        assert!(source.contains(&format!("\ncard = {chain}\n")), "{source}");
+    }
+}
+
 /// The address of a page can only mean that page, so the Kit writes its value.
 #[test]
 fn the_address_of_a_page_becomes_its_value() {

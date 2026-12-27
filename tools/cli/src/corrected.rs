@@ -81,6 +81,9 @@ fn accept(
     checked.map_err(|failed| failed.expect("only a likely correction can be in doubt"))
 }
 
+/// A program that was right with its corrections, and its sources after them.
+type Right = (Corrections, Sources, Checked);
+
 /// Nothing if a likely correction is in doubt. Without `trust` those are refusals.
 fn rounds(
     config: &str,
@@ -88,6 +91,26 @@ fn rounds(
     target: Target,
     rules: impl Fn(&mut Sources) -> Result<Checked, Diagnostic>,
     trust: bool,
+) -> Result<Checked, Option<(Corrections, Diagnostic)>> {
+    let mut right = None;
+    let checked = every_round(config, sources, target, rules, trust, &mut right);
+    match (checked, right) {
+        // The program was right before its nested parts had rows, so they stay where they were.
+        (Err(_), Some((corrections, text, app))) => {
+            *sources = text;
+            Ok(Checked { corrections, ..app })
+        }
+        (checked, _) => checked,
+    }
+}
+
+fn every_round(
+    config: &str,
+    sources: &mut Sources,
+    target: Target,
+    rules: impl Fn(&mut Sources) -> Result<Checked, Diagnostic>,
+    trust: bool,
+    right: &mut Option<Right>,
 ) -> Result<Checked, Option<(Corrections, Diagnostic)>> {
     let written = Corrections {
         written: sources.clone(),
@@ -119,8 +142,13 @@ fn rounds(
                 continue;
             }
             // The program is right, and a row for a part of a page does not change what it does.
-            Ok(app) if !app.named.is_empty() => {
-                app.named.into_iter().for_each(|edit| done.apply(edit));
+            Ok(mut app) if !app.named.is_empty() => {
+                let named = std::mem::take(&mut app.named);
+                let mut kept = done.clone();
+                let places = named.iter().map(|edit| (edit.module.clone(), edit.start));
+                kept.nested = places.chain(app.nested.clone()).collect();
+                *right = Some((kept, next, app));
+                named.into_iter().for_each(|edit| done.apply(edit));
                 continue;
             }
             Ok(app) => {

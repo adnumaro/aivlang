@@ -341,6 +341,7 @@ impl<'a, 'b, 'c> PipeTyper<'a, 'b, 'c> {
         mut arguments: Vec<CallArg<UntypedExpr>>,
         location: SrcSpan,
     ) -> TypedExpr {
+        self.fit_first_value(&function);
         arguments.insert(0, self.untyped_left_hand_value_variable_call_argument());
         // TODO: use `.with_unify_error_situation(UnifyErrorSituation::PipeTypeMismatch)`
         // This will require the typing of the arguments to be lifted up out of
@@ -373,6 +374,7 @@ impl<'a, 'b, 'c> PipeTyper<'a, 'b, 'c> {
             .purity
             .merge(function.called_function_purity());
 
+        self.fit_first_value(&function);
         // What the compiler of Aiv puts around an argument goes around this one too.
         if self.expr_typer.environment.conversions.is_some()
             && let Some((arguments, type_)) = function.type_().fn_types()
@@ -420,6 +422,37 @@ impl<'a, 'b, 'c> PipeTyper<'a, 'b, 'c> {
             fun: function,
             arguments: vec![self.typed_left_hand_value_variable_call_argument()],
             open_parenthesis: None,
+        }
+    }
+
+    /// A list or a tuple that is written before the first stage gets the conversions of its
+    /// elements, as it would between the parentheses of a call.
+    fn fit_first_value(&mut self, function: &TypedExpr) {
+        let Some(conversions) = self.expr_typer.environment.conversions else {
+            return;
+        };
+        let wanted = function.type_().fn_types();
+        let wanted = wanted.and_then(|(arguments, _)| arguments.into_iter().next());
+        let converts = |wanted: &Arc<Type>| {
+            let mut all = conversions.all.iter();
+            all.any(|conversion| holds(wanted, &conversion.to))
+        };
+        let Some(wanted) = wanted.filter(|own| self.assignments.is_empty() && converts(own)) else {
+            return;
+        };
+        let written = match &*self.first_value.value {
+            TypedExpr::Block { statements, .. } => match statements.as_slice() {
+                [Statement::Expression(value)] => value,
+                _ => return,
+            },
+            value => value,
+        };
+        if matches!(written, TypedExpr::List { .. } | TypedExpr::Tuple { .. })
+            && let Some(value) = self.expr_typer.fitted(written, &wanted)
+        {
+            self.argument_type = value.type_();
+            self.first_value =
+                new_pipeline_assignment(self.expr_typer, value, self.first_value.location);
         }
     }
 
@@ -495,6 +528,23 @@ impl<'a, 'b, 'c> PipeTyper<'a, 'b, 'c> {
                 _ => (),
             }
         }
+    }
+}
+
+/// Whether a value of this type has a value of the other one in it.
+fn holds(type_: &Arc<Type>, other: &(EcoString, EcoString)) -> bool {
+    match &*collapse_links(type_.clone()) {
+        Type::Named {
+            module,
+            name,
+            arguments,
+            ..
+        } => {
+            (module, name) == (&other.0, &other.1)
+                || arguments.iter().any(|inner| holds(inner, other))
+        }
+        Type::Tuple { elements } => elements.iter().any(|inner| holds(inner, other)),
+        Type::Fn { .. } | Type::Var { .. } => false,
     }
 }
 
