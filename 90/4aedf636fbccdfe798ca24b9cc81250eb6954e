@@ -1,0 +1,133 @@
+runtime/beam/walk.hrl
+  s_b761624552504c::t_188c51f4e8d491 223-228,307-308,409,422,524
+docs/guide/pages/delivery-and-recovery.md
+  s_b761624552504c::t_f3d4261978dad8 56-57
+tools/cli/src/web.rs
+  s_b761624552504c::t_7c042a4fcd07c9 350
+packages/http/acts.hrl
+  s_b761624552504c::t_188c51f4e8d491 239-241
+tools/cli/tests/access_postgres/web.rs
+  s_b761624552504c::t_a6a4df0713c4e3 93
+tools/cli/src/teach.rs
+  s_b761624552504c::t_6c07257f4cb279 228,1403,1512-1513
+  s_b761624552504c::t_628b00be5c8760 96,345-376
+  s_b761624552504c::t_d8566ea2b0f49d 1514
+examples/shop/src/cart.aivl
+  s_b761624552504c::t_b9aa2709a12e3c 8
+tools/cli/tests/every_command.rs
+  s_b761624552504c::t_628b00be5c8760 120
+bench/keys/run.sh
+  s_b761624552504c::t_a6a4df0713c4e3 56
+examples/shop/src/domain.aivl
+  s_b761624552504c::t_b9aa2709a12e3c 13
+docs/guide/pages/trust-and-known-limits.md
+  s_b761624552504c::t_369361264381cc 52-55
+tools/cli/src/equations/names.rs
+  s_b761624552504c::t_fa5405be7c6b18 221,251-265
+  s_b761624552504c::t_77dc29ddf53e19 266-267
+docs/guide/pages/several-kinds.md
+  s_b761624552504c::t_7537a5e9d29fc7 54
+  s_b761624552504c::t_8750cc0f507ad1 1-24,26-53,55-86,88-215,217-274,276-277
+  s_b761624552504c::t_48d279461e15c3 275
+  s_b761624552504c::t_b9aa2709a12e3c 25,87,216
+tools/cli/tests/web_service.rs
+  s_b761624552504c::t_628b00be5c8760 93,95-98,100,102-107,114,150,181,185
+CHANGELOG.md
+  s_b761624552504c::t_beed6204b22e96 5-32
+packages/server/access.hrl
+  s_b761624552504c::t_188c51f4e8d491 294
+tools/cli/tests/access_postgres/owned.rs
+  s_b761624552504c::t_4e7f573e64e937 4,7,21,114,131,181,204,327
+tools/cli/tests/access_postgres/related.rs
+  s_b761624552504c::t_4e7f573e64e937 16-18,20,22,57,75,493
+docs/guide/pages/walking-through-a-site.md
+  s_b761624552504c::t_f3d4261978dad8 15
+  s_b761624552504c::t_369361264381cc 82,84,104-105,148
+tools/cli/tests/access_postgres/owned_storage.rs
+  s_b761624552504c::t_4e7f573e64e937 18,20,36,40-41,65,73,106,113,121,131
+tools/cli/tests/kinds.rs
+  s_b761624552504c::t_fa5405be7c6b18 46-53,57-68,70,72-100,103,105
+  s_b761624552504c::t_2c83025ff33164 71
+  s_b761624552504c::t_f0cb8dd335527d 1-45,54-56,101-102,104,106-107
+  s_ba90bcba4cb7b8::t_a8e60fd11beeea 69
+docs/guide/pages/pages-of-a-service.md
+  s_b761624552504c::t_f3d4261978dad8 15,80,88,213
+packages/server/people.hrl
+  s_b761624552504c::t_188c51f4e8d491 37-39
+  s_b761624552504c::t_82ca312d3ec860 381-384,507,518-521,523-529,535,595-602
+tools/cli/src/kinds.rs
+  s_b761624552504c::t_fa5405be7c6b18 302-303,337-341,554
+docs/guide/pages/first-web-service.md
+  s_b761624552504c::t_f3d4261978dad8 46-48
+  s_b761624552504c::t_369361264381cc 56,58,66,68,70-72,75
+tools/cli/tests/lessons.rs
+  s_b761624552504c::t_ef2d04b2154279 132-133
+  s_b761624552504c::t_628b00be5c8760 124-131,134-142
+tools/cli/tests/form_files.rs
+  s_b761624552504c::t_6c07257f4cb279 220
+tools/cli/src/web/openapi.rs
+  s_b761624552504c::t_4e7f573e64e937 539,722
+  s_b761624552504c::t_facdfc195bce08 662-667,710
+  s_b761624552504c::t_7c042a4fcd07c9 76
+docs/guide/modules/aiv-store-name.md
+  s_b761624552504c::t_369361264381cc 27
+docs/guide/menu.json
+  s_b761624552504c::t_369361264381cc 46
+docs/guide/pages/storage-keys-and-audit.md
+  s_b761624552504c::t_48d279461e15c3 16,26
+docs/guide/pages/access-and-roles.md
+  s_b761624552504c::t_f3d4261978dad8 57-59,74,94-95,127,142,182,317,363-364,435
+  s_b761624552504c::t_369361264381cc 12,153,164,194,205-206,220,233,237,247,249-251,254,269,273,301,305-307
+  s_b761624552504c::t_facdfc195bce08 225,277
+  s_b761624552504c::t_7537a5e9d29fc7 312-314,316
+compiler/transition/src/form/lower.rs
+  s_b761624552504c::t_f0602a8c34ecc3 360-363
+  s_b761624552504c::t_fa5405be7c6b18 350
+tools/cli/tests/verdicts.rs
+  s_b761624552504c::t_6c07257f4cb279 249
+docs/guide/pages/lists-and-documents.md
+  s_b761624552504c::t_f3d4261978dad8 48-49,139-140
+docs/guide/pages/deployment.md
+  s_b761624552504c::t_f3d4261978dad8 119-120
+docs/guide/pages/forms-and-acts.md
+  s_b761624552504c::t_f3d4261978dad8 15,229
+  s_b761624552504c::t_48d279461e15c3 442
+bench/grants/run.sh
+  s_b761624552504c::t_369361264381cc 163
+  s_b761624552504c::t_a6a4df0713c4e3 2-4,11,36,43,47-50,52-56,61-64,66-75,77-78,81-87,93,101-104,106-108,110,113,116,118,120,122-128,130-137,139-142,148-162,164-174,176
+tools/cli/src/project.rs
+  s_b761624552504c::t_6c07257f4cb279 1914-1916
+tools/cli/src/resources.rs
+  s_b761624552504c::t_2c83025ff33164 37
+  s_b761624552504c::t_fa5405be7c6b18 42-50
+examples/shop/src/asks.aivl
+  s_b761624552504c::t_7bd5d5a3820d8c 1
+examples/shop/src/site.aivl
+  s_b761624552504c::t_f5b369415248ec 50,52-53,78
+tools/cli/tests/people_postgres/kinds.rs
+  s_b761624552504c::t_8fb3532bb25371 157-164,311-369
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "904aedf636fbccdfe798ca24b9cc81250eb6954e",
+  "prompts": {},
+  "sessions": {
+    "s_b761624552504c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02c8b7cb-8ba9-4bca-84b1-f9ae54323915",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_ba90bcba4cb7b8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ad27be27-fcd7-46b7-85fa-0e86104bd072",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
