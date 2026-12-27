@@ -1,0 +1,79 @@
+README.md
+  s_55ab8401dc7297::t_73bc75cbf9998c 115
+tools/cli/src/dispatch.rs
+  s_55ab8401dc7297::t_5c4d99276d1138 261
+tools/cli/src/teach.rs
+  s_55ab8401dc7297::t_73bc75cbf9998c 215,1410-1411
+  s_55ab8401dc7297::t_762518323be6d9 1412
+tools/cli/src/database.rs
+  s_55ab8401dc7297::t_5c4d99276d1138 16,116
+packages/postgres/remote.sh
+  s_55ab8401dc7297::t_fe74072fb9a239 121-126,269
+packages/postgres/src/endpoint.rs
+  s_55ab8401dc7297::t_d4cb34ddb2798c 4,8-11,16-37,44-68,73-82,89-96,113-114,117,125,128-130,132-134,138-145,148,170-172,174,187,198-201,203-204,240-255
+  s_55ab8401dc7297::t_a31b25f58cd5a0 13,40-43,69-72,83-88
+  s_55ab8401dc7297::t_5e490e4cb1d7d4 38-39,126-127
+  s_55ab8401dc7297::t_7c8a6df8748a5d 131
+tools/cli/src/repartition.rs
+  s_55ab8401dc7297::t_5c4d99276d1138 179
+tools/cli/src/runtime.rs
+  s_55ab8401dc7297::t_5c4d99276d1138 36,40-41,43-44
+  s_55ab8401dc7297::t_4dbcea0d068b57 904-907
+tools/cli/tests/observer/policy.rs
+  s_55ab8401dc7297::t_5c4d99276d1138 30,89
+packages/server/postgres.hrl
+  s_55ab8401dc7297::t_13e69929d4e6bd 307
+tools/cli/tests/storage_policy.rs
+  s_55ab8401dc7297::t_5c4d99276d1138 40
+tools/cli/src/database/live.rs
+  s_55ab8401dc7297::t_5e490e4cb1d7d4 118-119,137-141,143-146,152-155,158,160,169-171,174-179,189-192,197,201,599-607,673,676,742,849-850,885,1056,1089-1090,1092-1093,1101,1107,1126,1154,1188-1190,1205,1216
+  s_55ab8401dc7297::t_c3a9e6e6139d98 147-151,1259-1262
+  s_55ab8401dc7297::t_4dbcea0d068b57 157,161,1032
+  s_55ab8401dc7297::t_8664f9c38d755f 136
+  s_55ab8401dc7297::t_73bc75cbf9998c 1091
+  s_55ab8401dc7297::t_5c4d99276d1138 142,389,598,852
+  s_55ab8401dc7297::t_fca1ba0e84f611 134-135,159
+docs/guide/pages/storage-keys-and-audit.md
+  s_55ab8401dc7297::t_0a72a91af6ec31 64
+  s_55ab8401dc7297::t_2b8f206f99e521 65
+packages/postgres/src/bin/aiv-issuer/main.rs
+  s_55ab8401dc7297::t_a31b25f58cd5a0 18-21
+  s_55ab8401dc7297::t_d4cb34ddb2798c 16-17,22
+docs/guide/pages/trust-and-known-limits.md
+  s_55ab8401dc7297::t_73bc75cbf9998c 122-124
+docs/research/tour/evidence.json
+  s_55ab8401dc7297::t_01755906ec39f2 3
+docs/guide/pages/aivk-commands.md
+  s_55ab8401dc7297::t_0a72a91af6ec31 29
+tools/cli/tests/embedded_postgres.rs
+  s_55ab8401dc7297::t_099c1fcacc60ee 5,8,11,17-21,94-131,137-139,227-242,248,251,253,259-260,262,273-277,282,291,295-300,307-312,317-322,327-330,336-351,356-361,393-396,401-408
+  s_55ab8401dc7297::t_fe74072fb9a239 9,261,287-290,362-364,368,373-382,387-392
+  s_55ab8401dc7297::t_a31b25f58cd5a0 132-136,243-247,249-250,254-258,263-272,278-281,283-286,292-294,301-306,313-316,323-326,331-335,352-355,365-367,369-372,384,397-400
+packages/postgres/connect.hrl
+  s_55ab8401dc7297::t_13e69929d4e6bd 60-67,74-91
+  s_55ab8401dc7297::t_74b015484541fd 92
+tools/cli/src/dispatch/followers.rs
+  s_55ab8401dc7297::t_5c4d99276d1138 167
+docs/guide/pages/deployment.md
+  s_55ab8401dc7297::t_73bc75cbf9998c 76,78,80-82,86,90,92,94
+  s_55ab8401dc7297::t_0a72a91af6ec31 31,72-75,77,79,83-85,87,89,91,93,165
+  s_55ab8401dc7297::t_79121e261d8ab7 88
+packages/postgres/README.md
+  s_55ab8401dc7297::t_73bc75cbf9998c 27-37,70-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dc9da60a836705f1bef956cd82d1172da981dc10",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
