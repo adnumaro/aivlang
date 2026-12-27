@@ -336,6 +336,25 @@ fn an_image_of_another_site_is_in_the_contract() {
     assert!(head("html.preview(\"https://a.example/a.png\", Decoration)").0);
 }
 
+/// A host of files sends no policy, so the build looks at each page that it writes. Only there an
+/// address from data has its text.
+#[test]
+fn a_page_that_becomes_a_file_has_no_image_of_an_unlisted_site() {
+    let more = "photo name = case html.url(\"https://a.example/?of=1&name=\" <> name)\n  Ok(to) -> html.img(to, Decoration, [])\n  Error(_) -> html.br\nicon name = case html.url(\"https://b.example/\" <> name)\n  Ok(to) -> html.icon(to)\n  Error(_) -> html.description(name)\n";
+    let dir = site("photo(\"boat\")", more);
+    let root = dir.path();
+    projects::edit(root, "src/site.aivl", "head: html.stylesheet(\"/site.css\")", "head: [html.stylesheet(\"/site.css\"), icon(title)]");
+    accepted(&["check"], root);
+    for (page, address, site) in [("/", "https://a.example/?of=1&name=boat", "https://a.example"), ("/", "https://b.example/Home", "https://b.example")] {
+        let says = format!("H008 · On the page \"{page}\", \"{address}\" is an image of another site, and a page shows only those of the sites that its contract lists. Put the file in static/ and write its address there, or list that site: ");
+        let repair = format!("aivk form pages/sitemap img+={site}");
+        assert_eq!(refused(&["build"], root), says + &repair);
+        assert!(!root.join("build/site").exists());
+        projects::command(root, &repair);
+    }
+    accepted(&["build"], root);
+}
+
 /// A class without a rule changes nothing on the page, and nobody notices.
 #[test]
 fn every_class_stands_in_a_stylesheet() {

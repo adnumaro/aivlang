@@ -126,6 +126,16 @@ pub(crate) fn write(root: &Path, app: &Checked, site: &Site) -> Result<Built, Di
         return Err(refused(site, &links, &why));
     }
     ran?;
+    // A host of files sends no policy, so nothing else keeps a browser from another site there.
+    let images = fs::read_to_string(work.join("pages.images"))?;
+    for one in images.lines().collect::<Vec<_>>().chunks(2) {
+        if let [page, image] = one
+            && let Some(why) = site.unlisted(image)
+        {
+            let message = format!("On the page {}, {why}", quote(page));
+            return Err(Diagnostic::project("H008", message));
+        }
+    }
     let pages = fs::read_to_string(work.join("pages.done"))?
         .parse()
         .unwrap_or_default();

@@ -231,7 +231,7 @@ img-src 'self' https://pictures.example
 
 Each site stands there with `https://` and its name, and with its port if that is not 443. A path, a `*` and `http://` are refused.
 
-An address can also come from data, through [`html.url`](aiv-html.md#url). `aivk check` cannot see it, and the policy stops it all the same: the browser does not ask for the image. [`aivk judge`](judging-a-page.md) and [`aivk walk`](walking-through-a-site.md) name such an image in the pages that they compute.
+An address can also come from data, through [`html.url`](aiv-html.md#url). `aivk check` cannot see it, and the policy stops it all the same: the browser does not ask for the image. [`aivk judge`](judging-a-page.md) and [`aivk walk`](walking-through-a-site.md) name such an image in the pages that they compute. `aivk build` refuses it in a page that it writes as a file, because the host of the files does not send this policy.
 
 A stylesheet can name only files of `static`, also if the contract lists a site. The rule below asks for its image only if the text of a field begins with a B, so it would tell the other site something about that text:
 
