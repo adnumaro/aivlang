@@ -33,7 +33,7 @@ fn site(pages: &str, view: &str, paths: &[&str]) -> TempDir {
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
     fs::write(root.join("src/sitemap.aivl"), pages).unwrap();
-    let frame = "frame title parts = Html(lang: \"en\", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])\n";
+    let frame = "frame title parts = Html(lang: \"en\", title, head: [], before: [], main: [html.h1([html.text(title)]), html.p([html.a(Home, [html.text(\"The start\")])]), ..parts], after: [])\n";
     fs::write(root.join("src/site.aivl"), format!("view page!Abort = case page\n{view}{frame}")).unwrap();
     projects::modules(root, "entry='site'\n[modules.sitemap]\nexports=[]\n[modules.site]\nexports=['view']\nimports=['aiv/html','sitemap']\ncalls=[]\ngrants=['Abort']\n");
     projects::fill(root, "pages/sitemap", &[&["view=site.view"], paths].concat());
@@ -62,7 +62,7 @@ noted notes = case notes
   Ok(text) -> "Notes: " <> text
   Error(Nil) -> "The notes are for the owner."
 enter = frame("Sign in", [html.p([html.text("This page is for people of the service.")])])
-frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
+frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), html.p([html.a(Home, [html.text("The start")])]), ..parts], after: [])
 "#;
 
 /// The service that `aivk new` writes, with a list of its tasks and a page for each.
@@ -117,6 +117,41 @@ fn a_link_that_leads_nowhere_is_a_finding() {
     let dir = site("Page = Home | Find(words String)\n", view, &["Home.path=/", "Find.path=/find/", "Find.state=words \"all\""]);
     let found = findings(&walked(dir.path(), &[]));
     assert!(found.len() == 1 && found[0].0 == "Y014" && found[0].1.starts_with("/ leads to /find/?words=, and somebody who has not signed in gets no page there"), "{found:?}");
+}
+
+/// The same with a link, on a site without a service: `aivk check` and `aivk judge` accept it.
+#[test]
+fn a_town_that_does_not_exist_is_found_on_the_way() {
+    let view = "  Home -> Ok(frame(\"Home\", [html.p([html.a(Town(\"Atlantis\"), [html.text(\"Atlantis\")])])]))\n  Town(\"Lima\") -> Ok(frame(\"Lima\", []))\n  _ -> Error(Nil)\n";
+    let dir = site("Page = Home | Town(name String)\n", view, &["Home.path=/", "Town.path=/towns/{name}/"]);
+    for before in ["check", "judge"] {
+        assert!(asked(dir.path(), &[before]).0);
+    }
+    let found = findings(&walked(dir.path(), &[]));
+    assert!(found.len() == 1 && found[0].0 == "Y014" && found[0].1.starts_with("/ leads to /towns/Atlantis/"), "{found:?}");
+}
+
+/// Somebody who comes to such a page can only go back. It can depend on the person.
+#[test]
+fn a_page_without_a_way_out_is_a_finding() {
+    let dir = site("Page = Home | About\n", "  Home -> frame(\"Home\", [html.p([html.a(About, [html.text(\"About\")])])])\n  About -> Html(lang: \"en\", title: \"About\", head: [], before: [], main: [html.h1([html.text(\"About\")]), html.p([html.a(About, [html.text(\"This page\")])])], after: [])\n", &["Home.path=/", "About.path=/about/"]);
+    let found = findings(&walked(dir.path(), &[]));
+    assert!(found.len() == 1 && found[0].0 == "Y017" && found[0].1.starts_with("/about/ has no link to another page, no form and no button for somebody who has not signed in"), "{found:?}");
+}
+
+/// One question for each item of a list is too much, and only a full service shows it.
+#[test]
+fn a_page_that_asks_too_often_is_a_finding() {
+    let dir = service();
+    let root = &dir.path().join("shop");
+    let view = TASKS
+        .replace("_ -> html.ul(map(items, row))", "_ -> html.ul([..map(items, asked), ..map(items, row), ..map(items, asked)])")
+        .replace("row found task.Found", "asked found task.Found!Read<task> = case task.get(found.key)\n  Ok(own) -> html.li([html.text(\"Again \" <> own.value.title)])\n  Error(Nil) -> html.li([html.text(\"Gone\")])\nrow found task.Found");
+    fs::write(root.join("src/site.aivl"), view).unwrap();
+    let report = walked(root, &[]);
+    let found = findings(&report);
+    assert!(found.len() == 1 && found[0].0 == "Y015", "{report:#}");
+    assert!(found[0].1.starts_with("The view asks the service more than 32 times for /desk/, so a member gets the page for a failure."), "{found:?}");
 }
 
 /// A list without an end takes nothing away from the other pages, and the walk says what it

@@ -1237,6 +1237,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "Y016" => {
             "The contract says what the act does, and aivk walk saw it in no form and no button, for any person and any record. Offer it on a page, or take it out of the type Act and out of the contract."
         }
+        "Y017" => {
+            "A person who comes to this page can only go back. Lead them on: put a link to another page into the part that all pages share, or into the row of this page, as html.a(Home, [html.text(\"All towns\")]). A link to the page itself leads nowhere."
+        }
         "P421" => {
             "Audit the epoch. Validate the private directory against the namespace and policy. Use grants --expect N as the operator."
         }

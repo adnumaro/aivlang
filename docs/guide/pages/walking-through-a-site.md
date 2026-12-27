@@ -35,7 +35,7 @@ row found task.Found = html.li([html.a(One(found.key), [html.text(found.value.ti
 more next = case next
   Ok(after) -> html.p([html.a(Tasks(Ok(after)), [html.text("More tasks")])])
   Error(Nil) -> html.p([html.text("These are all.")])
-one found task.Found = frame(found.value.title, [finish(found.key, found.value.status)])
+one found task.Found = frame(found.value.title, [finish(found.key, found.value.status), html.p([html.a(Tasks(Error(Nil)), [html.text("All tasks")])])])
 finish key status = case status
   Open -> html.button(Finish(key, status: Done), [html.text("Finish")])
   _ -> html.p([html.text("This task is done.")])
@@ -68,7 +68,11 @@ Y008 · html.ul is empty, so nobody can tell whether there is nothing or somethi
   src/site.aivl:7:42 · site.tasks · /desk/
   | tasks page task.Listed = frame("Tasks", [html.ul(map(page.items, row)), mo
   |                                          ^
-1 finding in 91 pages of 4 kinds · nobody 4 · member 29 · editor 29 · owner 29 · 23 records
+Y017 · /desk/ has no link to another page, no form and no button for a member, who can only go back. Put a link into it, as html.a(Home, [html.text("...")]).
+  src/site.aivl:23:21 · site.frame · /desk/
+  | frame title parts = Html(lang: "en", title, head: [], before: [], main: [h
+  |                     ^
+2 findings in 91 pages of 4 kinds · nobody 4 · member 29 · editor 29 · owner 29 · 23 records
 Not shown · no act was sent
 The walk divides a list into pages itself. Which record and which field a person gets comes from the service.
 ```
@@ -85,7 +89,11 @@ aivk walk shop
 ```
 
 ```output
-No finding in 91 pages of 4 kinds · nobody 4 · member 29 · editor 29 · owner 29 · 23 records
+Y017 · /desk/ has no link to another page, no form and no button for a member, who can only go back. Put a link into it, as html.a(Home, [html.text("...")]).
+  src/site.aivl:23:21 · site.frame · /desk/
+  | frame title parts = Html(lang: "en", title, head: [], before: [], main: [h
+  |                     ^
+1 finding in 91 pages of 4 kinds · nobody 4 · member 29 · editor 29 · owner 29 · 23 records
 Not shown · no act was sent
 The walk divides a list into pages itself. Which record and which field a person gets comes from the service.
 ```
@@ -107,7 +115,11 @@ aivk walk shop --limit 12
 ```
 
 ```output
-No finding in 40 pages of 4 kinds · nobody 4 · member 12 · editor 12 · owner 12 · 23 records
+Y017 · /desk/ has no link to another page, no form and no button for a member, who can only go back. Put a link into it, as html.a(Home, [html.text("...")]).
+  src/site.aivl:23:21 · site.frame · /desk/
+  | frame title parts = Html(lang: "en", title, head: [], before: [], main: [h
+  |                     ^
+1 finding in 40 pages of 4 kinds · nobody 4 · member 12 · editor 12 · owner 12 · 23 records
 Not shown · 51 more addresses of One past the limit of 12 · no act was sent
 The walk divides a list into pages itself. Which record and which field a person gets comes from the service.
 ```
@@ -121,7 +133,11 @@ aivk walk shop
 ```
 
 ```output
-No finding in 91 pages of 4 kinds · nobody 4 · member 29 · editor 29 · owner 29 · 23 records
+Y017 · /desk/ has no link to another page, no form and no button for a member, who can only go back. Put a link into it, as html.a(Home, [html.text("...")]).
+  src/site.aivl:23:21 · site.frame · /desk/
+  | frame title parts = Html(lang: "en", title, head: [], before: [], main: [h
+  |                     ^
+1 finding in 91 pages of 4 kinds · nobody 4 · member 29 · editor 29 · owner 29 · 23 records
 Not shown · no record with status Archived · no act was sent
 The walk divides a list into pages itself. Which record and which field a person gets comes from the service.
 ```
@@ -134,15 +150,16 @@ With `--json`, the field `complete` says whether everything was shown. The comma
 
 ## What it finds
 
-The walk has every rule of [`aivk judge`](judging-a-page.md#what-it-refuses), and four that need more than one page:
+The walk has every rule of [`aivk judge`](judging-a-page.md#what-it-refuses), and six that need more than one page or a person:
 
 | Code | What is wrong |
 |---|---|
 | [`Y003`](diagnostics.md#y003) | A link to a part of another page that does not have it |
 | [`Y013`](diagnostics.md#y013) | One title for two kinds of pages, or for every page of a kind |
 | [`Y014`](diagnostics.md#y014) | A link to a page that this person does not get |
-| [`Y015`](diagnostics.md#y015) | A view that stops, or takes longer than a view may, for a record that the service accepts |
+| [`Y015`](diagnostics.md#y015) | A view that stops for a record that the service accepts, takes more than a second or asks the service more than 32 times |
 | [`Y016`](diagnostics.md#y016) | An act that no page offers to anybody |
+| [`Y017`](diagnostics.md#y017) | A page without a link to another one, a form or a button for this person |
 
 It cannot know whether a text means what it should. The titles of its records are words with a number, so an address or a name in a string looks like any other word. It does not put two records in relation to each other. For such a page write [an equation with sample values](judging-a-page.md#which-pages-it-judges).
 

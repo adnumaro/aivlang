@@ -362,6 +362,27 @@ struct Plan<'a> {
     limit: usize,
 }
 
+impl Walk {
+    /// A page that leads nowhere else, for this person. A link to itself is no way out.
+    fn dead_end(&mut self, page: &Page, answer: &Answer, person: &str) {
+        let own = |to: &str| to.split('#').next() == Some(&*answer.address);
+        let leads = |node: &tree::Node| match node.tag {
+            "form" => true,
+            "a" => node.get("href").is_some_and(|to| !to.starts_with('#') && !own(to)),
+            _ => false,
+        };
+        if !page.nodes.iter().any(leads) {
+            let place = placed(page, page.find("main").unwrap_or_default());
+            let message = format!(
+                "{} has no link to another page, no form and no button for {}, who can only go back. Put a link into it, as html.a(Home, [html.text(\"...\")]).",
+                answer.address,
+                who(person)
+            );
+            self.say("Y017", "dead-end", answer.kind.clone(), place, &answer.address, message);
+        }
+    }
+}
+
 /// Go through every page that this person reaches in this world.
 fn person(
     program: &mut Program,
@@ -432,6 +453,9 @@ fn person(
             match &*answer.what {
                 "page" => {
                     let page = read(walk, &answer)?;
+                    if plan.site.pages.len() > 1 {
+                        walk.dead_end(&page, &answer, person);
+                    }
                     let get = |node: &tree::Node, name: &str| node.get(name).map(str::to_owned);
                     for node in &page.nodes {
                         if node.get("name") == Some("Act") {
@@ -640,7 +664,10 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
                 if answer.what == "page" {
                     count += 1;
                     walk.kinds.insert(answer.kind.clone());
-                    read(&mut walk, &answer)?;
+                    let page = read(&mut walk, &answer)?;
+                    if site.pages.len() > 1 {
+                        walk.dead_end(&page, &answer, who);
+                    }
                 }
             }
             person(&mut program, &mut walk, &plan, (world, who), &mut count)?;

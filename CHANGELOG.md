@@ -125,7 +125,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - The records of a service come from the types and the rule. The Kit changes one field after the other and keeps what the rule accepts, so nobody writes them, and no page shows a record that cannot exist. It also visits the service without any record.
 
-  - New codes: `Y013` for one title on two kinds of pages or on every page of a kind, `Y014` for a link to a page that this person does not get, `Y015` for a view that stops, and `Y016` for an act that no page offers. `Y003` covers a link to a part that another page does not have.
+  - New codes: `Y013` for one title on two kinds of pages or on every page of a kind, `Y014` for a link to a page that this person does not get, `Y015` for a view that stops or asks too much, `Y016` for an act that no page offers, and `Y017` for a page that leads nowhere else. `Y003` covers a link to a part that another page does not have.
 
   - Each person gets at most 1,000 pages, or as many as `--limit` says, and a list without an end takes nothing from the other kinds of pages. If anything was left out, the answer never says `OK`, and the line `Not shown` names it. `--json` has the field `complete`. It sends no act yet.
 
