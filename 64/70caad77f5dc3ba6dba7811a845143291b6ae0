@@ -1,0 +1,35 @@
+tools/cli/tests/access_roles.rs
+  s_2abc93c0436d63::t_3fe50025dd5c14 301-303
+  s_2abc93c0436d63::t_3a743b12245854 304
+docs/guide/pages/pages-of-a-service.md
+  s_2abc93c0436d63::t_fb3ba12212c0e3 220
+bench/pages/host.mjs
+  s_2abc93c0436d63::t_be06ce5bc92da4 28,33,53
+  s_2abc93c0436d63::t_e6cd2cccb5051e 1-6,8-10,13-27,29-32,34-44,46-52,54,56,58-61,67-96,98-157
+  s_2abc93c0436d63::t_3a743b12245854 7,11,55,57,62-66,97
+  s_2abc93c0436d63::t_5f33e2d8e40fe3 12
+  s_2abc93c0436d63::t_ee6259460286c5 45
+docs/research/evidence.md
+  s_2abc93c0436d63::t_fb3ba12212c0e3 1437-1484,1486-1495,1497-1498,1500
+  s_2abc93c0436d63::t_4f8fa376dd6169 3,1485,1496,1499
+docs/research/roadmap.md
+  s_2abc93c0436d63::t_4f8fa376dd6169 33
+bench/pages/README.md
+  s_2abc93c0436d63::t_fb3ba12212c0e3 3,8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6470caad77f5dc3ba6dba7811a845143291b6ae0",
+  "prompts": {},
+  "sessions": {
+    "s_2abc93c0436d63": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "212c4a19-b748-4873-b0b7-29d1864e98d4",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
