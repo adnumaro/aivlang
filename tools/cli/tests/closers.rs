@@ -136,7 +136,10 @@ fn a_closer_that_goes_comes_back_or_is_refused() {
             assert!(source.ends_with(&format!("\n{rows}\n")), "{at}\n{source}");
             back += 1;
         } else {
-            assert!(text.starts_with("P003 · ") && text.contains("still open"), "{at}\n{text}");
+            assert!(
+                text.starts_with("P003 · ") && text.contains("still open"),
+                "{at}\n{text}"
+            );
         }
     }
     println!("{back} of {all} come back");
@@ -151,7 +154,10 @@ fn an_object_gets_its_brace() {
     let (ok, text) = kit("build", &dir);
     assert!(ok, "{text}");
     let source = fs::read_to_string(dir.path().join("src/main.aivl")).unwrap();
-    assert!(source.ends_with("\nshown = #{x: 1, nested: #{y: 2}}\n"), "{source}");
+    assert!(
+        source.ends_with("\nshown = #{x: 1, nested: #{y: 2}}\n"),
+        "{source}"
+    );
 }
 
 /// Each of several equations is decided by itself.
