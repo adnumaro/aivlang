@@ -1,5 +1,6 @@
 main next Cart = list.length(next.lines) <= 50 && all(next.lines, counted)
 counted line Line = line.count > 0 && line.count <= 100
+open input Open = Cart(shop: input.shop, lines: [])
 put old Cart input Put product Product =
   product.sale == SoldOut -> Error("sold_out")
   product.shop != old.shop -> Error("other_shop")

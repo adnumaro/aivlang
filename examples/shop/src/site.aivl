@@ -1,0 +1,91 @@
+place = shop.key("main")
+
+view page!Person,Read<shop>,Read<product>,Read<cart>,Read<order> = case page
+  Home(after) -> after |> home Ok
+  One(key) -> case product.get(key)
+    Ok(found) -> found |> one Ok
+    Error(Nil) -> Error(Nil)
+  Basket -> cart.mine(Error(Nil)) |> basket Ok
+  Orders(after) -> frame("Your orders", [sold(order.mine(after))]) |> Ok
+  Sales(after) -> frame("Orders of the shop", [sold(order.list(place, after))]) |> Ok
+  Receipt(key) -> case order.get(key)
+    Ok(found) -> found |> receipt Ok
+    Error(Nil) -> Error(Nil)
+  Desk -> case shop.get(place)
+    Ok(found) -> found |> desk Ok
+    Error(Nil) -> Error(Nil)
+
+home after!Read<shop>,Read<product> = case shop.get(place)
+  Ok(found) -> frame(found.value.name, [html.p([html.text(welcome(found.value.open))]), goods(product.public(place, after))])
+  Error(Nil) -> frame("A shop", [html.p([html.text("This shop has not opened yet.")])])
+welcome open = case open
+  True -> "Choose something."
+  False -> "The shop is closed today."
+
+goods page product.Listed = html.div([html.ul(map(page.items, good)), further(page.next)])
+good found product.Found = html.li([html.a(One(found.key), [html.text(found.value.name)])])
+further next = case next
+  Ok(after) -> html.p([html.a(Home(Ok(after)), [html.text("More")])])
+  Error(Nil) -> html.p([html.text("These are all.")])
+
+one found product.Found!Person,Read<cart> = frame(found.value.name, [html.p([html.text(cents(found.value.price)), html.text(stated(found.value.sale))]), taking(found.key), html.form(Reprice(key: found.key, price: found.value.price, sale: found.value.sale), repricing)])
+cents amount = f"$amount:d cents"
+stated sale = case sale
+  Selling -> ""
+  SoldOut -> ", sold out"
+taking product!Person,Read<cart> = case person.signed_in()
+  True -> cart.mine(Error(Nil)) |> into(product)
+  False -> html.p([html.text("Sign in to buy this.")])
+into page cart.Listed product = case page.items
+  [mine, ..] -> html.form(Pick(key: mine.key, product:, count: 1), counting)
+  [] -> html.button(Start(shop: place), [html.text("Open a cart")])
+counting _ _ count = [html.number(count, "How many", []), html.submit([html.text("Put into the cart")])]
+repricing _ price sale = [html.number(price, "Price in cents", []), html.select(sale, "Sale", [html.option(Selling, "Selling"), html.option(SoldOut, "Sold out")], []), html.submit([html.text("Save the price")])]
+
+basket page cart.Listed!Read<product> = frame("Your cart", chosen(page.items))
+chosen items List(cart.Found)!Read<product> = case items
+  [mine, ..] -> [html.ul(map(mine.value.lines, wanted)), html.button(Buy(cart: mine.key), [html.text("Order all of it")])]
+  [] -> [html.p([html.text("You have no cart yet.")])]
+wanted line Line!Read<product> = case product.get(line.product)
+  Ok(found) -> html.li([html.text(times(line.count)), html.text(found.value.name)])
+  Error(Nil) -> html.li([html.text("Something that is gone")])
+times count = f"$count:d × "
+
+sold page order.Listed = html.ul(map(page.items, sale))
+sale found order.Found = html.li([html.a(Receipt(found.key), [html.text(cents(found.value.total))]), html.text(staged(found.value.stage))])
+staged stage = case stage
+  Placed -> ", placed"
+  Sent -> ", sent"
+  Cancelled -> ", cancelled"
+receipt found order.Found = frame("Order", [html.p([html.text(cents(found.value.total)), html.text(staged(found.value.stage))]), html.ul(map(found.value.lines, bought)), html.button(Send(key: found.key), [html.text("Mark as sent")]), html.button(Cancel(key: found.key), [html.text("Cancel this order")])])
+bought line Bought = html.li([html.text(times(line.count)), html.text(line.name)])
+
+desk found shop.Found = frame("The desk", [html.form(Stock(shop: found.key, name: _, price: _, cost: _, sale: Selling), stocking), html.form(Rename(key: found.key, name: found.value.name, open: found.value.open), renaming)])
+stocking _ name price cost _ = [html.input(name, "Name", []), html.number(price, "Price in cents", []), html.number(cost, "Cost in cents", []), html.submit([html.text("Add the product")])]
+renaming _ name open = [html.input(name, "Name of the shop", []), html.checkbox(open, "Open", []), html.submit([html.text("Save the shop")])]
+
+done act key page = case act
+  Start(..) -> html.done(page, "Your cart is open.")
+  Pick(..) -> html.done(Basket, "It is in your cart.")
+  Buy(..) -> html.done(Receipt(order.key(key)), "Ordered.")
+  Send(..) -> html.done(page, "Sent.")
+  Cancel(..) -> html.done(page, "Cancelled.")
+  Stock(..) -> html.done(One(product.key(key)), "Added.")
+  Reprice(..) -> html.done(page, "Saved.")
+  Rename(..) -> html.done(page, "Saved.")
+refused _ why _ = case why
+  Ok("sold_out") -> html.refused("Something of this is sold out.")
+  Ok("closed") -> html.refused("The shop is closed.")
+  _ -> html.refused("That is not possible now.")
+say trouble _ = case trouble
+  Empty -> "Fill this in."
+  NoNumber -> "Write a whole number."
+  NoDay -> "Write a day."
+  NoChoice -> "Choose one."
+  Stale -> "Somebody changed this. Here it is as it is now, with your text."
+  SentBefore -> "You have sent this form before, with something else in it."
+  Unknown -> "We do not know whether that was saved. Look before you send it again."
+lost = frame("Nothing here", [html.p([html.text("There is no page here for you.")])])
+enter _ = frame("Sign in", [])
+signing token = [html.password(token, "Your key", []), html.submit([html.text("Sign in")])]
+frame title parts = Html(lang: "en", title, head: [], before: [html.nav("Shop", [html.a(Home(Error(Nil)), [html.text("Products")]), html.a(Basket, [html.text("Cart")]), html.a(Orders(Error(Nil)), [html.text("Orders")])])], main: [html.h1([html.text(title)]), html.sign_in("This key is not known.", signing), ..parts], after: [html.footer([html.sign_out([html.text("Sign out")])])])

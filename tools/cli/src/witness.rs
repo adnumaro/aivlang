@@ -475,6 +475,7 @@ pub(crate) fn run(
         || old.app.mode != new.app.mode
         || old.app.vote_shape != new.app.vote_shape
         || old.app.gate.as_ref().map(|g| &g.digest) != new.app.gate.as_ref().map(|g| &g.digest)
+        || old.app.rows.as_ref().map(|r| &r.digest) != new.app.rows.as_ref().map(|r| &r.digest)
     {
         return Err(Diagnostic::project(
             "W002",

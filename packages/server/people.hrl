@@ -679,11 +679,13 @@ people_run(#{name := Kind, shape := Shape}, Name, Ctx, Input, Old, Found, Digest
         failed -> error(operation_failed)
     end.
 
-%% Whether an operation would take this role, as far as the role is the reason. It says so only
-%% if it needs no other record.
-people_suits(Kind, Name, Input, #{role := Role, whole := Value, key := Key}) ->
+%% Whether an operation would take this now. With whole values the answer is the one of the
+%% operation, and without them it is about the role alone. Who asks and who made the record is
+%% not known here by name, so an operation that compares the two counts as one without them.
+people_suits(Kind, Name, Input, Whole, #{role := Role, whole := Value, key := Key}) ->
     {_, Loads, Asks} = kind_ask(Kind, Name),
-    case Loads =:= [] andalso lists:member(<<"role">>, Asks) of
+    Exact = Whole andalso [] =:= [One || One <- Asks, lists:member(One, [<<"actor">>, <<"author">>])],
+    case Loads =:= [] andalso (Exact orelse lists:member(<<"role">>, Asks)) of
         false -> true;
         true ->
             Shape = maps:get(shape, kind(Kind)),
@@ -696,7 +698,9 @@ people_suits(Kind, Name, Input, #{role := Role, whole := Value, key := Key}) ->
                 try kind_run(Kind, Name, Ctx, Input, decode_record(Shape, Value), []) of {ok, _} -> true; _ -> false
                 catch _:_ -> false end
             end,
-            false =/= people_alone(fun() -> Takes(Role) orelse not lists:any(Takes, [owner, editor] -- [Role]) end)
+            false =/= people_alone(fun() ->
+                Takes(Role) orelse not Exact andalso not lists:any(Takes, [owner, editor] -- [Role])
+            end)
     end.
 
 people_decoded({one, #{kind := Kind, value := Value}}) -> decode_record(maps:get(shape, kind(Kind)), Value);

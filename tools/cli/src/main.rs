@@ -1442,7 +1442,7 @@ fn execute(
                 ));
             }
             if let Some(path) = https
-                && (app.web.is_none() || !path.is_absolute())
+                && (!app.service() || !path.is_absolute())
             {
                 return Err(Diagnostic::project(
                     "I004",

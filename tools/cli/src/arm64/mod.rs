@@ -106,8 +106,8 @@ pub(super) fn build(root: &Path, app: &Checked) -> Result<PathBuf> {
     if !app.canonical
         || app.mode != Entry::Console
         || !app.transitions.is_empty()
-        || app.gate.is_some()
-        || app.web.is_some()
+        || app.guarded()
+        || app.service()
         || !app.external.is_empty()
     {
         return Err(Diagnostic::project(

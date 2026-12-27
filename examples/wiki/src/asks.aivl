@@ -1,0 +1,1 @@
+Act = Write(wiki wiki.Key, name String, text String, see List(article.Key)) | Edit(key article.Key, text String, see List(article.Key))

@@ -244,16 +244,17 @@ page_may(Doing, Act, Fields, Person, Owner) ->
                 page_granted({publish, page_key(element(3, Doing), Act), Version}, Person, Owner)
     end.
 
-%% An operation can refuse a role, as one that only the staff may use. The host tries it with
-%% the values of the form, and with plain ones where somebody still has to give some. If it
-%% refuses this person and takes the same from somebody with another role, nobody shows them the
-%% form. If it refuses all of them, something else is the reason, and the words of the refusal
-%% say it.
+%% The host tries an operation of the program before it offers it, if that needs no other
+%% record. A button has every value, so nobody gets one that the operation refuses now. In a
+%% form somebody still has to give some. It gets plain ones for them, and nobody sees the form
+%% if the operation refuses this role and takes the same from another one. If it refuses all of
+%% them, the values can be the reason, and the words of the refusal say it.
 -ifdef(AIV_KINDS).
 page_suits({operation, Kind, Name, _}, Act, Fields, Mine) ->
     Given = #{Field => case element(At, Act) of '$blank' -> page_blank(Shape); Value -> page_value(Shape, Value) end
               || {Field, At, Shape} <- Fields},
-    people_suits(Kind, Name, case Fields of [] -> none; _ -> Given end, Mine).
+    Whole = not lists:member('$blank', tuple_to_list(Act)),
+    people_suits(Kind, Name, case Fields of [] -> none; _ -> Given end, Whole, Mine).
 
 page_blank(string) -> <<"Word">>;
 page_blank(int) -> 1;
@@ -267,6 +268,9 @@ page_blank({record, _, _, Fields}) -> #{Name => page_blank(Shape) || {Name, Shap
 page_suits(_, _, _, _) -> true.
 -endif.
 
+-ifdef(AIV_KINDS).
+page_draft(_, _) -> true.
+-else.
 %% Only a publication gives the field of the drafts another value.
 page_draft(Act, Fields) ->
     {_, Field, _, _} = gate_policy(),
@@ -274,6 +278,7 @@ page_draft(Act, Fields) ->
         {_, At, Shape} when element(At, Act) =/= '$blank' -> page_value(Shape, element(At, Act)) =:= <<"Draft">>;
         _ -> true
     end.
+-endif.
 
 %% Several forms of one page can ask the same.
 page_granted(What, Person, Owner) ->

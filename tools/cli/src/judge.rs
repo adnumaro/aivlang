@@ -245,7 +245,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
         }
         if args.tree {
             let sends = |node: &tree::Node| node.tag == "form" && node.get("method") == Some("post");
-            forms |= app.web.is_some() && page.nodes.iter().any(sends);
+            forms |= app.service() && page.nodes.iter().any(sends);
             trees.push(page.print());
         }
     }

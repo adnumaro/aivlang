@@ -91,6 +91,9 @@ pub(crate) fn readers(app: &Checked) -> BTreeMap<String, (String, String)> {
         let Ty::Named(_, module, name, args) = ty else {
             unreachable!()
         };
+        if let Some(kind) = crate::kinds::key_of(ty) {
+            return format!("{kind}.Key");
+        }
         let Some(checked) = app.modules.get(module) else {
             let args: Vec<_> = args.iter().map(|item| spelled(app, item)).collect();
             return if args.is_empty() {
@@ -112,7 +115,7 @@ pub(crate) fn readers(app: &Checked) -> BTreeMap<String, (String, String)> {
             for item in args {
                 add(app, path.clone(), item, role, rows);
             }
-        } else {
+        } else if crate::kinds::key_of(ty).is_none() {
             for (field, ty) in fields(app, ty) {
                 add(app, format!("{path}.{field}"), &ty, role, rows);
             }
@@ -120,6 +123,15 @@ pub(crate) fn readers(app: &Checked) -> BTreeMap<String, (String, String)> {
         rows.insert(path, (role.to_string(), spelled(app, ty)));
     }
     let mut rows = BTreeMap::new();
+    if app.rows.is_some() {
+        for kind in &app.kinds {
+            for (field, ty) in &kind.fields {
+                let path = if app.kinds.len() > 1 { format!("{}.{field}", kind.name) } else { field.clone() };
+                add(app, path, ty, &kind.roles[field], &mut rows);
+            }
+        }
+        return rows;
+    }
     let Some(gate) = &app.gate else {
         return rows;
     };

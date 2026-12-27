@@ -65,6 +65,8 @@ pub(crate) struct Operation {
     /// The parameters in their order.
     given: Vec<Given>,
     context: Vec<String>,
+    /// Whether it never refuses and gives the record alone.
+    sure: bool,
 }
 
 #[derive(Clone)]
@@ -345,6 +347,11 @@ fn kind(
             )));
         }
     }
+    if within.is_none() && served.is_none() {
+        return Err(wrong(format!(
+            "A {record} lies in no other record, so an operator starts one and its owner stores the first value at its address in JSON. It has none. Give it one with aivk form web/{name}s record={name}."
+        )));
+    }
     if let Some(web) = &served {
         address(app, name, web, &fields, &roles, within.as_ref())?;
     }
@@ -439,12 +446,15 @@ fn operation(
         return Err(wrong(format!("{function} decides about a record, so it has no effects.")));
     }
     let gives = Ty::of(&fun.return_type, &mut BTreeMap::new());
+    // One that never refuses gives the record alone, or says nothing about the reason.
+    let reason = |error: &Ty| plain(error, "Nil") || plain(error, "String") || !matches!(error, Ty::Named(..));
+    let sure = gives == own.ty;
     let fits = matches!(&gives, Ty::Named(_, module, name, args)
         if module == PRELUDE_MODULE_NAME && name == "Result"
-            && matches!(&args[..], [ok, error] if *ok == own.ty && (plain(error, "Nil") || plain(error, "String"))));
-    if !fits {
+            && matches!(&args[..], [ok, error] if *ok == own.ty && reason(error)));
+    if !fits && !sure {
         return Err(wrong(format!(
-            "{function} gives the record or refuses, so its result is a Result({record}, Nil), or a Result({record}, String) with the reason."
+            "{function} gives a {record}, or a Result({record}, Nil) if it can refuse, or a Result({record}, String) with the reason."
         )));
     }
     let changes = name != CREATE;
@@ -558,7 +568,7 @@ fn operation(
             "Only an editor of the {above} creates a {record}, so the input of {function} says in which one. Give it the field {field} {above}.Key."
         )));
     }
-    Ok(Operation { function: function.to_owned(), input: input.map(|(ty, _)| ty), given, context })
+    Ok(Operation { function: function.to_owned(), input: input.map(|(ty, _)| ty), given, context, sure })
 }
 
 /// The fields of a context with their types, which the host knows.
@@ -611,6 +621,11 @@ fn placed(mut open: Vec<Kind>) -> Result<Vec<Kind>, Diagnostic> {
 }
 
 impl Kind {
+    /// The rule of this kind, as product.main.
+    pub(crate) fn main(&self) -> String {
+        format!("{}.main", self.rule)
+    }
+
     /// The type, as the host reads and writes a value.
     #[cfg(feature = "server")]
     pub(crate) fn shape(&self) -> &str {
@@ -905,12 +920,17 @@ fn dispatch(app: &Checked, kinds: &[Kind]) -> Result<String, Diagnostic> {
             .unwrap();
             writeln!(
                 runs,
-                "kind_run({}, {}, {}, {}, {}, [{}]) -> {}({});",
+                "kind_run({}, {}, {}, {}, {}, [{}]) -> {}({};",
                 word(&kind.name), word(name),
                 if args.iter().any(|arg| arg.ends_with("Ctx)")) { "Ctx" } else { "_" },
                 if args.iter().any(|arg| arg.ends_with("Input)")) { "Input" } else { "_" },
                 if args.iter().any(|arg| arg == "Old") { "Old" } else { "_" },
-                loaded.join(","), called(&own.function), args.join(", ")
+                loaded.join(","),
+                match own.sure {
+                    true => format!("{{ok, {}", called(&own.function)),
+                    false => called(&own.function),
+                },
+                args.join(", ") + if own.sure { ")}" } else { ")" }
             )
             .unwrap();
         }

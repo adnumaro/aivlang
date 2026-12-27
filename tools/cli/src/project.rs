@@ -125,6 +125,16 @@ impl Checked {
         self.web.as_ref().map_or(&[], |web| &web.shards)
     }
 
+    /// Whether people reach records of the program with a role.
+    pub(crate) fn guarded(&self) -> bool {
+        !self.kinds.is_empty()
+    }
+
+    /// Whether the program answers requests for its records.
+    pub(crate) fn service(&self) -> bool {
+        self.web.is_some() || self.rows.is_some()
+    }
+
     pub fn movable(&self) -> bool {
         self.web.as_ref().is_some_and(|web| web.rebalance)
     }

@@ -167,6 +167,10 @@ fn snapshot(path: &Path) -> Result<Snapshot, Diagnostic> {
     if let Some(web) = &app.web {
         flatten(&mut settings, "query".into(), web.report["queries"].clone());
     }
+    for kind in app.rows.iter().flat_map(|_| &app.kinds) {
+        let queries = kind.served.as_ref().map(|web| json!(web.post));
+        flatten(&mut settings, format!("query.{}", kind.name), queries.unwrap_or(json!({})));
+    }
     for (field, (_, ty)) in web::readers(&app) {
         settings.insert(format!("stored_type.{field}"), json!(ty));
     }
@@ -445,12 +449,14 @@ fn rule(
 }
 
 fn record_operations(app: &project::Checked) -> impl Iterator<Item = (&str, &str)> {
-    web::record_families(app).flat_map(|(_, family)| {
+    let families = web::record_families(app).flat_map(|(_, family)| {
         let operations = family["operations"].as_object().unwrap();
         operations
             .iter()
             .map(|(name, row)| (name.as_str(), row["operation"].as_str().unwrap()))
-    })
+    });
+    let kinds = app.kinds.iter().flat_map(|kind| &kind.operations);
+    families.chain(kinds.map(|(name, own)| (name.as_str(), own.function.as_str())))
 }
 
 impl Rule {
@@ -616,7 +622,7 @@ fn omitted(app: &project::Checked, rules: &[Rule]) -> Option<Diagnostic> {
                 .effects
                 .get(&operation)
                 .is_some_and(|row| row.is_empty())
-            || app.gate.is_some() && operation == format!("{}.main", app.entry)
+            || app.kinds.iter().any(|kind| operation == kind.main())
             || rules.iter().any(|rule| rule.operation == operation)
         {
             continue;
@@ -1310,7 +1316,7 @@ fn review(args: &Args, new: &Snapshot) -> Result<(), Diagnostic> {
             }
             Some(snapshot(path).map_err(unusable)?)
         }
-        None if new.app.gate.is_some() || !new.beside.infra.is_empty() => {
+        None if new.app.guarded() || !new.beside.infra.is_empty() => {
             return Err(Diagnostic::project(
                 "K005",
                 "This project declares read access or infrastructure. Name the approved project with --against.",

@@ -1,0 +1,1 @@
+Page = Home(after Result(String, Nil)) | One(key product.Key) | Basket | Orders(after Result(String, Nil)) | Sales(after Result(String, Nil)) | Receipt(key order.Key) | Desk

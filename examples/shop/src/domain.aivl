@@ -8,5 +8,6 @@ Bought(product product.Key, name String, count Int, price Int)
 Stage = Placed | Sent | Cancelled
 Order(shop shop.Key, lines List(Bought), total Int, stage Stage)
 Place(cart cart.Key)
+Open(shop shop.Key)
 Put(product product.Key, count Int)
 Acting(role Role)

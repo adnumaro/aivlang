@@ -139,7 +139,7 @@ pub static WEB: Kind = Kind {
             "module.function | none",
             NONE,
             Take::One(operation),
-            "It is an exported pure function that gives a Result(RECORD, Nil), or a Result(RECORD, String) with the reason.",
+            "It is an exported pure function that gives the record, or a Result(RECORD, Nil) if it can refuse, or a Result(RECORD, String) with the reason.",
         )
         .told(
             "The operation that builds a new record from what a person asks. It gets the input, the records that the input names and, if it asks, a context. With it nobody can send a whole record of their own.",
@@ -150,7 +150,7 @@ pub static WEB: Kind = Kind {
             "name module.function, .. | none",
             NONE,
             Take::Pairs(|name| own_name(name) && !matches!(name, "create" | "change" | "people"), operation),
-            "Write a name for the operation and an exported pure function that gets the record and gives a Result(RECORD, Nil) or a Result(RECORD, String).",
+            "Write a name for the operation and an exported pure function that gets the record and gives it as it is then, or a Result of it if it can refuse.",
         )
         .told(
             "The operations that change a record. With them nobody can replace one in another way.",

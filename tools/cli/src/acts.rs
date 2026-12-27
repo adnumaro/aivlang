@@ -1105,7 +1105,7 @@ pub(crate) fn forms(app: &Checked) -> Result<(), Diagnostic> {
             session: None,
         };
         found.visit_typed_module(ast);
-        if let Some((at, form)) = found.session.filter(|_| app.pages.is_some() && app.web.is_none()) {
+        if let Some((at, form)) = found.session.filter(|_| app.pages.is_some() && !app.service()) {
             let why = format!(
                 "html.{form} is a form for the service that keeps the session, and this program has none, so it would lead nowhere. Take it out. A service has forms in contracts/access/ and contracts/web/."
             );
