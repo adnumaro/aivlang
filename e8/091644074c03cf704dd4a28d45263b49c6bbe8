@@ -1,0 +1,28 @@
+packages/http/page.mjs
+  s_2abc93c0436d63::t_5ad0409d7faa03 369-375
+docs/research/evidence.md
+  s_2abc93c0436d63::t_b8643061be9d8b 1275
+docs/guide/pages/forms-and-acts.md
+  s_2abc93c0436d63::t_b8643061be9d8b 422
+packages/http/README.md
+  s_2abc93c0436d63::t_b8643061be9d8b 19
+tools/cli/tests/page_script.rs
+  s_2abc93c0436d63::t_5ad0409d7faa03 793-794,828,838,886,888
+  s_2abc93c0436d63::t_18aa9a84cea8c1 843-885,887,889-895
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e8091644074c03cf704dd4a28d45263b49c6bbe8",
+  "prompts": {},
+  "sessions": {
+    "s_2abc93c0436d63": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "212c4a19-b748-4873-b0b7-29d1864e98d4",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
