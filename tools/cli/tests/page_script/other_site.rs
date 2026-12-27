@@ -100,8 +100,13 @@ fn pictures(folder: &Path) -> Running {
 /// Notes each address that the policy of the page has stopped.
 const STOPPED: &str = "window.stopped = [];
     addEventListener('securitypolicyviolation', event => window.stopped.push(event.blockedURI))";
-/// Gives the browser time to ask for everything that the page names.
-const SETTLED: &str = "new Promise(done => setTimeout(done, 300)).then(() => window.stopped)";
+/// Gives the browser time to ask for everything that the page names, also on a busy computer.
+const SETTLED: &str = "new Promise(done => {
+    const end = Date.now() + 3000;
+    const look = () => window.stopped.length > 1 || Date.now() > end
+        ? done(window.stopped) : setTimeout(look, 20);
+    look();
+})";
 
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]

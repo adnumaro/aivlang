@@ -138,14 +138,12 @@ pub(crate) fn host(app: &Checked) -> String {
     let shown = app.gate.iter().flat_map(|gate| &gate.shown);
     let shown = shown.map(|(field, plain)| format!("<<\"{field}\">> => {plain}"));
     let shown: Vec<_> = shown.collect();
-    let img: String = site.img.iter().map(|origin| format!(" {origin}")).collect();
     format!(
-        "{}{}own_files() -> [{}].\nown_shown() -> #{{{}}}.\nown_img() -> {}.\n",
+        "{}{}own_files() -> [{}].\nown_shown() -> #{{{}}}.\n",
         functions(app, site),
         crate::acts::host(app),
         rows.join(",\n    "),
-        shown.join(","),
-        binary(&img)
+        shown.join(",")
     )
 }
 
@@ -180,9 +178,11 @@ fn functions(app: &Checked, site: &Site) -> String {
         Some(name) => format!("{own}() -> {{ok, {}()}}.\n", called(name)),
         None => format!("{own}() -> none.\n"),
     };
+    let img: String = site.img.iter().map(|origin| format!(" {origin}")).collect();
     format!(
-        "{view}{}.\n{}{}{}",
+        "{view}{}.\nown_img() -> {}.\n{}{}{}",
         pages.join(";\n"),
+        binary(&img),
         value("own_missing", &site.missing),
         value("own_failed", &site.failed),
         match &site.sign_in {

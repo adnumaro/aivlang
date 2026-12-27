@@ -6,10 +6,10 @@
 %% {Name, Kind, Personal, State, Forms}: the name in the source, what holds for somebody who has
 %% not signed in (closed, kept or asked), whether the page can differ for a person, whether its
 %% address has a state, and whether it has a form that asks an act (packages/http/acts.hrl).
+%% own_img() has the other sites that the contract lists for images, each after a blank.
 %% own_missing(), own_failed() and own_sign_in(Page) are {ok, Html} or none, and Page is the one
 %% that somebody asked for. own_files() is a list
 %% of {Path, Entry, Type}: the path as bytes, the name in the archive and the media type.
-%% own_img() has the other sites that the contract lists for images, each after a blank.
 %% A service with pages defines AIV_WEB and AIV_PAGES. own_shown() has each field of its
 %% record that a view gets, with whether everybody has it who reads the record.
 
