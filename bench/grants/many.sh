@@ -2,7 +2,8 @@
 # Time a list in a blog with many posts, and an activation that reads all of them. While that
 # runs, a visitor asks for one post again and again, and the script counts the answers.
 # It starts one disposable PostgreSQL 19 and removes it. Needs Docker, OTP, curl, jq, openssl.
-# Usage: bash bench/grants/many.sh [POSTS] [REQUESTS]. AIVK names another Kit.
+# Usage: bash bench/grants/many.sh [POSTS] [REQUESTS]. AIVK names another Kit, and
+# FROM the commit whose examples/blog it can read.
 # It declares no private terms, because it deploys nothing but a copy of examples/blog.
 set -euo pipefail
 umask 077
@@ -44,7 +45,12 @@ owner=$(random)
 export AIV_ADMIN_DATABASE_URL AIV_DATABASE_URL AIV_BLOG_KEY AIV_PRIVATE_TERMS=none
 printf 'header = "Authorization: Bearer %s"\nheader = "Content-Type: application/json"\n' "$owner" > "$run/owner"
 app=$run/blog
-cp -R examples/blog/. "$app"
+mkdir "$app"
+if [ "${FROM:-}" ]; then
+    git archive "$FROM" examples/blog | tar -x -C "$app" --strip-components 2
+else
+    cp -R examples/blog/. "$app"
+fi
 "$kit" deploy "$app" --postgres blog >/dev/null
 "$kit" grants "$app" --postgres blog --expect 0 >/dev/null
 sha "$owner" | "$kit" people add owner "$app" --postgres blog >/dev/null
@@ -63,6 +69,9 @@ stop() { kill "$pid"; wait "$pid" 2>/dev/null || true; pid=''; }
 ask() { curl -q --noproxy '*' -sfS --max-time 12 "$@"; }
 median() { sort -n | awk '{a[NR]=$1} END {printf "%.1f", 1000 * a[int((NR + 1) / 2)]}'; }
 timed() { local name=$1 i; shift; for i in $(seq 1 "$times"); do ask -o "$run/made" -w '%{time_total}\n' "$@"; done | median | xargs printf '%-52s %8s ms\n' "$name"; }
+
+load() { uptime | sed "s/.*averages*: /load $1 /"; }
+load "at the start"
 
 start
 ask --config "$run/owner" -X PUT "$url/blogs/main" --data '{"id":"start","version":0,"value":{"name":"Notes"}}' >/dev/null
@@ -116,3 +125,4 @@ begin=$(now)
 "$kit" grants "$app" --postgres blog --expect 2 >/dev/null
 printf '%-52s %8.1f s\n' "aivk grants that reads no record" "$(echo "$(now) - $begin" | bc)"
 stop
+load "at the end"
