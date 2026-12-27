@@ -604,11 +604,22 @@ pub(in crate::equations) fn explain(
         };
         let certain = found.iter().all(|(certain, _)| *certain);
         let found = found.into_iter().map(|(_, string)| string);
-        let done = written(
-            why,
-            strings.into_iter().zip(found).collect(),
-            listed && bare,
-        );
+        // `.."a"` is one text and no list of them, so the dots go.
+        let dots = first.checked_sub(1).map(|i| &tokens[i]);
+        let dots = dots.filter(|dots| listed && bare && dots.1 == Token::DotDot);
+        let found = strings.into_iter().zip(found);
+        let done = match dots {
+            Some((start, _, end)) => {
+                let part = found.map(|(one, string)| {
+                    let to = format!("html.{}({string})", text.name);
+                    (range_of(tokens, &one), to)
+                });
+                let gone = (*start as usize..*end as usize, String::new());
+                let change = part.chain([gone]).collect();
+                respelled("T001", module, source, at, why, change)
+            }
+            None => written(why, found.collect(), listed && bare),
+        };
         return Some(Ok(if certain { done.known() } else { done.likely() }));
     }
     if inner.name == "List" && *inner != gives {
@@ -839,10 +850,13 @@ pub(in crate::equations) fn several(
     let part = super::module().part(name).filter(|_| from == "html")?;
     let _ = part.takes()?;
     let given = arguments(tokens, place + 3)?;
+    if given.len() <= part.inputs.len() {
+        return None;
+    }
     let more = &given[part.inputs.len() - 1..];
     // A text could be a class or a name that a person hears, and a list has its brackets.
     let clear = |one: &Range<usize>| !matches!(tokens[one.start].1, String { .. } | LeftSquare);
-    if given.len() <= part.inputs.len() || !more.iter().all(clear) {
+    if !more.iter().all(clear) {
         return None;
     }
     let start = tokens[more.first()?.start].0 as usize;

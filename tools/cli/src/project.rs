@@ -800,6 +800,7 @@ fn placed(
     let mut here = None;
     let mut faults = Vec::new();
     let mut converted = 0;
+    let mut seen = BTreeSet::new();
     for _ in 0..32 {
         for edit in edits.drain(..) {
             let source = next.get_mut(&edit.module)?;
@@ -827,7 +828,10 @@ fn placed(
                 None => error,
             },
         };
-        if let Some(more) = mechanical(&error) {
+        // One correction can undo another one. Then none of them makes the row right.
+        let text = next.get(&error.module).map_or("", String::as_str);
+        let again = !seen.insert((error.module.clone(), runtime::shape_id(text)));
+        if let Some(more) = mechanical(&error).filter(|_| !again) {
             edits = more.to_vec();
             converted += if error.code == "T001" { more.len() } else { 0 };
             continue;

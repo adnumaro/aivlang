@@ -9,7 +9,7 @@ use super::{
 use crate::{position, repair::Evidence};
 use std::collections::BTreeSet;
 
-/// More places than an equation of a common size has. Each one costs a check of the project.
+/// More right places than a row of a common size has. Each one costs a check of the project.
 const PLACES: usize = 12;
 
 /// shortcut: the time to find the places grows with the square of the tokens. A longer
@@ -45,6 +45,7 @@ fn open<'a>(tokens: impl Iterator<Item = &'a Token>) -> Result<Vec<usize>, (usiz
     Ok(places(stack))
 }
 
+/// The tokens of an equation, or of some rows of it.
 struct Equation<'a> {
     source: &'a str,
     tokens: Vec<&'a Spanned>,
@@ -137,6 +138,8 @@ impl Equation<'_> {
             let ends = match self.tokens[i].1 {
                 Name { .. } | UpName { .. } | DiscardName { .. } | Todo => true,
                 Int { .. } | Float { .. } | String { .. } => true,
+                // An empty list or object, and the rest of a pattern.
+                LeftSquare | LeftBrace | DotDot => true,
                 ref token => closes(token),
             };
             let goes_on = self.tokens.get(i + 1).is_some_and(|next| {
@@ -199,6 +202,33 @@ impl Equation<'_> {
         let own = &open[open.len().checked_sub(count)?..];
         let own = own.iter().rev();
         own.map(|i| closing(&self.tokens[*i].1)).collect()
+    }
+
+    /// The rows that belong together. One with an `=` or an arrow is a row of its own, so no
+    /// bracket stays open across its start.
+    fn rows(self) -> Vec<Self> {
+        let source = self.source;
+        let starts = |i: usize| {
+            i == 0
+                || source[self.tokens[i - 1].2 as usize..self.tokens[i].0 as usize].contains('\n')
+        };
+        let starts: Vec<_> = (0..self.tokens.len()).filter(|i| starts(*i)).collect();
+        let mut found: Vec<Vec<&Spanned>> = Vec::new();
+        for (n, start) in starts.iter().enumerate() {
+            let end = starts.get(n + 1).copied().unwrap_or(self.tokens.len());
+            let row = &self.tokens[*start..end];
+            let mut depth = 0i32;
+            let own = row.iter().any(|t| {
+                depth += i32::from(closing(&t.1).is_some()) - i32::from(closes(&t.1));
+                depth == 0 && matches!(t.1, Token::Equal | Token::RArrow)
+            });
+            match found.last_mut() {
+                Some(last) if !own => last.extend(row),
+                _ => found.push(row.to_vec()),
+            }
+        }
+        let rows = found.into_iter();
+        rows.map(|tokens| Self { source, tokens }).collect()
     }
 
     /// `(3)`. No author groups one value.
@@ -268,7 +298,7 @@ pub(super) fn parsed(
             parses(&next).map(|error| super::finished_rows(error, &next, parses, super::FAULTS));
         error.is_none_or(|error| crate::project::mechanical(&error).is_some() || !inside(&error))
     });
-    if places.is_empty() {
+    if places.is_empty() || places.len() > PLACES {
         error.cause = None;
     }
     error
@@ -276,19 +306,28 @@ pub(super) fn parsed(
 
 pub(super) fn check(module: &str, source: &str, tokens: &[Spanned]) -> Result<(), Diagnostic> {
     for line in declarations(source, tokens) {
-        // A type declaration says for itself what it misses.
-        // A brace without its # belongs to another language, and that is the fault to name.
+        // A type declaration says for itself what it misses. A brace without its #
+        // belongs to another language, and that is the fault to name.
         let brace = |pair: &[Spanned]| pair[1].1 == Token::LeftBrace && pair[0].1 != Token::Hash;
         if !matches!(line[0].1, Token::Name { .. }) || line.windows(2).any(brace) {
             continue;
         }
         let written = line.iter().filter(|t| t.0 < t.2 && t.1 != Token::NewLine);
-        let equation = Equation {
+        let whole = Equation {
             source,
             tokens: written.collect(),
         };
+        let closed = |own: &Equation<'_>| open(own.kinds()).is_ok_and(|open| open.is_empty());
+        if closed(&whole) {
+            continue;
+        }
+        let name = whole.text(0).to_owned();
+        let end = whole.tokens.last().map(|t| t.2);
+        let mut rows = whole.rows().into_iter();
+        let Some(equation) = rows.find(|own| !closed(own)) else {
+            continue;
+        };
         let (at, why) = match open(equation.kinds()) {
-            Ok(open) if open.is_empty() => continue,
             Ok(open) => {
                 let own = match open.len() {
                     1 => "Its closer is missing",
@@ -296,10 +335,14 @@ pub(super) fn check(module: &str, source: &str, tokens: &[Spanned]) -> Result<()
                 };
                 let is = if open.len() == 1 { "is" } else { "are" };
                 let all = equation.all(&open);
-                let name = equation.text(0);
+                let last = equation.tokens.last().map(|t| t.2);
+                let ends = match last == end {
+                    true => name,
+                    false => format!("Row {}", position(source, last.unwrap_or(0) as usize).0),
+                };
                 (
                     open[open.len() - 1],
-                    format!("{name} ends, and {all} {is} still open. {own}."),
+                    format!("{ends} ends, and {all} {is} still open. {own}."),
                 )
             }
             Err((i, open)) => {
@@ -349,7 +392,8 @@ pub(super) fn check(module: &str, source: &str, tokens: &[Spanned]) -> Result<()
             texts.insert(text)
         });
         let refused = error(module, place as u32, why);
-        if places.is_empty() || places.len() > PLACES {
+        // The parser takes most of them away, see `parsed`.
+        if places.is_empty() || places.len() > 5 * PLACES {
             return Err(refused);
         }
         let ways = places.into_iter().map(|(range, to)| {
