@@ -582,9 +582,10 @@ enum Action {
     Grants {
         #[command(flatten)]
         db: database::Target,
-        /// Current grant epoch reported by audit.
-        #[arg(long)]
-        expect: i64,
+        /// Current grant epoch. Without it nothing changes, and the command says which one it is and
+        /// how many records would become visible to everybody or stop being it.
+        #[arg(long, required_if_eq("disable", "true"))]
+        expect: Option<i64>,
         /// Disable without reading the identity directory.
         #[arg(long)]
         disable: bool,

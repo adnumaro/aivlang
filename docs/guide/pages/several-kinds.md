@@ -130,6 +130,8 @@ The service fills each parameter by what it is:
 
 The person has to be able to read each of these records. If one is missing or is not for them, the request is refused, and the answer is the same for both.
 
+`actor` is a reference to whoever acts, and `author` one to whoever created the record. They are no names, and the same person has another one in each record. So `ctx.actor == ctx.author` asks whether they are the same person, and an operation can compare `actor` with a reference that it stored in this record before. One that comes from another record is never equal, and nothing says so. To know who somebody is in the record around this one, ask for `role`, because a role there counts here too. [Whoever sees a reference](trust-and-known-limits.md#services) can find out whose it is.
+
 The function gives the new record, or a `Result` with it. The rule of the kind looks at the result as at every other change.
 
 We try it. `aivk dev shop` starts a shop with the key `main` for four people: its owner, an editor, a member, and `second_owner`, who has no role in it. The owner gives the shop its first value, the editor adds a product, and the customer orders two of them:
@@ -304,7 +306,21 @@ No command moves records from one type to another. What you leave stays in the d
 
 ## When the forms change
 
-Another `public.when` or `name.field` counts for the records that are there already. `aivk grants` reads the last version of each of them and corrects what the database says about it. Every request waits for that, so a visitor never sees a draft that the old form showed. With 6,000 posts it took less than a second on one computer. No other change of the forms reads the records again. If two posts in one blog would get the same name, the command stops and names one of them, and the version before goes on.
+Another `public.when` or `name.field` counts for the records that are there already. `aivk grants` reads the last version of each of them and corrects what the database says about it. No other change of the forms reads the records again.
+
+Without `--expect` the command changes nothing. It says what everybody would see, and which number to give:
+
+```sh
+aivk grants blog --postgres blog
+```
+
+```text
+48 records of the kind post become visible to everybody.
+310 records of the kind comment become visible to everybody.
+Nothing has changed yet. To activate these forms: aivk grants PROJECT --postgres blog --expect 3
+```
+
+With `--expect 3` it reads the records and activates the forms in one step. If two posts in one blog would get the same name, the command stops and names one of them, and the version before goes on.
 
 ## What this cannot do
 

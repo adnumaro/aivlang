@@ -461,6 +461,172 @@ fn a_list_passes_no_row_that_it_does_not_have() {
     assert!((80..1500).contains(&all), "{all}");
 }
 
+/// A blog with a post that everybody sees, a draft and a comment on each.
+fn blog_with_a_draft() -> (Site, [String; 4]) {
+    let site = Site::new("blog", json!({"name":"Notes"}), &["ana"], |_| {});
+    let post = |slug: &str, status: &str| {
+        let value = json!({"blog":"main","slug":slug,"title":slug,"body":"Hello","status":status});
+        site.done("editor", "POST", "/posts", json!({"id":slug,"value":value}))
+    };
+    let (open, draft) = (post("open", "Published"), post("draft", "Draft"));
+    let say = |name: &str, post: &str| site.done(name, "POST", "/comments", json!({"id":post,"value":{"post":post,"text":"Nice"}}));
+    let (public, hidden) = (say("ana", &open), say("member", &draft));
+    let all = [open, draft, public, hidden];
+    (site, all)
+}
+
+impl Site {
+    /// Whether these four get this record in JSON: a visitor, ana, a member and an editor.
+    fn seen(&self, path: &str) -> [bool; 4] {
+        ["", "ana", "member", "editor"].map(|name| self.read(name, path).is_some())
+    }
+
+    /// The rows that the audit names, without the words behind them.
+    fn named(&self) -> Vec<String> {
+        let (ok, _, err) = self.app.told(self.app.kit("audit").arg("--deep"), None);
+        let rows: Vec<_> = err.lines().filter_map(|line| line.trim().strip_prefix("| ")).map(|row| row.split(" · ").next().unwrap().to_owned()).collect();
+        assert_eq!(ok, rows.is_empty(), "{err}");
+        rows
+    }
+}
+
+/// Somebody who writes the tables changes a column by which PostgreSQL chooses rows. Each time
+/// the service gives nothing for that row, and the audit names it.
+#[test]
+fn a_changed_column_that_chooses_rows_gives_nothing_and_is_named() {
+    let (mut site, [open, draft, public, hidden]) = blog_with_a_draft();
+    let told = site.app.project().join("told.txt");
+    site.app.told = Some(told.clone());
+    site.host = site.app.serve();
+    let path = |list: &str, key: &str| format!("/{list}/{key}");
+    let keys = |site: &Site, name: &str, path: &str| -> Vec<String> {
+        let (code, answer) = site.ask(name, "GET", path, &NONE);
+        assert_eq!(code, 200, "{name} {path} {answer}");
+        answer["items"].as_array().unwrap().iter().map(|one| one["key"].as_str().unwrap().to_owned()).collect()
+    };
+    site.app.space.run("CREATE TABLE public.kept_r_$S AS SELECT * FROM $S.records; CREATE TABLE public.kept_g_$S AS SELECT * FROM $S.grants");
+    let back = "UPDATE $S.records r SET shown = k.shown, name = '' FROM public.kept_r_$S k WHERE k.entity_key = r.entity_key;
+        UPDATE $S.records r SET name = k.name FROM public.kept_r_$S k WHERE k.entity_key = r.entity_key;
+        UPDATE $S.grants g SET kind = k.kind, parent = k.parent FROM public.kept_g_$S k WHERE k.entity_key = g.entity_key AND k.person = g.person";
+    let post = "(SELECT entity_key FROM $S.records WHERE octet_length(name) = 32 AND";
+    let of_ana = "entity_key = (SELECT r.entity_key FROM $S.records r JOIN $S.records p ON p.entity_key = r.parent WHERE p.shown AND cardinality(r.above) = 2)";
+    assert_eq!([&public, &hidden].map(|key| site.seen(&path("comments", key))), [[true; 4], [false, false, true, true]]);
+    assert!(site.named().is_empty());
+
+    // `records.shown` of the draft: a visitor still gets no comment on it, alone or in a list.
+    site.app.space.run(&format!("UPDATE $S.records SET shown = true WHERE entity_key = {post} NOT shown)"));
+    assert_eq!(site.seen(&path("comments", &hidden)), [false, false, true, true]);
+    assert_eq!(keys(&site, "", &format!("/comments?within={draft}&public=true")), Vec::<String>::new());
+    assert_eq!(site.seen(&path("posts", &draft)), [false; 4]);
+    let named = site.named();
+    assert!(named.len() == 1 && named[0].starts_with("records WHERE entity_key="), "{named:?}");
+    site.app.space.run(back);
+    // The other way round hides a post, and what lies in it.
+    site.app.space.run(&format!("UPDATE $S.records SET shown = false WHERE entity_key = {post} shown)"));
+    assert_eq!(site.seen(&path("posts", &open)), [false; 4]);
+    assert_eq!(site.seen(&path("comments", &public)), [false, true, true, true]);
+    assert_eq!(site.named().len(), 1);
+    site.app.space.run(back);
+
+    // `records.name`: the draft gets the name of the open post, which has none now. Its page does
+    // not show the draft, and nobody hears that the name is taken.
+    assert!(!site.lost("editor", "/post/open/"));
+    site.app.space.run(&format!(
+        "CREATE TABLE public.name_$S AS SELECT name FROM $S.records WHERE entity_key = {post} shown);
+         UPDATE $S.records SET name = '' WHERE entity_key = {post} shown);
+         UPDATE $S.records SET name = (SELECT name FROM public.name_$S) WHERE entity_key = {post} NOT shown);
+         DROP TABLE public.name_$S"
+    ));
+    for name in ["", "editor"] {
+        assert!(site.lost(name, "/post/open/"), "{name}");
+    }
+    let new = json!({"id":"new","value":{"blog":"main","slug":"open","title":"New","body":"Hello","status":"Draft"}});
+    assert_eq!(site.ask("editor", "POST", "/posts", &new).0, 403);
+    let said = std::fs::read_to_string(&told).unwrap();
+    assert!(said.contains("\"event\":\"changed_row\"") && said.contains("records WHERE entity_key="), "{said}");
+    assert_eq!(site.named().len(), 2);
+    site.app.space.run(back);
+
+    // `grants.kind` and `grants.parent` of the comment that ana owns: the row gives them no role,
+    // and no list has the comment, neither the one that it left nor the one that it came into.
+    for change in ["kind = (SELECT kind FROM $S.kinds WHERE owned = 0 AND parent <> 0)", "parent = sha256('elsewhere')", &format!("parent = {post} NOT shown)")] {
+        assert_eq!(keys(&site, "ana", "/comments"), [public.as_str()]);
+        site.app.space.run(&format!("UPDATE $S.grants SET {change} WHERE {of_ana}"));
+        for path in ["/comments", "/posts?within=main", &format!("/comments?within={open}"), &format!("/comments?within={draft}")] {
+            assert_eq!(keys(&site, "ana", path), Vec::<String>::new(), "{change} {path}");
+        }
+        let change = json!({"id":"late","version":1,"value":{"post":open,"text":"Late"}});
+        assert_eq!(site.ask("ana", "PUT", &path("comments", &public), &change).0, 403);
+        let named = site.named();
+        assert!(named.len() == 1 && named[0].starts_with("grants WHERE entity_key="), "{change} {named:?}");
+        site.app.space.run(back);
+    }
+    assert!(site.named().is_empty());
+    assert_eq!(site.seen(&path("comments", &public)), [true; 4]);
+    site.app.space.run("DROP TABLE public.kept_r_$S; DROP TABLE public.kept_g_$S");
+}
+
+/// What the guide says about somebody who writes the tables and has no key: what they can still
+/// do, and who notices it.
+#[test]
+fn what_a_writer_of_the_tables_can_still_do() {
+    let (mut site, [open, draft, public, hidden]) = blog_with_a_draft();
+    let at = |list: &str, key: &str| format!("/{list}/{key}");
+    let mut keep = |site: &mut Site, name: &str| site.app.space.run(&format!("CREATE SCHEMA {name}_$S; CREATE TABLE {name}_$S.records AS SELECT * FROM $S.records; CREATE TABLE {name}_$S.grants AS SELECT * FROM $S.grants; CREATE TABLE {name}_$S.ledger AS SELECT * FROM $S.ledger"));
+    let row = "entity_key = (SELECT entity_key FROM $S.records WHERE shown AND octet_length(name) = 32)";
+    keep(&mut site, "first");
+
+    // An older copy of a row of `records`, from when the post was open: the comments on it are
+    // public again and the post is not. The audit compares it with the last version.
+    let value = |status: &str, title: &str| json!({"blog":"main","slug":"open","title":title,"body":"Hello","status":status});
+    site.done("editor", "PUT", &at("posts", &open), json!({"id":"hide","version":1,"value":value("Draft", "open")}));
+    assert_eq!(site.seen(&at("comments", &public)), [false, true, true, true]);
+    site.app.space.run("UPDATE $S.records r SET shown = k.shown, sealed = k.sealed FROM first_$S.records k WHERE k.entity_key = r.entity_key");
+    assert_eq!(site.seen(&at("comments", &public)), [true; 4]);
+    assert_eq!(site.seen(&at("posts", &open)), [false, false, true, true]);
+    assert_eq!(site.named().len(), 1);
+    // The next change that shows or hides the post makes the row right.
+    site.done("editor", "PUT", &at("posts", &open), json!({"id":"show","version":2,"value":value("Published", "open")}));
+    assert!(site.named().is_empty());
+
+    // An older copy of a role gives it back. Nothing notices.
+    site.share("/blogs/main", "editor", "none");
+    assert_eq!(site.read("editor", &at("posts", &draft)), None);
+    site.app.space.run("INSERT INTO $S.grants SELECT * FROM first_$S.grants k WHERE NOT EXISTS (SELECT FROM $S.grants g WHERE g.entity_key = k.entity_key AND g.person = k.person)");
+    assert!(site.read("editor", &at("posts", &draft)).is_some() && site.named().is_empty());
+
+    // Without its last version a record says what it said before. Nothing notices.
+    site.done("editor", "PUT", &at("posts", &open), json!({"id":"title","version":3,"value":value("Published", "Another")}));
+    site.app.space.run(&format!("DELETE FROM $S.ledger WHERE revision = 4 AND {row}"));
+    assert!(site.read("editor", &at("posts", &open)).unwrap()["title"] == "open" && site.named().is_empty());
+
+    // The order of a list. Nothing notices.
+    let list = |site: &Site| site.ask("editor", "GET", "/posts?within=main", &NONE).1["items"].clone();
+    let before = list(&site);
+    site.app.space.run("UPDATE $S.records SET seq = 100000 - seq WHERE octet_length(name) = 32");
+    let after = list(&site);
+    assert!(before.as_array().unwrap().iter().rev().eq(after.as_array().unwrap()) && site.named().is_empty(), "{before} {after}");
+
+    // A row of another service with the same key and another namespace opens nowhere.
+    let other = Site::new("blog", json!({"name":"Other"}), &[], |_| {});
+    let from = other.app.schema();
+    site.app.space.run(&format!("INSERT INTO $S.records SELECT * FROM {from}.records; INSERT INTO $S.grants SELECT * FROM {from}.grants"));
+    let named = site.named();
+    assert!(!named.is_empty() && named.iter().all(|row| row.starts_with("records WHERE") || row.starts_with("grants WHERE")), "{named:?}");
+    site.app.space.run(&format!("DELETE FROM $S.records WHERE entity_key IN (SELECT entity_key FROM {from}.records); DELETE FROM $S.grants WHERE entity_key IN (SELECT entity_key FROM {from}.grants)"));
+
+    // A role that is gone, and a record that is gone with all that lies in it. Nothing notices.
+    site.app.space.run("DELETE FROM $S.grants g USING $S.records r WHERE r.entity_key = g.entity_key AND cardinality(r.above) = 2 AND r.shown");
+    assert_eq!(site.ask("ana", "GET", "/comments", &NONE).1["items"], json!([]));
+    assert!(site.named().is_empty());
+    site.app.space.run(&format!("DELETE FROM $S.records WHERE {row}"));
+    assert_eq!(site.seen(&at("posts", &open)), [false; 4]);
+    assert_eq!(site.seen(&at("comments", &public)), [false, false, true, true]);
+    assert!(site.named().is_empty());
+    assert_eq!(site.seen(&at("comments", &hidden)), [false, false, true, true]);
+    site.app.space.run("DROP SCHEMA first_$S CASCADE");
+}
+
 /// What the guide on storage says about a copy of the database, and nothing that a person wrote.
 #[test]
 fn a_copy_of_the_database_shows_places_and_no_words() {
@@ -489,9 +655,18 @@ fn a_copy_of_the_database_shows_places_and_no_words() {
     assert_eq!(more(&mut site), 2);
     let two = names(&mut site);
     assert!(two.len() == 2 && two[0] == first[0] && two[0] != two[1]);
+    // The seal of the place is made again only if that changes who sees the record.
+    let place = |site: &mut Site| site.app.space.one::<Vec<u8>>("SELECT sealed FROM $S.records ORDER BY octet_length(name) DESC, seq LIMIT 1");
+    let before = place(&mut site);
     for (version, slug, same) in [(1, "elsewhere", false), (2, "beginning", true)] {
         site.done("owner", "PUT", &format!("/posts/{start}"), json!({"id":slug,"version":version,"value":post("main", slug, "Published")}));
         assert_eq!((names(&mut site)[0] == first[0], more(&mut site)), (same, 1), "{slug}");
+    }
+    assert_eq!(place(&mut site), before);
+    for (version, status) in [(3, "Draft"), (4, "Published")] {
+        site.done("owner", "PUT", &format!("/posts/{start}"), json!({"id":status,"version":version,"value":post("main", "beginning", status)}));
+        assert_eq!(more(&mut site), 1);
+        assert_ne!(place(&mut site), before);
     }
     // Which records everybody may see: two blogs, one post and a comment.
     assert_eq!(site.app.space.one::<i64>("SELECT count(*) FROM $S.records WHERE shown"), 4);
@@ -746,6 +921,33 @@ fn whoever_loses_three_times_reads_what_is_there_now() {
     assert_eq!(site.app.space.one::<i64>(rows), before);
 }
 
+/// An operation can store who acts. The same person has another reference in each record, and in
+/// one record whoever acts and whoever created it are the same one.
+#[test]
+fn a_person_has_another_reference_in_each_record() {
+    let site = shop(&["ana"], |root| {
+        for (file, from, to) in [
+            ("domain", "stage Stage)", "stage Stage, by String)"),
+            ("domain", "Acting(role Role)", "Acting(role Role)\nWho(actor String, author String)"),
+            ("order", "place input Place cart", "place ctx Who input Place cart"),
+            ("order", "stage: Placed))", "stage: Placed, by: ctx.actor))"),
+            ("order", "cancel old Order =\n  old.stage == Placed ->", "cancel ctx Who old Order =\n  ctx.actor == ctx.author && ctx.actor == old.by && old.stage == Placed ->"),
+        ] {
+            projects::edit(root, &format!("src/{file}.aivl"), from, to);
+        }
+        projects::fill(root, "access/order", &["by=editor"]);
+    });
+    let green = site.product("Green", 5);
+    let cart = site.cart("ana", &[&green]);
+    let orders = ["one", "two"].map(|id| site.done("ana", "POST", "/orders", json!({"id":id,"input":{"cart":cart}})));
+    let by = orders.each_ref().map(|order| site.read("ana", &format!("/orders/{order}")).unwrap()["by"].clone());
+    assert!(by[0] != by[1] && by.iter().all(|by| by.as_str().unwrap().len() == 64), "{by:?}");
+    for order in &orders {
+        let cancel = |name: &str| site.ask(name, "POST", &format!("/orders/{order}/cancel"), &json!({"id":"cancel","version":1})).0;
+        assert_eq!([cancel("editor"), cancel("ana")], [403, 200]);
+    }
+}
+
 /// The host leaves out only a button whose operation refuses it now. A form in which somebody
 /// still writes something is there for everybody with the rights, and the refusal has its words.
 #[test]
@@ -889,10 +1091,30 @@ fn other_forms_count_for_the_records_that_are_there() {
         audit(site);
     };
     assert_eq!(sees(&site), [false, false]);
+    // The operator hears first what everybody would see. That changes nothing.
+    let foresee = |site: &Site, value: &str| {
+        projects::fill(&root, "access/post", &[value]);
+        let (ok, out, err) = site.app.told(&mut site.app.kit("grants"), None);
+        assert!(ok, "{err}");
+        out
+    };
+    let out = foresee(&site, "public.when=none");
+    for line in ["1 record of the kind post becomes visible to everybody.", "1 record of the kind comment becomes visible to everybody.", "Nothing has changed yet.", "--expect 1"] {
+        assert!(out.contains(line), "{line} {out}");
+    }
+    assert_eq!(sees(&site), [false, false]);
     form(&mut site, 1, "public.when=none");
     assert_eq!(sees(&site), [true, true]);
     let two = site.done("editor", "POST", "/posts", json!({"id":"two","value":post("two", "Second")}));
+    let out = foresee(&site, "public.when=status.Published");
+    assert!(out.contains("2 records of the kind post are no longer visible to everybody.") && out.contains("1 record of the kind comment is no longer"), "{out}");
+    site.app.space.run("CREATE TABLE public.kinds_$S AS SELECT * FROM $S.kinds");
     form(&mut site, 2, "public.when=status.Published");
+    // Somebody puts the older rows of the kinds back. No service takes a value from them.
+    site.app.space.run("UPDATE $S.kinds c SET said = k.said, sealed = k.sealed FROM public.kinds_$S k WHERE k.kind = c.kind; DROP TABLE public.kinds_$S");
+    assert_eq!(sees(&site), [false, false]);
+    audit(&site);
+    assert!(foresee(&site, "public.when=status.Published").contains("Nobody without a role sees another record than before."));
     assert_eq!(sees(&site), [false, false]);
     assert_eq!(site.ask("", "GET", "/posts?within=main&public=true", &NONE).1["items"], json!([]));
 

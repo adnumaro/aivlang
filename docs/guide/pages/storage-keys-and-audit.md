@@ -26,7 +26,7 @@ With [the people in the database](access-and-roles.md#people-in-the-database), t
 
 A person, a record, a kind and a name are numbers there that only the key connects with what they stand for. The names of people and of kinds, the keys of the records and their names in addresses stand in no table as text. Two records in different places with the same name look different. After [another key](#the-key) every one of these numbers is another one.
 
-All kinds of a service share one key for their data, and it follows from your key, the namespace, the cipher and the `key_id`. A record that somebody owns needs four encrypted values when it is created: the version, its place, the role and the line in the history. One without an owner needs two, and each later version one more.
+All kinds of a service share one key for their data, and it follows from your key, the namespace, the cipher and the `key_id`. A record that somebody owns needs four encrypted values when it is created: the version, its place, the role and the line in the history. One without an owner needs two, and each later version one more. A change that shows a record to everybody or hides it encrypts its place again.
 
 A project with a transaction does not compile without the encryption, as we saw in [aiv.toml](aiv-toml.md#settings).
 
@@ -77,7 +77,28 @@ aivk audit shop --postgres shop --deep
 
 The service itself refuses to work if the tables do not have the rules that it expects.
 
-An audit looks at one moment. It does not repeat the decisions, so it cannot tell whether a rule was right. An administrator of PostgreSQL stands above all this. They can remove the last versions or bring back an old copy, and the audit alone would not notice. That also undoes [the removal of a token or a role](access-and-roles.md#people-in-the-database) that is in the database.
+An audit looks at one moment. It does not repeat the decisions, so it cannot tell whether a rule was right.
+
+### Somebody who writes the tables
+
+The seal of a row covers the columns by which PostgreSQL chooses it. We take a service with [several kinds of record](several-kinds.md) and somebody who can write its tables and does not have the key. Whatever they change, the service gives nothing for a row whose seal does not fit, not even to the owner of the record. The name of a record has no seal, so the service compares it with the record before it shows a page or says that a name is taken. `aivk audit --deep` names every such row.
+
+They can still take things away and bring old ones back:
+
+| What they do | What happens | Who notices it |
+|---|---|---|
+| change who may see a record, its kind or its place, or those of a role | the row gives nothing to anybody | the service, and the audit |
+| take the name from a record, or give it to another one | nobody finds the page under that name | the service, if somebody asks for the name while another record has it. The audit in each case |
+| copy a row from another namespace | it gives nothing | the audit |
+| put back an older row of `records` | what lies in a hidden record is visible to everybody again, such as the comments on a draft. The draft itself is not | the audit |
+| put back an older role or token | the person has it again | nobody |
+| remove the last versions of a record | the record says what it said before | nobody |
+| remove a role | the person loses it | nobody |
+| remove a row of `records` | nobody gets the record any more. What lies in it stays for people with a role | nobody |
+| change `seq` | a list has another order | nobody |
+| put back an older row of `kinds` | nothing in a running service, which never takes a value from it. The next `aivk grants` compares the forms with the older type | nobody |
+
+What the audit does not notice, it cannot: every seal fits, and nothing says that a newer row was there. Give the deployment login to few people, and keep a copy of the database where they cannot write.
 
 ## A table that others can read
 

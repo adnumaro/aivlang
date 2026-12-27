@@ -440,6 +440,11 @@ impl GrantState {
         self.digest != forms.digest || self.rules.as_ref().is_some_and(same)
     }
 
+    /// The kinds with records that these forms show to others or name in another way.
+    pub fn others(&self, forms: &Forms<'_>) -> Vec<i64> {
+        said_otherwise(self.rules.as_deref().unwrap_or_default(), forms)
+    }
+
     pub fn matches(&self, fingerprint: &str) -> bool {
         self.enabled() && self.digest == fingerprint
     }
@@ -818,6 +823,8 @@ pub struct Said {
     pub entity: Vec<u8>,
     pub shown: bool,
     pub name: Vec<u8>,
+    /// Its place with `shown` in the seal, or nothing if that stays.
+    pub sealed: Vec<u8>,
     pub key: String,
 }
 
@@ -899,29 +906,42 @@ pub fn activate_people(
         )
         .map_err(failure)?
         .ok_or("Grant epoch changed. Audit before retrying.")?;
-    // Reading every record takes time, and most changes of the forms are about something else.
-    let other = |kind: &&KindRow| before.iter().any(|old| old.kind == kind.kind && old.said != kind.said);
-    let (bare, says): (Vec<_>, Vec<_>) = forms.kinds.iter().filter(other).partition(|kind| kind.said.is_empty());
-    let numbers = |all: Vec<&KindRow>| all.iter().map(|kind| kind.kind).collect::<Vec<_>>();
-    // One that an operator has started is for nobody before it has a value.
-    tx.execute(
-        &format!(
-            "UPDATE {schema}.records r SET shown = true, name = '' WHERE kind = ANY ($1::bigint[]) AND NOT (shown AND name = '')
-               AND EXISTS (SELECT FROM {schema}.ledger l WHERE l.entity_key = r.entity_key)"
-        ),
-        &[&numbers(bare)],
-    )
-    .map_err(failure)?;
-    if !says.is_empty() {
-        say_again(&mut tx, &schema, &said(&numbers(says))?)?;
+    let others = said_otherwise(&before, forms);
+    if !others.is_empty() {
+        say_again(&mut tx, &schema, &said(&others)?)?;
     }
     tx.commit().map_err(failure)?;
     Ok(row.get(0))
 }
 
+/// Reading every record takes time, and most changes of the forms are about something else.
+fn said_otherwise(before: &[KindRow], forms: &Forms<'_>) -> Vec<i64> {
+    let other = |kind: &&KindRow| before.iter().any(|old| old.kind == kind.kind && old.said != kind.said);
+    forms.kinds.iter().filter(other).map(|kind| kind.kind).collect()
+}
+
+/// How many records of each of these kinds everybody would see after a change that nobody could
+/// see before, and how many no longer. What lies in a record that comes or goes is among them.
+pub fn seen(db: &mut Client, plan: &Plan<'_>, said: &[Said], open: &[i64]) -> Result<Vec<(i64, i64, i64)>, String> {
+    let schema = plan.schema()?;
+    let entities: Vec<_> = said.iter().map(|one| one.entity.clone()).collect();
+    let shown: Vec<_> = said.iter().map(|one| one.shown).collect();
+    let sql = format!(
+        "WITH s AS (SELECT r.entity_key, r.shown AS was, coalesce(x.shown, r.shown) AS now FROM {schema}.records r
+           LEFT JOIN unnest($1::bytea[], $2::boolean[]) AS x(entity, shown) ON x.entity = r.entity_key),
+         p AS (SELECT r.kind, bool_and(s.was) AS was, bool_and(s.now) AS now FROM {schema}.records r
+           CROSS JOIN unnest(r.above || r.entity_key) AS e(entity) JOIN s ON s.entity_key = e.entity
+           WHERE r.kind = ANY ($3::bigint[]) GROUP BY r.entity_key, r.kind)
+         SELECT kind, count(*) FILTER (WHERE now AND NOT was), count(*) FILTER (WHERE was AND NOT now) FROM p GROUP BY kind"
+    );
+    let rows = db.query(&sql, &[&entities, &shown, &open]).map_err(failure)?;
+    Ok(rows.iter().map(|row| (row.get(0), row.get(1), row.get(2))).collect())
+}
+
 fn say_again(tx: &mut Transaction<'_>, schema: &str, said: &[Said]) -> Result<(), Unchanged> {
     let column = |own: fn(&Said) -> Vec<u8>| said.iter().map(own).collect::<Vec<_>>();
     let (entities, names) = (column(|one| one.entity.clone()), column(|one| one.name.clone()));
+    let sealed = column(|one| one.sealed.clone());
     let shown: Vec<_> = said.iter().map(|one| one.shown).collect();
     // A new name can be the old one of another record.
     tx.execute(&format!("UPDATE {schema}.records SET name = '' WHERE entity_key = ANY ($1::bytea[])"), &[&entities])
@@ -938,10 +958,10 @@ fn say_again(tx: &mut Transaction<'_>, schema: &str, said: &[Said]) -> Result<()
         )));
     }
     let set = format!(
-        "UPDATE {schema}.records r SET shown = x.shown, name = x.name
-         FROM unnest($1::bytea[], $2::boolean[], $3::bytea[]) AS x(entity, shown, name) WHERE r.entity_key = x.entity"
+        "UPDATE {schema}.records r SET shown = x.shown, name = x.name, sealed = CASE x.sealed WHEN '' THEN r.sealed ELSE x.sealed END
+         FROM unnest($1::bytea[], $2::boolean[], $3::bytea[], $4::bytea[]) AS x(entity, shown, name, sealed) WHERE r.entity_key = x.entity"
     );
-    tx.execute(&set, &[&entities, &shown, &names]).map_err(failure)?;
+    tx.execute(&set, &[&entities, &shown, &names, &sealed]).map_err(failure)?;
     Ok(())
 }
 

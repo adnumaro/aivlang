@@ -44,8 +44,8 @@ pub(super) const TABLES: &[(&str, &[Column])] = &[
         ],
     ),
     // Where each record lies. `above` has the outermost record first and the parent last.
-    // `shown` says whether everybody may see it now. `name` is a keyed digest of the name that no
-    // other record in the same one has, or empty.
+    // `shown` says whether everybody may see it now, and the seal covers it too. `name` is a keyed
+    // digest of the name that no other record in the same one has, or empty. No seal covers it.
     (
         "records",
         &[
@@ -86,7 +86,8 @@ pub(super) const TABLES: &[(&str, &[Column])] = &[
         ],
     ),
     // The state now. Role: 1 member, 2 editor, 3 owner. The kind and the parent are the ones of the
-    // record, so a list of a person finds its rows in an index and passes no other ones.
+    // record, so a list of a person finds its rows in an index and passes no other ones. The seal
+    // covers both.
     (
         "grants",
         &[
@@ -234,7 +235,7 @@ pub(super) fn functions(schema: &str) -> [Function; 3] {
     [
         Function {
             name: "write",
-            arguments: "a_proof text, a_policy text, a_rules text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_grant bytea, a_grant_sealed bytea, a_request bytea, a_revision bigint, a_frame bytea, a_shown boolean, a_name bytea, a_given bytea[], a_seen bigint[]",
+            arguments: "a_proof text, a_policy text, a_rules text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_grant bytea, a_grant_sealed bytea, a_request bytea, a_revision bigint, a_frame bytea, a_shown boolean, a_line bytea, a_name bytea, a_given bytea[], a_seen bigint[]",
             result: "integer",
             language: "plpgsql",
             body: format!(
@@ -252,8 +253,10 @@ BEGIN
   INSERT INTO {schema}.ledger (request_id, entity_key, revision, frame)
     VALUES (a_request, a_entity, a_revision, a_frame) ON CONFLICT DO NOTHING;
   IF NOT FOUND THEN RETURN 2; END IF;
-  UPDATE {schema}.records SET shown = a_shown, name = a_name
-    WHERE entity_key = a_entity AND (shown <> a_shown OR name <> a_name);
+  UPDATE {schema}.records SET name = a_name WHERE entity_key = a_entity AND name <> a_name;
+  IF octet_length(a_line) > 0 THEN
+    UPDATE {schema}.records SET shown = a_shown, sealed = a_line WHERE entity_key = a_entity;
+  END IF;
   RETURN 1;
 END ",
                 known.replace("{}", "0"),
@@ -352,7 +355,7 @@ BEGIN
     ELSE
       INSERT INTO {schema}.grants AS g (entity_key, person, kind, parent, role, seq, sealed)
         VALUES (a_entity, a_person, own, coalesce(line[cardinality(line)], ''::bytea), a_role, nextval('{schema}.{SEQUENCE}'), a_sealed)
-        ON CONFLICT (entity_key, person) DO UPDATE SET role = EXCLUDED.role, sealed = EXCLUDED.sealed
+        ON CONFLICT (entity_key, person) DO UPDATE SET role = EXCLUDED.role, kind = EXCLUDED.kind, parent = EXCLUDED.parent, sealed = EXCLUDED.sealed
           WHERE g.role < mine;
       IF NOT FOUND THEN RETURN false; END IF;
       IF had = a_role THEN RETURN true; END IF;

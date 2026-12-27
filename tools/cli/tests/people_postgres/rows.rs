@@ -293,7 +293,7 @@ impl<'a> Write<'a> {
     fn on(&self, db: &mut impl postgres::GenericClient, own: &Program) -> i32 {
         let (records, seen) = given(&self.given);
         db.query_one(
-            &format!("SELECT {}.write($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)", own.schema),
+            &format!("SELECT {}.write($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)", own.schema),
             &[
                 &own.proof,
                 &FORMS,
@@ -307,6 +307,7 @@ impl<'a> Write<'a> {
                 &self.revision,
                 &seal("frame"),
                 &true,
+                &Vec::<u8>::new(),
                 &self.named.map_or(Vec::new(), hash),
                 &records,
                 &seen,

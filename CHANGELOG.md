@@ -32,7 +32,9 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - After a change of `public.when` or `name.field`, `aivk grants` works out for each record that is there who may see it and what its name is. If two records would get the same name, it stops and names one of them.
 
-- `aivk audit --deep` compares what the database says about the name of a record and about who may see it with the last version of the record.
+- In a service with its people in the database, the seal of a row covers every column by which PostgreSQL chooses records: the kind and the place of a record and of a role, and whether everybody may see a record. If somebody changes one of them in the tables, the service gives nothing for that row. The name of a record has no seal, and the service compares it with the record before it relies on it. `aivk audit --deep` names each changed row. The guide lists [what somebody who writes the tables can still do](docs/guide/pages/storage-keys-and-audit.md#somebody-who-writes-the-tables).
+
+- `aivk grants` without `--expect` changes nothing. It says how many records of each kind would become visible to everybody or stop being it, and which number `--expect` takes.
 
 - The key of a record that somebody creates is 32 hexadecimal digits in a service with its people in the database. Before, it was the name of the person as a digest and a number, so two keys of one person had the same start.
 

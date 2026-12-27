@@ -245,12 +245,14 @@ fn with_people(app: &Checked) -> Result<()> {
 struct Confirmed {
     proof: String,
     kinds: Vec<KindRow>,
+    /// The kinds of which everybody reads a part, with their names.
+    open: Vec<(i64, String)>,
 }
 
 fn confirmed(app: &Checked, bytes: &[u8]) -> Result<Confirmed> {
     if app.rows.is_none() {
         let proof = check_proof(bytes)?.to_owned();
-        return Ok(Confirmed { proof, kinds: Vec::new() });
+        return Ok(Confirmed { proof, ..Confirmed::default() });
     }
     let bad = || Diagnostic::project("P403", "The host did not confirm the key.");
     let all: Value = serde_json::from_slice(bytes).map_err(|_| bad())?;
@@ -268,7 +270,9 @@ fn confirmed(app: &Checked, bytes: &[u8]) -> Result<Confirmed> {
     };
     let kinds = all["kinds"].as_array().ok_or_else(bad)?.iter().map(kind);
     let kinds = kinds.collect::<Option<_>>().ok_or_else(bad)?;
-    Ok(Confirmed { proof, kinds })
+    let open = all["kinds"].as_array().into_iter().flatten().filter(|row| row["open"] == true);
+    let open = open.filter_map(|row| Some((row["kind"].as_i64()?, row["name"].as_str()?.to_owned()))).collect();
+    Ok(Confirmed { proof, kinds, open })
 }
 
 fn unhex(text: &str) -> Option<Vec<u8>> {
@@ -355,6 +359,7 @@ fn told(bytes: Result<Vec<u8>>) -> std::result::Result<Vec<db_policy::Said>, Str
             entity: unhex(own["entity"].as_str()?)?,
             shown: own["shown"].as_bool()?,
             name: unhex(own["name"].as_str()?)?,
+            sealed: unhex(own["sealed"].as_str()?)?,
             key: own["key"].as_str()?.to_owned(),
         })
     };
@@ -1060,8 +1065,40 @@ impl Target {
         })
     }
 
-    pub fn grants(&self, app: &Checked, expect: i64, disable: bool, leave: &[String]) -> Result<()> {
-        if app.gate.is_none() && app.rows.is_none() || !(0..i64::MAX).contains(&expect) {
+    /// What an activation would change, before anybody asks for one.
+    fn foresee(&self, app: &Checked, program: &Path, plan: &Plan<'_>, own: &Confirmed, db: &mut Client) -> Result<()> {
+        let state = db_policy::audit_state(db, plan).map_err(|e| Diagnostic::project("P404", e))?;
+        let grants = state.grants.ok_or_else(|| Diagnostic::project("P404", "Inspect the reported drift with aivk audit first."))?;
+        if app.rows.is_some() {
+            let others = grants.others(&activation(app, own)?);
+            let said = match others.is_empty() {
+                true => Vec::new(),
+                false => told(host(app, program, contract(app)?.0, &["--people-told", plan.namespace, &numbers(&others)])).map_err(people_needed)?,
+            };
+            let open: Vec<_> = own.open.iter().map(|(kind, _)| *kind).collect();
+            let mut seen = db_policy::seen(db, plan, &said, &open).map_err(|e| Diagnostic::project("P404", e))?;
+            seen.retain(|(_, more, less)| more + less > 0);
+            for (kind, more, less) in &seen {
+                let name = own.open.iter().find(|(own, _)| own == kind).map_or("", |(_, name)| name);
+                let say = |count: i64, one: &'static str, many: &'static str| {
+                    let (records, does) = if count == 1 { (" record of the kind ", one) } else { (" records of the kind ", many) };
+                    if count > 0 {
+                        show::say(shown![count, records, Name(name), does, " visible to everybody."]);
+                    }
+                };
+                say(*more, " becomes", " become");
+                say(*less, " is no longer", " are no longer");
+            }
+            if seen.is_empty() {
+                show::say("Nobody without a role sees another record than before.".into());
+            }
+        }
+        show::say(shown!["Nothing has changed yet. To activate these forms: aivk grants PROJECT --postgres ", Name(plan.namespace), " --expect ", grants.epoch]);
+        Ok(())
+    }
+
+    pub fn grants(&self, app: &Checked, expect: Option<i64>, disable: bool, leave: &[String]) -> Result<()> {
+        if app.gate.is_none() && app.rows.is_none() || expect.is_some_and(|expect| !(0..i64::MAX).contains(&expect)) {
             return Err(Diagnostic::project(
                 "P421",
                 "Use a guarded ledger and its current nonnegative grant epoch.",
@@ -1072,6 +1109,13 @@ impl Target {
             return Err(Diagnostic::project("P421", "--leave gives up a kind of record of a service whose people are in the database, while its forms are activated."));
         }
         self.execute_with(app, |program, plan, own| {
+            let Some(expect) = expect else {
+                let mut db = connect(true, plan.role)?;
+                if people {
+                    left_kinds(app, program, plan, leave)?;
+                }
+                return self.foresee(app, program, plan, own, &mut db);
+            };
             if people && !disable {
                 let mut db = connect(true, plan.role)?;
                 if !db_policy::namespace_people(&mut db, &self.postgres).map_err(invalid)? {
