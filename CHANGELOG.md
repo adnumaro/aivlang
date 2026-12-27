@@ -2,7 +2,9 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.0-dev.40
+
+In this version a program has web pages. A page is a value that a function builds with the new module `aiv/html`. A program lists all its pages in one type, and a contract, which is a file of the project, gives each page its address. A site is a program with pages and without a database, and `aivk build` writes the pages that need no server as files. A service is a program that Aiv builds from a project and that keeps its records in PostgreSQL. Its pages show each person their records and take forms. A form is built from an act, which is a value that names what a person asks for. `aivk judge` checks one page, and `aivk walk` checks every page that a person can reach. Both work out what a person who uses a screen reader or a keyboard gets, and no browser runs for that. Aiv UI, the interface library of earlier versions, is removed. AI agents wrote all of this. Seven AI readers that had not written the code checked it once, and the agents that wrote it repaired what the readers found. Nobody read the repairs again, and nobody outside the project has reviewed this version.
 
 - Removed Aiv UI, the built-in `aiv/ui` module, the web page renderer, `aivk new --ui` and the browser and native interface demos. The Kit rejects a project with `[ui]`. Keep the matching Kit for an earlier application until its interface can run separately. The JavaScript compiler, native targets and HTTP services remain available.
 
