@@ -117,7 +117,7 @@ fn one_right_place_is_the_correction() {
 
 /// Each closer of these rows goes once, and comes back at its place or is refused. It never
 /// becomes another program. The same over the two example sites, for the evidence of the book:
-/// 459 mistakes, 442 of them corrected to the source and 17 refused.
+/// 459 mistakes, 454 of them corrected to the source and 5 refused.
 #[test]
 fn a_closer_that_goes_comes_back_or_is_refused() {
     let rows = "card = [title, asks(Ok(\"a\")), html.p([html.br, html.em(\"b\")])] |> html.section\ntitle = \"#a\", \"A\" |> html.a html.h2\nasks note = case note\n  Ok(text) -> html.img(\"#a\", Alt(text), [])\n  Error(_) -> html.div([])";

@@ -172,7 +172,6 @@ fn keys_are_static_and_unique_within_each_object_after_decoding() {
 fn malformed_fields_cannot_escape_their_group_or_hide_a_statement() {
     for (bad, code) in [
         ("# {}", "P004"),
-        ("#{", "P003"),
         ("#{,}", "P007"),
         ("#{x}", "P004"),
         ("#{x:}", "P004"),
@@ -193,6 +192,8 @@ fn malformed_fields_cannot_escape_their_group_or_hide_a_statement() {
         reject(&format!("main = {bad}"), code);
     }
     reject("main = #{x: 1} fn hidden() { 2 }", "P007");
+    // An object without its brace has one place for it.
+    assert_eq!(corrected(&project("main = #{", JSON)), "main = #{}");
     reject(
         "main = #{x: 1,\n  @external(erlang, \"erlang\", \"abs\") fn hidden() { 2 } }",
         "P007",

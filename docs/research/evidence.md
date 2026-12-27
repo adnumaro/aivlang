@@ -1291,7 +1291,7 @@ In the examples the short form of one part and one text took 255 tokens away. Th
 
 `cargo test --locked -p aivlang --test html no_row_of_a_view -- --nocapture` prints the counts, and fails if a row of the examples ends in more than two closers. With `AIV_VIEWS=FOLDER` it reads another tree, such as the one of v0.3.0-dev.40. `aivk build` wrote the same files for `examples/pages` and `examples/desk` with both versions, byte for byte, and the walks of both sites give the same answer.
 
-**A bracket that is missing or wrong.** The openers decide the kind and the order of a run of closers, so the Kit corrects a run with the right number. If closers are missing, or there are too many, it puts them in every place of the equation, or takes them out of every run, and checks the whole program each time. The answer is certain only if one place is right:
+**A bracket that is missing or wrong.** The openers decide the kind and the order of a run of closers, so the Kit corrects a run with the right number. If closers are missing, or there are too many, it puts them in every place of the row, or takes them out of every run, and checks the whole program each time. The answer is certain only if one place is right:
 
 | Written | What the Kit does |
 |---|---|
@@ -1301,6 +1301,8 @@ In the examples the short form of one part and one text took 255 tokens away. Th
 | `2 * (3 + 4` | Writes `2 * (3 + 4)`. Nobody groups one number |
 | `g((x + 1) * 2` | Refuses it and shows two rows |
 | `f([x), y]` | Refuses it. Two brackets in two places are wrong |
+
+**Each closer once.** We took every closer of the views in the two example sites away, one at a time, wrote each one twice, and exchanged each two beside each other that differ. That gives 459 programs with one mistake. `aivk build` gave back the source in 454 of them, letter by letter. It refused the other 5 and showed the rows to choose from. In none it wrote another program. A check of a wrong source took 0.04 seconds in the middle and 0.4 seconds at most, on a machine with other work. [A test](../../tools/cli/tests/closers.rs) does the same with four rows. These are mistakes that a script made. Those of a model can be different, and several can fall together.
 
 A program with exactly one right place can still have been meant otherwise, if its author made a second mistake in the same equation. The Kit cannot see that. Two mistakes can also hide each other: if one row of a `case` misses a closer and a later row has one too many, all of them close, and the message is about the row between them.
 

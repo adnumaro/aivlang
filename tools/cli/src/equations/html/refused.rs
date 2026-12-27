@@ -585,15 +585,25 @@ pub(in crate::equations) fn explain(
             ));
         }
         let alone = strings.len() == 1;
-        // An Int needs its digits. Only a number and a name have one way to write them.
-        let string = |one: &Range<usize>| match &tokens[one.clone()] {
-            [(_, Token::String { .. }, _)] => Some((true, reader.text(one).to_owned())),
-            [(_, Token::Int { .. }, _)] => Some((true, format!("\"{}\"", reader.text(one)))),
-            [(_, Token::Name { name }, _)] if inner.name == "Int" => {
-                alone.then(|| (false, format!("f\"${name}:d\"")))
+        // The call that goes around a text takes the place of its parentheses.
+        let ungrouped = |one: &Range<usize>| match arguments(tokens, one.start).as_deref() {
+            Some([own]) if tokens[one.start].1 == Token::LeftParen && own.end + 1 == one.end => {
+                own.clone()
             }
-            _ if inner.name == "Int" => None,
-            _ => Some((false, reader.text(one).to_owned())),
+            _ => one.clone(),
+        };
+        // An Int needs its digits. Only a number and a name have one way to write them.
+        let string = |one: &Range<usize>| {
+            let one = ungrouped(one);
+            match &tokens[one.clone()] {
+                [(_, Token::String { .. }, _)] => Some((true, reader.text(&one).to_owned())),
+                [(_, Token::Int { .. }, _)] => Some((true, format!("\"{}\"", reader.text(&one)))),
+                [(_, Token::Name { name }, _)] if inner.name == "Int" => {
+                    alone.then(|| (false, format!("f\"${name}:d\"")))
+                }
+                _ if inner.name == "Int" => None,
+                _ => Some((false, reader.text(&one).to_owned())),
+            }
         };
         let found: Option<Vec<_>> = strings.iter().map(string).collect();
         let why = format!("{name} takes parts, and {goes_in}.");

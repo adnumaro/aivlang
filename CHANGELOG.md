@@ -24,7 +24,7 @@ A page is written with named parts, one chain in a row, so that no row ends in a
 
   - If the closers of one run have the wrong kind or order, as in `f([x)]`, the Kit writes the right ones, because the opening ones leave one way.
 
-  - If closers are missing or too many in one place, the Kit tries every place in the equation where they can stand or go. If exactly one gives a program without another fault, that is the correction, and `aivk build` writes it. With more than one the program is refused, and the message has the row for each.
+  - If closers are missing or too many in one place, the Kit tries every place where they can stand or go. If exactly one gives a program without another fault, that is the correction, and `aivk build` writes it. With more than one the program is refused, and the message has the row for each. Of 459 views with one wrong bracket, made from the two example sites, the Kit gave back the source of 454 and refused the others. None became another program.
 
 - Several parts without their list, as in `html.section(title, tasks)`, become a list. If a text is among them the Kit refuses the call, because the text could be meant as a class.
 
