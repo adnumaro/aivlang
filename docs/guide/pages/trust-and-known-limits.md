@@ -52,6 +52,7 @@ None of this says that a program does what you wanted. A rule can have the right
 - A form cannot let a person choose which record it changes. The Kit refuses a control for that key, because the form needs the version of the record that the person saw. Give each record a form or a button of its own.
 - An act can change or publish the main record of a service, and create a record inside it. It cannot change a record inside another one, because no page can read one yet. In a service with documents it cannot change the main record.
 - The words of `html.done` are cut after 2,000 bytes. They wait one minute for the next page, and a browser without cookies never shows them.
+- Somebody who sends a form without having signed in, for example after 12 hours, loses what they typed. They sign in and come back to the page with an empty form.
 - A form that adds a record can be sent as long as [the key](storage-keys-and-audit.md#the-key) of the service stays the same, also days after its page came. It still adds the record once.
 - A form cannot take a file, a decimal number or a time. It cannot get another row without a new page.
 - Without a script, a browser shows its own error page if the answer to a form never arrives, and not the words of the program.

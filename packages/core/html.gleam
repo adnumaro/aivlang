@@ -120,8 +120,6 @@ pub opaque type Node(place) {
   Hint(String)
   Autocomplete(String)
   Signed
-  /// What the script shows when no answer comes.
-  Lost(String)
   /// What the host says about an act, and whether it is an alert or a status.
   Said(role: String, text: String)
 }
@@ -757,9 +755,10 @@ pub fn answer(
     "", _, _ -> []
     _, _, _ -> [Said("status", said)]
   }
+  // Only the script needs these words, and no stylesheet shows what is in the head.
   let last = case blank(lost) || !asks(own) {
     True -> []
-    False -> [Lost(lost)]
+    False -> ["<meta name=\"aiv-unknown\" content=\"", escaped(lost), "\">"]
   }
   document(page, first, last, Host(same(adds), sender))
 }
@@ -767,21 +766,24 @@ pub fn answer(
 fn document(
   page: Html,
   first: List(Node(Anywhere)),
-  last: List(Node(Anywhere)),
+  last: List(String),
   host: Host,
 ) -> String {
   let main = Element("main", both(first, placed(page.main)))
-  let body = both(placed(page.before), [main, ..both(placed(page.after), last)])
+  let body = both(placed(page.before), [main, ..placed(page.after)])
   join([
     "<!doctype html><html lang=\"",
     escaped(page.lang),
     "\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>",
     escaped(page.title),
     "</title>",
-    ..heads(page.head, [
-      "</head>",
-      ..node(Element("body", body), Context("", "", Outside, host), ["</html>"])
-    ])
+    ..heads(
+      page.head,
+      both(last, [
+        "</head>",
+        ..node(Element("body", body), Context("", "", Outside, host), ["</html>"])
+      ])
+    )
   ])
 }
 
@@ -929,12 +931,6 @@ fn node(node: Node(Anywhere), context: Context, rest: List(String)) -> List(Stri
         }
         _, _ -> rest
       }
-    Lost(text) -> [
-      "<p id=\"Unknown\" role=\"alert\" hidden=\"\">",
-      escaped(text),
-      "</p>",
-      ..rest
-    ]
     Said(role, text) -> told(role, text, rest)
     Class(_) | Id(_) | Lang(_) | Hint(_) | Autocomplete(_) | Signed -> rest
   }

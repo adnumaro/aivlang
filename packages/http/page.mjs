@@ -327,9 +327,10 @@ function show({ page, ok, same }, act) {
     for (let node = focused; node; node = parent(node)) line.push(node);
     const { selectionStart: start = null, selectionEnd: end } = focused ?? {};
     const box = act?.source && closest(act.source, "dialog, [popover]");
-    // A field that asks for focus gets it when it is new and the person has not gone elsewhere.
-    const first = act && focused === act.focus && page.querySelector("[autofocus]");
     patch(page, same, act?.form);
+    // As in a browser without this script, what the page marks for the focus gets it, also in an
+    // element that was there before. Not if the person has gone elsewhere since.
+    const first = act && focused === act.focus && document.querySelector("[autofocus]");
     sent.clear();
     remember();
     // What the person did from a dialog or a menu is done, unless the answer still has it open.
@@ -346,7 +347,10 @@ function show({ page, ok, same }, act) {
         if (target === focused && start !== null && (focused.selectionStart !== start || focused.selectionEnd !== end))
             focused.setSelectionRange(start, end, focused.selectionDirection);
     }
-    if (act) document.ariaNotify?.(document.title);
+    // A field that has the focus already is not read out again, and it can have new words.
+    const about = first && first === focused && attribute(first, "aria-describedby")?.split(" ") || [];
+    const words = about.map(id => document.getElementById(id)?.textContent).join(" ");
+    if (act) document.ariaNotify?.(words || document.title);
 }
 
 // Sends the request that the browser would send, and reads a whole page or throws.
@@ -487,16 +491,20 @@ function onNavigate(event) {
     } });
 }
 
-// No answer came, so nobody knows whether the form did something. A page with an act has a sentence
-// for that at its end, which nobody sees until then. It goes to the start of the form, or of the page
-// if the form is not there any more. The next page puts it back.
+// No answer came, so nobody knows whether the form did something. The head of a page with an act has
+// the words for that. They go to the start of the form, or of the page if the form is not there any
+// more, and the next page takes them away.
+let unsaid = null;
 function unsure(form) {
-    const words = document.getElementById("Unknown");
-    if (!words) return false;
+    const text = document.querySelector("meta[name=aiv-unknown]")?.content;
+    if (!text) return false;
     const place = form && document.contains(form) ? form : document.querySelector("main") ?? document.body;
-    unmark(words, "hidden");
-    insert(place, words, nodes(place)[0] ?? null);
-    focusOn(words, true);
+    unsaid?.remove();
+    unsaid = document.createElement("p");
+    mark(unsaid, "role", "alert");
+    unsaid.textContent = text;
+    insert(place, unsaid, nodes(place)[0] ?? null);
+    focusOn(unsaid, true);
     return true;
 }
 

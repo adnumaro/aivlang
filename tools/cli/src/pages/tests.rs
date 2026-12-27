@@ -212,7 +212,7 @@ main(_) ->
     Has = fun(Html, Part) -> {Part, true} = {Part, binary:match(Html, Part) =/= nomatch} end,
     Count = fun(Html, Part) -> length(binary:matches(Html, Part)) end,
     Fresh = Answer({error, nil}),
-    [Has(Fresh, Part) || Part <- [<<"name=\"Version\" value=\"v1\"">>, <<"<p id=\"Unknown\" role=\"alert\" hidden=\"\">unknown</p></body>">>]],
+    [Has(Fresh, Part) || Part <- [<<"name=\"Version\" value=\"v1\"">>, <<"<meta name=\"aiv-unknown\" content=\"unknown\"></head>">>]],
     0 = Count(Fresh, <<"aria-invalid">>),
     Empty = Answer({ok, P:refused(P:sent(<<"Act=rename+b-rename&key=2&title=+">>))}),
     Has(Empty, <<"<strong id=\"b-rename-title-error\">empty</strong><input type=\"text\" id=\"b-rename-title\" name=\"title\" aria-required=\"true\" aria-describedby=\"b-rename-title-error\" aria-invalid=\"true\" autofocus=\"\" value=\" \">">>),
