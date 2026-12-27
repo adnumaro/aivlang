@@ -1,0 +1,25 @@
+tools/cli/tests/page_script.rs
+  s_2abc93c0436d63::t_4acdf2e8fd4086 2461,2466,2487,2490-2491,2509,2511
+  s_2abc93c0436d63::t_97ccfeb1d81d5a 2456-2460,2462-2465,2467-2486,2488-2489,2492-2508,2510,2512-2516
+packages/http/page.mjs
+  s_2abc93c0436d63::t_818675310f701d 488-489,530
+  s_2abc93c0436d63::t_beea6a12ba23eb 46
+docs/research/evidence.md
+  s_2abc93c0436d63::t_e7f095112f6bfb 1327,1348,1350
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "607241e3126a091e2c643f2f2f2bc677f35a82af",
+  "prompts": {},
+  "sessions": {
+    "s_2abc93c0436d63": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "212c4a19-b748-4873-b0b7-29d1864e98d4",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
