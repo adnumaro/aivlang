@@ -473,10 +473,10 @@ pub(in crate::equations) fn explain(
                 None => plainly(given),
             };
             let wanted = plainly(wanted);
-            let whole = page
-                .parts
-                .iter()
-                .filter(|part| part.gives == wants && !part.inputs.is_empty());
+            // What a person hears is a text too, and nobody means it here.
+            let whole = page.parts.iter().filter(|part| {
+                part.gives == wants && !part.inputs.is_empty() && part.name != "heard"
+            });
             let whole =
                 whole.map(|part| format!(" {} gives {name}, for a whole page.", part.call()));
             let whole: Vec<_> = whole.filter(|_| gives.place().is_some()).collect();

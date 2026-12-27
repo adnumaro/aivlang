@@ -863,11 +863,10 @@ impl Module {
                 false => format!("{name}({})", fields.join(", ")),
             }
         });
-        let calls = self
-            .parts
-            .iter()
-            .filter(|part| part.gives == *ty)
-            .map(Part::call);
+        // One that takes such a value first is no way to get one.
+        let from = |part: &&Part| part.inputs.iter().all(|(_, input)| input != ty);
+        let calls = self.parts.iter().filter(|part| part.gives == *ty);
+        let calls = calls.filter(from).map(Part::call);
         let sure: Vec<_> = own.chain(calls).collect();
         let result =
             |part: &&Part| part.gives.name == "Result" && part.gives.args.first() == Some(ty);

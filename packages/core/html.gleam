@@ -2677,7 +2677,7 @@ fn choices(options: List(Part)) -> List(Heard) {
 /// what it holds, its hint and what is wrong with it.
 fn states(part: Part) -> List(Heard) {
   let held = case part.tag, part.role {
-    "textarea", _ -> collapsed(join(raw(part.children)))
+    "textarea", _ -> collapsed(join(held_text(part.children)))
     "input", "textbox" | "input", "date" -> collapsed(got(part, "value"))
     _, _ -> ""
   }
@@ -2710,10 +2710,11 @@ fn notes(all: List(String)) -> List(Heard) {
   }
 }
 
-fn raw(parts: List(Part)) -> List(String) {
+/// What stands in a textarea.
+fn held_text(parts: List(Part)) -> List(String) {
   case parts {
     [] -> []
-    [part, ..rest] -> [part.text, ..raw(rest)]
+    [part, ..rest] -> [part.text, ..held_text(rest)]
   }
 }
 
