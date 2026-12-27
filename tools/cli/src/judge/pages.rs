@@ -10,7 +10,6 @@ use aiv_core::{erlang::escape_erlang_existing_name, strings::to_snake_case};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
-    path::Path,
 };
 use tempfile::TempDir;
 
@@ -23,6 +22,13 @@ pub(super) struct Judged {
     /// The address of a page, or the equation that gives it, and its file.
     pages: Vec<(String, String)>,
     pub left: Vec<Left>,
+    pub stopped: Vec<Stopped>,
+}
+
+/// A page whose view stopped, or took more than a view may.
+pub(super) struct Stopped {
+    pub page: String,
+    pub why: String,
 }
 
 /// Pages that nobody could judge for one reason.
@@ -65,30 +71,39 @@ pub(super) fn judged(
         let pure = |name: &&String| app.effects[*name].is_empty();
         lost = site.missing.as_ref().filter(any).filter(pure);
     }
-    let render = |file: &str, page: String| {
-        format!("ok = file:write_file(\"{file}\", 'aiv@html':render({page}()))")
+    let render = |file: &str, name: &str, page: String| {
+        format!("alone(\"{file}\", {}, fun() -> 'aiv@html':render({page}()) end)", binary(name))
     };
     let mut own = Vec::new();
     if let Some(name) = lost {
-        body.push(render("lost.html", called(name)));
+        body.push(render("lost.html", LOST, called(name)));
         own.push((LOST.to_owned(), "lost.html".to_owned()));
     }
     let mut values = BTreeMap::<&str, Vec<String>>::new();
     for (at, (module, name)) in equations.iter().enumerate() {
         let file = format!("equation{at}.html");
-        body.push(render(&file, call(module, name)));
+        let key = format!("{module}.{name}");
+        body.push(render(&file, &key, call(module, name)));
         let value = escape_erlang_existing_name(name).to_owned();
         values.entry(module).or_default().push(value);
-        own.push((format!("{module}.{name}"), file));
+        own.push((key, file));
     }
-    let more = site.map_or("", |_| aiv_runtime::JUDGE);
-    let dir = runtime::judged(app, &body.join(",\n        "), more, &values)?;
+    let dir = runtime::judged(app, &body.join(",\n        "), &values)?;
+    let told = fs::read_to_string(dir.path().join("pages")).unwrap_or_default();
+    let stopped = |line: &str| match line.split('\t').collect::<Vec<_>>()[..] {
+        ["failed", _, page, why, place] => Some(Stopped {
+            page: page.to_owned(),
+            why: super::stopped(why, place),
+        }),
+        _ => None,
+    };
+    let stopped: Vec<_> = told.lines().filter_map(stopped).collect();
     let (mut pages, left) = match site {
-        Some((site, wanted)) => given(app, site, wanted, dir.path())?,
+        Some((site, wanted)) => given(app, site, wanted, &told)?,
         None => Default::default(),
     };
-    pages.extend(own);
-    if let Some((site, Some(address))) = site.filter(|_| pages.is_empty()) {
+    pages.extend(own.into_iter().filter(|(name, _)| stopped.iter().all(|page| page.page != *name)));
+    if let Some((site, Some(address))) = site.filter(|_| pages.is_empty() && stopped.is_empty()) {
         let why = match left.first() {
             Some(Left { why, .. }) => format!("{address} cannot be judged, because {why}."),
             None if address == LOST => format!(
@@ -101,7 +116,12 @@ pub(super) fn judged(
         };
         return Err(Diagnostic::project("Y010", why));
     }
-    Ok(Judged { dir, pages, left })
+    Ok(Judged {
+        dir,
+        pages,
+        left,
+        stopped,
+    })
 }
 
 /// The call that writes the pages of a site: each one without a field in its path, with its
@@ -139,13 +159,12 @@ fn given(
     app: &Checked,
     site: &Site,
     wanted: Option<&str>,
-    dir: &Path,
+    told: &str,
 ) -> Result<(Vec<(String, String)>, Vec<Left>), Diagnostic> {
-    let told = fs::read_to_string(dir.join("pages"))?;
     let mut pages: Vec<(String, String)> = Vec::new();
     let (mut seen, mut absent) = (BTreeSet::new(), Vec::new());
     for line in told.lines() {
-        let [what, tag, address] = line.split('\t').collect::<Vec<_>>()[..] else {
+        let [what, tag, address, ..] = line.split('\t').collect::<Vec<_>>()[..] else {
             return Err(Diagnostic::project(
                 "N105",
                 "The judge has lost a page. The Kit is at fault. Report it.",

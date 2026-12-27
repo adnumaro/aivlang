@@ -221,23 +221,16 @@ say trouble = case trouble
 frame main = Html(lang: \"en\", title: \"T\", head: [], before: [], main:, after: [])
 ";
 
-/// A page with every control, as it comes and after two refusals, and a search. A day has
-/// parts of its own in each browser, so the form has none.
+/// A page with every control, as it comes and after two refusals, and a search.
 fn forms() -> Vec<String> {
-    let act = ACT.replace(", on Day", "");
-    let site = ASKING
-        .replace("on: _, ", "")
-        .replace("seats on insured", "seats insured")
-        .replace("html.date(on, \"Day\", []), ", "");
-    let asks = ASKED.replace("[modules.asks]\nimports = ['aiv/day']", "[modules.asks]");
     let sources = [
         ("sitemap", "Page = Home | Tasks(words String)\n"),
-        ("asks", &act),
-        ("site", &site),
+        ("asks", ACT),
+        ("site", ASKING),
     ];
     let mut sources =
         BTreeMap::from(sources.map(|(name, text)| (name.to_owned(), text.to_owned())));
-    let app = project::check_config(&asks, &mut sources, &Default::default()).unwrap();
+    let app = project::check_config(ASKED, &mut sources, &Default::default()).unwrap();
     let dir = tempfile::tempdir().unwrap();
     runtime::compile(&app, dir.path()).unwrap();
     std::fs::write(dir.path().join("asked.escript"), ANSWERS).unwrap();
@@ -390,6 +383,7 @@ fn a_form_says_its_labels_its_choices_and_what_is_wrong() {
     radio \"Large & wide\"
    combobox \"Cabin\" wrong \"Choose one.\" (\"\" | \"Small\" | \"Large & wide\")
    textbox \"Seats\" required wrong \"Write a number.\"
+   date \"Day\" wrong \"Fill this in.\"
    checkbox \"With insurance\" \"Free\"
    group \"Tags\"
     checkbox \"Small\" checked
@@ -514,6 +508,7 @@ fn theirs(nodes: &BTreeMap<&str, &Value>, at: &Value, depth: usize, out: &mut Li
         "Figcaption" => "figcaption".into(),
         "DescriptionList" => "terms".into(),
         "LineBreak" => "break".into(),
+        "Date" => "date".into(),
         "LayoutTable" => "table".into(),
         "LayoutTableRow" => "row".into(),
         "LayoutTableCell" => "cell".into(),
@@ -546,7 +541,8 @@ fn theirs(nodes: &BTreeMap<&str, &Value>, at: &Value, depth: usize, out: &mut Li
             &(if role == "break" { String::new() } else { name } + &state),
         );
     }
-    if matches!(role.as_str(), "textbox" | "option") {
+    // Each browser has parts of its own in a date, one for each number and one for a calendar.
+    if matches!(role.as_str(), "textbox" | "option" | "date") {
         return;
     }
     for child in at["childIds"].as_array().into_iter().flatten() {
@@ -789,8 +785,8 @@ fn a_chain_that_a_browser_cuts_is_refused() {
 #[test]
 fn judging_takes_time_in_proportion_to_the_page() {
     let source = "main!Print = \"\" |> print
-small = page(5000)
-large = page(20000)
+small = page(1000)
+large = page(4000)
 page n = Html(lang: \"en\", title: \"T\", head: [], before: [], main: [html.h1([html.text(\"A\")]), html.table([html.thead([html.tr([html.th([html.text(\"Id\")]), html.th([html.text(\"Name\")]), html.th([html.text(\"Mail\")]), html.th([html.text(\"Total\")])])]), html.tbody(rows(n))])], after: [])
 rows n =
   n == 0 -> []
@@ -815,7 +811,7 @@ rows n =
     let whole = unmarked(&texts[1]).len();
     println!("{whole} bytes, {} with the places", texts[1].len());
     println!(
-        "5,000 rows {:.0} ms and 20,000 rows {:.0} ms to judge, {:.0} and {:.0} ms with the tree",
+        "1,000 rows {:.0} ms and 4,000 rows {:.0} ms to judge, {:.0} and {:.0} ms with the tree",
         small.0 * 1e3,
         large.0 * 1e3,
         small.1 * 1e3,

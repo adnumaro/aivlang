@@ -629,9 +629,12 @@ impl<'a> Page<'a> {
     }
 
     /// Whether a person hears that a control needs a value. Chromium does not say it of a
-    /// select, and with the attribute of HTML it would call one wrong that nobody touched.
+    /// select and of a date, and with the attribute of HTML it would call one wrong that
+    /// nobody touched.
     pub fn required(&self, at: usize) -> bool {
-        self.nodes[at].get("aria-required").is_some() && self.nodes[at].tag != "select"
+        let node = &self.nodes[at];
+        let silent = node.tag == "select" || node.role == "date";
+        node.get("aria-required").is_some() && !silent
     }
 
     /// What a screen reader says of a control after its name.

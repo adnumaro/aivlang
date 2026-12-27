@@ -35,7 +35,7 @@ row found task.Found = html.li([html.a(One(found.key), [html.text(found.value.ti
 more next = case next
   Ok(after) -> html.p([html.a(Tasks(Ok(after)), [html.text("More tasks")])])
   Error(Nil) -> html.p([html.text("These are all.")])
-one found task.Found = frame(found.value.title, [finish(found.key, found.value.status), html.p([html.a(Tasks(Error(Nil)), [html.text("All tasks")])])])
+one found task.Found = frame(found.value.title, [finish(found.key, found.value.status)])
 finish key status = case status
   Open -> html.button(Finish(key, status: Done), [html.text("Finish")])
   _ -> html.p([html.text("This task is done.")])
@@ -46,7 +46,7 @@ say trouble = case trouble
   _ -> "Look at the page as it is now."
 enter = frame("Sign in", [html.sign_in("This key is not known.", signing)])
 signing token = [html.password(token, "Your key", []), html.submit([html.text("Sign in")])]
-frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
+frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [html.p([html.a(Home, [html.text("The start")])])])
 ```
 
 ```run
@@ -68,11 +68,7 @@ Y008 · html.ul is empty, so nobody can tell whether there is nothing or somethi
   src/site.aivl:7:42 · site.tasks · /desk/
   | tasks page task.Listed = frame("Tasks", [html.ul(map(page.items, row)), mo
   |                                          ^
-Y017 · /desk/ has no link to another page, no form and no button for a member, who can only go back. Put a link into it, as html.a(Home, [html.text("...")]).
-  src/site.aivl:23:21 · site.frame · /desk/
-  | frame title parts = Html(lang: "en", title, head: [], before: [], main: [h
-  |                     ^
-2 findings in 91 pages of 4 kinds · nobody 4 · member 29 · editor 29 · owner 29 · 23 records
+1 finding in 91 pages of 4 kinds · nobody 4 · member 29 · editor 29 · owner 29 · 23 records
 Not shown · no act was sent
 The walk divides a list into pages itself. Which record and which field a person gets comes from the service.
 ```
@@ -89,11 +85,7 @@ aivk walk shop
 ```
 
 ```output
-Y017 · /desk/ has no link to another page, no form and no button for a member, who can only go back. Put a link into it, as html.a(Home, [html.text("...")]).
-  src/site.aivl:23:21 · site.frame · /desk/
-  | frame title parts = Html(lang: "en", title, head: [], before: [], main: [h
-  |                     ^
-1 finding in 91 pages of 4 kinds · nobody 4 · member 29 · editor 29 · owner 29 · 23 records
+No finding in 91 pages of 4 kinds · nobody 4 · member 29 · editor 29 · owner 29 · 23 records
 Not shown · no act was sent
 The walk divides a list into pages itself. Which record and which field a person gets comes from the service.
 ```
@@ -115,11 +107,7 @@ aivk walk shop --limit 12
 ```
 
 ```output
-Y017 · /desk/ has no link to another page, no form and no button for a member, who can only go back. Put a link into it, as html.a(Home, [html.text("...")]).
-  src/site.aivl:23:21 · site.frame · /desk/
-  | frame title parts = Html(lang: "en", title, head: [], before: [], main: [h
-  |                     ^
-1 finding in 40 pages of 4 kinds · nobody 4 · member 12 · editor 12 · owner 12 · 23 records
+No finding in 40 pages of 4 kinds · nobody 4 · member 12 · editor 12 · owner 12 · 23 records
 Not shown · 51 more addresses of One past the limit of 12 · no act was sent
 The walk divides a list into pages itself. Which record and which field a person gets comes from the service.
 ```
@@ -133,11 +121,7 @@ aivk walk shop
 ```
 
 ```output
-Y017 · /desk/ has no link to another page, no form and no button for a member, who can only go back. Put a link into it, as html.a(Home, [html.text("...")]).
-  src/site.aivl:23:21 · site.frame · /desk/
-  | frame title parts = Html(lang: "en", title, head: [], before: [], main: [h
-  |                     ^
-1 finding in 91 pages of 4 kinds · nobody 4 · member 29 · editor 29 · owner 29 · 23 records
+No finding in 91 pages of 4 kinds · nobody 4 · member 29 · editor 29 · owner 29 · 23 records
 Not shown · no record with status Archived · no act was sent
 The walk divides a list into pages itself. Which record and which field a person gets comes from the service.
 ```

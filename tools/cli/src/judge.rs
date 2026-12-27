@@ -119,6 +119,17 @@ fn functions(app: &Checked) -> Functions<'_> {
         .collect()
 }
 
+/// What a view did instead of giving a page, in the words of the program that asked it.
+fn stopped(why: &str, place: &str) -> String {
+    match why {
+        "time" => "takes more than a second".into(),
+        "memory" => "needs too much memory".into(),
+        "asks" => "asks the service more than 32 times".into(),
+        _ if place.is_empty() => "stops".into(),
+        _ => format!("stops in {place}"),
+    }
+}
+
 fn unread(name: &str) -> Diagnostic {
     Diagnostic::project(
         "N105",
@@ -222,13 +233,22 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
             trees.push(page.print());
         }
     }
+    for page in &judged.stopped {
+        found.push(Defect {
+            code: "Y015",
+            rule: "failed-page",
+            message: format!("The view {} for {}. A served page has a second and 32 MB, and it has to come for every value.", page.why, page.page),
+            place: None,
+            pages: BTreeSet::from([page.page.clone()]),
+        });
+    }
     // One file after the other, as somebody repairs them.
     found.sort_by(|a, b| a.place.cmp(&b.place));
     let mut unjudged = match &app.pages {
         None if args.page.is_none() => unjudged(&functions, &names),
         _ => Vec::new(),
     };
-    if names.is_empty() {
+    if names.is_empty() && judged.stopped.is_empty() {
         unjudged.push(("".into(), "Nothing of this site was judged.".into()));
     }
 
@@ -265,7 +285,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
             "."
         ]);
     }
-    let count = names.len();
+    let count = names.len() + judged.stopped.len();
     let left: usize = judged.left.iter().map(|left| left.pages.len()).sum();
     let left = match left {
         0 => "".into(),

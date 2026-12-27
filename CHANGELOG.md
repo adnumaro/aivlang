@@ -129,6 +129,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - Each person gets at most 1,000 pages, or as many as `--limit` says, and a list without an end takes nothing from the other kinds of pages. If anything was left out, the answer never says `OK`, and the line `Not shown` names it. `--json` has the field `complete`. It sends no act yet.
 
+  - `aivk judge` and the walk stop a view that takes more than a second or too much memory, and name it with `Y015`. Before, a view that never ended kept the judge busy for ever. `aivk check` of a site says how many pages are not judged and with which commands. The `AGENTS.md` of a new project and `aivk teach` name them too. The tree of a date no longer says that it is required, because Chromium does not.
+
   - The guide has a page on [walking through a site](docs/guide/pages/walking-through-a-site.md), and the [evidence](docs/research/evidence.md#a-walk-through-a-site) has the numbers.
 
   - It does not know the style of a page. So it says nothing about contrast or about whether a part is visible. The guide has a page on [judging a page](docs/guide/pages/judging-a-page.md).

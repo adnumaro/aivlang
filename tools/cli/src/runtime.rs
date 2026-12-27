@@ -611,6 +611,10 @@ pub(crate) fn walked(
     };
     let last = "main(_) -> halt(64).";
     assert!(wrapper.contains(last), "the last entry of the host");
+    // As in judge.hrl: with the places of its parts a page takes more memory.
+    let heap = "-define(VIEW_HEAP, 4000000).";
+    assert!(wrapper.contains(heap), "the memory of a view");
+    let wrapper = wrapper.replacen(heap, "-define(VIEW_HEAP, 6400000).", 1);
     let wrapper = wrapper.replacen(last, &format!("main([\"--walk\"]) -> walk();\n{last}"), 1);
     let wrapper = [&wrapper, own, aiv_runtime::WALK].join("\n");
     let program = assemble(app, temp.path(), "", &wrapper, Some(&BTreeMap::new()), false)?;
@@ -626,14 +630,14 @@ pub(crate) fn walked(
 pub(crate) fn judged(
     app: &Checked,
     body: &str,
-    more: &str,
     values: &BTreeMap<&str, Vec<String>>,
 ) -> Result<tempfile::TempDir, Diagnostic> {
     portable(app)?;
     let temp = tempfile::tempdir()?;
     let dir = temp.path();
     let wrapper = format!(
-        "-module(aiv_entry).\n-export([main/1]).\nmain(_) ->\n    try {body} of _ -> ok\n    catch error:{{needs_itself,_}} -> halt(1);\n        _:Reason:Stack -> failed(Reason, Stack) end.\n{more}{}",
+        "-module(aiv_entry).\n-export([main/1]).\nmain(_) ->\n    try {body} of _ -> ok\n    catch error:{{needs_itself,_}} -> halt(1);\n        _:Reason:Stack -> failed(Reason, Stack) end.\n{}\n{}",
+        aiv_runtime::JUDGE,
         aiv_runtime::FAILURE
     );
     let program = assemble(app, dir, "", &wrapper, Some(values), false)?;

@@ -17,7 +17,7 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 const TRACE: &str = "trace(a)->a\n";
 const TEMPLATE: &str = "name,n |> f\"$0 $1:d\" builds a String, and stages such as print can follow. Inputs and tuple indices start at zero. Use :d only and always for Int.\n";
 
-pub const BOOTSTRAP: &str = "Learn Aiv from `aivk teach` before you open its documentation. It names the lessons for each kind of program. Do not change contracts/ or the tests. Use `aivk teach MODULE.FUNCTION` for rules and `aivk discover MODULE.FUNCTION --from arg` for calls. Pipe the body to `aivk fill MODULE.FUNCTION` before editing. Use `aivk teach --error CODE` for failures. Test with `aivk check`, `aivk run` and, for a rule about who may act, `aivk check-rule --cases FILE`.\n";
+pub const BOOTSTRAP: &str = "Learn Aiv from `aivk teach` before you open its documentation. Do not change contracts/ or the tests. Use `aivk teach MODULE.FUNCTION` for rules and `aivk discover MODULE.FUNCTION --from arg` for calls. Pipe the body to `aivk fill MODULE.FUNCTION` before editing. Use `aivk teach --error CODE` for failures. Test with `aivk check`, `aivk run`, for pages `aivk judge` and `aivk walk`, and for a rule about who may act `aivk check-rule --cases FILE`.\n";
 
 // Define each selector and its example together. Clap validates the entire
 // request before we print anything, even when only the last filter is invalid.
@@ -184,9 +184,10 @@ label o Order = case o.stage
 ratio a b =
   b == 0 -> Error("zero")
   _ -> Ok(a / b)
-aivk skeleton MODULE drafts missing equations
-aivk teach MODULE.FUNCTION prepares one function, and aivk teach --error CODE explains a message.
-The lessons, by kind of program. Ask for those before the dot in one request, as in aivk teach --syntax --library:
+aivk skeleton MODULE drafts equations
+aivk judge and aivk walk judge pages
+aivk teach MODULE.FUNCTION prepares one function, aivk teach --error CODE explains a message
+Lessons by kind of program. Ask for all before the dot at once, as in aivk teach --syntax --library:
 "#;
 
 pub(crate) const SYNTAX: &str = "One call is f(x). If the first argument of a call is a call too, write a chain: x,y |> first second(2) print, never print(second(first(x,y),2)). A constructor with one field is a stage like any other, as in id |> find Ok. Write a type or constructor without its module unless two modules declare it. Declare a record as Order(id String, amount Int) and alternatives as Stage = Paid | Held(String). A module without equations shares them. Beside equations, only that module builds one or looks inside, and others hold it and pass it on. Build two or more fields by name, as in Order(id, amount: total). A declaration without parameters is a value, used by name. With effects it keeps (). print(text) prints a String and gives it back. trace(value) gives the value back and logs its place, never the value. s = \"Aiv\" |> print binds and prints. Fail with Error(\"code\") or Error(reason). A type follows its name after a space, also on an equation parameter, as in size n Int = n. Write it only where the equation needs it, as to read a field. The record NAMEInput in contracts/ is the operator's.\nIn a pipe, name,n |> f\"$0 ($1:d)\" builds a String. Stages can follow, as in name,n |> f\"$0 ($1:d)\" print. Number inputs and tuple elements from zero. Use $1.1 for String and $1.1:d for Int. Reference every input. Each runs once in order. Any f string takes $name for a String, $name:d for an Int and $$ for a dollar, as in print(f\"total $n:d\").\n";

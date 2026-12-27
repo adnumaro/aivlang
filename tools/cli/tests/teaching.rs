@@ -555,6 +555,8 @@ fn new_installs_one_bootstrap_and_leaves_existing_instructions_alone() {
     let size = tiktoken_rs::o200k_base_singleton().encode_ordinary(&bootstrap).len();
     assert!(size <= 130, "{size}");
     assert!(bootstrap.contains("aivk fill"));
+    // Nobody looks at a page unless its author asks for it.
+    assert!(bootstrap.contains("for pages `aivk judge` and `aivk walk`"));
     assert!(bootstrap.contains("aivk discover MODULE.FUNCTION --from arg"));
     assert!(fs::read_dir(root).unwrap().next().is_none());
     let created = success(root, &["new", "sample"]);

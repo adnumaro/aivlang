@@ -114,7 +114,7 @@ OK · 1 page
 
 The page itself is still not judged with its real data, because the judge does not ask [a site that runs](serving-a-site.md). With `--page` the command judges the page at one address, also if no file is written for it. The address can have a state, as in `--page '/tasks/?sort=price'`.
 
-`aivk build` does not run the judge, and nothing is printed or stored while it judges.
+`aivk build` does not run the judge, and `aivk check` only says how many pages nobody has judged. Nothing is printed or stored while the judge works.
 
 ## Pages without a site
 
@@ -202,6 +202,7 @@ No browser runs for this. The Kit reads the HTML that `html.render` writes and f
 | [`Y010`](diagnostics.md#y010) | A page that nothing judged |
 | [`Y011`](diagnostics.md#y011) | A control, a group, a button or a choice without words, two with the same words in one form, nothing to choose from, or a purpose that no browser knows |
 | [`Y012`](diagnostics.md#y012) | A form without a button, with two controls for one field, or with a field that nothing fills |
+| [`Y015`](diagnostics.md#y015) | A view that takes more than a second or too much memory |
 
 [`aivk walk`](walking-through-a-site.md#what-it-finds) has more rules, which need several pages.
 

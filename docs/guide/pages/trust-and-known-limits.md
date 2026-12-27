@@ -51,10 +51,11 @@ None of this says that a program does what you wanted. A rule can have the right
 - No program can receive [an act](forms-and-acts.md) yet. A search and the form to sign in work. A visitor who has not signed in will not be able to send an act either, because every operation of a service belongs to a person.
 - A form cannot take a file, a decimal number or a time. It cannot get another row without a new page.
 - Without a script, a browser shows its own error page if the answer to a form never arrives, and not the words of the program.
-- Chromium does not say of an `html.select` that a person has to choose something. The words of the program say it after the form was sent.
+- Chromium does not say of an `html.select` or an `html.date` that a person has to choose something. The words of the program say it after the form was sent.
 - What the types of a page let through, such as a missing `h1` or the same `id` twice, is refused by [`aivk judge`](judging-a-page.md) and not by `aivk check`. `aivk build` does not run it.
 - `aivk judge` computes a page with the values that the contract names, or with those of an equation. With other values the same function can give a page with a defect, such as two people with the same name whose links say the same.
 - `aivk judge` does not compute a page whose view has an effect, such as one that reads the clock. It names each of them, and [an equation with sample values](judging-a-page.md#which-pages-it-judges) takes their place. A defect that only the real data has stays unseen.
+- `aivk judge` stops a view after a second or 32 MB, as the service does, and says so. A page that `aivk build` writes as a file has no such limit yet.
 - `aivk judge` looks at one page at a time. [`aivk walk`](walking-through-a-site.md) sees that two pages have the same title, or that a link such as `html.at(Home, "prices")` leads to a place that the other page does not have.
 - `aivk walk` makes its records from the types and the rule of the service. It misses a fault that needs a text with a meaning, two records that belong together, or a value that only fits with several others. It sends no form, and it divides a list into pages itself.
 - The style of a page is free CSS, and nothing reads it. So the Kit does not know whether colors have enough contrast, whether a part is visible, in which order parts stand on the screen, or whether somebody sees where the focus is. It judges a part that the CSS hides as if it were there.

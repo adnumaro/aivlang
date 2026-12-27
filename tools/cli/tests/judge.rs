@@ -638,3 +638,25 @@ fn the_answers_are_short() {
         );
     }
 }
+
+/// A view that never ends and one that takes all the memory are findings, and the other pages
+/// are judged as before.
+#[test]
+fn a_page_that_never_ends_is_a_finding() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir(root.join("src")).unwrap();
+    fs::write(root.join("src/sitemap.aivl"), "Page = Home | Slow | Large\n").unwrap();
+    let view = "view page = case page\n  Home -> frame(\"Home\")\n  Slow -> 0 |> forever frame\n  Large -> 0,[] |> more frame\nforever n =\n  n < 0 -> \"never\"\n  _ -> forever(n + 1)\nmore n all =\n  n < 0 -> last(all)\n  _ -> more(n + 1, [n, ..all])\nlast all = case all\n  [] -> \"none\"\n  _ -> \"some\"\nsample = 0 |> forever frame\nframe title = Html(lang: \"en\", title, head: [], before: [], main: [html.h1([html.text(title)])], after: [])\n";
+    fs::write(root.join("src/site.aivl"), view).unwrap();
+    projects::modules(root, "entry='site'\n[modules.sitemap]\nexports=[]\n[modules.site]\nexports=['view','sample']\nimports=['aiv/html','sitemap']\ncalls=[]\n");
+    projects::fill(root, "pages/sitemap", &["view=site.view", "Home.path=/", "Slow.path=/slow/", "Large.path=/large/"]);
+    let out = judge(root, &[]);
+    let text = said(&out);
+    assert!(!out.status.success());
+    for line in ["Y015 · The view takes more than a second for /slow/.", "Y015 · The view needs too much memory for /large/.", "Y015 · The view takes more than a second for site.sample.", "\n3 findings in 4 pages\n"] {
+        assert!(text.contains(line), "{line}\n{text}");
+    }
+    let one = judge(root, &["--page", "/slow/"]);
+    assert!(!one.status.success() && said(&one).contains("1 finding in 1 page"), "{one:?}");
+}

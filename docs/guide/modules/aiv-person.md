@@ -33,6 +33,7 @@ modules/sitemap · 5 of 5 filled.
 modules/site · 5 of 5 filled.
 pages/sitemap · 7 of 7 filled.
 OK · 4 modules · 5 functions · types, architecture, and effects
+The page is not judged yet. aivk judge looks at those that need no request, and aivk walk goes through all of them as each person does.
 ```
 
 Ask once, in the view, and pass the answer on. `hello` stays pure, so [`aivk judge`](judging-a-page.md) can judge a page that it builds.
@@ -51,6 +52,9 @@ main!Person,Print = case person.signed_in()
 
 ```output
 H011 · main.main has the effect Person (main.main → aiv/person.signed_in), and nobody opens a page there. Ask for it in the view of the pages.
+  src/main.aivl:1:26
+  | main!Person,Print = case person.signed_in()
+  |                          ^
 ```
 
 ## Functions

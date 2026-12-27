@@ -1212,6 +1212,18 @@ fn execute(
                 ]);
             }
             show::say(Shown::join(line));
+            // The judge builds the program first, and a check takes a fraction of that.
+            if let Some(site) = &app.pages {
+                let pages = match site.pages.len() {
+                    1 => "The page is not judged yet. ".into(),
+                    n => shown!["The ", n, " pages are not judged yet. "],
+                };
+                let walk = match cfg!(feature = "server") {
+                    true => ", and aivk walk goes through all of them as each person does",
+                    false => "",
+                };
+                show::say(shown![pages, "aivk judge looks at those that need no request", walk, "."]);
+            }
         }
         #[cfg(not(feature = "server"))]
         Deploy { .. }

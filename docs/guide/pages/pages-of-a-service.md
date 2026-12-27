@@ -74,6 +74,7 @@ modules/sitemap · 5 of 5 filled.
 modules/site · 5 of 5 filled.
 pages/sitemap · 11 of 11 filled.
 OK · 4 modules · 12 functions · types, architecture, and effects
+The 3 pages are not judged yet. aivk judge looks at those that need no request, and aivk walk goes through all of them as each person does.
 access/task · 8 of 8 filled.
 Only the owner reads notes.
 Written, and aivk check refuses it:
@@ -193,6 +194,7 @@ access/task · 8 of 8 filled.
 Only the owner reads notes.
 H013 · title in the form access/task is public now, also for somebody who has not signed in. At the last check it was for the role member. One can show it to them. Is this intended? If it is, do nothing. If not: aivk form access/task title=member
 OK · 4 modules · 12 functions · types, architecture, and effects
+The 3 pages are not judged yet. aivk judge looks at those that need no request, and aivk walk goes through all of them as each person does.
 ```
 
 The Kit asks once when an edit shows something to more people. It also asks when a page that needed a person opens for everybody.

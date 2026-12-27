@@ -504,13 +504,7 @@ fn person(
                 }
                 "failed" => {
                     let (why, place) = answer.text.split_once('\t').unwrap_or_default();
-                    let why = match why {
-                        "time" => "takes more than a second".to_owned(),
-                        "memory" => "needs too much memory".into(),
-                        "asks" => "asks the service more than 32 times".into(),
-                        _ if place.is_empty() => "stops".into(),
-                        _ => format!("stops in {place}"),
-                    };
+                    let why = super::stopped(why, place);
                     let once = format!("{}{why}", answer.kind);
                     walk.say("Y015", "failed-page", once, None, &address, format!("The view {why} for {address}, so {} gets the page for a failure. The service accepts the records that this page shows. Give the view a row for them.", who(person)));
                 }
