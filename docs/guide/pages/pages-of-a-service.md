@@ -171,7 +171,7 @@ curl -b jar -o /dev/null -w '%{http_code}' $site/desk/demo/
 401
 ```
 
-A page offers the two forms with [`html.sign_in` and `html.sign_out`](forms-and-acts.md#signing-in).
+A page offers the two forms with [`html.sign_in` and `html.sign_out`](forms-and-acts.md#signing-in). Both can stand in the source of every page. A visitor gets only the form to sign in, and a person only the button to sign out, so a view asks nothing for them.
 
 The cookie holds a random number and nothing about the person. No script can read it, and a form on another website does not send it. The JSON routes never accept it. They need the token, as before.
 

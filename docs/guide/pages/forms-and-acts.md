@@ -55,9 +55,9 @@ say trouble _ = case trouble
   Stale -> "Somebody changed this task. Here it is as it is now, with your text."
   SentBefore -> "You have sent this form before, with something else in it. Look before you send it again."
   Unknown -> "We do not know whether that was saved. Look before you send it again."
-enter _ = frame("Sign in", [html.sign_in("This key is not known.", signing)])
+enter _ = frame("Sign in", [])
 signing token = [html.password(token, "Your key", []), html.submit([html.text("Sign in")])]
-frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
+frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), html.sign_in("This key is not known.", signing), ..parts], after: [html.footer([html.sign_out([html.text("Sign out")])])])
 ```
 
 `One` [reads the task](pages-of-a-service.md#a-view-reads-a-record) and takes its key and its title from there. A form for a record needs a view that has read it. We see [below](#a-form-that-is-out-of-date) why.
@@ -70,7 +70,9 @@ frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1
 
 `html.button` is a whole form with nothing to fill in. It cannot be written without an act, so every button does something.
 
-The other functions say what a person reads. We come back to them [below](#what-a-person-reads).
+`frame` puts the forms to sign in and out on every page. No view asks who is there: a visitor gets only the first and a person only the second. We come back to them [below](#signing-in).
+
+The other functions say [what a person reads](#what-a-person-reads).
 
 ## What each act does
 
@@ -110,12 +112,19 @@ page "Tasks" en /
  main
   heading 1 "Tasks"
   form
+   textbox "Your key" required
+   button "Sign in"
+  form
    textbox "Title" required "At most 80 letters"
    textbox "Hours" required
    textbox "Notes"
    button "Add"
+ contentinfo
+  form button "Sign out"
 OK · 1 page
 ```
+
+The judge shows every form, because nobody asks for the page there.
 
 `task.change` changes the fields that the act has and leaves the others as they are. `task.create` needs every field of a task. In a service with [publications](access-and-roles.md#approving-a-publication) there is `task.publish` too, for an act that has only the key. The service decides on both as it does for its JSON address: the same people may do it, and [the rule of the service](transactions-and-votes.md) accepts or refuses the result. A page can never allow more than that.
 
@@ -202,14 +211,17 @@ The words travel in a cookie that only the service can read. It is for this pers
 
 ## Who gets a form
 
-A person gets a form or a button only if the service would let them do its act now. The Kit takes the rights from the contracts, so no view asks for them. Somebody who has not signed in sees the front page without its form:
+A person gets a form or a button only if the service would let them do its act now. The Kit takes the rights from the contracts, so no view asks for them. Somebody who has not signed in sees the front page without the form for a task, and with the one for a key:
 
 ```live
-curl $site/ | grep -o '<main>.*</main>'
+curl $site/ | grep -o '<button>[^<]*</button>'
+curl -b jar $site/ | grep -o '<button>[^<]*</button>'
 ```
 
 ```output
-<main><h1>Tasks</h1></main>
+<button>Sign in</button>
+<button>Add</button>
+<button>Sign out</button>
 ```
 
 It is the same for a person who may read a task and not change it, and for a record that is published. What stands around the form stays on the page. So a heading for the form belongs into its function. An act without `does` changes nothing, and its form is for everybody.
@@ -406,29 +418,25 @@ The page has these rows for `task.list`, and `sample` has two tasks that we wrot
 
 ## Signing in
 
-Two forms go to the service itself. `html.sign_in` takes the words for a key that nobody has, and a function that gets one field. Only `html.password` takes that field, so no act can carry a key. `html.sign_out` is a button. The service [keeps the person signed in](pages-of-a-service.md#signing-in-with-a-browser) and leads them to the page that they asked for. The function that the contract names in `sign_in` gets that page, as `enter` above:
+Two forms go to the service itself. `html.sign_in` takes the words for a key that nobody has, and a function that gets one field. Only `html.password` takes that field, so no act can carry a key. `html.sign_out` is a button. The service [keeps the person signed in](pages-of-a-service.md#signing-in-with-a-browser) and leads them to the page that they asked for.
 
-```text shop/src/entry.aivl
-door = Html(lang: "en", title: "Sign in", head: [], before: [], main: [html.h1([html.text("Sign in")]), html.sign_in("This key is not known.", signing), html.sign_out([html.text("Sign out")])], after: [])
-signing token = [html.password(token, "Your key", []), html.submit([html.text("Sign in")])]
-```
+Both can stand in the source of every page, as in `frame`. The service knows who asks, so a visitor gets only `html.sign_in`, and a person only `html.sign_out`. A visitor finds the way in on the first page and is there again after signing in:
 
-```run
-aivk form modules/entry --project shop exports=door imports=aiv/html
-aivk judge shop --page entry.door --tree
+```live
+token=$(sed -n 's/.*Bearer \([0-9a-f]*\).*/\1/p' $owner)
+curl $site/ | grep -o 'name="Back" value="[^"]*"'
+curl -c new --data "Back=/&token=$token" -w '%{http_code} %header{location}' $site/aiv/session
+curl -b new $site/ | grep -o '<button>[^<]*</button>'
 ```
 
 ```output
-modules/entry · 5 of 5 filled.
-page "Sign in" en
- main
-  heading 1 "Sign in"
-  form
-   textbox "Your key" required
-   button "Sign in"
-  form button "Sign out"
-OK · 1 page
+name="Back" value="/"
+303 /
+<button>Add</button>
+<button>Sign out</button>
 ```
+
+If somebody asks for an address that needs a person, they get the page in `sign_in`. Its function gets the page that they asked for, as `enter` above. The page in `failed` has neither form, because the host makes it before anybody asks.
 
 `aivk inspect` lists which acts each page offers, and the acts that no page offers. The page on [aiv/html](aiv-html.md) describes every control. In the next guide a record has [lists of its own](lists-and-documents.md).
 

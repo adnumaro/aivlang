@@ -324,6 +324,8 @@ pub(crate) struct Page {
     pub(crate) effects: BTreeSet<String>,
     /// The acts that its view offers.
     pub(crate) asks: BTreeSet<String>,
+    /// Whether it has a form to sign in or out, which not everybody gets.
+    pub(crate) session: bool,
     /// Whether nobody opens it without signing in.
     pub(crate) closed: bool,
 }
@@ -635,6 +637,7 @@ pub(crate) fn check(app: &Checked, spec: &Pages) -> Result<Site, Diagnostic> {
             path,
             effects: BTreeSet::new(),
             asks: BTreeSet::new(),
+            session: false,
             closed: false,
         });
     }
@@ -684,9 +687,9 @@ pub(crate) fn check(app: &Checked, spec: &Pages) -> Result<Site, Diagnostic> {
     let tries = view(app, spec, &pages)?;
     let reach = |page: &Page| reach::effects(app, &spec.view, &page.name);
     let found: Vec<_> = pages.iter().map(reach).collect();
-    for (page, (effects, asks)) in pages.iter_mut().zip(found) {
+    for (page, (effects, asks, session)) in pages.iter_mut().zip(found) {
         reads(app, &spec.view, Some(&page.name), &effects)?;
-        (page.effects, page.asks) = (effects, asks);
+        (page.effects, page.asks, page.session) = (effects, asks, session);
     }
     for name in [&spec.missing, &spec.sign_in].into_iter().flatten() {
         reads(app, name, None, &app.effects[name])?;

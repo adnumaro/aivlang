@@ -16,6 +16,7 @@ impl Page {
     fn personal(&self, app: &Checked, goals: &BTreeSet<String>) -> bool {
         self.reads()
             || self.effects.contains("Person")
+            || self.session
             || goals.contains(&self.name)
             || app.acts.iter().any(|acts| self.asks.iter().any(|act| acts.does(act)))
     }

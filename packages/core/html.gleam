@@ -733,7 +733,7 @@ fn nothing(
 }
 
 /// The same for whoever serves the page. `offers` says whether this person may do an act, and
-/// a form or a button of any other is left out. `adds` gives the hidden values that go with one,
+/// a form or a button of any other is left out. It also says who gets the two forms of a session. `adds` gives the hidden values that go with one,
 /// from the act, the values that its form fixes and the names of the fields with a control.
 /// `lost` has the words for an answer that never arrives, `refused` is the submission that this
 /// page answers, and `said` has the words about an act that is done. Only
@@ -748,7 +748,7 @@ pub fn answer(
   said: String,
 ) -> String {
   let own = fn(part) {
-    case asks(placed(part)) {
+    case asks(placed(part), True) {
       True -> same(offered(placed(part), same(offers)))
       False -> part
     }
@@ -767,7 +767,7 @@ pub fn answer(
     _, _, _ -> [Said("status", said)]
   }
   // Only the script needs these words, and no stylesheet shows what is in the head.
-  let last = case blank(lost) || !asks(own) {
+  let last = case blank(lost) || !asks(own, False) {
     True -> []
     False -> ["<meta name=\"aiv-unknown\" content=\"", escaped(lost), "\">"]
   }
@@ -1013,9 +1013,10 @@ fn form_of(
   }
 }
 
-/// What the hidden values of the form to sign in go with, in the place of an act.
+/// The two forms of a session, in the place of an act.
 type Session {
   SignInForm
+  SignOutForm
 }
 
 /// The form for the host. It takes one secret and never shows one again.
@@ -1239,6 +1240,16 @@ fn offered(children: List(Node(Anywhere)), offers: fn(Raw) -> Bool) -> List(Node
         True -> [own, ..offered(rest, offers)]
         False -> offered(rest, offers)
       }
+    [SignIn(..) as own, ..rest] ->
+      case offers(same(SignInForm)) {
+        True -> [own, ..offered(rest, offers)]
+        False -> offered(rest, offers)
+      }
+    [SignOut(_) as own, ..rest] ->
+      case offers(same(SignOutForm)) {
+        True -> [own, ..offered(rest, offers)]
+        False -> offered(rest, offers)
+      }
     [Element(tag, own), ..rest] -> [Element(tag, offered(own, offers)), ..offered(rest, offers)]
     [Labelled(tag, name, own), ..rest] -> [
       Labelled(tag, name, offered(own, offers)),
@@ -1248,13 +1259,15 @@ fn offered(children: List(Node(Anywhere)), offers: fn(Raw) -> Bool) -> List(Node
   }
 }
 
-/// Whether a part of these asks an act.
-fn asks(children: List(Node(Anywhere))) -> Bool {
+/// Whether a part of these asks an act, or is a form of a session if those count too.
+fn asks(children: List(Node(Anywhere)), session: Bool) -> Bool {
   case children {
     [] -> False
     [Form(Ask(..), _), ..] | [Button(_, _), ..] -> True
-    [Element(_, own), ..rest] | [Labelled(_, _, own), ..rest] -> asks(own) || asks(rest)
-    [_, ..rest] -> asks(rest)
+    [SignIn(..), ..] | [SignOut(_), ..] if session -> True
+    [Element(_, own), ..rest] | [Labelled(_, _, own), ..rest] ->
+      asks(own, session) || asks(rest, session)
+    [_, ..rest] -> asks(rest, session)
   }
 }
 

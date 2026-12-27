@@ -135,7 +135,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - Whoever signs in from a page comes back to that page, also after a wrong key.
 
-  - `html.sign_in` and `html.sign_out` are the forms of a session. Only `html.password` takes the key, and no act can carry one. A site without a service cannot have them.
+  - `html.sign_in` and `html.sign_out` are the forms of a session. Only `html.password` takes the key, and no act can carry one. Both can stand on every page: a visitor gets only the form to sign in, a person only the button to sign out, and no view asks who is there. A site without a service cannot have them.
 
   - `aivk judge` reads forms and controls as Chromium does. `Y011` is new and refuses a control without words, and `Y012` a form that nobody can send. `aivk inspect` lists the acts that each page offers and those that no page offers.
 
