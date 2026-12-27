@@ -1693,6 +1693,9 @@ All five took 0.3 seconds together. The first version began with -1 for every nu
 | `examples/pages` | 5 | 1.0 s |
 | A page for each of 9,000 towns, with ten links each, and the usual limit | 1,000 | 1.5 s |
 | The same with `--limit 10000` | 9,001 | 1.9 s |
+| `examples/desk`, a service with three acts | 92 | 2.0 s |
+
+With `--limit 2` the service took 2.0 seconds too. So nearly all of the time goes into compiling it, and the pages and the questions about acts take almost none.
 
 **A condition that only the view has.** The host refuses every form that no page has offered, because it lacks the signature. So the walk asks another question: would the service do the act without the signature? The route in JSON takes the same change from the same person, by the same role and the same rule. For each record that a page showed and each act that no page offered with it, the walk calls `gate_change`, the function of the host for a change by a form. The record lies in memory, in a ledger without a key, so the function runs up to the point where it stores the change and stops there. If the people of a service are in the database, the host has another function for this, which needs SQL. It checks the same role, version and rule, and the walk calls `gate_change` there too. For a publication the walk has a copy of two conditions: that an editor makes it, and that the record is a draft. In the test the view hides a button for a task of more than five hours, the rule allows it, and the walk names it. With the five hours in the rule it says nothing.
 
