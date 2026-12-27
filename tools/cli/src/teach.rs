@@ -321,9 +321,8 @@ Where a trust file is set, nothing is sent and no program is made without the ap
     outbound => "A form in contracts/ describes the service, see --contract. Grant Http<shop> to one module and declare !Http<shop>. shop.place(key,sku) returns Outcome(Order,Problem):\n  Answered(reply: order, kept)\n  Refused(status, refusal: problem, kept)\n  Unsent(_) nothing left the host\n  Unknown(..) it may have happened\nEverything undeclared is Unknown. Name its row. The host never retries.\nWrite replies by hand in samples/shop.toml until an operator records some:\n[place.paid]\norigin='written'\nexpect='Answered' # or Refused, Unknown\nstatus=200\nbody='{\"id\":\"o1\",\"status\":\"paid\",\"lines\":[]}'\naivk check reads each reply with the host's client and reports the first place that disagrees (N104). aivk inspect --samples lists every value of them.",
     queue => "The form queue/RECORD, for the record of main. With --contract and --encryption:\naivk form queue/order on=stage deadline_seconds=86400 Pending.send=shop.place Pending.key=key Pending.request=order.place Pending.settle=order.placed\nA lookup is optional and uses GET: Pending.lookup=shop.search Pending.lookup_key=delivery Pending.lookup_request=order.search Pending.lookup_settle=order.found\nAnother state of the same field can ask for another call: Paid.send=.. aivk form queue/order Pending.key tells about one field.\nrequest: (String,T)->PlaceInput. settle: (T,Outcome(Order,Problem))->T. Both pure. T is the record of main. key names the String input where the host writes the delivery's own key.\nIn a web service people=Draft,Pending lists the states that a person may write, with the one that asks for the call. Only the queue writes any other. Omit publish.field and owned, and the forms of collections and records.\naivk dispatch PROJECT --postgres NS --install ROLE once, then without --install for each pass. An unknown delivery is never sent again. The lookup settles it, or it is escalated after the deadline. Each pass lists what a person has to look at, answers first, and more counts the rest. --cancel TICKET closes an entry. settle must leave the state that asked, or ask for the next call after Answered or Refused. sequence=5 on the approved call lets one decision lead to it five times. Then settle gets Unsent(Exhausted). If the record would pass 1 MiB it gets Unknown(cause: RecordFull, ..) and the record as it was. Only the current revision is sent.\nA new selector, call, dispatch key or record type needs --install again. It replaces the queue, or names the open deliveries and what closes them (Q504). --include-history also sends what waits. What was sent or closed stays closed. A new dispatch key needs the former one as AIV_DISPATCH_PREVIOUS_KEY. If that is lost, --unread-to-review sends nothing of the past and leaves each unread delivery in the review.",
     web => "aivk form web/tasks list=false # serves /tasks\naivk form queries/estimate operation=task.estimate reads=effort,status\nPure (view,request)->reply or Result(reply,reason). The Kit makes the type of the view from reads. Public records. Needs a form in contracts/access/, see --access.\naivk inspect --web",
-    service => r#"aiv.toml (+ --encryption)
-entry='item'
-Then the forms:
+    service => r#"aiv.toml has --encryption and no entry
+The forms:
 aivk form modules/item exports=main,add imports=aiv/tx,domain
 aivk form modules/domain exports=none
 aivk form access/item n=member # Approved fields. Any other is the owner's. The owner writes.
@@ -371,8 +370,8 @@ settle ctx Acting old Order =
   ctx.role == Editor && !old.paid -> Ok(Order(..old, paid: True))
   _ -> Error("not_now")
 A role counts for its record and for all that lies in it by within.field, where an owner counts as an editor. A person has the highest one. write.by=editor lets editors change the record. owned=1000 lets each person create that many of their own. Without it whoever writes in the record around creates one. The first shop comes from the operator, with aivk people own ana shop=main, and a source names it shop.key("main").
-public.when='status Published' hides a record from everybody without a role until it has this value. key=slug makes the text of the field slug the key. first=newest turns a list around.
-An operation takes what it names: a context with some of role, actor, author, key, now and created, the input, the old record, a record whose key stands in a field with the name of the parameter, and products Dict(product.Key, Product) with every key before it. It gives the record or a Result of it with Nil or a String. If something that it was given changes before the record is stored, it runs again.
+public.when=status.Published hides a record from everybody without a role until it has this value. name.field=slug gives a record a name that no other one in the same record has. A view finds it with post.named(blog, "first"), and a taken one is refused with Ok("taken"). The rule limits it with ^ and $, as text.matches(next.slug, "^[a-z0-9-]+$"). first=newest turns a list around.
+An operation takes what it names: a context with some of role, actor, author, key, now and created, the input, the old record, a record whose key stands in a field with the name of the parameter, and products Dict(product.Key, Product) with every key before it. It gives the record or a Result of it with Nil or a String. If something that it was given changes before the record is stored, it runs again. It gets at most 100 records, so the rule limits a list of keys.
 A view reads product.get(key), product.many(keys), product.list(shop, after) with what this person has a role on, product.public(shop, after) with what everybody may see, and order.mine(after). Without within.field, list and public take after alone. An act names its kind: Buy.does=order.create Settle.does=order.settle."#,
     print => r#"show name!Print = print(f"Hello $name!")
 count n!Print = print(f"$n:d items")"#,
@@ -1039,7 +1038,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Run aivk prepare PROJECT --plan. Check the trusted Kit directory and required build tools. Repair an invalid installation separately before retrying."
         }
         "A000" => {
-            "aiv.toml holds entry, [encryption] and [postgres], and nothing else. Write entry = \"main\" for a program that starts in src/main.aivl. Put each text in quotes. A contract is a form in contracts/, and aivk form lists and fills them. See aivk teach --service --encryption for a service."
+            "aiv.toml holds entry, [encryption] and [postgres], and nothing else. Write entry = \"main\" for a program that starts in src/main.aivl. A service with a form in contracts/access/ has none. Put each text in quotes. A contract is a form in contracts/, and aivk form lists and fills them. See aivk teach --service --encryption for a service."
         }
         "A001" | "A004" | "A005" => {
             "Check the names of the sources and their forms in contracts/modules/. Aiv uses .aivl and checked Gleam uses .gleam."
@@ -1277,6 +1276,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "Y018" => {
             "The view leaves something out that the service still does for this person, who can send it without the page. Put the condition into the rule in main, or into the form of access, and keep it in the view too. If the service may do it, offer it on the page."
+        }
+        "Y019" => {
+            "The service reads each record that an operation asks for, and stops at 100. aivk walk gave the rule a record that names more, and the rule took it. Say in main how many a list may have, as list.length(next.lines) <= 90. The words for the refusal too_many are for a list that a person sends."
         }
         "Y017" => {
             "A person who comes to this page can only go back. Lead them on: put a link to another page into the part that all pages share, or into the row of this page, as html.a(Home, [html.text(\"All towns\")]). A link to the page itself leads nowhere."

@@ -182,11 +182,11 @@ fn tell(
             entry["file"] = json!(file);
             entry["line"] = json!(row);
             entry["column"] = json!(column);
-            let first = defect.pages.first().expect("a page with the defect");
-            let page = match defect.pages.len() - 1 {
-                0 if *first == holder => "".into(),
-                0 => shown![" · ", Name(first)],
-                more => shown![" · ", Name(first), " and ", more, " more"],
+            // What is wrong with a rule shows on no page.
+            let page = match (defect.pages.first(), defect.pages.len()) {
+                (Some(first), 1) if *first != holder => shown![" · ", Name(first)],
+                (Some(first), more @ 2..) => shown![" · ", Name(first), " and ", more - 1, " more"],
+                _ => "".into(),
             };
             lines.push(shown![
                 "  ",

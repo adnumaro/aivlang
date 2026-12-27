@@ -101,6 +101,9 @@ fn a_visitor_reads_what_is_public_in_a_record_of_its_own() {
         assert_eq!(get(host.address(), name, &one), (200, shown));
         assert_eq!(get(host.address(), name, "/desk/other/").0, 404);
     }
-    // The route in JSON is for people with a role.
-    host.denied("bob", "GET", &format!("/{}", made["key"].as_str().unwrap()), &Value::Null);
+    // The address in JSON gives the same.
+    let path = format!("/{}", made["key"].as_str().unwrap());
+    for name in ["", "bob"] {
+        assert_eq!(host.ask(name, "GET", &path, &Value::Null).1["value"], json!({"title":"Paint <it>"}));
+    }
 }

@@ -181,7 +181,7 @@ With `--json`, the field `complete` says whether everything was shown. The comma
 
 ## What it finds
 
-The walk has every rule of [`aivk judge`](judging-a-page.md#what-it-refuses), and seven that need more than one page or a person:
+The walk has every rule of [`aivk judge`](judging-a-page.md#what-it-refuses), and eight that need more than one page or a person:
 
 | Code | What is wrong |
 |---|---|
@@ -192,6 +192,7 @@ The walk has every rule of [`aivk judge`](judging-a-page.md#what-it-refuses), an
 | [`Y016`](diagnostics.md#y016) | An act that does something in the service and that no page offers to anybody |
 | [`Y017`](diagnostics.md#y017) | A page without a link to another page of the site, a form or a button for this person. The button to sign out is none |
 | [`Y018`](diagnostics.md#y018) | An act or a choice that the view leaves out and the service accepts from this person |
+| [`Y019`](diagnostics.md#y019) | A record that the rule accepts and that names more records than an operation of the service can get |
 
 ## What it does not reach
 

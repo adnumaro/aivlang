@@ -5,7 +5,7 @@
 use crate::{
     Diagnostic,
     operation::InterfaceType as Ty,
-    project::{Checked, Entry, rule_of},
+    project::{Checked, Entry},
     resources::{self, READERS, reader},
     runtime, typed_vote,
     web::{exported, fields},
@@ -46,6 +46,8 @@ pub(crate) struct Kind {
     pub(crate) shown: Vec<(String, bool)>,
     /// The field with the key of the record in which it lies, and the kind of that one.
     pub(crate) within: Option<(String, String)>,
+    /// The field with a name that no other record in the same one has.
+    pub(crate) named: Option<String>,
     /// The lowest role that changes one.
     pub(crate) write: String,
     share: Option<String>,
@@ -176,6 +178,7 @@ pub(crate) fn of_file(app: &Checked) -> Option<Kind> {
         roles: roles.map(|(field, role)| (field.clone(), role.as_str().unwrap_or("owner").to_owned())).collect(),
         shown: gate.shown.clone(),
         within: None,
+        named: None,
         write: "owner".into(),
         share: None,
         when: BTreeMap::new(),
@@ -202,16 +205,6 @@ pub(crate) fn check(
         return Err(Diagnostic::project(
             "P420",
             "Access requires a typed transaction and pure application modules.",
-        ));
-    }
-    if forms.len() > 1 && !forms.contains_key(&app.entry) {
-        let first = forms.keys().next().expect("several forms");
-        return Err(Diagnostic::project(
-            "H014",
-            format!(
-                "aiv.toml · A service with several kinds of record starts in the module with the rule of one of them. Write entry = \"{first}\" in place of {}.",
-                app.entry
-            ),
         ));
     }
     let stores = resources::records(None, None, forms);
@@ -252,7 +245,7 @@ fn kind(
     store: &resources::Record,
 ) -> Result<Kind, Diagnostic> {
     let wrong = |why: String| refuse(name, "access", why);
-    let rule = rule_of(forms, &app.entry, name);
+    let rule = name;
     let main = exported(app, rule, "main").ok_or_else(|| {
         wrong(format!(
             "Every kind of record has a rule, and src/{rule}.{} exports no main. Write main next {} = ... there, which says whether a new value is right.",
@@ -286,7 +279,7 @@ fn kind(
     let missing = |field: &str| {
         wrong(format!("The record {record} has no field {field}. It has {}.", listed(fields.keys())))
     };
-    let mut named = form.access.read.keys().chain(&form.within).chain(form.when.keys());
+    let mut named = form.access.read.keys().chain(&form.within).chain(&form.named).chain(form.when.keys());
     if let Some(field) = named.find(|field| !fields.contains_key(*field)) {
         return Err(missing(field));
     }
@@ -324,6 +317,19 @@ fn kind(
             "public.when says which records everybody may see, and nobody but the people with a role reads a field. Give a field the reader public, or write public.when=none.".into(),
         ));
     }
+    if let Some(field) = form.named.as_ref().filter(|field| !plain(&fields[*field], "String")) {
+        return Err(wrong(format!("name.field · {field} is no String, and a name is a text for people.")));
+    }
+    // Whoever finds a record by its name knows the name.
+    let most = roles.values().max_by_key(|role| reader(role)).filter(|_| form.named.is_some());
+    if let (Some(field), Some(most)) = (&form.named, most)
+        && reader(&roles[field]) < reader(most)
+    {
+        return Err(wrong(format!(
+            "name.field · Whoever finds a {record} by its name knows the name. {} reads a part of a {record}, and {field} is for a smaller circle. Give {field}={most}.",
+            if most == "public" { "Everybody".into() } else { format!("Each {most}") }
+        )));
+    }
     let served = form.web.clone();
     let owned = served.as_ref().is_some_and(|web| web.owned.is_some());
     if within.is_some() && !owned {
@@ -353,7 +359,7 @@ fn kind(
         )));
     }
     if let Some(web) = &served {
-        address(app, name, web, &fields, &roles, within.as_ref())?;
+        address(app, name, web, &fields, &roles, within.is_some())?;
     }
     Ok(Kind {
         name: name.to_owned(),
@@ -365,6 +371,7 @@ fn kind(
         schema,
         roles,
         within,
+        named: form.named.clone(),
         write: form.write.clone(),
         share: form.access.share.clone(),
         when: form.when.clone(),
@@ -385,25 +392,14 @@ fn address(
     web: &Served,
     fields: &BTreeMap<String, Ty>,
     roles: &BTreeMap<String, String>,
-    within: Option<&(String, String)>,
+    within: bool,
 ) -> Result<(), Diagnostic> {
     let own = web.form.strip_prefix("web/").unwrap_or(&web.form);
     let wrong = |why: String| refuse(own, "web", why);
     if !web.base.strip_prefix('/').is_some_and(crate::web::segment) {
         return Err(wrong("The name of this form is an address, so it has up to 64 lowercase letters, digits and _.".into()));
     }
-    if let Some(field) = &web.key {
-        match fields.get(field) {
-            None => {
-                return Err(wrong(format!("key · A {name} has no field {field}. It has {}.", listed(fields.keys()))));
-            }
-            Some(ty) if !plain(ty, "String") => {
-                return Err(wrong(format!("key · {field} is no String, and the text of the field is the key.")));
-            }
-            _ => {}
-        }
-    }
-    if web.owned.is_none() && web.create.is_some() && within.is_none() {
+    if web.owned.is_none() && web.create.is_some() && !within {
         return Err(wrong(format!(
             "create · Nobody may create a {name}: it lies in no other record, and each person has none of their own. Give owned and list=true, or within.field in access/{name}. Without them an operator makes the first one with aivk people own."
         )));
@@ -536,9 +532,6 @@ fn operation(
             given.push(place);
         } else if is_context(ty) {
             context = role(app, ty).map_err(&wrong)?;
-            if name == CREATE && context.iter().any(|name| name == "key") && own.served.as_ref().is_some_and(|web| web.key.is_some()) {
-                return Err(wrong(format!("{function} builds the text that is the key, so the host cannot say it before. Take key out of {}.", name_of(ty))));
-            }
             given.push(Given::Context(typed_vote::web_record(ty, &app.modules)?));
         } else if let Some((_, shape)) = &input {
             given.push(Given::Input(shape.clone()));
@@ -672,22 +665,38 @@ impl Kind {
         self.share.as_deref()
     }
 
-    /// The field whose text is the key.
-    pub(crate) fn named(&self) -> Option<&str> {
-        self.served.as_ref()?.key.as_deref()
-    }
-
     /// Whether somebody may create one: each person their own, or whoever writes in the record
     /// above.
     pub(crate) fn grows(&self) -> bool {
         self.served.as_ref().is_some_and(|web| web.owned.is_some() || self.within.is_some())
     }
 
-    /// The fields that a change can give another value. The key and the record above stay.
+    /// Each operation that gets every record of a kind, with that kind, with the ones whose
+    /// values can name so many, which are its own and those of the records that it gets before,
+    /// and with the number of records that it gets one by one.
+    pub(crate) fn loads(&self) -> Vec<(&str, Vec<&str>, &str, usize)> {
+        let mut all = Vec::new();
+        for (name, operation) in &self.operations {
+            let single = operation.given.iter().filter(|given| matches!(given, Given::One { .. })).count();
+            let mut before: Vec<_> = (name != CREATE).then_some(self.name.as_str()).into_iter().collect();
+            for given in &operation.given {
+                match given {
+                    Given::One { kind, .. } => before.push(kind),
+                    Given::All(kind) => {
+                        all.push((name.as_str(), before.clone(), kind.as_str(), single));
+                        before.push(kind);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        all
+    }
+
+    /// The fields that a change can give another value. The record above stays.
     pub(crate) fn changing(&self) -> BTreeMap<String, Ty> {
         let above = self.within.as_ref().map(|(field, _)| field.as_str());
-        let stays = |field: &str| above == Some(field) || self.named() == Some(field);
-        let own = self.fields.iter().filter(|(field, _)| !stays(field));
+        let own = self.fields.iter().filter(|(field, _)| above != Some(field.as_str()));
         own.map(|(field, ty)| (field.clone(), ty.clone())).collect()
     }
 
@@ -723,6 +732,9 @@ impl Kind {
         if let Some((field, above)) = &self.within {
             own["within"] = json!({"field":field,"kind":above});
         }
+        if let Some(field) = &self.named {
+            own["named"] = json!(field);
+        }
         if let Some(role) = &self.share {
             own["share"] = json!(role);
         }
@@ -737,9 +749,6 @@ impl Kind {
             }
             if let Some(most) = web.owned {
                 own["owned"] = json!(most);
-            }
-            if let Some(field) = &web.key {
-                own["key"] = json!(field);
             }
             if !web.post.is_empty() {
                 own["queries"] = json!(web.post);
@@ -867,7 +876,7 @@ fn dispatch(app: &Checked, kinds: &[Kind]) -> Result<String, Diagnostic> {
             web.is_some_and(|web| web.list),
             web.is_some_and(|web| web.newest),
             named(web.map(|web| web.base.as_str())),
-            named(kind.named()),
+            named(kind.named.as_deref()),
             kind.operations.contains_key(CREATE),
             kind.operated(),
             READERS[most],

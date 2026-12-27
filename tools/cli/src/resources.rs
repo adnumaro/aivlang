@@ -35,6 +35,8 @@ pub(crate) struct Record {
     rows: bool,
     /// The field with the key of the record in which one lies.
     pub(crate) within: Option<String>,
+    /// Whether each has a name that no other one in the same record has.
+    named: bool,
     listed: bool,
     owned: bool,
 }
@@ -64,6 +66,7 @@ pub(crate) fn records(
             alone: web.is_some_and(|web| web.owned.is_some()),
             rows: false,
             within: None,
+            named: false,
             listed: web.is_some_and(|web| web.collection),
             owned: false,
         }
@@ -76,6 +79,7 @@ pub(crate) fn records(
         alone: kind.within.is_none() && kind.access.share.is_none(),
         rows: true,
         within: kind.within.clone(),
+        named: kind.named.is_some(),
         listed: kind.web.as_ref().is_some_and(|web| web.list),
         owned: kind.web.as_ref().is_some_and(|web| web.owned.is_some()),
     });
@@ -163,6 +167,22 @@ pub fn many(keys: List(own.Key)) -> List(Found) {{ several("many", "{name}", key
             )
             .unwrap();
         }
+        // The type of the key of the record above.
+        let above = self.within.as_ref().and_then(|own| fields.iter().find(|(field, _)| field == own));
+        if self.named {
+            let (takes, place) = match above {
+                Some((_, ty)) => (format!("above: {ty}, "), "Ok(above)"),
+                None => (String::new(), "Error(Nil)"),
+            };
+            write!(
+                out,
+                r#"@external(erlang, "aiv_rt", "asked")
+fn called(question: String, record: String, place: #(a, String)) -> Result(Found, Nil)
+pub fn named({takes}name: String) -> Result(Found, Nil) {{ called("named", "{name}", #({place}, name)) }}
+"#
+            )
+            .unwrap();
+        }
         let lists = self.lists();
         if !lists.is_empty() {
             out += r#"pub type Listed { Listed(items: List(Found), next: Result(String, Nil)) }
@@ -170,8 +190,6 @@ pub fn many(keys: List(own.Key)) -> List(Found) {{ several("many", "{name}", key
 fn listed(question: String, record: String, place: #(a, Result(String, Nil))) -> Listed
 "#;
         }
-        // The type of the key of the record above.
-        let above = self.within.as_ref().and_then(|own| fields.iter().find(|(field, _)| field == own));
         for list in lists {
             // What a person owns can lie in several records.
             let (takes, place) = match above.filter(|_| list != "mine") {

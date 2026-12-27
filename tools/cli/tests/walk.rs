@@ -390,6 +390,17 @@ fn a_service_with_several_kinds_of_record_is_walked_through() {
     assert!(found.len() == 1 && found[0].0 == "Y018" && found[0].1.starts_with("No page offers an editor Send"), "{found:?}");
 }
 
+/// The service gives an operation at most 100 records. An order gets the cart, the shop and each
+/// product of the cart, so a cart with 99 lines can never be ordered.
+#[test]
+fn a_rule_that_accepts_more_records_than_an_operation_gets_is_a_finding() {
+    let dir = projects::example("shop");
+    let root = dir.path();
+    assert!(findings(&changed(root, &[("src/cart.aivl", "<= 50", "<= 98")], &[])).is_empty());
+    let report = changed(root, &[("src/cart.aivl", "<= 50", "<= 99")], &[]);
+    finds(&report, "Y019", &["order.create gets each product that a cart names", "a cart with 99 in lines", "list.length(next.lines) <= 98"]);
+}
+
 /// Write these files anew with each pair replaced, and walk.
 fn changed(root: &Path, edits: &[(&str, &str, &str)], more: &[&str]) -> Value {
     let mut old = Vec::new();

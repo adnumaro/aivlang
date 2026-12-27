@@ -14,6 +14,9 @@
 -define(ROOT_ID(Actor,Id), gate_request(Actor,Id)).
 -endif.
 
+%% Only a service with several kinds of record gives an operation other records.
+gate_told(_) -> ok.
+
 gate_source() ->
     Path = os:getenv("AIV_IDENTITY_FILE"),
     true = os:unsetenv("AIV_IDENTITY_FILE"),
@@ -332,6 +335,13 @@ gate_web_action({may,{child,Key}}) ->
         _ = gate_actor(Directory,Ns,Digest,Key),
         {#{},read}
     end;
+%% The same question from the address in JSON. There a token that nobody has is refused.
+gate_web_action({view,Key}) ->
+    Seen = gate_web_action({seen,Key}),
+    fun({_,Tokens,_}=Directory,Ns,Digest,Live) ->
+        gate_require(Digest =:= none orelse is_map_key(Digest,Tokens)),
+        gate_viewed(Seen(Directory,Ns,Digest,Live))
+    end;
 gate_web_action({seen,Key}) ->
     fun({_,Tokens,Records},_Ns,Digest,Live) ->
         ?CHECK_ROOT(Key),
@@ -410,6 +420,14 @@ gate_shown(Role,#{<<"value">> := Value}=Item) ->
     Item#{<<"value">> := gate_read(Reader,Value),<<"role">> => Role,
           <<"open">> => Field =:= <<>> orelse maps:get(Field,Value,none) =:= <<"Draft">>}.
 
+%% Whoever has no role hears nothing of a record without a value.
+gate_viewed({#{<<"role">> := Role,<<"version">> := Version}=Item,read}) ->
+    gate_require(Role =/= denied orelse Version > 0),
+    {maps:without([<<"role">>,<<"open">>],Item),read}.
+
+gate_visits({view,_}) -> gate_open();
+gate_visits(_) -> false.
+
 %% Whether somebody who has not signed in reads a part of a record.
 gate_open() ->
     {_,_,_,Fields} = gate_policy(),
@@ -420,6 +438,7 @@ gate_integrity(_) -> ok.
 gate_emit(_,_,_) -> ok.
 gate_bindings(Map) -> gate_records(Map).
 gate_action(Bytes) -> gate_record(Bytes).
+gate_visits(_) -> false.
 -endif.
 
 gate_record(Bytes) ->

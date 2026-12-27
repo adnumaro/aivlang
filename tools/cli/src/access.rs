@@ -156,6 +156,11 @@ pub(crate) fn check(
 }
 
 impl Gate {
+    /// Whether somebody without a role reads a part of a record.
+    pub(crate) fn can_open(&self) -> bool {
+        self.roles.values().any(|label| label == "public")
+    }
+
     pub(crate) fn can_read(&self, role: &str, field: &str) -> bool {
         self.roles.get(field).is_some_and(|label| match label.as_str() {
             "public" => true,

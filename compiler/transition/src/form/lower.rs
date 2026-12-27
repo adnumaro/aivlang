@@ -158,6 +158,11 @@ impl Forms {
                 open: false,
             });
         };
+        // The rule of a record is main of the module with its name.
+        for (name, _) in self.of(ACCESS.folder).filter(|(name, _)| crate::lexer::reserved(name)) {
+            let why = format!("{name} is a word of the language, so no module can have this name, and the rule of a record is main of the module with its name. Call the record something else, as with a second word.");
+            refuse(&ACCESS, name, problem("U015", 0, "", why));
+        }
         if self.in_rows() {
             tables.insert("kinds".into(), self.kinds(&mut refuse).into());
         } else if let Some((name, sheet)) = self.of(ACCESS.folder).next() {
@@ -308,13 +313,13 @@ impl Forms {
             let start = |name: &str| kind.fields.iter().find(|field| field.name == name).map(|field| field.start);
             names.iter().any(|name| sheet.get(name).is_some() && sheet.get(name) != start(name))
         };
-        let own = ["within.field", "write.by", "public.when", "share.by"];
+        let own = ["within.field", "name.field", "write.by", "public.when", "share.by"];
         // People own what a list or an operation of the service adds to a record also in a file.
         let file = [&COLLECTIONS, &RECORDS].iter().any(|kind| self.of(kind.folder).next().is_some());
         let most = |sheet: &Sheet| sheet.get("owned").and_then(|most| most.parse::<u32>().ok());
         let many = |sheet: &Sheet| most(sheet).is_some_and(|most| !file || most > 64);
         let asked = |(_, sheet): (_, &Sheet)| {
-            many(sheet) || given(sheet, &["create", "update", "key", "first"])
+            many(sheet) || given(sheet, &["create", "update", "first"])
         };
         self.of(ACCESS.folder).nth(1).is_some()
             || self.of(ACCESS.folder).any(|(_, sheet)| given(sheet, &own))
@@ -351,7 +356,7 @@ impl Forms {
         ];
         for (kind, what) in apart {
             for (name, _) in self.of(kind.folder) {
-                let why = format!("A service whose people are in the database has no {what} yet. Its forms ask for that with several records in contracts/access/, share.by, within.field, write.by, public.when, owned, create, update, key or first. Take this form away, or those.");
+                let why = format!("A service whose people are in the database has no {what} yet. Its forms ask for that with several records in contracts/access/, share.by, within.field, name.field, write.by, public.when, owned, create, update or first. Take this form away, or those.");
                 refuse(kind, name, problem("U017", 0, "", why));
             }
         }
@@ -368,10 +373,12 @@ impl Forms {
             let mut own = table([
                 ("access", access(name, sheet).into()),
                 ("write", text(sheet, "write.by").into()),
-                ("when", pairs(sheet, "public.when", |state| state.into()).into()),
+                ("when", list(sheet, "public.when").iter().filter_map(|one| one.split_once('.')).map(|(field, state)| (field.to_owned(), state.into())).collect::<Table>().into()),
             ]);
-            if let Some(field) = sheet.get("within.field").filter(|field| *field != "none") {
-                own.insert("within".into(), field.into());
+            for (key, name) in [("within", "within.field"), ("named", "name.field")] {
+                if let Some(field) = sheet.get(name).filter(|field| *field != "none") {
+                    own.insert(key.into(), field.into());
+                }
             }
             all.insert(name.to_owned(), own.into());
         }
@@ -400,7 +407,7 @@ impl Forms {
                 ("newest", (sheet.get("first") == Some("newest")).into()),
                 ("update", pairs(sheet, "update", |name| name.into()).into()),
             ]);
-            given(&mut own, sheet, &["create", "key"]);
+            given(&mut own, sheet, &["create"]);
             if sheet.get("owned") != Some("none") {
                 own.insert("owned".into(), number(sheet, "owned"));
             }

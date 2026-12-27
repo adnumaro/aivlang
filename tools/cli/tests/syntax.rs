@@ -933,10 +933,10 @@ fn the_service_lesson_is_a_complete_project() {
     let teach = |topic: &str| success(kit(dir.path(), &["teach", topic], ""));
     let service = teach("--service");
     let (_, rest) = service.split_once('\n').unwrap();
-    let (config, rest) = rest.split_once("Then the forms:\n").unwrap();
+    let (_, rest) = rest.split_once("The forms:\n").unwrap();
     let (forms, rest) = rest.split_once("src/domain.aivl\n").unwrap();
     let (domain, item) = rest.split_once("src/item.aivl\n").unwrap();
-    let config = config.to_owned() + &teach("--encryption");
+    let config = teach("--encryption");
     let app = files(&config, &[("domain", domain), ("item", item)]);
     projects::command(app.path(), forms);
     success(kit(app.path(), &["check"], ""));

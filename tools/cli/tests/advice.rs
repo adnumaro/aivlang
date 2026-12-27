@@ -236,9 +236,9 @@ fn pinned_generation_rejects_stale_approval_drift_and_unresolved_changes() {
     parsed(&verify, true);
     let commented = evidence();
     fs::write(file, &original).unwrap();
-    let form = "contracts/modules/review.aivf";
+    let form = "contracts/modules/document.aivf";
     let filled = fs::read(root.join(form)).unwrap();
-    projects::fill(&root, "modules/review", &["grants=Print"]);
+    projects::fill(&root, "modules/document", &["grants=Print"]);
     run(&verify, false);
     fs::write(root.join(form), &filled).unwrap();
     let form = "contracts/access/document.aivf";
@@ -249,7 +249,7 @@ fn pinned_generation_rejects_stale_approval_drift_and_unresolved_changes() {
         fs::write(root.join(form), &filled).unwrap();
     }
     parsed(&verify, true);
-    fs::write(root.join("src/review.aivl"), "main next = True\n").unwrap();
+    fs::write(root.join("src/document.aivl"), "main next = True\n").unwrap();
     run(&["check", path], true);
     run(&verify, false);
     let changed = evidence();
@@ -265,7 +265,7 @@ fn pinned_generation_rejects_stale_approval_drift_and_unresolved_changes() {
     assert_eq!(stale["controls"]["baseline"]["code"], "V003");
     assert_eq!(parsed(&base, true)["revision"], pin);
     fs::write(root.join("src/domain.aivl"), "broken unrelated code").unwrap();
-    assert_eq!(parsed(&base, true)["operation"], "review.main");
+    assert_eq!(parsed(&base, true)["operation"], "document.main");
 }
 
 #[test]
@@ -289,11 +289,11 @@ fn access_binds_a_real_field_type_and_requires_a_pure_typed_vote() {
     }
     let dir = projects::example("review");
     let check = ["check", dir.path().to_str().unwrap()];
-    let rule = dir.path().join("src/review.aivl");
+    let rule = dir.path().join("src/document.aivl");
     fs::write(&rule, "main n Document = n.title\n").unwrap();
     run(&check, false);
     fs::write(&rule, "main n Document = n.title != \"\"\n").unwrap();
-    projects::fill(dir.path(), "modules/review", &["imports-=aiv/protocol"]);
+    projects::fill(dir.path(), "modules/document", &["imports-=aiv/protocol"]);
     run(&check, true);
     fs::remove_dir_all(dir.path().join("contracts")).unwrap();
     run(&check, false);

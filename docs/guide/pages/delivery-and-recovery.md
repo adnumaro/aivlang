@@ -7,8 +7,6 @@ In this guide a person decides something, and an outside service has to hear abo
 Somebody presses "Pay". If the service called the bank at that moment and stopped before it stored the answer, nobody would know whether the money moved. So it works in two steps. First the decision is stored, as any other change. Later a separate command, `aivk dispatch`, looks for decisions that are waiting and sends their requests.
 
 ```toml
-entry = "payment"
-
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"

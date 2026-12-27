@@ -1,1 +1,1 @@
-main next Article = text.matches(next.name, "[a-z0-9-]{1,80}") && next.text != "" && list.length(next.see) <= 40
+main next Article = text.matches(next.name, "^[a-z0-9-]{1,80}$") && next.text != "" && list.length(next.see) <= 40

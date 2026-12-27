@@ -1691,7 +1691,7 @@ A service can keep [several kinds of record](../guide/pages/several-kinds.md) si
 - An editor loses the role while a new product is on its way, and the product is not stored.
 - A cart gets another type. `aivk grants` names it and stops, and the version before goes on. After `--leave cart` the orders and the products are as they were.
 
-**What an own review found.** The agent read its own code once more after these tests passed, and found three faults that none of them showed. With `write.by=editor`, an editor who sent a whole record could replace a field that only the owner reads. A list of records that a person may not read was empty, and still said that there was a next page. So it told that there were more than 20. The list of the comments on a hidden post did the same. All three are corrected, and two tests repeat them. They were in the host, which is written in Erlang and SQL, so no check of Aiv reads them. [The record](escapes.md#three-in-several-kinds-of-record) says what could have found them.
+**What an own review found.** The agent read its own code once more after these tests passed, and found three faults that none of them showed. With `write.by=editor`, an editor who sent a whole record could replace a field that only the owner reads. A list of records that a person may not read was empty, and still said that there was a next page. So it told that there were more than 20. The list of the comments on a hidden post did the same. All three are corrected, and two tests repeat them. They were in the host, which is written in Erlang and SQL, so no check of Aiv reads them. [The record](escapes.md#four-in-several-kinds-of-record) says what could have found them.
 
 ### Which forms fit now
 

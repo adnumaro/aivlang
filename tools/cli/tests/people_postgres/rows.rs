@@ -208,6 +208,7 @@ struct New {
     kind: i64,
     above: Vec<&'static str>,
     grant: Option<(&'static str, &'static str)>,
+    named: Option<&'static str>,
     given: Vec<(&'static str, i64)>,
 }
 
@@ -230,7 +231,7 @@ fn create(
     });
     let (records, seen) = given(&new.given);
     db.query_one(
-        &format!("SELECT {schema}.create_record($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)"),
+        &format!("SELECT {schema}.create_record($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)"),
         &[
             &own.proof,
             &FORMS,
@@ -243,6 +244,7 @@ fn create(
             &above,
             &seal("record"),
             &true,
+            &new.named.map_or(Vec::new(), hash),
             &on,
             &sealed,
             &hash(&format!("create {record}")),
@@ -265,6 +267,7 @@ struct Write<'a> {
     on: &'a str,
     request: &'a str,
     revision: i64,
+    named: Option<&'a str>,
     given: Vec<(&'a str, i64)>,
     sealed: Vec<u8>,
 }
@@ -272,7 +275,7 @@ struct Write<'a> {
 impl<'a> Write<'a> {
     fn new(name: &'a str, record: &'a str, request: &'a str, revision: i64) -> Self {
         let sealed = seal(&format!("{record} {name}"));
-        Self { kind: OWN, name, record, on: record, request, revision, given: vec![], sealed }
+        Self { kind: OWN, name, record, on: record, request, revision, named: None, given: vec![], sealed }
     }
 
     /// A record that lies in another one, with the role of the person there.
@@ -284,7 +287,7 @@ impl<'a> Write<'a> {
     fn on(&self, db: &mut impl postgres::GenericClient, own: &Program) -> i32 {
         let (records, seen) = given(&self.given);
         db.query_one(
-            &format!("SELECT {}.write($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)", own.schema),
+            &format!("SELECT {}.write($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)", own.schema),
             &[
                 &own.proof,
                 &FORMS,
@@ -298,6 +301,7 @@ impl<'a> Write<'a> {
                 &self.revision,
                 &seal("frame"),
                 &true,
+                &self.named.map_or(Vec::new(), hash),
                 &records,
                 &seen,
             ],
@@ -543,7 +547,7 @@ fn an_editor_removes_no_grant_that_an_owner_has_just_given() {
             waiting(&mut space, 1);
             owner
                 .execute(
-                    &format!("INSERT INTO {schema}.grants VALUES ($1, $2, {OWN}, $3, 100, $4)"),
+                    &format!("INSERT INTO {schema}.grants VALUES ($1, $2, {OWN}, '', $3, 100, $4)"),
                     &[&hash("one"), &hash("carol"), &role, &seal("one carol")],
                 )
                 .unwrap();
@@ -1032,6 +1036,64 @@ fn two_changes_that_rest_on_each_other_never_wait_for_ever() {
     }
 }
 
+/// Two people create in one record at the same moment, and the first one does not end. Only a
+/// name that both want makes the second one wait.
+#[test]
+fn a_creation_does_not_wait_for_another_one_in_the_same_record() {
+    let space = Space::new("owner", 9);
+    for name in ["alice", "bob"] {
+        space.add(name, name);
+    }
+    let mut service = space.service();
+    assert!(service.create("alice", "shop"));
+    assert!(service.share("alice", "shop", "bob", 2));
+    let child = |who, named| New { kind: CHILD, above: vec!["shop"], grant: Some(("shop", who)), named: Some(named), ..New::default() };
+    let Service { mut db, own } = space.service();
+    let mut open = db.transaction().unwrap();
+    assert_eq!(create(&mut open, &own, "alice", "tea", &child("alice", "tea")), 1);
+    // The limit for a statement of this connection is far away, so it would show a wait.
+    service.db.batch_execute("SET lock_timeout = '200ms'").unwrap();
+    assert_eq!(service.make("bob", "milk", &child("bob", "milk")), 1);
+    assert_eq!(service.make("alice", "juice", &child("alice", "juice")), 1);
+    open.commit().unwrap();
+}
+
+/// A name belongs to one record. A change gives it back, two people who want the same one wait
+/// for each other, and two who want others do not.
+#[test]
+fn two_records_never_have_the_same_name() {
+    let mut space = Space::new("owner", 9);
+    for name in ["alice", "bob"] {
+        space.add(name, name);
+    }
+    let mut service = space.service();
+    let one = |named| New { kind: OWN, named: Some(named), ..New::default() };
+    assert_eq!(service.make("alice", "a", &one("start")), 1);
+    assert_eq!(service.make("bob", "b", &one("start")), 3);
+    assert_eq!(service.make("bob", "b", &one("rules")), 1);
+    let rename = |record, request, revision, named| Write { named: Some(named), ..Write::new("alice", record, request, revision) };
+    assert_eq!(rename("a", "take", 2, "rules").on(&mut service.db, &service.own), 3);
+    assert_eq!(rename("a", "leave", 2, "first").on(&mut service.db, &service.own), 1);
+    assert_eq!(service.make("bob", "c", &one("start")), 1);
+    // A record without a name takes none away.
+    for record in ["d", "e"] {
+        assert_eq!(service.make("alice", record, &New { kind: OWN, ..New::default() }), 1);
+    }
+
+    let Service { mut db, own } = space.service();
+    let mut open = db.transaction().unwrap();
+    assert_eq!(create(&mut open, &own, "alice", "f", &one("late")), 1);
+    // Another name goes on while this creation is open.
+    assert_eq!(service.make("bob", "g", &one("other")), 1);
+    let answer = thread::scope(|scope| {
+        let same = scope.spawn(|| service.make("bob", "h", &one("late")));
+        waiting(&mut space, 1);
+        open.commit().unwrap();
+        same.join().unwrap()
+    });
+    assert_eq!(answer, 3);
+}
+
 #[test]
 fn an_operator_starts_a_record_and_gives_it_to_another_owner() {
     let space = Space::new("owner", 5);
@@ -1088,6 +1150,11 @@ fn a_kind_with_records_does_not_go_without_a_word() {
     };
     assert!(activate(&space, &[]).is_err());
     assert!(activate(&space, &[CHILD]).is_err());
+    // Two kinds never become one, whatever the operator gives up.
+    let same: Vec<_> = kinds("owner", 9).into_iter().map(|own| KindRow { kind: CHILD, ..own }).collect();
+    let same = Forms { digest: FORMS, kinds: &same };
+    let answer = policy::activate_people(&mut space.deployer(), &space.plan(&role, true), 1, &same, &[OWN, STARTED]);
+    assert!(answer.unwrap_err().contains("the same number"));
     assert_eq!(space.one::<i64>("SELECT count(*) FROM $S.kinds"), 3);
     assert_eq!(activate(&space, &[OWN]), Ok(2));
     assert_eq!(service.write("alice", "one", "late", 2), None);

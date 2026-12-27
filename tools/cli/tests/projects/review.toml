@@ -1,6 +1,6 @@
-entry = "review"
+entry = "document"
 
-[modules.review]
+[modules.document]
 exports = ["main"]
 imports = ["domain", "aiv/protocol"]
 calls = []

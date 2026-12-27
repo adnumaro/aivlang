@@ -15,6 +15,12 @@ owned_action({seen,Key}, Quota) ->
         Own = sets:is_element(Subject, Set) andalso lists:member(Key, element(4, owned_scope(Ns, Subject, Quota))),
         gate_seen(Key, case Own of true -> owner; false -> denied end, fun() -> row(Key, Live) end)
     end;
+owned_action({view,Key}, Quota) ->
+    Seen = owned_action({seen,Key}, Quota),
+    fun({_,Tokens,_}=Directory, Ns, Digest, Live) ->
+        gate_require(Digest =:= none orelse is_map_key(Digest,Tokens)),
+        gate_viewed(Seen(Directory, Ns, Digest, Live))
+    end;
 owned_action(Payload, Quota) ->
     Intent = case Payload of
         {create,_,_} -> Payload;

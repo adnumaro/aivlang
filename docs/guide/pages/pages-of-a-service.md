@@ -225,23 +225,23 @@ Now everybody who has the address of a task sees its title, and the list still n
 curl -q --config $owner -X PUT $url --data '{"id": "create", "version": 0, "value": {"title": "Build shelves", "status": "Open", "effort": 9, "notes": "Buy screws"}}'
 curl $site/desk/demo/ | grep -o '<main>.*</main>'
 curl -o /dev/null -w '%{http_code}' $site/desk/
-curl -o /dev/null -w '%{http_code}' $url
+curl $url
 ```
 
 ```output
 {"commit":true,"id":"create","key":"demo","version":1}
 <main><h1>Build shelves</h1><p>The notes are for the owner.</p></main>
 401
-403
+{"key":"demo","value":{"title":"Build shelves"},"version":1}
 ```
 
-The last answer is the one of the JSON route. It is for somebody with a role in the record, also when a field is public. The page shows a public field to everybody, and the JSON route refuses it to a person who has a token and no role there.
+The last answer is the one of the address in JSON. It gives the same fields as the page: the public ones to everybody, with or without a token, and the others to a person with a role on the record. A token that nobody has gets the page of a visitor, and in JSON a refusal.
 
 As soon as one field is public, a view gets every other one as a `Result`, also those for members, because a visitor does not have them. In a service with [publications](access-and-roles.md#approving-a-publication), a page shows the public fields of a record only after somebody has published it.
 
 ## What a page costs
 
-Each `get` and each `list` is a question of its own to the database. A list brings the values of its records, so a page with a list needs one question and not one for each row. On one computer, a page with one record took 0.4 ms, and one with a list of 20 records and another question for each of them 7 ms. A page may ask 32 questions. After that the person sees the page in `failed`, and the operator a line with the name of the page.
+Each `get` and each `list` is a question of its own to the database. A list brings the values of its records, so a page with a list needs one question and not one for each row. On one computer, a page with one record took 0.4 ms, and one with a list of 20 records and another question for each of them 7 ms. A page may ask 32 questions. After that the person sees the page in `failed`, and the operator a line with the name of the page and this limit.
 
 Two questions of one page can see two moments. If somebody changes a task between them, the page can show the old list beside the new task.
 

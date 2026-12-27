@@ -38,7 +38,8 @@ pub(super) const TABLES: &[(&str, &[Column])] = &[
         ],
     ),
     // Where each record lies. `above` has the outermost record first and the parent last.
-    // `shown` says whether everybody may see it now.
+    // `shown` says whether everybody may see it now. `name` is a keyed digest of the name that no
+    // other record in the same one has, or empty.
     (
         "records",
         &[
@@ -52,6 +53,11 @@ pub(super) const TABLES: &[(&str, &[Column])] = &[
             ("above", "bytea[]", "(cardinality(above) <= 4)"),
             ("seq", "bigint", "(seq > 0)"),
             ("shown", "boolean", "(shown IS NOT NULL)"),
+            (
+                "name",
+                "bytea",
+                "((octet_length(name) = 0) OR (octet_length(name) = 32))",
+            ),
             ("sealed", "bytea", LARGE),
         ],
     ),
@@ -73,13 +79,19 @@ pub(super) const TABLES: &[(&str, &[Column])] = &[
             ("sealed", "bytea", SEALED),
         ],
     ),
-    // The state now. Role: 1 member, 2 editor, 3 owner.
+    // The state now. Role: 1 member, 2 editor, 3 owner. The kind and the parent are the ones of the
+    // record, so a list of a person finds its rows in an index and passes no other ones.
     (
         "grants",
         &[
             ("entity_key", "bytea", ENTITY),
             ("person", "bytea", PERSON),
             ("kind", "bigint", KIND),
+            (
+                "parent",
+                "bytea",
+                "((octet_length(parent) = 0) OR (octet_length(parent) = 32))",
+            ),
             ("role", "smallint", ROLE),
             ("seq", "bigint", "(seq > 0)"),
             ("sealed", "bytea", SEALED),
@@ -110,10 +122,14 @@ pub(super) const KEYS: &[(&str, &str, &str)] = &[
 pub(super) const READ: &[&str] = &["kinds", "records", "tokens", "grants"];
 pub(super) const SEQUENCE: &str = "grant_seq";
 
-pub(super) fn indexes(schema: &str) -> [String; 5] {
+pub(super) fn indexes(schema: &str) -> [String; 7] {
     [
         format!("CREATE INDEX tokens_person ON {schema}.tokens USING btree (person)"),
-        format!("CREATE UNIQUE INDEX grants_list ON {schema}.grants USING btree (person, kind, seq)"),
+        // What a person has a role on in one record, and what they own everywhere.
+        format!("CREATE UNIQUE INDEX grants_list ON {schema}.grants USING btree (person, kind, parent, seq)"),
+        format!(
+            "CREATE UNIQUE INDEX grants_mine ON {schema}.grants USING btree (person, kind, seq) WHERE (role = 3)"
+        ),
         format!(
             "CREATE UNIQUE INDEX grants_owner ON {schema}.grants USING btree (entity_key) WHERE (role = 3)"
         ),
@@ -121,6 +137,9 @@ pub(super) fn indexes(schema: &str) -> [String; 5] {
         format!("CREATE UNIQUE INDEX records_within ON {schema}.records USING btree (kind, parent, seq)"),
         format!(
             "CREATE UNIQUE INDEX records_shown ON {schema}.records USING btree (kind, parent, seq) WHERE shown"
+        ),
+        format!(
+            "CREATE UNIQUE INDEX records_name ON {schema}.records USING btree (name) WHERE (octet_length(name) = 32)"
         ),
     ]
 }
@@ -149,15 +168,14 @@ pub(super) const SETTINGS: [(&str, &str); 2] = [
 /// number of one, so two records that share it wait for each other and nothing else happens.
 const LOCK: &str = "1095325202";
 
-/// Take the locks of the records that a change rests on, and of the one that it changes, always
+/// Take the locks of the records that a change rests on, of the one that it changes and of its
+/// name, always
 /// in the order of their numbers. Two changes can then never wait for each other. After the
 /// wait the next statement sees what the other one has committed.
-fn locks(own: &str) -> String {
+fn locks(own: &[&str]) -> String {
     let number = |entity: &str| format!("substr({entity}, 1, 4)::integer");
-    let own = match own {
-        "" => String::new(),
-        own => format!(" UNION ALL SELECT {}, true", number(own)),
-    };
+    let own = own.iter().map(|own| format!(" UNION ALL SELECT {}, true WHERE {own} <> ''::bytea", number(own)));
+    let own: String = own.collect();
     format!(
         "FOR held IN SELECT x.n, bool_or(x.own) AS own FROM (
       SELECT {} AS n, false AS own FROM unnest(a_given) AS e{own}) AS x GROUP BY x.n ORDER BY x.n LOOP
@@ -210,7 +228,7 @@ pub(super) fn functions(schema: &str) -> [Function; 3] {
     [
         Function {
             name: "write",
-            arguments: "a_proof text, a_policy text, a_rules text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_grant bytea, a_grant_sealed bytea, a_request bytea, a_revision bigint, a_frame bytea, a_shown boolean, a_given bytea[], a_seen bigint[]",
+            arguments: "a_proof text, a_policy text, a_rules text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_grant bytea, a_grant_sealed bytea, a_request bytea, a_revision bigint, a_frame bytea, a_shown boolean, a_name bytea, a_given bytea[], a_seen bigint[]",
             result: "integer",
             language: "plpgsql",
             body: format!(
@@ -223,14 +241,17 @@ BEGIN
   IF (mine >= (SELECT c.lowest FROM {schema}.kinds c WHERE c.kind = own AND {rules})) IS NOT TRUE THEN RETURN 0; END IF;
   {}
   IF {moved} OR a_revision <> 1 + coalesce({}, 0) THEN RETURN 2; END IF;
+  IF EXISTS (SELECT FROM {schema}.records r WHERE r.name = a_name AND octet_length(r.name) = 32
+      AND r.entity_key <> a_entity) THEN RETURN 3; END IF;
   INSERT INTO {schema}.ledger (request_id, entity_key, revision, frame)
     VALUES (a_request, a_entity, a_revision, a_frame) ON CONFLICT DO NOTHING;
   IF NOT FOUND THEN RETURN 2; END IF;
-  UPDATE {schema}.records SET shown = a_shown WHERE entity_key = a_entity AND shown <> a_shown;
+  UPDATE {schema}.records SET shown = a_shown, name = a_name
+    WHERE entity_key = a_entity AND (shown <> a_shown OR name <> a_name);
   RETURN 1;
 END ",
                 known.replace("{}", "0"),
-                locks("a_entity"),
+                locks(&["a_entity", "a_name"]),
                 latest("a_entity")
             ),
         },
@@ -238,7 +259,7 @@ END ",
         // is ever deleted or moved, so a record above needs no lock.
         Function {
             name: "create_record",
-            arguments: "a_proof text, a_policy text, a_rules text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_kind bigint, a_parent bytea, a_above bytea[], a_record bytea, a_shown boolean, a_grant bytea, a_grant_sealed bytea, a_request bytea, a_frame bytea, a_given bytea[], a_seen bigint[], a_sealed bytea, a_history bytea",
+            arguments: "a_proof text, a_policy text, a_rules text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_kind bigint, a_parent bytea, a_above bytea[], a_record bytea, a_shown boolean, a_name bytea, a_grant bytea, a_grant_sealed bytea, a_request bytea, a_frame bytea, a_given bytea[], a_seen bigint[], a_sealed bytea, a_history bytea",
             result: "integer",
             language: "plpgsql",
             body: format!(
@@ -266,24 +287,25 @@ BEGIN
     SELECT o.owned INTO had FROM {schema}.people o WHERE o.person = p AND o.kind = a_kind FOR NO KEY UPDATE;
   END IF;
   IF EXISTS (SELECT FROM {schema}.ledger l WHERE l.request_id = a_request)
-      OR EXISTS (SELECT FROM {schema}.records r WHERE r.entity_key = a_entity) THEN RETURN 3; END IF;
+      OR EXISTS (SELECT FROM {schema}.records r WHERE r.entity_key = a_entity)
+      OR EXISTS (SELECT FROM {schema}.records r WHERE r.name = a_name AND octet_length(r.name) = 32) THEN RETURN 3; END IF;
   IF had >= most THEN RETURN 4; END IF;
   INSERT INTO {schema}.ledger (request_id, entity_key, revision, frame)
     VALUES (a_request, a_entity, 1, a_frame) ON CONFLICT DO NOTHING;
   IF NOT FOUND THEN RETURN 3; END IF;
-  INSERT INTO {schema}.records (entity_key, kind, parent, above, seq, shown, sealed)
-    VALUES (a_entity, a_kind, a_parent, a_above, nextval('{schema}.{SEQUENCE}'), a_shown, a_record);
+  INSERT INTO {schema}.records (entity_key, kind, parent, above, seq, shown, name, sealed)
+    VALUES (a_entity, a_kind, a_parent, a_above, nextval('{schema}.{SEQUENCE}'), a_shown, a_name, a_record);
   IF most > 0 THEN
     UPDATE {schema}.people SET owned = owned + 1 WHERE person = p AND kind = a_kind;
-    INSERT INTO {schema}.grants (entity_key, person, kind, role, seq, sealed)
-      VALUES (a_entity, p, a_kind, 3, nextval('{schema}.{SEQUENCE}'), a_sealed);
+    INSERT INTO {schema}.grants (entity_key, person, kind, parent, role, seq, sealed)
+      VALUES (a_entity, p, a_kind, a_parent, 3, nextval('{schema}.{SEQUENCE}'), a_sealed);
     INSERT INTO {schema}.{HISTORY} (at, entity_key, person, role, actor, sealed)
       VALUES (now(), a_entity, p, 3, p, a_history);
   END IF;
   RETURN 1;
 END ",
                 known.replace("{}", "0"),
-                locks("")
+                locks(&["a_name"])
             ),
         },
         // Somebody gives only roles below their own, and changes only people below
@@ -322,8 +344,8 @@ BEGIN
           WHERE g.entity_key = a_entity AND g.person = a_person);
       END IF;
     ELSE
-      INSERT INTO {schema}.grants AS g (entity_key, person, kind, role, seq, sealed)
-        VALUES (a_entity, a_person, own, a_role, nextval('{schema}.{SEQUENCE}'), a_sealed)
+      INSERT INTO {schema}.grants AS g (entity_key, person, kind, parent, role, seq, sealed)
+        VALUES (a_entity, a_person, own, coalesce(line[cardinality(line)], ''::bytea), a_role, nextval('{schema}.{SEQUENCE}'), a_sealed)
         ON CONFLICT (entity_key, person) DO UPDATE SET role = EXCLUDED.role, sealed = EXCLUDED.sealed
           WHERE g.role < mine;
       IF NOT FOUND THEN RETURN false; END IF;

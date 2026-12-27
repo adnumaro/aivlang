@@ -71,20 +71,24 @@ pub static ACCESS: Kind = Kind {
             "The field with the key of the record in which this one lies. Whoever has a role there has it here too, and an owner there is an editor here. A record stays in the one in which it was created.",
             "shop",
         ),
+        field("name.field", "field | none", NONE, Take::One(own_name), "Name a field of the record that is a String.").told(
+            "The field with a name for people, for an address such as /post/first/. No two records in the same one have the same name, and a record can get another one. A view finds it with named. An empty text is no name.",
+            "slug",
+        ),
         field("write.by", "owner | editor", "owner", Take::Word, "").told(
             "The lowest role that may change this record. It is also the role in the record above that may create one, unless owned in the form of web lets each person create their own.",
             "editor",
         ),
         field(
             "public.when",
-            "field Value, .. | none",
+            "field.State, .. | none",
             NONE,
-            Take::Pairs(own_name, state),
-            "Write a field and the state that it has to have, as status Published.",
+            Take::Each(|text| text.split_once('.').is_some_and(|(field, value)| own_name(field) && state(value))),
+            "Write a field and the state that it has to have, as status.Published.",
         )
         .told(
             "What a record has to say before its public fields are for everybody. Until then only people with a role in it read them.",
-            "status Published",
+            "status.Published",
         ),
     ],
     places: &[
@@ -100,7 +104,17 @@ pub static ACCESS: Kind = Kind {
         match (given("publish.field"), given("publish.minimum")) {
             (true, false) => vec![problem("U018", 0, "publish.minimum", "Give the number of approvals with publish.field, or neither of them.")],
             (false, true) => vec![problem("U018", 0, "publish.field", "Name the field that a publication changes with publish.minimum, or give neither of them.")],
-            _ => Vec::new(),
+            _ => {
+                let states = sheet.get("public.when").unwrap_or(NONE).split(',');
+                let mut fields: Vec<_> = states.filter_map(|one| one.trim().split_once('.')).map(|(field, _)| field).collect();
+                let all = fields.len();
+                fields.sort_unstable();
+                fields.dedup();
+                match fields.len() == all {
+                    true => Vec::new(),
+                    false => vec![problem("U018", 0, "public.when", "Name each field once. A record has to say all of them.")],
+                }
+            }
         }
     },
     ..PLAIN
@@ -155,10 +169,6 @@ pub static WEB: Kind = Kind {
         .told(
             "The operations that change a record. With them nobody can replace one in another way.",
             "send order.send, cancel order.cancel",
-        ),
-        field("key", "field | none", NONE, Take::One(own_name), "Name a field of the record that is a String.").told(
-            "The field whose text is the key of the record, for an address that people can read. No two records of this kind have the same one, and it never changes. Without it the service chooses a key.",
-            "slug",
         ),
     ],
     fits: |sheet| {

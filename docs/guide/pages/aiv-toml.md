@@ -25,7 +25,7 @@ A000 · aiv.toml · It has no start. It holds entry, [encryption] and [postgres]
 
 | Name | Says |
 |---|---|
-| `entry` | the module in which the program starts. It has to export `main`, except in a project whose program is [the pages of a site](a-site.md) |
+| `entry` | the module in which the program starts. It has to export `main`, except in a project whose program is [the pages of a site](a-site.md). A service with [roles](access-and-roles.md) has no `entry`: a form such as `access/task` says that it starts with `main` in `src/task.aivl`, which is the rule of a task |
 | `encryption` | the cipher, a name for the key, and the variable that holds it. The key itself never goes into the file |
 | `postgres` | the role of the database that the service uses |
 

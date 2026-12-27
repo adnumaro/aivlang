@@ -3,12 +3,12 @@ place = wiki.key("main")
 view page!Read<article> = case page
   About -> "About this wiki", [html.p([html.text("Whoever keeps this wiki lets other people in, and each of them can write.")])] |> frame Ok
   Index(after) -> place, after |> article.list index Ok
-  One(key) -> case article.get(key)
+  One(name) -> case article.named(place, name)
     Ok(found) -> found, article.many(found.value.see), article.list(place, Error(Nil)) |> one Ok
     Error(Nil) -> Error(Nil)
 
 index page article.Listed = frame("Every page", [listed(map(page.items, entry)), more(page.next), html.h2([html.text("A new page")]), html.form(Write(wiki: place, name: _, text: _, see: []), writing)])
-entry found article.Found = html.li([html.a(One(found.key), [html.text(found.value.name)])])
+entry found article.Found = html.li([html.a(One(found.value.name), [html.text(found.value.name)])])
 listed items = case items
   [] -> html.p([html.text("There is nothing here yet.")])
   _ -> html.ul(items)
@@ -23,7 +23,7 @@ editing _ text see others = [html.textarea(text, "Text", []), html.checkboxes(se
 choice other article.Found = html.option(other.key, other.value.name)
 
 done act key page = case act
-  Write(..) -> html.done(One(article.key(key)), "Written.")
+  Write(name, ..) -> html.done(One(name), "Written.")
   Edit(..) -> html.done(page, "Saved.")
 refused act why _ = case why
   Ok("taken") -> html.wrong("name", "Another page has this word.")

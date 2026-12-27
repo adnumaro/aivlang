@@ -897,7 +897,7 @@ The functions for a list, `map` and the five others, came in `fd836c36` on 26 De
 
 The mistake had a warning. While the functions were written, the check of a rule had taken three names at one place for one variable. The author gave those names places of their own and wrote that down for others, and did not look for the same mistake in the code of the loops. It is [the fix that closed the case and not the pattern](#the-fix-closed-the-case-and-not-the-pattern).
 
-## Three in several kinds of record
+## Four in several kinds of record
 
 One agent wrote [several kinds of record](evidence.md#several-kinds-of-record) in one service, with tests for every role. The tests passed. Then the agent read its own code once more, as somebody who wants what is not theirs, and found three faults.
 
@@ -911,7 +911,11 @@ M1 broke a rule that the [lists inside a record](../guide/pages/lists-and-docume
 
 **What Aiv could do.** M2 and M3 are one question: does the answer to a person depend on something that they may not read? A test can ask it without knowing any fault. It sends the same request to two services that differ only in what this person may not read, and both answers have to be the same. The Kit knows who reads each field, so it could build both services itself. `aivk walk` has the records for it, but it divides the lists itself, so today it would not have found these two. Nobody has built that comparison. For M1 it would take the two services after the same write.
 
-The faults were in the host of the service, in Erlang and SQL. The checks of Aiv read Aiv, so none of them could see it.
+These faults were in the host of the service, in Erlang and SQL. The checks of Aiv read Aiv, so none of them could see it.
+
+The fourth one, M4, was in Aiv source, in the rules of two examples. `text.matches(next.slug, "[a-z0-9-]{1,80}")` was meant to say which texts can stand in an address. The function looks for its pattern anywhere in the text, so every text with one small letter passed, also `No good`. A test had sent that text and saw it refused, but for another reason: the name was the key of the record, and the host checks a key. When the name and the key became two things, the same test failed.
+
+Aiv could have said it. Without a `$` behind it, the count `{1,80}` limits nothing, because a pattern for `{1}` accepts the same texts. The Kit can find a count at the end of a pattern that changes no answer and ask whether `^` and `$` are missing. Nobody has built that.
 
 ## Where the defects lived
 

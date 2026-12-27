@@ -6,6 +6,7 @@ use postgres::{Client, NoTls};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
+    fs,
     io::{BufRead, BufReader, Read, Write},
     net::TcpStream,
     path::{Path, PathBuf},
@@ -34,6 +35,8 @@ pub(super) struct App {
     pub(super) key: String,
     /// Another way to the database, for a test that stands between both.
     pub(super) through: Option<u16>,
+    /// Where the next host writes what it tells the operator.
+    pub(super) told: Option<PathBuf>,
 }
 
 pub(super) struct Host(Child, String);
@@ -68,6 +71,7 @@ impl App {
             root,
             key: KEY.into(),
             through: None,
+            told: None,
         }
     }
 
@@ -183,6 +187,7 @@ impl App {
             .args(more)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
+            .stderr(self.told.as_ref().map_or(Stdio::inherit(), |path| fs::File::create(path).unwrap().into()))
             .spawn()
             .unwrap();
         let mut line = String::new();
@@ -224,10 +229,11 @@ impl Host {
         } else {
             body.to_string()
         };
-        let mut head = format!(
-            "{method} {path} HTTP/1.1\r\nHost: {}\r\nAuthorization: Bearer {secret}\r\n",
-            self.1
-        );
+        let mut head = format!("{method} {path} HTTP/1.1\r\nHost: {}\r\n", self.1);
+        // Without a name it is a visitor, who has no token at all.
+        if !name.is_empty() {
+            head += &format!("Authorization: Bearer {secret}\r\n");
+        }
         if !body.is_empty() {
             head += &format!(
                 "Content-Type: application/json\r\nContent-Length: {}\r\n",
@@ -514,8 +520,8 @@ fn a_row_with_a_foreign_seal_is_no_row() {
             "WITH e AS (SELECT person FROM $S.grants WHERE role = 1),
                   r AS (SELECT entity_key FROM $S.grants g WHERE role = 3
                         AND NOT EXISTS (SELECT FROM $S.grants h, e WHERE h.entity_key = g.entity_key AND h.person = e.person))
-             INSERT INTO $S.grants (entity_key, person, kind, role, seq, sealed)
-             SELECT r.entity_key, e.person, (SELECT min(kind) FROM $S.kinds), 2, 1000, {sealed} FROM e, r"
+             INSERT INTO $S.grants (entity_key, person, kind, parent, role, seq, sealed)
+             SELECT r.entity_key, e.person, (SELECT min(kind) FROM $S.kinds), '', 2, 1000, {sealed} FROM e, r"
         ));
         deny("eve");
         let mut keys = host.keys("eve");

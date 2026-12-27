@@ -82,6 +82,8 @@ pub struct KindForms {
     pub access: Access,
     /// The field with the key of the record in which this one lies.
     pub within: Option<String>,
+    /// The field with a name that no other record in the same one has.
+    pub named: Option<String>,
     /// The lowest role that changes one.
     #[serde(default = "owner")]
     pub write: String,
@@ -107,8 +109,6 @@ pub struct Served {
     pub create: Option<String>,
     #[serde(default)]
     pub update: BTreeMap<String, String>,
-    /// The field whose text is the key.
-    pub key: Option<String>,
     #[serde(default)]
     pub post: BTreeMap<String, String>,
     #[serde(default)]
@@ -483,7 +483,12 @@ impl Source {
                 "Take out the forms in contracts/queries/, or document=true. A query about the whole record cannot select the version of a document.",
             ));
         }
-        let Some(entry) = self.entry else {
+        // The rule of a kind of record is main of the module with its name, so a service with
+        // roles starts there. With several kinds it is the first one that lies in no other.
+        let own = self.access.as_ref().and_then(|access| access.form.strip_prefix("access/"));
+        let first = || self.kinds.iter().find(|(_, kind)| kind.within.is_none()).or_else(|| self.kinds.iter().next());
+        let started = own.or_else(|| first().map(|(name, _)| name.as_str())).map(str::to_owned);
+        let Some(entry) = self.entry.or(started) else {
             return Err(Diagnostic::project(
                 "A000",
                 "aiv.toml names no entry. Write entry = \"main\" for a program that starts in src/main.aivl.",

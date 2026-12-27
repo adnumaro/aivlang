@@ -1343,7 +1343,11 @@ impl Target {
             if path.is_symlink() || !path.is_file() {
                 return Err(invalid("--from requires the previous regular aiv.toml."));
             }
-            let m = aiv_transition::manifest(&alone(fs::read_to_string(path)?))?;
+            let m = {
+                // A service with roles starts in the module of its record, and its file does not say so.
+                let roles = app.gate.is_some() || app.rows.is_some();
+                aiv_transition::manifest(&alone(fs::read_to_string(path)?, roles.then_some(&*app.entry)))?
+            };
             let Some(Storage::Transaction(prior, login, _)) = storage(
                 &app.mode,
                 m.encryption,
@@ -1395,13 +1399,16 @@ impl Target {
 
 /// A previous aiv.toml without the settings that mean something only beside a form. The
 /// forms of its time are not in it, and a new key needs none of them.
-fn alone(config: String) -> String {
+fn alone(config: String, start: Option<&str>) -> String {
     let Ok(mut own) = config.parse::<toml::Table>() else {
         return config;
     };
     // A previous key may come from a release that served pages. Only this
     // old key descriptor ignores that setting. The live manifest rejects it.
     own.remove("ui");
+    if let Some(start) = start {
+        own.insert("entry".into(), start.into());
+    }
     if let Some(postgres) = own.get_mut("postgres").and_then(|own| own.as_table_mut()) {
         postgres.remove("shards");
         postgres.remove("rebalance");
@@ -1419,14 +1426,18 @@ mod tests {
         let own = "entry = 'board'\n[modules.board]\nexports = ['main']\n[encryption]\ncipher = 'aes-256-gcm'\nkey_id = 'v1'\nkey_env = 'AIV_KEY'\n[postgres]\nrole = 'aiv_board'\n";
         let shards = format!("{own}shards = ['east', 'west']\nrebalance = true\n[ui]\ncompatibility = 'modern'\n");
         assert!(aiv_transition::manifest(&shards).is_err());
-        let read = |text: &str| aiv_transition::manifest(&alone(text.into())).unwrap();
+        let read = |text: &str| aiv_transition::manifest(&alone(text.into(), None)).unwrap();
         for text in [own, &shards] {
             let old = read(text);
             assert_eq!((old.entry.as_str(), old.encryption.is_some()), ("board", true));
             assert_eq!(old.postgres.unwrap().role, "aiv_board");
         }
+        // The file of a service with roles has no entry.
+        let bare = own.replacen("entry = 'board'\n", "", 1);
+        assert!(aiv_transition::manifest(&alone(bare.clone(), None)).is_err());
+        assert_eq!(aiv_transition::manifest(&alone(bare, Some("board"))).unwrap().entry, "board");
         // What is no TOML keeps its own refusal.
-        assert_eq!(alone("entry = ".into()), "entry = ");
+        assert_eq!(alone("entry = ".into(), None), "entry = ");
     }
 
     #[test]

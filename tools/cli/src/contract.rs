@@ -505,8 +505,15 @@ pub fn lowered(manifest: &str, forms: &Forms) -> Result<String, Diagnostic> {
         };
         report(&wrong.into_iter().map(fault).collect::<Vec<_>>())
     })?;
+    let table = manifest.parse::<toml::Table>();
+    if forms.roles() && table.as_ref().is_ok_and(|table| table.contains_key("entry")) {
+        return Err(Diagnostic::project(
+            "A000",
+            "aiv.toml · Take entry out. A service with a form in contracts/access/ starts in the module with the name of that form, whose main is the rule of the record.",
+        ));
+    }
     // What is wrong with a text that is no TOML is said about that text.
-    match tables.is_empty() || manifest.parse::<toml::Table>().is_err() {
+    match tables.is_empty() || table.is_err() {
         true => Ok(manifest.into()),
         false => Ok(manifest.to_owned() + &added(toml::to_string(&tables))?),
     }

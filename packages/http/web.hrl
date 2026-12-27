@@ -41,6 +41,7 @@ web_api(Owner, {Method, Path, Headers, Bytes}) ->
     false = is_map_key(cross, Headers),
     Body = fun() -> decode(json_body(Headers, Bytes)) end,
     Call = fun
+        ({view,_} = View) -> dispatch(Owner, ?HTTP_BODY(Headers, View));
         ({record_op,_,_} = Action) -> dispatch(Owner, ?HTTP_BODY(Headers, Action));
         ({collection,_,_} = Page) -> dispatch(Owner, ?HTTP_BODY(Headers, Page));
         ({create,_,_} = Create) -> dispatch(Owner, ?HTTP_BODY(Headers, Create));
@@ -167,7 +168,10 @@ web_handle({collection, Args}, Method, _, Body, Call) ->
     end;
 web_handle({record, Key}, 'GET', Headers, _, Call) ->
     <<"0">> = maps:get(<<"content-length">>, Headers, <<"0">>),
-    web_read(Key, Call);
+    case Call({view, Key}) of
+        {200, #{<<"version">> := 0}} -> web_missing();
+        Other -> Other
+    end;
 web_handle({record, Key}, 'PUT', _, Body, Call) ->
     #{<<"id">> := _, <<"version">> := _, <<"value">> := _} = Input = Body(),
     3 = map_size(Input),

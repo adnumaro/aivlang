@@ -40,7 +40,7 @@ escript pair.escript link "$trial"
 for p in plain title content both
 do
     root="$trial/$p"
-    escript pair.escript sample "$root/service/build/review.escript" > "$root/aiv.json"
+    escript pair.escript sample "$root/service/build/document.escript" > "$root/aiv.json"
     escript pair.escript sample "$root/stock.escript" > "$root/stock.json"
 done
 escript pair.escript sample "$trial/plain/mutant.escript" > "$trial/plain/mutant.json"

@@ -335,6 +335,7 @@ page_failed(Name, Why, Place, Headers, Origin) ->
 page_reported(Name, Why, Place) ->
     Event = #{event => page_failed, page => Name, why => Why},
     request_event(case {Why, Place} of
+        {asks, _} -> Event#{limit => ?VIEW_ASKS};
         {_, <<>>} -> Event;
         {unread, _} -> Event#{act => Place};
         _ -> Event#{at => Place}
@@ -598,6 +599,7 @@ page_reader(Digest, Owner) ->
                 false -> page_spend(1), page_knows(Digest, Owner, {ok, true}, {ok, false})
             end;
        ({<<"get">>, Kind, {key, Key}}) -> page_get(Kind, Key, Digest, Owner);
+       ({<<"named">>, Kind, {Above, Name}}) -> page_named(Kind, Above, Name, Digest, Owner);
        ({<<"many">>, Kind, Keys}) -> page_many(Kind, [Key || {key, Key} <- Keys], Digest, Owner);
        ({What, Kind, {Above, After}}) -> page_list(binary_to_existing_atom(What), Kind, Above, After, Digest, Owner)
     end.
@@ -605,7 +607,7 @@ page_reader(Digest, Owner) ->
 %% Somebody who has not signed in. A list holds what is for a person, but for the public one.
 page_visitor(Owner) ->
     fun({<<"signed_in">>, _, _}) -> {ok, false};
-       ({What, Kind, Key}) when What =:= <<"get">>; What =:= <<"many">>; What =:= <<"public">> ->
+       ({What, Kind, Key}) when What =:= <<"get">>; What =:= <<"many">>; What =:= <<"named">>; What =:= <<"public">> ->
             case own_open(Kind) of true -> (page_reader(none, Owner))({What, Kind, Key}); false -> nobody end;
        (_) -> nobody
     end.
@@ -630,6 +632,21 @@ page_get(Kind, Key, Digest, Owner) ->
             end,
             case page_fetch(Kind, [Key | lists:sublist(Others, ?VIEW_MANY - 1)], Digest, Owner) of
                 ok -> {ok, maps:get({Kind, Key}, get(page_kept))};
+                Other -> Other
+            end
+    end.
+
+%% The record with this name among those in the same one. A page asks once for each name.
+page_named(Kind, Above, Name, Digest, Owner) ->
+    Place = case Above of {ok, {key, Key}} -> {ok, Key}; {error, nil} -> none end,
+    case get(page_kept) of
+        #{{Kind, Place, Name} := Answer} -> {ok, Answer};
+        _ ->
+            case page_record({named, Kind, Place, Name}, Digest, Owner, [], fun(Raws) -> Raws end) of
+                {ok, Raws} ->
+                    Answer = case [page_read(Kind, Raw) || Raw <- Raws] of [Found] -> Found; [] -> {error, nil} end,
+                    put(page_kept, maps:put({Kind, Place, Name}, Answer, get(page_kept))),
+                    {ok, Answer};
                 Other -> Other
             end
     end.

@@ -44,6 +44,7 @@ publish.minimum=none
 sql.plaintext=none
 share.by=none
 within.field=shop
+name.field=none
 write.by=editor
 public.when=none
 cost=editor
@@ -54,7 +55,7 @@ shop=public
 Give each field of the record its lowest reader, as aivk form access/product shop=member. It takes owner | editor | member | public. The owner reads everything.
 ```
 
-`entry` in `aiv.toml` names one of these modules, here `shop`.
+`aiv.toml` names no `entry` in a service with such forms, because the name of the form already says where the rule is.
 
 Two lines are new here. `within.field=shop` says that a product lies in the record whose key is in its field `shop`. `write.by=editor` says that an editor may change it, and not its owner alone.
 
@@ -87,14 +88,12 @@ first=oldest
 owned=1
 create=cart.open
 update=drop cart.drop, put cart.put
-key=none
 record=order
 list=true
 first=newest
 owned=100000
 create=order.place
 update=cancel order.cancel, send order.send
-key=none
 ```
 
 `record` is the kind, and the form has the name of the address, `/carts`. A form for [a question](first-web-service.md#asking-a-question) names its kind with `record` too. With `owned=1` each person may create one cart and owns it. Without `owned`, whoever writes in the record around creates one. So the staff adds the products.
@@ -175,7 +174,7 @@ curl -q --config $editor $api/orders/KEY/send --data '{"id": "d", "version": 1}'
 
 The customer owns the order and still cannot send it. `order.send` asks for the role `Editor`, and an owner of the shop has that role in an order too.
 
-If something changes between the moment in which the operation reads it and the one in which the service stores the result, the service runs the operation again. So an order never has a price that was not the one of the product when the order was stored. After three times it gives up, and the person reads that nobody knows whether it was saved.
+If something changes between the moment in which the operation reads it and the one in which the service stores the result, the service runs the operation again. So an order never has a price that was not the one of the product when the order was stored. After three times it stops and stores nothing. The person then reads what they read when somebody else has changed the record: it comes as it is now, with their own text still in the form.
 
 `aivk check-rule` [compares such a function with cases](decisions.md) that somebody else has written. A case has each record under the name of its parameter, and the dictionary as an object with the keys.
 
@@ -223,25 +222,59 @@ Act = Start(shop shop.Key) | Pick(key cart.Key, product product.Key, count Int) 
 ...
 ```
 
-A page shows a form only to somebody whom the service would let send it. For an operation that needs no other record, the service tries it before it shows its button. So a customer sees no button to send an order.
+A page shows a form only to somebody whose role allows the act. A button has all its values already, so the service can do more: it runs the operation with them and leaves the button out if the operation refuses. So a customer sees no button to send an order, and nobody sees one for an order that is already sent.
+
+The service never guesses. A form in which the person still has to write something stays, and so does a button whose operation needs another record, asks who acts or when the record was made. If the operation then refuses, the words of `refused` say why.
 
 ## Drafts and names in the address
 
 The repository has a second example, a blog. Its form for posts has two more lines:
 
 ```run
-aivk form access/post --project "$AIV/examples/blog" | grep public.when
-aivk form web/posts --project "$AIV/examples/blog" | grep key
+aivk form access/post --project "$AIV/examples/blog" | grep 'name.field\|public.when'
 ```
 
 ```output
-public.when=status Published
-key=slug
+name.field=slug
+public.when=status.Published
 ```
 
-`public.when=status Published` keeps a post from everybody without a role in the blog until its field `status` says `Published`. The comments on a draft are hidden with it. Whoever wrote one still reads their own.
+`public.when=status.Published` keeps a post from everybody without a role in the blog until its field `status` says `Published`. The comments on a draft are hidden with it. Whoever wrote one still reads their own.
 
-`key=slug` takes the text of the field `slug` as the key, so a post has the address `/post/first/`. Two posts cannot have the same one. The second author reads the refusal `taken`, also if the first post is a draft that they cannot see. Without `key` the service chooses 32 hexadecimal digits, which tell nothing.
+`name.field=slug` makes the text of the field `slug` the name of a post, and no other post in the same blog has it. Another blog can have a post with the same name. The store finds a post by its name, so the address holds `first` and not a key:
+
+```run
+cat "$AIV/examples/blog/src/sitemap.aivl"
+grep 'post.named' "$AIV/examples/blog/src/site.aivl"
+```
+
+```output
+Page = Home(after Result(String, Nil)) | One(slug String, after Result(String, Nil)) | Remark(key comment.Key) | Desk(after Result(String, Nil))
+  One(slug, after) -> case post.named(place, slug)
+```
+
+A kind that lies in no other one has a name too, and `named` takes the text alone. A record without a text in this field has no name.
+
+The name can change later, and the key stays. The comments name the post by its key, so they stay with it, and the old address leads nowhere. If the name belongs to another post in the blog, the person reads the refusal `taken`, also if that post is a draft that they cannot see.
+
+The rule says which names are right. `text.matches` looks for its pattern anywhere in a text, so the pattern needs `^` and `$`, as in `text.matches(next.slug, "^[a-z0-9-]{1,80}$")`.
+
+## The same in JSON
+
+A person gets the same fields from the address of a record in JSON as from its page. For a public field nobody needs a token. A list in JSON has the keys and the versions. `within` names the record above, and `public=true` asks for the ones that everybody may see. With the shop from before:
+
+```live
+api=${url%/shops/main}
+curl "$api/products?within=main&public=true"
+curl $api/shops/main
+curl "$api/orders?within=main"
+```
+
+```output
+{"items":[{"key":"…","version":1}],"next":null}
+{"key":"main","value":{"name":"Tea","open":true},"version":1}
+{"error":"denied"}
+```
 
 ## The first record
 
@@ -273,7 +306,8 @@ No command moves records from one type to another. What you leave stays in the d
 
 - A list has the order in which the records were created. It cannot be sorted or searched by a field. A shop with 10,000 products cannot show one category without reading all of them.
 - An operation changes one record. It cannot take a piece from the stock and store the order together, so two people can buy the last one. The shop here has `SoldOut` for that, which the staff sets.
-- An operation gets at most 100 records. The order of a cart that names more products is refused.
+- An operation gets at most 100 records. The order of a cart that names more products is refused with `too_many`, and the operator gets a line with the name of the operation and this limit. If a rule accepts a record with more, `aivk walk` [says so](walking-through-a-site.md#what-it-finds) before a person finds out.
+- `aivk grants` refuses the very rare case in which two kinds get the same number in the database.
 - A record stays in the one in which it was created, and nothing can be deleted.
 - Records lie at most four deep in each other.
 - [Publications](access-and-roles.md#approving-a-publication), [queues](delivery-and-recovery.md), [lists inside a record, documents](lists-and-documents.md), [records under a project](records.md), several databases and columns for [reports](storage-keys-and-audit.md) work only in a service with one kind whose people stand in a file. `aivk check` refuses a form for them here.

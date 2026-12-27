@@ -2,8 +2,8 @@ place = blog.key("main")
 
 view page!Read<blog>,Read<comment>,Read<post> = case page
   Home(after) -> blog.get(place), post.public(place, after) |> home Ok
-  One(key, after) -> case post.get(key)
-    Ok(found) -> found, comment.public(key, after) |> one Ok
+  One(slug, after) -> case post.named(place, slug)
+    Ok(found) -> found, comment.public(found.key, after) |> one Ok
     Error(Nil) -> Error(Nil)
   Remark(key) -> case comment.get(key)
     Ok(found) -> found |> remark Ok
@@ -20,7 +20,7 @@ listed items = case items
 older next = case next
   Ok(after) -> html.p([html.a(Home(Ok(after)), [html.text("Older posts")])])
   Error(Nil) -> html.p([html.text("These are all.")])
-entry found post.Found = html.li([html.a(One(key: found.key, after: Error(Nil)), [html.text(found.value.title)]), html.text(stated(found.value.status))])
+entry found post.Found = html.li([html.a(One(slug: found.value.slug, after: Error(Nil)), [html.text(found.value.title)]), html.text(stated(found.value.status))])
 stated status = case status
   Draft -> ", a draft"
   Published -> ""
@@ -33,7 +33,7 @@ said page comment.Listed = page.items |> map(spoken) listed
 spoken found comment.Found = html.li([html.a(Remark(found.key), [html.text(found.value.text)])])
 remark found comment.Found!Read<post> = frame(found.value.text, [under(post.get(found.value.post)), html.form(Correct(key: found.key, text: found.value.text), correcting)])
 under above = case above
-  Ok(post.Found(key, value, ..)) -> html.p([html.text("A comment on "), html.a(One(key, after: Error(Nil)), [html.text(value.title)])])
+  Ok(post.Found(value, ..)) -> html.p([html.text("A comment on "), html.a(One(slug: value.slug, after: Error(Nil)), [html.text(value.title)])])
   Error(Nil) -> html.p([html.text("The post is not public any more.")])
 desk page post.Listed = frame("Every post", [listed(map(page.items, entry)), more(page.next), html.form(Write(blog: place, slug: _, title: _, body: _, status: Draft), writing)])
 more next = case next
@@ -46,7 +46,7 @@ saying _ text = [html.textarea(text, "Your comment", []), html.submit([html.text
 correcting _ text = [html.input(text, "Correct your comment", []), html.submit([html.text("Save the comment")])]
 
 done act key page = case act
-  Write(..) -> html.done(One(key: post.key(key), after: Error(Nil)), "Written. Only you and the other authors see it.")
+  Write(slug, ..) -> html.done(One(slug, after: Error(Nil)), "Written. Only you and the other authors see it.")
   Edit(..) -> html.done(page, "Saved.")
   Publish(..) -> html.done(page, "Everybody can read it now.")
   Hide(..) -> html.done(page, "Only the authors see it now.")

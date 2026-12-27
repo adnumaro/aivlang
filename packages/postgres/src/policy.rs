@@ -826,6 +826,11 @@ pub fn activate_people(
         return Err(issues.join(" "));
     }
     let own: Vec<_> = forms.kinds.iter().map(|kind| kind.kind).collect();
+    // A kind is a number of 64 bits here, and 0 is none. Two kinds with one number would be one.
+    let mut known = std::collections::BTreeSet::from([0]);
+    if !own.iter().all(|kind| known.insert(*kind)) {
+        return Err("Two kinds of record get the same number in the database with this key, so nothing has changed. Give one of them another name.".into());
+    }
     tx.execute(
         &format!(
             "DELETE FROM {schema}.kinds c WHERE c.kind <> ALL ($1::bigint[]) AND (c.kind = ANY ($2::bigint[])
@@ -899,8 +904,8 @@ pub fn own_record(db: &mut Client, plan: &Plan<'_>, start: &Start<'_>) -> Result
     let made = tx
         .execute(
             &format!(
-                "INSERT INTO {schema}.records (entity_key, kind, parent, above, seq, shown, sealed)
-                 VALUES ($1, $2, '', '{{}}', nextval('{schema}.{}'), false, $3) ON CONFLICT DO NOTHING",
+                "INSERT INTO {schema}.records (entity_key, kind, parent, above, seq, shown, name, sealed)
+                 VALUES ($1, $2, '', '{{}}', nextval('{schema}.{}'), false, '', $3) ON CONFLICT DO NOTHING",
                 people::SEQUENCE
             ),
             &[&start.entity, &start.kind, &start.record],
@@ -913,8 +918,8 @@ pub fn own_record(db: &mut Client, plan: &Plan<'_>, start: &Start<'_>) -> Result
     .map_err(failure)?;
     tx.execute(
         &format!(
-            "INSERT INTO {schema}.grants (entity_key, person, kind, role, seq, sealed)
-             VALUES ($1, $2, $3, $5, nextval('{schema}.{}'), $4)",
+            "INSERT INTO {schema}.grants (entity_key, person, kind, parent, role, seq, sealed)
+             VALUES ($1, $2, $3, '', $5, nextval('{schema}.{}'), $4)",
             people::SEQUENCE
         ),
         &[&start.entity, &start.person, &start.kind, &start.grant, &start.role],

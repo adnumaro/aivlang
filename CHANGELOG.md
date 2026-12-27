@@ -8,19 +8,29 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - A record names another one by its key: `Order(shop shop.Key, lines List(Bought))`. A key of another kind does not compile there. A key that somebody sends has to belong to a record that they may read, and the answer is the same for a missing record and a forbidden one.
 
-  - `within.field=shop` in the form of access puts a record into the one that its field `shop` names. A role counts for a record and for everything in it, where an owner counts as an editor. `write.by=editor` lets editors change a record, so several people edit one page of a wiki. `public.when='status Published'` hides a draft and all that lies in it from everybody without a role.
+  - `within.field=shop` in the form of access puts a record into the one that its field `shop` names. A role counts for a record and for everything in it, where an owner counts as an editor. `write.by=editor` lets editors change a record, so several people edit one page of a wiki. `public.when=status.Published` hides a draft and all that lies in it from everybody without a role.
 
-  - The form in `contracts/web/` names its kind with `record`, so an address can have another name than the kind. `create` and `update` name functions of the program that build or change a record from an input, the old record and the records that these name. The service fills them, so an order takes the prices from the products and not from the browser. If one of those records changes before the result is stored, the function runs again. `key=slug` makes the text of a field the key, so a post has the address `/post/first/`. `first=newest` turns a list around.
+  - The form in `contracts/web/` names its kind with `record`, so an address can have another name than the kind. `create` and `update` name functions of the program that build or change a record from an input, the old record and the records that these name. The service fills them, so an order takes the prices from the products and not from the browser. If one of those records changes before the result is stored, the function runs again, up to three times. After that the person gets the record as it is now, with their own text still in the form. `first=newest` turns a list around.
+
+  - `name.field=slug` in the form of access makes the text of a field the name of a record, which no other one in the same record has. `post.named(blog, "first")` finds it, so a post has the address `/post/first/`. The name can change, and two blogs can use the same one.
 
   - A view reads every kind that its form grants, with `get`, `many`, `list`, `mine` and `public`. In a kind that lies in another one, `list` and `public` take the key of the record around first. If a view asks for a record that another one names, the service fetches all that this one names together, so a page with 40 lines of a cart asks two questions.
 
-  - An act names its kind and its operation, as `Buy.does=order.create`. A button for an operation that needs no other record is shown only if the operation would accept it now.
+  - An act names its kind and its operation, as `Buy.does=order.create`. A button has all its values, so the service runs its operation first and leaves the button out if that refuses. A form in which the person still has to write something is always there for whoever has the rights, and the words of the refusal say why.
 
-  - `aivk walk` goes through such a service too, also as somebody who has just signed in and as somebody who has only records of their own. It asks operations as well, with the records that they need.
+  - `aivk walk` goes through such a service too, also as somebody who has just signed in and as somebody who has only records of their own. It asks operations as well, with the records that they need. The new code `Y019` names a rule that accepts a record with more keys than the 100 records that the service gives to one operation. A person who gets there reads the words for `too_many`, and the operator a line with the operation and the limit.
 
   - `aivk people own ana shop=main` starts a record that nobody can create in the service, or gives it to somebody else. `aivk grants` refuses a kind whose type has changed while it has records, and says how many. `--leave KIND` gives them up. Another state, another order of the fields and a new field of the type `Result(T, Nil)` are no such change.
 
 - The forms decide where the people of a service are. With `owned`, `share.by`, `write.by=editor`, `public.when`, an operation or several kinds of record they are in the database, and otherwise in the file of the operator. The option `--people-in-database` of `aivk deploy` is gone. A service with `owned` and its people in a file needs a new namespace, and so does one with its people in the database, because the tables are other ones. `owned` with lists inside a record stays in the file.
+
+- The rule of a record is `main` in the module with the name of its form in `contracts/access/`. So `aiv.toml` of a service with roles has no `entry` any more, and the Kit refuses one with `A000`. If the module of the rule had another name, rename it, as `src/review.aivl` of `examples/review`, which is `src/document.aivl` now. `aivk derive` writes this name too. A record cannot have a word of the language as its name, such as `Case`, because no module can.
+
+- A page and the address in JSON agree on who reads a record. A person without a role on it gets its public fields from both, and nobody needs a token for them. Before, the address in JSON refused both. That holds for every service. In a service with its people in the database, `?within=main&public=true` lists in JSON what everybody may see.
+
+- Nobody can give a person a role with which they would read nothing of the record.
+
+- `aivk audit --deep` compares what the database says about the name of a record and about who may see it with the last version of the record.
 
 - The key of a record that somebody creates is 32 hexadecimal digits in a service with its people in the database. Before, it was the name of the person as a digest and a number, so two keys of one person had the same start.
 

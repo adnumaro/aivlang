@@ -59,10 +59,17 @@ fn a_form_of_access_says_where_a_record_lies_and_who_writes_it() {
         (access(&["write.by=owner"]), "write.by · A Product belongs to no person"),
         (access(&["share.by=owner"]), "share.by · Nobody owns a Product, so nobody could share one."),
         (access(&["cost=owner"]), "so nobody could ever read cost. Whoever owns the record above is an editor here. Give cost=editor"),
-        (access(&["public.when=status Published"]), "The record Product has no field status. It has cost, name, price, sale, shop."),
-        (access(&["public.when=sale Gone"]), "public.when · sale never says Gone. It says Selling, SoldOut."),
-        (Form("access/order", &["public.when=stage Sent"]), "Give a field the reader public, or write public.when=none."),
+        (access(&["public.when=status.Published"]), "The record Product has no field status. It has cost, name, price, sale, shop."),
+        (access(&["public.when=sale.Gone"]), "public.when · sale never says Gone. It says Selling, SoldOut."),
+        (access(&["name.field=price"]), "name.field · price is no String, and a name is a text for people."),
+        (Form("access/order", &["public.when=stage.Sent"]), "Give a field the reader public, or write public.when=none."),
     ]);
+    // Whoever has the address of a blog has its name.
+    let code = [
+        Text("domain", "Blog(name String)", "Blog(name String, code String)"),
+        Form("access/blog", &["code=member", "name.field=code"]),
+    ];
+    refused("blog", &code, "H014 · ", "Everybody reads a part of a Blog, and code is for a smaller circle. Give code=public.");
     // A page and its comments cannot lie in each other.
     let around = [
         Text("domain", "Blog(name String)", "Blog(name String, first post.Key)"),
@@ -74,7 +81,6 @@ fn a_form_of_access_says_where_a_record_lies_and_who_writes_it() {
 #[test]
 fn a_form_of_an_address_names_its_kind_and_its_operations() {
     each(&[
-        (Form("web/products", &["key=price"]), "key · price is no String, and the text of the field is the key."),
         (Form("web/products", &["create=order.place"]), "create · order.place gives a Product, or a Result(Product, Nil) if it can refuse"),
         (Form("web/orders", &["create=order.nothing"]), "create · order exports no nothing."),
         (Form("web/orders", &["update=send order.place"]), "update · send · order.place changes the record Order, so it takes the one that is there"),

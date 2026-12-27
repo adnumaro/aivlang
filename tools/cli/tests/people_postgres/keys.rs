@@ -213,7 +213,7 @@ fn another_key_keeps_tokens_roles_records_and_receipts() {
     // The old copies are of no use: Bob's token and both roles stay away.
     app.space.run(
         "INSERT INTO $S.tokens SELECT * FROM kept_$S.tokens;
-         INSERT INTO $S.grants SELECT entity_key, person, kind, role, seq + 1000, sealed FROM kept_$S.grants;
+         INSERT INTO $S.grants SELECT entity_key, person, kind, parent, role, seq + 1000, sealed FROM kept_$S.grants;
          DROP SCHEMA kept_$S CASCADE",
     );
     host.denied("bob", "GET", "", &Value::Null);
@@ -310,7 +310,7 @@ fn a_row_that_does_not_open_is_named_and_removed_and_then_the_key_changes() {
     let id = "decode(repeat('cd', 32), 'hex')";
     app.space.run(&format!(
         "INSERT INTO $S.tokens VALUES ({id}, {id}, {junk});
-         INSERT INTO $S.grants VALUES ({id}, {id}, (SELECT min(kind) FROM $S.kinds), 3, 1000, {junk});
+         INSERT INTO $S.grants VALUES ({id}, {id}, (SELECT min(kind) FROM $S.kinds), '', 3, 1000, {junk});
          INSERT INTO $S.grant_history VALUES (now(), {id}, {id}, 1, {id}, {junk});
          INSERT INTO $S.ledger VALUES ({id}, {id}, 1, {junk})"
     ));

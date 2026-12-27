@@ -157,7 +157,7 @@ fn given(app: &Checked, functions: &Functions, site: &Site) -> String {
     // A service whose people stand in a file has no list of its kinds.
     let only = match (&app.rows, &app.kinds[..]) {
         (None, [kind]) => format!("walk_only() -> {}.\n", binary(&kind.name)),
-        (Some(_), _) => format!("walk_people() -> [{}].\n", people(app).join(",")),
+        (Some(_), _) => format!("walk_people() -> [{}].\nwalk_loads() -> [{}].\n", people(app).join(","), loads(app)),
         _ => String::new(),
     };
     format!(
@@ -166,6 +166,15 @@ fn given(app: &Checked, functions: &Functions, site: &Site) -> String {
         numbers.join(","),
         app.acts.as_ref().map_or_else(String::new, Acts::tags)
     )
+}
+
+fn loads(app: &Checked) -> String {
+    let each = app.kinds.iter().flat_map(|kind| kind.loads().into_iter().map(move |load| (kind, load)));
+    let each = each.map(|(kind, (name, before, wanted, single))| {
+        let before: Vec<_> = before.into_iter().map(binary).collect();
+        format!("{{{},{},[{}],{},{single}}}", binary(&kind.name), binary(name), before.join(","), binary(wanted))
+    });
+    each.collect::<Vec<_>>().join(",")
 }
 
 /// The program that gives one page after the other.
@@ -1012,6 +1021,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
         known_keys.entry(kind).or_default().push(key);
     }
     let written = program.answer()?;
+    let many = program.answer()?;
     let mut starts: Vec<_> = site
         .pages
         .iter()
@@ -1043,6 +1053,15 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
         &["full"]
     };
     let mut walk = Walk::default();
+    for line in many.text.lines() {
+        let [kind, name, of, field, wanted, limit, most] = line.split('\t').collect::<Vec<_>>()[..] else { continue };
+        let place = plan.places.get(&format!("{of}.main")).cloned();
+        let message = format!(
+            "{kind}.{name} gets each {wanted} that a {of} names, and the service gives one operation at most {limit} records in all. The rule accepts a {of} with {} in {field}, and the service refuses {kind}.{name} for it each time. Let the rule refuse it before, as list.length(next.{field}) <= {most}.",
+            most.parse::<usize>().unwrap_or_default() + 1
+        );
+        walk.say("Y019", "too-many-records", line.to_owned(), place, "", message);
+    }
     let mut tours: Vec<_> = people
         .iter()
         .flat_map(|who| worlds.iter().map(|world| Tour::new(who, world)))

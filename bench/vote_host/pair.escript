@@ -1,8 +1,8 @@
 #!/usr/bin/env escript
 %%! -noinput
 -mode(compile).
--define(VOTE, 'aivapp@@review').
--define(CELL, "aivapp@@review.beam").
+-define(VOTE, 'aivapp@@document').
+-define(CELL, "aivapp@@document.beam").
 -define(PROFILES, ["plain","title","content","both"]).
 main(["prepare",Dir,Product,Kit,Gleam]) ->
     data(Dir++"/tools.json",tools(Kit,Gleam)),
@@ -74,14 +74,14 @@ exports_and_imports(Bin,Name) ->
 
 link_votes(Dir) ->
     lists:foreach(fun(P) ->
-        Base = Dir++"/"++P, Original = Base++"/service/build/review.escript",
+        Base = Dir++"/"++P, Original = Base++"/service/build/document.escript",
         #{<<"access">> := #{<<"vote">> := <<"predicate">>}} = read(Base++"/recipe.json"),
         Domain = bytes("src/domain.gleam"),
         Domain = bytes(Base++"/service/src/domain.aivl"),
         data(Base++"/pair.json",replace_vote(Original, P, Base++"/stock.escript"))
     end, ?PROFILES),
     Base = Dir++"/plain",
-    data(Base++"/mutation.json",replace_vote(Base++"/service/build/review.escript","mutant", Base++"/mutant.escript")).
+    data(Base++"/mutation.json",replace_vote(Base++"/service/build/document.escript","mutant", Base++"/mutant.escript")).
 
 cases() ->
     Text = [<<>>,<<" ">>,<<"  ">>,<<"A">>,<<" A ">>,<<"0">>],
@@ -100,7 +100,7 @@ sample(Path) ->
     %% Compare the rebased module to the untouched stock BEAM on the same
     %% corpus. Both use the exact same linked text helper when required.
     case filename:basename(Path) of
-        "review.escript" -> ok;
+        "document.escript" -> ok;
         Other ->
             P = case Other of "mutant.escript" -> "mutant";
                               "stock.escript" -> filename:basename(filename:dirname(Path)) end,

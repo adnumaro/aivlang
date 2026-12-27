@@ -1620,16 +1620,6 @@ fn deciding(
     ("aiv/records/v1 with pages", forms.to_string(), own)
 }
 
-/// The module with the rule of a kind of record: the one with its name, or the entry of a
-/// service that has one kind.
-pub(crate) fn rule_of<'a>(
-    kinds: &BTreeMap<String, aiv_transition::KindForms>,
-    entry: &'a str,
-    kind: &'a str,
-) -> &'a str {
-    if kinds.len() == 1 { entry } else { kind }
-}
-
 /// The store of a kind of record needs the types of its fields. A module that has them, or that
 /// one of those needs, gets the type of a key from the module that has nothing else.
 fn key_modules(records: &[resources::Record], parsed: &mut BTreeMap<String, UntypedModule>) {
@@ -1924,7 +1914,11 @@ fn infer_modules(
         sources.insert(name, source);
     }
     if !policies.contains_key(&entry) {
+        let form = if kinds.is_empty() { access.is_some() } else { true };
         let why = match valid_name(&entry) {
+            true if form => format!(
+                "The form contracts/access/{entry}.aivf has its rule in main of src/{entry}.{EXT}, which does not exist or has no form."
+            ),
             true => format!(
                 "The program starts in {entry}, and src/{entry}.{EXT} does not exist or has no form."
             ),
@@ -2008,7 +2002,7 @@ fn infer_modules(
     }
     for (name, kind) in kinds {
         if let Some(config) = kind.web.as_ref().filter(|web| !web.reads.is_empty()) {
-            crate::web::project(rule_of(kinds, &entry, name), &mut parsed, &config.routes())?;
+            crate::web::project(name, &mut parsed, &config.routes())?;
         }
     }
     key_modules(&records, &mut parsed);
@@ -2022,8 +2016,7 @@ fn infer_modules(
     // The host gives the key and the stored value their types.
     let pure = |name: &str| contracts.get(&format!("{name}.main")).is_some_and(BTreeSet::is_empty);
     // Each kind of record has a rule of its own.
-    let others = kinds.keys().map(|name| rule_of(kinds, &entry, name));
-    let others: BTreeSet<_> = others.filter(|name| **name != *entry && pure(name)).collect();
+    let others: BTreeSet<_> = kinds.keys().map(String::as_str).filter(|name| **name != *entry && pure(name)).collect();
     let rules = || std::iter::once(entry.as_str()).filter(|_| vote).chain(others.iter().copied());
     let mut given = Vec::new();
     for name in rules() {

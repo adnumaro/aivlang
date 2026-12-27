@@ -125,6 +125,9 @@ page_do(Act, {Own, Form, Texts}, Show, Page, Headers, Origin, Owner) ->
                 throw:aiv_denied -> {denied, page_knows(Person, Owner, {403, Words({error, nil})}, nobody)};
                 throw:aiv_rejected -> {reject, {422, Words({error, nil})}};
                 throw:{aiv_rejected, Why} -> {reject, {422, Words({ok, Why})}};
+                throw:{aiv_many, Event} ->
+                    request_event(Event#{page => page_name(Page)}),
+                    {too_many, {422, Words({ok, <<"too_many">>})}};
                 throw:aiv_sent -> {sent, {409, {sent_before, Own, Form, Texts}}};
                 throw:Old when Old =:= aiv_changed; Old =:= aiv_invalid -> {stale, {409, {stale, Own, Form, Texts}}};
                 %% The answer of the database is lost, and the act may be done.
@@ -246,26 +249,16 @@ page_may(Doing, Act, Fields, Person, Owner) ->
                 page_granted({publish, page_key(element(3, Doing), Act), Version}, Person, Owner)
     end.
 
-%% The host tries an operation of the program before it offers it, if that needs no other
-%% record. A button has every value, so nobody gets one that the operation refuses now. In a
-%% form somebody still has to give some. It gets plain ones for them, and nobody sees the form
-%% if the operation refuses this role and takes the same from another one. If it refuses all of
-%% them, the values can be the reason, and the words of the refusal say it.
+%% A button has every value, so the host tries its operation before it offers it, and nobody gets
+%% one that the operation refuses now. In a form somebody still has to give some values. The
+%% host guesses none: whoever has the rights sees the form, and the words of a refusal say why.
 -ifdef(AIV_KINDS).
 page_suits({operation, Kind, Name, _}, Act, Fields, Mine) ->
-    Given = #{Field => case element(At, Act) of '$blank' -> page_blank(Shape); Value -> page_value(Shape, Value) end
-              || {Field, At, Shape} <- Fields},
-    Whole = not lists:member('$blank', tuple_to_list(Act)),
-    people_suits(Kind, Name, case Fields of [] -> none; _ -> Given end, Whole, Mine).
-
-page_blank(string) -> <<"Word">>;
-page_blank(int) -> 1;
-page_blank(bool) -> false;
-page_blank({enum, _, [{Name, _} | _]}) -> Name;
-page_blank({nullable, _}) -> null;
-page_blank({list, _}) -> [];
-page_blank({key, _}) -> <<"key">>;
-page_blank({record, _, _, Fields}) -> #{Name => page_blank(Shape) || {Name, Shape} <- Fields}.
+    lists:member('$blank', tuple_to_list(Act)) orelse
+        people_suits(Kind, Name, case Fields of
+            [] -> none;
+            _ -> #{Field => page_value(Shape, element(At, Act)) || {Field, At, Shape} <- Fields}
+        end, Mine).
 -else.
 page_suits(_, _, _, _) -> true.
 -endif.

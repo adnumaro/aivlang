@@ -12,8 +12,21 @@ The database does learn some things:
 - which rows belong to the same record, without knowing which record it is
 - the name of the key, but not the key
 - the fields that the form of [access](access-and-roles.md) lists in `sql.plaintext`. Without that list, every field is encrypted
-- with [the people in the database](access-and-roles.md#people-in-the-database), which rows belong to the same person, with which role, and when a role changed
-- with [several kinds of record](several-kinds.md), how many kinds there are, which records are of the same kind or lie in the same record, and which of them everybody may see
+
+With [the people in the database](access-and-roles.md#people-in-the-database), the service has more tables, because PostgreSQL itself checks the roles and makes the lists. Whoever has a copy of the database and not the key learns this from them:
+
+| Table | What it tells |
+|---|---|
+| `kinds` | how many kinds of record there are, which kind lies in which other one, the values of `write.by` and `share.by`, how many records each person may have, and about how long the description of the type is |
+| `records` | of which kind each record is, in which records it lies, in what order all of them were created, and whether everybody may see it now. If the kind has a `name.field`, which records have a name, and that a record has again a name that it or another one in the same place had before |
+| `people` | how many records of each kind a person owns |
+| `tokens` | which tokens belong to the same person |
+| `grants` | who has which role on which record, and in what order they got it |
+| `grant_history` | each change of a role: when, on which record, for whom, to which role and by whom |
+
+A person, a record, a kind and a name are numbers there that only the key connects with what they stand for. The names of people and of kinds, the keys of the records and their names in addresses stand in no table as text. Two records in different places with the same name look different. After [another key](#the-key) every one of these numbers is another one.
+
+All kinds of a service share one key for their data, and it follows from your key, the namespace, the cipher and the `key_id`. A record that somebody owns needs four encrypted values when it is created: the version, its place, the role and the line in the history. One without an owner needs two, and each later version one more.
 
 A project with a transaction does not compile without the encryption, as we saw in [aiv.toml](aiv-toml.md#settings).
 
@@ -56,7 +69,7 @@ The name after `--postgres` is the *namespace*, the part of the database that be
 
 ## Checking
 
-`aivk audit` compares what is installed with what the project says: roles, permissions, tables, columns, policies and functions. With `--deep` it also opens every version of every record and the seal of every token and role, which needs the key:
+`aivk audit` compares what is installed with what the project says: roles, permissions, tables, columns, policies and functions. With `--deep` it also opens every version of every record and the seal of every token and role, and compares what `records` says about the name and about who may see a record with its last version. That needs the key:
 
 ```sh
 aivk audit shop --postgres shop --deep

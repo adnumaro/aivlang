@@ -15,8 +15,6 @@ A person has a role for each record, and not one for the whole service:
 We keep pages. Each one has a title, a draft and some notes:
 
 ```toml
-entry = "page"
-
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"
@@ -77,7 +75,7 @@ Only the owner reads notes.
 
 If you add a field to the record and forget to say who can read it, nobody else sees it.
 
-A field can also have the reader `public`. Then [the pages of the service](pages-of-a-service.md#what-everybody-may-read) show it to somebody who has not signed in. For every route in JSON it is a field for members.
+A field can also have the reader `public`. Then [the pages of the service](pages-of-a-service.md#what-everybody-may-read) show it to somebody who has not signed in. The address of the record in JSON gives them the same fields.
 
 ## What a function can read
 
@@ -327,8 +325,6 @@ Aiv does not check passwords, and it does not offer a page to sign up. Who a per
 The form of access can also ask for reviews before something is published. `publish.field` names the field with the state, and `publish.minimum` how many people have to agree:
 
 ```toml
-entry = "chapter"
-
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"

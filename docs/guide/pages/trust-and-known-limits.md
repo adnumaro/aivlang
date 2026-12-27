@@ -52,7 +52,7 @@ None of this says that a program does what you wanted. A rule can have the right
 - A service has either [several kinds of record](several-kinds.md) or lists, documents, a queue or a publication around one kind, and not both. [What this cannot do](several-kinds.md#what-this-cannot-do) has the limits of several kinds.
 - Nobody can delete a record. Nobody can share one from a page either, only through its address in JSON.
 - A person who loses the right to read a record can still store its key in another one if both happen within the same few milliseconds. The key shows them nothing.
-- A name that people choose with `key` in the form of a service is taken for everybody. So an author learns that a draft with that name exists, also if they may not see it.
+- With `name.field` two records in the same one never have the same name. So whoever may create one there learns that a name is taken, also by a record that they may not see.
 - A person signs in with a key that somebody gave them, and pastes it into a field. A page has no form for a password that people choose, and none to sign up.
 - The words of `html.done` and of `html.refused` stand at the start of the page or of the form. No program can put them in another place.
 - A form cannot let a person choose which record it changes. The Kit refuses a control for that key, because the form needs the version of the record that the person saw. Give each record a form or a button of its own.
@@ -82,7 +82,7 @@ None of this says that a program does what you wanted. A rule can have the right
 - Each question of a view to the service is a transaction of its own, so two of them can see two moments. A page may ask 32 questions.
 - A session of a browser ends 12 hours after it began. No contract changes that time in this version.
 - A browser can keep a whole page in its memory for a step back. After somebody has signed out, the service asks the browser to drop such pages, and the script of a private page asks again when it comes out of that memory. Nobody has tried this memory in a real browser: the Chromium of the tests does not use it, and Firefox and Safari did not run.
-- Somebody who has not signed in can read [the public fields](pages-of-a-service.md#what-everybody-may-read) of a record whose address they have. A page cannot list the public records for them yet: a site for visitors can show a record, and cannot show which ones there are. The JSON routes give a public field only to somebody with a role in the record.
+- Somebody who has not signed in can read [the public fields](pages-of-a-service.md#what-everybody-may-read) of a record whose address they have. A list of the public records exists only in a service with its [people in the database](several-kinds.md#what-a-view-reads). In one whose people stand in a file, a site for visitors can show a record, and cannot show which ones there are.
 - Chromium [fetches a page without effects](serving-a-site.md#pages-that-come-ahead) when the pointer rests on its link, and keeps it for about five minutes. So right after a new version starts, a person can open a page of the version before. Other browsers fetch it on the click. We measured this in Chromium 160 only.
 - The files of `static` are in memory while a site runs, so 200 MB of images need 200 MB.
 - A view that a server runs has a limit of memory. A table with 9,000 rows of three cells was too much on one computer, and the person sees the page in `failed`.

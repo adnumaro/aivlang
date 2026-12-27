@@ -36,17 +36,24 @@ gate_voted(Outcome) ->
 gate_packet({http,<<"Bearer ",Token/binary>>,Bytes}) -> {Token,Bytes};
 gate_packet(<<Token:64/binary," ",Bytes/binary>>) -> {Token,Bytes}.
 
+%% Somebody without a token is a visitor, and gets an answer only where a page would show them
+%% something: gate_visits/1 says for which questions. A token that nobody has is refused. The
+%% digest of the token stands for the person from here on.
+gate_input({http,<<>>,Intent}) ->
+    try gate_visits(Intent) of
+        true -> {none,?ACTION(Intent)};
+        false -> throw(aiv_invalid)
+    catch error:_ -> throw(aiv_invalid) end;
 gate_input(Input) ->
     try
         {Token,Payload} = gate_packet(Input),
         hex(Token),
-        {Token,?ACTION(Payload)}
+        {binary:encode_hex(crypto:hash(sha256,Token),lowercase),?ACTION(Payload)}
     catch error:_ -> throw(aiv_invalid) end.
 
 gate_transact(Input, State) ->
     try
-        {Token,Action} = gate_input(Input),
-        Digest = binary:encode_hex(crypto:hash(sha256,Token),lowercase),
+        {Digest,Action} = gate_input(Input),
         {Result,Outcome} = gate_authorized(Digest, Action, State),
         Status = case Outcome of conflict -> 409; capacity -> 503; missing -> 404; _ -> 200 end,
         {Status,Result,State,Outcome}
@@ -58,6 +65,7 @@ gate_transact(Input, State) ->
         %% The words of the rule are for the program and not for whoever asks.
         throw:Why when Why =:= aiv_rejected; element(1,Why) =:= aiv_rejected -> gate_refusal(State,reject);
         throw:aiv_stale_directory -> gate_refusal(State,stale_directory);
+        throw:{aiv_many,Event} -> gate_told(Event), gate_refusal(State,too_many);
         _:_ -> gate_refusal(State,unavailable)
     end.
 

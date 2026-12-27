@@ -154,6 +154,14 @@ read_one() { shift; ask "$url/products/$(cat "$run/product1")" "$@"; }
 write() { local v=$(($1 == 0 ? times + 1 : $1)); shift; ask -X PUT "$url/products/$(cat "$run/product1")" --data "$(tea "w$v" "$v" | jq -c --argjson v "$v" '.version=$v')" "$@"; }
 list() { shift; ask "$url/products?within=main&limit=20" "$@"; }
 line "create in the shop, by the staff" create
+# Several people of the staff add a product at the same moment, all to this one shop.
+for people in 1 4 8; do
+    for i in $(seq 1 "$times"); do tea "at$people-$i" 5 > "$run/at$i"; done
+    seq 1 "$times" | xargs -P "$people" -I @ curl -q --noproxy '*' -sfS --max-time 12 --config "$run/alice" \
+        --data @"$run/at@" -o /dev/null -w '%{time_total}\n' "$url/products" > "$run/times"
+    [ "$(wc -l < "$run/times" | tr -d ' ')" = "$times" ]
+    printf '%-6s %-34s %10s %6s %11s\n' shop "create in the shop, $people at once" - - "$(median < "$run/times")"
+done
 line "read, by the staff" read_one
 line "write, by the staff" write
 line "list of 20, by the staff" list

@@ -354,6 +354,10 @@ fn split(root: &Path, text: &str) -> (String, Vec<(String, Values)>, Vec<(String
         let own = named(&source, "main").filter(|own| own != "Result");
         form::text_of(&own.unwrap_or_else(|| holder(root, fields)))
     };
+    // A service with roles starts in the module of its record.
+    if access.is_some() {
+        all.remove("entry");
+    }
     // A name stands as it is, and the default of a field as a value.
     let pair = |table: &Value, names: bool| -> String {
         let one = |(name, value): (&String, &Value)| match value {

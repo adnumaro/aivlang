@@ -18,6 +18,7 @@ walk() ->
     walk_tell(keys, <<>>, <<>>, lists:join($\n, [[Kind, $\t, Key] || Whose <- [mine, theirs], {{Kind, Key}, {_, Own}} <- Records, Own =:= Whose])),
     Written = [begin {url, Address} = 'aiv@pages':address(Page), Address end || Page <- walk_written()],
     walk_tell(written, walk_word(Records), <<>>, lists:join($\n, Written)),
+    walk_tell(many, <<>>, <<>>, lists:join($\n, walk_many(Records))),
     walk_next(Worlds).
 
 walk_next(Worlds) ->
@@ -96,6 +97,7 @@ walk_shown(_, _, _, _, _) -> ok.
 walk_word(_) -> <<>>.
 walk_unoffered(_, _) -> <<>>.
 walk_choice(_, _, _) -> none.
+walk_many(_) -> [].
 -else.
 %% Records says for the kind and the key of each one the value and whose it is. What a person
 %% gets of a record, which fields and which forms is up to the host: a page asks as it asks in
@@ -161,6 +163,10 @@ walk_within(Kind) -> case kind(Kind) of #{within := {Field, Above}} -> {Field, A
 walk_service({get, Kind, Keys}, _, {Records, Person}) ->
     [walk_read({Kind, Key}, get) || Key <- Keys],
     {[people_raw(Record) || Key <- Keys, Record <- walk_record(Records, Person, Kind, Key), people_reads(Record)], read};
+walk_service({named, Kind, Place, Name}, _, {Records, Person}) ->
+    #{key := Field} = K = kind(Kind),
+    All = [Key || {Own, Key} := {#{Field := Text} = Value, _} <- Records, Own =:= Kind, Text =:= Name, walk_lies(K, Value, list, Place)],
+    walk_service({get, Kind, lists:sublist(lists:sort(All), 1)}, none, {Records, Person});
 walk_service({What, Kind, Place, After, Limit}, _, {Records, Person}) when What =:= list; What =:= mine; What =:= public ->
     #{newest := Newest} = K = kind(Kind),
     Held = walk_held(Records, Person, Kind),
@@ -230,7 +236,15 @@ walk_right(Records, Person, Kind, Key) ->
 
 walk_stores(Records, Person, Kind, Key, Previous, Next) ->
     walk_right(Records, Person, Kind, Key) andalso walk_accepts(Kind, Next, Previous) andalso
-        (try ok =:= people_stays(kind(Kind), Key, 1, Previous, Next) catch throw:_ -> false end).
+        (try ok =:= people_stays(kind(Kind), 1, Previous, Next) catch throw:_ -> false end) andalso
+        walk_nameless(Records, kind(Kind), Key, Next).
+
+%% Whether no other record in the same one has this name.
+walk_nameless(_, #{key := none}, _, _) -> true;
+walk_nameless(Records, #{name := Kind, key := Field, within := Within}, Key, Next) ->
+    Place = fun(Value) -> {map_get(Field, Value), case Within of none -> none; {Above, _} -> map_get(Above, Value) end} end,
+    map_get(Field, Next) =:= <<>> orelse
+        [] =:= [Other || {Own, Other} := {Value, _} <- Records, Own =:= Kind, Other =/= Key, Place(Value) =:= Place(Next)].
 
 %% The same for a person who gives fields another value, and not an operation of the program.
 walk_changes(Records, Person, Kind, Key, Previous, Next) ->
@@ -266,7 +280,30 @@ walk_load({Records, Person}, Wanted) ->
     {walk, #{Name => Record || {Kind, Key} = Name <- Wanted, Record <- walk_record(Records, Person, Kind, Key)}}.
 
 walk_time() -> aiv_rt:now().
+
+%% The host gives an operation so many records and no more. A record that names more in one list
+%% gets that refusal each time, so its rule has to stop it before.
+walk_many(Records) ->
+    [lists:join($\t, [Kind, Name, Of, Field, Wanted, integer_to_binary(?PEOPLE_GIVEN), integer_to_binary(?PEOPLE_GIVEN - Single)])
+     || {Kind, Name, Before, Wanted, Single} <- walk_loads(), Of <- lists:usort(Before), {record, _, _, Fields} <- [own_shape(Of)],
+        {Field, {list, Shape}} <- Fields,
+        lists:any(fun(Value) -> walk_long(Of, Field, Shape, Wanted, Value, ?PEOPLE_GIVEN - Single) end,
+                  lists:sublist([Value || {{Own, _}, {#{Field := [_ | _]} = Value, _}} <- Records, Own =:= Of], 3))].
+
+walk_long(Of, Field, Shape, Wanted, Value, Most) ->
+    [First | _] = map_get(Field, Value),
+    Keys = [<<"long", (integer_to_binary(At))/binary>> || At <- lists:seq(1, Most + 1)],
+    Long = [walk_other(Shape, First, Wanted, Key) || Key <- Keys],
+    length(lists:usort(Long)) > Most andalso
+        lists:any(fun(Prior) -> walk_accepts(Of, Value#{Field := Long}, Prior) end, [none, Value]).
+
+%% The same value with another record of this kind in it.
+walk_other({key, Kind}, _, Kind, Key) -> Key;
+walk_other({nullable, Shape}, Value, Kind, Key) when Value =/= null -> walk_other(Shape, Value, Kind, Key);
+walk_other({record, _, _, Fields}, Value, Kind, Key) -> #{Name => walk_other(Shape, map_get(Name, Value), Kind, Key) || {Name, Shape} <- Fields};
+walk_other(_, Value, _, _) -> Value.
 -else.
+walk_many(_) -> [].
 %% A service whose people stand in a file has one kind, and each walker has their role on every
 %% record of it.
 walk_kinds() -> [walk_only()].
@@ -743,7 +780,7 @@ walk_pairs(Record, Values) ->
 
 %% The values of a type that a record gets, the plain one first.
 walk_values(string) ->
-    [<<"Word">>, <<>>, <<"a <b> & \"c\"">>, binary:copy(<<"longword">>, 20) | walk_words()];
+    [<<"Word">>, <<>>, <<"a <b> & \"c\"">>, binary:copy(<<"longword">>, 20) | walk_address() ++ walk_words()];
 walk_values(int) ->
     [1 | lists:usort([1000000, -1, 0, 2 | [N + D || N <- walk_numbers(), D <- [-1, 0, 1]]]) -- [1]];
 walk_values({key, Kind}) -> lists:sublist(walk_known(Kind), 2);
@@ -757,9 +794,12 @@ walk_values({record, _, _, Fields}) ->
     Plain = maps:from_list([{Name, hd(walk_values(Shape))} || {Name, Shape} <- Fields]),
     [Plain | [Plain#{Name := Value} || {Name, Shape} <- Fields, Value <- tl(walk_values(Shape))]].
 
+%% A name for people often stands in an address, and the rule then lets only such texts be one.
+walk_address() -> [<<"word">> || lists:any(fun(Kind) -> walk_text_key(Kind) =/= none end, walk_kinds())].
+
 %% For several fields at once.
 walk_few(int) -> [1, 0, 1000000];
-walk_few(string) -> [<<"Word">>, <<>>];
+walk_few(string) -> [<<"Word">>, <<>> | walk_address()];
 walk_few({nullable, Shape}) -> [null, hd(walk_values(Shape))];
 walk_few({list, Shape}) -> [[], [hd(walk_values(Shape))]];
 walk_few({record, _, _, _} = Shape) -> [hd(walk_values(Shape))];
@@ -787,22 +827,18 @@ walk_named(Kind, Found) ->
     Most = case walk_paged(Kind) of true -> web_collection_default() + 2; false -> 0 end,
     More = lists:append(lists:duplicate(Most div length(Found) + 1, Found)),
     All = Found ++ lists:sublist(More, max(0, Most - length(Found))),
-    Own = lists:uniq([walk_own(Record, Prior, At) || {At, {Record, Prior}} <- lists:enumerate(All)]),
+    Own = lists:uniq(fun(Record) -> walk_called(Kind, Record) end, lists:uniq([walk_own(Record, Prior, At) || {At, {Record, Prior}} <- lists:enumerate(All)])),
     [{First, Before} | _] = Found,
     Theirs = walk_elsewhere(Kind, walk_own(First, Before, 0)),
-    [{{Kind, Key}, {Value, theirs}} || {Key, Value} <- walk_keyed(Kind, <<"theirs">>, Theirs)]
-        ++ [{{Kind, Key}, {Value, mine}} || {At, Record} <- lists:enumerate(Own), {Key, Value} <- walk_keyed(Kind, walk_key(Kind, At), Record)].
+    [{{Kind, <<"theirs">>}, {Theirs, theirs}} | [{{Kind, walk_key(Kind, At)}, {Record, mine}} || {At, Record} <- lists:enumerate(Own)]].
 
 %% A record that nobody owns belongs to whoever has the one above, so somebody else's lies there.
 walk_elsewhere(Kind, Record) ->
     case {walk_within(Kind), walk_most(Kind)} of {{Field, _}, infinity} -> Record#{Field := <<"theirs">>}; _ -> Record end.
 
-%% The key of a record can be one of its texts, and the rule can ask something of that.
-walk_keyed(Kind, Key, Record) ->
-    case walk_text_key(Kind) of
-        none -> [{Key, Record}];
-        Field -> [{Key, Next} || Next <- [Record#{Field := Key}], walk_accepts(Kind, Next, none) orelse walk_accepts(Kind, Next, Next)]
-    end.
+%% The name of a record for people. No two in the same one have the same.
+walk_called(Kind, Record) -> case walk_text_key(Kind) of none -> Record; Field -> map_get(Field, Record) end.
+walk_call(Kind, Name, Record) -> case walk_text_key(Kind) of none -> Record; Field -> Record#{Field := Name} end.
 
 %% `aivk dev` starts a record with this key too, and a source names it.
 walk_key(Kind, 1) -> case walk_started(Kind) of true -> <<"main">>; false -> <<"r001">> end;
@@ -818,11 +854,11 @@ walk_word(Records) ->
 %% of two kinds. The rule has to accept the result too, and it can ask for a text of its own,
 %% which then stays.
 walk_own(Record, Prior, Number) ->
-    At = Number + 1000 * length(lists:takewhile(fun(Kind) -> Kind =/= get(walk_kind) end, walk_kinds())),
-    Shape = own_shape(get(walk_kind)),
-    Numbered = fun(Keep) ->
-        {walk_numbered(Shape, Record, At, Keep), case Prior of none -> none; _ -> walk_numbered(Shape, Prior, At, Keep) end}
-    end,
+    Kind = get(walk_kind),
+    At = Number + 1000 * length(lists:takewhile(fun(Other) -> Other =/= Kind end, walk_kinds())),
+    Shape = own_shape(Kind),
+    Own = fun(Value, Keep) -> walk_call(Kind, walk_key(Kind, Number), walk_numbered(Shape, Value, At, Keep)) end,
+    Numbered = fun(Keep) -> {Own(Record, Keep), case Prior of none -> none; _ -> Own(Prior, Keep) end} end,
     case [Next || Keep <- [[], walk_words()], {Next, Before} <- [Numbered(Keep)], walk_accepts(Next, Before)] of
         [Next | _] -> Next;
         [] -> Record

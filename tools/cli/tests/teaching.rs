@@ -276,7 +276,7 @@ fn the_web_hint_stays_short() {
 /// The configuration of a program about the record Project, which `main` judges.
 fn record_service(root: &Path) {
     let encryption = success(root, &["teach", "--encryption"]);
-    let modules = "entry='project'\n[modules.project]\nexports=['main']\nimports=['domain']\ncalls=[]\n[modules.domain]\nexports=[]\n";
+    let modules = "[modules.project]\nexports=['main']\nimports=['domain']\ncalls=[]\n[modules.domain]\nexports=[]\n";
     fs::create_dir(root.join("src")).unwrap();
     projects::modules(&root, &format!("{modules}{encryption}"));
 }
@@ -331,9 +331,9 @@ fn service_and_encryption_cards_build_a_checked_two_module_project() {
     let root = dir.path();
     let lesson = success(root, &["teach", "--service"]);
     let encryption = success(root, &["teach", "--encryption"]);
-    let card = lesson.strip_prefix("aiv.toml (+ --encryption)\n").unwrap();
+    let card = lesson.strip_prefix("aiv.toml has --encryption and no entry\n").unwrap();
     let (card, sources) = card.split_once("src/domain.aivl\n").unwrap();
-    let (manifest, forms) = card.split_once("Then the forms:\n").unwrap();
+    let forms = card.strip_prefix("The forms:\n").unwrap();
     let web = success(root, &["teach", "--web"]);
     assert!(web.contains("aivk form web/tasks") && web.contains("aivk form queries/estimate"));
     let (domain, service) = sources.split_once("src/item.aivl\n").unwrap();
@@ -346,7 +346,7 @@ fn service_and_encryption_cards_build_a_checked_two_module_project() {
         assert!(success(root, &args).contains(header));
     }
     fs::create_dir(root.join("src")).unwrap();
-    projects::modules(&root, &format!("{manifest}{encryption}"));
+    projects::modules(&root, &encryption);
     fs::write(root.join("src/domain.aivl"), domain).unwrap();
     fs::write(root.join("src/item.aivl"), service).unwrap();
     fill(root, forms);

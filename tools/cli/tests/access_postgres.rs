@@ -59,6 +59,8 @@ struct Fixture {
     owner: String,
     editor: String,
     member: String,
+    /// Somebody whom the service knows, without a role on any record.
+    stranger: String,
     key: String,
 }
 impl Drop for Fixture {
@@ -108,6 +110,7 @@ impl Fixture {
             owner: secret(),
             editor: secret(),
             member: secret(),
+            stranger: secret(),
             key: secret(),
         }
     }
@@ -131,7 +134,7 @@ impl Fixture {
     }
     fn directory(&self, policy: &Value, v: i64, approvals: &[&str], revoke: bool) {
         let token = |token: &str| digest(token);
-        let mut tokens = json!({(token(&self.owner)):"alice",(token(&self.editor)):"bob",(token(&self.member)):"reader"});
+        let mut tokens = json!({(token(&self.owner)):"alice",(token(&self.editor)):"bob",(token(&self.member)):"reader",(token(&self.stranger)):"eve"});
         if revoke {
             tokens.as_object_mut().unwrap().remove(&token(&self.editor));
         }
