@@ -4344,7 +4344,27 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
     /// list, see `Conversions`. The result of a function that calls this one is not known yet,
     /// and it is a list.
     pub(crate) fn settle_parts(&mut self, function: &EcoString, parameters: &[TypedArg]) {
-        for unsettled in std::mem::take(&mut self.unsettled_parts) {
+        let unsettled = std::mem::take(&mut self.unsettled_parts);
+        let module = self.environment.current_module.clone();
+        let own = |given: &Arc<Type>| {
+            let given = collapse_links(given.clone());
+            let same = |(i, own): (usize, &TypedArg)| {
+                let same = own.annotation.is_none() && collapse_links(own.type_.clone()) == given;
+                same.then(|| (module.clone(), function.clone(), i))
+            };
+            let places = parameters.iter().enumerate().filter_map(same);
+            places.collect::<Vec<_>>()
+        };
+        if let Some(conversions) = self.environment.conversions {
+            let texts = unsettled.iter().filter(|part| part.wanted.is_string());
+            let texts = texts.filter(|part| collapse_links(part.given.clone()).is_unbound());
+            let handed = texts.flat_map(|part| {
+                let from = own(&part.given).into_iter();
+                from.map(|from| (from, part.place.clone()))
+            });
+            conversions.handed.borrow_mut().extend(handed);
+        }
+        for unsettled in unsettled {
             let UnsettledPart {
                 place,
                 given,
@@ -4366,11 +4386,7 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
                         || !self.takes_text(&part)
                 });
                 if let Some(conversions) = self.environment.conversions.filter(|_| !list) {
-                    let own = parameters.iter().enumerate();
-                    let own = own.filter(|(_, own)| same(&own.type_) && own.annotation.is_none());
-                    let module = self.environment.current_module.clone();
-                    let places = own.map(|(i, _)| (module.clone(), function.clone(), i));
-                    conversions.texts.borrow_mut().extend(places);
+                    conversions.texts.borrow_mut().extend(own(&given));
                 }
                 let _ = unify(given, if list { wanted } else { string() });
                 continue;

@@ -164,10 +164,11 @@ pub(crate) fn infer(
         ..Conversions::default()
     };
     // A parameter that only goes where parts go is a text, until a caller gives it a part.
-    // Then everything is inferred again, so the order of the callers decides nothing.
+    // Then everything is inferred again, so the order of the callers decides nothing. A part
+    // that goes down through many functions asks for one more analysis and not for one each.
     loop {
         let found = analyse(order, parsed.clone(), sources, target, bare, Some(&own));
-        let wanted = own.wanted.take();
+        let wanted = own.wanted();
         if wanted.is_subset(&own.listed) {
             return found;
         }

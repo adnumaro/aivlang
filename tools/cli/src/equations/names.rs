@@ -1445,6 +1445,7 @@ pub(super) fn ask<'a>(
             edits: vec![edits.collect()],
             note: note.as_ref().map(|(_, note)| note.clone()),
             otherwise: "give each value its field, as in field: value.".into(),
+            row: None,
         }
     };
     let readings = vec![

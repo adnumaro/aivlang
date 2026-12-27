@@ -72,6 +72,7 @@ pub(super) fn reading(
             .collect(),
         note: None,
         otherwise: otherwise.into(),
+        row: None,
     }
 }
 

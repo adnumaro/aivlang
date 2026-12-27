@@ -276,27 +276,18 @@ pub(super) fn parsed(
     let Some(Some(Evidence::Places(places))) = evidence else {
         return error;
     };
+    // Only the equation, because a large module takes long to read.
     places.retain(|own| {
-        let mut next = source.to_owned();
-        own.edits
-            .iter()
-            .flatten()
-            .for_each(|edit| edit.apply(&mut next));
-        let tokens = super::scan("", &next).unwrap_or_default();
-        let at = own
-            .edits
-            .iter()
-            .flatten()
-            .next()
-            .map_or(0, |edit| edit.start as u32);
-        let lines = declarations(&next, &tokens);
-        let line = lines.iter().rfind(|line| line[0].0 <= at);
-        let inside = |error: &Diagnostic| {
-            line.is_some_and(|line| (line[0].0..=line[line.len() - 1].2).contains(&error.offset))
+        let Some(edit) = own.edits.iter().flatten().next() else {
+            return false;
         };
+        let rows = super::declaration(source, edit.start);
+        let mut text = source[rows.clone()].to_owned();
+        let at = edit.start - rows.start;
+        text.replace_range(at..at + edit.from.len(), &edit.to);
         let error =
-            parses(&next).map(|error| super::finished_rows(error, &next, parses, super::FAULTS));
-        error.is_none_or(|error| crate::project::mechanical(&error).is_some() || !inside(&error))
+            parses(&text).map(|error| super::finished_rows(error, &text, parses, super::FAULTS));
+        error.is_none_or(|error| crate::project::mechanical(&error).is_some())
     });
     if places.is_empty() || places.len() > PLACES {
         error.cause = None;

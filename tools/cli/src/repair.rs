@@ -118,6 +118,8 @@ pub struct Reading {
     pub note: Option<String>,
     /// What to do if no row says it.
     pub otherwise: String,
+    /// The row, if the project check has already accepted it.
+    pub row: Option<String>,
 }
 
 #[derive(Clone, Debug)]

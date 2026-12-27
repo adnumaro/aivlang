@@ -589,6 +589,22 @@ fn one_part_stands_without_a_list() {
     );
 }
 
+/// A part that goes down through many functions costs one more analysis, and not one for each.
+#[test]
+fn a_part_goes_down_through_many_functions_at_once() {
+    let down: String = (1..200).map(|i| format!("c{i} x = c{}(x)\n", i - 1)).collect();
+    let time = |given: &str| {
+        let more = format!("c0 x = html.p(x)\n{down}");
+        let dir = project(&page(&format!("c199({given})"), &more));
+        let start = std::time::Instant::now();
+        let (ok, text) = asked("check", dir.path());
+        assert!(ok, "{text}");
+        start.elapsed()
+    };
+    let (text, part) = (time("\"a\""), time("html.br"));
+    assert!(part < text * 6 + std::time::Duration::from_secs(1), "{part:?} for a part, {text:?} for a text");
+}
+
 /// Nothing in these equations says whether the value is a text. It is one, unless a caller
 /// gives a part. Then every caller can give a text, one part or a list.
 #[test]

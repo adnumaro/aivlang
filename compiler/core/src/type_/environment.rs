@@ -71,6 +71,29 @@ pub struct Conversions {
     pub texts: RefCell<HashSet<Place>>,
     /// Those of them to which a caller gives a part. The next analysis has them in `listed`.
     pub wanted: RefCell<HashSet<Place>>,
+    /// Which of them hands its value on to which.
+    pub handed: RefCell<Vec<(Place, Place)>>,
+}
+
+impl Conversions {
+    /// Every parameter that a wanted one reaches takes a list too, however many functions
+    /// stand between them.
+    pub fn wanted(&self) -> HashSet<Place> {
+        let mut found = self.wanted.take();
+        let mut next: HashMap<Place, Vec<Place>> = HashMap::new();
+        for (from, to) in self.handed.take() {
+            next.entry(from).or_default().push(to);
+        }
+        let mut open: Vec<Place> = found.iter().cloned().collect();
+        while let Some(place) = open.pop() {
+            for to in next.remove(&place).unwrap_or_default() {
+                if found.insert(to.clone()) {
+                    open.push(to);
+                }
+            }
+        }
+        found
+    }
 }
 
 #[derive(Debug, Clone)]
