@@ -36,10 +36,12 @@ headed(Page, Text, Origin) ->
     Href = binary:replace(Address, <<"&">>, <<"&amp;">>, [global]),
     iolist_to_binary([Head, "<link rel=\"canonical\" href=\"", Origin, Href, "\"></head>", Rest]).
 
-%% A page with what only its host knows. Page is the one that shows its forms. Adds gives the hidden values of a form, Refused is
+%% A page with what only its host knows. Page is the one that shows its forms. Offers says whether
+%% this person gets the form of an act, and Adds gives its hidden values. Refused is
 %% {ok, refused(...)} for the form that this page answers, or {error, nil}, and Said has the
 %% words about an act that is done.
-shown(Html, Page, {Adds, Refused, Said}) -> 'aiv@html':answer(Html, Adds, say(unknown, Page), Refused, Said).
+shown(Html, Page, {Offers, Adds, Refused, Said}) ->
+    'aiv@html':answer(Html, Offers, Adds, say(unknown, Page), Refused, Said).
 
 %% An address that the source writes. The compiler has checked it, and a file has its digest.
 written(Text) -> {url, file(Text)}.

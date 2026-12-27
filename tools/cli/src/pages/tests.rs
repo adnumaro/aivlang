@@ -215,7 +215,7 @@ main(_) ->
                 {[{<<"key">>, Key}], [<<"title">>]} = {Fixed, Open},
                 [{<<"Version">>, <<"v", Key/binary>>}];
               (_, [{<<"key">>, <<"9">>}], []) -> [] end,
-    Told = fun(Refused, Said) -> 'aiv@html':answer(Page, Adds, P:say(unknown, home), Refused, Said) end,
+    Told = fun(Refused, Said) -> 'aiv@html':answer(Page, fun(_) -> true end, Adds, P:say(unknown, home), Refused, Said) end,
     Answer = fun(Refused) -> Told(Refused, <<>>) end,
     Has = fun(Html, Part) -> {Part, true} = {Part, binary:match(Html, Part) =/= nomatch} end,
     Count = fun(Html, Part) -> length(binary:matches(Html, Part)) end,

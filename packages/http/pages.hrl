@@ -237,7 +237,7 @@ page_given(Page, Address, Headers, Origin, {Kind, State}, Reader, Offer, {Show, 
             Ran = page_run(fun() ->
                 case own_view(Page) of
                     {ok, Html} ->
-                        Host = {fun page_adds/3, page_refusal(Show, Page), Said},
+                        Host = {fun page_offers/1, fun page_adds/3, page_refusal(Show, Page), Said},
                         {ok, 'aiv@pages':document(Page, Html, Origin, Host)};
                     {error, _} -> lost
                 end
@@ -271,7 +271,7 @@ page_closed(Headers, Origin, Owner, Page, Refused) ->
     Ran = Page =/= none andalso page_run(fun() ->
         case own_sign_in(Page) of
             none -> none;
-            {ok, Html} -> {ok, 'aiv@pages':shown(Html, Page, {fun page_adds/3, page_refusal(Refused, Page), <<>>})}
+            {ok, Html} -> {ok, 'aiv@pages':shown(Html, Page, {fun page_offers/1, fun page_adds/3, page_refusal(Refused, Page), <<>>})}
         end
     end, page_visitor(Owner), page_offer(nobody, Owner, page_address(Page))),
     case Ran of
@@ -334,7 +334,8 @@ page_reported(Name, Why, Place) ->
 %% A view runs alone, with the limits of a query. It gets no socket, header or address of a
 %% person, and what it leaves behind goes with its process.
 %% Reader answers what it reads, and Offer gives the hidden values of a form that it shows. The
-%% host keeps which version of each record it has read, because a form carries that one.
+%% host keeps which version of each record it has read, because a form carries that one, and what
+%% the person may do with it.
 page_run(View, Reader, Offer) ->
     Host = self(),
     put(page_read, #{}),
@@ -355,12 +356,12 @@ page_wait(Pid, Ref, Reader, Offer, Time, Asks) ->
     receive
         {'DOWN', Ref, process, Pid, {page, Result}} -> Result;
         {'DOWN', Ref, process, Pid, _} -> {failed, memory, <<>>};
-        {aiv_asked, Pid, Tag, {offer, Act, Fixed, Open}} ->
-            case Offer(Act, Fixed, Open) of
-                {ok, Values} ->
-                    Pid ! {Tag, Values},
+        {aiv_asked, Pid, Tag, Question} when element(1, Question) =:= offers; element(1, Question) =:= offer ->
+            case Offer(Question) of
+                {ok, Told} ->
+                    Pid ! {Tag, Told},
                     page_wait(Pid, Ref, Reader, Offer, Rest(), Asks);
-                {unread, Name} -> Stop({failed, unread, Name})
+                {failed, _, _} = Failed -> Stop(Failed)
             end;
         {aiv_asked, Pid, _, _} when Asks =:= 0 -> Stop({failed, asks, <<>>});
         {aiv_asked, Pid, Tag, Question} ->
@@ -368,7 +369,6 @@ page_wait(Pid, Ref, Reader, Offer, Time, Asks) ->
             Left = Rest(),
             case Reader(Question) of
                 {ok, Answer} ->
-                    page_noted(Question, Answer),
                     Pid ! {Tag, Answer},
                     page_wait(Pid, Ref, Reader, Offer, Left, Asks - 1);
                 Other -> Stop(Other)
@@ -472,7 +472,7 @@ page_reader(_, _) -> none.
 page_visitor(_) -> none.
 page_knows(_, _, Known, _) -> Known.
 page_alone(_) -> [{<<"Cache-Control">>, <<"no-cache">>}].
-page_offer(_, _, _) -> fun(_, _, _) -> {ok, []} end.
+page_offer(_, _, _) -> fun({offers, _}) -> {ok, true}; (_) -> {ok, []} end.
 page_said(_, _, _, _, _) -> <<>>.
 page_set_cookie(_, _, _, _, _) -> error(no_service).
 -else.
@@ -582,7 +582,7 @@ page_back(Form) ->
 %% view computes.
 page_reader(Digest, Owner) ->
     fun({<<"signed_in">>, _, _}) -> page_knows(Digest, Owner, {ok, true}, {ok, false});
-       ({<<"get">>, _, Key}) -> page_get(Key, Digest, Owner);
+       ({<<"get">>, Record, Key}) -> page_get(Record, Key, Digest, Owner);
        ({<<"list">>, Record, After}) ->
             From = case After of {ok, Text} -> Text; _ -> <<>> end,
             page_list(Record, From, Digest, Owner)
@@ -591,24 +591,30 @@ page_reader(Digest, Owner) ->
 %% Somebody who has not signed in. A list holds what is for a person.
 page_visitor(Owner) ->
     fun({<<"signed_in">>, _, _}) -> {ok, false};
-       ({<<"get">>, _, Key}) ->
-            case gate_open() of true -> page_get(Key, none, Owner); false -> nobody end;
+       ({<<"get">>, Record, Key}) ->
+            case gate_open() of true -> page_get(Record, Key, none, Owner); false -> nobody end;
        ({<<"list">>, _, _}) -> nobody
     end.
 
 %% The key of a record cannot be every text, and an address can.
-page_get(Key, Digest, Owner) ->
+page_get(Record, Key, Digest, Owner) ->
     page_record(fun() ->
         try match = web_key(Key) catch error:_ -> throw(aiv_invalid) end,
         gate_action({seen, Key})
-    end, Digest, Owner, {error, nil}, fun page_typed/1).
+    end, Digest, Owner, {error, nil}, fun(Raw) -> page_read(Record, Raw) end).
+
+%% A record for the view, while the host keeps what a form for it needs.
+page_read(Record, Raw) ->
+    Typed = page_typed(Raw),
+    Typed =:= {error, nil} orelse page_noted(Record, Raw),
+    Typed.
 
 %% An address can hold any place in a list. One that nobody gave out leads to the start.
 page_list(Record, From, Digest, Owner) ->
     Nothing = {listed, [], {error, nil}},
     case page_record(fun() -> gate_action({shown, From, web_collection_default()}) end, Digest, Owner, unknown,
                      fun(#{<<"items">> := Items, <<"next">> := Next}) ->
-                         All = [Found || Item <- Items, {ok, Found} <- [page_typed(Item)]],
+                         All = [Found || Item <- Items, {ok, Found} <- [page_read(Record, Item)]],
                          {listed, All, case Next of null -> {error, nil}; _ -> {ok, Next} end}
                      end) of
         {ok, unknown} when From =:= <<>> -> {ok, Nothing};

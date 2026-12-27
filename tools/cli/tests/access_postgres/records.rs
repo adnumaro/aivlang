@@ -109,6 +109,8 @@ frame parts = Html(lang: "en", title: "Project", head: [], before: [], main: [ht
     assert_eq!(send(&f.owner, &first.replace("project=a", "project=b")), 409);
     assert_eq!(send(&f.editor, &first), 409);
     assert_eq!(send(&f.owner, &form("Two")), 303);
+    // Everybody with a role in the project adds tasks through JSON, so they get the form too.
+    assert!(projects::page(url, &f.member, place, "").2.contains("<form"));
     // The project gives a limit, and its rule takes nothing more once it is archived.
     assert_eq!(send(&f.owner, &form("Three")), 403);
     parent(url, &f, "a", 1, 9, true);

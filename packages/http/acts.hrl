@@ -23,7 +23,9 @@ page_ask(Question) ->
     Host ! {aiv_asked, self(), Tag, Question},
     receive {Tag, Answer} -> Answer end.
 
-%% The renderer asks this in the process of the view, which has neither the key nor the person.
+%% The renderer asks these two in the process of the view, which has neither the key nor the
+%% person: whether this person gets the form of an act, and its hidden values.
+page_offers(Act) -> page_ask({offers, Act}).
 page_adds(Act, Fixed, Open) -> page_ask({offer, Act, Fixed, Open}).
 
 %% What the page says about the form that it answers. It calls the program, so it belongs into
@@ -35,18 +37,6 @@ page_refusal({_, stale}, Page) -> page_refusal({0, {stale, <<"-">>, <<>>, []}}, 
 page_refusal({_, {act, Why, Act, Name, Form, Texts}}, Page) ->
     {ok, 'aiv@pages':refused({own_refused(Act, Why, Page), Name, Form, Texts}, Page)};
 page_refusal({_, Refused}, Page) -> {ok, 'aiv@pages':refused(Refused, Page)}.
-
-%% A form has the version that this person saw. If the view reads a record twice, that is the
-%% first one: then the act is out of date and never overwrites what nobody has seen.
-page_noted({<<"get">>, Kind, _}, {ok, {found, {key, Key}, Version, _}}) -> page_noted(Kind, Key, Version);
-page_noted({<<"list">>, Kind, _}, {listed, All, _}) ->
-    [page_noted(Kind, Key, Version) || {found, {key, Key}, Version, _} <- All], ok;
-page_noted(_, _) -> ok.
-
-page_noted(Kind, Key, Version) ->
-    Read = get(page_read),
-    is_map_key({Kind, Key}, Read) orelse put(page_read, Read#{{Kind, Key} => Version}),
-    ok.
 
 %% The listener has refused a request of another website and a body of more than ?MAX_FRAME.
 %% Reading it takes the limits of a view.
@@ -98,9 +88,9 @@ page_unknown(Page, Why, Place, Headers, Origin) ->
         Words = 'aiv@pages':say(unknown, Page),
         case own_failed() of
             none -> {ok, none, Words};
-            {ok, Html} -> {ok, 'aiv@pages':shown(Html, Page, {fun page_adds/3, {error, nil}, Words})}
+            {ok, Html} -> {ok, 'aiv@pages':shown(Html, Page, {fun page_offers/1, fun page_adds/3, {error, nil}, Words})}
         end
-    end, none, fun(_, _, _) -> {ok, []} end),
+    end, none, fun({offers, _}) -> {ok, false} end),
     case Ran of
         {ok, none, Words} -> {failed, 503, page_plain(), Words};
         {ok, Text} -> page_whole(503, page_alone(private), Text, false, Headers, Origin);
@@ -175,33 +165,80 @@ page_value({record, _, _, Fields}, Value) ->
     maps:from_list(lists:zipwith(fun({Name, Shape}, Own) -> {Name, page_value(Shape, Own)} end, Fields, tl(tuple_to_list(Value))));
 page_value(_, Value) -> Value.
 
-%% The hidden values of a form. A visitor gets none, because nothing takes an act from them.
+%% A person gets the form of an act only if they may do it now, and a visitor gets none that
+%% does something. So nobody fills in what the service refuses to them each time.
 page_offer(Person, Owner, Back) ->
-    fun(sign_in_form, _, _) -> {ok, [{<<"Back">>, Back} || Back =/= none]};
-       (Act, Fixed, Open) ->
+    fun({offers, Act}) ->
+            case own_act(page_tag_of(Act)) of
+                {_, none, _} -> {ok, true};
+                _ when not is_binary(Person) -> {ok, false};
+                {Name, Does, Fields} ->
+                    case page_may(Does, Act, Fields, Person, Owner) of
+                        unread -> {failed, unread, Name};
+                        unavailable -> {failed, unavailable, <<>>};
+                        May -> {ok, May}
+                    end
+            end;
+       ({offer, sign_in_form, _, _}) -> {ok, [{<<"Back">>, Back} || Back =/= none]};
+       ({offer, Act, Fixed, Open}) ->
             case own_act(page_tag_of(Act)) of
                 {_, none, _} -> {ok, []};
-                _ when not is_binary(Person) -> {ok, []};
                 {Name, Does, _} ->
-                    case page_version(Does, Act) of
-                        unread -> {unread, Name};
-                        Version ->
-                            put(page_offered, true),
-                            Once = binary:encode_hex(crypto:strong_rand_bytes(16), lowercase),
-                            Sum = page_sum(Person, Name, Fixed, Open, Version, Once, Owner),
-                            {ok, [{<<"Version">>, Version} || Version =/= <<>>] ++
-                                 [{<<"Once">>, Once}, {<<"Offer">>, iolist_to_binary(lists:join(<<",">>, [Sum | Open]))}]}
-                    end
+                    put(page_offered, true),
+                    Version = case page_mine(Does, Act) of
+                        #{version := Seen} when element(1, Does) =/= child -> integer_to_binary(Seen);
+                        _ -> <<>>
+                    end,
+                    Once = binary:encode_hex(crypto:strong_rand_bytes(16), lowercase),
+                    Sum = page_sum(Person, Name, Fixed, Open, Version, Once, Owner),
+                    {ok, [{<<"Version">>, Version} || Version =/= <<>>] ++
+                         [{<<"Once">>, Once}, {<<"Offer">>, iolist_to_binary(lists:join(<<",">>, [Sum | Open]))}]}
             end
     end.
 
-page_version({Does, Kind, At}, Act) when Does =:= change; Does =:= publish ->
+%% The rights of the service, as the act itself asks them. The role came with the record, so a
+%% list with a button in each row asks nothing more. The rule decides about the values later.
+page_may(create, _, _, Person, Owner) -> page_granted(create, Person, Owner);
+%% The person still has to choose the record above the new one.
+page_may({child, _, At}, Act, _, _, _) when element(At, Act) =:= '$blank' -> true;
+page_may({Does, _, At} = Doing, Act, Fields, Person, Owner) ->
     {key, Key} = element(At, Act),
-    case get(page_read) of
-        #{{Kind, Key} := Version} -> integer_to_binary(Version);
-        _ -> unread
-    end;
-page_version(_, _) -> <<>>.
+    case {Does, page_mine(Doing, Act)} of
+        {child, #{role := Role}} -> Role =/= denied;
+        {child, unread} -> page_granted({child, Key}, Person, Owner);
+        {_, unread} -> unread;
+        {change, #{role := Role, open := Open}} -> Role =:= owner andalso Open andalso page_draft(Act, Fields);
+        {publish, #{role := Role, open := Open, version := Version}} ->
+            Role =:= editor andalso Open andalso page_granted({publish, Key, Version}, Person, Owner)
+    end.
+
+%% Only a publication gives the field of the drafts another value.
+page_draft(Act, Fields) ->
+    {_, Field, _, _} = gate_policy(),
+    case lists:keyfind(Field, 1, Fields) of
+        {_, At, Shape} when element(At, Act) =/= '$blank' -> page_value(Shape, element(At, Act)) =:= <<"Draft">>;
+        _ -> true
+    end.
+
+page_granted(What, Person, Owner) ->
+    try {_, read} = gate_authorized(Person, gate_action({may, What}), Owner), true
+    catch throw:_ -> false; _:_ -> unavailable end.
+
+%% What the view has read of the record of an act. If it read the record twice, that is the
+%% first time: then the act is out of date and never overwrites what nobody has seen.
+page_mine(create, _) -> unread;
+page_mine({child, _, At}, Act) ->
+    {key, Key} = element(At, Act),
+    case [Mine || {{_, Own}, Mine} <- maps:to_list(get(page_read)), Own =:= Key] of [Mine] -> Mine; _ -> unread end;
+page_mine({_, Kind, At}, Act) ->
+    {key, Key} = element(At, Act),
+    maps:get({Kind, Key}, get(page_read), unread).
+
+page_noted(Kind, #{<<"key">> := Key, <<"version">> := Version, <<"role">> := Role, <<"open">> := Open}) ->
+    Read = get(page_read),
+    is_map_key({Kind, Key}, Read) orelse
+        put(page_read, Read#{{Kind, Key} => #{version => Version, role => Role, open => Open}}),
+    ok.
 
 page_sum(Person, Name, Fixed, Open, Version, Once, Owner) ->
     {_, {_, Seal}} = session_store(Owner),

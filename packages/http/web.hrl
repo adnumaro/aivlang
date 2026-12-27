@@ -265,8 +265,7 @@ web_shown({_,Tokens,Records}, Digest, After, Limit, Live) ->
                              Role <- [gate_role(Actor, Grant)], Role =/= denied},
     {#{<<"items">> := Items} = Page, read} =
         web_page_keys(lists:sort(maps:keys(Roles)), Limit, fun doc_project_key/1, Live, values),
-    {Page#{<<"items">> := [Item#{<<"value">> := gate_read(maps:get(Key, Roles), Value)}
-                           || #{<<"key">> := Key, <<"value">> := Value} = Item <- Items]}, read}.
+    {Page#{<<"items">> := [gate_shown(maps:get(Key, Roles), Item) || #{<<"key">> := Key} = Item <- Items]}, read}.
 
 web_page_keys(Keys, Limit, Live) ->
     web_page_keys(Keys, Limit, fun doc_project_key/1, Live).

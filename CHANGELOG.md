@@ -121,6 +121,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - A service does what a form asks, with the rights of the person and by the rule of the service, and leads to the page in `done`, which says so once. A refused form comes back with the text of the person and the words at the field.
 
+  - A page shows a form or a button only to a person who may do its act on this record now. The Kit takes the rights from the contracts, and no view asks for them. Somebody who has not signed in gets only the forms of acts that change nothing.
+
   - A form that comes twice is done once. If somebody else has changed the record since the person saw it, the page comes back as it is now, with the text of the person.
 
   - The hidden values of a form carry a signature. The service does nothing that no page has offered to this person. So the view has to read the record of a form, and `H012` refuses a page that does not, and a control for the key of the record.
