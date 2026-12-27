@@ -1400,7 +1400,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Start equations in column 1. Keep a lone expression or case header inline. Indent bindings such as y = x + 1, Boolean rows ending in _ -> result and case arms two spaces. Use direct f(x) calls, x,y |> f g(2) for whole chains, constructor fields by name, declarations without parameters by name unless they have effects, True/False. List effects once, in alphabetical order, as in main!Print,Read."
         }
         "P008" => {
-            "Write a type or constructor without its module when one authorised module declares it. When two declare it, write module.Name at each use. A module cannot declare a name that a module in its imports declares. aivk repair rewrites every use in a module at once. Functions always keep their module."
+            "Write a type or constructor without its module when one authorised module declares it. When two declare it, write module.Name at each use. A type of a store always has its module, as in task.Key. A module cannot declare a name that a module in its imports declares. aivk repair rewrites every use in a module at once. Functions always keep their module."
         }
         "T008" => {
             "A type beside equations belongs to its module, and only that module builds one. Call an exported equation that gives one, as the refusal says. If every module may build it, declare the type in a module that holds only types."

@@ -73,6 +73,10 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - `aivk judge` reads forms and controls as Chromium does. `Y011` is new and refuses a control without words, and `Y012` a form that nobody can send. `aivk inspect` lists the acts that each page offers and those that no page offers.
 
+  - The function of a form has a parameter for each field, with its name and in its order, or `_`. `aivk check` says which parameter gets which field, also in another module. If only the order is wrong, `aivk build` corrects it.
+
+  - A type of a store always carries the name of the store, as in `task.Key` or `pages.Key`. `aivk build` writes it where only one store can be meant. So a second store changes nothing in a source.
+
   - `Html` and `Node` have no parameter for the acts any more. `aivk teach --acts` is the lesson, and the guide has a page on [forms and acts](docs/guide/pages/forms-and-acts.md). `examples/pages` has a search. The [evidence](docs/research/evidence.md#forms-and-acts) has the checks and the limits. No program can receive a form yet.
 
   - It does not know the style of a page. So it says nothing about contrast or about whether a part is visible. The guide has a page on [judging a page](docs/guide/pages/judging-a-page.md).

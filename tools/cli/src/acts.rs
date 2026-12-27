@@ -780,27 +780,10 @@ fn paired(app: &Checked, form: &Form) -> Result<(), Diagnostic> {
     let site = app.pages.as_ref();
     let page = site.filter(|site| ty == pages::PAGE && *module == site.module);
     let page = page.and_then(|site| site.pages.iter().find(|page| page.name == *asks));
-    let header = |write: &dyn Fn(usize, &str) -> String| {
-        let names = form.fields.iter().enumerate();
-        let names: Vec<_> = names.map(|(i, (name, _))| write(i, name)).collect();
-        format!("{short} {} = ...", names.join(" "))
-    };
     for (i, (field, missing)) in form.fields.iter().enumerate() {
         let argument = &own.arguments[i];
         let given = argument.get_variable_name();
         let at = argument.location.start;
-        if let Some(given) = given.filter(|given| *given != field) {
-            let all: Vec<_> = form.fields.iter().map(|(name, _)| name.as_str()).collect();
-            let write = header(&|j, name| match own.arguments[j].get_variable_name() {
-                Some(_) => name.to_owned(),
-                None => "_".to_owned(),
-            });
-            let why = format!(
-                "{short} gets the fields of {asks} in their order: {}. The name {given} stands where {field} comes. Give each its own name, or _ if it stays as it is, as in {write}",
-                all.join(", ")
-            );
-            return Err(Diagnostic::at("H012", place, at, why));
-        }
         let used = given.is_some() && uses(&own.body, at);
         if given.is_some() && !used {
             let why = format!(

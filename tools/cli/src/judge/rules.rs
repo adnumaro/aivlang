@@ -325,17 +325,6 @@ impl<'a> Judge<'_, 'a> {
             if !group && !control {
                 continue;
             }
-            let name = page.name(at);
-            if blank(&name) {
-                let what = if choice {
-                    "One of the choices"
-                } else {
-                    "A control"
-                };
-                self.say("Y011", "empty-label", at, format!("{what} of this form has no words, so nobody knows what it asks for. Give it a label, or a text for each choice."));
-            } else if !choice && names.insert(name.clone(), at).is_some() {
-                self.say("Y011", "same-label", at, format!("Two controls of this form have the label {}. Say in each what it asks for.", named(&name)));
-            }
             let field = match group {
                 true => page
                     .inside(at)
@@ -346,6 +335,19 @@ impl<'a> Judge<'_, 'a> {
                 && fields.insert(field, at).is_some()
             {
                 self.say("Y012", "two-controls", at, format!("Two controls of this form fill the field {field}, and a form sends one value for it. Take one out."));
+                // A browser gives both labels to the first one.
+                continue;
+            }
+            let name = page.name(at);
+            if blank(&name) {
+                let what = if choice {
+                    "One of the choices"
+                } else {
+                    "A control"
+                };
+                self.say("Y011", "empty-label", at, format!("{what} of this form has no words, so nobody knows what it asks for. Give it a label, or a text for each choice."));
+            } else if !choice && names.insert(name.clone(), at).is_some() {
+                self.say("Y011", "same-label", at, format!("Two controls of this form have the label {}. Say in each what it asks for.", named(&name)));
             }
             // The Kit writes the one of a secret.
             if let Some(purpose) = node

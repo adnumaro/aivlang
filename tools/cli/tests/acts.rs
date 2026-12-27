@@ -232,7 +232,12 @@ fn a_form_and_its_function_fit_together() {
     let submit = "html.submit([html.text(\"Go\")])";
     let input = "html.input(title, \"Title\", [])";
     for (body, more, says) in [
-        (form, format!("renaming title _ = [{input}, {submit}]\n"), "The name title stands where key comes."),
+        (form, format!("renaming _ heading = [html.input(heading, \"Title\", []), {submit}]\n"), "The second parameter of renaming gets the field title of Rename, and it is called heading. The fields come in this order: key, title. Write renaming _ title = ..."),
+        (form, format!("renaming title = [{input}, {submit}]\n"), "renaming takes 1 value, and html.form gives it the 2 fields of Rename. The order of the fields is key, title. key has no parameter. Write its name in its place, or _ if nobody changes it, as in renaming _ title = ..."),
+        (form, format!("renaming _ title people = [{input}, {submit}]\n"), "people is no field of Rename. Take it out, or give its value behind the function, as in renaming(people)."),
+        ("html.form(Rename(key: \"1\", title: _), renaming(3))", format!("renaming _ title = [{input}, {submit}]\n"), "renaming takes 2 values, and html.form gives it the 2 fields of Rename and then 1 further value. The order of the fields is key, title. A further value has no parameter. Write renaming _ title more = ..."),
+        // Another form uses the function too, so its head can be meant.
+        (&format!("{form}, {form}"), format!("renaming title _ = [{input}, {submit}]\n"), "The first parameter of renaming gets the field key of Rename, and it is called title. The fields come in this order: key, title. Write renaming _ title = ..."),
         (form, format!("renaming _ _ = [{submit}]\n"), "Nothing gives title a value."),
         (form, format!("renaming _ title = [{submit}]\n"), "renaming gets title and makes no control of it."),
         ("html.form(Task(_), going)", format!("going key = [html.input(key, \"Key\", []), {submit}]\n"), "key stands in the path of Task"),
@@ -250,6 +255,57 @@ fn a_form_and_its_function_fit_together() {
         let line = refused(body, &format!("{RENAMING}act = Delete(\"1\")\n"));
         assert!(line.contains(says), "{line}");
     }
+}
+
+/// The names say which field each control means, so the build puts them in their order.
+#[test]
+fn the_build_puts_the_parameters_of_a_form_in_order() {
+    let form = "html.form(Assign(key: \"1\", person: Person(\"a\"), due: _), assigning([\"a\"]))";
+    let body = "= [html.select(person, \"Person\", map(people, choice), []), html.date(due, \"Due\", []), html.submit([html.text(\"Go\")])]\nchoice name String = html.option(name, name)\n";
+    let dir = project(form, &format!("assigning due _ person people {body}"));
+    let (ok, text) = asked(&["build"], dir.path());
+    assert!(ok, "{text}");
+    let left = fs::read_to_string(dir.path().join("src/site.aivl")).unwrap();
+    assert!(left.contains("\nassigning _ person due people = ["), "{left}");
+    assert!(asked(&["run"], dir.path()).1.contains("name=\"due\""));
+}
+
+/// Every store has a Key, so a source always says whose. The build writes it if only one can
+/// be meant.
+#[test]
+fn a_type_of_a_store_has_its_name_in_front() {
+    let dir = service("html.p([html.text(\"-\")])", "");
+    let root = &dir.path().join("shop");
+    let read = |name: &str| fs::read_to_string(root.join(format!("src/{name}.aivl"))).unwrap();
+    let write = |name: &str, text: &str| fs::write(root.join(format!("src/{name}.aivl")), text).unwrap();
+    let (asks, sitemap) = (read("asks"), read("sitemap"));
+    assert!(asks.contains("key task.Key") && sitemap.contains("key task.Key"));
+    let built = || {
+        let (ok, text) = asked(&["build"], root);
+        assert!(ok, "{text}");
+        text
+    };
+    built();
+    assert_eq!((read("asks"), read("sitemap")), (asks.clone(), sitemap.clone()));
+    write("asks", &asks.replace("task.Key", "Key"));
+    write("sitemap", &sitemap.replace("task.Key", "Key"));
+    let said = built();
+    assert!(said.contains("Corrected src/asks.aivl · 1 line") && said.contains("Corrected src/sitemap.aivl · 1 line"), "{said}");
+    assert_eq!((read("asks"), read("sitemap")), (asks.clone(), sitemap.clone()));
+    // A second store changes no source, and only its name says which one a type means.
+    projects::fill(root, "modules/asks", &["imports=domain,aiv/store/task,aiv/store/users"]);
+    built();
+    assert_eq!(read("asks"), asks);
+    write("asks", &asks.replacen("task.Key", "Key", 1));
+    let (ok, text) = asked(&["check"], root);
+    assert!(!ok && text.starts_with("P008 · aiv/store/task and aiv/store/users declare Key. Write task.Key or users.Key."), "{text}");
+    // A type of the application with the same name is another type.
+    write("asks", &asks.replace("task.Key, status", "Key, status"));
+    let domain = read("domain");
+    write("domain", &format!("{domain}Key = Main | Spare\n"));
+    let (ok, text) = asked(&["check"], root);
+    assert!(!ok && text.contains("Finish"), "{text}");
+    assert!(!text.contains("P008"), "{text}");
 }
 
 #[test]
@@ -446,11 +502,13 @@ fn the_judge_reads_a_form() {
         ("html.form(Rename(key: \"1\", title: _), renaming), html.form(Rename(key: \"2\", title: _), renaming)", RENAMING, "Y005 · Two forms of this page have the id \"rename\""),
         ("html.form(Rename(key: \"1\", title: _), renaming)", "renaming _ title = [html.input(title, \"Title\", [])]\n", "Y012 · This form has no button"),
         ("html.form(Rename(key: \"1\", title: _), renaming)", "renaming _ title = [html.input(title, \"Title\", []), html.textarea(title, \"Words\", []), html.submit([html.text(\"Go\")])]\n", "Y012 · Two controls of this form fill the field title"),
+        ("html.form(Assign(key: _, person: Person(\"a\"), due: _), assigning)", "assigning key _ due = [html.input(key, \"Again\", []), html.date(due, \"Again\", []), html.submit([html.text(\"Go\")])]\n", "Y011 · Two controls of this form have the label \"Again\""),
         ("html.form(Rename(key: \"\", title: _), renaming)", RENAMING, "Y012 · The field key of this form is empty and has no control"),
         ("html.form(Rename(key: \"1\", title: _), renaming)", "renaming _ title = [html.input(title, \"Title\", [html.autocomplete(\"mail\")]), html.submit([html.text(\"Go\")])]\n", "Y011 · html.autocomplete(\"mail\") names nothing"),
     ] {
         let (ok, text) = says(body, more);
         assert!(!ok && text.contains(code), "{code}\n{text}");
+        assert!(!code.contains("fill the field") || !text.contains("Y011"), "{text}");
     }
     let two = "html.div([html.id(\"a\"), html.button(Finish(key: task.key(\"1\"), status: Done), [html.text(\"Finish\")])]), html.button(Finish(key: task.key(\"2\"), status: Done), [html.text(\"Finish\")])";
     let (ok, text) = asked(&["judge", "--page", "/"], &service(two, "").path().join("shop"));

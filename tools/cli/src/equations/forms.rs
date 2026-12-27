@@ -6,7 +6,7 @@
 use super::{
     Diagnostic, Policy, Spanned, Token, html,
     loops::named,
-    names::{Index, arguments},
+    names::{Index, Parameter, arguments},
 };
 use std::{collections::BTreeMap, ops::Range};
 
@@ -93,6 +93,7 @@ fn shape(names: &Index, ty: &str) -> Shape {
 /// Write each form as a call. The place tells where the source first needs the hidden module.
 pub(super) fn lower(
     module: &str,
+    source: &str,
     tokens: Vec<Spanned>,
     names: &Index,
     policy: &Policy,
@@ -105,6 +106,7 @@ pub(super) fn lower(
     let mut out = Vec::with_capacity(tokens.len() + 64);
     let pass = Lower {
         module,
+        source,
         tokens: &tokens,
         names,
         policy,
@@ -125,6 +127,7 @@ struct Field {
 
 struct Lower<'a> {
     module: &'a str,
+    source: &'a str,
     tokens: &'a [Spanned],
     names: &'a Index,
     policy: &'a Policy,
@@ -223,6 +226,172 @@ impl Lower<'_> {
         Ok(fields)
     }
 
+    /// Whether the function has a parameter for each field, with the name of that field, and
+    /// one for each further value. Without this check the names of two fields could change
+    /// places, or the checker would count values that no source writes.
+    fn fits(
+        &self,
+        asks: &str,
+        own: &super::loops::Named,
+        fields: &[Field],
+    ) -> Result<(), Diagnostic> {
+        use Token::*;
+        let (from, name) = match &self.tokens[own.name.clone()] {
+            [(_, Name { name: from }, _), _, (_, Name { name }, _)] => (Some(from.as_str()), name),
+            [(_, Name { name }, _)] => (None, name),
+            _ => return Ok(()),
+        };
+        let found = self.names.parameters(self.module, self.policy, from, name);
+        let Some((home, all)) = found else {
+            return Ok(());
+        };
+        let at = self.tokens[own.name.start].0;
+        let refuse = |module: &str, at: u32, why| Err(Diagnostic::at("H012", module, at, why));
+        let has = |field: &Field| {
+            all.iter()
+                .any(|own| own.name.as_deref() == Some(field.name.as_str()))
+        };
+        let order: Vec<_> = fields.iter().map(|field| field.name.as_str()).collect();
+        let order = order.join(", ");
+        // The head as it has to be, with a name for each field that has one or needs one.
+        let open = |field: &Field| {
+            let blank = &self.tokens[field.value.clone()];
+            matches!(blank, [.., (_, Name { name }, _)] if name == BLANK)
+        };
+        let word = |field: &Field| match has(field) || open(field) {
+            true => field.name.clone(),
+            false => "_".to_owned(),
+        };
+        // A further value keeps the name that its parameter has.
+        let extra = |(i, value): (usize, &Range<usize>)| {
+            let known = all.get(fields.len() + i).and_then(|own| own.name.clone());
+            let known = known.filter(|name| fields.iter().all(|field| field.name != *name));
+            known.unwrap_or_else(|| match &self.tokens[value.clone()] {
+                [(_, Name { name }, _)] => name.to_string(),
+                _ => "more".into(),
+            })
+        };
+        let more = own.values.iter().enumerate().map(extra);
+        let words: Vec<_> = fields.iter().map(word).chain(more).collect();
+        let write = format!("{name} {} = ...", words.join(" "));
+        let count = |n: usize, one: &str| match n {
+            1 => format!("1 {one}"),
+            _ => format!("{n} {one}s"),
+        };
+        let (takes, gets) = (all.len(), fields.len() + own.values.len());
+        // Any name fits the key, because nothing else comes.
+        if fields
+            .iter()
+            .all(|field| matches!(field.shape, Shape::Named("secret")))
+        {
+            return match takes == gets {
+                true => Ok(()),
+                false => refuse(
+                    self.module,
+                    at,
+                    format!(
+                        "{name} takes {}, and html.sign_in gives it {}, first the key that a person writes. Write {write}",
+                        count(takes, "value"),
+                        count(gets, "value")
+                    ),
+                ),
+            };
+        }
+        if takes != gets {
+            let further = match own.values.len() {
+                0 => "".to_owned(),
+                n => format!(" and then {}", count(n, "further value")),
+            };
+            let start = format!(
+                "{name} takes {}, and html.form gives it the {} of {asks}{further}. The order of the fields is {order}.",
+                count(takes, "value"),
+                count(fields.len(), "field"),
+            );
+            let without: Vec<_> = fields.iter().filter(|field| !has(field)).collect();
+            let mut without: Vec<_> = without.iter().map(|field| field.name.as_str()).collect();
+            // A `_` can stand for each of them, and then a value behind the fields is alone.
+            if all.iter().filter(|own| own.name.is_none()).count() >= without.len() {
+                without.clear();
+            }
+            let known = |own: &&Parameter| {
+                let name = own.name.as_deref();
+                name.is_some_and(|name| fields.iter().all(|field| field.name != name))
+            };
+            let end = match (takes < gets, without.as_slice(), all.iter().find(known)) {
+                (true, [], _) => format!("A further value has no parameter. Write {write}"),
+                (true, [one], _) => {
+                    format!(
+                        "{one} has no parameter. Write its name in its place, or _ if nobody changes it, as in {write}"
+                    )
+                }
+                (true, some, _) => format!(
+                    "{} have no name there. Write the name of each field that has a control, and _ for every other one, as in {write}",
+                    some.join(" and ")
+                ),
+                (false, _, Some(other)) => format!(
+                    "{} is no field of {asks}. Take it out, or give its value behind the function, as in {name}({}).",
+                    other.name.as_deref().unwrap_or_default(),
+                    other.name.as_deref().unwrap_or_default(),
+                ),
+                (false, ..) => format!("Write {write}"),
+            };
+            return refuse(self.module, at, format!("{start} {end}"));
+        }
+        let wrong = fields
+            .iter()
+            .zip(all)
+            .enumerate()
+            .find(|(_, (field, own))| {
+                let name = own.name.as_deref();
+                name.is_some_and(|name| name != field.name)
+            });
+        let Some((i, (field, own_name))) = wrong else {
+            return Ok(());
+        };
+        let place = match i {
+            0 => "first".to_owned(),
+            1 => "second".into(),
+            2 => "third".into(),
+            _ => format!("{}th", i + 1),
+        };
+        let why = format!(
+            "The {place} parameter of {name} gets the field {} of {asks}, and it is called {}. The fields come in this order: {order}. Write {write}",
+            field.name,
+            own_name.name.as_deref().unwrap_or_default(),
+        );
+        // Every name is one of a field, so only their order is wrong. Another use of the
+        // function could need the order that it has.
+        let head = &all[..fields.len()];
+        let named = |own: &Parameter| {
+            let name = own.name.as_deref();
+            name.is_none_or(|name| fields.iter().any(|field| field.name == name))
+        };
+        let mut skipped = head.iter().filter(|own| own.name.is_none());
+        let moved = fields.iter().map(|field| {
+            let same = |own: &&Parameter| own.name.as_deref() == Some(field.name.as_str());
+            head.iter().find(same).or_else(|| skipped.next())
+        });
+        let moved: Option<Vec<_>> = moved.collect();
+        let uses = self
+            .tokens
+            .iter()
+            .filter(|t| matches!(&t.1, Name { name: own } if own == name));
+        let once = home == self.module && uses.count() == 2;
+        if let Some(moved) = moved.filter(|_| once && head.iter().all(named)) {
+            let change = head
+                .iter()
+                .zip(moved)
+                .filter(|(own, new)| own.span != new.span);
+            let change = change
+                .map(|(own, new)| (own.span.clone(), self.source[new.span.clone()].to_owned()));
+            let place = own_name.span.start;
+            let better =
+                super::words::respelled("H012", home, self.source, place, why, change.collect());
+            return Err(better.known());
+        }
+        refuse(home, own_name.span.start as u32, why)
+    }
+
     /// Call the function with the fields and then with its further values.
     fn function(
         &self,
@@ -306,7 +475,9 @@ impl Lower<'_> {
             value: words.clone(),
             shape: Shape::Named("secret"),
         };
-        self.function(function, own, &[field], out)?;
+        let fields = [field];
+        self.fits("a sign-in", &own, &fields)?;
+        self.function(function, own, &fields, out)?;
         out.push(self.tokens[function.end].clone());
         Ok(function.end + 1)
     }
@@ -373,7 +544,11 @@ impl Lower<'_> {
         out.push(self.tokens[asks.end].clone());
         match own_function {
             None => out.push(self.tokens[function.start].clone()),
-            Some(own) => self.function(function, own, &fields, out)?,
+            Some(own) => {
+                let name = self.constructor(asks).map_or("", |(_, name, _)| name);
+                self.fits(name, &own, &fields)?;
+                self.function(function, own, &fields, out)?;
+            }
         }
         out.push(self.tokens[function.end].clone());
         if bound {

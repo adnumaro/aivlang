@@ -1351,7 +1351,7 @@ pub fn parse(
     let tokens = crate::case_layout::lower(module, source, tokens)?;
     let tokens = words::place(pipes::lower(module, source, tokens)?, &sites);
     let (tokens, forms) = loops::lower(module, source, tokens)?;
-    let (tokens, asked) = forms::lower(module, tokens, index, policy, &aliases)?;
+    let (tokens, asked) = forms::lower(module, source, tokens, index, policy, &aliases)?;
     let tokens = lower_expressions(module, source, tokens, &policy.imports)?;
     let mut paths = imports(module, &tokens, policy)?;
     for kind in &kinds {
