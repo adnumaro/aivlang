@@ -6,6 +6,8 @@
 %% The search for records ends by itself. If it has found this many, the walk says that it
 %% stopped there.
 -define(WALK_RECORDS, 900).
+%% The pages of one shape that the comparison of two stores tries for each person.
+-define(TWICE_PAGES, 2).
 
 walk() ->
     ok = io:setopts(standard_io, [binary, {encoding, latin1}]),
@@ -47,6 +49,7 @@ walk_page(<<"404.html">> = Own, Records, Person) -> walk_alone(Own, fun own_miss
 %% The host makes this one before anybody asks, so nobody gets a form there.
 walk_page(<<"failed">> = Own, Records, Person) -> walk_alone(Own, fun own_failed/0, {fun(_) -> false end, fun(_, _, _) -> [] end, {error, nil}, <<>>}, Records, Person);
 walk_page(<<"!acts">>, Records, Person) -> {page, <<>>, <<>>, walk_unoffered(Records, Person)};
+walk_page(<<"!twice">>, Records, _) -> {page, <<>>, <<>>, twice(Records)};
 walk_page(<<"!", Choice/binary>>, Records, Person) -> {walk_choice(Choice, Records, Person), <<>>, <<>>, <<>>};
 walk_page(Address, Records, Person) ->
     case 'aiv@pages':read(Address) of
@@ -68,6 +71,7 @@ walk_page(Address, Records, Person) ->
                 Ran -> walk_ran(Own, Name, Ran)
             end,
             [walk_shown(element(1, Answer), Person, Name0, How, Own) || {Name0, How} <- get(walk_read)],
+            get(walk_world) =:= <<"full">> andalso walk_shaped(Answer, Person, Page),
             Answer
     end.
 
@@ -99,6 +103,7 @@ walk_started(_) -> false.
 walk_reader(_, _) -> none.
 walk_offer(_, Person) -> page_offer(Person, none, none).
 walk_shown(_, _, _, _, _) -> ok.
+walk_shaped(_, _, _) -> ok.
 walk_word(_) -> <<>>.
 walk_unoffered(_, _) -> <<>>.
 walk_choice(_, _, _) -> none.
@@ -389,6 +394,15 @@ walk_shown(page, Person, Record, How, Address) ->
     end;
 walk_shown(failed, Person, Record, get, _) -> put({walk_failed, get(walk_world), Person, Record}, true), ok;
 walk_shown(_, _, _, _, _) -> ok.
+
+%% The comparison of two stores (twice.hrl) goes to a few pages of each shape. The same parts and the
+%% same acts in the same order come from the same code.
+walk_shaped({page, _, Name, <<_, _/binary>> = Text}, Person, Page) ->
+    Found = case re:run(Text, <<"aiv-part:[^\" ]+|name=\"Act\" value=\"[^ \"]+">>, [global, {capture, first, binary}]) of {match, All} -> lists:append(All); nomatch -> [] end,
+    {Parts, Acts} = lists:partition(fun(<<"aiv-part:", _/binary>>) -> true; (_) -> false end, Found),
+    Shape = {walk_shape, Person, erlang:phash2({Name, lists:usort(Parts), Acts})},
+    length(walk_list(Shape)) < ?TWICE_PAGES andalso put(Shape, [Page | walk_list(Shape)]);
+walk_shaped(_, _, _) -> ok.
 
 %% Whether a page shows a form to this person is up to the host too, in page_offer/3. The walk
 %% keeps what a page offered to whom. Nobody sends these forms, so they get no hidden values.

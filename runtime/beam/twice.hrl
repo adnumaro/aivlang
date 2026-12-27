@@ -1,0 +1,761 @@
+%% Who learns what. `aivk walk` asks for this when it has gone through the pages (walk.hrl).
+%%
+%% The same person does the same thing in several stores. They are equal but for one field of one
+%% record, which has another value in each. Whoever may not read that field and gets different
+%% answers has learned something about it from the program.
+%%
+%% Nothing here is written for one program. The kinds, the fields, who reads them, the acts and the
+%% operations come from what the Kit generates for the host, and what is stored comes from the
+%% host's own functions. Only those that ask PostgreSQL have another answer here, which
+%% runtime::walked puts before them. The Kit adds twice_literals/1, the texts and the numbers that
+%% the functions behind a page or a kind compare, twice_runs/0, the rule and the operations of each
+%% kind with the function in the source, and twice_acts/0, the name of each act there.
+-ifndef(AIV_WEB).
+twice(_) -> <<>>.
+-else.
+
+%% The values of one field at most. A text or a number that the program compares always counts.
+-define(TWICE_VALUES, 12).
+%% So few fields change one by one at once, and more of them all together first.
+-define(TWICE_ALONE, 3).
+%% The stores with two other fields that an act gets which the service has refused.
+-define(TWICE_NEAR, 1000).
+
+%% One line for each way that a field goes, and the last one for what the service never stored.
+twice(World) ->
+    Known = [Pair || {{walk_known, _}, _} = Pair <- get()],
+    Units = [{page, Person, Page} || {{walk_shape, Person, _}, Pages} <- lists:sort(get()), Page <- Pages]
+        ++ [{json, Person, Kind} || Person <- walk_people(), Person =/= nobody, Kind <- walk_kinds()],
+    {Flows, Runs} = twice_merge(twice_parallel(fun(Unit) -> twice_unit(World, Unit) end, Units, Known)),
+    Never = lists:uniq([case twice_acts() of #{Act := Name} -> Name; _ -> twice_function(Kind, Act) end || {{stored, Kind, Act}, 0} <- lists:sort(maps:to_list(Runs))]),
+    [[json:encode(Line), $\n] || Line <- [twice_line(Way, Runs) || Way <- twice_ways(World, Flows)] ++ [Never]].
+
+%% As many at a time as this machine has cores.
+twice_parallel(Do, Items, Known) ->
+    Self = self(),
+    Give = spawn_link(fun() -> twice_give(Items) end),
+    Pids = [spawn_link(fun() -> [put(Name, Value) || {Name, Value} <- Known], Self ! {self(), twice_work(Do, Give)} end)
+            || _ <- lists:seq(1, erlang:system_info(schedulers_online))],
+    lists:append([receive {Pid, Own} -> Own end || Pid <- Pids]).
+twice_give(Items) -> receive {Pid, more} -> case Items of [] -> Pid ! none, twice_give([]); [One | Rest] -> Pid ! {item, One}, twice_give(Rest) end end.
+twice_work(Do, Give) -> Give ! {self(), more}, receive none -> []; {item, Item} -> [Do(Item) | twice_work(Do, Give)] end.
+
+%% ---- One page of one person, or everything that a person can ask of one kind in JSON
+
+twice_unit(World, {page, Person, Page}) ->
+    %% A record with another name has its page at another address, and a link leads there.
+    Do = fun(Store, Moved) -> twice_open(Store, Person, Moved(Page)) end,
+    twice_each(World, Person, [], {page, page_tag_of(Page)}, Do, {page, page_name(Page), Page});
+%% Somebody reads a record in JSON, changes something and sends it back, or asks an operation. So
+%% this has whatever the rule and the operations take, also where no page offers it.
+twice_unit(World, {json, Person, Kind}) ->
+    Says = fun(Name) -> {Value, Whose} = maps:get(Name, World), {Whose, iolist_to_binary(walk_said(Kind, Value))} end,
+    Names = lists:sort([Name || {Own, _} = Name <- maps:keys(World), Own =:= Kind]),
+    twice_merge([twice_each(World, Person, [Name], {kind, Kind}, fun(Store, _) -> #{what => json, read => [Name], sites => [], forms => twice_requests(Store, Person, Name)} end, {json, Kind, none})
+                 || Same <- lists:usort([Says(Name) || Name <- Names]), Name <- lists:sublist([Name || Name <- Names, Says(Name) =:= Same], 1)]).
+
+%% The store of the walk, and for each act that the service refuses there the nearest one in which
+%% it does not. An act that is always refused shows nothing.
+twice_each(World, Person, Names, What, Do, From) ->
+    Still = fun(Page) -> Page end,
+    #{read := Read, forms := Forms} = First = Do(World, Still),
+    Words = twice_literals([What | [{kind, Kind} || #{kind := Kind} <- Forms]]),
+    {Loaded, Near} = lists:unzip([twice_nearest(World, Person, Form, Words) || Form <- Forms]),
+    twice_merge([twice_sources(Store, Person, twice_some(Names ++ Read ++ lists:append(Loaded)), Words, Page, Do, From)
+                 || {Store, Page} <- [{World, First} | [{Store, Do(Store, Still)} || Store <- lists:uniq(lists:append(Near))]]]).
+
+%% The records that the act asks for, and the store with one or two other fields in them.
+twice_nearest(World, Person, #{open := Open} = Form, Words) ->
+    Several = [#{} | [#{Name => Value} || {Name, Shape} <- Open, Value <- walk_few(Shape)]],
+    Takes = fun(Store) -> lists:any(fun(Typed) -> element(1, twice_send(Store, Person, Form, Typed)) =:= stored end, Several) end,
+    First = twice_send(World, Person, Form, #{}),
+    Loaded = [Name || Name <- lists:uniq(get(twice_loaded)), is_map_key(Name, World)],
+    Change = fun(Store) -> [Store#{Name := {Value#{Field := Other}, Whose}}
+        || {Kind, _} = Name <- Loaded, {Value, Whose} <- [map_get(Name, Store)], {Field, Shape} <- twice_fields(Kind),
+           Other <- lists:sublist(twice_others(Kind, Value, Field, Shape, Words), 6)] end,
+    %% No field gives somebody a right. So only what the rule or an operation has refused can turn out
+    %% in another way, and two changes at once are tried a certain number of times.
+    Near = case element(1, First) =:= stored orelse element(2, First) =:= 403 orelse Takes(World) of
+        true -> [];
+        false ->
+            One = Change(World),
+            Two = fun() -> lists:sublist(lists:append([Change(Store) || Store <- lists:sublist(One, ?TWICE_NEAR)]), ?TWICE_NEAR) end,
+            case lists:search(Takes, One) of
+                {value, Store} -> [Store];
+                false -> case lists:search(Takes, Two()) of {value, Store} -> [Store]; false -> [] end
+            end
+    end,
+    %% An order of an empty cart asks for no product. Only the store in which the act succeeds shows
+    %% everything that it asks for.
+    {Loaded ++ [Name || Store <- Near, Typed <- Several, Name <- begin twice_send(Store, Person, Form, Typed), lists:uniq(get(twice_loaded)) end], Near}.
+
+%% The service never moves a record into another one, and whoever reads it knows where it lies.
+twice_fields(Kind) ->
+    {record, _, _, Fields} = own_shape(Kind),
+    case walk_within(Kind) of {Place, _} -> lists:keydelete(Place, 1, Fields); none -> Fields end.
+
+%% ---- What a page gives: its tree, the addresses of other sites and the acts that it offers
+
+twice_open(World, Person, Page) ->
+    Ran = twice_sure(fun() ->
+        put(walk_read, []),
+        page_run(fun() -> case own_view(Page) of {ok, Html} -> {ok, Html}; {error, _} -> lost end end, walk_reader(World, Person), walk_offer(World, Person))
+    end),
+    Read = lists:reverse([Name || {Name, _} <- get(walk_read)]),
+    case Ran of
+        {ok, {html, _, _, Head, Before, Main, After} = Html} ->
+            Offer = walk_offer(World, Person),
+            All = twice_nodes([Head, Before, Main, After], <<>>),
+            Forms = [twice_form(Act, Place, Open, Label) || {act, Place, Act, Open, Label} <- All, element(2, own_act(page_tag_of(Act))) =/= none, Offer({offers, Act}) =:= {ok, true}],
+            #{what => Html, read => Read, sites => [{What, Url, Place} || {site, Place, What, Url} <- All], forms => twice_count(Forms, #{})};
+        Other -> #{what => Other, read => Read, sites => [], forms => []}
+    end.
+
+%% A busy computer can stop a view or an operation that takes no time, and then two stores would
+%% differ for nothing. So whatever stopped runs again, and the last answer counts.
+twice_sure(Run) -> twice_sure(Run, 3).
+twice_sure(Run, Left) ->
+    case Run() of
+        {failed, Why, _} when Why =:= time, Left > 1; Why =:= memory, Left > 1 -> twice_sure(Run, Left - 1);
+        {refused, 503, _} when Left > 1 -> twice_sure(Run, Left - 1);
+        Ran -> Ran
+    end.
+
+%% The first, the second and so on from one place in the source, as the rows of a list.
+twice_count([], _) -> [];
+twice_count([#{place := Place} = Form | Rest], Seen) -> N = maps:get(Place, Seen, 0) + 1, [Form#{nth => N} | twice_count(Rest, Seen#{Place => N})].
+
+twice_form(Act, Place, Open, Label) ->
+    {Name, Does, Fields} = own_act(page_tag_of(Act)),
+    Given = #{Field => case element(At, Act) of '$blank' -> hd(walk_values(Shape)); Value -> page_value(Shape, Value) end || {Field, At, Shape} <- Fields},
+    #{place => Place, act => Name, does => twice_does(Does), kind => element(2, Does), label => Label, given => Given, value => Act,
+      about => case Does of {create, _, _, _} -> new; _ -> {element(2, Does), element(2, element(element(tuple_size(Does), Does), Act))} end,
+      open => [{Field, Shape} || {Field, _, Shape} <- Fields, lists:member(Field, Open)], intent => fun(Sent) -> twice_intent(Does, Act, Sent) end}.
+
+%% What decides about it: an operation of the program, or the rule.
+twice_does({operation, _, Run, _}) -> Run;
+twice_does({create, _, input, _}) -> <<"create">>;
+twice_does(_) -> <<"main">>.
+
+twice_intent({change, Kind, At}, Act, Given) -> {change, Kind, element(2, element(At, Act)), <<"twice">>, 1, Given};
+twice_intent({operation, Kind, Name, At}, Act, Given) -> {operation, Kind, Name, element(2, element(At, Act)), <<"twice">>, 1, twice_input(Given)};
+twice_intent({create, Kind, value, _}, _, Given) -> {create, Kind, <<"twice">>, {value, Given}};
+twice_intent({create, Kind, input, _}, _, Given) -> {create, Kind, <<"twice">>, {input, twice_input(Given)}};
+twice_intent(_, _, _) -> none.
+
+twice_input(Given) when map_size(Given) =:= 0 -> none;
+twice_input(Given) -> Given.
+
+twice_nodes(Nodes, At) when is_list(Nodes) -> lists:append([twice_nodes(Node, At) || Node <- Nodes]);
+twice_nodes({button, {ask, Act, _, _}, Inside}, At) -> [{act, twice_place(Inside, At), Act, [], twice_text(Inside)}];
+twice_nodes({form, {ask, Act, _, _}, Inside}, At) ->
+    Place = twice_place(Inside, At),
+    [{act, Place, Act, twice_controls(Inside), twice_text([Own || {submit, Own} <- twice_flat(Inside)])} | twice_nodes(Inside, Place)];
+twice_nodes({anchor, {url, Url}, Inside}, At) -> Place = twice_place(Inside, At), twice_site(link, Url, Place) ++ twice_nodes(Inside, Place);
+twice_nodes({image, {url, Url}, _, Inside}, At) -> twice_site(picture, Url, twice_place(Inside, At));
+twice_nodes({What, {url, Url}}, At) when What =:= icon; What =:= stylesheet -> twice_site(What, Url, At);
+twice_nodes({preview, {url, Url}, _}, At) -> twice_site(preview, Url, At);
+twice_nodes(Node, At) when is_tuple(Node) -> twice_nodes([Own || Own <- tuple_to_list(Node), is_list(Own) orelse is_tuple(Own)], twice_place(lists:append([Own || Own <- tuple_to_list(Node), is_list(Own)]), At));
+twice_nodes(_, _) -> [].
+
+twice_site(What, Url, Place) -> [{site, Place, What, Url} || twice_host(Url) =/= none].
+twice_host(Url) -> case re:run(Url, <<"^https?://[^/?#]*">>, [caseless, {capture, first, binary}]) of {match, [Host]} -> Host; nomatch -> none end.
+
+twice_place([{class, <<"aiv-part:", Place/binary>>} | _], _) -> Place;
+twice_place([_ | Rest], At) -> twice_place(Rest, At);
+twice_place([], At) -> At.
+
+twice_flat(Nodes) when is_list(Nodes) -> lists:append([twice_flat(Node) || Node <- Nodes]);
+twice_flat(Node) when is_tuple(Node) -> [Node | lists:append([twice_flat(Own) || Own <- tuple_to_list(Node), is_list(Own)])];
+twice_flat(_) -> [].
+twice_controls(Inside) -> [Field || Node <- twice_flat(Inside), Field <- case Node of {control, _, Name, _, _, _} -> [Name]; {choose, Name, _, _} -> [Name]; _ -> [] end].
+twice_text(Nodes) -> iolist_to_binary([Text || {text, Text} <- twice_flat(Nodes)]).
+
+%% ---- What the host does with a request, and what it gives to whom
+
+%% The answer of the service, and what stands in the store afterwards.
+twice_send(World, Person, Form, Typed) -> twice_sure(fun() -> twice_sent(World, Person, Form, Typed) end).
+twice_sent(World, Person, #{given := Own, intent := Intent}, Typed) ->
+    [put(Name, Value) || {Name, Value} <- [{twice_loaded, []}, {twice_stored, none}]],
+    try twice_apply(World, Person, Intent(maps:merge(Own, Typed))) of
+        commit -> {Name, Next} = get(twice_stored), {stored, Name, Next}
+    catch
+        throw:aiv_denied -> {refused, 403, {error, nil}};
+        throw:aiv_rejected -> {refused, 422, {error, nil}};
+        throw:{aiv_rejected, Why} -> {refused, 422, {ok, Why}};
+        throw:{aiv_many, _} -> {refused, 422, {ok, <<"too_many">>}};
+        throw:_ -> {refused, 409, {error, nil}};
+        %% The rule or the operation has stopped. Everything else that stops here is a fault of the
+        %% Kit, which ends the walk, because taken for a refusal it would hide every flow.
+        error:Why when Why =:= vote_failed; Why =:= operation_failed -> {refused, 503, {error, nil}}
+    end.
+
+%% The words that whoever asked reads afterwards, and where they are then.
+twice_said(World, Person, {page, _, Page}, #{value := Act}, Outcome) ->
+    Ran = twice_sure(fun() -> page_run(fun() -> {ok, case Outcome of
+        {stored, {_, Key}, _} -> own_done(Act, Key, Page);
+        {refused, _, Why} -> own_refused(Act, Why, Page)
+    end} end, walk_reader(World, Person), none) end),
+    {case Outcome of {refused, Status, _} -> Status; _ -> 303 end, Ran};
+%% In JSON every refusal is the same one.
+twice_said(_, _, _, _, {refused, _, _}) -> refused;
+twice_said(_, _, _, _, _) -> done.
+
+twice_reads(World, Right, Name, Field) -> case twice_item(World, Right, Name) of #{Field := _} -> true; _ -> false end.
+
+-ifdef(AIV_KINDS).
+twice_height(Kind, Field) -> #{roles := #{Field := Role}} = kind(Kind), people_height(Role).
+
+twice_apply(World, Person, Intent) ->
+    Seal = #{twice => true, algorithm => aes_256_gcm, data => <<0:256>>, index => <<0:256>>, context => <<>>, proof => <<>>},
+    {_, commit} = people_apply(Intent, <<"walk">>, <<"walk">>, {postgres, {twice, World, Person}, {<<>>, Seal}}),
+    commit.
+
+%% The answers of the database. A record comes with the role of this person on it.
+twice_load(World, Person, Wanted) ->
+    length(Wanted) =< ?PEOPLE_GIVEN orelse throw({aiv_many, length(Wanted)}),
+    put(twice_loaded, get(twice_loaded) ++ Wanted),
+    {#{name => <<"walk">>, person => <<1:256>>, sealed => <<>>, token => <<>>},
+     #{Name => Record#{grant := {<<>>, <<>>}, shown => people_shown(kind(Kind), map_get(value, Record))}
+       || {Kind, Key} = Name <- Wanted, Record <- walk_record(World, Person, Kind, Key)}}.
+twice_frame(#{<<"kind">> := Tag, <<"key">> := Key, <<"version">> := V} = Bound) ->
+    put(twice_bound, Bound),
+    [<<>>, <<Tag/binary, 0, Key/binary>>, V + 1, <<>>].
+twice_store(World, #{name := Kind} = K) ->
+    #{<<"key">> := Key, <<"value">> := Next} = get(twice_bound),
+    case walk_nameless(World, K, Key, Next) of
+        true -> put(twice_stored, {{Kind, Key}, Next}), 1;
+        false -> 3
+    end.
+
+%% The right that gives this person their role on this record: one on it, or on one around it.
+twice_right(World, Person, Name) ->
+    case [{Own, Role} || {Kind, _} = Own <- [Name | twice_above(World, Name)], #{Own := {_, Whose}} <- [World], Role <- [walk_role(kind(Kind), Whose, Person)], Role =/= denied] of
+        [Right | _] -> Right;
+        [] -> none
+    end.
+
+%% Each single right that somebody can have and that reaches this record: none, one on the record
+%% itself, and one on each record around it. Only those that the forms allow.
+twice_rights(World, Name) ->
+    [none | [{Own, Role} || {Kind, _} = Own <- [Name | twice_above(World, Name)], Role <- twice_roles(kind(Kind))]].
+
+twice_roles(#{share := Share, owned := Owned, within := Within, reads := Least}) ->
+    [Role || Share =/= none, Role <- [member, editor], people_height(Role) >= people_height(Least)] ++ [owner || Owned > 0 orelse Within =:= none].
+
+twice_above(World, {Kind, _} = Name) ->
+    case {walk_within(Kind), World} of
+        {{Field, Above}, #{Name := {Value, _}}} -> Upper = {Above, map_get(Field, Value)}, [Upper | twice_above(World, Upper)];
+        _ -> []
+    end.
+
+twice_role(_, none, _) -> denied;
+twice_role(_, {Name, Role}, Name) -> Role;
+twice_role(World, {Upper, Role}, Name) ->
+    case lists:member(Upper, twice_above(World, Name)) of true when Role =:= owner -> editor; true -> Role; false -> denied end;
+%% Somebody who walks has the role that the walk gives them on each record.
+twice_role(World, Person, {Kind, Key}) -> case walk_record(World, Person, Kind, Key) of [#{role := Role}] -> Role; [] -> denied end.
+
+%% What the host gives somebody with this right of a record.
+twice_item(World, Right, {Kind, Key} = Name) ->
+    case World of
+        #{Name := {Value, _}} ->
+            Role = twice_role(World, Right, Name),
+            Clear = lists:all(fun({Of, _} = Upper) -> case World of #{Upper := {Around, _}} -> people_shown(kind(Of), Around); _ -> false end end, twice_above(World, Name)),
+            Record = #{kind => Kind, key => Key, version => 1, value => Value, clear => Clear, role => Role},
+            case people_reads(Record) of true -> people_fields(Kind, Role, Value); false -> none end;
+        _ -> none
+    end.
+
+%% What a person can ask about a record: the whole value back, with every field that they like, or
+%% an operation.
+twice_requests(World, Person, {Kind, Key} = Name) ->
+    #{operated := Operated, shape := {record, _, _, Fields}} = kind(Kind),
+    Item = twice_item(World, Person, Name),
+    Sends = fun(Run, Shapes, Given, Intent) -> #{place => <<>>, nth => Run, act => Run, does => Run, kind => Kind, about => Name, label => <<>>, open => Shapes, given => Given, intent => Intent} end,
+    [Sends(<<"main">>, Fields, Item, fun(Given) -> {write, Kind, Key, <<"twice">>, 1, Given} end) || Item =/= none, not Operated]
+        ++ [Sends(Run, Open, #{Field => hd(walk_values(Shape)) || {Field, Shape} <- Open}, fun(Given) -> {operation, Kind, Run, Key, <<"twice">>, 1, twice_input(Given)} end)
+            || Item =/= none, {Of, Run, _} <- twice_runs(), Of =:= Kind, Run =/= <<"main">>, Run =/= <<"create">>,
+               {Sent, _, _} <- [kind_ask(Kind, Run)], Open <- [case Sent of none -> []; {record, _, _, All} -> All end]]
+        ++ [Sends(<<"create">>, Open, #{Field => case Shape of {key, Kind} -> Key; _ -> hd(walk_values(Shape)) end || {Field, Shape} <- Open}, fun(Given) -> {create, Kind, <<"twice">>, {input, twice_input(Given)}} end)
+            || {{record, _, _, Open}, _, _} <- [kind_ask(Kind, <<"create">>)]].
+-else.
+twice_apply(World, Person, Intent) ->
+    {Kind, Key, V, Next} = case Intent of
+        {write, Own, At, _, Version, Value} -> {Own, At, Version, fun(_) -> Value end};
+        {change, Own, At, _, Version, Fields} -> {Own, At, Version, fun(Old) -> maps:merge(Old, Fields) end};
+        %% The walk has no other record inside this one and no agreement of others, and says so.
+        _ -> throw(aiv_denied)
+    end,
+    {Old, _} = map_get({Kind, Key}, World),
+    put(twice_loaded, [{Kind, Key}]),
+    Command = #{<<"id">> => <<"twice">>, <<"key">> => Key, <<"version">> => V},
+    Mine = #{<<"actor">> => <<"walk">>, <<"id">> => <<"walk">>},
+    Whole = Command#{<<"value">> => Next(Old)},
+    Role = twice_role(World, Person, {Kind, Key}),
+    gate_require(Role =/= denied),
+    %% The ledger has no key, so the host stops where it would store the record.
+    Live = #ledger{rows = #{Key => {1, Old}}},
+    try case Intent of
+        {write, _, _, _, _, _} -> gate_write(Role, Whole, maps:merge(Whole, Mine), Live);
+        {change, _, _, _, _, Own2} -> gate_change(Role, Command, Own2, Mine, Live)
+    end catch error:Why:Stack ->
+        lists:keymember(persist, 2, Stack) orelse erlang:raise(error, Why, Stack),
+        put(twice_stored, {{Kind, Key}, Next(Old)}),
+        commit
+    end.
+
+twice_right(_, Person, Name) -> case Person of nobody -> none; _ -> {Name, Person} end.
+twice_rights(_, Name) -> [none | [{Name, Role} || Role <- walk_people(), Role =/= nobody]].
+twice_above(_, _) -> [].
+twice_role(_, none, _) -> denied;
+twice_role(_, {Name, Role}, Name) -> Role;
+twice_role(_, {_, _}, _) -> denied;
+twice_role(World, Person, Name) -> case World of #{Name := {_, mine}} when Person =/= nobody -> Person; _ -> denied end.
+twice_item(World, Right, {_, Key} = Name) ->
+    case World of
+        #{Name := {Value, _}} -> try gate_seen(Key, twice_role(World, Right, Name), fun() -> {1, Value} end) of {#{<<"value">> := Own}, read} -> Own catch throw:_ -> none end;
+        _ -> none
+    end.
+twice_requests(World, Person, {Kind, Key} = Name) ->
+    {record, _, _, Fields} = own_shape(Kind),
+    [#{place => <<>>, nth => <<"main">>, act => <<"main">>, does => <<"main">>, kind => Kind, about => Name, label => <<>>, open => Fields, given => Item,
+       intent => fun(Given) -> {write, Kind, Key, <<"twice">>, 1, Given} end} || Item <- [twice_item(World, Person, Name)], Item =/= none].
+people_height(Role) -> maps:get(Role, #{denied => 0, public => 0, member => 1, editor => 2, owner => 3}).
+twice_height(_, Field) -> {_, _, _, Roles} = gate_policy(), people_height(maps:get(Field, Roles, owner)).
+-endif.
+
+%% ---- The stores that differ
+
+%% Of each kind the first two records and the last one, for a view that takes one of a list.
+twice_some(Names) ->
+    lists:append([lists:uniq(lists:sublist(Own, 2) ++ [lists:last(Own)]) || Kind <- lists:uniq([Kind || {Kind, _} <- Names]),
+                  Own <- [lists:uniq([Name || {Of, _} = Name <- Names, Of =:= Kind])]]).
+
+twice_sources(World, Person, Names, Words, #{forms := Forms} = First, Do, From) ->
+    Typing = #{{Place, Nth} => twice_types(World, Person, Form, Words) || #{place := Place, nth := Nth} = Form <- Forms},
+    twice_merge([twice_record(World, Person, Name, Words, Typing, First, Do, From) || Name <- Names, is_map_key(Name, World)]).
+
+twice_merge(All) -> {lists:append([Flows || {Flows, _} <- All]), twice_add([Runs || {_, Runs} <- All])}.
+twice_add(All) -> lists:foldl(fun(One, Sum) -> maps:merge_with(fun(_, A, B) -> A + B end, One, Sum) end, #{}, All).
+
+%% What everybody may read is no secret. Of the others, everything that one kind of reader may not
+%% read changes at once first. Only where an answer is another one then, the fields change one by
+%% one. So the work grows with the fields and not with their square.
+twice_record(World, Person, {Kind, _} = Name, Words, Typing, First, Do, From) ->
+    {Value, Whose} = map_get(Name, World),
+    Secret = [{Field, Others} || {Field, Shape} <- twice_fields(Kind), not twice_reads(World, none, Name, Field),
+                                 Others <- [twice_others(Kind, Value, Field, Shape, Words)], Others =/= []],
+    %% Somebody without a role on it, a member and an editor.
+    Sets = lists:usort([[Field || {Field, _} <- Secret, Height =:= 0 orelse twice_height(Kind, Field) > Height] || Height <- [0, 1, 2]]) -- [[]],
+    {Looks, Counts} = lists:unzip([case length(Set) =< ?TWICE_ALONE of
+        true -> {{Set, all}, #{}};
+        false ->
+            %% Each value of each field stands in one of these stores, so there are as many as the
+            %% longest list of values has. A state changes alone: a draft that is published with
+            %% every other change would leave no store for a stranger, and a task that is done none
+            %% for a button.
+            {States, Several} = lists:partition(fun({Field, _}) -> walk_picks(proplists:get_value(Field, twice_fields(Kind))) end,
+                                                [One || {Field, _} = One <- Secret, lists:member(Field, Set)]),
+            Stores = [World | [twice_mixed(World, Name, Several, At) || At <- lists:seq(1, lists:max([0 | [length(Others) || {_, Others} <- Several]]))]]
+                ++ [World#{Name := {Value#{Field := Other}, Whose}} || {Field, Others} <- States, Other <- Others],
+            {Found, Count} = twice_compare(Stores, Person, Name, Set, [], Typing, First, Do, From, all, true),
+            {{Set, lists:usort([Pick || {Pick, _} <- Found])}, Count}
+    end || Set <- Sets]),
+    twice_merge([{[], twice_add(Counts)} | [begin
+        {Found, Runs} = twice_compare([World | [World#{Name := {Value#{Field := Other}, Whose}} || Other <- Others]], Person, Name, [Field], [map_get(Field, Value) | Others], Typing, First, Do, From, Picks, false),
+        {[Flow || {_, Flow} <- Found], Runs}
+    end || {Field, Others} <- Secret, Picks <- [twice_picks(Field, Looks)], Picks =/= []]]).
+
+twice_picks(Field, Looks) ->
+    Own = [Picks || {Set, Picks} <- Looks, lists:member(Field, Set)],
+    case lists:member(all, Own) of true -> all; false -> lists:usort(lists:append(Own)) end.
+
+%% One store in which each of these fields has another value, as far as the rule accepts them together.
+twice_mixed(World, {Kind, _} = Name, Several, At) ->
+    {Value, Whose} = map_get(Name, World),
+    Way = twice_way(Kind, Value),
+    Next = lists:foldl(fun({Field, Others}, Now) ->
+        New = Now#{Field := lists:nth((At - 1) rem length(Others) + 1, Others)},
+        case twice_stands(Kind, New, Value, Way) of true -> New; false -> Now end
+    end, Value, Several),
+    World#{Name := {Next, Whose}}.
+
+%% What somebody learns about these fields, each time with the page or the act that says it. Raw
+%% says that every other answer counts, also one that tells nobody much.
+twice_compare(Stores, Person, {Kind, _} = Name, Fields, Values, Typing, First, Do, From, Picks, Raw) ->
+    Takes = fun(Pick) -> Picks =:= all orelse lists:member(Pick, Picks) end,
+    Own = fun(Store, Field) -> map_get(Field, element(1, map_get(Name, Store))) end,
+    [_ | Others] = Stores,
+    Moves = fun(Store) -> fun(Page) -> case walk_text_key(Kind) of
+        none -> Page;
+        Field when is_tuple(Page) -> list_to_tuple([case One =:= Own(hd(Stores), Field) of true -> Own(Store, Field); false -> One end || One <- tuple_to_list(Page)]);
+        _ -> Page
+    end end end,
+    Pages = [First | [Do(Store, Moves(Store)) || Store <- Others]],
+    Knows = lists:any(fun(Store) -> lists:any(fun(Field) -> twice_reads(Store, Person, Name, Field) end, Fields) end, Stores),
+    Source = #{name => Name, field => hd(Fields), fields => Fields, values => Values, person => Person, from => From, typed => #{}, to => none},
+    Blind = twice_blind(Stores, Person, Name, Fields),
+    Unread = twice_only(Blind, Pages),
+    Page = [{page, Source#{by => page, who => Person, what => differs, values => twice_only(Blind, Values), seen => Seen}}
+            || Takes(page), Seen <- [[map_get(what, One) || One <- Unread]], twice_differ(Seen)]
+        ++ [{page, Source#{by => Form, who => Person, what => shows, values => twice_only(Blind, Values), seen => Seen}}
+            || Takes(page), #{place := Place, nth := Nth} = Form <- twice_asks(Unread),
+               Seen <- [[length([N || #{place := At, nth := N} <- map_get(forms, One), At =:= Place, N =:= Nth]) || One <- Unread]], twice_differ(Seen)],
+    %% What a page asks of one other site, all of it together.
+    Sites = [{sites, Source#{by => {site, Place}, who => {site, Host}, what => What, seen => Seen}}
+             || Takes(sites), {What, Host} <- lists:usort([{What, twice_host(Url)} || #{sites := All} <- Pages, {What, Url, _} <- All]),
+                Asked <- [[[{Url, Place} || {Of, Url, Place} <- map_get(sites, One), Of =:= What, twice_host(Url) =:= Host] || One <- Pages]],
+                Seen <- [[[Url || {Url, _} <- One] || One <- Asked]], twice_differ(Seen),
+                Place <- [hd([Place || One <- Asked, {Url, Place} <- One, not lists:all(fun(Other) -> lists:member(Url, Other) end, Seen)] ++ [<<>>])]],
+    {Acts, Runs} = lists:unzip([begin
+        {Flows, Count} = twice_act(Stores, Person, Knows, Blind, Source, Pages, Form, Typed, Raw),
+        {[{{Place, Nth, Whole}, Flow} || Flow <- Flows], Count}
+    end || #{place := Place, nth := Nth} = Form <- twice_asks(Pages), Whole <- maps:get({Place, Nth}, Typing, [#{}]), Takes({Place, Nth, Whole}),
+           %% Somebody who changes a field that they may read types no value that stands there already.
+           Typed <- [maps:filter(fun(Field, Given) -> not (Knows andalso map_get(about, Form) =:= Name andalso lists:member(Field, Fields)
+               andalso lists:any(fun(Store) -> Own(Store, Field) =:= Given end, Stores)) end, Whole)], Whole =:= #{} orelse Typed =/= #{}]),
+    {lists:append([Page, Sites | Acts]), twice_add([#{{Kind, hd(Fields), element(2, From)} => length(Others)} | Runs])}.
+
+twice_differ(Seen) -> length(lists:usort(Seen)) > 1.
+
+%% In which of these stores a reader may read none of these fields. A draft that one of them
+%% publishes is open there and nowhere else, so only that store does not count for a stranger.
+twice_blind(Stores, Right, Name, Fields) -> [not lists:any(fun(Field) -> twice_reads(Store, Right, Name, Field) end, Fields) || Store <- Stores].
+twice_only(_, []) -> [];
+twice_only(Blind, All) -> [One || {true, One} <- lists:zip(Blind, All)].
+
+%% Each form that some of these pages offer.
+twice_asks(Pages) -> maps:values(maps:from_list([{{Place, Nth}, Form} || #{forms := Forms} <- lists:reverse(Pages), #{place := Place, nth := Nth} = Form <- Forms])).
+
+%% The other values that a field can have in this record. The rule has to accept each of them.
+twice_others(Kind, Value, Field, Shape, {Texts, Numbers}) ->
+    {record, _, _, Fields} = own_shape(Kind),
+    Way = twice_way(Kind, Value),
+    Near = [Text || {Name, string} <- Fields, Name =/= Field, Text <- [map_get(Name, Value)], Text =/= <<>>],
+    {Certain, More} = twice_values(Shape, Texts, Numbers, Near),
+    All = [Other || Other <- lists:uniq(Certain ++ More), Other =/= map_get(Field, Value), twice_stands(Kind, Value#{Field := Other}, Value, Way)],
+    lists:sublist(All, max(?TWICE_VALUES, length([Other || Other <- Certain, lists:member(Other, All)]))).
+
+%% First what the program compares, with what is near it, and then what is far from all of that.
+twice_values(string, Texts, _, Near) -> {[<<"card-4111-1111">>, <<>> | Texts], Near ++ [<<"other">>, <<"word">>]};
+twice_values(int, _, Numbers, _) -> {[7, 0 | [N + D || N <- Numbers, D <- [0, 1, -1]]], [1, 2, 1000000]};
+twice_values({nullable, Shape}, Texts, Numbers, Near) ->
+    {Certain, More} = twice_values(Shape, Texts, Numbers, Near), {[null | Certain], More};
+twice_values({list, _} = Shape, _, _, _) -> {[], walk_values(Shape)};
+twice_values(Shape, _, _, _) -> {walk_values(Shape), []}.
+
+%% Whether a record can say this: as a new one, as a change of the record that is there, or after
+%% the change of one field by which that one came about, as from open to done.
+twice_stands(Kind, Value, Now, Way) ->
+    walk_accepts(Kind, Value, none) orelse walk_accepts(Kind, Value, Now) orelse Way =/= none andalso
+        begin Before = maps:merge(Value, Way), walk_accepts(Kind, Before, none) andalso walk_accepts(Kind, Value, Before) end.
+twice_way(Kind, Value) ->
+    {record, _, _, Fields} = own_shape(Kind),
+    Ways = [#{Name => Other} || {Name, Shape} <- Fields, Other <- walk_few(Shape), Other =/= map_get(Name, Value)],
+    case walk_accepts(Kind, Value, none) orelse lists:search(fun(Way) -> Before = maps:merge(Value, Way), walk_accepts(Kind, Before, none) andalso walk_accepts(Kind, Value, Before) end, Ways) of {value, Way} -> Way; _ -> none end.
+
+%% What a person types: the form as it stands, then in every field a value that some of the stores
+%% have in every field too, as somebody who guesses, and of each field the values that change the
+%% answer of the service. Any other text would be stored as it is, and nobody learns from that.
+twice_types(World, Person, #{open := Open} = Form, {Texts, _}) ->
+    Says = fun(Typed) -> case twice_send(World, Person, Form, Typed) of {stored, _, _} -> stored; Other -> Other end end,
+    Plain = Says(#{}),
+    Guess = #{Name => case Shape of string -> <<"card-4111-1111">>; int -> 7 end || {Name, Shape} <- Open, Shape =:= string orelse Shape =:= int},
+    Guesses = case map_size(Guess) =:= 0 orelse Says(Guess) of true -> []; stored -> [Guess]; _ -> [#{Name => Value} || Name := Value <- Guess] end,
+    Others = lists:append([begin
+        All = [{Says(Typed), Typed} || Value <- lists:uniq(walk_few(Shape) ++ [Text || Shape =:= string, Text <- Texts]), Typed <- [#{Name => Value}]],
+        [Typed || {_, Typed} <- lists:ukeysort(1, [One || {Answer, _} = One <- All, Answer =/= Plain])]
+    end || {Name, Shape} <- Open]),
+    lists:uniq([#{} | Guesses ++ Others]).
+
+%% ---- What each reader sees of an act
+
+twice_act(Stores, Person, Knows, Blind, #{name := Name, fields := Fields, values := Values, from := From} = Source, Pages, #{place := Place, nth := Nth, act := Act} = Asked, Typed, Raw) ->
+    Forms = [case [Own || #{place := At, nth := N} = Own <- map_get(forms, One), At =:= Place, N =:= Nth] of [Own] -> Own; [] -> none end || One <- Pages],
+    Done = [case Own of none -> none; _ -> twice_send(Store, Person, Own, Typed) end || {Store, Own} <- lists:zip(Stores, Forms)],
+    After = [case One of {stored, Which, Next} -> Store#{Which => {Next, mine}}; _ -> Store end || {Store, One} <- lists:zip(Stores, Done)],
+    Written = lists:usort([Which || {stored, Which, _} <- Done]),
+    Flow = Source#{by => Asked, typed => Typed},
+    Same = not twice_differ([map_get(about, Own) || Own <- Forms, Own =/= none]),
+    Answers = [Flow#{who => Person, what => answer, values => twice_only(Blind, Values), seen => Seen}
+               || lists:member(true, Blind), Seen <- [[case Own of none -> none; _ -> twice_said(Store, Person, From, Own, One) end || {Store, Own, One} <- twice_only(Blind, lists:zip3(After, Forms, Done))]],
+                  twice_differ([One || One <- Seen, One =/= none])],
+    %% The stores were different in this field. Somebody who may not read it has made them equal,
+    %% and no operation of the program did it.
+    Replaced = [Flow#{who => Person, what => replaces, seen => [map_get(Field, Next) || {stored, _, Next} <- Done]}
+                || not Knows, Act =:= <<"main">>, Written =:= [Name], length([x || {stored, _, _} <- Done]) =:= length(Done), Field <- Fields,
+                   not twice_differ([map_get(Field, Next) || {stored, _, Next} <- Done])],
+    %% Whoever asked and may read the field learns nothing from what is theirs.
+    Mine = [Which || Knows, Which <- Written, Store <- After, not is_map_key(Which, hd(Stores)) orelse twice_role(Store, Person, Which) =:= owner],
+    Learns = [Flow#{who => Right, what => What, values => twice_only(Shut, Values), seen => Seen, to => To}
+              || Right <- lists:uniq([Right || Which <- Written, Store <- After, is_map_key(Which, Store), Right <- twice_rights(Store, Which)]),
+                 not lists:any(fun(Which) -> Right =:= {Which, owner} end, Mine),
+                 Shut <- [[A andalso B || {A, B} <- lists:zip(twice_blind(Stores, Right, Name, Fields), twice_blind(After, Right, Name, Fields))]],
+                 {What, Seen, To} <- twice_seen(Right, Name, twice_only(Shut, Done), twice_only(Shut, After), Same, Raw)],
+    {Answers ++ Replaced ++ Learns, #{{element(1, Name), hd(Fields), {act, Place, Nth}} => length(Stores) - 1, {stored, map_get(kind, Asked), Act} => length(Written)}}.
+
+%% The records that changed, as somebody with this right reads them in each store. Whoever reads
+%% something of a record sees that it has another version. Nobody else does.
+twice_seen(Right, {Kind, _} = Name, Done, After, Same, Raw) ->
+    Written = lists:usort([Which || {stored, Which, _} <- Done]),
+    Reads = [[{Which, Item, Item =/= none andalso One =/= none andalso element(1, One) =:= stored andalso element(2, One) =:= Which}
+              || Which <- Written, Item <- [twice_item(Store, Right, Which)]] || {Store, One} <- lists:zip(After, Done)],
+    Stored = [Which || {stored, Which, _} <- Done],
+    To = case Written of [] -> none; [Name | _] -> same; [{Kind, _} | _] -> another; [{Other, _} | _] -> Other end,
+    case twice_differ(Reads) andalso lists:usort(Stored) of
+        false -> [];
+        [Which] when Same ->
+            Items = [Item || {Row, {stored, _, _}} <- lists:zip(Reads, Done), {Own, Item, _} <- Row, Own =:= Which, is_map(Item)],
+            Fields = lists:usort([Field || Item <- Items, Field := Value <- Item, lists:any(fun(Other) -> maps:get(Field, Other, none) =/= Value end, Items)]),
+            What = if Fields =/= [] -> {writes, Fields}; true -> case lists:member(none, Done) of true -> offers; false -> whether end end,
+            Shown = fun({stored, _, _}, [{_, Item, _}]) when Fields =/= [], is_map(Item) -> maps:with(Fields, Item); ({stored, _, _}, [{_, none, _}]) -> hidden; ({stored, _, _}, _) -> stored; (none, _) -> none; (_, _) -> refused end,
+            %% Nobody hears of a request of somebody else that was refused, or of a record that they
+            %% do not get. So what they see says something only if they see it for half of the values
+            %% or for fewer.
+            Sees = length([x || [{_, _, true}] <- Reads]),
+            [{What, [Shown(One, Row) || {One, Row} <- lists:zip(Done, Reads)], To} || Raw orelse Fields =/= [] orelse Sees > 0 andalso 2 * Sees =< length(Done)];
+        _ -> [{which, [case One of {stored, {_, Key}, _} -> {changes, Key}; _ -> none end || One <- Done], To}]
+    end.
+
+%% ---- What is told
+
+%% A way is one field that goes to somebody by one deed: into one field of a record, in the words
+%% of an answer, or as a yes or no. The same flow comes from many pages, people and values, and is
+%% one line with everybody who learns something there.
+twice_ways(World, Flows) ->
+    Each = maps:groups_from_list(fun({Key, _}) -> Key end, fun({_, Flow}) -> Flow end, lists:append([twice_split(Flow) || Flow <- Flows])),
+    Ways = lists:keysort(1, [{{twice_rank(How), Key}, lists:usort([twice_reader(World, Flow) || Flow <- Own]), lists:usort([twice_part(Flow) || Flow <- Own]), Own} || {_, _, How, _, _} = Key := Own <- Each]),
+    Joined = lists:foldl(fun twice_join/2, [], Ways),
+    Told = [Way || Way <- Joined, not lists:any(fun(Other) -> twice_covers(Other, Way) end, Joined)],
+    %% Fields that go the same way to the same people have one line.
+    lists:sort(maps:to_list(maps:groups_from_list(fun({{Rank, {Kind, Field, How, To, By}}, Readers, Parts, [#{name := Name} | _]}) ->
+        {Rank, Kind, case How of {writes, _} -> writes; _ -> How end, To, By, Readers, twice_may(World, Name, Field), twice_bit(Parts)}
+    end, fun({{_, {_, Field, How, _, _}}, _, _, Own}) -> {Field, How, Own} end, Told))).
+
+%% A value that arrives in several fields goes several ways, because not everybody reads them all.
+twice_split(#{name := {Kind, _}, field := Field, what := What, seen := Seen, to := To} = Flow) ->
+    Key = fun(How) -> {Kind, Field, How, To, twice_by(What, Flow)} end,
+    case What of
+        {writes, Into} -> [{Key({writes, One}), Flow#{seen := Own}} || One <- Into, Own <- [[case Item of #{One := Value} -> #{One => Value}; _ when is_map(Item) -> #{}; _ -> Item end || Item <- Seen]], twice_differ(Own)];
+        %% Words with the value in them say more than whether the act was done.
+        answer -> [{Key(case twice_bit([twice_part(Flow)]) of true -> answer; false -> words end), Flow}];
+        _ -> [{Key(What), Flow}]
+    end.
+
+%% Which of the values an answer tells apart.
+twice_part(#{values := Values, seen := Seen}) ->
+    Kinds = lists:uniq(Seen),
+    lists:zip(Values, [length(lists:takewhile(fun(Other) -> Other =/= One end, Kinds)) || One <- Seen]).
+twice_bit(Parts) -> lists:all(fun(Part) -> length(lists:usort([Class || {_, Class} <- Part])) =< 2 end, Parts).
+
+%% Whether one answer tells apart whatever the other one does, as far as both have the same values.
+twice_finer(Parts, Others) -> lists:all(fun(Other) -> lists:any(fun(One) ->
+    Both = lists:usort([{A, B} || {Value, B} <- Other, {_, A} <- [lists:keyfind(Value, 1, One)]]),
+    length(lists:usort([B || {_, B} <- Both])) > 1 andalso length(Both) =:= length(lists:usort([A || {A, _} <- Both]))
+end, Parts) end, Others).
+
+%% One yes or no is one line, whoever hears it: the person who asked, those who see whether the
+%% record changes, and those who miss a button that the service leaves out.
+twice_join({{_, {Kind, Field, How, To, By}}, Readers, Parts, Flows} = Way, Done) ->
+    Same = fun({{_, {Of, Own, Other, Where, Do}}, _, Known, _}) ->
+        {Of, Own} =:= {Kind, Field} andalso twice_whether(How) andalso twice_whether(Other) andalso twice_decides(Do) =:= twice_decides(By)
+            andalso lists:member(To, [none, Where]) andalso twice_finer(Known, Parts)
+    end,
+    case lists:splitwith(fun(One) -> not Same(One) end, Done) of
+        {Before, [{Key, Has, Known, Own} | After]} -> Before ++ [{Key, lists:usort(Has ++ Readers), lists:usort(Known ++ Parts), Own ++ Flows} | After];
+        {_, []} -> Done ++ [Way]
+    end.
+twice_whether(How) -> lists:member(How, [whether, answer, shows, offers]).
+
+%% A line about a yes or no says nothing new if another line has all of its readers and tells them
+%% that and more. Whoever learns only the yes or no keeps it.
+twice_covers({{_, {Of, Own, Other, Where, Do}}, Has, Known, _}, {{_, {Kind, Field, How, To, By}}, Readers, Parts, _}) ->
+    twice_whether(How) andalso not twice_whether(Other) andalso {Of, Own} =:= {Kind, Field}
+        andalso (Do =:= By andalso Where =:= To orelse Other =:= words andalso twice_decides(Do) =:= twice_decides(By))
+        andalso Readers -- Has =:= [] andalso twice_finer(Known, Parts).
+
+twice_rank({writes, _}) -> 1;
+twice_rank(How) -> maps:get(How, #{which => 2, words => 3, whether => 4, answer => 5, shows => 6, offers => 7}, 9).
+
+%% What does it: a form that carries the value, or the rule or an operation by its name.
+twice_by(What, #{by := #{act := Act, does := Does, kind := Kind, label := Label, place := Place} = Form}) ->
+    case is_map_key(value, Form) andalso (What =:= which orelse What =:= offers orelse What =:= shows orelse is_tuple(What) andalso Does =:= <<"main">>) of
+        true -> {form, Kind, Does, Act, Label, Place};
+        false -> {deed, Kind, Does}
+    end;
+twice_by(_, #{by := {site, Place}, from := {_, Page, _}}) -> {page, Page, Place};
+twice_by(_, #{from := {_, Page, _}}) -> {page, Page, <<>>}.
+twice_decides({form, Kind, Does, _, _, _}) -> {deed, Kind, Does};
+twice_decides(By) -> By.
+
+%% Who learns it, as the forms say it: a role on the record itself, on one around it or on another
+%% one. Whoever asked has the right that gives them their role.
+twice_reader(_, #{who := {site, Host}}) -> {site, Host};
+twice_reader(World, #{who := Who, name := Name}) ->
+    case is_atom(Who) andalso Who =/= none of
+        true -> case twice_right(World, Who, Name) of none when Who =:= nobody -> none; none -> signed_in; Right -> twice_where(World, Right, Name) end;
+        false -> twice_where(World, Who, Name)
+    end.
+twice_where(_, none, _) -> none;
+twice_where(_, {Name, Role}, Name) -> {same, Role};
+twice_where(World, {{Kind, _} = Of, Role}, {Own, _} = Name) ->
+    Above = twice_above(World, Name),
+    {case lists:member(Of, Above) of true -> {the, Kind}; false -> case Kind =:= Own orelse lists:keymember(Kind, 1, Above) of true -> {another, Kind}; false -> {the, Kind} end end, Role}.
+
+%% Everybody who may read the field, whatever state the record is in.
+twice_may(World, Name, Field) -> [twice_where(World, Right, Name) || Right <- twice_rights(World, Name), Right =/= none, twice_reads(World, Right, Name, Field)].
+
+%% ---- The sentences. A text from the program or from a record is marked, and the Kit quotes it.
+
+twice_line({{_, Kind, How, To, By, Readers, May, Bit}, Ways}, Runs) ->
+    Flows = lists:append([Own || {_, _, Own} <- Ways]),
+    Fields = lists:usort([Field || {Field, _, _} <- Ways]),
+    {It, Holds} = case Fields of [_] -> {"it", "holds"}; _ -> {"them", "hold"} end,
+    Deed = twice_named(By),
+    {Who, S} = twice_people(Readers, Kind),
+    Changed = case To of none -> ["the ", Kind]; same -> ["the ", Kind]; another -> ["another ", Kind]; _ -> twice_a(To) end,
+    Page = ["the page ", case By of {page, Name, _} -> Name; _ -> "" end],
+    Decides = case Fields of [_] -> "it decides "; _ -> "they decide " end,
+    {Rule, Says, Edit} = case How of
+        writes -> {writes, [Deed, " writes ", It, " into ", twice_and(lists:usort([Into || {_, {writes, Into}, _} <- Ways])), case To of same -> []; _ -> [" of ", Changed] end],
+                   ["leave ", twice_and(Fields), " out of ", case By of {form, _, _, _, _, _} -> "the form"; _ -> ["what ", Deed, " stores"] end]};
+        which -> {which, [Decides, "which ", case To of same -> Kind; another -> Kind; _ -> To end, " ", Deed, " changes"], "choose the record by something that they may read"};
+        words -> {words, [Deed, " says ", It, " in the answer to whoever asks"], "refuse with other words"};
+        offers -> {offers, [Deed, " is there only for some values of ", It], "decide by something that they may read"};
+        shows -> {offers, [Deed, " is there only for some values of ", It], "decide by something that they may read"};
+        differs -> {differs, ["the service gives ", It, " to ", Page], "report it, because no program can do that by itself, and the service is at fault"};
+        replaces -> {replaces, "the service stores what they send", "report it, because no program can do that by itself, and the service is at fault"};
+        link -> {link, [Page, " puts ", It, " into a link to that site"], ["leave ", twice_and(Fields), " out of the address"]};
+        _ when How =:= whether; How =:= answer -> {whether, [Decides, "whether ", Deed, " refuses", case To of none -> []; same -> []; _ -> [" a change of ", Changed] end], "decide by something that they may read"};
+        _ -> {site, [Page, " puts ", It, " into the address of ", case How of picture -> "a picture"; stylesheet -> "a style sheet"; _ -> ["its ", atom_to_binary(How)] end, ", for which a browser asks by itself"],
+              ["leave ", twice_and(Fields), " out of the address, also where ", It, " only ", case Fields of [_] -> "decides"; _ -> "decide" end, " which one it is"]}
+    end,
+    %% Whoever has a role on the record itself has named it already.
+    Of = case lists:keymember(same, 1, [One || {_, _} = One <- Readers]) of true -> []; false -> [" of ", twice_a(Kind)] end,
+    %% A field that everybody may read in some records is a secret only in the others.
+    Until = [" until everybody may see it" || lists:any(fun(Field) -> twice_height(Kind, Field) =:= 0 end, Fields)],
+    {Example, With} = twice_example(Flows, How, By),
+    %% Several people learn from one pair of runs, which counts once.
+    Pairs = lists:sum(maps:values(maps:map(fun(_, All) -> lists:max(All) end, maps:groups_from_list(fun({Run, _}) -> Run end, fun({_, N}) -> N end,
+        [{{Own, Field, From, twice_spot(Flow), Person, Typed}, length([x || One <- tl(Seen), How =:= replaces orelse One =/= hd(Seen)])}
+         || #{name := Own, field := Field, from := From, person := Person, typed := Typed, seen := Seen} = Flow <- Flows])))),
+    Tried = lists:sum([maps:get({Kind, Field, Spot}, Runs, 0) || {Field, Spot} <- lists:usort([{Field, twice_spot(Flow)} || #{field := Field} = Flow <- Flows])]),
+    #{rule => Rule, holds => iolist_to_binary(Holds),
+      pages => lists:usort([begin {url, Address} = 'aiv@pages':address(Own), Address end || #{from := {page, _, Own}} <- Flows]),
+      place => case By of {deed, Of2, Does} -> twice_function(Of2, Does); _ -> element(tuple_size(By), By) end,
+      says => twice_parts([Who, case How of replaces -> [" replace", S]; _ -> [" learn", S] end, " ", twice_and(Fields), Of, ", which ", twice_only_may(May), Until, ": ", Says, "."]),
+      example => twice_parts(Example), edit => twice_parts(Edit),
+      count => twice_parts([integer_to_binary(Pairs), " of ", integer_to_binary(Tried), " pairs of runs showed it · ",
+          case Bit andalso How =/= replaces andalso lists:any(fun(#{values := Values}) -> length(Values) > 2 end, Flows) of true -> "one yes or no"; false -> "the value" end, With])}.
+
+%% Where a flow was tried, as the runs are counted.
+twice_spot(#{by := #{place := Place, nth := Nth}}) -> {act, Place, Nth};
+twice_spot(#{from := From}) -> element(2, From).
+
+%% These people at the start of a sentence, and the end of its verb.
+twice_people([{site, Host}], _) -> {twice_foreign(Host), "s"};
+twice_people(Readers, Kind) ->
+    case {lists:member(none, Readers), lists:member(signed_in, Readers)} of
+        {true, _} -> {"Everybody", "s"};
+        {_, true} -> {"Everybody who has signed in", "s"};
+        _ ->
+            [[First | Roles] | More] = [[twice_role(Role) || Role <- Own] ++ [Where] || {Where, Own} <- twice_places(Readers)],
+            Say = fun(All) -> [twice_and(lists:droplast(All)), " of ", case lists:last(All) of
+                same -> twice_a(Kind);
+                {the, Of} -> ["the ", Of];
+                {another, Kind} -> ["another ", Kind, " without a role on this one"];
+                {another, Of} -> ["another ", Of]
+            end] end,
+            {lists:join(", and ", [Say([[string:uppercase(binary:part(First, 0, 1)), binary:part(First, 1, byte_size(First) - 1)] | Roles]) | [Say(One) || One <- More]]) ++ [[", "] || More =/= []],
+             case Readers of [{_, owner}] -> "s"; _ -> "" end}
+    end.
+
+twice_only_may([]) -> "nobody may read";
+twice_only_may(May) -> ["only ", lists:join(", and ", [case Where of
+    same -> ["its ", twice_and([case Role of owner -> <<"owner">>; _ -> twice_role(Role) end || Role <- Roles])];
+    {_, Of} -> [twice_and([twice_role(Role) || Role <- Roles]), " of the ", Of]
+end || {Where, Roles} <- twice_places(May)]), " may read"].
+
+%% The roles on each of these records: the record itself, those around it and others.
+twice_places(Readers) ->
+    [{Where, [Role || Role <- [member, editor, owner], lists:member({Where, Role}, Readers)]}
+     || Where <- lists:sort(fun(A, B) -> twice_order(A) =< twice_order(B) end, lists:uniq([Where || {Where, _} <- Readers]))].
+twice_order(same) -> {0, same};
+twice_order({the, Of}) -> {1, Of};
+twice_order({another, Of}) -> {2, Of}.
+twice_role(member) -> <<"members">>;
+twice_role(editor) -> <<"editors">>;
+twice_role(owner) -> <<"the owner">>.
+
+twice_named({deed, Kind, <<"main">>}) -> ["the rule of ", Kind];
+twice_named({deed, Kind, Run}) -> twice_function(Kind, Run);
+twice_named({form, _, _, Act, <<>>, _}) -> ["the form for ", map_get(Act, twice_acts())];
+twice_named({form, _, _, _, Label, _}) -> ["the button ", twice_foreign(Label)];
+twice_named(_) -> [].
+twice_function(Kind, Run) -> hd([Name || {Of, Own, Name} <- twice_runs(), Of =:= Kind, Own =:= Run]).
+
+%% Two of the values and what came of each: two answers rather than one and none, words of a page
+%% rather than the two words of JSON, and then the shortest. After it stands what somebody pressed
+%% and typed.
+twice_example([#{field := Field, values := [A, B | _], seen := [Same | _]} | _], replaces, _) ->
+    {["With ", Field, " ", twice_show(A), " and with ", twice_show(B), ": ", twice_show(Same)], []};
+twice_example(Flows, How, By) ->
+    Pairs = [{{twice_dull(First) + twice_dull(One), twice_dull(A) + twice_dull(B), iolist_size(json:encode(twice_parts([twice_show(A), twice_show(B), SeenA, SeenB]))), A, B}, Flow, SeenA, SeenB}
+             || #{values := [A | Others], seen := [First | Seen]} = Flow <- Flows, {B, One} <- lists:zip(Others, Seen), One =/= First,
+                SeenA <- [twice_result(How, First, One)], SeenB <- [twice_result(How, One, First)]],
+    {{_, _, _, A, B}, #{field := Field, by := Form, typed := Typed}, SeenA, SeenB} = lists:min(Pairs),
+    {["With ", Field, " ", twice_show(A), ": ", SeenA, ". With ", twice_show(B), ": ", SeenB],
+     case {Form, By} of {#{label := <<_, _/binary>> = Label}, {deed, _, _}} -> [" · with the button ", twice_foreign(Label)]; _ -> [] end
+         ++ [[" · when they type ", Name, " ", twice_show(Value)] || {Name, Value} <- lists:sort(maps:to_list(Typed))]}.
+
+twice_dull(One) when One =:= none; One =:= refused; One =:= <<>>; One =:= []; One =:= null; One =:= done -> 1;
+twice_dull(_) -> 0.
+
+twice_result(shows, 0, _) -> "nothing";
+twice_result(shows, _, _) -> "the button";
+twice_result(differs, A, B) -> twice_apart(A, B);
+twice_result(_, none, _) -> "nothing";
+twice_result(_, hidden, _) -> "nothing that they can see";
+twice_result(_, One, _) when One =:= stored; One =:= refused; One =:= done -> atom_to_binary(One);
+twice_result(_, {changes, Key}, _) -> ["changes ", Key];
+twice_result({writes, _}, Seen, _) -> twice_fields_of(Seen);
+twice_result(writes, Seen, _) -> twice_fields_of(Seen);
+twice_result(_, {Status, Ran}, _) -> [integer_to_binary(Status), " ", case Ran of
+    {ok, {done, Where, Words}} -> [twice_foreign(Words), " at ", twice_foreign(Where)];
+    {ok, {go, Where}} -> ["at ", twice_foreign(Where)];
+    {ok, {wrong, Field, Words}} -> [twice_foreign(Words), " at ", Field];
+    {ok, {refused, Words}} -> twice_foreign(Words);
+    _ -> "and no words"
+end];
+twice_result(_, Urls, Others) -> case Urls -- Others of [] -> "nothing"; [Url | _] -> twice_foreign(Url) end.
+twice_fields_of(Seen) -> lists:join(", ", [[Field, " ", twice_show(Value)] || {Field, Value} <- lists:sort(maps:to_list(Seen))]).
+
+%% The first text that is another one in the two pages.
+twice_apart(Same, Same) -> same;
+twice_apart({text, A}, {text, _}) -> twice_foreign(A);
+twice_apart(A, B) when is_tuple(A), is_tuple(B), tuple_size(A) =:= tuple_size(B) -> twice_apart(tuple_to_list(A), tuple_to_list(B));
+twice_apart([A | As], [B | Bs]) -> case twice_apart(A, B) of same -> twice_apart(As, Bs); Text -> Text end;
+twice_apart(A, _) -> case twice_text([A]) of <<>> -> "another part"; Text -> twice_foreign(Text) end.
+
+%% A value of a record as the source writes it.
+twice_show(Value) when is_binary(Value) -> twice_foreign(Value);
+twice_show(Value) when is_integer(Value) -> integer_to_binary(Value);
+twice_show(null) -> "Error(Nil)";
+twice_show(true) -> "True";
+twice_show(false) -> "False";
+twice_show(Values) when is_list(Values) -> ["[", lists:join(", ", [twice_show(One) || One <- lists:sublist(Values, 2)]), [", .." || length(Values) > 2], "]"];
+twice_show(Value) when is_map(Value) -> ["(", lists:join(", ", [[Name, ": ", twice_show(One)] || {Name, One} <- lists:sort(maps:to_list(Value))]), ")"].
+
+%% A name from the forms stands as it is, and a text of somebody is cut where nobody reads on.
+twice_foreign(Text) -> {foreign, case string:length(Text) > 60 of true -> iolist_to_binary([string:slice(Text, 0, 57), "..."]); false -> Text end}.
+twice_parts(Text) when is_binary(Text) -> [Text];
+twice_parts({foreign, Text}) -> [#{f => Text}];
+twice_parts([]) -> [];
+twice_parts([First | _] = Text) when is_integer(First) -> [unicode:characters_to_binary(Text)];
+twice_parts(Parts) -> lists:append([twice_parts(One) || One <- Parts]).
+
+twice_and([One]) -> One;
+twice_and(All) -> [lists:join(", ", lists:droplast(All)), " and ", lists:last(All)].
+twice_a(<<First, _/binary>> = Word) -> [case lists:member(First, "aeio") of true -> "an "; false -> "a " end, Word].
+-endif.
