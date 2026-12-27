@@ -75,6 +75,14 @@ curl -o /dev/null -w '%{http_code}' "$url/trips/?part=3&from=newsletter"
 
 An unknown name after the `?` changes nothing. Newsletters and other sites add such names to their links.
 
+## Changing it while it runs
+
+`aivk dev` watches the folders `src`, `static` and `contracts` and the file `aiv.toml`. When we save a change, it builds the program again and puts the new version in the place of the old one, at the same address. The open page in the browser shows the change by itself.
+
+If the new version does not compile, the terminal has the message and the version from before keeps running.
+
+For this, `aivk dev` puts [the script of the Kit](#what-comes-with-each-page) into every page. This is the one difference from the pages of a site on a server.
+
 ## What a browser may keep
 
 We never say which page a cache may keep. The host knows it from the effects of the view:
@@ -168,7 +176,7 @@ The host sends a policy that tells the browser what the page may load. An author
 - Styles and fonts come from the site itself. Aiv refuses the address of a stylesheet of another site.
 - Images come from anywhere. With a certificate they need `https`.
 - Nobody can show the page in a frame of another site.
-- A page runs no script, with one exception: a page with a state loads a small script of the Kit. It shows the next state without loading the whole page again, and every page works without it.
+- A page runs no script, with two exceptions. A page with a state loads a small script of the Kit, which shows the next state without loading the whole page again. So does [a page of one person](pages-of-a-service.md#what-nobody-keeps), where it asks again when the browser takes the page out of its memory. Every page works without it.
 
 A link on another website leads to a page as usual. Nothing else of another website gets an answer, so nobody can load the images of our site into theirs.
 

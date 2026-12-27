@@ -384,6 +384,76 @@ fn a_program_with_a_main_of_its_own_has_a_site_too() {
     std::thread::sleep(Duration::from_secs(1));
 }
 
+/// Whoever writes a site sees each change in the open page. A version that does not compile
+/// changes nothing but what the terminal says.
+#[test]
+fn a_change_during_development_starts_the_next_version() {
+    let dir = project();
+    let root = dir.path();
+    let log = root.join("operator.log");
+    let mut kit = Command::new(projects::KIT);
+    let kit = kit.arg("dev").arg(root).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(fs::File::create(&log).unwrap());
+    let mut process = kit.spawn().unwrap();
+    let mut line = String::new();
+    BufReader::new(process.stdout.take().unwrap()).read_line(&mut line).unwrap();
+    let told: serde_json::Value = serde_json::from_str(&line).unwrap();
+    let site = Site { process, url: told["url"].as_str().unwrap().into(), log };
+    let until = |what: &str, times: usize| {
+        for _ in 0..300 {
+            if site.said().matches(what).count() == times {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        panic!("{what}: {}", site.said());
+    };
+    // Every page has the script and the address where it hears of a change, also one without either
+    // in a deployed site, and the one for an address that leads nowhere.
+    let watch = "<link rel=\"alternate\" type=\"text/event-stream\" href=\"/aiv/changes\"><script type=\"module\" src=\"/aiv/page.mjs?v=";
+    for path in ["/", "/tasks/", "/nowhere/", "/broken/x/"] {
+        let (head, page) = site.get(path);
+        assert_eq!(page.matches(watch).count(), 1, "{page}");
+        assert_eq!(page.matches("<script").count(), 1);
+        assert!(head.contains("connect-src 'self'"), "{head}");
+    }
+    let mut stream = site.open();
+    write!(stream, "GET /aiv/changes HTTP/1.1\r\nHost: {}\r\n\r\n", site.host()).unwrap();
+    // The view, a file of the site and a page that has a new address, each on the same port.
+    projects::edit(root, "src/site.aivl", "Home -> Ok(frame(\"Home\"", "Home -> Ok(frame(\"Changed\"");
+    until("Built again", 1);
+    let mut heard = String::new();
+    stream.read_to_string(&mut heard).unwrap();
+    assert!(heard.contains("Content-Type: text/event-stream") && heard.ends_with("\r\n\r\nretry: 200\n\n"), "{heard}");
+    let (_, page) = site.get("/");
+    assert!(page.contains("<h1>Changed</h1>"), "{page}");
+    let style = |page: &str| page.split_once("/site.css?v=").unwrap().1[..12].to_owned();
+    fs::write(root.join("static/site.css"), "body { color: blue }").unwrap();
+    until("Built again", 2);
+    assert_ne!(style(&site.get("/").1), style(&page));
+    projects::fill(root, "pages/sitemap", &["Now.path=/clock/"]);
+    until("Built again", 3);
+    assert_eq!(status(&site.get("/clock/").0), "200");
+    // Nothing of a broken version reaches the browser, however often somebody saves one.
+    for at in 1..4 {
+        projects::edit(root, "src/site.aivl", "sorry = frame(", &format!("wrong{at} = missing\nsorry = frame("));
+        until("The version from before this change keeps running.", at);
+        assert!(site.get("/").1.contains("<h1>Changed</h1>"));
+    }
+    assert!(site.said().contains("src/site.aivl:"), "{}", site.said());
+    let source = fs::read_to_string(root.join("src/site.aivl")).unwrap();
+    let good: Vec<_> = source.lines().filter(|line| !line.starts_with("wrong")).collect();
+    fs::write(root.join("src/site.aivl"), good.join("\n").replace("Changed", "Again") + "\n").unwrap();
+    until("Built again", 4);
+    assert!(site.get("/").1.contains("<h1>Again</h1>"));
+    Command::new("kill").arg("-TERM").arg(site.process.id().to_string()).status().unwrap();
+    std::thread::sleep(Duration::from_secs(1));
+    assert!(TcpStream::connect(site.host()).is_err());
+    // A site that runs for others has none of this.
+    let deployed = Site::start(root, &[]);
+    assert_eq!(status(&deployed.get("/aiv/changes").0), "404");
+    assert!(!deployed.get("/").1.contains("<script"));
+}
+
 /// A site has no database, so nothing starts one. Its bundle is one file.
 #[test]
 fn a_site_needs_no_docker_and_travels_as_one_file() {

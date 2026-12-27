@@ -63,12 +63,20 @@ pages_start() ->
     Contents = maps:from_list(Entries),
     Files = #{Path => page_entry(Type, maps:get(Entry, Contents)) || {Path, Entry, Type} <- own_files()},
     #{<<"/aiv/page.mjs">> := {_, Digest, _, _}} = Files,
+    Runs = <<"<script type=\"module\" src=\"/aiv/page.mjs?v=", Digest/binary, "\"></script>">>,
+    %% aivk dev starts each version of the program in the place of the one before. The connection
+    %% to this address ends then, and the script asks for the open page again.
+    {Acting, Watch} = case os:getenv("AIV_DEV") of
+        "1" -> {<<>>, <<"<link rel=\"alternate\" type=\"text/event-stream\" href=\"/aiv/changes\">", Runs/binary>>};
+        _ -> {Runs, none}
+    end,
     Terms = #{
         files => Files,
         %% The archive holds the program, the files and this host. A text without effects
         %% depends on nothing else but its address and the origin.
         program => crypto:hash(sha256, Bytes),
-        script => <<"<script type=\"module\" src=\"/aiv/page.mjs?v=", Digest/binary, "\"></script>">>
+        script => Acting,
+        watch => Watch
     },
     ok = persistent_term:put(aiv_pages, Terms#{failed => none}),
     %% When a view fails is no time to find out that this page fails too.
@@ -93,6 +101,17 @@ page_text(_) -> false.
 
 %% The answer to a request that has its turn. `kept` says that the connection stays open.
 page_request(Socket, _, _, invalid, _) -> respond(Socket, 400, none);
+page_request({gen_tcp, Handle} = Socket, _, _, {'GET', <<"/aiv/changes">>, _, _}, _) ->
+    case persistent_term:get(aiv_pages) of
+        #{watch := none} -> respond(Socket, 404, none);
+        _ ->
+            %% It waits without a turn, and ends with the browser or with this program.
+            Wait = spawn(fun() -> receive go -> _ = gen_tcp:recv(Handle, 0) after 3000 -> ok end, close_socket(Socket) end),
+            ok = gen_tcp:send(Handle, <<"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\n\r\nretry: 200\n\n">>),
+            ok = gen_tcp:controlling_process(Handle, Wait),
+            Wait ! go,
+            handed_off
+    end;
 page_request(Socket, Owner, Host, {Method, Target, Headers, Given}, Keep) ->
     Start = erlang:monotonic_time(microsecond),
     Origin = case Socket of {ssl, _} -> <<"https://", Host/binary>>; _ -> <<>> end,
@@ -299,9 +318,14 @@ page_place(#{gleam_error := panic, module := Module, function := Name, file := F
     <<Module/binary, ".", Name/binary, " in ", File/binary, ", line ", (integer_to_binary(Line))/binary>>;
 page_place(_, Stack) -> iolist_to_binary(place(Stack)).
 
-page_whole(Status, Cache, Text, Acts, Headers, Origin) ->
+page_whole(Status, Cache, Written, Acts, Headers, Origin) ->
+    %% The renderer escapes what comes from data, so the first of these ends the head.
+    {Text, Runs} = case persistent_term:get(aiv_pages) of
+        #{watch := none} -> {Written, Acts};
+        #{watch := Watch} -> {binary:replace(Written, <<"</head>">>, <<Watch/binary, "</head>">>), true}
+    end,
     Fields = [{<<"Content-Type">>, <<"text/html; charset=utf-8">>},
-              {<<"Content-Security-Policy">>, page_policy(Acts, Origin)},
+              {<<"Content-Security-Policy">>, page_policy(Runs, Origin)},
               {<<"Cross-Origin-Opener-Policy">>, <<"same-origin">>} | Cache],
     case byte_size(Text) > ?SMALL andalso page_unzips(Headers) of
         true -> {page, Status, [{<<"Content-Encoding">>, <<"gzip">>} | Fields], zlib:gzip(Text)};

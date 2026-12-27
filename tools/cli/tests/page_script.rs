@@ -2166,6 +2166,41 @@ fn a_change_of_the_view_reaches_the_open_page_and_keeps_the_text() {
     tell.send("").unwrap();
 }
 
+/// A tab in the background holds no connection. It learns what changed when somebody looks at it.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_hidden_tab_leaves_its_connection_to_the_others() {
+    let (tell, told) = mpsc::channel();
+    let told = Arc::new(Mutex::new(told));
+    let view = Arc::new(Mutex::new("one"));
+    let shown = view.clone();
+    let site = Site::start(move |request| match request.path.as_str() {
+        "/changes" => {
+            let mut stream = reply(200, "text/event-stream", "");
+            stream.events = Some(told.clone());
+            stream
+        }
+        _ => html(whole(*shown.lock().unwrap(), &format!("{SCRIPT}{STREAM}"), "")),
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    site.wait_for("GET", "/changes", 1);
+    let turn = |hidden: bool| {
+        tab.js(&format!("Object.defineProperty(document, 'hidden', {{ value: {hidden}, configurable: true }}); document.dispatchEvent(new Event('visibilitychange'))"));
+    };
+    turn(true);
+    *view.lock().unwrap() = "two";
+    tell.send("changed").unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(tab.js("document.title"), "one");
+    tell.send("").unwrap();
+    turn(false);
+    tab.wait("document.title === 'two'");
+    assert_eq!(site.count("GET", "/changes"), 2);
+    tell.send("").unwrap();
+}
+
 /// The answer to a change of the view can be older than the page that a form brought meanwhile.
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]

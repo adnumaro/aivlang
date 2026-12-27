@@ -503,15 +503,23 @@ async function refresh() {
         if (error.response) location.reload();
     }
 }
-function listen(address, before) {
-    const stream = new EventSource(address);
-    stream.onopen = () => {
-        if (before) refresh();
-        before = true;
+function listen(address) {
+    let stream = null, before = document.hidden;
+    const open = () => {
+        // A browser has six connections for one site, and each tab would take one of them.
+        if (document.hidden) return stream?.close();
+        if (stream && stream.readyState !== EventSource.CLOSED) return;
+        stream = new EventSource(address);
+        stream.onopen = () => {
+            if (before) refresh();
+            before = true;
+        };
+        stream.onmessage = refresh;
+        // Firefox gives up when the server is away for a moment.
+        stream.onerror = () => stream.readyState === EventSource.CLOSED && setTimeout(open, 1000);
     };
-    stream.onmessage = refresh;
-    // Firefox gives up when the server is away for a moment.
-    stream.onerror = () => stream.readyState === EventSource.CLOSED && setTimeout(listen, 1000, address, true);
+    document.addEventListener("visibilitychange", open);
+    open();
 }
 
 // A browser takes a page out of its memory without a question, also after the person has signed out or

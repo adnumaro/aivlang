@@ -85,6 +85,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - The script for the browser asks the server again when a page comes out of the memory of the browser, so a private page does not stay on the screen after somebody has signed out. A test in Chromium makes that event itself, because the headless browser does not use this memory.
 
+  - `aivk dev` builds the program again when a file in `src`, `static` or `contracts` or `aiv.toml` changes, and starts it at the same address with the same records. The open page shows the change by itself. If the new version does not compile, the one from before keeps running. For this, `aivk dev` puts the script of the Kit into every page. A change took about 1.3 seconds on one computer, for a service with four modules.
+
   - `aivk dev` prints the address of the pages as `site`, and `aivk inspect` says who opens each page and which fields it can show. A service with several databases has no pages yet.
 
 - Added `aivk judge`. It works out from the value of a page what somebody gets who hears it or uses a keyboard: the role and the name of each part, the headings, the links with their text and the tables with their headers. It refuses what is wrong, names the repair in the words of `aiv/html` and gives the place of the call that built the part. No browser runs.

@@ -151,10 +151,26 @@ pub(crate) fn compile_erlang(
     dir: &Path,
     files: &[String],
 ) -> Result<(), Diagnostic> {
+    // While somebody develops, most files are the same as in the version before.
+    let before = fs::read_to_string(dir.join(BEFORE)).ok().map(PathBuf::from);
+    let taken = |file: &&String| {
+        let Some(before) = &before else { return false };
+        let [old, new] = [before, dir].map(|dir| fs::read(dir.join(file)));
+        let beam = Path::new(file).with_extension("beam");
+        matches!((old, new), (Ok(old), Ok(new)) if old == new)
+            && fs::copy(before.join(&beam), dir.join(&beam)).is_ok()
+    };
+    let changed: Vec<_> = files.iter().filter(|file| !taken(file)).cloned().collect();
+    if changed.is_empty() {
+        return Ok(());
+    }
     fs::write(dir.join("compile.escript"), aiv_runtime::COMPILE)?;
-    let args = [&["compile.escript".to_owned()], files].concat();
+    let args = [&["compile.escript".to_owned()], &changed[..]].concat();
     tool(app, "escript", dir, &args)
 }
+
+/// The file in a folder of `aivk dev` with the folder of the version before.
+pub(crate) const BEFORE: &str = "before";
 
 /// The output of a tool whose standard input is a pipe that nobody writes to. The
 /// system closes it when the Kit ends, also after SIGKILL. A script that waits for
