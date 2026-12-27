@@ -189,7 +189,9 @@ struct FunctionGenerator<'a, 'generator> {
     /// the name that was given to the variable that comes from this location?"
     /// Only then we'll know what's the correct name to use for it.
     ///
-    variable_names: imbl::HashMap<SrcSpan, EcoString>,
+    /// The name in the source stands before it, to notice a second variable at one place.
+    ///
+    variable_names: imbl::HashMap<SrcSpan, (EcoString, EcoString)>,
 
     /// This keeps track of the number of generated variables that have already
     /// been generated in the current function.
@@ -573,6 +575,7 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
         self.variable_names
             .get(variable_origin)
             .expect("variable not in scope")
+            .1
             .clone()
     }
 
@@ -600,7 +603,9 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
     /// local_variable_name(location) // "Wibble"
     /// ```
     ///
-    ///
+    /// ## Panics
+    /// This will panic if a variable with another name stands at this location. Every use of
+    /// the first one would read the second. Only a pass that writes code of its own can do it.
     pub fn new_erlang_variable(&mut self, name: &str, location: SrcSpan) -> EcoString {
         let next = self.taken_names.get(name).map_or(0, |i| i + 1);
         let _ = self.taken_names.insert(name.to_string(), next);
@@ -608,7 +613,16 @@ impl<'a, 'generator> FunctionGenerator<'a, 'generator> {
             0 => variable_name(name),
             _ => eco_format!("{}@{}", variable_name(name), next),
         };
-        let _ = self.variable_names.insert(location, erlang_name.clone());
+        // The same name comes again: a row with several patterns is written once for each.
+        let names = (name.into(), erlang_name.clone());
+        if let Some((other, _)) = self.variable_names.insert(location, names)
+            && other != name
+        {
+            panic!(
+                "Internal error: the variables {other} and {name} of {}.{} have one place, {}..{}. Give each its own.",
+                self.module_generator.module.name, self.function_name, location.start, location.end
+            );
+        }
         erlang_name
     }
 

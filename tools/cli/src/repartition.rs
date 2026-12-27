@@ -255,16 +255,24 @@ mod tests {
         assert!(checked(root).is_err());
     }
 
-    /// The old program runs under other names, and its lists need the loops of any program.
+    /// Everything up to the connection. The packager links the programs of both projects.
     #[test]
-    fn the_old_program_has_the_loops_for_its_lists() {
-        let (old, _) = checked(Path::new("../../examples/narrative")).unwrap();
-        let dir = tempfile::tempdir().unwrap();
-        compile_old(&old, dir.path()).unwrap();
-        let code = fs::read_to_string(dir.path().join("aivold@@project.erl")).unwrap();
+    fn the_program_builds_without_a_database() {
+        let command = Args {
+            aggregate: "../../examples/narrative".into(),
+            documents: "../../examples/documents".into(),
+            postgres: "aiv_no_source".into(),
+            into: "aiv_no_target".into(),
+            expect: 0,
+            rollback: false,
+            expect_documents: None,
+        };
+        let error = command.run().unwrap_err();
         assert!(
-            code.contains("'$any_1'(") && !code.contains("$list"),
-            "{code}"
+            error.message.contains("Repartition unconfirmed"),
+            "{} {}",
+            error.code,
+            error.message
         );
     }
 

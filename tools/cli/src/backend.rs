@@ -422,6 +422,25 @@ mod tests {
         );
     }
 
+    /// The Erlang generator finds a variable by its place, so a pass that writes code of its
+    /// own must give each one another place.
+    #[test]
+    #[should_panic(expected = "the variables first and second of app.main have one place")]
+    fn two_variables_at_one_place_stop_the_generator() {
+        let name = "app".to_string();
+        let code = "pub fn main(first, second) { first <> second }".to_string();
+        let parsed = BTreeMap::from([(name.clone(), parse(&name, &code).unwrap())]);
+        let sources = BTreeMap::from([(name.clone(), code)]);
+        let (mut modules, _) = infer(&[name], parsed, &sources, Target::Erlang, None, &[]).unwrap();
+        let main = &mut modules.get_mut("app").unwrap().definitions.functions[0];
+        for argument in &mut main.arguments {
+            if let aiv_core::ast::ArgNames::Named { location, .. } = &mut argument.names {
+                *location = Default::default();
+            }
+        }
+        generate(&modules["app"], &Default::default());
+    }
+
     #[test]
     fn type_error_points_to_the_value_in_original_bytes() {
         let name = "app".to_string();
