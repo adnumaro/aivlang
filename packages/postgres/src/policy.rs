@@ -903,8 +903,12 @@ pub fn activate_people(
     let other = |kind: &&KindRow| before.iter().any(|old| old.kind == kind.kind && old.said != kind.said);
     let (bare, says): (Vec<_>, Vec<_>) = forms.kinds.iter().filter(other).partition(|kind| kind.said.is_empty());
     let numbers = |all: Vec<&KindRow>| all.iter().map(|kind| kind.kind).collect::<Vec<_>>();
+    // One that an operator has started is for nobody before it has a value.
     tx.execute(
-        &format!("UPDATE {schema}.records SET shown = true, name = '' WHERE kind = ANY ($1::bigint[]) AND NOT (shown AND name = '')"),
+        &format!(
+            "UPDATE {schema}.records r SET shown = true, name = '' WHERE kind = ANY ($1::bigint[]) AND NOT (shown AND name = '')
+               AND EXISTS (SELECT FROM {schema}.ledger l WHERE l.entity_key = r.entity_key)"
+        ),
         &[&numbers(bare)],
     )
     .map_err(failure)?;

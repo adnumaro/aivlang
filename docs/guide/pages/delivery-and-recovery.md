@@ -51,8 +51,8 @@ aivk form web/payments list=false
 ```
 
 ```output
-access/payment · 9 of 9 filled.
-web/payments · 7 of 7 filled.
+access/payment · 10 of 10 filled.
+web/payments · 6 of 6 filled.
 ```
 
 Another form connects the two steps, the *queue*. It has the name of the record, `payment`. Each state that asks for a call has fields of its own, with the name of the state in front:

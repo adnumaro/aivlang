@@ -1,6 +1,6 @@
 // Static examples and probes work offline. The client only handles navigation and filtering.
 import {escape as h} from './current.mjs';
-import {cases, counted, directory, forms, groups, labels, loadTour, main, projectFiles, surface} from '../tour/model.mjs';
+import {cases, counted, directory, forms, groups, home, labels, loadTour, projectFiles, surface} from '../tour/model.mjs';
 import {guides} from './tour-guide.mjs';
 
 const two = n => String(n).padStart(2, '0');
@@ -92,7 +92,7 @@ function operationRow(op,l,proof) {
         list(variants.filter(counted),v=>`<div>${text(v.code)}<small>${labels[v.kind]}${v.note ? ' · '+h(v.note) : ''}</small></div>`)}</div>
     </div>
     <details class="comparison"><summary>${errors} rejected · ${variants.length} alternative${variants.length===1?'':'s'} tested</summary>
-      <p><b>${h(op.file || (l.manifest ? main : 'main.aivl'))}</b> · ${h(op.note)}</p>
+      <p><b>${h(op.file || (l.manifest ? home(l) : 'main.aivl'))}</b> · ${h(op.note)}</p>
       ${list(variants.filter(v=>!counted(v)),v=>alternative(v,v.record))}
     </details>
   </section>`;

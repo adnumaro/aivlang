@@ -12,7 +12,7 @@ aivk form web/tasks --project shop list=true
 ```
 
 ```output
-web/tasks · 7 of 7 filled.
+web/tasks · 6 of 6 filled.
 ```
 
 ```text shop/src/sitemap.aivl

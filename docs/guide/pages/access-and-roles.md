@@ -53,6 +53,7 @@ publish.minimum=none
 sql.plaintext=none
 share.by=none
 within.field=none
+name.field=none
 write.by=owner
 public.when=none
 title=owner
@@ -69,7 +70,7 @@ aivk form access/page title=member draft=editor
 ```
 
 ```output
-access/page · 10 of 10 filled.
+access/page · 11 of 11 filled.
 Only the owner reads notes.
 ```
 
@@ -89,7 +90,7 @@ aivk check
 ```
 
 ```output
-web/pages · 7 of 7 filled.
+web/pages · 6 of 6 filled.
 queries/length · 3 of 3 filled.
 OK · 2 modules · 2 functions · types, architecture, and effects
 ```
@@ -137,7 +138,7 @@ aivk form web/tasks list=true owned=2 --project shop
 ```
 
 ```output
-web/tasks · 7 of 7 filled.
+web/tasks · 6 of 6 filled.
 ```
 
 Now the service chooses the keys. With `aivk dev shop`, there are two people, `owner` and `second_owner`:
@@ -177,7 +178,7 @@ aivk form access/task share.by=owner --project shop
 ```
 
 ```output
-access/task · 11 of 11 filled.
+access/task · 12 of 12 filled.
 Only the owner reads notes.
 ```
 
@@ -307,12 +308,12 @@ cd ..
 ```
 
 ```output
-access/task · 11 of 11 filled.
+access/task · 12 of 12 filled.
 Only the owner reads notes.
 Written, and aivk check refuses it:
 ...
 U017 · contracts/access/task.aivf · sql.plaintext · A service whose people are in the database has no columns for reports yet. Write none.
-access/task · 11 of 11 filled.
+access/task · 12 of 12 filled.
 Only the owner reads notes.
 ```
 
@@ -356,8 +357,8 @@ aivk inspect shop --web | jq -c '.paths | keys'
 ```
 
 ```output
-access/chapter · 10 of 10 filled.
-web/chapters · 7 of 7 filled.
+access/chapter · 11 of 11 filled.
+web/chapters · 6 of 6 filled.
 OK · 2 modules · 1 function · types, architecture, and effects
 ["/chapters/{key}","/chapters/{key}/publish"]
 ```
@@ -428,7 +429,7 @@ AIV_TRUST_FILE=$PWD/trust.txt aivk build shop
 
 ```output
 Signed contracts/project.seal · alice …
-access/chapter · 10 of 10 filled.
+access/chapter · 11 of 11 filled.
 U006 · contracts/project.seal · The forms are not as they were approved:
   - access/chapter content=editor
   + access/chapter content=member

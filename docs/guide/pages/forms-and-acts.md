@@ -12,7 +12,7 @@ aivk form web/tasks list=true owned=5 --project shop
 ```
 
 ```output
-web/tasks · 7 of 7 filled.
+web/tasks · 6 of 6 filled.
 ```
 
 A person can rename a task, finish it or add one. We call each of these an *act*. The acts are the alternatives of a type `Act`, in a module of its own. The pages stand in a type `Page`, as in the guide on [a site](a-site.md):

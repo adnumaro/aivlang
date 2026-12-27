@@ -12,7 +12,7 @@ aivk form web/tasks --project shop list=true
 ```
 
 ```output
-web/tasks · 7 of 7 filled.
+web/tasks · 6 of 6 filled.
 ```
 
 A page shows the tasks of a person, and another one shows a single task. The key of the task is in its address, and `task.Key` is the type of that key:
@@ -77,7 +77,7 @@ modules/site · 5 of 5 filled.
 pages/sitemap · 11 of 11 filled.
 OK · 4 modules · 12 functions · types, architecture, and effects
 The 3 pages are not judged yet. aivk judge looks at those that need no request, and aivk walk goes through all of them as each person does.
-access/task · 11 of 11 filled.
+access/task · 12 of 12 filled.
 Only the owner reads notes.
 Written, and aivk check refuses it:
 T001 · Expected String and found Result(String, Nil).
@@ -85,7 +85,7 @@ T001 · Expected String and found Result(String, Nil).
   src/site.aivl:14:67
   | l.li([html.a(One(found.key), [html.text(found.value.title)])])
   |                                         ^
-access/task · 11 of 11 filled.
+access/task · 12 of 12 filled.
 Only the owner reads notes.
 ```
 
@@ -210,7 +210,7 @@ aivk check shop
 ```
 
 ```output
-access/task · 11 of 11 filled.
+access/task · 12 of 12 filled.
 Only the owner reads notes.
 H013 · title in the form access/task is public now, also for somebody who has not signed in. At the last check it was for the role member. One can show it to them. Is this intended? If it is, do nothing. If not: aivk form access/task title=member
 OK · 4 modules · 12 functions · types, architecture, and effects
