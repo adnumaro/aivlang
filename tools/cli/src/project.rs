@@ -2048,7 +2048,7 @@ fn infer_modules(
         sources,
         target,
         (!is_gleam).then_some(&bare),
-        crate::pages::conversions(&policies, paged, asked),
+        &crate::pages::conversions(&policies, paged, asked),
     )
     .map_err(
         |error| match (policies.get(&error.module), sources.get(&error.module)) {

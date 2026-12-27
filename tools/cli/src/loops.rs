@@ -61,7 +61,7 @@ thread_local! {
         let order = [MODULE.to_owned()];
         let source = BTreeMap::from([(MODULE.to_owned(), SOURCE.to_owned())]);
         let parsed = backend::parse(MODULE, SOURCE).map(|ast| BTreeMap::from([(MODULE.to_owned(), ast)]));
-        let checked = parsed.and_then(|ast| backend::infer(&order, ast, &source, Target::Erlang, None, vec![]));
+        let checked = parsed.and_then(|ast| backend::infer(&order, ast, &source, Target::Erlang, None, &[]));
         let Ok((mut modules, _)) = checked else {
             unreachable!("the loops of the Kit are checked by its tests");
         };

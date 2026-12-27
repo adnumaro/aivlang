@@ -1,7 +1,7 @@
 results words entries =
   form = html.form(Search(words), asking)
-  results = entries |> filter(has(words)) found
-  "Search", "Find an article or a topic.", [html.h1("Search"), form, results] |> site.page
+  list = entries |> filter(has(words)) found
+  "Search", "Find an article or a topic.", [html.h1("Search"), form, list] |> site.page
 asking words =
   hint = html.hint("Leave it empty to see everything.")
   [html.input(words, "Words", hint), html.submit("Search")]

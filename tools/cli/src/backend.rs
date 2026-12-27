@@ -154,13 +154,13 @@ pub(crate) fn infer(
     sources: &BTreeMap<String, String>,
     target: Target,
     bare: Option<&names::Bare>,
-    conversions: Vec<Conversion>,
+    conversions: &[Conversion],
 ) -> Result<Inferred, Diagnostic> {
     if conversions.is_empty() {
         return analyse(order, parsed, sources, target, bare, None);
     }
     let mut own = Conversions {
-        all: conversions,
+        all: conversions.to_vec(),
         ..Conversions::default()
     };
     // A parameter that only goes where parts go is a text, until a caller gives it a part.
