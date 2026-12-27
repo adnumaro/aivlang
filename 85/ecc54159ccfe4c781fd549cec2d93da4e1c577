@@ -1,0 +1,29 @@
+tools/cli/src/loops.rs
+  s_ba90bcba4cb7b8::t_dc3826db70c3e0 64
+tools/cli/src/project.rs
+  s_ba90bcba4cb7b8::t_dc3826db70c3e0 2051
+tools/cli/tests/lessons.rs
+  s_ba90bcba4cb7b8::t_dc3826db70c3e0 89-93
+tools/cli/src/backend.rs
+  s_ba90bcba4cb7b8::t_dc3826db70c3e0 157,163
+tools/cli/src/contract/types.rs
+  s_ba90bcba4cb7b8::t_dc3826db70c3e0 457
+examples/pages/src/search.aivl
+  s_ba90bcba4cb7b8::t_698e2bacc99b24 3-4
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "85ecc54159ccfe4c781fd549cec2d93da4e1c577",
+  "prompts": {},
+  "sessions": {
+    "s_ba90bcba4cb7b8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ad27be27-fcd7-46b7-85fa-0e86104bd072",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
