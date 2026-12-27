@@ -203,7 +203,7 @@ main(_) ->
         {"size=small&seats=12a&on=2026-02-30&insured=false&insured=true&note=+&name=+&later=", [{<<"seats">>, no_number}, {<<"on">>, no_day}, {<<"name">>, empty}]},
         {"size=tiny&seats=&on=&insured=x&name=Bo&tags=&later=2026-13-01", [{<<"size">>, no_choice}, {<<"seats">>, empty}, {<<"on">>, empty}, {<<"insured">>, stale}, {<<"later">>, no_day}]},
         {"size=small&size=small&seats=" ++ lists:duplicate(500, $9) ++ "&on=+123-01-01&insured=false&name=Bo", [{<<"size">>, stale}, {<<"seats">>, no_number}, {<<"on">>, no_day}]},
-        {"", [{<<"size">>, no_choice} | [{F, empty} || F <- [<<"seats">>, <<"on">>, <<"insured">>, <<"name">>]]]}]],
+        {"", [{F, no_choice} || F <- [<<"size">>, <<"seats">>, <<"on">>, <<"insured">>, <<"name">>]]}]],
     {ok, {book_a_seat, small, 4, {day, 2026, 2, 3}, false, {error, nil}, {name, <<"Bo">>}, [], {error, nil}}, _, _, _} =
         P:sent(<<"Act=book-a-seat+f&size=small&seats=+4+&on=2026-02-03&insured=false&name=Bo&note=">>),
     [stale = P:sent(Gone) || Gone <- [<<>>, <<"Act=gone+f">>, <<"Act=rename">>, <<"Act=rename+f&Act=rename+f">>]],
@@ -215,7 +215,7 @@ main(_) ->
                 {[{<<"key">>, Key}], [<<"title">>]} = {Fixed, Open},
                 [{<<"Version">>, <<"v", Key/binary>>}];
               (_, [{<<"key">>, <<"9">>}], []) -> [] end,
-    Told = fun(Refused, Said) -> 'aiv@html':answer(Page, Adds, P:say(unknown, home), Refused, Said) end,
+    Told = fun(Refused, Said) -> 'aiv@html':answer(Page, fun(_) -> true end, Adds, P:say(unknown, home), Refused, Said) end,
     Answer = fun(Refused) -> Told(Refused, <<>>) end,
     Has = fun(Html, Part) -> {Part, true} = {Part, binary:match(Html, Part) =/= nomatch} end,
     Count = fun(Html, Part) -> length(binary:matches(Html, Part)) end,

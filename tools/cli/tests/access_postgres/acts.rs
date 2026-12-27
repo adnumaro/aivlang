@@ -119,14 +119,13 @@ fn a_form_changes_the_record_and_says_so_once() {
 #[test]
 fn a_refused_form_keeps_what_somebody_typed() {
     let shop = Shop::new();
-    let (owner, member) = (shop.f.owner.as_str(), shop.f.member.as_str());
+    let owner = shop.f.owner.as_str();
     let of = |token: &str, title: &str| shop.form(token, ONE, "rename", &[("title", title)]);
     let old = of(owner, "Mine <1>");
-    // An empty field, the rule of the service, and the rights of a member.
+    // An empty field, and the rule of the service.
     for (token, title, code, says) in [
         (owner, " ", 422, "<strong id=\"rename-title-error\">Fill this in.</strong>"),
         (owner, "taken", 422, "<strong id=\"rename-title-error\">This title is taken.</strong>"),
-        (member, "Ours", 403, "id=\"rename\"><p role=\"alert\" tabindex=\"-1\" autofocus=\"\">Renaming is not allowed.</p>"),
     ] {
         let (given, head, main) = shop.send(token, ONE, &of(token, title));
         assert_eq!(given, code, "{main}");
@@ -159,6 +158,38 @@ fn a_refused_form_keeps_what_somebody_typed() {
     assert!(code == 401 && main.contains("name=\"Back\" value=\"/desk/a/\"") && main.contains("<h1>This task needs a key</h1>"), "{code} {main}");
 }
 
+/// A page shows a form only to somebody whom the service would let send it: for this record, and
+/// now. A visitor gets none that changes something. An act that changes nothing is for everybody.
+#[test]
+fn a_page_offers_an_act_only_to_who_may_do_it() {
+    let shop = Shop::new();
+    let forms = |token: &str, path: &str| {
+        let (code, head, main) = shop.get(token, path, "");
+        assert_eq!(code, 200, "{main}");
+        // Without a hidden value the same page can come from the memory of the browser.
+        assert_eq!(head.contains("ETag"), !main.contains("Offer"), "{head}");
+        main.matches("<form").count()
+    };
+    let (owner, member, editor) = (shop.f.owner.as_str(), shop.f.member.as_str(), shop.f.editor.as_str());
+    for (token, path, count) in [(owner, ONE, 3), (member, ONE, 0), (editor, ONE, 0), (owner, "/desk/", 1), (member, "/desk/", 0), ("", "/", 1), (member, "/", 1)] {
+        assert_eq!(forms(token, path), count, "{path}");
+    }
+    // The rights change between the page and the act. The words stand where the form was not.
+    let body = shop.form(owner, ONE, "rename", &[("title", "Ours")]);
+    let file = shop.f.root.path().join("directory");
+    let mut roles: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+    let own = roles["records"]["a"].clone();
+    let (first, second) = (own["owner"].clone(), own["members"][0].clone());
+    roles["records"]["a"]["owner"] = second;
+    roles["records"]["a"]["members"] = json!([first]);
+    shop.f.replace_directory(&roles);
+    shop.f.activate(&shop.project, 1);
+    let (code, _, main) = shop.send(owner, ONE, &body);
+    assert_eq!(code, 403, "{main}");
+    assert!(main.starts_with("<p role=\"alert\" tabindex=\"-1\" autofocus=\"\">Renaming is not allowed.</p><h1>Paint</h1>") && !main.contains("<form"), "{main}");
+    assert_eq!((forms(owner, ONE), forms(member, ONE)), (0, 3));
+}
+
 /// The service does nothing that no page has offered to this person, whatever somebody writes
 /// into a request by hand.
 #[test]
@@ -169,7 +200,6 @@ fn a_request_that_no_page_offered_changes_nothing() {
     request(&shop.host.address, owner, "PUT", b, &task(0, "Other"), 200);
     let rename = shop.form(owner, ONE, "rename", &[("title", "Mine")]);
     let finish = shop.form(owner, ONE, "finish", &[]);
-    let theirs = shop.form(member, ONE, "finish", &[]);
     let without = |body: &str, name: &str| {
         let all = body.split('&').filter(|pair| !pair.starts_with(&format!("{name}=")));
         all.collect::<Vec<_>>().join("&")
@@ -191,7 +221,6 @@ fn a_request_that_no_page_offered_changes_nothing() {
         ("no offer", owner, without(&finish, "Offer")),
         ("an offer of nothing", owner, without(&finish, "Offer") + "&Offer="),
         ("a field that the offer opens", owner, with(&finish, "Offer=", "Offer=status%2C")),
-        ("the form of somebody else", owner, theirs.clone()),
         ("the form of the owner", member, finish.clone()),
         ("the form of the owner", editor, finish.clone()),
         ("written by hand", owner, hand.into()),
@@ -204,8 +233,6 @@ fn a_request_that_no_page_offered_changes_nothing() {
         assert_eq!(code, if what.ends_with("twice") { 422 } else { 409 }, "{what}: {main}");
         assert!(main.contains(STALE), "{what}: {main}");
     }
-    // An act of the owner by a member who got the form: the service says no.
-    assert_eq!(shop.send(member, ONE, &theirs).0, 403);
     // Only a page with a form takes one, only as a form, and never from another website.
     assert_eq!(shop.send(owner, "/nowhere/", &finish).0, 404);
     let url = shop.host.address.as_str();
@@ -294,20 +321,27 @@ fn a_button_publishes_what_others_have_approved() {
     let url = host.address.as_str();
     request(url, &f.owner, "PUT", TASK, &task(0, "Paint").replace("Open", "Draft"), 200);
     let form = |token: &str, act: &str| sending(&page(url, token, ONE, "").2, act, &[]);
+    let offered = |token: &str| {
+        let main = page(url, token, ONE, "").2;
+        ["rename", "finish", "publish"].map(|act| main.contains(&format!("name=\"Act\" value=\"{act} ")))
+    };
     let status = |now: &str| assert_eq!(request(url, &f.owner, "GET", TASK, "", 200)["value"]["status"], now);
-    for (token, act) in [(&f.owner, "finish"), (&f.owner, "publish"), (&f.member, "publish"), (&f.editor, "publish")] {
-        assert_eq!(send(url, token, ONE, &form(token, act)).0, 403, "{act}");
-    }
+    // The owner changes a draft and does not publish it, not even with a button for the status.
+    // Nobody has approved it, so the editor does not publish it either.
+    assert_eq!([&f.owner, &f.member, &f.editor].map(|token| offered(token)), [[true, false, false], [false; 3], [false; 3]]);
     status("Draft");
     f.directory(&policy, 1, &["cam"], false);
     f.activate(&project, 1);
+    let rename = form(&f.owner, "rename");
+    assert_eq!([&f.owner, &f.member, &f.editor].map(|token| offered(token)), [[true, false, false], [false; 3], [false, false, true]]);
     let body = form(&f.editor, "publish");
-    assert_eq!(send(url, &f.owner, ONE, &form(&f.owner, "publish")).0, 403);
     for _ in 0..2 {
         assert_eq!(send(url, &f.editor, ONE, &body).0, 303);
     }
     status("Published");
-    assert_eq!(send(url, &f.owner, ONE, &form(&f.owner, "rename")).0, 403);
+    // Nobody changes what is published. A form from before is out of date.
+    assert_eq!([&f.owner, &f.member, &f.editor].map(|token| offered(token)), [[false; 3]; 3]);
+    assert_eq!(send(url, &f.owner, ONE, &rename).0, 409);
 }
 
 /// A view that shows a form for a record it has not read is a fault of the program. Nobody gets

@@ -264,8 +264,8 @@ gate_parse(Bytes) when byte_size(Bytes) =< ?MAX_FRAME ->
 %% Unmarked history is readable, but does not prove a publish intent. A
 %% previous owner-only policy could have written exactly the same payload.
 %% A route in JSON does not tell a changed record from a refusal. A form does.
-gate_publish({Publisher,editor,Grant},Ns,Key,Id,V,{postgres,Conn,Storage}=Live) ->
-    {_,Field,Minimum,_} = gate_policy(),
+gate_publish({Publisher,editor,_}=Scope,Ns,Key,Id,V,Live) ->
+    {_,Field,_,_} = gate_policy(),
     gate_require(Field =/= <<>>),
     StoredId = gate_request(Publisher,Id),
     case prior(StoredId,Key,Live) of
@@ -273,15 +273,7 @@ gate_publish({Publisher,editor,Grant},Ns,Key,Id,V,{postgres,Conn,Storage}=Live) 
           <<"value">> := #{Field := <<"Published">>}} = Saved ->
             {receipt(Saved#{<<"id">> := Id}),replay};
         none ->
-            %% pg_prior locked the request and document. Open the author
-            %% and the value from one authenticated version of that row.
-            Draft = pg_current_command(Conn,Storage,Key),
-            {Current,Previous} = pg_value(Key,Draft),
-            gate_fresh(V =:= Current),
-            gate_require(maps:get(Field,Previous) =:= <<"Draft">>),
-            #{<<"actor">> := Author} = Draft,
-            gate_require(Publisher =/= Author),
-            ok = gate_reviews(Grant,Ns,Key,V,Minimum,Author),
+            Previous = gate_ready(Scope,Ns,Key,V,Live),
             Next = Previous#{Field := <<"Published">>},
             Command = #{<<"id">> => Id, <<"key">> => Key, <<"version">> => V, <<"value">> => Next},
             ok = gate_vote(Command,Previous),
@@ -290,6 +282,21 @@ gate_publish({Publisher,editor,Grant},Ns,Key,Id,V,{postgres,Conn,Storage}=Live) 
         _ -> throw(aiv_sent)
     end;
 gate_publish(_,_,_,_,_,_) -> throw(aiv_denied).
+
+%% The value of a draft that this person may publish now. To store it, pg_prior has locked the
+%% request and the document before.
+gate_ready({Publisher,editor,Grant},Ns,Key,V,{postgres,Conn,Storage}) ->
+    {_,Field,Minimum,_} = gate_policy(),
+    %% Open the author and the value from one authenticated version of the row.
+    Draft = pg_current_command(Conn,Storage,Key),
+    {Current,Previous} = pg_value(Key,Draft),
+    gate_fresh(V =:= Current),
+    gate_require(maps:get(Field,Previous) =:= <<"Draft">>),
+    #{<<"actor">> := Author} = Draft,
+    gate_require(Publisher =/= Author),
+    ok = gate_reviews(Grant,Ns,Key,V,Minimum,Author),
+    Previous;
+gate_ready(_,_,_,_,_) -> throw(aiv_denied).
 
 gate_packet({http,<<"Bearer ",Token/binary>>,Bytes}) -> {Token,Bytes};
 gate_packet(<<Token:64/binary," ",Bytes/binary>>) -> {Token,Bytes}.
@@ -343,6 +350,19 @@ gate_web_action({change,Key,Id,V,Fields}) ->
 gate_web_action({publish,Key,Id,V}) ->
     0 = map_size(web_documents()),
     gate_command(Key,{publish,Key,Id,V});
+%% Whether a page may offer an act to this person. Nothing is stored, and the act asks again.
+gate_web_action({may,{publish,Key,V}}) ->
+    fun(Directory,Ns,Digest,Live) ->
+        ?CHECK_ROOT(Key),
+        _ = gate_ready(gate_actor(Directory,Ns,Digest,Key),Ns,Key,V,Live),
+        {#{},read}
+    end;
+gate_web_action({may,{child,Key}}) ->
+    fun(Directory,Ns,Digest,_Live) ->
+        ?CHECK_ROOT(Key),
+        _ = gate_actor(Directory,Ns,Digest,Key),
+        {#{},read}
+    end;
 gate_web_action({seen,Key}) ->
     fun({_,Tokens,Records},_Ns,Digest,Live) ->
         ?CHECK_ROOT(Key),
@@ -410,13 +430,16 @@ gate_seen(Key,Role,Row) ->
     gate_require(Role =/= denied orelse gate_open()),
     {Version,Value} = Row(),
     {_,Field,_,_} = gate_policy(),
-    Reader = case Role of
-        denied ->
-            gate_require(Field =:= <<>> orelse maps:get(Field,Value,none) =:= <<"Published">>),
-            public;
-        _ -> Role
-    end,
-    {#{<<"key">> => Key,<<"version">> => Version,<<"value">> => gate_read(Reader,Value)},read}.
+    gate_require(Role =/= denied orelse Field =:= <<>> orelse maps:get(Field,Value,none) =:= <<"Published">>),
+    {gate_shown(Role,#{<<"key">> => Key,<<"version">> => Version,<<"value">> => Value}),read}.
+
+%% A record as this person may read it, and what a form for it depends on: the role, and whether
+%% it is no draft any more, which nobody changes. A view does not get these two.
+gate_shown(Role,#{<<"value">> := Value}=Item) ->
+    {_,Field,_,_} = gate_policy(),
+    Reader = case Role of denied -> public; _ -> Role end,
+    Item#{<<"value">> := gate_read(Reader,Value),<<"role">> => Role,
+          <<"open">> => Field =:= <<>> orelse maps:get(Field,Value,none) =:= <<"Draft">>}.
 
 %% Whether somebody who has not signed in reads a part of a record.
 gate_open() ->

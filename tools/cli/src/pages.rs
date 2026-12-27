@@ -19,7 +19,7 @@ use crate::{
     web::exported,
 };
 use aiv_core::{
-    ast::{TypedCustomType, TypedModule},
+    ast::{Statement, TypedCustomType, TypedExpr, TypedFunction, TypedModule},
     strings::to_snake_case,
     type_::{Conversion, PRELUDE_MODULE_NAME, Type, TypeVar, collapse_links},
 };
@@ -867,6 +867,16 @@ fn view(app: &Checked, spec: &Pages, pages: &[Page]) -> Result<bool, Diagnostic>
         let own = exported(app, module, name).ok_or_else(|| hidden("write", files))?;
         let item = collapse_links(own.return_type.clone()).list_type();
         let pure = app.effects.get(files).is_some_and(|row| row.is_empty());
+        // What stands in the source as a value can be compared here, and the build has the rest.
+        let values = literals(own);
+        for (at, value) in values.iter().enumerate() {
+            let Some((value, start)) = value else { continue };
+            let same = |own: &Option<(String, u32)>| own.as_ref().is_some_and(|(own, _)| own == value);
+            if let Some(first) = values[..at].iter().position(same) {
+                let why = build::repeated(files, value, &(first + 1).to_string(), &(at + 1).to_string());
+                return Err(Diagnostic::at("H010", module, *start, why));
+            }
+        }
         // An empty list says nothing about its items.
         let fits =
             |item: Arc<Type>| page(&item) || matches!(&*collapse_links(item), Type::Var { .. });
@@ -891,6 +901,31 @@ fn view(app: &Checked, spec: &Pages, pages: &[Page]) -> Result<bool, Diagnostic>
         }
     }
     Ok(tries.is_some())
+}
+
+/// The values of the list that this equation gives, as the source writes each one, and none for
+/// a value that depends on something else.
+fn literals(own: &TypedFunction) -> Vec<Option<(String, u32)>> {
+    fn written(value: &TypedExpr) -> Option<String> {
+        match value {
+            TypedExpr::String { value, .. } => Some(format!("\"{value}\"")),
+            TypedExpr::Int { value, .. } => Some(value.to_string()),
+            TypedExpr::Call { fun, arguments, .. } if crate::effects::is_constructor(fun) => {
+                let all: Option<Vec<_>> = arguments.iter().map(|arg| written(&arg.value)).collect();
+                Some(format!("{}({})", written(fun)?, all?.join(", ")))
+            }
+            TypedExpr::Var { name, .. } if crate::effects::is_constructor(value) => Some(name.to_string()),
+            TypedExpr::ModuleSelect { label, .. } if crate::effects::is_constructor(value) => Some(label.to_string()),
+            _ => None,
+        }
+    }
+    let Some(Statement::Expression(TypedExpr::List { elements, .. })) = own.body.last() else {
+        return Vec::new();
+    };
+    // A page without a field is one file however often somebody names it.
+    let fields = |value: &&TypedExpr| matches!(value, TypedExpr::Call { .. });
+    let one = |value: &TypedExpr| Some((written(Some(value).filter(fields)?)?, value.location().start));
+    elements.iter().map(one).collect()
 }
 
 /// The page that an address leads to, as `module` writes it: its name, and its value if the

@@ -883,6 +883,30 @@ fn a_browser_signs_in_with_a_certificate() {
     // Without the token there is no session, whatever the cookie says.
     ask("/aiv/session", &["--data", &form]);
     assert!(ask("/desk/", &[]).starts_with("HTTP/1.1 200 "));
+    // Behind a proxy that has the certificate the cookie is the same, and only a form of the
+    // name that people use signs somebody in.
+    let file = config.with_file_name("proxy.json");
+    std::fs::write(&file, r#"{"host":"desk.example"}"#).unwrap();
+    std::fs::set_permissions(&file, std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
+    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let mut behind = app.kit("serve").args(["--port", &port.to_string(), "--https"]).arg(&file)
+        .stdin(Stdio::null()).stdout(Stdio::piped()).spawn().unwrap();
+    let mut line = String::new();
+    BufReader::new(behind.stdout.take().unwrap()).read_line(&mut line).unwrap();
+    assert_eq!(line, "https://desk.example/\n");
+    let send = |origin: &str| {
+        let mut socket = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        write!(socket, "POST /aiv/session HTTP/1.1\r\nHost: desk.example\r\nOrigin: {origin}\r\nConnection: close\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: {}\r\n\r\n{form}", form.len()).unwrap();
+        let mut answer = String::new();
+        socket.read_to_string(&mut answer).unwrap();
+        answer
+    };
+    let moved = send("https://desk.example");
+    let set = projects::header(&moved, "Set-Cookie");
+    assert!(moved.starts_with("HTTP/1.1 303 ") && set.starts_with("__Host-aiv-session=") && set.ends_with("; Secure"), "{moved}");
+    assert!(send("http://desk.example").starts_with("HTTP/1.1 400 "));
+    behind.kill().unwrap();
+    behind.wait().unwrap();
     app.ok(&mut app.command(&["people", "remove", "alice"]), None);
     assert!(ask("/desk/", &[]).starts_with("HTTP/1.1 401 "));
 }
@@ -926,12 +950,13 @@ fn a_form_changes_a_record_by_the_rights_of_now() {
     assert!(code == 409 && main.contains("This task has this form already."), "{main}");
     let (code, main) = send("alice", &place, &form("alice", "rename", "taken"));
     assert!(code == 422 && main.contains("This title is taken."), "{main}");
-    // Bob gets a role and a form, and the form is worth what the role is worth when it arrives.
+    // Bob reads the task and may not change it, so he gets no form. What he may add is his own.
     let key = place.split('/').nth(2).unwrap();
     host.share("alice", key, "bob", "member");
-    let theirs = form("bob", "rename", "Ours");
-    let (code, main) = send("bob", &place, &theirs);
-    assert!(code == 403 && main.contains("Renaming is not allowed.") && main.contains("value=\"Ours\""), "{main}");
+    assert!(see("bob", &place).starts_with("<h1>Mine</h1>") && !see("bob", &place).contains("<form"), "{}", see("bob", &place));
+    assert_eq!([see("bob", "/desk/"), see("alice", "/desk/")].map(|main| main.matches("<form").count()), [0, 2]);
+    assert_eq!((see("bob", "/").matches("<form").count(), projects::page(&host.1, NOBODY, "/", "").2.matches("<form").count()), (2, 1));
+    assert_eq!(send("bob", &place, &mine).0, 409);
     // Two forms of the same version at once: one is done.
     let two = ["A", "B", "C"].map(|title| form("alice", "rename", title));
     let codes = std::thread::scope(|scope| two.each_ref().map(|body| scope.spawn(|| send("alice", &place, body).0)).map(|one| one.join().unwrap()));

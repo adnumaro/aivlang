@@ -625,7 +625,14 @@ pub(crate) fn walked(
     portable(app)?;
     let temp = tempfile::tempdir()?;
     let wrapper = match served(app, "") {
-        true => service_wrapper(app, &backend::beam_name(&app.entry), "")?,
+        true => {
+            // Only this one question about the rights needs a transaction of the database.
+            let asks = "page_granted(What, Person, Owner) ->";
+            let wrapper = service_wrapper(app, &backend::beam_name(&app.entry), "")?;
+            assert!(wrapper.contains(asks), "the question about a right");
+            let own = "page_granted(What, Person, {walk, Directory}) -> walk_granted(What, Person, Directory);";
+            wrapper.replacen(asks, &format!("{own}\n{asks}"), 1)
+        }
         false => site_wrapper(app),
     };
     let last = "main(_) -> halt(64).";

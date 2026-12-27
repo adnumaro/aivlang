@@ -49,14 +49,14 @@ walk_page(Address, Records, Person) ->
                          {ok, Html} -> {ok, 'aiv@pages':document(Page, Html, <<>>, walk_host())};
                          {error, _} -> lost
                      end
-                 end, walk_reader(Records, Person), walk_offer(Person)) of
+                 end, walk_reader(Records, Person), walk_offer(Records, Person)) of
                 false when Person =:= '-' -> {page, Own, Name, <<>>};
                 Closed when Closed =:= false; Closed =:= nobody -> walk_closed(Page, Own, Records);
                 Ran -> walk_ran(Own, Name, Ran)
             end
     end.
 
-walk_host() -> {fun page_adds/3, {error, nil}, <<>>}.
+walk_host() -> {fun page_offers/1, fun page_adds/3, {error, nil}, <<>>}.
 
 %% Somebody who has not signed in gets the page that asks for it, and it knows where they
 %% wanted to go.
@@ -66,12 +66,12 @@ walk_closed(Page, Own, Records) ->
             none -> lost;
             {ok, Html} -> {ok, 'aiv@pages':shown(Html, Page, walk_host())}
         end
-    end, walk_reader(Records, nobody), walk_offer(nobody)),
+    end, walk_reader(Records, nobody), walk_offer(Records, nobody)),
     case walk_ran(Own, <<"sign_in">>, Ran) of {page, _, Name, Text} -> {closed, Own, Name, Text}; Other -> Other end.
 
 walk_alone(Own, Give, Records, Person) ->
     View = fun() -> case Give() of none -> lost; {ok, Html} -> {ok, 'aiv@html':render(Html)} end end,
-    walk_ran(Own, Own, page_run(View, walk_reader(Records, Person), walk_offer(Person))).
+    walk_ran(Own, Own, page_run(View, walk_reader(Records, Person), walk_offer(Records, Person))).
 
 walk_ran(Own, Name, {ok, Text}) -> {page, Own, Name, Text};
 walk_ran(Own, Name, lost) -> {lost, Own, Name, <<>>};
@@ -81,34 +81,35 @@ walk_ran(Own, Name, {failed, Why, Place}) -> {failed, Own, Name, [atom_to_binary
 -ifndef(AIV_WEB).
 walk_records() -> {[], []}.
 walk_reader(_, _) -> none.
-walk_offer(_) -> fun(_, _, _) -> {ok, []} end.
+walk_offer(_, Person) -> page_offer(Person, none, none).
 walk_unoffered(_, _) -> <<>>.
 walk_sent(_, _, _) -> none.
 -else.
 %% Records says for each key the value and whose it is. What a person gets of a record, and
-%% which fields, is up to the host: gate_seen/3 and page_typed/1 answer every request of a
+%% which fields, is up to the host: gate_seen/3 and page_read/2 answer every request of a
 %% page. Only the pages of a list are made here, because the host makes them in SQL.
+walk_seen(Records, Person, Record, Key) ->
+    {Value, Whose} = maps:get(Key, Records, {none, theirs}),
+    Role = case Whose of theirs -> denied; mine when Person =:= nobody -> denied; mine -> Person end,
+    try
+        {Row, read} = gate_seen(Key, Role, fun() -> {case Value of none -> 0; _ -> 1 end, case Value of none -> #{}; _ -> Value end} end),
+        page_read(Record, Row)
+    catch throw:_ -> {error, nil} end.
+
 walk_reader(Records, Person) ->
-    Seen = fun(Key) ->
-        {Value, Whose} = maps:get(Key, Records, {none, theirs}),
-        Role = case Whose of theirs -> denied; mine when Person =:= nobody -> denied; mine -> Person end,
-        try
-            {Row, read} = gate_seen(Key, Role, fun() -> {case Value of none -> 0; _ -> 1 end, case Value of none -> #{}; _ -> Value end} end),
-            page_typed(Row)
-        catch throw:_ -> {error, nil} end
-    end,
+    Seen = fun(Record, Key) -> walk_seen(Records, Person, Record, Key) end,
     fun({<<"signed_in">>, _, _}) -> {ok, Person =/= nobody};
-       ({<<"get">>, _, Key}) ->
+       ({<<"get">>, Record, Key}) ->
             walk_shown(Person, Key, get),
-            case Person =/= nobody orelse gate_open() of true -> {ok, Seen(Key)}; false -> nobody end;
+            case Person =/= nobody orelse gate_open() of true -> {ok, Seen(Record, Key)}; false -> nobody end;
        ({<<"list">>, _, _}) when Person =:= nobody -> nobody;
-       ({<<"list">>, _, After}) ->
+       ({<<"list">>, Record, After}) ->
             From = case After of {ok, Text} -> Text; _ -> <<>> end,
             Keys = lists:sort([Key || Key := {_, mine} <- Records, Key > From]),
             Own = lists:sublist(Keys, web_collection_default()),
             [walk_shown(Person, Key, list) || Key <- Own],
             Next = case length(Keys) > length(Own) of true -> {ok, lists:last(Own)}; false -> {error, nil} end,
-            {ok, {listed, [Found || Key <- Own, {ok, Found} <- [Seen(Key)]], Next}}
+            {ok, {listed, [Found || Key <- Own, {ok, Found} <- [Seen(Record, Key)]], Next}}
     end.
 
 %% The page that showed this record to this person first, and rather one about it than a list.
@@ -118,21 +119,36 @@ walk_shown(Person, Key, How) ->
         _ -> put({walk_shown, Person, Key}, {How, get(walk_address)}), ok
     end.
 
-%% A page asks its host for the hidden values of each form, with the act. So the walk knows what
-%% was offered to whom. As in the service, a form needs the version of a record that was read.
-walk_offer(Person) ->
-    fun(sign_in_form, _, _) -> {ok, []};
-       (Act, _, _) ->
-            case own_act(page_tag_of(Act)) of
-                {_, none, _} -> {ok, []};
-                {Name, Does, _} when Person =/= nobody ->
-                    case page_version(Does, Act) of
-                        unread -> {unread, Name};
-                        _ -> put({walk_offered, Person, Name, walk_about(Does, Act)}, true), {ok, []}
-                    end;
-                _ -> {ok, []}
-            end
+%% Whether a page shows a form to this person is up to the host too, in page_offer/3. The walk
+%% keeps what a page offered to whom. Nobody sends these forms, so they get no hidden values.
+walk_offer(Records, Person) ->
+    Who = case Person of nobody -> nobody; _ -> <<"walk">> end,
+    Host = page_offer(Who, {walk, walk_directory(Records, Person)}, none),
+    fun({offer, sign_in_form, _, _}) -> {ok, []};
+       ({offer, Act, _, _}) ->
+            {Name, Does, _} = own_act(page_tag_of(Act)),
+            Does =:= none orelse put({walk_offered, Person, Name, walk_about(Does, Act)}, true),
+            {ok, []};
+       (Question) -> Host(Question)
     end.
+
+%% The file of an operator that gives this person this role, or lets them own records.
+walk_directory(Records, Person) ->
+    Is = fun(Role) -> [<<"walk">> || Role =:= Person] end,
+    Grant = #{<<"owner">> => case Person of owner -> <<"walk">>; _ -> <<"theirs">> end, <<"members">> => Is(member),
+              <<"editors">> => Is(editor), <<"revision">> => 0, <<"approvals">> => []},
+    {walk, #{<<"walk">> => <<"walk">>}, case web_owned() of
+        0 -> #{Key => Grant || Key := {_, mine} <- Records};
+        _ -> {owners, sets:from_list([<<"walk">>])}
+    end}.
+
+%% page_granted/3 asks in a transaction of the database. Here the same action gets the file from
+%% above. Who wrote a draft and who has agreed is in the history of a record, and the walk has
+%% none. So there somebody else wrote it, and enough people have agreed.
+walk_granted({publish, _, _}, _, _) -> true;
+walk_granted(What, Person, Directory) ->
+    try {_, read} = (gate_action({may, What}))(Directory, <<"walk">>, Person, none), true
+    catch throw:_ -> false; _:_ -> unavailable end.
 
 %% The record that an act changes, or the one in which it adds or changes another.
 walk_about({_, _, At}, Act) -> {key, Key} = element(At, Act), Key;
@@ -143,7 +159,13 @@ walk_about(create, _) -> none.
 %% the number of records, a page with the first one, what it holds and what would change.
 walk_unoffered(Records, Person) ->
     Own = lists:sort([{Key, Value} || Key := {Value, mine} <- Records]),
-    [case walk_open(own_act(Tag), Own, Person) of
+    Offer = walk_offer(Records, Person),
+    May = fun(Record, Key, Act) ->
+        put(page_read, #{}),
+        Record =:= none orelse walk_seen(Records, Person, Record, Key),
+        Offer({offers, Act}) =:= {ok, true}
+    end,
+    [case walk_open(own_act(Tag), Tag, Own, Person, May) of
         [] -> <<>>;
         [create] -> [element(1, own_act(Tag)), <<"\t0\t\t\t\n">>];
         [child | _] -> [element(1, own_act(Tag)), <<"\t-\t\t\t\n">>];
@@ -153,20 +175,23 @@ walk_unoffered(Records, Person) ->
             [lists:join($\t, [Name, integer_to_binary(length(All)), Page, walk_said(Value), walk_changed(Value, Next)]), $\n]
     end || Tag <- walk_tags()].
 
-walk_open({Name, {change, _, _}, Fields}, Own, Person) ->
-    {record, Id, Tag, All} = aiv_schema(),
-    Shape = {record, Id, Tag, [One || {Field, _} = One <- All, lists:keymember(Field, 1, Fields)]},
+walk_open({Name, {change, _, _}, Fields}, _, Own, Person, _) ->
+    {record, Id, Type, All} = aiv_schema(),
+    Shape = {record, Id, Type, [One || {Field, _} = One <- All, lists:keymember(Field, 1, Fields)]},
     [{Key, Value, Next} || {Key, Value} <- walk_left(Name, Own, Person), Next <- walk_change(Person, Key, Value, Shape, 1)];
-walk_open({Name, {publish, _, _}, _}, Own, editor) ->
+%% A publication has only the key. The host says whether this person may publish the record as it
+%% is, and the rule says whether it takes the result.
+walk_open({Name, {publish, Kind, _}, _}, Tag, Own, Person, May) ->
     {_, Field, _, _} = gate_policy(),
-    [{Key, Value, Next} || {Key, #{Field := <<"Draft">>} = Value} <- walk_left(Name, Own, editor), Next <- [Value#{Field := <<"Published">>}],
+    [{Key, Value, Next} || {Key, Value} <- walk_left(Name, Own, Person), Next <- [Value#{Field := <<"Published">>}],
+                           May(Kind, Key, {Tag, {key, Key}}),
                            try gate_vote(#{<<"id">> => <<"walk">>, <<"key">> => Key, <<"version">> => 1, <<"value">> => Next}, Value) of ok -> true catch _:_ -> false end];
 %% A new record needs no other one, and the walk has some that the rule accepts.
-walk_open({Name, create, _}, [_ | _], Person) ->
-    [create || get({walk_offered, Person, Name, none}) =:= undefined];
+walk_open({Name, create, _}, Tag, [_ | _], Person, May) ->
+    [create || get({walk_offered, Person, Name, none}) =:= undefined, May(none, none, Tag)];
 %% The walk has no records inside another one, so it only knows that nobody has asked.
-walk_open({Name, {child, _, _}, _}, Own, Person) -> [child || _ <- walk_left(Name, Own, Person)];
-walk_open(_, _, _) -> [].
+walk_open({Name, {child, _, _}, _}, _, Own, Person, _) -> [child || _ <- walk_left(Name, Own, Person)];
+walk_open(_, _, _, _, _) -> [].
 
 %% The records that a page has read for this person, without the act. A record that no page reads
 %% is no condition of a view.

@@ -884,6 +884,8 @@ struct Found<'a> {
     refused: Vec<(u32, Option<String>)>,
     /// The acts that stand in a button.
     buttons: Vec<(u32, String)>,
+    /// The first form of a session.
+    session: Option<(u32, &'static str)>,
 }
 
 /// The call that this name of the Kit makes, with its arguments.
@@ -984,6 +986,11 @@ impl<'ast> Visit<'ast> for Found<'_> {
         {
             self.buttons.push((expr.location().start, name));
         }
+        for name in ["sign_in", "sign_out"] {
+            if call(expr, html::MODULE, name).is_some() {
+                self.session.get_or_insert((expr.location().start, name));
+            }
+        }
         if let Some(given) = call(expr, html::MODULE, "wrong")
             && let Some(field) = given.first()
         {
@@ -1036,8 +1043,15 @@ pub(crate) fn forms(app: &Checked) -> Result<(), Diagnostic> {
             forms: Vec::new(),
             refused: Vec::new(),
             buttons: Vec::new(),
+            session: None,
         };
         found.visit_typed_module(ast);
+        if let Some((at, form)) = found.session.filter(|_| app.pages.is_some() && app.web.is_none()) {
+            let why = format!(
+                "html.{form} is a form for the service that keeps the session, and this program has none, so it would lead nowhere. Take it out. A service has forms in contracts/access/ and contracts/web/."
+            );
+            return Err(Diagnostic::at("H012", name, at, why));
+        }
         for form in &found.forms {
             paired(app, form)?;
         }

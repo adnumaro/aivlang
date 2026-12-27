@@ -315,11 +315,43 @@ fn an_act_that_the_walk_cannot_ask_about_is_named() {
     assert_eq!((&report["complete"], &report["not_shown"]), (&json!(false), &json!(["what the service says to AddTask where no page offers it"])), "{report:#}");
 }
 
-/// The example has every part of a small service with pages, and `just judge-check` walks it too.
+/// `examples/desk` has every part of a small service with pages, and `just judge-check` walks it
+/// too. Its members may change nothing, so the host shows them no form for that.
 #[test]
-fn the_example_with_acts_has_no_finding() {
-    let report = walked(Path::new("../../examples/desk"), &[]);
+fn the_host_says_who_gets_a_form_in_the_walk_too() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = &dir.path().join("desk");
+    assert!(Command::new("cp").args(["-R", "../../examples/desk"]).arg(root).status().unwrap().success());
+    let report = walked(root, &[]);
     assert_eq!((&report["ok"], &report["complete"]), (&json!(true), &json!(true)), "{report:#}");
+
+    // Without a link in the page of an open task, its forms are the only way out.
+    let site = root.join("src/site.aivl");
+    let source = fs::read_to_string(&site).unwrap();
+    let write = |pairs: &[(&str, &str)]| {
+        let text = pairs.iter().fold(source.clone(), |text, (from, to)| {
+            assert!(text.contains(from), "{from}");
+            text.replace(from, to)
+        });
+        fs::write(&site, text).unwrap();
+    };
+    let nav = "before: [html.nav(\"Site\", [html.a(Home, [html.text(\"The start\")])])]";
+    let done = "Done -> [html.p([html.text(\"This task is done, so nobody can change it.\")])]";
+    write(&[(nav, "before: []"), (done, "Done -> [html.p([html.a(Home, [html.text(\"The start\")])])]")]);
+    let report = walked(root, &[]);
+    let found = findings(&report);
+    assert!(found.len() == 1 && found[0].0 == "Y017" && found[0].1.contains("for a member, who can only go back"), "{report:#}");
+    // The owner gets them, and with a link for the other two nothing is left to say.
+    let open = "Open -> [html.form(Change(";
+    write(&[(nav, "before: []"), (done, "Done -> [html.p([html.a(Home, [html.text(\"The start\")])])]"), (open, "Open -> [html.p([html.a(Home, [html.text(\"The start\")])]), html.form(Change(")]);
+    let report = walked(root, &[]);
+    assert_eq!((&report["ok"], &report["complete"]), (&json!(true), &json!(true)), "{report:#}");
+
+    // The view hides from the owner what the rule accepts.
+    write(&[("case found.value.status\n  Open -> [", "case found.value.status\n  Open if found.value.effort > 5 -> [html.p([html.text(\"This one takes too long.\")])]\n  Open -> [")]);
+    let report = walked(root, &[]);
+    let found = findings(&report);
+    assert!(found.len() == 2 && found.iter().all(|(code, says)| code == "Y018" && says.contains(" for a record that /desk/r0") && says.contains("offers the owner ")), "{report:#}");
 }
 
 /// The walk names what no accepted record has, and a rule that accepts nothing.

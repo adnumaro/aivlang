@@ -647,8 +647,13 @@ pub(crate) fn explain(
     {
         // The core names the nearest one before that.
         let near = start.split('`').nth(1).map(|near| format!(" Did you mean {near}?"));
+        // A store has what the program gives it, and only the project says that.
+        let ask = match name.starts_with("store/") {
+            true => format!("aivk context {} --types", error.module),
+            false => format!("aivk teach --library={name}"),
+        };
         error.message = format!(
-            "aiv/{name} has no {value}.{} aivk teach --library={name} prints what it has.",
+            "aiv/{name} has no {value}.{} {ask} prints what it has.",
             near.unwrap_or_default()
         )
         .into();

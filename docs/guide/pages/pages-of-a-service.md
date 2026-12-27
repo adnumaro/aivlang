@@ -52,6 +52,8 @@ The grant `Read<task>` brings the store `task`, which holds the records of the f
 
 A third one, `task.key("demo")`, makes a key from a string.
 
+`task.list` gives the tasks in which this person has a role, 20 at a time. A task with a public field is not in the list of somebody without a role in it.
+
 The front page asks something else, and we come to it [below](#a-page-for-visitors-and-for-people).
 
 `Error(Nil)` is the answer for a task that does not exist and for one that this person may not read. The view cannot tell them apart, and neither can the person. Nothing in the store writes, because [a view only looks](serving-a-site.md#a-view-only-looks).
@@ -89,6 +91,24 @@ Only the owner reads notes.
 
 When we took the title away from members, the view stopped compiling at the place that shows it.
 
+If each person has [records of their own](first-web-service.md) and shares none, nobody but the owner reads them. Then every field is a plain value, also one that the form gives only to the owner. The command `aivk context` prints what the store of a program has:
+
+```run
+aivk context site shop --types | grep 'store/task'
+```
+
+```output
+  aiv/store/task.get  fn(task.Key) -> Result(task.Found, Nil) ! {Read<task>}
+  aiv/store/task.key  fn(String) -> task.Key ! {}
+  aiv/store/task.list  fn(Result(String, Nil)) -> task.Listed ! {Read<task>}
+  aiv/store/task.Found(key task.Key, version Int, value task.Shown)
+  opaque aiv/store/task.Key
+  aiv/store/task.Listed(items List(task.Found), next Result(String, Nil))
+  aiv/store/task.Shown(title String, status Status, effort Int, notes Result(String, Nil))
+```
+
+`task.Found` is a record with its key and its version, and `task.Shown` has its fields as this person may read them. A function that gets a `task.Found` can be tried with a value that we write, as the guide on [forms and acts](forms-and-acts.md#a-form-for-each-item-of-a-list) shows.
+
 ## Who sees what
 
 `aivk dev shop` starts the service as before. Its answer has one more address, `site`, for the pages. The owner stores a task, and then we ask for its page as the owner, as a member and as nobody:
@@ -113,13 +133,13 @@ curl -q --config $owner -o /dev/null -w '%{http_code}' $site/desk/other/
 404
 ```
 
-Nobody writes this check. The Kit knows that `Tasks` and `One` read a record, so they are for people of the service. Somebody who has not signed in gets the status 401 with the page that the contract names in `sign_in`, whether or not the task exists. `Home` reads no record, so it is for everybody. So is every text that stands in the source of such a page: write nothing confidential there. `aivk inspect shop` says who opens each page, in `open_to`, and which fields it can show, in `can_show`.
+Nobody writes this check. The Kit knows that `Tasks` and `One` read a record, so they are for people of the service. Somebody who has not signed in gets the status 401 with the page that the contract names in `sign_in`, whether or not the task exists. `Home` reads no record, so it is for everybody. So is every text that stands in the source of such a page: write nothing confidential there. `aivk inspect shop` says of each page who opens it and which fields it can show. With `--json` these are `open_to` and `can_show`.
 
 The person is known by the same token as in the JSON routes. A browser does not send a token by itself, so it [signs in](#signing-in-with-a-browser).
 
 ## What nobody keeps
 
-A page with a record belongs to one person. No shared cache may keep it, and the browser of that person asks each time whether it has changed:
+A page with the records of a person belongs to that person. No shared cache may keep it, and the browser of that person asks each time whether it has changed:
 
 ```live
 curl -q --config $owner -o /dev/null -w '%header{cache-control}' $site/desk/demo/
@@ -131,7 +151,7 @@ private, no-cache
 public, max-age=0, s-maxage=60
 ```
 
-If the operator takes the token of somebody away, or the role in a record, their next request sees that.
+If the operator takes the token of somebody away, or the role in a record, their next request sees that. A visitor who reads [a public field](#what-everybody-may-read) gets a page that a shared cache may keep, and it has to ask each time.
 
 ## Signing in with a browser
 
@@ -215,7 +235,7 @@ curl -o /dev/null -w '%{http_code}' $url
 403
 ```
 
-The last answer is the one of the JSON route. It asks for a token also when a field is public.
+The last answer is the one of the JSON route. It is for somebody with a role in the record, also when a field is public. The page shows a public field to everybody, and the JSON route refuses it to a person who has a token and no role there.
 
 As soon as one field is public, a view gets every other one as a `Result`, also those for members, because a visitor does not have them. In a service with [publications](access-and-roles.md#approving-a-publication), a page shows the public fields of a record only after somebody has published it.
 

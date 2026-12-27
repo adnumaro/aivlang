@@ -117,7 +117,7 @@ page "Tasks" en /
 OK · 1 page
 ```
 
-`task.change` changes the fields that the act has and leaves the others as they are. `task.create` needs every field of a task. The service decides on both as it does for its JSON address: the same people may do it, and [the rule of the service](transactions-and-votes.md) accepts or refuses the result. A page can never allow more than that.
+`task.change` changes the fields that the act has and leaves the others as they are. `task.create` needs every field of a task. In a service with [publications](access-and-roles.md#approving-a-publication) there is `task.publish` too, for an act that has only the key. The service decides on both as it does for its JSON address: the same people may do it, and [the rule of the service](transactions-and-votes.md) accepts or refuses the result. A page can never allow more than that.
 
 An act for a record inside another one can create it, as `task.create` does in a service with projects. It cannot change one yet, because no page can read such a record.
 
@@ -201,6 +201,22 @@ curl -b jar -c jar $site$(cat place) | grep -o '<main>.*</h1>'
 
 The words travel in a cookie that only the service can read. It is for this person and this page, and ends after a minute.
 
+## Who gets a form
+
+A person gets a form or a button only if the service would let them do its act now. The Kit takes the rights from the contracts, so no view asks for them. Somebody who has not signed in sees the front page without its form:
+
+```live
+curl $site/ | grep -o '<main>.*</main>'
+```
+
+```output
+<main><h1>Tasks</h1></main>
+```
+
+It is the same for a person who may read a task and not change it, and for a record that is published. What stands around the form stays on the page. So a heading for the form belongs into its function. An act without `does` changes nothing, and its form is for everybody.
+
+How many records a person may have is a limit and no right. Whoever has reached it still gets the form, and reads the words of `refused` with the status 403.
+
 ## A form that is out of date
 
 A form for a record carries the version that the person saw. If somebody else changes the task in the meantime, the form comes back with the text of the person, over the task as it is now. We open the page in two windows. We send the form of the first one three times, the last time with another title, and then the form of the second one:
@@ -252,9 +268,9 @@ curl -b jar --config form -o /dev/null -w '%{http_code}' $site$(cat place)
 303
 ```
 
-The first request asks for another status than the button. The same happens to the form of somebody else. A person who has no right to the change gets the page back with the words of `refused` and the status 403. If the database does not answer, nobody knows whether the task has changed. Then the page has the words of `Unknown` and the status 503.
+The first request asks for another status than the button. The same happens to the form of somebody else. If somebody loses the right between the page and the request, the page comes back with the status 403 and without the form, and the words of `refused` stand at its start. If the database does not answer, nobody knows whether the task has changed. Then the page has the words of `Unknown` and the status 503.
 
-An act needs a person. Without one the service answers 401 with the page in `sign_in`, and [who signs in there](#signing-in) comes back to the page with the form.
+An act that does something needs a person. Without one the service answers 401 with the page in `sign_in`, and [who signs in there](#signing-in) comes back to the page with the form.
 
 ## The controls
 
@@ -268,6 +284,8 @@ Which controls a field can have depends on its type:
 | `Day` of [aiv/day](aiv-day.md) | `html.date` |
 | `List(T)` | `html.checkboxes` |
 | any of the first four, or alternatives without fields | `html.select`, `html.radios`, `html.choose` |
+
+The choices of a control are what a person sees, and no limit for what arrives. Somebody can send every value that the type has, also one that `html.select` did not show. The rule of the service decides whether it is right.
 
 A `Result(T, Nil)` has the controls of `T`. Another control does not compile:
 
@@ -297,7 +315,7 @@ The notes of a task are a `String` in the record and a `Result(String, Nil)` in 
 
 ## What a person reads
 
-`say` has the words for what the Kit finds wrong before the program gets an act, such as an empty field. `done` has the page and the words after an act, and `refused` has the words if the service refuses it. The last value of each is the page with the form. So "Finish" in a filtered list can lead back to that list, and a site in two languages can answer in the language of the page.
+`say` has the words for what the Kit finds wrong before the program gets an act, such as an empty field. `done` has the page and the words after an act, and `refused` has the words if the service refuses it. `done` also gets the key of the record as a String. For `Add` it is the one that the service has given, and for an act that changes nothing it is empty. The last value of each is the page with the form. So "Finish" in a filtered list can lead back to that list, and a site in two languages can answer in the language of the page.
 
 `done` has a row for each act and `say` one for each fault. Aiv asks for a row that is missing:
 
@@ -347,12 +365,49 @@ The Kit writes the labels, the hints and the words about a mistake, and gives th
 | what is wrong with a field | `label ~ strong`, `legend ~ strong` |
 | a control with something wrong | `[aria-invalid]` |
 | words about the whole form | `form > [role=alert]` |
+| a form that waits for its answer | `form[aria-busy]` |
 
-A class or an `id` in the list of a control belongs to the `div` or the `fieldset` around it.
+A class or an `id` in the list of a control belongs to the `div` or the `fieldset` around it. In the list of `html.form` it belongs to the form, and in that of `html.button` or `html.submit` to the button. The script of the Kit marks a form that waits. Without the script the browser shows that it loads a page.
+
+The Kit writes these elements, and they can change before Aiv 1.0. A stylesheet that depends on them has to change then, and no check says so.
+
+## A form for each item of a list
+
+The function of a form can get further values after its fields. With them each form says what it is about, because two buttons with the same words that ask different things are [refused](judging-a-page.md). An `html.id` around each item keeps the forms apart:
+
+```text shop/src/rows.aivl
+row found task.Found = html.li([html.id(found.key), html.form(Rename(key: found.key, title: found.value.title), naming(found.value.title)), html.button(Finish(key: found.key, status: Done), [html.text("Finish " <> found.value.title)])])
+naming _ title name = [html.input(title, "New title of " <> name, []), html.submit([html.text("Rename " <> name)])]
+sample = Html(lang: "en", title: "Tasks", head: [], before: [], main: [html.h1([html.text("Tasks")]), html.ul([row(task("a", "Shelves")), row(task("b", "Boat"))])], after: [])
+task key title = task.Found(key: task.key(key), version: 1, value: task.Shown(title:, status: Open, effort: 1, notes: ""))
+```
+
+```run
+aivk form modules/rows --project shop exports=row imports=aiv/html,aiv/store/task,asks,domain
+aivk judge shop --page rows.sample --tree
+```
+
+```output
+modules/rows · 5 of 5 filled.
+page "Tasks" en
+ main
+  heading 1 "Tasks"
+  - form
+     textbox "New title of Shelves" required
+     button "Rename Shelves"
+    form button "Finish Shelves"
+  - form
+     textbox "New title of Boat" required
+     button "Rename Boat"
+    form button "Finish Boat"
+OK · 1 page
+```
+
+The page has these rows for `task.list`, and `sample` has two tasks that we wrote.
 
 ## Signing in
 
-Two forms go to the service itself. `html.sign_in` takes the words for a key that nobody has, and a function that gets one field. Only `html.password` takes that field, so no act can carry a key. `html.sign_out` is a button. The service [keeps the person signed in](pages-of-a-service.md#signing-in-with-a-browser) and leads them to the page that they asked for:
+Two forms go to the service itself. `html.sign_in` takes the words for a key that nobody has, and a function that gets one field. Only `html.password` takes that field, so no act can carry a key. `html.sign_out` is a button. The service [keeps the person signed in](pages-of-a-service.md#signing-in-with-a-browser) and leads them to the page that they asked for. The function that the contract names in `sign_in` gets that page, as `enter` above:
 
 ```text shop/src/entry.aivl
 door = Html(lang: "en", title: "Sign in", head: [], before: [], main: [html.h1([html.text("Sign in")]), html.sign_in("This key is not known.", signing), html.sign_out([html.text("Sign out")])], after: [])
@@ -376,6 +431,6 @@ page "Sign in" en
 OK · 1 page
 ```
 
-`aivk inspect` lists which acts each page offers, and the acts that no page offers. The page on [aiv/html](aiv-html.md) describes every control. The project `examples/desk` in the repository is a service with a list, a page for each task and three acts.
+`aivk inspect` lists which acts each page offers, and the acts that no page offers. The page on [aiv/html](aiv-html.md) describes every control. The project `examples/desk` in the repository is a service with a list, a page for each task and three acts. In the next guide a record has [lists of its own](lists-and-documents.md).
 
 @checks tools/cli/tests/acts.rs, tools/cli/tests/access_postgres/acts.rs, tools/cli/tests/page_script.rs, just judge-check

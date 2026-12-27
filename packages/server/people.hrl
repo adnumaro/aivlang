@@ -258,6 +258,10 @@ people_apply({change, Key, Id, V, Fields}, Ns, Digest, Live) ->
             Same(Prior),
             {receipt(Command), replay}
     end;
+%% Everybody whom the service knows may create records. How many is no right.
+people_apply({may, create}, _, Digest, Live) ->
+    _ = people_select(Live, Digest, <<"aiv_people_who">>, <<>>, <<>>, []),
+    {#{}, read};
 %% The key comes from the person and the request, so that a repetition finds it.
 people_apply({create, Id, Value}, Ns, Digest, {postgres, _, {Schema, Seal}} = Live) ->
     {#{name := Subject, person := Person} = Self, _} =
@@ -308,7 +312,7 @@ people_apply({What, After, Limit}, _, Digest, {postgres, _, {Schema, Seal}} = Li
             {Key, Subject} when What =:= collection, First =/= nil -> [#{<<"key">> => Key, <<"version">> => First}];
             {Key, Subject} when First =/= nil ->
                 {Version, Value} = people_value(Seal, Key, Latest),
-                [#{<<"key">> => Key, <<"version">> => Version, <<"value">> => gate_read(people_role(Number), Value)}];
+                [gate_shown(people_role(Number), #{<<"key">> => Key, <<"version">> => Version, <<"value">> => Value})];
             _ -> []
         end
     end, Page),

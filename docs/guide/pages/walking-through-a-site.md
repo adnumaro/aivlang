@@ -97,7 +97,7 @@ The walk divides a list into pages itself. Which record and which field a person
 
 Nobody writes them. The Kit starts from a plain task and changes one field after the other: each alternative of a type, a value and none, a list with nothing in it, the numbers next to those in the rule, a very long word and a text with `<` in it. The [rule of the service](transactions-and-votes.md) then decides. Only what it accepts is a record, as a new one or as a change of another one. So the walk never shows a finished task that nobody could finish.
 
-The view asks for these records as it asks in the service. Which record a person gets and which of its fields comes from the same functions that serve them. There is one exception, and the last line says it: the walk itself divides a list into pages. No database runs and no address is opened. A clock stands still, so the same program gives the same answer.
+The view asks for these records as it asks in the service. Which record a person gets, which of its fields and which forms comes from the same functions that serve them. There is one exception, and the last line says it: the walk itself divides a list into pages. No database runs and no address is opened. A clock stands still, so the same program gives the same answer.
 
 ## A condition that only the view has
 

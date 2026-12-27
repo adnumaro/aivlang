@@ -21,6 +21,7 @@ owned_action(Payload, Quota) ->
         {create,_,_} -> Payload;
         {collection,_,_} -> Payload;
         {shown,_,_} -> Payload;
+        {may,_} -> Payload;
         {change,_,_,_,_} -> Payload;
         {changes,_,_,_,_} -> Payload;
         {people,_,_,_} -> Payload;
@@ -48,7 +49,11 @@ owned_hash(Label, Ns, Subject, Suffix) ->
 owned_apply({collection,After,Limit}, {_,_,_,Keys}, Live) ->
     web_page_keys([K || K <- Keys, K > After], Limit, Live);
 owned_apply({shown,After,Limit}, {_,_,_,Keys}, Live) ->
-    web_page_keys([K || K <- Keys, K > After], Limit, fun doc_project_key/1, Live, values);
+    {#{<<"items">> := Items} = Page, read} =
+        web_page_keys([K || K <- Keys, K > After], Limit, fun doc_project_key/1, Live, values),
+    {Page#{<<"items">> := [gate_shown(owner, Item) || Item <- Items]}, read};
+%% Whoever comes here may create records. How many is no right, and the refusal says it.
+owned_apply({may,create}, _, _) -> {#{},read};
 owned_apply({read,Key}, {_,_,_,Keys}, Live) ->
     gate_require(lists:member(Key, Keys)),
     {Version,Value} = row(Key, Live),

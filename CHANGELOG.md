@@ -28,7 +28,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - A console program can print a page, and `aivk build` writes the pages of a site as files. The JavaScript Kit refuses the module with `J001`, and the native Kit with `N003`.
 
-  - `aivk teach --html` is the lesson, and `aivk teach --library=html` lists the functions. The guide has a page on [HTML pages](docs/guide/pages/html-pages.md) and one on [the module](docs/guide/modules/aiv-html.md). `examples/pages` has a front page, an article and a page of a wiki.
+  - `aivk teach --html` is the lesson, and `aivk teach --library=html` lists the functions. The guide has a page on [HTML pages](docs/guide/pages/html-pages.md) and one on [the module](docs/guide/modules/aiv-html.md). `examples/pages` has a front page, an article, a page of a wiki and a search.
 - Added a script for the browser, `packages/http/page.mjs`, that puts the next version of a page over the open one and keeps what the person was doing: typed text, focus, scroll, open parts and media. It is the same file for every application, and every page works without it. `just page-check` runs its tests in Chromium. The [evidence](docs/research/evidence.md#putting-a-page-over-the-open-one) has its rules, its size and a comparison with plain navigation, which is about as fast on pages of up to 1,000 rows.
 
 - A service whose people are in a file keeps its connection to the database when it refuses a request. Before, each refusal inside a transaction cost a new login, so a request for a record of somebody else took about 8 ms instead of 3 and loaded the database more than a granted one. A connection on which a statement failed is still thrown away.
@@ -37,11 +37,11 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - Added the pages of a site as one closed type. A module without equations lists them, as in `Page = Home | Pricing | Post(slug String)`, and one exported function gives the HTML of each. A page without a row in that function does not compile. Neither does a link to a page that does not exist, or one without a field: `html.a(Post("first"), [...])` takes the page itself.
 
-  - A new kind of contract, `contracts/pages`, gives each page its address: `aivk form pages/sitemap view=site.view Home.path=/ Post.path=/blog/{slug}/`. The Kit proposes the address of a new page. A page keeps its address when somebody renames it in the type. The fields in `state` stand in the query, and one with its value at the start is left out. So one page has one address. Two pages with the same address, a field without a place and a field that no text can say are refused. The new codes are `H006` to `H010`.
+  - A new kind of contract, `contracts/pages`, gives each page its address: `aivk form pages/sitemap view=site.view Home.path=/ Post.path=/blog/{slug}/`. The Kit proposes the address of a new page. A page keeps its address when somebody renames it in the type. The fields in `state` stand in the query, and one with its value at the start is left out. So the Kit writes one address for one page. Two pages with the same address, a field without a place and a field that no text can say are refused. The new codes are `H006` to `H010`.
 
   - The Kit derives the address of a page and the page of an address. A string from data is one part of a path, also if it holds `/`, `..` or a word that another page has there. A test reads thousands of generated pages back from their addresses.
 
-  - `aivk build` writes a file for each page whose view has no effects and whose address has no state, with the files of the folder `static`. The addresses end with `/` and the files are called `index.html`, which every host of files that we compared serves without a redirect. The build refuses a link of these pages that leads nowhere, and a link of any page to one for which the view gives an `Error`. The contract can name a page for an address that leads to none, and the build writes it as `404.html`. Every page has a `<link rel="canonical">` with its one address. A project with pages needs no `main`.
+  - `aivk build` writes a file for each page whose view has no effects and whose address has no state, with the files of the folder `static`. The addresses end with `/` and the files are called `index.html`, which every host of files that we compared serves without a redirect. The build refuses a link of these pages that leads nowhere, and a link of any page to one for which the view gives an `Error`. It also refuses the same page twice in `write`, because two things with one name have one address and one of them would be on no page. The contract can name a page for an address that leads to none, and the build writes it as `404.html`. Every page has a `<link rel="canonical">` with its one address. A project with pages needs no `main`.
 
   - A page or an address in the source stands wherever a type asks for a `Url`: in a call, also of a function of the application, and in a field of a record. The compiler checks the address: `"https://example.org"`, `"mailto:ada@example.org"`, `"#prices"`, or `"/site.css"` for `static/site.css`. Pages or addresses that stand beside a list of `Url` values, as in `[Home, ..more]`, become addresses too. The address of a file gets the first 12 characters of the SHA-256 of its content. The addresses in a stylesheet have to lead to a file too. The address of a page as a string becomes the value of that page, and `aivk build` leaves it in the source.
 
@@ -49,11 +49,11 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - `aivk inspect` lists the address and the effects of each page. The effects are those of that page alone, also if one function gives a part of every page.
 
-  - `aivk teach --pages` is the lesson, and the guide has a page on [a site](docs/guide/pages/a-site.md). `examples/pages` is a site of three pages now. The [evidence](docs/research/evidence.md#the-pages-of-a-site) has the numbers and the limits.
+  - `aivk teach --pages` is the lesson, and the guide has a page on [a site](docs/guide/pages/a-site.md). `examples/pages` is a site of four pages. The [evidence](docs/research/evidence.md#the-pages-of-a-site) has the numbers and the limits.
 
 - A program serves its pages. `aivk dev` shows a site on the same computer, without Docker, because a site has no database. `aivk serve --port 8080` does the same at a fixed port, and `aivk bundle` puts the program, the pages and the files into one file for a server, with `--https` for a certificate. The [guide](docs/guide/pages/serving-a-site.md) has a page on it.
 
-  - Pages with an effect or with a state are served too, which no host of files can do. An address in another spelling leads to the one address of the page with the status 308. An address that leads to no page, and a page for which the view gives an `Error`, get the page that the contract names in `missing`, with the status 404.
+  - Pages with an effect or with a state are served too, which no host of files can do. A path in another spelling leads to the one of the page with the status 308. An address that leads to no page, and a page for which the view gives an `Error`, get the page that the contract names in `missing`, with the status 404.
 
   - Nobody writes a rule for a cache. The host takes it from the effects of the view: a shared cache can give a page without effects to everybody for 60 seconds, and a page with an effect has to be asked for each time. A browser always asks, and gets the status 304 if nothing has changed. A file of `static` is kept for a year under the address with its digest. Pages and files are compressed with gzip, and a connection stays open for the next request.
 
@@ -61,9 +61,11 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - The contract of the pages has a new field, `failed`, for the page that a person sees when a view stops or takes longer than a second. The host builds that page when it starts. The operator gets one line with the page, the kind of failure and the function, and never an address or a text of a person. A form without the field stays valid.
 
-  - Each page comes with a policy that forbids scripts, styles in the page, frames and plugins, which `aiv/html` has no element for. Only a page with a state in its address loads the script of the Kit, `packages/http/page.mjs`.
+  - Each page comes with a policy that forbids scripts, styles in the page, frames and plugins, which `aiv/html` has no element for. Only a page with a state in its address, a page with a form and a page of one person load the script of the Kit, `packages/http/page.mjs`.
 
   - Aiv refuses the address of a stylesheet of another site, a page whose address begins with `/aiv/`, a file in `static/aiv/`, and a file for a page with a `/` in the value of a field, because a host of files would look for it in another folder.
+
+  - A proxy on the same machine can have the certificate. The file for `--https` then names only the host, and the service answers for that name as if it had the certificate itself, with the cookie of a session that travels only over HTTPS. This holds for a service without pages too.
 
   - A service with its people in the database can start with `--https`. Before, it stopped with "Aiv HTTPS unavailable", whatever the deployment file said.
 
@@ -107,6 +109,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - We compared the tree with the one of headless Chromium 160 for the pages of the example and 3,000 random ones. The roles and names of their 55,032 nodes were the same. The [evidence](docs/research/evidence.md#what-a-person-gets-from-a-page) lists what the comparison leaves out. `just judge-check` repeats it with 800 random pages. Judging a table of 20,000 rows took 0.07 seconds on one computer, about as long as rendering it.
 
+  - It does not know the style of a page. So it says nothing about contrast or about whether a part is visible. The guide has a page on [judging a page](docs/guide/pages/judging-a-page.md).
+
 - Added forms and acts. An act names what a person asks for, as a value of a closed type: `Act = Rename(key task.Key, title String) | Finish(key task.Key, status Status)`. `html.form(Rename(key, title), renaming)` builds a form from an act and the name of a function, which gets one field for each field of the act and makes the controls: `renaming _ title = [html.input(title, "Title", []), html.submit([html.text("Rename")])]`. `html.button(Finish(key, status: Done), [html.text("Finish")])` is a whole form with nothing to fill in. A page in place of the act makes a search, whose words stand in the address.
 
   - The type of a field says which controls it can have, and a wrong one is refused with those that fit. If only one takes the same values, `aivk build` writes it. The new controls are `input`, `textarea`, `number`, `date`, `checkbox`, `select`, `radios`, `checkboxes` and `choose`. Each takes its label, so none can be without one. `aiv/day` is a new module with the type `Day`.
@@ -121,6 +125,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - A service does what a form asks, with the rights of the person and by the rule of the service, and leads to the page in `done`, which says so once. A refused form comes back with the text of the person and the words at the field.
 
+  - A page shows a form or a button only to a person who may do its act on this record now. The Kit takes the rights from the contracts, and no view asks for them. Somebody who has not signed in gets only the forms of acts that change nothing.
+
   - A form that comes twice is done once. If somebody else has changed the record since the person saw it, the page comes back as it is now, with the text of the person.
 
   - The hidden values of a form carry a signature. The service does nothing that no page has offered to this person. So the view has to read the record of a form, and `H012` refuses a page that does not, and a control for the key of the record.
@@ -129,7 +135,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - Whoever signs in from a page comes back to that page, also after a wrong key.
 
-  - `html.sign_in` and `html.sign_out` are the forms of a session. Only `html.password` takes the key, and no act can carry one.
+  - `html.sign_in` and `html.sign_out` are the forms of a session. Only `html.password` takes the key, and no act can carry one. A site without a service cannot have them.
 
   - `aivk judge` reads forms and controls as Chromium does. `Y011` is new and refuses a control without words, and `Y012` a form that nobody can send. `aivk inspect` lists the acts that each page offers and those that no page offers.
 
@@ -137,7 +143,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - A type of a store always carries the name of the store, as in `task.Key` or `pages.Key`. `aivk build` writes it where only one store can be meant. So a second store changes nothing in a source.
 
-  - `Html` and `Node` have no parameter for the acts any more. `aivk teach --acts` is the lesson, and the guide has a page on [forms and acts](docs/guide/pages/forms-and-acts.md). `examples/pages` has a search, and `examples/desk` is a service with a list, a page for each task and three acts. The [evidence](docs/research/evidence.md#forms-and-acts) has the checks and the limits.
+  - `aivk teach --acts` is the lesson, and the guide has a page on [forms and acts](docs/guide/pages/forms-and-acts.md). `examples/pages` has a search, and `examples/desk` is a service with a list, a page for each task and three acts. The [evidence](docs/research/evidence.md#forms-and-acts) has the checks and the limits.
 
 - Added `aivk walk`. It goes from page to page as each person of a site or a service does, judges every page and finds what one page alone cannot show. No browser, no server and no database runs.
 
@@ -154,8 +160,6 @@ This is the canonical version history for the language, compiler, Kit and runtim
   - `aivk judge` and the walk stop a view that takes more than a second or too much memory, and name it with `Y015`. Before, a view that never ended kept the judge busy for ever. `aivk check` of a site says how many pages are not judged and with which commands. The `AGENTS.md` of a new project and `aivk teach` name them too. The tree of a date no longer says that it is required, because Chromium does not.
 
   - The guide has a page on [walking through a site](docs/guide/pages/walking-through-a-site.md), and the [evidence](docs/research/evidence.md#a-walk-through-a-site) has the numbers.
-
-  - It does not know the style of a page. So it says nothing about contrast or about whether a part is visible. The guide has a page on [judging a page](docs/guide/pages/judging-a-page.md).
 
 ## 0.3.0-dev.39
 

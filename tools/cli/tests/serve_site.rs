@@ -360,6 +360,52 @@ fn a_certificate_gives_the_site_a_name() {
     assert!(!out.status.success() && out.stdout.is_empty(), "{out:?}");
 }
 
+/// A proxy on the same machine has the certificate. The file says the name that people use, and
+/// the host answers as if it had the certificate itself: only for that name and its own forms.
+#[test]
+fn a_proxy_with_the_certificate_gives_the_site_a_name() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = project();
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().canonicalize().unwrap().join("https.json");
+    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let start = |config: &str, port: u16| {
+        fs::write(&file, config).unwrap();
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).unwrap();
+        let mut kit = Command::new(projects::KIT);
+        kit.arg("serve").arg(dir.path()).args(["--port", &port.to_string(), "--https"]).arg(&file);
+        let mut process = kit.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
+        let mut line = String::new();
+        BufReader::new(process.stdout.take().unwrap()).read_line(&mut line).unwrap();
+        (process, line)
+    };
+    // Without a port nobody could tell the proxy where to go, and a file with half of the
+    // certificate is a mistake.
+    for (config, port) in [(r#"{"host":"trips.example"}"#, 0), (r#"{"host":"trips.example","cert_file":"/a"}"#, port), (r#"{"host":"trips.example","bind":"0.0.0.0"}"#, port)] {
+        let (mut process, line) = start(config, port);
+        assert!(line.is_empty() && !process.wait().unwrap().success(), "{config}");
+    }
+    let (mut process, line) = start(r#"{"host":"trips.example"}"#, port);
+    assert_eq!(line, "https://trips.example/\n");
+    let ask = |start: &str, host: &str, more: &str| {
+        let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        write!(stream, "{start} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n{more}\r\n").unwrap();
+        let mut all = String::new();
+        stream.read_to_string(&mut all).unwrap();
+        all
+    };
+    let page = ask("GET /blog/first/", "trips.example", "");
+    for part in ["HTTP/1.1 200", "<link rel=\"canonical\" href=\"https://trips.example/blog/first/\">", "Strict-Transport-Security: max-age=31536000\r\n", "img-src 'self' https:; "] {
+        assert!(page.contains(part), "{part} {page}");
+    }
+    for (host, more) in [("127.0.0.1", ""), ("other.example", ""), ("trips.example", "Origin: http://trips.example\r\n")] {
+        assert!(ask("GET /", host, more).starts_with("HTTP/1.1 400"), "{host} {more}");
+    }
+    assert!(ask("GET /", "trips.example", "Origin: https://trips.example\r\n").starts_with("HTTP/1.1 200"));
+    process.kill().unwrap();
+    process.wait().unwrap();
+}
+
 /// The host of the pages never runs `main`, nor the client that `main` calls a service with.
 #[test]
 fn a_program_with_a_main_of_its_own_has_a_site_too() {
@@ -458,11 +504,12 @@ fn a_browser_may_fetch_only_pages_without_effects_ahead() {
 fn a_form_leads_to_the_page_of_its_act() {
     let dir = project();
     let root = dir.path();
-    fs::write(root.join("src/asks.aivl"), "Act = Find(slug String)\n").unwrap();
-    projects::edit(root, "src/site.aivl", "[html.p([html.a(Post(\"first\"), [html.text(\"First\")])])]", "[html.form(Find(_), finding)]");
-    let more = r#"finding slug = [html.input(slug, "Name", []), html.submit([html.text("Go")])]
+    fs::write(root.join("src/asks.aivl"), "Act = Find(slug String, tasks Int, more Int)\n").unwrap();
+    projects::edit(root, "src/site.aivl", "[html.p([html.a(Post(\"first\"), [html.text(\"First\")])])]", "[html.form(Find(slug: _, tasks: _, more: _), finding)]");
+    let more = r#"finding slug tasks more = [html.input(slug, "Name", []), html.select(tasks, "Tasks", numbers, []), html.radios(more, "More", numbers, []), html.submit([html.text("Go")])]
+numbers = [html.option(1, "One"), html.option(2, "Two")]
 done act _ _ = case act
-  Find(slug) -> html.go(Post(slug))
+  Find(slug:, ..) -> html.go(Post(slug))
 say trouble _ = case trouble
   Empty -> "Fill this in."
   NoNumber -> "Write a number."
@@ -486,16 +533,18 @@ say trouble _ = case trouble
         (status(&head).to_owned(), head, String::from_utf8(body).unwrap())
     };
     let form = "application/x-www-form-urlencoded";
-    let (code, head, _) = send("/", form, "Act=find%20find&slug=a%20b");
+    let (code, head, _) = send("/", form, "Act=find%20find&slug=a%20b&tasks=1&more=2");
     assert_eq!((code.as_str(), header(&head, "Location"), header(&head, "Cache-Control")), ("303", "/blog/a%20b/", "no-store"));
-    let (code, head, page) = send("/", form, "Act=find%20find&slug=+");
+    // A browser sends the empty choice of a select, and nothing for radios.
+    let (code, head, page) = send("/", form, "Act=find%20find&slug=+&tasks=");
+    assert!(["tasks", "more"].iter().all(|name| page.contains(&format!("<strong id=\"find-{name}-error\">Choose one.</strong>"))), "{page}");
     assert!(code == "422" && page.contains("<strong id=\"find-slug-error\">Fill this in.</strong>") && !head.contains("ETag"), "{head}{page}");
     for body in ["", "Act=other%20find&slug=a", "%ff"] {
         let (code, _, page) = send("/", form, body);
         assert!(code == "409" && page.contains("Try again."), "{code} {page}");
     }
     for (path, kind, wanted) in [("/", "text/plain", "400"), ("/long/", form, "405"), ("/nowhere/", form, "404"), ("/site.css", form, "404")] {
-        assert_eq!(send(path, kind, "Act=find%20find&slug=a").0, wanted, "{path}");
+        assert_eq!(send(path, kind, "Act=find%20find&slug=a&tasks=1&more=1").0, wanted, "{path}");
     }
 }
 

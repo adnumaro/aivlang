@@ -732,7 +732,8 @@ fn nothing(
   []
 }
 
-/// The same for whoever serves the page. `adds` gives the hidden values that go with an act,
+/// The same for whoever serves the page. `offers` says whether this person may do an act, and
+/// a form or a button of any other is left out. `adds` gives the hidden values that go with one,
 /// from the act, the values that its form fixes and the names of the fields with a control.
 /// `lost` has the words for an answer that never arrives, `refused` is the submission that this
 /// page answers, and `said` has the words about an act that is done. Only
@@ -740,11 +741,20 @@ fn nothing(
 @internal
 pub fn answer(
   page: Html,
+  offers: offers,
   adds: adds,
   lost: String,
   refused: refused,
   said: String,
 ) -> String {
+  let own = fn(part) {
+    case asks(placed(part)) {
+      True -> same(offered(placed(part), same(offers)))
+      False -> part
+    }
+  }
+  let page =
+    Html(..page, before: own(page.before), main: own(page.main), after: own(page.after))
   let own = both(placed(page.before), both(placed(page.main), placed(page.after)))
   let refused = same(refused)
   let sender = found(refused, own)
@@ -829,9 +839,10 @@ type Submission {
   )
 }
 
-/// The words for a field, and those for a form that shows no such field.
+/// The words for a field, those for a list to choose from, where nobody typed anything, and those
+/// for a form that shows no such field.
 type Fault {
-  Fault(field: String, text: String, otherwise: String)
+  Fault(field: String, text: String, choice: String, otherwise: String)
 }
 
 type Context {
@@ -1179,6 +1190,14 @@ fn about(wrong: List(Fault), name: String) -> String {
   }
 }
 
+fn chosen(wrong: List(Fault), name: String) -> String {
+  case wrong {
+    [] -> ""
+    [one, ..] if one.field == name -> one.choice
+    [_, ..rest] -> chosen(rest, name)
+  }
+}
+
 fn entry(form: Place, name: String) -> Result(Entry, Nil) {
   case form {
     Outside -> Error(Nil)
@@ -1208,6 +1227,24 @@ fn has(all: List(String), text: String) -> Bool {
   case all {
     [] -> False
     [one, ..rest] -> one == text || has(rest, text)
+  }
+}
+
+/// These parts without the forms and buttons of the acts that this person may not do.
+fn offered(children: List(Node(Anywhere)), offers: fn(Raw) -> Bool) -> List(Node(Anywhere)) {
+  case children {
+    [] -> []
+    [Form(Ask(act, ..), _) as own, ..rest] | [Button(Ask(act, ..), _) as own, ..rest] ->
+      case offers(act) {
+        True -> [own, ..offered(rest, offers)]
+        False -> offered(rest, offers)
+      }
+    [Element(tag, own), ..rest] -> [Element(tag, offered(own, offers)), ..offered(rest, offers)]
+    [Labelled(tag, name, own), ..rest] -> [
+      Labelled(tag, name, offered(own, offers)),
+      ..offered(rest, offers)
+    ]
+    [own, ..rest] -> [own, ..offered(rest, offers)]
   }
 }
 
@@ -1323,7 +1360,10 @@ fn shown(
   let id = id <> "-" <> name
   let own = shared(all, "", "", "")
   let #(hint, purpose, signed) = settings(all, #("", "", False))
-  let fault = about(wrong, name)
+  let fault = case control {
+    Select -> chosen(wrong, name)
+    _ -> about(wrong, name)
+  }
   let given = case typed, given {
     Ok(all), _ -> texts(all, name)
     Error(_), Ok(texts) -> texts

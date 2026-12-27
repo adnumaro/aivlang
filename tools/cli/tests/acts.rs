@@ -355,6 +355,11 @@ fn a_view_offers_acts_on_the_record_that_it_reads() {
     // The page that asks for a key gets the one that somebody wanted, and the judge gives it one.
     let text = asked(&["judge", "--page", "site.enter"], root).1;
     assert!(text.starts_with("Y002 · The page has no html.h1.") && text.contains(" · site.enter\n"), "{text}");
+    // What a store has depends on the program, so the message names the command for this one.
+    projects::edit(root, "src/site.aivl", "task.get(key)", "task.fetch(key)");
+    let text = asked(&["check"], root).1;
+    assert!(text.contains("aiv/store/task has no fetch.") && text.contains(" aivk context site --types prints what it has."), "{text}");
+    projects::edit(root, "src/site.aivl", "task.fetch(key)", "task.get(key)");
     let calls = asked(&["describe", "site.one"], root).1;
     assert!(calls.contains("Calls aiv/html.form,") && !calls.contains("aiv/$form") && !calls.contains("aiv/pages"), "{calls}");
 }
@@ -599,8 +604,16 @@ fn a_page_with_an_act_needs_a_server_and_inspect_names_it() {
 fn the_forms_for_the_host_have_their_own_field() {
     let signing = "signing token = [html.password(token, \"Your key\", []), html.submit([html.text(\"Sign in\")])]\n";
     let form = "html.sign_in(\"This key is not known.\", signing)";
+    // A site needs a service for them. A page that a program prints goes wherever its author sends it.
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir(root.join("src")).unwrap();
+    projects::modules(root, "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/html','aiv/console']\ncalls=[]\ngrants=['Print']\n");
+    fs::write(root.join("src/main.aivl"), format!("main!Print = door |> html.render print\ndoor = Html(lang: \"en\", title: \"T\", head: [], before: [], main: [{form}, html.sign_out([html.text(\"Sign out\")])], after: [])\n{signing}")).unwrap();
+    let (ok, text) = asked(&["run"], root);
+    assert!(ok, "{text}");
     assert_eq!(
-        rendered(&format!("{form}, html.sign_out([html.text(\"Sign out\")])"), signing),
+        text.split_once("<main>").unwrap().1.split_once("</main>").unwrap().0,
         "<form method=\"post\" action=\"/aiv/session\" id=\"sign-in\"><div><label for=\"sign-in-token\">Your key</label><input type=\"password\" id=\"sign-in-token\" name=\"token\" aria-required=\"true\" autocomplete=\"current-password\"></div><button>Sign in</button></form><form method=\"post\" action=\"/aiv/session/end\"><button>Sign out</button></form>"
     );
     let submit = "html.submit([html.text(\"Go\")])";
@@ -609,6 +622,9 @@ fn the_forms_for_the_host_have_their_own_field() {
         (form, format!("signing token = [html.input(token, \"Your key\", []), {submit}]\n"), "T001"),
         ("html.form(Rename(key: \"1\", title: _), renaming)", format!("renaming _ title = [html.password(title, \"Title\", []), {submit}]\n"), "T001"),
         ("html.sign_in(\"\", signing)", signing.to_owned(), "T001"),
+        // This site has no service that could keep a session.
+        (form, signing.to_owned(), "H012 · html.sign_in is a form for the service that keeps the session, and this program has none, so it would lead nowhere. Take it out."),
+        ("html.sign_out([html.text(\"Sign out\")])", String::new(), "H012 · html.sign_out is a form for the service"),
         ("html.sign_in(signing)", signing.to_owned(), "P003"),
     ] {
         let line = refused(body, &more);

@@ -526,6 +526,24 @@ fn a_view_can_say_that_a_page_does_not_exist() {
     assert_eq!(refused(&["build"], root), "H010 · site.written holds the page \"/blog/second/\", and site.view gives an Error for it. Take the page out of site.written, or give it a view.");
 }
 
+/// Two entries with one name have one address, and only one of them would have a page.
+#[test]
+fn the_same_page_twice_is_refused() {
+    let dir = site("", "");
+    let root = dir.path();
+    let says = |first: &str, one: usize, two: usize| {
+        format!("H010 · site.written has the page {first} twice, as number {one} and as number {two}. A page has one address, so one of the two would be nowhere. If they come from two things with the same name, give one of them another.")
+    };
+    projects::edit(root, "src/site.aivl", "[Post(\"first\")]", "[Post(\"first\"), NewPost, NewPost, Post(\"first\")]");
+    let text = refused(&["check"], root);
+    assert_eq!(text, says("Post(\"first\")", 1, 4));
+    // Values that a function computes are there only when it runs.
+    projects::edit(root, "src/site.aivl", "[Post(\"first\"), NewPost, NewPost, Post(\"first\")]", "map([\"a\", \"b\", \"a\"], named)\nnamed name = Post(name)");
+    accepted(&["check"], root);
+    assert_eq!(refused(&["build"], root), says("\"/blog/a/\"", 1, 3));
+    assert!(!root.join("build/site").exists());
+}
+
 /// A client in JavaScript and Linux ARM64 have no pages yet, and say so.
 #[test]
 fn another_target_refuses_the_pages() {

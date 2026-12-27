@@ -171,6 +171,13 @@ pub(crate) fn write(root: &Path, app: &Checked, site: &Site) -> Result<Built, Di
     })
 }
 
+/// The same page twice in what `write` names.
+pub(super) fn repeated(files: &str, page: &str, one: &str, two: &str) -> String {
+    format!(
+        "{files} has the page {page} twice, as number {one} and as number {two}. A page has one address, so one of the two would be nowhere. If they come from two things with the same name, give one of them another."
+    )
+}
+
 fn refused(site: &Site, links: &[Link], why: &str) -> Diagnostic {
     let mut parts = why.split('\n');
     let (why, first, link) = (
@@ -200,6 +207,10 @@ fn refused(site: &Site, links: &[Link], why: &str) -> Diagnostic {
             );
             let Link { module, at, .. } = place.expect("a link of the plan");
             return Diagnostic::at("H010", module, *at, why);
+        }
+        Some("repeated") => {
+            let (one, two) = link.split_once(' ').unwrap_or_default();
+            repeated(files, &first, one, two)
         }
         Some("absent") => format!(
             "{files} holds the page {first}, and {} gives an Error for it. Take the page out of {files}, or give it a view.",

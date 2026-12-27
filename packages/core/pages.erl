@@ -36,10 +36,12 @@ headed(Page, Text, Origin) ->
     Href = binary:replace(Address, <<"&">>, <<"&amp;">>, [global]),
     iolist_to_binary([Head, "<link rel=\"canonical\" href=\"", Origin, Href, "\"></head>", Rest]).
 
-%% A page with what only its host knows. Page is the one that shows its forms. Adds gives the hidden values of a form, Refused is
+%% A page with what only its host knows. Page is the one that shows its forms. Offers says whether
+%% this person gets the form of an act, and Adds gives its hidden values. Refused is
 %% {ok, refused(...)} for the form that this page answers, or {error, nil}, and Said has the
 %% words about an act that is done.
-shown(Html, Page, {Adds, Refused, Said}) -> 'aiv@html':answer(Html, Adds, say(unknown, Page), Refused, Said).
+shown(Html, Page, {Offers, Adds, Refused, Said}) ->
+    'aiv@html':answer(Html, Offers, Adds, say(unknown, Page), Refused, Said).
 
 %% An address that the source writes. The compiler has checked it, and a file has its digest.
 written(Text) -> {url, file(Text)}.
@@ -212,10 +214,10 @@ filled({own, Tag, Kind}, Texts) ->
         {ok, Value} -> {ok, {Tag, Value}};
         Error -> Error
     end;
-%% A browser sends nothing for choices of which nobody took one. If the form has no control
-%% for the field, `refused` gives the words for a page that is out of date.
-filled({set, _}, []) -> {error, no_choice};
-filled(_, []) -> {error, empty};
+%% A browser sends nothing for choices of which nobody took one, and something for every other
+%% control. If the form has no control for the field, `refused` gives the words for a page that
+%% is out of date.
+filled(_, []) -> {error, no_choice};
 filled(bool, Texts) -> read_as(bool, Texts, stale);
 filled(Kind, [Text]) ->
     case nothing(Text) of
@@ -245,9 +247,10 @@ nothing(Text) -> string:trim(Text) =:= <<>>.
 %% the one with the form.
 refused({refused, Name, Form, Texts, Faults}, Page) ->
     Stale = say(stale, Page),
-    {submission, Name, Form, Texts, [{fault, Field, say(Why, Page), Stale} || {Field, Why} <- Faults], <<>>, false};
+    Choice = fun(empty) -> no_choice; (Why) -> Why end,
+    {submission, Name, Form, Texts, [{fault, Field, say(Why, Page), say(Choice(Why), Page), Stale} || {Field, Why} <- Faults], <<>>, false};
 refused({{wrong, Field, Text}, Name, Form, Texts}, _) ->
-    {submission, Name, Form, Texts, [{fault, Field, Text, Text}], <<>>, false};
+    {submission, Name, Form, Texts, [{fault, Field, Text, Text, Text}], <<>>, false};
 refused({{refused, Text}, Name, Form, Texts}, _) ->
     {submission, Name, Form, Texts, [], Text, false};
 refused({Why, Name, Form, Texts}, Page) when is_atom(Why) ->

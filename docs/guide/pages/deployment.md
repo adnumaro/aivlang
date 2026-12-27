@@ -60,6 +60,14 @@ By default, the service listens with plain HTTP and only on the same machine. Fo
 ./app.escript --postgres shop --port 8443 --https /run/aiv/https.json
 ```
 
+If a proxy on the same machine already has the certificate, the file names only the host:
+
+```json https.json
+{ "host": "tasks.example.com" }
+```
+
+The service then listens without encryption, on the same machine and at the port that `--port` gives. It answers as if it had the certificate itself: it takes requests for this name and forms from this name, and a browser sends the cookie of a session only over HTTPS. The proxy has to pass the headers `Host` and `Origin` on as they came. Without the file, no form of a page works behind a proxy, because the service knows itself only as `127.0.0.1`.
+
 The connection to a database on another machine has to be encrypted as well, and the certificate has to carry the name of that machine. The service refuses to connect otherwise.
 
 ## Changing the program

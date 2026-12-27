@@ -1187,7 +1187,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "aivk build writes the pages without fields and those in write. Every link of them leads to one of these pages, to a page that needs a server or to a file of static/. See aivk teach --pages."
         }
         "H011" => {
-            "A browser asks for a page whenever it likes, also twice and ahead of time. So what gives a page may use Clock and Trace and nothing else. Take the call out of the view and of what it calls. A value that somebody computed before can stand in the source. See aivk teach --pages."
+            "A browser asks for a page whenever it likes, also twice and ahead of time. So what gives a page may look at something and change nothing: it can have the effects Abort, Clock and Trace, and in a service also Person and the Read of its record, as Read<task>. Take any other call out of the view and of what it calls. A value that somebody computed before can stand in the source. See aivk teach --pages."
         }
         "H012" => {
             "The function of html.form gets every field of the act in its order, each by its own name. _ in the function keeps the value that the act has, and _ in the act needs a control in the function. done has a row for each act and say one for each fault, without _. See aivk teach --acts."

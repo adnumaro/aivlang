@@ -61,7 +61,7 @@ curl $url/towns/Atlantis/ | grep -o '<h1>.*</h1>'
 
 A page for which the view gives an `Error` has the status 404, and the person sees the page that the contract names in `missing`. So does an address that leads to no page.
 
-Each page has one address. If somebody leaves the `/` at the end out, or writes the address in another way, the host sends the browser to the right one:
+Each page has one path. If somebody leaves the `/` at the end out, or writes the path in another way, the host, which is the program that answers the requests, sends the browser to the right one:
 
 ```site
 curl -o /dev/null -w '%{http_code} %{redirect_url}' $url/towns/Lima | sed "s#$url##"
@@ -73,7 +73,7 @@ curl -o /dev/null -w '%{http_code}' "$url/trips/?part=3&from=newsletter"
 200
 ```
 
-An unknown name after the `?` changes nothing. Newsletters and other sites add such names to their links.
+What stands after the `?` is answered as it is, also with an unknown name, a value at its start or a number such as `007`. Newsletters and other sites add names to their links. The line with `canonical` in the head of the page has its one address, so a search engine knows that these are the same page.
 
 ## Changing it while it runs
 
@@ -98,11 +98,14 @@ no-cache
 
 | The view of the page | A browser | A shared cache in front of the site |
 |---|---|---|
-| has no effects | keeps the page and asks each time whether it is still the one | gives it to everybody for 60 seconds without asking |
-| has an effect, such as `Clock` | keeps the page and asks each time | keeps it and asks each time |
-| reads a [record of a service](pages-of-a-service.md) | keeps the page and asks each time | does not keep it |
+| has no effects, or only `Abort` | keeps the page and asks each time whether it is still the one | gives it to everybody for 60 seconds without asking |
+| has the effect `Clock` or `Trace` | keeps the page and asks each time | keeps it and asks each time |
+| reads a [record of a service](pages-of-a-service.md), for a person | keeps the page and asks each time | does not keep it |
+| reads a [public field](pages-of-a-service.md#what-everybody-may-read), for a visitor | keeps the page and asks each time | keeps it and asks each time |
 
 If nothing has changed, the answer is the status 304 without the page. For a page without effects the host knows that without calling the view. So after a new version everybody sees the new page at once, except from a shared cache, which can be a minute behind, and for a page that [came ahead](#pages-that-come-ahead).
+
+The rule counts for the whole page. If every page has a footer with the year from the clock, every page has the effect `Clock`: none of them becomes a file, and a cache asks each time for all of them. The same holds for a menu that reads a record. Put such a part only on the pages that need it.
 
 A file of the folder `static` has a digest in its address. With the digest of the file that is there, a browser keeps it for a year:
 
@@ -119,9 +122,9 @@ no-cache
 
 ## Pages that come ahead
 
-A browser can fetch a page while the pointer rests on its link, so that it is there on the click. The host allows it for the pages without effects, in the header `Speculation-Rules` and in a file with their addresses. A page with an effect is left out, also if its address looks like one of the others: with `/blog/{slug}/` and `/blog/new/` the file names both cases.
+A browser can fetch a page while the pointer rests on its link, so that it is there on the click. The host allows it for the pages that are the same for everybody each time, in the header `Speculation-Rules` and in a file with their addresses. A page that reads something is left out, also if its address looks like one of the others: with `/blog/{slug}/` and `/blog/new/` the file names both cases.
 
-Nobody writes these rules, and a new page is in them by itself. Chromium follows them and keeps such a page for about five minutes. Other browsers ignore the header. `aivk dev` does not send it, because the page could be one of the version before.
+Nobody writes these rules, and a new page is in them by itself. Chromium follows them and keeps such a page for about five minutes, which we measured in version 160. Other browsers ignore the header. `aivk dev` does not send it, because the page could be one of the version before.
 
 ## A view only looks
 
@@ -171,9 +174,9 @@ curl -w ' %{http_code}' "$url/trips/?part=5000" | grep -o '<h1>.*</h1>\|...$'
 500
 ```
 
-`aivk dev` shows a line for whoever runs the site: the page, whether the view stopped, took too long or needed too much memory, and the function in which it stopped. The line has no address and no text of a person, also if the message of a `panic` holds one.
+`aivk dev` shows a line for whoever runs the site: the page, whether the view stopped, took too long or needed too much memory, and the function in which it stopped. On one computer a table with 8,000 rows of three cells, 0.8 MB, had enough memory, and one with 9,000 rows did not. `aivk build` has no such limit for the pages that it writes as files. The line has no address and no text of a person, also if the message of a `panic` holds one.
 
-The page in `failed` has no effects, and the host builds it when it starts. So it is there when nothing else works. Without one the person sees only `500 Internal Server Error`.
+The page in `failed` has no effects, and the host builds it when it starts. So it is there when nothing else works. Without one the person sees only `500 Internal Server Error`, or `503 Service Unavailable` if the view took too long or needed too much memory.
 
 ## What comes with each page
 
@@ -195,7 +198,7 @@ aivk bundle shop --out build/shop
 ./app.escript --site --port 8443 --https /run/aiv/https.json
 ```
 
-The file `https.json` names the certificate, as in [Deployment](deployment.md#https). With a certificate the host knows the name of the site, so each page has its whole address in the line with `canonical`.
+`aivk bundle` first looks for private names, and needs [the list of the operator](deployment.md) for it. Without the list it stops with [`P429`](diagnostics.md#p429). The file `https.json` names the certificate, or only the name of the site if a proxy on the same machine has the certificate, as in [Deployment](deployment.md#https). With this file the host knows the name of the site, so each page has its whole address in the line with `canonical`.
 
 The host keeps a connection open for the next page or image, for 15 seconds and for up to 512 connections. All files of `static` are in memory while it runs.
 
