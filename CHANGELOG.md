@@ -33,6 +33,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - A service whose people are in a file keeps its connection to the database when it refuses a request. Before, each refusal inside a transaction cost a new login, so a request for a record of somebody else took about 8 ms instead of 3 and loaded the database more than a granted one. A connection on which a statement failed is still thrown away.
 
+- The host of a service or of a site answers 414 to an address of more than 8,192 bytes, and 431 to such a header or to more than 32 of them. Before, the connection ended without an answer.
+
 - Added the pages of a site as one closed type. A module without equations lists them, as in `Page = Home | Pricing | Post(slug String)`, and one exported function gives the HTML of each. A page without a row in that function does not compile. Neither does a link to a page that does not exist, or one without a field: `html.a(Post("first"), [...])` takes the page itself.
 
   - A new kind of contract, `contracts/pages`, gives each page its address: `aivk form pages/sitemap view=site.view Home.path=/ Post.path=/blog/{slug}/`. The Kit proposes the address of a new page. A page keeps its address when somebody renames it in the type. The fields in `state` stand in the query, and one with its value at the start is left out. So one page has one address. Two pages with the same address, a field without a place and a field that no text can say are refused. The new codes are `H006` to `H010`.

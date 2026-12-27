@@ -384,6 +384,50 @@ fn a_program_with_a_main_of_its_own_has_a_site_too() {
     std::thread::sleep(Duration::from_secs(1));
 }
 
+/// Whoever sends too much hears it, also while they are still sending. A browser shows an answer
+/// then, and not a broken connection.
+#[test]
+fn too_long_an_address_or_a_header_has_an_answer() {
+    let dir = project();
+    let keys = tempfile::tempdir().unwrap();
+    let config = projects::certificate(keys.path());
+    let site = Site::start(dir.path(), &[]);
+    let many = |count: usize| (0..count).map(|at| format!("X-{at}: 1\r\n")).collect::<String>();
+    let code = |path: &str, headers: &str| {
+        let (head, body) = site.ask(&format!("GET {path}"), headers);
+        (status(&head).to_owned(), String::from_utf8(body).unwrap())
+    };
+    let ok = |own: (String, String), want: &str| assert_eq!(own.0, want, "{}", own.1);
+    ok(code(&format!("/{}", "a".repeat(8191)), ""), "404");
+    for length in [8192, 9000, 20_000, 100_000] {
+        assert_eq!(code(&format!("/{}", "a".repeat(length)), ""), ("414".into(), "414 URI Too Long".into()));
+        // A long target is no way around it in the query, or with a file.
+        ok(code(&format!("/site.css?{}", "a".repeat(length)), ""), "414");
+        ok(code("/", &format!("Cookie: {}\r\n", "a".repeat(length + 1))), "431");
+    }
+    ok(code("/", &format!("Cookie: {}\r\n", "a".repeat(8192))), "200");
+    // Two headers are there already.
+    ok(code("/", &many(30)), "200");
+    assert_eq!(code("/", &many(31)), ("431".into(), "431 Request Header Fields Too Large".into()));
+    ok(code("/", &many(500)), "431");
+    // The body of a form that is on its way does not take the answer with it.
+    let form = format!("{}\r\n{}", "Content-Length: 60000\r\n", "b".repeat(60_000));
+    ok({ let (head, body) = site.ask(&format!("POST /{}", "a".repeat(9000)), &form); (status(&head).into(), String::from_utf8(body).unwrap()) }, "414");
+    // The same over TLS. The next connections are as good as before.
+    let safe = Site::start(dir.path(), &["--https", config.to_str().unwrap()]);
+    let ask = |path: &str, header: &str| {
+        let out = Command::new("curl")
+            .args(["-q", "--silent", "--show-error", "--noproxy", "*", "--max-time", "10", "--http1.1", "--output", "/dev/null", "--write-out", "%{http_code}"])
+            .arg("--cacert").arg(config.with_file_name("cert.pem")).args(["--header", header]).arg(format!("{}{path}", safe.url)).output().unwrap();
+        assert!(out.status.success(), "{out:?}");
+        String::from_utf8(out.stdout).unwrap()
+    };
+    assert_eq!(ask(&format!("/{}", "a".repeat(20_000)), "X: 1"), "414");
+    assert_eq!(ask("/", &format!("X: {}", "a".repeat(20_000))), "431");
+    assert_eq!(ask("/", "X: 1"), "200");
+    ok(code("/", ""), "200");
+}
+
 /// A browser may fetch a page before somebody opens it if its view does nothing. The rules leave
 /// out a page with an effect, also where its address looks like the one of another page.
 #[test]

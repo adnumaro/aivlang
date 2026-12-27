@@ -57,6 +57,11 @@ fn a_page_shows_each_person_what_they_may_read() {
     let cross = "Sec-Fetch-Site: cross-site\r\nSec-Fetch-Mode: navigate\r\nSec-Fetch-Dest: document\r\n";
     assert_eq!(page(url, "", "/desk/a/", cross).0, 401);
     assert_eq!(page(url, &f.member, TASK, cross).0, 400);
+    // The answer to too much is the same for a page and for a route in JSON.
+    for path in ["/desk/", "/tasks/"] {
+        let long = request(url, &f.owner, "GET", &format!("{path}{}", "a".repeat(20_000)), "", 414);
+        assert_eq!(long, json!({"error":"target"}));
+    }
     // Whoever loses their place in the directory loses the page with the next request.
     let (_, head, _) = page(url, &f.editor, "/desk/a/", "");
     let tag = format!("If-None-Match: {}\r\n", header(&head, "ETag"));

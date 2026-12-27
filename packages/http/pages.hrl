@@ -363,6 +363,8 @@ page_phrase(400) -> <<"400 Bad Request">>;
 page_phrase(401) -> <<"401 Unauthorized">>;
 page_phrase(404) -> <<"404 Not Found">>;
 page_phrase(405) -> <<"405 Method Not Allowed">>;
+page_phrase(414) -> <<"414 URI Too Long">>;
+page_phrase(431) -> <<"431 Request Header Fields Too Large">>;
 page_phrase(500) -> <<"500 Internal Server Error">>;
 page_phrase(503) -> <<"503 Service Unavailable">>.
 

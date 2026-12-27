@@ -11,15 +11,20 @@
 %% and to the end of the body.
 -define(HEAD_TIME, 3000).
 -define(BODY_TIME, 5000).
-%% RFC 9112 asks for request lines of at least 8000 bytes.
+%% The longest target, and the longest header. RFC 9112 asks for request lines of at least 8000
+%% bytes. Erlang closes the socket after a line that is longer than the second number, so
+%% nobody can answer that one. The readers hold 16 MB of such lines at most.
 -define(LINE_SIZE, 8192).
+-define(LINE_READ, 131072).
+%% The headers that one request can have.
+-define(HEADERS, 32).
 
 %% A client that sends nothing holds a reader, never one of the few turns. The backlog
 %% holds whoever finds every reader taken.
 listen(Port, Open, State, Owner) ->
     Options = [
         binary, {active, false}, {reuseaddr, true}, {backlog, 128}, {nodelay, true},
-        {packet, http_bin}, {packet_size, ?LINE_SIZE}, {send_timeout, 5000}
+        {packet, http_bin}, {packet_size, ?LINE_READ}, {send_timeout, 5000}
     ],
     {L, Scheme, Host} = Open(Port, Options, State),
     Main = self(),
@@ -83,14 +88,17 @@ accept(L, Owner, Host, Pool) ->
 
 connection(Socket, Owner, Host, Pool, Read) ->
     try
-        Request = try Read() catch _:_ -> invalid end,
-        Keep = case Request of
-            invalid -> false;
-            _ ->
-                Pool ! {turn, self()},
-                receive {turn, Pool, Room} -> Room andalso http_stays(Request) end
-        end,
-        http_request(Socket, Owner, Host, Request, Keep)
+        case try Read() catch throw:{long, _, _} = Long -> Long; _:_ -> invalid end of
+            {long, Status, What} -> http_long(Socket, Status, What);
+            Request ->
+                Keep = case Request of
+                    invalid -> false;
+                    _ ->
+                        Pool ! {turn, self()},
+                        receive {turn, Pool, Room} -> Room andalso http_stays(Request) end
+                end,
+                http_request(Socket, Owner, Host, Request, Keep)
+        end
     of
         handed_off -> ok;
         kept ->
@@ -146,9 +154,26 @@ recv({Transport, Socket}, Count, Deadline) ->
 http_read(Socket, Host, Start) ->
     http_read(Socket, Host, Start, recv(Socket, 0, Start + ?HEAD_TIME)).
 
+http_read(_, _, _, {http_request, _, {abs_path, Path}, _}) when byte_size(Path) > ?LINE_SIZE ->
+    throw({long, 414, <<"target">>});
 http_read(Socket, Host, Start, {http_request, Method, {abs_path, Path}, {1,1}}) ->
     Headers = http_headers(Method, Socket, Host, Start + ?HEAD_TIME),
     {Method, Path, Headers, http_body(Socket, Headers, Start + ?BODY_TIME)}.
+
+%% Answer, and take what the client still sends. Whoever closes before that resets the
+%% connection, and the answer goes with it.
+http_long({Transport, Handle} = Socket, Status, What) ->
+    _ = respond(Socket, Status, #{<<"error">> => What}),
+    _ = raw_body(Socket),
+    _ = Transport:shutdown(Handle, write),
+    http_rest(Socket, ?LINE_READ, erlang:monotonic_time(millisecond) + 1000).
+
+http_rest({Transport, Handle} = Socket, Left, Deadline) ->
+    Wait = Deadline - erlang:monotonic_time(millisecond),
+    case Left > 0 andalso Wait > 0 andalso Transport:recv(Handle, 0, Wait) of
+        {ok, Bytes} -> http_rest(Socket, Left - byte_size(Bytes), Deadline);
+        _ -> closed
+    end.
 
 http_body(Socket, #{<<"content-length">> := Size}, Deadline) when Size =/= <<"0">> ->
     true = byte_size(Size) =< 7,
@@ -188,9 +213,11 @@ http_headers(Method, Socket, Host, Deadline) ->
 raw_body({gen_tcp, S}) -> inet:setopts(S, [{packet, raw}]);
 raw_body({ssl, S}) -> ssl:setopts(S, [{packet, raw}]).
 
-headers(Socket, Deadline, Acc) when map_size(Acc) =< 32 ->
+headers(Socket, Deadline, Acc) ->
     case recv(Socket, 0, Deadline) of
         http_eoh -> Acc;
+        {http_header, _, _, _, Value} when byte_size(Value) > ?LINE_SIZE; map_size(Acc) =:= ?HEADERS ->
+            throw({long, 431, <<"headers">>});
         {http_header, _, _, Name, Value} ->
             %% http_bin retains folded lines inside the preceding value.
             %% No second authority or credential may hide in a continuation.
