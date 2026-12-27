@@ -1687,9 +1687,18 @@ A service can keep [several kinds of record](../guide/pages/several-kinds.md) si
 - Several people change a page of the wiki. One with an old form gets the page as it is now, with their text in the form. Somebody without a role finds no page, and a new editor can write until the owner takes the role back.
 - A visitor does not find a draft of the blog, and the comments on it are hidden with it. Any reader comments on a published post and corrects their own comment only.
 - Two orders stop just before they are stored, and the price of their product changes. Both are stored with the new price.
-- Two people create a post with the same name at the same moment, and one of them gets it. One person sends two forms for a cart at once and gets one cart.
+- Two people create a post with the same name at the same moment, and one of them gets it. Two pages with one name in two wikis are both there. A page gets another name, and its old one is free.
+- A creation that has not ended keeps nobody else from creating something in the same record, unless both want the same name.
+- Something else changes three times before a form is stored. The person gets the record as it is now with their own text, and nothing is stored.
+- Five kinds of people open the page of a post and its address in JSON, published and as a draft. Both show it to the same people.
+- Somebody has a role on 2,000 orders of another shop. Their lists, a single order and a new one in this shop read none of those rows.
+- A blog changes who sees its posts and which field is their name while it has some. The new forms count for the old posts and for the comments on them. If two posts would have the same name, nothing changes.
+- A copy of the tables is searched for every name, key and text of the test, and has none of them.
+- One person sends two forms for a cart at once and gets one cart.
 - An editor loses the role while a new product is on its way, and the product is not stored.
 - A cart gets another type. `aivk grants` names it and stops, and the version before goes on. After `--leave cart` the orders and the products are as they were.
+
+**What the test with 2,000 orders found.** An earlier version had an index for each list, and the test still counted 164,388 rows for 40 lists with two orders each. The list was right. The next step looked for the best role on each record with one condition for all the records above it, and PostgreSQL answered that by reading every role that the person has. A small shop does not show it, and somebody with many orders would have waited longer for every page. Now each record is one lookup by its key, and the same requests read fewer than 1,500 rows. The connections of the requests also ask PostgreSQL to use an index where there is one, because it keeps the first plan that it makes, and in the first minute of a service every table is small.
 
 **What an own review found.** The agent read its own code once more after these tests passed, and found three faults that none of them showed. With `write.by=editor`, an editor who sent a whole record could replace a field that only the owner reads. A list of records that a person may not read was empty, and still said that there was a next page. So it told that there were more than 20. The list of the comments on a hidden post did the same. All three are corrected, and two tests repeat them. They were in the host, which is written in Erlang and SQL, so no check of Aiv reads them. [The record](escapes.md#four-in-several-kinds-of-record) says what could have found them.
 

@@ -108,8 +108,11 @@ people_check(Name) ->
 
 people_kind(Seal, #{tag := Tag, type := Type, least := Least, share := Share, owned := Owned} = K) ->
     Number = people_number(Seal, Tag),
-    #{kind => Number, parent => people_upper(Seal, K), lowest => Least, share => Share, owned => Owned,
+    #{kind => Number, parent => people_upper(Seal, K), lowest => Least, share => Share, owned => Owned, says => people_says(K),
       sealed => binary:encode_hex(people_seal(Seal, <<"kind">>, <<Number:64>>, Tag, Type))}.
+
+%% Whether the table has something about a record of this kind that follows from its value.
+people_says(#{key := Field, says := When}) -> Field =/= none orelse map_size(When) > 0.
 
 people_upper(_, #{within := none}) -> 0;
 people_upper(Seal, #{within := {_, Above}}) -> people_number(Seal, maps:get(tag, kind(Above))).
@@ -937,7 +940,7 @@ people_page(Rows, _, _) -> {Rows, null}.
 -define(PEOPLE_NAMED, 100).
 people_verify(Conn, {Schema, Seal}) ->
     lists:append([people_unread(Conn, Schema, Table, Seal) || Table <- [<<"kinds">>, <<"records">>, <<"tokens">>, <<"grants">>]])
-        ++ people_said(Conn, Schema, Seal, fun({Entity, Is, Wanted}, Bad) ->
+        ++ people_said(Conn, Schema, Seal, fun({Entity, Is, Wanted, _}, Bad) ->
             Bad ++ [<<(people_where(<<"records">>, [Entity]))/binary, " · Its name or whether everybody may see it is not what its last version says."/utf8>>
                     || Is =/= Wanted]
         end, []).
@@ -945,8 +948,7 @@ people_verify(Conn, {Schema, Seal}) ->
 %% What PostgreSQL knows about a record from its value: whether everybody may see it, and the
 %% digest of its name. The last version says both again. Only some kinds have either.
 people_said(Conn, Schema, Seal, Visit, Acc) ->
-    Kinds = #{people_number(Seal, Tag) => K || Kind <- kinds(), #{tag := Tag, key := Field, says := When} = K <- [kind(Kind)],
-              Field =/= none orelse map_size(When) > 0},
+    Kinds = #{people_number(Seal, Tag) => K || Kind <- kinds(), #{tag := Tag} = K <- [kind(Kind)], people_says(K)},
     Walk = fun() -> people_walk(Conn, 16, iolist_to_binary([
         "r.entity_key, r.kind, r.parent, r.shown, r.name, l.* FROM ", Schema, ".records AS r CROSS JOIN LATERAL (SELECT "
         ?AIV_COLUMNS " FROM ", Schema, ".ledger WHERE entity_key=r.entity_key ORDER BY revision DESC LIMIT 1) AS l WHERE r.kind IN (",
@@ -957,12 +959,30 @@ people_said(Conn, Schema, Seal, Visit, Acc) ->
             %% One that does not open is named with the rows of the ledger.
             case try pg_auth_frame(Seal, Frame) catch _:_ -> invalid end of
                 invalid -> Now;
-                {#{<<"value">> := Value}, _} ->
-                    Visit({Entity, {Shown, Name}, {people_shown(K, Value), people_label(Seal, K, Parent, Value)}}, Now)
+                {#{<<"key">> := Key, <<"value">> := Value}, _} ->
+                    Visit({Entity, {Shown, Name}, {people_shown(K, Value), people_label(Seal, K, Parent, Value)}, <<(maps:get(name, K))/binary, "/", Key/binary>>}, Now)
             end
         end, Known, Rows)
     end, Acc) end,
     case map_size(Kinds) of 0 -> Acc; _ -> Walk() end.
+
+%% The records about which these forms say something else than the table has, for the operator
+%% who activates them. That connection holds the contract, so this one never looks at it.
+people_told(Name) ->
+    seal_admin(fun() ->
+        Ns = pg_namespace(Name),
+        Seal = people_keys(Ns),
+        {ok, {told, All}} = pg_transaction(pg_connect("AIV_ADMIN_DATABASE_URL"), fun(Conn) ->
+            pg_query(Conn, <<"SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY">>, []),
+            people_said(Conn, pg_schema(Ns), Seal, fun
+                ({_, Same, Same, _}, Told) -> Told;
+                ({Entity, _, {Shown, Digest}, Key}, {told, Told}) ->
+                    Hex = fun binary:encode_hex/1,
+                    {told, [#{entity => Hex(Entity), shown => Shown, name => Hex(Digest), key => Key} | Told]}
+            end, {told, []})
+        end, [{timeout, infinity}]),
+        json:encode(All)
+    end).
 
 people_unread(Conn, Schema, Table, Seal) ->
     people_walk(Conn, 1000, <<(people_columns(Table))/binary, " FROM ", Schema/binary, ".", Table/binary>>,
@@ -981,7 +1001,7 @@ people_records(Conn, Schema, Seals, [], Walk) ->
         N = Walk(),
         %% With another key every name has another digest.
         [New | _] = lists:reverse(Seals),
-        length(Seals) =:= 1 orelse people_said(Conn, Schema, New, fun({Entity, _, {_, Name}}, done) ->
+        length(Seals) =:= 1 orelse people_said(Conn, Schema, New, fun({Entity, _, {_, Name}, _}, done) ->
             pg_cached(Conn, <<"aiv_rename">>, <<"UPDATE ", Schema/binary, ".records SET name=$2 WHERE entity_key=$1">>, [Entity, Name]),
             done
         end, done),

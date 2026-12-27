@@ -302,6 +302,10 @@ aivk grants shop --postgres shop --expect 1 --leave cart
 
 No command moves records from one type to another. What you leave stays in the database, encrypted, and nobody gets it.
 
+## When the forms change
+
+Another `public.when` or `name.field` counts for the records that are there already. `aivk grants` reads the last version of each of them and corrects what the database says about it. Every request waits for that, so a visitor never sees a draft that the old form showed. If two posts in one blog would get the same name, the command stops and names one of them, and the version before goes on.
+
 ## What this cannot do
 
 - A list has the order in which the records were created. It cannot be sorted or searched by a field. A shop with 10,000 products cannot show one category without reading all of them.

@@ -94,8 +94,8 @@ impl Space {
         let plan = space.plan(&role, true);
         let mut db = space.deployer();
         policy::deploy(&mut db, &plan).unwrap();
-        let forms = Forms { digest: FORMS, kinds: &kinds(share, owned) };
-        assert_eq!(policy::activate_people(&mut db, &plan, 0, &forms, &[]), Ok(1));
+        let forms = Forms { digest: FORMS, kinds: &kinds(share, owned), says: &[] };
+        assert_eq!(policy::activate_people(&mut db, &plan, 0, &forms, &[], nothing), Ok(1));
         space
     }
 
@@ -200,6 +200,11 @@ impl Program {
         let own = all.iter().find(|own| own.kind == kind).unwrap();
         format!("{} {} {} {}", own.parent, self.lowest, own.share, own.owned)
     }
+}
+
+/// No value here says anything about a record.
+fn nothing() -> Result<Vec<policy::Said>, String> {
+    Ok(Vec::new())
 }
 
 /// What a new record is and what it rests on. The grant is one on a record above it.
@@ -479,8 +484,8 @@ fn only_the_form_and_the_own_role_say_who_may_share() {
 
     // With share.by=editor an editor gives and takes only the role below.
     let role = space.role();
-    let forms = Forms { digest: FORMS, kinds: &kinds("editor", 5) };
-    policy::activate_people(&mut space.deployer(), &space.plan(&role, true), 1, &forms, &[]).unwrap();
+    let forms = Forms { digest: FORMS, kinds: &kinds("editor", 5), says: &[] };
+    policy::activate_people(&mut space.deployer(), &space.plan(&role, true), 1, &forms, &[], nothing).unwrap();
     // The service names the rules of its forms, and other ones in the table stop it.
     assert!(!service.share("alice", "one", "bob", 2));
     service.own.share = "editor";
@@ -493,8 +498,8 @@ fn only_the_form_and_the_own_role_say_who_may_share() {
     assert!(!service.share("bob", "one", "alice", 0));
     assert!(!service.share("carol", "one", "dora", 0));
     // Without the permission of the form not even the owner shares.
-    let forms = Forms { digest: FORMS, kinds: &kinds("none", 5) };
-    policy::activate_people(&mut space.deployer(), &space.plan(&role, true), 2, &forms, &[]).unwrap();
+    let forms = Forms { digest: FORMS, kinds: &kinds("none", 5), says: &[] };
+    policy::activate_people(&mut space.deployer(), &space.plan(&role, true), 2, &forms, &[], nothing).unwrap();
     service.own.share = "none";
     assert!(!service.share("alice", "one", "dora", 1));
 }
@@ -720,8 +725,8 @@ fn a_change_of_the_forms_waits_for_the_writer_and_stops_the_next_one() {
             key_id: "v1",
             proof: PROOF,
         };
-        let forms = Forms { digest: OTHER, kinds: &kinds("owner", 5) };
-        policy::activate_people(&mut deployer, &plan, 1, &forms, &[])
+        let forms = Forms { digest: OTHER, kinds: &kinds("owner", 5), says: &[] };
+        policy::activate_people(&mut deployer, &plan, 1, &forms, &[], nothing)
     });
     assert_eq!(epoch, Ok(2));
     assert_eq!(service.write("alice", "one", "old", 3), None);
@@ -1144,17 +1149,17 @@ fn a_kind_with_records_does_not_go_without_a_word() {
     assert!(service.create("alice", "one"));
     let role = space.role();
     let rest: Vec<_> = kinds("owner", 5).into_iter().filter(|kind| kind.kind == STARTED).collect();
-    let forms = Forms { digest: FORMS, kinds: &rest };
+    let forms = Forms { digest: FORMS, kinds: &rest, says: &[] };
     let activate = |space: &Space, leave: &[i64]| {
-        policy::activate_people(&mut space.deployer(), &space.plan(&role, true), 1, &forms, leave)
+        policy::activate_people(&mut space.deployer(), &space.plan(&role, true), 1, &forms, leave, nothing)
     };
     assert!(activate(&space, &[]).is_err());
     assert!(activate(&space, &[CHILD]).is_err());
     // Two kinds never become one, whatever the operator gives up.
     let same: Vec<_> = kinds("owner", 9).into_iter().map(|own| KindRow { kind: CHILD, ..own }).collect();
-    let same = Forms { digest: FORMS, kinds: &same };
-    let answer = policy::activate_people(&mut space.deployer(), &space.plan(&role, true), 1, &same, &[OWN, STARTED]);
-    assert!(answer.unwrap_err().contains("the same number"));
+    let same = Forms { digest: FORMS, kinds: &same, says: &[] };
+    let answer = policy::activate_people(&mut space.deployer(), &space.plan(&role, true), 1, &same, &[OWN, STARTED], nothing);
+    assert!(matches!(answer, Err(policy::Unchanged::Refused(why)) if why.contains("the same number")));
     assert_eq!(space.one::<i64>("SELECT count(*) FROM $S.kinds"), 3);
     assert_eq!(activate(&space, &[OWN]), Ok(2));
     assert_eq!(service.write("alice", "one", "late", 2), None);

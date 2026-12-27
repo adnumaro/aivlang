@@ -30,6 +30,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - Nobody can give a person a role with which they would read nothing of the record.
 
+- After a change of `public.when` or `name.field`, `aivk grants` works out for each record that is there who may see it and what its name is. If two records would get the same name, it stops and names one of them.
+
 - `aivk audit --deep` compares what the database says about the name of a record and about who may see it with the last version of the record.
 
 - The key of a record that somebody creates is 32 hexadecimal digits in a service with its people in the database. Before, it was the name of the person as a digest and a number, so two keys of one person had the same start.

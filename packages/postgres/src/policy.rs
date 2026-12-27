@@ -807,29 +807,57 @@ fn kind_rows(tx: &mut Transaction<'_>, schema: &str) -> Result<Vec<KindRow>, Str
 pub struct Forms<'a> {
     pub digest: &'a str,
     pub kinds: &'a [KindRow],
+    /// The kinds whose records have a name, or are not for everybody each time.
+    pub says: &'a [i64],
+}
+
+/// What these forms say about a record that the table has in another way: whether everybody may
+/// see it, and the digest of its name. `key` is for the operator alone.
+pub struct Said {
+    pub entity: Vec<u8>,
+    pub shown: bool,
+    pub name: Vec<u8>,
+    pub key: String,
+}
+
+/// Why an activation has changed nothing.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Unchanged {
+    /// The operator can do something about it.
+    Refused(String),
+    Failed(String),
+}
+
+impl<T: Into<String>> From<T> for Unchanged {
+    fn from(why: T) -> Self {
+        Self::Failed(why.into())
+    }
 }
 
 /// Open the service for exactly these forms. Every request waits for the change. `leave` has the
 /// kinds that the operator gives up: their records stay, and nobody reaches them. A kind that
-/// has records and is neither in the forms nor given up stops the change.
+/// has records and is neither in the forms nor given up stops the change. Other forms can say
+/// another thing about a record that is there. `said` reads that from the values, which only the
+/// host opens, while nobody can write.
 pub fn activate_people(
     db: &mut Client,
     plan: &Plan<'_>,
     expected: i64,
     forms: &Forms<'_>,
     leave: &[i64],
-) -> Result<i64, String> {
+    said: impl FnOnce() -> Result<Vec<Said>, String>,
+) -> Result<i64, Unchanged> {
     let schema = plan.schema()?;
     let mut tx = lock_grants(db, plan, &schema)?;
     let issues = findings(&mut tx, plan, &schema)?;
     if !issues.is_empty() {
-        return Err(issues.join(" "));
+        return Err(issues.join(" ").into());
     }
     let own: Vec<_> = forms.kinds.iter().map(|kind| kind.kind).collect();
     // A kind is a number of 64 bits here, and 0 is none. Two kinds with one number would be one.
     let mut known = std::collections::BTreeSet::from([0]);
     if !own.iter().all(|kind| known.insert(*kind)) {
-        return Err("Two kinds of record get the same number in the database with this key, so nothing has changed. Give one of them another name.".into());
+        return Err(Unchanged::Refused("Two kinds of record get the same number in the database with this key, so nothing has changed. Give one of them another name.".into()));
     }
     tx.execute(
         &format!(
@@ -869,8 +897,48 @@ pub fn activate_people(
         )
         .map_err(failure)?
         .ok_or("Grant epoch changed. Audit before retrying.")?;
+    tx.execute(
+        &format!(
+            "UPDATE {schema}.records SET shown = true, name = '' WHERE kind <> ALL ($1::bigint[]) AND kind = ANY ($2::bigint[])
+               AND NOT (shown AND name = '')"
+        ),
+        &[&forms.says, &own],
+    )
+    .map_err(failure)?;
+    let some = tx
+        .query_one(&format!("SELECT EXISTS (SELECT FROM {schema}.records WHERE kind = ANY ($1::bigint[]))"), &[&forms.says])
+        .map_err(failure)?;
+    if some.get(0) {
+        say_again(&mut tx, &schema, &said()?)?;
+    }
     tx.commit().map_err(failure)?;
     Ok(row.get(0))
+}
+
+fn say_again(tx: &mut Transaction<'_>, schema: &str, said: &[Said]) -> Result<(), Unchanged> {
+    let column = |own: fn(&Said) -> Vec<u8>| said.iter().map(own).collect::<Vec<_>>();
+    let (entities, names) = (column(|one| one.entity.clone()), column(|one| one.name.clone()));
+    let shown: Vec<_> = said.iter().map(|one| one.shown).collect();
+    // A new name can be the old one of another record.
+    tx.execute(&format!("UPDATE {schema}.records SET name = '' WHERE entity_key = ANY ($1::bytea[])"), &[&entities])
+        .map_err(failure)?;
+    // PostgreSQL would refuse the second one without saying which it is.
+    let taken = tx
+        .query(&format!("SELECT name FROM {schema}.records WHERE name = ANY ($1::bytea[]) AND octet_length(name) = 32"), &[&names])
+        .map_err(failure)?;
+    let mut known: std::collections::BTreeSet<Vec<u8>> = taken.iter().map(|row| row.get(0)).collect();
+    if let Some(one) = said.iter().find(|one| !one.name.is_empty() && !known.insert(one.name.clone())) {
+        return Err(Unchanged::Refused(format!(
+            "name.field · {} has the same name as another record in the same one, so nothing has changed. Give one of them another text there first, in the service that runs.",
+            one.key
+        )));
+    }
+    let set = format!(
+        "UPDATE {schema}.records r SET shown = x.shown, name = x.name
+         FROM unnest($1::bytea[], $2::boolean[], $3::bytea[]) AS x(entity, shown, name) WHERE r.entity_key = x.entity"
+    );
+    tx.execute(&set, &[&entities, &shown, &names]).map_err(failure)?;
+    Ok(())
 }
 
 /// A record that an operator starts, with its owner. The host has sealed every part.

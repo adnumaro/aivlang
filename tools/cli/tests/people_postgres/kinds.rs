@@ -583,7 +583,7 @@ fn a_wiki_has_pages_that_several_people_change() {
 /// Visitors read what is published, the authors the drafts too, and any reader comments.
 #[test]
 fn a_blog_has_drafts_that_visitors_do_not_see_and_comments() {
-    let site = Site::new("blog", json!({"name":"Notes"}), &["ana", "ben"], |_| {});
+    let mut site = Site::new("blog", json!({"name":"Notes"}), &["ana", "ben"], |_| {});
     let write = |slug: &str, title: &str| {
         let typed = [("slug", slug), ("title", title), ("body", "Hello")];
         assert_eq!(site.act("editor", "/desk/", "write", &typed), (303, format!("/post/{slug}/")));
@@ -637,6 +637,19 @@ fn a_blog_has_drafts_that_visitors_do_not_see_and_comments() {
     assert_eq!(got(post), [false, false, true, true, true]);
     assert_eq!(["", "ben", "ana", "editor"].map(|name| site.lost(name, &place)), [true, true, false, false]);
     assert!(site.page("ana", &place).contains("The post is not public any more."));
+
+    // Whoever changes the table can show the comments again, and no draft. The audit names the
+    // record, and the one that has the name of another.
+    let audit = |site: &Site| site.app.told(site.app.kit("audit").args(["--deep"]), None);
+    assert!(audit(&site).0);
+    for change in ["shown = NOT shown", "name = sha256('another')"] {
+        site.app.space.run(&format!("CREATE TABLE public.kept_$S AS SELECT * FROM $S.records; UPDATE $S.records SET {change} WHERE seq = (SELECT max(seq) FROM $S.records WHERE octet_length(name) = 32)"));
+        assert!(site.lost("", post));
+        let (ok, _, err) = audit(&site);
+        assert!(!ok && err.contains("P404") && err.contains("records WHERE entity_key") && err.contains("is not what its last version says"), "{change} {err}");
+        site.app.space.run("UPDATE $S.records r SET shown = k.shown, name = k.name FROM public.kept_$S k WHERE k.entity_key = r.entity_key; DROP TABLE public.kept_$S");
+    }
+    assert!(audit(&site).0);
 }
 
 impl Site {
@@ -856,6 +869,43 @@ fn a_changed_type_of_one_kind_leaves_the_others_as_they_are() {
     site.cart("ana", &[&green]);
     let audit = site.app.ok(site.app.kit("audit").args(["--json", "--deep", "--active"]), None);
     assert_eq!(audit["active_forms_match"], true, "{audit}");
+}
+
+/// The forms say who sees a record and what its name is, also of one that is there already.
+/// `aivk grants` works that out again before anybody asks with the new forms.
+#[test]
+fn other_forms_count_for_the_records_that_are_there() {
+    let mut site = Site::new("blog", json!({"name":"Notes"}), &[], |_| {});
+    let root = site.app.project().to_owned();
+    let post = |slug: &str, title: &str| json!({"blog":"main","slug":slug,"title":title,"body":"Hello","status":"Draft"});
+    let one = site.done("editor", "POST", "/posts", json!({"id":"one","value":post("one", "First")}));
+    let said = site.done("member", "POST", "/comments", json!({"id":"say","value":{"post":one,"text":"Early"}}));
+    let sees = |site: &Site| [&format!("/posts/{one}"), &format!("/comments/{said}")].map(|path| site.read("", path).is_some());
+    let audit = |site: &Site| assert_eq!(site.app.ok(site.app.kit("audit").args(["--json", "--deep", "--active"]), None)["active_forms_match"], true);
+    let form = |site: &mut Site, epoch: u32, value: &str| {
+        projects::fill(&root, "access/post", &[value]);
+        site.app.activate(epoch);
+        site.host = site.app.serve();
+        audit(site);
+    };
+    assert_eq!(sees(&site), [false, false]);
+    form(&mut site, 1, "public.when=none");
+    assert_eq!(sees(&site), [true, true]);
+    let two = site.done("editor", "POST", "/posts", json!({"id":"two","value":post("two", "Second")}));
+    form(&mut site, 2, "public.when=status.Published");
+    assert_eq!(sees(&site), [false, false]);
+    assert_eq!(site.ask("", "GET", "/posts?within=main&public=true", &NONE).1["items"], json!([]));
+
+    // The address has the title now, for the old posts too.
+    form(&mut site, 3, "name.field=title");
+    assert!(site.page("editor", "/post/First/").contains("Hello") && site.lost("editor", "/post/one/"));
+    // Two posts with one text cannot both have it as their name. The version before goes on.
+    form(&mut site, 4, "name.field=slug");
+    site.done("editor", "PUT", &format!("/posts/{two}"), json!({"id":"same","version":1,"value":post("two", "First")}));
+    projects::fill(&root, "access/post", &["name.field=title"]);
+    let (ok, _, err) = site.app.told(site.app.kit("grants").args(["--expect", "5"]), None);
+    assert!(!ok && err.contains("P430") && err.contains("post/") && err.contains("has the same name as another record"), "{err}");
+    assert!(site.page("editor", "/post/two/").contains("First"));
 }
 
 /// An operator starts a record that nobody can create, and gives it to somebody else later.

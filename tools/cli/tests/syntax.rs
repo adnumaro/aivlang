@@ -897,7 +897,7 @@ fn every_lesson_shows_the_one_syntax() {
         let topic = topic.split('[').next().unwrap();
         let card = teach(&[&format!("--{topic}")]);
         // A place in a form, as Datum.Quantity.amount, is an argument and no source.
-        let source = card.lines().filter(|line| !line.starts_with("aivk form "));
+        let source = card.lines().filter(|line| !line.starts_with("aivk form ") && !line.starts_with("public.when="));
         let text = source.collect::<Vec<_>>().join("\n");
         // The types of a store always have its name.
         let own = ["domain.Error", "task.Key", "task.Found", "task.Listed", "shop.Key", "product.Key"];
