@@ -1260,7 +1260,7 @@ None of these messages shows a type of a place. A test adds an element to the de
 
 ## Putting a page over the open one
 
-A page works without a script: a link asks for the next page, and a form sends what a person typed. The answer is always a whole page. [`packages/http/page.mjs`](../../packages/http/page.mjs) is a script for the browser that makes the same requests and changes in the open page only what differs. It is one file for every application and has no settings. Nothing serves it yet, so no application can use it.
+A page works without a script: a link asks for the next page, and a form sends what a person typed. The answer is always a whole page. [`packages/http/page.mjs`](../../packages/http/page.mjs) is a script for the browser that makes the same requests and changes in the open page only what differs. It is one file for every application and has no settings. The host puts it on every page with a state or a form, and on the pages of a person.
 
 **When it acts.** It takes a link or a search form that leads to the path of the open page, every form sent with `POST`, and a step back or forward between pages that it showed. Everything else is a plain navigation of the browser: a link to another path, a reload, a download, a fragment and another origin. It uses the Navigation API with `precommitHandler`, which Chromium has since version 141, Firefox since 147 and Safari since 27.3, according to the compatibility data of MDN. An older browser navigates as if the script were not there. The address changes when the new page is there, and not before.
 
@@ -1495,7 +1495,7 @@ One test looks at the processes of PostgreSQL over 32 refused reads, and one at 
 
 The host sends the second and the third together. The same steps with `aivk dev` gave the page to sign in after one step and after two. A browser can also keep a whole page in its memory. This Chromium never did, also with a flag that asks for it, so the script asks the server when it hears that a page came from there, and a test makes that event.
 
-**Ahead of the click.** The pointer rested for 0.7 seconds on a link of a site that `aivk serve` served. Chromium 160 fetched `/blog/a/`, whose view does nothing, and used it on the click without another request. It did not fetch `/blog/new/`, whose view reads the clock and whose address looks the same. The policy of the page does not stop the rules, with and without `script-src`.
+**Ahead of the click.** The pointer rested for 0.7 seconds on a link of a site that `aivk serve` served. Chromium 160 fetched `/blog/a/`, whose view does nothing, and used it on the click without another request. It did not fetch `/blog/new/`, whose view reads the clock and whose address looks the same. The policy of the page does not stop the rules, with and without `script-src`. It kept the page for five minutes: after 240 and 285 seconds the click still used it, and after 315 and 360 seconds it asked the site again.
 
 **While somebody develops.** With four modules, 1.2 to 1.5 seconds passed from saving a file to the change in the open page, and the document stayed the same. Compiling the host again took a third of the 1.9 seconds of the first version. `aivk dev` now takes over what it has compiled from the same source. At a high load it once took 5 seconds.
 
@@ -1646,6 +1646,10 @@ A page does not have to be computed again to know this. The hidden values have a
 **Twice, and at the same time.** The same form sent again, or four times at once, is done once and answered as done each time. That holds after somebody else has changed another field. Of four forms with different titles for one version, one is done and three are out of date. The first version of the comparison would have called a true repetition a conflict, because the stored request has the whole record as it was then. It now compares the key, the version and the fields of the act.
 
 **When the database does not answer.** A lock on the table held the act until the limit of the database. The page came back with the text of the person and the words of `Unknown`. With a lock that also stops reading, the words stood on the page for a failure. The act had not been done, and the same form did it once the lock was gone.
+
+**Which forms fit.** An AI agent that did not write this code listed 25 forms that applications have, and tried them. 11 fit: a search, a filter, adding and changing a record, a button for a status, publishing, adding a record inside another one, going to a number, signing in and out, and a booking with a day, a number and boxes. An amount with decimals and an appointment with a time fit only as text. 12 do not. One of them is an upload, which the form cannot take. The other 11 lack an operation of the service: contact, newsletter, sign up, password, delete, share, changing a record inside another one, an item of a list, the page of somebody else, a comment by any reader and a cart. The list is the agent's own, and another one would move the numbers.
+
+**Which applications fit.** Two other agents, which read only the guide and the answers of the Kit, built a landing page, a site with forms, a static blog, a dashboard over records and a blog from records, all as asked and without a change to the Kit. A wiki that several people write did not fit, because only the person who created a record can change it.
 
 **What an act costs.** The same script as for [the host of the pages](#the-host-of-the-pages), in the same run. The page with the form comes before each act and is not in the time.
 
