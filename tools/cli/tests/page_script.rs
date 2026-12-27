@@ -2458,3 +2458,64 @@ fn a_reload_never_replaces_the_answer_of_a_later_act() {
     assert_eq!(tab.js("document.title"), "Version 2");
     tell.send("").unwrap();
 }
+
+/// What an answer says about a form is in no other answer, so a reload during the form is dropped.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_reload_never_takes_away_what_the_answer_to_a_form_says() {
+    const SAID: &str = "document.querySelector('strong').textContent";
+    let (tell, told) = mpsc::channel();
+    let told = Arc::new(Mutex::new(told));
+    let gates = [Gate::default(), Gate::default()];
+    let held = gates.clone();
+    let added = AtomicUsize::new(0);
+    let site = Site::start(move |request| {
+        let view = |words: &str| {
+            let form = format!(
+                "<form method=\"post\" action=\"/act\"><input id=\"field\" name=\"text\">\
+                 <button id=\"go\">Add</button></form><strong>{words}</strong>"
+            );
+            whole("List", &format!("{SCRIPT}{STREAM}"), &form)
+        };
+        match request.path.as_str() {
+            "/changes" => {
+                let mut stream = reply(200, "text/event-stream", "");
+                stream.events = Some(told.clone());
+                stream
+            }
+            "/act" if request.field("text") == Some("") => {
+                held[0].pass();
+                reply(422, "text/html; charset=utf-8", view("Fill this in."))
+            }
+            "/act" => {
+                held[1].pass();
+                added.store(1, Ordering::Relaxed);
+                see("/list")
+            }
+            // Only the first page after the act says it.
+            _ => html(view(["", "Added."][added.swap(0, Ordering::Relaxed)])),
+        }
+    });
+    let browser = Browser::start();
+    // Counts the changes that the page has heard of.
+    let tab = browser.tab(
+        "window.heard = 0; window.EventSource = class extends EventSource { \
+         constructor(to) { super(to); this.addEventListener('message', () => heard++); } }",
+    );
+    tab.open(&site.at("/list"));
+    site.wait_for("GET", "/changes", 1);
+    for (text, words, asked) in [("", "Fill this in.", 1), ("Shelves", "Added.", 2)] {
+        tab.fill("#field", text);
+        tab.click("#go");
+        site.wait_for("POST", "/act", asked);
+        tell.send("changed").unwrap();
+        tab.wait(&format!("heard === {asked}"));
+        gates[asked - 1].open();
+        tab.wait(&format!("{SAID} === '{words}'"));
+        std::thread::sleep(Duration::from_millis(200));
+        assert_eq!(tab.js(SAID), words);
+        assert_eq!(site.count("GET", "/list"), asked);
+    }
+    assert!(tab.same_document());
+    tell.send("").unwrap();
+}
