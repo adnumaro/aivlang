@@ -3,5 +3,6 @@ Piece = Heading(id String, title String) | Paragraph(List(Run)) | Code(language 
 Run = Plain(String) | Strong(String) | Mono(String) | Link(label String, to Url)
 Post(title String, summary String, author String, date String, pieces List(Piece))
 Section(id String, title String, body List(String))
+Entry(title String, summary String, to Page)
 Fact(name String, year Int, length String)
 Subject(title String, summary String, sections List(Section), facts List(Fact), sources List(Run))

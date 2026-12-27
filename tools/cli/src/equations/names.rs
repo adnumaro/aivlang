@@ -63,6 +63,9 @@ pub(crate) struct Index(
     BTreeMap<String, Mixed>,
     /// The module and name of each record, whose fields any equation can read.
     BTreeSet<(String, String)>,
+    /// The types around one value, with the type of that value. A name with two such types
+    /// that differ has none.
+    BTreeMap<String, Option<String>>,
 );
 
 /// A module with types and equations.
@@ -102,6 +105,11 @@ fn declared(ast: &UntypedModule, private: bool) -> Names {
             // These are words of the compiler. An application can use them for its own types.
             Definition::CustomType(t)
                 if ast.name == super::html::MODULE && super::html::hidden(&t.name) => {}
+            // Aiv works out what these functions give, so no source names their types. Words
+            // such as Done and Choice belong to the application.
+            Definition::CustomType(t)
+                if ast.name == super::html::MODULE
+                    && super::html::SILENT.iter().any(|(name, _)| t.name == *name) => {}
             Definition::CustomType(t) if private || t.publicity.is_importable() => {
                 names.entry(t.name.to_string()).or_default();
                 for c in t.constructors.iter().filter(|_| private || !t.opaque) {
@@ -195,6 +203,12 @@ impl Index {
         let own = variants(source, &lines);
         self.2
             .extend(records(&lines).map(|record| (name.to_owned(), record)));
+        for (own, inner) in lines.iter().filter_map(|line| around(source, line)) {
+            let known = self.3.entry(own).or_insert_with(|| Some(inner.clone()));
+            if known.as_ref() != Some(&inner) {
+                *known = None;
+            }
+        }
         if lowered.data {
             canonical::surface(name, source, &tokens, true, false)?;
             self.0.insert(name.to_owned(), own);
@@ -307,6 +321,32 @@ impl Index {
         found
     }
 
+    /// The type of the one value that this type of the project holds.
+    pub(super) fn around(&self, ty: &str) -> Option<&str> {
+        self.3.get(last_word(ty))?.as_deref()
+    }
+
+    /// The fields of a constructor that a module writes, after the pass that puts each name
+    /// behind its module.
+    pub(super) fn fields(
+        &self,
+        module: &str,
+        policy: &Policy,
+        aliases: &BTreeMap<String, (String, u32)>,
+        from: Option<&str>,
+        name: &str,
+    ) -> Option<&Fields> {
+        let Some(from) = from else {
+            return self.1.get(module)?.types.get(name);
+        };
+        let named = |path: &&String| match aliases.get(*path) {
+            Some((alias, _)) => alias == from,
+            None => last(path) == from,
+        };
+        let mut paths = policy.imports.iter().filter(named);
+        paths.find_map(|path| self.0.get(path)?.get(name))
+    }
+
     /// The type module of the project that declares this name.
     pub(super) fn elsewhere(&self, name: &str) -> Option<&str> {
         let declares = |names: &Names| names.contains_key(name);
@@ -394,6 +434,9 @@ pub(crate) fn print(names: &mut printer::Names, bare: &BTreeMap<String, String>)
     for (name, path) in bare {
         names.named_type_in_scope(path.into(), name.into(), name.into());
         names.named_constructor_in_scope(path.into(), name.into(), name.into());
+    }
+    for (name, words) in super::html::SILENT {
+        names.named_type_in_scope(super::html::MODULE.into(), name.into(), words.into());
     }
 }
 
@@ -500,6 +543,26 @@ fn records<'a>(lines: &'a [&[Spanned]]) -> impl Iterator<Item = String> + 'a {
         let alone = line.get(end).is_some_and(|t| t.1 == RightBrace);
         (name == only && alone && !rest.is_empty()).then(|| name.to_string())
     })
+}
+
+/// A type with one constructor around one value, and the type of that value.
+fn around(source: &str, line: &[Spanned]) -> Option<(String, String)> {
+    use Token::*;
+    let name = declared_type(line)?;
+    let open = line.iter().position(|t| t.1 == LeftBrace)?;
+    let args = arguments(line, open + 2).filter(|_| matches!(line[open + 1].1, UpName { .. }))?;
+    let [only] = &args[..] else { return None };
+    let alone = line.get(only.end + 1).is_some_and(|t| t.1 == RightBrace);
+    let own = match &line[only.clone()] {
+        [(_, Name { .. }, _), (_, Colon, _), own @ ..] => own,
+        own => own,
+    };
+    let ty = source.get(own.first()?.0 as usize..own.last()?.2 as usize)?;
+    alone.then(|| (name, ty.to_owned()))
+}
+
+fn last_word(ty: &str) -> &str {
+    ty.rsplit('.').next().unwrap_or(ty)
 }
 
 /// The name of the type that a line declares.

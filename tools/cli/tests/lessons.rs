@@ -99,10 +99,30 @@ fn lessons_and_discovery_use_the_checked_program() {
     projects::modules(&site, "entry='site'\n[modules.sitemap]\nexports=[]\n[modules.site]\nexports=['view','posts','lost']\nimports=['aiv/html','sitemap']\ncalls=[]\n");
     projects::command(&site, line("aivk form"));
     assert!(kit(&site, &["build"]).ends_with(" · 2 pages · 404.html · 0 other files\nTasks · No file, because its address has a state, and a host of files does not read one.\n"));
-    // Every function of the module is in the lesson.
+    // The lesson on acts is about a service, so its form and its commands stand in one.
+    let acts = kit(root, &["teach", "--acts"]);
+    let line = |start: &str| acts.lines().find(|line| line.starts_with(start)).unwrap();
+    kit(root, &["new", "service", "--web"]);
+    let service = root.join("service");
+    let write = |name: &str, text: String| fs::write(service.join(format!("src/{name}.aivl")), text).unwrap();
+    write("asks", line("Act =").to_owned() + "\n");
+    write("sitemap", "Page = One(number Int)\n".into());
+    let (_, done) = acts.split_once("\ndone act key").unwrap();
+    let done = done.split_once("\nhtml.go").unwrap().0.replace("One(key)", "One(1)");
+    let words = ["Empty", "NoNumber", "NoDay", "NoChoice", "Stale", "Unknown"].map(|name| format!("  {name} -> \"{name}\"\n"));
+    let more = "view which = case which\n  One(_) -> page(html.div([]))\nrename = html.form(Rename(key: task.key(\"1\"), title: \"\"), renaming)\npage part = Html(lang: \"en\", title: \"\", head: [], before: [], main: [part], after: [])\nrefused _ = html.refused(\"no\")\n";
+    write("site", format!("{more}{}\ndone act key{done}\nsay trouble = case trouble\n{}", line("renaming _ title"), words.concat()));
+    for form in ["asks exports=none imports=domain,aiv/store/task", "sitemap exports=none", "site exports=view,done,refused,say imports=aiv/html,aiv/store/task,asks,sitemap"] {
+        projects::command(&service, &format!("aivk form modules/{form}"));
+    }
+    projects::command(&service, "aivk form pages/sitemap view=site.view One.path=/{number}/");
+    projects::command(&service, line("aivk form"));
+    assert!(kit(&service, &["check"]).starts_with("OK · 5 modules"));
+    // Every function of the module is in one of the two lessons.
+    let html = format!("{html}{acts}");
     let context: serde_json::Value = serde_json::from_str(&kit(&own, &["context", "main", "--json"])).unwrap();
     for name in context["available"].as_object().unwrap().keys().filter_map(|name| name.strip_prefix("aiv/html.")) {
-        assert!(html.split(|c: char| !c.is_ascii_alphanumeric()).any(|word| word == name), "{name}");
+        assert!(html.split(|c: char| !c.is_ascii_alphanumeric() && c != '_').any(|word| word == name), "{name}");
     }
     fs::write(
         app.join("src/main.aivl"),

@@ -527,6 +527,67 @@ pub static PAGES: Kind = Kind {
     ..PLAIN
 };
 
+/// What people can ask of a program, for the module whose type `Act` lists it.
+pub static ACTS: Kind = Kind {
+    folder: "acts",
+    named: module,
+    about: "what each act of a person does and what they read after it, for the module whose type Act lists them",
+    fields: &[
+        field(
+            "done",
+            "module.function",
+            "?",
+            Take::One(callee),
+            "It is an exported function (act, key String) -> html.Done.",
+        )
+        .told(
+            "The page that a person goes to after each act, and what they read there. The key is the one of the record that the act changed or made.",
+            "site.done",
+        ),
+        field(
+            "refused",
+            "module.function | none",
+            NONE,
+            Take::One(callee),
+            "It is an exported function act -> html.Refusal.",
+        )
+        .told(
+            "What a person reads when the service refuses an act. It cannot change the decision. It goes with an act that has does.",
+            "site.refused",
+        ),
+        field(
+            "say",
+            "module.function",
+            "?",
+            Take::One(callee),
+            "It is an exported function trouble -> String without effects.",
+        )
+        .told(
+            "The words for what the Kit finds wrong in a form, such as an empty field, for a page that is out of date and for an answer that never arrives. It has a row for each Trouble of aiv/html.",
+            "site.say",
+        ),
+    ],
+    part: Part {
+        fields: &[
+            field(
+                "does",
+                "record.operation",
+                "?",
+                Take::One(callee),
+                "Write the name of a record and what the service does with one, as task.change.",
+            )
+            .told(
+                "What the service does with the record: change, create or publish, or an operation of the form in contracts/records/. The service decides as it does for its JSON address, so who may do it is in the form of the record. An act that changes nothing has no row.",
+                "task.change",
+            ),
+        ],
+        named: nominal,
+        word: "act",
+        example: "Rename.does",
+    },
+    ..PLAIN
+};
+
 /// The columns of a table that SQL shows as they are.
 pub static VISIBLE: Kind = Kind {
     folder: "visible",

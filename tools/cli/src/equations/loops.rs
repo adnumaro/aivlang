@@ -56,12 +56,12 @@ pub(super) fn stage_of(form: &str) -> String {
 }
 
 /// The name of an equation or a constructor, and its further values.
-struct Named {
-    name: Range<usize>,
-    values: Vec<Range<usize>>,
+pub(super) struct Named {
+    pub name: Range<usize>,
+    pub values: Vec<Range<usize>>,
 }
 
-fn named(tokens: &[Spanned], own: Range<usize>) -> Option<Named> {
+pub(super) fn named(tokens: &[Spanned], own: Range<usize>) -> Option<Named> {
     use Token::*;
     let name = match &tokens[own.clone()] {
         [

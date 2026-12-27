@@ -5,7 +5,7 @@
 //! checker for a contract, and no person writes the tables. A service outside the
 //! program needs its types and its recordings too, and `aivk` lowers it.
 use super::{
-    ACCESS, COLLECTIONS, KINDS, Kind, MODULES, OUTBOUND, PAGES, Problem, QUERIES, QUEUE, RECORDS,
+    ACCESS, ACTS, COLLECTIONS, KINDS, Kind, MODULES, OUTBOUND, PAGES, Problem, QUERIES, QUEUE, RECORDS,
     TRANSITIONS, VISIBLE, WEB,
     file::{AIVF, Sheet},
     problem, split, store,
@@ -186,6 +186,17 @@ impl Forms {
         }
         if let Some((name, sheet)) = self.only(&PAGES, &mut refuse) {
             tables.insert("pages".into(), pages(name, sheet).into());
+        }
+        if let Some((name, sheet)) = self.only(&ACTS, &mut refuse) {
+            let does = |act: &String| (act.clone(), text(sheet, &format!("{act}.does")).into());
+            let mut own = table([
+                ("module", name.into()),
+                ("done", text(sheet, "done").into()),
+                ("say", text(sheet, "say").into()),
+                ("does", Value::Table(sheet.parts().iter().map(does).collect())),
+            ]);
+            given(&mut own, sheet, &["refused"]);
+            tables.insert("acts".into(), own.into());
         }
         let visible: Table = self
             .of(VISIBLE.folder)

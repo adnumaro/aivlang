@@ -1,1 +1,1 @@
-Page = Home | Article(slug String) | Topic(name String)
+Page = Home | Article(slug String) | Topic(name String) | Search(words String)

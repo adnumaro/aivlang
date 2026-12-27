@@ -108,7 +108,10 @@ fn every_part_has_its_text() {
     let words: Vec<_> = used.split(|c: char| !c.is_ascii_alphanumeric()).collect();
     for name in listed {
         let other = ["render", "stylesheet", "description", "url", "at", "path"].contains(&name.as_str());
-        assert!(other || words.contains(&name.as_str()), "{name}");
+        // These need an act, and tools/cli/tests/acts.rs has them.
+        let form = "form button submit choose input textarea number date checkbox select radios checkboxes option hint autocomplete signed wrong refused done go password sign_in sign_out";
+        let form = form.split(' ').any(|own| own == name);
+        assert!(other || form || words.contains(&name.as_str()), "{name}");
     }
 }
 
@@ -135,7 +138,8 @@ fn no_element_has_a_name() {
     let listed = listed();
     let has = |name: &str| listed.iter().any(|own| own == name);
     assert!(has("img") && has("br"));
-    for absent in ["name", "form", "iframe", "object", "embed"] {
+    // The one of a form writes its id, its method and its address. See tools/cli/tests/acts.rs.
+    for absent in ["name", "iframe", "object", "embed"] {
         assert!(!has(absent), "{absent}");
     }
     assert!(lesson().contains("\nhtml.class id lang go in the list of any element\n"), "{}", lesson());
@@ -406,17 +410,17 @@ fn a_value_of_another_type_gets_the_way_to_its_place() {
         (r#"html.img(home, "a", [])"#, "Expected Alt and found String. Write Alt(String) or Decoration."),
         ("html.img(home, [])", "html.img(src, alt, attributes) takes 3 values, and this call has 2. For src write a page of the program, an address in quotes as \"https://example.org\", or html.fragment(id). For alt write Alt(String) or Decoration."),
         ("html.text(html.br)", "Expected String and found a part of a page. html.render(page) gives String, for a whole page."),
-        ("html.button([])", "aiv/html has no button. aivk teach --library=html prints what it has."),
+        ("html.menu([])", "aiv/html has no menu. aivk teach --library=html prints what it has."),
     ] {
         assert_eq!(repair(part, more), says, "{part}");
     }
     // A part inside a larger type.
     let pair = "pair = first(#(html.br, \"a\"))\nfirst all #(String, String) = all.0\n";
-    assert_eq!(repair("html.br", pair), "Expected #(String, String) and found #(Node(d), String).");
+    assert_eq!(repair("html.br", pair), "Expected #(String, String) and found #(Node, String).");
     let rows = "both = [Ok(html.li([])), Ok(html.p([]))]\n";
     assert_eq!(repair("html.br", rows), "This place cannot hold what stands here. Put what stands here in html.li.");
     // The type of a part never has to be written.
-    let kept = "Tab(title String, body List(Node(Nil)))\n";
+    let kept = "Tab(title String, body List(Node))\n";
     assert_eq!(repair("html.br", kept), "A type that holds a part takes the type of the part as a variable, as in Card(part) = Card(title String, body List(part)). Read its fields with case.");
     let kept = "Tab(part) = Tab(title String, body List(part))\ntab one Tab(part) = html.section(one.body)\n";
     assert_eq!(repair("html.br", kept), "html.section takes parts, and the header says that this can be of any type. Take the type out of the header, and read the value with case.");
@@ -462,7 +466,7 @@ fn a_string_among_the_parts_goes_in_as_text() {
 /// One part where a list of them goes can only be a list with that part.
 #[test]
 fn a_part_where_a_list_goes_gets_its_brackets() {
-    let written = "main!Print = Html(lang: \"en\", title: \"\", head: html.description(\"d\"), before: html.header(html.text(\"top\")), main: html.p(html.strong(\"a\")), after: []) |> html.render print\ncard inside Node(Act) more List(Node(Act)) title String = html.section([html.h2(title), html.p([inside]), ..more])\nAct = Go | Stop\n";
+    let written = "main!Print = Html(lang: \"en\", title: \"\", head: html.description(\"d\"), before: html.header(html.text(\"top\")), main: html.p(html.strong(\"a\")), after: []) |> html.render print\ncard inside Node more List(Node) title String = html.section([html.h2(title), html.p([inside]), ..more])\nAct = Go | Stop\n";
     let corrected = "main!Print = Html(lang: \"en\", title: \"\", head: [html.description(\"d\")], before: [html.header([html.text(\"top\")])], main: [html.p([html.strong([html.text(\"a\")])])], after: []) |> html.render print\ncard inside more title = html.section([html.h2([html.text(title)]), html.p([inside]), ..more])\nAct = Go | Stop\n";
     let dir = project(written);
     let (ok, text) = asked("build", dir.path());
@@ -473,7 +477,7 @@ fn a_part_where_a_list_goes_gets_its_brackets() {
 }
 
 /// The types that say where a part stands are for the compiler. What an author asks the Kit
-/// shows a part as Node, with the application's type of acts, and has the rules in words.
+/// shows a part as Node and has the rules in words.
 #[test]
 fn no_text_for_an_author_names_the_type_of_a_place() {
     let dir = tempfile::tempdir().unwrap();
@@ -492,7 +496,7 @@ fn no_text_for_an_author_names_the_type_of_a_place() {
         kit.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
         let out = kit.wait_with_output().unwrap();
         let text = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
-        for hidden in ["Inside", "InList", "InTerms", "InTable", "InRow", "FlowContent", "PhrasingContent", "WithLinks", "NoLinks", "WithCaption", "NoCaption", "NoContent"] {
+        for hidden in ["Inside", "InList", "InTerms", "InTable", "InRow", "FlowContent", "PhrasingContent", "WithLinks", "NoLinks", "WithCaption", "NoCaption", "NoContent", "Around", "InForm", "NoForm", "InButton", "InControl"] {
             assert!(!text.contains(hidden), "aivk {args}\n{text}");
         }
         text
@@ -505,18 +509,22 @@ fn no_text_for_an_author_names_the_type_of_a_place() {
     };
     let card = "view.card goes in before, main and after of Html, and in these elements: a, article, aside, blockquote, dd, div, figcaption, figure, footer, header, li, nav, section, td, th";
     let word = "view.word goes in before, main and after of Html, and in every element except these: dl, img, ol, table, tbody, tfoot, thead, tr, ul";
-    says("describe view.row", &["public view.row(name String) -> Node(a)", "view.row goes in html.ol or html.ul"]);
-    says("describe view.page --signature", &["view.page(rows List(Node(a)))->Html(a)", "view.page takes html.li"]);
+    says("describe view.row", &["public view.row(name String) -> Node", "view.row goes in html.ol or html.ul"]);
+    says("describe view.page --signature", &["view.page(rows List(Node))->Html", "view.page takes html.li"]);
     says("describe view.card", &[card]);
     says("describe view.word", &[word]);
-    says("teach view.page", &["page rows List(Node(a))->Html(a)", "html.ul(List(Node(a)))->Node(a)", "html.ul takes html.li", "view.page takes html.li"]);
-    says("discover view.page --from rows", &["html.ol(List(Node(a)))->Node(a)", "html.ol ul take html.li"]);
-    says("discover main.main --from String", &["view.row(String)->html.Node(a)", "view.row goes in html.ol or html.ul", card, word]);
-    says("context view --types", &["view.row goes in html.ol or html.ul", "html.ol ul take html.li", "html.li goes in html.ol or html.ul", "opaque aiv/html.Node(act)"]);
+    says("teach view.page", &["page rows List(Node)->Html", "html.ul(List(Node))->Node", "html.ul takes html.li", "view.page takes html.li"]);
+    says("discover view.page --from rows", &["html.ol(List(Node))->Node", "html.ol ul take html.li"]);
+    says("discover main.main --from String", &["view.row(String)->html.Node", "view.row goes in html.ol or html.ul", card, word]);
+    says("context view --types", &["view.row goes in html.ol or html.ul", "html.ol ul take html.li", "html.li goes in html.ol or html.ul", "opaque aiv/html.Node"]);
     says("teach --library=html", &[
-        "html.ELEMENT(List(Node(a)))->Node(a) for each element without a line of its own.",
-        "html.a takes what its own place takes, except html.a or html.figcaption",
-        "html.nav(String,List(Node(a)))->Node(a)",
+        "html.ELEMENT(List(Node))->Node for each element without a line of its own.",
+        "html.a takes what its own place takes, except these: a, button, figcaption, form, sign_in, sign_out",
+        "html.button(Act,List(Node))->Node",
+        "html.number(Field(Int),String,List(Node))->Node",
+        "html.done(Page,String)->Done",
+        "html.form sign_in take the name of a function that gives the list, see --acts",
+        "html.nav(String,List(Node))->Node",
         "html.figure takes every part except these: caption, dd, dt, li, tbody, td, tfoot, th, thead, tr",
         "html.ol ul take html.li",
         "html.tr takes html.td or html.th",
@@ -598,7 +606,7 @@ fn a_hole_names_the_parts_that_fit() {
         ("html.p([?])", format!("these parts: {LINE}")),
         ("html.div([?])", "every part except these: caption, dd, dt, figcaption, li, tbody, td, tfoot, th, thead, tr".into()),
         ("html.a(?, [])", "Url".into()),
-        ("card(html.br, [html.hr])", "a list of html.dd or html.dt from one Node(b), more List(Node(b))".into()),
+        ("card(html.br, [html.hr])", "a list of html.dd or html.dt from one Node, more List(Node)".into()),
     ] {
         let more = "card one more = html.div([html.p([one]), html.section(more), html.dl(?)])\n";
         let text = refused(&page(part, if part.starts_with("card") { more } else { "" }));
@@ -660,17 +668,17 @@ fn discovery_finds_the_parts_by_type_and_hides_the_renderer() {
     let urls = ask(&["--to", "Url"]);
     assert_eq!(urls, "html.at(Url,String)->Url\nhtml.fragment(String)->Url\nhtml.path(List(String))->Url\n");
     let from = ask(&["--from", "String"]);
-    assert!(from.contains("html.text(String)->Node(") && from.contains("html.url(String)->Result(Url,Nil)\n"), "{from}");
+    assert!(from.contains("html.text(String)->Node") && from.contains("html.url(String)->Result(Url,Nil)\n"), "{from}");
     for private in ["escaped", "quoted", "placed", "join", "replace", "search"] {
         assert!(!from.contains(&format!("html.{private}(")), "{from}");
     }
 }
 
-/// The type of the acts goes through every part, and no part uses it yet.
+/// A part has a place, and no header writes it. A page is a type like any other.
 #[test]
-fn a_page_names_the_acts_of_its_application() {
+fn a_header_names_a_page_and_leaves_the_type_of_a_part_out() {
     let body = "card(html.text(\"a\"))";
-    let more = "Act = Open(Int) | Close\ncard inside html.Node(Act) = html.p([inside])\n";
+    let more = "card inside html.Node = html.p([inside])\ntitled page Html = page.title\n";
     assert_eq!(rendered(body, more), "<p>a</p>");
 }
 

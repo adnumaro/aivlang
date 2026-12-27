@@ -1,5 +1,6 @@
 -module('aiv@pages').
 -export([address/1, written/1, read/1, page/1, document/2, pairs/1, value/2, texts/2]).
+-export([asked/1, searched/1, goal/1, id/1, secret/0, blank/0, field/1, like/2, liked/2, said/2, sent/1, refused/1, say/1]).
 
 %% The addresses of the pages of a program, in both directions. The compiler adds page/1,
 %% routes/1 and file/1 from the contract of the pages and their type. A page is a value of
@@ -87,7 +88,159 @@ state(Name, Kind, Start, Pairs) ->
             end
     end.
 
+%% A form that leads to a page. A browser writes the state behind the path, so a value that
+%% stands in the path has no control, and one that is at its start needs no hidden input.
+searched(Page) ->
+    {Path, State} = page(tag(Page)),
+    {search, iolist_to_binary([$/, [[part(Part, Page), $/] || Part <- Path]]), named(tag(Page)),
+        [begin
+            Value = element(At, Page),
+            {entry, Name, Kind, false, Value =/= Start andalso Value =/= blank(), given(Kind, Value)}
+        end || {Name, At, Kind, Start} <- State]}.
+
+%% The address of a page that somebody goes to after an act.
+goal(Page) -> {url, Address} = address(Page), Address.
+
+%% The name of a page in the id of its form.
+named(Tag) -> binary:replace(atom_to_binary(Tag), <<"_">>, <<"-">>, [global]).
+
 %% From here on nothing is about pages. A form sends the same text as a query.
+%%
+%% An act is a value of the type Act, as a page is one of Page. The compiler adds act/1 and
+%% acts/1 from that type and say/1 from its contract: act(Tag) is {Name, Fields}, and a field
+%% is {Name, At, Kind}.
+
+%% What a form asks, for aiv/html. A value that a person still has to give is blank().
+asked(Act) ->
+    {Name, Fields} = act(tag(Act)),
+    {ask, Act, Name, [begin
+        Value = element(At, Act),
+        {entry, Field, Kind, needed(Kind), true, given(Kind, Value)}
+    end || {Field, At, Kind} <- Fields]}.
+
+%% No value of a program is this one.
+blank() -> '$blank'.
+
+%% No text says this one, so no act has it.
+secret() -> secret.
+
+%% The name of a part from the key of a record.
+id({key, Text}) -> Text.
+
+%% The three that the compiler writes for the fields of a form. Only the name counts here,
+%% and the type of the value is for the checker.
+field(Name) -> Name.
+like(Name, _) -> Name.
+liked(Name, _) -> Name.
+
+needed({optional, _}) -> false;
+needed({list, _}) -> false;
+needed({own, _, Kind}) -> needed(Kind);
+needed(bool) -> false;
+needed(_) -> true.
+
+given({optional, _}, '$blank') -> {ok, []};
+given({list, _}, '$blank') -> {ok, []};
+given(_, '$blank') -> {error, nil};
+given(Kind, Value) -> {ok, texts(Kind, Value)}.
+
+%% The text of one choice of a field. A control has the value without what the field puts
+%% around it.
+said({optional, Kind}, Value) -> said(Kind, Value);
+said({list, Kind}, Value) -> said(Kind, Value);
+said({own, Tag, Kind}, {Tag, Value}) -> said(Kind, Value);
+said({own, _, Kind}, Value) -> said(Kind, Value);
+said(Kind, Value) -> hd(texts(Kind, Value)).
+
+%% The act of a submission. {ok, Act, Form, Own} has the id of its form and the values that
+%% the host put into it, whose names start with a capital. {refused, Name, Form, Texts, Faults}
+%% has everything to show the form again. stale is a form that this program does not have.
+sent(Body) ->
+    Pairs = [{Name, lines(Text)} || {Name, Text} <- pairs(Body)],
+    case [Text || {<<"Act">>, Text} <- Pairs] of
+        [Text] ->
+            case binary:split(Text, <<" ">>) of
+                [Name, Form] -> sent(acts(Name), Name, Form, Pairs);
+                _ -> stale
+            end;
+        _ -> stale
+    end.
+
+sent(none, _, _, _) -> stale;
+sent(Tag, Name, Form, Pairs) ->
+    {_, Fields} = act(Tag),
+    Values = [{Field, filled(Kind, [Text || {Own, Text} <- Pairs, Own =:= Field])} || {Field, _, Kind} <- Fields],
+    case [{Field, Why} || {Field, {error, Why}} <- Values] of
+        [] when Fields =:= [] -> {ok, Tag, Form, own(Pairs)};
+        [] -> {ok, list_to_tuple([Tag | [Value || {_, {ok, Value}} <- Values]]), Form, own(Pairs)};
+        Faults -> {refused, Name, Form, Pairs, Faults}
+    end.
+
+own(Pairs) -> [Pair || {<<First, _/binary>>, _} = Pair <- Pairs, First >= $A, First =< $Z].
+
+%% A browser sends each line break as two characters, and an author writes one.
+lines(Text) -> binary:replace(Text, <<"\r\n">>, <<"\n">>, [global]).
+
+%% The value of a field from what somebody typed, or what is wrong with it. In an address a
+%% text can be empty. In a form that means that nobody filled the field.
+filled({optional, Kind}, Texts) ->
+    case lists:all(fun nothing/1, Texts) of
+        true -> {ok, {error, nil}};
+        false ->
+            case filled(Kind, Texts) of
+                {ok, Value} -> {ok, {ok, Value}};
+                Error -> Error
+            end
+    end;
+filled({list, Kind}, Texts) ->
+    case value({list, Kind}, Texts) of
+        error -> {error, no_choice};
+        Values -> Values
+    end;
+filled({own, Tag, Kind}, Texts) ->
+    case filled(Kind, Texts) of
+        {ok, Value} -> {ok, {Tag, Value}};
+        Error -> Error
+    end;
+%% A browser sends nothing for choices of which nobody took one. If the form has no control
+%% for the field, `refused` gives the words for a page that is out of date.
+filled({set, _}, []) -> {error, no_choice};
+filled(_, []) -> {error, empty};
+filled(bool, Texts) -> read_as(bool, Texts, stale);
+filled(Kind, [Text]) ->
+    case nothing(Text) of
+        true when is_tuple(Kind) -> {error, no_choice};
+        true -> {error, empty};
+        false ->
+            case Kind of
+                string -> {ok, Text};
+                int when byte_size(Text) > 40 -> {error, no_number};
+                int -> read_as(int, [string:trim(Text)], no_number);
+                day -> read_as(day, [Text], no_day);
+                {set, _} -> read_as(Kind, [Text], no_choice)
+            end
+    end;
+filled(_, _) -> {error, stale}.
+
+read_as(Kind, Texts, Why) ->
+    case value(Kind, Texts) of
+        error -> {error, Why};
+        Value -> Value
+    end.
+
+nothing(Text) -> string:trim(Text) =:= <<>>.
+
+%% A refusal as aiv/html shows it, with the words of the program. It comes from the reader, or
+%% from the program with {Refusal, Name, Form, Texts}, or it is about the whole form.
+refused({refused, Name, Form, Texts, Faults}) ->
+    Stale = say(stale),
+    {submission, Name, Form, Texts, [{fault, Field, say(Why), Stale} || {Field, Why} <- Faults], <<>>, false};
+refused({{wrong, Field, Text}, Name, Form, Texts}) ->
+    {submission, Name, Form, Texts, [{fault, Field, Text, Text}], <<>>, false};
+refused({{refused, Text}, Name, Form, Texts}) ->
+    {submission, Name, Form, Texts, [], Text, false};
+refused({Why, Name, Form, Texts}) when is_atom(Why) ->
+    {submission, Name, Form, Texts, [], say(Why), false}.
 
 %% The names and the texts of a query or of a form, in their order. What is no text is left out.
 pairs(Text) ->
@@ -96,7 +249,7 @@ pairs(Text) ->
             || Own <- case binary:split(Pair, <<"=">>) of [Own] -> [Own, <<>>]; Both -> Both end]],
         is_binary(Name), is_binary(Value)].
 
-%% The value that the texts of one field say: string, int, bool, {set, [{Text, Atom}]},
+%% The value that the texts of one field say: string, int, bool, day, {set, [{Text, Atom}]},
 %% {own, Tag, Kind} for a type around one value, {optional, Kind} and {list, Kind}.
 value({list, Kind}, Texts) -> values(Kind, Texts, []);
 value({optional, _}, []) -> {ok, {error, nil}};
@@ -118,6 +271,18 @@ value({set, All}, [Text]) ->
 value(string, [Text]) -> {ok, Text};
 value(bool, [<<"true">>]) -> {ok, true};
 value(bool, [<<"false">>]) -> {ok, false};
+%% A box that nobody ticks sends nothing, so a form sends false before each one.
+value(bool, [<<"false">>, <<"true">>]) -> {ok, true};
+value(day, [<<Year:4/binary, $-, Month:2/binary, $-, Day:2/binary>>]) ->
+    case lists:all(fun(C) -> C >= $0 andalso C =< $9 end, binary_to_list(<<Year/binary, Month/binary, Day/binary>>)) of
+        true ->
+            {Y, M, D} = {binary_to_integer(Year), binary_to_integer(Month), binary_to_integer(Day)},
+            case Y > 0 andalso D > 0 andalso D =< days(Y, M) of
+                true -> {ok, {day, Y, M, D}};
+                false -> error
+            end;
+        false -> error
+    end;
 value(int, [Text]) ->
     case string:to_integer(Text) of
         {Number, <<>>} -> {ok, Number};
@@ -140,7 +305,20 @@ texts({own, _, Kind}, {_, Value}) -> texts(Kind, Value);
 texts({set, All}, Value) -> [element(1, lists:keyfind(Value, 2, All))];
 texts(string, Text) -> [Text];
 texts(bool, Value) -> [atom_to_binary(Value)];
+texts(day, {day, Year, Month, Day}) -> [iolist_to_binary([padded(Year, 4), $-, padded(Month, 2), $-, padded(Day, 2)])];
 texts(int, Value) -> [integer_to_binary(Value)].
+
+%% How many days a month has, and none if the calendar does not have it. Beside a ledger no
+%% module of a program may call the one of OTP.
+days(Year, 2) when Year rem 400 =:= 0; Year rem 4 =:= 0, Year rem 100 =/= 0 -> 29;
+days(_, 2) -> 28;
+days(_, Month) when Month =:= 4; Month =:= 6; Month =:= 9; Month =:= 11 -> 30;
+days(_, Month) when Month >= 1, Month =< 12 -> 31;
+days(_, _) -> 0.
+
+padded(Number, Length) -> padding(integer_to_binary(Number), Length).
+padding(Text, Length) when byte_size(Text) < Length -> padding(<<$0, Text/binary>>, Length);
+padding(Text, _) -> Text.
 
 quoted(Text) -> << <<(octet(Octet))/binary>> || <<Octet>> <= Text >>.
 

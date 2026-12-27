@@ -87,7 +87,7 @@ const KINDS: &[(&str, &str, &str)] = &[
         "syntax library",
         "layout function call pipe bind parameter returns constructor payload variant conditions lists loops matching branch fallback logic matches boolean string text dict print trace effect failure single discover repair",
     ),
-    ("an HTML page", "html", "pages"),
+    ("an HTML page", "html", "pages acts"),
     ("JSON input", "worker field array", "decode items object kind size presence batch"),
     ("an outside service", "contract alternatives approval", "outbound queue"),
     (
@@ -398,7 +398,7 @@ html.nav("Contents", [...]) and html.aside("Tips", [...]) take the name that a p
 ul and ol take li. dl takes dt and dd. table takes caption, thead, tbody and tfoot, these three take tr, and tr takes th and td.
 html.a(url, [...]) holds what may stand in its place, without another link. html.img(url, Alt("A boat"), [html.class("wide")]), or Decoration in place of Alt. html.br and html.hr are values.
 A Url is a page of the program (see --pages) or a text that the Kit checks: "https://example.org", "mailto:ada@example.org", "/boat.webp" for static/boat.webp, "#people". html.fragment(id) and html.at(url, id) take an id from data. html.url(text)->Result(Url,Nil) reads an address from data. html.path(["uploads", name]) is for a name from data that is no page, and name stays one segment.
-html.stylesheet("/site.css") and html.description(text) go in head. Each class has a rule in a stylesheet of static/ and comes from a literal, also through case. There is no raw HTML, script, style, form or event.
+html.stylesheet("/site.css") and html.description(text) go in head. Each class has a rule in a stylesheet of static/ and comes from a literal, also through case. There is no raw HTML, script, style or event. Forms and buttons: --acts.
 aivk judge refuses a page that somebody who hears it cannot use. It judges the pages of a site (see --pages) and each other equation without parameters that gives an Html, so write one with sample values: front = page(["Ada", "Bo"]). A page has one h1 and skips no level after it. Each link has a text of its own for its address. A table has th in thead or first in each row. Without items, write a sentence and no empty ul."##,
     pages => r#"The pages of a site are one type, Page, in a module without equations:
 Page = Home | Post(slug String) | Tasks(sort Sort, page Int)
@@ -412,6 +412,22 @@ It gives an Html, or a Result(Html, Nil) with Error(Nil) for a page that does no
 aivk form pages/sitemap view=site.view write=site.posts missing=site.lost Home.path=/ Post.path=/blog/{slug}/ Tasks.path=/tasks/ Tasks.state='sort Due, page 1'
 sitemap is the module of Page. path names the page and each field outside state. state is the query, each field with its value at the start: a number, a "text", true, Due, or none. A field is a String, an Int, a Bool, a type whose constructors have no fields or a type around one of the first three. In state it can also be a Result(T, Nil) or a List(T).
 posts = [Post("first")] is a List(Page) without effects. aivk build writes these pages and every page without fields into build/, if their view has no effects and their address no state, with the files of static/. lost is an Html for an address that leads to no page, and becomes 404.html. Such a program needs no main. aivk judge judges the pages in posts, lost, and each page whose path has no field, with its state at the start. Of a page with an effect it judges the function that builds it, in an equation with sample values: sample = tasks([Task("Paint")]). --page /blog/first/ judges one address. aivk inspect lists the address and the effects of each page."#,
+    acts => r#"What a person can ask is one type, Act, in a module without equations:
+Act = Rename(key task.Key, title String) | Finish(key task.Key, status Status) | Find(number Int)
+html.button(Finish(key: task.key, status: Done), [html.text("Finish " <> task.title)]) is a whole form.
+html.form(Rename(key: task.key, title: task.title), renaming) gives renaming the fields in their order, and further values after them, as in renaming(user). _ in the function keeps a field as it is. _ in the act leaves its control empty.
+renaming _ title = [html.input(title, "Title", [html.hint("At most 80 letters")]), html.submit([html.text("Rename")])]
+html.input and html.textarea take a String, html.number an Int, html.date a Day of aiv/day and html.checkbox a Bool, each with a label and a list of settings: html.hint(text), html.autocomplete("email"), html.signed for a number below zero.
+html.select(size, "Size", [html.option(Small, "Small")], []) and html.radios take any type, html.checkboxes a List(T). html.choose(then, Publish, [...]) is a button that fills a field.
+A field that may stay empty is a Result(T, Nil), because in an act a String always has a word in it.
+html.form(Tasks(sort, words), searching) of a page is a search. A person fills fields of its state.
+aivk form acts/asks done=site.done refused=site.refused say=site.say Rename.does=task.change Finish.does=task.change
+asks is the module of Act. does is what the service does, by its own rule: change, create, publish or an operation of contracts/records/. The fields of the act are those of the record, with key for the record. A String of the record that may be empty is a Result(String, Nil) in the act.
+done act key = case act
+  Find(number) -> html.go(One(number))
+  _ -> html.done(One(key), "Saved.")
+html.go is for an act without does. refused act gives html.wrong("title", "Too long.") for a field or html.refused("Not allowed."). say trouble = case trouble has the words for Empty, NoNumber, NoDay, NoChoice, Stale (the page is out of date) and Unknown (no answer came).
+html.sign_in("This key is not known.", signing) gives signing one field for html.password. html.sign_out([...]) is a button. No program can receive any of these forms yet."#,
     branch => "Use exhaustive case for patterns. One aligned pattern -> result per line. Move complex arms to helpers.",
     ;
     conditions {
@@ -1150,10 +1166,10 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "A service has at most 32 queries, each with a form in contracts/queries/. Preserve the approved access policy. See aivk teach --service."
         }
         "H006" => {
-            "The form in contracts/pages/ and the type Page say the same pages and fields. Each page has a path. Each of its fields is in path or in state, once. See aivk teach --pages."
+            "The form in contracts/pages/ and the type Page say the same pages and fields. Each page has a path. Each of its fields is in path or in state, once. The one in contracts/acts/ names the module of the type Act and its words. See aivk teach --pages --acts."
         }
         "H007" => {
-            "Give the page a field that one text says, as an Int for a number or a String for a name. Read the rest in the view of the page. See aivk teach --pages."
+            "Give the page or the act a field that a text says, as an Int for a number or a String for a name. Read the rest from the data. See aivk teach --pages --acts."
         }
         "H008" => {
             "Write a value of Page for a page, \"/name\" for a file of static/, or a whole address such as \"https://example.org\". An address from data goes through html.url. See aivk teach --html."
@@ -1163,6 +1179,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "H010" => {
             "aivk build writes the pages without fields and those in write. Every link of them leads to one of these pages, to a page that needs a server or to a file of static/. See aivk teach --pages."
+        }
+        "H012" => {
+            "The function of html.form gets every field of the act in its order, each by its own name. _ in the function keeps the value that the act has, and _ in the act needs a control in the function. See aivk teach --acts."
         }
         "H005" => {
             "A query gets a view with the fields that its form reads. Name that type on the first parameter, and the Kit makes it in domain. Keep the approved fields fixed. See aivk teach --service."
@@ -1196,6 +1215,12 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "Y010" => {
             "aivk judge judges the pages of a site whose view has no effect, and every other equation without parameters that gives an Html. Write one for each kind of page, with sample values, as front = page(\"Lima\", 30), and one for the case without data. A page with an effect needs a function without effects that takes its data."
+        }
+        "Y011" => {
+            "A screen reader says the label with each control, and nobody hears a control without one. Each control, group, choice and button needs words, and two in one form need different ones. When a list from data has no choices, write a sentence in its place."
+        }
+        "Y012" => {
+            "A form needs a button and exactly one source for each field: a value where the act is written, one control, or html.choose on every button. A field that may stay empty is a Result(T, Nil). See aivk teach --acts."
         }
         "P421" => {
             "Audit the epoch. Validate the private directory against the namespace and policy. Use grants --expect N as the operator."

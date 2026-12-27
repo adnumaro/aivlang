@@ -1,0 +1,530 @@
+//! The form of a page, as in `html.form(Rename(key: task.key, title: task.title), renaming)`.
+//! The last argument names an equation and gives its further values, as the function of a list
+//! form does. This pass gives it the fields of the constructor first and writes a direct call,
+//! so no target ever has a value that is a function. The type of each field comes from its
+//! declaration, and the checker of the core compares it with the control.
+use super::{
+    Diagnostic, Policy, Spanned, Token, html,
+    loops::named,
+    names::{Index, arguments},
+};
+use std::{collections::BTreeMap, ops::Range};
+
+/// No source can write this name. See packages/core/form.gleam.
+pub(crate) const MODULE: &str = "aiv/$form";
+pub(crate) const SOURCE: &str = aiv_standard::FORM;
+/// The function for a value that a person still has to give.
+pub(crate) const BLANK: &str = "blank";
+
+const SHAPE: &str = "html.form takes what it asks and the name of a function, as in html.form(Rename(key: task.key, title: task.title), renaming). The function gets the fields: renaming _ title = [html.input(title, \"Title\", []), html.submit([html.text(\"Rename\")])].";
+const SIGN_IN: &str = "html.sign_in takes the words for a key that is not known and the name of a function, as in html.sign_in(\"This key is not known.\", signing). The function gets one field: signing token = [html.password(token, \"Your key\", []), html.submit([html.text(\"Sign in\")])].";
+const WRITTEN: &str = "html.form needs its act or its page written out here, as in html.form(Rename(key: task.key, title: task.title), renaming), because the function gets its fields. A button takes any act, as in html.button(act, [html.text(\"Delete\")]).";
+
+fn hidden() -> &'static str {
+    MODULE.rsplit('/').next().unwrap_or_default()
+}
+
+/// Whether the call of this function of aiv/html starts here.
+fn calls(tokens: &[Spanned], i: usize, function: &str) -> bool {
+    use Token::*;
+    let before = i.checked_sub(1).map(|i| &tokens[i].1);
+    matches!(tokens.get(i..i + 4), Some([(_, Name { name: from }, _), (_, Dot, _), (_, Name { name }, _), (_, LeftParen, _)])
+        if from == "html" && name == function)
+        && before != Some(&Dot)
+}
+
+fn is_form(tokens: &[Spanned], i: usize) -> bool {
+    calls(tokens, i, "form")
+}
+
+fn signs_in(tokens: &[Spanned], i: usize) -> bool {
+    calls(tokens, i, "sign_in")
+}
+
+/// A `_` in the first argument stands for a value that a person gives. Everywhere else it
+/// skips the field of a pattern, so take it away before a pass reads it so.
+pub(super) fn blanks(mut tokens: Vec<Spanned>, policy: &Policy) -> Vec<Spanned> {
+    if !policy.imports.contains(html::MODULE) {
+        return tokens;
+    }
+    let forms = (0..tokens.len()).filter(|i| is_form(&tokens, *i));
+    let first = |i: usize| arguments(&tokens, i + 3)?.into_iter().next();
+    let marks: Vec<_> = forms
+        .filter_map(first)
+        .flatten()
+        .filter(|i| matches!(&tokens[*i].1, Token::DiscardName { name } if name == "_"))
+        .collect();
+    for i in marks.into_iter().rev() {
+        let (at, _, end) = tokens[i];
+        let name = |text: &str, at, end| (at, Token::Name { name: text.into() }, end);
+        let blank = [
+            name(hidden(), at, at),
+            (at, Token::Dot, at),
+            name(BLANK, at, end),
+        ];
+        tokens.splice(i..i + 1, blank);
+    }
+    tokens
+}
+
+/// How the function gets a field of this declared type.
+enum Shape {
+    /// The function of the hidden module that gives it.
+    Named(&'static str),
+    /// The type of the value says it, inside a Result or not.
+    Like(bool),
+}
+
+fn shape(names: &Index, ty: &str) -> Shape {
+    let inner = ty
+        .strip_prefix("Result(")
+        .and_then(|ty| ty.strip_suffix(')'));
+    let inner = inner.and_then(|ty| ty.rsplit_once(','));
+    let inner = inner.filter(|(_, none)| none.trim() == "Nil");
+    let (ty, optional) = inner.map_or((ty, false), |(ty, _)| (ty.trim(), true));
+    match names.around(ty).unwrap_or(ty) {
+        "String" => Shape::Named("words"),
+        "Int" => Shape::Named("whole"),
+        "Bool" => Shape::Named("truth"),
+        _ => Shape::Like(optional),
+    }
+}
+
+/// Write each form as a call. The place tells where the source first needs the hidden module.
+pub(super) fn lower(
+    module: &str,
+    tokens: Vec<Spanned>,
+    names: &Index,
+    policy: &Policy,
+    aliases: &BTreeMap<String, (String, u32)>,
+) -> Result<(Vec<Spanned>, Option<u32>), Diagnostic> {
+    let first = (0..tokens.len()).find(|i| is_form(&tokens, *i) || signs_in(&tokens, *i));
+    let Some(first) = first.filter(|_| policy.imports.contains(html::MODULE)) else {
+        return Ok((tokens, None));
+    };
+    let mut out = Vec::with_capacity(tokens.len() + 64);
+    let pass = Lower {
+        module,
+        tokens: &tokens,
+        names,
+        policy,
+        aliases,
+    };
+    pass.copy(0..tokens.len(), &mut out)?;
+    Ok((out, Some(tokens[first].0)))
+}
+
+/// A field of the constructor with its value in the source.
+struct Field {
+    name: String,
+    /// The first token of the argument. No other name of the source starts there.
+    at: u32,
+    value: Range<usize>,
+    shape: Shape,
+}
+
+struct Lower<'a> {
+    module: &'a str,
+    tokens: &'a [Spanned],
+    names: &'a Index,
+    policy: &'a Policy,
+    aliases: &'a BTreeMap<String, (String, u32)>,
+}
+
+impl Lower<'_> {
+    fn error(&self, at: u32, why: impl Into<String>) -> Diagnostic {
+        Diagnostic::at("P003", self.module, at, why.into())
+    }
+
+    fn copy(&self, range: Range<usize>, out: &mut Vec<Spanned>) -> Result<(), Diagnostic> {
+        let mut i = range.start;
+        while i < range.end {
+            i = if is_form(self.tokens, i) {
+                self.form(i, out)?
+            } else if signs_in(self.tokens, i) {
+                self.sign_in(i, out)?
+            } else {
+                out.push(self.tokens[i].clone());
+                i + 1
+            };
+        }
+        Ok(())
+    }
+
+    /// The name of the constructor that this argument builds, and the places of its values.
+    fn constructor(&self, asks: &Range<usize>) -> Option<(Option<&str>, &str, Vec<Range<usize>>)> {
+        use Token::*;
+        let (module, name, open) = match &self.tokens[asks.clone()] {
+            [
+                (_, Name { name: from }, _),
+                (_, Dot, _),
+                (_, UpName { name }, _),
+                ..,
+            ] => (Some(from.as_str()), name.as_str(), asks.start + 3),
+            [(_, UpName { name }, _), ..] => (None, name.as_str(), asks.start + 1),
+            _ => return None,
+        };
+        let values = match open == asks.end {
+            true => vec![],
+            false => {
+                let found = arguments(self.tokens, open)?;
+                (found.last()?.end + 1 == asks.end).then_some(found)?
+            }
+        };
+        Some((module, name, values))
+    }
+
+    fn fields(&self, asks: &Range<usize>) -> Result<Vec<Field>, Diagnostic> {
+        use Token::*;
+        let at = self.tokens[asks.start].0;
+        let Some((from, name, values)) = self.constructor(asks) else {
+            return Err(self.error(at, WRITTEN));
+        };
+        let known = self
+            .names
+            .fields(self.module, self.policy, self.aliases, from, name);
+        let known = known.map_or(&[][..], Vec::as_slice);
+        if known.is_empty() && !values.is_empty() {
+            return Err(self.error(
+                at,
+                format!("{name} has a field without a name, so no function can get it. Name it where the type stands, as in {name}(text String)."),
+            ));
+        }
+        let mut fields = Vec::new();
+        for (field, ty) in known {
+            let given = values.iter().find_map(|value| {
+                let label = match &self.tokens[value.clone()] {
+                    [(_, Name { name }, _), (_, Colon, _), ..] => Some(name.as_str()),
+                    _ => None,
+                };
+                let own = match (label, value.len()) {
+                    // A variable with the name of the field.
+                    (Some(label), 2) if label == field => Some(value.start..value.start + 1),
+                    (Some(label), _) if label == field => Some(value.start + 2..value.end),
+                    (None, _) if known.len() == 1 => Some(value.clone()),
+                    _ => None,
+                };
+                own.map(|own| (self.tokens[value.start].0, own))
+            });
+            let Some((at, value)) = given else {
+                let all: Vec<_> = known.iter().map(|(name, _)| format!("{name}: _")).collect();
+                return Err(self.error(
+                    at,
+                    format!("html.form needs every field of {name}, and {field} is missing. Write _ for a value that the person gives, as in {name}({}).", all.join(", ")),
+                ));
+            };
+            fields.push(Field {
+                name: field.clone(),
+                at,
+                value,
+                shape: shape(self.names, ty),
+            });
+        }
+        Ok(fields)
+    }
+
+    /// Call the function with the fields and then with its further values.
+    fn function(
+        &self,
+        function: &Range<usize>,
+        own: super::loops::Named,
+        fields: &[Field],
+        out: &mut Vec<Spanned>,
+    ) -> Result<(), Diagnostic> {
+        use Token::*;
+        let word = |text: &str, at: u32| (at, Name { name: text.into() }, at);
+        let variable = |field: &Field| word(&format!("_aiv_{}", field.name), field.at);
+        out.extend_from_slice(&self.tokens[own.name.clone()]);
+        let after = self.tokens[own.name.end - 1].2;
+        let mut first = true;
+        let mut comma = |out: &mut Vec<Spanned>, at: u32| {
+            let token = if std::mem::take(&mut first) {
+                LeftParen
+            } else {
+                Comma
+            };
+            out.push((at, token, at));
+        };
+        for field in fields {
+            comma(out, after);
+            let (function, value) = match field.shape {
+                Shape::Named(function) => (function, None),
+                Shape::Like(false) => ("like", Some(variable(field))),
+                Shape::Like(true) => ("liked", Some(variable(field))),
+            };
+            let place = field.at;
+            let text = String {
+                value: field.name.as_str().into(),
+            };
+            out.extend([
+                word(hidden(), place),
+                (place, Dot, place),
+                word(function, place),
+                (place, LeftParen, place),
+                (place, text, place),
+            ]);
+            if let Some(value) = value {
+                out.extend([(place, Comma, place), value]);
+            }
+            out.push((place, RightParen, place));
+        }
+        for value in own.values {
+            let marked = |t: &Spanned| match &t.1 {
+                Hash => true,
+                DiscardName { name } => name == "_",
+                _ => false,
+            };
+            if let Some((at, ..)) = self.tokens[value.clone()].iter().find(|t| marked(t)) {
+                let why = "The function of a form gets every field first, so only the values after them are written.";
+                return Err(self.error(*at, why));
+            }
+            comma(out, self.tokens[value.start].0);
+            self.copy(value, out)?;
+        }
+        if !first {
+            let end = self.tokens[function.end - 1].2;
+            out.push((end, RightParen, end));
+        }
+        Ok(())
+    }
+
+    /// `html.sign_in("This key is not known.", signing)` gives `signing` the one field.
+    fn sign_in(&self, i: usize, out: &mut Vec<Spanned>) -> Result<usize, Diagnostic> {
+        let at = self.tokens[i].0;
+        let shape = || self.error(at, SIGN_IN);
+        let found = arguments(self.tokens, i + 3).ok_or_else(shape)?;
+        let [words, function] = &found[..] else {
+            return Err(shape());
+        };
+        let own = named(self.tokens, function.clone()).ok_or_else(shape)?;
+        out.extend_from_slice(&self.tokens[i..i + 4]);
+        self.copy(words.start..words.end + 1, out)?;
+        let place = self.tokens[words.start].0;
+        let field = Field {
+            name: "token".into(),
+            at: place,
+            value: words.clone(),
+            shape: Shape::Named("secret"),
+        };
+        self.function(function, own, &[field], out)?;
+        out.push(self.tokens[function.end].clone());
+        Ok(function.end + 1)
+    }
+
+    /// Write the form at `i` and give back the place after it.
+    fn form(&self, i: usize, out: &mut Vec<Spanned>) -> Result<usize, Diagnostic> {
+        use Token::*;
+        let at = self.tokens[i].0;
+        let Some(found) = arguments(self.tokens, i + 3) else {
+            return Err(self.error(at, "Expected a closing delimiter."));
+        };
+        let piped = i.checked_sub(1).is_some_and(|i| self.tokens[i].1 == Pipe);
+        let [asks, function] = &found[..] else {
+            return Err(self.error(at, if piped { WRITTEN } else { SHAPE }));
+        };
+        if piped {
+            return Err(self.error(at, WRITTEN));
+        }
+        let fields = self.fields(asks)?;
+        let start = self.tokens[function.start].0;
+        let own_function = named(self.tokens, function.clone());
+        // The hole says which function is missing.
+        let hole = matches!(self.tokens[function.clone()], [(_, Todo, _)]);
+        if own_function.is_none() && !hole {
+            return Err(self.error(start, SHAPE));
+        }
+        let word = |text: &str, at: u32| (at, Name { name: text.into() }, at);
+        let variable = |field: &Field| word(&format!("_aiv_{}", field.name), field.at);
+        let likes = || {
+            fields
+                .iter()
+                .filter(|field| matches!(field.shape, Shape::Like(_)))
+        };
+        let bound = likes().next().is_some();
+        if bound {
+            out.push((at, LeftBrace, at));
+        }
+        // A value whose type the field needs is computed once and stands in two places. Each
+        // name has the place of its argument, because later passes tell names apart by it.
+        for field in likes() {
+            out.extend([
+                (field.at, Let, field.at),
+                variable(field),
+                (field.at, Equal, field.at),
+            ]);
+            self.copy(field.value.clone(), out)?;
+        }
+        out.extend_from_slice(&self.tokens[i..i + 4]);
+        let mut next = asks.start;
+        while next < asks.end {
+            let Some(field) = likes().find(|field| field.value.start == next) else {
+                out.push(self.tokens[next].clone());
+                next += 1;
+                continue;
+            };
+            // `size:` alone is the variable with the name of the field.
+            let short = self.tokens[field.value.end].1 == Colon;
+            if short {
+                out.extend_from_slice(&self.tokens[next..next + 2]);
+            }
+            out.push(variable(field));
+            next = field.value.end + usize::from(short);
+        }
+        out.push(self.tokens[asks.end].clone());
+        match own_function {
+            None => out.push(self.tokens[function.start].clone()),
+            Some(own) => self.function(function, own, &fields, out)?,
+        }
+        out.push(self.tokens[function.end].clone());
+        if bound {
+            let end = self.tokens[function.end].2;
+            out.push((end, RightBrace, end));
+        }
+        Ok(function.end + 1)
+    }
+}
+
+/// The controls that give a value of this type and take only a label and their settings, and
+/// those that take choices too.
+fn controls(ty: &str) -> (&'static [&'static str], &'static [&'static str]) {
+    match ty {
+        "String" => (&["input", "textarea"], &["select", "radios"]),
+        "Int" => (&["number"], &["select", "radios"]),
+        "Bool" => (&["checkbox"], &["select", "radios"]),
+        "Day" => (&["date"], &["select", "radios"]),
+        ty if ty.starts_with("List(") => (&[], &["checkboxes"]),
+        _ => (&[], &["select", "radios"]),
+    }
+}
+
+/// A control for a field of another type. `at` is the place of the field in the form, and the
+/// two types are what the function wants and what the act has.
+pub(super) fn explain(
+    module: &str,
+    source: &str,
+    tokens: &[Spanned],
+    at: usize,
+    (wanted, given): (&str, &str),
+) -> Option<Diagnostic> {
+    use Token::*;
+    let inner = |ty: &str| {
+        let own = ty
+            .rsplit_once("Field(")
+            .filter(|(start, _)| !start.contains('('))?;
+        Some(own.1.strip_suffix(')')?.to_owned())
+    };
+    let (wanted, given) = (inner(wanted)?, inner(given)?);
+    let holds = |range: &Range<usize>| {
+        tokens[range.start].0 as usize <= at && at < tokens[range.end - 1].2 as usize
+    };
+    let forms = (0..tokens.len()).filter(|i| is_form(tokens, *i));
+    let mut forms = forms.filter_map(|i| arguments(tokens, i + 3));
+    let form = forms.find(|found| found.len() == 2 && holds(&found[0]))?;
+    let text = |range: &Range<usize>| {
+        &source[tokens[range.start].0 as usize..tokens[range.end - 1].2 as usize]
+    };
+    let function = text(&named(tokens, form[1].clone())?.name);
+    let field = match tokens.iter().position(|t| t.0 as usize == at) {
+        Some(i) => match &tokens[i..] {
+            [
+                (_, Name { name }, _),
+                (_, Colon | Comma | RightParen, _),
+                ..,
+            ] => Some(name.as_str()),
+            _ => None,
+        },
+        None => None,
+    };
+    // `html.input(title, ` in the equation with this name.
+    let lines = super::declarations(source, tokens);
+    let mut own = lines
+        .iter()
+        .filter(|line| matches!(&line[0].1, Name { name } if name == function));
+    let used = own.find_map(|line| {
+        let mut uses = line.windows(6).filter_map(|window| match window {
+            [
+                (_, Name { name: from }, _),
+                (_, Dot, _),
+                (start, Name { name }, end),
+                (_, LeftParen, _),
+                (_, Name { name: own }, _),
+                (_, Comma, _),
+            ] if from == "html" && field.is_none_or(|field| own == field) => {
+                Some((*start as usize..*end as usize, name.as_str(), own.as_str()))
+            }
+            _ => None,
+        });
+        uses.next()
+    });
+    let (plain, chosen) = controls(&given);
+    let name = used
+        .as_ref()
+        .map(|(.., own)| *own)
+        .or(field)
+        .unwrap_or("This field");
+    if let Some((place, control, _)) = &used
+        && let [only] = plain
+        && ["input", "textarea", "number", "date", "checkbox"].contains(control)
+    {
+        let why = format!(
+            "{name} is of type {given}, and html.{control} gives a {wanted}. html.{only} gives this one."
+        );
+        let change = vec![(place.clone(), (*only).to_owned())];
+        return Some(
+            super::words::respelled("T001", module, source, place.start, why, change).known(),
+        );
+    }
+    let mut fits: Vec<_> = plain.iter().map(|own| format!("html.{own}")).collect();
+    fits.extend(chosen.iter().map(|own| format!("html.{own} with its choices, as in html.{own}({name}, \"...\", [html.option(..., \"...\")], [])")));
+    let (last, others) = fits.split_last()?;
+    let fits = match others.is_empty() {
+        true => last.clone(),
+        false => format!("{} or {last}", others.join(", ")),
+    };
+    let start = match &used {
+        Some((_, control, _)) => {
+            format!("{name} is of type {given}, and html.{control} gives a {wanted}.")
+        }
+        None => {
+            format!("{name} is of type {given}, and {function} takes a field of type {wanted}.")
+        }
+    };
+    let place = used.as_ref().map_or(at, |(place, ..)| place.start);
+    Some(Diagnostic::at(
+        "T001",
+        module,
+        place as u32,
+        format!("{start} Write {fits}."),
+    ))
+}
+
+/// `html.input(title, "Title")` without its settings.
+pub(super) fn settings(
+    module: &str,
+    source: &str,
+    tokens: &[Spanned],
+    at: usize,
+) -> Option<Diagnostic> {
+    use Token::*;
+    let i = tokens.iter().position(|t| t.0 as usize == at)?;
+    let [
+        (_, Name { name: from }, _),
+        (_, Dot, _),
+        (_, Name { name }, _),
+        ..,
+    ] = &tokens[i..]
+    else {
+        return None;
+    };
+    let takes = match name.as_str() {
+        "input" | "textarea" | "number" | "date" | "checkbox" => 3,
+        "select" | "radios" | "checkboxes" => 4,
+        _ => return None,
+    };
+    let found =
+        arguments(tokens, i + 3).filter(|found| from == "html" && found.len() + 1 == takes)?;
+    let end = tokens[found.last()?.end - 1].2 as usize;
+    let why = format!("html.{name} ends with the list of its settings, which can be empty.");
+    let change = vec![(end..end, ", []".to_owned())];
+    Some(super::words::respelled("T001", module, source, at, why, change).known())
+}

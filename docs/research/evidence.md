@@ -1491,7 +1491,7 @@ These differences remain, and the test leaves them out of the comparison.
 | Landmarks that differ | Yes | `Y007` | WCAG does not ask for it, and axe-core advises it. People jump from one to the next |
 | An empty list or table | Yes | `Y008`, `Y006` | HTML allows it. Nobody can tell nothing from a failure |
 | `dt` with `dd`, one `figcaption` in a `figure` | Yes | `Y008` | The types let the others through |
-| Parts that hold what a person typed, opened or plays, and that no `id` names | Yes | `Y009` | The browser script then drops it or hands it to another part. aiv/html has no such element yet |
+| Parts that hold what a person typed, opened or plays, and that no `id` names | Yes | `Y009` | The browser script then drops it or hands it to another part. Since then the controls of a [form](#forms-and-acts) are such parts |
 | One `main`, items in lists, cells in rows, no link in a link, an image that says what it is | Yes | No | The types already refuse the rest |
 | Everything inside a landmark | Yes | No | Nothing is lost. A person still reads it |
 | The text of an image repeats the link beside it | Yes | No | Heard twice and not wrong |
@@ -1525,6 +1525,46 @@ The answer for the four pages without a defect is `OK · 4 pages`, 6 tokens.
 **What the example pages had.** One defect. The page of the wiki had two `nav`, the menu of the site and its own contents, and `aiv/html` had no way to name them. That is why `nav` and `aside` take a name now.
 
 **Not tried.** Nobody compared the tree with Firefox, with Safari or with what a screen reader says. No fresh author has used the command, so we do not know how often a message leads to the right repair. The judge sees the data of its example, and other data can give a page with a defect.
+
+## Forms and acts
+
+[A form](../guide/pages/forms-and-acts.md) is built from an act, a value of a closed type, and the Kit reads a submission back into one. This section asks what the spelling costs, whether the reader gives back what a form holds, what a browser makes of the page and which mistakes a program can still have. The author of the forms, an AI agent, made every measurement on 27 December 2026 with OTP 29.0.6 on an Apple computer with 10 cores. No fresh author has written a form, and no program has received one from a browser.
+
+**Three spellings.** Counted with `o200k_base`, with the function that makes the controls. The HTML is the plainest one that works. It has no reader, no words about a mistake and nothing that fills the form again.
+
+| Form | A function gets the fields | The name of a field as a string | The names bound in place | HTML by hand |
+|---|---|---|---|---|
+| One text, for a record | 35 | 29 | 28 | 61 |
+| A button | 17 | 17 | 17 | 39 |
+| A search with a fixed order | 34 | 29 | 28 | 48 |
+| A choice, a number, a day and a box | 95 | 91 | 88 | 144 |
+
+The first one is built. It costs 4 to 7 tokens more for each form. With a string, as in `html.input("title", ...)`, only an analysis of its own could find a wrong name, a wrong type or a control without a form, and it would have to follow functions, lists and records. The ordinary types find all three in the built spelling, also in another module. Names bound in place need a rule of scope that nothing else in the language has, and `title` in the form would hide the text `title` around it.
+
+**What is signed.** We made up a site of 200 pages and 150 acts, three on each page and two in the header of all.
+
+| In the contract | Tokens | One more act in the header changes |
+|---|---|---|
+| The acts of each page | 4,100 | 200 lines |
+| The operation of each act | 1,069 | 1 line |
+
+The second one is built. A server takes an act wherever it comes from, so a line for each page would look like protection and give none. `aivk inspect` prints which page offers which act when somebody asks.
+
+**The reader.** A test makes 4,000 acts with strings in other scripts, line breaks and control characters, large integers, days, lists and empty fields, writes each as a browser sends it and reads it back. All were equal. Other tests send what no form of the program sends: a field twice, a value that is not in the type, 500 digits, the 30th of February, an unknown act and no act. Each gives the fault of its field, or says that the form is out of date.
+
+**The browser.** `just judge-check` compares the tree of the judge with the one of Chromium, now also with forms: the role, the name and the description of each control, and whether it has to be filled, has a mistake or is ticked. With headless Chromium 160.0.8195.19 there were 810 pages with 15,119 nodes, and no difference. In a second test a person fills a form in Chromium without a script. The first time a name, a choice and a day are missing and the number is `3x`. The page comes back with the text, with the four mistakes and with the focus on the first control. After the corrections the program reads the act that the person meant. A server of the test stands in for the one of the Kit.
+
+| What the comparison found | What we changed |
+|---|---|
+| A group of `radios` in which nobody chose anything was read as an old form | It says now that somebody has to choose |
+| The judge asked for an `id` around the parts that the Kit itself writes for a choice | The `fieldset` has one, and the choices belong to it |
+| Chromium does not say that a `select` has to be filled, although the page does | The judge does not say it either. With the attribute `required` a browser calls the control wrong before anybody has touched it |
+
+**What failed on the way.** A button whose act changes nothing was refused, but not if a function stood between the two. The type `Done` of a project was refused because aiv/html had one of that name. The names of these types are free now, and no text of the Kit shows them. `html.id` had a type of its own for a moment, and then an equation that used a name both as an `id` and as a text did not compile. It takes a string again, and the key of a record.
+
+**What it costs to read.** `aivk teach --acts` has 563 tokens. `examples/pages` had 1,873 and has 2,126 with a page for a search.
+
+**Where it stops.** The server of the Kit receives no form yet, so nothing here has stored a record. What happens with a form that somebody sends twice, or after somebody else changed the record, is a plan. `refused` explains a decision that the rule of the service has made, and nothing compares the two: if the rule changes, the words can be wrong. The page was not tried in Firefox, Safari or with a screen reader. The choices of a `select` that come from data do not limit what somebody can send. There is no form for a visitor who has not signed in, and none for a file.
 
 ## Public evidence and its limits
 

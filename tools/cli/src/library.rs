@@ -8,9 +8,10 @@ use std::fmt::Write;
 const MODULES: &[(&str, &str)] = &[
     ("aiv/clock", "reads the current time"),
     ("aiv/console", "prints. See --print"),
+    ("aiv/day", "a calendar day"),
     ("aiv/dict", "finds a value by its key, and counts different values. See --dict"),
     ("aiv/external/decimal", "adds decimal numbers exactly, with an Elixir package"),
-    ("aiv/external/gleam_string", "reverses text and writes it in capitals, with a Gleam package"),
+    ("aiv/external/gleam_string", "reverses and capitalises text, with a Gleam package"),
     ("aiv/flow", "processes events in order, with safe repeats"),
     ("aiv/html", "builds an HTML page. See --html"),
     ("aiv/json", "reads and builds JSON. See --field --decode --array --object"),
@@ -18,7 +19,7 @@ const MODULES: &[(&str, &str)] = &[
     #[cfg(feature = "native")]
     ("aiv/machine", "reads and writes memory in a native program"),
     ("aiv/observe", "logs where a value passes. See --trace"),
-    ("aiv/once/name", "saves each version once, also if the request comes again"),
+    ("aiv/once/name", "saves each version once"),
     ("aiv/outbound", "the outcomes of a call to an outside service. See --contract"),
     ("aiv/privacy", "shows a stored address to its owner. See --privacy"),
     ("aiv/protocol", "values to use exactly once. See --protocol --transfer"),

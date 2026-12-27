@@ -41,12 +41,13 @@ const show = (t) => t.args.length ? `${t.name}(${t.args.map(show)})` : t.name
 
 const elements = {}
 const module = readFileSync(join(root, "packages/core/html.gleam"), "utf8")
-for (const [, name, inputs, gives] of module.matchAll(/^pub fn (\w+)\(([^)]*(?:\([^{]*\))?[^)]*)\) -> Node\((.*), act\) \{$/gm)) {
-  if (["class", "id", "lang"].includes(name)) continue
-  const children = /List\(Node\((.*), act\)\),?\s*$/.exec(inputs)
+for (const [, name, inputs, gives] of module.matchAll(/^pub fn (\w+)\(([^)]*(?:\([^{]*\))?[^)]*)\) -> Node\((.*)\) \{$/gm)) {
+  // A form needs the acts of a program. tools/cli/tests/acts.rs has it.
+  if (["class", "id", "lang", "form", "button", "sign_in", "sign_out"].includes(name) || /InForm|InControl/.test(gives)) continue
+  const children = /List\(Node\((.*)\)\),?\s*$/.exec(inputs)
   elements[name] = { label: inputs.startsWith("\n  label: String"), gives: term(gives.replaceAll(", ", ",")), takes: children && term(children[1].replaceAll(", ", ",")) }
 }
-const body = term("Inside(FlowContent,NoCaption,WithLinks)")
+const body = term("Inside(FlowContent,NoCaption,Around(WithLinks,NoForm))")
 /// What may stand at a place, with the place of its own children.
 const allowed = (place) => Object.entries(elements).flatMap(([name, { gives, takes }]) => {
   const known = {}

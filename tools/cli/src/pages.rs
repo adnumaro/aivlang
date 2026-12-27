@@ -15,9 +15,10 @@ use aiv_core::{
     strings::to_snake_case,
     type_::{Conversion, PRELUDE_MODULE_NAME, Type, TypeVar, collapse_links},
 };
-use aiv_transition::{Pages, form, form::argument, show::Message};
+use aiv_transition::{Acts, Pages, form, form::argument, show::Message};
 pub(crate) use build::write;
 pub(crate) use css::{DIR, Files};
+pub(crate) use reach::{function, said};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fmt::Write,
@@ -29,11 +30,15 @@ const HTML: &str = crate::equations::html::MODULE;
 /// The Kit alone calls it. No source can import it.
 pub(crate) const MODULE: &str = "aiv/pages";
 pub(crate) const PAGE: &str = "Page";
+/// Each store has a type of its own for the keys of its records.
+pub(crate) const STORE: &str = crate::resources::PREFIX;
 
-/// What the compiler puts around a value that stands where a `Url` goes.
+/// What the compiler puts around a value that stands where a `Url` goes, or where a form or a
+/// button takes what it asks.
 pub(crate) fn conversions(
     policies: &BTreeMap<String, Policy>,
     spec: Option<&Pages>,
+    acts: Option<&Acts>,
 ) -> Vec<Conversion> {
     if !policies
         .values()
@@ -41,14 +46,38 @@ pub(crate) fn conversions(
     {
         return Vec::new();
     }
-    let one = |from: (&str, &str), by: &str| Conversion {
+    let one = |from: (&str, &str), to: &str, by: &str| Conversion {
         from: (from.0.into(), from.1.into()),
-        to: (HTML.into(), "Url".into()),
+        to: (HTML.into(), to.into()),
         by: (MODULE.into(), by.into()),
+        only: Vec::new(),
     };
-    let page = spec.map(|spec| one((&spec.module, PAGE), "address"));
-    let text = one((PRELUDE_MODULE_NAME, "String"), "written");
-    page.into_iter().chain([text]).collect()
+    let mut all = vec![one((PRELUDE_MODULE_NAME, "String"), "Url", "written")];
+    if let Some(spec) = spec {
+        let page = (spec.module.as_str(), PAGE);
+        all.extend([
+            one(page, "Url", "address"),
+            one(page, "Target", "searched"),
+            one(page, "Goal", "goal"),
+        ]);
+    }
+    // The key of a record names the part that shows it. Nowhere else is a key a text.
+    let imports = policies.values().flat_map(|policy| &policy.imports);
+    let stores: BTreeSet<_> = imports.filter(|path| path.starts_with(STORE)).collect();
+    all.extend(stores.into_iter().map(|store| {
+        Conversion {
+            to: (PRELUDE_MODULE_NAME.into(), "String".into()),
+            only: ["id", "fragment", "at"]
+                .map(|name| (HTML.into(), name.into()))
+                .into(),
+            ..one((store, "Key"), "", "id")
+        }
+    }));
+    if let Some(spec) = acts {
+        let act = (spec.module.as_str(), crate::acts::ACT);
+        all.extend([one(act, "Asked", "asked"), one(act, "Target", "asked")]);
+    }
+    all
 }
 
 /// How a text says a value, in an address or in a form.
@@ -57,6 +86,8 @@ pub(crate) enum Kind {
     Text,
     Int,
     Bool,
+    /// A day of aiv/day.
+    Day,
     /// The constructors of a type that has no fields.
     Set(Vec<String>),
     /// The constructor of a type around one value.
@@ -66,7 +97,7 @@ pub(crate) enum Kind {
 }
 
 /// What such a text can say, for whoever chose another type.
-pub(crate) const CARRIED: &str = "It can be a String, an Int, a Bool, a type whose constructors have no fields, or a type around one String, Int or Bool in a module without equations.";
+pub(crate) const CARRIED: &str = "It can be a String, an Int, a Bool, a Day of aiv/day, a type whose constructors have no fields, or a type around one String, Int or Bool in a module without equations.";
 
 impl Kind {
     pub(crate) fn of(ty: &Type, modules: &BTreeMap<String, TypedModule>) -> Option<Kind> {
@@ -97,6 +128,13 @@ impl Kind {
                 _ => None,
             };
         }
+        if module == "aiv/day" && name == "Day" {
+            return Some(Kind::Day);
+        }
+        // The key of a record is a type around one String, and only its store has it.
+        if module.starts_with(STORE) && name == "Key" {
+            return Some(Kind::Own("Key".into(), Box::new(Kind::Text)));
+        }
         let own = declared(modules.get(module.as_str())?, name)?;
         if own.constructors.iter().all(|one| one.arguments.is_empty()) {
             let names = own.constructors.iter().map(|one| one.name.to_string());
@@ -125,6 +163,7 @@ impl Kind {
             Kind::Text => "string".into(),
             Kind::Int => "int".into(),
             Kind::Bool => "bool".into(),
+            Kind::Day => "day".into(),
             Kind::Set(names) => {
                 let one =
                     |name: &String| format!("{{<<\"{}\">>,'{}'}}", word(name), to_snake_case(name));
@@ -152,6 +191,13 @@ impl Kind {
                 let aiv = if text == "true" { "True" } else { "False" };
                 (term, aiv.into())
             }),
+            Kind::Day => {
+                let (year, month, day) = day(text.strip_prefix('"')?.strip_suffix('"')?)?;
+                Some((
+                    format!("{{day,{year},{month},{day}}}"),
+                    format!("Day(year: {year}, month: {month}, day: {day})"),
+                ))
+            }
             Kind::Set(names) => names
                 .iter()
                 .any(|name| name == text)
@@ -176,6 +222,7 @@ impl Kind {
             Kind::Text => "a text in quotes, as \"all\"".into(),
             Kind::Int => "a whole number".into(),
             Kind::Bool => "true or false".into(),
+            Kind::Day => "a day in quotes, as \"2026-12-31\"".into(),
             Kind::Set(names) => names.join(" or "),
             Kind::Own(_, kind) => kind.starts(),
             Kind::Optional(_) | Kind::List(_) => "none".into(),
@@ -190,6 +237,7 @@ impl Kind {
             Kind::Bool => matches!(text, "true" | "false")
                 .then(|| self.start(text))?
                 .map(|(_, aiv)| aiv),
+            Kind::Day => self.start(&format!("\"{text}\"")).map(|(_, aiv)| aiv),
             Kind::Set(names) => names.iter().find(|name| word(name) == text).cloned(),
             Kind::Own(name, kind) => Some(format!("{name}({})", kind.read(text)?)),
             Kind::Optional(_) | Kind::List(_) => None,
@@ -197,12 +245,34 @@ impl Kind {
     }
 }
 
+/// The day that a text such as 2026-12-31 says, if the calendar has it.
+fn day(text: &str) -> Option<(u32, u32, u32)> {
+    let parts: Vec<_> = text.split('-').collect();
+    let [year, month, day] = parts[..] else {
+        return None;
+    };
+    let digits = |text: &str, length| {
+        (text.len() == length && text.bytes().all(|b| b.is_ascii_digit()))
+            .then(|| text.parse().ok())?
+    };
+    let (year, month, day): (u32, u32, u32) =
+        (digits(year, 4)?, digits(month, 2)?, digits(day, 2)?);
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let last = match month {
+        2 => 28 + u32::from(leap),
+        4 | 6 | 9 | 11 => 30,
+        1..=12 => 31,
+        _ => return None,
+    };
+    (1..=last).contains(&day).then_some((year, month, day))
+}
+
 /// How an address writes the name of a constructor: `how-it-works` for `HowItWorks`.
 pub(crate) fn word(name: &str) -> String {
     form::text_of(name).replace('_', "-")
 }
 
-fn declared<'a>(module: &'a TypedModule, name: &str) -> Option<&'a TypedCustomType> {
+pub(crate) fn declared<'a>(module: &'a TypedModule, name: &str) -> Option<&'a TypedCustomType> {
     let mut types = module.definitions.custom_types.iter();
     types.find(|ty| ty.name == name && ty.parameters.is_empty())
 }
@@ -230,6 +300,8 @@ pub(crate) struct Page {
     pub(crate) path: Vec<Part>,
     /// What its view does, for this page and no other one.
     pub(crate) effects: BTreeSet<String>,
+    /// The acts that its view offers.
+    pub(crate) asks: BTreeSet<String>,
 }
 
 /// The pages of a checked program.
@@ -249,13 +321,26 @@ pub(crate) struct Site {
 impl Site {
     /// The pages for whoever asks what the program has.
     pub(crate) fn report(&self) -> serde_json::Value {
-        let page = |page: &Page| serde_json::json!({"page":page.name,"address":page.shown(),"effects":page.effects});
+        let page = |page: &Page| serde_json::json!({"page":page.name,"address":page.shown(),"effects":page.effects,"asks":page.asks});
         let pages: Vec<_> = self.pages.iter().map(page).collect();
         serde_json::json!({"type":format!("{}.{PAGE}", self.module),"view":self.view,"may_be_absent":self.tries,"pages":pages})
     }
 }
 
 impl Page {
+    pub(crate) fn kind(&self, name: &str) -> Option<&Kind> {
+        let mut fields = self.fields.iter();
+        fields
+            .find(|field| field.name == name)
+            .map(|field| &field.kind)
+    }
+
+    pub(crate) fn in_path(&self, name: &str) -> bool {
+        let field =
+            |part: &Part| matches!(part, Part::Field(at, _) if self.fields[*at].name == name);
+        self.path.iter().any(field)
+    }
+
     pub(crate) fn has_state(&self) -> bool {
         self.fields.iter().any(|field| field.start.is_some())
     }
@@ -472,6 +557,7 @@ pub(crate) fn check(app: &Checked, spec: &Pages) -> Result<Site, Diagnostic> {
             fields,
             path,
             effects: BTreeSet::new(),
+            asks: BTreeSet::new(),
         });
     }
     let gone: Vec<_> = spec
@@ -523,7 +609,7 @@ pub(crate) fn check(app: &Checked, spec: &Pages) -> Result<Site, Diagnostic> {
     pages
         .iter_mut()
         .zip(found)
-        .for_each(|(page, effects)| page.effects = effects);
+        .for_each(|(page, (effects, asks))| (page.effects, page.asks) = (effects, asks));
     Ok(Site {
         module: spec.module.clone(),
         view: spec.view.clone(),
@@ -765,7 +851,7 @@ pub(crate) fn source(app: &Checked) -> Result<String, Diagnostic> {
         )
         .unwrap();
     }
-    Ok(out + "file(Text) -> Text.\n")
+    Ok(out + "file(Text) -> Text.\n" + &crate::acts::source(app.acts.as_ref()))
 }
 
 /// Any text as an Erlang binary.

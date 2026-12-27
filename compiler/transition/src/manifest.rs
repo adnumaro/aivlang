@@ -181,6 +181,22 @@ pub struct Pages {
     pub page: BTreeMap<String, Address>,
 }
 
+/// What people can ask of a program, for the type `Act` of a module.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Acts {
+    pub module: String,
+    /// The function with the page and the words after each act.
+    pub done: String,
+    /// The function with the words for a refusal of the service.
+    pub refused: Option<String>,
+    /// The function with the words for what the Kit finds wrong in a form.
+    pub say: String,
+    /// What the service does for an act, as task.change.
+    #[serde(default)]
+    pub does: BTreeMap<String, String>,
+}
+
 /// The address of one page: its path, and the fields of its query with what each is at the
 /// start, as the form has them.
 #[derive(Clone, Debug, Deserialize)]
@@ -201,6 +217,7 @@ pub struct Manifest {
     pub access: Option<Access>,
     pub web: Option<Web>,
     pub pages: Option<Pages>,
+    pub acts: Option<Acts>,
     pub encryption: Option<Encryption>,
     pub postgres: Option<Postgres>,
     pub entry: String,
@@ -241,6 +258,7 @@ struct Source {
     access: Option<Access>,
     web: Option<WebSource>,
     pages: Option<Pages>,
+    acts: Option<Acts>,
     encryption: Option<Encryption>,
     postgres: Option<Postgres>,
     entry: Option<String>,
@@ -415,6 +433,7 @@ impl Source {
             access: self.access,
             web,
             pages: self.pages,
+            acts: self.acts,
             encryption: self.encryption,
             postgres: self.postgres,
             entry,
@@ -437,6 +456,7 @@ const MOVED: &[(&str, &str)] = &[
     ("access", "access/RECORD"),
     ("web", "web/NAME"),
     ("pages", "pages/MODULE"),
+    ("acts", "acts/MODULE"),
     ("transitions", "transitions/MODULE"),
 ];
 

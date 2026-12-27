@@ -47,7 +47,11 @@ None of this says that a program does what you wanted. A rule can have the right
 
 ### Pages
 
-- [aiv/html](aiv-html.md) has the elements of a page that people read. It has no form, button, dialog, video, drawing or frame, and no attribute besides those that its page describes.
+- [aiv/html](aiv-html.md) has the elements of a page that people read. It has no dialog, video, drawing or frame, and no attribute besides those that its page describes.
+- No program can receive [a form](forms-and-acts.md) yet. A visitor who has not signed in will not be able to send one either, because every operation of a service belongs to a person.
+- A form cannot take a file, a decimal number or a time. It cannot get another row without a new page.
+- Without a script, a browser shows its own error page if the answer to a form never arrives, and not the words of the program.
+- Chromium does not say of an `html.select` that a person has to choose something. The words of the program say it after the form was sent.
 - What the types of a page let through, such as a missing `h1` or the same `id` twice, is refused by [`aivk judge`](judging-a-page.md) and not by `aivk check`. `aivk build` does not run it.
 - `aivk judge` computes a page with the values that the contract names, or with those of an equation. With other values the same function can give a page with a defect, such as two people with the same name whose links say the same.
 - `aivk judge` does not compute a page whose view has an effect, such as one that reads the clock. It names each of them, and [an equation with sample values](judging-a-page.md#which-pages-it-judges) takes their place. A defect that only the real data has stays unseen.

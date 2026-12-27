@@ -1,4 +1,5 @@
 mod access;
+mod acts;
 mod advice;
 #[cfg(feature = "native")]
 mod arm64;
@@ -1250,6 +1251,9 @@ fn execute(
             if let Some(site) = &app.pages {
                 info["pages"] = site.report();
             }
+            if let Some(acts) = &app.acts {
+                info["acts"] = acts.report(app.pages.as_ref());
+            }
             if app.vote_shape.is_some() {
                 info["transaction"] = json!({"namespace_shape": runtime::storage_shape(&app), "entry":"typed", "writes":if app.web.as_ref().is_some_and(|web|web.records.is_some()) {"parent_vote_and_record_operations"} else {"exact_value"}, "storage":"postgres"});
             }
@@ -1298,6 +1302,20 @@ fn execute(
                     let row = page.effects.iter().map(|effect| Name(effect).into());
                     let address = &show::Message::from(page.shown());
                     show::say(shown!["  ", Name(&page.name), " ", address, " ! {", Shown::list(row, ", "), "}"]);
+                }
+                if let Some(acts) = &app.acts {
+                    show::say(shown!["acts/", Name(&acts.module), " · what each page offers"]);
+                    let (every, own) = acts::shown(acts, site);
+                    let every = (!every.is_empty()).then(|| ("Every page".to_owned(), every));
+                    for (page, all) in every.into_iter().chain(own).filter(|(_, all)| !all.is_empty()) {
+                        let all = all.iter().map(|act| Name(act).into());
+                        show::say(shown!["  ", Name(&page), " · ", Shown::list(all, ", ")]);
+                    }
+                    let nowhere = acts.all.iter().filter(|act| acts.offered(act, Some(site)).is_empty());
+                    let nowhere: Vec<_> = nowhere.map(|act| Name(&act.name).into()).collect();
+                    if !nowhere.is_empty() {
+                        show::say(shown!["  No page · ", Shown::list(nowhere, ", ")]);
+                    }
                 }
             }
         }

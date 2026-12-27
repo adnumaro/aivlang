@@ -8,7 +8,7 @@ use std::{collections::BTreeMap, path::Path};
 mod browser;
 
 const FORM: &str = "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/html','aiv/console']\ngrants=['Print']\n";
-const BODY: &str = "Inside(FlowContent, NoCaption, WithLinks)";
+const BODY: &str = "Inside(FlowContent, NoCaption, Around(WithLinks, NoForm))";
 
 /// The pages of a program that gives them in these equations.
 fn pages(source: &str, names: &[String]) -> Vec<String> {
@@ -51,6 +51,8 @@ fn unmarked(text: &str) -> String {
     }
     (out + rest).replace(" class=\"\"", "")
 }
+
+const ASKS: [&str; 4] = ["form", "button", "sign_in", "sign_out"];
 
 struct Random(u64);
 impl Random {
@@ -111,11 +113,13 @@ fn parts(random: &mut Random, place: &str, depth: usize) -> String {
         };
         list.push(format!("html.{name}({})", literal(value)));
     }
-    let fits = if place == "NoContent" {
+    let mut fits = if place == "NoContent" {
         vec![]
     } else {
         fitting(place)
     };
+    // They need the acts of a program. `forms` has them.
+    fits.retain(|(name, _)| !ASKS.contains(name));
     let mut chosen: Vec<_> = (0..if depth == 0 || fits.is_empty() {
         0
     } else {
@@ -178,6 +182,228 @@ fn generated(count: usize, seed: u64) -> (String, Vec<String>) {
     (source, names)
 }
 
+const ASKED: &str = "entry = 'site'
+[modules.sitemap]
+[modules.asks]
+imports = ['aiv/day']
+[modules.site]
+exports = ['view', 'done', 'say']
+imports = ['aiv/html', 'asks', 'sitemap']
+[pages]
+module = 'sitemap'
+view = 'site.view'
+page.Home.path = '/'
+page.Tasks.path = '/tasks'
+page.Tasks.state = { words = '\"\"' }
+[acts]
+module = 'asks'
+done = 'site.done'
+say = 'site.say'
+";
+const ACT: &str = "Act = Book(name String, note Result(String, Nil), size Size, cabin Size, seats Int, on Day, insured Bool, tags List(Size), then Size)
+Size = Small | Large
+";
+const ASKING: &str = "view page = case page
+  Home -> frame([html.form(Book(name: _, note: _, size: _, cabin: Small, seats: 2, on: _, insured: True, tags: [Large], then: _), booking), html.sign_in(\"no\", signing), html.sign_out([html.text(\"Sign out\")])])
+  Tasks(words) -> frame([html.form(Tasks(words), searching)])
+booking name note size cabin seats on insured tags then = [html.h2([html.text(\"Book\")]), html.input(name, \"Name\", [html.hint(\"As in your passport\"), html.autocomplete(\"name\")]), html.textarea(note, \"Note\", []), html.radios(size, \"Size\", sizes, [html.hint(\"Pick one\")]), html.select(cabin, \"Cabin\", sizes, []), html.number(seats, \"Seats\", [html.signed]), html.date(on, \"Day\", []), html.checkbox(insured, \"With insurance\", [html.hint(\"Free\")]), html.checkboxes(tags, \"Tags\", sizes, []), html.p([html.text(\"Now \"), html.a(Home, [html.text(\"leave\")])]), html.choose(then, Small, [html.text(\"Book \"), html.strong([html.text(\"now\")])]), html.choose(then, Large, [html.text(\"Book later\")])]
+sizes = [html.option(Small, \"Small\"), html.option(Large, \"Large & wide\")]
+signing token = [html.password(token, \"Your key\", []), html.submit([html.text(\"Sign in\")])]
+searching words = [html.input(words, \"Search\", []), html.submit([html.text(\"Go\")])]
+done _ _ = html.go(Home)
+say trouble = case trouble
+  Empty -> \"Fill this in.\"
+  NoNumber -> \"Write a number.\"
+  NoDay -> \"Write a day.\"
+  NoChoice -> \"Choose one.\"
+  Stale -> \"Look again.\"
+  Unknown -> \"Nobody knows.\"
+frame main = Html(lang: \"en\", title: \"T\", head: [], before: [], main:, after: [])
+";
+
+/// A page with every control, as it comes and after two refusals, and a search. A day has
+/// parts of its own in each browser, so the form has none.
+fn forms() -> Vec<String> {
+    let act = ACT.replace(", on Day", "");
+    let site = ASKING
+        .replace("on: _, ", "")
+        .replace("seats on insured", "seats insured")
+        .replace("html.date(on, \"Day\", []), ", "");
+    let asks = ASKED.replace("[modules.asks]\nimports = ['aiv/day']", "[modules.asks]");
+    let sources = [
+        ("sitemap", "Page = Home | Tasks(words String)\n"),
+        ("asks", &act),
+        ("site", &site),
+    ];
+    let mut sources =
+        BTreeMap::from(sources.map(|(name, text)| (name.to_owned(), text.to_owned())));
+    let app = project::check_config(&asks, &mut sources, &Default::default()).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    runtime::compile(&app, dir.path()).unwrap();
+    std::fs::write(dir.path().join("asked.escript"), ANSWERS).unwrap();
+    runtime::tool(&app, "escript", dir.path(), &["asked.escript".into()]).unwrap();
+    let text = std::fs::read_to_string(dir.path().join("answers")).unwrap();
+    text.split('\u{1}').map(str::to_owned).collect()
+}
+
+/// What the program makes of a submission: the act, or the faults and the page again.
+const READS: &str = r##"#!/usr/bin/env escript
+%%! -noinput +fnu
+-mode(compile).
+main(_) ->
+    [begin
+        {ok, M, Beam} = compile:file(File, [binary, report_errors]),
+        {module, M} = code:load_binary(M, "", Beam)
+    end || File <- filelib:wildcard("aiv*.erl")],
+    P = 'aiv@pages',
+    {ok, Body} = file:read_file("body"),
+    Answer = fun(Refused) -> 'aiv@html':answer('aivapp@@site':view(home), fun(_) -> [{<<"Once">>, <<"1">>}] end, P:say(unknown), Refused) end,
+    {Read, Page} = case Body of
+        <<>> -> {[], Answer({error, nil})};
+        _ ->
+            case P:sent(Body) of
+                {ok, Act, _, _} -> {Act, <<>>};
+                {refused, _, _, _, Faults} = Refused -> {Faults, Answer({ok, P:refused(Refused)})}
+            end
+    end,
+    ok = file:write_file("read", unicode:characters_to_binary(io_lib:format("~0tp", [Read]))),
+    ok = file:write_file("page", Page).
+"##;
+
+/// A person fills a form without any script in the page. The first time something is missing,
+/// and the page comes back with the text and with the focus on the first wrong control.
+#[test]
+#[ignore = "requires Chromium"]
+fn a_browser_sends_what_the_reader_understands() {
+    use std::sync::{Arc, Mutex};
+    let sources = [
+        ("sitemap", "Page = Home | Tasks(words String)\n"),
+        ("asks", ACT),
+        ("site", ASKING),
+    ];
+    let mut sources =
+        BTreeMap::from(sources.map(|(name, text)| (name.to_owned(), text.to_owned())));
+    let app = project::check_config(ASKED, &mut sources, &Default::default()).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    runtime::compile(&app, dir.path()).unwrap();
+    std::fs::write(dir.path().join("reads.escript"), READS).unwrap();
+    let read = |body: &str| {
+        std::fs::write(dir.path().join("body"), body).unwrap();
+        runtime::tool(&app, "escript", dir.path(), &["reads.escript".into()]).unwrap();
+        let file = |name: &str| std::fs::read_to_string(dir.path().join(name)).unwrap();
+        (file("read"), file("page"))
+    };
+    let shown = Arc::new(Mutex::new(read("").1));
+    let page = shown.clone();
+    let site = browser::Site::start(move |_| browser::html(page.lock().unwrap().clone()));
+    let browser = browser::Browser::start();
+    let tab = browser.tab("");
+    tab.open(&site.at("/"));
+    let press = |count: usize| {
+        tab.js("document.querySelector('#book button').click()");
+        site.wait_for("POST", "/", count);
+        let all = site.asked();
+        all.iter()
+            .rfind(|request| request.method == "POST")
+            .unwrap()
+            .body
+            .clone()
+    };
+    tab.fill("#book-note", "one & two\nthree é");
+    tab.fill("#book-seats", "3x");
+    tab.js("document.querySelector('#book-insured').click()");
+    let (faults, again) = read(&press(1));
+    assert_eq!(
+        faults,
+        "[{<<\"name\">>,empty},{<<\"size\">>,no_choice},{<<\"seats\">>,no_number},{<<\"on\">>,empty}]"
+    );
+    *shown.lock().unwrap() = again;
+    tab.open(&site.at("/"));
+    assert_eq!(tab.js("document.activeElement.id"), json!("book-name"));
+    assert_eq!(
+        tab.js("document.querySelector('#book-note').value"),
+        json!("one & two\nthree é")
+    );
+    assert_eq!(
+        tab.js("document.querySelector('#book-seats').value"),
+        json!("3x")
+    );
+    assert_eq!(
+        tab.js("document.querySelector('#book-insured').checked"),
+        json!(false)
+    );
+    tab.fill("#book-name", "Ada");
+    tab.fill("#book-seats", "3");
+    tab.js("document.querySelector('#book-size input[value=large]').click(); document.querySelector('#book-on').value = '2026-12-31'");
+    let (act, _) = read(&press(2));
+    assert_eq!(
+        act,
+        "{book,<<\"Ada\">>,{ok,<<\"one & two\\nthree é\"/utf8>>},large,small,3,{day,2026,12,31},false,[large],small}"
+    );
+}
+
+const ANSWERS: &str = r##"#!/usr/bin/env escript
+%%! -noinput +fnu
+-mode(compile).
+main(_) ->
+    [begin
+        {ok, M, Beam} = compile:file(File, [binary, report_errors]),
+        {module, M} = code:load_binary(M, "", Beam)
+    end || File <- filelib:wildcard("aiv*.erl")],
+    P = 'aiv@pages',
+    Answer = fun(Page, Refused) -> 'aiv@html':answer('aivapp@@site':view(Page), fun(_) -> [{<<"Once">>, <<"1">>}] end, P:say(unknown), Refused) end,
+    Sent = <<"Act=book+book&name=&note=a%0D%0Ab&seats=1x&cabin=none&insured=false&tags=small&then=small">>,
+    Pairs = P:pairs(Sent),
+    ok = file:write_file("answers", lists:join(1, [
+        Answer(home, {error, nil}),
+        Answer(home, {ok, P:refused(P:sent(Sent))}),
+        Answer(home, {ok, P:refused({{refused, <<"Not allowed.">>}, <<"book">>, <<"book">>, Pairs})}),
+        Answer({tasks, <<"a b">>}, {error, nil})])).
+"##;
+
+/// The judge accepts a form with every control, also after a refusal, and says what a person
+/// gets from it.
+#[test]
+fn a_form_says_its_labels_its_choices_and_what_is_wrong() {
+    let texts = forms();
+    for text in &texts {
+        let page = tree::read(text).unwrap();
+        let found: Vec<_> = rules::judge(&page)
+            .into_iter()
+            .map(|one| one.message)
+            .collect();
+        // The frame has no heading, and the form starts with one of the second level.
+        assert_eq!(
+            found,
+            ["The page has no html.h1. Put one in main: that says what the page is about."]
+        );
+    }
+    let said = tree::read(&texts[1]).unwrap().print();
+    let expected = "page \"T\" en
+ main
+  form
+   heading 2 \"Book\"
+   textbox \"Name\" required wrong \"As in your passport Fill this in.\"
+   textbox \"Note\"
+   radiogroup \"Size\" required wrong \"Pick one Choose one.\"
+    radio \"Small\"
+    radio \"Large & wide\"
+   combobox \"Cabin\" wrong \"Choose one.\" (\"\" | \"Small\" | \"Large & wide\")
+   textbox \"Seats\" required wrong \"Write a number.\"
+   checkbox \"With insurance\" \"Free\"
+   group \"Tags\"
+    checkbox \"Small\" checked
+    checkbox \"Large & wide\"
+   \"Now\" link \"leave\" /
+   button \"Book now\" button \"Book later\"
+  form
+   textbox \"Your key\" required
+   button \"Sign in\"
+  form button \"Sign out\"
+";
+    assert_eq!(said, expected, "{said}");
+}
+
 /// What both trees are compared by. A browser breaks a text in lines and takes the spaces at
 /// their edges away, and it chooses the marks around a `q` by the language.
 fn letters(text: &str) -> String {
@@ -218,10 +444,40 @@ impl Lines {
     }
 }
 
+/// What a screen reader says of a control after its name.
+fn state(required: bool, wrong: bool, checked: bool, described: &str) -> String {
+    let words = [
+        (required, " required"),
+        (wrong, " wrong"),
+        (checked, " checked"),
+    ];
+    let words = words
+        .iter()
+        .filter(|(holds, _)| *holds)
+        .map(|(_, word)| *word);
+    format!("{} {described}", words.collect::<String>())
+        .trim_end()
+        .to_owned()
+}
+
 fn ours(page: &tree::Page, at: usize, depth: usize, out: &mut Lines) {
     let node = &page.nodes[at];
     if node.role == "text" {
         return out.text(depth, &node.text);
+    }
+    if page.hidden(at) {
+        return;
+    }
+    // Chromium leaves the words of a box or a choice out beside it, because its name has them.
+    if node.tag == "label" {
+        let own = node.get("for");
+        let ticks = |at: &usize| matches!(page.nodes[*at].role, "checkbox" | "radio");
+        let mut all = 0..page.nodes.len();
+        let beside = own.is_some() && all.any(|at| ticks(&at) && page.nodes[at].get("id") == own);
+        let around: Vec<_> = page.inside(at).filter(ticks).collect();
+        if beside || !around.is_empty() {
+            return around.iter().for_each(|at| ours(page, *at, depth, out));
+        }
     }
     let role = match node.role {
         "heading" => format!("heading {}", &node.tag[1..]),
@@ -229,7 +485,17 @@ fn ours(page: &tree::Page, at: usize, depth: usize, out: &mut Lines) {
     };
     let shown = !role.is_empty();
     if shown {
-        out.node(depth, &role, &page.name(at));
+        let has = |name: &str| node.get(name).is_some();
+        let state = state(
+            page.required(at),
+            has("aria-invalid"),
+            has("checked"),
+            &page.described(at),
+        );
+        out.node(depth, &role, &(page.name(at) + &state));
+    }
+    if matches!(role.as_str(), "textbox" | "option") {
+        return;
     }
     for child in page.children(at) {
         ours(page, child, depth + usize::from(shown), out);
@@ -243,7 +509,8 @@ fn theirs(nodes: &BTreeMap<&str, &Value>, at: &Value, depth: usize, out: &mut Li
         "InlineTextBox" | "ListMarker" => return,
         "StaticText" => return out.text(depth, &text(&at["name"])),
         // No screen reader says where a group of rows begins.
-        "RootWebArea" | "generic" | "none" | "rowgroup" => "".into(),
+        "RootWebArea" | "generic" | "none" | "rowgroup" | "LabelText" | "Legend"
+        | "MenuListPopup" => "".into(),
         "Figcaption" => "figcaption".into(),
         "DescriptionList" => "terms".into(),
         "LineBreak" => "break".into(),
@@ -260,7 +527,27 @@ fn theirs(nodes: &BTreeMap<&str, &Value>, at: &Value, depth: usize, out: &mut Li
     let shown = !role.is_empty() && at["ignored"] == false;
     if shown {
         let name = text(&at["name"]);
-        out.node(depth, &role, if role == "break" { "" } else { &name });
+        let is = |name: &str| {
+            let mut all = at["properties"].as_array().into_iter().flatten();
+            let own = all
+                .find(|one| one["name"] == name)
+                .map(|one| &one["value"]["value"]);
+            own.is_some_and(|value| *value == true || *value == "true")
+        };
+        let state = state(
+            is("required"),
+            is("invalid"),
+            is("checked"),
+            &text(&at["description"]),
+        );
+        out.node(
+            depth,
+            &role,
+            &(if role == "break" { String::new() } else { name } + &state),
+        );
+    }
+    if matches!(role.as_str(), "textbox" | "option") {
+        return;
     }
     for child in at["childIds"].as_array().into_iter().flatten() {
         if let Some(child) = nodes.get(child.as_str().unwrap()) {
@@ -275,6 +562,7 @@ fn theirs(nodes: &BTreeMap<&str, &Value>, at: &Value, depth: usize, out: &mut Li
 #[ignore = "requires Chromium"]
 fn chromium_gives_the_same_tree() {
     let mut texts = texts(&example().1);
+    texts.extend(forms());
     // The deepest page that the judge accepts.
     texts.extend(pages(DEEP, &["fits".into()]));
     for seed in 1..=4 {
@@ -378,11 +666,14 @@ fn the_judge_reads_the_page_that_the_program_writes() {
         [
             "/",
             "/blog/how-we-count-berths/",
+            "/search/",
             "/wiki/lighthouses/",
             "404.html"
         ]
     );
-    for (name, text) in names.iter().zip(texts(&judged)) {
+    // The address of a search has a state, so it has no file.
+    let written = names.iter().zip(texts(&judged));
+    for (name, text) in written.filter(|(name, _)| *name != "/search/") {
         let file = match name.strip_prefix('/') {
             Some(folder) => format!("{folder}index.html"),
             None => name.clone(),
@@ -409,17 +700,17 @@ fn the_judge_reads_the_page_that_the_program_writes() {
         .zip(written)
         .for_each(|(judged, written)| read(judged, written));
     let every = [
-        "Inside(FlowContent, WithCaption, WithLinks)",
-        "InList(WithLinks)",
-        "InTerms(WithLinks)",
-        "InTable(WithLinks)",
-        "InRows(WithLinks)",
-        "InRow(WithLinks)",
+        "Inside(FlowContent, WithCaption, Around(WithLinks, NoForm))",
+        "InList(Around(WithLinks, NoForm))",
+        "InTerms(Around(WithLinks, NoForm))",
+        "InTable(Around(WithLinks, NoForm))",
+        "InRows(Around(WithLinks, NoForm))",
+        "InRow(Around(WithLinks, NoForm))",
     ];
     for (name, _) in every
         .iter()
         .flat_map(|place| fitting(place))
-        .filter(|(name, _)| *name != "text")
+        .filter(|(name, _)| *name != "text" && !ASKS.contains(name))
     {
         assert!(seen.contains(name), "{name}");
     }
