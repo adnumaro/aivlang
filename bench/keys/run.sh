@@ -104,4 +104,4 @@ measure roles 0 "$grants" rows 0 1
 measure records "$records" 0 rows 0 1
 measure file "$records" 0 file 0 1
 measure remote "$((records < 100000 ? records : 100000))" 0 rows 1 1
-measure large 300 0 rows 0 1000000
+measure large "$((records < 300 ? records : 300))" 0 rows 0 1000000

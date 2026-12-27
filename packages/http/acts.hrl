@@ -294,7 +294,11 @@ page_granted(What, Person, Owner) ->
 
 page_ask_right({create, Kind, {read, Above, Key}}, _, _) ->
     case get(page_read) of #{{Above, Key} := #{role := Role}} -> record_grows(Kind, Role); _ -> false end;
-page_ask_right(What, Person, Owner) ->
+page_ask_right({create, Kind, none} = What, Person, Owner) ->
+    get(page_known) =:= true andalso record_owns(Kind) orelse page_asks_right(What, Person, Owner);
+page_ask_right(What, Person, Owner) -> page_asks_right(What, Person, Owner).
+
+page_asks_right(What, Person, Owner) ->
     try {_, read} = page_service({may, What}, Person, Owner), true
     catch throw:_ -> false; _:_ -> unavailable end.
 

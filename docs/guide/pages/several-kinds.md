@@ -203,6 +203,8 @@ aivk context site shop --types | grep 'store/product\.[a-z]\|store/order\.[a-z]'
 
 A page of the cart asks `product.get` for each line. That is one question to the database and not one for each line: the service has read the cart, so it knows which products it names, and it fetches all of them with the first one.
 
+On one computer that also had the database, a read of a product took 2.2 to 2.5 ms, a change 6 to 7 ms, an order with five products 9 to 12 ms and a list of 20 products 4 to 5 ms. A read and a list are one question to the database, a change is two, and the order is three. Nobody has measured a large shop or many people at once.
+
 ## Acts name their kind
 
 In [the form of the acts](forms-and-acts.md#what-each-act-does) each act says of which kind its operation is, as `Rename.does=shop.change` and `Buy.does=order.create`. An operation of the form in `contracts/web/` has its name there: `Send.does=order.send`. The fields of the act are those of its input. For the record that changes it has `key`.

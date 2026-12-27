@@ -513,10 +513,12 @@ fn check_names_each_setting_that_a_served_queue_cannot_have() {
         let out = kit(served(&manifest).path(), &["check", "--json"]);
         let text = String::from_utf8(out.stderr).unwrap();
         assert!(!out.status.success(), "{name}");
-        assert!(
-            text.contains(&format!("this one has {name}")) && text.contains("N201"),
-            "{name} {text}"
-        );
+        // With records of their own the people are in the database, and a queue is not.
+        let (code, says) = match name {
+            "owned" => ("U017", "has no queue yet".to_owned()),
+            _ => ("N201", format!("this one has {name}")),
+        };
+        assert!(text.contains(&says) && text.contains(code), "{name} {text}");
     }
     // A publication is a queue of its own, and a namespace has one.
     let dir = project(

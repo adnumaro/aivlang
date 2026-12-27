@@ -89,9 +89,9 @@ index c48f755..59341a4 100644
 +seal_write(#{index := K} = Seal, Id, Key) ->
 +    (seal_read(Seal, Key))#{request => {K, Id, seal_index(Seal, <<"request">>, Id)}}.
 +
- seal_metadata(Seal, #{<<"id">> := Id, <<"key">> := Key, <<"version">> := V}) ->
-     [seal_index(Seal, <<"request">>, Id), seal_index(Seal, <<"entity">>, Key), V + 1].
-
+ seal_metadata(Seal, #{<<"id">> := Id, <<"key">> := Key, <<"version">> := V} = Command) ->
+     %% In a service with kinds of record two kinds can have the same key.
+     Name = case Command of #{<<"kind">> := Tag} -> <<Tag/binary, 0, Key/binary>>; _ -> Key end,
 diff --git a/tests/fixtures/access_host.escript b/tests/fixtures/access_host.escript
 index c38c8b5..8ecbbf8 100644
 --- a/tests/fixtures/access_host.escript

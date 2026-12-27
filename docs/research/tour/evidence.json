@@ -1,6 +1,6 @@
 {
   "version": "0.3.0-dev.40",
-  "fingerprint": "bd4c9798cd50ac6b21f9b838f5bb1e99532d2d722f86713e74508d456722b497",
+  "fingerprint": "826a6c844edf2778e5474b566bd72c05b175d3ad0aeb17482510d9257aae4dba",
   "reference": {
     "api": {
       "available": {
@@ -3083,7 +3083,7 @@
       "diagnostic": {
         "ok": false,
         "code": "U002",
-        "message": "contracts/web/pages.aivf · port · There is no such field. The fields are list, owned."
+        "message": "contracts/web/pages.aivf · port · There is no such field. The fields are record, list, first, owned, create, update, key."
       }
     },
     "data-key/0": {
@@ -3194,7 +3194,7 @@
       "diagnostic": {
         "ok": false,
         "code": "U002",
-        "message": "contracts/web/meters.aivf · base · There is no such field. The fields are list, owned."
+        "message": "contracts/web/meters.aivf · base · There is no such field. The fields are record, list, first, owned, create, update, key."
       }
     },
     "postgres-role/0": {

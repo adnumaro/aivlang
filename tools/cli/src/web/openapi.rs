@@ -648,8 +648,11 @@ pub(crate) fn kinds(app: &Checked, kinds: &[crate::kinds::Kind]) -> Value {
             _ => key(None),
         };
         let one = format!("{}/{{key}}", web.base);
+        // Without a record around, and if nobody can share one, only its owner has a role.
+        let others = kind.within.is_some() || kind.share().is_some();
         let views: Vec<_> = ["member", "editor", "owner"]
             .into_iter()
+            .filter(|role| others || *role == "owner")
             .filter(|role| kind.roles.keys().any(|field| kind.can_read(role, field)))
             .map(|role| {
                 let mut props = full["properties"].clone();

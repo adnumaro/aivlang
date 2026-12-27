@@ -159,9 +159,10 @@ line "write, by the staff" write
 line "list of 20, by the staff" list
 by bob "$url/carts" --data '{"id":"cart","input":{"shop":"main"}}' > "$run/made"
 cart=$(made)
-# The cart gets five products, and each number after them only counts one of them anew.
-put() { local v=$(($1 == 0 ? times + 6 : $1 + 5)); shift; by bob "$url/carts/$cart/put" --data "{\"id\":\"p$v\",\"version\":$v,\"input\":{\"product\":\"$(cat "$run/product$((v % 5 + 1))")\",\"count\":2}}" "$@"; }
-for v in 1 2 3 4 5; do put "$((v - 5))" >/dev/null; done
+# The cart gets five products first. Each number after that puts one of them in anew.
+into() { local v=$1; shift; by bob "$url/carts/$cart/put" --data "{\"id\":\"p$v\",\"version\":$v,\"input\":{\"product\":\"$(cat "$run/product$((v % 5 + 1))")\",\"count\":2}}" "$@"; }
+for v in 1 2 3 4 5; do into "$v" >/dev/null; done
+put() { local v=$(($1 == 0 ? times + 6 : $1 + 5)); shift; into "$v" "$@"; }
 place() { local n=$1; shift; by bob "$url/orders" --data "{\"id\":\"o$n\",\"input\":{\"cart\":\"$cart\"}}" "$@"; made > "$run/order"; }
 order() { shift; by bob "$url/orders/$(cat "$run/order")" "$@"; }
 orders() { shift; by bob "$url/orders?limit=20" "$@"; }

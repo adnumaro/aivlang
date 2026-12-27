@@ -293,6 +293,7 @@ record_action({record_op,_,_} = Operation) -> ?ACTION(Operation).
 record_writes(_,Role) -> Role =:= owner.
 record_changes(_,_,_) -> true.
 record_grows(_,_) -> false.
+record_owns(_) -> false.
 
 gate_action(Payload) ->
     case web_owned() of

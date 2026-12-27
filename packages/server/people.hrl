@@ -37,6 +37,9 @@ record_writes(Kind, Role) -> people_height(Role) >= maps:get(least, kind(Kind)).
 %% Whether somebody with this role may give these fields another value: only ones that they read.
 record_changes(Kind, Role, Names) -> [] =:= [Name || Name <- people_hidden(kind(Kind), Role), lists:member(Name, Names)].
 
+%% Whether everybody whom the service knows may have a record of their own of this kind.
+record_owns(Kind) -> maps:get(owned, kind(Kind)) > 0.
+
 %% Whether somebody with this role on the record above, which they see, creates one in it.
 record_grows(Kind, Role) ->
     #{owned := Most, least := Least} = kind(Kind),
@@ -730,7 +733,9 @@ people_given(Loads, Places, Values, Loaded, Given, Found, Digest, Live) ->
             case From of #{Field := Key} when is_binary(Key) -> {Load, [{Kind, Key}]}; _ -> throw(aiv_invalid) end;
         {all, Kind} -> {Load, [Name || {Own, _} = Name <- lists:usort(lists:append([kind_keys(Shape, Value) || {Shape, Value} <- Values])), Own =:= Kind]}
     end || Load <- Now],
-    All = people_all(lists:append([Names || {_, Names} <- Wanted]), Found, Digest, Live),
+    %% A Dict that comes later gets at least what is named by now, so one statement has that too.
+    Ahead = [Name || {all, Kind} <- Later, {Own, _} = Name <- lists:append([kind_keys(Shape, Value) || {Shape, Value} <- Values]), Own =:= Kind],
+    All = people_all(lists:append([Names || {_, Names} <- Wanted]) ++ Ahead, Found, Digest, Live),
     New = [case Load of
         {one, _, _, _} -> {one, maps:get(hd(Names), All)};
         {all, Kind} -> {all, Kind, [maps:get(Name, All) || Name <- Names]}
