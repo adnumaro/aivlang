@@ -97,6 +97,24 @@ main([Private, Public, Text]) ->
     fs::read(dir.path().join("signature")).unwrap()
 }
 
+/// A PATH whose OTP does not know SLH-DSA, as one with an OpenSSL before 3.5. Each script of
+/// the Kit runs there under a name of the algorithm that no OTP has.
+#[cfg(unix)]
+pub fn older_otp(folder: &Path) -> String {
+    use std::os::unix::fs::PermissionsExt;
+    let path = std::env::var("PATH").unwrap();
+    let mut all = std::env::split_paths(&path).map(|dir| dir.join("escript"));
+    let real = all.find(|file| file.is_file()).unwrap();
+    let older = folder.join("older");
+    fs::create_dir(&older).unwrap();
+    let script = format!(
+        "#!/bin/sh\nsed s/slh_dsa_sha2_128s/slh_dsa_missing/ \"$1\" > older.escript\nshift\nexec {real:?} older.escript \"$@\"\n"
+    );
+    fs::write(older.join("escript"), script).unwrap();
+    fs::set_permissions(older.join("escript"), fs::Permissions::from_mode(0o755)).unwrap();
+    format!("{}:{path}", older.display())
+}
+
 /// Fill fields of a form. No value makes no command.
 #[track_caller]
 pub fn fill(root: &Path, form: &str, values: &[&str]) {

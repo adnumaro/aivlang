@@ -46,11 +46,13 @@ pub(crate) fn probe_cipher(app: &Checked) -> Result<()> {
             .as_array()
             .is_some_and(|libs| !libs.is_empty() && libs.iter().all(Value::is_string))
         || !result["otp"].is_string()
+        || !result["signatures"].is_object()
     {
         return Err(fail());
     }
     show::json(&json!({"ok":true,"scope":"local_storage_codec","cipher":seal.cipher,
-        "providers":result["providers"],"otp":result["otp"],"round_trip":true,"rejected":result["rejected"],
+        "providers":result["providers"],"otp":result["otp"],"signatures":result["signatures"],
+        "round_trip":true,"rejected":result["rejected"],
         "unverified":["deployment_key","database","service_process"]}));
     Ok(())
 }

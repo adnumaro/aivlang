@@ -669,22 +669,12 @@ fn halves_of_two_holders_make_no_signature() {
     }
 }
 
-/// The same as the command of an OTP whose OpenSSL does not have the second algorithm.
 #[cfg(unix)]
 #[test]
 fn an_otp_without_the_second_algorithm_is_named() {
-    use std::os::unix::fs::PermissionsExt;
     let desk = Desk::new("tasks", 1);
     desk.sign("alice");
-    let path = std::env::var("PATH").unwrap();
-    let real = std::env::split_paths(&path).map(|dir| dir.join("escript")).find(|file| file.is_file()).unwrap();
-    let old = desk.keys.path().join("old");
-    fs::create_dir(&old).unwrap();
-    let script = format!(
-        "#!/bin/sh\nsed s/slh_dsa_sha2_128s/slh_dsa_missing/ \"$1\" > old.escript\nshift\nexec {real:?} old.escript \"$@\"\n"
-    );
-    fs::write(old.join("escript"), script).unwrap();
-    fs::set_permissions(old.join("escript"), fs::Permissions::from_mode(0o755)).unwrap();
+    let path = projects::older_otp(desk.keys.path());
     let key = desk.key("alice");
     let new = desk.key("new");
     for args in [
@@ -693,7 +683,7 @@ fn an_otp_without_the_second_algorithm_is_named() {
         &["contract", "key", "carol", "--key", &new],
     ] {
         let mut command = Command::new(KIT);
-        command.args(args).current_dir(desk.root()).env("PATH", format!("{}:{path}", old.display()));
+        command.args(args).current_dir(desk.root()).env("PATH", &path);
         let out = command.env("AIV_TRUST_FILE", desk.keys.path().join("trust")).output().unwrap();
         let said = String::from_utf8_lossy(&out.stderr);
         assert!(!out.status.success() && said.contains("U020 · Erlang/OTP "), "{args:?} {said}");
