@@ -621,7 +621,7 @@ twice_line({{_, Kind, How, To, By, Readers, May, Bit}, Ways}, Runs) ->
         writes -> {writes, [Deed, " writes ", It, " into ", twice_and(lists:usort([Into || {_, {writes, Into}, _} <- Ways])), case To of same -> []; _ -> [" of ", Changed] end],
                    ["leave ", twice_and(Fields), " out of ", case By of {form, _, _, _, _, _} -> "the form"; _ -> ["what ", Deed, " stores"] end]};
         which -> {which, [Decides, "which ", case To of same -> Kind; another -> Kind; _ -> To end, " ", Deed, " changes"], "choose the record by something that they may read"};
-        words -> {words, [Deed, " says ", It, " in the answer to whoever asks"], "refuse with other words"};
+        words -> {words, [Deed, " says ", It, " in the answer to whoever asks"], "refuse with words that do not say it"};
         offers -> {offers, [Deed, " is there only for some values of ", It], "decide by something that they may read"};
         shows -> {offers, [Deed, " is there only for some values of ", It], "decide by something that they may read"};
         differs -> {differs, ["the service gives ", It, " to ", Page], "report it, because no program can do that by itself, and the service is at fault"};
@@ -667,7 +667,7 @@ twice_people(Readers, Kind) ->
                 {another, Kind} -> ["another ", Kind, " without a role on this one"];
                 {another, Of} -> ["another ", Of]
             end] end,
-            {lists:join(", and ", [Say([[string:uppercase(binary:part(First, 0, 1)), binary:part(First, 1, byte_size(First) - 1)] | Roles]) | [Say(One) || One <- More]]) ++ [[", "] || More =/= []],
+            {lists:join(", and ", [Say([[string:uppercase(binary:part(First, 0, 1)), binary:part(First, 1, byte_size(First) - 1)] | Roles]) | [Say(One) || One <- More]]) ++ ["," || More =/= []],
              case Readers of [{_, owner}] -> "s"; _ -> "" end}
     end.
 
@@ -700,10 +700,10 @@ twice_function(Kind, Run) -> hd([Name || {Of, Own, Name} <- twice_runs(), Of =:=
 %% and typed.
 twice_example([#{field := Field, values := [A, B | _], seen := [Same | _]} | _], replaces, _) ->
     {["With ", Field, " ", twice_show(A), " and with ", twice_show(B), ": ", twice_show(Same)], []};
-twice_example(Flows, How, By) ->
+twice_example(Flows, _, By) ->
     Pairs = [{{twice_dull(First) + twice_dull(One), twice_dull(A) + twice_dull(B), iolist_size(json:encode(twice_parts([twice_show(A), twice_show(B), SeenA, SeenB]))), A, B}, Flow, SeenA, SeenB}
-             || #{values := [A | Others], seen := [First | Seen]} = Flow <- Flows, {B, One} <- lists:zip(Others, Seen), One =/= First,
-                SeenA <- [twice_result(How, First, One)], SeenB <- [twice_result(How, One, First)]],
+             || #{what := What, values := [A | Others], seen := [First | Seen]} = Flow <- Flows, {B, One} <- lists:zip(Others, Seen), One =/= First,
+                SeenA <- [twice_result(What, First, One)], SeenB <- [twice_result(What, One, First)]],
     {{_, _, _, A, B}, #{field := Field, by := Form, typed := Typed}, SeenA, SeenB} = lists:min(Pairs),
     {["With ", Field, " ", twice_show(A), ": ", SeenA, ". With ", twice_show(B), ": ", SeenB],
      case {Form, By} of {#{label := <<_, _/binary>> = Label}, {deed, _, _}} -> [" · with the button ", twice_foreign(Label)]; _ -> [] end
@@ -719,8 +719,7 @@ twice_result(_, none, _) -> "nothing";
 twice_result(_, hidden, _) -> "nothing that they can see";
 twice_result(_, One, _) when One =:= stored; One =:= refused; One =:= done -> atom_to_binary(One);
 twice_result(_, {changes, Key}, _) -> ["changes ", Key];
-twice_result({writes, _}, Seen, _) -> twice_fields_of(Seen);
-twice_result(writes, Seen, _) -> twice_fields_of(Seen);
+twice_result({writes, _}, Seen, _) -> lists:join(", ", [[Field, " ", twice_show(Value)] || {Field, Value} <- lists:sort(maps:to_list(Seen))]);
 twice_result(_, {Status, Ran}, _) -> [integer_to_binary(Status), " ", case Ran of
     {ok, {done, Where, Words}} -> [twice_foreign(Words), " at ", twice_foreign(Where)];
     {ok, {go, Where}} -> ["at ", twice_foreign(Where)];
@@ -729,7 +728,6 @@ twice_result(_, {Status, Ran}, _) -> [integer_to_binary(Status), " ", case Ran o
     _ -> "and no words"
 end];
 twice_result(_, Urls, Others) -> case Urls -- Others of [] -> "nothing"; [Url | _] -> twice_foreign(Url) end.
-twice_fields_of(Seen) -> lists:join(", ", [[Field, " ", twice_show(Value)] || {Field, Value} <- lists:sort(maps:to_list(Seen))]).
 
 %% The first text that is another one in the two pages.
 twice_apart(Same, Same) -> same;
