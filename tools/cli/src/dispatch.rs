@@ -258,7 +258,7 @@ fn execute(app: &Checked, opts: &Args) -> Result<serde_json::Value, Diagnostic> 
             serde_json::Value::String(module) => refusal(module),
             serde_json::Value::Object(lost) if lost.contains_key("unstored") => unstored(lost),
             serde_json::Value::Object(open) => forgotten(open),
-            _ => error(),
+            _ => database::stopped(output.status, error),
         });
     }
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).map_err(|_| error())?;

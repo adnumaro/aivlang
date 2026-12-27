@@ -28,6 +28,7 @@ The result is `build/shop/app.escript`. Copy it to the machine that runs the ser
 | the encryption key | the one that `aiv.toml` names | the operator |
 | the directory of people and roles, unless [they are in the database](access-and-roles.md#people-in-the-database) | `AIV_IDENTITY_FILE` | the operator |
 | the certificate authority of the database, if it is on another machine | `AIV_PG_CA_FILE` | the operator |
+| a [weaker key exchange](#the-connection-to-the-database), only if that database has no better one | `AIV_PG_KEY_EXCHANGE` | the operator |
 
 None of them belongs in the project. The files can be read only by the user that runs the service.
 
@@ -68,7 +69,29 @@ If a proxy on the same machine already has the certificate, the file names only 
 
 The service then listens without encryption, on the same machine and at the port that `--port` gives. It answers as if it had the certificate itself: it takes requests for this name and forms from this name, and a browser sends the cookie of a session only over HTTPS. The proxy has to pass the headers `Host` and `Origin` on as they came. Without the file, no form of a page works behind a proxy, because the service knows itself only as `127.0.0.1`.
 
-The connection to a database on another machine has to be encrypted as well, and the certificate has to carry the name of that machine. The service refuses to connect otherwise.
+## The connection to the database
+
+The connection to a database on another machine has to be encrypted as well, and the certificate has to carry the name of that machine. The service and the Kit refuse to connect otherwise.
+
+Somebody can record this connection today and open the recording when a quantum computer exists. The records in it stay encrypted with [the key](storage-keys-and-audit.md#the-key) of the service. Everything else has only the protection of the connection: the proof of the password, which rows a request reads and when, and how large they are.
+
+So the service and the Kit accept only one *key exchange*, the step in which both sides agree on the keys of a connection. It is `X25519MLKEM768` over TLS 1.3. It joins a usual key exchange with one that was made against quantum computers, and such a pair is called *hybrid*.
+
+PostgreSQL does not offer it by itself. Put this line into its configuration and reload the server:
+
+```text postgresql.conf
+ssl_groups = 'X25519MLKEM768:X25519:prime256v1'
+```
+
+The last two names are what PostgreSQL offers without the line. They stay for the other programs that use the server. The line needs PostgreSQL 18 and OpenSSL 3.5 or later. If the OpenSSL of the server does not know a name in it, PostgreSQL says so in its log. After a reload it goes on with the settings that it had, and it does not start with such a line.
+
+Without the line, a service does not start, and a command that connects ends with `P440` and changes nothing. Both say what to do. If the line goes away while a service runs, the service refuses requests as with any other fault of its database, and `aivk audit` says why.
+
+`aivk audit` names the key exchange of its connection. The word `classical` in its place means that a quantum computer could open a recording, and `none` that the database is on the same machine and the connection has no encryption.
+
+Some providers of databases do not let anybody change `ssl_groups`. For such a server the operator can accept the risk, with `AIV_PG_KEY_EXCHANGE=classical` in the environment of the service and of each command. The connection then uses TLS 1.3 or 1.2 and still checks the certificate. If the server has the line above, it stays hybrid. The variable has no other value, and no file of the project can say the same.
+
+Look at the server before you set the variable, with `SHOW ssl_groups` in `psql`. The refusal of a server has no signature. So somebody who can change what travels to the database can send one too, although the server has the line.
 
 ## Changing the program
 
@@ -139,4 +162,4 @@ With `rebalance = true`, `aivk rebalance` moves boards from one server to anothe
 
 The folder `packaging/linux` of the repository builds container images for ARM64 and x86. One has only Erlang and the Kit for console programs, another one the Kit for services. A finished service does not need any of them, only Erlang.
 
-@checks just bundle-check, just portable-check, just moves-check, just shards-check, tools/cli/tests/kit_sources.rs
+@checks just bundle-check, just portable-check, just moves-check, just shards-check, just embedded-check, just remote-check, tools/cli/tests/kit_sources.rs

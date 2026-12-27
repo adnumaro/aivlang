@@ -304,7 +304,7 @@ pg_transport(Host, Path) when is_list(Path), byte_size(Host) =< 253 ->
     Address = case Host of <<"localhost">> -> <<"127.0.0.1">>; _ -> Host end,
     [{hostname, Address},
      {ssl, [{verify, verify_peer}, {server_name_indication, binary_to_list(Host)},
-            {cacerts, Roots}, {versions, ['tlsv1.3', 'tlsv1.2']}, {log_level, none}]}].
+            {cacerts, Roots}, {log_level, none} | aiv_pg_key_exchange(os:getenv("AIV_PG_KEY_EXCHANGE"))]}].
 
 %% Never silently downgrade or discard URL parameters.
 pg_options(Env) ->

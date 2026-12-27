@@ -57,13 +57,38 @@ aiv_pg_connect(Options, Limit) ->
                 [_|_] = proplists:get_value(cacerts, TLS),
                 ok = gen_tcp:send(Socket, <<8:32, 80877103:32>>),
                 {ok, <<"S">>} = gen_tcp:recv(Socket, 0, aiv_pg_timeout(Limit)),
-                {ok, Secure} = ssl:connect(Socket, TLS, aiv_pg_timeout(Limit)),
-                {ssl, Secure, Limit}
+                Server = {aiv_pg_agreed, Address, Port},
+                case ssl:connect(Socket, TLS, aiv_pg_timeout(Limit)) of
+                    {ok, Secure} ->
+                        persistent_term:put(Server, true),
+                        {ssl, Secure, Limit};
+                    {error, {tls_alert, {Alert, _}}} when Alert =:= handshake_failure; Alert =:= protocol_version ->
+                        aiv_pg_disagreed(TLS, Server)
+                end
         end
     catch _:_ ->
         gen_tcp:close(Socket),
         error(aiv_pg_unavailable)
     end.
+
+%% Whoever records a connection today must not read it with a quantum computer later. So it
+%% offers one key exchange, which such a computer does not break, and a server without it
+%% refuses. Only the environment of a command can allow the others.
+aiv_pg_key_exchange(false) -> [{versions, ['tlsv1.3']}, {supported_groups, [x25519mlkem768]}];
+aiv_pg_key_exchange("classical") -> [{versions, ['tlsv1.3', 'tlsv1.2']}];
+aiv_pg_key_exchange(_) ->
+    aiv_pg_stop("AIV_PG_KEY_EXCHANGE can only be classical, for a PostgreSQL without X25519MLKEM768. Correct the value or remove the variable.").
+
+%% Before the first connection to a server nothing runs, so the program ends and says why. A
+%% service that runs already goes on, and no answer of it says anything about its database.
+aiv_pg_disagreed(TLS, Server) ->
+    true = proplists:is_defined(supported_groups, TLS) andalso not persistent_term:get(Server, false),
+    aiv_pg_stop("PostgreSQL did not agree to the key exchange X25519MLKEM768 over TLS 1.3. Without it, somebody who records this connection today can read it once a quantum computer exists. In postgresql.conf set ssl_groups = 'X25519MLKEM768:X25519:prime256v1' and reload PostgreSQL. That needs PostgreSQL 18 and OpenSSL 3.5 or later. If the server cannot do it, the operator can accept the risk with AIV_PG_KEY_EXCHANGE=classical in the environment of this command.").
+
+%% The Kit knows this status, and says the same for a worker of its own.
+aiv_pg_stop(Why) ->
+    io:put_chars(standard_error, [Why, $\n]),
+    halt(78).
 
 aiv_pg_close({gen_tcp, Socket, _}) ->
     try gen_tcp:close(Socket) catch _:_ -> ok end, ok;

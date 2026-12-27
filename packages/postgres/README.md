@@ -24,10 +24,17 @@ optional libraries the application actually uses.
 
 Supply the restricted login through `AIV_DATABASE_URL`. Keep the separate
 `AIV_ADMIN_DATABASE_URL` out of the service. Without `AIV_PG_CA_FILE`, only
-`127.0.0.1` and `localhost` are accepted over plaintext. For [database TLS](../../docs/research/transport.md),
-use a DNS hostname and an absolute path to trusted PEM roots. OTP requires
-TLS 1.2 or 1.3, verifies the chain and hostname, and refuses a plaintext
-downgrade. Restart after changing trust roots.
+`127.0.0.1` and `localhost` are accepted over plaintext. For [database TLS](../../docs/guide/pages/deployment.md#the-connection-to-the-database),
+use a DNS hostname and an absolute path to trusted PEM roots. Both clients
+offer only the key exchange `X25519MLKEM768` over TLS 1.3, verify the chain
+and hostname, and refuse a plaintext downgrade. An operator allows the other
+key exchanges and TLS 1.2 with `AIV_PG_KEY_EXCHANGE=classical`. Restart after
+changing trust roots.
+
+A server that does not agree sends an alert. At the first connection of a
+program the client then writes what to repair to the standard error and ends
+with the status 78, which the Kit reports as `P440`. A service that has been
+connected goes on, and its requests fail as with any other fault.
 
 [Startup](connect.hrl) requires UTF-8 and [SCRAM-SHA-256](https://www.postgresql.org/docs/19/sasl-authentication.html)
 with server proof verification. Passwords must contain 1–1,024 printable
@@ -60,5 +67,7 @@ Run `just embedded-check` with Docker, OpenSSL and OTP 29. It uses a disposable
 PostgreSQL 19 instance for the [embedded client checks](../../tools/cli/tests/embedded_postgres.rs).
 The [OTP probe](../../tools/cli/tests/fixtures/embedded_postgres.escript)
 exercises parameter round trips, integer overflow, cancelled writes,
-connection loss, wrong credentials, TLS refusal and hostname mismatch.
+connection loss, wrong credentials, TLS refusal and hostname mismatch. The
+same test drives the Kit and a service against a server with and without the
+hybrid key exchange.
 Use `just workspace-check` for offline Kit selection and bundle inspection.

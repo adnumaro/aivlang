@@ -212,7 +212,7 @@ topics! {
     provision => "aivk provision PROJECT --postgres NS. Deployment owner only. One stdin line {\"id\":\"r1\",\"key\":\"alice\",\"version\":0,\"value\":{\"email\":\"a@example.invalid\"}} then EOF.",
     privacy => "main viewer Principal email Email = privacy.reply(viewer,email)\nNeeds aivk form modules/NAME imports+=aiv/privacy. Owner only. privacy.deny refuses. No effects.",
     encryption => "[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_SECRET'\n[postgres]\nrole='aiv_service'",
-    postgres => "Inject AIV_DATABASE_URL for the service or AIV_ADMIN_DATABASE_URL for deployment. postgresql://USER:$PASSWORD@db.example.org:5432/DB\nDNS requires AIV_PG_CA_FILE=/absolute/ca.pem. TLS verifies that name. No URL options. Without CA only 127.0.0.1 or localhost.",
+    postgres => "Inject AIV_DATABASE_URL for the service or AIV_ADMIN_DATABASE_URL for deployment. postgresql://USER:$PASSWORD@db.example.org:5432/DB\nDNS requires AIV_PG_CA_FILE=/absolute/ca.pem. TLS verifies that name and needs ssl_groups='X25519MLKEM768:X25519:prime256v1' in PostgreSQL. No URL options. Without CA only 127.0.0.1 or localhost.",
     audit => "aivk audit PROJECT --postgres NS --json. --deep verifies history. --active checks AIV_IDENTITY_FILE against enabled grants.",
     crypto => "aivk inspect PROJECT --crypto. Local provider and frame checks with a disposable key. Use audit --deep for stored data.",
     evidence => "aivk evidence PROJECT --out FILE [--require-base BASE] [--postgres NS] [--profile soc2]. Keep stdout separately. aivk evidence --verify FILE --sha256 PIN. A point check only. The operator sets AIV_PRIVATE_TERMS.",
@@ -1406,6 +1406,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "P402" => {
             "Use the restricted app login for audit and serving. Use a separate deployment login for deploy and migrate. See aivk teach --postgres."
+        }
+        "P440" => {
+            "Both repairs belong to the operator: ssl_groups in the configuration of PostgreSQL, or AIV_PG_KEY_EXCHANGE=classical for a server that cannot. Never set that variable yourself. aivk audit names the key exchange of its connection."
         }
         "P403" => {
             "Resolve key_env from a secret manager. Supply 32 random bytes as 64 hex digits. Never print key material."

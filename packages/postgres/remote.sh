@@ -118,6 +118,12 @@ if ! printf "CREATE ROLE aiv_tasks LOGIN NOINHERIT PASSWORD '%s';\n" "$service" 
     fail 'Could not create the disposable database login.'
 fi
 export AIV_ADMIN_DATABASE_URL="postgresql://aiv:$admin@$host"
+# PostgreSQL offers no hybrid key exchange by itself. The setting stays with its data.
+if "$kit" deploy "$work/project" --postgres tasks > "$work/admin.log" 2>&1; then
+    fail 'Kit accepted a classical key exchange.'
+fi
+grep -q P440 "$work/admin.log" || fail 'Expected a refusal of the key exchange.'
+sql -c "ALTER SYSTEM SET ssl_groups = 'X25519MLKEM768:X25519:prime256v1'" -c 'SELECT pg_reload_conf()' >/dev/null
 if AIV_PG_CA_FILE="$work/app.ca" "$kit" deploy "$work/project" --postgres tasks > "$work/admin.log" 2>&1; then
     fail 'Kit accepted an untrusted database issuer.'
 fi
@@ -260,5 +266,5 @@ routed "$((before + 6))"
 [ "$(sql -c 'SELECT count(*) FROM aiv_tx_tasks.ledger')" = 2 ]
 AIV_DATABASE_URL="postgresql://aiv_tasks:$service@$host" \
     "$kit" audit "$work/project" --postgres tasks --active --deep --json | \
-    jq -e '.ok and .history_rows==2' >/dev/null
+    jq -e '.ok and .history_rows==2 and .key_exchange=="X25519MLKEM768"' >/dev/null
 echo 'New PostgreSQL IP, same data. Three running services recovered without restart. Two revisions and the original receipt verified.'

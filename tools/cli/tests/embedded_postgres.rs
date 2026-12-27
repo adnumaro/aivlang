@@ -2,14 +2,22 @@
 //! Exercise the embedded OTP driver without installing any adapter or changing
 //! the user's trust store. The database starts without TLS, then reloads its
 //! test-only certificate. No external database URL is used.
+mod projects;
 use std::{
     fs::{self, File},
-    io::{Read, Write},
+    io::{BufRead, BufReader, Read, Write},
+    net::TcpStream,
     os::unix::fs::PermissionsExt,
+    path::Path,
     process::{Command, Stdio},
     thread,
     time::{Duration, Instant},
 };
+
+/// The line that an operator adds to the configuration of PostgreSQL.
+const GROUPS: &str = "X25519MLKEM768:X25519:prime256v1";
+/// What a service says about every other fault of its database.
+const UNAVAILABLE: &str = "Aiv ledger unavailable. Check ownership, integrity and storage.\n";
 
 fn secret() -> String {
     let mut bytes = [0; 24];
@@ -81,6 +89,52 @@ impl Cluster {
         sql.stdin.take().unwrap().write_all(script).unwrap();
         assert!(sql.wait().unwrap().success(), "Test database setup failed");
     }
+}
+
+impl Cluster {
+    /// Give the server the certificate for localhost in this folder.
+    fn secure(&self, dir: &Path) {
+        for name in ["server.pem", "server.key"] {
+            let file = dir.join(name);
+            fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).unwrap();
+            let there = format!("/tmp/{name}");
+            docker(&["cp", file.to_str().unwrap(), &format!("{}:{there}", self.0)]);
+            docker(&["exec", &self.0, "chown", "postgres:postgres", &there]);
+        }
+        self.set("ssl_cert_file", "/tmp/server.pem");
+        self.set("ssl_key_file", "/tmp/server.key");
+        self.set("ssl", "on");
+    }
+
+    /// Change a setting, and wait until a new connection has it.
+    fn set(&self, name: &str, value: &str) {
+        let sql = |text: &str| docker(&["exec", &self.0, "psql", "-XAtqU", "postgres", "-c", text]);
+        sql(&format!("ALTER SYSTEM SET {name} = '{value}'"));
+        sql("SELECT pg_reload_conf()");
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while sql(&format!("SHOW {name}")) != value {
+            assert!(Instant::now() < deadline, "{name} did not change");
+            thread::sleep(Duration::from_millis(50));
+        }
+    }
+}
+
+/// A certificate for localhost of an invented authority, and another authority that signed nothing.
+fn certificates(dir: &Path) {
+    let script = r#"
+        authority() { openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=Invented $1" -keyout "$1.key" -out "$1.pem"; }
+        authority ca
+        authority another
+        openssl req -new -newkey rsa:2048 -nodes -subj /CN=localhost -keyout server.key -out server.csr
+        echo subjectAltName=DNS:localhost > names
+        openssl x509 -req -in server.csr -CA ca.pem -CAkey ca.key -set_serial 1 -days 1 -extfile names -out server.pem
+    "#;
+    let made = Command::new("sh")
+        .args(["-ec", script])
+        .current_dir(dir)
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "{made:?}");
 }
 
 impl Drop for Cluster {
@@ -170,24 +224,186 @@ fn scram_parameters_transactions_and_verified_tls() {
         );
     };
     probe("plain");
-    for name in ["server.pem", "server.key"] {
-        let file = dir.path().join(name);
-        fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).unwrap();
-        docker(&["cp", file.to_str().unwrap(), &format!("{id}:/tmp/{name}")]);
-        docker(&[
-            "exec",
-            id,
-            "chown",
-            "postgres:postgres",
-            &format!("/tmp/{name}"),
-        ]);
+    db.secure(dir.path());
+    db.set("ssl_groups", GROUPS);
+    probe("tls");
+}
+
+/// Whoever records the traffic with the database today must not read it with a quantum computer
+/// later. PostgreSQL offers no hybrid key exchange by itself, so both clients refuse it and say
+/// both repairs: the setting of the server, and the variable of an operator who cannot change it.
+#[test]
+#[ignore = "requires Docker and disposable PostgreSQL 19"]
+fn both_clients_agree_only_the_hybrid_key_exchange() {
+    let dir = projects::example("booking");
+    let root = dir.path();
+    let db = Cluster::start();
+    certificates(root);
+    db.secure(root);
+    let [owner, password, key] = [
+        secret(),
+        secret(),
+        format!("{}{}", secret(), &secret()[..16]),
+    ];
+    for (role, secret) in [("installer", &owner), ("aiv_booking", &password)] {
+        let sql =
+            format!("\\getenv pw ROLE_SECRET\nCREATE ROLE {role} LOGIN NOINHERIT PASSWORD :'pw';");
+        db.provision(sql.as_bytes(), secret);
     }
+    db.provision(b"GRANT CREATE ON DATABASE postgres TO installer;", "");
+    let port = docker(&["port", &db.0, "5432/tcp"])
+        .rsplit(':')
+        .next()
+        .unwrap()
+        .to_owned();
+    let file = |name: &str| root.join(name).to_str().unwrap().to_owned();
+    let [ours, another] = [file("ca.pem"), file("another.pem")];
+    let kit = |port: &str, args: &[&str], trust: &[(&str, &str)]| {
+        let mut kit = Command::new(projects::KIT);
+        kit.arg(args[0])
+            .arg(root)
+            .args(["--postgres", "shop"])
+            .args(&args[1..]);
+        kit.env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .env("ERL_FLAGS", "+S 1:1 +A 1");
+        kit.env("AIV_SECRET", &key)
+            .env("AIV_DISPATCH_KEY", "7".repeat(64))
+            .env("AIV_PRIVATE_TERMS", "none");
+        for (name, login) in [
+            ("AIV_ADMIN_DATABASE_URL", format!("installer:{owner}")),
+            ("AIV_DATABASE_URL", format!("aiv_booking:{password}")),
+            ("AIV_DISPATCH_DATABASE_URL", format!("sender:{password}")),
+        ] {
+            kit.env(
+                name,
+                format!("postgresql://{login}@localhost:{port}/postgres"),
+            );
+        }
+        kit.envs(trust.iter().copied())
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        kit
+    };
+    let run = |port: &str, args: &[&str], trust: &[(&str, &str)]| {
+        let mut child = kit(port, args, trust).spawn().unwrap();
+        let mut said = String::new();
+        BufReader::new(child.stdout.as_mut().unwrap())
+            .read_line(&mut said)
+            .unwrap();
+        // A service that has started says its address and goes on.
+        if said.starts_with("http://") {
+            child.kill().unwrap();
+        }
+        let out = child.wait_with_output().unwrap();
+        said.push_str(&String::from_utf8_lossy(&out.stderr));
+        assert!(
+            [&owner, &password, &key]
+                .iter()
+                .all(|secret| !said.contains(*secret)),
+            "credential disclosed"
+        );
+        (out.status.code(), said)
+    };
+    let tls = [("AIV_PG_CA_FILE", ours.as_str())];
+    let classical = [tls[0], ("AIV_PG_KEY_EXCHANGE", "classical")];
+    let repaired = |(code, said): (Option<i32>, String), expected: i32| {
+        assert_eq!(code, Some(expected), "{said}");
+        for repair in [
+            "ssl_groups = 'X25519MLKEM768:",
+            "AIV_PG_KEY_EXCHANGE=classical",
+        ] {
+            assert!(said.contains(repair), "{said}");
+        }
+    };
+    let works = |trust: &[(&str, &str)], exchange: &str| {
+        let (code, said) = run(&port, &["audit", "--json"], trust);
+        assert_eq!(code, Some(0), "{said}");
+        assert!(
+            said.contains(&format!("\"key_exchange\":\"{exchange}\"")),
+            "{said}"
+        );
+        let (_, said) = run(&port, &["serve"], trust);
+        assert!(said.starts_with("http://127.0.0.1:"), "{said}");
+    };
+    let refused = |trust: &[(&str, &str)]| {
+        for args in [
+            &["deploy"][..],
+            &["audit"],
+            &["dispatch", "--on", "stage=Paid", "--status"],
+        ] {
+            let (code, said) = run(&port, args, trust);
+            assert!(said.contains("P440"), "{args:?} {said}");
+            repaired((code, said), 1);
+        }
+        // The program itself says it, also where no Kit is.
+        repaired(run(&port, &["serve"], trust), 78);
+    };
+
+    // As PostgreSQL comes.
+    refused(&tls);
+    let (code, said) = run(&port, &["deploy"], &classical);
+    assert_eq!(code, Some(0), "{said}");
+    works(&classical, "classical");
+    for value in ["", "Classical", "X25519"] {
+        for args in ["audit", "serve"] {
+            let (code, said) = run(&port, &[args], &[tls[0], ("AIV_PG_KEY_EXCHANGE", value)]);
+            assert!(
+                code != Some(0) && said.contains("AIV_PG_KEY_EXCHANGE"),
+                "{value:?} {args} {said}"
+            );
+        }
+    }
+    // With the setting, and then the variable takes nothing away.
+    db.set("ssl_groups", GROUPS);
+    works(&tls, "X25519MLKEM768");
+    works(&classical, "X25519MLKEM768");
+    // A service that runs goes on when its server changes its mind, and tells nobody why.
+    let mut service = kit(&port, &["serve"], &tls).spawn().unwrap();
+    let mut address = String::new();
+    BufReader::new(service.stdout.as_mut().unwrap())
+        .read_line(&mut address)
+        .unwrap();
+    let ask = || {
+        let host = address
+            .trim()
+            .trim_start_matches("http://")
+            .trim_end_matches('/');
+        let mut client = TcpStream::connect(host).unwrap();
+        let body = r#"{"key":"a"}"#;
+        write!(client, "POST / HTTP/1.1\r\nHost: {host}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", body.len()).unwrap();
+        let mut answer = String::new();
+        client.read_to_string(&mut answer).unwrap();
+        answer.split_once("\r\n\r\n").unwrap().1.to_owned()
+    };
+    let known = r#"{"key":"a","value":{},"version":0}"#;
+    assert_eq!(ask(), known);
+    db.set("ssl_groups", "X25519:prime256v1");
     db.provision(
-        b"ALTER SYSTEM SET ssl_cert_file = '/tmp/server.pem';
-        ALTER SYSTEM SET ssl_key_file = '/tmp/server.key';
-        ALTER SYSTEM SET ssl = on;
-        SELECT pg_reload_conf();",
+        b"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename = 'aiv_booking';",
         "",
     );
-    probe("tls");
+    assert_eq!(ask(), r#"{"error":"unavailable"}"#);
+    db.set("ssl_groups", GROUPS);
+    assert_eq!(ask(), known);
+    service.kill().unwrap();
+    let said = service.wait_with_output().unwrap().stderr;
+    assert!(said.is_empty(), "{}", String::from_utf8_lossy(&said));
+    // Another fault keeps its own answer.
+    for (port, ca) in [(port.as_str(), &another), ("1", &ours)] {
+        let trust = [("AIV_PG_CA_FILE", ca.as_str())];
+        let (code, said) = run(port, &["audit"], &trust);
+        assert!(
+            code == Some(1) && said.contains("P402") && !said.contains("ssl_groups"),
+            "{said}"
+        );
+        let (code, said) = run(port, &["serve"], &trust);
+        assert_eq!((code, said.as_str()), (Some(74), UNAVAILABLE));
+    }
+    works(&[], "none");
+    // The hybrid group needs TLS 1.3.
+    db.set("ssl_max_protocol_version", "TLSv1.2");
+    refused(&tls);
+    works(&classical, "classical");
 }

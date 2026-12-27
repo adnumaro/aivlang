@@ -768,6 +768,10 @@ mod tests {
                 "aiv-issuer/main.rs",
                 "eprintln!(\"Issuer operation unconfirmed. Check the private authority, directory and serial.\");",
             ),
+            (
+                "aiv-issuer/main.rs",
+                "let say = |why: &'static str| eprintln!(\"{why}\");",
+            ),
             ("aiv-issuer/socket.rs", "println!(\"ready\");"),
             (
                 "postgres/src/http.rs",
