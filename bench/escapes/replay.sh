@@ -1281,6 +1281,14 @@ else
   skip "E1 E2 E3 E4 E5 E6 E7 E8 A4 A5" "the current syntax"
 fi
 
+# The virtual machine must print what the source says.
+if "$kit" single --check < "$here/lists/values.aivl" >/dev/null 2>&1; then
+  out=$("$kit" single < "$here/lists/values.aivl" 2>&1)
+  if [ "$out" = "Hello Ada of Lima" ]; then closed "G1 lists/values.aivl"; else still "G1 lists/values.aivl" "$(first "$out")"; fi
+else
+  skip "G1" "functions for a list"
+fi
+
 if has check-targets; then
   targets_differ N1 targets/alike 'one tag'
   targets_differ N2 targets/mark differs

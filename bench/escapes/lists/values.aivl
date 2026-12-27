@@ -1,0 +1,4 @@
+main!Print = say("Ada", "Lima") |> print
+say name city = map(["Hello"], line(name, city)) |> fold("", add)
+line word name city = f"$word $name of $city"
+add all one = all <> one
