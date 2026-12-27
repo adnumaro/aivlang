@@ -263,4 +263,4 @@ Home · No file, because its view has the effect Clock.
 
 A page without effects becomes a file. One with effects needs [a program that answers each request](serving-a-site.md).
 
-The project `examples/pages` in the repository is a site with three pages: a front page, an article with code and images, and a page of a wiki with a table. In the next guide we [serve a site](serving-a-site.md), also the pages that no file can hold.
+The project `examples/pages` in the repository is a site with four pages: a front page, an article with code and images, a page of a wiki with a table, and a search. In the next guide we [serve a site](serving-a-site.md), also the pages that no file can hold.

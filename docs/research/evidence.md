@@ -1562,7 +1562,7 @@ The second one is built. A server takes an act wherever it comes from, so a line
 
 **What failed on the way.** A button whose act changes nothing was refused, but not if a function stood between the two. The type `Done` of a project was refused because aiv/html had one of that name. The names of these types are free now, and no text of the Kit shows them. `html.id` had a type of its own for a moment, and then an equation that used a name both as an `id` and as a text did not compile. It takes a string again, and the key of a record.
 
-**What it costs to read.** `aivk teach --acts` has 563 tokens. `examples/pages` had 1,873 and has 2,126 with a page for a search.
+**What it costs to read.** `aivk teach --acts` has 574 tokens. `examples/pages` had 1,873 and has 2,126 with a page for a search.
 
 **Where it stops.** The host answers a search, which we tried with `examples/pages`. It takes the form to sign in and receives no act yet, so nothing here has stored a record. What happens with a form that somebody sends twice, or after somebody else changed the record, is a plan. `refused` explains a decision that the rule of the service has made, and nothing compares the two: if the rule changes, the words can be wrong. The page was not tried in Firefox, Safari or with a screen reader. The choices of a `select` that come from data do not limit what somebody can send. There is no form for a visitor who has not signed in, and none for a file.
 
