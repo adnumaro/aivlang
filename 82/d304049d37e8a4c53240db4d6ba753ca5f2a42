@@ -1,0 +1,197 @@
+docs/guide/run.mjs
+  s_96bd962c383a69::t_a4cbffaefc6f68 12-14,27,41,49,52,135-136,153,175-176,181
+docs/guide/pages/a-site.md
+  s_96bd962c383a69::t_a4cbffaefc6f68 46,59,150,156,220,264,266
+  s_96bd962c383a69::t_4dd537fac28a44 186
+tools/cli/src/equations/names.rs
+  s_96bd962c383a69::t_bf21e5374c3eb0 219,223,290
+  s_96bd962c383a69::t_a4cbffaefc6f68 21,73-74,177-184,209,240-289,291-294
+  s_96bd962c383a69::t_7b43e78da47ac9 295
+tools/cli/tests/people_postgres/service.rs
+  s_96bd962c383a69::t_a4cbffaefc6f68 158-161,165,174,268-291,841-892
+  s_96bd962c383a69::t_eece201196c811 893
+tools/cli/tests/serve_site.rs
+  s_96bd962c383a69::t_a4cbffaefc6f68 1-422
+packages/server/people.hrl
+  s_96bd962c383a69::t_a4cbffaefc6f68 98-107,244-249,251-252,255,261-264,266,268-271,321-325,585
+tools/cli/tests/fixtures/access_host.escript
+  s_96bd962c383a69::t_a4cbffaefc6f68 8
+tools/cli/tests/lessons.rs
+  s_96bd962c383a69::t_a4cbffaefc6f68 94,99
+compiler/transition/src/form/lower.rs
+  s_96bd962c383a69::t_a4cbffaefc6f68 652
+justfile
+  s_96bd962c383a69::t_a4cbffaefc6f68 221,228-231
+  s_96bd962c383a69::t_825c400466d8d4 232
+packages/server/access.hrl
+  s_96bd962c383a69::t_a4cbffaefc6f68 322-325
+tools/cli/tests/acts.rs
+  s_96bd962c383a69::t_b5ef48883cfa80 311-339
+  s_96bd962c383a69::t_54fd514cdb181a 104,472,477
+  s_96bd962c383a69::t_7f45b19c3b0fb4 377,379-385
+tools/cli/src/context.rs
+  s_96bd962c383a69::t_52bdfc992c6a98 13,99-104,116-119,131,136,148,253
+tools/cli/src/bundle.rs
+  s_96bd962c383a69::t_a4cbffaefc6f68 3,16-18,22,52-55,88,105
+docs/guide/modules/aiv-store-name.md
+  s_96bd962c383a69::t_a4cbffaefc6f68 27
+tools/cli/tests/access_postgres/web.rs
+  s_96bd962c383a69::t_a4cbffaefc6f68 10-11
+runtime/beam/aiv_rt.erl
+  s_96bd962c383a69::t_a4cbffaefc6f68 4,60-67
+  s_96bd962c383a69::t_b75d5a339c8137 68
+tools/cli/tests/access_roles.rs
+  s_96bd962c383a69::t_e97fa56e1ca2a2 163-164,166
+  s_96bd962c383a69::t_a4cbffaefc6f68 142-162,165,167-232
+tools/cli/src/access.rs
+  s_96bd962c383a69::t_a4cbffaefc6f68 3-4,16-17,25-33,143,151,164-168
+  s_96bd962c383a69::t_cee1c1be4f3fa5 169-170
+tools/cli/src/acts.rs
+  s_96bd962c383a69::t_bf21e5374c3eb0 833-834,839-853
+docs/research/current.md
+  s_96bd962c383a69::t_1a5293b4f1751d 5
+tools/cli/src/main.rs
+  s_96bd962c383a69::t_a4cbffaefc6f68 465,632,641-642,1252,1304-1314,1401-1417
+tools/cli/tests/syntax.rs
+  s_96bd962c383a69::t_56cb59a15e172a 902-904
+docs/research/roadmap.md
+  s_96bd962c383a69::t_a4cbffaefc6f68 33,36
+  s_96bd962c383a69::t_1a5293b4f1751d 34
+tools/cli/src/project.rs
+  s_96bd962c383a69::t_a4cbffaefc6f68 137,1473-1478,1481-1485,1536,1572-1605,1690-1694,1721-1722,1850
+packages/http/README.md
+  s_96bd962c383a69::t_a4cbffaefc6f68 3,10-12,18-25
+docs/guide/live.json
+  s_96bd962c383a69::t_a4cbffaefc6f68 16-17
+docs/guide/pages/serving-a-site.md
+  s_96bd962c383a69::t_a4cbffaefc6f68 1-190
+packages/http/web.hrl
+  s_96bd962c383a69::t_a4cbffaefc6f68 8-28,58-59,261-270,315-321,327,335,338,350,356-363,365
+tools/cli/src/pages/texts.rs
+  s_96bd962c383a69::t_a4cbffaefc6f68 330,332-335,490,531-542
+  s_96bd962c383a69::t_ee912000aa8ea6 543-545
+packages/server/ledger.hrl
+  s_96bd962c383a69::t_a4cbffaefc6f68 55-60,62,72-77,330
+docs/research/status.md
+  s_96bd962c383a69::t_1a5293b4f1751d 23
+  s_96bd962c383a69::t_a4cbffaefc6f68 13
+tools/cli/src/pages/reach.rs
+  s_96bd962c383a69::t_bf21e5374c3eb0 157-161,210
+  s_96bd962c383a69::t_a4cbffaefc6f68 16-55,71-77,137-140,151,156,196-201,215-220,222-226,232-233,236
+packages/http/https.hrl
+  s_96bd962c383a69::t_a4cbffaefc6f68 1-2,6,9-10
+packages/core/pages.erl
+  s_96bd962c383a69::t_a4cbffaefc6f68 2,27-31,35
+tools/cli/src/pages/host.rs
+  s_96bd962c383a69::t_a4cbffaefc6f68 1-124
+packages/server/owned.hrl
+  s_96bd962c383a69::t_a4cbffaefc6f68 16,40-41
+compiler/transition/src/form/kinds.rs
+  s_96bd962c383a69::t_a4cbffaefc6f68 497-518
+docs/research/evidence.md
+  s_96bd962c383a69::t_1a5293b4f1751d 1531,1567
+  s_96bd962c383a69::t_a4cbffaefc6f68 1435
+tools/cli/src/pages.rs
+  s_96bd962c383a69::t_a4cbffaefc6f68 7-8,24-25,34-35,322-325,347-350,352-357,363-368,383-387,492-494,602-613,669,671-683,689-690,790,794-799,802,806-812,949-981
+  s_96bd962c383a69::t_bf21e5374c3eb0 331-334,336-346,351,668,670,791-793
+  s_96bd962c383a69::t_7d327b5ac5cabc 982-983
+tools/cli/src/pages/css.rs
+  s_96bd962c383a69::t_a4cbffaefc6f68 4,103-119
+packages/http/pages.hrl
+  s_96bd962c383a69::t_a4cbffaefc6f68 1-401,403-409
+  s_96bd962c383a69::t_d75e48925b0703 402
+CHANGELOG.md
+  s_96bd962c383a69::t_a4cbffaefc6f68 29,32,48-65,67-76
+  s_96bd962c383a69::t_1a5293b4f1751d 108
+  s_96bd962c383a69::t_d3a683a5dfb385 66
+tools/cli/src/pages/build.rs
+  s_96bd962c383a69::t_a4cbffaefc6f68 215-217
+tools/cli/src/describe.rs
+  s_96bd962c383a69::t_52bdfc992c6a98 190-194
+  s_96bd962c383a69::t_b5ef48883cfa80 3-7
+docs/guide/build.mjs
+  s_96bd962c383a69::t_a4cbffaefc6f68 12,198
+runtime/beam/pages.escript
+  s_96bd962c383a69::t_a4cbffaefc6f68 83-86
+tools/cli/tests/access_postgres/pages.rs
+  s_96bd962c383a69::t_a4cbffaefc6f68 1-87
+compiler/transition/src/manifest.rs
+  s_96bd962c383a69::t_a4cbffaefc6f68 63,180-183
+docs/guide/pages/judging-a-page.md
+  s_96bd962c383a69::t_a4cbffaefc6f68 35,115
+packages/http/src/lib.rs
+  s_96bd962c383a69::t_a4cbffaefc6f68 8-11,18-19
+packages/http/tests/templates.rs
+  s_96bd962c383a69::t_a4cbffaefc6f68 37
+runtime/beam/aiv_bundle.erl
+  s_96bd962c383a69::t_a4cbffaefc6f68 11,26
+tools/cli/tests/projects/mod.rs
+  s_96bd962c383a69::t_54fd514cdb181a 590-594
+  s_96bd962c383a69::t_a4cbffaefc6f68 44-73,565-575,577-579,582-589,595-599,601-602,604-644
+  s_96bd962c383a69::t_e97fa56e1ca2a2 576,580-581,600,603
+tools/cli/src/effects.rs
+  s_96bd962c383a69::t_a4cbffaefc6f68 55
+docs/guide/pages/trust-and-known-limits.md
+  s_96bd962c383a69::t_1a5293b4f1751d 51
+  s_96bd962c383a69::t_a4cbffaefc6f68 65-72
+tools/cli/src/resources.rs
+  s_96bd962c383a69::t_d75e48925b0703 72-75,78-81
+  s_96bd962c383a69::t_a4cbffaefc6f68 5-8,12-71,76-77,82-104
+  s_96bd962c383a69::t_61390845093bfe 105
+docs/guide/menu.json
+  s_96bd962c383a69::t_a4cbffaefc6f68 22,40
+tools/cli/src/runtime.rs
+  s_96bd962c383a69::t_a4cbffaefc6f68 469-480,510-512,555-585,604,620,627,700,738-746,756,762,772,876-894,927-932
+tools/cli/src/contract/sheet.rs
+  s_96bd962c383a69::t_a4cbffaefc6f68 871
+docs/guide/pages/first-web-service.md
+  s_96bd962c383a69::t_a4cbffaefc6f68 165
+tools/cli/src/equations/endless.rs
+  s_96bd962c383a69::t_bf21e5374c3eb0 718
+tools/cli/src/teach.rs
+  s_96bd962c383a69::t_bf21e5374c3eb0 1185
+  s_96bd962c383a69::t_e97fa56e1ca2a2 414
+  s_96bd962c383a69::t_1a5293b4f1751d 430
+  s_96bd962c383a69::t_a4cbffaefc6f68 412,1183-1184,1341
+tools/cli/src/dev.rs
+  s_96bd962c383a69::t_a4cbffaefc6f68 1-2,7,152-160,180,189-191,211-240,244-246,254,266,298,311-314
+tools/cli/tests/pages.rs
+  s_96bd962c383a69::t_a4cbffaefc6f68 347,360-361,368,373,381,387-471,478,482,487,496-497,537
+  s_96bd962c383a69::t_bf21e5374c3eb0 376
+docs/guide/pages/forms-and-acts.md
+  s_96bd962c383a69::t_54fd514cdb181a 79,100
+  s_96bd962c383a69::t_8d229d0f0f8822 87,105
+  s_96bd962c383a69::t_1a5293b4f1751d 5,59
+  s_96bd962c383a69::t_8bee4aec9a9427 60
+runtime/beam/bundle.escript
+  s_96bd962c383a69::t_a4cbffaefc6f68 10-12,26,39-40
+docs/guide/pages/pages-of-a-service.md
+  s_96bd962c383a69::t_1a5293b4f1751d 112
+  s_96bd962c383a69::t_8d229d0f0f8822 77
+  s_96bd962c383a69::t_a4cbffaefc6f68 1-17,19-20,22-30,32-34,37-44,46,49,52-58,60-76,78-111,113-138
+  s_96bd962c383a69::t_e97fa56e1ca2a2 18,21,31,35-36,45,47-48,50-51,59
+runtime/beam/package.escript
+  s_96bd962c383a69::t_a4cbffaefc6f68 21
+packages/http/listen.hrl
+  s_96bd962c383a69::t_a4cbffaefc6f68 1-214
+docs/guide/README.md
+  s_96bd962c383a69::t_a4cbffaefc6f68 47,51
+tools/cli/src/arm64/mod.rs
+  s_96bd962c383a69::t_bf21e5374c3eb0 80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "82d304049d37e8a4c53240db4d6ba753ca5f2a42",
+  "prompts": {},
+  "sessions": {
+    "s_96bd962c383a69": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3f197276-012f-4bbe-b280-1cf9fd0e337b",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
