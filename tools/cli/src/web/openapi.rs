@@ -113,13 +113,12 @@ fn operation(key: Option<&Value>, body: Option<Value>, answer: Value) -> Value {
     op
 }
 
-fn collection(record_key: &Value, owned: Option<u32>, shared: bool, version: &Value) -> Value {
+/// `most` is how many records the caller can have, if nobody shares one. A position is a key in a
+/// list of keys that an operator has chosen, and says nothing in every other one.
+fn collection(record_key: &Value, most: Option<u32>, place: bool, version: &Value) -> Value {
     let item = object(json!({"key":record_key,"version":version}));
-    let max = owned
-        .filter(|_| !shared)
-        .map_or(COLLECTION_MAX, |most| most as usize)
-        .min(COLLECTION_MAX);
-    let (next, order, after) = if owned.is_some() {
+    let max = most.map_or(COLLECTION_MAX, |most| most as usize).min(COLLECTION_MAX);
+    let (next, order, after) = if place {
         (
             id(),
             "in a fixed order",
@@ -676,7 +675,7 @@ pub(crate) fn kinds(app: &Checked, kinds: &[crate::kinds::Kind]) -> Value {
             object(body)
         };
         if web.list {
-            let mut list = collection(&own, web.owned, true, &revision());
+            let mut list = collection(&own, web.owned.filter(|_| !others), true, &revision());
             if let Some((_, above)) = &kind.within {
                 list["parameters"].as_array_mut().unwrap().push(json!({
                     "in":"query","name":"within","allowReserved":true,"schema":key(None),"x-aiv-key-of":above,
@@ -802,7 +801,7 @@ pub(super) fn resource(app: &Checked, state: &Ty, config: &Web) -> Value {
     }
     if config.collection {
         paths[base] =
-            json!({"get":collection(&key, config.owned, false, &read["properties"]["version"])});
+            json!({"get":collection(&key, config.owned, config.owned.is_some(), &read["properties"]["version"])});
     }
     paths[&path] = json!({
         "get":operation(Some(&key),None,read),

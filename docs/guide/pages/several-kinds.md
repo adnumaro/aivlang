@@ -54,6 +54,8 @@ shop=public
 Give each field of the record its lowest reader, as aivk form access/product shop=member. It takes owner | editor | member | public. The owner reads everything.
 ```
 
+`entry` in `aiv.toml` names one of these modules, here `shop`.
+
 Two lines are new here. `within.field=shop` says that a product lies in the record whose key is in its field `shop`. `write.by=editor` says that an editor may change it, and not its owner alone.
 
 ## A role counts for everything inside
@@ -95,7 +97,7 @@ update=cancel order.cancel, send order.send
 key=none
 ```
 
-`record` is the kind, and the form has the name of the address, `/carts`. With `owned=1` each person may create one cart and owns it. Without `owned`, whoever writes in the record around creates one. So the staff adds the products.
+`record` is the kind, and the form has the name of the address, `/carts`. A form for [a question](first-web-service.md#asking-a-question) names its kind with `record` too. With `owned=1` each person may create one cart and owns it. Without `owned`, whoever writes in the record around creates one. So the staff adds the products.
 
 `create` and `update` name functions of the program. Without them a person sends the whole record, and the rule decides. With them the functions are the only way to create or to change one.
 
@@ -174,6 +176,8 @@ curl -q --config $editor $api/orders/KEY/send --data '{"id": "d", "version": 1}'
 The customer owns the order and still cannot send it. `order.send` asks for the role `Editor`, and an owner of the shop has that role in an order too.
 
 If something changes between the moment in which the operation reads it and the one in which the service stores the result, the service runs the operation again. So an order never has a price that was not the one of the product when the order was stored. After three times it gives up, and the person reads that nobody knows whether it was saved.
+
+`aivk check-rule` [compares such a function with cases](decisions.md) that somebody else has written. A case has each record under the name of its parameter, and the dictionary as an object with the keys.
 
 ## What a view reads
 

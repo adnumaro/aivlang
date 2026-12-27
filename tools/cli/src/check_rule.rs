@@ -383,7 +383,30 @@ fn rule(
     let types: Vec<_> = fun.arguments.iter().map(|arg| ty(&arg.type_)).collect();
     let record = record_operations(app).find(|(_, target)| *target == operation);
     let mut holder = None;
-    let (parameters, actor, author) = if record.is_some() {
+    let of_kind = app.kinds.iter().any(|kind| kind.operations.values().any(|own| own.function == operation));
+    let (parameters, actor, author) = if of_kind {
+        if actor.is_some() || author.is_some() {
+            return Err(invalid(format!(
+                "Omit the actor and author paths of {operation}. The host binds both in its context."
+            )));
+        }
+        // The name of a parameter says what the host gives for it, so the cases have them too.
+        let names: Vec<String> = fun
+            .arguments
+            .iter()
+            .map(|arg| arg.names.get_variable_name().map(ToString::to_string))
+            .collect::<Option<_>>()
+            .ok_or_else(unsupported)?;
+        let place = |field: &str| {
+            let mut own = names.iter().zip(&types);
+            let (name, _) = own.find(|(_, ty)| {
+                crate::kinds::is_context(app, ty) && web::fields(app, ty).contains_key(field)
+            })?;
+            Some(vec![name.clone(), field.to_string()])
+        };
+        let (actor, author) = (place("actor"), place("author"));
+        (names, actor, author)
+    } else if record.is_some() {
         if actor.is_some() || author.is_some() {
             return Err(invalid(format!(
                 "Omit the actor and author paths of {operation}. The host binds both in its context."
@@ -435,12 +458,24 @@ fn rule(
     } else {
         return Err(unsupported());
     };
-    let shape = |t: &Ty| typed_vote::case_value(t, &app.modules);
+    let shape = |t: &Ty| match crate::kinds::in_dict(t) {
+        Some((key, value)) if of_kind => Ok(format!(
+            "{{dict,{},{}}}",
+            typed_vote::case_value(key, &app.modules)?,
+            typed_vote::case_value(value, &app.modules)?
+        )),
+        _ => typed_vote::case_value(t, &app.modules),
+    };
+    // A refusal of an operation can have words. A case says only that it refuses.
+    let result = match ty(&fun.return_type) {
+        Ty::Named(_, _, name, args) if of_kind && name == "Result" => format!("{{nullable,{}}}", shape(&args[0])?),
+        ty => shape(&ty)?,
+    };
     Ok(Rule {
         operation: operation.to_string(),
         parameters,
         shapes: types.iter().map(shape).collect::<Result<_, _>>()?,
-        result: shape(&ty(&fun.return_type))?,
+        result,
         creates: record.is_some_and(|(name, _)| name == "create"),
         actor,
         author,

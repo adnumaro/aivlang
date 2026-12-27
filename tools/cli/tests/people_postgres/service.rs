@@ -723,13 +723,9 @@ fn a_namespace_never_mixes_the_file_and_the_rows() {
     projects::fill(rows.project(), "web/tasks", &["owned=5"]);
     let previous: PathBuf = rows.project().join("aiv.toml");
     // A file beside the rows would say something that nobody reads.
-    let (ok, out, _) = rows.told(
-        rows.kit("serve")
-            .args(["--port", "0"])
-            .env("AIV_IDENTITY_FILE", &previous),
-        None,
-    );
-    assert!(!ok && out.is_empty());
+    let mut serve = rows.kit("serve");
+    serve.args(["--port", "0"]).env("AIV_IDENTITY_FILE", &previous);
+    rows.refused(&mut serve, "P430", "a file that nobody would read");
 }
 
 fn locked(schema: &str, table: &str, row: &str) -> (Client, String) {

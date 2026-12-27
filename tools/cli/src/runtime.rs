@@ -848,6 +848,12 @@ pub fn run(app: &Checked, namespace: Option<&str>, provision: bool) -> Result<()
     }
     let protected = app.mode == Entry::Private;
     let guarded = app.gate.is_some();
+    if app.rows.is_some() {
+        return Err(Diagnostic::project(
+            "P410",
+            "The people of this service are in the database, so it answers their requests and no lines of an input. Start it with aivk serve, or with aivk dev on a new database.",
+        ));
+    }
     if namespace.is_some() != (protected || guarded) || (provision && !protected) {
         return Err(Diagnostic::project(
             "P410",
@@ -982,6 +988,13 @@ pub(crate) fn serve(
         return Err(Diagnostic::project(
             "I004",
             format!("Set {missing} for PostgreSQL. See aivk teach --postgres."),
+        ));
+    }
+    // Somebody who hands over a file believes that it says who may do what.
+    if app.rows.is_some() && std::env::var_os("AIV_IDENTITY_FILE").is_some() {
+        return Err(Diagnostic::project(
+            "P430",
+            "The people of this service are in the database, and AIV_IDENTITY_FILE names a file that nobody would read. Take the variable away. aivk people adds and removes people.",
         ));
     }
     let mut inputs = vec!["AIV_TRACE", &crate::database::contract(app)?.0.key_env];

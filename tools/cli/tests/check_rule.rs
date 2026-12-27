@@ -1254,3 +1254,44 @@ mod records {
         assert_eq!(report["authority"]["changes"], json!([]));
     }
 }
+
+/// An operation of several kinds of record gets its context, its input and other records, each
+/// under the name of its parameter. A Dict is an object with the keys.
+#[test]
+#[cfg(feature = "server")]
+fn an_operation_that_reads_other_records_has_cases() {
+    let approved = projects::example("shop");
+    let line = |price: u32| json!({"product":"tea","name":"Tea","count":2,"price":price});
+    let order = |stage: &str| json!({"shop":"main","lines":[line(5)],"total":10,"stage":stage});
+    let shop = |open: bool| json!({"name":"Tea","open":open});
+    let tea = |sale: &str| json!({"tea":{"shop":"main","name":"Tea","price":5,"cost":1,"sale":sale}});
+    let place = |name: &str, open: bool, products: Value, expect: Value| {
+        let cart = json!({"shop":"main","lines":[{"product":"tea","count":2}]});
+        json!({"name":name,"actor":"ana","given":{"input":{"cart":"c"},"cart":cart,"shop":shop(open),"products":products},"expect":expect})
+    };
+    let send = |name: &str, role: &str, stage: &str, expect: Value| {
+        json!({"name":name,"actor":"bo","author":"ana","given":{"ctx":{"role":role},"old":order(stage)},"expect":expect})
+    };
+    let cases = json!([
+        {"operation":"order.place","cases":[
+            place("the price of the product", true, tea("Selling"), order("Placed")),
+            place("sold out", true, tea("SoldOut"), Value::Null),
+            place("gone", true, json!({}), Value::Null),
+            place("closed", false, tea("Selling"), Value::Null)
+        ]},
+        {"operation":"order.send","cases":[
+            send("the staff", "Editor", "Placed", order("Sent")),
+            send("the customer", "Owner", "Placed", Value::Null),
+            send("twice", "Editor", "Sent", Value::Null)
+        ]}
+    ]);
+    let report = check(approved.path(), &cases.to_string(), None, Some("K005"));
+    assert!(report["message"].as_str().unwrap().contains("--against"), "{report}");
+    let root = projects::example("shop");
+    let report = check(root.path(), &cases.to_string(), Some(approved.path()), None);
+    assert_eq!(report["ok"], true, "{report}");
+    // Without the condition a closed shop sells, and the case for it says so.
+    projects::edit(root.path(), "src/order.aivl", "  !shop.open -> Error(\"closed\")\n", "");
+    let report = check(root.path(), &cases.to_string(), Some(approved.path()), Some("K004"));
+    assert!(report["message"].as_str().unwrap().contains("closed"), "{report}");
+}

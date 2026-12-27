@@ -465,12 +465,7 @@ fn operation(
     let (mut context, mut old) = (Vec::new(), false);
     let mut input: Option<(Ty, String)> = None;
     let all: Vec<_> = fun.arguments.iter().map(|arg| Ty::of(&arg.type_, &mut BTreeMap::new())).collect();
-    let is_context = |ty: &Ty| {
-        app.modules.contains_key(module_of(ty)) && states(app, ty).is_none() && {
-            let fields = fields(app, ty);
-            fields.keys().all(|name| name == "role" || CONTEXT.iter().any(|(own, _)| own == name))
-        }
-    };
+    let is_context = |ty: &Ty| is_context(app, ty);
     let kind_of = |ty: &Ty| kinds.values().find(|kind| kind.ty == *ty);
     // The input is there before the host loads anything, wherever it stands.
     for ty in all.iter().filter(|ty| kind_of(ty).is_none() && module_of(ty) != crate::project::DICT_MODULE) {
@@ -569,6 +564,25 @@ fn operation(
         )));
     }
     Ok(Operation { function: function.to_owned(), input: input.map(|(ty, _)| ty), given, context, sure })
+}
+
+/// Whether the host alone says every field of this record: who acts, on what and when.
+pub(crate) fn is_context(app: &Checked, ty: &Ty) -> bool {
+    app.modules.contains_key(module_of(ty)) && states(app, ty).is_none() && {
+        let fields = fields(app, ty);
+        fields.keys().all(|name| name == "role" || CONTEXT.iter().any(|(own, _)| own == name))
+    }
+}
+
+/// The key and the record of a Dict that an operation takes.
+pub(crate) fn in_dict(ty: &Ty) -> Option<(&Ty, &Ty)> {
+    match ty {
+        Ty::Named(_, module, _, args) if module == crate::project::DICT_MODULE => match &args[..] {
+            [key, value] => Some((key, value)),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 /// The fields of a context with their types, which the host knows.

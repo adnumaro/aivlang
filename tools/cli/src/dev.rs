@@ -239,7 +239,7 @@ fn serve(
         return Ok(());
     };
     info["url"] = json!(format!("{address}{route}"));
-    for (_, base) in info["addresses"].as_object_mut().into_iter().flatten() {
+    for (_, base) in info.get_mut("addresses").and_then(Value::as_object_mut).into_iter().flatten() {
         *base = json!(format!("{address}{}", base.as_str().unwrap_or_default()));
     }
     if site {

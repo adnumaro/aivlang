@@ -310,7 +310,7 @@ fn a_row_that_does_not_open_is_named_and_removed_and_then_the_key_changes() {
     let id = "decode(repeat('cd', 32), 'hex')";
     app.space.run(&format!(
         "INSERT INTO $S.tokens VALUES ({id}, {id}, {junk});
-         INSERT INTO $S.grants VALUES ({id}, {id}, 3, 1000, {junk});
+         INSERT INTO $S.grants VALUES ({id}, {id}, (SELECT min(kind) FROM $S.kinds), 3, 1000, {junk});
          INSERT INTO $S.grant_history VALUES (now(), {id}, {id}, 1, {id}, {junk});
          INSERT INTO $S.ledger VALUES ({id}, {id}, 1, {junk})"
     ));

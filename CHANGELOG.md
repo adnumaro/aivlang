@@ -28,6 +28,10 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - `aivk people list` also names people who have only a role.
 
+- `aivk check-rule` takes cases for an operation of a form in `contracts/web/`, with the other records that it gets. It also works again for a project with pages, where it stopped with `K006`.
+
+- `aivk serve` refuses a file of people for a service that keeps them in the database.
+
 - A parameter with the name of a kind and the type of its key, as in `other line Line product product.Key`, gets the right message if the module does not import the store: `A002` with the command that adds it.
 
 ## 0.3.0-dev.40
