@@ -164,8 +164,8 @@ pub(crate) fn probe(
 }
 
 /// Compare the lowest role that reads a field on each side. None means the
-/// field is not stored. The owner reads every stored field and editors also
-/// read member fields.
+/// field is not stored. The owner reads every stored field, and each role what
+/// the roles below it read.
 pub(crate) fn readers(
     witnesses: &mut Vec<Value>,
     field: &str,
@@ -174,9 +174,10 @@ pub(crate) fn readers(
 ) -> bool {
     let mut widened = false;
     for (reader, roles) in [
-        ("member", &["member"][..]),
-        ("editor", &["member", "editor"]),
-        ("owner", &["member", "editor", "owner"]),
+        ("public", &["public"][..]),
+        ("member", &["public", "member"]),
+        ("editor", &["public", "member", "editor"]),
+        ("owner", &["public", "member", "editor", "owner"]),
     ] {
         let reads = [old, new].map(|role| role.is_some_and(|r| roles.contains(&r)));
         widened |= probe(witnesses, "read", field, reader, reads);

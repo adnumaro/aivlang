@@ -73,6 +73,12 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - A function with an effect no longer keeps a program from being a service, if the program has pages. The rule and the queries of the service stay pure. A page gives nobody a right, so an operator has nothing to activate for it.
 
+  - A field of the form `access/task` can have the reader `public`. `task.get` then shows it also to somebody who has not signed in, and in a service with publications only after the record is published. As soon as one field is public, every other one is a `Result` for a view. A list still needs a person, and so does every route in JSON.
+
+  - `person.signed_in()` of the new module `aiv/person` says whether somebody has signed in, with the grant `Person`. So one page can have a part for visitors and one for people. What a visitor gets can be kept and shared like a page without that question. If the view reads for nobody what is for a person, the host stops it and shows the page in `sign_in`.
+
+  - `aivk check` asks once when an edit shows something to more people: a field that becomes public, or a page that needed a person and now opens for everybody. The question is `H013`. It names the pages and the way back.
+
   - `aivk dev` prints the address of the pages as `site`, and `aivk inspect` says who opens each page and which fields it can show. A service with several databases has no pages yet.
 
 - Added `aivk judge`. It works out from the value of a page what somebody gets who hears it or uses a keyboard: the role and the name of each part, the headings, the links with their text and the tables with their headers. It refuses what is wrong, names the repair in the words of `aiv/html` and gives the place of the call that built the part. No browser runs.

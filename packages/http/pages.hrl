@@ -2,8 +2,9 @@
 %% may be kept follows from the effects of its view, and the headers follow from what a page
 %% can hold. The Kit generates the functions that start with `own_` from the checked program.
 %%
-%% own_view(Page) is {ok, Html} or {error, nil}. own_page(Tag) is {Name, Kind, Acts}: the name
-%% in the source, kept or asked, and whether the script has something to do there.
+%% own_view(Page) is {ok, Html} or {error, nil}. own_page(Tag) is {Name, Kind, Personal, Acts}:
+%% the name in the source, what holds for somebody who has not signed in (closed, kept or
+%% asked), whether the page can differ for a person, and whether the script has something to do.
 %% own_missing(), own_failed() and own_sign_in() are {ok, Html} or none. own_files() is a list
 %% of {Path, Entry, Type}: the path as bytes, the name in the archive and the media type.
 %% A service with pages defines AIV_WEB and AIV_PAGES. own_shown() has each field of its
@@ -14,6 +15,8 @@
 -define(VIEW_HEAP, 4000000).
 %% The questions that one page may ask the service. Each one is a transaction of its own.
 -define(VIEW_ASKS, 32).
+%% What a page can depend on besides its address, if it differs for a person.
+-define(PERSONS, <<"Accept-Encoding, Authorization, Cookie">>).
 %% Below this a compressed answer fills as many packets as a plain one.
 -define(SMALL, 1400).
 
@@ -136,7 +139,7 @@ page_drawing(Type) when Type =:= <<"image/svg+xml">>; Type =:= <<"application/xm
     [{<<"Content-Security-Policy">>, <<"default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; sandbox">>}];
 page_drawing(_) -> [].
 
-page_found({error, nil}, _, Headers, Origin, _) -> page_lost(Headers, Origin);
+page_found({error, nil}, _, Headers, Origin, Owner) -> page_lost(Headers, Origin, Owner);
 page_found({ok, Page}, Path, Headers, Origin, Owner) ->
     {url, Address} = 'aiv@pages':address(Page),
     case binary:split(Address, <<"?">>) of
@@ -145,18 +148,39 @@ page_found({ok, Page}, Path, Headers, Origin, Owner) ->
         _ -> {page, 308, [{<<"Location">>, Address}, {<<"Cache-Control">>, <<"no-cache">>}], <<>>}
     end.
 
+%% A person gets a page of their own, which nobody else keeps. Whoever has not signed in, or
+%% not any more, gets the same page as everybody, until the view reads what is for somebody.
 page_shown(Page, Address, Headers, Origin, Owner) ->
-    {Name, Kind, Acts} = own_page(case Page of _ when is_atom(Page) -> Page; _ -> element(1, Page) end),
-    case Kind =:= private andalso page_person(Headers) of
-        nobody -> page_closed(Headers, Origin);
-        Person -> page_shown(Page, Address, Headers, Origin, {Name, Kind, Acts}, page_reader(Person, Owner))
+    {Name, Kind, Personal, Acts} = own_page(case Page of _ when is_atom(Page) -> Page; _ -> element(1, Page) end),
+    Give = fun(Own, Runs, Reader) ->
+        page_given(Page, Address, Headers, Origin, {Name, Own, Runs}, Reader)
+    end,
+    put(page_asked, false),
+    Mine = case Personal andalso page_person(Headers) of
+        false -> Give(Kind, Acts, none);
+        nobody -> nobody;
+        %% The script asks again when a browser takes this page out of its memory.
+        Person -> Give(private, true, page_reader(Person, Owner))
+    end,
+    Open = case get(page_asked) of
+        _ when Mine =:= nobody, Kind =/= closed -> Give({visitor, Kind}, Acts, page_visitor(Owner));
+        %% The view asked the service nothing, which then never saw this token.
+        false when Kind =:= closed, Mine =/= nobody -> page_knows(page_person(Headers), Owner, Mine, nobody);
+        _ -> Mine
+    end,
+    case Open of
+        nobody -> page_closed(Headers, Origin, Owner);
+        lost -> page_lost(Headers, Origin, Owner);
+        {failed, Why, Place} -> page_failed(Name, Why, Place, Headers, Origin);
+        _ -> Open
     end.
 
-page_shown(Page, Address, Headers, Origin, {Name, Kind, Acts}, Reader) ->
+page_given(Page, Address, Headers, Origin, {Name, Kind, Acts}, Reader) ->
     #{program := Program, script := Script} = persistent_term:get(aiv_pages),
     %% The text of a view without effects follows from what is in this digest. So the answer
     %% that nothing has changed needs no view.
-    Known = case Kind of kept -> page_tag([Program, 0, Origin, 0, Address]); _ -> none end,
+    Kept = Kind =:= kept orelse Kind =:= {visitor, kept},
+    Known = case Kept of true -> page_tag([Program, 0, Origin, 0, Address]); false -> none end,
     case page_same(Known, Headers) of
         true -> {page, 304, page_cache(Kind, Known), none};
         false ->
@@ -169,24 +193,21 @@ page_shown(Page, Address, Headers, Origin, {Name, Kind, Acts}, Reader) ->
             end, Reader),
             case Ran of
                 {ok, Text} ->
-                    Tag = case Kind of kept -> Known; _ -> page_tag(Text) end,
-                    case Kind =/= kept andalso page_same(Tag, Headers) of
+                    Tag = case Kept of true -> Known; false -> page_tag(Text) end,
+                    case not Kept andalso page_same(Tag, Headers) of
                         true -> {page, 304, page_cache(Kind, Tag), none};
                         false -> page_whole(200, page_cache(Kind, Tag), Text, Acts, Headers, Origin)
                     end;
-                lost -> page_lost(Headers, Origin);
-                nobody -> page_closed(Headers, Origin);
-                {failed, Why, Place} -> page_failed(Name, Why, Place, Headers, Origin)
+                Other -> Other
             end
     end.
 
 %% The page that asks somebody to sign in, at the address that they asked for. It is the same
 %% whether or not the record exists. A client that is no browser learns what to send.
-page_closed(Headers, Origin) ->
-    Fields = [{<<"WWW-Authenticate">>, <<"Bearer">>}, {<<"Cache-Control">>, <<"no-cache">>},
-              {<<"Vary">>, <<"Accept-Encoding, Cookie">>}],
-    {ok, Html} = own_sign_in(),
-    case page_run(fun() -> {ok, 'aiv@html':render(Html)} end, none) of
+page_closed(Headers, Origin, Owner) ->
+    Fields = [{<<"WWW-Authenticate">>, <<"Bearer">>} | page_alone(nobody)],
+    Ran = page_run(fun() -> {ok, Html} = own_sign_in(), {ok, 'aiv@html':render(Html)} end, page_visitor(Owner)),
+    case Ran of
         {ok, Text} -> page_whole(401, Fields, Text, false, Headers, Origin);
         {failed, Why, Place} -> page_failed(<<"sign_in">>, Why, Place, Headers, Origin)
     end.
@@ -197,20 +218,22 @@ page_cache(kept, Tag) -> page_cache(<<"public, max-age=0, s-maxage=60">>, Tag);
 page_cache(asked, Tag) -> page_cache(<<"no-cache">>, Tag);
 %% No shared cache keeps what belongs to a person. A browser gives the page back without a
 %% question on a step back, and with this Vary not after the session has ended.
-page_cache(private, Tag) ->
-    [{<<"Cache-Control">>, <<"private, no-cache">>}, {<<"ETag">>, Tag}, {<<"Vary">>, <<"Accept-Encoding, Cookie">>}];
+page_cache(private, Tag) -> [{<<"ETag">>, Tag} | page_alone(person)];
+page_cache({visitor, Kind}, Tag) ->
+    [{<<"Vary">>, ?PERSONS} | proplists:delete(<<"Vary">>, page_cache(Kind, Tag))];
 page_cache(Rule, Tag) ->
     [{<<"Cache-Control">>, Rule}, {<<"ETag">>, Tag}, {<<"Vary">>, <<"Accept-Encoding">>}].
 
-page_lost(Headers, Origin) ->
+page_lost(Headers, Origin, Owner) ->
+    Person = page_person(Headers),
     Ran = page_run(fun() ->
         case own_missing() of
             none -> none;
             {ok, Html} -> {ok, 'aiv@html':render(Html)}
         end
-    end, none),
+    end, case Person of nobody -> page_visitor(Owner); _ -> page_reader(Person, Owner) end),
     case Ran of
-        {ok, Text} -> page_whole(404, [{<<"Cache-Control">>, <<"no-cache">>}], Text, false, Headers, Origin);
+        {ok, Text} -> page_whole(404, page_alone(Person), Text, false, Headers, Origin);
         none -> {missing, 404, page_plain(), page_phrase(404)};
         {failed, Why, Place} -> page_failed(<<"missing">>, Why, Place, Headers, Origin)
     end.
@@ -248,6 +271,7 @@ page_wait(Pid, Ref, Reader, Time, Asks) ->
         {'DOWN', Ref, process, Pid, _} -> {failed, memory, <<>>};
         {aiv_asked, Pid, _, _} when Asks =:= 0 -> Stop({failed, asks, <<>>});
         {aiv_asked, Pid, Tag, Question} ->
+            put(page_asked, true),
             Left = Time - (erlang:monotonic_time(millisecond) - Start),
             case Reader(Question) of
                 {ok, Answer} ->
@@ -333,7 +357,14 @@ respond(Socket, Status, _) -> page_send(Socket, Status, page_plain(), page_phras
 
 page_person(_) -> nobody.
 page_reader(_, _) -> none.
+page_visitor(_) -> none.
+page_knows(_, _, Known, _) -> Known.
+page_alone(_) -> [{<<"Cache-Control">>, <<"no-cache">>}].
 -else.
+%% A page that nobody gets twice without a question to the service.
+page_alone(nobody) -> [{<<"Cache-Control">>, <<"no-cache">>}, {<<"Vary">>, ?PERSONS}];
+page_alone(_) -> [{<<"Cache-Control">>, <<"private, no-cache">>}, {<<"Vary">>, ?PERSONS}].
+
 %% Who asks, as the digest of their token. The service resolves it at each question, so a token
 %% that somebody took away ends here at once.
 page_person(#{<<"authorization">> := <<"Bearer ", Token/binary>>}) ->
@@ -341,21 +372,31 @@ page_person(#{<<"authorization">> := <<"Bearer ", Token/binary>>}) ->
     catch error:_ -> nobody end;
 page_person(_) -> nobody.
 
-%% The questions of a view have the rights of the person, as GET /tasks/KEY has them. Each is
-%% a transaction of its own, and no connection waits while the view computes.
-page_reader(false, _) -> none;
+%% The questions of a view have the rights of the person, as GET /tasks/KEY has them, and get
+%% what is public besides. Each is a transaction of its own, and no connection waits while the
+%% view computes.
 page_reader(Digest, Owner) ->
-    fun({<<"get">>, _, Key}) ->
-            page_record(fun() -> page_get(Key) end, Digest, Owner, {error, nil}, fun page_typed/1);
+    fun({<<"signed_in">>, _, _}) -> page_knows(Digest, Owner, {ok, true}, {ok, false});
+       ({<<"get">>, _, Key}) -> page_get(Key, Digest, Owner);
        ({<<"list">>, Record, After}) ->
             From = case After of {ok, Text} -> Text; _ -> <<>> end,
             page_list(Record, From, Digest, Owner)
     end.
 
+%% Somebody who has not signed in. A list holds what is for a person.
+page_visitor(Owner) ->
+    fun({<<"signed_in">>, _, _}) -> {ok, false};
+       ({<<"get">>, _, Key}) ->
+            case gate_open() of true -> page_get(Key, none, Owner); false -> nobody end;
+       ({<<"list">>, _, _}) -> nobody
+    end.
+
 %% The key of a record cannot be every text, and an address can.
-page_get(Key) ->
-    try match = web_key(Key) catch error:_ -> throw(aiv_invalid) end,
-    gate_action(iolist_to_binary(json:encode(#{<<"key">> => Key}))).
+page_get(Key, Digest, Owner) ->
+    page_record(fun() ->
+        try match = web_key(Key) catch error:_ -> throw(aiv_invalid) end,
+        gate_action({seen, Key})
+    end, Digest, Owner, {error, nil}, fun page_typed/1).
 
 %% An address can hold any place in a list. One that nobody gave out leads to the start.
 page_list(Record, From, Digest, Owner) ->
@@ -377,7 +418,7 @@ page_record(Intent, Digest, Owner, None, Typed) ->
         {Result, read} = gate_authorized(Digest, Intent(), Owner),
         {read, {ok, Typed(Result)}}
     catch
-        throw:aiv_denied -> {denied, page_known(Digest, Owner, None)};
+        throw:aiv_denied -> {denied, page_knows(Digest, Owner, {ok, None}, nobody)};
         throw:aiv_invalid -> {invalid, {ok, None}};
         throw:aiv_position -> {invalid, {ok, None}};
         _:_ -> {unavailable, {failed, unavailable, <<>>}}
@@ -387,11 +428,15 @@ page_record(Intent, Digest, Owner, None, Typed) ->
 
 %% The service refuses an unknown token and somebody else's record in the same words. The
 %% person has to sign in again only for the first.
-page_known(Digest, {guarded, Source, Ns, _}, None) ->
+page_knows(none, _, Known, _) -> Known;
+page_knows(Digest, Owner, Known, Unknown) ->
+    try page_token(Digest, Owner) of true -> Known; false -> Unknown
+    catch _:_ -> {failed, unavailable, <<>>} end.
+
+page_token(Digest, {guarded, Source, Ns, _}) ->
     {_, Tokens, _} = gate_directory(Source, Ns),
-    case is_map_key(Digest, Tokens) of true -> {ok, None}; false -> nobody end;
-page_known(Digest, {people, _, Db}, None) ->
-    case people_knows(Digest, Db) of true -> {ok, None}; false -> nobody end.
+    is_map_key(Digest, Tokens);
+page_token(Digest, {people, _, Db}) -> people_knows(Digest, Db).
 
 %% The value as a view gets it. A field that this person may not read is an Error, and a record
 %% without a field that everybody reads is none for this program.

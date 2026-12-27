@@ -6,7 +6,7 @@ use std::fmt::Write;
 
 /// What each module is for, and the lessons that go further. `name` stands for a store.
 const MODULES: &[(&str, &str)] = &[
-    ("aiv/clock", "reads the current time"),
+    ("aiv/clock", "the current time"),
     ("aiv/console", "prints. See --print"),
     ("aiv/day", "a calendar day"),
     ("aiv/dict", "finds a value by its key, and counts different values. See --dict"),
@@ -21,12 +21,13 @@ const MODULES: &[(&str, &str)] = &[
     ("aiv/observe", "logs where a value passes. See --trace"),
     ("aiv/once/name", "saves each version once"),
     ("aiv/outbound", "the outcomes of a call to an outside service. See --contract"),
+    ("aiv/person", "whether somebody has signed in"),
     ("aiv/privacy", "shows a stored address to its owner. See --privacy"),
     ("aiv/protocol", "values to use exactly once. See --protocol --transfer"),
     ("aiv/store", "keeps strings in memory"),
-    ("aiv/store/name", "keeps one kind of data in memory, with permissions of its own"),
+    ("aiv/store/name", "the same for one kind of data, with its own permissions"),
     ("aiv/text", "measures, trims and matches strings. See --text"),
-    ("aiv/tx", "the answer of a service that stores a change. See --transaction"),
+    ("aiv/tx", "the answer of a service to a change. See --transaction"),
 ];
 
 /// One line for each module.
@@ -62,7 +63,7 @@ fn config(path: &str) -> String {
         _ => "",
     };
     format!(
-        "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"{path}\"]\ngrants = [\"Print\", \"Trace\", \"Clock\", \"Read\", \"Write\", \"External\"{}{native}]\n{calls}{sealed}",
+        "entry = \"main\"\n[modules.main]\nexports = [\"main\"]\nimports = [\"{path}\"]\ngrants = [\"Print\", \"Trace\", \"Clock\", \"Person\", \"Read\", \"Write\", \"External\"{}{native}]\n{calls}{sealed}",
         store.unwrap_or_default()
     )
 }

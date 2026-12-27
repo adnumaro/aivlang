@@ -1,14 +1,24 @@
-//! What each function did when a command last accepted the project, so that the Kit can ask
-//! about an effect that an edit gave to a function. It holds digests and grants nothing.
-//! Without it, or with one that the Kit cannot use, there is no question and no error.
-use crate::{Effects, effects::Notice, project::Checked};
+//! What each function did and who opened each page when a command last accepted the project,
+//! so that the Kit can ask about an edit that adds an effect to a function or a reader to a
+//! page. It holds digests and grants nothing. Without it, or with one that the Kit cannot
+//! use, there is no question and no error.
+use crate::{effects, pages, project::Checked};
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeSet, fs, io::Write, path::Path};
+
+/// A question to the author. The program is accepted.
+pub(crate) struct Question {
+    pub code: &'static str,
+    pub message: String,
+    /// The same for a program.
+    pub report: serde_json::Value,
+}
 
 const FILE: &str = ".checked";
 type Entry = [u8; 32];
 
-/// One digest for each function, and one for each function with one of its effects.
+/// One digest for each function, page and readable field, and one for each of them with one of
+/// its effects or readers.
 #[derive(PartialEq)]
 pub(crate) struct Record(BTreeSet<Entry>);
 
@@ -26,12 +36,14 @@ fn entry(function: &str, effect: Option<&str>) -> Entry {
 }
 
 impl Record {
-    pub(crate) fn new(effects: &Effects) -> Self {
-        let each = effects.iter().flat_map(|(name, own)| {
+    pub(crate) fn new(app: &Checked) -> Self {
+        let each = app.effects.iter().flat_map(|(name, own)| {
             let own = own.iter().map(move |effect| entry(name, Some(effect)));
             own.chain([entry(name, None)])
         });
-        Self(each.collect())
+        let readers = pages::readers(app).into_iter();
+        let readers = readers.flat_map(|(name, who)| [entry(&name, None), entry(&name, Some(who))]);
+        Self(each.chain(readers).collect())
     }
 
     /// Nothing if the file is missing or if its first digest is not the one of the rest.
@@ -74,10 +86,22 @@ impl Record {
 
     /// The questions that the edits since the last record ask for, and the record that takes
     /// its place. Write that one only after the questions, or nobody hears them.
-    pub(crate) fn compare(root: &Path, app: &Checked) -> (Vec<Notice>, Self) {
-        let old = Self::read(root);
-        let notices = old.map_or_else(Vec::new, |old| app.corrections.unnamed.gained(&old));
-        (notices, Self::new(&app.effects))
+    pub(crate) fn compare(root: &Path, app: &Checked) -> (Vec<Question>, Self) {
+        let ask = |old: Self| {
+            let gained = app.corrections.unnamed.gained(&old).into_iter();
+            let gained = gained.map(|notice| Question {
+                code: effects::GAINED,
+                message: notice.message(),
+                report: notice.report(),
+            });
+            gained.chain(pages::opened(app, &old)).collect()
+        };
+        (Self::read(root).map_or_else(Vec::new, ask), Self::new(app))
+    }
+
+    /// Whether the page or the field was there with this reader.
+    pub(crate) fn had(&self, name: &str, reader: &str) -> bool {
+        self.0.contains(&entry(name, Some(reader)))
     }
 
     /// Whether the function was there without this effect.

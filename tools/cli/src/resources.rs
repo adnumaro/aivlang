@@ -31,9 +31,14 @@ impl<'a> Record<'a> {
     /// Whether everybody who reads a record reads this field. Another field is a Result for a
     /// view, so that nobody forgets who does not see it.
     fn plain(&self, field: &str) -> bool {
+        let role = |role: &String| role.strip_suffix(" Exp").unwrap_or(role).to_owned();
+        let own = self.access.read.get(field).map(role);
+        // Somebody who has not signed in reads a record that has a public field.
+        if self.access.read.values().any(|one| role(one) == "public") {
+            return own.as_deref() == Some("public");
+        }
         let alone = self.access.share.is_none() && self.web.is_some_and(|web| web.owned.is_some());
-        let role = self.access.read.get(field).map_or("owner", String::as_str);
-        alone || role.strip_suffix(" Exp").unwrap_or(role) == "member"
+        alone || own.as_deref() == Some("member")
     }
 
     /// Whether the record holds this field. In a service with documents each item of a list is

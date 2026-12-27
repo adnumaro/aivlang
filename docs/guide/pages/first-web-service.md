@@ -47,7 +47,7 @@ effort=member
 status=member
 title=member
 notes=owner
-Give each field of the record its lowest reader, as aivk form access/task title=member. It takes owner | editor | member. The owner reads everything.
+Give each field of the record its lowest reader, as aivk form access/task title=member. It takes owner | editor | member | public. The owner reads everything.
 ```
 
 A `member` can read the title, the status and the effort. The `notes` are only for the `owner`. The first three lines are for [publications](access-and-roles.md#approving-a-publication) and [reports](storage-keys-and-audit.md).

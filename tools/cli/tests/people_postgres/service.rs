@@ -842,6 +842,34 @@ fn a_person_leaves_a_record_whatever_the_form_says() {
 /// The same pages when the people are in the database: whoever creates a record owns it, and a
 /// person who gets a role sees what the form gives to that role.
 #[test]
+fn pages_show_what_is_public_to_everybody() {
+    let app = App::placed("owner", "30");
+    projects::public(app.project());
+    app.ok(app.kit("deploy").arg("--people-in-database"), None);
+    app.activate(0);
+    for name in ["alice", "bob"] {
+        app.add(name, name);
+    }
+    let host = app.serve();
+    let get = |token: &str, path: &str| {
+        let (code, _, main) = projects::page(&host.1, token, path, "");
+        (code, main)
+    };
+    let key = host.create("alice", "n");
+    let one = format!("/desk/{key}/");
+    let shown = |notes: &str| (200, format!("<h1>Task n</h1><p>Version 1, {notes}</p>"));
+    assert_eq!(get(&token("alice"), &one), shown("Mine"));
+    for token in ["", NOBODY, &token("bob")] {
+        assert_eq!(get(token, &one), shown("notes hidden"));
+        assert_eq!(get(token, "/desk/other/").0, 404);
+    }
+    for (token, who, list) in [("", "A visitor", 401), (NOBODY, "A visitor", 401), (&token("bob"), "Signed in", 200)] {
+        assert_eq!(get(token, "/"), (200, format!("<h1>Desk</h1><p>{who}</p>")));
+        assert_eq!(get(token, "/desk/").0, list);
+    }
+}
+
+#[test]
 fn pages_show_the_records_of_a_person_and_what_others_share() {
     let app = App::placed("owner", "30");
     projects::desk(app.project());

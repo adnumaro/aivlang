@@ -276,7 +276,7 @@ fn access_binds_a_real_field_type_and_requires_a_pure_typed_vote() {
         "publish.minimum=none",
         "typo=member",
         "publish.field=title",
-        "status=public",
+        "status=everybody",
     ] {
         let dir = projects::example("review");
         let root = dir.path().to_str().unwrap();

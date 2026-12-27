@@ -22,12 +22,15 @@ Page = Home | Tasks(after Result(String, Nil)) | One(key task.Key)
 ```
 
 ```text shop/src/site.aivl
-view page!Read<task> = case page
-  Home -> Ok(frame("Desk", [html.p([html.a(Tasks(Error(Nil)), [html.text("Your tasks")])])]))
+view page!Person,Read<task> = case page
+  Home -> Ok(frame("Desk", [html.p([welcome()])]))
   Tasks(after) -> after |> task.list tasks Ok
   One(key) -> case task.get(key)
     Ok(found) -> found |> one Ok
     Error(Nil) -> Error(Nil)
+welcome!Person = case person.signed_in()
+  True -> html.a(Tasks(Error(Nil)), [html.text("Your tasks")])
+  False -> html.text("Sign in to see your tasks.")
 tasks page task.Listed = frame("Tasks", [rows(page.items)])
 rows items = case items
   [] -> html.p([html.text("There are no tasks yet.")])
@@ -49,6 +52,8 @@ The grant `Read<task>` brings the store `task`, which holds the records of the f
 
 A third one, `task.key("demo")`, makes a key from a string.
 
+The front page asks something else, and we come to it [below](#a-page-for-visitors-and-for-people).
+
 `Error(Nil)` is the answer for a task that does not exist and for one that this person may not read. The view cannot tell them apart, and neither can the person. Nothing in the store writes, because [a view only looks](serving-a-site.md#a-view-only-looks).
 
 ## Fields that not everybody has
@@ -57,7 +62,7 @@ In the form `access/task` a member reads the title and only the owner the notes.
 
 ```run
 aivk form modules/sitemap --project shop exports=none imports=aiv/store/task
-aivk form modules/site --project shop exports=view,lost,sign_in imports=aiv/html,domain,sitemap 'grants=Read<task>'
+aivk form modules/site --project shop exports=view,lost,sign_in imports=aiv/html,aiv/person,domain,sitemap 'grants=Person,Read<task>'
 aivk form pages/sitemap --project shop view=site.view missing=site.lost sign_in=site.sign_in Home.path=/ Tasks.path=/desk/ 'Tasks.state=after none' 'One.path=/desk/{key}/'
 aivk check shop
 aivk form access/task --project shop title=editor
@@ -68,13 +73,13 @@ aivk form access/task --project shop title=member
 modules/sitemap · 5 of 5 filled.
 modules/site · 5 of 5 filled.
 pages/sitemap · 11 of 11 filled.
-OK · 4 modules · 11 functions · types, architecture, and effects
+OK · 4 modules · 12 functions · types, architecture, and effects
 access/task · 8 of 8 filled.
 Only the owner reads notes.
 Written, and aivk check refuses it:
 T001 · Expected String and found Result(String, Nil).
-  Also T001 on line 12: the same.
-  src/site.aivl:11:67
+  Also T001 on line 15: the same.
+  src/site.aivl:14:62
   | l.li([html.a(One(found.key), [html.text(found.value.title)])])
   |                                         ^
 access/task · 8 of 8 filled.
@@ -107,7 +112,7 @@ curl -q --config $owner -o /dev/null -w '%{http_code}' $site/desk/other/
 404
 ```
 
-Nobody writes this check. The Kit knows that `Tasks` and `One` read a record, so they are for people of the service. Somebody who has not signed in gets the status 401 with the page that the contract names in `sign_in`, whether or not the task exists. `Home` reads nothing, so it is for everybody. `aivk inspect shop` says who opens each page, in `open_to`, and which fields it can show, in `can_show`.
+Nobody writes this check. The Kit knows that `Tasks` and `One` read a record, so they are for people of the service. Somebody who has not signed in gets the status 401 with the page that the contract names in `sign_in`, whether or not the task exists. `Home` reads no record, so it is for everybody. So is every text that stands in the source of such a page: write nothing confidential there. `aivk inspect shop` says who opens each page, in `open_to`, and which fields it can show, in `can_show`.
 
 The person is known by the same token as in the JSON routes. A browser cannot send it yet. A page can have [a form to sign in](forms-and-acts.md#signing-in), and the service does not take it.
 
@@ -126,6 +131,64 @@ public, max-age=0, s-maxage=60
 ```
 
 If the operator takes the token of somebody away, or the role in a record, their next request sees that.
+
+## A page for visitors and for people
+
+`Home` asks `person.signed_in()` from the module [aiv/person](aiv-person.md), which needs the grant `Person`. Whoever has signed in gets the link to their tasks, and a visitor a sentence in its place:
+
+```live
+curl -q --config $owner $site/ | grep -o '<main>.*</main>'
+curl $site/ | grep -o '<main>.*</main>'
+curl -q --config $owner -o /dev/null -w '%header{cache-control}' $site/
+```
+
+```output
+<main><h1>Desk</h1><p><a href="/desk/">Your tasks</a></p></main>
+<main><h1>Desk</h1><p>Sign in to see your tasks.</p></main>
+private, no-cache
+```
+
+What a visitor gets holds nothing about a person, so a shared cache may keep it, as we saw above. What a person gets is theirs alone.
+
+A view with this question can also read a record for some and not for others. If it reads one that is not for everybody and nobody has signed in, the host stops the view and shows the page in `sign_in`.
+
+## What everybody may read
+
+The fields of a record are for people of the service until a form says something else. We make the title public:
+
+```run
+aivk form access/task --project shop title=public
+aivk check shop
+```
+
+```output
+access/task · 8 of 8 filled.
+Only the owner reads notes.
+H013 · title in the form access/task is public now, also for somebody who has not signed in. At the last check it was for the role member. One can show it to them. Is this intended? If it is, do nothing. If not: aivk form access/task title=member
+OK · 4 modules · 12 functions · types, architecture, and effects
+```
+
+The Kit asks once when an edit shows something to more people. It also asks when a page that needed a person opens for everybody.
+
+Now everybody who has the address of a task sees its title, and the list still needs a person:
+
+```live
+curl -q --config $owner -X PUT $url --data '{"id": "create", "version": 0, "value": {"title": "Build shelves", "status": "Open", "effort": 9, "notes": "Buy screws"}}'
+curl $site/desk/demo/ | grep -o '<main>.*</main>'
+curl -o /dev/null -w '%{http_code}' $site/desk/
+curl -o /dev/null -w '%{http_code}' $url
+```
+
+```output
+{"commit":true,"id":"create","key":"demo","version":1}
+<main><h1>Build shelves</h1><p>The notes are for the owner.</p></main>
+401
+403
+```
+
+The last answer is the one of the JSON route. It asks for a token also when a field is public.
+
+As soon as one field is public, a view gets every other one as a `Result`, also those for members, because a visitor does not have them. In a service with [publications](access-and-roles.md#approving-a-publication), a page shows the public fields of a record only after somebody has published it.
 
 ## What a page costs
 

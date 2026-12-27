@@ -66,6 +66,7 @@ None of this says that a program does what you wanted. A rule can have the right
 - [A page of a service](pages-of-a-service.md) reads the main record alone. It cannot read the items of a list with documents of their own or the records of a family, and a service with several databases has no pages.
 - Each question of a view to the service is a transaction of its own, so two of them can see two moments. A page may ask 32 questions.
 - Nobody can sign in with a browser yet. A page with a record needs the token in a header, as the JSON routes do.
+- Somebody who has not signed in can read [the public fields](pages-of-a-service.md#what-everybody-may-read) of a record whose address they have. There is no list of the public records for them yet, and the JSON routes ask for a token also for a public field.
 - The files of `static` are in memory while a site runs, so 200 MB of images need 200 MB.
 - A program cannot change the headers of its pages. A page can load no script, font or stylesheet of another site.
 - The address of a page has a fixed number of parts, and a field takes one of them. A `/` in its value is written as `%2F`. With `Docs.path=/docs/{rest}/` the page `Docs("a/b/c")` has the address `/docs/a%2Fb%2Fc/`, and `/docs/a/b/c/` leads to no page. So a tree of documents cannot be one page with one field.

@@ -194,10 +194,11 @@ gate_persist(Stored,Live) ->
 gate_read(owner,Value) -> Value;
 gate_read(Role,Value) ->
     {_,_,_,Fields} = gate_policy(),
-    maps:filter(fun(K,_) ->
-        Label = maps:get(K,Fields),
-        Label =:= member orelse (Role =:= editor andalso Label =:= editor)
-    end,Value).
+    maps:filter(fun(K,_) -> gate_reads(Role,maps:get(K,Fields)) end,Value).
+
+gate_reads(_,public) -> true;
+gate_reads(public,_) -> false;
+gate_reads(Role,Label) -> Label =:= member orelse (Role =:= editor andalso Label =:= editor).
 
 gate_writer(owner,#{<<"value">> := Value}) ->
     case gate_policy() of
@@ -319,6 +320,17 @@ gate_web_action({collection,After,Limit}) ->
     {{collection,Limit},fun(Directory,_Ns,Digest,Live) ->
         web_page(Directory,Digest,After,Limit,Live)
     end};
+gate_web_action({seen,Key}) ->
+    fun({_,Tokens,Records},_Ns,Digest,Live) ->
+        ?CHECK_ROOT(Key),
+        %% Only the file of the operator says which records there are.
+        Grant = gate_lookup(Key,Records),
+        Role = case Tokens of
+            #{Digest := Actor} -> gate_role(Actor,Grant);
+            _ -> denied
+        end,
+        gate_seen(Key,Role,fun() -> row(doc_project_key(Key),Live) end)
+    end;
 %% For a view, with the values that the person may read.
 gate_web_action({shown,After,Limit}) ->
     true = web_collection(),
@@ -344,6 +356,24 @@ gate_web_action(Bytes) ->
         0 -> gate_record(Bytes);
         _ -> doc_project(Bytes)
     end.
+%% One record for a view. Whoever has no role in it reads its public fields, and in a service
+%% with publications only those of a published record. The JSON routes never come here.
+gate_seen(Key,Role,Row) ->
+    gate_require(Role =/= denied orelse gate_open()),
+    {Version,Value} = Row(),
+    {_,Field,_,_} = gate_policy(),
+    Reader = case Role of
+        denied ->
+            gate_require(Field =:= <<>> orelse maps:get(Field,Value,none) =:= <<"Published">>),
+            public;
+        _ -> Role
+    end,
+    {#{<<"key">> => Key,<<"version">> => Version,<<"value">> => gate_read(Reader,Value)},read}.
+
+%% Whether somebody who has not signed in reads a part of a record.
+gate_open() ->
+    {_,_,_,Fields} = gate_policy(),
+    lists:member(public,maps:values(Fields)).
 -else.
 gate_unpatch(Stored) -> Stored.
 gate_integrity(_) -> ok.

@@ -77,9 +77,9 @@ pub(crate) fn check(
         let name = field.label.as_ref().unwrap().1.to_string();
         let access = policy.read.get(&name).map_or("owner", String::as_str);
         let role = access.strip_suffix(" Exp").unwrap_or(access);
-        if !matches!(role, "owner" | "member" | "editor") {
+        if !matches!(role, "owner" | "editor" | "member" | "public") {
             return Err(invalid(
-                "Use one read role (owner, editor or member) and optionally Exp.",
+                "Use one read role (owner, editor, member or public) and optionally Exp.",
             ));
         }
         let (m, t, _) = field.type_.named_type_information().unwrap();
@@ -156,9 +156,17 @@ pub(crate) fn check(
 
 impl Gate {
     pub(crate) fn can_read(&self, role: &str, field: &str) -> bool {
-        self.roles.get(field).is_some_and(|label| {
-            role == "owner" || label == "member" || (role == "editor" && label == "editor")
+        self.roles.get(field).is_some_and(|label| match label.as_str() {
+            "public" => true,
+            "member" => role != "public",
+            "editor" => matches!(role, "editor" | "owner"),
+            _ => role == "owner",
         })
+    }
+
+    /// Whether somebody who has not signed in reads a part of a record.
+    pub(crate) fn open(&self) -> bool {
+        self.shown.iter().any(|(field, _)| self.can_read("public", field))
     }
 
     /// The fields that a page gets, each with who reads it.
