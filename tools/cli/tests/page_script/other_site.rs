@@ -18,7 +18,7 @@ use std::{
 /// The word stands in the address of the page, in the value of a field and in the address of an
 /// image. In a service it would be the private field of a record.
 const VIEW: &str = r#"view page = case page
-  Find(words) -> frame([html.form(Find(words: words), finding), picture(words)])
+  Find(words) -> [html.form(Find(words), finding), picture(words)] |> frame
 finding words = [html.input(words, "Words", []), html.submit("Find")]
 picture words = case html.url("OTHER/boat.png?words=" <> words)
   Ok(address) -> html.img(address, Decoration, [])
