@@ -7,12 +7,12 @@
 import aiv/day.{type Day}
 
 /// Text and the elements that stand beside it. `kind` is one of the next two types,
-/// `caption` one of the two after them and `around` is Around.
+/// `caption` one of the three after them and `around` is Around.
 pub opaque type Inside(kind, caption, around) {
   Inside
 }
 
-/// What stands around a part, however far: `press` is one of the three types after it and
+/// What stands around a part, however far: `press` is one of the four types after it and
 /// `form` one of the two after those.
 pub opaque type Around(press, form) {
   Around
@@ -35,6 +35,11 @@ pub opaque type NoCaption {
   NoCaption
 }
 
+/// The list of a cell. Only a cell can go over several columns or rows.
+pub opaque type InCell {
+  InCell
+}
+
 pub opaque type WithLinks {
   WithLinks
 }
@@ -47,6 +52,11 @@ pub opaque type NoLinks {
 /// And neither in a button.
 pub opaque type InButton {
   InButton
+}
+
+/// Nor in a summary, which opens and closes the rest.
+pub opaque type InSummary {
+  InSummary
 }
 
 pub opaque type InForm {
@@ -82,6 +92,11 @@ pub opaque type InRow(around) {
   InRow
 }
 
+/// The part of a details that always shows.
+pub opaque type InDetails {
+  InDetails
+}
+
 /// Attributes alone, for an element that holds nothing.
 pub opaque type NoContent {
   NoContent
@@ -99,6 +114,9 @@ pub opaque type Node(place) {
   Class(String)
   Id(String)
   Lang(String)
+  /// What one element has and others have not, such as the size of an image: its name, and
+  /// the attributes as they stand in the tag. No text of a program is in them.
+  Own(String, String)
   Element(String, List(Node(Anywhere)))
   /// A tag, the name that a person hears for it, and its list.
   Labelled(String, String, List(Node(Anywhere)))
@@ -215,6 +233,8 @@ pub type Html {
 pub opaque type Head {
   Stylesheet(Url)
   Description(String)
+  Icon(Url)
+  Preview(Url, Alt)
 }
 
 pub type Alt {
@@ -255,6 +275,18 @@ pub fn img(
   attributes: List(Node(NoContent)),
 ) -> Node(Inside(kind, caption, around)) {
   Image(src, alt, placed(attributes))
+}
+
+/// The width and the height. One without the other keeps no place free.
+pub fn size(width: Int, height: Int) -> Node(NoContent) {
+  case width > 0 && height > 0 {
+    True -> Own("size", counted("width", width) <> counted("height", height))
+    False -> Own("size", "")
+  }
+}
+
+pub fn lazy() -> Node(NoContent) {
+  Own("lazy", " loading=\"lazy\"")
 }
 
 pub fn br() -> Node(Inside(kind, caption, around)) {
@@ -325,6 +357,21 @@ pub fn figcaption(
   children: List(Node(Inside(FlowContent, NoCaption, around))),
 ) -> Node(Inside(FlowContent, WithCaption, around)) {
   Element("figcaption", placed(children))
+}
+
+/// A browser shows only the first summary as one, and writes a word of its own without any.
+/// So there is exactly one, and nothing in it can be pressed.
+pub fn details(
+  summary: Node(InDetails),
+  children: List(Node(Inside(FlowContent, NoCaption, Around(WithLinks, form)))),
+) -> Node(Inside(FlowContent, caption, Around(WithLinks, form))) {
+  Element("details", [same(summary), ..placed(children)])
+}
+
+pub fn summary(
+  children: List(Node(Inside(PhrasingContent, NoCaption, Around(InSummary, form)))),
+) -> Node(InDetails) {
+  Element("summary", placed(children))
 }
 
 pub fn h1(
@@ -429,6 +476,14 @@ pub fn kbd(
   Element("kbd", placed(children))
 }
 
+pub fn time(
+  day: Day,
+  children: List(Node(Inside(PhrasingContent, NoCaption, around))),
+) -> Node(Inside(kind, caption, around)) {
+  let written = " datetime=\"" <> said(same(Day), same(day)) <> "\""
+  Element("time", [Own("time", written), ..placed(children)])
+}
+
 pub fn sub(
   children: List(Node(Inside(PhrasingContent, NoCaption, around))),
 ) -> Node(Inside(kind, caption, around)) {
@@ -506,15 +561,35 @@ pub fn tr(children: List(Node(InRow(around)))) -> Node(InRows(around)) {
 }
 
 pub fn th(
-  children: List(Node(Inside(FlowContent, NoCaption, around))),
+  children: List(Node(Inside(FlowContent, InCell, around))),
 ) -> Node(InRow(around)) {
   Element("th", placed(children))
 }
 
 pub fn td(
-  children: List(Node(Inside(FlowContent, NoCaption, around))),
+  children: List(Node(Inside(FlowContent, InCell, around))),
 ) -> Node(InRow(around)) {
   Element("td", placed(children))
+}
+
+pub fn colspan(columns: Int) -> Node(Inside(FlowContent, InCell, around)) {
+  Own("colspan", several("colspan", columns))
+}
+
+pub fn rowspan(rows: Int) -> Node(Inside(FlowContent, InCell, around)) {
+  Own("rowspan", several("rowspan", rows))
+}
+
+// Without it a cell takes one. For a browser 0 rows are all that follow.
+fn several(name: String, count: Int) -> String {
+  case count > 1 {
+    True -> counted(name, count)
+    False -> ""
+  }
+}
+
+fn counted(name: String, count: Int) -> String {
+  " " <> name <> "=\"" <> digits(count) <> "\""
 }
 
 /// The Kit gives `children` the fields of what the form asks. See `equations/forms.rs`.
@@ -675,6 +750,16 @@ pub fn description(text: String) -> Head {
   Description(text)
 }
 
+pub fn icon(href: Url) -> Head {
+  Icon(href)
+}
+
+/// The image that a chat shows for a link to this page. The title and the description are
+/// those of the page.
+pub fn preview(image: Url, alt: Alt) -> Head {
+  Preview(image, alt)
+}
+
 /// The address of something in this site that is no page and that data names, such as an
 /// uploaded picture. Each segment is data, stays one segment and leaves no folder.
 pub fn path(segments: List(String)) -> Url {
@@ -779,6 +864,7 @@ fn document(
     "</title>",
     ..heads(
       page.head,
+      page,
       both(last, [
         "</head>",
         ..node(Element("body", body), Context("", "", Outside, host), ["</html>"])
@@ -787,21 +873,53 @@ fn document(
   ])
 }
 
-fn heads(head: List(Head), rest: List(String)) -> List(String) {
+fn heads(head: List(Head), page: Html, rest: List(String)) -> List(String) {
   case head {
     [] -> rest
     [Stylesheet(Url(href)), ..more] -> [
       "<link rel=\"stylesheet\" href=\"",
       escaped(href),
       "\">",
-      ..heads(more, rest)
+      ..heads(more, page, rest)
     ]
     [Description(text), ..more] -> [
       "<meta name=\"description\" content=\"",
       escaped(text),
       "\">",
-      ..heads(more, rest)
+      ..heads(more, page, rest)
     ]
+    [Icon(Url(href)), ..more] -> [
+      "<link rel=\"icon\" href=\"",
+      escaped(href),
+      "\">",
+      ..heads(more, page, rest)
+    ]
+    [Preview(Url(image), alt), ..more] -> {
+      let words = case alt {
+        Alt(text) -> text
+        Decoration -> ""
+      }
+      let rest = graph("image:alt", words, heads(more, page, rest))
+      let rest = graph("description", described(page.head), graph("image", image, rest))
+      // X shows a large image only if the page asks for it.
+      ["<meta name=\"twitter:card\" content=\"summary_large_image\">", ..graph("title", page.title, rest)]
+    }
+  }
+}
+
+/// A line of the Open Graph protocol, which chats and social networks read.
+fn graph(name: String, text: String, rest: List(String)) -> List(String) {
+  case blank(text) {
+    True -> rest
+    False -> ["<meta property=\"og:", name, "\" content=\"", escaped(text), "\">", ..rest]
+  }
+}
+
+fn described(head: List(Head)) -> String {
+  case head {
+    [] -> ""
+    [Description(text), ..] -> text
+    [_, ..rest] -> described(rest)
   }
 }
 
@@ -877,7 +995,19 @@ fn node(node: Node(Anywhere), context: Context, rest: List(String)) -> List(Stri
     Element("th", children) -> {
       let own = shared(children, "", "", "")
       let inside = nodes(children, within(context, own), ["</th>", ..rest])
-      ["<th", ..attribute("scope", context.scope, attributes(own, inside))]
+      let rest = attribute("scope", context.scope, attributes(own, inside))
+      ["<th", ..special(children, "colspan", special(children, "rowspan", rest))]
+    }
+    Element("td", children) -> {
+      let own = shared(children, "", "", "")
+      let inside = nodes(children, within(context, own), ["</td>", ..rest])
+      let rest = attributes(own, inside)
+      ["<td", ..special(children, "colspan", special(children, "rowspan", rest))]
+    }
+    Element("time", children) -> {
+      let own = shared(children, "", "", "")
+      let inside = nodes(children, within(context, own), ["</time>", ..rest])
+      ["<time", ..special(children, "time", attributes(own, inside))]
     }
     Element(tag, children) -> {
       let context = case tag {
@@ -899,6 +1029,7 @@ fn node(node: Node(Anywhere), context: Context, rest: List(String)) -> List(Stri
     }
     Image(Url(src), alt, children) -> {
       let rest = attributes(shared(children, "", "", ""), rest)
+      let rest = special(children, "size", special(children, "lazy", rest))
       let rest = case alt {
         Alt(text) -> words("alt", text, rest)
         Decoration -> [" alt=\"\"", ..rest]
@@ -932,7 +1063,7 @@ fn node(node: Node(Anywhere), context: Context, rest: List(String)) -> List(Stri
         _, _ -> rest
       }
     Said(role, text) -> told(role, text, rest)
-    Class(_) | Id(_) | Lang(_) | Hint(_) | Autocomplete(_) | Signed -> rest
+    Class(_) | Id(_) | Lang(_) | Own(_, _) | Hint(_) | Autocomplete(_) | Signed -> rest
   }
 }
 
@@ -1559,6 +1690,23 @@ fn shared(
   }
 }
 
+// What only this element has under this name. Most cells have nothing, so nothing is written.
+fn special(children: List(Node(Anywhere)), name: String, rest: List(String)) -> List(String) {
+  case last(children, name, "") {
+    "" -> rest
+    written -> [written, ..rest]
+  }
+}
+
+// Of several the last one counts.
+fn last(children: List(Node(Anywhere)), name: String, written: String) -> String {
+  case children {
+    [] -> written
+    [Own(own, written), ..rest] if own == name -> last(rest, name, written)
+    [_, ..rest] -> last(rest, name, written)
+  }
+}
+
 fn escaped(text: String) -> String {
   // Most strings are short and have nothing to escape, and replace costs far more.
   case plain(<<text:utf8>>) {
@@ -1623,6 +1771,13 @@ fn same(value: a) -> b
 
 @external(erlang, "aiv@pages", "secret")
 fn secret() -> Kind
+
+type Dated {
+  Day
+}
+
+@external(erlang, "erlang", "integer_to_binary")
+fn digits(number: Int) -> String
 
 // The text that says a value of a field.
 @external(erlang, "aiv@pages", "said")

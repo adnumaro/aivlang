@@ -80,7 +80,7 @@ function describe(page) {
   for (const kind of ['Types', 'Functions']) for (const name of known[kind].keys())
     if (!seen[kind].has(name)) problems.push(`${page.id} does not describe ${name}`);
   const first = parts.findIndex(part => /^## (Types|Functions)\n/.test(part));
-  if (first > 0) parts.splice(first, 0, '## Summary\n\n' + summary.join('\n\n') + '\n\n');
+  if (first > 0) parts.splice(first, 0, '## Overview\n\n' + summary.join('\n\n') + '\n\n');
   page.text = parts.join('');
 }
 

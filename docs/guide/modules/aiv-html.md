@@ -17,17 +17,22 @@ page = Html(lang: "en", title: "Menu", head: [], before: [], main: [html.p([html
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Menu</title></head><body><main><p id="today">Fish &amp; <strong>chips</strong></p></main></body></html>
 ```
 
-An element has the name that it has in HTML and takes one list. The children stand in that list, and so do the attributes `class`, `id` and `lang`. `nav` and `aside` take a name before the list. `br` and `hr` take no list, so they have no attributes.
+An element has the name that it has in HTML and takes one list. The children stand in that list, and so do the attributes `class`, `id` and `lang`. `nav` and `aside` take a name before the list, `details` its `summary` and `time` a day. `br` and `hr` take no list, so they have no attributes.
 
-What people ask from a page has a guide of its own, [Forms and acts](forms-and-acts.md). In the signatures below, `Page` and `Act` are the types of your program with those names, and `ActOrPage` stands for both.
+What people ask from a page has a guide of its own, [Forms and acts](forms-and-acts.md). The end of this page has a form with [each control](#controls). In the signatures below, `Page` and `Act` are the types of your program with those names, and `ActOrPage` stands for both.
 
 This module works on Erlang. The Kits for [browser clients](browser-clients.md) and [Linux ARM64](linux-arm64.md) refuse a program that uses it.
 
-The examples below use a module of our own, `show`. `show.part` gives the HTML of one part, and `show.takes` says whether `url` accepts a string, and `show.pictures` gives the links to uploaded pictures:
+The examples below use a module of our own, `show`:
+
+- `show.part` gives the HTML of one part.
+- `show.head` gives what a page adds to its `head`.
+- `show.takes` says whether `url` accepts a string.
+- `show.pictures` gives the links to uploaded pictures.
 
 ```forms
-aivk form modules/main exports=main imports=aiv/console,aiv/html,show calls=show.part,show.pictures,show.takes grants=Print
-aivk form modules/show exports=part,pictures,takes imports=aiv/html,aiv/json
+aivk form modules/main exports=main imports=aiv/console,aiv/day,aiv/html,show calls=show.head,show.part,show.pictures,show.takes grants=Print
+aivk form modules/show exports=head,part,pictures,takes imports=aiv/html,aiv/json
 ```
 
 ```css
@@ -35,6 +40,7 @@ aivk form modules/show exports=part,pictures,takes imports=aiv/html,aiv/json
 ```
 
 ```aiv show
+head page = page |> html.render after("</title>") before("</head>")
 part one = Html(lang: "en", title: "", head: [], before: [], main: [one], after: []) |> html.render after("<main>") before("</main>")
 after text mark = case json.split(text, mark)
   [_, rest] -> rest
@@ -83,7 +89,7 @@ Only the function of a form gets one, so no control can stand without its form o
 
 ### Head
 
-Something that belongs in the `head` of the document. `stylesheet` and `description` build one.
+Something that belongs in the `head` of the document. `stylesheet`, `description`, `icon` and `preview` build one.
 
 ### Html
 
@@ -141,7 +147,7 @@ Two other values can stand wherever a function or a field takes a `Url`, and Aiv
 
 A link to an address, around its children.
 
-It takes what its own place takes, but no other link. In a `p` it holds text and inline elements, and in a `div` it can hold a heading or a whole card.
+It takes what its own place takes, but nothing else that can be pressed: no other link, no form, no button and no `details`. In a `p` it holds text and inline elements, and in a `div` it can hold a heading or a whole card.
 
 ```values
 show.part(html.a("https://example.org/", [html.text("Prices")])) == "<a href=\"https://example.org/\">Prices</a>"
@@ -199,17 +205,19 @@ It takes text, inline elements and links.
 
 ### checkbox
 
-A box to tick, for a Boolean.
+A box to tick, for a Boolean, as in `html.checkbox(bus, "By bus only", [])`.
 
 The last value is the list of its settings, as for every control. It can hold `hint`, `autocomplete` and `signed`, and `class`, `id` and `lang` for the part around the control.
 
 ### checkboxes
 
-Several boxes, for a list of the values that a person ticks.
+Several boxes, for a list of the values that a person ticks. The choices stand before the settings, as in `html.checkboxes(extras, "With", [html.option(Food, "Food")], [])`.
 
 ### choose
 
 A button of a form that fills a field with a value, for a form with several buttons.
+
+`html.choose(view, Map, [html.text("Show a map")])` takes the field, the value and what the button shows. It has no settings.
 
 ### cite
 
@@ -233,9 +241,19 @@ A `code`, a piece of code. Inside a `pre` it keeps its lines.
 
 It takes text, inline elements and links.
 
+### colspan
+
+Lets a cell go over several columns.
+
+It stands in the list of a `th` or a `td`, and it goes nowhere else. A number below 2 writes nothing, because every cell has one column. If one list has several, the last one counts. [`aivk judge`](judging-a-page.md) counts the columns and refuses a table whose rows do not have the same number.
+
+```values
+show.part(html.table([html.tbody([html.tr([html.td([html.colspan(2), html.text("Closed")])])])])) == "<table><tbody><tr><td colspan=\"2\">Closed</td></tr></tbody></table>"
+```
+
 ### date
 
-A control for a [`Day`](aiv-day.md#day-type).
+A control for a [`Day`](aiv-day.md#day-type), as in `html.date(day, "Day", [])`.
 
 ### dd
 
@@ -246,6 +264,20 @@ It takes text and any element that is no part of a list, a table or a figure.
 ### description
 
 A short description of the page, for search engines. It goes in the `head` of the document.
+
+### details
+
+A `details`, a part that a person opens and closes.
+
+The first value is its `summary`, which always shows. Every `details` has exactly one, and it comes before the list. It starts closed, and no function opens it. It cannot stand in a link.
+
+The list takes text and any element that is no part of a list, a table or a figure.
+
+```values
+show.part(html.details(html.summary([html.text("Who pays?")]), [html.p([html.text("The sender")])])) == "<details><summary>Who pays?</summary><p>The sender</p></details>"
+```
+
+If a page has several of them, [`aivk judge`](judging-a-page.md) asks for an `html.id` in the list of each. With it the script of the Kit knows which one a person has opened when the page changes.
 
 ### div
 
@@ -359,6 +391,10 @@ A short text that helps with a control. A screen reader says it with the control
 
 An `hr`, a line between two parts of a text. It is a value and has no parentheses.
 
+### icon
+
+The small image of the site, which a browser shows in its tab. It goes in the `head` of the document, as in `html.icon("/icon.svg")` for the file `static/icon.svg`.
+
 ### id
 
 Writes the attribute `id` on the element whose list it stands in.
@@ -375,7 +411,7 @@ show.part(html.p([html.id("")])) == "<p></p>"
 
 An image, with its address, what takes its place and its attributes.
 
-The list takes `class`, `id` and `lang` only.
+The list takes `size`, `lazy`, `class`, `id` and `lang`.
 
 ```values
 show.part(html.img("https://example.org/boat.png", Alt("A boat"), [])) == "<img src=\"https://example.org/boat.png\" alt=\"A boat\">"
@@ -384,7 +420,7 @@ show.part(html.img("https://example.org/line.png", Decoration, [])) == "<img src
 
 ### input
 
-A control for a line of text.
+A control for a line of text, as in `html.input(town, "Town", [])`.
 
 The second value is its label, which stands beside it.
 
@@ -399,6 +435,16 @@ It takes text, inline elements and links.
 Says that the text of this element is in another language than the page.
 
 If one list has several, the last one counts.
+
+### lazy
+
+Loads an image only when it comes near the part of the page that a person sees. It is a value and has no parentheses.
+
+It stands in the list of an `img`. Give such an image its `size`, so that the page does not move when it arrives.
+
+```values
+show.part(html.img("https://example.org/boat.png", Decoration, [html.size(640, 480), html.lazy])) == "<img src=\"https://example.org/boat.png\" alt=\"\" width=\"640\" height=\"480\" loading=\"lazy\">"
+```
 
 ### li
 
@@ -426,7 +472,7 @@ show.part(html.nav("Contents", [html.class("wide")])) == "<nav aria-label=\"Cont
 
 ### number
 
-A control for a whole number.
+A control for a whole number, as in `html.number(degrees, "Lowest temperature", [html.signed])`.
 
 A phone shows the keys for digits, which can lack a minus. Give it [`signed`](#signed) if a number can be negative.
 
@@ -436,7 +482,7 @@ An `ol`, a list with an order. It takes `li`.
 
 ### option
 
-One value of a `select`, of `radios` or of `checkboxes`, with its words.
+One value of a `select`, of `radios` or of `checkboxes`, with its words, as in `html.option(Small, "Small")`.
 
 ### p
 
@@ -446,7 +492,7 @@ It takes text, inline elements and links.
 
 ### password
 
-The control for what a person signs in with. The page never shows it again.
+The control for what a person signs in with, as in `html.password(key, "Your key", [])`. The page never shows it again.
 
 ### path
 
@@ -468,6 +514,22 @@ It takes text, inline elements and links. A browser drops a line break right aft
 show.part(html.pre([html.text("a\n  b")])) == "<pre>\na\n  b</pre>"
 ```
 
+### preview
+
+The image that a chat or a social network shows for a link to the page.
+
+It goes in the `head` of the document, as in `html.preview("/boat.png", Alt("A boat"))`. The title and the description beside the image are those of the page. `render` writes all of them in the form that the Open Graph protocol gives them, and asks the network X for a large image.
+
+```aiv
+main!Print = Html(lang: "en", title: "Boats", head: [html.description("Boats by the hour"), html.preview("https://example.org/boat.png", Alt("A boat"))], before: [], main: [], after: []) |> show.head print
+```
+
+```output
+<meta name="description" content="Boats by the hour"><meta name="twitter:card" content="summary_large_image"><meta property="og:title" content="Boats"><meta property="og:description" content="Boats by the hour"><meta property="og:image" content="https://example.org/boat.png"><meta property="og:image:alt" content="A boat">
+```
+
+The protocol asks for the whole address of the image. For a file of the folder `static`, [a host with a certificate](serving-a-site.md#on-a-server) knows the name of the site and writes it in front. Without a certificate and in the files of `aivk build` the address stays short. There, write the whole address yourself, as `"https://example.org/boat.png"`.
+
 ### q
 
 A `q`, a short quote. The browser adds the quotation marks.
@@ -476,7 +538,7 @@ It takes text, inline elements and links.
 
 ### radios
 
-Several values of which a person chooses one, all of them on the screen.
+Several values of which a person chooses one, all of them on the screen. The choices stand before the settings, as in `html.radios(sort, "Sort by", [html.option(Date, "Day")], [])`.
 
 ### refused
 
@@ -488,6 +550,12 @@ Writes the HTML of a document, with its type, its character set and the width of
 
 It accepts every page that compiles. The result has no line break at the end. The time that it needs grows with the length of the result.
 
+### rowspan
+
+Lets a cell go over several rows of its `thead`, `tbody` or `tfoot`.
+
+It works as [`colspan`](#colspan) does. Each further row that it goes over has one cell less.
+
 ### section
 
 A `section`, a part of the page with a heading.
@@ -496,7 +564,7 @@ It takes text and any element that is no part of a list, a table or a figure.
 
 ### select
 
-Several values of which a person chooses one, in a list that opens.
+Several values of which a person chooses one, in a list that opens. The choices stand before the settings, as in `html.select(cabin, "Cabin", [html.option(Small, "Small")], [])`.
 
 If the value at the start is none of them, nothing is chosen. The choices from data do not limit what somebody can send, so the rule of the service has to decide.
 
@@ -513,6 +581,16 @@ The button for signing out.
 ### signed
 
 Says that a number can be negative, so a phone shows all its keys. It is a value and has no parentheses.
+
+### size
+
+The width and the height of an image, in pixels.
+
+It stands in the list of an `img`. A browser that knows both keeps the place free until the image arrives, so the text below it does not move. A stylesheet can still show the image in another size, as with `width: 320px` and `height: auto`. If one of the numbers is below 1, nothing is written.
+
+```values
+show.part(html.img("https://example.org/boat.png", Alt("A boat"), [html.size(640, 480)])) == "<img src=\"https://example.org/boat.png\" alt=\"A boat\" width=\"640\" height=\"480\">"
+```
 
 ### small
 
@@ -548,6 +626,12 @@ The button that sends a form.
 
 It takes text and inline elements.
 
+### summary
+
+The part of a [`details`](#details) that always shows. It goes nowhere else.
+
+A person presses it to open the rest, so it takes text and inline elements, and no link or button. [`aivk judge`](judging-a-page.md) refuses one without words.
+
 ### sup
 
 A `sup`, for text above the line.
@@ -566,7 +650,7 @@ A `tbody`, the rows with the data. It takes `tr`.
 
 A `td`, a cell of a table.
 
-It takes text and any element that is no part of a list, a table or a figure.
+It takes text and any element that is no part of a list, a table or a figure. Its list also takes `colspan` and `rowspan`.
 
 ### text
 
@@ -580,7 +664,7 @@ show.part(html.text("<b> & \"")) == "&lt;b&gt; &amp; &quot;"
 
 ### textarea
 
-A control for a text of several lines.
+A control for a text of several lines, as in `html.textarea(notes, "Notes", [])`.
 
 ### tfoot
 
@@ -592,7 +676,7 @@ A `th`, a cell that names its column or its row.
 
 In a `thead` it names the column, and in a `tbody` or a `tfoot` the row. `render` writes that as the attribute `scope`, because a browser that has to guess is sometimes wrong.
 
-It takes text and any element that is no part of a list, a table or a figure.
+It takes text and any element that is no part of a list, a table or a figure. Its list also takes `colspan` and `rowspan`.
 
 ```values
 show.part(html.table([html.thead([html.tr([html.th([])])])])) == "<table><thead><tr><th scope=\"col\"></th></tr></thead></table>"
@@ -601,6 +685,23 @@ show.part(html.table([html.thead([html.tr([html.th([])])])])) == "<table><thead>
 ### thead
 
 A `thead`, the rows with the names of the columns. It takes `tr`.
+
+### time
+
+A `time`, for words that say a day.
+
+The first value is a [`Day`](aiv-day.md#day-type). A program that reads the page finds the day in the attribute `datetime`, and a person reads the words in the list:
+
+```aiv
+main!Print = Day(year: 2027, month: 1, day: 4) |> opening show.part print
+opening day = html.time(day, [html.text("the first Monday of the year")])
+```
+
+```output
+<time datetime="2027-01-04">the first Monday of the year</time>
+```
+
+It takes text, inline elements and links. Aiv does not compare the words with the day.
 
 ### tr
 
@@ -616,6 +717,8 @@ Reads an address from a string, or returns `Error(Nil)`.
 
 It accepts an address that starts with `https://` or `http://` and the name of a server, `mailto:`, `tel:`, a single `/` or `#`. It refuses every other scheme, such as `javascript:`, and an address with a space, a control character, a quote, a backslash or a user name before the server. A few of the addresses that it accepts lead nowhere, such as one with a port that is too high.
 
+It does not ask whose site it is. If people write the address, the link can lead to any site, so show where it goes or choose the sites that you accept.
+
 ```values
 show.takes("https://example.org/a?b=c")
 !show.takes("javascript:alert(1)")
@@ -628,3 +731,42 @@ show.takes("https://example.org/a?b=c")
 Words for a field, for an act that was refused.
 
 The field is a string that stands in the program. Aiv refuses the name of a field that the act does not have.
+
+## Controls
+
+A control stands in the list that the function of a [form](forms-and-acts.md#a-form-and-a-button) gives. Its first value is the field and the second its label, which stands beside it. If a person chooses between several values, those come next. The last value is the list of the settings, and it can be empty.
+
+This search has one control of each kind:
+
+```forms
+aivk form modules/sitemap exports=none imports=aiv/day
+aivk form modules/main exports=view imports=aiv/html,sitemap
+aivk form pages/sitemap view=main.view Trips.path=/ 'Trips.state=town "", notes "", degrees 20, day none, bus false, cabin Small, sort Date, extras none, view Rows'
+```
+
+```aiv sitemap
+Page = Trips(town String, notes String, degrees Int, day Result(Day, Nil), bus Bool, cabin Cabin, sort Sort, extras List(Extra), view Shape)
+Cabin = Small | Large
+Sort = Date | Price
+Extra = Food | Bike
+Shape = Rows | Map
+```
+
+```aiv
+view page = case page
+  Trips(town, notes, degrees, day, bus, cabin, sort, extras, view) -> frame(html.form(Trips(town, notes, degrees, day, bus, cabin, sort, extras, view), searching))
+frame form = Html(lang: "en", title: "Trips", head: [], before: [], main: [html.h1([html.text("Trips")]), form], after: [])
+searching town notes degrees day bus cabin sort extras view = [..typed(town, notes, degrees, day), ..chosen(bus, cabin, sort, extras), ..buttons(view)]
+typed town notes degrees day = [html.input(town, "Town", [html.hint("In any language")]), html.textarea(notes, "Notes", []), html.number(degrees, "Lowest temperature", [html.signed]), html.date(day, "Day", [])]
+chosen bus cabin sort extras = [html.checkbox(bus, "By bus only", []), html.select(cabin, "Cabin", cabins, []), html.radios(sort, "Sort by", orders, []), html.checkboxes(extras, "With", foods, [])]
+buttons view = [html.choose(view, Rows, [html.text("Show a list")]), html.choose(view, Map, [html.text("Show a map")])]
+cabins = [html.option(Small, "Small"), html.option(Large, "Large")]
+orders = [html.option(Date, "Day"), html.option(Price, "Price")]
+foods = [html.option(Food, "Food"), html.option(Bike, "A bike")]
+```
+
+```output
+OK · 2 modules · 9 functions · types, architecture, and effects
+```
+
+`password` stands only in the function of [`sign_in`](#sign-in). [Forms and acts](forms-and-acts.md#the-controls) says which control a field can have by its type.

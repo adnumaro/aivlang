@@ -5,6 +5,7 @@
 //
 //   PARSE5=/path/to/parse5 node bench/html/check.mjs [pages] [seed]
 import { execFile, execFileSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { availableParallelism, tmpdir } from "node:os"
 import { join, resolve } from "node:path"
@@ -43,10 +44,13 @@ const elements = {}
 const module = readFileSync(join(root, "packages/core/html.gleam"), "utf8")
 for (const [, name, inputs, gives] of module.matchAll(/^pub fn (\w+)\(([^)]*(?:\([^{]*\))?[^)]*)\) -> Node\((.*)\) \{$/gm)) {
   // A form needs the acts of a program. tools/cli/tests/acts.rs has it.
-  if (["class", "id", "lang", "form", "button", "sign_in", "sign_out"].includes(name) || /InForm|InControl/.test(gives)) continue
+  if (["class", "id", "lang", "size", "lazy", "colspan", "rowspan", "form", "button", "sign_in", "sign_out"].includes(name) || /InForm|InControl/.test(gives)) continue
   const children = /List\(Node\((.*)\)\),?\s*$/.exec(inputs)
   elements[name] = { label: inputs.startsWith("\n  label: String"), gives: term(gives.replaceAll(", ", ",")), takes: children && term(children[1].replaceAll(", ", ",")) }
 }
+/// The settings that only one element takes.
+const settings = { img: ["size", "lazy"], td: ["colspan", "rowspan"], th: ["colspan", "rowspan"] }
+const summary = elements.summary.takes = fill(elements.summary.takes, { form: term("NoForm") })
 const body = term("Inside(FlowContent,NoCaption,Around(WithLinks,NoForm))")
 /// What may stand at a place, with the place of its own children.
 const allowed = (place) => Object.entries(elements).flatMap(([name, { gives, takes }]) => {
@@ -66,10 +70,15 @@ const named = (text) => `word${words.indexOf(text)}`
 const table = () => words.map((text) => `${named(text)} = ${literal(text)}\n`).join("")
 const heard = (text) => /^[ \t\n\f\r]*$/.test(text) ? undefined : read(text)
 
-function attributes() {
+function attributes(element) {
   const [source, tree] = [[], {}]
   while (random(4) === 0) {
-    const [name, value] = [pick(["class", "id", "lang"]), pick(words)]
+    const [name, value] = [pick(["class", "id", "lang", ...settings[element] ?? []]), pick(words)]
+    const [one, two] = [random(4), random(4)]
+    if (name === "lazy") source.push("html.lazy"), tree.loading = "lazy"
+    if (name === "size") source.push(`html.size(${one}, ${two})`), [tree.width, tree.height] = one && two ? [`${one}`, `${two}`] : []
+    if (name.endsWith("span")) source.push(`html.${name}(${one})`), tree[name] = one > 1 ? `${one}` : undefined
+    if (!["class", "id", "lang"].includes(name)) continue
     source.push(`html.${name}(${literal(value)})`)
     if (name !== "class") tree[name] = read(value)
     else tree.class = [tree.class, read(value)].filter(Boolean).join(" ")
@@ -84,7 +93,7 @@ function link() {
 function part(name, takes, deeper) {
   if (name === "text") { const text = pick(words); return [`html.text(${literal(text)})`, read(text)] }
   if (!takes) return [`html.${name}`, { name, attrs: {}, children: [] }]
-  const [own, attrs] = attributes()
+  const [own, attrs] = attributes(name)
   const [parts, children] = name === "img" ? [[], []] : deeper(takes)
   // An attribute may stand anywhere in the list.
   const list = [...parts]
@@ -95,6 +104,11 @@ function part(name, takes, deeper) {
     const label = pick(words)
     return [`html.${name}(${named(label)}, ${all})`, { name, attrs: { "aria-label": heard(label), ...attrs }, children }]
   }
+  if (name === "details") {
+    const [source, tree] = part("summary", summary, deeper)
+    return [`html.details(${source}, ${all})`, { name, attrs, children: [tree, ...children] }]
+  }
+  if (name === "time") return [`html.time(Day(year: 2027, month: 1, day: 4), ${all})`, { name, attrs: { datetime: "2027-01-04", ...attrs }, children }]
   if (name !== "a" && name !== "img") return [`html.${name}(${all})`, { name, attrs, children }]
   const [to, address] = link()
   if (name === "a") return [`html.a(${to}, ${all})`, { name, attrs: { href: address, ...attrs }, children }]
@@ -113,15 +127,19 @@ function page([parts, children], [before, first] = [[], []], [after, rest] = [[]
   const [lang, title, about] = [pick(words), pick(words), pick(words)]
   const [[own, attrs], [inner, main]] = [attributes(), attributes()]
   const element = (name, attrs, children = []) => ({ name, attrs, children })
+  const graph = (name, text) => heard(text) === undefined ? [] : [element("meta", { property: `og:${name}`, content: read(text) })]
   return [
-    `Html(lang: ${literal(lang)}, title: ${literal(title)}, head: [html.stylesheet("https://example.org/a.css"), html.description(${literal(about)})], before: [${[...own, ...before].join(", ")}], main: [${[...inner, ...parts].join(", ")}], after: [${after.join(", ")}])`,
+    `Html(lang: ${literal(lang)}, title: ${literal(title)}, head: [html.stylesheet("/a.css"), html.description(${literal(about)}), html.icon("https://example.org/a.svg"), html.preview("https://example.org/a.png", Alt(${named(title)}))], before: [${[...own, ...before].join(", ")}], main: [${[...inner, ...parts].join(", ")}], after: [${after.join(", ")}])`,
     element("html", { lang: read(lang) }, [
       element("head", {}, [
         element("meta", { charset: "utf-8" }),
         element("meta", { name: "viewport", content: "width=device-width, initial-scale=1" }),
         element("title", {}, [read(title)]),
-        element("link", { rel: "stylesheet", href: "https://example.org/a.css" }),
+        element("link", { rel: "stylesheet", href: sheet }),
         element("meta", { name: "description", content: read(about) }),
+        element("link", { rel: "icon", href: "https://example.org/a.svg" }),
+        element("meta", { name: "twitter:card", content: "summary_large_image" }),
+        ...graph("title", title), ...graph("description", about), ...graph("image", "https://example.org/a.png"), ...graph("image:alt", title),
       ]),
       element("body", attrs, [...first, element("main", main, children), ...rest]),
     ]),
@@ -160,6 +178,8 @@ const reads = (html) => {
 // ---- The Kit. A page can only have a class that a stylesheet has.
 const classes = [...new Set([...words, "plain"].flatMap((word) => word.split(/[\t\n\f\r ]+/)).filter(Boolean))]
   .map((name) => `.${[...name].map((c) => `\\${c.codePointAt(0).toString(16)} `).join("")}{}\n`).join("")
+// A page loads only its own stylesheets, and the address of a file has its digest.
+const sheet = `/a.css?v=${createHash("sha256").update(classes).digest("hex").slice(0, 12)}`
 function project(name, source) {
   const dir = join(work, name)
   mkdirSync(join(dir, "src"), { recursive: true })
@@ -167,7 +187,7 @@ function project(name, source) {
   writeFileSync(join(dir, "static/a.css"), classes)
   writeFileSync(join(dir, "aiv.toml"), 'entry = "main"\n')
   writeFileSync(join(dir, "src/main.aivl"), source)
-  execFileSync(kit, ["form", "modules/main", "--project", dir, "exports=main", "imports=aiv/html,aiv/console", "grants=Print"])
+  execFileSync(kit, ["form", "modules/main", "--project", dir, "exports=main", "imports=aiv/html,aiv/console,aiv/day", "grants=Print"])
   return dir
 }
 const run = (command, dir) => new Promise((done) =>
@@ -202,9 +222,12 @@ for (const [place, around] of queue) {
   for (const [name, takes] of allowed(place)) {
     const key = `${name} ${takes && show(takes)}`
     if (!takes || name === "img" || reached.has(key)) continue
-    const within = (inner) => around(part(name, takes, () => { const [s, t] = inner; return [[s], [t]] }))
-    reached.set(key, { name, takes, within })
-    queue.push([takes, within])
+    const holds = (own) => (inner) => around(part(name, takes, (asked) => { const [s, t] = inner; return asked === own ? [[s], [t]] : [[], []] }))
+    reached.set(key, { name, takes, within: holds(takes) })
+    queue.push([takes, holds(takes)])
+    if (name !== "details" || reached.has("summary")) continue
+    reached.set("summary", { name: "summary", takes: summary, within: holds(summary) })
+    queue.push([summary, holds(summary)])
   }
 }
 const pair = ({ takes, within }, child) => {
@@ -234,7 +257,7 @@ await split(wrong, 40, async (pages, i) => {
   const refused = JSON.parse(stdout).diagnostics.filter(({ code }) => code === "T001")
   const rows = new Set(refused.map(({ line }) => line - 2))
   for (const { message } of refused) {
-    const kind = ["cannot stand inside", "Put ", " goes in ", "or replace ", "Take ", "It takes only "].find((words) => message.includes(words))
+    const kind = ["cannot stand inside", "Put ", " goes in ", "or replace ", "Take "].find((words) => message.includes(words))
     if (!kind || /Node|Inside|Content|Links|\bIn[A-Z]/.test(message)) unclear.push(message)
     says.set(kind, (says.get(kind) ?? 0) + 1)
   }

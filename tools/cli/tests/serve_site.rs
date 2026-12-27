@@ -332,11 +332,13 @@ fn a_connection_stays_open() {
     drop(waiting);
 }
 
-/// With a certificate the host knows its name. It says so in each page, and lets no picture
-/// come without encryption.
+/// With a certificate the host knows its name. It says so in each page and in the address of the
+/// image for a chat, and lets no picture come without encryption.
 #[test]
 fn a_certificate_gives_the_site_a_name() {
     let dir = project();
+    fs::write(dir.path().join("static/boat.png"), "").unwrap();
+    projects::edit(dir.path(), "src/site.aivl", "head: [", "head: [html.preview(\"/boat.png\", Decoration), ");
     let keys = tempfile::tempdir().unwrap();
     let config = projects::certificate(keys.path());
     let file = |name: &str| config.with_file_name(name);
@@ -350,6 +352,7 @@ fn a_certificate_gives_the_site_a_name() {
     };
     let whole = curl(&["--include", &format!("{}/blog/first/", site.url)]);
     assert!(whole.contains(&format!("<link rel=\"canonical\" href=\"{}/blog/first/\"></head>", site.url)), "{whole}");
+    assert!(whole.contains(&format!("<meta property=\"og:image\" content=\"{}/boat.png?v=e3b0c44298fc\">", site.url)), "{whole}");
     assert!(whole.contains("img-src 'self' https:; "), "{whole}");
     assert!(whole.contains("Strict-Transport-Security: max-age=31536000\r\n"), "{whole}");
     let (one, two) = (format!("{}/", site.url), format!("{}/site.css", site.url));

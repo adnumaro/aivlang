@@ -12,8 +12,8 @@ pub(crate) struct Finding<'a> {
     pub message: String,
 }
 
-/// The elements that hold what a person typed, opened or plays. aiv/html has only the last
-/// three, and each other one counts from the day on which it has a row in `Page::roles`.
+/// The elements that hold what a person typed, opened or plays. aiv/html has `details` and the
+/// last three, and each other one counts from the day on which it has a row in `Page::roles`.
 const STATE: &str = "details dialog video audio input select textarea";
 
 /// What a control can ask about the person, in the words of the HTML standard.
@@ -466,6 +466,9 @@ impl<'a> Judge<'_, 'a> {
                     }
                 }
                 "table" => self.table(at),
+                "summary" if blank(&page.words(at)) => {
+                    self.say("Y011", "empty-summary", at, "This html.summary has no text, so nobody hears what it opens. Put html.text into it.".into());
+                }
                 _ => {}
             }
         }
@@ -493,6 +496,33 @@ impl<'a> Judge<'_, 'a> {
         }
     }
 
+    /// How many columns or rows a cell goes over. A browser reads no number above `most`.
+    fn span(&self, cell: usize, name: &str, most: usize) -> usize {
+        let count = self.page.nodes[cell].get(name);
+        count.map_or(1, |count| count.parse().unwrap_or(most).min(most))
+    }
+
+    /// How many columns each row of a group fills, with the cells that reach into it from above.
+    fn widths(&self, group: usize) -> Vec<usize> {
+        // For each column the first row in which it is free again.
+        let mut free: Vec<usize> = Vec::new();
+        let rows = self.page.children(group).enumerate().map(|(row, at)| {
+            let mut column = 0;
+            for cell in self.page.children(at) {
+                while free.get(column).is_some_and(|first| *first > row) {
+                    column += 1;
+                }
+                let end = column + self.span(cell, "colspan", 1000);
+                free.resize(free.len().max(end), 0);
+                free[column..end].fill(row + self.span(cell, "rowspan", 65534));
+                column = end;
+            }
+            let last = free.iter().rposition(|first| *first > row);
+            last.map_or(0, |last| last + 1)
+        });
+        rows.collect()
+    }
+
     fn table(&mut self, table: usize) {
         let page = self.page;
         let tag = |at: usize| page.nodes[at].tag;
@@ -514,16 +544,19 @@ impl<'a> Judge<'_, 'a> {
             if own == "caption" {
                 continue;
             }
-            for row in page.children(part) {
+            for (row, width) in page.children(part).zip(self.widths(part)) {
                 let cells: Vec<_> = page.children(row).collect();
                 let named = cells.iter().filter(|cell| tag(**cell) == "th").count();
                 heads |= named > 0;
                 data |= tag(part) != "thead";
-                let first = *wide.get_or_insert(cells.len());
-                if cells.len() != first {
-                    self.say("Y006", "uneven-rows", row, format!("The number of cells in this html.tr is {} and in the first one of the table {first}, so cells stand under the wrong column. Give each row {first}. An empty cell is html.td([]).", cells.len()));
+                let first = *wide.get_or_insert(width);
+                if width != first {
+                    self.say("Y006", "uneven-rows", row, format!("The number of columns in this html.tr is {width} and in the first one of the table {first}, so cells stand under the wrong column. Give each row {first}. An empty cell is html.td([])."));
                 }
-                if named == cells.len() && named > 0 && tag(part) != "thead" {
+                // The data of a row can stand in a cell from above.
+                let own = cells.iter().map(|cell| self.span(*cell, "colspan", 1000));
+                let whole = named == cells.len() && own.sum::<usize>() == width;
+                if whole && named > 0 && tag(part) != "thead" {
                     self.say("Y006", "heads-in-body", row, format!("Every cell of this html.tr is html.th, and the row stands in html.{}. Put it in html.thead if it names the columns, or write html.td for what is data.", tag(part)));
                 }
                 for cell in cells {

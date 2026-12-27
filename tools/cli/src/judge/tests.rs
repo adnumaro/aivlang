@@ -7,7 +7,7 @@ use std::{collections::BTreeMap, path::Path};
 #[path = "../../tests/page_script/browser.rs"]
 mod browser;
 
-const FORM: &str = "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/html','aiv/console']\ngrants=['Print']\n";
+const FORM: &str = "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/html','aiv/console','aiv/day']\ngrants=['Print']\n";
 const BODY: &str = "Inside(FlowContent, NoCaption, Around(WithLinks, NoForm))";
 
 /// The pages of a program that gives them in these equations.
@@ -139,6 +139,13 @@ fn parts(random: &mut Random, place: &str, depth: usize) -> String {
     }
     for (name, takes) in chosen {
         let inner = takes.as_ref().map(|takes| parts(random, takes, depth - 1));
+        if *name == "details" {
+            let summary = "Inside(PhrasingContent, NoCaption, Around(InSummary, NoForm))";
+            let summary = parts(random, summary, depth - 1);
+            let inner = inner.unwrap();
+            list.push(format!("html.details(html.summary({summary}), {inner})"));
+            continue;
+        }
         let to = format!("html.fragment({})", literal(random.pick(WORDS)));
         list.push(match (*name, inner) {
             ("text", _) => format!("html.text({})", literal(random.pick(WORDS))),
@@ -156,6 +163,10 @@ fn parts(random: &mut Random, place: &str, depth: usize) -> String {
                     literal(random.pick(WORDS))
                 )
             }
+            ("time", Some(inner)) => {
+                format!("html.time(Day(year: 2027, month: 1, day: 4), {inner})")
+            }
+            (name @ ("colspan" | "rowspan"), _) => format!("html.{name}({})", random.below(4)),
             (name, Some(inner)) => format!("html.{name}({inner})"),
             (name, None) => format!("html.{name}"),
         });
@@ -514,6 +525,7 @@ fn theirs(nodes: &BTreeMap<&str, &Value>, at: &Value, depth: usize, out: &mut Li
         "Figcaption" => "figcaption".into(),
         "DescriptionList" => "terms".into(),
         "LineBreak" => "break".into(),
+        "DisclosureTriangle" => "summary".into(),
         "LayoutTable" => "table".into(),
         "LayoutTableRow" => "row".into(),
         "LayoutTableCell" => "cell".into(),
@@ -577,7 +589,8 @@ fn chromium_gives_the_same_tree() {
         let page = tree::read(text).unwrap();
         let mut own = Lines::default();
         ours(&page, page.find("body").unwrap(), 0, &mut own);
-        let html = unmarked(text);
+        // What a closed part holds comes once a person opens it, and the judge has it at once.
+        let html = unmarked(text).replace("<details", "<details open=\"\"");
         tab.call(
             "Page.setDocumentContent",
             json!({"frameId":frame["frameTree"]["frame"]["id"], "html":html}),
@@ -706,6 +719,7 @@ fn the_judge_reads_the_page_that_the_program_writes() {
         "InTable(Around(WithLinks, NoForm))",
         "InRows(Around(WithLinks, NoForm))",
         "InRow(Around(WithLinks, NoForm))",
+        "InDetails",
     ];
     for (name, _) in every
         .iter()
@@ -859,7 +873,7 @@ fn words_of_two_parts_are_joined_as_in_a_browser() {
     }
 }
 
-/// aiv/html has no element yet that holds what a person does in it. A `mark` stands for one.
+/// A `mark` stands for any element that holds what a person does in it.
 #[test]
 fn a_part_that_holds_what_a_person_does_needs_an_id() {
     for (body, expected) in [

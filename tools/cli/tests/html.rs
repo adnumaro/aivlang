@@ -67,6 +67,9 @@ fn every_part_has_its_text() {
         ("a", r##"html.a(html.fragment("x"), [html.text("a")])"##, r##"<a href="#x">a</a>"##.to_owned()),
         ("img", r#"html.img("/x", Alt("a"), [])"#, format!(r#"<img src="/x{EMPTY}" alt="a">"#)),
         ("img", r#"html.img("/x", Decoration, [html.id("i")])"#, format!(r#"<img src="/x{EMPTY}" alt="" id="i">"#)),
+        ("size lazy", r#"html.img("/x", Alt("a"), [html.lazy, html.class("x"), html.size(640, 480)])"#, format!(r#"<img src="/x{EMPTY}" alt="a" width="640" height="480" loading="lazy" class="x">"#)),
+        ("details summary", r#"html.details(html.summary([html.id("s"), html.text("a")]), [html.id("d"), html.text("b")])"#, r#"<details id="d"><summary id="s">a</summary>b</details>"#.to_owned()),
+        ("colspan rowspan", r#"html.table([html.tbody([html.tr([html.th([html.rowspan(2)]), html.td([html.text("a"), html.colspan(3), html.class("x")])])])])"#, r#"<table><tbody><tr><th rowspan="2" scope="row"></th><td colspan="3" class="x">a</td></tr></tbody></table>"#.to_owned()),
         ("nav", r#"html.nav("A & b", [html.id("i"), html.text("a")])"#, r#"<nav aria-label="A &amp; b" id="i">a</nav>"#.to_owned()),
         ("aside", r#"html.aside("Tips", [html.text("a")])"#, r#"<aside aria-label="Tips">a</aside>"#.to_owned()),
         ("pre", r#"html.pre([html.text("\n a")])"#, "<pre>\n\n a</pre>".to_owned()),
@@ -107,7 +110,8 @@ fn every_part_has_its_text() {
     let used = bodies.join(" ");
     let words: Vec<_> = used.split(|c: char| !c.is_ascii_alphanumeric()).collect();
     for name in listed {
-        let other = ["render", "stylesheet", "description", "url", "at", "path"].contains(&name.as_str());
+        // The next tests have these.
+        let other = ["render", "stylesheet", "description", "icon", "preview", "time", "url", "at", "path"].contains(&name.as_str());
         // These need an act, and tools/cli/tests/acts.rs has them.
         let form = "form button submit choose input textarea number date checkbox select radios checkboxes option hint autocomplete signed wrong refused done go password sign_in sign_out";
         let form = form.split(' ').any(|own| own == name);
@@ -228,6 +232,55 @@ page = Html(lang: "a\"b", title: "</title> & \"x\"", head: [html.stylesheet("/a 
     );
 }
 
+/// What a chat shows for a link comes from the page itself, wherever its lines stand in the head.
+#[test]
+fn a_page_has_an_icon_and_a_preview() {
+    let page = |title: &str, head: &str, more: &str| {
+        let source = format!("main!Print = page |> html.render print\npage = Html(lang: \"en\", title: \"{title}\", head: [{head}], before: [], main: [], after: [])\n{more}");
+        let (ok, text) = asked("run", project(&source).path());
+        assert!(ok, "{text}");
+        let head = text.split_once("</title>").unwrap().1;
+        head.split_once("</head>").unwrap().0.to_owned()
+    };
+    let og = |name: &str, text: &str| format!("<meta property=\"og:{name}\" content=\"{text}\">");
+    let card = "<meta name=\"twitter:card\" content=\"summary_large_image\">";
+    let image = og("image", &format!("/x{EMPTY}"));
+    assert_eq!(
+        page("A & b", r#"html.icon("/x"), html.preview("/x", Alt("A \"boat\"")), html.description("1 < 2")"#, ""),
+        format!("<link rel=\"icon\" href=\"/x{EMPTY}\">{card}{}{}{image}{}<meta name=\"description\" content=\"1 &lt; 2\">", og("title", "A &amp; b"), og("description", "1 &lt; 2"), og("image:alt", "A &quot;boat&quot;"))
+    );
+    // What nobody has written is not there, also when a blank text comes from data.
+    for alt in ["Decoration", "Alt(none)"] {
+        assert_eq!(page(" ", &format!("html.preview(\"/x\", {alt})"), "none = \" \"\n"), format!("{card}{image}"));
+    }
+}
+
+/// Of several the last one counts, as with an id. A number that means nothing writes nothing.
+#[test]
+fn a_setting_of_one_element_is_written_once() {
+    let image = |all: &str| rendered(&format!("html.img(\"/x\", Decoration, [{all}])"), "");
+    let says = |own: &str| format!(r#"<img src="/x{EMPTY}" alt=""{own}>"#);
+    assert_eq!(image("html.size(1, 2), html.lazy, html.size(3, 4), html.lazy"), says(r#" width="3" height="4" loading="lazy""#));
+    for none in ["html.size(0, 4)", "html.size(3, -4)"] {
+        assert_eq!(image(none), says(""), "{none}");
+    }
+    let cell = |all: &str| {
+        let text = rendered(&format!("html.table([html.tbody([html.tr([html.td([{all}])])])])"), "");
+        text.strip_prefix("<table><tbody><tr><td").unwrap().split_once('>').unwrap().0.to_owned()
+    };
+    assert_eq!(cell("html.colspan(2), html.rowspan(5), html.colspan(3)"), r#" colspan="3" rowspan="5""#);
+    assert_eq!(cell("html.colspan(1), html.rowspan(0), html.colspan(-2)"), "");
+}
+
+/// A program reads the day, and a person the words.
+#[test]
+fn a_time_has_its_day() {
+    let dir = project(&page(r#"html.p([on(Day(year: 987, month: 1, day: 4), "a & b")])"#, "on day text = html.time(day, [html.class(\"x\"), html.text(text)])\n"));
+    projects::fill(dir.path(), "modules/main", &["imports+=aiv/day"]);
+    let (ok, text) = asked("run", dir.path());
+    assert!(ok && text.contains(r#"<p><time datetime="0987-01-04" class="x">a &amp; b</time></p>"#), "{text}");
+}
+
 /// A parser reads a bare U+000D as a line feed, and no HTML text can hold U+0000.
 #[test]
 fn text_and_attributes_are_escaped() {
@@ -290,7 +343,7 @@ fn repair(part: &str, more: &str) -> String {
 }
 
 const HOME: &str = "home = html.fragment(\"\")\n";
-const LINE: &str = "a, br, cite, code, em, img, kbd, mark, q, small, span, strong, sub, sup, text";
+const LINE: &str = "a, br, cite, code, em, img, kbd, mark, q, small, span, strong, sub, sup, text, time";
 const BLOCKS: &str = "article, blockquote, div, figure, footer, header, section";
 
 /// A parser would close, move or drop an element in each of these. One element between the
@@ -311,6 +364,14 @@ fn a_part_in_the_wrong_place_gets_the_element_that_it_needs() {
         ("html.figcaption([])", "The main of Html cannot hold html.figcaption. Put html.figcaption in html.figure."),
         ("html.figure([html.div([html.figcaption([])])])", "html.div cannot hold html.figcaption. Put html.figcaption in html.figure."),
         ("html.figure([html.a(\"https://example.org\", [html.figcaption([])])])", "html.a cannot hold html.figcaption. Put html.figcaption in html.figure."),
+        ("html.div([html.colspan(2)])", "html.div cannot hold html.colspan. html.colspan goes in html.td or html.th."),
+        ("html.p([html.lazy])", "html.p cannot hold html.lazy. html.lazy goes in html.img."),
+        ("html.div([html.summary([]), html.p([])])", "html.div cannot hold html.summary. html.summary goes in html.details, before its list."),
+        ("html.details(html.summary([]), [html.summary([])])", "html.details cannot hold html.summary. html.summary goes in html.details, before its list."),
+        ("html.details([html.summary([]), html.p([])])", "html.details(summary, children) takes 2 values, and this call has 1. For summary write html.summary(children)."),
+        ("html.details(html.p([]), [])", "html.details cannot hold html.p. Take html.p out. Here html.details takes html.summary."),
+        (r#"html.details(html.strong([]), [])"#, "html.details cannot hold html.strong. Put html.strong in html.summary."),
+        (r#"html.details("a", [])"#, "A String goes in as html.text(text). html.details cannot hold html.text. Put html.text in html.summary."),
         // More than one element is missing, so the message names the next one.
         ("html.div([html.td([])])", "html.div cannot hold html.td. html.td goes in html.tr."),
         ("html.dl([html.li([])])", "html.dl cannot hold html.li. Take html.li out, or replace html.dl with html.ol or html.ul. html.dl takes html.dd or html.dt."),
@@ -354,8 +415,15 @@ fn a_link_in_a_link_and_a_part_in_an_image_are_taken_out() {
     }
     assert_eq!(
         repair("html.img(home, Decoration, [html.br])", HOME),
-        "html.img cannot hold html.br. It takes only html.class, html.id and html.lang."
+        "html.img cannot hold html.br. Take html.br out. Here html.img takes html.lazy or html.size."
     );
+    // Whoever presses a summary opens it, so nothing else in it can be pressed.
+    for within in ["", "html.em([html.text(\"a\")]), "] {
+        let part = format!("html.details(html.summary([{within}html.strong([html.a(home, [])])]), [])");
+        assert_eq!(repair(&part, HOME), "html.a cannot stand inside html.summary, however deep. Take one of them out.");
+    }
+    let part = "html.a(home, [html.details(html.summary([]), [])])";
+    assert_eq!(repair(part, HOME), "html.details cannot stand inside html.a, however deep. Take one of them out.");
 }
 
 /// The part that does not fit can stand behind the name of an equation.
@@ -404,7 +472,7 @@ fn a_value_of_another_type_gets_the_way_to_its_place() {
         ("html.p(names)", "html.p takes parts, and this is a list of String values. Write map(names, html.text)."),
         (r#"html.ul(["a"])"#, "A String goes in as html.text(text). html.ul cannot hold html.text. Put html.text in html.li."),
         (r#"html.stylesheet("/x")"#, "The main of Html takes parts, and this is of type Head. It goes in the head of Html."),
-        ("html.p([home])", "html.p takes parts, and this is of type Url. It goes in html.a(href, children), html.at(page, id), html.img(src, alt, attributes) or html.stylesheet(href)."),
+        ("html.p([home])", "html.p takes parts, and this is of type Url. It goes in html.a(href, children), html.at(page, id), html.icon(href), html.img(src, alt, attributes), html.preview(image, alt) or html.stylesheet(href)."),
         ("html.a(True, [])", "Expected Url and found Bool. Write a page of the program, an address in quotes as \"https://example.org\", or html.fragment(id). For a String from data, html.url(text) gives a Result."),
         (r#"html.a(html.url("https://example.org"), [])"#, "Expected Url and found a Result with one. Match it with case, Ok(x) and Error(_)."),
         (r#"html.img(home, "a", [])"#, "Expected Alt and found String. Write Alt(String) or Decoration."),
@@ -496,7 +564,7 @@ fn no_text_for_an_author_names_the_type_of_a_place() {
         kit.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
         let out = kit.wait_with_output().unwrap();
         let text = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
-        for hidden in ["Inside", "InList", "InTerms", "InTable", "InRow", "FlowContent", "PhrasingContent", "WithLinks", "NoLinks", "WithCaption", "NoCaption", "NoContent", "Around", "InForm", "NoForm", "InButton", "InControl"] {
+        for hidden in ["Inside", "InList", "InTerms", "InTable", "InRow", "FlowContent", "PhrasingContent", "WithLinks", "NoLinks", "WithCaption", "NoCaption", "NoContent", "Around", "InForm", "NoForm", "InButton", "InControl", "InSummary", "InCell", "InDetails"] {
             assert!(!text.contains(hidden), "aivk {args}\n{text}");
         }
         text
@@ -507,7 +575,7 @@ fn no_text_for_an_author_names_the_type_of_a_place() {
             assert!(text.lines().any(|own| own.trim() == *line), "aivk {args}\n{text}");
         }
     };
-    let card = "view.card goes in before, main and after of Html, and in these elements: a, article, aside, blockquote, dd, div, figcaption, figure, footer, header, li, nav, section, td, th";
+    let card = "view.card goes in before, main and after of Html, and in these elements: a, article, aside, blockquote, dd, details, div, figcaption, figure, footer, header, li, nav, section, td, th";
     let word = "view.word goes in before, main and after of Html, and in every element except these: dl, img, ol, table, tbody, tfoot, thead, tr, ul";
     says("describe view.row", &["public view.row(name String) -> Node", "view.row goes in html.ol or html.ul"]);
     says("describe view.page --signature", &["view.page(rows List(Node))->Html", "view.page takes html.li"]);
@@ -519,7 +587,10 @@ fn no_text_for_an_author_names_the_type_of_a_place() {
     says("context view --types", &["view.row goes in html.ol or html.ul", "html.ol ul take html.li", "html.li goes in html.ol or html.ul", "opaque aiv/html.Node"]);
     says("teach --library=html", &[
         "html.ELEMENT(List(Node))->Node for each element without a line of its own.",
-        "html.a takes what its own place takes, except these: a, button, figcaption, form, sign_in, sign_out",
+        "html.a takes what its own place takes, except these: a, button, details, figcaption, form, sign_in, sign_out",
+        "html.colspan rowspan go in html.td or html.th",
+        "html.img takes html.lazy or html.size",
+        "html.summary goes in html.details, before its list",
         "html.button(Act,List(Node))->Node",
         "html.number(Field(Int),String,List(Node))->Node",
         "html.done(Page,String)->Done",
