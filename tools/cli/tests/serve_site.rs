@@ -505,7 +505,7 @@ fn a_form_leads_to_the_page_of_its_act() {
     let dir = project();
     let root = dir.path();
     fs::write(root.join("src/asks.aivl"), "Act = Find(slug String, tasks Int, more Int)\n").unwrap();
-    projects::edit(root, "src/site.aivl", "[html.p(html.a(Post(\"first\"), \"First\"))]", "[html.form(Find(slug: _, tasks: _, more: _), finding)]");
+    projects::edit(root, "src/site.aivl", "html.p(html.a(Post(\"first\"), \"First\"))", "html.form(Find(slug: _, tasks: _, more: _), finding)");
     let more = r#"finding slug tasks more = [html.input(slug, "Name", []), html.select(tasks, "Tasks", numbers, []), html.radios(more, "More", numbers, []), html.submit("Go")]
 numbers = [html.option(1, "One"), html.option(2, "Two")]
 done act _ _ = case act

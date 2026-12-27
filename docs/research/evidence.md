@@ -1287,7 +1287,7 @@ Two rows of the new section end in three closers. They show a bracket that is mi
 | Guide, without the new section | 2,672 | 2,541 |
 | Bench | 246 | 236 |
 
-In the examples the short form of one part and one text took 255 tokens away. The names and the chains added 272. The chain of a row with several parts is about 70 of those: `[a, b] |> html.p` has the pipe that `html.p([a, b])` does not need. So the names are not free, and here they cost what the short forms save. No repair is in these numbers, because no author has written a view in this spelling yet.
+In the examples the short form of one part and one text took 255 tokens away. The names and the chains added 272. The chain of a row with several parts is 68 of those: `[a, b] |> html.p` has a pipe that `html.p([a, b])` does not need. So the names are not free, and here they cost what the short forms save. A text that stands among other parts keeps `html.text`. The examples have 15 of them, and writing the String alone there would save 34 tokens, about 1 %. It would also hide a class that somebody writes as a text. No repair is in these numbers, because no author has written a view in this spelling yet.
 
 `cargo test --locked -p aivlang --test html no_row_of_a_view -- --nocapture` prints the counts, and fails if a row of the examples ends in more than two closers. With `AIV_VIEWS=FOLDER` it reads another tree, such as the one of v0.3.0-dev.40. `aivk build` wrote the same files for `examples/pages` and `examples/desk` with both versions, byte for byte, and the walks of both sites give the same answer.
 
