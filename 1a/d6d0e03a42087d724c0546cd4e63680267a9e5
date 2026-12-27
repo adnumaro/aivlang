@@ -1,0 +1,44 @@
+docs/research/escapes.md
+  s_b761624552504c::t_405a1013714d90 900-915
+tools/cli/tests/walk.rs
+  s_b761624552504c::t_5a482015d97961 384-385
+  s_b761624552504c::t_71f6aa69581966 365-375,377,381-383,386,391-392
+  s_b761624552504c::t_c7d9046122ec7e 376,378-380,387-390
+docs/research/roadmap.md
+  s_b761624552504c::t_64ab5b06290868 28,33-34,38-45
+  s_b761624552504c::t_a20ae37b46de98 46
+runtime/beam/walk.hrl
+  s_b761624552504c::t_327ba6bf991648 129,132,141-142,144-154,214-215,220-225
+bench/keys/run.sh
+  s_b761624552504c::t_f608baa562b288 52,54,59,64,69
+docs/research/status.md
+  s_b761624552504c::t_64ab5b06290868 31-36
+tools/cli/src/judge/walk.rs
+  s_b761624552504c::t_327ba6bf991648 160
+docs/research/evidence.md
+  s_b761624552504c::t_c65d8565b26d66 3,1104,1679-1719
+  s_b761624552504c::t_6fba4863315df8 1720
+bench/escapes/README.md
+  s_b761624552504c::t_405a1013714d90 49-51
+bench/keys/rows.escript
+  s_b761624552504c::t_f608baa562b288 9-10,14,18-25,43-44,46-50,52,61-64,71,77-80
+  s_b761624552504c::t_8500d17d59780a 81
+justfile
+  s_b761624552504c::t_71f6aa69581966 88-90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1ad6d0e03a42087d724c0546cd4e63680267a9e5",
+  "prompts": {},
+  "sessions": {
+    "s_b761624552504c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02c8b7cb-8ba9-4bca-84b1-f9ae54323915",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
