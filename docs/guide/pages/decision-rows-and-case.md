@@ -124,6 +124,8 @@ ground floor, first floor, floor 7
 
 `case` can do much more than compare. It can look inside a value and take its parts, and the next guide is about that.
 
+Behind `case` stands one value or a call. A [chain](chains.md#when-not-to-use-one) cannot stand there, so write one that ends with the function of the `case`.
+
 Use rows for conditions, such as `minutes < 10`. Use `case` for the shape or the exact value of one thing.
 
 ## Several steps inside one row

@@ -131,7 +131,7 @@ label name seats = f"$name has $seats:d seats"
 Ada has 3 seats
 ```
 
-Where a program needs a `String` and has an `Int`, the Kit writes the `Int` as a string. For a number in the source that is the number in quotes, and for anything else a template:
+Where a program needs a `String` and has a number or a name that holds an `Int`, the Kit writes a string. The number gets quotes, and the name goes into a template:
 
 ```aiv
 main!Print = print(seats)
@@ -145,6 +145,48 @@ seats = 2 + 1
 ```built
 main!Print = print(f"$seats:d")
 seats = 2 + 1
+```
+
+A template takes names only. So the Kit writes a longer value, such as a field or a calculation, only where it can stand at the start of a [chain](chains.md):
+
+```aiv
+Seat(name String, row Int)
+main!Print = print(ada.row)
+ada = Seat(name: "Ada", row: 4)
+```
+
+```output
+4
+```
+
+```built
+Seat(name String, row Int)
+main!Print = ada.row |> f"$0:d" print
+ada = Seat(name: "Ada", row: 4)
+```
+
+Anywhere else it is refused, also in `html.text(seat.row)` inside a list. Give the value a name first:
+
+```aiv
+Seat(name String, row Int)
+main!Print = Seat(name: "Ada", row: 4) |> label print
+label seat = seat.name <> " in row " <> seat.row
+```
+
+```output
+T001 · Expected String and found Int. A template writes an Int, as in f"$n:d".
+```
+
+```aiv
+Seat(name String, row Int)
+main!Print = Seat(name: "Ada", row: 4) |> label print
+label seat Seat =
+  row = seat.row
+  seat.name <> f" in row $row:d"
+```
+
+```output
+Ada in row 4
 ```
 
 No other type becomes a `String` by itself.

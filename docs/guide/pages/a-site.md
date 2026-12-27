@@ -60,7 +60,17 @@ pages/sitemap · 11 of 11 filled.
 Built · shop/build/main · 4 pages · 404.html · 1 other file
 ```
 
-`write` names the towns that we want as files. `missing` names the page for somebody who follows a wrong address.
+`write` names the towns that we want as files. `missing` names the page for somebody who follows a wrong address. These are all the fields of the form. `view` and each `PAGE.path` need a value, and the others can be `none`:
+
+| Field | What it names |
+|---|---|
+| `view` | the function that gives the HTML of every page |
+| `write` | the pages with fields that become files |
+| `missing` | the page for a wrong address |
+| `failed` | the page for [a view that fails](serving-a-site.md#when-a-view-fails) |
+| `sign_in` | the page on which a person [signs in](forms-and-acts.md#signing-in) |
+| `PAGE.path` | the address of a page |
+| `PAGE.state` | the fields of a page that [stand after the `?`](#the-state-of-a-page) |
 
 The program has no `main`. The pages are the program, and `aivk build` writes each of them as a file:
 
@@ -153,13 +163,27 @@ Trips · No file, because its address has a state, and a host of files does not 
 <main><a href="/trips/?sort=price">The cheapest trips</a></main>
 ```
 
-The state stands after the `?`, and a field with its value at the start is left out. So one page in one state has exactly one address. `Trips` has no file, because a server of files gives the same file for every state. The next guide [serves such pages](serving-a-site.md).
+The state stands after the `?`, and a field with its value at the start is left out. So every link of the site writes a page in one state in the same way. A person can write it differently, as `/trips/?page=1`, and gets the page too. Its line with `canonical` then says `/trips/`, the one address of this state. `Trips` has no file, because a server of files gives the same file for every state. The next guide [serves such pages](serving-a-site.md).
 
-An address carries a string, an integer, a Boolean or a type whose alternatives have no fields. It can also carry a type with one of the first three in it, if that type stands in a module without functions. A field of the state can be a list or a `Result(T, Nil)` of these.
+An address carries a string, an integer, a Boolean, a [`Day`](aiv-day.md) or a type whose alternatives have no fields. It can also carry a type with one of the first three in it, if that type stands in a module without functions. A field of the state can be a list or a `Result(T, Nil)` of these.
+
+The type of a field says how its value at the start is written:
+
+| Type of the field | At the start |
+|---|---|
+| `String` | a text in quotes, as `words ""` |
+| `Int` | a number, as `page 1` |
+| `Bool` | `true` or `false`, as `free false` |
+| `Day` | a day in quotes, as `since "2027-01-04"` |
+| alternatives without fields | the name of one, as `sort Date` |
+| a type with one value in it | that value, as `who "Ada"` for `Who(String)` |
+| `Result(T, Nil)` or `List(T)` | `none`, as `until none` |
+
+A search in which nobody has to give a day has a field of the type `Result(Day, Nil)`.
 
 ## A search
 
-A person can change the state of a page too. `html.form` takes the page and the name of a function, which gets the fields of the page in their order. A control stands for each field that a person can change, and `_` for one that stays:
+A person can change the state of a page too. `html.form` takes the page and the name of a function, which gets the fields of the page in their order. A control stands for each field that a person can change, and `_` for one that stays. [Which control a field can have](forms-and-acts.md#the-controls) depends on its type:
 
 ```text shop/src/sitemap.aivl
 Page = Home | Trips(sort Sort, words String)
@@ -189,7 +213,11 @@ Trips · No file, because its address has a state, and a host of files does not 
 <form action="/trips/" id="trips"><input type="hidden" name="sort" value="price" autocomplete="off"><div><label for="trips-words">Search</label><input type="text" id="trips-words" name="words" value=""></div><button>Search</button></form>
 ```
 
+The page stands written out in `html.form`, with a value for each field. A name that holds the page is refused with `P003 · html.form needs its act or its page written out here`, because the function gets the fields and not the page.
+
 The browser writes what somebody types into the address, as `/trips/?sort=price&words=lima`. So a search is a page like any other, and people can share it. In the state of a page a `String` can be empty. Somebody who asks a service to change something fills a form for an act, and there [an empty field](forms-and-acts.md#which-fields-can-stay-empty) is a mistake, unless its type says otherwise.
+
+A value that cannot be read counts as one that nobody gave. `/trips/?sort=cheapest` shows the trips by `Date`, the value at the start. An `Int` with letters and a day that the calendar does not have also give the value at the start. The status is 200, and nothing tells the program or the person that a value was left out. In the path, such a value leads to the page for a wrong address.
 
 ## A page that does not exist
 
@@ -221,7 +249,7 @@ pages/sitemap · 9 of 9 filled.
 H010 · main.towns holds the page "/towns/Atlantis/", and main.view gives an Error for it. Take the page out of main.towns, or give it a view.
 ```
 
-`aivk build` writes the pages without fields and those in the value that `write` names. It also follows every link in them. A link to a town that is not in `towns` is refused, because in the finished site it would lead nowhere. A link to a page for which `view` gives an `Error` is refused on every page, also on one that is no file.
+`aivk build` writes the pages without fields and those in the value that `write` names. It also follows every link in them. A link to a town that is not in `towns` is refused, because in the finished site it would lead nowhere. A link that stands in the program with all its values, such as `html.a(Town("Atlantis"), ...)`, is refused on every page if `view` gives an `Error` for it, also on a page that is no file. If the name of the town comes from data, `aivk build` finds the wrong link only on the pages that it writes. `aivk check` follows no link.
 
 ## What each page needs
 
