@@ -47,15 +47,22 @@ impl Drop for Host {
 
 impl App {
     fn placed(share: &str, owned: &str) -> Self {
+        let app = Self::empty("tasks");
+        let list = ["list=true", &format!("owned={owned}")];
+        projects::fill(app.project(), "web/tasks", &list);
+        projects::fill(app.project(), "access/task", &[&format!("share.by={share}")]);
+        app
+    }
+
+    /// An example with a login and a key of its own, before anything is deployed.
+    fn empty(example: &str) -> Self {
         let (space, root) = (Space::empty(), tempdir().unwrap());
-        projects::place("tasks", root.path());
-        projects::edit(root.path(), "aiv.toml", "aiv_tasks", &space.role());
-        projects::fill(
-            root.path(),
-            "web/tasks",
-            &["list=true", &format!("owned={owned}")],
-        );
-        projects::fill(root.path(), "access/task", &[&format!("share.by={share}")]);
+        projects::place(example, root.path());
+        let (role, key) = (format!("aiv_{example}"), format!("AIV_{}_KEY", example.to_uppercase()));
+        projects::edit(root.path(), "aiv.toml", &role, &space.role());
+        if example != "tasks" {
+            projects::edit(root.path(), "aiv.toml", &key, "AIV_TASKS_KEY");
+        }
         Self {
             space,
             root,
@@ -65,7 +72,18 @@ impl App {
     }
 
     pub(super) fn new(share: &str, owned: &str, people: &[&str]) -> Self {
-        let app = Self::placed(share, owned);
+        Self::placed(share, owned).deployed(people)
+    }
+
+    /// An example after `change` has changed it.
+    pub(super) fn of(example: &str, people: &[&str], change: impl FnOnce(&Path)) -> Self {
+        let app = Self::empty(example);
+        change(app.project());
+        app.deployed(people)
+    }
+
+    fn deployed(self, people: &[&str]) -> Self {
+        let app = self;
         let done = app.ok(&mut app.kit("deploy"), None);
         assert_eq!(done["people"], "database");
         app.activate(0);
@@ -182,7 +200,16 @@ impl App {
 }
 
 impl Host {
+    pub(super) fn address(&self) -> &str {
+        &self.1
+    }
+
     pub(super) fn ask(&self, name: &str, method: &str, path: &str, body: &Value) -> (u16, Value) {
+        self.to(name, method, &format!("/tasks{path}"), body)
+    }
+
+    /// The same for any address of the service.
+    pub(super) fn to(&self, name: &str, method: &str, path: &str, body: &Value) -> (u16, Value) {
         let secret = if name == "nobody" {
             NOBODY.into()
         } else {
@@ -198,7 +225,7 @@ impl Host {
             body.to_string()
         };
         let mut head = format!(
-            "{method} /tasks{path} HTTP/1.1\r\nHost: {}\r\nAuthorization: Bearer {secret}\r\n",
+            "{method} {path} HTTP/1.1\r\nHost: {}\r\nAuthorization: Bearer {secret}\r\n",
             self.1
         );
         if !body.is_empty() {

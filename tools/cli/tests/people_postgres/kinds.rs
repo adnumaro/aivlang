@@ -1,0 +1,566 @@
+//! Services with several kinds of record: the shop, the wiki and the blog of the examples. Who
+//! gets what through JSON and on the pages, and what two people do at once.
+use super::keys::{WAIT, between};
+use super::pages::{get, send};
+use super::service::{App, Host};
+use crate::projects::{self, header, sending};
+use serde_json::{Value, json};
+use std::{collections::BTreeSet, path::Path, thread};
+
+const NONE: Value = Value::Null;
+
+struct Site {
+    app: App,
+    host: Host,
+}
+
+impl Site {
+    /// This example with a record `main` that the operator has started for `owner`, who has
+    /// given it a value and lets these two in.
+    fn new(example: &str, first: Value, people: &[&str], change: impl FnOnce(&Path)) -> Self {
+        let kind = example;
+        let all = [&["owner", "editor", "member"], people].concat();
+        let app = App::of(example, &all, change);
+        let own = &mut app.command(&["people", "own", "owner", &format!("{kind}=main")]);
+        assert_eq!(app.ok(own, None)["ok"], true);
+        let host = app.serve();
+        let site = Self { app, host };
+        let main = format!("/{kind}s/main");
+        site.done("owner", "PUT", &main, json!({"id":"first","version":0,"value":first}));
+        for role in ["editor", "member"] {
+            site.share(&main, role, role);
+        }
+        site
+    }
+
+    fn share(&self, record: &str, person: &str, role: &str) {
+        let body = json!({"person":person,"role":role});
+        let (code, answer) = self.host.to("owner", "POST", &format!("{record}/people"), &body);
+        assert_eq!((code, &answer["role"]), (200, &json!(role)), "{answer}");
+    }
+
+    fn ask(&self, name: &str, method: &str, path: &str, body: &Value) -> (u16, Value) {
+        self.host.to(name, method, path, body)
+    }
+
+    /// A change that the service makes, and the key of its record.
+    #[track_caller]
+    fn done(&self, name: &str, method: &str, path: &str, body: Value) -> String {
+        let (code, answer) = self.ask(name, method, path, &body);
+        assert_eq!(code, 200, "{name} {method} {path} {body} {answer}");
+        answer["key"].as_str().unwrap().to_owned()
+    }
+
+    #[track_caller]
+    fn denied(&self, name: &str, method: &str, path: &str, body: Value) {
+        let answer = self.ask(name, method, path, &body);
+        assert_eq!(answer, (403, json!({"error":"denied"})), "{name} {method} {path} {body}");
+    }
+
+    /// What a person reads of a record in JSON, if they get it.
+    fn read(&self, name: &str, path: &str) -> Option<Value> {
+        let (code, answer) = self.ask(name, "GET", path, &NONE);
+        match code {
+            200 => Some(answer["value"].clone()),
+            _ => {
+                assert_eq!((code, answer), (403, json!({"error":"denied"})));
+                None
+            }
+        }
+    }
+
+    #[track_caller]
+    fn page(&self, name: &str, path: &str) -> String {
+        let (code, main) = get(self.host.address(), name, path);
+        assert_eq!(code, 200, "{name} {path} {main}");
+        main
+    }
+
+    fn lost(&self, name: &str, path: &str) -> bool {
+        let code = get(self.host.address(), name, path).0;
+        assert!([200, 401, 404].contains(&code), "{name} {path} {code}");
+        code != 200
+    }
+
+    /// Fill in the form for this act on a page and send it: the status, and the next address or
+    /// the page that says why not.
+    #[track_caller]
+    fn act(&self, name: &str, path: &str, act: &str, typed: &[(&str, &str)]) -> (u16, String) {
+        self.send(name, path, &sending(&self.page(name, path), act, typed))
+    }
+
+    fn send(&self, name: &str, path: &str, form: &str) -> (u16, String) {
+        let (code, head, main) = send(self.host.address(), name, path, form);
+        match code {
+            303 => (code, header(&head, "Location").to_owned()),
+            _ => (code, main),
+        }
+    }
+}
+
+/// Whether a page has a form for this act.
+fn offers(main: &str, act: &str) -> bool {
+    main.contains(&format!("name=\"Act\" value=\"{act} "))
+}
+
+fn tea(name: &str, price: i64, sale: &str) -> Value {
+    json!({"shop":"main","name":name,"price":price,"cost":1,"sale":sale})
+}
+
+fn shop(people: &[&str], change: impl FnOnce(&Path)) -> Site {
+    Site::new("shop", json!({"name":"Tea","open":true}), people, change)
+}
+
+impl Site {
+    fn product(&self, id: &str, price: i64) -> String {
+        self.done("editor", "POST", "/products", json!({"id":id,"value":tea(id, price, "Selling")}))
+    }
+
+    /// A cart of this person with two of each of these products.
+    fn cart(&self, name: &str, products: &[&str]) -> String {
+        let cart = self.done(name, "POST", "/carts", json!({"id":"cart","input":{"shop":"main"}}));
+        for (at, product) in products.iter().enumerate() {
+            let put = json!({"id":format!("put{at}"),"version":at + 1,"input":{"product":product,"count":2}});
+            self.done(name, "POST", &format!("/carts/{cart}/put"), put);
+        }
+        cart
+    }
+}
+
+/// Visitors see the products, a cart is for its customer alone, an order takes the prices that
+/// the service has, and the staff are the editors of the shop.
+#[test]
+fn a_shop_has_products_carts_orders_and_staff() {
+    let site = shop(&["ana", "ben"], |_| {});
+    // The staff adds two products on a page, and everybody finds them.
+    assert!(!offers(&site.page("member", "/desk/"), "stock") && offers(&site.page("editor", "/desk/"), "stock"));
+    let add = |name: &str, price: &str| {
+        let (code, place) = site.act("editor", "/desk/", "stock", &[("name", name), ("price", price), ("cost", "1")]);
+        assert_eq!(code, 303, "{place}");
+        place
+    };
+    let (green, black) = (add("Green", "5"), add("Black", "7"));
+    let main = site.page("", "/");
+    assert!(main.contains(">Green<") && main.contains(">Black<"), "{main}");
+    let main = site.page("", &green);
+    assert!(main.contains("5 cents") && main.contains("Sign in to buy this.") && !offers(&main, "start"), "{main}");
+    // Only the staff changes a price.
+    assert!(offers(&site.page("editor", &green), "reprice") && !offers(&site.page("ana", &green), "reprice"));
+
+    // A customer opens a cart, puts two products into it and orders.
+    assert_eq!(site.act("ana", &green, "start", &[]).0, 303);
+    assert_eq!(site.act("ana", &green, "pick", &[("count", "2")]), (303, "/cart/".into()));
+    assert_eq!(site.act("ana", &black, "pick", &[("count", "1")]), (303, "/cart/".into()));
+    let main = site.page("ana", "/cart/");
+    assert!(main.contains("2 × ") && main.contains("Green") && main.contains("Black"), "{main}");
+    assert!(site.page("ben", "/cart/").contains("You have no cart yet."));
+    let form = sending(&main, "buy", &[]);
+    let (code, order) = site.send("ana", "/cart/", &form);
+    assert_eq!(code, 303, "{order}");
+    // A second press finds the same order.
+    assert_eq!(site.send("ana", "/cart/", &form), (303, order.clone()));
+    let main = site.page("ana", &order);
+    assert!(main.contains("17 cents, placed") && offers(&main, "cancel") && !offers(&main, "send"), "{main}");
+    // The staff finds the order and sends it. Nobody else learns that it is there.
+    assert!(site.page("editor", "/desk/orders/").contains(&order));
+    assert!(!site.page("ben", "/mine/").contains(&order) && site.lost("ben", &order) && site.lost("member", &order) && site.lost("", &order));
+    assert_eq!(site.act("editor", &order, "send", &[]).0, 303);
+    let main = site.page("ana", &order);
+    assert!(main.contains("17 cents, sent") && !offers(&main, "cancel"), "{main}");
+    // The price changes afterwards, and the order keeps its own.
+    let price = sending(&site.page("editor", &green), "reprice", &[("price", "50")]);
+    assert_eq!(site.send("editor", &green, &format!("{price}&sale=selling")).0, 303);
+    assert!(site.page("ana", &order).contains("17 cents, sent"));
+
+    // What is sold out goes into no cart, and the page says why.
+    let old = site.done("editor", "POST", "/products", json!({"id":"old","value":tea("Old", 9, "SoldOut")}));
+    let (code, main) = site.act("ana", &green.replace(&green[5..37], &old), "pick", &[("count", "1")]);
+    assert!(code == 422 && main.contains("Something of this is sold out."), "{code} {main}");
+    // An order is never what somebody writes into it.
+    let forged = json!({"id":"forged","value":{"shop":"main","lines":[],"total":0,"stage":"Placed"}});
+    assert_eq!(site.ask("ana", "POST", "/orders", &forged).0, 400);
+}
+
+/// Forty lines name forty products, and the host reads all of them in one statement.
+#[test]
+fn a_page_reads_what_a_record_names_at_once() {
+    let site = shop(&["ana"], |_| {});
+    let products: Vec<_> = (0..40).map(|at| site.product(&format!("Tea{at}"), 5)).collect();
+    let products: Vec<_> = products.iter().map(String::as_str).collect();
+    site.cart("ana", &products);
+    // One page may ask 32 times.
+    let main = site.page("ana", "/cart/");
+    assert!((0..40).all(|at| main.contains(&format!(">Tea{at}<")) || main.contains(&format!("Tea{at}"))), "{main}");
+}
+
+const PEOPLE: [&str; 6] = ["nobody", "ana", "ben", "member", "editor", "owner"];
+
+/// Every person and every kind of the shop: what they read in JSON, and what they change.
+/// Whoever may not do it hears the same as for a record that is not there.
+#[test]
+fn each_person_has_the_rights_of_their_roles() {
+    let first = json!({"name":"Tea","open":true,"safe":"under the desk"});
+    let site = Site::new("shop", first.clone(), &["ana", "ben"], |root| {
+        // A field for the owner of the shop alone. In what lies in the shop they are an editor.
+        projects::edit(root, "src/domain.aivl", "Shop(name String, open Bool)", "Shop(name String, open Bool, safe String)");
+        projects::fill(root, "access/shop", &["safe=owner"]);
+    });
+    let green = site.product("Green", 5);
+    let cart = site.cart("ana", &[&green]);
+    let order = |id: &str| site.done("ana", "POST", "/orders", json!({"id":id,"input":{"cart":cart}}));
+    let (one, two) = (order("one"), order("two"));
+    let all = "lines shop stage total";
+    let read = [
+        ("/shops/", "main", ["", "", "", "name open", "name open", "name open safe"]),
+        ("/products/", &*green, ["", "", "", "name price sale shop", "cost name price sale shop", "cost name price sale shop"]),
+        ("/carts/", &*cart, ["", "lines shop", "", "", "", ""]),
+        ("/orders/", &*one, ["", all, "", "", all, all]),
+    ];
+    for (base, key, fields) in read {
+        for (name, fields) in PEOPLE.iter().zip(fields) {
+            let value = site.read(name, &format!("{base}{key}"));
+            let own: Vec<_> = value.iter().flat_map(|value| value.as_object().unwrap().keys()).cloned().collect();
+            assert_eq!(own.join(" "), fields, "{name} {base}");
+            assert_eq!(site.read(name, &format!("{base}{}", "0".repeat(32))), None);
+        }
+    }
+
+    // Each of them tries each change, and the version is always the next one.
+    let version = |path: &str| {
+        let own = PEOPLE.iter().find_map(|name| {
+            let (code, answer) = site.ask(name, "GET", path, &NONE);
+            (code == 200).then(|| answer["version"].clone())
+        });
+        own.unwrap()
+    };
+    let change = |path: &str, form: &str, more: Value, wanted: [u16; 6]| {
+        for (name, wanted) in PEOPLE.iter().zip(wanted) {
+            let mut body = more.clone();
+            body["id"] = json!(format!("{name}-{}", path.len()));
+            let method = if form.is_empty() { "PUT" } else { "POST" };
+            let record = |key: &str| {
+                let (base, _) = path.rsplit_once('/').unwrap();
+                format!("{base}/{key}{form}")
+            };
+            body["version"] = version(path);
+            let own = record(path.rsplit_once('/').unwrap().1);
+            assert_eq!(site.ask(name, method, &own, &body).0, wanted, "{name} {own}");
+            site.denied(name, method, &record(&"0".repeat(32)), body);
+        }
+    };
+    let product = json!({"value":tea("Green", 6, "Selling")});
+    change("/shops/main", "", json!({"value":first}), [403, 403, 403, 403, 403, 200]);
+    change(&format!("/products/{green}"), "", product, [403, 403, 403, 403, 200, 200]);
+    let put = json!({"input":{"product":green,"count":1}});
+    change(&format!("/carts/{cart}"), "/put", put, [403, 200, 403, 403, 403, 403]);
+    // The operation itself refuses the customer.
+    let send = json!({"id":"send","version":1});
+    for name in ["nobody", "ana", "ben", "member"] {
+        site.denied(name, "POST", &format!("/orders/{one}/send"), send.clone());
+    }
+    site.done("editor", "POST", &format!("/orders/{one}/send"), send.clone());
+    site.done("owner", "POST", &format!("/orders/{two}/send"), send);
+
+    // A product comes from the staff, and each person has one cart.
+    for (name, wanted) in PEOPLE.iter().zip([403, 403, 403, 403, 200, 200]) {
+        let body = json!({"id":format!("{name}-new"),"value":tea("New", 5, "Selling")});
+        assert_eq!(site.ask(name, "POST", "/products", &body).0, wanted, "{name}");
+    }
+    for (name, wanted) in PEOPLE.iter().zip([403, 403, 200, 200, 200, 200]) {
+        let body = json!({"id":format!("{name}-cart"),"input":{"shop":"main"}});
+        assert_eq!(site.ask(name, "POST", "/carts", &body).0, wanted, "{name}");
+    }
+    // Nobody orders what is in the cart of somebody else.
+    for name in ["nobody", "ben", "member", "editor", "owner"] {
+        site.denied(name, "POST", "/orders", json!({"id":"theirs","input":{"cart":cart}}));
+    }
+    // Only the owner of the shop lets somebody in, and a product has no people of its own.
+    for (name, wanted) in PEOPLE.iter().zip([403, 403, 403, 403, 403, 200]) {
+        let body = json!({"person":"ben","role":"member"});
+        assert_eq!(site.ask(name, "POST", "/shops/main/people", &body).0, wanted, "{name}");
+        site.denied(name, "POST", &format!("/products/{green}/people"), body);
+    }
+
+    // The lists follow the same roles.
+    let list = |name: &str, path: &str| site.ask(name, "GET", path, &NONE).1["items"].as_array().map(Vec::len);
+    for (path, wanted) in [
+        ("/products?within=main", [None, Some(0), Some(3), Some(3), Some(3), Some(3)]),
+        ("/orders?within=main", [None, Some(2), Some(0), Some(0), Some(2), Some(2)]),
+        ("/orders", [None, Some(2), Some(0), Some(0), Some(0), Some(0)]),
+        ("/shops", [None, Some(0), Some(1), Some(1), Some(1), Some(1)]),
+    ] {
+        assert_eq!(PEOPLE.map(|name| list(name, path)), wanted, "{path}");
+    }
+
+    // Without the role in the shop nothing in it is left, and what somebody owns stays.
+    site.share("/shops/main", "editor", "none");
+    assert_eq!(site.read("editor", &format!("/products/{green}")), None);
+    assert_eq!(site.read("editor", &format!("/orders/{one}")), None);
+    assert_eq!(list("editor", "/orders?within=main"), Some(0));
+    assert_eq!(list("editor", "/carts"), Some(1));
+}
+
+/// Several people with a role change the pages of a wiki, and somebody without one gets nothing.
+#[test]
+fn a_wiki_has_pages_that_several_people_change() {
+    let site = Site::new("wiki", json!({"name":"Notes"}), &["ana"], |_| {});
+    let write = |name: &str, page: &str| site.act(name, "/", "write", &[("name", page), ("text", "Hello")]);
+    assert_eq!(write("owner", "start"), (303, "/wiki/start/".into()));
+    assert_eq!(write("editor", "rules"), (303, "/wiki/rules/".into()));
+    let (code, main) = write("editor", "start");
+    assert!(code == 422 && main.contains("Another page has this word."), "{main}");
+    let (code, main) = write("editor", "No good");
+    assert!(code == 422 && main.contains("That is not possible."), "{main}");
+
+    // A member reads, and somebody without a role and a visitor find no page at all.
+    let main = site.page("member", "/wiki/start/");
+    assert!(main.contains("Hello") && !offers(&main, "edit") && !offers(&site.page("member", "/"), "write"), "{main}");
+    for name in ["ana", ""] {
+        let [there, missing] = ["start", "none"].map(|page| {
+            let (code, main) = get(site.host.address(), name, &format!("/wiki/{page}/"));
+            (code, main.replace(page, "PAGE"))
+        });
+        assert!(there.0 != 200 && there == missing, "{there:?} {missing:?}");
+    }
+    let main = site.page("ana", "/");
+    assert!(!main.contains("start") && !offers(&main, "write"), "{main}");
+    // Two people have the same page open. The second one sees what the first one wrote, with
+    // their own text still in the form.
+    let old = sending(&site.page("owner", "/wiki/start/"), "edit", &[("text", "From the owner")]);
+    assert_eq!(site.act("editor", "/wiki/start/", "edit", &[("text", "From the editor")]).0, 303);
+    let (code, main) = site.send("owner", "/wiki/start/", &old);
+    assert!(code == 409 && main.contains("From the editor") && main.contains("From the owner"), "{main}");
+    assert_eq!(site.act("owner", "/wiki/start/", "edit", &[("text", "From both")]).0, 303);
+    // A page names others, and only ones that are there.
+    let link = |see: &str| format!("{}&see={see}", sending(&site.page("editor", "/wiki/start/"), "edit", &[]));
+    assert_eq!(site.send("editor", "/wiki/start/", &link("rules")).0, 303);
+    let main = site.page("member", "/wiki/start/");
+    assert!(main.contains("From both") && main.contains("<a href=\"/wiki/rules/\""), "{main}");
+    assert_ne!(site.send("editor", "/wiki/start/", &link("nothing")).0, 303);
+
+    // Whoever is let in can write, and cannot any more afterwards, also not with an old form.
+    site.share("/wikis/main", "ana", "editor");
+    assert_eq!(write("ana", "ana"), (303, "/wiki/ana/".into()));
+    let form = sending(&site.page("ana", "/wiki/start/"), "edit", &[("text", "Mine")]);
+    site.share("/wikis/main", "ana", "none");
+    assert!(site.lost("ana", "/wiki/ana/"));
+    assert_ne!(site.send("ana", "/wiki/start/", &form).0, 303);
+    assert!(site.page("member", "/wiki/start/").contains("From both"));
+}
+
+/// Visitors read what is published, the authors the drafts too, and any reader comments.
+#[test]
+fn a_blog_has_drafts_that_visitors_do_not_see_and_comments() {
+    let site = Site::new("blog", json!({"name":"Notes"}), &["ana", "ben"], |_| {});
+    let write = |slug: &str, title: &str| {
+        let typed = [("slug", slug), ("title", title), ("body", "Hello")];
+        assert_eq!(site.act("editor", "/desk/", "write", &typed), (303, format!("/post/{slug}/")));
+    };
+    write("first", "One");
+    write("second", "Two");
+    let post = "/post/first/";
+    let readers = ["", "ana", "member", "editor", "owner"];
+    let got = |path: &str| readers.map(|name| !site.lost(name, path));
+    // A draft is for the people of the blog, and for the others it is as if it were not there.
+    assert_eq!(got(post), [false, false, true, true, true]);
+    assert_eq!(get(site.host.address(), "", post), get(site.host.address(), "", "/post/none/"));
+    assert!(!site.page("", "/").contains("One") && site.page("editor", "/desk/").contains("One"));
+    assert_eq!(["member", "editor"].map(|name| offers(&site.page(name, post), "publish")), [false, true]);
+    // Nobody comments on what they cannot read. The JSON route says no more than the page.
+    let say = |post: &str| json!({"id":format!("say-{post}"),"value":{"post":post,"text":"Early"}});
+    let refused = site.ask("ana", "POST", "/comments", &say("first"));
+    assert_eq!(refused, (403, json!({"error":"denied"})));
+    assert_eq!(refused, site.ask("ana", "POST", "/comments", &say("none")));
+
+    for path in [post, "/post/second/"] {
+        assert_eq!(site.act("editor", path, "publish", &[]).0, 303);
+    }
+    assert_eq!(got(post), [true; 5]);
+    // The newest one is first.
+    let main = site.page("", "/");
+    assert!(main.find("Two").unwrap() < main.find("One").unwrap() && !offers(&site.page("", post), "say"), "{main}");
+    assert_eq!(site.act("ana", post, "say", &[("text", "Nice")]).0, 303);
+    assert_eq!(site.act("ben", post, "say", &[("text", "Thanks")]).0, 303);
+    let main = site.page("", post);
+    assert!(main.find("Nice").unwrap() < main.find("Thanks").unwrap(), "{main}");
+    // Each reader corrects their own comment, and the staff none.
+    let place = main.split("/comment/").nth(1).unwrap().split('/').next().unwrap();
+    let place = format!("/comment/{place}/");
+    assert_eq!(["", "ana", "ben", "editor", "owner"].map(|name| offers(&site.page(name, &place), "correct")), [false, true, false, false, false]);
+    assert_eq!(site.act("ana", &place, "correct", &[("text", "Very nice")]).0, 303);
+    assert!(site.page("", post).contains("Very nice"));
+
+    // A post that is a draft again takes its comments with it, and each reader keeps their own.
+    assert_eq!(site.act("editor", post, "hide", &[]).0, 303);
+    assert_eq!(got(post), [false, false, true, true, true]);
+    assert_eq!(["", "ben", "ana", "editor"].map(|name| site.lost(name, &place)), [true, true, false, false]);
+    assert!(site.page("ana", &place).contains("The post is not public any more."));
+}
+
+impl Site {
+    /// Another host of the same service, whose first message with these words stops.
+    fn held(&mut self, words: &'static str) -> (Host, super::keys::Between) {
+        let way = between(&self.app, words);
+        self.app.through = Some(way.port);
+        let host = self.app.serve();
+        self.app.through = None;
+        (host, way)
+    }
+}
+
+const CREATES: &str = "aiv_people_create_record";
+
+/// Two orders have read the old price when it changes. Neither of them stores it.
+#[test]
+fn an_order_has_the_price_of_the_moment_in_which_it_is_stored() {
+    let mut site = shop(&["ana", "ben"], |_| {});
+    let green = site.product("Green", 5);
+    let carts = ["ana", "ben"].map(|name| site.cart(name, &[&green]));
+    let before = site.done("ana", "POST", "/orders", json!({"id":"before","input":{"cart":carts[0]}}));
+    let (one, first) = site.held(CREATES);
+    let (two, second) = site.held(CREATES);
+    let orders = thread::scope(|scope| {
+        let asked = [("ana", &one, &carts[0]), ("ben", &two, &carts[1])].map(|(name, host, cart)| {
+            scope.spawn(move || host.to(name, "POST", "/orders", &json!({"id":"race","input":{"cart":cart}})))
+        });
+        first.stopped.recv_timeout(WAIT).unwrap();
+        second.stopped.recv_timeout(WAIT).unwrap();
+        let price = json!({"id":"price","version":1,"value":tea("Green", 9, "Selling")});
+        site.done("editor", "PUT", &format!("/products/{green}"), price);
+        first.go.send(true).unwrap();
+        second.go.send(true).unwrap();
+        asked.map(|order| order.join().unwrap())
+    });
+    for (name, (code, order)) in ["ana", "ben"].iter().zip(orders) {
+        assert_eq!(code, 200, "{order}");
+        let order = site.read(name, &format!("/orders/{}", order["key"].as_str().unwrap())).unwrap();
+        assert_eq!((&order["total"], &order["lines"][0]["price"]), (&json!(18), &json!(9)), "{order}");
+    }
+    let order = site.read("ana", &format!("/orders/{before}")).unwrap();
+    assert_eq!(order["total"], 10);
+}
+
+/// Two people create a record in the same one at the same moment, and one person two.
+#[test]
+fn two_creations_at_once_end_as_one_after_the_other() {
+    let mut site = Site::new("blog", json!({"name":"Notes"}), &[], |_| {});
+    let post = |id: &str, slug: &str, title: &str| json!({"id":id,"value":{"blog":"main","slug":slug,"title":title,"body":"","status":"Draft"}});
+    // The same name: one of them has it.
+    let both = race(&mut site, "/posts", [("editor", post("a", "same", "One")), ("owner", post("b", "same", "Two"))]);
+    let codes: BTreeSet<_> = both.iter().map(|(code, _)| *code).collect();
+    assert_eq!(codes, [200, 403].into(), "{both:?}");
+    // Two names: both are there.
+    let both = race(&mut site, "/posts", [("editor", post("c", "left", "One")), ("owner", post("d", "right", "Two"))]);
+    assert_eq!(both.map(|(code, _)| code), [200, 200]);
+    let list = site.ask("member", "GET", "/posts?within=main", &NONE).1;
+    assert_eq!(list["items"].as_array().unwrap().len(), 3);
+
+    // One person sends one form twice, and then two of which only one has room.
+    let mut site = shop(&["ana", "ben"], |_| {});
+    let cart = |id: &str| json!({"id":id,"input":{"shop":"main"}});
+    let both = race(&mut site, "/carts", [("ana", cart("a")), ("ana", cart("a"))]);
+    assert!(both[0].0 == 200 && both[0] == both[1], "{both:?}");
+    let both = race(&mut site, "/carts", [("ben", cart("a")), ("ben", cart("b"))]);
+    let codes: BTreeSet<_> = both.iter().map(|(code, _)| *code).collect();
+    assert_eq!(codes, [200, 403].into(), "{both:?}");
+}
+
+/// Send both through hosts of their own, and let both go when each is about to write.
+fn race(site: &mut Site, path: &str, asks: [(&str, Value); 2]) -> [(u16, Value); 2] {
+    let (one, first) = site.held(CREATES);
+    let (two, second) = site.held(CREATES);
+    let [left, right] = asks;
+    thread::scope(|scope| {
+        let left = scope.spawn(|| one.to(left.0, "POST", path, &left.1));
+        let right = scope.spawn(|| two.to(right.0, "POST", path, &right.1));
+        first.stopped.recv_timeout(WAIT).unwrap();
+        second.stopped.recv_timeout(WAIT).unwrap();
+        first.go.send(true).unwrap();
+        second.go.send(true).unwrap();
+        [left.join().unwrap(), right.join().unwrap()]
+    })
+}
+
+/// The role above goes away while somebody creates a record below it.
+#[test]
+fn a_role_that_is_taken_away_stops_a_creation_on_its_way() {
+    let mut site = shop(&[], |_| {});
+    let (host, way) = site.held(CREATES);
+    let body = json!({"id":"late","value":tea("Late", 5, "Selling")});
+    thread::scope(|scope| {
+        let asked = scope.spawn(|| host.to("editor", "POST", "/products", &body));
+        way.stopped.recv_timeout(WAIT).unwrap();
+        site.share("/shops/main", "editor", "member");
+        way.go.send(true).unwrap();
+        assert_eq!(asked.join().unwrap(), (403, json!({"error":"denied"})));
+    });
+    let list = site.ask("owner", "GET", "/products?within=main", &NONE).1;
+    assert_eq!(list["items"], json!([]));
+}
+
+/// A kind that has records and another type stops the operator, by its name. What a type can
+/// say more does not, and the other kinds go on in any case.
+#[test]
+fn a_changed_type_of_one_kind_leaves_the_others_as_they_are() {
+    let mut site = shop(&["ana"], |_| {});
+    let green = site.product("Green", 5);
+    let cart = site.cart("ana", &[&green]);
+    let order = site.done("ana", "POST", "/orders", json!({"id":"one","input":{"cart":cart}}));
+    let root = site.app.project().to_owned();
+    // Another state and a field that can be missing.
+    projects::edit(&root, "src/domain.aivl", "Sent | Cancelled", "Sent | Cancelled | Returned");
+    projects::edit(&root, "src/domain.aivl", "total Int, stage Stage)", "total Int, stage Stage, note Result(String, Nil))");
+    projects::edit(&root, "src/order.aivl", "stage: Placed)", "stage: Placed, note: Error(Nil))");
+    projects::edit(&root, "src/site.aivl", "  Cancelled -> \", cancelled\"", "  Cancelled -> \", cancelled\"\n  Returned -> \", returned\"");
+    site.app.activate(1);
+    site.host = site.app.serve();
+    let old = site.read("ana", &format!("/orders/{order}")).unwrap();
+    assert_eq!((&old["total"], &old["note"]), (&json!(10), &NONE), "{old}");
+    site.done("editor", "POST", &format!("/orders/{order}/send"), json!({"id":"send","version":1}));
+
+    // A field that every record has.
+    projects::edit(&root, "src/domain.aivl", "Cart(shop shop.Key, lines List(Line))", "Cart(shop shop.Key, lines List(Line), note String)");
+    projects::edit(&root, "src/cart.aivl", "lines: [])", "lines: [], note: \"\")");
+    let grants = |app: &App, more: &[&str]| {
+        let mut command = app.kit("grants");
+        command.args(["--expect", "2"]).args(more);
+        app.told(&mut command, None)
+    };
+    let (ok, out, err) = grants(&site.app, &[]);
+    assert!(!ok && out.is_empty() && err.contains("cart") && err.contains("--leave cart"), "{err}");
+    // The version before still serves everything.
+    assert!(site.read("ana", &format!("/carts/{cart}")).is_some());
+    let (ok, _, err) = grants(&site.app, &["--leave", "cart"]);
+    assert!(ok, "{err}");
+    site.host = site.app.serve();
+    assert_eq!(site.read("ana", &format!("/carts/{cart}")), None);
+    assert!(site.read("ana", &format!("/orders/{order}")).is_some() && site.read("editor", &format!("/products/{green}")).is_some());
+    site.cart("ana", &[&green]);
+    let audit = site.app.ok(site.app.kit("audit").args(["--json", "--deep", "--active"]), None);
+    assert_eq!(audit["active_forms_match"], true, "{audit}");
+}
+
+/// An operator starts a record that nobody can create, and gives it to somebody else later.
+#[test]
+fn an_operator_gives_a_record_to_its_owner() {
+    let site = shop(&["ana"], |_| {});
+    site.product("Green", 5);
+    let own = |name: &str, record: &str| {
+        let mut command = site.app.command(&["people", "own", name, record]);
+        site.app.told(&mut command, None)
+    };
+    for (record, says) in [("product=x", "product"), ("cart=x", "cart"), ("none=main", "none"), ("shop", "shop")] {
+        let (ok, _, err) = own("ana", record);
+        assert!(!ok && err.contains(says), "{record} {err}");
+    }
+    let (ok, _, err) = own("ana", "shop=main");
+    assert!(ok, "{err}");
+    let names = |name: &str| {
+        let (code, all) = site.ask(name, "GET", "/shops/main/people", &NONE);
+        let mut all: Vec<_> = all["items"].as_array().into_iter().flatten().map(|one| format!("{} {}", one["person"], one["role"]).replace('"', "")).collect();
+        all.sort();
+        (code, all.join(", "))
+    };
+    assert_eq!(names("ana"), (200, "ana owner, editor editor, member member".into()));
+    assert_eq!(names("owner").0, 403);
+}

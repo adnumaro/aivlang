@@ -35,13 +35,13 @@ fn renew(app: &mut App) -> (Command, String) {
 }
 
 /// A way to PostgreSQL that stops the first message with `needle`.
-struct Between {
-    port: u16,
-    stopped: Receiver<()>,
-    go: Sender<bool>,
+pub(super) struct Between {
+    pub(super) port: u16,
+    pub(super) stopped: Receiver<()>,
+    pub(super) go: Sender<bool>,
 }
 
-fn between(app: &App, needle: &'static str) -> Between {
+pub(super) fn between(app: &App, needle: &'static str) -> Between {
     let place = app.space.url("serve");
     let place = place.split_once('@').unwrap().1.split_once('/').unwrap().0;
     let place = place.to_owned();
@@ -84,7 +84,7 @@ fn between(app: &App, needle: &'static str) -> Between {
     Between { port, stopped, go }
 }
 
-const WAIT: Duration = Duration::from_secs(30);
+pub(super) const WAIT: Duration = Duration::from_secs(30);
 
 #[test]
 fn another_key_keeps_tokens_roles_records_and_receipts() {
