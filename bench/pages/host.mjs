@@ -1,7 +1,7 @@
 // What an answer of the host of pages costs: a service with `aivk dev` and a site with a
-// certificate, beside a server of Node.js that sends a fixed text. Then what a form costs that
-// changes a record, beside the same change in JSON. Three rounds, and the lowest median of each
-// case, because something else can run on the computer at the same time.
+// certificate, beside a server of Node.js that sends a fixed text. Three rounds, and the lowest
+// median of each case, because something else can run on the computer at the same time. Then what
+// a form costs that changes a record, beside the same change in JSON.
 import http from 'node:http';
 import https from 'node:https';
 import {spawn, execFileSync} from 'node:child_process';
@@ -184,41 +184,41 @@ const filled = async (act, title) => {
   return new URLSearchParams([...hidden, ['title', title]]).toString();
 };
 const value = title => ({title, status: 'Open', effort: 9, notes: 'x'});
-const post = (body, agent) => () => ask(told.site, `/desk/${key}/`, {method: 'POST', body, headers: sent, agent});
+const post = body => () => ask(told.site, `/desk/${key}/`, {method: 'POST', body, headers: sent});
 const acts = {
-  'a form that changes a record': async (n, agent) => post(await filled('rename', `Form ${n}`), agent),
-  'the same change in JSON, PUT': async (n, agent) => {
+  'a form that changes a record': async n => post(await filled('rename', `Form ${n}`)),
+  'the same change in JSON, PUT': async n => {
     const {version} = JSON.parse((await ask(told.site, `${path}/${key}`, {headers: own})).text);
     const body = JSON.stringify({id: `put${n}`, version, value: value(`JSON ${n}`)});
-    return () => ask(told.site, `${path}/${key}`, {method: 'PUT', body, headers: json, agent});
+    return () => ask(told.site, `${path}/${key}`, {method: 'PUT', body, headers: json});
   },
-  'the form sent once more': async (n, agent) => {
-    const again = post(await filled('rename', `Again ${n}`), agent);
+  'the form sent once more': async n => {
+    const again = post(await filled('rename', `Again ${n}`));
     await again();
     return again;
   },
-  'a form out of date': async (n, agent) => {
+  'a form out of date': async n => {
     const old = await filled('rename', `Old ${n}`);
     await post(await filled('rename', `New ${n}`))();
-    return post(old, agent);
+    return post(old);
   },
-  'a form that adds a record': async (n, agent) => post(await filled('add', `Form ${n}`), agent),
-  'the same record in JSON, POST': async (n, agent) => () => ask(told.site, path, {method: 'POST', body: JSON.stringify({id: `post${n}`, value: value(`JSON ${n}`)}), headers: json, agent}),
+  'a form that adds a record': async n => post(await filled('add', `Form ${n}`)),
+  'the same record in JSON, POST': async n => () => ask(told.site, path, {method: 'POST', body: JSON.stringify({id: `post${n}`, value: value(`JSON ${n}`)}), headers: json}),
 };
-console.log('\n| Act | Status | Connection kept, ms |\n|---|---|---|');
-const best = Object.keys(acts).map(() => ({time: Infinity}));
-let count = 0;
-for (let round = 0; round < 3; round++) for (const [at, prepare] of Object.values(acts).entries()) {
-  const agent = new http.Agent({keepAlive: true, maxSockets: 1}), all = [];
-  for (let n = 0; n < 60; n++) {
-    const one = await prepare(count++, agent), start = performance.now();
-    best[at].status = (await one()).status;
-    all.push(performance.now() - start);
-  }
-  best[at].time = Math.min(best[at].time, all.sort((a, b) => a - b)[30]);
-  agent.destroy();
+// One of each in turn, so that whatever else the computer does meets all of them alike. The host
+// ends a connection after a request with a body, so each has a new one.
+const names = Object.keys(acts), seen = names.map(() => ({times: []}));
+const quantile = (all, part) => all[Math.floor(all.length * part)].toFixed(2);
+for (let count = 0; count < 200; count++) for (const [at, name] of names.entries()) {
+  const one = await acts[name](count), start = performance.now();
+  seen[at].status = (await one()).status;
+  seen[at].times.push(performance.now() - start);
 }
-for (const [at, name] of Object.keys(acts).entries()) console.log(`| ${name} | ${best[at].status} | ${best[at].time.toFixed(2)} |`);
+console.log('\n| Act | Status | Median, ms | A quarter took less than, ms |\n|---|---|---|---|');
+for (const [at, name] of names.entries()) {
+  const all = seen[at].times.sort((a, b) => a - b);
+  console.log(`| ${name} | ${seen[at].status} | ${quantile(all, 0.5)} | ${quantile(all, 0.25)} |`);
+}
 console.log(`load ${loadavg()[0].toFixed(0)}`);
 for (const child of [dev, site]) child.removeAllListeners('exit'), child.kill('SIGINT');
 await new Promise(done => dev.on('exit', done));

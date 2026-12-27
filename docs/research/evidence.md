@@ -1657,16 +1657,18 @@ The first version of this rule left a visitor at the first page without any form
 
 **Which applications fit.** Two other agents, which read only the guide and the answers of the Kit, built a landing page, a site with forms, a static blog, a dashboard over records and a blog from records, all as asked and without a change to the Kit. A wiki that several people write did not fit, because only the person who created a record can change it.
 
-**What an act costs.** The same script as for [the host of the pages](#the-host-of-the-pages), in the same run. The page with the form comes before each act and is not in the time.
+**What an act costs.** The same script as for [the host of the pages](#the-host-of-the-pages) sends 200 requests of each kind, one of each in turn, at a load of 2. The page with the form comes before each act and is not in the time. The host ends a connection after a request with a body, so each request has a new one.
 
-| Request | Connection kept, ms |
-|---|---|
-| a form that changes a record | 1.58 |
-| the same change in JSON, `PUT` | 1.40 |
-| the form sent once more | 1.02 |
-| a form out of date, with the new page | 1.44 |
-| a form that adds a record | 1.39 |
-| the same record in JSON, `POST` | 1.27 |
+| Request | Median, ms | A quarter took less than, ms |
+|---|---|---|
+| a form that changes a record | 3.87 | 2.85 |
+| the same change in JSON, `PUT` | 4.06 | 3.09 |
+| the form sent once more | 2.98 | 2.08 |
+| a form out of date, with the new page | 4.83 | 3.88 |
+| a form that adds a record | 3.29 | 2.49 |
+| the same record in JSON, `POST` | 3.74 | 2.77 |
+
+A form costs about what the route in JSON costs. In three other runs the form that changes a record was between 2 and 14 percent faster than the `PUT`, so the two are the same as far as this script can tell. A first version of the script sent 60 of one kind after the other. Its times went from 0.8 to 2.7 ms for the same `PUT` with the same Kit, which says more about the computer than about a form.
 
 **What failed on the way.** A page for a visitor and one for a member can have the same text, and only the second one has the script. When the script became the last thing that the host adds, both had the same `ETag`, and a browser could have kept the page of the other. A test of the public pages found it. A button whose act changes nothing was refused, but not if a function stood between the two. The type `Done` of a project was refused because aiv/html had one of that name. The names of these types are free now, and no text of the Kit shows them. `html.id` had a type of its own for a moment, and then an equation that used a name both as an `id` and as a text did not compile. It takes a string again, and the key of a record.
 
