@@ -1,0 +1,73 @@
+README.md
+  s_4e21cd4b543535::t_6e3c32124485c8 5
+docs/guide/pages/repairing-a-project.md
+  s_4e21cd4b543535::t_62cbc15e754b09 53
+docs/research/roadmap.md
+  s_4e21cd4b543535::t_6e3c32124485c8 3
+docs/guide/pages/cost-and-authorship.md
+  s_4e21cd4b543535::t_62cbc15e754b09 41,45
+docs/guide/pages/pages-of-a-service.md
+  s_4e21cd4b543535::t_62cbc15e754b09 27,36
+packages/postgres/README.md
+  s_4e21cd4b543535::t_6e3c32124485c8 3
+docs/research/tour/native-evidence.json
+  s_4e21cd4b543535::t_f7ef542e3a170c 2
+pages/render.mjs
+  s_4e21cd4b543535::t_6e3c32124485c8 5,166
+  s_4e21cd4b543535::t_62cbc15e754b09 7,167,171
+docs/guide/live.json
+  s_4e21cd4b543535::t_f7ef542e3a170c 2-18
+docs/guide/pages/chains.md
+  s_4e21cd4b543535::t_62cbc15e754b09 43
+docs/research/handoff.md
+  s_4e21cd4b543535::t_6e3c32124485c8 28
+CHANGELOG.md
+  s_4e21cd4b543535::t_62cbc15e754b09 7,9,11,19,21
+  s_4e21cd4b543535::t_6e3c32124485c8 5,37
+  s_4e21cd4b543535::t_1713273700f610 38
+pages/README.md
+  s_4e21cd4b543535::t_6e3c32124485c8 69
+docs/research/Aiv-tour.sha256
+  s_4e21cd4b543535::t_cbdcef664aedde 1
+pages/versions.json
+  s_4e21cd4b543535::t_6e3c32124485c8 2
+docs/research/tour/adapter-evidence.json
+  s_4e21cd4b543535::t_f7ef542e3a170c 2
+docs/research/README.md
+  s_4e21cd4b543535::t_6e3c32124485c8 29
+docs/research/tour.md
+  s_4e21cd4b543535::t_6e3c32124485c8 3
+docs/research/status.md
+  s_4e21cd4b543535::t_62cbc15e754b09 15,17,19,37
+  s_4e21cd4b543535::t_6e3c32124485c8 3,35
+Cargo.toml
+  s_4e21cd4b543535::t_6e3c32124485c8 8
+docs/research/current.md
+  s_4e21cd4b543535::t_6e3c32124485c8 3,21
+  s_4e21cd4b543535::t_62cbc15e754b09 5
+  s_4e21cd4b543535::t_eb7a5ee2414333 22
+docs/guide/pages/html-pages.md
+  s_4e21cd4b543535::t_62cbc15e754b09 66,102,118,141,145
+docs/research/tour/evidence.json
+  s_4e21cd4b543535::t_f7ef542e3a170c 2-3
+docs/research/Aiv.sha256
+  s_4e21cd4b543535::t_cbdcef664aedde 1
+Cargo.lock
+  s_4e21cd4b543535::t_7775b129193321 108,112,116,174,182,186,194,198,202,206,220,224,228,232,245
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "46ec516fd0783541b96a1e797f21abec4b92810a",
+  "prompts": {},
+  "sessions": {
+    "s_4e21cd4b543535": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "25acfd9d-fb09-404d-aa8b-c11c387837ff",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
