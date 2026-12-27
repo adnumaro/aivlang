@@ -1,0 +1,214 @@
+docs/guide/modules/aiv-html.md
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 13-14,21,111,113,155,222,253,279,407,409,472,477,516,536,604,671,694,709,770,772-782
+docs/research/handoff.md
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 28
+tools/cli/src/corrected.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 7-8,15,39-41,55,62,72,75,77,84-86,91,94-113,144-153,155,162,199-200,306-310,489,524-539,541,626-630,717
+tools/cli/src/told.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 1-231
+bench/pages/host.mjs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 16,20-21,24,34-42,44,47,49-54,71,73,76,134
+README.md
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 5
+tools/cli/src/equations/closers.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 1-423
+tools/cli/tests/acts.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 20-23,115,119,129,141,165,185,193,211,213,215,218,227,233,239-268,272,304,334,372,376,401-402,415,423,428-431,463,485,514,602,605,607,610-611,655,668,675,682,690,701,709-710,712,718
+tools/cli/tests/serve_site.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 16,27,39,416,508-509
+tools/cli/src/equations/pipes.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 4-6,13,201-202,296-298,317-322,324,326,329,340-345,348-349,355-403,406,408-420
+tools/cli/tests/html.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 13,168-169,171,198,283,387,484,506,511-512,519-531,544-547,549-581,584-690,736,771,778,797,800-805,807-809,811-812,866-870,909,916-920,923-924,926-932,935,938-952,955-959,962-963,965-967,969-992,1002,1006,1055-1157
+examples/pages/src/search.aivl
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 1-7,12-14
+examples/desk/src/site.aivl
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 2,8-12,15,18,25-26,28,31-33,36-39,41,43,66,68-72,74
+bench/pages/scale.mjs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 32,38-39,47
+examples/pages/src/wiki.aivl
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 1-15,18-19
+compiler/core/src/type_/pipe.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 4,344,377-399,428-458,534-547
+  s_55ab8401dc7297::t_9531729ef74733 548-550
+tools/cli/src/equations.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 7,768-789,806-807,963,1024,1317
+tools/cli/tests/walk.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 36,44,51,53,55-57,64-65,96-98,102,104,117,126,138,150,162,175,202,218,232,243,253,277,296,313,339-341,346-347,353,359,392,407,421,423,425,432,440-442,455,457,482,492,506,508,516
+compiler/core/src/analyse.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 185,198,270,729,736
+docs/research/tour.md
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 3
+tools/cli/tests/chains.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 145-146
+docs/guide/pages/pages-of-a-service.md
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 26-28,34,36,38-43,47-49,87-91
+docs/guide/pages/effects.md
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 167
+tools/cli/src/backend.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 15,153,158-189,235
+tools/cli/src/judge/walk.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 582
+tools/cli/src/equations/loops.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 552-554
+docs/guide/pages/a-site.md
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 26-28,30-38,116,125-126,145-146,201,203,273
+tools/cli/src/equations/names.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 1442,1449,1478
+tools/cli/tests/refusals.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 569
+tools/cli/tests/projects/mod.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 574,580,583,587,591-593,618-619,621,642-643,651-652,686,702,704-706,709,719-720,724
+docs/guide/modules/aiv-person.md
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 21
+tools/cli/src/equations/words.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 6,27,37,45,69,79
+tools/cli/tests/repair.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 378
+tools/cli/tests/closers.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 1-252
+docs/research/current.md
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 3,5,21
+  s_55ab8401dc7297::t_74c7e8f50a40de 22
+tools/cli/src/equations/annotations.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 225,305
+docs/guide/pages/forms-and-acts.md
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 36,40-46,63-67,104,171,321-322,349,364,397-405
+docs/guide/pages/what-is-computed-and-when.md
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 310-313
+tools/cli/tests/object_syntax.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 185-187,195-196
+docs/research/status.md
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 3,15-19,31,35,37
+docs/research/tour/native-evidence.json
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 2
+packages/postgres/README.md
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 3
+tools/cli/tests/access_postgres/acts.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 369-370
+docs/research/roadmap.md
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 3,31
+tools/cli/src/loops.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 5,427-428,430,435-436,438-449,452,454-460,589,602
+docs/guide/pages/repairing-a-project.md
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 9,33-45,53-54,79
+docs/research/README.md
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 29
+docs/research/tour/adapter-evidence.json
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 2
+docs/research/Aiv.sha256
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 1
+pages/render.mjs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 5,7,166-167,171
+tools/cli/src/equations/html.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 18-19,21,24-25,195-204,484,863
+examples/pages/src/article.aivl
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 1-5,7,9-13
+examples/pages/src/main.aivl
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 12-15
+docs/research/principles.md
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 47
+tools/cli/src/pages/tests.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 91,94
+tools/cli/src/project.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 3,30-33,86-89,606-615,695-697,700-702,747-800,819-820,835,843-847,863-866,1313,1474,2107,2136,2147,2153,2157-2159,2257-2258
+Cargo.toml
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 8
+examples/pages/src/site.aivl
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 1-14,18-20
+docs/guide/pages/judging-a-page.md
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 20-21,24-28,39-41,51-52,55-59,88-89,135-138,146-149,164-166,168-169
+docs/guide/pages/walking-through-a-site.md
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 28,33-35,37-39,41-42,53-57,75-78,90,92,114,116,204,206
+tools/cli/tests/access_postgres/records.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 72,74,87
+docs/guide/pages/cost-and-authorship.md
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 39-48
+tools/cli/src/judge/rules.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 273,390,457,570
+tools/cli/tests/lessons.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 94
+tools/cli/tests/syntax.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 580-581
+tools/cli/tests/pages.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 17,26,141,162-163,185-208,283-284,287,289,291,296,461,631,638,647,668
+compiler/core/src/type_.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 25
+docs/guide/pages/chains.md
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 43-44
+tools/cli/tests/corrected.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 6,665-670
+docs/guide/pages/serving-a-site.md
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 25,27-32,136,158
+tools/cli/src/equations/html/alone.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 1-250
+tools/cli/src/library.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 94
+compiler/core/src/type_/environment.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 60-98,103,203
+tools/cli/src/equations/forms.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 19-21,44-74,81-82,494-501,505-509,513
+CHANGELOG.md
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 5-38
+docs/research/evidence.md
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 1243,1255,1257,1259,1263-1346
+  s_55ab8401dc7297::t_c1093da9f1ed11 1347
+compiler/core/src/type_/expression.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 11,305-364,412,4198-4204,4206-4337,4340,4342-4405,4410-4411,4456,4481,4490-4491
+pages/README.md
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 69
+bench/html/time.aivl
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 2-5,8-13,16
+docs/guide/pages/html-pages.md
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 15,22,30,42-43,53-54,59-61,66,78-79,88-89,100-175,182-185,194-195,201-202,207-209,215,236,247-250,255,258-259,265,280,285-286,295
+tools/cli/src/equations/chain.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 32-55,175-177,180-196,198-216,334-336
+tools/cli/src/equations/explain.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 243-246,259,672-674
+  s_55ab8401dc7297::t_dc9dcbc086f844 675-677
+tools/cli/src/teach.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 392-395,397,400,402-405,409,420,422,438,1252,1432,1471
+tools/cli/src/equations/html/refused.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 3,7,62-64,81-99,376-377,379-383,447,589-595,597-606,618-639,665-669,793-802,815-835,849-885,910-917,919
+tools/cli/src/equations/html/named.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 1-525
+tools/cli/src/judge/tests.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 218-220,222,253,780,782,814,817
+tools/cli/src/repair.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 29,48-76,122-124,151-152,187,275-285,887,1056,1140,1383
+tools/cli/src/tried.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 1-201
+docs/guide/live.json
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 2-18
+examples/pages/src/landing.aivl
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 1-28
+pages/versions.json
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 2
+docs/research/Aiv-tour.sha256
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 1
+tools/cli/tests/access_roles.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 163,196,201,249,251,256-257,289-290
+tools/cli/tests/judge.rs
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 45,50,57,64,69,74,81,88,102,116,123,131,138,145,152,154,159,166,171,178,185,193,200,202,207,214,219,224,246,249,285,289,291-294,296-297,303,326-328,364,393,395,431-432,434,443,484,539-541,543-545,642-643,647-648,650,672
+docs/research/tour/evidence.json
+  s_55ab8401dc7297::t_7eedfa1cc1a1e8 2
+  s_55ab8401dc7297::t_92cca132a0d72b 3
+Cargo.lock
+  s_55ab8401dc7297::t_e12d782808092b 108,112,116,174,182,186,194,198,202,206,220,224,228,232,245
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f6d8225d1107841584ccae9e5aee14bf2b0c1f75",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
