@@ -1,0 +1,23 @@
+compiler/core/src/type_/expression.rs
+  s_ba90bcba4cb7b8::t_5730f6df69651b 4363,4365-4366
+docs/guide/pages/forms-and-acts.md
+  s_ba90bcba4cb7b8::t_b9781b2afc61c0 349
+docs/research/current.md
+  s_ba90bcba4cb7b8::t_ad9ab5264fb50a 5-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ca5caeed6bd75f7a3f4a548b518d36114c151452",
+  "prompts": {},
+  "sessions": {
+    "s_ba90bcba4cb7b8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ad27be27-fcd7-46b7-85fa-0e86104bd072",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
