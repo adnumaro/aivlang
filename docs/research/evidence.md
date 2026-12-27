@@ -1566,6 +1566,38 @@ The second one is built. A server takes an act wherever it comes from, so a line
 
 **Where it stops.** The host answers a search, which we tried with `examples/pages`. It takes the form to sign in and receives no act yet, so nothing here has stored a record. What happens with a form that somebody sends twice, or after somebody else changed the record, is a plan. `refused` explains a decision that the rule of the service has made, and nothing compares the two: if the rule changes, the words can be wrong. The page was not tried in Firefox, Safari or with a screen reader. The choices of a `select` that come from data do not limit what somebody can send. There is no form for a visitor who has not signed in, and none for a file.
 
+## A walk through a site
+
+[`aivk walk`](../guide/pages/walking-through-a-site.md) judges every page that a person can reach. This section asks whether records can come from a rule, what a walk finds that the judge does not, and how long it takes. The author of the walk, an AI agent, made every measurement on 27 December 2026 with OTP 29.0.6 on an Apple computer with 10 cores.
+
+**Records from the type and the rule.** Before we built it we tried the idea on the compiled rules of five examples. It starts from a plain record and changes up to three fields until the rule accepts one as new. Then it changes one field of each accepted record, or two if one gives nothing new, up to 200 records.
+
+| Example | Records | Questions to the rule | What came up |
+|---|---|---|---|
+| `tasks` | 24 | 760 | Both alternatives of the state |
+| `checkout` | 207 | 2,209 | All five stages of a payment |
+| `feed` | 202 | 2,646 | All six stages |
+| `documents` | 205 | 682 | A list for seven of the eight fields with one. No record has a connection, because that needs two different ends and two ports |
+| `shipments` | 203 | 996 | Both priorities, with and without a delivery |
+
+All five took 0.3 seconds together. The first version began with -1 for every number, and `shipments` got no record at all, because three of its numbers have to be positive. It begins with 1 now. The walk names each alternative, list and `Result` that no record has a value for.
+
+**Two records with one text.** The first walks had many records with the same words, so a list of tasks had several links with one text. That is a finding for the judge and no fault of the page. Each record now gets its number into its texts, if the rule still accepts it.
+
+**What it finds.** The first walk through a service that we had written to try the forms found an empty list without a sentence, in the service without records. `aivk judge` had passed that project, because it does not compute a page that reads a record. The tests plant one fault of each kind, and each comes back once: a title for two kinds of pages, one for every page of a kind, a link to a part that another page lacks, a link to a page with an `Error`, a view that stops only for a finished task, and one that stops only for a member.
+
+**One source for what a person reads.** The program of the walk is the host of the pages with one more entry, in a folder that is deleted at the end. `gate_seen` and `page_typed` answer each question of a view, as in the service. The walk gives them the role and the record. It has a copy of one thing, how a list is divided into pages, because the host does that in SQL.
+
+**Time.** Fastest of three runs, with a load of 10 on the 10 cores.
+
+| Site | Pages | `aivk walk` |
+|---|---|---|
+| `examples/pages` | 5 | 1.0 s |
+| A page for each of 9,000 towns, with ten links each, and the usual limit | 1,000 | 1.5 s |
+| The same with `--limit 10000` | 9,001 | 1.9 s |
+
+**Where it stops.** It sends no act, so whether the service refuses what no page offers is not known from a walk. Its texts have no meaning. A view that takes about a second can pass in one run and fail in the next one, so there the answer depends on the computer. No fresh author has used it.
+
 ## Public evidence and its limits
 
 | Claim | Reproducible evidence | Boundary |

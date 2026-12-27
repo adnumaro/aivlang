@@ -46,6 +46,13 @@ pub(crate) struct Acts {
 }
 
 impl Acts {
+    /// The acts that the service does something for.
+    #[cfg(feature = "server")]
+    pub(crate) fn doing(&self) -> impl Iterator<Item = &str> {
+        let own = self.all.iter().filter(|act| act.does.is_some());
+        own.map(|act| &*act.name)
+    }
+
     /// The acts for whoever asks what the program has, with the pages that offer each one.
     pub(crate) fn report(&self, site: Option<&Site>) -> serde_json::Value {
         let act = |act: &Act| {

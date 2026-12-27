@@ -18,6 +18,8 @@ mod rules;
 #[cfg(test)]
 mod tests;
 mod tree;
+#[cfg(feature = "server")]
+pub(crate) mod walk;
 
 #[derive(clap::Args)]
 pub(crate) struct Args {
@@ -107,62 +109,34 @@ fn judged(
     pages::judged(app, site.map(|site| (site, None)), &all)
 }
 
-/// Judge the pages of a project. The answer says whether all of them are right.
-pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagnostic> {
-    let functions: Functions = app
-        .modules
+fn functions(app: &Checked) -> Functions<'_> {
+    app.modules
         .iter()
         .flat_map(|(module, ast)| {
             let all = ast.definitions.functions.iter();
             all.filter_map(move |fun| Some((module, fun.name.as_ref()?.1.as_str(), fun)))
         })
-        .collect();
-    let judged = judged(app, &functions, args.page.as_deref())?;
-    let names = judged.names();
-    let mut trees = Vec::new();
-    let mut found = Vec::<Defect>::new();
-    let mut known = BTreeMap::new();
-    for (at, name) in names.iter().enumerate() {
-        let text = judged.text(at)?;
-        let page = tree::read(&text).ok_or_else(|| {
-            Diagnostic::project("N105", format!("aiv/html wrote the page {name} in a way that the judge does not know. The Kit is at fault. Report it."))
-        })?;
-        for finding in rules::judge(&page) {
-            let place = finding
-                .place
-                .map(|(module, offset)| (module.to_owned(), offset));
-            // A layout has its defects once, however many pages use it.
-            let at = *known
-                .entry((finding.rule, place.clone()))
-                .or_insert_with(|| {
-                    found.push(Defect {
-                        code: finding.code,
-                        rule: finding.rule,
-                        message: finding.message,
-                        place,
-                        pages: BTreeSet::new(),
-                    });
-                    found.len() - 1
-                });
-            found[at].pages.insert(name.clone());
-        }
-        if args.tree {
-            trees.push(page.print());
-        }
-    }
-    // One file after the other, as somebody repairs them.
-    found.sort_by(|a, b| a.place.cmp(&b.place));
-    let mut unjudged = match &app.pages {
-        None if args.page.is_none() => unjudged(&functions, &names),
-        _ => Vec::new(),
-    };
-    if names.is_empty() {
-        unjudged.push(("".into(), "Nothing of this site was judged.".into()));
-    }
+        .collect()
+}
 
+fn unread(name: &str) -> Diagnostic {
+    Diagnostic::project(
+        "N105",
+        format!("aiv/html wrote the page {name} in a way that the judge does not know. The Kit is at fault. Report it."),
+    )
+}
+
+/// Print each finding with its place, or leave that to a report. It comes back for one.
+fn tell(
+    root: &Path,
+    app: &Checked,
+    functions: &Functions,
+    found: &[Defect],
+    quiet: bool,
+) -> Result<Vec<serde_json::Value>, Diagnostic> {
     let sources = crate::project::load(root)?;
     let mut report = Vec::new();
-    for defect in &found {
+    for defect in found {
         let Defect {
             code, rule, place, ..
         } = defect;
@@ -201,16 +175,64 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
                 Name(&holder),
                 page
             ]);
-            if !args.json {
+            if !quiet {
                 show::refusal(code, &message, None);
                 lines.into_iter().for_each(show::warn);
                 show::excerpt(source.lines().nth(row - 1).unwrap_or_default(), column);
             }
-        } else if !args.json {
+        } else if !quiet {
             show::refusal(code, &message, None);
         }
         report.push(entry);
     }
+    Ok(report)
+}
+
+/// Judge the pages of a project. The answer says whether all of them are right.
+pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagnostic> {
+    let functions = functions(app);
+    let judged = judged(app, &functions, args.page.as_deref())?;
+    let names = judged.names();
+    let mut trees = Vec::new();
+    let mut found = Vec::<Defect>::new();
+    let mut known = BTreeMap::new();
+    for (at, name) in names.iter().enumerate() {
+        let text = judged.text(at)?;
+        let page = tree::read(&text).ok_or_else(|| unread(name))?;
+        for finding in rules::judge(&page) {
+            let place = finding
+                .place
+                .map(|(module, offset)| (module.to_owned(), offset));
+            // A layout has its defects once, however many pages use it.
+            let at = *known
+                .entry((finding.rule, place.clone()))
+                .or_insert_with(|| {
+                    found.push(Defect {
+                        code: finding.code,
+                        rule: finding.rule,
+                        message: finding.message,
+                        place,
+                        pages: BTreeSet::new(),
+                    });
+                    found.len() - 1
+                });
+            found[at].pages.insert(name.clone());
+        }
+        if args.tree {
+            trees.push(page.print());
+        }
+    }
+    // One file after the other, as somebody repairs them.
+    found.sort_by(|a, b| a.place.cmp(&b.place));
+    let mut unjudged = match &app.pages {
+        None if args.page.is_none() => unjudged(&functions, &names),
+        _ => Vec::new(),
+    };
+    if names.is_empty() {
+        unjudged.push(("".into(), "Nothing of this site was judged.".into()));
+    }
+
+    let mut report = tell(root, app, &functions, &found, args.json)?;
     for (name, message) in &unjudged {
         if !args.json {
             show::refusal("Y010", message, None);

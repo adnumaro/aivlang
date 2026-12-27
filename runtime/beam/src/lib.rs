@@ -51,6 +51,8 @@ pub const CONSOLE: &str = include_str!("../console.hrl");
 pub const FAILURE: &str = include_str!("../failure.hrl");
 /// Writes the pages of a site for whoever judges them.
 pub const JUDGE: &str = include_str!("../judge.hrl");
+/// Gives the pages of a site one by one, with records that the rule of its service accepts.
+pub const WALK: &str = include_str!("../walk.hrl");
 
 /// Build a plain JSON worker without any storage or listener code.
 pub fn worker(entry: &str) -> String {

@@ -60,7 +60,7 @@ fn named(text: &str) -> String {
 }
 
 /// The text of an address without its escapes, or the address if they hold no text.
-fn decoded(text: &str) -> String {
+pub(crate) fn decoded(text: &str) -> String {
     let (bytes, mut out, mut at) = (text.as_bytes(), Vec::new(), 0);
     while at < bytes.len() {
         let code = text.get(at + 1..at + 3).filter(|_| bytes[at] == b'%');

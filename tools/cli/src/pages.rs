@@ -399,9 +399,18 @@ impl Page {
 
     /// Its address with the state at the start, if no field stands in the path.
     pub(crate) fn fixed(&self) -> Option<String> {
+        self.filled(None)
+    }
+
+    /// Its address with this key of a record in the place of each one in its path, if the
+    /// path has nothing else that somebody has to know.
+    pub(crate) fn filled(&self, key: Option<&str>) -> Option<String> {
+        let stored = |kind: &Kind| matches!(kind, Kind::Own(name, _) if name == "Key");
         let word = |part: &Part| match part {
             Part::Word(word) => Some(format!("{word}/")),
-            Part::Field(..) => None,
+            Part::Field(at, _) => key
+                .filter(|_| stored(&self.fields[*at].kind))
+                .map(|key| format!("{key}/")),
         };
         let path: String = self.path.iter().map(word).collect::<Option<_>>()?;
         Some(format!("/{path}"))

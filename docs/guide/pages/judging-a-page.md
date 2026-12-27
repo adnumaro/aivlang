@@ -203,10 +203,12 @@ No browser runs for this. The Kit reads the HTML that `html.render` writes and f
 | [`Y011`](diagnostics.md#y011) | A control, a group, a button or a choice without words, two with the same words in one form, nothing to choose from, or a purpose that no browser knows |
 | [`Y012`](diagnostics.md#y012) | A form without a button, with two controls for one field, or with a field that nothing fills |
 
+[`aivk walk`](walking-through-a-site.md#what-it-finds) has more rules, which need several pages.
+
 The Kit sees that a text is there, and not whether it is true. An `Alt` that describes another image passes.
 
 ## What it cannot know
 
 The look of a page comes from the CSS of the application, and the Kit does not read it. So it does not know whether the colors have enough contrast, whether a part is visible or how large a button is. [What you trust and known limits](trust-and-known-limits.md#pages) has the whole list.
 
-In the last guide of this group we write a program that answers requests in [JSON](json-and-workers.md).
+In the next guide the Kit [walks through a site](walking-through-a-site.md) and judges the pages with records too.

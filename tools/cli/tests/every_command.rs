@@ -91,6 +91,7 @@ const CONSOLE: &[Step] = &[
     ("run", &[], "", "ok"),
     // The program has no page.
     ("judge", &[], "", "Y010"),
+    ("walk", &[], "", "Y010"),
     ("dev", &[], "", "P425"),
     ("evidence", &["."], "", "ok"),
     // No project here has contracts, so one lists a new form and the other finds none.

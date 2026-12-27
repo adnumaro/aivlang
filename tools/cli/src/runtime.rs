@@ -576,8 +576,13 @@ fn served(app: &Checked, admin: &str) -> bool {
 pub(crate) fn site(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
     portable(app)?;
     crate::pages::stage(app, dir)?;
+    assemble(app, dir, "", &site_wrapper(app), None, true)
+}
+
+#[cfg(feature = "server")]
+fn site_wrapper(app: &Checked) -> String {
     let own = crate::pages::host(app);
-    let wrapper = [
+    [
         "-module(aiv_entry).\n-export([main/1]).\nmain([\"--site\" | Args]) -> site(Args);\nmain(_) -> halt(64).",
         "-include_lib(\"kernel/include/file.hrl\").\n-define(MAX_FRAME, 1048576).\n-define(LOCAL, {127,0,0,1}).",
         &own,
@@ -587,8 +592,32 @@ pub(crate) fn site(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
         aiv_server::IDENTITY,
         aiv_runtime::FAILURE,
     ]
-    .join("\n");
-    assemble(app, dir, "", &wrapper, None, true)
+    .join("\n")
+}
+
+/// The program that gives `aivk walk` its pages, in the folder that comes back. It is the host
+/// of the pages with one more entry, so what a person may read has one source. No program that
+/// serves somebody has this entry.
+#[cfg(feature = "server")]
+pub(crate) fn walked(
+    app: &Checked,
+    own: &str,
+) -> Result<(tempfile::TempDir, std::process::Command), Diagnostic> {
+    portable(app)?;
+    let temp = tempfile::tempdir()?;
+    let wrapper = match served(app, "") {
+        true => service_wrapper(app, &backend::beam_name(&app.entry), "")?,
+        false => site_wrapper(app),
+    };
+    let last = "main(_) -> halt(64).";
+    assert!(wrapper.contains(last), "the last entry of the host");
+    let wrapper = wrapper.replacen(last, &format!("main([\"--walk\"]) -> walk();\n{last}"), 1);
+    let wrapper = [&wrapper, own, aiv_runtime::WALK].join("\n");
+    let program = assemble(app, temp.path(), "", &wrapper, Some(&BTreeMap::new()), false)?;
+    let mut command = aivlang::beam_command("escript", &[]);
+    command.env_remove("ERL_LIBS").current_dir(temp.path());
+    command.arg(program).arg("--walk");
+    Ok((temp, command))
 }
 
 /// Run a program with this entry in the folder that comes back. In it every part of a page
@@ -683,7 +712,16 @@ fn assemble(
         let file = format!("{}.erl", backend::beam_name(&module.name));
         fs::write(dir.join(file), backend::generate(module, &app.effects))?;
     }
-    fs::write(dir.join("aiv_rt.erl"), aiv_runtime::RUNTIME)?;
+    let runtime = match values {
+        None => aiv_runtime::RUNTIME.to_owned(),
+        // Whoever judges a page twice gets the same answer, also on another day.
+        Some(_) => {
+            let now = "now() -> erlang:system_time(second).";
+            assert!(aiv_runtime::RUNTIME.contains(now), "the clock of the runtime");
+            aiv_runtime::RUNTIME.replace(now, "now() -> 1767225600.")
+        }
+    };
+    fs::write(dir.join("aiv_rt.erl"), runtime)?;
     fs::write(dir.join("aiv_value.erl"), aiv_runtime::VALUE)?;
     fs::write(dir.join("aiv_json.erl"), aiv_json::BEAM)?;
     fs::write(dir.join("aiv_search.erl"), aiv_json::SEARCH)?;

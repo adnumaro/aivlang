@@ -119,6 +119,18 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - `Html` and `Node` have no parameter for the acts any more. `aivk teach --acts` is the lesson, and the guide has a page on [forms and acts](docs/guide/pages/forms-and-acts.md). `examples/pages` has a search. The [evidence](docs/research/evidence.md#forms-and-acts) has the checks and the limits. A served site answers a search, and a service takes the form to sign in. No program can receive an act yet.
 
+- Added `aivk walk`. It goes from page to page as each person of a site or a service does, judges every page and finds what one page alone cannot show. No browser, no server and no database runs.
+
+  - It follows the links and the searches of each page, also into another state, once for somebody who has not signed in and once for each role of the form of access. Which record and which field a person gets comes from the functions that serve the pages.
+
+  - The records of a service come from the types and the rule. The Kit changes one field after the other and keeps what the rule accepts, so nobody writes them, and no page shows a record that cannot exist. It also visits the service without any record.
+
+  - New codes: `Y013` for one title on two kinds of pages or on every page of a kind, `Y014` for a link to a page that this person does not get, `Y015` for a view that stops, and `Y016` for an act that no page offers. `Y003` covers a link to a part that another page does not have.
+
+  - Each person gets at most 1,000 pages, or as many as `--limit` says, and a list without an end takes nothing from the other kinds of pages. If anything was left out, the answer never says `OK`, and the line `Not shown` names it. `--json` has the field `complete`. It sends no act yet.
+
+  - The guide has a page on [walking through a site](docs/guide/pages/walking-through-a-site.md), and the [evidence](docs/research/evidence.md#a-walk-through-a-site) has the numbers.
+
   - It does not know the style of a page. So it says nothing about contrast or about whether a part is visible. The guide has a page on [judging a page](docs/guide/pages/judging-a-page.md).
 
 ## 0.3.0-dev.39
