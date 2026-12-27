@@ -1,0 +1,95 @@
+docs/guide/pages/trust-and-known-limits.md
+  s_55ab8401dc7297::t_84d8a9d13a6d1e 136
+  s_55ab8401dc7297::t_9aac79dfe43489 137-138
+compiler/transition/src/form/store.rs
+  s_55ab8401dc7297::t_85f8f75d9929cc 41-42
+  s_55ab8401dc7297::t_9ea3f5489f7750 95-105,117-120,124-127,145-146,170-173
+tools/cli/tests/projects/mod.rs
+  s_55ab8401dc7297::t_20e21120767035 74-99
+  s_55ab8401dc7297::t_d3b3aab3f588fc 100-117
+tools/cli/src/contract/evidence.rs
+  s_55ab8401dc7297::t_9ea3f5489f7750 10,38-39,41,74,76,113,122-123,901
+tools/cli/src/contract/record.rs
+  s_55ab8401dc7297::t_9ea3f5489f7750 97,241,244,257,259
+  s_55ab8401dc7297::t_d1cd6e743bda5f 82
+  s_55ab8401dc7297::t_294cb0077f341b 258
+  s_55ab8401dc7297::t_5f88d8bfccc918 243
+tools/cli/src/contract/store.rs
+  s_55ab8401dc7297::t_187728c2fede8d 8,22,25,30-47,59-60,73,88,92
+tools/cli/src/contract/approve.rs
+  s_55ab8401dc7297::t_187728c2fede8d 8-9,11,17,21,66,78,164,192,196,219-220,222-226,252-254
+  s_55ab8401dc7297::t_79d36e49df907e 165,168,250-251
+tools/cli/src/contract.rs
+  s_55ab8401dc7297::t_187728c2fede8d 49,236-250,254,260,262,309,311,604-611,1036,1038,1061-1062,1069-1070,1073-1076,1079-1082,1089,1091-1093,1297,1318-1319,1322,1336-1337,1339-1343,1379,1381-1382
+  s_55ab8401dc7297::t_d1cd6e743bda5f 709,1024,1039,1083-1088,1090
+  s_55ab8401dc7297::t_46bd022e807453 1042,1377-1378
+  s_55ab8401dc7297::t_b9d88f7cb3d638 1380
+  s_55ab8401dc7297::t_9b81c5c4d50b76 2025-2047
+tools/cli/src/samples.rs
+  s_55ab8401dc7297::t_9ea3f5489f7750 110-111
+tools/cli/src/contract/merge.rs
+  s_55ab8401dc7297::t_35749d116ef76b 8-9,193-213,225-226,241-248,301,305,307-313,316,325,335
+  s_55ab8401dc7297::t_02a74075511a17 321-324
+tools/cli/src/contract/judge.rs
+  s_55ab8401dc7297::t_9ea3f5489f7750 93
+runtime/beam/sign.escript
+  s_55ab8401dc7297::t_9ffbe7af904b76 4,6-9,14-19,28-33,36,43-44,47-73
+  s_55ab8401dc7297::t_42d84640ebb871 34-35,37-42
+tools/cli/tests/contract_review.rs
+  s_55ab8401dc7297::t_d1cd6e743bda5f 888-892,894,1206,1241-1243
+tools/cli/tests/project_seal.rs
+  s_55ab8401dc7297::t_9aac79dfe43489 620-621,654,656
+  s_55ab8401dc7297::t_20e21120767035 141,143,147-149,151-154,218,343-346,430-431,486-489,500,577-609,613-614,616,618-619,622-653,655,657-671,672-674,675-676,678-685,687-692
+  s_55ab8401dc7297::t_244a5d8fa46231 694-788
+  s_55ab8401dc7297::t_f8545cbe6985e7 576,610-612,615,617,693
+  s_55ab8401dc7297::t_d3b3aab3f588fc 677,686
+tools/cli/src/contract/trust.rs
+  s_55ab8401dc7297::t_294cb0077f341b 79
+  s_55ab8401dc7297::t_9aac79dfe43489 339,361-362
+  s_55ab8401dc7297::t_85f8f75d9929cc 218-222,314,319,321,323-326,333,336-338,353-355,357-360,363
+  s_55ab8401dc7297::t_fe1b10549843f1 28-30,86-87,94-96,98,217,225,283-292,294,302,304,306-310,315,317,322,327-328,335,340-341,346-352,356,380,456-466
+  s_55ab8401dc7297::t_57dc128d57ccf7 6-11,14,74-78,80-85,88-93,97,99-103
+  s_55ab8401dc7297::t_f28c58c6c34be5 232
+  s_55ab8401dc7297::t_704174de453f3d 298-301,303,305,329-332,334,342-345
+tools/cli/tests/contracts.rs
+  s_55ab8401dc7297::t_d1cd6e743bda5f 23,1468-1469,1487,3638-3666,3668-3671,3673-3679,3865-3869
+  s_55ab8401dc7297::t_9aac79dfe43489 3672
+  s_55ab8401dc7297::t_20e21120767035 124,2789,2938,2945,2948-2949,2951
+tools/cli/src/teach.rs
+  s_55ab8401dc7297::t_6c91afe10ee260 217,317
+  s_55ab8401dc7297::t_400f6e18bb79cd 318,911,944,971,980
+docs/guide/pages/access-and-roles.md
+  s_55ab8401dc7297::t_9aac79dfe43489 420
+docs/guide/pages/contracts.md
+  s_55ab8401dc7297::t_62521ebe95e724 197,270
+  s_55ab8401dc7297::t_9aac79dfe43489 123,189,198,271-294,362
+tools/cli/src/contract/seal.rs
+  s_55ab8401dc7297::t_294cb0077f341b 15,214-216,486,532
+tools/cli/tests/outbound_tls.rs
+  s_55ab8401dc7297::t_901522e8cbfe38 1018-1022,1032-1034,1061
+runtime/beam/crypto_check.escript
+  s_55ab8401dc7297::t_02a74075511a17 33,36-38
+tools/cli/src/database/live.rs
+  s_55ab8401dc7297::t_02a74075511a17 49,54-55
+tools/cli/tests/seal_lookup.rs
+  s_55ab8401dc7297::t_d3b3aab3f588fc 66,70-80
+  s_55ab8401dc7297::t_99cee21bb4b1e5 81
+README.md
+  s_55ab8401dc7297::t_b9d88f7cb3d638 39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a07b4c6c16ca8bd72522825816865d4723b5f868",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
