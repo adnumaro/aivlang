@@ -1,0 +1,27 @@
+tools/cli/src/equations/closers.rs
+  s_ba90bcba4cb7b8::t_9b051eba645d37 280-282
+  s_ba90bcba4cb7b8::t_7890b0c0503de6 13
+tools/cli/tests/object_syntax.rs
+  s_ba90bcba4cb7b8::t_d82054d35efb0b 175
+tools/cli/src/teach.rs
+  s_ba90bcba4cb7b8::t_9b051eba645d37 397
+  s_ba90bcba4cb7b8::t_ff5a1b4680f87c 1468
+docs/research/principles.md
+  s_ba90bcba4cb7b8::t_271244608a2503 47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8cf28ebfd6f4ffd123855ccddd4b8b75d61cbee7",
+  "prompts": {},
+  "sessions": {
+    "s_ba90bcba4cb7b8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ad27be27-fcd7-46b7-85fa-0e86104bd072",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
