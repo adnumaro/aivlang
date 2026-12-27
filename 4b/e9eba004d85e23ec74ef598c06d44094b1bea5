@@ -1,0 +1,19 @@
+bench/grants/many.sh
+  s_0355431d4b8417::t_efb138e4332507 6,43-44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4be9eba004d85e23ec74ef598c06d44094b1bea5",
+  "prompts": {},
+  "sessions": {
+    "s_0355431d4b8417": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_0355431d4b8417",
+        "model": "unknown"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
