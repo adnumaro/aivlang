@@ -49,13 +49,17 @@ fn faithful(module: &str, source: &str, read: &mut [usize; 3]) {
     }
 }
 
-/// No example has a binding below an arrow yet.
+/// Only the blog has a binding below an arrow, before a list of parts.
 #[test]
 fn the_reader_gives_bindings_below_an_arrow_back() {
     let mut read = [0; 3];
     let source = "f n = case n\n  5 ->\n    y = case n\n      5 -> 1\n      _ -> 2\n    case y\n      1 ->\n        z = y + 6\n        z * 10\n      _ -> 3\n  _ -> 0\ng n =\n  n > 9 -> 1\n  n > 3 ->\n    y = n + 1\n    z = y * 2\n    y + z\n  _ -> 0\n";
     faithful("main", source, &mut read);
     assert_eq!(read[0], 2, "{read:?}");
+    // On one row the arrow of the next case is no reason to read a comparison.
+    let source = "f x = case x\n  Ok(n) ->\n    y = g(n)\n    [y] |> h\n  Error(Nil) -> []\n";
+    faithful("main", source, &mut read);
+    assert_eq!(read[0], 3, "{read:?}");
 }
 
 #[test]
