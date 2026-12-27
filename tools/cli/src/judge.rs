@@ -143,21 +143,6 @@ fn stopped(why: &str, place: &str) -> String {
     }
 }
 
-/// What helps against that.
-fn repair(why: &str) -> &'static str {
-    match why {
-        "time" | "memory" => {
-            "A served page has a second and 32 MB for every value, so show fewer things on one page or compute less for each."
-        }
-        "asks" => {
-            "A page may ask 32 times. Read the records with list, which asks once, and not one by one."
-        }
-        _ => {
-            "The service accepts the records that this page shows, so the view needs a row for each of them."
-        }
-    }
-}
-
 fn unread(name: &str) -> Diagnostic {
     Diagnostic::project(
         "N105",

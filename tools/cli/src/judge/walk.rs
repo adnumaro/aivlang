@@ -598,6 +598,21 @@ impl Walk {
     }
 }
 
+/// What helps if a view gives no page for this reason.
+fn repair(why: &str) -> &'static str {
+    match why {
+        "time" | "memory" => {
+            "A served page has a second and 32 MB for every value, so show fewer things on one page or compute less for each."
+        }
+        "asks" => {
+            "A page may ask 32 times. Read the records with list, which asks once, and not one by one."
+        }
+        _ => {
+            "The service accepts the records that this page shows, so the view needs a row for each of them."
+        }
+    }
+}
+
 /// The way of one person through one world.
 struct Tour<'a> {
     world: &'a str,
@@ -709,7 +724,7 @@ impl<'a> Tour<'a> {
                     "The view {} for {address}, so {} gets the page for a failure. {}",
                     super::stopped(why, place),
                     who(self.person),
-                    super::repair(why)
+                    repair(why)
                 );
                 walk.say("Y015", "failed-page", once, own.cloned(), address, message);
             }

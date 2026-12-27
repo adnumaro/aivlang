@@ -1697,14 +1697,15 @@ The first version stopped at 40 records for each step and 200 in all, and said n
 
 **One source for what a person reads.** The program of the walk is the host of the pages with one more entry, in a folder that is deleted at the end. `gate_seen` and `page_typed` answer each question of a view, as in the service. The walk gives them the role and the record. `page_offer` says whether a person gets a form. One of its questions goes to the database, whether somebody may add a record. The walk asks the same function with a list of people in memory. It has a copy of one thing, how a list is divided into pages, because the host does that in SQL.
 
-**Time.** Fastest of three runs, with a load of 10 on the 10 cores.
+**Time.** Fastest of eight runs, with a load of 9 to 20 on the 10 cores.
 
 | Site | Pages | `aivk walk` |
 |---|---|---|
-| `examples/pages` | 5 | 1.0 s |
-| A page for each of 9,000 towns, with ten links each, and the usual limit | 1,000 | 1.5 s |
+| `examples/pages` | 7 | 1.1 s |
+| A page for each of 9,000 towns, with ten links each, and the usual limit | 1,000 | 1.6 s |
 | The same with `--limit 10000` | 9,001 | 1.9 s |
 | `examples/desk`, a service with three acts | 92 | 2.0 s |
+| A service with a calendar without an end, and the usual limit | 8,000 | 2.2 s |
 
 With `--limit 2` the service took 2.0 seconds too. So nearly all of the time goes into compiling it, and the pages and the questions about acts take almost none.
 
