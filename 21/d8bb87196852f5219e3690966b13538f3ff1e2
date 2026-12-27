@@ -1,0 +1,30 @@
+tools/cli/src/teach.rs
+  s_55ab8401dc7297::t_6c91afe10ee260 217
+tools/cli/tests/projects/mod.rs
+  s_55ab8401dc7297::t_d3b3aab3f588fc 100-117
+runtime/beam/crypto_check.escript
+  s_55ab8401dc7297::t_02a74075511a17 33,36-38
+tools/cli/src/database/live.rs
+  s_55ab8401dc7297::t_02a74075511a17 49,54-55
+tools/cli/tests/project_seal.rs
+  s_55ab8401dc7297::t_d3b3aab3f588fc 677,686
+tools/cli/tests/seal_lookup.rs
+  s_55ab8401dc7297::t_d3b3aab3f588fc 66,70-80
+  s_55ab8401dc7297::t_99cee21bb4b1e5 81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "21d8bb87196852f5219e3690966b13538f3ff1e2",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "unknown"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
