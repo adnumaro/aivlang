@@ -92,7 +92,7 @@ timed "100 posts for a visitor, the first page" "$list&limit=100"
 timed "100 posts for the owner, the first page" --config "$run/owner" "$url/posts?within=main&limit=100"
 # A page from the middle of the list.
 after=$(ask "$list&limit=100" | jq -r .next)
-if [ "${DEEP:-}" ]; then for i in $(seq 2 "$((posts / 200))"); do after=$(ask "$list&limit=100&after=$after" | jq -r .next); done; fi
+for ((i = 2; i <= posts / 200; i++)); do after=$(ask "$list&limit=100&after=$after" | jq -r .next); done
 timed "100 posts for a visitor, a later page" "$list&limit=100&after=$after"
 timed "the page of one post, for a visitor" "$url/post/p1/"
 
