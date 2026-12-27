@@ -19,8 +19,15 @@ struct Shop {
 
 impl Shop {
     fn new() -> Shop {
+        Shop::with(|_| {})
+    }
+
+    fn with(more: impl FnOnce(&Path)) -> Shop {
         let f = Fixture::new();
-        let (project, _) = tasks_with(&f, projects::acting);
+        let (project, _) = tasks_with(&f, |root| {
+            projects::acting(root);
+            more(root);
+        });
         let host = f.start(&project);
         request(&host.address, &f.owner, "PUT", TASK, &task(0, "Paint"), 200);
         Shop { f, project, host }
@@ -190,6 +197,49 @@ fn a_page_offers_an_act_only_to_who_may_do_it() {
     assert_eq!((forms(owner, ONE), forms(member, ONE)), (0, 3));
 }
 
+/// Every page has both forms of the session in its source. A visitor gets the one to sign in and a
+/// person the one to leave, and nobody who keeps the page of one shows it to the other.
+#[test]
+fn a_page_offers_the_way_in_to_a_visitor_and_the_way_out_to_a_person() {
+    let shop = Shop::with(projects::doors);
+    let owner = shop.f.owner.as_str();
+    // Whether the form to sign in is there, and whether the button to leave is.
+    let forms = |main: &str| (main.matches("action=\"/aiv/session\"").count(), main.matches("action=\"/aiv/session/end\"").count());
+    let (code, visitor, main) = shop.get("", "/", "");
+    assert_eq!((code, forms(&main), header(&visitor, "Cache-Control")), (200, (1, 0), "public, max-age=0, s-maxage=60"), "{main}");
+    assert!(main.contains("name=\"Back\" value=\"/\"") && !visitor.contains("Speculation-Rules"), "{visitor}{main}");
+    // A key that nobody has makes no person, also where the view asks nothing.
+    let (code, head, other) = shop.get(&secret(), "/", "");
+    assert_eq!((code, other, header(&head, "ETag")), (200, main, header(&visitor, "ETag")));
+    let (code, person, main) = shop.get(owner, "/", "");
+    assert_eq!((code, forms(&main), header(&person, "Cache-Control")), (200, (0, 1), "private, no-cache"), "{main}");
+    let tags = [&visitor, &person].map(|head| header(head, "ETag"));
+    assert_ne!(tags[0], tags[1]);
+    for (token, tag, wanted) in [("", tags[0], 304), ("", tags[1], 200), (owner, tags[0], 200), (owner, tags[1], 304)] {
+        assert_eq!(shop.get(token, "/", &format!("If-None-Match: {tag}\r\n")).0, wanted);
+    }
+    // The page that asks for a key, one that reads, one that is not there and one that fails. The
+    // last one is made before anybody asks, so it has neither.
+    for (token, path, code, wanted) in [
+        ("", ONE, 401, (1, 0)), (owner, ONE, 200, (0, 1)), (&shop.f.member, ONE, 200, (0, 1)), (&shop.f.member, "/desk/", 200, (0, 1)),
+        ("", "/nowhere/", 404, (1, 0)), (owner, "/nowhere/", 404, (0, 1)), (&secret(), "/nowhere/", 404, (1, 0)), (owner, "/other/a/", 500, (0, 0)),
+    ] {
+        let (given, _, main) = shop.get(token, path, "");
+        assert_eq!((given, forms(&main)), (code, wanted), "{path} {main}");
+    }
+    // With a cookie, before and after somebody leaves.
+    let (_, head, _) = shop.send("", "/aiv/session", &format!("Back=%2F&token={owner}"));
+    let cookie = kept(&head);
+    assert_eq!(forms(&shop.get("", "/", &cookie).2), (0, 1));
+    let kind = format!("Content-Type: application/x-www-form-urlencoded\r\n{cookie}");
+    assert_eq!(ask(&shop.host.address, "", "POST", "/aiv/session/end", &kind, "").0, 303);
+    assert_eq!(forms(&shop.get("", "/", &cookie).2), (1, 0));
+    // An act that is refused comes back on a page of the same person.
+    let body = shop.form(owner, ONE, "rename", &[("title", "taken")]);
+    let (code, _, main) = shop.send(owner, ONE, &body);
+    assert_eq!((code, forms(&main)), (422, (0, 1)));
+}
+
 /// The service does nothing that no page has offered to this person, whatever somebody writes
 /// into a request by hand.
 #[test]
@@ -255,12 +305,20 @@ fn a_form_adds_a_record_once() {
         // Everybody owns what they read here, so a view gets the notes as they are.
         projects::edit(root, "src/site.aivl", "noted(found.value.notes)", "found.value.notes");
         projects::edit(root, "src/site.aivl", "noted notes = case notes\n  Ok(text) -> text\n  Error(Nil) -> \"notes hidden\"\n", "");
+        projects::doors(root);
     });
     f.replace_directory(&owned::directory(&f, &policy));
     f.activate(&project, 0);
     let host = f.start(&project);
     let url = host.address.as_str();
     let form = |token: &str, title: &str| sending(&page(url, token, "/", "").2, "add", &[("title", title)]);
+    // A visitor finds the way in on the first page, and is there again with the form to add.
+    let (code, _, main) = page(url, "", "/", "");
+    assert!(code == 200 && main.contains("name=\"Back\" value=\"/\"") && !main.contains("Leave") && !main.contains("value=\"add "), "{main}");
+    let (code, head, _) = send(url, "", "/aiv/session", &format!("Back=%2F&token={}", f.owner));
+    assert_eq!((code, header(&head, "Location")), (303, "/"));
+    let (_, _, main) = page(url, "", "/", &kept(&head));
+    assert!(main.contains("value=\"add ") && main.contains("Leave") && !main.contains("sign-in"), "{main}");
     // The page has values for this person, so no browser fetches it before somebody opens it.
     let (_, head, _) = page(url, &f.owner, "/", "");
     assert!(!head.contains("ETag") && !head.contains("Speculation-Rules"), "{head}");
@@ -268,7 +326,8 @@ fn a_form_adds_a_record_once() {
     let (code, head, _) = send(url, &f.owner, "/", &first);
     let place = header(&head, "Location");
     assert_eq!(code, 303, "{head}");
-    assert!(page(url, &f.owner, place, &kept(&head)).2.contains(">Added.</p><h1>One</h1><p>Version 1, Mine</p>"));
+    let main = page(url, &f.owner, place, &kept(&head)).2;
+    assert!(main.contains(">Added.</p><h1>One</h1>") && main.contains("<p>Version 1, Mine</p>"), "{main}");
     let (code, again, _) = send(url, &f.owner, "/", &first);
     assert_eq!((code, header(&again, "Location")), (303, place));
     // Nobody has changed anything, so the page says that this form was sent before.
@@ -291,7 +350,8 @@ fn a_form_adds_a_record_once() {
         assert_eq!(send(url, &f.owner, place, &body).0, 303);
     }
     assert_eq!(send(url, &f.owner, place, &body.replace("Mine", "Other")).0, 409);
-    assert!(page(url, &f.owner, place, "").2.starts_with("<h1>Mine</h1><p>Version 2, Mine</p>"));
+    let main = page(url, &f.owner, place, "").2;
+    assert!(main.starts_with("<h1>Mine</h1>") && main.contains("<p>Version 2, Mine</p>"), "{main}");
 }
 
 /// Only who may publish does so through a button, and no other act gets around the approvals.

@@ -583,11 +583,11 @@ If the value at the start is none of them, nothing is chosen. The choices from d
 
 The form for signing in.
 
-The first value has the words for a key that nobody has. The second is the name of a function, which gets one field for `password`.
+The first value has the words for a key that nobody has. The second is the name of a function, which gets one field for `password`. A [service](forms-and-acts.md#signing-in) shows the form only to somebody who has not signed in.
 
 ### sign_out
 
-The button for signing out.
+The button for signing out. A service shows it only to somebody who has signed in.
 
 ### signed
 

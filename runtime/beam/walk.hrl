@@ -31,8 +31,9 @@ walk_tell(What, Own, Kind, Text) ->
 
 %% Two pages have no address, and their names are none. A form that somebody sends begins with
 %% a sign that no address has.
-walk_page(<<"404.html">> = Own, Records, Person) -> walk_alone(Own, fun own_missing/0, Records, Person);
-walk_page(<<"failed">> = Own, Records, Person) -> walk_alone(Own, fun own_failed/0, Records, Person);
+walk_page(<<"404.html">> = Own, Records, Person) -> walk_alone(Own, fun own_missing/0, walk_host(), Records, Person);
+%% The host makes this one before anybody asks, so nobody gets a form there.
+walk_page(<<"failed">> = Own, Records, Person) -> walk_alone(Own, fun own_failed/0, {fun(_) -> false end, fun(_, _, _) -> [] end, {error, nil}, <<>>}, Records, Person);
 walk_page(<<"!acts">>, Records, Person) -> {page, <<>>, <<>>, walk_unoffered(Records, Person)};
 walk_page(<<"!", Body/binary>>, Records, Person) -> {walk_sent(Body, Records, Person), <<>>, <<>>, <<>>};
 walk_page(Address, Records, Person) ->
@@ -69,8 +70,8 @@ walk_closed(Page, Own, Records) ->
     end, walk_reader(Records, nobody), walk_offer(Records, nobody)),
     case walk_ran(Own, <<"sign_in">>, Ran) of {page, _, Name, Text} -> {closed, Own, Name, Text}; Other -> Other end.
 
-walk_alone(Own, Give, Records, Person) ->
-    View = fun() -> case Give() of none -> lost; {ok, Html} -> {ok, 'aiv@html':render(Html)} end end,
+walk_alone(Own, Give, Host, Records, Person) ->
+    View = fun() -> case Give() of none -> lost; {ok, Html} -> {ok, 'aiv@pages':shown(Html, none, Host)} end end,
     walk_ran(Own, Own, page_run(View, walk_reader(Records, Person), walk_offer(Records, Person))).
 
 walk_ran(Own, Name, {ok, Text}) -> {page, Own, Name, Text};
@@ -129,7 +130,8 @@ walk_offer(Records, Person) ->
             {Name, Does, _} = own_act(page_tag_of(Act)),
             Does =:= none orelse put({walk_offered, Person, Name, walk_about(Does, Act)}, true),
             {ok, []};
-       (Question) -> Host(Question)
+       %% The service knows everybody but nobody, so it need not ask the database for a token.
+       (Question) -> Person =:= nobody orelse put(page_known, true), Host(Question)
     end.
 
 %% The file of an operator that gives this person this role, or lets them own records.

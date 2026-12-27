@@ -92,7 +92,10 @@ pages_start() ->
     %% When a view fails is no time to find out that this page fails too.
     case own_failed() of
         none -> ok;
-        {ok, Html} -> persistent_term:put(aiv_pages, Terms#{failed => 'aiv@html':render(Html)})
+        {ok, Html} ->
+            %% It is made before anybody asks, so nobody knows whether to sign in or out there.
+            Host = {fun(_) -> false end, fun(_, _, _) -> [] end, {error, nil}, <<>>},
+            persistent_term:put(aiv_pages, Terms#{failed => 'aiv@pages':shown(Html, none, Host)})
     end.
 
 page_entry(Type, Bytes) ->
@@ -194,19 +197,19 @@ page_shown(Page, Address, Headers, Origin, Owner, Show) ->
         true -> page_said(Headers, Origin, Owner, Who, Address);
         false -> <<>>
     end,
-    Give = fun(Own, Runs, Reader) ->
-        Offer = page_offer(Who, Owner, Address),
+    Give = fun(Own, Runs, Reader, Person) ->
+        Offer = page_offer(Person, Owner, Address),
         page_given(Page, Address, Headers, Origin, {Own, Runs}, Reader, Offer, {Show, Said})
     end,
     Mine = case Who of
-        none -> Give(Kind, State, none);
+        none -> Give(Kind, State, none, nobody);
         nobody -> nobody;
         {failed, _, _} -> Who;
         %% The script asks again when a browser takes this page out of its memory.
-        Person -> Give(private, true, page_reader(Person, Owner))
+        _ -> Give(private, true, page_reader(Who, Owner), Who)
     end,
     Open = case get(page_asked) of
-        _ when Mine =:= nobody, Kind =/= closed -> Give({visitor, Kind}, State, page_visitor(Owner));
+        _ when Mine =:= nobody, Kind =/= closed -> Give({visitor, Kind}, State, page_visitor(Owner), nobody);
         %% The view asked the service nothing, which then never saw this token.
         false when Kind =:= closed, Mine =/= nobody -> page_knows(Who, Owner, Mine, nobody);
         _ -> Mine
@@ -301,13 +304,14 @@ page_lost(Headers, Origin, Owner, Who) ->
     Ran = page_run(fun() ->
         case own_missing() of
             none -> none;
-            {ok, Html} -> {ok, 'aiv@html':render(Html)}
+            {ok, Html} -> {ok, 'aiv@pages':shown(Html, none, {fun page_offers/1, fun page_adds/3, {error, nil}, <<>>})}
         end
-    end, case Person of nobody -> page_visitor(Owner); _ -> page_reader(Person, Owner) end, page_offer(nobody, Owner, none)),
+    end, case Person of nobody -> page_visitor(Owner); _ -> page_reader(Person, Owner) end, page_offer(Person, Owner, none)),
     Kind = case Person of nobody -> {visitor, lost}; _ -> private end,
     case Ran of
         {ok, Text} -> page_whole(404, page_alone(Kind), Text, false, Headers, Origin);
         none -> {missing, 404, page_plain(), page_phrase(404)};
+        nobody -> page_lost(Headers, Origin, Owner, nobody);
         {failed, Why, Place} -> page_failed(<<"missing">>, Why, Place, Headers, Origin)
     end.
 
@@ -340,6 +344,7 @@ page_run(View, Reader, Offer) ->
     Host = self(),
     put(page_read, #{}),
     put(page_offered, false),
+    put(page_known, false),
     {Pid, Ref} = spawn_opt(fun() ->
         process_flag(sensitive, true),
         put(aiv_host, Host),
@@ -361,7 +366,8 @@ page_wait(Pid, Ref, Reader, Offer, Time, Asks) ->
                 {ok, Told} ->
                     Pid ! {Tag, Told},
                     page_wait(Pid, Ref, Reader, Offer, Rest(), Asks);
-                {failed, _, _} = Failed -> Stop(Failed)
+                %% The person is unknown, or nobody can say who it is.
+                Other -> Stop(Other)
             end;
         {aiv_asked, Pid, _, _} when Asks =:= 0 -> Stop({failed, asks, <<>>});
         {aiv_asked, Pid, Tag, Question} ->
@@ -614,6 +620,7 @@ page_list(Record, From, Digest, Owner) ->
     Nothing = {listed, [], {error, nil}},
     case page_record(fun() -> gate_action({shown, From, web_collection_default()}) end, Digest, Owner, unknown,
                      fun(#{<<"items">> := Items, <<"next">> := Next}) ->
+                         put(page_known, true),
                          All = [Found || Item <- Items, {ok, Found} <- [page_read(Record, Item)]],
                          {listed, All, case Next of null -> {error, nil}; _ -> {ok, Next} end}
                      end) of
@@ -641,7 +648,7 @@ page_record(Intent, Digest, Owner, None, Typed) ->
 %% person has to sign in again only for the first.
 page_knows(none, _, Known, _) -> Known;
 page_knows(Digest, Owner, Known, Unknown) ->
-    try page_token(Digest, Owner) of true -> Known; false -> Unknown
+    try page_token(Digest, Owner) of true -> put(page_known, true), Known; false -> Unknown
     catch _:_ -> {failed, unavailable, <<>>} end.
 
 page_token(Digest, {guarded, Source, Ns, _}) ->

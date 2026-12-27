@@ -445,11 +445,12 @@ struct Plan<'a> {
 }
 
 impl Walk {
-    /// A page that leads nowhere else, for this person. A link to itself is no way out.
+    /// A page that leads nowhere else, for this person. A link to itself is no way out, and the
+    /// button to sign out is none either.
     fn dead_end(&mut self, page: &Page, answer: &Answer, person: &str) {
         let own = |to: &str| to.split('#').next() == Some(&*answer.address);
         let leads = |node: &tree::Node| match node.tag {
-            "form" => true,
+            "form" => node.get("action") != Some("/aiv/session/end"),
             "a" => node
                 .get("href")
                 .is_some_and(|to| !to.starts_with('#') && !own(to)),

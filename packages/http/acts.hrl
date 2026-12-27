@@ -24,7 +24,7 @@ page_ask(Question) ->
     receive {Tag, Answer} -> Answer end.
 
 %% The renderer asks these two in the process of the view, which has neither the key nor the
-%% person: whether this person gets the form of an act, and its hidden values.
+%% person: whether this person gets the form of an act or of a session, and its hidden values.
 page_offers(Act) -> page_ask({offers, Act}).
 page_adds(Act, Fixed, Open) -> page_ask({offer, Act, Fixed, Open}).
 
@@ -166,9 +166,16 @@ page_value({record, _, _, Fields}, Value) ->
 page_value(_, Value) -> Value.
 
 %% A person gets the form of an act only if they may do it now, and a visitor gets none that
-%% does something. So nobody fills in what the service refuses to them each time.
+%% does something. So nobody fills in what the service refuses to them each time. In the same way
+%% a visitor gets the form to sign in, and a person the button to sign out.
 page_offer(Person, Owner, Back) ->
-    fun({offers, Act}) ->
+    fun({offers, Form}) when Form =:= sign_in_form; Form =:= sign_out_form ->
+            case page_known(Person, Owner) of
+                true -> {ok, Form =:= sign_out_form};
+                false -> {ok, Form =:= sign_in_form};
+                Other -> Other
+            end;
+       ({offers, Act}) ->
             case own_act(page_tag_of(Act)) of
                 {_, none, _} -> {ok, true};
                 _ when not is_binary(Person) -> {ok, false};
@@ -195,6 +202,16 @@ page_offer(Person, Owner, Back) ->
                          [{<<"Once">>, Once}, {<<"Offer">>, iolist_to_binary(lists:join(<<",">>, [Sum | Open]))}]}
             end
     end.
+
+%% Whether somebody has signed in. A token that nobody has is a visitor, and then the whole page
+%% is the one of a visitor. What the view has read can have said it before. That holds for this
+%% run of the view alone, because a connection can serve several people.
+page_known(Person, Owner) when is_binary(Person) ->
+    case get(page_known) of
+        true -> true;
+        false -> page_knows(Person, Owner, true, nobody)
+    end;
+page_known(_, _) -> false.
 
 %% The rights of the service, as the act itself asks them. The role came with the record, so a
 %% list with a button in each row asks nothing more. The rule decides about the values later.
@@ -236,6 +253,7 @@ page_mine({_, Kind, At}, Act) ->
 
 page_noted(Kind, #{<<"key">> := Key, <<"version">> := Version, <<"role">> := Role, <<"open">> := Open}) ->
     Read = get(page_read),
+    Role =:= denied orelse put(page_known, true),
     is_map_key({Kind, Key}, Read) orelse
         put(page_read, Read#{{Kind, Key} => #{version => Version, role => Role, open => Open}}),
     ok.

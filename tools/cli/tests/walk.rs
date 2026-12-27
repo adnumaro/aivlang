@@ -347,6 +347,13 @@ fn the_host_says_who_gets_a_form_in_the_walk_too() {
     let report = walked(root, &[]);
     assert_eq!((&report["ok"], &report["complete"]), (&json!(true), &json!(true)), "{report:#}");
 
+    // A visitor can go on where the form to sign in stands, and a person cannot where only the
+    // button to sign out does.
+    write(&[(nav, "before: []"), ("[html.p([html.a(Desk(Error(Nil)), [html.text(\"Go to your tasks\")])])] |> frame Ok", "[html.p([html.text(\"Welcome\")])] |> frame Ok"), (done, "Done -> [html.p([html.a(Home, [html.text(\"The start\")])])]"), (open, "Open -> [html.p([html.a(Home, [html.text(\"The start\")])]), html.form(Change(")]);
+    let report = walked(root, &[]);
+    let found = findings(&report);
+    assert!(found.len() == 1 && found[0].0 == "Y017" && found[0].1.starts_with("/ has no link") && found[0].1.contains("for a member, who can only go back"), "{report:#}");
+
     // The view hides from the owner what the rule accepts.
     write(&[("case found.value.status\n  Open -> [", "case found.value.status\n  Open if found.value.effort > 5 -> [html.p([html.text(\"This one takes too long.\")])]\n  Open -> [")]);
     let report = walked(root, &[]);

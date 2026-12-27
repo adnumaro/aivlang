@@ -636,6 +636,13 @@ frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1
     fill(root, "acts/asks", &["done=site.done", "refused=site.refused", "say=site.say", "Rename.does=task.change", "Finish.does=task.change", "Note.does=task.change"]);
 }
 
+/// Both forms of a session on every page of `acting`, also on the one that asks for a key.
+#[track_caller]
+pub fn doors(root: &Path) {
+    edit(root, "src/site.aivl", "[html.h1([html.text(title)]), ..parts]", "[html.h1([html.text(title)]), html.sign_in(\"This key is not known.\", signing), html.sign_out([html.text(\"Leave\")]), ..parts]");
+    edit(root, "src/site.aivl", "\" needs a key\", [html.sign_in(\"This key is not known.\", signing)])", "\" needs a key\", [])");
+}
+
 /// The same service, where each person may add two tasks, with a form for it on the first page.
 #[track_caller]
 pub fn adding(root: &Path) {

@@ -60,6 +60,7 @@ struct Reach<'a> {
     found: BTreeSet<String>,
     /// The acts that it builds, each of which it offers.
     asks: BTreeSet<String>,
+    session: bool,
     /// Each call of aiv/html with its module, its place and a text that comes first.
     calls: Vec<Said>,
     /// Where the names that hold the value were given, in the function that is read.
@@ -97,15 +98,21 @@ pub(crate) fn said(app: &Checked, function: &str, constructor: &str) -> Vec<Said
     reach.calls
 }
 
-/// What the view does for this constructor, and the acts that it offers there.
+/// What the view does for this constructor, the acts that it offers there, and whether it has a
+/// form of a session.
 pub(super) fn effects(
     app: &Checked,
     view: &str,
     constructor: &str,
-) -> (BTreeSet<String>, BTreeSet<String>) {
+) -> (BTreeSet<String>, BTreeSet<String>, bool) {
     let mut reach = Reach::new(app, constructor);
     reach.enter(view, 0);
-    (reach.found, reach.asks)
+    (reach.found, reach.asks, reach.session)
+}
+
+/// The two forms that say whether somebody has signed in.
+fn session(name: &str) -> bool {
+    matches!(name, "aiv/html.sign_in" | "aiv/html.sign_out")
 }
 
 /// Whether a pattern takes the value, and whether it takes every one of this constructor.
@@ -144,6 +151,7 @@ impl<'a> Reach<'a> {
             seen: BTreeSet::new(),
             found: BTreeSet::new(),
             asks: BTreeSet::new(),
+            session: false,
             calls: Vec::new(),
             held: BTreeSet::new(),
             owner: String::new(),
@@ -180,16 +188,17 @@ impl<'a> Reach<'a> {
                 if self.held.contains(&location.start)))
     }
 
-    /// The acts of a function that does not get the value, and of all that it calls.
+    /// The forms of a function that does not get the value, and of all that it calls.
     fn offers(&mut self, name: &str) {
-        let (Some(acts), app) = (&self.app.acts, self.app) else {
-            return;
-        };
+        let app = self.app;
         let mut next = vec![name.to_owned()];
         while let Some(name) = next.pop() {
+            self.session |= session(&name);
             if let Some(fun) = function(app, &name).filter(|_| self.whole.insert(name.clone())) {
-                self.asks
-                    .extend(crate::acts::built(&fun.body, &acts.module));
+                if let Some(acts) = &app.acts {
+                    self.asks
+                        .extend(crate::acts::built(&fun.body, &acts.module));
+                }
                 next.extend(crate::describe::uses(fun));
             }
         }
@@ -213,6 +222,7 @@ impl<'ast> Visit<'ast> for Reach<'_> {
                 ..
             } => {
                 if let Some(name) = function_name(fun) {
+                    self.session |= session(&name);
                     if let Some(own) = name.strip_prefix("aiv/html.") {
                         let first = match arguments.first().map(|arg| &arg.value) {
                             Some(TypedExpr::String { value, .. }) => Some(value.to_string()),
