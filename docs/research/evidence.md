@@ -1668,7 +1668,7 @@ The first version of this rule left a visitor at the first page without any form
 | a form that adds a record | 3.29 | 2.49 |
 | the same record in JSON, `POST` | 3.74 | 2.77 |
 
-A form costs about what the route in JSON costs. In three other runs the form that changes a record was between 2 and 14 percent faster than the `PUT`, so the two are the same as far as this script can tell. A first version of the script sent 60 of one kind after the other. Its times went from 0.8 to 2.7 ms for the same `PUT` with the same Kit, which says more about the computer than about a form.
+A form costs about what the route in JSON costs. In three other runs, one of them with an earlier Kit, the form that changes a record was between 2 and 14 percent faster than the `PUT`, so the two are the same as far as this script can tell. A first version of the script sent 60 of one kind after the other. Its times went from 0.8 to 2.5 ms for the same `PUT` with the same Kit, which says more about the computer than about a form.
 
 **What failed on the way.** A page for a visitor and one for a member can have the same text, and only the second one has the script. When the script became the last thing that the host adds, both had the same `ETag`, and a browser could have kept the page of the other. A test of the public pages found it. A button whose act changes nothing was refused, but not if a function stood between the two. The type `Done` of a project was refused because aiv/html had one of that name. The names of these types are free now, and no text of the Kit shows them. `html.id` had a type of its own for a moment, and then an equation that used a name both as an `id` and as a text did not compile. It takes a string again, and the key of a record.
 
