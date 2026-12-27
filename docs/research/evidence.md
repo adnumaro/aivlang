@@ -1473,6 +1473,15 @@ The first version took every page that reads a record for one that needs a perso
 
 A page with a record costs what the JSON route of that record costs. Each question of a view is a transaction of its own, so the time grows with their number, by about 2.7 ms for each `get`. That is why a page may ask 32 questions and no more: the page that asks 33 fails, and the operator learns its name. The answer 304 saves the way of the text and not the question.
 
+**A read that the service refuses.** Everybody can ask for a record that is not theirs, so with pages this is an ordinary request. In 0.3.0-dev.39 each refusal inside a transaction threw the connection to the database away, and the next request paid for a login. Now the service rolls the transaction back and keeps the connection, unless a statement failed or the connection may be broken. The same script gave these times before and after, at loads of 10 and 16.
+
+| Answer | Before, ms | After, ms |
+|---|---|---|
+| the page for a record that is not there, 404 | 8.59 | 2.54 |
+| the JSON route for that record, 403 | 8.26 | 2.69 |
+
+One test looks at the processes of PostgreSQL over 32 refused reads, and one at the driver alone. Both fail without the change.
+
 **After somebody has signed out.** A small server in Node.js and Chromium 160 without a window. A person signs in, opens two private pages, signs out and goes back.
 
 | The private page has | One step back shows | Requests |
@@ -1496,7 +1505,7 @@ The host sends the second and the third together. The same steps with `aivk dev`
 - In a service whose records have operations of their own, the pages were part of the digest of their rule. A new text on a page would have asked the operator to activate the policy again.
 - The first loop of `aivk dev` would have deleted the folder of the running version after two failed builds. We saw that while reading it.
 
-**Where it stops.** A person needs a page with a form to sign in, and `aiv/html` has no form yet. There is no list of public records for a visitor, because the database has no index for it. In one run a read that the service refused took about 7 ms and a granted one about 3 ms: a refusal throws the connection to the database away, for the JSON routes too. Nobody ran a page in Firefox or Safari, and nobody tried many people at once.
+**Where it stops.** A person needs a page with a form to sign in, and `aiv/html` has no form yet. There is no list of public records for a visitor, because the database has no index for it. Nobody ran a page in Firefox or Safari, and nobody tried many people at once.
 
 ## What a person gets from a page
 

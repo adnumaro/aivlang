@@ -121,6 +121,8 @@ const cases = [
   ['a page with one record, with a token', told.site, `/one/${key}/`, own],
   ['the same, with a session', told.site, `/one/${key}/`, cookie],
   ['the same, status 304', told.site, `/one/${key}/`, await tag(`/one/${key}/`, cookie)],
+  ['a page for a record that is not there', told.site, '/one/none/', own],
+  ['the JSON route for that record', told.site, `${new URL(told.url).pathname}/none`, own],
   ['a page with a list of 20 records', told.site, '/list/', own],
   ['a page with the list and 20 times get', told.site, '/each/', own],
   ['the JSON route of the record', told.site, `${new URL(told.url).pathname}/${key}`, own],

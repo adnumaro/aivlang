@@ -67,6 +67,39 @@ fn a_page_shows_each_person_what_they_may_read() {
     assert_eq!(page(url, &f.member, "/desk/a/", &tag).0, 304);
 }
 
+/// Everybody can ask for a record that is not theirs. That costs the database no login.
+#[test]
+fn a_refused_read_keeps_its_connection() {
+    let f = Fixture::new();
+    let (project, _) = tasks_with(&f, projects::desk);
+    let host = f.start(&project);
+    let url = host.address.as_str();
+    request(url, &f.owner, "PUT", TASK, VALUE, 200);
+    let mut admin = Client::connect(&f.admin_url, NoTls).unwrap();
+    let mut open = || -> std::collections::BTreeSet<i32> {
+        let rows = admin.query("SELECT pid FROM pg_stat_activity WHERE usename = $1", &[&f.login]).unwrap();
+        rows.iter().map(|row| row.get(0)).collect()
+    };
+    // The service opens a connection when it needs one, and up to four.
+    for _ in 0..8 {
+        request(url, &f.owner, "GET", TASK, "", 200);
+    }
+    let before = open();
+    for _ in 0..8 {
+        assert_eq!(page(url, &f.owner, "/desk/other/", "").0, 404);
+        assert_eq!(page(url, &secret(), "/desk/a/", "").0, 401);
+        request(url, &f.owner, "GET", "/tasks/other", "", 403);
+        request(url, &secret(), "GET", TASK, "", 403);
+    }
+    assert!(before.is_superset(&open()), "{before:?} {:?}", open());
+    // A refusal in the middle of a write leaves nothing behind for the next request.
+    request(url, &f.owner, "PUT", TASK, &VALUE.replace("one", "two"), 403);
+    let kept = request(url, &f.owner, "GET", TASK, "", 200);
+    assert_eq!(kept["version"], 1);
+    assert_eq!(page(url, &f.member, "/desk/a/", "").0, 200);
+    assert!(before.is_superset(&open()), "{before:?} {:?}", open());
+}
+
 /// A field with the reader `public` is for whoever has the address of the page, and no other
 /// field is. What a visitor gets holds nothing about a person, so a cache may have it.
 #[test]

@@ -60,11 +60,24 @@ check(Options, Secure, Id) ->
     Insert = fun(C) ->
         #{num_rows := 1} = pg_query(C, <<"INSERT INTO public.receipts VALUES ($1)">>, [Id])
     end,
-    %% A failed application call must disconnect without committing. A second
-    %% write using the same primary key must succeed on a fresh connection.
-    try Tx(fun(C) -> Insert(C), throw(cancelled) end) of
-        _ -> error(committed)
-    catch throw:cancelled -> ok end,
+    %% A refusal commits nothing. A second write using the same primary key must succeed, and
+    %% on the same connection, because a new one costs a login for each refusal.
+    Own = fun() -> #{rows := [[Now]]} = pg_query(Pool, <<"SELECT pg_backend_pid()">>, []), Now end,
+    Cancel = fun(Work) ->
+        try Tx(fun(C) -> Work(C), throw(cancelled) end) of
+            _ -> error(committed)
+        catch throw:cancelled -> ok end
+    end,
+    Same = Own(),
+    [begin Cancel(Insert), Same = Own() end || _ <- [1,2,3]],
+    %% After a statement that failed, or on a connection that is gone, the refusal is the same
+    %% and the connection is not.
+    lists:foldl(fun(Sql, Last) ->
+        Cancel(fun(C) -> Insert(C), failed = try pg_query(C, Sql, []) catch error:_ -> failed end end),
+        Fresh = Own(),
+        true = Fresh =/= Last,
+        Fresh
+    end, Same, [<<"SELECT 1 / 0">>, <<"SELECT pg_terminate_backend(pg_backend_pid())">>]),
     %% Kill only this disposable writer's own session with a pending write.
     %% A lost connection must not produce a successful commit receipt.
     try Tx(fun(C) ->
