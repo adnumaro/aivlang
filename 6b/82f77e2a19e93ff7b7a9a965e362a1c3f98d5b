@@ -1,0 +1,35 @@
+tools/cli/src/project.rs
+  s_ba90bcba4cb7b8::t_433e7b670fabdb 832-833
+  s_ba90bcba4cb7b8::t_457cbacee96877 803,831,834
+docs/research/tour/evidence.json
+  s_ba90bcba4cb7b8::t_d0aee7576acab1 3
+tools/cli/tests/closers.rs
+  s_ba90bcba4cb7b8::t_724a40612787e4 104-108,210-214
+  s_ba90bcba4cb7b8::t_457cbacee96877 77-81
+  s_ba90bcba4cb7b8::t_17ff86ae63d726 118-145
+tools/cli/src/equations/closers.rs
+  s_ba90bcba4cb7b8::t_f6f6c264457fd6 12,48,207-233,301,309-310,316,320-329,338-342,345,395-396
+  s_ba90bcba4cb7b8::t_17ff86ae63d726 141-142
+tools/cli/src/equations/html/refused.rs
+  s_ba90bcba4cb7b8::t_17ff86ae63d726 853-855,859
+  s_ba90bcba4cb7b8::t_5eda9c01dddde2 607-622
+tools/cli/tests/html.rs
+  s_ba90bcba4cb7b8::t_5eda9c01dddde2 790
+  s_ba90bcba4cb7b8::t_17ff86ae63d726 387
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6b82f77e2a19e93ff7b7a9a965e362a1c3f98d5b",
+  "prompts": {},
+  "sessions": {
+    "s_ba90bcba4cb7b8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ad27be27-fcd7-46b7-85fa-0e86104bd072",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
