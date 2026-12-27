@@ -1,0 +1,217 @@
+examples/desk/src/site.aivl
+  s_ba90bcba4cb7b8::t_77d58048e5070f 15,25-26,31-33,39,41,43,66
+  s_ba90bcba4cb7b8::t_2da91cebfba39a 2,8-12,36-38,68-70,74
+  s_ba90bcba4cb7b8::t_045e5f11b7e922 71-72
+  s_ba90bcba4cb7b8::t_1c7c363fa08b28 18,28
+tools/cli/src/equations/html/refused.rs
+  s_ba90bcba4cb7b8::t_cfa4678ed68bb2 637-641
+  s_ba90bcba4cb7b8::t_9a56d4971a603f 61-63,80-85,92-96,765-774,787-802
+  s_ba90bcba4cb7b8::t_72c5f7024a8325 86-91,607-611
+  s_ba90bcba4cb7b8::t_ce42e0d26a30de 97-98
+docs/research/roadmap.md
+  s_ba90bcba4cb7b8::t_5b1226f6c13e07 31
+tools/cli/src/equations/chain.rs
+  s_ba90bcba4cb7b8::t_9dc654160ae630 32-55,334-336
+  s_ba90bcba4cb7b8::t_8cb4ffa5420b37 180-181,185-188,195-196,198-216
+  s_ba90bcba4cb7b8::t_72c5f7024a8325 182-184,189-194
+tools/cli/src/judge/tests.rs
+  s_ba90bcba4cb7b8::t_c37b2b0bd71c96 218-220,222,253,780,782,814,817
+tools/cli/tests/pages.rs
+  s_ba90bcba4cb7b8::t_c37b2b0bd71c96 17,26,141,162-163,259-260,263,265,267,437,607,614,623,644
+  s_ba90bcba4cb7b8::t_076a54c4409cab 272
+tools/cli/src/loops.rs
+  s_ba90bcba4cb7b8::t_7cff3dde644391 64
+tools/cli/tests/walk.rs
+  s_ba90bcba4cb7b8::t_c37b2b0bd71c96 36,44,51,53,55-57,64-65,96-98,102,104,117,126,138,150,162,175,202,218,232,243,253,277,296,313,340-341,392,407,421,423,425,440-442,455,457,482,492,508
+  s_ba90bcba4cb7b8::t_4f5e074858366a 339,346-347,353,359
+  s_ba90bcba4cb7b8::t_216ccf36646117 516
+  s_ba90bcba4cb7b8::t_b1631aad7d6c3b 432,506
+docs/guide/pages/walking-through-a-site.md
+  s_ba90bcba4cb7b8::t_0391ad68bbbee3 34,38,41-42,53-54,75,116,206
+  s_ba90bcba4cb7b8::t_5d9d3cccb557e2 28,33,35,37,39,55-57,76-78,90,92,114,204
+tools/cli/src/pages/tests.rs
+  s_ba90bcba4cb7b8::t_c37b2b0bd71c96 91,94
+tools/cli/src/discover/typed.rs
+  s_ba90bcba4cb7b8::t_44106fb729843a 4
+tools/cli/src/library.rs
+  s_ba90bcba4cb7b8::t_376b7813a99115 94
+tools/cli/src/teach.rs
+  s_ba90bcba4cb7b8::t_8004f587fb8b32 392-395,397-401,413,424,426,442,1433,1472
+tools/cli/src/equations/pipes.rs
+  s_ba90bcba4cb7b8::t_9dc654160ae630 5-6,13,317-322,324,326,329,340-345,348-349,355-403,406,408-417
+  s_ba90bcba4cb7b8::t_b46f31b7768a6b 296-298
+docs/guide/pages/pages-of-a-service.md
+  s_ba90bcba4cb7b8::t_cfa4678ed68bb2 87-91
+  s_ba90bcba4cb7b8::t_7cf49762d29041 26-28,39-43
+  s_ba90bcba4cb7b8::t_0391ad68bbbee3 34,38,47-49
+docs/guide/pages/a-site.md
+  s_ba90bcba4cb7b8::t_cfa4678ed68bb2 125-126
+  s_ba90bcba4cb7b8::t_0391ad68bbbee3 27,30,116,145-146,201,203,273
+  s_ba90bcba4cb7b8::t_7cf49762d29041 26,28,31-38
+docs/guide/pages/serving-a-site.md
+  s_ba90bcba4cb7b8::t_cfa4678ed68bb2 136,158
+  s_ba90bcba4cb7b8::t_0391ad68bbbee3 29-32
+  s_ba90bcba4cb7b8::t_5d9d3cccb557e2 25,27-28
+tools/cli/src/equations/closers.rs
+  s_ba90bcba4cb7b8::t_72c5f7024a8325 154-157,185-188,251-254,256-261,267-268,355-358
+  s_ba90bcba4cb7b8::t_74eeedb3c4d3c4 15-18,335
+tools/cli/tests/serve_site.rs
+  s_ba90bcba4cb7b8::t_c37b2b0bd71c96 16,27,39,416,508-509
+tools/cli/tests/chains.rs
+  s_ba90bcba4cb7b8::t_c051d4de6230a6 145-146
+bench/pages/scale.mjs
+  s_ba90bcba4cb7b8::t_c37b2b0bd71c96 32,38-39,47
+tools/cli/tests/repair.rs
+  s_ba90bcba4cb7b8::t_4f5e074858366a 378
+tools/cli/tests/projects/mod.rs
+  s_ba90bcba4cb7b8::t_c37b2b0bd71c96 574,580,583,587,591-593,618-619,621,642-643,652,686,702,704-706,709,719-720,724
+bench/html/time.aivl
+  s_ba90bcba4cb7b8::t_98d479c1bf5cd2 2-5,8-13,16
+examples/pages/src/search.aivl
+  s_ba90bcba4cb7b8::t_e4cf98048ca55b 1-3,5-7,12-13
+  s_ba90bcba4cb7b8::t_1c7c363fa08b28 4
+  s_ba90bcba4cb7b8::t_2da91cebfba39a 14
+tools/cli/src/project.rs
+  s_ba90bcba4cb7b8::t_d0f09bee9f673e 2120-2122
+  s_ba90bcba4cb7b8::t_7cff3dde644391 2051
+tools/cli/tests/html.rs
+  s_ba90bcba4cb7b8::t_46e896b3ce7b68 558
+  s_ba90bcba4cb7b8::t_3db237ec72d755 168-169,171,283,483,505,852-853
+  s_ba90bcba4cb7b8::t_44106fb729843a 591-592,609,611-613,615
+  s_ba90bcba4cb7b8::t_2b2fc9bc9c443d 595
+  s_ba90bcba4cb7b8::t_4e69b7513adadb 673,755,798,902-906,909-910,912-918,921-938,941-945,948-949,951-953,955-978
+  s_ba90bcba4cb7b8::t_7bcb8e8fee99fd 198,510,521,527,544-547,549-557,559-581,584-590,593-594,596-608,616-672,855
+  s_ba90bcba4cb7b8::t_98d479c1bf5cd2 511,610,614
+  s_ba90bcba4cb7b8::t_75dd0c0f6aaf24 674,720,762,781,854,856,895,988,992
+docs/research/evidence.md
+  s_ba90bcba4cb7b8::t_aff247119b4569 1305
+  s_ba90bcba4cb7b8::t_5b1226f6c13e07 1263-1304,1306-1315
+  s_ba90bcba4cb7b8::t_19d102f2f47645 1243,1255,1257
+tools/cli/tests/judge.rs
+  s_ba90bcba4cb7b8::t_aa677c29258021 540-541,545
+  s_ba90bcba4cb7b8::t_216ccf36646117 45,50,57,64,69,74,81,88,102,116,123,131,138,145,152,159,166,171,178,185,193,200,207,214,219,224,246,249,285,289,291-292,294,296-297,303,326-328,393,395,431,484
+  s_ba90bcba4cb7b8::t_c37b2b0bd71c96 154,202,293,364,432,434,443,544,642-643,648,650,672
+  s_ba90bcba4cb7b8::t_7bd3dd31ae8cdb 539,543,647
+tools/cli/src/equations/html/alone.rs
+  s_ba90bcba4cb7b8::t_72c5f7024a8325 181
+  s_ba90bcba4cb7b8::t_d0f09bee9f673e 176-177,182,184-216,221
+  s_ba90bcba4cb7b8::t_3f1cf94d7f0c93 183
+tools/cli/src/backend.rs
+  s_ba90bcba4cb7b8::t_7cff3dde644391 15,152-182,188,234
+tools/cli/src/equations/forms.rs
+  s_ba90bcba4cb7b8::t_72c5f7024a8325 494-496
+examples/pages/src/wiki.aivl
+  s_ba90bcba4cb7b8::t_e4cf98048ca55b 1-2,4,7,9,12-14
+  s_ba90bcba4cb7b8::t_77d58048e5070f 8,19
+  s_ba90bcba4cb7b8::t_1c7c363fa08b28 3,5-6,10-11,15,18
+tools/cli/tests/lessons.rs
+  s_ba90bcba4cb7b8::t_c37b2b0bd71c96 94
+tools/cli/src/contract/types.rs
+  s_ba90bcba4cb7b8::t_ea7143c9437b30 457
+tools/cli/tests/refusals.rs
+  s_ba90bcba4cb7b8::t_9a56d4971a603f 569
+docs/research/status.md
+  s_ba90bcba4cb7b8::t_521fa8beaecbd2 15-17,29
+tools/cli/tests/access_postgres/acts.rs
+  s_ba90bcba4cb7b8::t_c37b2b0bd71c96 369
+tools/cli/tests/access_roles.rs
+  s_ba90bcba4cb7b8::t_c37b2b0bd71c96 163,257,290
+docs/guide/pages/cost-and-authorship.md
+  s_ba90bcba4cb7b8::t_aa677c29258021 45
+  s_ba90bcba4cb7b8::t_5b1226f6c13e07 39-44,46-48
+examples/pages/src/main.aivl
+  s_ba90bcba4cb7b8::t_e4cf98048ca55b 12-14
+  s_ba90bcba4cb7b8::t_1c7c363fa08b28 15
+compiler/core/src/type_/pipe.rs
+  s_ba90bcba4cb7b8::t_599f3806ed158d 377
+  s_ba90bcba4cb7b8::t_72c5f7024a8325 382-384
+compiler/core/src/type_/environment.rs
+  s_ba90bcba4cb7b8::t_53c7442b1b1554 71
+  s_ba90bcba4cb7b8::t_599f3806ed158d 60-67,69-70,72,74-75,80,180
+  s_ba90bcba4cb7b8::t_7cff3dde644391 68,73
+tools/cli/src/equations/html.rs
+  s_ba90bcba4cb7b8::t_9dc654160ae630 194-198
+docs/guide/modules/aiv-html.md
+  s_ba90bcba4cb7b8::t_c2ecb07ed9a6c8 20,670
+  s_ba90bcba4cb7b8::t_0391ad68bbbee3 13,110,112,154,221,252,278,406,408,471,476,515,535,603,693,708,769,781
+  s_ba90bcba4cb7b8::t_4153c7e6fb347a 771-780
+CHANGELOG.md
+  s_ba90bcba4cb7b8::t_521fa8beaecbd2 5-30
+docs/guide/modules/aiv-person.md
+  s_ba90bcba4cb7b8::t_0391ad68bbbee3 21
+docs/guide/pages/forms-and-acts.md
+  s_ba90bcba4cb7b8::t_0391ad68bbbee3 45-46,63,402
+  s_ba90bcba4cb7b8::t_cfa4678ed68bb2 104
+  s_ba90bcba4cb7b8::t_7cf49762d29041 36,40-44,64-67,397-401,403-405
+  s_ba90bcba4cb7b8::t_c2ecb07ed9a6c8 171
+  s_ba90bcba4cb7b8::t_3db237ec72d755 321-322
+examples/pages/src/landing.aivl
+  s_ba90bcba4cb7b8::t_e4cf98048ca55b 1,5,9,11,13-16,19,21,23-25
+  s_ba90bcba4cb7b8::t_1c7c363fa08b28 2-4,6,10,12,17-18,20,22,26-27
+  s_ba90bcba4cb7b8::t_2da91cebfba39a 7-8
+compiler/core/src/type_/expression.rs
+  s_ba90bcba4cb7b8::t_599f3806ed158d 4199,4212,4217,4219,4222,4228-4229,4272,4274-4281,4320-4341,4343-4347,4354-4356,4363-4373,4378-4383,4385,4393,4438,4463
+  s_ba90bcba4cb7b8::t_46e896b3ce7b68 4284-4285,4292
+  s_ba90bcba4cb7b8::t_2b2fc9bc9c443d 323,4220-4221,4223-4224,4226-4227,4231,4261-4267,4349,4376-4377
+  s_ba90bcba4cb7b8::t_271c8d3948420c 4268-4269
+docs/guide/pages/chains.md
+  s_ba90bcba4cb7b8::t_c2ecb07ed9a6c8 43-44
+tools/cli/tests/acts.rs
+  s_ba90bcba4cb7b8::t_b46f31b7768a6b 239-245,253,256-268
+  s_ba90bcba4cb7b8::t_0391ad68bbbee3 250,252,254-255
+  s_ba90bcba4cb7b8::t_216ccf36646117 227
+  s_ba90bcba4cb7b8::t_c37b2b0bd71c96 20-23,115,119,129,141,165,185,193,211,213,215,218,233,272,304,334,372,376,401-402,415,423,428-431,463,485,514,602,605,607,610-611,655,668,675,682,690,701,709-710,712,718
+  s_ba90bcba4cb7b8::t_63424dccb85491 246-249,251
+tools/cli/tests/closers.rs
+  s_ba90bcba4cb7b8::t_74eeedb3c4d3c4 1-22,33-86,99,105-110,118-119,124-136,145-150,167-168,174-181,191-192
+  s_ba90bcba4cb7b8::t_aff247119b4569 161
+  s_ba90bcba4cb7b8::t_72c5f7024a8325 23-32,87-98,100-104,111-117,120-123,137-144,151-160,162-166,169-173,182-190
+tools/cli/src/corrected.rs
+  s_ba90bcba4cb7b8::t_72c5f7024a8325 566-570
+compiler/core/src/analyse.rs
+  s_ba90bcba4cb7b8::t_599f3806ed158d 185,198,270,729,736
+tools/cli/src/equations/explain.rs
+  s_ba90bcba4cb7b8::t_9a56d4971a603f 243-246,259
+examples/pages/src/site.aivl
+  s_ba90bcba4cb7b8::t_77d58048e5070f 11,18-20
+  s_ba90bcba4cb7b8::t_1c7c363fa08b28 5,9-10
+  s_ba90bcba4cb7b8::t_e4cf98048ca55b 1-4,6-8,12-14
+bench/pages/host.mjs
+  s_ba90bcba4cb7b8::t_31e733376b866a 34,37-42,47,49-52,134
+  s_ba90bcba4cb7b8::t_c37b2b0bd71c96 16,20,24,53-54,73,76
+  s_ba90bcba4cb7b8::t_72fe621cd8b076 21,35-36,44,71
+docs/guide/pages/html-pages.md
+  s_ba90bcba4cb7b8::t_f6596af66e84cd 89,142-144
+  s_ba90bcba4cb7b8::t_c051d4de6230a6 174-176,252
+  s_ba90bcba4cb7b8::t_2c9193f8938194 22,30,42,53,59-61,66,78,100-141,145-146,168,203,214-217,222,225,253
+  s_ba90bcba4cb7b8::t_0391ad68bbbee3 15,43,54,79,88,153-154,169,182,232,247,262
+  s_ba90bcba4cb7b8::t_c3a18563507ecc 226
+docs/guide/pages/judging-a-page.md
+  s_ba90bcba4cb7b8::t_f6596af66e84cd 20,25,39-41,51,56
+  s_ba90bcba4cb7b8::t_7cf49762d29041 21,26,52,55,57,135-137,164-166,169
+  s_ba90bcba4cb7b8::t_0391ad68bbbee3 24,27-28,58-59,88-89,138,146,168
+  s_ba90bcba4cb7b8::t_cfa4678ed68bb2 147-149
+examples/pages/src/article.aivl
+  s_ba90bcba4cb7b8::t_e4cf98048ca55b 1,5,10-11
+  s_ba90bcba4cb7b8::t_1c7c363fa08b28 3-4,7,12
+  s_ba90bcba4cb7b8::t_2da91cebfba39a 2,13
+  s_ba90bcba4cb7b8::t_77d58048e5070f 9
+tools/cli/tests/access_postgres/records.rs
+  s_ba90bcba4cb7b8::t_c37b2b0bd71c96 72,74,87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b35f9186151f28b99c9eecd2a12b4a4a7a07c169",
+  "prompts": {},
+  "sessions": {
+    "s_ba90bcba4cb7b8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ad27be27-fcd7-46b7-85fa-0e86104bd072",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
