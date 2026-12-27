@@ -45,11 +45,11 @@ main([Ns, Shape, Kind, Records, Grants, People, Bytes, Dir]) ->
     end,
     Number =:= none orelse Rows("records", max(R, G div 10), fun(N) ->
         Entity = seal_index(Seal, <<"entity">>, Whole(N)),
-        line([x(Entity), integer_to_binary(Number), x(<<>>), <<"{}">>, integer_to_binary(N + 1), <<"t">>,
+        line([x(Entity), integer_to_binary(Number), x(<<>>), <<"{}">>, integer_to_binary(N + 1), <<"t">>, x(<<>>),
               x(sealed(Seal, <<"record">>, [Entity, <<Number:64>>, <<>>, 0, []], Whole(N), <<>>))])
     end),
     Rows("grants", G, fun(N) -> Grant(N, <<"grant">>, fun(Entity, Person, Role, Kind, Key, Name, _) ->
-        line([x(Entity), x(Person), integer_to_binary(Number), integer_to_binary(Role), integer_to_binary(N + 1),
+        line([x(Entity), x(Person), integer_to_binary(Number), x(<<>>), integer_to_binary(Role), integer_to_binary(N + 1),
               x(sealed(Seal, Kind, [Entity, Person, Role], Key, Name))])
     end) end),
     Rows("grant_history", G, fun(N) -> Grant(N, <<"history">>, fun(Entity, Person, Role, Kind, Key, Name, Owner) ->

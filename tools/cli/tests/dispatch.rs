@@ -87,10 +87,10 @@ impl Fixture {
         let sender_url = login(&mut db, &sender);
         let project = tempdir().unwrap();
         fs::create_dir(project.path().join("src")).unwrap();
-        fs::write(project.path().join("src/main.aivl"), VOTER).unwrap();
+        fs::write(project.path().join("src/chapter.aivl"), VOTER).unwrap();
         fs::write(project.path().join("src/domain.aivl"), CHAPTER).unwrap();
         let manifest = format!(
-            "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/tx','domain']\ncalls=[]\n[modules.domain]\n[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_SECRET'\n[postgres]\nrole='{service}'\n{access}"
+            "entry='chapter'\n[modules.chapter]\nexports=['main']\nimports=['aiv/tx','domain']\ncalls=[]\n[modules.domain]\n[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_SECRET'\n[postgres]\nrole='{service}'\n{access}"
         );
         projects::manifest(project.path(), &manifest);
         let f = Self {
@@ -233,7 +233,7 @@ impl Fixture {
 
     fn publish_range(&self, ids: std::ops::Range<usize>) -> Instant {
         let mut host = Command::new("escript")
-            .arg(self.project.path().join("build/main.escript"))
+            .arg(self.project.path().join("build/chapter.escript"))
             .args(["--postgres", &self.ns])
             .env("ERL_FLAGS", "+S 1:1 +A 1")
             .env_remove("ERL_LIBS")
