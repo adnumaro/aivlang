@@ -113,7 +113,34 @@ card =
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tasks</title></head><body><main><section><h2>Today</h2><ul><li><a href="https://example.org/shelves">Paint the shelves</a></li><li>Varnish the boat</li></ul></section></main></body></html>
 ```
 
-The link needs no list, so the chain goes on from `html.a` to `html.li`. `aivk build` writes these forms by itself. It takes the list away from a single part, and turns a row such as `card = html.section([title, tasks])` into a chain. It does not choose names, so that part is ours.
+The link needs no list, so the chain goes on from `html.a` to `html.li`.
+
+A row that builds an element from several parts has their list first, as in `[title, tasks] |> html.section`. An element stays a call if it has one part, as `html.h2("Today")`, if its list has a name, as in `html.nav("Main", items)`, or if it stands inside another expression.
+
+If we nest the parts, `aivk build` writes those rows for us, and the page stays the same:
+
+```aiv
+main!Print = Html(lang: "en", title: "Tasks", head: [], before: [], main: card, after: []) |> html.render print
+card = html.section([html.h2("Today"), html.ul([html.li("Varnish the boat"), html.li([html.strong("Paint"), html.text(" the shelves")])])])
+```
+
+```output
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tasks</title></head><body><main><section><h2>Today</h2><ul><li>Varnish the boat</li><li><strong>Paint</strong> the shelves</li></ul></section></main></body></html>
+```
+
+```built
+main!Print = Html(lang: "en", title: "Tasks", head: [], before: [], main: card, after: []) |> html.render print
+card =
+  li = [html.strong("Paint"), html.text(" the shelves")] |> html.li
+  ul = [html.li("Varnish the boat"), li] |> html.ul
+  [html.h2("Today"), ul] |> html.section
+```
+
+An element with several parts of its own gets a row and a name. So does an element in a row that has more than three brackets open at once, or that would end in more than two. The name is the class of the element, if it has exactly one, and otherwise the name of its function. It gets a number if the name is taken. The build never changes a name that you wrote, so write your own where you know a better one.
+
+The new row stands just above the old one, in the same row of a `case`. If the element has an [effect](effects.md) and something before it has one too, the order would change. Then the element stays where it is, and the build names the place.
+
+The build also prints [what it rewrote](repairing-a-project.md#what-the-kit-corrects-itself), with an example of each kind from your source.
 
 If one closing bracket is missing, the Kit tries each place where it can stand. Here only one place gives a page that the rules allow, because `ul` holds no paragraph:
 
@@ -128,7 +155,9 @@ card = html.section([html.ul([html.li("Shelves"), html.li("Boat"), html.p("Two a
 
 ```built
 main!Print = Html(lang: "en", title: "Tasks", head: [], before: [], main: card, after: []) |> html.render print
-card = [html.ul([html.li("Shelves"), html.li("Boat")]), html.p("Two are open")] |> html.section
+card =
+  ul = [html.li("Shelves"), html.li("Boat")] |> html.ul
+  [ul, html.p("Two are open")] |> html.section
 ```
 
 A `div` holds a paragraph, so there the same mistake has more than one correction. The Kit refuses the program, says what is still open and shows the row for each place:
@@ -150,7 +179,9 @@ P003 · card ends, and [ at 2:21 and html.section( at 2:20 are still open. Their
 
 ```aiv
 main!Print = ["Lima", "Quito"] |> page html.render print
-page towns = Html(lang: "en", title: "Towns", head: [], before: [], main: html.ul([html.class("towns"), ..map(towns, item)]), after: [])
+page towns =
+  items = [html.class("towns"), ..map(towns, item)] |> html.ul
+  Html(lang: "en", title: "Towns", head: [], before: [], main: items, after: [])
 item town = html.li(town)
 ```
 
@@ -159,6 +190,8 @@ item town = html.li(town)
 ```
 
 The dots can stand anywhere in the list, so more parts can come after the items.
+
+A parameter without a type that only goes where parts go takes a text, as `town` does in `item town = html.li(town)`. If one caller gives it a part or a list of parts, it takes parts, and every other caller can still give it a text.
 
 ## What does not go together
 

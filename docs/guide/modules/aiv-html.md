@@ -10,7 +10,8 @@ aivk form modules/main exports=main imports=aiv/console,aiv/html grants=Print
 
 ```aiv
 main!Print = page |> html.render print
-page = Html(lang: "en", title: "Menu", head: [], before: [], main: html.p([html.id("today"), html.text("Fish & "), html.strong("chips")]), after: [])
+page = Html(lang: "en", title: "Menu", head: [], before: [], main: today, after: [])
+today = [html.id("today"), html.text("Fish & "), html.strong("chips")] |> html.p
 ```
 
 ```output

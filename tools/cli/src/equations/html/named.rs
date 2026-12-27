@@ -8,7 +8,7 @@ use crate::{
     equations::{
         Spanned, Token,
         closers::{closes, closing},
-        declaration, html, scan,
+        declaration, html, pipes, scan,
     },
     repair::{Edit, Why},
 };
@@ -76,7 +76,8 @@ struct Row<'a> {
     found: &'a Found<'a>,
     source: &'a str,
     tokens: Vec<Spanned>,
-    /// The names that the equation cannot give away.
+    /// The names of the functions of the module, and those that this equation uses.
+    shared: &'a BTreeSet<String>,
     taken: &'a mut BTreeSet<String>,
     rows: Vec<(String, String)>,
     /// What has a row of its own by now.
@@ -267,7 +268,9 @@ impl Row<'_> {
             let name = self.name(call.start..call.start + 2, &[function]);
             text.push_str(&self.source[at..span.start]);
             text.push_str(&name);
-            self.rows.push((name, self.source[span.clone()].to_owned()));
+            let call = &self.source[span.clone()];
+            let row = pipes::chained(call).unwrap_or_else(|| call.to_owned());
+            self.rows.push((name, row));
             at = span.end;
             self.out.push(span);
         }
@@ -319,15 +322,12 @@ impl Row<'_> {
             let words: Vec<_> = tokens.iter().filter(|token| token.0 < token.2).collect();
             matches!(words.as_slice(), [(_, Token::Name { .. }, _)]) && name.is_ascii()
         });
-        let free = names
-            .iter()
-            .find(|name| !self.taken.contains(*name))
-            .cloned();
+        let is_free = |name: &String| !self.taken.contains(name) && !self.shared.contains(name);
+        let free = names.iter().find(|name| is_free(name)).cloned();
         let name = free.unwrap_or_else(|| {
             let first = names.first().map_or("part", String::as_str);
             let mut all = (2..).map(|n| format!("{first}{n}"));
-            all.find(|name| !self.taken.contains(name))
-                .expect("a free number")
+            all.find(is_free).expect("a free number")
         });
         let _ = self.taken.insert(name.clone());
         name
@@ -342,6 +342,24 @@ pub(crate) fn rows(
     ast: &TypedModule,
     effectful: &dyn Fn(&str) -> bool,
 ) -> (Vec<Edit>, Vec<usize>) {
+    // Most rows have nothing to do, and their types take long to read.
+    let mut lines: Vec<(Range<usize>, Range<usize>)> = Vec::new();
+    let mut start = 0;
+    for line in source.split_inclusive('\n') {
+        let row = start..start + line.trim_end_matches('\n').len();
+        if piles_up(&source[row.clone()]) {
+            let home = lines.last().map(|(home, _)| home.clone());
+            let home = home
+                .filter(|home| home.contains(&start))
+                .unwrap_or_else(|| {
+                    let last = lines.last().map_or(0, |(home, _)| home.end);
+                    let home = declaration(&source[last..], start - last);
+                    home.start + last..home.end + last
+                });
+            lines.push((home, row));
+        }
+        start += line.len();
+    }
     let mut found = Found {
         source,
         effectful,
@@ -349,21 +367,22 @@ pub(crate) fn rows(
         calls: BTreeSet::new(),
         effects: BTreeSet::new(),
     };
-    found.visit_typed_module(ast);
+    for fun in &ast.definitions.functions {
+        let at = fun.location.start as usize;
+        let home = lines.partition_point(|(home, _)| home.end <= at);
+        if lines.get(home).is_some_and(|(home, _)| home.contains(&at)) {
+            found.visit_typed_function(fun);
+        }
+    }
     let functions = ast.definitions.functions.iter();
     let functions = functions.filter_map(|fun| Some(fun.name.as_ref()?.1.to_string()));
     let shared: BTreeSet<String> = functions.collect();
     let (mut edits, mut kept) = (Vec::new(), Vec::new());
-    let mut lists = found.lists.union(&found.calls).copied().peekable();
-    let (mut home, mut taken) = (0..0, BTreeSet::new());
-    while let Some(list) = lists.next() {
-        let start = source[..list].rfind('\n').map_or(0, |i| i + 1);
-        let end = source[list..].find('\n').map_or(source.len(), |i| list + i);
-        while lists.next_if(|other| *other < end).is_some() {}
-        if !home.contains(&start) {
-            home = declaration(source, start);
-            taken = shared.clone();
-            taken.extend(names(&source[home.clone()]));
+    let (mut last, mut taken) = (0..0, BTreeSet::new());
+    for (home, Range { start, end }) in lines {
+        if last != home {
+            taken = names(&source[home.clone()]).into_iter().collect();
+            last = home;
         }
         let line = &source[start..end];
         let Ok(tokens) = scan("", line) else { continue };
@@ -384,6 +403,7 @@ pub(crate) fn rows(
         let mut row = Row {
             found: &found,
             source,
+            shared: &shared,
             taken: &mut taken,
             rows: Vec::new(),
             out: Vec::new(),
@@ -434,6 +454,41 @@ pub(crate) fn rows(
     }
     edits.reverse();
     (edits, kept)
+}
+
+/// Whether a row can have an element for a row of its own. This reads only its brackets.
+fn piles_up(row: &str) -> bool {
+    let (mut open, mut deepest, mut ends, mut before) = (Vec::new(), 0, 0, b' ');
+    let (mut quoted, mut escaped) = (false, false);
+    for c in row.bytes() {
+        if quoted {
+            quoted = escaped || c != b'"';
+            escaped = !escaped && c == b'\\';
+            continue;
+        }
+        ends = if matches!(c, b')' | b']' | b'}') {
+            ends + 1
+        } else {
+            0
+        };
+        match c {
+            b'"' => quoted = true,
+            b'(' | b'[' | b'{' => {
+                // A list that is a value of a call, and not the one of a field.
+                if c == b'[' && open.last() == Some(&b'(') && before != b':' {
+                    return true;
+                }
+                open.push(c);
+                deepest = deepest.max(open.len());
+            }
+            b')' | b']' | b'}' => drop(open.pop()),
+            _ => {}
+        }
+        if c != b' ' {
+            before = c;
+        }
+    }
+    deepest > DEEP || ends > ENDS
 }
 
 /// The first place of a sign outside all brackets.
