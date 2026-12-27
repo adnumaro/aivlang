@@ -105,6 +105,17 @@ fn one_right_place_is_the_correction() {
     }
 }
 
+/// An object of JSON closes in the same way.
+#[test]
+fn an_object_gets_its_brace() {
+    let dir = project("card = html.br\nshown = #{x: 1, nested: #{y: 2}");
+    projects::fill(dir.path(), "modules/main", &["imports+=aiv/json"]);
+    let (ok, text) = kit("build", &dir);
+    assert!(ok, "{text}");
+    let source = fs::read_to_string(dir.path().join("src/main.aivl")).unwrap();
+    assert!(source.ends_with("\nshown = #{x: 1, nested: #{y: 2}}\n"), "{source}");
+}
+
 /// Each of several equations is decided by itself.
 #[test]
 fn a_fault_in_another_equation_decides_nothing() {
