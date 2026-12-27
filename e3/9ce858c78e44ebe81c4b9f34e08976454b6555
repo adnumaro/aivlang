@@ -1,0 +1,21 @@
+tools/cli/tests/closers.rs
+  s_ba90bcba4cb7b8::t_fde3eb3f6d4c36 139-142,157-160
+tools/cli/tests/projects/mod.rs
+  s_ba90bcba4cb7b8::t_9bad2dbde37b68 53-60,180-189,255-257,267-271,294-298,303-305,308-311,314-319,340-350,385-388,394-398,413-417,438-440,454-458,473-476,479-480,485-488,496-499,562-563,568-569,589-591,640-650,699-700,707-749,751-762,768-779,786-809,818-828,830-839,843-857,869-880,882-892,930-931,934-938,942-947,954-962,973-980,984-986,991-995,1002-1009,1015-1017
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e39ce858c78e44ebe81c4b9f34e08976454b6555",
+  "prompts": {},
+  "sessions": {
+    "s_ba90bcba4cb7b8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ad27be27-fcd7-46b7-85fa-0e86104bd072",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
