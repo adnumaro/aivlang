@@ -6,6 +6,8 @@
 
 **Unreleased work** · One service can keep [several kinds of record](../guide/pages/several-kinds.md), such as the products, the carts and the orders of a shop. A record names another one by a key with a type of its own. A role counts for a record and for everything in it. A record can have a name for its address, which no other one in the same record has. A page and the address in JSON show a record to the same people. The functions of the program build and change records from what the service has read. The [evidence](evidence.md#several-kinds-of-record) has the tests, the costs and which forms of an application fit.
 
+A program says what a page has to contain in [cases](../guide/pages/cases-of-a-page.md), in the words that a person hears, and `aivk judge` holds them. The tree of `aivk judge --tree`, the function `html.heard` and the lines of a case have one notation.
+
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 
 **Start** · Run `just build`, `bin/aivk run examples/approval` and `bin/aivk advise examples/review --strict`. Read the [language tour](tour.md) or the [reference](reference.md). Before a change, read the [agent handoff](handoff.md). Use `just brief offline docs-check` with cached dependencies or `just test` with disposable PostgreSQL. The stable release is [0.2.0](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0).

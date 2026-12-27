@@ -74,7 +74,9 @@ fn a_scoped_query_needs_its_read_grant_and_cannot_access_the_adapter() {
         r#"main = chapters.write("memberships", "42", "active")"#,
     );
     let error = report(&bypass, &["check"], Some("T001"));
-    assert!(error["message"].as_str().unwrap().contains("private"));
+    // What a store keeps to itself is not there for a program.
+    let says = "aiv/store/chapters has no write. aivk context main --types prints what it has.";
+    assert_eq!(error["message"], says);
 }
 
 #[test]

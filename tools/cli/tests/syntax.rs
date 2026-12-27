@@ -901,7 +901,15 @@ fn every_lesson_shows_the_one_syntax() {
         let source = card.lines().filter(|line| !line.starts_with("aivk form ") && !line.starts_with("public.when="));
         let text = source.collect::<Vec<_>>().join("\n");
         // The types of a store always have its name.
-        let own = ["domain.Error", "task.Key", "task.Found", "task.Listed", "shop.Key", "product.Key"];
+        let own = [
+            "domain.Error",
+            "task.Key",
+            "task.Found",
+            "task.Listed",
+            "task.Shown",
+            "shop.Key",
+            "product.Key",
+        ];
         let text = own.iter().fold(text, |text, own| text.replace(own, ""));
         for (i, _) in text.match_indices('.') {
             let before = text[..i].ends_with(|c: char| c.is_ascii_lowercase());

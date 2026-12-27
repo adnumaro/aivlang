@@ -60,7 +60,7 @@ fn index_only_lists_selectors_without_loading_a_project() {
     assert_eq!(teaching(dir.path(), &["teach", "--json"], None), intro);
     // Every author pays for these lines at every start.
     let size = tiktoken_rs::o200k_base_singleton().encode_ordinary(&intro).len();
-    assert!(size <= 330, "{size} {intro}");
+    assert!(size <= 331, "{size} {intro}");
     // An author who has not read the rules meets them as refusals.
     assert!(intro.contains("aivk teach --syntax --library:\nevery program: syntax library · "));
     let rules = success(dir.path(), &["teach", "--syntax"]);

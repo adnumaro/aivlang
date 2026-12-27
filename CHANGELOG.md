@@ -48,6 +48,22 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - A parameter with the name of a kind and the type of its key, as in `other line Line product product.Key`, gets the right message if the module does not import the store: `A002` with the command that adds it.
 
+- A program can say what a page has to contain. A case is an equation without parameters, as `finish = html.expect(site.one(boat), ["heading 1 Boat", "button Finish this task"])`, and `aivk judge` holds every case and applies its rules to the page of each. The new [guide](docs/guide/pages/cases-of-a-page.md) shows how to write one, `aivk teach --cases` is the lesson, and `examples/desk` and `examples/pages` have cases.
+
+  - Each line has a role and a name, as a screen reader announces them. One more space puts a line inside the one above. `text` finds whole words in any part, `item` a part of a list or a table with these words, and `no` says that nobody hears the line. The lines of one part are heard in their order, and a line with `no` holds for the whole part.
+
+  - `html.after_done` and `html.after_refused` give the page that a person gets after an act, with the words of `done` or `refused` and with what somebody typed.
+
+  - A case that does not hold is a finding with the new code `Y019`. It names the line and what a person hears in its place. Aiv refuses a line of the source that no page could have, such as `no buton Save`, and a line that the program builds makes its case fail then.
+
+- `html.heard(page)` gives what a person hears on a page as text. The module `aiv/html` reads the tree of a page itself now, and `aivk judge` and `aivk walk` take it from there. It is still [the tree of Chromium](docs/research/evidence.md#what-a-person-gets-from-a-page).
+
+- `aivk judge --tree` prints the lines that a case can have: one part in each line, without quotes, as `button Add` and not `button "Add"`. What a part is stands in a line inside it, such as `required`, `to /desk/` or `value 3`. The value of a control and the role `status` are new there. The field `trees` of `--json` has the same text, without a line break at the end.
+
+- `aivk build` and `aivk bundle` leave out a module that exports nothing and is not the entry. No other module could use it, and now the cases of a program are not in what runs.
+
+- A program with pages is packed faster, because the Kit compiles its own modules at the same time and `aiv/html` only once. `aivk check` of a program with pages takes 0.01 seconds longer.
+
 ## 0.3.0-dev.41
 
 A page is written with named parts, one chain on each line, so that no line ends in a run of closing brackets. A build writes the names and the rows by itself, and says what it rewrote. The Kit also helps with a bracket that is missing or wrong. The HTML of a page is the same as before. An AI agent wrote this version. The agent that leads the work wrote nested views by hand and read what a build made of them, and one AI reader that had not written the text read the guide once. Nobody outside the project has reviewed this version.

@@ -573,6 +573,9 @@ fn a_day_in_a_record_is_refused_at_its_field() {
         assert!(old.contains(from), "{from}");
         fs::write(&path, old.replacen(from, to, 1)).unwrap();
     };
+    // Its cases write a task without a day.
+    fs::remove_file(root.join("src/cases.aivl")).unwrap();
+    fs::remove_file(root.join("contracts/modules/cases.aivf")).unwrap();
     edit("src/domain.aivl", "notes String)", "notes String, due Day)");
     edit("src/asks.aivl", "Finish(key", "Move(key task.Key, due Day) | Finish(key");
     edit("src/site.aivl", "  Finish(..) ->", "  Move(..) -> html.done(page, \"Moved.\")\n  Finish(..) ->");
