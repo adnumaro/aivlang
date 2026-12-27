@@ -4,13 +4,22 @@
 use super::{OWN, Page, Part, Site, binary};
 use crate::{Diagnostic, backend, project::Checked};
 use aiv_core::strings::to_snake_case;
-use std::{fs, path::Path};
+use std::{collections::BTreeSet, fs, path::Path};
 
 /// The folder of the archive with the files, each under a number: a name in `static/` can
 /// have any character.
 const FOLDER: &str = "static";
 
 impl Page {
+    /// Whether it can differ for somebody who has signed in. A form has hidden values for the
+    /// person who gets it, and the words about an act stand on the page after it.
+    fn personal(&self, app: &Checked, goals: &BTreeSet<String>) -> bool {
+        self.reads()
+            || self.effects.contains("Person")
+            || goals.contains(&self.name)
+            || app.acts.iter().any(|acts| self.asks.iter().any(|act| acts.does(act)))
+    }
+
     /// Whether its text depends on the program and its address alone, for everybody who has
     /// not signed in. A panic comes each time.
     fn kept(&self) -> bool {
@@ -54,10 +63,12 @@ fn media(name: &str) -> &'static str {
     }
 }
 
-/// The pages that a browser may fetch before somebody opens them: those without effects. A page
-/// with a field leaves out the words that belong to another page, which can have effects.
-fn ahead(site: &Site) -> Option<String> {
-    let pages = site.pages.iter().filter(|page| page.effects.iter().all(|effect| effect == "Abort"));
+/// The pages that a browser may fetch before somebody opens them: those that are the same for
+/// everybody each time. A page with a field leaves out the words that belong to another page.
+fn ahead(app: &Checked) -> Option<String> {
+    let pages = app.pages.iter().flat_map(|site| &site.pages);
+    let goals = crate::acts::goals(app);
+    let pages = pages.filter(|page| page.kept() && !page.personal(app, &goals));
     let clause = |page: &Page| {
         // The names of the fields say nothing here, and a word can have a character of the pattern.
         let part = |(at, part): (usize, &Part)| match part {
@@ -101,7 +112,7 @@ pub(crate) fn stage(app: &Checked, dir: &Path) -> Result<(), Diagnostic> {
     }
     let own = files.names.len();
     fs::write(folder.join(own.to_string()), aiv_http::SCRIPT)?;
-    if let Some(rules) = app.pages.as_ref().and_then(ahead) {
+    if let Some(rules) = ahead(app) {
         fs::write(folder.join((own + 1).to_string()), rules)?;
     }
     Ok(())
@@ -112,7 +123,7 @@ pub(crate) fn host(app: &Checked) -> String {
     let site = app.pages.as_ref().expect("a program with pages");
     let files = app.statics.clone().unwrap_or_default();
     let script = format!("{OWN}/page.mjs");
-    let rules = ahead(site).map(|_| format!("{OWN}/ahead.json"));
+    let rules = ahead(app).map(|_| format!("{OWN}/ahead.json"));
     let row = |(at, name): (usize, &String)| {
         let path = binary(&format!("/{name}"));
         let media = match Some(name) == rules.as_ref() {
@@ -127,14 +138,15 @@ pub(crate) fn host(app: &Checked) -> String {
     let shown = shown.map(|(field, plain)| format!("<<\"{field}\">> => {plain}"));
     let shown: Vec<_> = shown.collect();
     format!(
-        "{}own_files() -> [{}].\nown_shown() -> #{{{}}}.\n",
-        functions(site),
+        "{}{}own_files() -> [{}].\nown_shown() -> #{{{}}}.\n",
+        functions(app, site),
+        crate::acts::host(app),
         rows.join(",\n    "),
         shown.join(",")
     )
 }
 
-fn functions(site: &Site) -> String {
+fn functions(app: &Checked, site: &Site) -> String {
     let called = |name: &str| {
         let (module, function) = name.split_once('.').expect("a judged name");
         format!("'{}':'{function}'", backend::beam_name(module))
@@ -144,9 +156,10 @@ fn functions(site: &Site) -> String {
         true => format!("own_view(Page) -> {view}(Page).\n"),
         false => format!("own_view(Page) -> {{ok, {view}(Page)}}.\n"),
     };
+    let goals = crate::acts::goals(app);
     let page = |page: &Page| {
         format!(
-            "own_page('{}') -> {{<<\"{}\">>, {}, {}, {}}}",
+            "own_page('{}') -> {{<<\"{}\">>, {}, {}, {}, {}}}",
             to_snake_case(&page.name),
             page.name,
             match (page.closed, page.kept()) {
@@ -154,8 +167,9 @@ fn functions(site: &Site) -> String {
                 (_, true) => "kept",
                 _ => "asked",
             },
-            page.reads() || page.effects.contains("Person"),
-            page.has_state()
+            page.personal(app, &goals),
+            page.has_state(),
+            !page.asks.is_empty()
         )
     };
     let pages: Vec<_> = site.pages.iter().map(page).collect();

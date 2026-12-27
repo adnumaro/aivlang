@@ -4,6 +4,7 @@
 //! HTTP routing, response encoding and HTTPS listener templates for Aiv.
 //! The Kit selects fragments and supplies their order and generated bindings.
 
+pub const ACTS: &str = include_str!("../acts.hrl");
 pub const HTTPS: &str = include_str!("../https.hrl");
 pub const LISTEN: &str = include_str!("../listen.hrl");
 pub const PAGES: &str = include_str!("../pages.hrl");
@@ -14,6 +15,7 @@ pub const WEB_CODEC: &str = include_str!("../web_codec.hrl");
 
 /// File names relative to this package and the exact sources embedded in the Kit.
 pub const TEMPLATES: &[(&str, &str)] = &[
+    ("acts.hrl", ACTS),
     ("https.hrl", HTTPS),
     ("listen.hrl", LISTEN),
     ("pages.hrl", PAGES),

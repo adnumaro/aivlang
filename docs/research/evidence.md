@@ -1450,28 +1450,30 @@ A program with pages needs a host for each page that no file can hold. This sect
 
 The first version took every page that reads a record for one that needs a person. A blog or a shop whose texts are records would have asked each visitor to sign in. The reader `public` came from there.
 
-**What an answer costs.** `node bench/pages/host.mjs` starts a service with `aivk dev` and a site with a certificate, and asks each address again and again from Node.js on the same computer. The numbers are the lowest median of three rounds, at a load of 8.
+**What an answer costs.** `node bench/pages/host.mjs` starts a service with `aivk dev` and a site with a certificate, and asks each address again and again from Node.js on the same computer. The numbers are the lowest median of three rounds, at a load of 4.
 
 | Answer | Connection kept, ms | New connection, ms |
 |---|---|---|
-| a page without effects, 50 rows | 0.13 | 0.22 |
-| the same, status 304 | 0.08 | 0.14 |
-| a page that reads the clock | 0.08 | 0.14 |
-| a file of 6 KB | 0.07 | 0.12 |
-| a page that asks who is there, for a visitor | 0.09 | 0.16 |
-| the same, for a session | 0.94 | 1.28 |
-| a page with one record, with a token | 3.72 | 3.96 |
-| the same, for a session | 3.57 | 3.97 |
-| the same, status 304 | 3.56 | 3.80 |
-| a page with a list of 20 records | 5.23 | 5.46 |
-| a page with that list and 20 times `get` | 59.84 | 64.79 |
-| the JSON route of the record | 3.28 | 3.25 |
-| the JSON route of the list, 20 keys | 5.70 | 5.26 |
-| a server of Node.js with a fixed text of 1.5 KB | 0.07 | 0.15 |
-| a page without effects, HTTPS | 0.17 | 2.06 |
-| the server of Node.js, HTTPS | 0.07 | 1.45 |
+| a page without effects, 50 rows | 0.10 | 0.22 |
+| the same, status 304 | 0.08 | 0.18 |
+| a page that reads the clock | 0.09 | 0.17 |
+| a file of 6 KB | 0.08 | 0.17 |
+| a page that asks who is there, for a visitor | 0.09 | 0.20 |
+| the same, for a session | 0.50 | 0.68 |
+| a page with one record, with a token | 0.43 | 0.57 |
+| the same, for a session | 0.62 | 0.79 |
+| the same, status 304 | 0.62 | 0.77 |
+| a page with a list of 20 records | 1.02 | 1.26 |
+| a page with that list and 20 times `get` | 6.93 | 7.03 |
+| the JSON route of the record | 0.54 | 0.52 |
+| the JSON route of the list, 20 keys | 0.87 | 0.85 |
+| a server of Node.js with a fixed text of 1.5 KB | 0.06 | 0.16 |
+| a page without effects, HTTPS | 0.14 | 1.87 |
+| the server of Node.js, HTTPS | 0.07 | 1.41 |
 
-A page with a record costs what the JSON route of that record costs. Each question of a view is a transaction of its own, so the time grows with their number, by about 2.7 ms for each `get`. That is why a page may ask 32 questions and no more: the page that asks 33 fails, and the operator learns its name. The answer 304 saves the way of the text and not the question.
+The rows are good to compare with each other and not with another run. An earlier one, at a load of 8, gave 3.72 ms for the page with one record, 3.28 for its JSON route and 59.84 for the page with 20 times `get`. The answers without a question to the database took as long as here.
+
+A page with a record costs what the JSON route of that record costs. Each question of a view is a transaction of its own, so the time grows with their number, by about 0.3 ms for each `get` in this run and 2.7 ms in the earlier one. That is why a page may ask 32 questions and no more: the page that asks 33 fails, and the operator learns its name. The answer 304 saves the way of the text and not the question.
 
 **A read that the service refuses.** Everybody can ask for a record that is not theirs, so with pages this is an ordinary request. In 0.3.0-dev.39 each refusal inside a transaction threw the connection to the database away, and the next request paid for a login. Now the service rolls the transaction back and keeps the connection, unless a statement failed or the connection may be broken. The same script gave these times before and after, at loads of 10 and 16.
 
@@ -1505,7 +1507,7 @@ The host sends the second and the third together. The same steps with `aivk dev`
 - In a service whose records have operations of their own, the pages were part of the digest of their rule. A new text on a page would have asked the operator to activate the policy again.
 - The first loop of `aivk dev` would have deleted the folder of the running version after two failed builds. We saw that while reading it.
 
-**Where it stops.** The form of `html.sign_in` signs a person in, tried in Chromium 160 against `aivk dev`. It leads to the front page and not to the page that they asked for, and after a wrong key it comes back without the words for that. There is no list of public records for a visitor, because the database has no index for it. Nobody ran a page in Firefox or Safari, and nobody tried many people at once.
+**Where it stops.** The form of `html.sign_in` signs a person in, tried in Chromium 160 against `aivk dev`. It leads to the page that they asked for, also after a wrong key, which has its words. There is no list of public records for a visitor, because the database has no index for it. Nobody ran a page in Firefox or Safari, and nobody tried many people at once.
 
 ## What a person gets from a page
 
@@ -1601,7 +1603,7 @@ The answer for the four pages without a defect is `OK · 4 pages`, 6 tokens.
 
 ## Forms and acts
 
-[A form](../guide/pages/forms-and-acts.md) is built from an act, a value of a closed type, and the Kit reads a submission back into one. This section asks what the spelling costs, whether the reader gives back what a form holds, what a browser makes of the page and which mistakes a program can still have. The author of the forms, an AI agent, made every measurement on 27 December 2026 with OTP 29.0.6 on an Apple computer with 10 cores. No fresh author has written a form, and no program has received an act from a browser.
+[A form](../guide/pages/forms-and-acts.md) is built from an act, a value of a closed type, and the Kit reads a submission back into one. This section asks what the spelling costs, whether the reader gives back what a form holds, what a browser makes of the page and which mistakes a program can still have. The author of the forms, an AI agent, made every measurement on 27 December 2026 with OTP 29.0.6 on an Apple computer with 10 cores. The author of the host, another AI agent, made those about sending one, on the same day and computer. No fresh author has written a form.
 
 **Three spellings.** Counted with `o200k_base`, with the function that makes the controls. The HTML is the plainest one that works. It has no reader, no words about a mistake and nothing that fills the form again.
 
@@ -1633,11 +1635,32 @@ The second one is built. A server takes an act wherever it comes from, so a line
 | The judge asked for an `id` around the parts that the Kit itself writes for a choice | The `fieldset` has one, and the choices belong to it |
 | Chromium does not say that a `select` has to be filled, although the page does | The judge does not say it either. With the attribute `required` a browser calls the control wrong before anybody has touched it |
 
-**What failed on the way.** A button whose act changes nothing was refused, but not if a function stood between the two. The type `Done` of a project was refused because aiv/html had one of that name. The names of these types are free now, and no text of the Kit shows them. `html.id` had a type of its own for a moment, and then an equation that used a name both as an `id` and as a text did not compile. It takes a string again, and the key of a record.
+**From a browser to the record.** A program drove Chromium 160 through a service with `aivk dev`, once with the script of the pages and once without. It opened the page of a task without a session, sent a wrong key and then the right one, left the title empty, sent one that the rule refuses, renamed the task, and renamed it again after somebody else had changed it. Both times each act ended on the page of the task, with the words of the program for it, and the text of the person was there after each refusal. With the script the document stayed the same one through two refusals and the act that was done.
 
-**What it costs to read.** `aivk teach --acts` has 574 tokens. `examples/pages` had 1,873 and has 2,126 with a page for a search.
+**A request that no page has offered.** [A test](../../tools/cli/tests/access_postgres/acts.rs) takes the form of a page and changes one thing each time: the key, the act, a fixed value, a second value for the same field, a field more, the version, the number of the request, the signature, or the person who sends it. It also sends requests written by hand. All 18 gave the page as it is now, and no record changed. The original form still worked after them. A member who sends the form that they got for an act of the owner reads the words of `refused`.
 
-**Where it stops.** The host answers a search, which we tried with `examples/pages`. It takes the form to sign in and receives no act yet, so nothing here has stored a record. What happens with a form that somebody sends twice, or after somebody else changed the record, is a plan. `refused` explains a decision that the rule of the service has made, and nothing compares the two: if the rule changes, the words can be wrong. The page was not tried in Firefox, Safari or with a screen reader. The choices of a `select` that come from data do not limit what somebody can send. There is no form for a visitor who has not signed in, and none for a file.
+A page does not have to be computed again to know this. The hidden values have a keyed digest of the person, the act, its fixed values, the version and the number of the request. A shorter test does the same for a service with its people in the database.
+
+**Twice, and at the same time.** The same form sent again, or four times at once, is done once and answered as done each time. That holds after somebody else has changed another field. Of four forms with different titles for one version, one is done and three are out of date. The first version of the comparison would have called a true repetition a conflict, because the stored request has the whole record as it was then. It now compares the key, the version and the fields of the act.
+
+**When the database does not answer.** A lock on the table held the act until the limit of the database. The page came back with the text of the person and the words of `Unknown`. With a lock that also stops reading, the words stood on the page for a failure. The act had not been done, and the same form did it once the lock was gone.
+
+**What an act costs.** The same script as for [the host of the pages](#the-host-of-the-pages), in the same run. The page with the form comes before each act and is not in the time.
+
+| Request | Connection kept, ms |
+|---|---|
+| a form that changes a record | 1.58 |
+| the same change in JSON, `PUT` | 1.40 |
+| the form sent once more | 1.02 |
+| a form out of date, with the new page | 1.44 |
+| a form that adds a record | 1.39 |
+| the same record in JSON, `POST` | 1.27 |
+
+**What failed on the way.** A page for a visitor and one for a member can have the same text, and only the second one has the script. When the script became the last thing that the host adds, both had the same `ETag`, and a browser could have kept the page of the other. A test of the public pages found it. A button whose act changes nothing was refused, but not if a function stood between the two. The type `Done` of a project was refused because aiv/html had one of that name. The names of these types are free now, and no text of the Kit shows them. `html.id` had a type of its own for a moment, and then an equation that used a name both as an `id` and as a text did not compile. It takes a string again, and the key of a record.
+
+**What it costs to read.** `aivk teach --acts` has 582 tokens. `examples/pages` had 1,873 and has 2,126 with a page for a search.
+
+**Where it stops.** No page can read a record inside another one, so no form can change such a record, and `aivk check` refuses the act. An act that adds a record has no version, so its form stays good until the key of the service changes. `refused` explains a decision that the rule of the service has made, and nothing compares the two: if the rule changes, the words can be wrong. The page was not tried in Firefox, Safari or with a screen reader. The choices of a `select` that come from data do not limit what somebody can send. There is no form for a visitor who has not signed in, and none for a file.
 
 ## Public evidence and its limits
 

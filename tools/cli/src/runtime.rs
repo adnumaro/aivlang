@@ -500,6 +500,8 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                     .join("\n")
                 })
                 .unwrap_or_default();
+            // After the operations of the service, whose words it uses.
+            let acts = served(app, admin).then_some(aiv_http::ACTS).unwrap_or_default();
             let fallback = "main(_) -> halt(64).";
             let (head, tail) = worker.split_once(fallback).expect("worker main fallback");
             let modes = if app.gate.is_some() {
@@ -529,7 +531,7 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                  main([\"--verify\",Name]) -> seal_verify(Name);\n\
                  main([\"--key-check\",Name]) -> seal_check(Name);\n\
                  main([\"--migrate\",Name,Cipher,Id,Env]) -> seal_migrate(Name,Cipher,Id,Env);\n\
-                 {fallback}{tail}\n{topology}{guarded}{asks}\n{pages}\n{}\n{}\n{access}\n{web}\n{storage}\n{routing}\n{admin}",
+                 {fallback}{tail}\n{topology}{guarded}{asks}\n{pages}\n{}\n{}\n{access}\n{acts}\n{web}\n{storage}\n{routing}\n{admin}",
                 aiv_server::LEDGER,
                 aiv_http::LISTEN
             )
@@ -599,6 +601,7 @@ pub(crate) fn site(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
         &own,
         aiv_http::LISTEN,
         aiv_http::PAGES,
+        aiv_http::ACTS,
         aiv_http::HTTPS,
         aiv_server::IDENTITY,
         aiv_runtime::FAILURE,

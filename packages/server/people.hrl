@@ -212,26 +212,50 @@ people_apply({seen, Key}, _, Digest, {postgres, _, {Schema, Seal}} = Live) ->
     Role = case Number of nil -> denied; _ -> maps:get(role, people_mine(Seal, Key, Self, Number, Sealed)) end,
     gate_seen(Key, Role, fun() -> people_value(Seal, Key, Frame) end);
 people_apply({write, #{<<"key">> := Key, <<"version">> := V, <<"id">> := Id} = Command},
-             Ns, Digest, {postgres, _, {Schema, Seal}} = Live) ->
+             Ns, Digest, Live) ->
     gate_require(V > 0),
     Request = people_request(Key, Id),
     {Self, Previous, Prior} = people_record(Live, Digest, Key, Request),
-    #{name := Subject, role := Role, grant := Grant} = Self,
+    #{name := Subject, role := Role} = Self,
     gate_writer(Role, Command),
     Bound = Command#{<<"id">> := Request, <<"actor">> => gate_ref(Ns, Key, Subject)},
     case {Prior, Previous} of
         {Bound, _} -> {receipt(Command), replay};
         {none, {V, Value}} ->
             ok = gate_vote(Command, Value),
-            [Index, Entity, Revision, Frame] = people_frame(Seal, Bound),
-            Done = people_call(Live, Self, <<"aiv_people_write">>,
-                <<Schema/binary, ".write($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)">>,
-                [Entity, Grant, 3, Index, Revision, Frame]),
-            case Done of
-                Revision -> {receipt(Command), commit};
-                nil -> people_again(Live, Digest, Command, Bound, aiv_denied)
+            case people_store(Live, Self, Bound) of
+                true -> {receipt(Command), commit};
+                false -> people_again(Live, Digest, Command, Bound, aiv_denied)
             end;
         _ -> throw(aiv_denied)
+    end;
+%% Some fields of a record, for an act of a page. No route in JSON makes this one. The steps
+%% are those of gate_change. Between the look and the write somebody else can be faster. Then
+%% nothing is stored, and a second look says who it was.
+people_apply({change, Key, Id, V, Fields}, Ns, Digest, Live) ->
+    Request = people_request(Key, Id),
+    {#{name := Subject, role := Role} = Self, {Now, Previous}, Prior} =
+        people_record(Live, Digest, Key, Request),
+    gate_require(Role =:= owner),
+    Command = #{<<"id">> => Id, <<"key">> => Key, <<"version">> => V},
+    Same = fun(none) -> false; (Saved) -> gate_same(Saved, Command, Fields) end,
+    case Prior of
+        none ->
+            gate_fresh(V =:= Now),
+            Next = Command#{<<"value">> => maps:merge(Previous, Fields)},
+            gate_writer(Role, Next),
+            ok = gate_vote(Next, Previous),
+            Bound = Next#{<<"id">> := Request, <<"actor">> => gate_ref(Ns, Key, Subject)},
+            case people_store(Live, Self, Bound) of
+                true -> {receipt(Command), commit};
+                false ->
+                    {_, _, Other} = people_record(Live, Digest, Key, Request),
+                    gate_fresh(Same(Other)),
+                    {receipt(Command), replay}
+            end;
+        _ ->
+            gate_fresh(Same(Prior)),
+            {receipt(Command), replay}
     end;
 %% The key comes from the person and the request, so that a repetition finds it.
 people_apply({create, Id, Value}, Ns, Digest, {postgres, _, {Schema, Seal}} = Live) ->
@@ -385,8 +409,17 @@ people_again(Live, Digest, #{<<"key">> := Key} = Command, #{<<"id">> := Request}
             catch throw:_ -> none end,
     case Prior of
         Bound -> {receipt(Command), replay};
-        _ -> throw(Refusal)
+        none -> throw(Refusal);
+        _ -> throw(aiv_changed)
     end.
+
+%% Whether the next revision of the record is this one now.
+people_store({postgres, _, {Schema, Seal}} = Live, #{grant := Grant} = Self, Bound) ->
+    [Index, Entity, Revision, Frame] = people_frame(Seal, Bound),
+    Done = people_call(Live, Self, <<"aiv_people_write">>,
+        <<Schema/binary, ".write($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)">>,
+        [Entity, Grant, 3, Index, Revision, Frame]),
+    Done =:= Revision.
 
 %% Every function takes what this service was built for and the exact row of the
 %% token that it opened. A row that changed since then stops the call.

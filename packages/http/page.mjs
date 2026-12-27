@@ -20,6 +20,7 @@ const move = Element.prototype.moveBefore ? method(Element, "moveBefore") : inse
 const attributes = getter(Element, "attributes"), attribute = method(Element, "getAttribute");
 const setAttribute = method(Element, "setAttributeNodeNS");
 const dropAttribute = method(Element, "removeAttributeNode");
+const mark = method(Element, "setAttribute"), unmark = method(Element, "removeAttribute");
 const within = method(Element, "querySelectorAll"), some = method(Element, "querySelector");
 const equal = method(Node, "isEqualNode"), markup = getter(Element, "outerHTML");
 const matches = method(Element, "matches"), closest = method(Element, "closest");
@@ -444,6 +445,8 @@ function onNavigate(event) {
     } });
 
     const flight = data && (flying = { form, text: spell(data) });
+    if (flight && form) mark(form, "aria-busy", "true");
+    let lost = false;
     event.intercept({ ...quiet, async precommitHandler(commit) {
         try {
             answer = await ask(to, request).catch(error => {
@@ -451,6 +454,7 @@ function onNavigate(event) {
                 // The answer is lost, and the server may have done what the form asks. Never send it
                 // again: show what the server has now, with the form as the person left it.
                 act = { focus: act.focus };
+                lost = true;
                 return ask(location.href, { signal });
             });
             answer.same = isSame(answer, form);
@@ -460,6 +464,7 @@ function onNavigate(event) {
         } catch (error) {
             const { response } = error;
             if (signal.aborted || response?.status === 204 || response?.status === 205) throw error;
+            if (data && !response && unsure(form)) throw error;
             // Without a network the browser shows its error page, which takes the place of a page with
             // the same address. One step more keeps this page, and the text in it, one step back.
             if (data && !response) history.pushState(null, "", location.href);
@@ -468,16 +473,31 @@ function onNavigate(event) {
             throw error;
         } finally {
             if (flying === flight) flying = null;
+            if (flight && form) unmark(form, "aria-busy");
         }
     }, async handler() {
         try {
             show(answer, act);
             path = location.pathname;
-            if (!answer.same || location.hash) event.scroll();
+            if (lost) unsure(form);
+            else if (!answer.same || location.hash) event.scroll();
         } catch {
             location.reload();
         }
     } });
+}
+
+// No answer came, so nobody knows whether the form did something. A page with an act has a sentence
+// for that at its end, which nobody sees until then. It goes to the start of the form, or of the page
+// if the form is not there any more. The next page puts it back.
+function unsure(form) {
+    const words = document.getElementById("Unknown");
+    if (!words) return false;
+    const place = form && document.contains(form) ? form : document.querySelector("main") ?? document.body;
+    unmark(words, "hidden");
+    insert(place, words, nodes(place)[0] ?? null);
+    focusOn(words, true);
+    return true;
 }
 
 const spell = data => JSON.stringify([...data].map(([name, value]) => [name, value.name ?? value]));

@@ -887,6 +887,59 @@ fn a_browser_signs_in_with_a_certificate() {
     assert!(ask("/desk/", &[]).starts_with("HTTP/1.1 401 "));
 }
 
+/// The acts of a page have the rights that the rows of the people give at that moment.
+#[test]
+fn a_form_changes_a_record_by_the_rights_of_now() {
+    let app = App::placed("owner", "2");
+    projects::adding(app.project());
+    app.ok(app.kit("deploy").arg("--people-in-database"), None);
+    app.activate(0);
+    for name in ["alice", "bob"] {
+        app.add(name, name);
+    }
+    let host = app.serve();
+    let see = |name: &str, path: &str| projects::page(&host.1, &token(name), path, "").2;
+    let send = |name: &str, path: &str, body: &str| {
+        let (code, head, main) = projects::ask(&host.1, &token(name), "POST", path, "Content-Type: application/x-www-form-urlencoded\r\n", body);
+        (code, if code == 303 { projects::header(&head, "Location").to_owned() } else { main })
+    };
+    let adding = |title: &str| projects::sending(&see("alice", "/"), "add", &[("title", title)]);
+    let first = adding("One");
+    let (code, place) = send("alice", "/", &first);
+    assert_eq!(code, 303, "{place}");
+    assert_eq!(send("alice", "/", &first), (303, place.clone()));
+    assert_eq!(send("alice", "/", &first.replace("One", "Two")).0, 409);
+    assert_eq!(send("bob", "/", &first).0, 409);
+    assert_eq!(send("alice", "/", &adding("Two")).0, 303);
+    assert_eq!(send("alice", "/", &adding("Three")).0, 403);
+    let form = |name: &str, act: &str, title: &str| projects::sending(&see(name, &place), act, &[("title", title)]);
+    let old = form("alice", "rename", "Late");
+    let mine = form("alice", "rename", "Mine");
+    assert_eq!(send("bob", &place, &mine).0, 404);
+    for _ in 0..2 {
+        assert_eq!(send("alice", &place, &mine), (303, place.clone()));
+    }
+    let (code, main) = send("alice", &place, &old);
+    assert!(code == 409 && main.contains("value=\"Late\"") && main.contains("<h1>Mine</h1>"), "{main}");
+    assert_eq!(send("alice", &place, &mine.replace("Mine", "Other")).0, 409);
+    let (code, main) = send("alice", &place, &form("alice", "rename", "taken"));
+    assert!(code == 422 && main.contains("This title is taken."), "{main}");
+    // Bob gets a role and a form, and the form is worth what the role is worth when it arrives.
+    let key = place.split('/').nth(2).unwrap();
+    host.share("alice", key, "bob", "member");
+    let theirs = form("bob", "rename", "Ours");
+    let (code, main) = send("bob", &place, &theirs);
+    assert!(code == 403 && main.contains("That is not allowed.") && main.contains("value=\"Ours\""), "{main}");
+    // Two forms of the same version at once: one is done.
+    let two = ["A", "B", "C"].map(|title| form("alice", "rename", title));
+    let codes = std::thread::scope(|scope| two.each_ref().map(|body| scope.spawn(|| send("alice", &place, body).0)).map(|one| one.join().unwrap()));
+    assert_eq!(codes.iter().filter(|code| **code == 303).count(), 1, "{codes:?}");
+    assert_eq!(codes.iter().filter(|code| **code == 409).count(), 2, "{codes:?}");
+    assert!(see("alice", &place).contains("<p>Version 3, Mine</p>"));
+    app.ok(&mut app.command(&["people", "remove", "alice"]), None);
+    assert_eq!(send("alice", &place, &mine).0, 401);
+}
+
 #[test]
 fn pages_show_what_is_public_to_everybody() {
     let app = App::placed("owner", "30");

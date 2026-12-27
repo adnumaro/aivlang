@@ -167,7 +167,7 @@ rec_execute(Project,Actor,{write,Id,Op,Mode,Items},Live) ->
             {Reply,replay};
         none ->
             rec_write(Project,Actor,Id,Request,Intent,Live);
-        _ -> throw(aiv_denied)
+        _ -> throw(aiv_changed)
     end.
 
 %% The entire command remains one transaction. Fetch at most eight prior

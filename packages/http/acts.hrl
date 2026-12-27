@@ -1,0 +1,252 @@
+%% The forms of the pages. A form that asks an act has no address of its own, so a browser sends
+%% it to the page that shows it. The Kit generates what a program does with each act.
+%%
+%% own_act(Tag) is {Name, Does, Fields}. Does is none for an act that changes nothing, or
+%% {change, Kind, At}, {publish, Kind, At}, create or {child, Operation, At}: the kind of the
+%% record, and the place of its key in the act. Fields is a list of {Name, At, Shape} with what
+%% goes into the record. own_done(Act, Key) and own_refused(Act) are the two functions of the
+%% program with the words, for acts that it has.
+%%
+%% A form carries four values of the host. Version is the one of the record that the view has
+%% read. Once names this form, so that a second press finds the receipt of the first. Offer has
+%% the fields that somebody fills, and a keyed digest of all the rest: who got the form, what it
+%% asks, every value that it fixes, Version and Once. So the service does nothing that no page
+%% has offered to this person. Back is the page to return to, in the form to sign in.
+
+%% The longest words that one page passes on to the next one, in bytes of a cookie.
+-define(SAID_SIZE, 2000).
+
+page_ask(Question) ->
+    Host = get(aiv_host),
+    Tag = make_ref(),
+    Host ! {aiv_asked, self(), Tag, Question},
+    receive {Tag, Answer} -> Answer end.
+
+%% The renderer asks this in the process of the view, which has neither the key nor the person.
+page_adds(Act, Fixed, Open) -> page_ask({offer, Act, Fixed, Open}).
+
+%% What the page says about the form that it answers. It calls the program, so it belongs into
+%% the process of a view.
+page_refusal(plain) -> {error, nil};
+page_refusal({error, nil}) -> {error, nil};
+page_refusal({_, unknown_key}) -> page_refusal({0, {unknown, <<>>, <<>>, []}});
+page_refusal({_, unknown}) -> page_refusal({0, {unknown, <<"-">>, <<>>, []}});
+page_refusal({_, stale}) -> page_refusal({0, {stale, <<"-">>, <<>>, []}});
+page_refusal({_, {act, Act, Name, Form, Texts}}) ->
+    {ok, 'aiv@pages':refused({own_refused(Act), Name, Form, Texts})};
+page_refusal({_, Refused}) -> {ok, 'aiv@pages':refused(Refused)}.
+
+%% A form has the version that this person saw. If the view reads a record twice, that is the
+%% first one: then the act is out of date and never overwrites what nobody has seen.
+page_noted({<<"get">>, Kind, _}, {ok, {found, {key, Key}, Version, _}}) -> page_noted(Kind, Key, Version);
+page_noted({<<"list">>, Kind, _}, {listed, All, _}) ->
+    [page_noted(Kind, Key, Version) || {found, {key, Key}, Version, _} <- All], ok;
+page_noted(_, _) -> ok.
+
+page_noted(Kind, Key, Version) ->
+    Read = get(page_read),
+    is_map_key({Kind, Key}, Read) orelse put(page_read, Read#{{Kind, Key} => Version}),
+    ok.
+
+%% The listener has refused a request of another website and a body of more than ?MAX_FRAME.
+%% Reading it takes the limits of a view.
+page_act(Target, Headers, Given, Origin, Owner) ->
+    Kind = case Headers of
+        #{<<"content-type">> := <<"application/x-www-form-urlencoded", _/binary>>} -> form;
+        _ -> none
+    end,
+    case 'aiv@pages':read(Target) of
+        {error, nil} -> page_lost(Headers, Origin, Owner, page_person(Headers, Origin, Owner));
+        {ok, Page} ->
+            {Name, _, _, _, Forms} = own_page(page_tag_of(Page)),
+            {url, Address} = 'aiv@pages':address(Page),
+            Show = fun(Status, Why) -> page_shown(Page, Address, Headers, Origin, Owner, {Status, Why}) end,
+            case Forms andalso Kind =:= form andalso
+                 page_run(fun() -> {ok, 'aiv@pages':sent(Given)} end, none, none) of
+                false when Forms -> {page, 400, page_plain(), page_phrase(400)};
+                false -> page_refused();
+                {failed, Why, Place} -> page_failed(Name, Why, Place, Headers, Origin);
+                {ok, stale} -> Show(409, stale);
+                {ok, {refused, _, _, _, _} = Refused} -> Show(422, Refused);
+                {ok, {ok, Act, Own, Form, Texts}} ->
+                    page_do(Act, {act, Act, Own, Form, Texts}, Show, Address, Name, Headers, Origin, Owner)
+            end
+    end.
+
+%% Where a person goes after an act, and the words that they read there.
+page_done(Act, Key, Name, Headers, Origin, Owner, Person) ->
+    Reader = case Person of nobody -> page_visitor(Owner); _ -> page_reader(Person, Owner) end,
+    Ran = page_run(fun() ->
+        case own_done(Act, Key) of
+            %% The compiler has put the address in the place of the page.
+            {done, Where, Words} -> {ok, {Where, Words}};
+            {go, Where} -> {ok, {Where, <<>>}}
+        end
+    end, Reader, none),
+    case Ran of
+        {ok, {Next, <<>>}} -> page_sent_to(act, Next, []);
+        {ok, {Next, Said}} -> page_sent_to(act, Next, [page_saying(Headers, Origin, Owner, Person, Next, Said)]);
+        nobody -> page_closed(Headers, Origin, Owner, none, {error, nil});
+        {failed, Why, Place} -> page_failed(Name, Why, Place, Headers, Origin)
+    end.
+
+%% Nobody knows whether the act is done, and the page with the form cannot be made either. So
+%% the words stand on the page for a view that fails, or alone.
+page_unknown(Name, Why, Place, Headers, Origin) ->
+    page_reported(Name, Why, Place),
+    Ran = page_run(fun() ->
+        Words = 'aiv@pages':say(unknown),
+        case own_failed() of
+            none -> {ok, none, Words};
+            {ok, Html} -> {ok, 'aiv@pages':shown(Html, {fun page_adds/3, {error, nil}, Words})}
+        end
+    end, none, fun(_, _, _) -> {ok, []} end),
+    case Ran of
+        {ok, none, Words} -> {failed, 503, page_plain(), Words};
+        {ok, Text} -> page_whole(503, page_alone(private), Text, false, Headers, Origin);
+        _ -> {failed, 503, page_plain(), page_phrase(503)}
+    end.
+
+-ifndef(AIV_WEB).
+%% Without a service no act does anything, so each one leads to a page.
+page_do(Act, _, _, _, Name, Headers, Origin, Owner) ->
+    page_done(Act, <<>>, Name, Headers, Origin, Owner, nobody).
+
+page_saying(_, _, _, _, _, _) -> error(no_service).
+-else.
+page_do(Act, Sent, Show, Address, Name, Headers, Origin, Owner) ->
+    Person = page_person(Headers, Origin, Owner),
+    case {own_act(page_tag_of(Act)), Person} of
+        {{_, none, _}, _} when is_binary(Person); Person =:= nobody ->
+            page_done(Act, <<>>, Name, Headers, Origin, Owner, Person);
+        {_, nobody} -> page_closed(Headers, Origin, Owner, Address, {error, nil});
+        {_, {failed, _, _}} -> page_unavailable(Person, Headers, Origin);
+        {{_, Does, Fields}, _} ->
+            {act, _, Own, Form, Texts} = Sent,
+            Start = erlang:monotonic_time(microsecond),
+            {Outcome, Answer} = try
+                {Version, Once} = page_offered(Person, Own, Texts, Owner),
+                Action = page_action(Does, Act, Fields, Version, Once),
+                {#{<<"key">> := Key}, Done} = gate_authorized(Person, Action, Owner),
+                true = Done =:= commit orelse Done =:= replay,
+                {Done, fun() -> page_done(Act, Key, Name, Headers, Origin, Owner, Person) end}
+            catch
+                throw:aiv_denied -> {denied, page_knows(Person, Owner, {403, Sent}, nobody)};
+                throw:aiv_rejected -> {reject, {422, Sent}};
+                throw:Old when Old =:= aiv_changed; Old =:= aiv_invalid -> {stale, {409, {stale, Own, Form, Texts}}};
+                %% The answer of the database is lost, and the act may be done.
+                _:_ -> {unavailable, {503, {unknown, Own, Form, Texts}}}
+            end,
+            Code = case Answer of {Number, _} -> Number; nobody -> 401; {failed, _, _} -> 503; _ -> 303 end,
+            request_trace(transaction, outcome, Outcome, Code, Start),
+            case Answer of
+                nobody -> page_closed(Headers, Origin, Owner, Address, {error, nil});
+                {failed, _, _} -> Show(503, {unknown, Own, Form, Texts});
+                {Status, Why} -> Show(Status, Why);
+                _ -> Answer()
+            end
+    end.
+
+page_action({change, _, At}, Act, Fields, Version, Once) ->
+    gate_action({change, page_key(At, Act), Once, Version, page_fields(Fields, Act)});
+page_action({publish, _, At}, Act, _, Version, Once) ->
+    gate_action({publish, page_key(At, Act), Once, Version});
+page_action(create, Act, Fields, _, Once) -> gate_action({create, Once, page_fields(Fields, Act)});
+page_action({child, Operation, At}, Act, Fields, _, Once) ->
+    ?ACTION({record_op, page_key(At, Act), {write, Once, Operation, one, [page_fields(Fields, Act)]}}).
+
+page_key(At, Act) ->
+    {key, Key} = element(At, Act),
+    try match = web_key(Key) catch error:_ -> throw(aiv_invalid) end,
+    Key.
+
+%% The values as the record has them. A String that may stay empty is a Result in an act.
+page_fields(Fields, Act) -> maps:from_list([{Name, page_value(Shape, element(At, Act))} || {Name, At, Shape} <- Fields]).
+
+page_value(string, {error, nil}) -> <<>>;
+page_value(string, {ok, Text}) -> Text;
+page_value({nullable, _}, {error, nil}) -> null;
+page_value({nullable, Shape}, {ok, Value}) -> page_value(Shape, Value);
+page_value({list, Shape}, Values) -> [page_value(Shape, Value) || Value <- Values];
+page_value({enum, _, All}, Value) -> element(1, lists:keyfind(Value, 2, All));
+page_value({record, _, _, Fields}, Value) ->
+    maps:from_list(lists:zipwith(fun({Name, Shape}, Own) -> {Name, page_value(Shape, Own)} end, Fields, tl(tuple_to_list(Value))));
+page_value(_, Value) -> Value.
+
+%% The hidden values of a form. A visitor gets none, because nothing takes an act from them.
+page_offer(Person, Owner, Back) ->
+    fun(sign_in_form, _, _) -> {ok, [{<<"Back">>, Back} || Back =/= none]};
+       (Act, Fixed, Open) ->
+            case own_act(page_tag_of(Act)) of
+                {_, none, _} -> {ok, []};
+                _ when not is_binary(Person) -> {ok, []};
+                {Name, Does, _} ->
+                    case page_version(Does, Act) of
+                        unread -> {unread, Name};
+                        Version ->
+                            put(page_offered, true),
+                            Once = binary:encode_hex(crypto:strong_rand_bytes(16), lowercase),
+                            Sum = page_sum(Person, Name, Fixed, Open, Version, Once, Owner),
+                            {ok, [{<<"Version">>, Version} || Version =/= <<>>] ++
+                                 [{<<"Once">>, Once}, {<<"Offer">>, iolist_to_binary(lists:join(<<",">>, [Sum | Open]))}]}
+                    end
+            end
+    end.
+
+page_version({Does, Kind, At}, Act) when Does =:= change; Does =:= publish ->
+    {key, Key} = element(At, Act),
+    case get(page_read) of
+        #{{Kind, Key} := Version} -> integer_to_binary(Version);
+        _ -> unread
+    end;
+page_version(_, _) -> <<>>.
+
+page_sum(Person, Name, Fixed, Open, Version, Once, Owner) ->
+    {_, {_, Seal}} = session_store(Owner),
+    %% A browser sends every kind of line break as the same one.
+    Lines = [{Own, binary:replace(binary:replace(Text, <<"\r\n">>, <<"\n">>, [global]), <<"\r">>, <<"\n">>, [global])} || {Own, Text} <- Fixed],
+    Bytes = term_to_binary({Person, Name, Lines, Open, Version, Once}, [deterministic]),
+    base64:encode(seal_index(Seal, <<"offer">>, Bytes), #{mode => urlsafe, padding => false}).
+
+%% The version and the name of the form that came back, if a page has offered it as it is.
+page_offered(Person, Name, Texts, Owner) ->
+    One = fun(Own) -> case [Text || {Given, Text} <- Texts, Given =:= Own] of [Text] -> Text; [] -> <<>>; _ -> throw(aiv_changed) end end,
+    [Sum | Open] = binary:split(One(<<"Offer">>), <<",">>, [global]),
+    {Version, Once} = {One(<<"Version">>), One(<<"Once">>)},
+    Fixed = [Pair || {<<First, _/binary>> = Own, _} = Pair <- Texts, First < $A orelse First > $Z, not lists:member(Own, Open)],
+    Wanted = page_sum(Person, Name, Fixed, Open, Version, Once, Owner),
+    byte_size(Sum) =:= byte_size(Wanted) andalso crypto:hash_equals(Sum, Wanted) orelse throw(aiv_changed),
+    {case Version of <<>> -> 0; _ -> binary_to_integer(Version) end, Once}.
+
+%% The words about an act travel in a cookie to the page after it, and never in its address,
+%% where a link could put any sentence. The cookie is sealed and says for whom, for which page
+%% and for how long it is good.
+-define(SAID_SECONDS, 60).
+
+page_saying(Headers, Origin, Owner, Person, Where, Words) ->
+    Short = case Words of
+        <<Start:?SAID_SIZE/binary, _, _/binary>> ->
+            Whole = case unicode:characters_to_binary(Start) of {_, Good, _} -> Good; Good -> Good end,
+            <<Whole/binary, "…"/utf8>>;
+        _ -> Words
+    end,
+    {_, {_, Seal}} = session_store(Owner),
+    Ends = erlang:system_time(second) + ?SAID_SECONDS,
+    Bytes = <<Ends:64, (crypto:hash(sha256, [Person, 0, Where]))/binary, Short/binary>>,
+    Sealed = seal_original(Seal, page_said_aad(Seal), Bytes),
+    page_set_cookie(said, Headers, Origin, base64:encode(Sealed, #{mode => urlsafe, padding => false}), integer_to_binary(?SAID_SECONDS)).
+
+page_said(Headers, Origin, Owner, Person, Address) ->
+    try
+        <<_, _/binary>> = Given = page_cookie(said, Headers, Origin),
+        <<Nonce:12/binary, Tag:16/binary, Body/binary>> = base64:decode(Given, #{mode => urlsafe, padding => false}),
+        {_, {_, #{algorithm := Cipher, data := Key} = Seal}} = session_store(Owner),
+        <<Ends:64, For:32/binary, Words/binary>> =
+            crypto:crypto_one_time_aead(Cipher, Key, Nonce, Body, page_said_aad(Seal), Tag, false),
+        For = crypto:hash(sha256, [Person, 0, Address]),
+        true = Ends > erlang:system_time(second),
+        Words
+    catch error:_ -> <<>> end.
+
+page_said_aad(#{context := Context}) -> <<"aiv/said/1", 0, Context/binary>>.
+-endif.

@@ -1,6 +1,7 @@
 // What an answer of the host of pages costs: a service with `aivk dev` and a site with a
-// certificate, beside a server of Node.js that sends a fixed text. Three rounds, and the lowest
-// median of each case, because something else can run on the computer at the same time.
+// certificate, beside a server of Node.js that sends a fixed text. Then what a form costs that
+// changes a record, beside the same change in JSON. Three rounds, and the lowest median of each
+// case, because something else can run on the computer at the same time.
 import http from 'node:http';
 import https from 'node:https';
 import {spawn, execFileSync} from 'node:child_process';
@@ -25,7 +26,9 @@ now!Clock =
 aivk('new', 'shop', '--web');
 mkdirSync(join(shop, 'static'));
 write('static/a.txt', 'x'.repeat(6000));
-write('src/sitemap.aivl', 'Page = Rows | Now | Who | All | Each | One(key task.Key)\n');
+write('src/sitemap.aivl', 'Page = Rows | Now | Who | All | Each | One(key task.Key) | Desk(key task.Key)\n');
+write('src/asks.aivl', 'Act = Rename(key task.Key, title String) | Add(title String, status Status, effort Int, notes String)\n');
+write('src/task.aivl', readFileSync(join(shop, 'src/task.aivl'), 'utf8').replace(' && next == Task(..old, status: Done)', ''));
 write('src/site.aivl', `view page!Clock,Person,Read<task> = case page
   Rows -> Ok(frame("Rows", [html.ul(map(numbers(50, []), number))]))
   Now -> Ok(frame("Now", [now()]))
@@ -35,6 +38,22 @@ write('src/site.aivl', `view page!Clock,Person,Read<task> = case page
   One(key) -> case task.get(key)
     Ok(found) -> Ok(frame(found.value.title, []))
     Error(Nil) -> Error(Nil)
+  Desk(key) -> case task.get(key)
+    Ok(found) -> Ok(frame(found.value.title, [html.form(Rename(key: found.key, title: found.value.title), renaming), html.form(Add(title: _, status: Open, effort: 9, notes: "x"), adding)]))
+    Error(Nil) -> Error(Nil)
+renaming _ title = [html.input(title, "Title", []), html.submit([html.text("Rename")])]
+adding title _ _ _ = [html.input(title, "Title", []), html.submit([html.text("Add")])]
+done act key = case act
+  Rename(..) -> html.done(Desk(task.key(key)), "Renamed.")
+  Add(..) -> html.done(Desk(task.key(key)), "Added.")
+refused _ = html.refused("That is not allowed.")
+say trouble = case trouble
+  Empty -> "Fill this in."
+  NoNumber -> "Write a whole number."
+  NoDay -> "Write a day."
+  NoChoice -> "Choose one."
+  Stale -> "Somebody changed this task."
+  Unknown -> "Nobody knows whether that was saved."
 hello there =
   there -> "Welcome back"
   _ -> "Welcome"
@@ -48,9 +67,11 @@ again found task.Found!Read<task> = case task.get(found.key)
 enter = frame("Sign in", [])
 ${rows}${frame}`);
 form('modules/sitemap', 'exports=none', 'imports=aiv/store/task');
-form('modules/site', 'exports=view,enter', 'imports=aiv/html,aiv/clock,aiv/person,domain,sitemap', 'grants=Clock,Person,Read<task>');
-form('web/tasks', 'list=true', 'owned=30');
-form('pages/sitemap', 'view=site.view', 'sign_in=site.enter', 'Rows.path=/', 'Now.path=/now/', 'Who.path=/who/', 'All.path=/list/', 'Each.path=/each/', 'One.path=/one/{key}/');
+form('modules/asks', 'exports=none', 'imports=domain,aiv/store/task');
+form('modules/site', 'exports=view,done,refused,say,enter', 'imports=aiv/html,aiv/clock,aiv/person,asks,domain,sitemap', 'grants=Clock,Person,Read<task>');
+form('web/tasks', 'list=true', 'owned=1000');
+form('pages/sitemap', 'view=site.view', 'sign_in=site.enter', 'Rows.path=/', 'Now.path=/now/', 'Who.path=/who/', 'All.path=/list/', 'Each.path=/each/', 'One.path=/one/{key}/', 'Desk.path=/desk/{key}/');
+form('acts/asks', 'done=site.done', 'refused=site.refused', 'say=site.say', 'Rename.does=task.change', 'Add.does=task.create');
 
 const children = [];
 const started = child => new Promise((done, failed) => {
@@ -70,9 +91,9 @@ const ask = (site, path, {method = 'GET', body, headers, agent} = {}) => new Pro
   const {hostname, port, protocol} = new URL(site), secure = protocol === 'https:';
   const more = body ? {'content-length': Buffer.byteLength(body)} : {};
   const request = (secure ? https : http).request({hostname, port, path, method, agent, rejectUnauthorized: false, headers: {...headers, ...more}}, answer => {
-    let size = 0;
-    answer.on('data', data => size += data.length);
-    answer.on('end', () => done({status: answer.statusCode, size, headers: answer.headers}));
+    let text = '';
+    answer.setEncoding('utf8').on('data', data => text += data);
+    answer.on('end', () => done({status: answer.statusCode, text, headers: answer.headers}));
   });
   request.on('error', failed);
   request.end(body);
@@ -153,6 +174,51 @@ for (let round = 0; round < 3; round++) for (const [at, [, from, path, headers]]
 }
 console.log(`load ${loadavg()[0].toFixed(0)}\n| Answer | Status | Connection kept, ms | New connection, ms |\n|---|---|---|---|`);
 for (const [at, [name]] of cases.entries()) console.log(`| ${name} | ${found[at].status} | ${found[at].kept.toFixed(2)} | ${found[at].fresh.toFixed(2)} |`);
+
+// Each form is good for one change, so the page with the next one comes first and is not timed.
+const path = new URL(told.url).pathname, json = {...own, 'content-type': 'application/json'}, sent = {...own, 'content-type': 'application/x-www-form-urlencoded'};
+const filled = async (act, title) => {
+  const {text} = await ask(told.site, `/desk/${key}/`, {headers: own}), form = text.split('<form').find(part => part.includes(`value="${act} `)).split('</form>')[0];
+  const hidden = [...form.matchAll(/type="hidden" name="([^"]*)" value="([^"]*)"/g)].map(([, name, value]) => [name, value]);
+  return new URLSearchParams([...hidden, ['title', title]]).toString();
+};
+const value = title => ({title, status: 'Open', effort: 9, notes: 'x'});
+const post = (body, agent) => () => ask(told.site, `/desk/${key}/`, {method: 'POST', body, headers: sent, agent});
+const acts = {
+  'a form that changes a record': async (n, agent) => post(await filled('rename', `Form ${n}`), agent),
+  'the same change in JSON, PUT': async (n, agent) => {
+    const {version} = JSON.parse((await ask(told.site, `${path}/${key}`, {headers: own})).text);
+    const body = JSON.stringify({id: `put${n}`, version, value: value(`JSON ${n}`)});
+    return () => ask(told.site, `${path}/${key}`, {method: 'PUT', body, headers: json, agent});
+  },
+  'the form sent once more': async (n, agent) => {
+    const again = post(await filled('rename', `Again ${n}`), agent);
+    await again();
+    return again;
+  },
+  'a form out of date': async (n, agent) => {
+    const old = await filled('rename', `Old ${n}`);
+    await post(await filled('rename', `New ${n}`))();
+    return post(old, agent);
+  },
+  'a form that adds a record': async (n, agent) => post(await filled('add', `Form ${n}`), agent),
+  'the same record in JSON, POST': async (n, agent) => () => ask(told.site, path, {method: 'POST', body: JSON.stringify({id: `post${n}`, value: value(`JSON ${n}`)}), headers: json, agent}),
+};
+console.log('\n| Act | Status | Connection kept, ms |\n|---|---|---|');
+const best = Object.keys(acts).map(() => ({time: Infinity}));
+let count = 0;
+for (let round = 0; round < 3; round++) for (const [at, prepare] of Object.values(acts).entries()) {
+  const agent = new http.Agent({keepAlive: true, maxSockets: 1}), all = [];
+  for (let n = 0; n < 60; n++) {
+    const one = await prepare(count++, agent), start = performance.now();
+    best[at].status = (await one()).status;
+    all.push(performance.now() - start);
+  }
+  best[at].time = Math.min(best[at].time, all.sort((a, b) => a - b)[30]);
+  agent.destroy();
+}
+for (const [at, name] of Object.keys(acts).entries()) console.log(`| ${name} | ${best[at].status} | ${best[at].time.toFixed(2)} |`);
+console.log(`load ${loadavg()[0].toFixed(0)}`);
 for (const child of [dev, site]) child.removeAllListeners('exit'), child.kill('SIGINT');
 await new Promise(done => dev.on('exit', done));
 rmSync(dir, {recursive: true, force: true});

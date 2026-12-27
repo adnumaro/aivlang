@@ -257,12 +257,12 @@ main(_) ->
     end || File <- filelib:wildcard("aiv*.erl")],
     P = 'aiv@pages',
     {ok, Body} = file:read_file("body"),
-    Answer = fun(Refused) -> 'aiv@html':answer('aivapp@@site':view(home), fun(_) -> [{<<"Once">>, <<"1">>}] end, P:say(unknown), Refused) end,
+    Answer = fun(Refused) -> 'aiv@html':answer('aivapp@@site':view(home), fun(_, _, _) -> [{<<"Once">>, <<"1">>}] end, P:say(unknown), Refused, <<>>) end,
     {Read, Page} = case Body of
         <<>> -> {[], Answer({error, nil})};
         _ ->
             case P:sent(Body) of
-                {ok, Act, _, _} -> {Act, <<>>};
+                {ok, Act, _, _, _} -> {Act, <<>>};
                 {refused, _, _, _, Faults} = Refused -> {Faults, Answer({ok, P:refused(Refused)})}
             end
     end,
@@ -351,7 +351,7 @@ main(_) ->
         {module, M} = code:load_binary(M, "", Beam)
     end || File <- filelib:wildcard("aiv*.erl")],
     P = 'aiv@pages',
-    Answer = fun(Page, Refused) -> 'aiv@html':answer('aivapp@@site':view(Page), fun(_) -> [{<<"Once">>, <<"1">>}] end, P:say(unknown), Refused) end,
+    Answer = fun(Page, Refused) -> 'aiv@html':answer('aivapp@@site':view(Page), fun(_, _, _) -> [{<<"Once">>, <<"1">>}] end, P:say(unknown), Refused, <<>>) end,
     Sent = <<"Act=book+book&name=&note=a%0D%0Ab&seats=1x&cabin=none&insured=false&tags=small&then=small">>,
     Pairs = P:pairs(Sent),
     ok = file:write_file("answers", lists:join(1, [

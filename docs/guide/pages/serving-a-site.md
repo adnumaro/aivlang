@@ -182,7 +182,7 @@ The host sends a policy that tells the browser what the page may load. An author
 - Styles and fonts come from the site itself. Aiv refuses the address of a stylesheet of another site.
 - Images come from anywhere. With a certificate they need `https`.
 - Nobody can show the page in a frame of another site.
-- A page runs no script, with two exceptions. A page with a state loads a small script of the Kit, which shows the next state without loading the whole page again. So does [a page of one person](pages-of-a-service.md#what-nobody-keeps), where it asks again when the browser takes the page out of its memory. Every page works without it.
+- A page runs no script, with one exception. A page with a state or a form loads a small script of the Kit, which shows the next page without loading everything again. So does [a page of one person](pages-of-a-service.md#what-nobody-keeps), where it asks again when the browser takes the page out of its memory. Every page works without it.
 
 A link on another website leads to a page as usual. Nothing else of another website gets an answer, so nobody can load the images of our site into theirs. A program that is no browser, such as the one that makes the preview of a link in a chat, still gets each file.
 

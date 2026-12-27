@@ -117,6 +117,16 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - Every outcome has words, or the program does not compile. `done` has a row for each act, and `say` one for each mistake and for an answer that never arrived. A row with `_` that hides `Unknown` is refused.
 
+  - A service does what a form asks, with the rights of the person and by the rule of the service, and leads to the page in `done`, which says so once. A refused form comes back with the text of the person and the words at the field.
+
+  - A form that comes twice is done once. If somebody else has changed the record since the person saw it, the page comes back as it is now, with the text of the person.
+
+  - The hidden values of a form carry a signature. The service does nothing that no page has offered to this person. So the view has to read the record of a form, and `H012` refuses a page that does not, and a control for the key of the record.
+
+  - The script of the pages marks a form with `aria-busy` while it is on its way, and shows the words of `Unknown` if no answer comes. Every form works without the script.
+
+  - Whoever signs in from a page comes back to that page, also after a wrong key.
+
   - `html.sign_in` and `html.sign_out` are the forms of a session. Only `html.password` takes the key, and no act can carry one.
 
   - `aivk judge` reads forms and controls as Chromium does. `Y011` is new and refuses a control without words, and `Y012` a form that nobody can send. `aivk inspect` lists the acts that each page offers and those that no page offers.
@@ -125,7 +135,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - A type of a store always carries the name of the store, as in `task.Key` or `pages.Key`. `aivk build` writes it where only one store can be meant. So a second store changes nothing in a source.
 
-  - `Html` and `Node` have no parameter for the acts any more. `aivk teach --acts` is the lesson, and the guide has a page on [forms and acts](docs/guide/pages/forms-and-acts.md). `examples/pages` has a search. The [evidence](docs/research/evidence.md#forms-and-acts) has the checks and the limits. A served site answers a search, and a service takes the form to sign in. No program can receive an act yet.
+  - `Html` and `Node` have no parameter for the acts any more. `aivk teach --acts` is the lesson, and the guide has a page on [forms and acts](docs/guide/pages/forms-and-acts.md). `examples/pages` has a search. The [evidence](docs/research/evidence.md#forms-and-acts) has the checks and the limits.
 
   - It does not know the style of a page. So it says nothing about contrast or about whether a part is visible. The guide has a page on [judging a page](docs/guide/pages/judging-a-page.md).
 

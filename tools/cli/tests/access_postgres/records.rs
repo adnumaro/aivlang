@@ -61,6 +61,56 @@ fn launch(f: &Fixture, path: &Path, now: i64) -> Host {
 
 const TASKS: &str = "/projects/a/tasks";
 
+/// A form on the page of a project adds a task to it, as the operation in JSON does.
+#[test]
+fn a_form_creates_a_record_inside_another() {
+    let f = Fixture::new();
+    let (project, _) = records_with(&f, |root| {
+        let site = r#"view page!Read<project> = case page
+  Home -> Ok(frame([]))
+  One(key) -> case project.get(key)
+    Ok(found) -> Ok(frame([html.form(Create(project: found.key, title: _), adding)]))
+    Error(Nil) -> Error(Nil)
+adding _ title = [html.input(title, "Title", []), html.submit([html.text("Add")])]
+enter = frame([])
+done act _ = case act
+  Create(project, ..) -> html.done(One(key: project), "Added.")
+refused _ = html.refused("That is not allowed.")
+say trouble = case trouble
+  Stale -> "Look again."
+  Unknown -> "Nobody knows."
+  _ -> "Fill this in."
+frame parts = Html(lang: "en", title: "Project", head: [], before: [], main: [html.h1([html.text("Project")]), ..parts], after: [])
+"#;
+        for (name, text) in [("asks", "Act = Create(project project.Key, title String)\n"), ("sitemap", "Page = Home | One(key project.Key)\n"), ("site", site)] {
+            fs::write(root.join(format!("src/{name}.aivl")), text).unwrap();
+        }
+        projects::fill(root, "modules/asks", &["exports=none", "imports=aiv/store/project"]);
+        projects::fill(root, "modules/sitemap", &["exports=none", "imports=aiv/store/project"]);
+        projects::fill(root, "modules/site", &["exports=view,done,refused,say,enter", "imports=aiv/html,aiv/store/project,asks,sitemap", "grants=Read<project>"]);
+        projects::fill(root, "pages/sitemap", &["view=site.view", "sign_in=site.enter", "Home.path=/", "One.path=/desk/{key}/"]);
+        projects::fill(root, "acts/asks", &["done=site.done", "refused=site.refused", "say=site.say", "Create.does=task.create"]);
+    });
+    let host = launch(&f, &project, 101);
+    let url = host.address.as_str();
+    parent(url, &f, "a", 0, 2, false);
+    let place = "/desk/a/";
+    let form = |title: &str| projects::sending(&projects::page(url, &f.owner, place, "").2, "create", &[("title", title)]);
+    let send = |token: &str, body: &str| projects::ask(url, token, "POST", place, "Content-Type: application/x-www-form-urlencoded\r\n", body).0;
+    let first = form("One");
+    for _ in 0..2 {
+        assert_eq!(send(&f.owner, &first), 303);
+    }
+    assert_eq!(send(&f.owner, &first.replace("One", "Two")), 409);
+    assert_eq!(send(&f.owner, &first.replace("project=a", "project=b")), 409);
+    assert_eq!(send(&f.editor, &first), 409);
+    assert_eq!(send(&f.owner, &form("Two")), 303);
+    // The project gives a limit, and its rule takes nothing more once it is archived.
+    assert_eq!(send(&f.owner, &form("Three")), 403);
+    parent(url, &f, "a", 1, 9, true);
+    assert_eq!(send(&f.owner, &form("Three")), 422);
+}
+
 #[test]
 fn root_with_matching_intent_and_reply_cannot_supply_a_child_receipt() {
     let f = Fixture::new();

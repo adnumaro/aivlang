@@ -88,7 +88,7 @@ fn refused(body: &str, more: &str) -> String {
 }
 
 /// The service that `aivk new` writes, with a site whose first page has this in its main
-/// element.
+/// element. Its other page reads a task.
 fn service(body: &str, more: &str) -> TempDir {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("shop");
@@ -100,15 +100,19 @@ fn service(body: &str, more: &str) -> TempDir {
     projects::fill(&root, "web/tasks", &["list=true", "owned=5"]);
     projects::fill(&root, "modules/asks", &["exports=none", "imports=domain,aiv/store/task"]);
     projects::fill(&root, "modules/sitemap", &["exports=none", "imports=aiv/store/task"]);
-    projects::fill(&root, "modules/site", &["exports=view,done,refused,say,lost", "imports=aiv/html,aiv/store/task,asks,domain,sitemap"]);
-    projects::fill(&root, "pages/sitemap", &["view=site.view", "missing=site.lost", "Home.path=/", "One.path=/desk/{key}/"]);
+    projects::fill(&root, "modules/site", &["exports=view,done,refused,say,lost,enter", "imports=aiv/html,aiv/store/task,asks,domain,sitemap", "grants=Read<task>"]);
+    projects::fill(&root, "pages/sitemap", &["view=site.view", "missing=site.lost", "sign_in=site.enter", "Home.path=/", "One.path=/desk/{key}/"]);
     projects::fill(&root, "acts/asks", &["done=site.done", "refused=site.refused", "say=site.say", "Rename.does=task.change", "Finish.does=task.change", "Add.does=task.create"]);
     dir
 }
 
-const SERVICE: &str = r#"view page = case page
-  Home -> frame([html.h1([html.text("Tasks")]), BODY])
-  One(key) -> frame([html.h1([html.text("Task")]), html.div([html.id(key), html.button(Finish(key, status: Done), [html.text("Finish")])])])
+const SERVICE: &str = r#"view page!Read<task> = case page
+  Home -> Ok(frame([html.h1([html.text("Tasks")]), BODY]))
+  One(key) -> case task.get(key)
+    Ok(found) -> found |> one Ok
+    Error(Nil) -> Error(Nil)
+one found task.Found = frame([html.h1([html.text("Task")]), html.button(Finish(key: found.key, status: Done), [html.text("Finish")])])
+enter = lost
 done act key = case act
   Rename(..) -> html.done(One(task.key(key)), "Renamed.")
   Finish(..) -> html.done(Home, "Finished.")
@@ -316,17 +320,9 @@ fn a_view_offers_acts_on_the_record_that_it_reads() {
     let root = &dir.path().join("shop");
     let site = root.join("src/site.aivl");
     let text = fs::read_to_string(&site).unwrap();
-    let (_, rest) = text.split_once("done act key").unwrap();
-    let view = r#"view page!Read<task> = case page
-  Home -> Ok(frame([html.h1([html.text("Tasks")])]))
-  One(key) -> case task.get(key)
-    Ok(found) -> found |> one Ok
-    Error(Nil) -> Error(Nil)
-one found task.Found = frame([html.h1([html.text("Task")]), html.form(Rename(key: found.key, title: found.value.title), renaming)])
-done act key"#;
-    fs::write(&site, format!("{view}{rest}{RENAMING}enter = lost\n")).unwrap();
-    projects::fill(root, "modules/site", &["exports=view,done,refused,say,lost,enter", "grants=Read<task>"]);
-    projects::fill(root, "pages/sitemap", &["sign_in=site.enter"]);
+    let button = "html.button(Finish(key: found.key, status: Done), [html.text(\"Finish\")])";
+    let form = "html.form(Rename(key: found.key, title: found.value.title), renaming)";
+    fs::write(&site, text.replace(button, form) + RENAMING).unwrap();
     let (ok, text) = asked(&["inspect"], root);
     assert!(ok && text.contains("  One · Rename\n"), "{text}");
     let types = asked(&["context", "site", "--types"], root).1;
@@ -335,6 +331,29 @@ done act key"#;
     }
     let calls = asked(&["describe", "site.one"], root).1;
     assert!(calls.contains("Calls aiv/html.form,") && !calls.contains("aiv/$form") && !calls.contains("aiv/pages"), "{calls}");
+}
+
+/// A form of a record carries the version that the person saw. So its page reads the record,
+/// and nobody chooses in the form which record it is.
+#[test]
+fn a_form_of_a_record_needs_its_version() {
+    let finish = "html.button(Finish(key: task.key(\"1\"), status: Done), [html.text(\"Finish\")])";
+    let naming = |fields: &str, control: &str| (format!("html.form(Rename({fields}), naming)"), format!("naming key title = [{control}html.input(title, \"Title\", []), html.submit([html.text(\"Go\")])]\n"));
+    let (typed, control) = naming("key: _, title: _", "html.select(key, \"Task\", [html.option(task.key(\"1\"), \"One\")], []), ");
+    let (changed, _) = naming("key: task.key(\"1\"), title: _", "");
+    for (body, more, says) in [
+        (finish.to_owned(), "", "H012 · The page Home offers Finish, which changes a task, and site.view reads none for it. The form has to know which version the person saw. Read the record with task.get(key) or task.list(after), and take key from it, as in Finish(key: found.key, ...)."),
+        (typed, control.as_str(), "key says which task Rename changes, so nobody can fill it in. Give each task a form or a button of its own, as in Rename(key: found.key, ...), and write _ for key in naming."),
+        (changed, control.as_str(), "key says which task Rename changes, so nobody can fill it in."),
+    ] {
+        let (ok, text) = asked(&["check"], &service(&body, more).path().join("shop"));
+        let line = text.lines().next().unwrap();
+        assert!(!ok && line.starts_with("H012 · ") && line.contains(says), "{text}");
+    }
+    // A new record has no version, so any page may offer one.
+    let adding = "html.button(Add(title: \"New\", status: Open, effort: 1, notes: \"\"), [html.text(\"Add\")])";
+    let (ok, text) = asked(&["check"], &service(adding, "").path().join("shop"));
+    assert!(ok, "{text}");
 }
 
 #[test]
@@ -445,46 +464,48 @@ fn an_act_changes_a_record_inside_another() {
     assert!(asked(&["new", "shop", "--records"], dir.path()).0);
     let site = SERVICE.replace("BODY", "html.p([html.text(\"-\")])");
     let (_, rest) = site.split_once("lost = ").unwrap();
-    let own = r#"view page = case page
-  Home -> frame([html.h1([html.text("Projects")])])
-  One(key) -> frame([html.h1([html.text("Project")]), html.form(Create(project: key, title: _), adding), html.form(Close(key, closes_at: 3), closing), html.div([html.id("7"), html.button(Approve(project: key, key: task.key("7"), confirm: True), [html.text("Approve")])])])
+    let own = r#"view page!Read<project> = case page
+  Home -> Ok(frame([html.h1([html.text("Projects")])]))
+  One(key) -> case project.get(key)
+    Ok(found) -> Ok(frame([html.h1([html.text("Project")]), html.form(Create(project: found.key, title: _), adding), html.form(Close(key: found.key, closes_at: 3), closing)]))
+    Error(Nil) -> Error(Nil)
+enter = lost
 adding _ title = [html.input(title, "Title", []), html.submit([html.text("Add")])]
 closing _ closes_at = [html.number(closes_at, "Closes at", []), html.submit([html.text("Close")])]
 done act key = case act
   Create(project, ..) -> html.done(One(key: project), "Added.")
-  Approve(project, ..) -> html.done(One(key: project), "Approved.")
   Close(..) -> html.done(One(project.key(key)), "Changed.")
 refused act = html.refused("That is not allowed.")
 lost = "#;
     for (name, text) in [
-        ("asks", "Act = Create(project project.Key, title String) | Approve(project project.Key, key task.Key, confirm Bool) | Close(key project.Key, closes_at Int)\n"),
+        ("asks", "Act = Create(project project.Key, title String) | Close(key project.Key, closes_at Int)\n"),
         ("sitemap", "Page = Home | One(key project.Key)\n"),
         ("site", &format!("{own}{rest}")),
     ] {
         fs::write(root.join(format!("src/{name}.aivl")), text).unwrap();
     }
-    let kinds = "aiv/store/project,aiv/store/task";
     for (form, values) in [
         ("access/project", &["archived=member", "closes_at=member", "quota=member"][..]),
-        ("modules/asks", &["exports=none", &format!("imports={kinds}")]),
+        ("modules/asks", &["exports=none", "imports=aiv/store/project"]),
         ("modules/sitemap", &["exports=none", "imports=aiv/store/project"]),
-        ("modules/site", &["exports=view,done,refused,say,lost", &format!("imports=aiv/html,{kinds},asks,sitemap")]),
-        ("pages/sitemap", &["view=site.view", "missing=site.lost", "Home.path=/", "One.path=/desk/{key}/"]),
-        ("acts/asks", &["done=site.done", "refused=site.refused", "say=site.say", "Create.does=task.create", "Approve.does=task.approve", "Close.does=project.change"]),
+        ("modules/site", &["exports=view,done,refused,say,lost,enter", "imports=aiv/html,aiv/store/project,asks,sitemap", "grants=Read<project>"]),
+        ("pages/sitemap", &["view=site.view", "missing=site.lost", "sign_in=site.enter", "Home.path=/", "One.path=/desk/{key}/"]),
+        ("acts/asks", &["done=site.done", "refused=site.refused", "say=site.say", "Create.does=task.create", "Close.does=project.change"]),
     ] {
         projects::fill(root, form, values);
     }
-    let (ok, text) = asked(&["judge", "--page", "/desk/a/"], root);
-    assert!(ok, "{text}");
+    let (ok, text) = asked(&["inspect"], root);
+    assert!(ok && text.contains("  One · Close, Create\n"), "{text}");
+    let unread = "A form carries the version of the record that the person saw, and no view can read a task yet. So only the address of the service in JSON can do";
     for (given, says) in [
-        ("Create.does=project.create", "The service does no project.create. It does project.change, task.approve, task.create, task.edit.\n"),
-        ("Approve.does=task.edit", "task.edit has no field confirm, so confirm of Approve would be lost. It has title String.\n"),
-        ("Close.does=task.edit", "Close.does · "),
+        ("Create.does=project.create", "The service does no project.create. It does project.change, task.create.\n"),
+        ("Create.does=task.approve", &format!("Create.does · {unread} task.approve. Take Create out.\n")),
+        ("Close.does=task.edit", &format!("Close.does · {unread} task.edit. Take Close out.\n")),
     ] {
         projects::fill(root, "acts/asks", &[given]);
         let text = asked(&["check"], root).1;
         assert!(text.starts_with("H006 · contracts/acts/asks.aivf · ") && text.contains(says), "{text}");
-        projects::fill(root, "acts/asks", &["Create.does=task.create", "Approve.does=task.approve", "Close.does=project.change"]);
+        projects::fill(root, "acts/asks", &["Create.does=task.create", "Close.does=project.change"]);
     }
 }
 
@@ -494,13 +515,14 @@ fn a_page_with_an_act_needs_a_server_and_inspect_names_it() {
     let (ok, text) = asked(&["build"], dir.path());
     assert!(ok, "{text}");
     assert!(text.contains("Home · No file, because it has a form that asks Rename, and a host of files takes no form."), "{text}");
-    let dir = service("html.button(Finish(key: task.key(\"1\"), status: Done), [html.text(\"Finish\")])", "");
+    let adding = "html.button(Add(title: \"New\", status: Open, effort: 1, notes: \"\"), [html.text(\"Add\")])";
+    let dir = service(adding, "");
     let root = &dir.path().join("shop");
     let (ok, text) = asked(&["inspect"], root);
-    assert!(ok && text.contains("acts/asks · what each page offers\n  Every page · Finish\n  No page · Rename, Add, Find\n"), "{text}");
+    assert!(ok && text.contains("acts/asks · what each page offers\n  Home · Add\n  One · Finish\n  No page · Rename, Find\n"), "{text}");
     let (_, json) = asked(&["inspect", "--json"], root);
     let report: serde_json::Value = serde_json::from_str(&json).unwrap();
-    assert_eq!(report["acts"]["acts"][1], serde_json::json!({"act":"Finish","fields":["key","status"],"does":"task.change","offered":["Home","One"]}));
+    assert_eq!(report["acts"]["acts"][1], serde_json::json!({"act":"Finish","fields":["key","status"],"does":"task.change","offered":["One"]}));
 }
 
 /// What signs a person in is no act, and only these two forms go to the host.
@@ -545,7 +567,8 @@ fn the_judge_reads_a_form() {
         assert!(!ok && text.contains(code), "{code}\n{text}");
         assert!(!code.contains("fill the field") || !text.contains("Y011"), "{text}");
     }
-    let two = "html.div([html.id(\"a\"), html.button(Finish(key: task.key(\"1\"), status: Done), [html.text(\"Finish\")])]), html.button(Finish(key: task.key(\"2\"), status: Done), [html.text(\"Finish\")])";
+    let adding = |title: &str| format!("html.button(Add(title: \"{title}\", status: Open, effort: 1, notes: \"-\"), [html.text(\"Add\")])");
+    let two = &format!("html.div([html.id(\"a\"), {}]), {}", adding("One"), adding("Two"));
     let (ok, text) = asked(&["judge", "--page", "/"], &service(two, "").path().join("shop"));
-    assert!(!ok && text.starts_with("Y003 · Two buttons say \"Finish\" and ask different things."), "{text}");
+    assert!(!ok && text.starts_with("Y003 · Two buttons say \"Add\" and ask different things."), "{text}");
 }

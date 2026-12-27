@@ -84,8 +84,10 @@ const ASKS: &str = "Act = Rename(key String, title String) | Sign | Mark(key not
 Size = Small | ExtraLarge
 Name = Name(String)
 ";
-const SITE: &str = "view which = case which
-  Home -> frame([html.div([html.id(\"a\"), row(\"1\")]), html.div([html.id(\"b\"), row(\"2\")]), html.button(Mark(note.key(\"9\")), [html.text(\"Mark\")])])
+const SITE: &str = "view which!Read<note> = case which
+  Home -> Ok(shown(note.get(note.key(\"9\"))))
+shown _ = frame([html.div([html.id(\"a\"), row(\"1\")]), html.div([html.id(\"b\"), row(\"2\")]), html.button(Mark(note.key(\"9\")), [html.text(\"Mark\")])])
+enter = frame([])
 row key = html.form(Rename(key, title: \"old\"), renaming)
 renaming _ title = [html.input(title, \"Title\", []), html.submit([html.text(\"Rename\")])]
 done act _ = case act
@@ -123,11 +125,13 @@ base = '/notes'
 [modules.asks]
 imports = ['aiv/day', 'aiv/store/note']
 [modules.site]
-exports = ['view', 'done', 'refused', 'say']
+exports = ['view', 'done', 'refused', 'say', 'enter']
 imports = ['aiv/html', 'aiv/store/note', 'asks', 'sitemap']
+grants = ['Read<note>']
 [pages]
 module = 'sitemap'
 view = 'site.view'
+sign_in = 'site.enter'
 page.Home.path = '/'
 [acts]
 module = 'asks'
@@ -184,7 +188,7 @@ main(_) ->
     end,
     [begin
         Own = Act(rand:uniform(3)),
-        {ok, Own, <<"f g">>, [{<<"Act">>, _}, {<<"Version">>, <<"3">>}]} = P:sent(Body(Own))
+        {ok, Own, _, <<"f g">>, [{<<"Act">>, _}, {<<"Version">>, <<"3">>} | _]} = P:sent(Body(Own))
     end || _ <- lists:seq(1, 4000)],
     Faults = fun(S) -> {refused, _, _, _, All} = P:sent(iolist_to_binary(["Act=book-a-seat+f&", S])), All end,
     [{Sent, Wanted} = {Sent, Faults(Sent)} || {Sent, Wanted} <- [
@@ -192,13 +196,19 @@ main(_) ->
         {"size=tiny&seats=&on=&insured=x&name=Bo&tags=&later=2026-13-01", [{<<"size">>, no_choice}, {<<"seats">>, empty}, {<<"on">>, empty}, {<<"insured">>, stale}, {<<"later">>, no_day}]},
         {"size=small&size=small&seats=" ++ lists:duplicate(500, $9) ++ "&on=+123-01-01&insured=false&name=Bo", [{<<"size">>, stale}, {<<"seats">>, no_number}, {<<"on">>, no_day}]},
         {"", [{<<"size">>, no_choice} | [{F, empty} || F <- [<<"seats">>, <<"on">>, <<"insured">>, <<"name">>]]]}]],
-    {ok, {book_a_seat, small, 4, {day, 2026, 2, 3}, false, {error, nil}, {name, <<"Bo">>}, [], {error, nil}}, _, _} =
+    {ok, {book_a_seat, small, 4, {day, 2026, 2, 3}, false, {error, nil}, {name, <<"Bo">>}, [], {error, nil}}, _, _, _} =
         P:sent(<<"Act=book-a-seat+f&size=small&seats=+4+&on=2026-02-03&insured=false&name=Bo&note=">>),
     [stale = P:sent(Gone) || Gone <- [<<>>, <<"Act=gone+f">>, <<"Act=rename">>, <<"Act=rename+f&Act=rename+f">>]],
     %% The page again, with what somebody typed in the form that was sent and in no other one.
-    Page = 'aivapp@@site':view(home),
-    Adds = fun({rename, Key, _}) -> [{<<"Version">>, <<"v", Key/binary>>}]; (_) -> [] end,
-    Answer = fun(Refused) -> 'aiv@html':answer(Page, Adds, P:say(unknown), Refused) end,
+    put(aiv_host, spawn_link(fun Host() -> receive {aiv_asked, From, Tag, _} -> From ! {Tag, {error, nil}}, Host() end end)),
+    {ok, Page} = 'aivapp@@site':view(home),
+    %% The host hears which values the form fixes, and which fields have a control.
+    Adds = fun({rename, Key, _}, Fixed, Open) ->
+                {[{<<"key">>, Key}], [<<"title">>]} = {Fixed, Open},
+                [{<<"Version">>, <<"v", Key/binary>>}];
+              (_, [{<<"key">>, <<"9">>}], []) -> [] end,
+    Told = fun(Refused, Said) -> 'aiv@html':answer(Page, Adds, P:say(unknown), Refused, Said) end,
+    Answer = fun(Refused) -> Told(Refused, <<>>) end,
     Has = fun(Html, Part) -> {Part, true} = {Part, binary:match(Html, Part) =/= nomatch} end,
     Count = fun(Html, Part) -> length(binary:matches(Html, Part)) end,
     Fresh = Answer({error, nil}),
@@ -216,8 +226,16 @@ main(_) ->
         Has(Whole, <<"id=\"a-rename\"><p role=\"alert\" tabindex=\"-1\" autofocus=\"\">", Words/binary, "</p>">>),
         {0, 1, 1} = {Count(Whole, <<"aria-invalid">>), Count(Whole, <<"autofocus">>), Count(Whole, <<"&lt;new&gt;">>)}
     end || {Why, Words} <- [{{refused, <<"closed">>}, <<"closed">>}, {{wrong, <<"key">>, <<"gone">>}, <<"gone">>}, {stale, <<"stale">>}]],
-    %% A form that the page does not have any more gets nothing, and no neighbour does.
-    Fresh = Answer({ok, P:refused({stale, <<"rename">>, <<"c-rename">>, Sent})}),
+    %% A form that the page does not have any more gets nothing, and no neighbour does. The words
+    %% stand at the start of the page then, as those about an act that is done.
+    [begin
+        [Head, Rest] = binary:split(Fresh, <<"<main>">>),
+        Top = <<Head/binary, "<main><p role=\"", Role/binary, "\" tabindex=\"-1\" autofocus=\"\">", Words/binary, "</p>", Rest/binary>>,
+        Top = Shown
+    end || {Role, Words, Shown} <- [
+        {<<"alert">>, <<"stale">>, Answer({ok, P:refused({stale, <<"rename">>, <<"c-rename">>, Sent})})},
+        {<<"alert">>, <<"stale">>, Answer({ok, P:refused(P:sent(<<"Act=rename+c-rename&key=2&title=+">>))})},
+        {<<"status">>, <<"Saved &lt;it&gt;.">>, Told({error, nil}, <<"Saved <it>.">>)}]],
     Button = Answer({ok, P:refused({{refused, <<"no">>}, <<"mark">>, <<"mark">>, []})}),
     Has(Fresh, <<"<form method=\"post\"><input type=\"hidden\" name=\"Act\" value=\"mark mark\" autocomplete=\"off\"><input type=\"hidden\" name=\"key\" value=\"9\" autocomplete=\"off\"><button>Mark</button></form>">>),
     Has(Button, <<"<form method=\"post\"><p role=\"alert\" tabindex=\"-1\" autofocus=\"\">no</p>">>),

@@ -418,6 +418,74 @@ fn without_a_network_the_browser_says_so_and_the_text_is_one_step_back() {
     assert_eq!(site.count("POST", "/add"), 0);
 }
 
+const ACTING: &str = "<form method=\"post\" id=\"rename\"><input type=\"hidden\" name=\"Once\" value=\"1\"><input id=\"field\" name=\"text\"><button id=\"send\">Rename</button></form><p id=\"Unknown\" role=\"alert\" hidden=\"\">Nobody knows.</p>";
+const TOLD: &str = "[rename.firstElementChild.textContent, rename.firstElementChild.checkVisibility(), document.activeElement.id, field.value, rename.hasAttribute('aria-busy')]";
+
+/// A form that is on its way says so, for the style of the page and for a screen reader.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_form_is_busy_until_its_answer() {
+    let slow = Gate::default();
+    let held = slow.clone();
+    let site = Site::start(move |request| {
+        if request.method == "POST" {
+            held.pass();
+            return see("/list");
+        }
+        html(page("List", ACTING))
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    tab.click("#send");
+    site.wait_for("POST", "/list", 1);
+    assert_eq!(tab.js("rename.getAttribute('aria-busy')"), "true");
+    slow.open();
+    tab.wait("!document.querySelector('#rename').hasAttribute('aria-busy')");
+    assert_eq!(tab.js("document.querySelector('#Unknown').hidden"), true);
+}
+
+/// The answer to a form is lost. The page shows what the server has now, with the text and with
+/// the words of the program, and sends nothing twice. Without a network it says the same.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_form_without_an_answer_says_that_nobody_knows() {
+    let times = AtomicUsize::new(0);
+    let site = Site::start(move |request| {
+        if request.method == "POST" {
+            times.fetch_add(1, Ordering::Relaxed);
+            return lost();
+        }
+        html(page(&format!("Done {}", times.load(Ordering::Relaxed)), ACTING))
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    tab.fill("#field", "a long text");
+    tab.click("#send");
+    tab.wait("document.title === 'Done 1' && rename.firstElementChild.id === 'Unknown'");
+    assert_eq!(tab.js(TOLD), json!(["Nobody knows.", true, "Unknown", "a long text", false]));
+    assert_eq!(site.count("POST", "/list"), 1);
+    tab.call("Network.enable", json!({}));
+    let network = |offline: bool| {
+        let speed = json!({"offline":offline, "latency":0, "downloadThroughput":-1, "uploadThroughput":-1});
+        tab.call("Network.emulateNetworkConditions", speed);
+    };
+    tab.js("location.reload()");
+    tab.wait("document.readyState === 'complete' && document.querySelector('#Unknown')?.hidden");
+    tab.fill("#field", "another text");
+    network(true);
+    tab.click("#send");
+    tab.wait("rename.firstElementChild.id === 'Unknown'");
+    assert_eq!(tab.js(TOLD), json!(["Nobody knows.", true, "Unknown", "another text", false]));
+    assert_eq!(tab.js("[location.pathname, document.title]"), json!(["/list", "Done 1"]));
+    // The next page takes the words away again.
+    network(false);
+    tab.click("#send");
+    tab.wait("document.title === 'Done 2'");
+    assert_eq!(site.count("POST", "/list"), 2);
+}
+
 /// The policy of a page forbids that a form ends at another origin, with and without the script. A
 /// page with an ordinary refresh gets there in both.
 #[test]
