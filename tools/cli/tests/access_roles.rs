@@ -160,7 +160,7 @@ fn a_page_changes_no_right() {
 
     let records = projects::example("records");
     let root = records.path();
-    let view = "view page!Read<project> = case page\n  One(key) -> case project.get(key)\n    Ok(found) -> found |> one Ok\n    Error(Nil) -> Error(Nil)\none found project.Found =\n  version = found.version\n  frame(f\"$version:d\")\nenter _ = frame(\"Sign in\")\nframe title = Html(lang: \"en\", title, head: [], before: [], main: [html.h1([html.text(title)])], after: [])\n";
+    let view = "view page!Read<project> = case page\n  One(key) -> case project.get(key)\n    Ok(found) -> found |> one Ok\n    Error(Nil) -> Error(Nil)\none found project.Found =\n  version = found.version\n  frame(f\"$version:d\")\nenter _ = frame(\"Sign in\")\nframe title = Html(lang: \"en\", title, head: [], before: [], main: html.h1(title), after: [])\n";
     fs::write(root.join("src/sitemap.aivl"), "Page = One(key project.Key)\n").unwrap();
     fs::write(root.join("src/site.aivl"), view).unwrap();
     projects::fill(root, "modules/sitemap", &["exports=none", "imports=aiv/store/project"]);
@@ -254,7 +254,7 @@ fn a_public_field_opens_the_pages_with_one_record() {
     assert!(first(root).starts_with("H006 · contracts/pages/sitemap.aivf · Tasks shows a record"), "{}", first(root));
     projects::edit(root, "src/site.aivl", "after |> task.list tasks Ok", "Ok(frame(\"Tasks\", [more(after)]))");
     projects::edit(root, "src/site.aivl", "tasks page task.Listed = frame(\"Tasks\", [html.ul(map(page.items, row)), more(page.next)])\n", "");
-    projects::edit(root, "src/site.aivl", "row found task.Found = html.li([html.a(One(found.key), [html.text(found.value.title)])])\n", "");
+    projects::edit(root, "src/site.aivl", "row found task.Found = html.li(html.a(One(found.key), found.value.title))\n", "");
     kit(root, &["check"], true);
 }
 
@@ -287,7 +287,7 @@ fn a_page_that_opens_to_more_people_is_a_question() {
     // A view that reads nothing shows what stands in the source.
     projects::edit(root, "src/site.aivl", "after |> task.list tasks Ok", "Ok(frame(\"Tasks\", [more(after)]))");
     projects::edit(root, "src/site.aivl", "tasks page task.Listed = frame(\"Tasks\", [html.ul(map(page.items, row)), more(page.next)])\n", "");
-    projects::edit(root, "src/site.aivl", "row found task.Found = html.li([html.a(One(found.key), [html.text(found.value.title)])])\n", "");
+    projects::edit(root, "src/site.aivl", "row found task.Found = html.li(html.a(One(found.key), found.value.title))\n", "");
     assert_eq!(asked(root), ["H013 · Everybody can open Tasks now, because its view reads no record any more, and what stands in the source is for everybody. At the last check somebody had to sign in. Is this intended? If it is, do nothing. If not, undo that edit."]);
 }
 

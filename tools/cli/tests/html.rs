@@ -165,10 +165,10 @@ fn no_element_has_a_name() {
 /// table inside has a section of its own.
 #[test]
 fn a_heading_of_a_table_says_what_it_names() {
-    let inner = "html.table([html.tbody([html.tr([html.th([html.class(\"x\")])])])])";
-    let head = format!("html.thead([html.tr([html.th([{inner}]), html.td([]), html.th([])])])");
+    let inner = "html.table(html.tbody(html.tr(html.th(html.class(\"x\")))))";
+    let head = format!("html.thead(html.tr([html.th([{inner}]), html.td([]), html.th([])]))");
     assert_eq!(
-        rendered(&format!("html.table([{head}, html.tfoot([html.tr([html.th([])])])])"), ""),
+        rendered(&format!("html.table([{head}, html.tfoot(html.tr(html.th([])))])"), ""),
         r#"<table><thead><tr><th scope="col"><table><tbody><tr><th scope="row" class="x"></th></tr></tbody></table></th><td></td><th scope="col"></th></tr></thead><tfoot><tr><th scope="row"></th></tr></tfoot></table>"#
     );
 }
@@ -195,7 +195,7 @@ fn words_that_a_person_hears_are_never_blank() {
         assert_eq!(repair(&part, ""), says, "{part}");
     }
     // The name is a String and no part. Only one way to write it is left, so the Kit does.
-    let made = r#"html.nav(html.text("A"), [html.br]), html.nav(name, html.br), html.p([html.text(html.text(name))])"#;
+    let made = r#"html.nav(html.text("A"), html.br), html.nav(name, html.br), html.p(html.text(html.text(name)))"#;
     assert_eq!(rendered(made, "name = \"B\"\n"), r#"<nav aria-label="A"><br></nav><nav aria-label="B"><br></nav><p>B</p>"#);
     // Somewhere else the HTML of the part could be meant.
     let more = "shown = loud(html.text(\"a\"))\nloud text = text <> \"!\"\n";
@@ -280,7 +280,7 @@ fn a_setting_of_one_element_is_written_once() {
         assert_eq!(image(none), says(""), "{none}");
     }
     let cell = |all: &str| {
-        let text = rendered(&format!("html.table([html.tbody([html.tr([html.td([{all}])])])])"), "");
+        let text = rendered(&format!("html.table(html.tbody(html.tr(html.td([{all}]))))"), "");
         text.strip_prefix("<table><tbody><tr><td").unwrap().split_once('>').unwrap().0.to_owned()
     };
     assert_eq!(cell("html.colspan(2), html.rowspan(5), html.colspan(3)"), r#" colspan="3" rowspan="5""#);
@@ -454,11 +454,6 @@ fn a_part_from_an_equation_is_found_behind_its_name() {
     let says = "html.ul cannot hold html.p. Put html.p in html.li. item gives html.p.";
     assert_eq!(repair(r#"html.ul(map(["a"], item))"#, more), says);
     assert_eq!(repair(r#"html.ul([html.li([]), ..map(["a"], item)])"#, more), says);
-    // map gives one value, and an element takes a list.
-    let says = "html.li takes a list of parts, and map gives it one String. Write an equation for it and name it here, as in item x = html.li([html.text(x)]).";
-    assert_eq!(repair(r#"html.ul(map(["a"], html.li))"#, ""), says);
-    let says = "html.li takes a list of parts, and map gives it one part. Write an equation for it and name it here, as in item x = html.li([x]).";
-    assert_eq!(repair("html.ul(map([html.br], html.li))", ""), says);
     // An equation of its own that takes a part.
     let more = "wrap inner = html.ul([inner])\n";
     assert_eq!(repair("wrap(html.p([]))", more), "wrap cannot hold html.p. Put html.p in html.li.");
@@ -485,7 +480,7 @@ fn a_value_of_another_type_gets_the_way_to_its_place() {
         ("wrap(items)", "wrap takes one part, and items is a list of parts."),
         ("html.p([True])", "html.p takes parts, and this is of type Bool. Turn it into a String for html.text(text)."),
         ("html.p(names)", "html.p takes parts, and this is a list of String values. Write map(names, html.text)."),
-        (r#"html.ul(["a"])"#, "A String goes in as html.text(text). html.ul cannot hold html.text. Put html.text in html.li."),
+        (r#"html.ul("a")"#, "A String goes in as html.text(text). html.ul cannot hold html.text. Put html.text in html.li."),
         (r#"html.stylesheet("/x")"#, "The main of Html takes parts, and this is of type Head. It goes in the head of Html."),
         ("html.p([home])", "html.p takes parts, and this is of type Url. It goes in html.a(href, children), html.at(page, id), html.icon(href), html.img(src, alt, attributes), html.preview(image, alt) or html.stylesheet(href)."),
         ("html.a(True, [])", "Expected Url and found Bool. Write a page of the program, an address in quotes as \"https://example.org\", or html.fragment(id). For a String from data, html.url(text) gives a Result."),
@@ -507,13 +502,13 @@ fn a_value_of_another_type_gets_the_way_to_its_place() {
     assert_eq!(repair("html.br", kept), "A type that holds a part takes the type of the part as a variable, as in Card(part) = Card(title String, body List(part)). Read its fields with case.");
     let kept = "Tab(part) = Tab(title String, body List(part))\ntab one Tab(part) = html.section(one.body)\n";
     assert_eq!(repair("html.br", kept), "html.section takes parts, and the header says that this can be of any type. Take the type out of the header, and read the value with case.");
-    let kept = kept.replace("one Tab(part) = html.section(one.body)", "one = case one\n  Tab(title, body) -> html.section([html.h2([html.text(title)]), ..body])");
+    let kept = kept.replace("one Tab(part) = html.section(one.body)", "one = case one\n  Tab(title, body) -> html.section([html.h2(title), ..body])");
     let shown = rendered("tab(Tab(title: \"a\", body: [html.br, html.hr]))", &kept);
     assert_eq!(shown, "<section><h2>a</h2><br><hr></section>");
     // In a chain the message names the stage.
     let chain = |chain: &str| repair("html.br", &format!("card = {chain}\nsame x = x\n"));
-    assert_eq!(chain(r#""a" |> html.text html.p"#), "html.p takes a list, and the chain gives it one part. Write html.p([...]) around that part.");
-    assert_eq!(chain("[html.br] |> html.ul same"), "html.ul cannot hold what the chain gives it. Put what the chain gives it in html.li.");
+    assert_eq!(chain(r#""a" |> html.ul same"#), "html.ul cannot hold html.text. Put html.text in html.li.");
+    assert_eq!(chain("[html.br] |> html.ul same"), "html.ul cannot hold html.br. Put html.br in html.li.");
     assert_eq!(chain("html.br |> same html.render"), "html.render takes Html, and the chain gives it a part of a page. Write Html(lang: ..., title: ..., head: ..., before: ..., main: ..., after: ...).");
 }
 
@@ -523,13 +518,13 @@ fn a_string_among_the_parts_goes_in_as_text() {
     let source = |ty: &str, [list, alone, name, number, first]: [&str; 5]| {
         page(
             "html.br, html.p(names), html.p([html.br, both(\"d\", 4)])".replace("names", list).as_str(),
-            &format!("both name n{ty} = html.span([html.em({alone}), {name}, {number}, html.strong([{first}, html.br])])\n"),
+            &format!("both name n{ty} = [html.em({alone}), {name}, {number}, html.strong([{first}, html.br])] |> html.span\n"),
         )
     };
     let written = source(" Int", [r#"["a", "<b>"]"#, r#""c""#, "name <> \"!\"", "n", r#""e", 5"#]);
     let corrected = source("", [
         r#"[html.text("a"), html.text("<b>")]"#,
-        r#"[html.text("c")]"#,
+        r#""c""#,
         "html.text(name <> \"!\")",
         "html.text(f\"$n:d\")",
         r#"html.text("e"), html.text("5")"#,
@@ -546,17 +541,137 @@ fn a_string_among_the_parts_goes_in_as_text() {
     assert_eq!(fs::read_to_string(&file).unwrap(), corrected);
 }
 
-/// One part where a list of them goes can only be a list with that part.
-#[test]
-fn a_part_where_a_list_goes_gets_its_brackets() {
-    let written = "main!Print = Html(lang: \"en\", title: \"\", head: html.description(\"d\"), before: html.header(html.text(\"top\")), main: html.p(html.strong(\"a\")), after: []) |> html.render print\ncard inside Node more List(Node) title String = html.section([html.h2(title), html.p([inside]), ..more])\nAct = Go | Stop\n";
-    let corrected = "main!Print = Html(lang: \"en\", title: \"\", head: [html.description(\"d\")], before: [html.header([html.text(\"top\")])], main: [html.p([html.strong([html.text(\"a\")])])], after: []) |> html.render print\ncard inside more title = html.section([html.h2([html.text(title)]), html.p([inside]), ..more])\nAct = Go | Stop\n";
-    let dir = project(written);
+/// What a build leaves in the file of a program.
+#[track_caller]
+fn built(source: &str) -> String {
+    let dir = project(source);
     let (ok, text) = asked("build", dir.path());
-    assert!(ok, "{text}");
-    assert_eq!(fs::read_to_string(dir.path().join("src/main.aivl")).unwrap(), corrected);
+    assert!(ok, "{source}\n{text}");
+    fs::read_to_string(dir.path().join("src/main.aivl")).unwrap()
+}
+
+/// One part, or one text, stands without a list, and the build takes the brackets away. The
+/// page is the same as with a list.
+#[test]
+fn one_part_stands_without_a_list() {
+    let long = "main!Print = Html(lang: \"en\", title: \"\", head: [html.description(\"d\")], before: [html.header([html.text(\"top\")])], main: [html.p([html.strong([html.text(\"a\")])]), card(html.br, [html.hr], \"t\")], after: []) |> html.render print\ncard inside Node more List(Node) title String = html.section([html.h2([html.text(title)]), html.p([inside]), ..more])\nAct = Go | Stop\n";
+    let short = "main!Print = Html(lang: \"en\", title: \"\", head: html.description(\"d\"), before: html.header(\"top\"), main: [html.p(html.strong(\"a\")), card(html.br, html.hr, \"t\")], after: []) |> html.render print\ncard inside more title = [html.h2(title), html.p([inside]), ..more] |> html.section\nAct = Go | Stop\n";
+    assert_eq!(built(long), short);
+    assert_eq!(built(short), short);
+    let run = |source: &str| {
+        let (ok, text) = asked("run", project(source).path());
+        assert!(ok, "{text}");
+        text
+    };
+    let text = run(short);
+    assert_eq!(run(long), text);
+    let body = "<body><header>top</header><main><p><strong>a</strong></p><section><h2>t</h2><p><br></p><hr></section></main></body>";
+    assert!(text.contains(body), "{text}");
+    for (written, left) in [
+        ("card = html.p(html.text(\"a\"))", "card = html.p(\"a\")"),
+        ("card = \"a\" |> html.text html.p html.div", "card = \"a\" |> html.p html.div"),
+        ("card = html.div([html.p([html.br])])", "card = html.br |> html.p html.div"),
+        ("card = html.p([html.text(\"a\" <> name)])\nname = \"b\"", "card = html.p(\"a\" <> name)\nname = \"b\""),
+        // A text among other parts says that it is one.
+        ("card = [html.class(\"a\"), \"b\"] |> html.p", "card = [html.class(\"a\"), html.text(\"b\")] |> html.p"),
+        // Several parts without their list.
+        ("card = html.section(html.h2(\"a\"), html.br)", "card = [html.h2(\"a\"), html.br] |> html.section"),
+    ] {
+        assert_eq!(built(&page("card", &format!("{written}\n"))), page("card", &format!("{left}\n")).replace("[card]", "card"), "{written}");
+    }
     // The next refusal is about the part itself.
     assert_eq!(repair("html.ul(html.p([]))", ""), "html.ul cannot hold html.p. Put html.p in html.li.");
+    // The first text could be a class, so its author says what each one is.
+    assert_eq!(
+        repair(r#"html.p("lead", "Two are open.")"#, ""),
+        "html.p(children) takes 1 value, and this call has 2. Several parts stand in one list, as [html.class(\"a\"), html.text(\"b\")]."
+    );
+}
+
+/// Nothing in these equations says whether the value is a text. It is one, unless a caller
+/// gives a part. Then every caller can give a text, one part or a list.
+#[test]
+fn a_parameter_takes_a_text_a_part_and_a_list() {
+    let more = "box inner = html.div(inner)\nnoted note = case note\n  Ok(text) -> html.p(text)\n  Error(Nil) -> html.br\nitems all = all |> map(html.li) html.ul\nouter inner = html.section(box(inner))\ntwice text = [html.h2(text), html.p(text), html.div(text)] |> html.section\nloud text =\n  own = html.p(text)\n  [own, html.text(text <> \"!\")] |> html.div\ntree n =\n  n == 0 -> html.div(\"end\")\n  _ -> html.div(twig(n - 1))\ntwig n = tree(n)\n";
+    for (part, text) in [
+        ("box(\"a\"), box(html.br), box([html.br, html.hr])", "<div>a</div><div><br></div><div><br><hr></div>"),
+        ("noted(Ok(\"a\")), noted(Error(Nil))", "<p>a</p><br>"),
+        ("items([\"a\", \"b\"])", "<ul><li>a</li><li>b</li></ul>"),
+        ("outer(\"a\"), outer([html.br, html.br])", "<section><div>a</div></section><section><div><br><br></div></section>"),
+        // The same value in two kinds of place can only be a text.
+        ("twice(\"a\")", "<section><h2>a</h2><p>a</p><div>a</div></section>"),
+        ("loud(\"a\")", "<div><p>a</p>a!</div>"),
+        ("tree(1)", "<div><div>end</div></div>"),
+        ("html.ul(map([html.br, html.text(\"a\")], html.li))", "<ul><li><br></li><li>a</li></ul>"),
+    ] {
+        assert_eq!(rendered(part, more), text, "{part}");
+    }
+    // It gives a part to the function that it calls, and only its other use says so.
+    let both = "both inner = [box(inner), html.div([html.hr, ..inner])] |> html.section\nbox inner = html.div(inner)\n";
+    assert_eq!(rendered("both([html.br, html.hr])", both), "<section><div><br><hr></div><div><hr><br><hr></div></section>");
+    // The type of a parameter says which of the two it is.
+    for (part, takes) in [("box(\"a\")", "String"), ("box(\"a\"), box(html.br)", "List(Node)"), ("outer(html.br)", "List(Node)")] {
+        let dir = project(&page(part, more));
+        let out = Command::new(KIT).args(["context", "main"]).arg(dir.path()).output().unwrap();
+        let text = String::from_utf8(out.stdout).unwrap();
+        assert!(text.contains(&format!("main.box  fn({takes}) -> Node")), "{part}\n{text}");
+    }
+    // What the brackets alone say stays in the source.
+    let shown = "shown part = case part\n  Ok(one) -> html.p([one])\n  Error(Nil) -> html.br\n";
+    let source = page("[shown(Ok(html.br)), html.hr]", shown).replace("[[", "[").replace("]]", "]");
+    assert_eq!(built(&source), source);
+}
+
+/// A whole row that builds an element from several parts has the list first, so no row ends
+/// in a run of closers. Inside another expression the element is a call.
+#[test]
+fn a_row_with_several_parts_is_a_chain() {
+    for (written, left) in [
+        ("card = html.div([html.br, html.hr])", "card = [html.br, html.hr] |> html.div"),
+        ("card = html.nav(\"N\", [html.br, html.hr])", "card = \"N\", [html.br, html.hr] |> html.nav"),
+        ("card = frame(\"a\", [html.br, html.hr])\nframe title parts = html.div([html.h2(title), ..parts])", "card = \"a\", [html.br, html.hr] |> frame\nframe title parts = [html.h2(title), ..parts] |> html.div"),
+        ("card = html.section(html.p([html.br, html.br]))", "card = [html.br, html.br] |> html.p html.section"),
+        // Any other call with one stage stays a call.
+        ("card = [html.br] |> html.div", "card = html.div(html.br)"),
+        ("card = \"a\" |> html.p", "card = html.p(\"a\")"),
+        ("card = html.p(f\"$sum:d\")\nsum = [1, 2] |> total\ntotal all = fold(all, 0, add)\nadd a b = a + b", "card = html.p(f\"$sum:d\")\nsum = total([1, 2])\ntotal all = fold(all, 0, add)\nadd a b = a + b"),
+    ] {
+        let done = page("card", &format!("{left}\n")).replace("[card]", "card");
+        assert_eq!(built(&page("card", &format!("{written}\n"))), done, "{written}");
+        assert_eq!(built(&done), done);
+    }
+}
+
+/// Every function of the module that takes a value can be a stage. The first one gets all of
+/// its values, and a later one the value before it.
+#[test]
+fn every_function_is_a_stage() {
+    for (row, text) in [
+        ("\"https://a.example\", \"Go\" |> html.a html.p", r#"<div><p><a href="https://a.example">Go</a></p></div>"#),
+        ("\"https://a.example\" |> html.a(\"Go\") html.p", r#"<div><p><a href="https://a.example">Go</a></p></div>"#),
+        ("\"x\" |> html.fragment html.a(\"Go\") html.p", r##"<div><p><a href="#x">Go</a></p></div>"##),
+        ("\"#x\", Decoration, html.class(\"a\") |> html.img html.p", r##"<div><p><img src="#x" alt="" class="a"></p></div>"##),
+        ("\"#x\" |> html.img(Decoration, []) html.p", r##"<div><p><img src="#x" alt=""></p></div>"##),
+        ("\"N\", html.br |> html.nav html.header", r#"<div><header><nav aria-label="N"><br></nav></header></div>"#),
+        ("\"N\" |> html.aside(\"a\") html.section", r#"<div><section><aside aria-label="N">a</aside></section></div>"#),
+        ("\"s\" |> html.summary html.details(\"a\") html.section", "<div><section><details><summary>s</summary>a</details></section></div>"),
+        ("2 |> html.colspan html.td html.tr html.tbody html.table", r#"<div><table><tbody><tr><td colspan="2"></td></tr></tbody></table></div>"#),
+        ("\"a\" |> html.class html.p html.section", r#"<div><section><p class="a"></p></section></div>"#),
+        ("[\"a\", \"b\"] |> map(html.dt) html.dl html.section", "<div><section><dl><dt>a</dt><dt>b</dt></dl></section></div>"),
+        ("link(\"https://a.example\") |> html.p html.section\nlink to = html.a(to, \"Go\")", r#"<div><section><p><a href="https://a.example">Go</a></p></section></div>"#),
+        ("\"https://a.example\" |> link html.p\nlink to = html.a(to, \"Go\")", r#"<div><p><a href="https://a.example">Go</a></p></div>"#),
+    ] {
+        assert_eq!(rendered("html.div(card)", &format!("card = {row}\n")), text, "{row}");
+    }
+}
+
+/// Without a type in the header the value is one of the program, and its error names the way.
+#[test]
+fn a_number_in_a_form_of_a_list_becomes_a_text() {
+    assert_eq!(
+        repair("html.ul(map([1], html.li))", ""),
+        "html.li takes parts, and map gives it an Int. Write an equation that turns it into a String and name it here, as in item n = html.li(f\"$n:d\")."
+    );
 }
 
 /// The types that say where a part stands are for the compiler. What an author asks the Kit
@@ -602,6 +717,7 @@ fn no_text_for_an_author_names_the_type_of_a_place() {
     says("context view --types", &["view.row goes in html.ol or html.ul", "html.ol ul take html.li", "html.li goes in html.ol or html.ul", "opaque aiv/html.Node"]);
     says("teach --library=html", &[
         "html.ELEMENT(List(Node))->Node for each element without a line of its own.",
+        "One part, or one text, stands without a list, as in html.p(html.br) and html.p(\"a\").",
         "html.a takes what its own place takes, except these: a, button, details, figcaption, form, sign_in, sign_out",
         "html.colspan rowspan go in html.td or html.th",
         "html.img takes html.lazy or html.size",
@@ -636,14 +752,14 @@ fn the_words_for_a_place_stay_free_for_an_application() {
     let own = "FlowContent = Inside | Outside\nstate = Inside\n";
     let text = refused(&page("html.text(state)", own));
     assert!(text.starts_with("T001 · Expected String and found FlowContent."), "{text}");
-    let own = "Inside(String)\nInList = Ends | Goes(Inside)\nshown list = case list\n  Ends -> html.li([])\n  Goes(Inside(text)) -> html.li([html.text(text)])\n";
+    let own = "Inside(String)\nInList = Ends | Goes(Inside)\nshown list = case list\n  Ends -> html.li([])\n  Goes(Inside(text)) -> html.li(text)\n";
     assert_eq!(rendered("html.ul([shown(Goes(Inside(\"a\"))), shown(Ends)])", own), "<ul><li>a</li><li></li></ul>");
 }
 
 /// Elements before and after a spread, in the order of the source.
 #[test]
 fn parts_stand_on_both_sides_of_a_spread() {
-    let more = "names = [\"a\", \"b\"]\nitem name = html.li([html.text(name)])\ncell name = html.td([html.text(name)])\nsame n Int = n\n";
+    let more = "names = [\"a\", \"b\"]\nitem name = html.li(name)\ncell name = html.td(name)\nsame n Int = n\n";
     for (part, text) in [
         (r#"html.ul([html.class("x"), ..map(names, item), item("c"), ..map(names, item), item("d")])"#, "<ul class=\"x\"><li>a</li><li>b</li><li>c</li><li>a</li><li>b</li><li>d</li></ul>"),
         (r#"html.nav("N", [html.br, ..map(names, html.text), html.br])"#, "<nav aria-label=\"N\"><br>ab<br></nav>"),
@@ -662,7 +778,7 @@ fn parts_stand_on_both_sides_of_a_spread() {
 /// A String beside the dots, a list without them and dots before one part.
 #[test]
 fn a_spread_among_the_parts_is_written_right() {
-    let more = "names = [\"a\", \"b\"]\nitem name = html.li([html.text(name)])\nitems = map(names, item)\n";
+    let more = "names = [\"a\", \"b\"]\nitem name = html.li(name)\nitems = map(names, item)\n";
     let texts = "..map(names, html.text)";
     for (written, corrected) in [
         (r#"html.p(["x", ..map(names, html.text), "y", 5, ..html.br])"#, format!(r#"html.p([html.text("x"), {texts}, html.text("y"), html.text("5"), html.br])"#)),
@@ -679,7 +795,7 @@ fn a_spread_among_the_parts_is_written_right() {
         let (ok, text) = asked("build", dir.path());
         assert!(ok, "{written}\n{text}");
         let source = fs::read_to_string(dir.path().join("src/main.aivl")).unwrap();
-        assert_eq!(source, page(&corrected, more), "{written}");
+        assert_eq!(source, page(&corrected, more).replace("main: [", "main: ").replace("], after", ", after"), "{written}");
     }
 }
 
@@ -733,11 +849,11 @@ fn only_the_kit_builds_a_part() {
 #[test]
 fn parts_in_their_places_compile() {
     for part in [
-        r##"html.a(html.fragment(""), [html.div([html.p([]), html.h1([])])])"##,
-        r##"html.p([html.em([html.a(html.fragment(""), [html.strong([])])])])"##,
-        "html.div([html.div([html.ul([html.li([html.ol([html.li([html.p([])])])])])])])",
-        "html.table([html.tbody([html.tr([html.td([html.table([])])])])])",
-        r#"html.table([html.class("a"), html.tbody([html.id("b"), html.tr([html.lang("en")])])])"#,
+        r##"html.a(html.fragment(""), html.div([html.p([]), html.h1([])]))"##,
+        r##"html.p(html.em(html.a(html.fragment(""), html.strong([]))))"##,
+        "html.div(html.div(html.ul(html.li(html.ol(html.li(html.p([])))))))",
+        "html.table(html.tbody(html.tr(html.td(html.table([])))))",
+        r#"html.table([html.class("a"), html.tbody([html.id("b"), html.tr(html.lang("en"))])])"#,
     ] {
         rendered(part, "");
     }
@@ -776,92 +892,91 @@ fn a_program_with_a_credential_can_write_a_page() {
     projects::fill(root, "modules/main", &["imports+=aiv/html"]);
     projects::edit(root, "src/main.aivl", "print(f\"$placed, then $found\")", "f\"$placed, then $found\" |> page print\n");
     let mut source = fs::read_to_string(root.join("src/main.aivl")).unwrap();
-    source += "page text = Html(lang: \"en\", title: text, head: [], before: [], main: [html.a(html.fragment(text), [link(text)])], after: []) |> html.render\n";
+    source += "page text = Html(lang: \"en\", title: text, head: [], before: [], main: html.a(html.fragment(text), [link(text)]), after: []) |> html.render\n";
     source += "link text = case html.url(text)\n  Ok(to) -> html.img(to, Alt(text), [])\n  Error(_) -> html.text(text)\n";
     fs::write(root.join("src/main.aivl"), source).unwrap();
     let (ok, text) = asked("build", root);
     assert!(ok, "{text}");
 }
 
-/// The place after the bracket that closes the one at `open`, and the commas between them
-/// that are inside no other bracket.
-fn closed(text: &str, open: usize) -> (usize, Vec<usize>) {
-    let (mut depth, mut quoted, mut skip, mut commas) = (0, false, false, Vec::new());
-    for (at, c) in text[open..].char_indices().map(|(at, c)| (at + open, c)) {
+/// The brackets of a row, without those in a String: the closers at its end, all closers, and
+/// how many are open at once.
+fn brackets(row: &str) -> (usize, usize, usize) {
+    let (mut quoted, mut skip, mut open, mut most, mut all, mut last) = (false, false, 0usize, 0, 0, 0);
+    for c in row.chars() {
         match c {
             _ if skip => skip = false,
-            '\\' => skip = true,
-            '"' => quoted = !quoted,
+            '\\' if quoted => skip = true,
+            '"' => (quoted, last) = (!quoted, 0),
             _ if quoted => {}
-            '(' | '[' => depth += 1,
-            ')' | ']' if depth == 1 => return (at + 1, commas),
-            ')' | ']' => depth -= 1,
-            ',' if depth == 1 => commas.push(at),
-            _ => {}
+            '(' | '[' | '{' => {
+                (open, last) = (open + 1, 0);
+                most = most.max(open);
+            }
+            ')' | ']' | '}' => (open, all, last) = (open.saturating_sub(1), all + 1, last + 1),
+            ' ' => {}
+            _ => last = 0,
         }
     }
-    panic!("{text}")
+    (last, all, most)
 }
 
-/// What stands between a bracket and its end, at each comma.
-fn parts(text: &str, open: usize) -> Vec<&str> {
-    let (end, commas) = closed(text, open);
-    let starts = [open].into_iter().chain(commas.iter().copied()).map(|at| at + 1);
-    let ends = commas.iter().copied().chain([end - 1]);
-    let parts = starts.zip(ends).map(|(from, to)| text[from..to].trim());
-    parts.filter(|part| !part.is_empty()).collect()
-}
-
-/// The same source with one list for the attributes of an element and one for its children.
-fn two_lists(source: &str) -> String {
-    let Some(at) = source.find("html.") else {
-        return source.to_owned();
-    };
-    let start = at + "html.".len();
-    let name = source[start..].find(|c: char| !c.is_ascii_alphanumeric()).unwrap() + start;
-    if !source[name..].starts_with('(') {
-        return source[..name].to_owned() + &two_lists(&source[name..]);
-    }
-    let end = closed(source, name).0;
-    let mut own = parts(source, name);
-    let plain = "text class id lang at fragment url stylesheet description render img";
-    let mut all: Vec<String> = Vec::new();
-    if !plain.split(' ').any(|plain| plain == &source[start..name]) {
-        let children = own.pop().unwrap();
-        let attribute = |part: &&str| ["html.class(", "html.id(", "html.lang("].iter().any(|a| part.starts_with(a));
-        let (mut attributes, mut rest) = (Vec::new(), children.to_owned());
-        if children.starts_with('[') {
-            let (own, others): (Vec<_>, Vec<_>) = parts(children, 0).into_iter().partition(attribute);
-            attributes = own;
-            rest = match others[..] {
-                [only] if only.starts_with("..") => only[2..].to_owned(),
-                _ => format!("[{}]", others.join(", ")),
-            };
+/// Every source below a folder, and every program of the guide.
+fn sources(root: &Path) -> Vec<(&'static str, String)> {
+    fn read(folder: &Path, kind: &'static str, found: &mut Vec<(&'static str, String)>) {
+        for entry in fs::read_dir(folder).unwrap().map(|entry| entry.unwrap().path()) {
+            let name = entry.file_name().unwrap().to_str().unwrap().to_owned();
+            if entry.is_dir() && !["target", "build"].contains(&name.as_str()) {
+                read(&entry, kind, found);
+            } else if name.ends_with(".aivl") {
+                found.push((kind, fs::read_to_string(&entry).unwrap()));
+            } else if name.ends_with(".md") && kind == "guide" {
+                let text = fs::read_to_string(&entry).unwrap();
+                let blocks = text.split("\n```").filter_map(|block| block.split_once('\n'));
+                let own = blocks.filter(|(name, _)| matches!(name.split(' ').next(), Some("aiv" | "built")));
+                found.extend(own.map(|(_, code)| (kind, code.to_owned() + "\n")));
+            }
         }
-        all.extend([format!("[{}]", attributes.join(", ")), two_lists(&rest)]);
     }
-    let own = own.into_iter().map(two_lists).chain(all).collect::<Vec<_>>().join(", ");
-    format!("{}({own}){}", &source[..name], two_lists(&source[end..]))
+    let mut found = Vec::new();
+    for (kind, folder) in [("examples", "examples"), ("guide", "docs/guide"), ("bench", "bench")] {
+        read(&root.join(folder), kind, &mut found);
+    }
+    found
 }
 
-/// The three pages with the spelling of the module, and with two lists for each element.
+/// What a view of the tree looks like. AIV_VIEWS names another tree, such as the one of an
+/// older version.
 #[test]
-fn one_list_for_each_element_takes_fewer_tokens() {
-    assert_eq!(
-        two_lists(r#"a = html.p([html.class("x"), html.a(html.fragment(""), [html.text("(\"")])]) <> html.ul([html.id("y"), ..b])"#),
-        r#"a = html.p([html.class("x")], [html.a(html.fragment(""), [], [html.text("(\"")])]) <> html.ul([html.id("y")], b)"#
-    );
+fn no_row_of_a_view_ends_in_a_run_of_closers() {
+    let other = std::env::var_os("AIV_VIEWS");
+    let root = other.clone().unwrap_or_else(|| "../..".into());
     let count = |text: &str| tiktoken_rs::o200k_base_singleton().encode_ordinary(text).len();
-    let (mut one, mut two) = (0, 0);
-    for name in ["site", "landing", "article", "wiki"] {
-        let source = fs::read_to_string(format!("../../examples/pages/src/{name}.aivl")).unwrap();
-        let (own, other) = (count(&source), count(&two_lists(&source)));
-        println!("{name} o200k_base {own} with one list, {other} with two");
-        one += own;
-        two += other;
+    let all = sources(Path::new(&root));
+    for kind in ["examples", "guide", "bench"] {
+        let own: Vec<_> = all.iter().filter(|(own, _)| *own == kind).map(|(_, text)| text.as_str()).collect();
+        let rows: Vec<_> = own.iter().flat_map(|text| text.lines()).filter(|row| row.contains("html.")).collect();
+        let found: Vec<_> = rows.iter().map(|row| brackets(row)).collect();
+        let ends = |n: usize| found.iter().filter(|(last, ..)| *last >= n).count();
+        let deep = |n: usize| found.iter().filter(|(.., most)| *most >= n).count();
+        let pages: String = own.iter().filter(|text| text.contains("html.")).copied().collect();
+        println!(
+            "{kind}: {} rows of views, {} end in 3 closers or more, {} in 4 or more, {} open 4 at once or more, {} open 5 or more, at most {}, {} closers, o200k_base {} for the sources with a view, {} for all",
+            rows.len(),
+            ends(3),
+            ends(4),
+            deep(4),
+            deep(5),
+            found.iter().map(|(.., most)| *most).max().unwrap_or(0),
+            found.iter().map(|(_, all, _)| *all).sum::<usize>(),
+            count(&pages),
+            count(&own.concat())
+        );
+        let long = rows.iter().zip(&found).find(|(_, (last, ..))| *last > 2);
+        if other.is_none() && kind == "examples" {
+            assert!(long.is_none(), "{long:?}");
+        }
     }
-    println!("all o200k_base {one} with one list, {two} with two");
-    assert!(one < two);
 }
 
 /// Four times the rows may take about four times as long. A renderer that joins its text
@@ -870,11 +985,11 @@ fn one_list_for_each_element_takes_fewer_tokens() {
 fn rendering_takes_time_in_proportion_to_the_text() {
     let dir = project(
         r#"main!Print = 1 |> rows html.render print
-rows n = Html(lang: "en", title: "T", head: [], before: [], main: [html.table([html.tbody(lines(n))])], after: [])
+rows n = Html(lang: "en", title: "T", head: [], before: [], main: html.table(html.tbody(lines(n))), after: [])
 deep n = Html(lang: "en", title: "T", head: [], before: [], main: [nest(n)], after: [])
 lines n =
   n == 0 -> []
-  _ -> [html.tr([html.class("row"), html.td([html.text(f"$n:d")]), html.td([html.a(html.fragment(f"$n:d"), [html.text(f"Name <$n:d>")])]), html.td([html.text("12.50")])]), ..lines(n - 1)]
+  _ -> [html.tr([html.class("row"), html.td(f"$n:d"), html.td(html.a(html.fragment(f"$n:d"), f"Name <$n:d>")), html.td("12.50")]), ..lines(n - 1)]
 nest n =
   n == 0 -> html.text("end")
   _ -> html.div([nest(n - 1)])

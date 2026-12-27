@@ -57,11 +57,27 @@ pub struct Conversion {
     pub only: Vec<(EcoString, EcoString)>,
 }
 
+/// A parameter: its module, its function and its position.
+pub type Place = (EcoString, EcoString, usize);
+
+/// What the compiler of Aiv puts around an argument.
+#[derive(Debug, Default)]
+pub struct Conversions {
+    pub all: Vec<Conversion>,
+    /// Parameters that take a list of parts, because a caller gives one a part.
+    pub listed: HashSet<Place>,
+    /// Parameters that nothing but this rule makes a text: each one only goes where a list of
+    /// parts goes.
+    pub texts: RefCell<HashSet<Place>>,
+    /// Those of them to which a caller gives a part. The next analysis has them in `listed`.
+    pub wanted: RefCell<HashSet<Place>>,
+}
+
 #[derive(Debug, Clone)]
 pub struct Environment<'a> {
     pub current_package: EcoString,
     pub(crate) implicit_nullaries: bool,
-    pub(crate) conversions: &'a [Conversion],
+    pub(crate) conversions: Option<&'a Conversions>,
     pub origin: Origin,
 
     /// The gleam version range required by the current package as stated in its
@@ -161,7 +177,7 @@ impl<'a> Environment<'a> {
         Self {
             current_package,
             implicit_nullaries: false,
-            conversions: &[],
+            conversions: None,
             gleam_version,
             previous_id: ids.next(),
             ids,

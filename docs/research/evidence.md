@@ -1240,7 +1240,7 @@ An earlier prototype of a renderer needed about 4 seconds for 20,000 rows. The s
 | `wiki` | 290 | 319 |
 | All | 1,181 | 1,271 |
 
-The count uses `o200k_base`, with `cargo test --locked -p aivlang --test html one_list -- --nocapture`. Two lists refuse an attribute among the children, which one list accepts with the same result. Both accept two `id` in one list. So one list stays: it is 7 % shorter, and it lets nothing more through that changes a page. A third form gives the attributes by name, as in `html.p(class: "lead")`. Aiv has no names for the arguments of a function and no arguments that can be left out, so it was not tried.
+The count uses `o200k_base`, with `cargo test --locked -p aivlang --test html one_list -- --nocapture` at [v0.3.0-dev.40](https://github.com/adnumaro/aivlang/tree/v0.3.0-dev.40), where each element was a call with its list. Two lists refuse an attribute among the children, which one list accepts with the same result. Both accept two `id` in one list. So one list stays: it is 7 % shorter, and it lets nothing more through that changes a page. A third form gives the attributes by name, as in `html.p(class: "lead")`. Aiv has no names for the arguments of a function and no arguments that can be left out, so it was not tried.
 
 **What a refusal says.** The Kit reads the definitions of the module: what each element takes and where each part stands. From them it finds the two elements that do not go together, also behind the name of an equation, and one of these repairs. `node bench/html/check.mjs` counts them over the 3,244 refused pairs. Five of these pages have two sentences.
 
@@ -1252,13 +1252,66 @@ The count uses `o200k_base`, with `cargo test --locked -p aivlang --test html on
 | The one element that takes it | 620 | `html.div cannot hold html.td. html.td goes in html.tr.` |
 | Take out one of two parts that can be pressed | 80 | `html.a cannot stand inside html.a, however deep. Take one of them out.` |
 
-None of these messages shows a type of a place. A test adds an element to the definitions and finds it in the sentences without another change. A String or an Int among the parts is no refusal: only one function makes a part of it, so the Kit writes `html.text` with the mechanism that turns an Int into a String. One part where a list of parts goes gets its brackets in the same way, and a list of parts inside another list gets its two dots.
+None of these messages shows a type of a place. A test adds an element to the definitions and finds it in the sentences without another change. A String or an Int among the parts is no refusal: only one function makes a part of it, so the Kit writes `html.text` with the mechanism that turns an Int into a String. A list of parts inside another list gets its two dots in the same way.
 
-**The wrapper of text.** The three pages have 46 calls of `html.text`, 21 of them around a literal. Without `html.text(` and its closing parenthesis their 1,181 tokens would be 1,049. So the wrapper costs 132 tokens, 11 %.
+**The wrapper of text.** At v0.3.0-dev.40 the three pages had 46 calls of `html.text`, 21 of them around a literal. Without `html.text(` and its closing parenthesis their 1,181 tokens would have been 1,049, so the wrapper cost 132 tokens, 11 %. A text that is the whole content of an element [no longer needs it](#the-closers-of-a-view).
 
 **What an author reads.** The lesson `aivk teach --html` has 726 tokens. The list of every function, `aivk teach --library=html`, has 862 with the forms. Without them it had 463, and 1,249 while each element had a line with the types of its places, as in `html.ul(List(Node(InList(a),b)))->Node(Inside(FlowContent,a),b)`. Now the elements with the same signature share one line, and each kind of element has a line in the words of the refusals, as in `html.ol ul take html.li`. The Kit derives them from the same definitions. `aivk discover`, `context`, `describe`, the card of one function and `aivk repair` show a part as `Node(a)` and add these lines for the functions that they print. A [test](../../tools/cli/tests/html.rs) asks each of these commands and searches the answers for the types of the places. The type of the acts stays, because an application chooses it. In the sources of the three pages it costs nothing, because no function there has to name it.
 
 **The three pages.** A front page, an article with code and images and a page of a wiki with a table compiled with what the module has. Each of them had functions of three lines that only went through a list, nine in all. With [`map`](#six-functions-for-a-list) in their place the pages went from 1,385 to 1,184 tokens and gave the same HTML, byte for byte. The names of the two `nav` added six. The page of the wiki then needed one `div` without a purpose, because a list from a function could only stand at the end of another one. It is gone since a [spread stands anywhere](#a-spread-anywhere-in-a-list). Four things that such pages often have are not possible: text with markup from a database, a drawing in SVG, a video of another site and a script of a third party.
+
+## The closers of a view
+
+A view that nests its elements closes all of them at the end of the row. In version dev.40 a row of the example sites ended in up to eight closing brackets, and other code seldom in more than two. This section counts them before and after the spelling of today, and says what the Kit does with a bracket that is missing.
+
+**What is known about the mistake.** Nobody has recorded one in a view. The two authors who wrote a site and a service from the guide made none, so the count below shows how often a mistake is possible and not how often it happens. The only recorded mistakes with brackets are older. In [three first drafts per language](benchmarks.md) all six fee programs in Aiv and Gleam failed because they grouped an expression with parentheses, which the language did not have then.
+
+**The count.** A row of a view is one with a call of `aiv/html`. The sources are the example projects, the `aiv` and `built` blocks of the guide and the programs in `bench`. The guide has a new section with five programs, so its second row leaves those out.
+
+| Rows of views | How many | End in 3 or more | End in 4 or more | Open 5 or more at once | At most open | All closers |
+|---|---|---|---|---|---|---|
+| Examples, dev.40 | 57 | 45 | 29 | 27 | 9 | 444 |
+| Examples, today | 88 | 0 | 0 | 0 | 3 | 210 |
+| Guide, dev.40 | 82 | 33 | 21 | 36 | 9 | 458 |
+| Guide, today, without the new section | 91 | 0 | 0 | 0 | 4 | 264 |
+| Bench, dev.40 | 5 | 1 | 0 | 2 | 11 | 49 |
+| Bench, today | 8 | 0 | 0 | 0 | 3 | 14 |
+
+Two rows of the new section end in three closers. They show a bracket that is missing.
+
+**The tokens.** Counted with `o200k_base`, as everywhere in this book, for the files that have a view:
+
+| Sources | dev.40 | Today |
+|---|---|---|
+| Examples | 2,869 | 2,886 |
+| Guide, without the new section | 2,672 | 2,541 |
+| Bench | 246 | 236 |
+
+In the examples the short form of one part and one text took 255 tokens away. The names and the chains added 272. The chain of a row with several parts is about 70 of those: `[a, b] |> html.p` has the pipe that `html.p([a, b])` does not need. So the names are not free, and here they cost what the short forms save. No repair is in these numbers, because no author has written a view in this spelling yet.
+
+`cargo test --locked -p aivlang --test html no_row_of_a_view -- --nocapture` prints the counts, and fails if a row of the examples ends in more than two closers. With `AIV_VIEWS=FOLDER` it reads another tree, such as the one of v0.3.0-dev.40. `aivk build` wrote the same files for `examples/pages` and `examples/desk` with both versions, byte for byte, and the walks of both sites give the same answer.
+
+**A bracket that is missing or wrong.** The openers decide the kind and the order of a run of closers, so the Kit corrects a run with the right number. If closers are missing, or there are too many, it puts them in every place of the equation, or takes them out of every run, and checks the whole program each time. The answer is certain only if one place is right:
+
+| Written | What the Kit does |
+|---|---|
+| `html.p([html.text("b"), html.br)` | Writes `])`. Any other place gives a call with two values |
+| `html.section([html.ul([html.li("x"), html.p("b")])` | Closes the `ul` before the paragraph, which it cannot hold |
+| `html.section([html.div([html.h2("x"), html.p("b")])` | Refuses it and shows two rows, because a `div` holds the paragraph too |
+| `2 * (3 + 4` | Writes `2 * (3 + 4)`. Nobody groups one number |
+| `g((x + 1) * 2` | Refuses it and shows two rows |
+| `f([x), y]` | Refuses it. Two brackets in two places are wrong |
+
+A program with exactly one right place can still have been meant otherwise, if its author made a second mistake in the same equation. The Kit cannot see that. Two mistakes can also hide each other: if one row of a `case` misses a closer and a later row has one too many, all of them close, and the message is about the row between them.
+
+**What a bound would refuse.** A language could refuse a row that opens more than N brackets at once. No such rule exists. Counted over the sources of today, it would refuse these rows:
+
+| N | Views in the examples | Other code in the examples | Views in the guide | Other code in the guide | Bench |
+|---|---|---|---|---|---|
+| 3 | 0 of 88 | 7 of 1,549 | 7 of 101 | 0 of 1,289 | 2 of 1,716 |
+| 4 | 0 of 88 | 1 of 1,549 | 2 of 101 | 0 of 1,289 | 0 of 1,716 |
+
+Before this change N = 3 would have refused 34 of the 57 rows of views in the examples. Of the seven rows of other code, three are polynomials such as `x *. (1.0 -. s *. (0.17 -. s *. (0.008 -. s *. 0.0002)))`, two are addresses in the memory of a machine, and two are records with data. No part of a polynomial has a name that says anything.
 
 ## Putting a page over the open one
 

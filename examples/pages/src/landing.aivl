@@ -1,7 +1,27 @@
-landing plans = site.page("Berths for small boats", "Find and book a berth in 140 harbours.", [hero, steps, html.section([html.id("pricing"), html.h2([html.text("Pricing")]), html.div([html.class("plans"), ..map(plans, card)])]), voice])
-hero = html.section([html.class("hero"), html.h1([html.text("A berth for tonight, "), html.em([html.text("before you cast off")])]), html.p([html.class("lead"), html.text("Harbour shows the free berths on your route and books the one you choose.")]), html.p([html.a(html.fragment("pricing"), [html.class("button"), html.text("See the prices")]), html.text(" "), html.a(Article("how-we-count-berths"), [html.text("How we count berths")])]), html.img("/images/harbour.svg", Alt("Six sailing boats in a small harbour at dusk"), [html.class("wide")])])
-steps = html.section([html.h2([html.text("Three steps")]), html.ol([step("Draw your route", "We know the depth and the length of every berth."), step("Pick a berth", "The map shows only those that fit your boat."), step("Moor", "The harbour master has your name.")])])
-step title words = html.li([html.h3([html.text(title)]), html.p([html.text(words)])])
-card plan Plan = html.article([html.class("plan"), html.h3([html.text(plan.name)]), html.p([html.class("price"), html.text(plan.price)]), html.ul(map(plan.points, point))])
-point words = html.li([html.text(words)])
-voice = html.figure([html.class("voice"), html.blockquote([html.p([html.text("We had stopped sailing in August. Now we go again.")])]), html.figcaption([html.img("/images/mira.svg", Decoration, []), html.text("Mira, "), html.cite([html.text("Bavaria 32")])])])
+landing plans =
+  cards = [html.class("plans"), ..map(plans, card)] |> html.div
+  pricing = [html.id("pricing"), html.h2("Pricing"), cards] |> html.section
+  "Berths for small boats", "Find and book a berth in 140 harbours.", [hero, steps, pricing, voice] |> site.page
+hero =
+  title = [html.text("A berth for tonight, "), html.em("before you cast off")] |> html.h1
+  lead = [html.class("lead"), html.text("Harbour shows the free berths on your route and books the one you choose.")] |> html.p
+  prices = html.fragment("pricing"), [html.class("button"), html.text("See the prices")] |> html.a
+  counting = html.a(Article("how-we-count-berths"), "How we count berths")
+  links = [prices, html.text(" "), counting] |> html.p
+  image = html.img("/images/harbour.svg", Alt("Six sailing boats in a small harbour at dusk"), html.class("wide"))
+  [html.class("hero"), title, lead, links, image] |> html.section
+steps =
+  route = step("Draw your route", "We know the depth and the length of every berth.")
+  pick = step("Pick a berth", "The map shows only those that fit your boat.")
+  moor = step("Moor", "The harbour master has your name.")
+  [html.h2("Three steps"), html.ol([route, pick, moor])] |> html.section
+step title words = [html.h3(title), html.p(words)] |> html.li
+card plan Plan =
+  price = [html.class("price"), html.text(plan.price)] |> html.p
+  points = plan.points |> map(html.li) html.ul
+  [html.class("plan"), html.h3(plan.name), price, points] |> html.article
+voice =
+  words = "We had stopped sailing in August. Now we go again." |> html.p html.blockquote
+  image = html.img("/images/mira.svg", Decoration, [])
+  name = [image, html.text("Mira, "), html.cite("Bavaria 32")] |> html.figcaption
+  [html.class("voice"), words, name] |> html.figure

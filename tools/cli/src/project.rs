@@ -2048,7 +2048,7 @@ fn infer_modules(
         sources,
         target,
         (!is_gleam).then_some(&bare),
-        &crate::pages::conversions(&policies, paged, asked),
+        crate::pages::conversions(&policies, paged, asked),
     )
     .map_err(
         |error| match (policies.get(&error.module), sources.get(&error.module)) {
@@ -2117,7 +2117,9 @@ fn infer_modules(
             }
             Ok(())
         })?;
-        modules.values_mut().for_each(html::alone::settle);
+        if builtins.contains_key(html::MODULE) {
+            modules.values_mut().for_each(html::alone::settle);
+        }
     }
     let (effects, reachable, unnamed) = effects::analyze(&modules, &policies, &contracts, &stores)?;
     if !is_gleam {

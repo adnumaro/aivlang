@@ -320,6 +320,7 @@ const TEXT: (&str, &str) = ("aiv/html", "text");
 
 #[derive(Debug)]
 struct UnsettledPart {
+    place: Place,
     given: Arc<Type>,
     wanted: Arc<Type>,
     location: SrcSpan,
@@ -360,22 +361,6 @@ pub fn call_around(value: TypedExpr, type_: Arc<Type>, by: (&str, &str)) -> Type
             implicit: None,
         }],
         open_parenthesis: None,
-    }
-}
-
-/// Whether two types agree wherever both of them say something.
-fn alike(one: &Arc<Type>, other: &Arc<Type>) -> bool {
-    let (one, other) = (collapse_links(one.clone()), collapse_links(other.clone()));
-    if one.is_variable() || other.is_variable() {
-        return true;
-    }
-    match (one.named_type_information(), other.named_type_information()) {
-        (Some((module, name, own)), Some((other, same, arguments))) => {
-            module == other
-                && name == same
-                && own.iter().zip(&arguments).all(|(a, b)| alike(a, b))
-        }
-        _ => false,
     }
 }
 
@@ -4211,7 +4196,7 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
         };
 
         let location = value.location();
-        match self.fit(called_function, value, &type_, kind) {
+        match self.fit((called_function, argument_index), value, &type_, kind) {
             Ok(value) => value,
             Err((value, error)) => {
                 self.problems
@@ -4224,16 +4209,26 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
     /// The value of an argument, with what the compiler of Aiv puts around it.
     pub(crate) fn fit(
         &mut self,
-        called_function: &TypedExpr,
+        (called_function, argument_index): (&TypedExpr, usize),
         value: TypedExpr,
         type_: &Arc<Type>,
         kind: ArgumentKind,
     ) -> Result<TypedExpr, (TypedExpr, UnifyError)> {
+        // The fields of a page take lists, and only a function can take a text for one.
         let part = self.part_of(type_);
-        if part.is_some() {
+        if let Some(conversions) = self.environment.conversions
+            && (part.is_some() || type_.is_string())
+            && let Some((module, name)) = called_function.module_function_name()
+        {
+            let place = (module.clone(), name.clone(), argument_index);
+            let text = type_.is_string() && conversions.texts.borrow().contains(&place);
             let given = collapse_links(value.type_());
-            if given.is_unbound() {
+            if text {
+                self.want(&place, &given);
+            }
+            if given.is_unbound() && (part.is_some() || text) {
                 self.unsettled_parts.push(UnsettledPart {
+                    place,
                     given,
                     wanted: type_.clone(),
                     location: value.location(),
@@ -4263,33 +4258,38 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
         Err((value, error))
     }
 
-    /// The type of a part, if this is a list of them.
-    fn part_of(&self, list: &Type) -> Option<Arc<Type>> {
-        if self.environment.conversions.is_empty() {
-            return None;
+    /// A part for a parameter that was a text until now. The next analysis makes it a list.
+    fn want(&self, place: &Place, given: &Type) {
+        if let Some(conversions) = self.environment.conversions
+            && (self.part_of(given).is_some() || Self::is_part(given))
+        {
+            let _ = conversions.wanted.borrow_mut().insert(place.clone());
         }
-        let part = collapse_links(list.list_type()?);
-        let (module, name) = part.named_type_name()?;
-        PARTS
-            .iter()
-            .any(|own| module == own.0 && name == own.1)
-            .then_some(part)
     }
 
-    /// Whether this is a list of one, or a list from the stage before. Without its brackets a
-    /// value of no type yet would be a text, unless each caller gives it.
+    /// The type of a part, if this is a list of them.
+    fn part_of(&self, list: &Type) -> Option<Arc<Type>> {
+        let _ = self.environment.conversions?;
+        let part = collapse_links(list.list_type()?);
+        Self::is_part(&part).then_some(part)
+    }
+
+    fn is_part(type_: &Type) -> bool {
+        type_.named_type_name().is_some_and(|(module, name)| {
+            let same = |own: &(&str, &str)| module == own.0 && name == own.1;
+            PARTS.iter().any(same)
+        })
+    }
+
+    /// Whether this is a list of one, or a list from the stage before. If only the brackets
+    /// say that a value is a part, they stay.
     fn lists_one_part(value: &TypedExpr) -> bool {
-        let parameter = |one: &TypedExpr| {
-            matches!(one, TypedExpr::Var { constructor, .. }
-                if matches!(&constructor.variant, ValueConstructorVariant::LocalVariable { origin, .. }
-                    if matches!(origin.declaration, VariableDeclaration::FunctionParameter { .. })))
-        };
         match value {
             TypedExpr::List {
                 elements,
                 tail: None,
                 ..
-            } => matches!(elements.as_slice(), [one] if !one.type_().is_unbound() || parameter(one)),
+            } => matches!(elements.as_slice(), [one] if !one.type_().is_unbound()),
             TypedExpr::Var { name, .. } => name == PIPE_VARIABLE,
             _ => false,
         }
@@ -4317,48 +4317,72 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
         own.is_some_and(|own| unify(part.clone(), own).is_ok())
     }
 
+    /// The parameters that take a list of parts, before the body says more about them.
+    pub(crate) fn list_parameters(&mut self, function: &EcoString, parameters: &[TypedArg]) {
+        let Some(conversions) = self.environment.conversions else {
+            return;
+        };
+        for (i, parameter) in parameters.iter().enumerate() {
+            let place = (self.environment.current_module.clone(), function.clone(), i);
+            if conversions.listed.contains(&place) {
+                let inner = self.new_unbound_var();
+                let part = Type::Named {
+                    publicity: Publicity::Public,
+                    package: self.environment.current_package.clone(),
+                    module: PARTS[0].0.into(),
+                    name: PARTS[0].1.into(),
+                    arguments: vec![inner],
+                    inferred_variant: None,
+                };
+                let _ = unify(parameter.type_.clone(), list(Arc::new(part)));
+            }
+        }
+    }
+
     /// Give every unsettled part its type once the whole function is known. What nothing
-    /// decides is a list if it is a parameter itself, because then each caller can give one
-    /// text too. Inside another type no caller can, and then it is a text. The result of a
-    /// function that calls this one is not known yet, and it stays a list.
-    pub(crate) fn settle_parts(&mut self, parameters: &[TypedArg]) {
-        let all = std::mem::take(&mut self.unsettled_parts);
-        for i in 0..all.len() {
+    /// decides is a text, if one can stand there. A caller that gives it a part makes it a
+    /// list, see `Conversions`. The result of a function that calls this one is not known yet,
+    /// and it is a list.
+    pub(crate) fn settle_parts(&mut self, function: &EcoString, parameters: &[TypedArg]) {
+        for unsettled in std::mem::take(&mut self.unsettled_parts) {
             let UnsettledPart {
+                place,
                 given,
                 wanted,
                 location,
                 kind,
-            } = &all[i];
-            let part = self.part_of(wanted).expect("a list of parts");
-            let given = collapse_links(given.clone());
+            } = unsettled;
+            let part = self.part_of(&wanted);
+            let given = collapse_links(given);
             if given.is_unbound() {
                 let same = |other: &Arc<Type>| collapse_links(other.clone()) == given;
-                let parameter = parameters.iter().any(|own| same(&own.type_));
-                // One list is good for one kind of place, and a text for all of them.
-                let mut others = all[i + 1..].iter().filter(|other| same(&other.given));
-                let one_place = others.all(|other| alike(wanted, &other.wanted));
                 let result = |own: &ValueConstructor| {
                     matches!(own.variant, ValueConstructorVariant::ModuleFn { .. })
                         && own.type_.return_type().is_some_and(|own| same(&own))
                 };
-                let list = parameter && one_place
-                    || self.environment.scope.values().any(result)
-                    || !self.takes_text(&part);
-                let own = if list { wanted.clone() } else { string() };
-                let _ = unify(given, own);
+                let list = part.is_some_and(|part| {
+                    self.environment.scope.values().any(result) || !self.takes_text(&part)
+                });
+                if let Some(conversions) = self.environment.conversions.filter(|_| !list) {
+                    let own = parameters.iter().enumerate();
+                    let own = own.filter(|(_, own)| same(&own.type_) && own.annotation.is_none());
+                    let module = self.environment.current_module.clone();
+                    let places = own.map(|(i, _)| (module.clone(), function.clone(), i));
+                    conversions.texts.borrow_mut().extend(places);
+                }
+                let _ = unify(given, if list { wanted } else { string() });
                 continue;
             }
-            if given.is_list() {
-                if let Err(error) = unify(wanted.clone(), given) {
-                    self.problems
-                        .error(convert_unify_call_error(error, *location, *kind));
-                }
-            } else if !self.is_one_part(&part, &given)
-                && let Err(error) = unify(wanted.clone(), given)
-            {
+            if part.is_none() {
+                self.want(&place, &given);
+            }
+            let fits = match part {
+                Some(part) if !given.is_list() => self.is_one_part(&part, &given),
+                _ => false,
+            };
+            if !fits && let Err(error) = unify(wanted, given) {
                 self.problems
-                    .error(convert_unify_call_error(error, *location, *kind));
+                    .error(convert_unify_call_error(error, location, kind));
             }
         }
     }
@@ -4366,9 +4390,7 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
     /// This value as one of the other type, if a conversion gives it. The elements of a list
     /// or a tuple that is written here are converted one by one.
     fn fitted(&self, value: &TypedExpr, to: &Arc<Type>) -> Option<TypedExpr> {
-        if self.environment.conversions.is_empty() {
-            return None;
-        }
+        let _ = self.environment.conversions?;
         let to = collapse_links(to.clone());
         if let Some(conversion) = self.conversion(&to, &value.type_()) {
             return Some(Self::converted(value.clone(), to, conversion));
@@ -4413,7 +4435,7 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
     /// The function of Aiv that turns a value of one type into one of the other.
     fn conversion(&self, to: &Type, from: &Type) -> Option<&'b Conversion> {
         let (to, from) = (to.named_type_name()?, from.named_type_name()?);
-        let mut all = self.environment.conversions.iter();
+        let mut all = self.environment.conversions?.all.iter();
         all.find(|own| own.to == to && own.from == from && own.only.is_empty())
     }
 
@@ -4438,7 +4460,7 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
         let to = collapse_links(to.clone());
         let from = value.type_().named_type_name()?;
         let wanted = to.named_type_name()?;
-        let mut all = self.environment.conversions.iter();
+        let mut all = self.environment.conversions?.all.iter();
         let conversion = all.find(|own| {
             let for_it = |(module, name): &(EcoString, EcoString)| (module, name) == function;
             own.to == wanted && own.from == from && own.only.iter().any(for_it)

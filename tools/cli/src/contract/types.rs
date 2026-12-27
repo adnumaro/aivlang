@@ -454,7 +454,7 @@ pub fn read(name: &str, source: &str, sheet: &Sheet) -> (Vec<Decl>, Vec<Fault>) 
     }
     let sources = BTreeMap::from([(name.to_owned(), source.to_owned())]);
     let alone = BTreeMap::from([(name.to_owned(), alone)]);
-    if let Err(why) = crate::backend::infer(&[name.into()], alone, &sources, Target::Erlang, None, &[]) {
+    if let Err(why) = crate::backend::infer(&[name.into()], alone, &sources, Target::Erlang, None, vec![]) {
         let others = why.cause.as_ref().map_or(&[][..], |cause| &cause.others);
         for why in std::iter::once(&why).chain(others) {
             reader.compiler(why);

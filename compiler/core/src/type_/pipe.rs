@@ -374,14 +374,14 @@ impl<'a, 'b, 'c> PipeTyper<'a, 'b, 'c> {
             .merge(function.called_function_purity());
 
         // What the compiler of Aiv puts around an argument goes around this one too.
-        if !self.expr_typer.environment.conversions.is_empty()
+        if self.expr_typer.environment.conversions.is_some()
             && let Some((arguments, type_)) = function.type_().fn_types()
             && let [wanted] = arguments.as_slice()
         {
             let argument = self.typed_left_hand_value_variable();
-            let fitted = self
-                .expr_typer
-                .fit(&function, argument, wanted, ArgumentKind::Regular);
+            let fitted =
+                self.expr_typer
+                    .fit((&function, 0), argument, wanted, ArgumentKind::Regular);
             if let Ok(value) = fitted {
                 let mut argument = self.typed_left_hand_value_variable_call_argument();
                 argument.value = value;

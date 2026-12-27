@@ -173,17 +173,52 @@ pub(crate) fn check(module: &str, source: &str, ast: &TypedModule) -> Result<(),
     Err(respelled("P007", module, source, at, why, found).known())
 }
 
-/// Write the list of each value that stands alone.
+/// Write the list of each value that stands alone, and each chain as the calls that it stands
+/// for. So the checks of a page find a class, an address and an act wherever it is written.
 pub(crate) fn settle(module: &mut TypedModule) {
     let functions = module.definitions.functions.iter_mut();
     let statements = functions.flat_map(|fun| fun.body.iter_mut());
-    statements
-        .flat_map(loops::statement_parts)
-        .for_each(listed);
+    statements.flat_map(loops::statement_parts).for_each(listed);
+}
+
+/// The value of the stage before, in this one.
+fn received(stage: &mut TypedExpr) -> Option<&mut TypedExpr> {
+    match stage {
+        TypedExpr::Var { name, .. } if name == PIPE_VARIABLE => Some(stage),
+        TypedExpr::Call { arguments, .. } => received(&mut arguments.first_mut()?.value),
+        TypedExpr::List { elements, .. } => received(elements.first_mut()?),
+        _ => None,
+    }
+}
+
+/// `f(x)` for `x |> f`. The other arguments of a stage are names and literals, so the order in
+/// which a program computes its values stays the same.
+fn nested(expr: &mut TypedExpr) {
+    let TypedExpr::Pipeline {
+        first_value,
+        assignments,
+        finally,
+        ..
+    } = expr
+    else {
+        return;
+    };
+    let mut value = (*first_value.value).clone();
+    let stages = assignments.iter().map(|(stage, _)| &*stage.value);
+    for stage in stages.chain([&**finally]) {
+        let mut stage = stage.clone();
+        let Some(place) = received(&mut stage) else {
+            return;
+        };
+        *place = value;
+        value = stage;
+    }
+    *expr = value;
 }
 
 fn listed(expr: &mut TypedExpr) {
     loops::parts(expr).into_iter().for_each(listed);
+    nested(expr);
     if let Some(list) = marked(expr, LISTED_PART) {
         *expr = list.clone();
         return;

@@ -2,13 +2,15 @@
 //! Reuse the checked string expansion, retaining all source spans.
 use super::{
     Diagnostic, Spanned, Token, canonical, canonical::error, chain, grouped, html, loops,
-    names::arguments, positions, scan, words::respelled,
+    names::arguments, positions, scan,
+    words::{Change, respelled},
 };
 use crate::project::Held;
 use aiv_core::{
     ast::{Statement, TypedExpr, TypedModule, TypedStatement},
     type_::TypedCallArg,
 };
+use src_span::SrcSpan;
 use std::ops::Range;
 
 pub(super) fn lower(
@@ -291,7 +293,9 @@ pub(super) fn chained(source: &str) -> Option<String> {
             None => &[],
         };
         let name = slice(source, name).to_owned();
-        if (rest.is_empty() || chain::simple_arguments(rest, true))
+        // A form reads its act where it stands, so no stage gives it one.
+        if name != "html.form"
+            && (rest.is_empty() || chain::simple_arguments(rest, true))
             && let Some((inputs, mut stages, steps)) = walk(source, inner)
         {
             stages.push(match rest {
@@ -310,13 +314,19 @@ pub(super) fn chained(source: &str) -> Option<String> {
 
 // Restrict canonicalization to complete results. A call inside an operator,
 // a guard or a computed side argument cannot be moved into a row-level pipe.
-fn result<'a>(source: &str, expr: &'a TypedExpr, found: &mut Vec<&'a TypedExpr>) {
+fn result<'a>(
+    source: &str,
+    expr: &'a TypedExpr,
+    found: &mut Vec<&'a TypedExpr>,
+    whole: &mut Vec<&'a TypedExpr>,
+) {
     match canonical::ungroup(expr) {
-        TypedExpr::Block { statements, .. } => rows(source, statements.as_slice(), found),
+        TypedExpr::Block { statements, .. } => rows(source, statements.as_slice(), found, whole),
         TypedExpr::Case { clauses, .. } => {
-            clauses.iter().for_each(|c| result(source, &c.then, found));
+            clauses.iter().for_each(|c| result(source, &c.then, found, whole));
         }
         top => {
+            whole.push(top);
             if let Some(arguments) = stage(source, top)
                 && nested(source, &arguments).is_some()
                 && steps(source, top)
@@ -327,20 +337,84 @@ fn result<'a>(source: &str, expr: &'a TypedExpr, found: &mut Vec<&'a TypedExpr>)
     }
 }
 
-fn rows<'a>(source: &str, statements: &'a [TypedStatement], found: &mut Vec<&'a TypedExpr>) {
+fn rows<'a>(
+    source: &str,
+    statements: &'a [TypedStatement],
+    found: &mut Vec<&'a TypedExpr>,
+    whole: &mut Vec<&'a TypedExpr>,
+) {
     for statement in statements {
         match statement {
-            Statement::Expression(e) => result(source, e, found),
-            Statement::Assignment(a) => result(source, &a.value, found),
+            Statement::Expression(e) => result(source, e, found, whole),
+            Statement::Assignment(a) => result(source, &a.value, found, whole),
             _ => {}
         }
     }
 }
 
+/// `html.p([a, b])` as a whole row is `[a, b] |> html.p`, so that no row ends in a run of
+/// closers. Every other call with one stage stays a call.
+fn parted(source: &str, expr: &TypedExpr) -> Option<Change> {
+    let text = |at: SrcSpan| source.get(at.start as usize..at.end as usize);
+    let (fun, inputs) = match canonical::ungroup(expr) {
+        TypedExpr::Call { fun, arguments, .. } if !crate::effects::is_constructor(fun) => {
+            let written = arguments.iter().filter(|arg| !arg.value.location().is_empty());
+            (&**fun, written.map(|arg| &arg.value).collect::<Vec<_>>())
+        }
+        TypedExpr::Pipeline {
+            first_value,
+            assignments,
+            finally,
+            ..
+        } if assignments.is_empty() => match &**finally {
+            TypedExpr::Call { fun, arguments, .. } if arguments.len() == 1 => {
+                (&**fun, vec![&*first_value.value])
+            }
+            _ => return None,
+        },
+        _ => return None,
+    };
+    let (first, last) = (inputs.first()?.location(), inputs.last()?);
+    let (name, list) = (text(fun.location())?, text(last.location())?);
+    let tokens = scan("", list).ok()?;
+    let several = || {
+        let ends = positions("", &tokens[1..tokens.len() - 1], |t| *t == Token::Comma);
+        ends.is_ok_and(|commas| !commas.is_empty())
+    };
+    let listed = matches!(tokens.as_slice(), [(_, Token::LeftSquare, _), _, .., (_, Token::RightSquare, _)] if several());
+    if !listed || name.is_empty() {
+        return None;
+    }
+    let inputs = text(SrcSpan::new(first.start, last.location().end))?;
+    let chain = first.start < fun.location().start;
+    let parts = html::is_list_of_parts(&last.type_());
+    let to = match (chain, parts) {
+        (false, true) => format!("{inputs} |> {name}"),
+        (true, false) => format!("{name}({inputs})"),
+        _ => return None,
+    };
+    let start = first.start.min(fun.location().start) as usize;
+    let end = match chain {
+        true => fun.location().end as usize,
+        false => expr.location().end as usize,
+    };
+    Some((start..end, to))
+}
+
 pub(super) fn check_typed(module: &str, source: &str, ast: &TypedModule) -> Result<(), Diagnostic> {
     let mut found = Vec::new();
+    let mut whole = Vec::new();
     for fun in &ast.definitions.functions {
-        rows(source, fun.body.as_slice(), &mut found);
+        rows(source, fun.body.as_slice(), &mut found, &mut whole);
+    }
+    if found.is_empty() {
+        let changes = whole.into_iter().filter_map(|row| parted(source, row));
+        let changes: Vec<_> = changes.collect();
+        let Some(at) = changes.iter().map(|(range, _)| range.start).min() else {
+            return Ok(());
+        };
+        let why = "A whole row takes the parts of an element before |>, and any other single call has them in its parentheses.";
+        return Err(respelled("P007", module, source, at, why, changes).known());
     }
     found.sort_by_key(|e| e.location().start);
     let Some(first) = found.first() else {

@@ -58,7 +58,9 @@ impl Reader<'_> {
             let constructor = &self.module.constructors.iter().find(fields)?.name;
             return Some(format!("The {name} of {constructor}"));
         }
-        let open = self.around(at)?;
+        let Some(open) = self.around(at) else {
+            return self.stage(at);
+        };
         if self.tokens[open].1 == LeftSquare {
             return self.holder(open);
         }
@@ -73,6 +75,25 @@ impl Reader<'_> {
             [.., (_, Name { name }, _), (_, LeftParen, _)] => Some(name.to_string()),
             _ => None,
         }
+    }
+
+    /// The first stage of the chain that takes the expression which starts here.
+    fn stage(&self, at: usize) -> Option<String> {
+        use Token::*;
+        let row = self.tokens[at..].iter().take_while(|t| t.1 != NewLine);
+        let pipe = at + row.into_iter().position(|t| t.1 == Pipe)?;
+        let end = match &self.tokens[pipe + 1..] {
+            [
+                (_, Name { .. }, end),
+                (dot, Dot, _),
+                (_, Name { .. }, stop),
+                ..,
+            ] if end == dot => stop,
+            [(_, Name { .. }, end), ..] => end,
+            _ => return None,
+        };
+        let start = self.tokens[pipe + 1].0 as usize;
+        Some(self.source[start..*end as usize].to_owned())
     }
 
     /// What the element around the one that holds this expression takes.
@@ -583,7 +604,11 @@ pub(in crate::equations) fn explain(
         };
         let certain = found.iter().all(|(certain, _)| *certain);
         let found = found.into_iter().map(|(_, string)| string);
-        let done = written(why, strings.into_iter().zip(found).collect(), listed && bare);
+        let done = written(
+            why,
+            strings.into_iter().zip(found).collect(),
+            listed && bare,
+        );
         return Some(Ok(if certain { done.known() } else { done.likely() }));
     }
     if inner.name == "List" && *inner != gives {
@@ -607,6 +632,11 @@ pub(in crate::equations) fn explain(
         if inner.open() {
             return say(format!(
                 "{name} takes parts, and the header says that this can be of any type. Take the type out of the header, and read the value with case."
+            ));
+        }
+        if inner.name == "Result" {
+            return say(format!(
+                "{name} takes parts, and this is a Result. Match it with case, Ok(x) and Error(_)."
             ));
         }
         let start = format!("{name} takes parts, and this is of type {}.", inner.name);
@@ -732,8 +762,16 @@ pub(in crate::equations) fn header(
     .known()))
 }
 
-/// A stage of a chain that takes parts, or gets one.
-pub(in crate::equations) fn stage(name: &str, takes: &str, gets: &str) -> Option<String> {
+/// A stage of a chain that takes parts, or gets one. `input` is what stands before the pipe,
+/// if this is the first stage.
+pub(in crate::equations) fn stage(
+    source: &str,
+    tokens: &[Spanned],
+    input: Option<Range<usize>>,
+    name: &str,
+    takes: &str,
+    gets: &str,
+) -> Option<String> {
     let page = module();
     let (takes, gets) = (Term::read(takes)?, Term::read(gets)?);
     let known = |term: &Term| {
@@ -746,7 +784,22 @@ pub(in crate::equations) fn stage(name: &str, takes: &str, gets: &str) -> Option
     Some(match (known(&takes), known(&gets)) {
         (None, None) => return None,
         (Some((place, _)), Some((stands, _))) => {
-            page.repair(name, None, &place, "what the chain gives it", &stands)
+            let reader = Reader {
+                module: page,
+                source,
+                tokens,
+            };
+            let found = input.and_then(|own| reader.find(own, &place, &mut BTreeSet::new()));
+            match found {
+                Some(found) => {
+                    let holder = found.holder.as_deref().unwrap_or(name);
+                    let around = found.around.as_ref();
+                    let why = page.repair(holder, around, &found.place, &found.child, &found.gives);
+                    let by = found.by.map(|by| format!(" {by} gives {}.", found.child));
+                    why + &by.unwrap_or_default()
+                }
+                None => page.repair(name, None, &place, "what the chain gives it", &stands),
+            }
         }
         // A text goes in by itself wherever it can stand.
         (Some((place, _)), None) if gets.name == "String" => {

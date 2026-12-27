@@ -563,9 +563,11 @@ mod tests {
 
     fn attempt(rules: impl Fn(&str) -> Option<Diagnostic>) -> Result<String, (String, String)> {
         let mut sources = Sources::from([("main".into(), "main = 1\n".into())]);
-        let checked = accept(CONFIG, &mut sources, Target::Erlang, |next| match rules(&next["main"]) {
-            Some(error) => Err(error),
-            None => check_once(CONFIG, next, Target::Erlang),
+        let checked = accept(CONFIG, &mut sources, Target::Erlang, |next| {
+            match rules(&next["main"]) {
+                Some(error) => Err(error),
+                None => check_once(CONFIG, next, Target::Erlang),
+            }
         });
         match checked {
             Ok(_) => Ok(sources["main"].clone()),

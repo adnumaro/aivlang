@@ -1,40 +1,46 @@
 view page!Read<task> = case page
-  Home -> "A desk with tasks", [html.p([html.a(Desk(Error(Nil)), [html.text("Go to your tasks")])])] |> frame Ok
+  Home -> "A desk with tasks", tasks |> frame Ok
   Desk(after) -> after |> task.list desk Ok
   One(key) -> case task.get(key)
     Ok(found) -> found |> one Ok
     Error(Nil) -> Error(Nil)
 
-desk page task.Listed = frame("Your tasks", [rows(page.items), more(page.next), html.h2([html.text("A new task")]), html.form(Add(title: _, effort: 1, status: Open, notes: _), adding)])
+tasks = Nil |> Error Desk html.a("Go to your tasks") html.p
+
+desk page task.Listed =
+  form = html.form(Add(title: _, effort: 1, status: Open, notes: _), adding)
+  "Your tasks", [rows(page.items), more(page.next), html.h2("A new task"), form] |> frame
 
 rows items = case items
-  [] -> html.p([html.text("You have no tasks yet.")])
+  [] -> html.p("You have no tasks yet.")
   _ -> items |> map(row) html.ul
 
-row found task.Found = html.li([html.a(One(found.key), [html.text(found.value.title)]), html.text(stated(found.value.status))])
+row found task.Found = [html.a(One(found.key), found.value.title), html.text(stated(found.value.status))] |> html.li
 
 stated status = case status
   Open -> ""
   Done -> ", done"
 
 more next = case next
-  Ok(after) -> html.p([html.a(Desk(Ok(after)), [html.text("More tasks")])])
-  Error(Nil) -> html.p([html.text("These are all.")])
+  Ok(after) -> after |> Ok Desk html.a("More tasks") html.p
+  Error(Nil) -> html.p("These are all.")
 
-one found task.Found = frame(found.value.title, [noted(found.value.notes), ..open(found)])
+one found task.Found = found.value.title, [noted(found.value.notes), ..open(found)] |> frame
 
 noted notes = case notes
-  Ok("") -> html.p([html.text("This task has no notes.")])
-  Ok(text) -> html.p([html.text(text)])
-  Error(Nil) -> html.p([html.text("Only the owner reads the notes.")])
+  Ok("") -> html.p("This task has no notes.")
+  Ok(text) -> html.p(text)
+  Error(Nil) -> html.p("Only the owner reads the notes.")
 
 open found task.Found = case found.value.status
-  Open -> [html.form(Change(key: found.key, title: found.value.title, effort: found.value.effort), changing), html.button(Finish(key: found.key, status: Done), [html.text("Finish this task")])]
-  Done -> [html.p([html.text("This task is done, so nobody can change it.")])]
+  Open ->
+    change = html.form(Change(key: found.key, title: found.value.title, effort: found.value.effort), changing)
+    [change, html.button(Finish(key: found.key, status: Done), "Finish this task")]
+  Done -> [html.p("This task is done, so nobody can change it.")]
 
-adding title effort _ notes = [html.input(title, "Title", []), html.number(effort, "Hours", []), html.textarea(notes, "Notes", []), html.submit([html.text("Add")])]
+adding title effort _ notes = [html.input(title, "Title", []), html.number(effort, "Hours", []), html.textarea(notes, "Notes", []), html.submit("Add")]
 
-changing _ title effort = [html.input(title, "Title", []), html.number(effort, "Hours", []), html.submit([html.text("Save")])]
+changing _ title effort = [html.input(title, "Title", []), html.number(effort, "Hours", []), html.submit("Save")]
 
 done act key page = case act
   Add(..) -> html.done(One(task.key(key)), "Added.")
@@ -57,8 +63,12 @@ say trouble _ = case trouble
 
 enter _ = frame("Sign in", [])
 
-signing token = [html.password(token, "Your key", []), html.submit([html.text("Sign in")])]
+signing token = [html.password(token, "Your key", []), html.submit("Sign in")]
 
-frame title parts = Html(lang: "en", title, head: [], before: [html.nav("Site", [html.a(Home, [html.text("The start")])])], main: [html.h1([html.text(title)]), html.sign_in("This key is not known.", signing), ..parts], after: [html.footer([html.sign_out([html.text("Sign out")])])])
+frame title parts =
+  menu = html.nav("Site", html.a(Home, "The start"))
+  body = [html.h1(title), html.sign_in("This key is not known.", signing), ..parts]
+  leave = "Sign out" |> html.sign_out html.footer
+  Html(lang: "en", title, head: [], before: menu, main: body, after: leave)
 
-lost = frame("No page here", [html.p([html.text("No page of this site has this address.")]), html.p([html.a(Desk(Error(Nil)), [html.text("Go to your tasks")])])])
+lost = "No page here", [html.p("No page of this site has this address."), tasks] |> frame

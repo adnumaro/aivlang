@@ -12,6 +12,10 @@ use std::collections::BTreeSet;
 /// More places than an equation of a common size has. Each one costs a check of the project.
 const PLACES: usize = 24;
 
+/// shortcut: the time to find the places grows with the square of the tokens. A longer
+/// equation gets the message alone. Go through it once if such equations become common.
+const LONGEST: usize = 1_000;
+
 fn closing(open: &Token) -> Option<(Token, &'static str)> {
     Some(match open {
         Token::LeftParen => (Token::RightParen, ")"),
@@ -147,7 +151,10 @@ impl Equation<'_> {
             if !ends || goes_on || self.groups_one(i) {
                 continue;
             }
-            let kinds = self.kinds().take(i + 1).chain(own.iter().map(|(token, _)| token));
+            let kinds = self
+                .kinds()
+                .take(i + 1)
+                .chain(own.iter().map(|(token, _)| token));
             let kinds = kinds.chain(self.kinds().skip(i + 1));
             if self.whole(kinds) {
                 let at = self.tokens[i].2 as usize;
@@ -175,7 +182,10 @@ impl Equation<'_> {
             else {
                 continue;
             };
-            let kinds = self.kinds().take(start).chain(own.iter().map(|(token, _)| token));
+            let kinds = self
+                .kinds()
+                .take(start)
+                .chain(own.iter().map(|(token, _)| token));
             if self.whole(kinds.chain(self.kinds().skip(end))) {
                 let range = self.tokens[start].0 as usize..self.tokens[end - 1].2 as usize;
                 found.push((range, own.iter().map(|(_, text)| *text).collect()));
@@ -238,15 +248,24 @@ pub(super) fn parsed(
     };
     places.retain(|own| {
         let mut next = source.to_owned();
-        own.edits.iter().flatten().for_each(|edit| edit.apply(&mut next));
+        own.edits
+            .iter()
+            .flatten()
+            .for_each(|edit| edit.apply(&mut next));
         let tokens = super::scan("", &next).unwrap_or_default();
-        let at = own.edits.iter().flatten().next().map_or(0, |edit| edit.start as u32);
+        let at = own
+            .edits
+            .iter()
+            .flatten()
+            .next()
+            .map_or(0, |edit| edit.start as u32);
         let lines = declarations(&next, &tokens);
         let line = lines.iter().rfind(|line| line[0].0 <= at);
         let inside = |error: &Diagnostic| {
             line.is_some_and(|line| (line[0].0..=line[line.len() - 1].2).contains(&error.offset))
         };
-        let error = parses(&next).map(|error| super::finished_rows(error, &next, parses, super::FAULTS));
+        let error =
+            parses(&next).map(|error| super::finished_rows(error, &next, parses, super::FAULTS));
         error.is_none_or(|error| crate::project::mechanical(&error).is_some() || !inside(&error))
     });
     if places.is_empty() {
@@ -313,6 +332,7 @@ pub(super) fn check(module: &str, source: &str, tokens: &[Spanned]) -> Result<()
         let count = |own: fn(&Token) -> bool| equation.kinds().filter(|t| own(t)).count();
         let (opens, closers) = (count(|t| closing(t).is_some()), count(closes));
         let mut places = match opens > closers {
+            _ if equation.tokens.len() > LONGEST => Vec::new(),
             true => equation.missing(opens - closers),
             false if opens < closers => equation.extra(closers - opens),
             false => Vec::new(),
@@ -332,7 +352,10 @@ pub(super) fn check(module: &str, source: &str, tokens: &[Spanned]) -> Result<()
         }
         let ways = places.into_iter().map(|(range, to)| {
             let before = source[..range.start].trim_end();
-            let last = equation.tokens.iter().rfind(|t| t.2 as usize <= before.len());
+            let last = equation
+                .tokens
+                .iter()
+                .rfind(|t| t.2 as usize <= before.len());
             let last = last.map_or("", |t| &source[t.0 as usize..t.2 as usize]);
             let (row, column) = position(source, range.start);
             let says = match (&source[range.clone()], to.as_str()) {

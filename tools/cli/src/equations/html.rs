@@ -191,6 +191,11 @@ pub(crate) struct Places {
     gives: Option<Term>,
 }
 
+/// Whether an element takes a value of this type as its parts.
+pub(super) fn is_list_of_parts(ty: &Arc<Type>) -> bool {
+    Term::typed(ty).place().is_some_and(|(_, listed)| listed)
+}
+
 /// Where a part of this type goes, for a sentence that has named the type.
 pub(crate) fn destination(ty: &Arc<Type>) -> String {
     let ty = Term::typed(ty);

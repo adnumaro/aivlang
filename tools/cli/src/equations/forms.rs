@@ -491,7 +491,9 @@ impl Lower<'_> {
         let at = self.tokens[i].0;
         let shape = || self.error(at, SIGN_IN);
         let found = arguments(self.tokens, i + 3).ok_or_else(shape)?;
-        let piped = i.checked_sub(1).is_some_and(|i| self.tokens[i].1 == Token::Pipe);
+        let piped = i
+            .checked_sub(1)
+            .is_some_and(|i| self.tokens[i].1 == Token::Pipe);
         // The stage before gives the words.
         let (words, function) = match (&found[..], piped) {
             ([words, function], false) => (Some(words), function),

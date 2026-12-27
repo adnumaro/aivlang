@@ -182,7 +182,7 @@ impl<A> ModuleAnalyzerConstructor<'_, A> {
     ) -> Outcome<TypedModule, Vec1<Error>> {
         let probes = vec![];
         let nullaries = implicit_nullaries;
-        self.infer_module_with_probes(module, line_numbers, src_path, nullaries, &[], probes)
+        self.infer_module_with_probes(module, line_numbers, src_path, nullaries, None, probes)
             .0
     }
 
@@ -195,7 +195,7 @@ impl<A> ModuleAnalyzerConstructor<'_, A> {
         line_numbers: LineNumbers,
         src_path: Utf8PathBuf,
         implicit_nullaries: bool,
-        conversions: &[Conversion],
+        conversions: Option<&Conversions>,
         probes: Vec<UntypedFunction>,
     ) -> (Outcome<TypedModule, Vec1<Error>>, Probes) {
         let mut probed = Probes::default();
@@ -267,7 +267,7 @@ impl<'a, A> ModuleAnalyzer<'a, A> {
         mut self,
         mut module: UntypedModule,
         implicit_nullaries: bool,
-        conversions: &'a [Conversion],
+        conversions: Option<&'a Conversions>,
         probes: Vec<UntypedFunction>,
         probed: &mut Probes,
     ) -> Outcome<TypedModule, Vec1<Error>> {
@@ -726,13 +726,14 @@ impl<'a, A> ModuleAnalyzer<'a, A> {
                 .remove(&name)
                 .expect("Could not find hydrator for fn");
 
+            expr_typer.list_parameters(&name, &typed_arguments);
             let (arguments, body) = expr_typer.infer_fn_with_known_types(
                 Some(name.clone()),
                 typed_arguments.clone(),
                 body,
                 Some(prereg_return_type.clone()),
             )?;
-            expr_typer.settle_parts(&arguments);
+            expr_typer.settle_parts(&name, &arguments);
             let arguments_types = arguments.iter().map(|a| a.type_.clone()).collect();
             let return_type = body
                 .last()

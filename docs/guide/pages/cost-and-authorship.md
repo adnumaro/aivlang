@@ -36,6 +36,16 @@ This one is our example in [What counts as an assumption](what-counts-as-an-assu
 
 **What would settle it.** The same tasks for two groups, one with a single way and one with several, counting the mistakes and the repairs of each.
 
+## Named parts prevent mistakes with brackets
+
+**What we assume.** An agent makes fewer mistakes with closing brackets when a [view names its parts](html-pages.md#a-name-for-each-part) and builds one element in each row.
+
+**Why we think so.** Few brackets are open at once, and none closes far from where it opened.
+
+**What we have seen so far.** We counted the brackets of the views in our examples before and after we wrote them this way. Less than half of them are left, and at most three are open at once in place of nine. Two agents that wrote a site and a service in the nested way made no mistake with a bracket.
+
+**What would settle it.** The same views written by two groups of agents, one nested and one with named parts, counting the wrong brackets and the checks until the program was accepted.
+
 ## Learning on demand takes less reading
 
 **What we assume.** An agent that asks for each lesson when it needs it reads less in all than one that reads a manual first.

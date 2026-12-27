@@ -1,9 +1,19 @@
-wiki topic Subject = site.page(topic.title, topic.summary, [html.article([html.h1([html.text(topic.title)]), html.p([html.text(topic.summary)]), html.nav("Contents", [html.class("contents"), html.h2([html.text("Contents")]), html.ol(map(topic.sections, entry))]), table(topic.facts), ..map(topic.sections, section), html.section([html.h2([html.text("Sources")]), html.ul(map(topic.sources, source))])])])
-entry one Section = html.li([html.a(html.fragment(one.id), [html.text(one.title)])])
-section one Section = html.section([html.h2([html.id(one.id), html.text(one.title)]), ..map(one.body, paragraph)])
-paragraph words = html.p([html.text(words)])
-table facts = html.table([html.class("facts"), html.caption([html.text("Lighthouses still in use")]), html.thead([html.tr([html.th([html.text("Name")]), html.th([html.text("Lit in")]), html.th([html.text("Range")])])]), html.tbody(map(facts, row))])
+wiki topic Subject =
+  entries = topic.sections |> map(entry) html.ol
+  contents = "Contents", [html.class("contents"), html.h2("Contents"), entries] |> html.nav
+  links = topic.sources |> map(source) html.ul
+  sources = [html.h2("Sources"), links] |> html.section
+  body = [html.h1(topic.title), html.p(topic.summary), contents, table(topic.facts), ..map(topic.sections, section), sources] |> html.article
+  site.page(topic.title, topic.summary, body)
+entry one Section = html.fragment(one.id), one.title |> html.a html.li
+section one Section =
+  title = [html.id(one.id), html.text(one.title)] |> html.h2
+  [title, ..map(one.body, html.p)] |> html.section
+table facts =
+  head = ["Name", "Lit in", "Range"] |> map(html.th) html.tr html.thead
+  body = facts |> map(row) html.tbody
+  [html.class("facts"), html.caption("Lighthouses still in use"), head, body] |> html.table
 row fact Fact =
   year = fact.year
-  html.tr([html.th([html.text(fact.name)]), html.td([html.text(f"$year:d")]), html.td([html.text(fact.length)])])
-source run = html.li([site.inline(run)])
+  [html.th(fact.name), html.td(f"$year:d"), html.td(fact.length)] |> html.tr
+source run = run |> site.inline html.li

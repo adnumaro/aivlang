@@ -566,7 +566,7 @@ fn a_body_with_two_readings_is_not_rewritten() {
     for main in [
         // Two parameters: which one do the patterns match?
         "main = f([1],[2])\nf xs ys =\n  [] -> 0\n  [x, ..rest] -> x",
-        "main = f(1)\nf x = (x + 1",
+        "main = f(1)\nf x = g((x + 1) * 2\ng x = x",
         // Where do the stages end and the second condition start?
         "main = f(\"a\")\nf s = s == \"x\" -> s |> loud loud s == \"y\" -> \"b\" _ -> s",
         // Position tells what the 1 means, and the row without underscores would not.

@@ -33,13 +33,17 @@ This is the module with the pages. The first page has a form for a new task. The
 
 ```text shop/src/site.aivl
 view page!Read<task> = case page
-  Home -> Ok(frame("Tasks", [html.form(Add(title: _, effort: 1, status: Open, notes: _), adding)]))
+  Home -> "Tasks", add |> frame Ok
   One(key) -> case task.get(key)
     Ok(found) -> found |> one Ok
     Error(Nil) -> Error(Nil)
-one found task.Found = frame(found.value.title, [html.form(Rename(key: found.key, title: found.value.title), renaming), html.button(Finish(key: found.key, status: Done), [html.text("Finish this task")])])
-adding title effort _ notes = [html.input(title, "Title", [html.hint("At most 80 letters")]), html.number(effort, "Hours", []), html.textarea(notes, "Notes", []), html.submit([html.text("Add")])]
-renaming _ title = [html.input(title, "Title", []), html.submit([html.text("Rename")])]
+add = html.form(Add(title: _, effort: 1, status: Open, notes: _), adding)
+one found task.Found =
+  rename = html.form(Rename(key: found.key, title: found.value.title), renaming)
+  finish = html.button(Finish(key: found.key, status: Done), "Finish this task")
+  found.value.title, [rename, finish] |> frame
+adding title effort _ notes = [html.input(title, "Title", html.hint("At most 80 letters")), html.number(effort, "Hours", []), html.textarea(notes, "Notes", []), html.submit("Add")]
+renaming _ title = [html.input(title, "Title", []), html.submit("Rename")]
 done act key page = case act
   Rename(..) -> html.done(One(task.key(key)), "Renamed.")
   Finish(..) -> html.done(page, "Finished.")
@@ -56,8 +60,11 @@ say trouble _ = case trouble
   SentBefore -> "You have sent this form before, with something else in it. Look before you send it again."
   Unknown -> "We do not know whether that was saved. Look before you send it again."
 enter _ = frame("Sign in", [])
-signing token = [html.password(token, "Your key", []), html.submit([html.text("Sign in")])]
-frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), html.sign_in("This key is not known.", signing), ..parts], after: [html.footer([html.sign_out([html.text("Sign out")])])])
+signing token = [html.password(token, "Your key", []), html.submit("Sign in")]
+frame title parts =
+  body = [html.h1(title), html.sign_in("This key is not known.", signing), ..parts]
+  leave = "Sign out" |> html.sign_out html.footer
+  Html(lang: "en", title, head: [], before: [], main: body, after: leave)
 ```
 
 `One` [reads the task](pages-of-a-service.md#a-view-reads-a-record) and takes its key and its title from there. A form for a record needs a view that has read it. We see [below](#a-form-that-is-out-of-date) why.
@@ -94,7 +101,7 @@ pages/sitemap · 9 of 9 filled.
 acts/asks · 5 of 5 filled.
 Written, and aivk check refuses it:
 H012 · site.done says that Add changed something, and nothing says what it does. Its fields fit task.create: aivk form acts/asks Add.does=task.create. If Add changes nothing, write html.go(...) without words.
-  src/site.aivl:12:14
+  src/site.aivl:16:14
   |   Add(..) -> html.done(One(task.key(key)), "Added.")
   |              ^
 ```
@@ -161,7 +168,7 @@ aivk check shop
 ```
 
 ```output
-OK · 5 modules · 12 functions · types, architecture, and effects
+OK · 5 modules · 13 functions · types, architecture, and effects
 The 2 pages are not judged yet. aivk judge looks at those that need no request, and aivk walk goes through all of them as each person does.
 ```
 
@@ -311,8 +318,8 @@ aivk check shop
 
 ```output
 T001 · title is of type String, and html.checkbox gives a Bool. Write html.input, html.textarea, html.select with its choices, as in html.select(title, "...", [html.option(..., "...")], []) or html.radios with its choices, as in html.radios(title, "...", [html.option(..., "...")], []).
-  src/site.aivl:7:37
-  | adding title effort _ notes = [html.checkbox(title, "Title", [html.hint("A
+  src/site.aivl:11:37
+  | adding title effort _ notes = [html.checkbox(title, "Title", html.hint("At
   |                                     ^
 ```
 
@@ -387,9 +394,15 @@ The Kit writes these elements, and they can change before Aiv 1.0. A stylesheet 
 The function of a form can get further values after its fields. With them each form says what it is about, because two buttons with the same words that ask different things are [refused](judging-a-page.md). An `html.id` around each item keeps the forms apart:
 
 ```text shop/src/rows.aivl
-row found task.Found = html.li([html.id(found.key), html.form(Rename(key: found.key, title: found.value.title), naming(found.value.title)), html.button(Finish(key: found.key, status: Done), [html.text("Finish " <> found.value.title)])])
-naming _ title name = [html.input(title, "New title of " <> name, []), html.submit([html.text("Rename " <> name)])]
-sample = Html(lang: "en", title: "Tasks", head: [], before: [], main: [html.h1([html.text("Tasks")]), html.ul([row(task("a", "Shelves")), row(task("b", "Boat"))])], after: [])
+row found task.Found =
+  title = found.value.title
+  rename = html.form(Rename(key: found.key, title:), naming(title))
+  finish = html.button(Finish(key: found.key, status: Done), "Finish " <> title)
+  [html.id(found.key), rename, finish] |> html.li
+naming _ title name = [html.input(title, "New title of " <> name, []), html.submit("Rename " <> name)]
+sample =
+  rows = [row(task("a", "Shelves")), row(task("b", "Boat"))] |> html.ul
+  Html(lang: "en", title: "Tasks", head: [], before: [], main: [html.h1("Tasks"), rows], after: [])
 task key title = task.Found(key: task.key(key), version: 1, value: task.Shown(title:, status: Open, effort: 1, notes: ""))
 ```
 
