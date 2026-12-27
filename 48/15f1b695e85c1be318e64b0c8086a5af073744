@@ -1,0 +1,22 @@
+bench/pages/host.mjs
+  s_2abc93c0436d63::t_c18994474b95f6 208-220
+  s_2abc93c0436d63::t_555a35850e6a07 2-4,187,189-190,193,195-196,200,203,205-206
+docs/research/evidence.md
+  s_2abc93c0436d63::t_6ab2334a66d88a 1660,1662-1671
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4815f1b695e85c1be318e64b0c8086a5af073744",
+  "prompts": {},
+  "sessions": {
+    "s_2abc93c0436d63": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "212c4a19-b748-4873-b0b7-29d1864e98d4",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
