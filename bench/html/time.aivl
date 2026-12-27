@@ -1,9 +1,16 @@
 main!Print = 1 |> rows html.render print
-rows n = Html(lang: "en", title: "T", head: [], before: [], main: [html.table([html.thead([html.tr([html.th([html.text("Id")]), html.th([html.text("Name")]), html.th([html.text("Mail")]), html.th([html.text("Total")])])]), html.tbody(lines(n))])], after: [])
+rows n =
+  head = ["Id", "Name", "Mail", "Total"] |> map(html.th) html.tr html.thead
+  table = [head, html.tbody(lines(n))] |> html.table
+  Html(lang: "en", title: "T", head: [], before: [], main: table, after: [])
 lines n =
   n == 0 -> []
-  _ -> [html.tr([html.class("row"), html.td([html.text(f"$n:d")]), html.td([html.a(html.fragment(f"$n:d"), [html.text(f"Name <$n:d> & Co")])]), html.td([html.text(f"person$n:d@example.org")]), html.td([html.text("12.50")])]), ..lines(n - 1)]
-deep n = Html(lang: "en", title: "T", head: [], before: [], main: [nest(n)], after: [])
+  _ -> [line(n), ..lines(n - 1)]
+line n =
+  person = html.fragment(f"$n:d"), f"Name <$n:d> & Co" |> html.a html.td
+  mail = html.td(f"person$n:d@example.org")
+  [html.class("row"), html.td(f"$n:d"), person, mail, html.td("12.50")] |> html.tr
+deep n = Html(lang: "en", title: "T", head: [], before: [], main: nest(n), after: [])
 nest n =
   n == 0 -> html.text("end")
-  _ -> html.div([nest(n - 1)])
+  _ -> html.div(nest(n - 1))

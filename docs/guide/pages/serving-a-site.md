@@ -22,13 +22,14 @@ Page = Home | Town(name String) | Trips(part Int)
 ```aiv main
 view page!Clock = case page
   Home -> clock.now() |> front Ok
-  Town("Lima") -> Ok(frame("Lima", [html.p([html.a(Trips(1), [html.text("All trips")])])]))
+  Town("Lima") -> "Lima", more(1, "All trips") |> frame Ok
   Town(_) -> Error(Nil)
-  Trips(part) -> Ok(frame(f"Trips, part $part:d", [html.p([html.a(Trips(part + 1), [html.text("More")])])]))
-front time Int = frame("Prices", [html.p([html.text(f"Read at $time:d")])])
-lost = frame("Nothing here", [html.p([html.text("No page is at this address.")])])
-sorry = frame("Something went wrong", [html.p([html.text("Try again in a minute.")])])
-frame title parts = Html(lang: "en", title, head: [html.stylesheet("/site.css")], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
+  Trips(part) -> f"Trips, part $part:d", more(part + 1, "More") |> frame Ok
+more part label = Trips(part), label |> html.a html.p
+front time Int = frame("Prices", html.p(f"Read at $time:d"))
+lost = frame("Nothing here", html.p("No page is at this address."))
+sorry = frame("Something went wrong", html.p("Try again in a minute."))
+frame title parts = Html(lang: "en", title, head: html.stylesheet("/site.css"), before: [], main: [html.h1(title), ..parts], after: [])
 ```
 
 ```run
@@ -132,7 +133,7 @@ A browser asks for a page whenever it likes: twice, or before the person has pre
 
 ```run
 cp shop/src/main.aivl main.txt
-sed 's/Ok(frame("Lima"/Ok(frame(noted("Lima")/; s/^view page!Clock/view page!Clock,Write/' main.txt > shop/src/main.aivl
+sed 's/-> "Lima"/-> noted("Lima")/; s/^view page!Clock/view page!Clock,Write/' main.txt > shop/src/main.aivl
 printf 'noted name =\n  _ = store.put("last", name)\n  name\n' >> shop/src/main.aivl
 aivk form modules/main --project shop imports+=aiv/store grants+=Write
 aivk check shop
@@ -154,7 +155,7 @@ The effects that a view may have are `Clock`, [`Trace`](aiv-observe.md) and `Abo
 A view can stop, and it can take too long. After one second the host ends it, as it ends a question of [a service](first-web-service.md). It also ends a view that needs too much memory. The person then sees the page that the contract names in `failed`, with the status 500 or 503:
 
 ```run
-sed 's/  Trips(part) -> Ok(frame(f"Trips, part $part:d"/  Trips(part) -> Ok(frame(heading(part)/; s/^view page!Clock/view page!Abort,Clock/' main.txt > shop/src/main.aivl
+sed 's/  Trips(part) -> f"Trips, part $part:d"/  Trips(part) -> heading(part)/; s/^view page!Clock/view page!Abort,Clock/' main.txt > shop/src/main.aivl
 printf 'heading part =\n  part < 1000 -> f"Trips, part $part:d"\n  _ -> panic as "no such part"\n' >> shop/src/main.aivl
 aivk form modules/main --project shop grants+=Abort
 ```

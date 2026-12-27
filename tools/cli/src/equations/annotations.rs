@@ -222,6 +222,7 @@ pub(crate) fn needless(
                     start,
                     from: source[start..ty.end as usize].into(),
                     to: String::new(),
+                    why: None,
                 },
                 at: ty.start,
                 parameter: arg.get_variable_name().map_or("_", |own| own).to_string(),
@@ -301,6 +302,7 @@ pub(crate) fn headers(
             start: start + row,
             from: header[row..].into(),
             to: own,
+            why: None,
         };
         (written != edit.to).then(|| (name.to_string(), edit))
     };

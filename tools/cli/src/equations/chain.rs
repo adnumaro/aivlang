@@ -29,6 +29,30 @@ pub(super) fn simple_arguments(args: &[Spanned], grouped: bool) -> bool {
     })
 }
 
+/// Whether the last input before the pipe is a list with more than one element.
+fn several(body: &[Spanned], split: usize) -> bool {
+    let mut depth = 0usize;
+    let mut commas = false;
+    for (i, (_, token, _)) in body[..split].iter().enumerate().rev() {
+        match token {
+            Token::RightParen | Token::RightSquare | Token::RightBrace => depth += 1,
+            Token::LeftParen | Token::LeftSquare | Token::LeftBrace => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    let first = i == 0 || body[i - 1].1 == Token::Comma;
+                    return commas && first && *token == Token::LeftSquare;
+                }
+            }
+            Token::Comma if depth == 1 => commas = true,
+            _ => {}
+        }
+        if depth == 0 {
+            return false;
+        }
+    }
+    false
+}
+
 /// `_` stands for the value that a stage receives, in the first place.
 fn marks(argument: &[Spanned]) -> bool {
     matches!(argument, [(_, Token::DiscardName { name }, _)] if name == "_")
@@ -148,21 +172,48 @@ pub(super) fn expand(
     let multiple = first_end < split;
     // A call can become the first stage only if the other inputs can be
     // represented verbatim as fixed arguments. Preserve evaluation order
-    // when several input expressions perform work.
-    if (!multiple || simple_arguments(&inputs[first_end + 1..], true))
+    // when several input expressions perform work. A form reads its act where it stands.
+    if !super::forms::starts(body, split)
+        && (!multiple || simple_arguments(&inputs[first_end + 1..], true))
         && let Some(at) = hidden_stage(&inputs[..first_end])
     {
-        if !multiple {
-            let from = body[0].0 as usize;
-            let to = body.last().expect("a stage").2 as usize;
-            let input = &source[from..inputs.last().expect("an input").2 as usize];
-            let stages = &source[body[split + 1].0 as usize..to];
-            if let Some(chain) = super::pipes::moved(input) {
-                let changes = vec![(from..to, format!("{chain} {stages}"))];
-                let why = "The first call is a stage too.";
-                let refused = respelled("P007", module, source, at as usize, why, changes);
-                return Err(refused.known());
+        let text = |tokens: &[Spanned]| {
+            let ends = tokens.first().zip(tokens.last());
+            ends.map_or("", |(first, last)| {
+                &source[first.0 as usize..last.2 as usize]
+            })
+        };
+        let stages = &body[split + 1..];
+        // The other inputs of `f(x),2 |> g h` stay with g.
+        let named = match stages {
+            [
+                (_, Name { .. }, end),
+                (dot, Dot, after),
+                (at, Name { .. }, _),
+                ..,
+            ] if end == dot && after == at => Some(3),
+            [(_, Name { name }, _), ..] => {
+                (!crate::loops::FORMS.contains(&name.as_str())).then_some(1)
             }
+            _ => None,
+        };
+        let named = named.filter(|n| !matches!(stages.get(*n), Some((_, LeftParen | Dot, _))));
+        let stages = match (multiple, named) {
+            (false, _) => Some(text(stages).to_owned()),
+            (true, Some(n)) => {
+                let more = text(&inputs[first_end + 1..]);
+                let rest = format!("{}({more}) {}", text(&stages[..n]), text(&stages[n..]));
+                Some(rest.trim_end().to_owned())
+            }
+            (true, None) => None,
+        };
+        let chain = super::pipes::moved(text(&inputs[..first_end]));
+        if let Some((chain, stages)) = chain.zip(stages) {
+            let whole = body[0].0 as usize..body.last().expect("a stage").2 as usize;
+            let changes = vec![(whole, format!("{chain} {stages}"))];
+            let why = "The first call is a stage too.";
+            let refused = respelled("P007", module, source, at as usize, why, changes);
+            return Err(refused.known());
         }
         return Err(error(
             module,
@@ -280,7 +331,9 @@ pub(super) fn expand(
             "Name the stages after |>, as in x |> first second.",
         ));
     }
-    if stages.len() < 2 && !single {
+    // Whether the list holds the parts of a page, only the types say. See `pipes::check_typed`.
+    let listed = several(body, split) && !loops::is_form(stages[0], 0);
+    if stages.len() < 2 && !single && !listed {
         let from = body[0].0 as usize;
         let to = body.last().expect("a stage").2 as usize;
         let inputs = &source[from..inputs.last().expect("an input").2 as usize];

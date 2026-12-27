@@ -18,7 +18,7 @@ view page!Person = case page
 hello there =
   there -> "Welcome back"
   _ -> "Welcome"
-frame title text = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), html.p([html.text(text)])], after: [])
+frame title text = Html(lang: "en", title, head: [], before: [], main: [html.h1(title), html.p(text)], after: [])
 ```
 
 ```run

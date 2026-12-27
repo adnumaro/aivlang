@@ -542,11 +542,6 @@ pub(super) fn explain(
     }
     let (wanted, given) = types.filter(|_| message.starts_with("Type mismatch"))?;
     let result = |ty: &str| Some(ty.strip_prefix("fn(")?.rsplit_once(") -> ")?.1.to_owned());
-    let one = match given {
-        "String" => Some(("String", "html.text(x)")),
-        _ if super::html::mentioned(given) && !given.starts_with("List(") => Some(("part", "x")),
-        _ => None,
-    };
     let why = match (result(wanted), result(given)) {
         (Some(wanted), Some(given)) if form == "fold" => format!(
             "The result of fold is {wanted}, as its first result is, and {name} gives {given}."
@@ -554,15 +549,9 @@ pub(super) fn explain(
         (Some(wanted), Some(given)) => {
             format!("{name} gives {given}, and {form} needs a function that gives {wanted}.")
         }
-        // An element of a page takes a list, and a form gives it one value.
-        _ if name.starts_with("html.")
-            && wanted.starts_with("List(")
-            && let Some((value, part)) = one =>
-        {
-            format!(
-                "{name} takes a list of parts, and {form} gives it one {value}. Write an equation for it and name it here, as in item x = {name}([{part}])."
-            )
-        }
+        _ if given == "Int" && name.starts_with("html.") && wanted.starts_with("List(") => format!(
+            "{name} takes parts, and {form} gives it an Int. Write an equation that turns it into a String and name it here, as in item n = {name}(f\"$n:d\")."
+        ),
         _ => format!("{name} takes {wanted}, and {form} gives it {given}."),
     };
     Some((place, why))

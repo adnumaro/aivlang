@@ -307,6 +307,10 @@ escript shop/build/main.escript
 
 ```output
 Corrected src/main.aivl · 3 lines · header of left
+  2 lines in src/main.aivl · Each use of a declaration with effects runs them again.
+    -   before = left
+    +   before = left()
+The files on disk have the new lines. A copy from before this build is out of date.
 Built · …
 main!Print,Read,Write =
   _ = store.put("seats", "3")

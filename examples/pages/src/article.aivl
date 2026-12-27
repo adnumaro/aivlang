@@ -1,10 +1,16 @@
-article post Post = site.page(post.title, post.summary, [html.article([html.header([html.h1([html.text(post.title)]), html.p([html.class("byline"), html.text(post.author <> ", " <> post.date)])]), ..map(post.pieces, block)])])
+article post Post =
+  byline = [html.class("byline"), html.text(post.author <> ", " <> post.date)] |> html.p
+  header = [html.h1(post.title), byline] |> html.header
+  body = [header, ..map(post.pieces, block)] |> html.article
+  site.page(post.title, post.summary, body)
 block piece = case piece
-  Heading(id, title) -> html.h2([html.id(id), html.text(title)])
+  Heading(id, title) -> [html.id(id), html.text(title)] |> html.h2
   Paragraph(all) -> all |> site.runs html.p
-  Code(language, source) -> html.pre([html.code([html.class(coloured(language)), html.text(source)])])
-  Picture(file, alt, caption) -> html.figure([html.img(file, Alt(alt), []), html.figcaption([html.text(caption)])])
-  Quote(words, from) -> html.blockquote([html.p([html.text(words)]), html.p([html.cite([html.text(from)])])])
+  Code(language, source) -> [html.class(coloured(language)), html.text(source)] |> html.code html.pre
+  Picture(file, alt, caption) ->
+    image = html.img(file, Alt(alt), [])
+    [image, html.figcaption(caption)] |> html.figure
+  Quote(words, from) -> [html.p(words), html.p(html.cite(from))] |> html.blockquote
 coloured language = case language
   "sql" -> "language-sql"
   _ -> "language-text"

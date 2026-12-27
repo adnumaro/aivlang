@@ -26,6 +26,7 @@ use std::{
     fs,
     io::Write,
     path::Path,
+    sync::Arc,
     thread,
     time::Duration,
 };
@@ -44,6 +45,35 @@ pub struct Edit {
     pub start: usize,
     pub from: String,
     pub to: String,
+    /// What the build says about it, if the Kit knows.
+    pub why: Option<Why>,
+}
+
+/// The reason of a correction. Two of one kind can name different values in their text.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Why {
+    pub kind: Arc<str>,
+    pub text: Arc<str>,
+}
+
+impl Why {
+    /// The place in the Kit that writes a correction is its kind.
+    #[track_caller]
+    pub(crate) fn new(text: &str) -> Self {
+        let kind = std::panic::Location::caller().to_string();
+        Self { kind: kind.into(), text: text.into() }
+    }
+
+    /// A reason that several places in the Kit share.
+    pub(crate) fn fixed(text: &'static str) -> Self {
+        Self { kind: text.into(), text: text.into() }
+    }
+
+    /// What a refusal says, for a correction without a reason of its own.
+    pub(crate) fn of(error: &Diagnostic) -> Self {
+        let text = error.message.lines().next().unwrap_or_default();
+        Self { kind: error.code.as_str().into(), text: text.into() }
+    }
 }
 
 impl Edit {
@@ -89,6 +119,9 @@ pub enum Evidence {
     /// A row that can mean several programs. Only its author knows which one, so no repair
     /// writes any of them.
     Readings(Vec<Reading>),
+    /// Every place where a missing closer can stand, or where one too many can go. The project
+    /// check tries them, see `project::decided`. If one alone is right it is the correction.
+    Places(Vec<Reading>),
 }
 
 /// How sure the Kit is that the only option is what the author meant. It accepts a program
@@ -115,6 +148,8 @@ pub struct Reading {
     pub note: Option<String>,
     /// What to do if no row says it.
     pub otherwise: String,
+    /// The row, if the project check has already accepted it.
+    pub row: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -149,7 +184,7 @@ impl Evidence {
                     .iter_mut()
                     .for_each(|(_, edits)| corrections.edits(edits));
             }
-            Self::Readings(readings) => {
+            Self::Readings(readings) | Self::Places(readings) => {
                 let edits = readings.iter_mut().flat_map(|reading| &mut reading.edits);
                 edits.for_each(|edits| corrections.edits(edits));
             }
@@ -233,6 +268,17 @@ impl Diagnostic {
             .and_then(|cause| cause.evidence.as_mut());
         if let Some(Evidence::Edits { options, .. }) = evidence {
             *options = vec![(String::new(), edits)];
+        }
+        self
+    }
+
+    /// The build gives this reason for the correction, and the refusal keeps its own text.
+    pub(crate) fn reasoned(mut self, why: &Why) -> Self {
+        let cause = self.cause.as_mut();
+        let evidence = cause.and_then(|cause| cause.evidence.as_mut());
+        if let Some(Evidence::Edits { options, .. }) = evidence {
+            let edits = options.iter_mut().flat_map(|(_, edits)| edits);
+            edits.for_each(|edit| edit.why = Some(why.clone()));
         }
         self
     }
@@ -838,7 +884,7 @@ fn plan(project: &Project, before: &[Diagnostic], own: usize) -> (Value, Action)
         }) => {
             (contract.clone(), respell(project, before, own, options))
         }
-        Some(Evidence::Readings(_)) => (
+        Some(Evidence::Readings(_) | Evidence::Places(_)) => (
             rule(d),
             Action::Decide(
                 "This row has several readings, and only its author knows which one is meant. Write the row of that one.".into(),
@@ -1007,6 +1053,7 @@ fn homes(
             start: from,
             from: source[from..start + name.len()].into(),
             to: to.clone(),
+            why: None,
         };
         let trial = open.and_then(|open| attempt(&open, before, own, vec![edit]));
         let whole = |trial: &Trial| trial.exposed.iter().all(|e| !e.module.is_empty());
@@ -1090,6 +1137,7 @@ fn spell(
                 start,
                 from: name.into(),
                 to: option.clone(),
+                why: None,
             };
             let trial = attempt(project, before, own, vec![edit])?;
             fits(&trial, &d.module).then_some((option, trial))
@@ -1332,6 +1380,7 @@ mod tests {
             start: at,
             from: " Order".into(),
             to: String::new(),
+            why: None,
         };
         let wrong = Diagnostic::at("P010", "main", at as u32 + 1, "The type of o is inferred.");
         let edits = [(String::new(), vec![cut])];

@@ -17,10 +17,10 @@ Sort = Due | Name
 ";
 const SITE: &str = r#"view page = case page
   Home -> frame([BODY])
-  Tasks(sort, words, team) -> frame([html.form(Tasks(sort, words, team), searching)])
-  Task(key) -> frame([html.text(key)])
-searching _ words _ = [html.input(words, "Search", []), html.submit([html.text("Search")])]
-lost = frame([html.text("Nothing here")])
+  Tasks(sort, words, team) -> frame(html.form(Tasks(sort, words, team), searching))
+  Task(key) -> frame(key)
+searching _ words _ = [html.input(words, "Search", []), html.submit("Search")]
+lost = frame("Nothing here")
 done act _ _ = case act
   Close -> html.go(Home)
   Rename(..) -> tasks
@@ -112,11 +112,11 @@ fn service(body: &str, more: &str) -> TempDir {
 }
 
 const SERVICE: &str = r#"view page!Read<task> = case page
-  Home -> Ok(frame([html.h1([html.text("Tasks")]), BODY]))
+  Home -> Ok(frame([html.h1("Tasks"), BODY]))
   One(key) -> case task.get(key)
     Ok(found) -> found |> one Ok
     Error(Nil) -> Error(Nil)
-one found task.Found = frame([html.h1([html.text("Task")]), html.button(Finish(key: found.key, status: Done), [html.text("Finish")])])
+one found task.Found = [html.h1("Task"), html.button(Finish(key: found.key, status: Done), "Finish")] |> frame
 enter _ = lost
 done act key _ = case act
   Rename(..) -> html.done(One(task.key(key)), "Renamed.")
@@ -126,7 +126,7 @@ done act key _ = case act
 refused act _ _ = case act
   Add(effort:, ..) if effort <= 0 -> html.wrong("effort", "At least one hour.")
   _ -> html.refused("That is not allowed.")
-lost = frame([html.text("Nothing here")])
+lost = frame("Nothing here")
 say trouble _ = case trouble
   Empty -> "Fill this in."
   NoNumber -> "Write a whole number."
@@ -138,7 +138,7 @@ say trouble _ = case trouble
 frame main = Html(lang: "en", title: "Tasks", head: [], before: [], main, after: [])
 "#;
 
-const RENAMING: &str = "renaming _ title = [html.input(title, \"Title\", []), html.submit([html.text(\"Rename\")])]\n";
+const RENAMING: &str = "renaming _ title = [html.input(title, \"Title\", []), html.submit(\"Rename\")]\n";
 
 fn hidden(name: &str, value: &str) -> String {
     format!("<input type=\"hidden\" name=\"{name}\" value=\"{value}\" autocomplete=\"off\">")
@@ -162,7 +162,7 @@ fn a_form_writes_what_its_act_has() {
 /// Two fields whose types only their values say. On Erlang each needs a variable of its own.
 #[test]
 fn each_control_gets_its_own_field() {
-    let booking = "booking size seats on insured note tags = [html.select(size, \"Cabin\", [html.option(Small, \"Small\"), html.option(ExtraLarge, \"Large\")], []), html.number(seats, \"Seats\", [html.hint(\"At most 8\")]), html.date(on, \"Day\", []), html.checkbox(insured, \"With insurance\", []), html.textarea(note, \"Note\", []), html.checkboxes(tags, \"Tags\", [html.option(Red, \"Red\"), html.option(Blue, \"Blue\")], []), html.submit([html.text(\"Book\")])]\n";
+    let booking = "booking size seats on insured note tags = [html.select(size, \"Cabin\", [html.option(Small, \"Small\"), html.option(ExtraLarge, \"Large\")], []), html.number(seats, \"Seats\", html.hint(\"At most 8\")), html.date(on, \"Day\", []), html.checkbox(insured, \"With insurance\", []), html.textarea(note, \"Note\", []), html.checkboxes(tags, \"Tags\", [html.option(Red, \"Red\"), html.option(Blue, \"Blue\")], []), html.submit(\"Book\")]\n";
     let act = "html.form(Book(size: ExtraLarge, seats: 3, on: Day(year: 2026, month: 3, day: 4), insured: True, note: Error(Nil), tags: [Blue]), booking)";
     let text = rendered(act, booking);
     for part in [
@@ -182,7 +182,7 @@ fn each_control_gets_its_own_field() {
     }
     assert!(!text.contains("checked") && !text.contains("selected"), "{text}");
     // Further values follow the fields, and a type around one value has the controls of it.
-    let assigning = "assigning _ person due people = [html.select(person, \"Person\", map(people, one), []), html.date(due, \"Due\", []), html.submit([html.text(\"Assign\")])]\none name = html.option(name, name)\n";
+    let assigning = "assigning _ person due people = [html.select(person, \"Person\", map(people, one), []), html.date(due, \"Due\", []), html.submit(\"Assign\")]\none name = html.option(name, name)\n";
     let text = rendered("html.form(Assign(key: \"1\", person: Person(\"Bo\"), due: Ok(Day(year: 2026, month: 12, day: 31))), assigning([\"Ada\", \"Bo\"]))", assigning);
     assert!(text.contains("<option value=\"Ada\">Ada</option><option value=\"Bo\" selected=\"\">Bo</option>"), "{text}");
     assert!(text.contains("name=\"due\" value=\"2026-12-31\""), "{text}");
@@ -190,7 +190,7 @@ fn each_control_gets_its_own_field() {
 
 #[test]
 fn a_search_is_a_form_of_a_page() {
-    let search = "finding _ words _ = [html.input(words, \"Search\", []), html.submit([html.text(\"Go\")])]\n";
+    let search = "finding _ words _ = [html.input(words, \"Search\", []), html.submit(\"Go\")]\n";
     let text = rendered("html.form(Tasks(sort: Name, words: \"a b\", team: Ok(\"x\")), finding)", search);
     assert_eq!(
         text,
@@ -208,14 +208,14 @@ fn a_search_is_a_form_of_a_page() {
 /// The two that the parameter of `Html` was for, each with what to write.
 #[test]
 fn only_an_act_stands_in_a_button() {
-    let says = refused("html.button(Home, [html.text(\"Start\")])", "");
+    let says = refused("html.button(Home, \"Start\")", "");
     assert!(says.starts_with("T001 · ") && says.contains("Home is a page, and a button asks an act. Write a link, as html.a(Home, [...])."), "{says}");
-    let says = refused("html.button(Small, [html.text(\"Small\")])", "");
+    let says = refused("html.button(Small, \"Small\")", "");
     assert!(says.starts_with("T001 · ") && says.contains("an act of the program") && says.contains("contracts/acts/"), "{says}");
-    let says = refused("html.button(\"Delete\", [html.text(\"Delete\")])", "");
+    let says = refused("html.button(\"Delete\", \"Delete\")", "");
     assert!(says.starts_with("T001 · ") && says.contains("an act of the program"), "{says}");
     // An act that changes nothing is a link, also behind a function of the program.
-    for (body, more) in [("html.button(Close, [html.text(\"Close\")])", ""), ("remove(Close, \"Close\")", "remove act label = html.button(act, [html.text(label)])\n")] {
+    for (body, more) in [("html.button(Close, \"Close\")", ""), ("remove(Close, \"Close\")", "remove act label = html.button(act, label)\n")] {
         let says = refused(body, more);
         assert!(says.starts_with("H012 · Close changes nothing") && says.contains("html.a("), "{says}");
     }
@@ -224,22 +224,52 @@ fn only_an_act_stands_in_a_button() {
 #[test]
 fn a_control_gives_the_type_of_its_field() {
     let seats = "html.form(Book(size: Small, seats: 1, on: _, insured: False, note: Error(Nil), tags: []), booking)";
-    let form = |control: &str| format!("booking size seats on _ _ _ = [html.radios(size, \"Cabin\", [html.option(Small, \"Small\")], []), {control}, html.date(on, \"Day\", []), html.submit([html.text(\"Book\")])]\n");
+    let form = |control: &str| format!("booking size seats on _ _ _ = [html.radios(size, \"Cabin\", [html.option(Small, \"Small\")], []), {control}, html.date(on, \"Day\", []), html.submit(\"Book\")]\n");
     // One control takes the same values, so the Kit knows which one was meant.
     let text = rendered(seats, &form("html.input(seats, \"Seats\", [])"));
     assert!(text.contains("name=\"seats\""), "{text}");
     // The settings can be left out.
     rendered(seats, &form("html.number(seats, \"Seats\")"));
-    let says = refused("html.form(Rename(key: \"1\", title: \"\"), renaming)", "renaming _ title = [html.checkbox(title, \"Title\", []), html.submit([html.text(\"Go\")])]\n");
+    let says = refused("html.form(Rename(key: \"1\", title: \"\"), renaming)", "renaming _ title = [html.checkbox(title, \"Title\", []), html.submit(\"Go\")]\n");
     assert!(says.starts_with("T001 · title is of type String, and html.checkbox gives a Bool. Write html.input, html.textarea, "), "{says}");
     let says = refused(seats, &form("html.number(seats, \"Seats\", [])").replace("html.radios(size, \"Cabin\", [html.option(Small, \"Small\")], [])", "html.input(size, \"Cabin\", [])"));
     assert!(says.contains("size is of type Size") && says.contains("html.select") && says.contains("html.radios"), "{says}");
 }
 
+/// A form starts a chain with its act written out, also with a value that is still missing. A
+/// button and a sign-in take what the stage before gives.
+#[test]
+fn a_form_is_a_stage() {
+    let more = "renaming _ title = [html.input(title, \"Title\", []), html.submit(\"Go\")]\nact key = Delete(key)\n";
+    let nested = rendered("html.section(html.form(Rename(key: \"1\", title: _), renaming))", more);
+    let asks = "Rename(key: \"1\", title: _), renaming |> html.form";
+    for row in [format!("{asks} html.section"), "[html.form(Rename(key: \"1\", title: _), renaming)] |> html.section".into()] {
+        assert_eq!(rendered("card", &format!("{more}card = {row}\n")), nested, "{row}");
+    }
+    // The checks of an act see it in a chain too. This program does nothing with it.
+    for row in ["Delete(\"1\"), \"Delete\" |> html.button html.section", "\"1\" |> Delete html.button(\"Delete\") html.section"] {
+        let says = refused("card", &format!("{more}card = {row}\n"));
+        assert!(says.starts_with("H012 · Delete changes nothing"), "{row}\n{says}");
+    }
+    let text = rendered("card", &format!("{more}card = \"1\" |> act html.button(\"Delete\") html.section\n"));
+    assert!(text.starts_with("<section><form") && text.contains("Delete</button>"), "{text}");
+    // One stage is a call, and the build writes it so. The act stays where the form reads it.
+    let dir = project("card", &format!("{more}card = {asks}\n"));
+    let (ok, text) = asked(&["build"], dir.path());
+    assert!(ok, "{text}");
+    let source = fs::read_to_string(dir.path().join("src/site.aivl")).unwrap();
+    assert!(source.ends_with("card = html.form(Rename(key: \"1\", title: _), renaming)\n"), "{source}");
+    let says = refused("card", &format!("{more}card = \"1\" |> act html.form(renaming)\n"));
+    assert!(says.contains("html.form needs its act or its page written out here"), "{says}");
+    // A field that is missing is named, and not the ones that a person fills in.
+    let says = refused("card", &format!("{more}card = Rename(key: _), renaming |> html.form html.section\n"));
+    assert!(says.contains("title"), "{says}");
+}
+
 #[test]
 fn a_form_and_its_function_fit_together() {
     let form = "html.form(Rename(key: \"1\", title: _), renaming)";
-    let submit = "html.submit([html.text(\"Go\")])";
+    let submit = "html.submit(\"Go\")";
     let input = "html.input(title, \"Title\", [])";
     for (body, more, says) in [
         (form, format!("renaming _ heading = [html.input(heading, \"Title\", []), {submit}]\n"), "The second parameter of renaming gets the field title of Rename, and it is called heading. The fields come in this order: key, title. Write renaming _ title = ..."),
@@ -271,7 +301,7 @@ fn a_form_and_its_function_fit_together() {
 #[test]
 fn the_build_puts_the_parameters_of_a_form_in_order() {
     let form = "html.form(Assign(key: \"1\", person: Person(\"a\"), due: _), assigning([\"a\"]))";
-    let body = "= [html.select(person, \"Person\", map(people, choice), []), html.date(due, \"Due\", []), html.submit([html.text(\"Go\")])]\nchoice name String = html.option(name, name)\n";
+    let body = "= [html.select(person, \"Person\", map(people, choice), []), html.date(due, \"Due\", []), html.submit(\"Go\")]\nchoice name String = html.option(name, name)\n";
     let dir = project(form, &format!("assigning due _ person people {body}"));
     let (ok, text) = asked(&["build"], dir.path());
     assert!(ok, "{text}");
@@ -301,7 +331,7 @@ fn a_hidden_type_takes_no_name_from_the_program() {
 /// be meant.
 #[test]
 fn a_type_of_a_store_has_its_name_in_front() {
-    let dir = service("html.p([html.text(\"-\")])", "");
+    let dir = service("html.p(\"-\")", "");
     let root = &dir.path().join("shop");
     let read = |name: &str| fs::read_to_string(root.join(format!("src/{name}.aivl"))).unwrap();
     let write = |name: &str, text: &str| fs::write(root.join(format!("src/{name}.aivl")), text).unwrap();
@@ -339,11 +369,11 @@ fn a_type_of_a_store_has_its_name_in_front() {
 /// source can write.
 #[test]
 fn a_view_offers_acts_on_the_record_that_it_reads() {
-    let dir = service("html.p([html.text(\"-\")])", "");
+    let dir = service("html.p(\"-\")", "");
     let root = &dir.path().join("shop");
     let site = root.join("src/site.aivl");
     let text = fs::read_to_string(&site).unwrap();
-    let button = "html.button(Finish(key: found.key, status: Done), [html.text(\"Finish\")])";
+    let button = "html.button(Finish(key: found.key, status: Done), \"Finish\")";
     let form = "html.form(Rename(key: found.key, title: found.value.title), renaming)";
     fs::write(&site, text.replace(button, form) + RENAMING).unwrap();
     let (ok, text) = asked(&["inspect"], root);
@@ -368,8 +398,8 @@ fn a_view_offers_acts_on_the_record_that_it_reads() {
 /// and nobody chooses in the form which record it is.
 #[test]
 fn a_form_of_a_record_needs_its_version() {
-    let finish = "html.button(Finish(key: task.key(\"1\"), status: Done), [html.text(\"Finish\")])";
-    let naming = |fields: &str, control: &str| (format!("html.form(Rename({fields}), naming)"), format!("naming key title = [{control}html.input(title, \"Title\", []), html.submit([html.text(\"Go\")])]\n"));
+    let finish = "html.button(Finish(key: task.key(\"1\"), status: Done), \"Finish\")";
+    let naming = |fields: &str, control: &str| (format!("html.form(Rename({fields}), naming)"), format!("naming key title = [{control}html.input(title, \"Title\", []), html.submit(\"Go\")]\n"));
     let (typed, control) = naming("key: _, title: _", "html.select(key, \"Task\", [html.option(task.key(\"1\"), \"One\")], []), ");
     let (changed, _) = naming("key: task.key(\"1\"), title: _", "");
     for (body, more, says) in [
@@ -382,7 +412,7 @@ fn a_form_of_a_record_needs_its_version() {
         assert!(!ok && line.starts_with("H012 · ") && line.contains(says), "{text}");
     }
     // A new record has no version, so any page may offer one.
-    let adding = "html.button(Add(title: \"New\", status: Open, effort: 1, notes: \"\"), [html.text(\"Add\")])";
+    let adding = "html.button(Add(title: \"New\", status: Open, effort: 1, notes: \"\"), \"Add\")";
     let (ok, text) = asked(&["check"], &service(adding, "").path().join("shop"));
     assert!(ok, "{text}");
 }
@@ -390,15 +420,15 @@ fn a_form_of_a_record_needs_its_version() {
 #[test]
 fn a_form_stands_where_a_browser_leaves_it() {
     let form = "html.form(Rename(key: \"1\", title: _), renaming)";
-    let button = "html.button(Delete(\"1\"), [html.text(\"Delete\")])";
+    let button = "html.button(Delete(\"1\"), \"Delete\")";
     let inside = |part: &str| format!("renaming _ title = [html.input(title, \"Title\", []), {part}]\n");
     for (body, more, says) in [
         (form, inside(button), "html.button is a form of its own"),
         (form, inside(&form.replace("renaming", "other")), "html.form cannot stand inside html.form, however deep."),
-        ("html.submit([html.text(\"Go\")])", String::new(), "html.submit goes in html.form only, in the list that its function gives. To ask something by itself"),
-        ("html.a(Home, [html.button(Delete(\"1\"), [html.text(\"Delete\")])])", String::new(), "html.button cannot stand inside html.a, however deep."),
-        ("html.button(Delete(\"1\"), [html.a(Home, [html.text(\"Home\")])])", String::new(), "html.a cannot stand inside html.button, however deep."),
-        ("html.p([html.button(Delete(\"1\"), [html.text(\"Delete\")])])", String::new(), "html.p cannot hold html.button."),
+        ("html.submit(\"Go\")", String::new(), "html.submit goes in html.form only, in the list that its function gives. To ask something by itself"),
+        ("html.a(Home, html.button(Delete(\"1\"), \"Delete\"))", String::new(), "html.button cannot stand inside html.a, however deep."),
+        ("html.button(Delete(\"1\"), html.a(Home, \"Home\"))", String::new(), "html.a cannot stand inside html.button, however deep."),
+        ("html.p(html.button(Delete(\"1\"), \"Delete\"))", String::new(), "html.p cannot hold html.button."),
     ] {
         let more = format!("{more}other _ title = [html.input(title, \"Title\", [])]\n");
         let line = refused(body, &more);
@@ -430,7 +460,7 @@ fn every_trouble_has_its_words() {
     let text = write(whole.replace("say trouble _ = case trouble", "say trouble = case trouble"));
     assert!(text.starts_with("H006 · site.say has the words for what goes wrong in a form, so it takes a Trouble and the page with the form, gives a String and has no effects, as say trouble page = case trouble with a row for each of them.\n"), "{text}");
     // A page without an address of its own gets no submission.
-    let text = write(whole.replace("lost = frame([html.text(\"Nothing here\")])", "lost = frame([html.form(Rename(key: \"1\", title: _), renaming)])\nrenaming _ title = [html.input(title, \"Title\", []), html.submit([html.text(\"Go\")])]"));
+    let text = write(whole.replace("lost = frame(\"Nothing here\")", "lost = frame(html.form(Rename(key: \"1\", title: _), renaming))\nrenaming _ title = [html.input(title, \"Title\", []), html.submit(\"Go\")]"));
     assert!(text.starts_with("H012 · site.lost is what a person sees at an address that leads to no page, and site.lost asks Rename there."), "{text}");
     for (field, when) in [("failed", "when a view fails"), ("sign_in", "who has to sign in first")] {
         // Somebody who signs in asked for a page, and nobody did when a view fails.
@@ -452,7 +482,7 @@ fn every_trouble_has_its_words() {
 /// the refusals gets a reason of the rule, and may have a row for the rest.
 #[test]
 fn every_act_has_its_own_row() {
-    let dir = service("html.p([html.text(\"-\")])", "");
+    let dir = service("html.p(\"-\")", "");
     let root = &dir.path().join("shop");
     let site = fs::read_to_string(root.join("src/site.aivl")).unwrap();
     let says = |from: &str, to: &str| {
@@ -481,7 +511,7 @@ fn every_act_has_its_own_row() {
 /// Each way in which the contract, the acts and the two functions can disagree.
 #[test]
 fn an_act_is_an_operation_of_the_service() {
-    let dir = service("html.p([html.text(\"-\")])", "");
+    let dir = service("html.p(\"-\")", "");
     let root = &dir.path().join("shop");
     let check = || asked(&["check"], root);
     assert!(check().0, "{}", check().1);
@@ -569,16 +599,16 @@ fn an_act_changes_a_record_inside_another() {
     let dir = tempfile::tempdir().unwrap();
     let root = &dir.path().join("shop");
     assert!(asked(&["new", "shop", "--records"], dir.path()).0);
-    let site = SERVICE.replace("BODY", "html.p([html.text(\"-\")])");
+    let site = SERVICE.replace("BODY", "html.p(\"-\")");
     let (_, rest) = site.split_once("lost = ").unwrap();
     let own = r#"view page!Read<project> = case page
-  Home -> Ok(frame([html.h1([html.text("Projects")])]))
+  Home -> Ok(frame(html.h1("Projects")))
   One(key) -> case project.get(key)
-    Ok(found) -> Ok(frame([html.h1([html.text("Project")]), html.form(Create(project: found.key, title: _), adding), html.form(Close(key: found.key, closes_at: 3), closing)]))
+    Ok(found) -> Ok(frame([html.h1("Project"), html.form(Create(project: found.key, title: _), adding), html.form(Close(key: found.key, closes_at: 3), closing)]))
     Error(Nil) -> Error(Nil)
 enter _ = lost
-adding _ title = [html.input(title, "Title", []), html.submit([html.text("Add")])]
-closing _ closes_at = [html.number(closes_at, "Closes at", []), html.submit([html.text("Close")])]
+adding _ title = [html.input(title, "Title", []), html.submit("Add")]
+closing _ closes_at = [html.number(closes_at, "Closes at", []), html.submit("Close")]
 done act key _ = case act
   Create(project, ..) -> html.done(One(key: project), "Added.")
   Close(..) -> html.done(One(project.key(key)), "Changed.")
@@ -622,7 +652,7 @@ fn a_page_with_an_act_needs_a_server_and_inspect_names_it() {
     let (ok, text) = asked(&["build"], dir.path());
     assert!(ok, "{text}");
     assert!(text.contains("Home · No file, because it has a form that asks Rename, and a host of files takes no form."), "{text}");
-    let adding = "html.button(Add(title: \"New\", status: Open, effort: 1, notes: \"\"), [html.text(\"Add\")])";
+    let adding = "html.button(Add(title: \"New\", status: Open, effort: 1, notes: \"\"), \"Add\")";
     let dir = service(adding, "");
     let root = &dir.path().join("shop");
     let (ok, text) = asked(&["inspect"], root);
@@ -635,21 +665,21 @@ fn a_page_with_an_act_needs_a_server_and_inspect_names_it() {
 /// What signs a person in is no act, and only these two forms go to the host.
 #[test]
 fn the_forms_for_the_host_have_their_own_field() {
-    let signing = "signing token = [html.password(token, \"Your key\", []), html.submit([html.text(\"Sign in\")])]\n";
+    let signing = "signing token = [html.password(token, \"Your key\", []), html.submit(\"Sign in\")]\n";
     let form = "html.sign_in(\"This key is not known.\", signing)";
     // A site needs a service for them. A page that a program prints goes wherever its author sends it.
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
     projects::modules(root, "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/html','aiv/console']\ncalls=[]\ngrants=['Print']\n");
-    fs::write(root.join("src/main.aivl"), format!("main!Print = door |> html.render print\ndoor = Html(lang: \"en\", title: \"T\", head: [], before: [], main: [{form}, html.sign_out([html.text(\"Sign out\")])], after: [])\n{signing}")).unwrap();
+    fs::write(root.join("src/main.aivl"), format!("main!Print = door |> html.render print\ndoor = Html(lang: \"en\", title: \"T\", head: [], before: [], main: [{form}, html.sign_out(\"Sign out\")], after: [])\n{signing}")).unwrap();
     let (ok, text) = asked(&["run"], root);
     assert!(ok, "{text}");
     assert_eq!(
         text.split_once("<main>").unwrap().1.split_once("</main>").unwrap().0,
         "<form method=\"post\" action=\"/aiv/session\" id=\"sign-in\"><div><label for=\"sign-in-token\">Your key</label><input type=\"password\" id=\"sign-in-token\" name=\"token\" aria-required=\"true\" autocomplete=\"current-password\"></div><button>Sign in</button></form><form method=\"post\" action=\"/aiv/session/end\"><button>Sign out</button></form>"
     );
-    let submit = "html.submit([html.text(\"Go\")])";
+    let submit = "html.submit(\"Go\")";
     for (body, more, says) in [
         // No other control takes the secret, and this one takes nothing else.
         (form, format!("signing token = [html.input(token, \"Your key\", []), {submit}]\n"), "T001"),
@@ -657,7 +687,7 @@ fn the_forms_for_the_host_have_their_own_field() {
         ("html.sign_in(\"\", signing)", signing.to_owned(), "T001"),
         // This site has no service that could keep a session.
         (form, signing.to_owned(), "H012 · html.sign_in is a form for the service that keeps the session, and this program has none, so it would lead nowhere. Take it out."),
-        ("html.sign_out([html.text(\"Sign out\")])", String::new(), "H012 · html.sign_out is a form for the service"),
+        ("html.sign_out(\"Sign out\")", String::new(), "H012 · html.sign_out is a form for the service"),
         ("html.sign_in(signing)", signing.to_owned(), "P003"),
     ] {
         let line = refused(body, &more);
@@ -668,7 +698,7 @@ fn the_forms_for_the_host_have_their_own_field() {
 #[test]
 fn the_judge_reads_a_form() {
     let says = |body: &str, more: &str| {
-        let (ok, text) = asked(&["judge", "--page", "/"], project(&format!("html.h1([html.text(\"T\")]), {body}"), more).path());
+        let (ok, text) = asked(&["judge", "--page", "/"], project(&format!("html.h1(\"T\"), {body}"), more).path());
         (ok, text)
     };
     let (ok, text) = says("html.form(Rename(key: \"1\", title: _), renaming)", RENAMING);
@@ -676,16 +706,16 @@ fn the_judge_reads_a_form() {
     for (body, more, code) in [
         ("html.form(Rename(key: \"1\", title: _), renaming), html.form(Rename(key: \"2\", title: _), renaming)", RENAMING, "Y005 · Two forms of this page have the id \"rename\""),
         ("html.form(Rename(key: \"1\", title: _), renaming)", "renaming _ title = [html.input(title, \"Title\", [])]\n", "Y012 · This form has no button"),
-        ("html.form(Rename(key: \"1\", title: _), renaming)", "renaming _ title = [html.input(title, \"Title\", []), html.textarea(title, \"Words\", []), html.submit([html.text(\"Go\")])]\n", "Y012 · Two controls of this form fill the field title"),
-        ("html.form(Assign(key: _, person: Person(\"a\"), due: _), assigning)", "assigning key _ due = [html.input(key, \"Again\", []), html.date(due, \"Again\", []), html.submit([html.text(\"Go\")])]\n", "Y011 · Two controls of this form have the label \"Again\""),
+        ("html.form(Rename(key: \"1\", title: _), renaming)", "renaming _ title = [html.input(title, \"Title\", []), html.textarea(title, \"Words\", []), html.submit(\"Go\")]\n", "Y012 · Two controls of this form fill the field title"),
+        ("html.form(Assign(key: _, person: Person(\"a\"), due: _), assigning)", "assigning key _ due = [html.input(key, \"Again\", []), html.date(due, \"Again\", []), html.submit(\"Go\")]\n", "Y011 · Two controls of this form have the label \"Again\""),
         ("html.form(Rename(key: \"\", title: _), renaming)", RENAMING, "Y012 · The field key of this form is empty and has no control"),
-        ("html.form(Rename(key: \"1\", title: _), renaming)", "renaming _ title = [html.input(title, \"Title\", [html.autocomplete(\"mail\")]), html.submit([html.text(\"Go\")])]\n", "Y011 · html.autocomplete(\"mail\") names nothing"),
+        ("html.form(Rename(key: \"1\", title: _), renaming)", "renaming _ title = [html.input(title, \"Title\", html.autocomplete(\"mail\")), html.submit(\"Go\")]\n", "Y011 · html.autocomplete(\"mail\") names nothing"),
     ] {
         let (ok, text) = says(body, more);
         assert!(!ok && text.contains(code), "{code}\n{text}");
         assert!(!code.contains("fill the field") || !text.contains("Y011"), "{text}");
     }
-    let adding = |title: &str| format!("html.button(Add(title: \"{title}\", status: Open, effort: 1, notes: \"-\"), [html.text(\"Add\")])");
+    let adding = |title: &str| format!("html.button(Add(title: \"{title}\", status: Open, effort: 1, notes: \"-\"), \"Add\")");
     let two = &format!("html.div([html.id(\"a\"), {}]), {}", adding("One"), adding("Two"));
     let (ok, text) = asked(&["judge", "--page", "/"], &service(two, "").path().join("shop"));
     assert!(!ok && text.starts_with("Y003 · Two buttons say \"Add\" and ask different things."), "{text}");

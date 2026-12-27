@@ -1,5 +1,6 @@
 use crate::equations::{
     annotations::{self, Needless},
+    html,
     names::{Bare, Index},
 };
 use crate::{
@@ -26,6 +27,10 @@ use std::{
 mod corrected;
 #[path = "privacy.rs"]
 mod privacy;
+#[path = "told.rs"]
+mod told;
+#[path = "tried.rs"]
+mod tried;
 pub(crate) use corrected::{Corrections, Held};
 
 #[derive(PartialEq, Eq)]
@@ -78,6 +83,10 @@ pub struct Checked {
     pub(crate) needless: Vec<Needless>,
     /// The private functions whose header names other effects than they have, with the edit.
     pub(crate) headers: Vec<(String, Edit)>,
+    /// The rows for the elements of a page that have several parts of their own, and the place
+    /// of each one that stays where it is.
+    pub(crate) named: Vec<Edit>,
+    pub(crate) nested: Vec<(String, usize)>,
     /// The effects that private functions have and do not name.
     pub(crate) unnamed: effects::Unnamed,
     /// Where an equation still lacks an expression.
@@ -594,6 +603,16 @@ fn check_rules(
             let source = written.get(name).filter(|_| !app.policies[name].generated);
             let own = source.map(|source| annotations::headers(name, source, ast, &app.effects));
             app.headers.extend(own.into_iter().flatten());
+            if let Some(source) = source.filter(|_| app.builtins.contains_key(html::MODULE)) {
+                let effectful = |own: &str| match effects::primitive(own) {
+                    Some(effects::Primitive::Pure) => false,
+                    Some(effects::Primitive::Effect(_)) => true,
+                    None => app.effects.get(own).is_none_or(|all| !all.is_empty()),
+                };
+                let (rows, kept) = html::named::rows(name, source, ast, &effectful);
+                app.named.extend(rows);
+                app.nested.extend(kept.into_iter().map(|at| (name.clone(), at)));
+            }
         }
         Ok(app)
     })
@@ -673,9 +692,14 @@ fn shown(
     let Some(readings) = readings(&error) else {
         return error;
     };
-    let place = |edits: &Vec<Edit>| placed(config, done, sources, target, &error.module, edits);
+    let place = |edits: &Vec<Edit>| {
+        placed(config, done, sources, target, &error.module, edits, false)
+    };
     let worst = |placed: &Placed| (placed.here.is_some(), placed.faults.len(), placed.converted);
     let best = |reading: &Reading| {
+        if let Some(row) = reading.row.clone() {
+            return Some(Placed { row, here: None, faults: Vec::new(), converted: 0 });
+        }
         let mut all: Vec<_> = reading.edits.iter().filter_map(place).collect();
         // The first one is the plainest, so it wins if another is as good.
         let least = all.iter().map(worst).min()?;
@@ -720,6 +744,60 @@ fn shown(
     error
 }
 
+/// Places times rows of the module. Beyond it the Kit does not check the project once for each
+/// place, which only an equation needs whose types come from a form.
+const TRIED: usize = 4_000;
+
+/// An equation whose brackets do not close, with the one place for its closers. The Kit tries
+/// all of them: only one that gives a program without a fault is what the author wrote.
+fn decided(config: &str, done: &Corrections, target: Target, mut error: Diagnostic) -> Diagnostic {
+    let evidence = error.cause.as_mut().map(|cause| &mut cause.evidence);
+    let Some(evidence @ Some(Evidence::Places(_))) = evidence else {
+        return error;
+    };
+    let Some(Evidence::Places(mut places)) = evidence.take() else {
+        unreachable!("the places of closers");
+    };
+    let several = places.len() > 1;
+    if several && let Some(right) = tried::together(config, done, target, &error.module, &places) {
+        places = right;
+    } else if several && places.len() * done.text[&error.module].lines().count() > TRIED {
+        return error;
+    }
+    let sure = match places.as_slice() {
+        // The row can have another fault. Then the correction is not enough.
+        [_] => Known::Likely,
+        [first, ..] if first.row.is_some() => Known::Yes,
+        _ => {
+            let place = |reading: &Reading| {
+                let edits = reading.edits.first()?;
+                placed(config, done, &done.text, target, &error.module, edits, true)
+            };
+            let mut tried: Vec<_> = places.drain(..).map(|own| (place(&own), own)).collect();
+            let faults = |own: &Option<Placed>| {
+                let own = own.as_ref().filter(|placed| placed.here.is_none());
+                own.map(|placed| placed.faults.len())
+            };
+            let least = tried.iter().filter_map(|(own, _)| faults(own)).min();
+            tried.retain(|(own, _)| least.is_some() && faults(own) == least);
+            places.extend(tried.into_iter().map(|(_, own)| own));
+            Known::Yes
+        }
+    };
+    if places.len() > 1 {
+        return error.because(Evidence::Readings(places));
+    }
+    let Some(edits) = places.pop().and_then(|mut own| own.edits.pop()) else {
+        return error;
+    };
+    let contract = json!({"here":error.message.to_string()});
+    error.because(Evidence::Edits {
+        contract,
+        options: vec![(String::new(), edits)],
+        known: sure,
+    })
+}
+
 /// One reading in its place, after every rewrite that needs no decision.
 struct Placed {
     row: String,
@@ -738,6 +816,8 @@ fn placed(
     target: Target,
     module: &str,
     edits: &Vec<Edit>,
+    // Whether several rows can become one, as for an equation in the layout of another language.
+    joins: bool,
 ) -> Option<Placed> {
     let mut next = sources.clone();
     let mut closed = crate::equations::Closed::default();
@@ -752,6 +832,7 @@ fn placed(
     let mut here = None;
     let mut faults = Vec::new();
     let mut converted = 0;
+    let mut seen = BTreeSet::new();
     for _ in 0..32 {
         for edit in edits.drain(..) {
             let source = next.get_mut(&edit.module)?;
@@ -759,7 +840,11 @@ fn placed(
             let ends = row(source, edit.start + edit.from.len());
             let around = (row(source, edit.start)..=ends).contains(&row(source, at));
             let breaks = |text: &str| text.matches('\n').count();
-            if edit.module == module && around && breaks(&edit.from) != breaks(&edit.to) {
+            if !joins
+                && edit.module == module
+                && around
+                && breaks(&edit.from) != breaks(&edit.to)
+            {
                 return None;
             }
             edit.apply(source);
@@ -775,7 +860,10 @@ fn placed(
                 None => error,
             },
         };
-        if let Some(more) = mechanical(&error) {
+        // One correction can undo another one. Then none of them makes the row right.
+        let text = next.get(&error.module).map_or("", String::as_str);
+        let again = !seen.insert((error.module.clone(), runtime::shape_id(text)));
+        if let Some(more) = mechanical(&error).filter(|_| !again) {
             edits = more.to_vec();
             converted += if error.code == "T001" { more.len() } else { 0 };
             continue;
@@ -1222,7 +1310,7 @@ fn broken_promise(written: &BTreeMap<String, String>, app: &Checked) -> Vec<Mess
             let mut own = functions.filter(|f| f.name.as_ref().is_some_and(|(_, n)| *n == name));
             let Some(fun) = own.next() else { continue };
             let mut printer = aiv_core::type_::printer::Printer::new(&ast.names);
-            let given = crate::equations::html::plain(&fun.return_type);
+            let given = html::plain(&fun.return_type);
             let given = printer.print_type(&given).to_string();
             // The author can write a module before the type.
             let plain = |text: &str| -> String {
@@ -1383,6 +1471,7 @@ fn rows(module: &str, before: &str, after: &str) -> Vec<Edit> {
         start,
         from,
         to,
+        why: None,
     };
     if old.len() != new.len() {
         let same = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
@@ -2015,7 +2104,7 @@ fn infer_modules(
                         crate::equations::explain::explain(error, source, &names, &policies, narrow);
                     let page = policies.get(&explained.module);
                     let page = page.is_some_and(|own| own.imports.contains("aiv/html"));
-                    crate::equations::html::told(explained, page)
+                    html::told(explained, page)
                 };
                 let known = Held::all(|held| {
                     let known = all.map(|error| explain(error.copy()));
@@ -2044,7 +2133,7 @@ fn infer_modules(
     // The author did not write the annotations of a generated body.
     needless.retain(|n| !policies.get(&n.cut.module).is_some_and(|p| p.generated));
     // The loops are written into the modules that use them, and no program has their module.
-    let (builtins, modules): (BTreeMap<_, _>, BTreeMap<_, _>) = inferred
+    let (builtins, mut modules): (BTreeMap<_, _>, BTreeMap<_, _>) = inferred
         .into_iter()
         .filter(|(name, _)| ![crate::loops::MODULE, crate::equations::forms::MODULE].contains(&name.as_str()))
         .partition(|(name, _)| name.starts_with("aiv/"));
@@ -2055,15 +2144,19 @@ fn infer_modules(
             .filter(|(name, _)| !policies[*name].generated);
         Held::all(|held| {
             for (name, ast) in written {
+                held.pass(html::alone::check(name, &sources[name], ast))?;
                 held.pass(crate::equations::canonical::typed(
                     name,
                     &sources[name],
                     ast,
                 ))?;
-                held.pass(crate::equations::html::blank(name, ast))?;
+                held.pass(html::blank(name, ast))?;
             }
             Ok(())
         })?;
+        if builtins.contains_key(html::MODULE) {
+            modules.values_mut().for_each(html::alone::settle);
+        }
     }
     let (effects, reachable, unnamed) = effects::analyze(&modules, &policies, &contracts, &stores)?;
     if !is_gleam {
@@ -2161,6 +2254,8 @@ fn infer_modules(
         corrections: Default::default(),
         needless,
         headers: vec![],
+        named: vec![],
+        nested: vec![],
         unnamed,
         holes: vec![],
         bundle: Default::default(),
