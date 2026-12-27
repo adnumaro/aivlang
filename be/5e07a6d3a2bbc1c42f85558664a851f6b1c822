@@ -1,0 +1,48 @@
+docs/research/current.md
+  s_2abc93c0436d63::t_f4703229e000b0 5
+docs/guide/pages/pages-of-a-service.md
+  s_2abc93c0436d63::t_02ee4dc216eb47 96
+  s_2abc93c0436d63::t_193e2d475fa40b 55-56,93-95,97-99,107-108,135,141,153,236
+  s_2abc93c0436d63::t_6f56df57ceec6f 109
+  s_2abc93c0436d63::t_12e46be5eaae90 100-106
+  s_2abc93c0436d63::t_a07b6c133d7ff1 110
+docs/research/evidence.md
+  s_2abc93c0436d63::t_f4703229e000b0 1263,1651
+  s_2abc93c0436d63::t_6f56df57ceec6f 1650,1652
+  s_2abc93c0436d63::t_d5ec42ec4fe080 1498,1653
+docs/guide/pages/forms-and-acts.md
+  s_2abc93c0436d63::t_6f56df57ceec6f 409
+  s_2abc93c0436d63::t_193e2d475fa40b 120,272,287-288,317,367-389,403,405,433
+  s_2abc93c0436d63::t_6f16002d554a09 390-402
+docs/research/roadmap.md
+  s_2abc93c0436d63::t_f4703229e000b0 28,34,36
+docs/guide/pages/aiv-toml.md
+  s_2abc93c0436d63::t_193e2d475fa40b 70-71
+docs/guide/pages/trust-and-known-limits.md
+  s_2abc93c0436d63::t_193e2d475fa40b 52-55,57,67,80-81,83
+docs/research/status.md
+  s_2abc93c0436d63::t_f4703229e000b0 23,33
+docs/guide/live.json
+  s_2abc93c0436d63::t_12e46be5eaae90 26-28
+CHANGELOG.md
+  s_2abc93c0436d63::t_f4703229e000b0 31,52,64,112-113,146
+  s_2abc93c0436d63::t_02ee4dc216eb47 40,56
+docs/guide/pages/serving-a-site.md
+  s_2abc93c0436d63::t_193e2d475fa40b 64,76,101-104,108-109,125,127,177,179,201
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "be5e07a6d3a2bbc1c42f85558664a851f6b1c822",
+  "prompts": {},
+  "sessions": {
+    "s_2abc93c0436d63": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "212c4a19-b748-4873-b0b7-29d1864e98d4",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
