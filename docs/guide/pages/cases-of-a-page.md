@@ -75,9 +75,9 @@ aivk judge shop
 ```output
 Y019 · Nobody hears "text taken" inside "item South". What a person hears there:
   text South
-  src/main.aivl:9:103 · main.each_berth_has_its_state
-  | es", "item North", " text free", "item South", " text taken"])
-  |                                                ^
+  src/main.aivl:9:108 · main.each_berth_has_its_state
+  | tem North", " text free", "item South", " text taken"])
+  |                                         ^
 1 finding in 1 page · 1 case
 ```
 

@@ -2914,11 +2914,11 @@ fn word(line: String) -> Result(Wanted, Miss) {
     _ -> #(False, line)
   }
   let #(role, name) = parted(rest)
-  let #(role, name) = case role, parted(name) {
-    "heading", #("1" as level, name) | "heading", #("2" as level, name) -> #("heading " <> level, name)
-    "heading", #("3" as level, name) | "heading", #("4" as level, name) -> #("heading " <> level, name)
-    "heading", #("5" as level, name) | "heading", #("6" as level, name) -> #("heading " <> level, name)
-    _, _ -> #(role, name)
+  let #(level, title) = parted(name)
+  let #(role, name) = case role {
+    "heading" if level == "1" || level == "2" || level == "3" -> #("heading " <> level, title)
+    "heading" if level == "4" || level == "5" || level == "6" -> #("heading " <> level, title)
+    _ -> #(role, name)
   }
   case role, has(with_name, role), has(without_name, role) {
     "heading " <> _, _, _ -> Ok(Wanted(line, no, role, name, []))

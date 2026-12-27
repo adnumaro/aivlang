@@ -18,7 +18,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - `aivk build` and `aivk bundle` leave out a module that exports nothing and is not the entry. No other module could use it, and now the cases of a program are not in what runs.
 
-- A program with pages is packed faster, because the Kit compiles its own modules at the same time and `aiv/html` only once. `aivk judge` takes longer than before, because its program has the reader.
+- A program with pages is packed faster, because the Kit compiles its own modules at the same time and `aiv/html` only once. `aivk check` of a program with pages takes 0.01 seconds longer.
 
 ## 0.3.0-dev.40
 
