@@ -215,19 +215,29 @@ struct Sheet {
     addresses: Vec<(usize, Result<String, Shown>)>,
 }
 
-/// The functions in which a string is an address, besides `url`.
-const LOAD: [&str; 4] = ["src", "image-set", "-webkit-image-set", "image"];
+/// The functions in which a string is an address.
+const LOAD: [&str; 5] = ["url", "src", "image-set", "-webkit-image-set", "image"];
+/// Those in which it is a text. A browser can learn others, so any other is refused.
+const TEXT: &str = "attr counter counters env format if lang local path style symbols type var";
 
 impl Sheet {
     fn read(text: &str) -> Sheet {
         let mut sheet = Sheet::default();
         let mut open: Vec<String> = Vec::new();
-        // The word after @ in this statement, and for each open ( whether a string in it is an
-        // address.
-        let (mut rule, mut inside) = (String::new(), Vec::new());
+        // The word after @ in this statement, and for each open ( or [ the function that it
+        // belongs to, if there is one.
+        let (mut rule, mut inside) = (String::new(), Vec::<String>::new());
         let mut at = 0;
         let bytes = text.as_bytes();
+        let unknown = |name: &str| {
+            Err(shown![
+                "The Kit cannot tell whether ",
+                quote(name),
+                " gives an address here. Write each address itself, as url(\"/image.svg\") or image-set(\"/image.avif\" 1x)."
+            ])
+        };
         while at < bytes.len() {
+            let around = inside.last().map_or("", String::as_str);
             match bytes[at] {
                 b'/' if text[at..].starts_with("/*") => {
                     let end = text[at + 2..].find("*/");
@@ -235,12 +245,16 @@ impl Sheet {
                 }
                 b'"' | b'\'' => {
                     let (own, end) = string(text, at);
-                    if rule == "import" || inside.last() == Some(&true) {
-                        sheet.addresses.push((at, Ok(own)));
-                    } else if rule == "charset" && !own.eq_ignore_ascii_case("utf-8") {
-                        let why = "The Kit reads a stylesheet as UTF-8, and a browser would read this one in another way. Write @charset \"utf-8\"; or take the line out.";
-                        sheet.addresses.push((at, Err(why.into())));
-                    }
+                    let found = match &*rule {
+                        // It gives a language its name, and nothing loads that.
+                        "namespace" => None,
+                        "import" => Some(Ok(own)),
+                        "charset" if !own.eq_ignore_ascii_case("utf-8") => Some(Err("The Kit reads a stylesheet as UTF-8, and a browser would read this one in another way. Write @charset \"utf-8\"; or take the line out.".into())),
+                        _ if LOAD.contains(&around) => Some(Ok(own)),
+                        _ if around.is_empty() || TEXT.split(' ').any(|own| own == around) => None,
+                        _ => Some(unknown(around)),
+                    };
+                    sheet.addresses.extend(found.map(|found| (at, found)));
                     at = end;
                 }
                 b'{' => {
@@ -257,11 +271,11 @@ impl Sheet {
                     rule.clear();
                     at += 1;
                 }
-                b'(' => {
-                    inside.push(false);
+                b'(' | b'[' => {
+                    inside.push(String::new());
                     at += 1;
                 }
-                b')' => {
+                b')' | b']' => {
                     inside.pop();
                     at += 1;
                 }
@@ -300,19 +314,15 @@ impl Sheet {
                         at = (end + 1).min(text.len());
                         continue;
                     }
-                    let known = ["url", "type", "calc"].contains(&&*word)
-                        || word.ends_with("gradient")
-                        || LOAD.contains(&&*word);
-                    if !word.is_ascii() || (inside.last() == Some(&true) && !known) {
-                        let why = shown![
-                            "The Kit cannot tell whether ",
-                            quote(&word),
-                            " gives an address here. Write each address itself, as image-set(\"/image.avif\" 1x)."
-                        ];
-                        sheet.addresses.push((at, Err(why)));
+                    // What another function gives there can be an address too. And not every
+                    // browser takes every letter for a part of a name.
+                    let known = LOAD.contains(&&*word)
+                        || matches!(&*word, "type" | "calc")
+                        || word.ends_with("gradient");
+                    if !word.is_ascii() || (LOAD.contains(&around) && !known) {
+                        sheet.addresses.push((at, unknown(&word)));
                     }
-                    // @namespace gives a language its name, and nothing loads that.
-                    inside.push(rule != "namespace" && (word == "url" || LOAD.contains(&&*word)));
+                    inside.push(word);
                     at = end + 1;
                 }
             }
@@ -453,13 +463,15 @@ mod tests {
             "a { b: image-set(var(--c) 1x) }",
             "a { b: src(var(--c)) }",
             "a { b: ×url(c) }",
+            "a { b: later('c') }",
             "@charset 'shift_jis';",
         ] {
             assert!(addresses(text).contains(&"?".into()), "{text}");
         }
         for text in [
-            "@namespace url(http://www.w3.org/1999/xhtml); @namespace a \"http://b.example\";",
-            "a { content: \"url(X)\" 'X' attr(b) } /* url(X) */ a[b='X'] { c: var(--d) curl(X) }",
+            "@namespace url(http://www.w3.org/1999/xhtml); @namespace a \"http://b.example\"; @namespace url('c');",
+            "a { content: \"url(X)\" 'X' attr(b, 'X') } /* url(X) */ a:not([b='X']) { c: var(--d) curl(X) }",
+            "@supports (content: 'X') { :lang('X') { content: counters(a, 'X'); offset-path: path('X') } }",
             "@charset \"UTF-8\"; @font-face { src: local(\"X\") }",
         ] {
             assert_eq!(addresses(text), [""; 0], "{text}");

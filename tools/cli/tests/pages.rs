@@ -291,7 +291,7 @@ fn every_file_that_a_stylesheet_names_is_there() {
     fs::write(dir.path().join("static/site.css"), "b { background: var(--a, image-set(var(--b) 1x)) }").unwrap();
     assert_eq!(
         refused(&["check"], dir.path()),
-        "H008 · \"static/site.css\" · line 1 · The Kit cannot tell whether \"var\" gives an address here. Write each address itself, as image-set(\"/image.avif\" 1x)."
+        "H008 · \"static/site.css\" · line 1 · The Kit cannot tell whether \"var\" gives an address here. Write each address itself, as url(\"/image.svg\") or image-set(\"/image.avif\" 1x)."
     );
     let own = "@namespace url(http://www.w3.org/1999/xhtml);\nb { background: url(/image.svg), image-set('image.svg' 1x), URL('images/a b.svg#c') }";
     fs::write(dir.path().join("static/site.css"), own).unwrap();
