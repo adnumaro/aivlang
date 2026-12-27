@@ -188,6 +188,8 @@ pub(super) fn functions(schema: &str) -> [Function; 3] {
     FOR KEY SHARE OF t;
   IF NOT FOUND THEN RETURN {{}}; END IF;"
     );
+    // The service names the rules of its forms for this kind. Other ones in the table stop it.
+    let rules = "a_rules = concat_ws(' ', c.parent, c.lowest, c.share, c.owned)";
     let latest = |entity: &str| {
         format!("(SELECT l.revision FROM {schema}.ledger l WHERE l.entity_key = {entity} ORDER BY l.revision DESC LIMIT 1)")
     };
@@ -208,7 +210,7 @@ pub(super) fn functions(schema: &str) -> [Function; 3] {
     [
         Function {
             name: "write",
-            arguments: "a_proof text, a_policy text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_grant bytea, a_grant_sealed bytea, a_request bytea, a_revision bigint, a_frame bytea, a_shown boolean, a_given bytea[], a_seen bigint[]",
+            arguments: "a_proof text, a_policy text, a_rules text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_grant bytea, a_grant_sealed bytea, a_request bytea, a_revision bigint, a_frame bytea, a_shown boolean, a_given bytea[], a_seen bigint[]",
             result: "integer",
             language: "plpgsql",
             body: format!(
@@ -218,7 +220,7 @@ BEGIN
   {}
   {line}
   {role}
-  IF (mine >= (SELECT c.lowest FROM {schema}.kinds c WHERE c.kind = own)) IS NOT TRUE THEN RETURN 0; END IF;
+  IF (mine >= (SELECT c.lowest FROM {schema}.kinds c WHERE c.kind = own AND {rules})) IS NOT TRUE THEN RETURN 0; END IF;
   {}
   IF {moved} OR a_revision <> 1 + coalesce({}, 0) THEN RETURN 2; END IF;
   INSERT INTO {schema}.ledger (request_id, entity_key, revision, frame)
@@ -236,7 +238,7 @@ END ",
         // is ever deleted or moved, so a record above needs no lock.
         Function {
             name: "create_record",
-            arguments: "a_proof text, a_policy text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_kind bigint, a_parent bytea, a_above bytea[], a_record bytea, a_shown boolean, a_grant bytea, a_grant_sealed bytea, a_request bytea, a_frame bytea, a_given bytea[], a_seen bigint[], a_sealed bytea, a_history bytea",
+            arguments: "a_proof text, a_policy text, a_rules text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_kind bigint, a_parent bytea, a_above bytea[], a_record bytea, a_shown boolean, a_grant bytea, a_grant_sealed bytea, a_request bytea, a_frame bytea, a_given bytea[], a_seen bigint[], a_sealed bytea, a_history bytea",
             result: "integer",
             language: "plpgsql",
             body: format!(
@@ -244,7 +246,7 @@ END ",
 DECLARE p bytea; upper bigint; low integer; most integer; had integer; held record;
 BEGIN
   {}
-  SELECT c.parent, c.lowest, c.owned INTO upper, low, most FROM {schema}.kinds c WHERE c.kind = a_kind;
+  SELECT c.parent, c.lowest, c.owned INTO upper, low, most FROM {schema}.kinds c WHERE c.kind = a_kind AND {rules};
   IF NOT FOUND THEN RETURN 0; END IF;
   IF upper = 0 THEN
     IF most = 0 OR a_parent <> ''::bytea OR cardinality(a_above) <> 0 THEN RETURN 0; END IF;
@@ -289,7 +291,7 @@ END ",
         // whether the service knows the other person.
         Function {
             name: "share",
-            arguments: "a_proof text, a_policy text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_grant bytea, a_grant_sealed bytea, a_person bytea, a_role smallint, a_sealed bytea, a_history bytea",
+            arguments: "a_proof text, a_policy text, a_rules text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_grant bytea, a_grant_sealed bytea, a_person bytea, a_role smallint, a_sealed bytea, a_history bytea",
             result: "boolean",
             language: "plpgsql",
             body: format!(
@@ -307,7 +309,7 @@ BEGIN
   ELSE
     {role}
     IF (mine >= (SELECT CASE c.share WHEN 'owner' THEN 3 WHEN 'editor' THEN 2 ELSE 4 END
-        FROM {schema}.kinds c WHERE c.kind = own)) IS NOT TRUE
+        FROM {schema}.kinds c WHERE c.kind = own AND {rules})) IS NOT TRUE
       OR a_role < 0 OR a_role >= mine THEN RETURN false; END IF;
     SELECT g.role INTO had FROM {schema}.grants g
       WHERE g.entity_key = a_entity AND g.person = a_person FOR UPDATE;

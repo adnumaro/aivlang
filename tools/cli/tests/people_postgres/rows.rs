@@ -1,6 +1,6 @@
 //! The tables and functions without a service. The service login sends the
 //! statements, and the deployment login is no superuser, as in a deployment.
-use aiv_postgres::policy::{self, Forms, Plan, Token};
+use aiv_postgres::policy::{self, Forms, KindRow, Plan, Start, Token};
 use postgres::{Client, NoTls, error::SqlState};
 use sha2::{Digest, Sha256};
 use std::{
@@ -12,6 +12,24 @@ const PROOF: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 const FORMS: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 const OTHER: &str = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
 const SHAPE: &str = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
+
+/// A kind of which each person owns some, one that lies in it and has no owner, and one that an
+/// operator starts.
+const OWN: i64 = 7;
+const CHILD: i64 = -8;
+const STARTED: i64 = 9;
+
+fn kinds(share: &str, owned: i32) -> Vec<KindRow> {
+    let one = |kind, parent, share: &str, owned| KindRow {
+        kind,
+        parent,
+        lowest: 2,
+        share: share.into(),
+        owned,
+        sealed: seal("kind"),
+    };
+    vec![one(OWN, 0, share, owned), one(CHILD, OWN, share, 0), one(STARTED, 0, share, 0)]
+}
 
 fn hash(text: &str) -> Vec<u8> {
     Sha256::digest(text.as_bytes()).to_vec()
@@ -76,12 +94,8 @@ impl Space {
         let plan = space.plan(&role, true);
         let mut db = space.deployer();
         policy::deploy(&mut db, &plan).unwrap();
-        let forms = Forms {
-            digest: FORMS,
-            share,
-            owned,
-        };
-        assert_eq!(policy::activate_people(&mut db, &plan, 0, &forms), Ok(1));
+        let forms = Forms { digest: FORMS, kinds: &kinds(share, owned) };
+        assert_eq!(policy::activate_people(&mut db, &plan, 0, &forms, &[]), Ok(1));
         space
     }
 
@@ -122,13 +136,8 @@ impl Space {
         let mut db = self.login("serve");
         // The functions refuse a connection without a limit for its statements.
         db.batch_execute("SET statement_timeout = '4s'").unwrap();
-        Service {
-            db,
-            schema: format!("aiv_tx_{}", self.ns),
-            proof: PROOF,
-            share: self.share,
-            owned: self.owned,
-        }
+        let schema = format!("aiv_tx_{}", self.ns);
+        Service { db, own: Program { schema, proof: PROOF, share: self.share, owned: self.owned, lowest: 2 } }
     }
 
     fn add(&self, name: &str, secret: &str) {
@@ -171,45 +180,151 @@ fn seal(text: &str) -> Vec<u8> {
 
 struct Service {
     db: Client,
+    own: Program,
+}
+
+/// What a service names with each call: its namespace, the confirmation of its key and the
+/// rules of its forms.
+#[derive(Clone)]
+struct Program {
     schema: String,
     proof: &'static str,
     share: &'static str,
     owned: i32,
+    lowest: i16,
+}
+
+impl Program {
+    fn rules(&self, kind: i64) -> String {
+        let all = kinds(self.share, self.owned);
+        let own = all.iter().find(|own| own.kind == kind).unwrap();
+        format!("{} {} {} {}", own.parent, self.lowest, own.share, own.owned)
+    }
+}
+
+/// What a new record is and what it rests on. The grant is one on a record above it.
+#[derive(Clone, Default)]
+struct New {
+    kind: i64,
+    above: Vec<&'static str>,
+    grant: Option<(&'static str, &'static str)>,
+    given: Vec<(&'static str, i64)>,
+}
+
+fn given(all: &[(&str, i64)]) -> (Vec<Vec<u8>>, Vec<i64>) {
+    all.iter().map(|(record, seen)| (hash(record), *seen)).unzip()
+}
+
+fn create(
+    db: &mut impl postgres::GenericClient,
+    own: &Program,
+    name: &str,
+    record: &str,
+    new: &New,
+) -> i32 {
+    let schema = &own.schema;
+    let parent = new.above.last().map_or(Vec::new(), |own| hash(own));
+    let above: Vec<_> = new.above.iter().map(|own| hash(own)).collect();
+    let (on, sealed) = new.grant.map_or((Vec::new(), Vec::new()), |(record, name)| {
+        (hash(record), seal(&format!("{record} {name}")))
+    });
+    let (records, seen) = given(&new.given);
+    db.query_one(
+        &format!("SELECT {schema}.create_record($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)"),
+        &[
+            &own.proof,
+            &FORMS,
+            &own.rules(new.kind),
+            &hash(name),
+            &seal(name),
+            &hash(record),
+            &new.kind,
+            &parent,
+            &above,
+            &seal("record"),
+            &true,
+            &on,
+            &sealed,
+            &hash(&format!("create {record}")),
+            &seal("frame"),
+            &records,
+            &seen,
+            &seal(&format!("{record} {name}")),
+            &seal("history"),
+        ],
+    )
+    .unwrap()
+    .get(0)
+}
+
+/// A write with the grant of this person on `on`, which is the record or one above it.
+struct Write<'a> {
+    kind: i64,
+    name: &'a str,
+    record: &'a str,
+    on: &'a str,
+    request: &'a str,
+    revision: i64,
+    given: Vec<(&'a str, i64)>,
+    sealed: Vec<u8>,
+}
+
+impl<'a> Write<'a> {
+    fn new(name: &'a str, record: &'a str, request: &'a str, revision: i64) -> Self {
+        let sealed = seal(&format!("{record} {name}"));
+        Self { kind: OWN, name, record, on: record, request, revision, given: vec![], sealed }
+    }
+
+    /// A record that lies in another one, with the role of the person there.
+    fn through(self, on: &'a str) -> Self {
+        let sealed = seal(&format!("{on} {}", self.name));
+        Self { kind: CHILD, on, sealed, ..self }
+    }
+
+    fn on(&self, db: &mut impl postgres::GenericClient, own: &Program) -> i32 {
+        let (records, seen) = given(&self.given);
+        db.query_one(
+            &format!("SELECT {}.write($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)", own.schema),
+            &[
+                &own.proof,
+                &FORMS,
+                &own.rules(self.kind),
+                &hash(self.name),
+                &seal(self.name),
+                &hash(self.record),
+                &hash(self.on),
+                &self.sealed,
+                &hash(self.request),
+                &self.revision,
+                &seal("frame"),
+                &true,
+                &records,
+                &seen,
+            ],
+        )
+        .unwrap()
+        .get(0)
+    }
 }
 
 impl Service {
     /// Each person has a token with their own name here.
     fn create(&mut self, name: &str, record: &str) -> bool {
-        let sql = format!(
-            "SELECT {}.create_record($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
-            self.schema
-        );
-        self.db
-            .query_one(
-                &sql,
-                &[
-                    &self.proof,
-                    &FORMS,
-                    &hash(name),
-                    &seal(name),
-                    &hash(record),
-                    &hash(&format!("create {record}")),
-                    &seal("frame"),
-                    &seal(&format!("{record} {name}")),
-                    &seal("history"),
-                    &self.owned,
-                ],
-            )
-            .unwrap()
-            .get(0)
+        self.make(name, record, &New { kind: OWN, ..New::default() }) == 1
+    }
+
+    fn make(&mut self, name: &str, record: &str, new: &New) -> i32 {
+        create(&mut self.db, &self.own, name, record, new)
     }
 
     fn share(&mut self, name: &str, record: &str, person: &str, role: i16) -> bool {
-        self.share_with(name, record, person, role, &hash(name))
+        self.share_with(OWN, name, record, person, role, &hash(name))
     }
 
+    /// A child is shared by the role on the shop in which it lies.
     fn share_with(
         &mut self,
+        kind: i64,
         name: &str,
         record: &str,
         person: &str,
@@ -217,73 +332,40 @@ impl Service {
         token: &[u8],
     ) -> bool {
         let sql = format!(
-            "SELECT {}.share($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
-            self.schema
+            "SELECT {}.share($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",
+            self.own.schema
         );
+        let on = if kind == CHILD { "shop" } else { record };
         self.db
             .query_one(
                 &sql,
                 &[
-                    &self.proof,
+                    &self.own.proof,
                     &FORMS,
+                    &self.own.rules(kind),
                     &token,
                     &seal(name),
                     &hash(record),
-                    &seal(&format!("{record} {name}")),
+                    &hash(on),
+                    &seal(&format!("{on} {name}")),
                     &hash(person),
                     &role,
                     &seal(&format!("{record} {person}")),
                     &seal("history"),
-                    &self.share,
                 ],
             )
             .unwrap()
             .get(0)
     }
 
-    /// The least role is that of an editor, so that a grant can be revoked at all.
     fn write(&mut self, name: &str, record: &str, request: &str, revision: i64) -> Option<i64> {
-        self.write_with(
-            name,
-            record,
-            request,
-            revision,
-            &seal(&format!("{record} {name}")),
-        )
+        self.written(Write::new(name, record, request, revision))
     }
 
-    fn write_with(
-        &mut self,
-        name: &str,
-        record: &str,
-        request: &str,
-        revision: i64,
-        grant: &[u8],
-    ) -> Option<i64> {
-        let sql = write(&self.schema);
-        self.db
-            .query_one(
-                &sql,
-                &[
-                    &self.proof,
-                    &FORMS,
-                    &hash(name),
-                    &seal(name),
-                    &hash(record),
-                    &grant,
-                    &2i16,
-                    &hash(request),
-                    &revision,
-                    &seal("frame"),
-                ],
-            )
-            .unwrap()
-            .get(0)
+    fn written(&mut self, write: Write) -> Option<i64> {
+        let done = write.on(&mut self.db, &self.own);
+        (done == 1).then_some(write.revision)
     }
-}
-
-fn write(schema: &str) -> String {
-    format!("SELECT {schema}.write($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)")
 }
 
 /// Wait until somebody in this database waits for a lock.
@@ -317,15 +399,18 @@ fn the_service_login_changes_no_table_by_itself() {
     for table in [
         "contract",
         "ledger",
+        "kinds",
+        "records",
         "people",
         "tokens",
         "grants",
         "grant_history",
     ] {
-        let name = format!("{}.{table}", service.schema);
+        let name = format!("{}.{table}", service.own.schema);
         let column = match table {
-            "contract" => "share = 'none'".to_owned(),
-            "ledger" | "grants" => format!("entity_key = {rows}"),
+            "contract" => "people = 'none'".to_owned(),
+            "kinds" => "share = 'none'".to_owned(),
+            "ledger" | "records" | "grants" => format!("entity_key = {rows}"),
             _ => format!("person = {rows}"),
         };
         for sql in [
@@ -350,7 +435,7 @@ fn the_service_login_changes_no_table_by_itself() {
             "{table}"
         );
     }
-    let next = format!("SELECT nextval('{}.grant_seq')", service.schema);
+    let next = format!("SELECT nextval('{}.grant_seq')", service.own.schema);
     assert!(service.db.query(&next, &[]).is_err());
     assert_eq!(space.issues(), Vec::<String>::new());
 }
@@ -370,7 +455,7 @@ fn only_the_form_and_the_own_role_say_who_may_share() {
     assert!(!service.share("carol", "one", "bob", 0));
     assert!(!service.share("nobody", "one", "bob", 1));
     // What the table holds of a token is no token.
-    assert!(!service.share_with("alice", "one", "bob", 1, &hash_twice("alice")));
+    assert!(!service.share_with(OWN, "alice", "one", "bob", 1, &hash_twice("alice")));
     // No second owner, no change of the own role, no other number.
     assert!(!service.share("alice", "one", "bob", 3));
     assert!(!service.share("alice", "one", "alice", 1));
@@ -390,15 +475,11 @@ fn only_the_form_and_the_own_role_say_who_may_share() {
 
     // With share.by=editor an editor gives and takes only the role below.
     let role = space.role();
-    let forms = Forms {
-        digest: FORMS,
-        share: "editor",
-        owned: 5,
-    };
-    policy::activate_people(&mut space.deployer(), &space.plan(&role, true), 1, &forms).unwrap();
-    // The service names the rule of its forms, and another one in the table stops it.
+    let forms = Forms { digest: FORMS, kinds: &kinds("editor", 5) };
+    policy::activate_people(&mut space.deployer(), &space.plan(&role, true), 1, &forms, &[]).unwrap();
+    // The service names the rules of its forms, and other ones in the table stop it.
     assert!(!service.share("alice", "one", "bob", 2));
-    service.share = "editor";
+    service.own.share = "editor";
     assert!(service.share("alice", "one", "bob", 2));
     assert!(service.share("alice", "one", "frank", 2));
     assert!(service.share("bob", "one", "dora", 0));
@@ -408,13 +489,9 @@ fn only_the_form_and_the_own_role_say_who_may_share() {
     assert!(!service.share("bob", "one", "alice", 0));
     assert!(!service.share("carol", "one", "dora", 0));
     // Without the permission of the form not even the owner shares.
-    let forms = Forms {
-        digest: FORMS,
-        share: "none",
-        owned: 5,
-    };
-    policy::activate_people(&mut space.deployer(), &space.plan(&role, true), 2, &forms).unwrap();
-    service.share = "none";
+    let forms = Forms { digest: FORMS, kinds: &kinds("none", 5) };
+    policy::activate_people(&mut space.deployer(), &space.plan(&role, true), 2, &forms, &[]).unwrap();
+    service.own.share = "none";
     assert!(!service.share("alice", "one", "dora", 1));
 }
 
@@ -433,8 +510,8 @@ fn whoever_does_not_own_a_record_can_leave_it() {
     assert!(!service.share("bob", "one", "bob", 0));
     assert!(!service.share("alice", "one", "alice", 0));
     // Also when the form lets nobody share any more.
-    space.run("UPDATE $S.contract SET share = 'none'");
-    service.share = "none";
+    space.run("UPDATE $S.kinds SET share = 'none'");
+    service.own.share = "none";
     assert!(service.share("carol", "one", "carol", 0));
     assert_eq!(space.one::<i64>("SELECT count(*) FROM $S.grants"), 1);
     assert_eq!(
@@ -454,7 +531,7 @@ fn an_editor_removes_no_grant_that_an_owner_has_just_given() {
     assert!(service.share("alice", "one", "bob", 2));
     for (role, removed) in [(2i16, false), (1, true)] {
         // The lock lets the function look for a row, and holds what removes it.
-        let schema = service.schema.clone();
+        let schema = service.own.schema.clone();
         let url = std::env::var("AIV_TEST_DATABASE_URL").unwrap();
         let mut blocker = Client::connect(&url, NoTls).unwrap();
         let mut owner = blocker.transaction().unwrap();
@@ -466,7 +543,7 @@ fn an_editor_removes_no_grant_that_an_owner_has_just_given() {
             waiting(&mut space, 1);
             owner
                 .execute(
-                    &format!("INSERT INTO {schema}.grants VALUES ($1, $2, $3, 100, $4)"),
+                    &format!("INSERT INTO {schema}.grants VALUES ($1, $2, {OWN}, $3, 100, $4)"),
                     &[&hash("one"), &hash("carol"), &role, &seal("one carol")],
                 )
                 .unwrap();
@@ -497,15 +574,13 @@ fn a_write_needs_the_next_number_and_a_new_request() {
     assert_eq!(service.write("nobody", "one", "r3", 3), None);
     assert_eq!(service.write("alice", "other", "r3", 1), None);
     // The service names the sealed bytes that it opened. Other ones are another row.
-    assert_eq!(
-        service.write_with("alice", "one", "r3", 3, &seal("one carol")),
-        None
-    );
-    service.proof = OTHER;
+    let other = Write { sealed: seal("one carol"), ..Write::new("alice", "one", "r3", 3) };
+    assert_eq!(service.written(other), None);
+    service.own.proof = OTHER;
     assert_eq!(service.write("alice", "one", "r3", 3), None);
     assert!(!service.create("alice", "two"));
     assert!(!service.share("alice", "one", "carol", 0));
-    service.proof = PROOF;
+    service.own.proof = PROOF;
     // A connection that could lose a commit gets nothing.
     service
         .db
@@ -539,27 +614,10 @@ fn against_writer<T: Send>(
     then: impl FnOnce() -> T + Send,
 ) -> T {
     let mut writer = space.service();
-    let sql = write(&writer.schema);
+    let own = writer.own.clone();
     let mut tx = writer.db.transaction().unwrap();
-    let done: Option<i64> = tx
-        .query_one(
-            &sql,
-            &[
-                &PROOF,
-                &FORMS,
-                &hash(name),
-                &seal(name),
-                &hash("one"),
-                &seal(&format!("one {name}")),
-                &2i16,
-                &hash(&format!("held {revision}")),
-                &revision,
-                &seal("frame"),
-            ],
-        )
-        .unwrap()
-        .get(0);
-    assert_eq!(done, Some(revision));
+    let done = Write::new(name, "one", &format!("held {revision}"), revision).on(&mut tx, &own);
+    assert_eq!(done, 1);
     thread::scope(|scope| {
         let other = scope.spawn(then);
         if waits {
@@ -658,12 +716,8 @@ fn a_change_of_the_forms_waits_for_the_writer_and_stops_the_next_one() {
             key_id: "v1",
             proof: PROOF,
         };
-        let forms = Forms {
-            digest: OTHER,
-            share: "owner",
-            owned: 5,
-        };
-        policy::activate_people(&mut deployer, &plan, 1, &forms)
+        let forms = Forms { digest: OTHER, kinds: &kinds("owner", 5) };
+        policy::activate_people(&mut deployer, &plan, 1, &forms, &[])
     });
     assert_eq!(epoch, Ok(2));
     assert_eq!(service.write("alice", "one", "old", 3), None);
@@ -697,30 +751,10 @@ fn the_limit_of_records_holds_for_two_creations_at_once() {
     assert!(service.create("alice", "one"));
     assert!(!service.create("alice", "one"));
     let mut first = space.service();
-    let sql = format!(
-        "SELECT {}.create_record($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
-        first.schema
-    );
+    let own = first.own.clone();
     let mut tx = first.db.transaction().unwrap();
-    let made: bool = tx
-        .query_one(
-            &sql,
-            &[
-                &PROOF,
-                &FORMS,
-                &hash("alice"),
-                &seal("alice"),
-                &hash("two"),
-                &hash("create two"),
-                &seal("frame"),
-                &seal("two alice"),
-                &seal("history"),
-                &2i32,
-            ],
-        )
-        .unwrap()
-        .get(0);
-    assert!(made);
+    let new = New { kind: OWN, ..New::default() };
+    assert_eq!(create(&mut tx, &own, "alice", "two", &new), 1);
     // Another person does not wait.
     assert!(space.service().create("bob", "bobs"));
     let third = thread::scope(|scope| {
@@ -788,7 +822,7 @@ fn a_namespace_has_one_mode_and_the_audit_sees_every_change() {
     let mut space = Space::new("owner", 5);
     let role = space.role();
     let refused = policy::deploy(&mut space.deployer(), &space.plan(&role, false)).unwrap_err();
-    assert!(refused.contains("--people-in-database"), "{refused}");
+    assert!(refused.contains("Choose a new namespace"), "{refused}");
     // The same deployment again only adds the months that are missing.
     space.run(
         "DO $$ BEGIN EXECUTE 'DROP TABLE $S.grant_history_' || to_char(now() AT TIME ZONE 'UTC', 'YYYY_MM'); END $$",
@@ -844,6 +878,14 @@ fn a_namespace_has_one_mode_and_the_audit_sees_every_change() {
             "DROP INDEX $S.grants_owner",
             "SET ROLE $D; CREATE UNIQUE INDEX grants_owner ON $S.grants (entity_key) WHERE role = 3; RESET ROLE",
         ),
+        (
+            "ALTER TABLE $S.records ALTER COLUMN shown SET DEFAULT true",
+            "ALTER TABLE $S.records ALTER COLUMN shown DROP DEFAULT",
+        ),
+        (
+            "GRANT UPDATE ON $S.kinds TO $R",
+            "REVOKE UPDATE ON $S.kinds FROM $R",
+        ),
         ("CREATE TABLE $S.extra (a integer)", "DROP TABLE $S.extra"),
         (
             "CREATE POLICY more ON $S.grants FOR SELECT TO $R USING (true)",
@@ -856,4 +898,199 @@ fn a_namespace_has_one_mode_and_the_audit_sees_every_change() {
         space.run(&named(undo));
         assert_eq!(space.issues(), Vec::<String>::new(), "{undo}");
     }
+}
+
+/// What a role on the record above gives. Nobody owns a child, and whoever owns its parent is an
+/// editor there.
+#[test]
+fn a_role_on_the_record_above_counts_and_an_owner_there_is_an_editor() {
+    let mut space = Space::new("owner", 5);
+    for name in ["alice", "bob", "carol", "dora"] {
+        space.add(name, name);
+    }
+    let mut service = space.service();
+    assert!(service.create("alice", "shop"));
+    assert!(service.create("dora", "other"));
+    assert!(service.share("alice", "shop", "bob", 2));
+    assert!(service.share("alice", "shop", "carol", 1));
+    let child = |grant| New { kind: CHILD, above: vec!["shop"], grant, ..New::default() };
+    // The owner and the editor create, a member and a stranger do not.
+    assert_eq!(service.make("alice", "tea", &child(Some(("shop", "alice")))), 1);
+    assert_eq!(service.make("bob", "milk", &child(Some(("shop", "bob")))), 1);
+    assert_eq!(service.make("carol", "no", &child(Some(("shop", "carol")))), 0);
+    assert_eq!(service.make("dora", "no", &child(Some(("other", "dora")))), 0);
+    assert_eq!(service.make("dora", "no", &child(None)), 0);
+    // The line above is the one of the parent, and the parent is of the right kind.
+    let wrong = New { above: vec!["other", "shop"], ..child(Some(("shop", "bob"))) };
+    assert_eq!(service.make("bob", "no", &wrong), 0);
+    let wrong = New { above: vec!["tea"], ..child(Some(("shop", "bob"))) };
+    assert_eq!(service.make("bob", "no", &wrong), 0);
+    let wrong = New { above: vec![], ..child(Some(("shop", "bob"))) };
+    assert_eq!(service.make("bob", "no", &wrong), 0);
+    let wrong = New { kind: OWN, ..child(None) };
+    assert_eq!(service.make("bob", "no", &wrong), 0);
+    // Nobody creates what an operator starts, and nobody owns a child.
+    assert_eq!(service.make("bob", "no", &New { kind: STARTED, ..New::default() }), 0);
+    assert_eq!(space.one::<i64>("SELECT count(*) FROM $S.grants WHERE role = 3"), 2);
+    assert_eq!(space.one::<i64>("SELECT count(*) FROM $S.records"), 4);
+
+    // The same for a change, through the role above.
+    let change = |name, request, revision| Write::new(name, "tea", request, revision).through("shop");
+    assert_eq!(service.written(change("bob", "b", 2)), Some(2));
+    assert_eq!(service.written(change("alice", "a", 3)), Some(3));
+    assert_eq!(service.written(change("carol", "c", 4)), None);
+    // A role on a record that is not above gives nothing.
+    assert_eq!(service.written(Write::new("dora", "tea", "d", 4).through("other")), None);
+    space.run("UPDATE $S.kinds SET lowest = 3");
+    assert_eq!(service.write("alice", "shop", "s", 2), None);
+    service.own.lowest = 3;
+    // Now only an owner writes, and the owner above is an editor here.
+    assert_eq!(service.written(change("alice", "o", 4)), None);
+    assert_eq!(service.write("alice", "shop", "s", 2), Some(2));
+    assert_eq!(service.write("bob", "shop", "t", 3), None);
+
+    // Whoever shares by the role above gives only what is below an editor.
+    space.run("UPDATE $S.kinds SET share = 'editor'");
+    service.own.share = "editor";
+    let mut share = |name: &str, person, role| service.share_with(CHILD, name, "tea", person, role, &hash(name));
+    assert!(share("alice", "dora", 1));
+    assert!(!share("alice", "dora", 2));
+    assert!(!share("carol", "dora", 0));
+    assert!(share("bob", "dora", 0));
+}
+
+#[test]
+fn a_change_stops_if_a_record_that_it_rests_on_has_changed() {
+    let mut space = Space::new("owner", 9);
+    space.add("alice", "alice");
+    let mut service = space.service();
+    for record in ["cart", "tea", "milk"] {
+        assert!(service.create("alice", record));
+    }
+    let order = |given| New { kind: OWN, given, ..New::default() };
+    let own = service.own.clone();
+    assert_eq!(service.write("alice", "milk", "price", 2), Some(2));
+    assert_eq!(service.make("alice", "late", &order(vec![("cart", 1), ("milk", 1)])), 2);
+    assert_eq!(service.make("alice", "gone", &order(vec![("cart", 1), ("nothing", 1)])), 2);
+    let given = vec![("milk", 1)];
+    let write = Write { given, ..Write::new("alice", "cart", "old", 2) };
+    assert_eq!(write.on(&mut service.db, &own), 2);
+    assert_eq!(service.make("alice", "order", &order(vec![("cart", 1), ("milk", 2), ("tea", 1)])), 1);
+
+    // An order that waits for a price sees the new one.
+    let answer = {
+        let mut writer = space.service();
+        let mut tx = writer.db.transaction().unwrap();
+        assert_eq!(Write::new("alice", "tea", "dearer", 2).on(&mut tx, &own), 1);
+        thread::scope(|scope| {
+            let new = order(vec![("tea", 1)]);
+            let service = &mut service;
+            let order = scope.spawn(move || service.make("alice", "waits", &new));
+            waiting(&mut space, 1);
+            tx.commit().unwrap();
+            order.join().unwrap()
+        })
+    };
+    assert_eq!(answer, 2);
+    // Two people order the same at once, and nobody waits for the other.
+    space.add("bob", "bob");
+    let mut first = space.service();
+    let mut tx = first.db.transaction().unwrap();
+    assert_eq!(create(&mut tx, &own, "alice", "hers", &order(vec![("tea", 2)])), 1);
+    assert_eq!(space.service().make("bob", "his", &order(vec![("tea", 2)])), 1);
+    tx.commit().unwrap();
+}
+
+/// Each takes what the other one changes. Without one order for the locks they would wait for
+/// each other until PostgreSQL ends one of them.
+#[test]
+fn two_changes_that_rest_on_each_other_never_wait_for_ever() {
+    let space = Space::new("owner", 9);
+    space.add("alice", "alice");
+    let mut service = space.service();
+    assert!(service.create("alice", "left"));
+    assert!(service.create("alice", "right"));
+    let mut revisions = [1i64, 1];
+    for round in 0..40 {
+        let [left, right] = revisions;
+        let run = |record: &'static str, at: i64, other: &'static str, seen: i64| {
+            let Service { mut db, own } = space.service();
+            move || {
+                let request = format!("{record} {round}");
+                let write = Write { given: vec![(other, seen)], ..Write::new("alice", record, &request, at + 1) };
+                write.on(&mut db, &own)
+            }
+        };
+        let (a, b) = (run("left", left, "right", right), run("right", right, "left", left));
+        let done = thread::scope(|scope| {
+            let (a, b) = (scope.spawn(a), scope.spawn(b));
+            [a.join().unwrap(), b.join().unwrap()]
+        });
+        // One of them is first, and the other one has seen the record before it.
+        assert!(done == [1, 2] || done == [2, 1], "{done:?}");
+        revisions = [left + i64::from(done[0] == 1), right + i64::from(done[1] == 1)];
+    }
+}
+
+#[test]
+fn an_operator_starts_a_record_and_gives_it_to_another_owner() {
+    let space = Space::new("owner", 5);
+    for name in ["alice", "bob"] {
+        space.add(name, name);
+    }
+    let role = space.role();
+    let own = |name: &str, kind| {
+        let start = Start {
+            entity: &hash("main"),
+            kind,
+            record: &seal("record"),
+            person: &hash(name),
+            grant: &seal(&format!("main {name}")),
+            history: &seal("history"),
+            role: 3,
+        };
+        policy::own_record(&mut space.deployer(), &space.plan(&role, true), &start)
+    };
+    assert_eq!(own("alice", STARTED), Ok(true));
+    assert!(own("alice", OWN).unwrap_err().contains("People create"));
+    let mut service = space.service();
+    assert_eq!(service.written(Write { kind: STARTED, ..Write::new("alice", "main", "first", 1) }), Some(1));
+    assert_eq!(service.written(Write { kind: STARTED, ..Write::new("bob", "main", "no", 2) }), None);
+    let own = |name: &str| {
+        let start = Start {
+            entity: &hash("main"),
+            kind: STARTED,
+            record: &seal("record"),
+            person: &hash(name),
+            grant: &seal(&format!("main {name}")),
+            history: &seal("history"),
+            role: 3,
+        };
+        policy::own_record(&mut space.deployer(), &space.plan(&role, true), &start)
+    };
+    assert_eq!(own("bob"), Ok(false));
+    assert_eq!(service.written(Write { kind: STARTED, ..Write::new("alice", "main", "late", 2) }), None);
+    assert_eq!(service.written(Write { kind: STARTED, ..Write::new("bob", "main", "second", 2) }), Some(2));
+}
+
+/// A kind that has records stays until an operator gives it up, and then nobody reaches them.
+#[test]
+fn a_kind_with_records_does_not_go_without_a_word() {
+    let mut space = Space::new("owner", 5);
+    space.add("alice", "alice");
+    let mut service = space.service();
+    assert!(service.create("alice", "one"));
+    let role = space.role();
+    let rest: Vec<_> = kinds("owner", 5).into_iter().filter(|kind| kind.kind == STARTED).collect();
+    let forms = Forms { digest: FORMS, kinds: &rest };
+    let activate = |space: &Space, leave: &[i64]| {
+        policy::activate_people(&mut space.deployer(), &space.plan(&role, true), 1, &forms, leave)
+    };
+    assert!(activate(&space, &[]).is_err());
+    assert!(activate(&space, &[CHILD]).is_err());
+    assert_eq!(space.one::<i64>("SELECT count(*) FROM $S.kinds"), 3);
+    assert_eq!(activate(&space, &[OWN]), Ok(2));
+    assert_eq!(service.write("alice", "one", "late", 2), None);
+    assert!(!service.create("alice", "two"));
+    assert_eq!(space.one::<i64>("SELECT count(*) FROM $S.records"), 1);
 }

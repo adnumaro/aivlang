@@ -66,7 +66,7 @@ impl App {
 
     pub(super) fn new(share: &str, owned: &str, people: &[&str]) -> Self {
         let app = Self::placed(share, owned);
-        let done = app.ok(app.kit("deploy").arg("--people-in-database"), None);
+        let done = app.ok(&mut app.kit("deploy"), None);
         assert_eq!(done["people"], "database");
         app.activate(0);
         for name in people {
@@ -438,8 +438,10 @@ fn a_list_goes_on_after_a_revocation_and_its_position_tells_nothing() {
     };
     assert_eq!(own(&page), keys[..2]);
     let next = page["next"].as_str().unwrap();
-    assert!(next.len() == 72 && !keys.iter().any(|key| next == key));
-    assert_ne!(host.get("bob", "?limit=2")["next"], next);
+    assert!(next.len() == 74 && !keys.iter().any(|key| next == key));
+    // The same place has the same words, so a browser can keep a page with a link to it.
+    assert_eq!(host.get("bob", "?limit=2")["next"], next);
+    assert_ne!(host.get("alice", "?limit=2")["next"], next);
     // The record at the end of the page is not Bob's any more.
     host.share("alice", &keys[1], "bob", "none");
     let page = host.get("bob", &format!("?limit=2&after={next}"));
@@ -485,8 +487,8 @@ fn a_row_with_a_foreign_seal_is_no_row() {
             "WITH e AS (SELECT person FROM $S.grants WHERE role = 1),
                   r AS (SELECT entity_key FROM $S.grants g WHERE role = 3
                         AND NOT EXISTS (SELECT FROM $S.grants h, e WHERE h.entity_key = g.entity_key AND h.person = e.person))
-             INSERT INTO $S.grants (entity_key, person, role, seq, sealed)
-             SELECT r.entity_key, e.person, 2, 1000, {sealed} FROM e, r"
+             INSERT INTO $S.grants (entity_key, person, kind, role, seq, sealed)
+             SELECT r.entity_key, e.person, (SELECT min(kind) FROM $S.kinds), 2, 1000, {sealed} FROM e, r"
         ));
         deny("eve");
         let mut keys = host.keys("eve");
@@ -680,34 +682,18 @@ fn an_operator_changes_the_tokens_of_a_person() {
 
 #[test]
 fn a_namespace_never_mixes_the_file_and_the_rows() {
-    // A form that only the database can keep names the option that it needs.
-    for (share, owned) in [("owner", "5"), ("none", "65")] {
-        let app = App::placed(share, owned);
-        for dry in [&[][..], &["--dry-run"]] {
-            app.refused(app.kit("deploy").args(dry), "P430", "--people-in-database");
-        }
-    }
-    let file = App::placed("none", "5");
+    // The forms say where the people are. Without records of their own they stand in a file.
+    let file = App::placed("none", "none");
     file.ok(&mut file.kit("deploy"), None);
-    file.refused(
-        file.kit("deploy").arg("--people-in-database"),
-        "P407",
-        "Choose a new namespace",
-    );
-    file.refused(
-        &mut file.command(&["people", "remove", "bob"]),
-        "P430",
-        "no people in the database",
-    );
+    file.refused(&mut file.command(&["people", "remove", "bob"]), "P430", "stand in the file of the operator");
     projects::fill(file.project(), "access/task", &["share.by=owner"]);
-    file.refused(
-        file.kit("grants").args(["--expect", "0"]),
-        "P430",
-        "--people-in-database",
-    );
+    file.refused(&mut file.kit("deploy"), "P407", "Choose a new namespace");
+    file.refused(file.kit("grants").args(["--expect", "0"]), "P407", "Choose a new namespace");
 
     let rows = App::new("none", "5", &["alice"]);
-    rows.refused(&mut rows.kit("deploy"), "P407", "--people-in-database");
+    projects::fill(rows.project(), "web/tasks", &["owned=none"]);
+    rows.refused(&mut rows.kit("deploy"), "P407", "Choose a new namespace");
+    projects::fill(rows.project(), "web/tasks", &["owned=5"]);
     let previous: PathBuf = rows.project().join("aiv.toml");
     // A file beside the rows would say something that nobody reads.
     let (ok, out, _) = rows.told(
@@ -801,16 +787,12 @@ fn the_rules_come_from_the_forms_and_not_from_the_table() {
         ("share = 'editor'", "share = 'owner'"),
         ("owned = 9", "owned = 1"),
     ] {
-        app.space.run(&format!("UPDATE $S.contract SET {change}"));
+        app.space.run(&format!("UPDATE $S.kinds SET {change}"));
         host.denied("bob", "POST", &format!("/{key}/people"), &give);
+        host.denied("alice", "POST", &format!("/{key}/people"), &give);
         host.denied("alice", "POST", "", &creation("two"));
-        host.denied("alice", "GET", "", &Value::Null);
-        app.refused(
-            &mut app.kit("audit"),
-            "P404",
-            "another share.by or another owned",
-        );
-        app.space.run(&format!("UPDATE $S.contract SET {back}"));
+        app.refused(&mut app.kit("audit"), "P404", "something else about a kind of record");
+        app.space.run(&format!("UPDATE $S.kinds SET {back}"));
         assert_eq!(host.keys("bob"), [key.as_str()]);
     }
     app.ok(app.kit("audit").arg("--json"), None);
@@ -846,7 +828,7 @@ fn a_person_leaves_a_record_whatever_the_form_says() {
 fn a_browser_signs_in_with_a_certificate() {
     let app = App::placed("owner", "30");
     projects::desk(app.project());
-    app.ok(app.kit("deploy").arg("--people-in-database"), None);
+    app.ok(&mut app.kit("deploy"), None);
     app.activate(0);
     app.add("alice", "alice");
     let keys = tempdir().unwrap();
@@ -916,7 +898,7 @@ fn a_browser_signs_in_with_a_certificate() {
 fn a_form_changes_a_record_by_the_rights_of_now() {
     let app = App::placed("owner", "2");
     projects::adding(app.project());
-    app.ok(app.kit("deploy").arg("--people-in-database"), None);
+    app.ok(&mut app.kit("deploy"), None);
     app.activate(0);
     for name in ["alice", "bob"] {
         app.add(name, name);
@@ -936,7 +918,7 @@ fn a_form_changes_a_record_by_the_rights_of_now() {
     assert!(code == 409 && main.contains("Nothing here has this form already."), "{main}");
     assert_eq!(send("bob", "/", &first).0, 409);
     assert_eq!(send("alice", "/", &adding("Two")).0, 303);
-    assert_eq!(send("alice", "/", &adding("Three")).0, 403);
+    assert_eq!(send("alice", "/", &adding("Three")).0, 422);
     let form = |name: &str, act: &str, title: &str| projects::sending(&see(name, &place), act, &[("title", title)]);
     let old = form("alice", "rename", "Late");
     let mine = form("alice", "rename", "Mine");
@@ -971,7 +953,7 @@ fn a_form_changes_a_record_by_the_rights_of_now() {
 fn pages_show_what_is_public_to_everybody() {
     let app = App::placed("owner", "30");
     projects::public(app.project());
-    app.ok(app.kit("deploy").arg("--people-in-database"), None);
+    app.ok(&mut app.kit("deploy"), None);
     app.activate(0);
     for name in ["alice", "bob"] {
         app.add(name, name);
@@ -999,7 +981,7 @@ fn pages_show_what_is_public_to_everybody() {
 fn pages_show_the_records_of_a_person_and_what_others_share() {
     let app = App::placed("owner", "30");
     projects::desk(app.project());
-    let done = app.ok(app.kit("deploy").arg("--people-in-database"), None);
+    let done = app.ok(&mut app.kit("deploy"), None);
     assert_eq!(done["people"], "database");
     app.activate(0);
     for name in ["alice", "bob"] {

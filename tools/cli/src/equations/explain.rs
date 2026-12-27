@@ -453,6 +453,7 @@ fn last(path: &str) -> &str {
 /// an import is enough.
 fn beyond(
     policies: &BTreeMap<String, Policy>,
+    index: &Index,
     module: &str,
     name: &str,
     member: &str,
@@ -465,6 +466,15 @@ fn beyond(
     let own = own.map(|(path, policy)| (path.as_str(), policy.exports.contains(member)));
     // Exports list functions. A public type needs no entry.
     let ty = member.starts_with(|c: char| c.is_ascii_uppercase());
+    // The module with the rule of a kind of record has the same name as its store.
+    let store = format!("{}{name}", crate::resources::PREFIX);
+    let stored = index.kept(&store).is_some_and(|source| match ty {
+        true => source.contains(&format!("pub type {member} ")),
+        false => source.contains(&format!("pub fn {member}(")) && !own.clone().any(|(path, has)| has && last(path) == name),
+    });
+    if stored && !project::reaches(policies, &store, module) {
+        return Some((project::unimported(module, &store), vec![store]));
+    }
     let (has, lacks): (Vec<_>, Vec<_>) = library
         .chain(own)
         .filter(|(path, _)| last(path) == name)
@@ -706,23 +716,25 @@ pub(crate) fn explain(
         && !error.message.starts_with("Unknown module ")
         && let Some((_, Token::Name { name }, _)) = tokens.iter().find(|t| t.0 as usize == at)
     {
-        // Inside a list or a tuple of a guard, the core takes any qualifier for a module.
+        let member = tokens.iter().find(|t| t.0 as usize > at + name.len());
+        // Inside a list or a tuple of a guard, the core takes any qualifier for a module. A type
+        // is no field, and a parameter can have the name of a kind of record.
         let lines = declarations(source, &tokens);
         let own = |line: &&&[Spanned]| (line[0].0..line[line.len() - 1].2).contains(&(at as u32));
         let line = lines.iter().find(own);
-        if line.is_some_and(|line| super::words::bindings(line).1.contains(name.as_str())) {
+        let typed = matches!(member, Some((_, Token::UpName { .. }, _)));
+        if !typed && line.is_some_and(|line| super::words::bindings(line).1.contains(name.as_str())) {
             error.message = format!(
                 "A guard reads a field of {name} alone. Inside a list, a tuple or a constructor, bind it to a name above the case."
             )
             .into();
             return error;
         }
-        let member = tokens.iter().find(|t| t.0 as usize > at + name.len());
         let member = match member {
             Some((_, Token::Name { name } | Token::UpName { name }, _)) => name.as_str(),
             _ => "",
         };
-        let beyond = beyond(policies, &error.module, name, member);
+        let beyond = beyond(policies, index, &error.module, name, member);
         let known: Vec<_> = policy.imports.iter().map(|path| last(path)).collect();
         let known = match known.is_empty() {
             true => "It imports none".to_owned(),

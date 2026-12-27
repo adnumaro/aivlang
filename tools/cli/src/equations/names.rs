@@ -348,6 +348,11 @@ impl Index {
         self.5.iter().filter(|(path, _)| path.starts_with(resources::KEYS))
     }
 
+    /// The source of this store, if the service has the kind.
+    pub(super) fn kept(&self, path: &str) -> Option<&str> {
+        self.5.get(path).map(String::as_str)
+    }
+
     /// The declarations of one module.
     fn read(
         &mut self,

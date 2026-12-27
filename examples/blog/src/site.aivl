@@ -1,16 +1,22 @@
 place = blog.key("main")
 
-view page!Read<blog>,Read<post>,Read<comment> = case page
-  Home(after) -> home(blog.get(place), post.public(place, after)) |> Ok
+view page!Read<blog>,Read<comment>,Read<post> = case page
+  Home(after) -> blog.get(place), post.public(place, after) |> home Ok
   One(key, after) -> case post.get(key)
-    Ok(found) -> one(found, comment.public(key, after)) |> Ok
+    Ok(found) -> found, comment.public(key, after) |> one Ok
     Error(Nil) -> Error(Nil)
-  Desk(after) -> post.list(place, after) |> desk Ok
+  Remark(key) -> case comment.get(key)
+    Ok(found) -> found |> remark Ok
+    Error(Nil) -> Error(Nil)
+  Desk(after) -> place, after |> post.list desk Ok
 
-home found page post.Listed = frame(titled(found), [html.ul(map(page.items, entry)), older(page.next)])
+home found page post.Listed = frame(titled(found), [listed(map(page.items, entry)), older(page.next)])
 titled found = case found
-  Ok(blog.Found(value:, ..)) -> value.name
+  Ok(blog.Found(value, ..)) -> value.name
   Error(Nil) -> "A blog"
+listed items = case items
+  [] -> html.p([html.text("There is nothing here yet.")])
+  _ -> html.ul(items)
 older next = case next
   Ok(after) -> html.p([html.a(Home(Ok(after)), [html.text("Older posts")])])
   Error(Nil) -> html.p([html.text("These are all.")])
@@ -23,9 +29,13 @@ one found post.Found comments = frame(found.value.title, [html.p([html.text(foun
 turned found post.Found = case found.value.status
   Draft -> html.button(Publish(key: found.key, status: Published), [html.text("Publish")])
   Published -> html.button(Hide(key: found.key, status: Draft), [html.text("Take it back")])
-said page comment.Listed = html.ul(map(page.items, spoken))
-spoken found comment.Found = html.li([html.id(found.key), html.text(found.value.text), html.form(Correct(key: found.key, text: found.value.text), correcting)])
-desk page post.Listed = frame("Every post", [html.ul(map(page.items, entry)), more(page.next), html.form(Write(blog: place, slug: _, title: _, body: _, status: Draft), writing)])
+said page comment.Listed = page.items |> map(spoken) listed
+spoken found comment.Found = html.li([html.a(Remark(found.key), [html.text(found.value.text)])])
+remark found comment.Found!Read<post> = frame(found.value.text, [under(post.get(found.value.post)), html.form(Correct(key: found.key, text: found.value.text), correcting)])
+under above = case above
+  Ok(post.Found(key, value, ..)) -> html.p([html.text("A comment on "), html.a(One(key, after: Error(Nil)), [html.text(value.title)])])
+  Error(Nil) -> html.p([html.text("The post is not public any more.")])
+desk page post.Listed = frame("Every post", [listed(map(page.items, entry)), more(page.next), html.form(Write(blog: place, slug: _, title: _, body: _, status: Draft), writing)])
 more next = case next
   Ok(after) -> html.p([html.a(Desk(Ok(after)), [html.text("Older posts")])])
   Error(Nil) -> html.p([html.text("These are all.")])

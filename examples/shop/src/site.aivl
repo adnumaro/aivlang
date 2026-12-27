@@ -1,13 +1,13 @@
 place = shop.key("main")
 
-view page!Person,Read<shop>,Read<product>,Read<cart>,Read<order> = case page
+view page!Person,Read<cart>,Read<order>,Read<product>,Read<shop> = case page
   Home(after) -> after |> home Ok
   One(key) -> case product.get(key)
     Ok(found) -> found |> one Ok
     Error(Nil) -> Error(Nil)
-  Basket -> cart.mine(Error(Nil)) |> basket Ok
-  Orders(after) -> frame("Your orders", [sold(order.mine(after))]) |> Ok
-  Sales(after) -> frame("Orders of the shop", [sold(order.list(place, after))]) |> Ok
+  Basket -> Nil |> Error cart.mine basket Ok
+  Orders(after) -> "Your orders", [sold(order.mine(after))] |> frame Ok
+  Sales(after) -> "Orders of the shop", [sold(order.list(place, after))] |> frame Ok
   Receipt(key) -> case order.get(key)
     Ok(found) -> found |> receipt Ok
     Error(Nil) -> Error(Nil)
@@ -15,15 +15,18 @@ view page!Person,Read<shop>,Read<product>,Read<cart>,Read<order> = case page
     Ok(found) -> found |> desk Ok
     Error(Nil) -> Error(Nil)
 
-home after!Read<shop>,Read<product> = case shop.get(place)
+home after!Read<product>,Read<shop> = case shop.get(place)
   Ok(found) -> frame(found.value.name, [html.p([html.text(welcome(found.value.open))]), goods(product.public(place, after))])
   Error(Nil) -> frame("A shop", [html.p([html.text("This shop has not opened yet.")])])
 welcome open = case open
   True -> "Choose something."
   False -> "The shop is closed today."
 
-goods page product.Listed = html.div([html.ul(map(page.items, good)), further(page.next)])
+goods page product.Listed = html.div([listed(map(page.items, good)), further(page.next)])
 good found product.Found = html.li([html.a(One(found.key), [html.text(found.value.name)])])
+listed items = case items
+  [] -> html.p([html.text("There is nothing here yet.")])
+  _ -> html.ul(items)
 further next = case next
   Ok(after) -> html.p([html.a(Home(Ok(after)), [html.text("More")])])
   Error(Nil) -> html.p([html.text("These are all.")])
@@ -34,30 +37,35 @@ stated sale = case sale
   Selling -> ""
   SoldOut -> ", sold out"
 taking product!Person,Read<cart> = case person.signed_in()
-  True -> cart.mine(Error(Nil)) |> into(product)
+  True -> Nil |> Error cart.mine into(product)
   False -> html.p([html.text("Sign in to buy this.")])
 into page cart.Listed product = case page.items
-  [mine, ..] -> html.form(Pick(key: mine.key, product:, count: 1), counting)
-  [] -> html.button(Start(shop: place), [html.text("Open a cart")])
+  [mine, ..] -> html.form(Pick(key: mine.key, product, count: 1), counting)
+  [] -> html.button(Start(place), [html.text("Open a cart")])
 counting _ _ count = [html.number(count, "How many", []), html.submit([html.text("Put into the cart")])]
 repricing _ price sale = [html.number(price, "Price in cents", []), html.select(sale, "Sale", [html.option(Selling, "Selling"), html.option(SoldOut, "Sold out")], []), html.submit([html.text("Save the price")])]
 
 basket page cart.Listed!Read<product> = frame("Your cart", chosen(page.items))
 chosen items List(cart.Found)!Read<product> = case items
-  [mine, ..] -> [html.ul(map(mine.value.lines, wanted)), html.button(Buy(cart: mine.key), [html.text("Order all of it")])]
+  [mine, ..] -> [listed(map(mine.value.lines, wanted)), html.button(Buy(mine.key), [html.text("Order all of it")])]
   [] -> [html.p([html.text("You have no cart yet.")])]
 wanted line Line!Read<product> = case product.get(line.product)
   Ok(found) -> html.li([html.text(times(line.count)), html.text(found.value.name)])
   Error(Nil) -> html.li([html.text("Something that is gone")])
 times count = f"$count:d × "
 
-sold page order.Listed = html.ul(map(page.items, sale))
-sale found order.Found = html.li([html.a(Receipt(found.key), [html.text(cents(found.value.total))]), html.text(staged(found.value.stage))])
+sold page order.Listed = page.items |> map(sale) listed
+sale found order.Found = html.li([html.a(Receipt(found.key), called(found.value)), html.text(staged(found.value.stage))])
+called own order.Shown = [html.text(first(own.lines)), html.text(" for "), html.text(cents(own.total))]
+first lines List(Bought) = case lines
+  [one, ..] -> one.name
+  [] -> "nothing"
 staged stage = case stage
   Placed -> ", placed"
   Sent -> ", sent"
   Cancelled -> ", cancelled"
-receipt found order.Found = frame("Order", [html.p([html.text(cents(found.value.total)), html.text(staged(found.value.stage))]), html.ul(map(found.value.lines, bought)), html.button(Send(key: found.key), [html.text("Mark as sent")]), html.button(Cancel(key: found.key), [html.text("Cancel this order")])])
+ordered name = f"Order of $name"
+receipt found order.Found = frame(ordered(first(found.value.lines)), [html.p([html.text(cents(found.value.total)), html.text(staged(found.value.stage))]), html.ul(map(found.value.lines, bought)), html.button(Send(found.key), [html.text("Mark as sent")]), html.button(Cancel(found.key), [html.text("Cancel this order")])])
 bought line Bought = html.li([html.text(times(line.count)), html.text(line.name)])
 
 desk found shop.Found = frame("The desk", [html.form(Stock(shop: found.key, name: _, price: _, cost: _, sale: Selling), stocking), html.form(Rename(key: found.key, name: found.value.name, open: found.value.open), renaming)])

@@ -1,21 +1,25 @@
 place = wiki.key("main")
 
 view page!Read<article> = case page
-  Index(after) -> article.list(place, after) |> index Ok
+  About -> "About this wiki", [html.p([html.text("Whoever keeps this wiki lets other people in, and each of them can write.")])] |> frame Ok
+  Index(after) -> place, after |> article.list index Ok
   One(key) -> case article.get(key)
-    Ok(found) -> one(found, article.many(found.value.see), article.list(place, Error(Nil))) |> Ok
+    Ok(found) -> found, article.many(found.value.see), article.list(place, Error(Nil)) |> one Ok
     Error(Nil) -> Error(Nil)
 
-index page article.Listed = frame("Every page", [html.ul(map(page.items, entry)), more(page.next), html.h2([html.text("A new page")]), html.form(Write(wiki: place, name: _, text: _, see: []), writing)])
+index page article.Listed = frame("Every page", [listed(map(page.items, entry)), more(page.next), html.h2([html.text("A new page")]), html.form(Write(wiki: place, name: _, text: _, see: []), writing)])
 entry found article.Found = html.li([html.a(One(found.key), [html.text(found.value.name)])])
+listed items = case items
+  [] -> html.p([html.text("There is nothing here yet.")])
+  _ -> html.ul(items)
 more next = case next
   Ok(after) -> html.p([html.a(Index(Ok(after)), [html.text("More pages")])])
   Error(Nil) -> html.p([html.text("These are all.")])
 
-one found article.Found see List(article.Found) others article.Listed = frame(found.value.name, [html.p([html.text(found.value.text)]), html.h2([html.text("See also")]), html.ul(map(see, entry)), html.form(Edit(key: found.key, text: found.value.text, see: found.value.see), editing(others.items))])
+one found article.Found see others article.Listed = frame(found.value.name, [html.p([html.text(found.value.text)]), html.h2([html.text("See also")]), listed(map(see, entry)), html.form(Edit(key: found.key, text: found.value.text, see: found.value.see), editing(others.items))])
 
 writing _ name text _ = [html.input(name, "Its word in the address", []), html.textarea(text, "Text", []), html.submit([html.text("Write the page")])]
-editing _ text see others List(article.Found) = [html.textarea(text, "Text", []), html.checkboxes(see, "See also", map(others, choice), []), html.submit([html.text("Save the page")])]
+editing _ text see others = [html.textarea(text, "Text", []), html.checkboxes(see, "See also", map(others, choice), []), html.submit([html.text("Save the page")])]
 choice other article.Found = html.option(other.key, other.value.name)
 
 done act key page = case act
@@ -35,4 +39,4 @@ say trouble _ = case trouble
 lost = frame("Nothing here", [html.p([html.text("There is no page here for you.")])])
 enter _ = frame("Sign in", [])
 signing token = [html.password(token, "Your key", []), html.submit([html.text("Sign in")])]
-frame title parts = Html(lang: "en", title, head: [], before: [html.nav("Wiki", [html.a(Index(Error(Nil)), [html.text("Every page")])])], main: [html.h1([html.text(title)]), html.sign_in("This key is not known.", signing), ..parts], after: [html.footer([html.sign_out([html.text("Sign out")])])])
+frame title parts = Html(lang: "en", title, head: [], before: [html.nav("Wiki", [html.a(Index(Error(Nil)), [html.text("Every page")]), html.a(About, [html.text("About")])])], main: [html.h1([html.text(title)]), html.sign_in("This key is not known.", signing), ..parts], after: [html.footer([html.sign_out([html.text("Sign out")])])])

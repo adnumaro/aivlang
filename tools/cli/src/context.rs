@@ -172,6 +172,12 @@ fn collect_types(
         if !alias.publicity.is_public() {
             continue;
         }
+        // The key of a kind of record has a module of its own, which no source names.
+        if ast.name.starts_with(resources::PREFIX) && alias.alias == "Key" {
+            let own = PublicType { parameters: vec![], definition: Definition::Opaque(true) };
+            types.insert(format!("{}.Key", ast.name), own);
+            continue;
+        }
         let mut target = Default::default();
         alias.type_ast.print(&mut target);
         types.insert(

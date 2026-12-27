@@ -119,6 +119,13 @@ pub(crate) enum Kind {
     List(Box<Kind>),
 }
 
+/// The kind of record whose key this type is.
+fn record_of(ty: &Type) -> Option<String> {
+    let (module, name) = ty.named_type_name()?;
+    let own = module.strip_prefix(STORE).or(module.strip_prefix(KEYS))?;
+    (name == "Key").then(|| own.to_owned())
+}
+
 /// What such a text can say, for whoever chose another type.
 pub(crate) const CARRIED: &str = "It can be a String, an Int, a Bool, a Day of aiv/day, a type whose constructors have no fields, or a type around one String, Int or Bool in a module without equations.";
 
@@ -311,6 +318,8 @@ pub(crate) enum Part {
 pub(crate) struct Field {
     name: String,
     kind: Kind,
+    /// The kind of record whose key it is.
+    record: Option<String>,
     /// Its value at the start, in Erlang and in Aiv, if it is in the query.
     start: Option<(String, String)>,
 }
@@ -428,18 +437,28 @@ impl Page {
 
     /// Its address with the state at the start, if no field stands in the path.
     pub(crate) fn fixed(&self) -> Option<String> {
-        self.filled(None)
+        self.filled(&|_| None)
     }
 
-    /// Its address with this key of a record in the place of each one in its path, if the
-    /// path has nothing else that somebody has to know.
-    pub(crate) fn filled(&self, key: Option<&str>) -> Option<String> {
-        let stored = |kind: &Kind| matches!(kind, Kind::Own(name, _) if name == "Key");
+    /// The kinds of record whose keys stand in its path.
+    #[cfg(feature = "server")]
+    pub(crate) fn records(&self) -> BTreeSet<&str> {
+        let record = |part: &Part| match part {
+            Part::Word(_) => None,
+            Part::Field(at, _) => self.fields[*at].record.as_deref(),
+        };
+        self.path.iter().filter_map(record).collect()
+    }
+
+    /// Its address with the key that `key` gives for a kind of record in the place of each one
+    /// in its path, if the path has nothing else that somebody has to know.
+    pub(crate) fn filled(&self, key: &dyn Fn(&str) -> Option<String>) -> Option<String> {
         let word = |part: &Part| match part {
             Part::Word(word) => Some(format!("{word}/")),
-            Part::Field(at, _) => key
-                .filter(|_| stored(&self.fields[*at].kind))
-                .map(|key| format!("{key}/")),
+            Part::Field(at, _) => {
+                let key = key(self.fields[*at].record.as_deref()?)?;
+                Some(format!("{key}/"))
+            }
         };
         let path: String = self.path.iter().map(word).collect::<Option<_>>()?;
         Some(format!("/{path}"))
@@ -581,6 +600,7 @@ pub(crate) fn check(app: &Checked, spec: &Pages) -> Result<Site, Diagnostic> {
             fields.push(Field {
                 name: label.to_string(),
                 kind,
+                record: record_of(&field.type_),
                 start: None,
             });
         }

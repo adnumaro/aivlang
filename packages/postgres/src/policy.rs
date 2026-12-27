@@ -693,12 +693,7 @@ pub fn deploy_with_issuer(
         .then(|| namespace_people(&mut tx, plan.namespace))
         .transpose()?;
     if installed.is_some_and(|people| people != plan.people) {
-        return Err(if plan.people {
-            "This namespace reads its people from the file of the operator, and the forms of this project keep them in the database. Choose a new namespace."
-        } else {
-            "This namespace keeps its people in the database, and the forms of this project keep them in a file. Choose a new namespace."
-        }
-        .into());
+        return Err(elsewhere(plan.people).into());
     }
     if exists && plan.people {
         tx.batch_execute(&people::months(&schema))
@@ -747,6 +742,14 @@ pub fn deploy_with_issuer(
         return Err(issues.join(" "));
     }
     tx.commit().map_err(failure)
+}
+
+/// What stops a project whose forms keep the people in another place than its namespace.
+pub fn elsewhere(rows: bool) -> &'static str {
+    match rows {
+        true => "This namespace reads its people from the file of the operator, and the forms of this project keep them in the database. Choose a new namespace.",
+        false => "This namespace keeps its people in the database, and the forms of this project keep them in a file. Choose a new namespace.",
+    }
 }
 
 /// Whether this namespace keeps its people as rows. The column says so also while

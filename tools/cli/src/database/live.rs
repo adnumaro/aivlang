@@ -1032,8 +1032,11 @@ impl Target {
         }
         self.execute_with(app, |program, plan, kinds| {
             if people && !disable {
-                let left = left_kinds(app, program, plan, leave)?;
                 let mut db = connect(true, plan.role)?;
+                if !db_policy::namespace_people(&mut db, &self.postgres).map_err(invalid)? {
+                    return Err(Diagnostic::project("P407", db_policy::elsewhere(true)));
+                }
+                let left = left_kinds(app, program, plan, leave)?;
                 let epoch = db_policy::activate_people(&mut db, plan, expect, &activation(app, kinds)?, &left)
                     .map_err(|_| {
                         Diagnostic::project(

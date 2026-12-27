@@ -447,7 +447,7 @@ people_apply({people, Kind, Key, After, Limit}, _, Digest, {postgres, _, {Schema
         end
     end, Page),
     {#{<<"items">> => Items, <<"next">> => Next}, read};
-people_apply({share, Kind, Key, Subject, Given}, _, Digest, {postgres, _, {Schema, Seal}} = Live) ->
+people_apply({share, Kind, Key, Subject, Given}, _, Digest, {postgres, _, {_, Seal}} = Live) ->
     K = kind(Kind),
     {Self, Found} = people_load(Live, Digest, [{Kind, Key}]),
     #{entity := Entity, grant := {Upper, Grant}} = people_held(Found, {Kind, Key}),
@@ -460,9 +460,7 @@ people_apply({share, Kind, Key, Subject, Given}, _, Digest, {postgres, _, {Schem
     end,
     Whole = people_name(K, Key),
     %% The function checks the rule. Its refusal tells nothing about the person.
-    gate_require(people_call(Live, Self, <<"aiv_people_share">>,
-        <<Schema/binary, ".share($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)">>,
-        [Entity, Upper, Grant, Person, Role,
+    gate_require(people_call(Live, Self, K, <<"share">>, [Entity, Upper, Grant, Person, Role,
          people_seal(Seal, <<"grant">>, [Entity, Person, Role], Whole, Subject),
          people_change(Seal, Whole, Entity, Self, Subject, Person, Role)])),
     {#{<<"key">> => Key, <<"person">> => Subject, <<"role">> => Given}, commit};
@@ -596,17 +594,13 @@ people_changes(#{name := Kind, operated := Operated} = K, Key, Id, V, Ask, Ns, D
                              <<"made">> => First, <<"asked">> => Asked},
             [Index, Entity, Revision, Frame] = people_frame(Seal, Bound),
             {Rest, Seen} = people_rests(maps:remove({Kind, Key}, Given)),
-            case people_call(Live, Self, <<"aiv_people_write">>, people_write_sql(Live),
-                             [Entity, Upper, Grant, Index, Revision, Frame, people_shown(K, Next), Rest, Seen]) of
+            case people_call(Live, Self, K, <<"write">>, [Entity, Upper, Grant, Index, Revision, Frame, people_shown(K, Next), Rest, Seen]) of
                 1 -> {receipt(Command), commit};
                 0 -> throw(aiv_denied);
                 2 when Tries > 1 -> people_changes(K, Key, Id, V, Ask, Ns, Digest, Live, Tries - 1);
                 2 -> error(contended)
             end
     end.
-
-people_write_sql({postgres, _, {Schema, _}}) ->
-    <<Schema/binary, ".write($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)">>.
 
 %% A record never leaves the one in which it lies, and its key stays its text.
 people_stays(#{within := Within, key := Field}, Key, V, Old, Next) ->
@@ -786,7 +780,7 @@ people_create(#{name := Kind, created := Built} = K, Id, Ask, Ns, Digest, Live, 
     catch throw:Refusal -> Again(Refusal) end.
 
 people_made(#{tag := Tag, within := Within, key := Field, owned := Most} = K, Id, Ask, Ns, #{name := Subject, person := Person} = Self,
-            Found, Request, Digest, {postgres, _, {Schema, Seal}} = Live) ->
+            Found, Request, Digest, {postgres, _, {_, Seal}} = Live) ->
     Actor = people_ref(Ns, Subject),
     Time = erlang:system_time(second),
     <<Made:16/binary, _/binary>> = seal_index(Seal, <<"made">>, [Tag, 0, Subject, 0, Id]),
@@ -822,8 +816,7 @@ people_made(#{tag := Tag, within := Within, key := Field, owned := Most} = K, Id
     Number = people_number(Seal, Tag),
     Name = people_name(K, Key),
     {Rest, Seen} = people_rests(Given),
-    {people_call(Live, Self, <<"aiv_people_create">>,
-        <<Schema/binary, ".create_record($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)">>,
+    {people_call(Live, Self, K, <<"create_record">>,
         [Entity, Number, Parent, Above, people_line_seal(Seal, Entity, Number, Parent, Above, Name, Names),
          people_shown(K, Value), Upper, Grant, Index, Frame, Rest, Seen,
          people_seal(Seal, <<"grant">>, [Entity, Person, 3], Name, Subject),
@@ -864,9 +857,14 @@ people_change(Seal, Whole, Entity, #{name := Actor, person := Index}, Subject, P
 
 %% Every function takes what this service was built for and the exact row of the
 %% token that it opened. A row that changed since then stops the call.
-people_call({postgres, Pool, {_, #{proof := Proof}}}, #{token := Token, sealed := Sealed}, Name, Call, Params) ->
-    #{rows := [[Done]]} = people_query(Pool, Name, <<"SELECT ", Call/binary>>,
-                                       [Proof, gate_digest(), Token, Sealed | Params]),
+people_call({postgres, Pool, {Schema, #{proof := Proof} = Seal}}, #{token := Token, sealed := Sealed},
+            #{least := Least, share := Share, owned := Owned} = K, Function, Params) ->
+    Rules = iolist_to_binary(lists:join($\s, [integer_to_binary(people_upper(Seal, K)), integer_to_binary(Least),
+                                              atom_to_binary(Share), integer_to_binary(Owned)])),
+    All = [Proof, gate_digest(), Rules, Token, Sealed | Params],
+    Places = lists:join($,, [[$$, integer_to_binary(N)] || N <- lists:seq(1, length(All))]),
+    #{rows := [[Done]]} = people_query(Pool, <<"aiv_people_", Function/binary>>, iolist_to_binary(
+        [<<"SELECT ">>, Schema, $., Function, $(, Places, $)]), All),
     Done.
 
 people_page([[nil | _]], _, _) -> {[], null};

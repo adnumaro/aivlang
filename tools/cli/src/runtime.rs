@@ -619,12 +619,19 @@ pub(crate) fn walked(
     let temp = tempfile::tempdir()?;
     let wrapper = match served(app, "") {
         true => {
-            // Everything that a page asks of the service goes through one function.
-            let asks = "page_service(Intent, Digest, Owner) ->";
-            let wrapper = service_wrapper(app, &backend::beam_name(&app.entry), "")?;
-            assert!(wrapper.contains(asks), "the questions of a page");
-            let own = "page_service(Intent, Person, {walk, World}) -> walk_service(Intent, Person, World);";
-            wrapper.replacen(asks, &format!("{own}\n{asks}"), 1)
+            let mut wrapper = service_wrapper(app, &backend::beam_name(&app.entry), "")?;
+            // Everything that a page asks of the service goes through one function, and an
+            // operation of the program gets its records from another one. Everybody who walks
+            // is known.
+            for (first, own) in [
+                ("page_service(Intent, Digest, Owner) ->", "page_service(Intent, Person, {walk, World}) -> walk_service(Intent, Person, World);"),
+                ("page_knows(none, _, Known, _) ->", "page_knows(_, {walk, _}, Known, _) -> Known;"),
+                ("people_load(_, _, Wanted) when", "people_load({walk, World}, _, Wanted) -> walk_load(World, Wanted);"),
+            ] {
+                assert!(wrapper.contains(first) || app.rows.is_none(), "{first}");
+                wrapper = wrapper.replacen(first, &format!("{own}\n{first}"), 1);
+            }
+            wrapper
         }
         false => site_wrapper(app),
     };

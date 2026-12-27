@@ -202,8 +202,8 @@ fn another_key_keeps_tokens_roles_records_and_receipts() {
         1
     );
 
-    // Carol had only a role, so the rebuilt table has no row for her until now.
-    assert_eq!(app.space.one::<i64>("SELECT count(*) FROM $S.people"), 2);
+    // Only somebody who has created records has a row with their number.
+    assert_eq!(app.space.one::<i64>("SELECT count(*) FROM $S.people"), 1);
     app.add("carol", "carol");
     assert_eq!(host.keys("carol"), [one.as_str()]);
     let remove = &mut app.command(&["people", "remove", "bob"]);
@@ -213,7 +213,7 @@ fn another_key_keeps_tokens_roles_records_and_receipts() {
     // The old copies are of no use: Bob's token and both roles stay away.
     app.space.run(
         "INSERT INTO $S.tokens SELECT * FROM kept_$S.tokens;
-         INSERT INTO $S.grants SELECT entity_key, person, role, seq + 1000, sealed FROM kept_$S.grants;
+         INSERT INTO $S.grants SELECT entity_key, person, kind, role, seq + 1000, sealed FROM kept_$S.grants;
          DROP SCHEMA kept_$S CASCADE",
     );
     host.denied("bob", "GET", "", &Value::Null);
@@ -376,6 +376,8 @@ fn an_operator_lists_the_people() {
     let all = [
         json!({"person":"alice","records":1,"tokens":2}),
         json!({"person":"bob","records":0,"tokens":1}),
+        // An operator sees everybody who has a role, also without a token.
+        json!({"person":"carol","records":0,"tokens":0}),
     ];
     assert_eq!(list(&app), all);
     let (mut migrate, _) = renew(&mut app);

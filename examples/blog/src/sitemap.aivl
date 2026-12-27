@@ -1,1 +1,1 @@
-Page = Home(after Result(String, Nil)) | One(key post.Key, after Result(String, Nil)) | Desk(after Result(String, Nil))
+Page = Home(after Result(String, Nil)) | One(key post.Key, after Result(String, Nil)) | Remark(key comment.Key) | Desk(after Result(String, Nil))

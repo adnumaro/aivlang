@@ -63,7 +63,8 @@ pub(crate) fn records(
         name: name.clone(),
         read: kind.access.read.clone(),
         apart: BTreeSet::new(),
-        alone: false,
+        // Nobody has a role by the record above, and nobody can give one.
+        alone: kind.within.is_none() && kind.access.share.is_none(),
         rows: true,
         within: kind.within.clone(),
         listed: kind.web.as_ref().is_some_and(|web| web.list),
@@ -89,7 +90,7 @@ impl Record {
         let most = self.read.values().map(|role| reader(role)).max().unwrap_or(0);
         match (self.rows, self.open()) {
             // Whoever reads no field of a record does not get it.
-            (true, _) => own == most,
+            (true, open) => self.alone && !open || own == most,
             // Somebody who has not signed in reads a record that has a public field.
             (false, true) => own == 3,
             (false, false) => self.alone || own == 2,

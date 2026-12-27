@@ -26,7 +26,10 @@ decode_record({nullable, T}, V) -> {ok, decode_record(T, V)};
 %% one than the queue does, see delivery_short.
 decode_record({key, _}, Key) when is_binary(Key) ->
     %% The key of another record, which an address can hold.
-    try match = identifier(Key), true = Key =/= <<".">> andalso Key =/= <<"..">>, {key, Key} catch error:_ -> throw(bad_record) end;
+    case re:run(Key, <<"\\A(?!\\.{1,2}\\z)[A-Za-z0-9._:-]{1,128}\\z">>, [{capture, none}]) of
+        match -> {key, Key};
+        nomatch -> throw(bad_record)
+    end;
 decode_record(int, N) when is_integer(N), (N bsr 8192 =:= 0 orelse N bsr 8192 =:= -1) -> N;
 decode_record(string, S) when is_binary(S) -> S;
 decode_record(bool, B) when is_boolean(B) -> B;

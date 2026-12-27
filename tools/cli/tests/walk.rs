@@ -146,8 +146,8 @@ fn a_page_that_asks_too_often_is_a_finding() {
     let dir = service();
     let root = &dir.path().join("shop");
     let view = TASKS
-        .replace("_ -> html.ul(map(items, row))", "_ -> html.ul([..map(items, asked), ..map(items, row), ..map(items, asked)])")
-        .replace("row found task.Found", "asked found task.Found!Read<task> = case task.get(found.key)\n  Ok(own) -> html.li([html.text(\"Again \" <> own.value.title)])\n  Error(Nil) -> html.li([html.text(\"Gone\")])\nrow found task.Found");
+        .replace("_ -> html.ul(map(items, row))", "_ -> html.ul([..map(items, asked), ..map(items, row), ..map(items, again)])")
+        .replace("row found task.Found", "asked found task.Found!Read<task> = task.list(Ok(found.value.title)) counted(\"First \" <> found.value.title)\nagain found task.Found!Read<task> = task.list(Ok(\"x\" <> found.value.title)) counted(\"Then \" <> found.value.title)\ncounted page task.Listed name = case page.items\n  [] -> html.li([html.text(name)])\n  [_, ..] -> html.li([html.text(\"More than \" <> name)])\nrow found task.Found");
     fs::write(root.join("src/site.aivl"), view).unwrap();
     let report = walked(root, &[]);
     let found = findings(&report);
@@ -398,7 +398,7 @@ fn a_page_that_nobody_gets_is_never_shown() {
     let dir = service();
     let root = &dir.path().join("shop");
     let new = [("src/site.aivl", "after |> task.list desk Ok", "after |> task.list listed"), ("src/site.aivl", "desk page task.Listed =", "listed page task.Listed = case page.items\n  [] -> Error(Nil)\n  _ -> page |> desk Ok\ndesk page task.Listed =")];
-    finds(&changed(root, &new, &[]), "Y014", &["/ leads to /desk/, and a member gets no page there, as long as there is no record, because"]);
+    finds(&changed(root, &new, &[]), "Y014", &["/ leads to /desk/, and a member gets no page there, as long as nobody has added a record, because"]);
 }
 
 /// Nobody types a word when a form goes out as it stands.

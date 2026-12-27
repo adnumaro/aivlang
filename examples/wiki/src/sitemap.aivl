@@ -1,1 +1,1 @@
-Page = Index(after Result(String, Nil)) | One(key article.Key)
+Page = About | Index(after Result(String, Nil)) | One(key article.Key)
