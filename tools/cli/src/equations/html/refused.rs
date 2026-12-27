@@ -1,9 +1,10 @@
 //! The part of a page that the types refuse: where it stands in the source, and the
 //! sentence or the correction for it.
-use super::{Module, SILENT, Term, module, plainly};
+use super::{Module, SILENT, Term, alone, module, plainly};
 use crate::{
     Diagnostic,
     equations::{Spanned, Token, declarations, loops, names::arguments, words::respelled},
+    repair::Why,
 };
 use std::{collections::BTreeSet, ops::Range};
 
@@ -627,6 +628,12 @@ pub(in crate::equations) fn explain(
                 let gone = (*start as usize..*end as usize, String::new());
                 let change = part.chain([gone]).collect();
                 respelled("T001", module, source, at, why, change)
+            }
+            // `["a"]` is one text, and no list goes around it.
+            None if listed && !bare && all.len() == 1 => {
+                let change = found.map(|(_, string)| (range_of(tokens, &range), string));
+                let done = respelled("T001", module, source, at, why, change.collect());
+                done.reasoned(&Why::fixed(alone::WHY))
             }
             None => written(why, found.collect(), listed && bare),
         };

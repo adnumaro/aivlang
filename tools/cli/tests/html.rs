@@ -10,7 +10,7 @@ const HEAD: &str = r#"<meta charset="utf-8"><meta name="viewport" content="width
 /// What the address of an empty file has at its end.
 const EMPTY: &str = "?v=e3b0c44298fc";
 /// Every class of these tests, also the odd ones.
-const CSS: &str = r#".a, .x, .y, .z, .row, .dark {} .x\" {} .name\=\"title {} .\<b\>\&amp\;\<\/b\> {} .\"\'\` {} .\0 é😀 {}"#;
+const CSS: &str = r#".a, .x, .y, .z, .row, .dark, .lead, .wide, .wide-lead, .case, .Lead {} .x\" {} .name\=\"title {} .\<b\>\&amp\;\<\/b\> {} .\"\'\` {} .\0 é😀 {}"#;
 
 fn project(source: &str) -> TempDir {
     let dir = tempfile::tempdir().unwrap();
@@ -516,20 +516,19 @@ fn a_value_of_another_type_gets_the_way_to_its_place() {
 /// Only one function makes a part of a String, so the Kit writes it.
 #[test]
 fn a_string_among_the_parts_goes_in_as_text() {
-    let source = |ty: &str, [list, alone, name, number, first]: [&str; 5]| {
-        page(
-            "html.br, html.p(names), html.p([html.br, both(\"d\", 4)])".replace("names", list).as_str(),
-            &format!("both name n{ty} = [html.em({alone}), {name}, {number}, html.strong([{first}, html.br])] |> html.span\n"),
-        )
-    };
-    let written = source(" Int", [r#"["a", "<b>"]"#, r#""c""#, "name <> \"!\"", "n", r#""e", 5"#]);
-    let corrected = source("", [
-        r#"[html.text("a"), html.text("<b>")]"#,
-        r#""c""#,
-        "html.text(name <> \"!\")",
-        "html.text(f\"$n:d\")",
-        r#"html.text("e"), html.text("5")"#,
-    ]);
+    let written = page(
+        r#"html.br, html.p(["a", "<b>"]), html.p([html.br, both("d", 4)])"#,
+        "both name n Int = [html.em(\"c\"), name <> \"!\", n, html.strong([\"e\", 5, html.br])] |> html.span\n",
+    );
+    let corrected = "main!Print = page |> html.render print
+page =
+  p = [html.text(\"a\"), html.text(\"<b>\")] |> html.p
+  p2 = [html.br, both(\"d\", 4)] |> html.p
+  Html(lang: \"en\", title: \"T\", head: [], before: [], main: [html.br, p, p2], after: [])
+both name n =
+  strong = [html.text(\"e\"), html.text(\"5\"), html.br] |> html.strong
+  [html.em(\"c\"), html.text(name <> \"!\"), html.text(f\"$n:d\"), strong] |> html.span
+";
     let dir = project(&written);
     let (ok, text) = asked("run", dir.path());
     assert!(ok, "{text}");
@@ -556,7 +555,7 @@ fn built(source: &str) -> String {
 #[test]
 fn one_part_stands_without_a_list() {
     let long = "main!Print = Html(lang: \"en\", title: \"\", head: [html.description(\"d\")], before: [html.header([html.text(\"top\")])], main: [html.p([html.strong([html.text(\"a\")])]), card(html.br, [html.hr], \"t\")], after: []) |> html.render print\ncard inside Node more List(Node) title String = html.section([html.h2([html.text(title)]), html.p([inside]), ..more])\nAct = Go | Stop\n";
-    let short = "main!Print = Html(lang: \"en\", title: \"\", head: html.description(\"d\"), before: html.header(\"top\"), main: [html.p(html.strong(\"a\")), card(html.br, html.hr, \"t\")], after: []) |> html.render print\ncard inside more title = [html.h2(title), html.p([inside]), ..more] |> html.section\nAct = Go | Stop\n";
+    let short = "main!Print =\n  p = \"a\" |> html.strong html.p\n  Html(lang: \"en\", title: \"\", head: html.description(\"d\"), before: html.header(\"top\"), main: [p, card(html.br, html.hr, \"t\")], after: []) |> html.render print\ncard inside more title = [html.h2(title), html.p([inside]), ..more] |> html.section\nAct = Go | Stop\n";
     assert_eq!(built(long), short);
     assert_eq!(built(short), short);
     let run = |source: &str| {
@@ -635,7 +634,7 @@ fn a_parameter_takes_a_text_a_part_and_a_list() {
     }
     // What the brackets alone say stays in the source.
     let shown = "shown part = case part\n  Ok(one) -> html.p([one])\n  Error(Nil) -> html.br\n";
-    let source = page("[shown(Ok(html.br)), html.hr]", shown).replace("[[", "[").replace("]]", "]");
+    let source = page("shown(found), html.hr", &format!("found = Ok(html.br)\n{shown}"));
     assert_eq!(built(&source), source);
 }
 
@@ -798,22 +797,19 @@ fn a_spread_among_the_parts_is_written_right() {
     let more = "names = [\"a\", \"b\"]\nitem name = html.li(name)\nitems = map(names, item)\n";
     let texts = "..map(names, html.text)";
     for (written, corrected) in [
-        (r#"html.p(["x", ..map(names, html.text), "y", 5, ..html.br])"#, format!(r#"html.p([html.text("x"), {texts}, html.text("y"), html.text("5"), html.br])"#)),
-        ("html.p([html.br, ..names, html.br])", format!("html.p([html.br, {texts}, html.br])")),
-        (r#"html.p([..names, "x", ..names])"#, format!(r#"html.p([{texts}, html.text("x"), {texts}])"#)),
-        ("html.p([..names, html.br])", format!("html.p([{texts}, html.br])")),
-        (r#"html.aside("T", [..names, "x"])"#, format!(r#"html.aside("T", [{texts}, html.text("x")])"#)),
-        (r#"html.p([html.br, .."x", ..("y" <> "z")])"#, r#"html.p([html.br, html.text("x"), html.text("y" <> "z")])"#.into()),
+        (r#"html.p(["x", ..map(names, html.text), "y", 5, ..html.br])"#, format!(r#"[html.text("x"), {texts}, html.text("y"), html.text("5"), html.br] |> html.p"#)),
+        ("html.p([html.br, ..names, html.br])", format!("[html.br, {texts}, html.br] |> html.p")),
+        (r#"html.p([..names, "x", ..names])"#, format!(r#"[{texts}, html.text("x"), {texts}] |> html.p"#)),
+        ("html.p([..names, html.br])", format!("[{texts}, html.br] |> html.p")),
+        (r#"html.aside("T", [..names, "x"])"#, format!(r#""T", [{texts}, html.text("x")] |> html.aside"#)),
+        (r#"html.p([html.br, .."x", ..("y" <> "z")])"#, r#"[html.br, html.text("x"), html.text("y" <> "z")] |> html.p"#.into()),
         ("html.ul([items])", "html.ul(items)".into()),
-        ("html.ul([item(\"c\"), items, item(\"d\")])", "html.ul([item(\"c\"), ..items, item(\"d\")])".into()),
-        ("html.ul([items, item(\"c\"), items])", "html.ul([..items, item(\"c\"), ..items])".into()),
-        ("html.ul([map(names, item), ..items])", "html.ul([..map(names, item), ..items])".into()),
+        ("html.ul([item(\"c\"), items, item(\"d\")])", "[item(\"c\"), ..items, item(\"d\")] |> html.ul".into()),
+        ("html.ul([items, item(\"c\"), items])", "[..items, item(\"c\"), ..items] |> html.ul".into()),
+        ("html.ul([map(names, item), ..items])", "[..map(names, item), ..items] |> html.ul".into()),
     ] {
-        let dir = project(&page(written, more));
-        let (ok, text) = asked("build", dir.path());
-        assert!(ok, "{written}\n{text}");
-        let source = fs::read_to_string(dir.path().join("src/main.aivl")).unwrap();
-        assert_eq!(source, page(&corrected, more).replace("main: [", "main: ").replace("], after", ", after"), "{written}");
+        let source = |card: &str| page("card", &format!("card = {card}\n{more}"));
+        assert_eq!(built(&source(written)), source(&corrected).replace("[card]", "card"), "{written}");
     }
 }
 
@@ -1055,4 +1051,105 @@ nest n =
         seen += &text;
     }
     panic!("{seen}");
+}
+
+/// Each element with several parts of its own gets a row and a name, wherever its row stands.
+/// So does an element where the brackets of a row pile up. The page stays the same.
+#[test]
+fn a_nested_part_gets_a_row_and_a_name() {
+    for (written, left) in [
+        ("card = html.section([html.h2(\"A\"), html.ul([html.li(\"b\"), html.li(\"c\")])])", "card =\n  ul = [html.li(\"b\"), html.li(\"c\")] |> html.ul\n  [html.h2(\"A\"), ul] |> html.section"),
+        // The inner one first, and the calls that take nothing else go with it.
+        ("card = html.section([html.div(html.ul([html.li([html.br, html.em(\"b\")]), html.li(\"c\")])), html.br])", "card =\n  li = [html.br, html.em(\"b\")] |> html.li\n  div = [li, html.li(\"c\")] |> html.ul html.div\n  [div, html.br] |> html.section"),
+        // A row of a body, of a case and of a condition.
+        ("card =\n  all = html.div([html.br, html.p([html.br, html.br])])\n  html.section([all, html.p([html.em(\"a\"), html.br])])", "card =\n  p = [html.br, html.br] |> html.p\n  all = [html.br, p] |> html.div\n  p2 = [html.em(\"a\"), html.br] |> html.p\n  [all, p2] |> html.section"),
+        ("card = shown(Ok(\"a\"))\nshown one = case one\n  Ok(text) -> html.div([html.br, html.p([html.br, html.text(text)])])\n  Error(Nil) -> html.br", "card = \"a\" |> Ok shown\nshown one = case one\n  Ok(text) ->\n    p = [html.br, html.text(text)] |> html.p\n    [html.br, p] |> html.div\n  Error(Nil) -> html.br"),
+        ("card = many(2)\nmany n =\n  n > 1 -> html.div([html.br, html.p([html.br, html.br])])\n  _ -> html.br", "card = many(2)\nmany n =\n  n > 1 ->\n    p = [html.br, html.br] |> html.p\n    [html.br, p] |> html.div\n  _ -> html.br"),
+        // Nothing but its place in another call says that it nests.
+        ("card = html.nav(\"N\", html.ul([html.li(\"b\"), html.li(\"c\")]))", "card =\n  ul = [html.li(\"b\"), html.li(\"c\")] |> html.ul\n  html.nav(\"N\", ul)"),
+        ("card = frame(\"a\", html.p(html.a(\"https://example.org/\" <> trim(trim(\"b\")), \"c\")))\nframe title parts = [html.h2(title), ..parts] |> html.div\ntrim x = x <> \"\"", "card =\n  p = \"https://example.org/\" <> trim(trim(\"b\")), \"c\" |> html.a html.p\n  frame(\"a\", p)\nframe title parts = [html.h2(title), ..parts] |> html.div\ntrim x = x <> \"\""),
+    ] {
+        let source = page("card", &format!("{written}\n"));
+        let done = page("card", &format!("{left}\n")).replace("[card]", "card");
+        assert_eq!(built(&source), done, "{written}");
+        assert_eq!(built(&done), done);
+    }
+}
+
+/// One class is a name, and then the function is. A number only tells two of them apart.
+#[test]
+fn a_part_has_the_name_of_its_class_or_of_its_function() {
+    let name = |part: &str, more: &str| {
+        let source = built(&page("card", &format!("card = html.section([html.br, {part}])\n{more}")));
+        let row = source.lines().skip_while(|row| !row.starts_with("card")).nth(1).unwrap().to_owned();
+        row.trim().split(' ').next().unwrap().to_owned()
+    };
+    for (part, more, wanted) in [
+        ("html.div([html.class(\"lead\"), html.br])", "", "lead"),
+        ("html.div([html.class(\"wide-lead\"), html.br])", "", "wide_lead"),
+        ("html.div([html.class(\"lead\"), html.class(\"wide\")])", "", "div"),
+        ("html.div([html.class(\"case\"), html.br])", "", "div"),
+        ("html.div([html.class(\"Lead\"), html.br])", "", "div"),
+        ("html.div([html.p(html.class(\"lead\")), html.br])", "", "div"),
+        ("html.div([html.class(\"lead\"), html.br])", "lead = html.br\n", "div"),
+        ("box([html.br, html.br])", "box parts = html.div(parts)\n", "box2"),
+        ("html.div(box([html.br, html.br]))", "box parts = html.div(parts)\n", "div"),
+        ("html.div([html.br, html.br])", "div = html.br\n", "div2"),
+    ] {
+        assert_eq!(name(part, more), wanted, "{part} {more}");
+    }
+}
+
+/// An element goes before all that stands left of it. If both have an effect, it stays, and the
+/// build names the place.
+#[test]
+fn a_part_with_an_effect_keeps_its_turn() {
+    let more = "said word!Print =\n  done = print(word)\n  html.p(word)\n";
+    let row = |parts: &str| format!("card!Print = html.div([{parts}])\n{more}");
+    let run = |parts: &str| {
+        let source = page("card()", &row(parts)).replace("page =", "page!Print =").replace("card()", "card");
+        let dir = project(&source);
+        let before = asked("run", dir.path());
+        assert!(before.0, "{}", before.1);
+        let (ok, said) = asked("build", dir.path());
+        assert!(ok, "{said}");
+        assert_eq!(asked("run", dir.path()).1, before.1, "{parts}");
+        (said, fs::read_to_string(dir.path().join("src/main.aivl")).unwrap())
+    };
+    let (said, source) = run("said(\"a\"), html.section([said(\"b\"), html.br])");
+    assert!(source.contains("[said(\"a\"), html.section([said(\"b\"), html.br])] |> html.div"), "{source}");
+    assert!(said.contains("This part stays inside the row."), "{said}");
+    let (said, source) = run("html.section([said(\"a\"), html.br]), html.p([html.br, html.br]), said(\"b\")");
+    assert!(source.contains("  section = [said(\"a\"), html.br] |> html.section\n  p = "), "{source}");
+    assert!(!said.contains("stays inside"), "{said}");
+}
+
+/// The build says once for each kind what it rewrote, with one example from the source. That is
+/// the lesson for the next view, and a check says nothing about a form that it accepts.
+#[test]
+fn a_build_says_how_to_write_the_next_view() {
+    let source = page("card", "// Today\ncard = html.section([html.h2([html.text(\"Today\")]), html.ul([html.li([html.text(\"Shelves\")]), html.li([html.text(\"Boat\")])])\nnote = html.p([html.text(\"Two are open.\")])\n");
+    let dir = project(&source);
+    let (ok, said) = asked("check", dir.path());
+    assert!(ok && said.starts_with("OK · ") && said.lines().count() == 1, "{said}");
+    let (ok, said) = asked("build", dir.path());
+    assert!(ok, "{said}");
+    let (note, _) = said.split_once("Built · ").unwrap();
+    assert_eq!(note, r#"Corrected src/main.aivl · 5 lines
+  3 lines in src/main.aivl · One part, or one text, stands without a list.
+    - note = html.p([html.text("Two are open.")])
+    + note = html.p("Two are open.")
+  1 line in src/main.aivl · Keep source free of comments. Use the operation contract for intent.
+    - // Today
+  1 line in src/main.aivl · A closer was missing.
+  1 line in src/main.aivl · A part that holds several parts, or that nests deep, has a row and a name.
+  1 line in src/main.aivl · A row that builds an element from several parts has them before |>.
+    - card = html.section([html.h2([html.text("Today")]), html.ul([html.li([html.text("Shelves")]), html.li([html.text("Boat")])])
+    + card =
+    +   ul = [html.li("Shelves"), html.li("Boat")] |> html.ul
+    +   [html.h2("Today"), ul] |> html.section
+The files on disk have the new lines. A copy from before this build is out of date.
+"#);
+    let (_, again) = asked("build", dir.path());
+    assert!(again.starts_with("Built · "), "{again}");
 }

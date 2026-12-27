@@ -6,7 +6,10 @@ use super::{
     Diagnostic, Spanned, Token, declarations, error,
     words::{Change, reading, respelled},
 };
-use crate::{position, repair::Evidence};
+use crate::{
+    position,
+    repair::{Evidence, Why},
+};
 use std::collections::BTreeSet;
 
 /// More right places than a row of a common size has. Each one costs a check of the project.
@@ -16,7 +19,7 @@ const PLACES: usize = 12;
 /// equation gets the message alone. Go through it once if such equations become common.
 const LONGEST: usize = 1_000;
 
-fn closing(open: &Token) -> Option<(Token, &'static str)> {
+pub(super) fn closing(open: &Token) -> Option<(Token, &'static str)> {
     Some(match open {
         Token::LeftParen => (Token::RightParen, ")"),
         Token::LeftSquare => (Token::RightSquare, "]"),
@@ -26,7 +29,7 @@ fn closing(open: &Token) -> Option<(Token, &'static str)> {
     })
 }
 
-fn closes(token: &Token) -> bool {
+pub(super) fn closes(token: &Token) -> bool {
     use Token::*;
     matches!(token, RightParen | RightSquare | RightBrace | GtGt)
 }
@@ -363,7 +366,10 @@ pub(super) fn check(module: &str, source: &str, tokens: &[Spanned]) -> Result<()
         };
         let place = equation.tokens[at].0 as usize;
         if let Some(changes) = equation.exchanged() {
-            return Err(respelled("P003", module, source, place, why, changes).known());
+            let reason = Why::fixed("Each closer has the kind of its opener.");
+            let mut refused = respelled("P003", module, source, place, why, changes);
+            refused = refused.reasoned(&reason);
+            return Err(refused.known());
         }
         let count = |own: fn(&Token) -> bool| equation.kinds().filter(|t| own(t)).count();
         let (opens, closers) = (count(|t| closing(t).is_some()), count(closes));
@@ -387,6 +393,10 @@ pub(super) fn check(module: &str, source: &str, tokens: &[Spanned]) -> Result<()
         if places.is_empty() || places.len() > 5 * PLACES {
             return Err(refused);
         }
+        let reason = match opens > closers {
+            true => Why::fixed("A closer was missing."),
+            false => Why::fixed("There was a closer too many."),
+        };
         let ways = places.into_iter().map(|(range, to)| {
             let before = source[..range.start].trim_end();
             let last = equation
@@ -402,7 +412,10 @@ pub(super) fn check(module: &str, source: &str, tokens: &[Spanned]) -> Result<()
             };
             // Only a place that is right gets this far, see `project::decided`.
             let otherwise = "the program is right.";
-            reading(module, source, says, vec![vec![(range, to)]], otherwise)
+            let mut own = reading(module, source, says, vec![vec![(range, to)]], otherwise);
+            let edits = own.edits.iter_mut().flatten();
+            edits.for_each(|edit| edit.why = Some(reason.clone()));
+            own
         });
         return Err(refused.because(Evidence::Places(ways.collect())));
     }

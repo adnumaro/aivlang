@@ -1439,6 +1439,7 @@ pub(super) fn ask<'a>(
             start: range.start,
             from: source[range].into(),
             to,
+            why: None,
         });
         Reading {
             says: says.into(),
@@ -1474,6 +1475,7 @@ fn refuse(module: &str, source: &str, issues: &[Issue]) -> Diagnostic {
         start: range.start,
         from: source[range].into(),
         to,
+        why: None,
     };
     // Apply from the end, so that earlier offsets stay valid.
     let alike = issues.iter().rev().filter(|issue| issue.code == first.code);

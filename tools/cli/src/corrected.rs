@@ -5,14 +5,14 @@
 //! rest of the program shows that the Kit read it well. Every other refusal stays.
 use super::{
     Checked, broken_promise, changes, check_rules, clauses, decided, mechanical, moved, rows,
-    settle, shared,
+    settle, shared, told,
 };
 use crate::{
     Diagnostic, contract,
     effects::Unnamed,
     operation::Sources,
     position,
-    repair::{self, Edit, Known},
+    repair::{self, Edit, Known, Why},
 };
 use aiv_core::build::Target;
 use aiv_transition::{
@@ -36,6 +36,9 @@ pub struct Corrections {
     edits: Vec<Edit>,
     /// Each module and private function whose effects the Kit wrote in the header.
     headers: Vec<(String, String)>,
+    /// The elements of a page that stay inside another one, because a row of their own could
+    /// change what the program does.
+    nested: Vec<(String, usize)>,
     /// What the headers did not name before that.
     pub(crate) unnamed: Unnamed,
 }
@@ -115,7 +118,13 @@ fn rounds(
                 }
                 continue;
             }
+            // The program is right, and a row for a part of a page does not change what it does.
+            Ok(app) if !app.named.is_empty() => {
+                app.named.into_iter().for_each(|edit| done.apply(edit));
+                continue;
+            }
             Ok(app) => {
+                done.nested.clone_from(&app.nested);
                 *sources = next;
                 return Ok(Checked {
                     corrections: done,
@@ -159,7 +168,8 @@ fn rounds(
         if text && likely.iter().any(joins) {
             return Err(None);
         }
-        for edit in edits {
+        for mut edit in edits {
+            edit.why.get_or_insert_with(|| Why::of(&error));
             for (_, at, _) in likely.iter_mut().filter(|(own, ..)| *own == edit.module) {
                 *at = moved(*at, &edit);
             }
@@ -265,7 +275,11 @@ impl Held {
             let shared = own
                 .iter()
                 .any(|a| found.iter().any(|b| a.module == b.module));
-            found.extend(own.iter().cloned());
+            let own = own.iter().cloned().map(|mut edit| {
+                edit.why.get_or_insert_with(|| Why::of(error));
+                edit
+            });
+            found.extend(own);
             if shared {
                 found.sort_by_key(|edit| std::cmp::Reverse(edit.start));
             }
@@ -444,6 +458,7 @@ impl Corrections {
         }
         let _lock = repair::lock(root)?;
         let signed = contract::signed_files(root)?;
+        let mut corrected = Vec::new();
         for (module, text) in &self.text {
             let written = &self.written[module];
             let file = super::file(module);
@@ -478,7 +493,24 @@ impl Corrections {
                 line.push(shown![" · ", word, " of ", Shown::list(own, ", ")]);
             }
             show::whole(Shown::join(line));
+            corrected.push(told::Rewritten {
+                file,
+                written,
+                text,
+                edits: self
+                    .edits
+                    .iter()
+                    .filter(|edit| edit.module == *module)
+                    .collect(),
+                nested: self
+                    .nested
+                    .iter()
+                    .filter(|(own, _)| own == module)
+                    .map(|(_, at)| *at)
+                    .collect(),
+            });
         }
+        told::tell(&corrected);
         Ok(())
     }
 }
@@ -654,6 +686,7 @@ mod tests {
             start: 4,
             from: "print(label(order))".into(),
             to: "order |> label print".into(),
+            why: None,
         };
         let from = "x = print(label(order)) + y";
         let to = "x = order |> label print + y";

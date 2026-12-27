@@ -16,6 +16,7 @@ use aiv_transition::show::Message;
 use std::sync::{Arc, OnceLock};
 
 pub(crate) mod alone;
+pub(crate) mod named;
 mod refused;
 pub(super) use refused::{arity, explain, header, several, stage};
 
@@ -192,6 +193,11 @@ pub(crate) struct Places {
 }
 
 /// Whether an element takes a value of this type as its parts.
+/// A part or a list of them.
+fn gives_parts(ty: &Arc<Type>) -> bool {
+    Term::typed(ty).place().is_some()
+}
+
 pub(super) fn is_list_of_parts(ty: &Arc<Type>) -> bool {
     Term::typed(ty).place().is_some_and(|(_, listed)| listed)
 }

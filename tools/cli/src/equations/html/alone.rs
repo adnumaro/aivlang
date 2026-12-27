@@ -8,6 +8,7 @@ use crate::{
     effects::function_name,
     equations::{Token, canonical::ungroup, names::arguments, scan, words::respelled},
     loops,
+    repair::Why,
 };
 use aiv_core::{
     ast::{
@@ -17,6 +18,8 @@ use aiv_core::{
     type_::{LISTED_PART, ONE_PART, call_around, collapse_links},
 };
 use std::ops::Range;
+
+pub(super) const WHY: &str = "One part, or one text, stands without a list.";
 
 /// The value inside a mark.
 fn marked<'a>(expr: &'a TypedExpr, mark: (&str, &str)) -> Option<&'a TypedExpr> {
@@ -169,8 +172,9 @@ pub(crate) fn check(module: &str, source: &str, ast: &TypedModule) -> Result<(),
     let Some(at) = found.first().map(|(span, _)| span.start) else {
         return Ok(());
     };
-    let why = "One part, or one text, stands without a list.";
-    Err(respelled("P007", module, source, at, why, found).known())
+    Err(respelled("P007", module, source, at, WHY, found)
+        .known()
+        .reasoned(&Why::fixed(WHY)))
 }
 
 /// Write the list of each value that stands alone, and each chain as the calls that it stands

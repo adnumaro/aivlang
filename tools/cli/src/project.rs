@@ -27,6 +27,8 @@ use std::{
 mod corrected;
 #[path = "privacy.rs"]
 mod privacy;
+#[path = "told.rs"]
+mod told;
 #[path = "tried.rs"]
 mod tried;
 pub(crate) use corrected::{Corrections, Held};
@@ -81,6 +83,10 @@ pub struct Checked {
     pub(crate) needless: Vec<Needless>,
     /// The private functions whose header names other effects than they have, with the edit.
     pub(crate) headers: Vec<(String, Edit)>,
+    /// The rows for the elements of a page that have several parts of their own, and the place
+    /// of each one that stays where it is.
+    pub(crate) named: Vec<Edit>,
+    pub(crate) nested: Vec<(String, usize)>,
     /// The effects that private functions have and do not name.
     pub(crate) unnamed: effects::Unnamed,
     /// Where an equation still lacks an expression.
@@ -597,6 +603,16 @@ fn check_rules(
             let source = written.get(name).filter(|_| !app.policies[name].generated);
             let own = source.map(|source| annotations::headers(name, source, ast, &app.effects));
             app.headers.extend(own.into_iter().flatten());
+            if let Some(source) = source.filter(|_| app.builtins.contains_key(html::MODULE)) {
+                let effectful = |own: &str| match effects::primitive(own) {
+                    Some(effects::Primitive::Pure) => false,
+                    Some(effects::Primitive::Effect(_)) => true,
+                    None => app.effects.get(own).is_none_or(|all| !all.is_empty()),
+                };
+                let (rows, kept) = html::named::rows(name, source, ast, &effectful);
+                app.named.extend(rows);
+                app.nested.extend(kept.into_iter().map(|at| (name.clone(), at)));
+            }
         }
         Ok(app)
     })
@@ -1455,6 +1471,7 @@ fn rows(module: &str, before: &str, after: &str) -> Vec<Edit> {
         start,
         from,
         to,
+        why: None,
     };
     if old.len() != new.len() {
         let same = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
@@ -2237,6 +2254,8 @@ fn infer_modules(
         corrections: Default::default(),
         needless,
         headers: vec![],
+        named: vec![],
+        nested: vec![],
         unnamed,
         holes: vec![],
         bundle: Default::default(),

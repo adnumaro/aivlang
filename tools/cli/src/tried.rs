@@ -118,6 +118,7 @@ pub(super) fn together(
                     start: own.start,
                     from,
                     to: String::new(),
+                    why: None,
                 };
                 apply(&mut next, &mut ways, module, &edit);
             }

@@ -413,7 +413,10 @@ pub(super) fn check_typed(module: &str, source: &str, ast: &TypedModule) -> Resu
         let Some(at) = changes.iter().map(|(range, _)| range.start).min() else {
             return Ok(());
         };
-        let why = "A whole row takes the parts of an element before |>, and any other single call has them in its parentheses.";
+        let why = match changes.iter().all(|(_, to)| to.contains(" |> ")) {
+            true => "A row that builds an element from several parts has them before |>.",
+            false => "A row has |> for the parts of an element or for two calls and more. Any other call has its values in parentheses.",
+        };
         return Err(respelled("P007", module, source, at, why, changes).known());
     }
     found.sort_by_key(|e| e.location().start);
