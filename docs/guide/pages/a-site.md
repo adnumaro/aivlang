@@ -23,13 +23,19 @@ One function gives the HTML of every page. Here it is `view`, and it has a row f
 
 ```aiv main
 view page = case page
-  Home -> frame("Trips", [html.p([html.a(Town("Lima"), [html.text("Visit Lima")])])])
-  Prices -> frame("Prices", [html.p([html.text("Every trip costs 90 euros.")])])
-  Town(name) -> frame(name, [html.p([html.a(Prices, [html.text("What it costs")])])])
+  Home -> frame("Trips", visit)
+  Prices -> frame("Prices", html.p("Every trip costs 90 euros."))
+  Town(name) -> frame(name, cost)
 towns = [Town("Lima"), Town("São Paulo")]
-lost = frame("Nothing here", [html.p([html.text("No page is at this address.")])])
-frame title parts = Html(lang: "en", title, head: [html.stylesheet("/site.css")], before: [menu], main: [html.h1([html.text(title)]), ..parts], after: [])
-menu = html.nav("Main", [html.ul([html.class("menu"), html.li([html.a(Home, [html.text("Trips")])]), html.li([html.a(Prices, [html.text("Prices")])])])])
+lost = frame("Nothing here", html.p("No page is at this address."))
+frame title parts = Html(lang: "en", title, head: html.stylesheet("/site.css"), before: menu, main: [html.h1(title), ..parts], after: [])
+visit = "Lima" |> Town html.a("Visit Lima") html.p
+cost = Prices, "What it costs" |> html.a html.p
+menu =
+  trips = Home, "Trips" |> html.a html.li
+  prices = Prices, "Prices" |> html.a html.li
+  items = [html.class("menu"), trips, prices] |> html.ul
+  html.nav("Main", items)
 ```
 
 A link takes a page: `html.a(Town("Lima"), ...)`. So a link to a page that we do not have cannot be written, and neither can one that leaves the name of the town out. If we add a page to the type, Aiv asks for its row in `view`.
@@ -107,7 +113,7 @@ view page = case page
   Town(name) -> frame(name)
 towns = [Town("Lima")]
 lost = frame("Nothing here")
-frame title = Html(lang: "en", title, head: [html.stylesheet("/style.css")], before: [], main: [], after: [])
+frame title = Html(lang: "en", title, head: html.stylesheet("/style.css"), before: [], main: [], after: [])
 ```
 
 ```run
@@ -116,8 +122,8 @@ aivk check shop
 
 ```output
 H008 · "/style.css" is no page and no file of this program. Put the file at static/style.css, or write a value of the type Page for a page.
-  src/main.aivl:7:62
-  | ng: "en", title, head: [html.stylesheet("/style.css")], before: [], main: 
+  src/main.aivl:7:61
+  | ang: "en", title, head: html.stylesheet("/style.css"), before: [], main: [
   |                                         ^
 ```
 
@@ -136,8 +142,8 @@ Sort = Date | Price
 
 ```text shop/src/main.aivl
 view which = case which
-  Home -> frame("Welcome", [html.a(Trips(sort: Price, page: 1), [html.text("The cheapest trips")])])
-  Trips(sort, page) -> frame(f"Trips, page $page:d", [html.text(sorted(sort)), html.a(Trips(sort, page: page + 1), [html.text("More")])])
+  Home -> frame("Welcome", html.a(Trips(sort: Price, page: 1), "The cheapest trips"))
+  Trips(sort, page) -> f"Trips, page $page:d", [html.text(sorted(sort)), html.a(Trips(sort, page: page + 1), "More")] |> frame
 towns = []
 lost = frame("Nothing here", [])
 sorted sort = case sort
@@ -192,9 +198,9 @@ Sort = Date | Price
 
 ```text shop/src/main.aivl
 view which = case which
-  Home -> frame("Welcome", [html.form(Trips(sort: Price, words: ""), searching)])
+  Home -> frame("Welcome", html.form(Trips(sort: Price, words: ""), searching))
   Trips(words, ..) -> frame(f"Trips with $words", [])
-searching _ words = [html.input(words, "Search", []), html.submit([html.text("Search")])]
+searching _ words = [html.input(words, "Search", []), html.submit("Search")]
 towns = []
 lost = frame("Nothing here", [])
 frame title parts = Html(lang: "en", title, head: [], before: [], main: parts, after: [])
@@ -264,7 +270,7 @@ lost = frame("Nothing here", "")
 now!Clock =
   time = clock.now()
   f"$time:d"
-frame title text = Html(lang: "en", title, head: [], before: [], main: [html.text(text)], after: [])
+frame title text = Html(lang: "en", title, head: [], before: [], main: text, after: [])
 ```
 
 ```run

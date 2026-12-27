@@ -38,5 +38,6 @@ no_hours_come_back_with_what_was_typed =
 
 no_title_is_asked_for =
   add = Add(title: "", effort: 2, status: Open, notes: Error(Nil))
-  why = html.wrong("title", site.say(Empty, Desk(Error(Nil))))
+  desk = Desk(Error(Nil))
+  why = html.wrong("title", site.say(Empty, desk))
   html.expect(html.after_refused(two_tasks, add, why), ["textbox Title", " wrong", " text Fill this in.", "textbox Hours", " value 2"])

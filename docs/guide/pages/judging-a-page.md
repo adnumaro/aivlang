@@ -17,13 +17,15 @@ Page = Home | Town(name String)
 
 ```aiv main
 view page = case page
-  Home -> frame("Towns", [html.ul(map(names, item))])
-  Town(name) -> frame(name, [html.p([html.a(Home, [html.text("All towns")])])])
+  Home -> frame("Towns", list)
+  Town(name) -> frame(name, back)
 names = ["Lima", "Quito"]
 towns = map(names, Town)
-item name = html.li([html.text(name), html.text(" "), html.a(Town(name), [html.text("More")])])
-lost = frame("Nothing here", [html.p([html.text("No page is at this address.")])])
-frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
+item name = [html.text(name), html.text(" "), html.a(Town(name), "More")] |> html.li
+list = names |> map(item) html.ul
+back = Home, "All towns" |> html.a html.p
+lost = frame("Nothing here", html.p("No page is at this address."))
+frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1(title), ..parts], after: [])
 ```
 
 ```run
@@ -34,9 +36,9 @@ aivk judge shop
 ```output
 pages/sitemap · 9 of 9 filled.
 Y003 · Two links say "More" and lead to "/towns/Lima/" and "/towns/Quito/". In a list of links nobody can tell them apart. Put in each text what the link is about, such as the name of the item.
-  src/main.aivl:6:55 · main.item · /
-  | item name = html.li([html.text(name), html.text(" "), html.a(Town(name), [
-  |                                                       ^
+  src/main.aivl:6:47 · main.item · /
+  | item name = [html.text(name), html.text(" "), html.a(Town(name), "More")] 
+  |                                               ^
 1 finding in 4 pages
 ```
 
@@ -46,13 +48,15 @@ We put the name of the town into the link:
 
 ```aiv main
 view page = case page
-  Home -> frame("Towns", [html.ul(map(names, item))])
-  Town(name) -> frame(name, [html.p([html.a(Home, [html.text("All towns")])])])
+  Home -> frame("Towns", list)
+  Town(name) -> frame(name, back)
 names = ["Lima", "Quito"]
 towns = map(names, Town)
-item name = html.li([html.a(Town(name), [html.text(name)])])
-lost = frame("Nothing here", [html.p([html.text("No page is at this address.")])])
-frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
+item name = name |> Town html.a(name) html.li
+list = names |> map(item) html.ul
+back = Home, "All towns" |> html.a html.p
+lost = frame("Nothing here", html.p("No page is at this address."))
+frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1(title), ..parts], after: [])
 ```
 
 ```run
@@ -77,12 +81,12 @@ It cannot know every town that somebody can ask for, and a page that reads somet
 
 ```text shop/src/main.aivl
 view page!Clock = case page
-  Home -> clock.now() |> front
+  Home -> front(clock.now())
   Town(name) -> frame(name, [])
 towns = []
 lost = frame("Nothing here", [])
-front time Int = frame("Towns", [html.p([html.text(f"Read at $time:d")])])
-frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
+front time = frame("Towns", html.p(f"Read at $time:d"))
+frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1(title), ..parts], after: [])
 ```
 
 ```run
@@ -128,9 +132,10 @@ aivk form modules/main exports=main imports=aiv/console,aiv/html grants=Print
 main!Print = front |> html.render print
 front = page(["Lima", "Quito"])
 empty = page([])
-page towns = Html(lang: "en", title: "Towns", head: [], before: [], main: [html.h1([html.text("Towns")]), html.ul(map(towns, item))], after: [])
-item town = html.li([html.text(town)])
-about town = Html(lang: "en", title: town, head: [], before: [], main: [html.h1([html.text(town)])], after: [])
+page towns =
+  list = towns |> map(html.li) html.ul
+  Html(lang: "en", title: "Towns", head: [], before: [], main: [html.h1("Towns"), list], after: [])
+about town = Html(lang: "en", title: town, head: [], before: [], main: html.h1(town), after: [])
 ```
 
 ```run
@@ -138,10 +143,10 @@ aivk judge shop
 ```
 
 ```output
-Y008 · html.ul is empty, so nobody can tell whether there is nothing or something is missing. When the list has no items, write a sentence in its place, as html.p([html.text("No results")]).
-  src/main.aivl:4:107 · main.page · main.empty
-  | , main: [html.h1([html.text("Towns")]), html.ul(map(towns, item))], after:
-  |                                         ^
+Y008 · html.ul is empty, so nobody can tell whether there is nothing or something is missing. When the list has no items, write a sentence in its place, as html.p("No results").
+  src/main.aivl:5:32 · main.page · main.empty
+  |   list = towns |> map(html.li) html.ul
+  |                                ^
 Y010 · main.about gives an Html, and no page that was judged comes from it. Call it with example values in an equation without parameters.
 2 findings in 2 pages
 ```
@@ -156,11 +161,12 @@ Y010 · main.about gives an Html, and no page that was judged comes from it. Cal
 main!Print = front |> html.render print
 front = page(["Lima", "Quito"])
 empty = page([])
-page towns = Html(lang: "en", title: "Towns", head: [], before: [html.header([html.a("https://example.org", [html.text("Start")])])], main: [html.h1([html.text("Towns")]), list(towns)], after: [])
+page towns =
+  start = "https://example.org", "Start" |> html.a html.header
+  Html(lang: "en", title: "Towns", head: [], before: start, main: [html.h1("Towns"), list(towns)], after: [])
 list towns = case towns
-  [] -> html.p([html.text("There are no towns yet.")])
-  _ -> html.ul(map(towns, item))
-item town = html.li([html.text(town)])
+  [] -> html.p("There are no towns yet.")
+  _ -> towns |> map(html.li) html.ul
 ```
 
 ```run

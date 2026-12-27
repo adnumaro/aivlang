@@ -23,26 +23,30 @@ Page = Home | Tasks(after Result(String, Nil)) | One(key task.Key)
 
 ```text shop/src/site.aivl
 view page!Person,Read<task> = case page
-  Home -> Ok(frame("Desk", [html.p([welcome()])]))
+  Home ->
+    line = html.p(welcome())
+    "Desk", line |> frame Ok
   Tasks(after) -> after |> task.list tasks Ok
   One(key) -> case task.get(key)
     Ok(found) -> found |> one Ok
     Error(Nil) -> Error(Nil)
 welcome!Person = case person.signed_in()
-  True -> html.a(Tasks(Error(Nil)), [html.text("Your tasks")])
+  True -> html.a(Tasks(Error(Nil)), "Your tasks")
   False -> html.text("Sign in to see your tasks.")
-tasks page task.Listed = frame("Tasks", [rows(page.items)])
+tasks page task.Listed = frame("Tasks", rows(page.items))
 rows items = case items
-  [] -> html.p([html.text("There are no tasks yet.")])
-  _ -> html.ul(map(items, row))
-row found task.Found = html.li([html.a(One(found.key), [html.text(found.value.title)])])
-one found task.Found = frame(found.value.title, [html.p([html.text(noted(found.value.notes))])])
+  [] -> html.p("There are no tasks yet.")
+  _ -> items |> map(row) html.ul
+row found task.Found = One(found.key), found.value.title |> html.a html.li
+one found task.Found =
+  notes = found.value.notes |> noted html.p
+  frame(found.value.title, notes)
 noted notes = case notes
   Ok(text) -> text
   Error(Nil) -> "The notes are for the owner."
-lost = frame("Nothing here", [html.p([html.text("There is no page here for you.")])])
-sign_in _ = frame("Sign in", [html.p([html.text("This page is for people of the service.")])])
-frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
+lost = frame("Nothing here", html.p("There is no page here for you."))
+sign_in _ = frame("Sign in", html.p("This page is for people of the service."))
+frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1(title), ..parts], after: [])
 ```
 
 The grant `Read<task>` brings the store `task`, which holds the records of the form `access/task`. Its types always carry its name, as in `task.Found`. Two of its functions read:
@@ -80,11 +84,11 @@ The 3 pages are not judged yet. aivk judge looks at those that need no request, 
 access/task · 8 of 8 filled.
 Only the owner reads notes.
 Written, and aivk check refuses it:
-T001 · Expected String and found Result(String, Nil).
-  Also T001 on line 15: the same.
-  src/site.aivl:14:67
-  | l.li([html.a(One(found.key), [html.text(found.value.title)])])
-  |                                         ^
+T001 · html.a takes parts, and this is a Result. Match it with case, Ok(x) and Error(_).
+  Also T001 on line 19: Expected String and found Result(String, Nil).
+  src/site.aivl:16:40
+  | row found task.Found = One(found.key), found.value.title |> html.a html.li
+  |                                        ^
 access/task · 8 of 8 filled.
 Only the owner reads notes.
 ```

@@ -126,8 +126,6 @@ fn fixed_arguments_have_one_spelling_and_a_complete_source_span() {
         assert_eq!(focus["source"], format!("main = {body}"));
     }
     for body in [
-        "inc(1),2 |> add inc",
-        "(inc(1)),2 |> add inc",
         "add(inc(1),(2))",
         "inc(1),((2)) |> add inc",
         "1 |> inc add(1+1)",
@@ -144,6 +142,8 @@ fn fixed_arguments_have_one_spelling_and_a_complete_source_span() {
     for (body, chain) in [
         ("1 |> add(2) inc", "1, 2 |> add inc"),
         ("add(inc(1),2)", "1 |> inc add(2)"),
+        ("inc(1),2 |> add inc", "1 |> inc add(2) inc"),
+        ("(inc(1)),2 |> add inc", "1 |> inc add(2) inc"),
         ("add(inc(1),-2)", "1 |> inc add(-2)"),
         ("1 |> inc add(2,)", "1 |> inc add(2)"),
         ("1 |> inc add (2)", "1 |> inc add(2)"),

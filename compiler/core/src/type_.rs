@@ -22,6 +22,7 @@ pub use environment::*;
 pub use error::{Error, Problems, UnifyErrorSituation, Warning};
 pub(crate) use expression::ExprTyper;
 use expression::Purity;
+pub use expression::{LISTED_PART, ONE_PART, call_around};
 pub use fields::FieldMap;
 use hexpm::version::Version;
 pub use prelude::*;

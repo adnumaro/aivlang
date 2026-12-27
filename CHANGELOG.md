@@ -20,6 +20,40 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - A program with pages is packed faster, because the Kit compiles its own modules at the same time and `aiv/html` only once. `aivk check` of a program with pages takes 0.01 seconds longer.
 
+## 0.3.0-dev.41
+
+A page is written with named parts, one chain on each line, so that no line ends in a run of closing brackets. A build writes the names and the rows by itself, and says what it rewrote. The Kit also helps with a bracket that is missing or wrong. The HTML of a page is the same as before. An AI agent wrote this version. The agent that leads the work wrote nested views by hand and read what a build made of them, and one AI reader that had not written the text read the guide once. Nobody outside the project has reviewed this version.
+
+- `aivk build` gives an element with several parts of its own a row and a name. So `html.section([html.h2("Today"), html.ul([a, b])])` becomes `ul = [a, b] |> html.ul` and `[html.h2("Today"), ul] |> html.section`. It does the same for any element of a row that has more than three brackets open or ends in more than two. The name is the class of the element, if it has exactly one, and otherwise its function, with a number if that name is taken. A name that the author wrote stays. If the element and something before it have an effect, it stays where it is and the build names the place.
+
+- `aivk build` says what it corrected. Each kind of correction has one line, with the number of lines, the files and one example from the source, before and after. Only the effects that a build writes in the first line of a private function have no line of their own, because the first line of the report names those functions. A last line says that the files on disk have changed. `aivk check` and `aivk run` still say nothing about a form that they accept. Before, a build said only how many lines of each file it had corrected.
+
+- One part, or one text, stands without a list wherever a function or a field takes a list of parts: `html.h2("A new task")`, `html.li(html.a(Home, "The start"))`, `Html(..., main: card, ...)`. Until now `aivk build` wrote `html.h2([html.text("A new task")])`. It now writes the short form in every source. A text among other parts keeps `html.text`, because a class that somebody writes as a text would show on the page and nothing would say so. A list stays if only its brackets say that a value is a part, as in `wrap part = html.div([part])`.
+
+  - The value of a parameter that only goes where parts go is a text, as in `item name = html.li(name)`. If a caller gives it a part or a list, it takes parts, and every other caller can still give it a text. The order of the callers changes nothing.
+
+  - A text goes into an element from `map` too, as in `names |> map(html.li) html.ul`. Before, this needed an equation of its own.
+
+- A row that builds an element from several parts has the list first, as in `[title, tasks] |> html.section`, also for a function of the program that takes parts last. `aivk build` turns `html.section([title, tasks])` into it if it is a whole row. Inside another expression the element stays a call. Every other call of one function stays a call, as `html.h2(title)`.
+
+- `html.form` starts a chain with its act and the function that gives its parts, as in `Add(title: _, effort: 1), adding |> html.form html.section`. The values that a person fills in, written `_`, were refused there as missing. `html.sign_in` can stand later in a chain. A function of a chain that gets one value now takes a page or a text of the source for an address, as a call does.
+
+- If the first value of a chain with several values is a call, the Kit writes the chain in the right form. `One(key), "Open" |> html.a html.p` becomes `key |> One html.a("Open") html.p`. This was refused before, in every program.
+
+- The checks of classes, addresses and acts read a chain as the calls that it stands for. Before, a class that reached `html.class` through a chain was refused as one from data.
+
+- `P003` for a bracket names everything that is still open, with row and column, says which closer it found and which one is due, and points at the opening one. It said only `Expected a closing delimiter` at the end of the row. This and what follows hold for every equation.
+
+  - If the closers of one run have the wrong kind or order, as in `f([x)]`, the Kit writes the right ones, because the opening ones leave one way.
+
+  - If closers are missing or too many in one place, the Kit tries every place where they can stand or go. If exactly one gives a program without another fault, that is the correction, and `aivk build` writes it. With more than one the program is refused, and the message has the row for each. Of 455 views with one wrong bracket, made from the two example sites, the Kit gave back the source of 450 and refused the others. None became another program.
+
+- A page or an address inside a list or a tuple before `|>` becomes an address, as it does between the parentheses of a call. `html.div(map(["https://a.example"], link))` was right, and the chain that `aivk build` makes of it was refused.
+
+- Several parts without their list, as in `html.section(title, tasks)`, become a list. If a text is among them the Kit refuses the call, because the text could be meant as a class.
+
+- `aivk dev` keeps what the answer to a form says. Its reload waited for a form that was on its way and then asked for the page again. The page that came knew nothing of the form, so `Fill this in.` and `Added.` were gone after some milliseconds. The answer to a form now calls off a reload that waits.
+
 ## 0.3.0-dev.40
 
 In this version a program has web pages. A page is a value that a function builds with the new module `aiv/html`. A program lists all its pages in one type, and a contract, which is a file of the project, gives each page its address. A site is a program with pages and without a database, and `aivk build` writes the pages that need no server as files. A service is a program that Aiv builds from a project and that keeps its records in PostgreSQL. Its pages show each person their records and take forms. A form is built from an act, which is a value that names what a person asks for. `aivk judge` checks one page, and `aivk walk` checks every page that a person can reach. Both work out what a person who uses a screen reader or a keyboard gets, and no browser runs for that. Aiv UI, the interface library of earlier versions, is removed. AI agents wrote all of this. Seven AI readers that had not written the code checked it once, and the agents that wrote it repaired what the readers found. Nobody read the repairs again, and nobody outside the project has reviewed this version.

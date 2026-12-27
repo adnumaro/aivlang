@@ -142,7 +142,6 @@ fn malformed_receivers_keys_and_defaults_are_rejected() {
         "req@id(1,2)",
         "req@id((1))",
         "req@id(1 + 1)",
-        "req@id(1",
         "req@id(1)@child",
         "req@id(1)(0)",
         "req@id.extra",

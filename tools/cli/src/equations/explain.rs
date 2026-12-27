@@ -240,6 +240,10 @@ fn staged(
     let place = tokens.iter().position(|t| t.0 as usize == at)?;
     let row = tokens[..place].iter().rev().take_while(|t| t.1 != NewLine);
     row.into_iter().find(|t| t.1 == Pipe)?;
+    let starts = |t: &Spanned| matches!(t.1, NewLine | Equal | RArrow);
+    let first = tokens[..place].iter().rposition(starts);
+    let input = first.filter(|_| tokens[place - 1].1 == Pipe);
+    let input = input.map(|first| first + 1..place - 1);
     let end = match &tokens[place..] {
         [(_, Name { .. }, _), (_, Dot, _), (_, Name { .. }, end), ..] => *end,
         [(_, Name { .. } | UpName { .. }, end), ..] => *end,
@@ -252,7 +256,7 @@ fn staged(
     let own = own && lines.iter().any(|line| line[0].1 == tokens[place].1);
     let (wanted, given) = (parameters(wanted)?, parameters(given)?);
     match (wanted.as_slice(), given.as_slice()) {
-        ([takes], [gets]) if page && let Some(why) = html::stage(name, takes, gets) => {
+        ([takes], [gets]) if page && let Some(why) = html::stage(source, tokens, input, name, takes, gets) => {
             Some((why, Text::new()))
         }
         ([takes], [gets]) => Some((
@@ -669,6 +673,12 @@ pub(crate) fn explain(
     if page
         && error.message.starts_with("Incorrect arity")
         && let Some(better) = forms::settings(&error.module, source, &tokens, at)
+    {
+        return better;
+    }
+    if page
+        && error.message.starts_with("Incorrect arity")
+        && let Some(better) = html::several(&error.module, source, &tokens, at)
     {
         return better;
     }

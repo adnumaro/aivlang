@@ -582,7 +582,7 @@ impl Walk {
         }
         let mut others = plan.site.pages.iter().filter(|page| page.plain());
         let other = others.find(|page| page.fixed().as_deref() != Some(&*answer.address));
-        let other = other.map(|page| format!(", as html.a({}, [html.text(\"...\")])", page.name));
+        let other = other.map(|page| format!(", as html.a({}, \"...\")", page.name));
         let place = placed(page, page.find("main").unwrap_or_default());
         let message = format!(
             "{} has no link to another page, no form and no button for {}, who can only go back. Put a link into it{}.",

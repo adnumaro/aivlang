@@ -13,7 +13,7 @@ use tempfile::TempDir;
 
 const TYPES: &str = "Page = Home | Post(slug String) | Tasks(page Int) | Now | Long | Slow | Broken(secret String)\n";
 const VIEW: &str = r#"view page!Abort,Clock = case page
-  Home -> Ok(frame("Home", [html.p([html.a(Post("first"), [html.text("First")])])]))
+  Home -> Ok(frame("Home", html.p(html.a(Post("first"), "First"))))
   Post("none") -> Error(Nil)
   Post(slug) -> Ok(frame(slug, []))
   Tasks(at) -> Ok(frame(f"Tasks $at:d", []))
@@ -24,7 +24,7 @@ const VIEW: &str = r#"view page!Abort,Clock = case page
 rows n all =
   n > 0 -> rows(n - 1, [n, ..all])
   _ -> all
-row n = html.p([html.text(f"Row $n:d")])
+row n = html.p(f"Row $n:d")
 fib n =
   n < 2 -> n
   _ -> fib(n - 1) + fib(n - 2)
@@ -36,7 +36,7 @@ now!Clock =
 posts = [Post("first")]
 lost = frame("Nothing here", [])
 sorry = frame("Later", [])
-frame title parts = Html(lang: "en", title, head: [html.stylesheet("/site.css")], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
+frame title parts = Html(lang: "en", title, head: html.stylesheet("/site.css"), before: [], main: [html.h1(title), ..parts], after: [])
 "#;
 
 fn project() -> TempDir {
@@ -413,7 +413,7 @@ fn a_program_with_a_main_of_its_own_has_a_site_too() {
     let root = dir.path();
     projects::copy(Path::new("../../examples/outbound/samples"), &root.join("samples"));
     fs::write(root.join("src/sitemap.aivl"), "Page = Home | Odd(n Int)\n").unwrap();
-    let view = "view page = case page\n  Home -> frame(\"Home\")\n  Odd(n) -> frame(f\"$n:d\")\nframe title = Html(lang: \"en\", title, head: [], before: [], main: [html.h1([html.text(title)])], after: [])\n";
+    let view = "view page = case page\n  Home -> frame(\"Home\")\n  Odd(n) -> frame(f\"$n:d\")\nframe title = Html(lang: \"en\", title, head: [], before: [], main: html.h1(title), after: [])\n";
     fs::write(root.join("src/site.aivl"), view).unwrap();
     projects::fill(root, "modules/sitemap", &["exports=none"]);
     projects::fill(root, "modules/site", &["exports=view", "imports=aiv/html,sitemap", "calls=none"]);
@@ -505,8 +505,8 @@ fn a_form_leads_to_the_page_of_its_act() {
     let dir = project();
     let root = dir.path();
     fs::write(root.join("src/asks.aivl"), "Act = Find(slug String, tasks Int, more Int)\n").unwrap();
-    projects::edit(root, "src/site.aivl", "[html.p([html.a(Post(\"first\"), [html.text(\"First\")])])]", "[html.form(Find(slug: _, tasks: _, more: _), finding)]");
-    let more = r#"finding slug tasks more = [html.input(slug, "Name", []), html.select(tasks, "Tasks", numbers, []), html.radios(more, "More", numbers, []), html.submit([html.text("Go")])]
+    projects::edit(root, "src/site.aivl", "html.p(html.a(Post(\"first\"), \"First\"))", "html.form(Find(slug: _, tasks: _, more: _), finding)");
+    let more = r#"finding slug tasks more = [html.input(slug, "Name", []), html.select(tasks, "Tasks", numbers, []), html.radios(more, "More", numbers, []), html.submit("Go")]
 numbers = [html.option(1, "One"), html.option(2, "Two")]
 done act _ _ = case act
   Find(slug:, ..) -> html.go(Post(slug))

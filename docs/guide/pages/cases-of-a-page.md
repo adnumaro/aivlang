@@ -14,8 +14,10 @@ aivk form modules/main exports=main imports=aiv/console,aiv/html grants=Print
 main!Print = two |> html.render print
 Berth(name String, free Bool)
 two = berths([Berth(name: "North", free: True), Berth(name: "South", free: False)])
-berths all = Html(lang: "en", title: "Berths", head: [], before: [], main: [html.h1([html.text("Berths")]), html.ul(map(all, row))], after: [])
-row berth Berth = html.li([html.strong([html.text(berth.name)]), html.text(state(berth.free))])
+berths all =
+  rows = all |> map(row) html.ul
+  Html(lang: "en", title: "Berths", head: [], before: [], main: [html.h1("Berths"), rows], after: [])
+row berth Berth = [html.strong(berth.name), html.text(state(berth.free))] |> html.li
 state free = case free
   True -> ", free"
   False -> ", taken"
@@ -75,7 +77,7 @@ aivk judge shop
 ```output
 Y019 · Nobody hears "text taken" inside "item South". What a person hears there:
   text South
-  src/main.aivl:9:108 · main.each_berth_has_its_state
+  src/main.aivl:11:108 · main.each_berth_has_its_state
   | tem North", " text free", "item South", " text taken"])
   |                                         ^
 1 finding in 1 page · 1 case
@@ -92,7 +94,7 @@ aivk check shop
 
 ```output
 T001 · "no buton Save" begins with no word for a part of a page. aivk judge --tree prints the lines that a case can have. If only the words count, write "text buton Save".
-  src/main.aivl:9:66
+  src/main.aivl:11:66
   | = html.expect(two, ["heading 1 Berths", "no buton Save", "item North", " t
   |                                         ^
 ```

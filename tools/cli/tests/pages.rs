@@ -14,7 +14,7 @@ Name = Name(String)
 const VIEW: &str = r#"view page = case page
   Home -> frame("Home", [BODY])
   Pricing -> frame("Prices", [])
-  Post(slug) -> frame(slug, [html.a(Home, [html.text("Home")])])
+  Post(slug) -> frame(slug, html.a(Home, "Home"))
   NewPost -> frame("New", [])
   Tasks(sort, ..) -> frame(sorted(sort), [])
   Member(..) -> frame("Member", [])
@@ -23,7 +23,7 @@ sorted sort = case sort
   HighestPrice -> "price"
 written = [Post("first")]
 lost = frame("Nothing here", [])
-frame title body = Html(lang: "en", title: title, head: [html.stylesheet("/site.css")], before: [], main: body, after: [])
+frame title body = Html(lang: "en", title: title, head: html.stylesheet("/site.css"), before: [], main: body, after: [])
 "#;
 const FORM: [&str; 10] = [
     "view=site.view",
@@ -138,7 +138,7 @@ fn a_link_takes_a_page_or_an_address() {
     assert_eq!(own, links);
     // The same inside a helper, a record, a list and a tuple.
     let more = "Nav(to Url, label String)
-item to label = html.a(to, [html.text(label)])
+item to label = html.a(to, label)
 menu rows = case rows
   [] -> []
   [Nav(to, label), ..rest] -> [item(to, label), ..menu(rest)]
@@ -159,8 +159,8 @@ pairs rows = case rows
 fn links_stand_beside_a_spread() {
     let more = "menu = [Home, Pricing]
 others = [\"https://example.org\"]
-link to = html.li([html.a(to, [])])
-tone class = html.li([html.class(class)])
+link to = html.li(html.a(to, []))
+tone class = html.li(html.class(class))
 places = [html.at(Pricing, \"plans\")]
 list links = map(links, link)
 ";
@@ -180,6 +180,30 @@ list links = map(links, link)
     let wrong = |list: &str| wrong(&format!("html.ul(map({list}, link))"), &more.replace("example.org", "example"));
     let form = "is no address. An address in the source starts with https://, http://, mailto: or tel:, with / for a file of static/, or with # for a place in the page.";
     assert_eq!(wrong("[\"#top\", ..others, \"#end\"]"), format!("H008 · \"https://example\" {form}"));
+}
+
+/// A list before |> gets the addresses that it gets between the parentheses of a call. The
+/// build writes both rows in the same way.
+#[test]
+fn a_chain_takes_the_addresses_that_a_call_takes() {
+    let more = "link to = html.a(to, [])
+pairs all List(#(Url, String)) = map(all, pair)
+pair one #(Url, String) = html.a(one.0, one.1)
+under all List(Url) word = [html.text(word), ..map(all, link)]
+";
+    for (call, chain, shown) in [
+        ("html.p(map([\"#a\", \"#b\"], link))", "[\"#a\", \"#b\"] |> map(link) html.p", "<p><a href=\"#a\"></a><a href=\"#b\"></a></p>"),
+        ("html.p(pairs([#(Home, \"a\"), #(Pricing, \"b\")]))", "[#(Home, \"a\"), #(Pricing, \"b\")] |> pairs html.p", "<p><a href=\"/\">a</a><a href=\"/pricing/\">b</a></p>"),
+        ("html.p(under([\"#a\", \"#b\"], \"c\"))", "[\"#a\", \"#b\"], \"c\" |> under html.p", "<p>c<a href=\"#a\"></a><a href=\"#b\"></a></p>"),
+    ] {
+        for row in [call, chain] {
+            assert_eq!(home("card", &format!("card = {row}\n{more}")), shown, "{row}");
+        }
+        let dir = site("card", &format!("card = {call}\n{more}"));
+        accepted(&["build"], dir.path());
+        let source = fs::read_to_string(dir.path().join("src/site.aivl")).unwrap();
+        assert!(source.contains(&format!("\ncard = {chain}\n")), "{source}");
+    }
 }
 
 /// The address of a page can only mean that page, so the Kit writes its value.
@@ -256,20 +280,20 @@ fn every_file_that_a_stylesheet_names_is_there() {
 /// A class without a rule changes nothing on the page, and nobody notices.
 #[test]
 fn every_class_stands_in_a_stylesheet() {
-    let two = "tone sort = case sort\n  Due -> \"lead\"\n  HighestPrice -> \"wide\"\nbox class = html.p([html.class(\"lead \" <> class)])\n";
-    let own = "html.p([html.class(tone(Due))]), html.p([html.class(tone(HighestPrice))]), box(tone(Due)), box(\"wide\")";
+    let two = "tone sort = case sort\n  Due -> \"lead\"\n  HighestPrice -> \"wide\"\nbox class = html.p(html.class(\"lead \" <> class))\n";
+    let own = "html.p(html.class(tone(Due))), html.p(html.class(tone(HighestPrice))), box(tone(Due)), box(\"wide\")";
     assert_eq!(home(own, two), "<p class=\"lead\"></p><p class=\"wide\"></p><p class=\"lead lead\"></p><p class=\"lead wide\"></p>");
     let none = "because static/site.css has no rule for it. Write one, or take the class out.";
-    let (ok, text) = asked(&["check"], site("box(\"wide led\")", "box class = html.p([html.class(\"lead \" <> class)])\n").path());
+    let (ok, text) = asked(&["check"], site("box(\"wide led\")", "box class = html.p(html.class(\"lead \" <> class))\n").path());
     assert!(!ok && text.starts_with(&format!("H009 · The class \"led\" does nothing, {none}\n  src/site.aivl:2:")), "{text}");
-    let data = wrong("box([\"a\"])", "box all = case all\n  [] -> html.br\n  [one, ..] -> html.p([html.class(\"tone-\" <> one)])\n");
+    let data = wrong("box([\"a\"])", "box all = case all\n  [] -> html.br\n  [one, ..] -> html.p(html.class(\"tone-\" <> one))\n");
     assert_eq!(data, "H009 · This class comes from data in box, so nobody can tell whether a stylesheet has it. Choose it with case and write a text in each row, as in case language, \"sql\" -> \"language-sql\" and _ -> \"language\".");
-    let dir = site("html.p([html.class(\"lead\")])", "");
+    let dir = site("html.p(html.class(\"lead\"))", "");
     fs::write(dir.path().join("static/other.css"), "").unwrap();
     fs::write(dir.path().join("static/site.css"), "").unwrap();
     assert!(refused(&["check"], dir.path()).contains("because no stylesheet in static/ has a rule for it."));
     fs::remove_dir_all(dir.path().join("static")).unwrap();
-    projects::edit(dir.path(), "src/site.aivl", "html.stylesheet(\"/site.css\")", "");
+    projects::edit(dir.path(), "src/site.aivl", "html.stylesheet(\"/site.css\")", "[]");
     assert!(refused(&["check"], dir.path()).contains("because there is no stylesheet in static/. Write one, as static/site.css with a rule for the class, or take the class out."));
 }
 
@@ -434,7 +458,7 @@ frame title = Html(lang: "en", title: title, head: [], before: [], main: [], aft
 /// The page for a view that fails has to be there when everything else is not.
 #[test]
 fn the_page_for_a_failure_needs_nothing() {
-    let dir = site("", "sorry = frame(\"Later\", [html.h1([html.text(\"Later\")])])\nlate!Clock =\n  time = clock.now()\n  frame(f\"$time:d\", [])\n");
+    let dir = site("", "sorry = frame(\"Later\", html.h1(\"Later\"))\nlate!Clock =\n  time = clock.now()\n  frame(f\"$time:d\", [])\n");
     let root = dir.path();
     projects::fill(root, "modules/site", &["exports+=late,sorry", "imports+=aiv/clock", "grants=Clock"]);
     projects::fill(root, "pages/sitemap", &["failed=site.sorry"]);
@@ -604,14 +628,14 @@ fn a_site_of_three_pages() {
 #[test]
 fn a_form_for_a_list_links_its_elements() {
     let own = "html.div(map([Home, Pricing], link)), html.div(map(menu, numbered(#))), html.div(map([\"https://a.example\", \"/site.css\"], link)), html.div(map(tones, box)), fold([Home, Pricing], html.br, more)";
-    let more = "menu = [Pricing]\ntones = [\"lead\", \"wide\"]\nlink to = html.a(to, [])\nnumbered to n = html.a(to, [html.text(f\"$n:d\")])\nbox class = html.em([html.class(class)])\nmore done to = html.div([done, html.a(to, [])])\n";
+    let more = "menu = [Pricing]\ntones = [\"lead\", \"wide\"]\nlink to = html.a(to, [])\nnumbered to n = html.a(to, f\"$n:d\")\nbox class = html.em(html.class(class))\nmore done to = [done, html.a(to, [])] |> html.div\n";
     let text = home(own, more);
     let digest = text.split("?v=").nth(1).unwrap()[..12].to_owned();
     assert_eq!(
         text.replace(&digest, "V"),
         "<div><a href=\"/\"></a><a href=\"/pricing/\"></a></div><div><a href=\"/pricing/\">0</a></div><div><a href=\"https://a.example\"></a><a href=\"/site.css?v=V\"></a></div><div><em class=\"lead\"></em><em class=\"wide\"></em></div><div><div><br><a href=\"/\"></a></div><a href=\"/pricing/\"></a></div>"
     );
-    let missing = wrong("html.div(map(tones, box))", "tones = [\"lead\", \"led\"]\nbox class = html.em([html.class(class)])\n");
+    let missing = wrong("html.div(map(tones, box))", "tones = [\"lead\", \"led\"]\nbox class = html.em(html.class(class))\n");
     assert!(missing.starts_with("H009 · The class \"led\" does nothing"), "{missing}");
 }
 
@@ -620,7 +644,7 @@ fn a_form_for_a_list_links_its_elements() {
 #[test]
 fn an_address_stands_wherever_the_type_asks_for_one() {
     let more = "Nav(to Url, label String)
-item to Url label = html.a(to, [html.text(label)])
+item to Url label = html.a(to, label)
 shown nav Nav = item(nav.to, nav.label)
 moved nav Nav = shown(Nav(..nav, to: Pricing))
 base = Nav(to: \"#x\", label: \"n\")
@@ -641,7 +665,7 @@ fn a_path_is_for_names_from_data() {
     // The host of the uploads is another one, so nothing here is a file of the site.
     let text = refused(&["build"], root);
     assert_eq!(text, "H010 · The page \"/\" has a link to \"/uploads/%5Cx\", which leads nowhere. If it is a page, add its value to site.written. If it is a file, put it in static/.");
-    projects::edit(root, "src/site.aivl", "view page = case page\n", "main!Print = frame(\"\", [html.div(map(names, picture))]) |> html.render print\nview page = case page\n");
+    projects::edit(root, "src/site.aivl", "view page = case page\n", "main!Print = frame(\"\", html.div(map(names, picture))) |> html.render print\nview page = case page\n");
     projects::fill(root, "modules/site", &["exports+=main", "imports+=aiv/console", "grants=Print"]);
     let text = accepted(&["run"], root);
     let (_, links) = text.split_once("<div>").unwrap();

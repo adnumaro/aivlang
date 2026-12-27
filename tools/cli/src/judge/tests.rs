@@ -269,11 +269,11 @@ const ACT: &str = "Act = Book(name String, note Result(String, Nil), size Size, 
 Size = Small | Large
 ";
 const ASKING: &str = "view page = case page
-  Home -> frame([html.form(Book(name: _, note: _, size: _, cabin: Small, seats: 2, on: _, insured: True, tags: [Large], then: _), booking)])
-  Tasks(words) -> frame([html.form(Tasks(words), searching)])
-booking name note size cabin seats on insured tags then = [html.h2([html.text(\"Book\")]), html.input(name, \"Name\", [html.hint(\"As in your passport\"), html.autocomplete(\"name\")]), html.textarea(note, \"Note\", []), html.radios(size, \"Size\", sizes, [html.hint(\"Pick one\")]), html.select(cabin, \"Cabin\", sizes, []), html.number(seats, \"Seats\", [html.signed]), html.date(on, \"Day\", []), html.checkbox(insured, \"With insurance\", [html.hint(\"Free\")]), html.checkboxes(tags, \"Tags\", sizes, []), html.p([html.text(\"Now \"), html.a(Home, [html.text(\"leave\")])]), html.choose(then, Small, [html.text(\"Book \"), html.strong([html.text(\"now\")])]), html.choose(then, Large, [html.text(\"Book later\")])]
+  Home -> frame(html.form(Book(name: _, note: _, size: _, cabin: Small, seats: 2, on: _, insured: True, tags: [Large], then: _), booking))
+  Tasks(words) -> frame(html.form(Tasks(words), searching))
+booking name note size cabin seats on insured tags then = [html.h2(\"Book\"), html.input(name, \"Name\", [html.hint(\"As in your passport\"), html.autocomplete(\"name\")]), html.textarea(note, \"Note\", []), html.radios(size, \"Size\", sizes, html.hint(\"Pick one\")), html.select(cabin, \"Cabin\", sizes, []), html.number(seats, \"Seats\", html.signed), html.date(on, \"Day\", []), html.checkbox(insured, \"With insurance\", html.hint(\"Free\")), html.checkboxes(tags, \"Tags\", sizes, []), html.p([html.text(\"Now \"), html.a(Home, \"leave\")]), html.choose(then, Small, [html.text(\"Book \"), html.strong(\"now\")]), html.choose(then, Large, \"Book later\")]
 sizes = [html.option(Small, \"Small\"), html.option(Large, \"Large & wide\")]
-searching words = [html.input(words, \"Search\", []), html.submit([html.text(\"Go\")])]
+searching words = [html.input(words, \"Search\", []), html.submit(\"Go\")]
 done _ _ _ = html.go(Home)
 say trouble _ = case trouble
   Empty -> \"Fill this in.\"
@@ -310,7 +310,7 @@ fn forms() -> Vec<String> {
     let text = std::fs::read_to_string(dir.path().join("answers")).unwrap();
     let mut texts: Vec<_> = text.split('\u{1}').map(str::to_owned).collect();
     // The forms of a session, which only a site with a service can have.
-    let door = "door = Html(lang: \"en\", title: \"T\", head: [], before: [], main: [html.sign_in(\"no\", signing), html.sign_out([html.text(\"Sign out\")])], after: [])\nsigning token = [html.password(token, \"Your key\", []), html.submit([html.text(\"Sign in\")])]\nmain!Print = door |> html.render print\n";
+    let door = "door = Html(lang: \"en\", title: \"T\", head: [], before: [], main: [html.sign_in(\"no\", signing), html.sign_out(\"Sign out\")], after: [])\nsigning token = [html.password(token, \"Your key\", []), html.submit(\"Sign in\")]\nmain!Print = door |> html.render print\n";
     texts.extend(pages(door, &["door".into()]));
     texts
 }
@@ -1037,9 +1037,9 @@ fn a_page_holds_its_own_lines() {
 const DEEP: &str = "main!Print = \"\" |> print
 fits = page(508)
 cut = page(509)
-page n = Html(lang: \"en\", title: \"T\", head: [], before: [], main: [html.h1([html.text(\"A\")]), nest(n)], after: [])
+page n = Html(lang: \"en\", title: \"T\", head: [], before: [], main: [html.h1(\"A\"), nest(n)], after: [])
 nest n =
-  n == 0 -> html.p([html.text(\"end\")])
+  n == 0 -> html.p(\"end\")
   _ -> html.div([nest(n - 1)])
 ";
 
@@ -1071,10 +1071,10 @@ fn judging_takes_time_in_proportion_to_the_page() {
     let source = "main!Print = \"\" |> print
 small = page(1000)
 large = page(4000)
-page n = Html(lang: \"en\", title: \"T\", head: [], before: [], main: [html.h1([html.text(\"A\")]), html.table([html.thead([html.tr([html.th([html.text(\"Id\")]), html.th([html.text(\"Name\")]), html.th([html.text(\"Mail\")]), html.th([html.text(\"Total\")])])]), html.tbody(rows(n))])], after: [])
+page n = Html(lang: \"en\", title: \"T\", head: [], before: [], main: [html.h1(\"A\"), html.table([html.thead(html.tr([html.th(\"Id\"), html.th(\"Name\"), html.th(\"Mail\"), html.th(\"Total\")])), html.tbody(rows(n))])], after: [])
 rows n =
   n == 0 -> []
-  _ -> [html.tr([html.class(\"row\"), html.td([html.text(f\"$n:d\")]), html.td([html.a(html.path([\"people\", f\"$n:d\"]), [html.text(f\"Name <$n:d> & Co\")])]), html.td([html.text(f\"person$n:d@example.org\")]), html.td([html.text(\"12.50\")])]), ..rows(n - 1)]
+  _ -> [html.tr([html.class(\"row\"), html.td(f\"$n:d\"), html.td(html.a(html.path([\"people\", f\"$n:d\"]), f\"Name <$n:d> & Co\")), html.td(f\"person$n:d@example.org\"), html.td(\"12.50\")]), ..rows(n - 1)]
 ";
     let texts = pages(source, &["small".into(), "large".into()]);
     let (trees, times) = timed(&texts);

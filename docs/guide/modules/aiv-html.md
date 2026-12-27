@@ -10,14 +10,15 @@ aivk form modules/main exports=main imports=aiv/console,aiv/html grants=Print
 
 ```aiv
 main!Print = page |> html.render print
-page = Html(lang: "en", title: "Menu", head: [], before: [], main: [html.p([html.id("today"), html.text("Fish & "), html.strong([html.text("chips")])])], after: [])
+page = Html(lang: "en", title: "Menu", head: [], before: [], main: today, after: [])
+today = [html.id("today"), html.text("Fish & "), html.strong("chips")] |> html.p
 ```
 
 ```output
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Menu</title></head><body><main><p id="today">Fish &amp; <strong>chips</strong></p></main></body></html>
 ```
 
-An element has the name that it has in HTML and takes one list. The children stand in that list, and so do the attributes `class`, `id` and `lang`. `nav` and `aside` take a name before the list, `details` its `summary` and `time` a day. `br` and `hr` take no list, so they have no attributes.
+An element has the name that it has in HTML and takes its parts in one list. The children stand in that list, and so do the attributes `class`, `id` and `lang`. A single part, or a single string, stands without the list, as in `html.h1("Menu")`. The same holds wherever a function of the program or a field of `Html` takes a list of parts. `nav` and `aside` take a name before the list, `details` its `summary` and `time` a day. `br` and `hr` take no list, so they have no attributes.
 
 What people ask from a page has a guide of its own, [Forms and acts](forms-and-acts.md). The end of this page has a form with [each control](#controls). In the signatures below, `Page` and `Act` are the types of your program with those names, and `ActOrPage` stands for both.
 
@@ -111,9 +112,9 @@ A type of your own that holds a part takes the type of the part as a variable. R
 
 ```aiv
 Tab(part) = Tab(title String, body List(part))
-main!Print = Tab(title: "Fares", body: [html.p([html.text("From 30 euros")])]) |> tab show.part print
+main!Print = Tab(title: "Fares", body: [html.p("From 30 euros")]) |> tab show.part print
 tab one = case one
-  Tab(title, body) -> html.section([html.h2([html.text(title)]), ..body])
+  Tab(title, body) -> [html.h2(title), ..body] |> html.section
 ```
 
 ```output
@@ -155,7 +156,7 @@ A link to an address, around its children.
 It takes what its own place takes, but nothing else that can be pressed: no other link, no form, no button and no `details`. In a `p` it holds text and inline elements, and in a `div` it can hold a heading or a whole card.
 
 ```values
-show.part(html.a("https://example.org/", [html.text("Prices")])) == "<a href=\"https://example.org/\">Prices</a>"
+show.part(html.a("https://example.org/", "Prices")) == "<a href=\"https://example.org/\">Prices</a>"
 ```
 
 ### after_done
@@ -234,7 +235,7 @@ Several boxes, for a list of the values that a person ticks. The choices stand b
 
 A button of a form that fills a field with a value, for a form with several buttons.
 
-`html.choose(view, Map, [html.text("Show a map")])` takes the field, the value and what the button shows. It has no settings.
+`html.choose(view, Map, "Show a map")` takes the field, the value and what the button shows. It has no settings.
 
 ### cite
 
@@ -265,7 +266,7 @@ Lets a cell go over several columns.
 It stands in the list of a `th` or a `td`, and it goes nowhere else. A number below 2 writes nothing, because every cell has one column. If one list has several, the last one counts. [`aivk judge`](judging-a-page.md) counts the columns and refuses a table whose rows do not have the same number.
 
 ```values
-show.part(html.table([html.tbody([html.tr([html.td([html.colspan(2), html.text("Closed")])])])])) == "<table><tbody><tr><td colspan=\"2\">Closed</td></tr></tbody></table>"
+show.part(html.table(html.tbody(html.tr(html.td([html.colspan(2), html.text("Closed")]))))) == "<table><tbody><tr><td colspan=\"2\">Closed</td></tr></tbody></table>"
 ```
 
 ### date
@@ -291,7 +292,7 @@ The first value is its `summary`, which always shows. Every `details` has exactl
 The list takes text and any element that is no part of a list, a table or a figure.
 
 ```values
-show.part(html.details(html.summary([html.text("Who pays?")]), [html.p([html.text("The sender")])])) == "<details><summary>Who pays?</summary><p>The sender</p></details>"
+show.part(html.details(html.summary("Who pays?"), html.p("The sender"))) == "<details><summary>Who pays?</summary><p>The sender</p></details>"
 ```
 
 If a page has several of them, [`aivk judge`](judging-a-page.md) asks for an `html.id` in the list of each. With it the script of the Kit knows which one a person has opened when the page changes.
@@ -413,7 +414,7 @@ What a person hears who does not see the page: the lines that [`aivk judge --tre
 The time that it needs grows with the length of the page.
 
 ```values
-html.heard(Html(lang: "en", title: "Fares", head: [], before: [], main: [html.h1([html.text("Fares")])], after: [])) == "page Fares\n language en\n main\n  heading 1 Fares"
+html.heard(Html(lang: "en", title: "Fares", head: [], before: [], main: html.h1("Fares"), after: [])) == "page Fares\n language en\n main\n  heading 1 Fares"
 ```
 
 ### hint
@@ -435,9 +436,9 @@ Writes the attribute `id` on the element whose list it stands in.
 Every element that takes a list can have one. If one list has several, the last one counts, and an empty string writes no attribute. [`aivk judge`](judging-a-page.md) refuses a page in which two elements have the same id.
 
 ```values
-show.part(html.p([html.id("fares")])) == "<p id=\"fares\"></p>"
+show.part(html.p(html.id("fares"))) == "<p id=\"fares\"></p>"
 show.part(html.p([html.id("a"), html.id("b")])) == "<p id=\"b\"></p>"
-show.part(html.p([html.id("")])) == "<p></p>"
+show.part(html.p(html.id(""))) == "<p></p>"
 ```
 
 ### img
@@ -500,12 +501,12 @@ The first value is the name that a person hears for it, so that they can tell tw
 It takes text and any element that is no part of a list, a table or a figure.
 
 ```values
-show.part(html.nav("Contents", [html.class("wide")])) == "<nav aria-label=\"Contents\" class=\"wide\"></nav>"
+show.part(html.nav("Contents", html.class("wide"))) == "<nav aria-label=\"Contents\" class=\"wide\"></nav>"
 ```
 
 ### number
 
-A control for a whole number, as in `html.number(degrees, "Lowest temperature", [html.signed])`.
+A control for a whole number, as in `html.number(degrees, "Lowest temperature", html.signed)`.
 
 A phone shows the keys for digits, which can lack a minus. Give it [`signed`](#signed) if a number can be negative.
 
@@ -544,7 +545,7 @@ A `pre`, which keeps the spaces and the lines of its text.
 It takes text, inline elements and links. A browser drops a line break right after `<pre>`, so `render` writes one of its own and the text stays whole.
 
 ```values
-show.part(html.pre([html.text("a\n  b")])) == "<pre>\na\n  b</pre>"
+show.part(html.pre("a\n  b")) == "<pre>\na\n  b</pre>"
 ```
 
 ### preview
@@ -564,7 +565,7 @@ main!Print = Html(lang: "en", title: "Boats", head: [html.description("Boats by 
 Another website reads this address, and nothing in the program says at which name the site will be. So Aiv refuses a shorter one:
 
 ```aiv
-main!Print = Html(lang: "en", title: "Boats", head: [html.preview("/boat.png", Alt("A boat"))], before: [], main: [], after: []) |> show.head print
+main!Print = Html(lang: "en", title: "Boats", head: html.preview("/boat.png", Alt("A boat")), before: [], main: [], after: []) |> show.head print
 ```
 
 ```output
@@ -632,7 +633,7 @@ The width and the height of an image, in pixels.
 It stands in the list of an `img`. A browser that knows both keeps the place free until the image arrives, so the text below it does not move. A stylesheet can still show the image in another size, as with `width: 320px` and `height: auto`. If one of the numbers is below 1, nothing is written.
 
 ```values
-show.part(html.img("https://example.org/boat.png", Alt("A boat"), [html.size(640, 480)])) == "<img src=\"https://example.org/boat.png\" alt=\"A boat\" width=\"640\" height=\"480\">"
+show.part(html.img("https://example.org/boat.png", Alt("A boat"), html.size(640, 480))) == "<img src=\"https://example.org/boat.png\" alt=\"A boat\" width=\"640\" height=\"480\">"
 ```
 
 ### small
@@ -699,7 +700,7 @@ It takes text and any element that is no part of a list, a table or a figure. It
 
 A string as text.
 
-Whatever the string holds, the browser shows it and never reads it as HTML. If a string stands in a list by itself, `aivk build` writes `html.text` around it. The only character that changes is U+0000, which no page can hold. It becomes U+FFFD.
+Whatever the string holds, the browser shows it and never reads it as HTML. A string that is the whole content of an element needs no `text`. In a list with other parts, `aivk build` writes `html.text` around it. The only character that changes is U+0000, which no page can hold. It becomes U+FFFD.
 
 ```values
 show.part(html.text("<b> & \"")) == "&lt;b&gt; &amp; &quot;"
@@ -722,7 +723,7 @@ In a `thead` it names the column, and in a `tbody` or a `tfoot` the row. `render
 It takes text and any element that is no part of a list, a table or a figure. Its list also takes `colspan` and `rowspan`.
 
 ```values
-show.part(html.table([html.thead([html.tr([html.th([])])])])) == "<table><thead><tr><th scope=\"col\"></th></tr></thead></table>"
+show.part(html.table(html.thead(html.tr(html.th([]))))) == "<table><thead><tr><th scope=\"col\"></th></tr></thead></table>"
 ```
 
 ### thead
@@ -737,7 +738,7 @@ The first value is a [`Day`](aiv-day.md#day-type). A program that reads the page
 
 ```aiv
 main!Print = Day(year: 2027, month: 1, day: 4) |> opening show.part print
-opening day = html.time(day, [html.text("the first Monday of the year")])
+opening day = html.time(day, "the first Monday of the year")
 ```
 
 ```output
@@ -798,11 +799,19 @@ Shape = Rows | Map
 ```aiv
 view page = case page
   Trips(town, notes, degrees, day, bus, cabin, sort, extras, view) -> frame(html.form(Trips(town, notes, degrees, day, bus, cabin, sort, extras, view), searching))
-frame form = Html(lang: "en", title: "Trips", head: [], before: [], main: [html.h1([html.text("Trips")]), form], after: [])
+frame form = Html(lang: "en", title: "Trips", head: [], before: [], main: [html.h1("Trips"), form], after: [])
 searching town notes degrees day bus cabin sort extras view = [..typed(town, notes, degrees, day), ..chosen(bus, cabin, sort, extras), ..buttons(view)]
-typed town notes degrees day = [html.input(town, "Town", [html.hint("In any language")]), html.textarea(notes, "Notes", []), html.number(degrees, "Lowest temperature", [html.signed]), html.date(day, "Day", [])]
-chosen bus cabin sort extras = [html.checkbox(bus, "By bus only", []), html.select(cabin, "Cabin", cabins, []), html.radios(sort, "Sort by", orders, []), html.checkboxes(extras, "With", foods, [])]
-buttons view = [html.choose(view, Rows, [html.text("Show a list")]), html.choose(view, Map, [html.text("Show a map")])]
+typed town notes degrees day =
+  place = html.input(town, "Town", html.hint("In any language"))
+  lowest = html.number(degrees, "Lowest temperature", html.signed)
+  date = html.date(day, "Day", [])
+  [place, html.textarea(notes, "Notes", []), lowest, date]
+chosen bus cabin sort extras =
+  room = html.select(cabin, "Cabin", cabins, [])
+  order = html.radios(sort, "Sort by", orders, [])
+  more = html.checkboxes(extras, "With", foods, [])
+  [html.checkbox(bus, "By bus only", []), room, order, more]
+buttons view = [html.choose(view, Rows, "Show a list"), html.choose(view, Map, "Show a map")]
 cabins = [html.option(Small, "Small"), html.option(Large, "Large")]
 orders = [html.option(Date, "Day"), html.option(Price, "Price")]
 foods = [html.option(Food, "Food"), html.option(Bike, "A bike")]

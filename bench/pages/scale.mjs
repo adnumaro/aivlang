@@ -29,14 +29,14 @@ writeFileSync(join(root, "aiv.toml"), 'entry = "main"\n')
 writeFileSync(join(root, "static/site.css"), all.map((n) => `.c${n} { color: red }\n`).join(""))
 writeFileSync(join(root, "src/sitemap.aivl"), `Page = ${all.map((n) => `P${n}`).join(" | ")} | Post(slug String) | Listing(sort Sort, page Int)\nSort = Date | Name\n`)
 const view = (n) => {
-  const link = (i) => `html.p([html.class("c${(n * 7 + i) % pages}"), html.a(${i % 3 ? `P${(n * 13 + i) % pages}` : `Post("post-${(n + i) % values}")`}, [html.text("Page ${i}")])])`
+  const link = (i) => `html.p([html.class("c${(n * 7 + i) % pages}"), html.a(${i % 3 ? `P${(n * 13 + i) % pages}` : `Post("post-${(n + i) % values}")`}, "Page ${i}")])`
   return `v${n} = [${Array.from({ length: links }, (_, i) => link(i)).join(", ")}]`
 }
 modules.forEach((own, m) => writeFileSync(join(root, `src/m${m}.aivl`), own.map(view).join("\n") + "\n"))
 writeFileSync(join(root, "src/main.aivl"), `view page = case page
 ${modules.flatMap((own, m) => own.map((n) => `  P${n} -> frame("Page ${n}", m${m}.v${n})`)).join("\n")}
-  Post(slug) -> frame(slug, [html.a(P0, [html.text("Start")])])
-  Listing(sort, page: number) -> frame(f"$number:d", [html.text(sorted(sort))])
+  Post(slug) -> frame(slug, html.a(P0, "Start"))
+  Listing(sort, page: number) -> frame(f"$number:d", sorted(sort))
 sorted sort = case sort
   Date -> "date"
   Name -> "name"
@@ -44,7 +44,7 @@ posts = made(${values - 1})
 made n =
   n < 0 -> []
   _ -> [Post(f"post-$n:d"), ..made(n - 1)]
-frame title body = Html(lang: "en", title, head: [html.stylesheet("/site.css")], before: [], main: body, after: [])
+frame title body = Html(lang: "en", title, head: html.stylesheet("/site.css"), before: [], main: body, after: [])
 `)
 run("form", "modules/sitemap", "exports=none")
 modules.forEach((own, m) => run("form", `modules/m${m}`, `exports=${own.map((n) => `v${n}`)}`, "imports=aiv/html,sitemap"))

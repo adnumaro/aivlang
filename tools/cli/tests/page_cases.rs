@@ -24,16 +24,21 @@ fn harbour(cases: &str) -> TempDir {
     fs::create_dir(dir.path().join("src")).unwrap();
     let source = format!(
         r#"main!Print = harbour |> html.render print
-harbour = frame("Harbour", [boats, prices, terms, cards, words, open])
-frame title main = Html(lang: "en", title:, head: [], before: [html.nav("Site", [html.a("https://a.example", [html.text("Start")])])], main: [html.h1([html.text(title)]), ..main], after: [])
-boats = html.ul([boat("Boat", ", done"), boat("Boat house", ""), html.li([html.text("Quay"), html.ul([html.li([html.text("Crane, done")])])])])
-boat name state = html.li([html.a("https://b.example", [html.text(name)]), html.text(state)])
-prices = html.table([html.caption([html.text("Prices")]), html.thead([html.tr([html.th([html.text("Berth")]), html.th([html.text("Euros")])])]), html.tbody([price("North", "4.50"), price("South", "14"), price("South", "20")])])
-price berth euros = html.tr([html.th([html.text(berth)]), html.td([html.text(euros)])])
-terms = html.dl([html.dt([html.text("Tide")]), html.dd([html.text("High at noon")]), html.dt([html.text("Wind")]), html.dd([html.text("None")])])
-cards = html.div([html.article([html.h2([html.text("Lighthouse")]), html.p([html.text("Open at -4 degrees")])])])
-words = html.p([html.text("This berth is "), html.strong([html.text("taken")]), html.text(", see "), html.a("https://b.example/all", [html.text("all berths")]), html.text(" here.")])
-open = html.details(html.summary([html.text("Who pays?")]), [html.p([html.text("You pay. You pay twice.")])])
+harbour = "Harbour", [boats, prices, terms, cards, words, open] |> frame
+frame title main = Html(lang: "en", title, head: [], before: html.nav("Site", html.a("https://a.example", "Start")), main: [html.h1(title), ..main], after: [])
+boats =
+  quay = [html.text("Quay"), html.ul(html.li("Crane, done"))] |> html.li
+  [boat("Boat", ", done"), boat("Boat house", ""), quay] |> html.ul
+boat name state = [html.a("https://b.example", name), html.text(state)] |> html.li
+prices =
+  head = [html.th("Berth"), html.th("Euros")] |> html.tr html.thead
+  rows = [price("North", "4.50"), price("South", "14"), price("South", "20")] |> html.tbody
+  [html.caption("Prices"), head, rows] |> html.table
+price berth euros = [html.th(berth), html.td(euros)] |> html.tr
+terms = [html.dt("Tide"), html.dd("High at noon"), html.dt("Wind"), html.dd("None")] |> html.dl
+cards = [html.h2("Lighthouse"), html.p("Open at -4 degrees")] |> html.article html.div
+words = [html.text("This berth is "), html.strong("taken"), html.text(", see "), html.a("https://b.example/all", "all berths"), html.text(" here.")] |> html.p
+open = html.details(html.summary("Who pays?"), html.p("You pay. You pay twice."))
 {cases}"#
     );
     fs::write(dir.path().join("src/main.aivl"), source).unwrap();
@@ -291,7 +296,7 @@ fn a_case_that_fails_says_what_is_heard() {
         text,
         "Y019 · Nobody hears \"cell 5\" inside \"item North\". What a person hears there:
   cell 4.50
-  src/main.aivl:13:43 · main.bad
+  src/main.aivl:18:43 · main.bad
   | bad = html.expect(harbour, [\"item North\", \" cell 5\"])
   |                                           ^
 1 finding in 1 page · 2 cases
@@ -347,66 +352,96 @@ fn desk(views: Option<&str>, change: &[(&str, &str)]) -> TempDir {
 /// The two views of the desk in three other ways: a table, cards with the form before them, and
 /// a list of terms. Each has other elements, another order and other names.
 const REWRITTEN: [&str; 3] = [
-    r#"desk page task.Listed = frame("Your tasks", [table(page.items), forward(page.next), fresh])
+    r#"desk page task.Listed = "Your tasks", [table(page.items), forward(page.next), fresh] |> frame
 fresh = html.form(Add(title: _, effort: 1, status: Open, notes: _), adding)
 table all = case all
-  [] -> html.p([html.em([html.text("You have no tasks yet.")])])
-  _ -> html.table([heads, html.tbody(map(all, line))])
-heads = html.thead([html.tr([html.th([html.text("Task")]), html.th([html.text("State")])])])
-line own task.Found = html.tr([html.th([html.a(One(own.key), [html.text(own.value.title)])]), html.td([html.text(state(own.value.status))])])
+  [] -> "You have no tasks yet." |> html.em html.p
+  _ -> [heads, html.tbody(map(all, line))] |> html.table
+heads = [html.th("Task"), html.th("State")] |> html.tr html.thead
+line own task.Found =
+  th = One(own.key), own.value.title |> html.a html.th
+  [th, html.td(state(own.value.status))] |> html.tr
 state now = case now
   Open -> "to do"
   Done -> "done"
 forward next = case next
-  Ok(after) -> html.nav("Pages", [html.a(Desk(Ok(after)), [html.text("More tasks")])])
+  Ok(after) ->
+    a = after |> Ok Desk html.a("More tasks")
+    html.nav("Pages", a)
   Error(Nil) -> html.div([])
-one own task.Found = frame(own.value.title, [html.div(acting(own)), html.section([html.h2([html.text("Notes")]), remarks(own.value.notes)])])
+one own task.Found =
+  section = [html.h2("Notes"), remarks(own.value.notes)] |> html.section
+  own.value.title, [html.div(acting(own)), section] |> frame
 remarks notes = case notes
-  Ok("") -> html.p([html.text("None.")])
-  Ok(text) -> html.pre([html.text(text)])
-  Error(Nil) -> html.p([html.text("Only the owner reads "), html.strong([html.text("the notes")]), html.text(".")])
+  Ok("") -> html.p("None.")
+  Ok(text) -> html.pre(text)
+  Error(Nil) -> [html.text("Only the owner reads "), html.strong("the notes"), html.text(".")] |> html.p
 acting own task.Found = case own.value.status
-  Open -> [html.button(Finish(key: own.key, status: Done), [html.text("Finish this task")]), html.form(Change(key: own.key, title: own.value.title, effort: own.value.effort), changing)]
-  Done -> [html.p([html.strong([html.text("This task is done")]), html.text(", so nobody can change it.")])]
+  Open -> [html.button(Finish(key: own.key, status: Done), "Finish this task"), html.form(Change(key: own.key, title: own.value.title, effort: own.value.effort), changing)]
+  Done ->
+    p = [html.strong("This task is done"), html.text(", so nobody can change it.")] |> html.p
+    [p]
 "#,
-    r#"desk page task.Listed = frame("Your tasks", [html.section([html.h2([html.text("Add one")]), html.form(Add(title: _, effort: 1, status: Open, notes: _), adding)]), ..cards(page)])
+    r#"desk page =
+  section = [html.h2("Add one"), html.form(Add(title: _, effort: 1, status: Open, notes: _), adding)] |> html.section
+  "Your tasks", [section, ..cards(page)] |> frame
 cards page task.Listed = case page.items, page.next
-  [], _ -> [html.blockquote([html.p([html.text("You have no tasks yet.")])])]
-  items, Ok(after) -> [html.div(map(items, card)), html.footer([html.a(Desk(Ok(after)), [html.span([html.text("More ")]), html.text("tasks")])])]
+  [], _ ->
+    blockquote = "You have no tasks yet." |> html.p html.blockquote
+    [blockquote]
+  items, Ok(after) ->
+    footer = Desk(Ok(after)), [html.span("More "), html.text("tasks")] |> html.a html.footer
+    [html.div(map(items, card)), footer]
   items, Error(Nil) -> map(items, card)
-card it task.Found = html.article([html.h2([html.a(One(it.key), [html.text(it.value.title)])]), ..mark(it.value.status)])
+card it task.Found =
+  h2 = One(it.key), it.value.title |> html.a html.h2
+  [h2, ..mark(it.value.status)] |> html.article
 mark status = case status
   Open -> []
-  Done -> [html.p([html.text("It is "), html.em([html.text("done")]), html.text(".")])]
-one it task.Found = frame(it.value.title, [html.aside("Notes", [html.p([html.text(told(it.value.notes))])]), ..steps(it)])
+  Done ->
+    p = [html.text("It is "), html.em("done"), html.text(".")] |> html.p
+    [p]
+one it task.Found =
+  p = it.value.notes |> told html.p
+  aside = html.aside("Notes", p)
+  it.value.title, [aside, ..steps(it)] |> frame
 told notes = case notes
   Ok(text) -> text
   Error(Nil) -> "Only the owner reads the notes."
 steps it task.Found = case it.value.status
-  Done -> [html.p([html.text("This task is done, so nobody can change it.")])]
-  Open -> [html.details(html.summary([html.text("Change it")]), [html.form(Change(key: it.key, title: it.value.title, effort: it.value.effort), changing)]), html.button(Finish(key: it.key, status: Done), [html.strong([html.text("Finish")]), html.text(" this task")])]
+  Done -> [html.p("This task is done, so nobody can change it.")]
+  Open ->
+    button = Finish(key: it.key, status: Done), [html.strong("Finish"), html.text(" this task")] |> html.button
+    details = html.details(html.summary("Change it"), html.form(Change(key: it.key, title: it.value.title, effort: it.value.effort), changing))
+    [details, button]
 "#,
-    r#"desk page task.Listed = frame("Your tasks", both(page.next, [terms(page.items), html.form(Add(title: _, effort: 1, status: Open, notes: _), adding)]))
+    r#"desk page task.Listed =
+  parts = page.next, [terms(page.items), html.form(Add(title: _, effort: 1, status: Open, notes: _), adding)] |> both
+  frame("Your tasks", parts)
 both next parts = case next
-  Ok(after) -> [html.p([html.a(Desk(Ok(after)), [html.text("More tasks")])]), ..parts]
+  Ok(after) ->
+    p = after |> Ok Desk html.a("More tasks") html.p
+    [p, ..parts]
   Error(Nil) -> parts
 terms tasks = case tasks
-  [] -> html.div([html.text("You have no tasks yet.")])
-  _ -> html.dl(pairs(tasks))
+  [] -> html.div("You have no tasks yet.")
+  _ -> tasks |> pairs html.dl
 pairs tasks = case tasks
   [] -> []
-  [each, ..rest] -> [name(each), html.dd([html.text(stage(each.value.status))]), ..pairs(rest)]
-name each task.Found = html.dt([html.a(One(each.key), [html.text(each.value.title)])])
+  [each, ..rest] -> [name(each), html.dd(stage(each.value.status)), ..pairs(rest)]
+name each task.Found = One(each.key), each.value.title |> html.a html.dt
 stage status = case status
   Open -> "Still open"
   Done -> "Already done"
-one each task.Found = frame(each.value.title, [html.dl([html.dt([html.text("Notes")]), html.dd([html.text(words(each.value.notes))])]), ..rest(each)])
+one each task.Found =
+  dl = [html.dt("Notes"), html.dd(words(each.value.notes))] |> html.dl
+  each.value.title, [dl, ..rest(each)] |> frame
 words notes = case notes
   Ok(text) -> text
   Error(Nil) -> "Only the owner reads the notes."
 rest each task.Found = case each.value.status
-  Open -> [html.form(Change(key: each.key, title: each.value.title, effort: each.value.effort), changing), html.hr, html.button(Finish(key: each.key, status: Done), [html.text("Finish this task")])]
-  Done -> [html.p([html.text("This task is done, so nobody can change it.")])]
+  Open -> [html.form(Change(key: each.key, title: each.value.title, effort: each.value.effort), changing), html.hr, html.button(Finish(key: each.key, status: Done), "Finish this task")]
+  Done -> [html.p("This task is done, so nobody can change it.")]
 "#,
 ];
 
@@ -419,7 +454,7 @@ const FAULTS: &[(Change, &[&str], &str)] = &[
     (
         &[(
             "  _ -> items |> map(row) html.ul",
-            "  _ -> html.p([html.text(\"Here are your tasks.\")])",
+            "  _ -> html.p(\"Here are your tasks.\")",
         )],
         &["last_page_leads_nowhere", "list_names_each_task"],
         "Nobody hears \"item Boat\" inside \"page Your tasks\", and nothing like it.",
@@ -448,12 +483,12 @@ const FAULTS: &[(Change, &[&str], &str)] = &[
     (
         &[
             (
-                "  Open -> [html.form(Change(",
-                "  Open if found.value.notes != Error(Nil) -> [html.form(Change(",
+                "  Open ->\n    change",
+                "  Open if found.value.notes != Error(Nil) ->\n    change",
             ),
             (
-                "  Done -> [html.p([html.text(\"This task is done",
-                "  _ -> [html.p([html.text(\"This task is done",
+                "  Done -> [html.p(\"This task is done",
+                "  _ -> [html.p(\"This task is done",
             ),
         ],
         &["member_finishes_a_task"],
@@ -498,13 +533,10 @@ fn a_case_names_an_act_and_offers_none() {
                 "  Finish(..) -> html.done(page, \"Finished.\")",
                 "  Finish(..) -> html.done(page, \"Finished.\")\n  Find(_) -> html.go(Home)",
             ),
-            (
-                "html.p([html.a(Desk(Error(Nil)), [html.text(\"Go to your tasks\")])])] |> frame Ok",
-                "home] |> frame Ok",
-            ),
+            ("tasks |> frame Ok", "home |> frame Ok"),
             (
                 "\ndesk page",
-                "\nhome = html.form(Find(number: _), finding)\nfinding number = [html.number(number, \"Number\", []), html.submit([html.text(\"Find\")])]\nstart = frame(\"A desk with tasks\", [home])\ndesk page",
+                "\nhome = html.form(Find(number: _), finding)\nfinding number = [html.number(number, \"Number\", []), html.submit(\"Find\")]\nstart = frame(\"A desk with tasks\", home)\ndesk page",
             ),
         ],
     );
