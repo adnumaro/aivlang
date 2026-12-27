@@ -43,7 +43,7 @@ let answered = Promise.resolve(); // Settles when the server has answered every 
 let flying = null; // The last form sent, until its answer.
 let kept = null; // The page that another one replaced, for one step back.
 let acted = false; // After a form, no page comes from the cache of the browser.
-let asking = null; // The reload on its way, which any act of the person calls off.
+let asking = null; // The reload on its way. An act of the person and the answer to a form call it off.
 
 // What a field holds, and what the page gave it.
 const ticks = field => field.type === "checkbox" || field.type === "radio";
@@ -485,6 +485,8 @@ function onNavigate(event) {
         }
     }, async handler() {
         try {
+            // No other answer has the words of this one, and a reload that waits would ask for one.
+            if (data) asking?.abort();
             show(answer, act);
             path = location.pathname;
             if (lost) unsure(form);
@@ -523,9 +525,9 @@ function onSubmit(event) {
 // connection after the first, says that the page may have changed. So does a page that comes out of
 // the memory of the browser.
 async function refresh() {
-    await window.navigation?.transition?.finished.catch(() => {});
     asking?.abort();
     const { signal } = asking = new AbortController();
+    await window.navigation?.transition?.finished.catch(() => {});
     try {
         const answer = await ask(location.href, { signal, cache: "no-cache" });
         answer.same = isSame(answer);
