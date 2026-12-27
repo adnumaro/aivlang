@@ -85,7 +85,7 @@ ssl_groups = 'X25519MLKEM768:X25519:prime256v1'
 
 The last two names are what PostgreSQL offers without the line. They stay for the other programs that use the server. The line needs PostgreSQL 18 and OpenSSL 3.5 or later. If the OpenSSL of the server does not know a name in it, PostgreSQL says so in its log. After a reload it goes on with the settings that it had, and it does not start with such a line.
 
-Without the line, a service does not start, and a command that connects ends with `P440` and changes nothing. Both say what to do. If the line goes away while a service runs, the service refuses requests as with any other fault of its database, and `aivk audit` says why.
+Without the line, a service does not start, and a command that connects ends with `P440` and changes nothing. Both say what to do. A service with several databases names the variable with the address of the one that refused. If the line goes away while a service runs, the service refuses requests as with any other fault of its database, and `aivk audit` says why.
 
 `aivk audit` names the key exchange of its connection. The word `classical` in its place means that a quantum computer could open a recording, and `none` that the database is on the same machine and the connection has no encryption.
 

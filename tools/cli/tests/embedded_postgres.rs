@@ -106,6 +106,22 @@ impl Cluster {
         self.set("ssl", "on");
     }
 
+    fn port(&self) -> String {
+        let address = docker(&["port", &self.0, "5432/tcp"]);
+        address.rsplit(':').next().unwrap().to_owned()
+    }
+
+    /// The login that deploys and the one of the service.
+    fn logins(&self, service: &str, owner: &str, password: &str) {
+        for (role, secret) in [("installer", owner), (service, password)] {
+            let sql = format!(
+                "\\getenv pw ROLE_SECRET\nCREATE ROLE {role} LOGIN NOINHERIT PASSWORD :'pw';"
+            );
+            self.provision(sql.as_bytes(), secret);
+        }
+        self.provision(b"GRANT CREATE ON DATABASE postgres TO installer;", "");
+    }
+
     /// Change a setting, and wait until a new connection has it.
     fn set(&self, name: &str, value: &str) {
         let sql = |text: &str| docker(&["exec", &self.0, "psql", "-XAtqU", "postgres", "-c", text]);
@@ -245,17 +261,8 @@ fn both_clients_agree_only_the_hybrid_key_exchange() {
         secret(),
         format!("{}{}", secret(), &secret()[..16]),
     ];
-    for (role, secret) in [("installer", &owner), ("aiv_booking", &password)] {
-        let sql =
-            format!("\\getenv pw ROLE_SECRET\nCREATE ROLE {role} LOGIN NOINHERIT PASSWORD :'pw';");
-        db.provision(sql.as_bytes(), secret);
-    }
-    db.provision(b"GRANT CREATE ON DATABASE postgres TO installer;", "");
-    let port = docker(&["port", &db.0, "5432/tcp"])
-        .rsplit(':')
-        .next()
-        .unwrap()
-        .to_owned();
+    db.logins("aiv_booking", &owner, &password);
+    let port = db.port();
     let file = |name: &str| root.join(name).to_str().unwrap().to_owned();
     let [ours, another] = [file("ca.pem"), file("another.pem")];
     let kit = |port: &str, args: &[&str], trust: &[(&str, &str)]| {
@@ -406,4 +413,75 @@ fn both_clients_agree_only_the_hybrid_key_exchange() {
     db.set("ssl_max_protocol_version", "TLSv1.2");
     refused(&tls);
     works(&classical, "classical");
+}
+
+/// Each server has a first connection of its own. So the second one can refuse although the first
+/// has agreed, and then the program names it.
+#[test]
+#[ignore = "requires Docker and disposable PostgreSQL 19"]
+fn a_service_with_several_databases_names_the_one_that_refuses() {
+    let dir = projects::example("documents");
+    let root = dir.path();
+    let shards = "[postgres]\nshards = ['east', 'west']\nrebalance = true";
+    projects::edit(root, "aiv.toml", "[postgres]", shards);
+    certificates(root);
+    let [east, west] = [Cluster::start(), Cluster::start()];
+    let password = secret();
+    for db in [&east, &west] {
+        db.secure(root);
+        db.logins("aiv_documents", &password, &password);
+    }
+    east.set("ssl_groups", GROUPS);
+    let address = |db: &Cluster, role: &str| {
+        let login = format!("{role}:{password}");
+        format!("postgresql://{login}@localhost:{}/postgres", db.port())
+    };
+    // Nobody has a record yet. The file only has to fit the forms of the project.
+    let shown = Command::new(projects::KIT)
+        .arg("inspect")
+        .arg(root)
+        .arg("--json")
+        .output()
+        .unwrap();
+    let shown: serde_json::Value = serde_json::from_slice(&shown.stdout).unwrap();
+    let people = root.canonicalize().unwrap().join("people.json");
+    let policy = &shown["access"]["policy"];
+    let nobody =
+        format!(r#"{{"namespace":"shop","policy":{policy},"tokens":{{}},"records":{{}}}}"#);
+    fs::write(&people, nobody).unwrap();
+    fs::set_permissions(&people, fs::Permissions::from_mode(0o600)).unwrap();
+    let kit = |action: &str| {
+        let out = Command::new(projects::KIT)
+            .arg(action)
+            .arg(root)
+            .args(["--postgres", "shop"])
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .env("ERL_FLAGS", "+S 1:1 +A 1")
+            .env("AIV_PRIVATE_TERMS", "none")
+            .env("AIV_DOCUMENTS_KEY", "7".repeat(64))
+            .env("AIV_PG_CA_FILE", root.join("ca.pem"))
+            .env("AIV_IDENTITY_FILE", &people)
+            .env("AIV_SHARD", "east")
+            .env("AIV_ADMIN_DATABASE_URL", address(&east, "installer"))
+            .env("AIV_DATABASE_URL_EAST", address(&east, "aiv_documents"))
+            .env("AIV_DATABASE_URL_WEST", address(&west, "aiv_documents"))
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        (out.status.code(), String::from_utf8(out.stderr).unwrap())
+    };
+    assert_eq!(kit("deploy"), (Some(0), String::new()));
+    let (code, said) = kit("serve");
+    let refused = "AIV_DATABASE_URL_WEST: PostgreSQL did not agree to the key exchange";
+    assert!(
+        code == Some(78) && said.starts_with(refused),
+        "{code:?} {said}"
+    );
+    let (code, said) = kit("rebalance");
+    let refused = format!("P440 · {refused}");
+    assert!(
+        code == Some(1) && said.starts_with(&refused),
+        "{code:?} {said}"
+    );
 }

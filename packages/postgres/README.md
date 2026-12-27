@@ -32,9 +32,10 @@ key exchanges and TLS 1.2 with `AIV_PG_KEY_EXCHANGE=classical`. Restart after
 changing trust roots.
 
 A server that does not agree sends an alert. At the first connection of a
-program the client then writes what to repair to the standard error and ends
-with the status 78, which the Kit reports as `P440`. A service that has been
-connected goes on, and its requests fail as with any other fault.
+program the client then writes the variable with the address and what to
+repair to the standard error, and ends with the status 78, which the Kit
+reports as `P440`. A service that has been connected goes on, and its requests
+fail as with any other fault.
 
 [Startup](connect.hrl) requires UTF-8 and [SCRAM-SHA-256](https://www.postgresql.org/docs/19/sasl-authentication.html)
 with server proof verification. Passwords must contain 1–1,024 printable

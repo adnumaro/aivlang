@@ -121,7 +121,6 @@ None of this says that a program does what you wanted. A rule can have the right
 - Keys arrive in environment variables. There is no connection with a service that keeps keys.
 - Only [the connection to PostgreSQL](deployment.md#the-connection-to-the-database) insists on a hybrid key exchange. A browser that offers one, such as Chromium 160, gets it from a service with a certificate. Another client gets one that a quantum computer could break, and nothing says so. The same is true for the calls of a program to outside services.
 - With `AIV_PG_KEY_EXCHANGE=classical` and a server without a hybrid key exchange, a quantum computer could open a recording of the connection. The recording shows the proof of the password, which rows belong to the same record or person, the roles, the sizes and the times. The records in it stay encrypted.
-- A service with several databases does not say which of them refused the hybrid key exchange. `aivk audit` names the variable with its address.
 - `aivk audit` [compares the database with the project](storage-keys-and-audit.md#checking) at one moment. It does not check again whether each stored change was right.
 - Events that a service writes for its operator can be lost. They are not a record of who read what.
 

@@ -600,8 +600,14 @@ impl Target {
                         "Rebalance incomplete. Check all primaries, active grants and history. Rerun to resume.",
                     )
                 });
-                // Another round changes nothing about the key exchange of a server.
-                if interval.is_none() || why.code == "P440" {
+                // Another round changes nothing about the key exchange of a server, and the worker
+                // has said which one it is.
+                if why.code == "P440" {
+                    let said = String::from_utf8_lossy(&result.stderr);
+                    let last = said.lines().last().unwrap_or_default().to_owned();
+                    return Err(Diagnostic::project("P440", last));
+                }
+                if interval.is_none() {
                     return Err(why);
                 }
                 show::warn("Rebalance incomplete. Retrying after the watch interval.".into());

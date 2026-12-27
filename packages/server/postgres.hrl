@@ -319,7 +319,7 @@ pg_options(Env) ->
     true = byte_size(User) > 0 andalso byte_size(Database) > 0,
     Password = case Rest of [] -> <<>>; [P] -> uri_string:percent_decode(P) end,
     pg_transport(Host, os:getenv("AIV_PG_CA_FILE")) ++
-    [{port, Port}, {database, uri_string:percent_decode(Database)},
+    [{variable, Env}, {port, Port}, {database, uri_string:percent_decode(Database)},
      {username, uri_string:percent_decode(User)}, {password, Password},
      {parameters, [{search_path, <<"pg_catalog,pg_temp">>},
                    {default_transaction_isolation, <<"read committed">>},

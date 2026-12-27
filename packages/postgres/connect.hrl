@@ -63,7 +63,7 @@ aiv_pg_connect(Options, Limit) ->
                         persistent_term:put(Server, true),
                         {ssl, Secure, Limit};
                     {error, {tls_alert, {Alert, _}}} when Alert =:= handshake_failure; Alert =:= protocol_version ->
-                        aiv_pg_disagreed(TLS, Server)
+                        aiv_pg_disagreed(Options, Server)
                 end
         end
     catch _:_ ->
@@ -81,9 +81,10 @@ aiv_pg_key_exchange(_) ->
 
 %% Before the first connection to a server nothing runs, so the program ends and says why. A
 %% service that runs already goes on, and no answer of it says anything about its database.
-aiv_pg_disagreed(TLS, Server) ->
-    true = proplists:is_defined(supported_groups, TLS) andalso not persistent_term:get(Server, false),
-    aiv_pg_stop("PostgreSQL did not agree to the key exchange X25519MLKEM768 over TLS 1.3. Without it, somebody who records this connection today can read it once a quantum computer exists. In postgresql.conf set ssl_groups = 'X25519MLKEM768:X25519:prime256v1' and reload PostgreSQL. That needs PostgreSQL 18 and OpenSSL 3.5 or later. If the server cannot do it, the operator can accept the risk with AIV_PG_KEY_EXCHANGE=classical in the environment of this command.").
+aiv_pg_disagreed(Options, Server) ->
+    true = proplists:is_defined(supported_groups, proplists:get_value(ssl, Options))
+           andalso not persistent_term:get(Server, false),
+    aiv_pg_stop(proplists:get_value(variable, Options) ++ ": PostgreSQL did not agree to the key exchange X25519MLKEM768 over TLS 1.3. Without it, somebody who records this connection today can read it once a quantum computer exists. In postgresql.conf set ssl_groups = 'X25519MLKEM768:X25519:prime256v1' and reload PostgreSQL. That needs PostgreSQL 18 and OpenSSL 3.5 or later. If the server cannot do it, the operator can accept the risk with AIV_PG_KEY_EXCHANGE=classical in the environment of this command.").
 
 %% The Kit knows this status, and says the same for a worker of its own.
 aiv_pg_stop(Why) ->
