@@ -568,8 +568,8 @@ fn scoped(
             }
             let _ = printer.print_type(&fun.return_type);
             for (field, ty) in fields.0 {
-                let ty = crate::equations::html::plain(ty);
-                writeln!(text, "{field} {}", compact(&printer.print_type(&ty))).unwrap();
+                let ty = crate::equations::html::shown(&mut printer, ty);
+                writeln!(text, "{field} {}", compact(&ty)).unwrap();
             }
         }
     }

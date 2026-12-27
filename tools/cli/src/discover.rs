@@ -168,7 +168,7 @@ impl<'a> Scope<'a> {
                 .iter()
                 .zip(&args)
                 .map(|(f, ty)| {
-                    let ty = printer.print_type(&html::plain(ty));
+                    let ty = html::shown(&mut printer, ty);
                     match &f.label {
                         // Gleam writes the type after a colon. Aiv names two or more fields.
                         Some((_, label)) if !self.app.canonical => format!("{label}:{ty}"),
@@ -280,7 +280,7 @@ pub(crate) fn show(
     let written = |spelling: &str, ty: &type_::Type, effects: &BTreeSet<String>| {
         let mut printer = Printer::new(&app.modules[caller].names);
         let signature = context::Signature {
-            signature: printer.print_type(&html::plain(ty)).to_string(),
+            signature: html::shown(&mut printer, ty),
             effects: effects.clone(),
             places: Default::default(),
         };
