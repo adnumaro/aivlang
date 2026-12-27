@@ -1732,14 +1732,14 @@ The constructors would also take about 40 names, such as `Form`, `Table` and `Ar
 | 10,000 | 4 ms | 34 ms | 34 ms |
 | 40,000 | 17 ms | 173 ms | 197 ms |
 
-The program of the judge now has the reader, and compiling it took the judge 0.3 to 0.4 seconds more. Three changes took that back. The packager compiles the modules of the Kit at the same time, it compiles `aiv/html` once and no longer twice, and it leaves out the optimizer for a program that runs once. The last one halves the time to compile `aiv/html` and changes neither `render` nor `heard` on 10,000 parts. These are the medians of three runs that took turns, with a load of 27, on the examples without their cases.
+The program of the judge now has the reader, and compiling it took the judge 0.3 to 0.4 seconds more. Three changes took that back. The packager compiles the modules of the Kit at the same time, it compiles `aiv/html` once and no longer twice, and it leaves out the optimizer for a program that runs once. The last one halves the time to compile `aiv/html` and changes neither `render` nor `heard` on 10,000 parts. These are the medians of five runs that took turns, with a load of about 20, on the examples without their cases.
 
-| Command | 0.3.0-dev.40 | Now |
+| Command | 0.3.0-dev.41 | Now |
 |---|---|---|
-| `aivk judge examples/desk` | 1.23 s | 1.29 s |
-| `aivk walk examples/desk` | 2.64 s | 2.68 s |
-| `aivk judge examples/pages` | 1.23 s | 1.31 s |
-| `aivk walk examples/pages` | 1.55 s | 1.50 s |
+| `aivk judge examples/desk` | 1.11 s | 1.14 s |
+| `aivk walk examples/desk` | 2.60 s | 2.43 s |
+| `aivk judge examples/pages` | 1.07 s | 1.09 s |
+| `aivk walk examples/pages` | 1.36 s | 1.28 s |
 | `aivk check examples/desk` | 0.03 s | 0.04 s |
 
 **Where it stops.** A case calls the function that builds a page, and not the view that chooses it. It has the forms of everybody. It does not know which form a person had before them, so it does not see that a changed `id` loses what they typed. Nothing says that a page has no case, and nothing has shown yet that an author who has not seen the view writes good ones.
