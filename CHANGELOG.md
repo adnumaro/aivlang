@@ -28,7 +28,7 @@ A page is written with named parts, one chain in a row, so that no row ends in a
 
   - If the closers of one run have the wrong kind or order, as in `f([x)]`, the Kit writes the right ones, because the opening ones leave one way.
 
-  - If closers are missing or too many in one place, the Kit tries every place where they can stand or go. If exactly one gives a program without another fault, that is the correction, and `aivk build` writes it. With more than one the program is refused, and the message has the row for each. Of 459 views with one wrong bracket, made from the two example sites, the Kit gave back the source of 454 and refused the others. None became another program.
+  - If closers are missing or too many in one place, the Kit tries every place where they can stand or go. If exactly one gives a program without another fault, that is the correction, and `aivk build` writes it. With more than one the program is refused, and the message has the row for each. Of 455 views with one wrong bracket, made from the two example sites, the Kit gave back the source of 450 and refused the others. None became another program.
 
 - A page or an address inside a list or a tuple before `|>` becomes an address, as it does between the parentheses of a call. `html.div(map(["https://a.example"], link))` was right, and the chain that `aivk build` makes of it was refused.
 
