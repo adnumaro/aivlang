@@ -93,7 +93,7 @@ const KINDS: &[(&str, &str, &str)] = &[
     (
         "a web service",
         "service access encryption starter",
-        "web transaction vote collection related documents collaborate document identity privacy protocol transfer bundle",
+        "kinds web transaction vote collection related documents collaborate document identity privacy protocol transfer bundle",
     ),
     (
         "records with roles",
@@ -225,7 +225,7 @@ For each operation with both identities, include one action allowed for one acto
     policy => "operation='visible'\ninputs=['role:Role','paused:Bool']\nallow=[{role='Editor',paused=false}]\ndefault=false\n[types]\nRole=['Guest','Editor']",
     invariants => "Separate TOML for decide --invariants FILE. Omitted inputs match all.\nmust_deny=[{paused=true}]\nmust_allow=[{role='Editor',paused=false}]",
     expect => r#"Reviewer JSON for witness --expect FILE. {"baseline_base":"TICKET_BASE","operation":"main.allow","parameters":["owner","member"],"allow":[[false,true]],"deny":[]}. Every listed row must flip in that direction. All others must stay unchanged."#,
-    people => "Operator only, for a web service with owned. aivk deploy PROJECT --postgres NS --people-in-database, then aivk grants PROJECT --postgres NS --expect 0 without a file.\nprintf %s \"$TOKEN\" | shasum -a 256 | aivk people add bob PROJECT --postgres NS\naivk people remove bob PROJECT --postgres NS. With --one-token it reads the SHA-256 of that token. It fails if there was nothing to remove. aivk people list PROJECT --postgres NS prints name, tokens and records.\nA name is permanent. With share.by, GET /base/{key}/people lists who has a record and POST {\"person\":\"bob\",\"role\":\"editor\"} shares it. Roles: editor, member, none.",
+    people => "Operator only, for a service whose people are in the database, as each one with owned. aivk deploy PROJECT --postgres NS, then aivk grants PROJECT --postgres NS --expect 0 without a file.\nprintf %s \"$TOKEN\" | shasum -a 256 | aivk people add bob PROJECT --postgres NS\naivk people remove bob PROJECT --postgres NS. With --one-token it reads the SHA-256 of that token. It fails if there was nothing to remove. aivk people list PROJECT --postgres NS prints name, tokens and records.\naivk people own ana shop=main PROJECT --postgres NS starts a record that nobody can create in the service, and its owner stores the first value with version 0. For one that is there it gives the record to ana. aivk grants --leave KIND gives up the records of a kind whose type has changed.\nA name is permanent. With share.by, GET /base/{key}/people lists who has a record and POST {\"person\":\"bob\",\"role\":\"editor\"} shares it. Roles: editor, member, none.",
     grants => "Operator only. Read grants.epoch from audit. Set AIV_IDENTITY_FILE to the reviewed 0600 file. aivk grants PROJECT --postgres NS --expect N. Add --disable to deny all.",
     migrate => "Back up first. Stop writers. Supply old and new keys. aivk migrate PROJECT --postgres NS --from OLD.toml. Audit --deep before restart.",
     call => "add(2,3)",
@@ -342,6 +342,38 @@ main key next Item prior =
 add view View body View =
   body.n < 0 -> Error(Issue("n"))
   _ -> Ok(View(view.n + body.n))"#,
+    kinds => r#"One service keeps several kinds of record. Each has its type in domain, its rule in main of the module with its name and a form in access. A field with the key of another record has the type KIND.Key.
+aivk form modules/domain exports=none imports=aiv/store/product,aiv/store/shop
+aivk form modules/shop exports=main imports=domain
+aivk form modules/product exports=main imports=domain
+aivk form modules/order exports=main,place,settle imports=domain
+aivk form access/shop name=public share.by=owner
+aivk form access/product shop=public name=public price=public within.field=shop write.by=editor
+aivk form access/order shop=editor product=editor count=editor total=editor paid=editor within.field=shop write.by=editor
+aivk form web/shops record=shop
+aivk form web/products record=product list=true
+aivk form web/orders record=order list=true owned=1000 create=order.place update='settle order.settle'
+src/domain.aivl
+Shop(name String)
+Product(shop shop.Key, name String, price Int)
+Order(shop shop.Key, product product.Key, count Int, total Int, paid Bool)
+Place(product product.Key, count Int)
+Role = Owner | Editor | Member
+Acting(role Role)
+src/shop.aivl
+main next Shop = next.name != ""
+src/product.aivl
+main next Product = next.price > 0
+src/order.aivl
+main next Order = next.count > 0
+place input Place product Product = Order(shop: product.shop, product: input.product, count: input.count, total: product.price * input.count, paid: False)
+settle ctx Acting old Order =
+  ctx.role == Editor && !old.paid -> Ok(Order(..old, paid: True))
+  _ -> Error("not_now")
+A role counts for its record and for all that lies in it by within.field, where an owner counts as an editor. A person has the highest one. write.by=editor lets editors change the record. owned=1000 lets each person create that many of their own. Without it whoever writes in the record around creates one. The first shop comes from the operator, with aivk people own ana shop=main, and a source names it shop.key("main").
+public.when='status Published' hides a record from everybody without a role until it has this value. key=slug makes the text of the field slug the key. first=newest turns a list around.
+An operation takes what it names: a context with some of role, actor, author, key, now and created, the input, the old record, a record whose key stands in a field with the name of the parameter, and products Dict(product.Key, Product) with every key before it. It gives the record or a Result of it with Nil or a String. If something that it was given changes before the record is stored, it runs again.
+A view reads product.get(key), product.many(keys), product.list(shop, after) with what this person has a role on, product.public(shop, after) with what everybody may see, and order.mine(after). Without within.field, list and public take after alone. An act names its kind: Buy.does=order.create Settle.does=order.settle."#,
     print => r#"show name!Print = print(f"Hello $name!")
 count n!Print = print(f"$n:d items")"#,
     trace => "run x!Trace = trace(x)",
@@ -1368,7 +1400,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Check both layouts, votes, disabled grant epochs and keys. Rollback requires the exact original copy. Audit both namespaces before retrying. See aivk teach --repartition."
         }
         "P430" => {
-            "The people of a service are in one place, the file of the operator or the database. Only a new namespace deployed with --people-in-database can share records or give a person more than 64. See aivk teach --people."
+            "The people of a service are in one place, the file of the operator or the database, and the forms say in which. Several kinds of record, owned, share.by, within.field, write.by and public.when need the database. See aivk teach --people."
         }
         "P428" => {
             "Remove each private term at the named place, or rename the file. The number is a line of the operator's list. Never change the list to pass, and never publish what the search refused."
@@ -1476,6 +1508,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "E208" => {
             "An edit gave a private function an effect that its header does not name. The message shows the calls that lead to the effect, and the other functions that now have it. Is the effect intended in all of them? If it is, do nothing: aivk build writes it in the headers. You can also write it there yourself. If not, remove the first of these calls, in which the private function gets the effect. The program is accepted. The Kit asks once, and never about a new function or in aivk single."
+        }
+        "H014" => {
+            "Each kind of record has a form in contracts/access/ and its rule in main of the module with its name. within.field names a field with the key of the record around it. An operation in contracts/web/ takes the context, the input, the old record and the records whose keys these have, and gives the record or a Result. Whoever nobody can let in, nobody can create: a kind has owned, within.field or an owner whom the operator names. See aivk teach --kinds."
         }
         "H013" => {
             "An edit lets more people see a page or a field of it. The message says what changed and who saw it at the last check. Is that intended? If it is, do nothing. If not, undo the edit, or run the command at the end of the message. The program is accepted. The Kit asks once, and never about a new page or a new field."

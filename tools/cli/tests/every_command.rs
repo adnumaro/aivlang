@@ -117,7 +117,7 @@ const SERVICE: &[Step] = &[
         "people",
         &["remove", "bob", "--postgres", "twin"],
         "",
-        "P402",
+        "P430",
     ),
     ("audit", &["--postgres", "twin"], "", "P403"),
     (

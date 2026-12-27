@@ -90,7 +90,7 @@ fn request(url: &str, token: &str, method: &str, path: &str, body: &str, status:
     if status == 405 {
         assert!(header(match path {
             TASK => "Allow: GET, PUT",
-            "/tasks" if method == "PUT" => "Allow: GET, POST",
+            "/projects" if method == "PUT" => "Allow: GET, POST",
             "/tasks" => "Allow: GET",
             _ => "Allow: POST",
         }));

@@ -220,6 +220,12 @@ walk_stores(Records, Person, Kind, Key, Previous, Next) ->
     walk_right(Records, Person, Kind, Key) andalso walk_accepts(Kind, Next, Previous) andalso
         (try ok =:= people_stays(kind(Kind), Key, 1, Previous, Next) catch throw:_ -> false end).
 
+%% The same for a person who gives fields another value, and not an operation of the program.
+walk_changes(Records, Person, Kind, Key, Previous, Next) ->
+    [#{role := Role}] = walk_record(Records, Person, Kind, Key),
+    record_changes(Kind, Role, [Name || Name := Value <- Next, map_get(Name, Previous) =/= Value])
+        andalso walk_stores(Records, Person, Kind, Key, Previous, Next).
+
 %% What an operation makes of a record for this person, with the records that it asks for.
 walk_operation(Records, Person, Kind, Name, Key, Previous, Input) ->
     case walk_record(Records, Person, Kind, Key) of
@@ -297,6 +303,8 @@ walk_directory(Records, Person) ->
 %% because it needs no process.
 walk_stores(_, Role, Kind, Key, Previous, Next) ->
     walk_accepts(Kind, Next, Previous) andalso walk_gate(Role, Key, Previous, Next) =:= stored.
+
+walk_changes(Records, Role, Kind, Key, Previous, Next) -> walk_stores(Records, Role, Kind, Key, Previous, Next).
 
 %% Whether the rights let this person change this record at all, whatever the rule says.
 walk_right(Records, Role, Kind, Key) ->
@@ -398,7 +406,7 @@ walk_open({_, {change, Kind, _}, Fields}, _, All, Person, Records, Own) ->
     Others = [Value || {{Of, _}, Value} <- Own, Of =:= Kind],
     Mine = [{Pair, walk_tries(Kind, Value, Names, Others)} || {{Of, Key}, Value} = Pair <- All, Of =:= Kind, walk_right(Records, Person, Kind, Key)],
     Asked = [{Pair, [Next || Next <- Tries, not walk_covered(walk_offers(Person, Pair), element(2, Pair), Next)]} || {Pair, Tries} <- Mine],
-    Takes = fun({{_, Key}, Value}, Tries) -> lists:search(fun(Next) -> walk_stores(Records, Person, Kind, Key, Value, Next) end, Tries) end,
+    Takes = fun({{_, Key}, Value}, Tries) -> lists:search(fun(Next) -> walk_changes(Records, Person, Kind, Key, Value, Next) end, Tries) end,
     case [{Name, Value, Next} || {{Name, Value} = Pair, Tries} <- Asked, {value, Next} <- [Takes(Pair, Tries)]] of
         [] ->
             Left = lists:any(fun({_, Tries}) -> Tries =/= [] end, Asked),
@@ -411,7 +419,7 @@ walk_open({Name, {operation, Kind, Run, _}, Fields}, _, Seen, Person, Records, _
     Open = [Pair || {{Of, Key}, _} = Pair <- Seen, Of =:= Kind, walk_right(Records, Person, Kind, Key),
                     not lists:keymember(Name, 1, walk_offers(Person, Pair))],
     [{Record, Value, Next} || {{_, Key} = Record, Value} <- Open, {ok, Next} <- [walk_operation(Records, Person, Kind, Run, Key, Value, Input)],
-                              walk_stores(Records, Person, Kind, Key, Value, Next)];
+                              Next =/= Value, walk_stores(Records, Person, Kind, Key, Value, Next)];
 %% A publication has only the key. The host says whether this person may publish the record as it
 %% is, and the rule says whether it takes the result.
 walk_open({Name, {publish, Kind, _}, _}, Tag, Seen, Person, Records, _) ->
@@ -513,7 +521,7 @@ walk_takes({change, Kind, _} = Does, Act, Tries, Records, Person) ->
     {_, Key} = Record = walk_about(Does, Act),
     case Records of
         #{Record := {Value, mine}} ->
-            lists:any(fun(Given) -> Next = maps:merge(Value, Given), Next =/= Value andalso walk_stores(Records, Person, Kind, Key, Value, Next) end, Tries);
+            lists:any(fun(Given) -> Next = maps:merge(Value, Given), Next =/= Value andalso walk_changes(Records, Person, Kind, Key, Value, Next) end, Tries);
         _ -> false
     end;
 walk_takes(_, _, _, _, _) -> false.

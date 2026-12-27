@@ -49,8 +49,10 @@ None of this says that a program does what you wanted. A rule can have the right
 
 - [aiv/html](aiv-html.md) has the elements and attributes that its page describes and no others: no `dialog`, `svg`, `picture`, `video` or `iframe`, no `target` for a link that opens in another tab, and no `disabled` for a control or a button.
 - A visitor who has not signed in cannot send [an act](forms-and-acts.md) that changes something, because every operation of a service belongs to a person.
-- A program has one kind of record that people own, and a page reads only that one. A second form in `contracts/access/` is refused.
-- Only the person who created a record can change it with a form. So several people cannot edit one page of a wiki, and nobody can delete a record or share it from a page.
+- A service has either [several kinds of record](several-kinds.md) or lists, documents, a queue or a publication around one kind, and not both. [What this cannot do](several-kinds.md#what-this-cannot-do) has the limits of several kinds.
+- Nobody can delete a record. Nobody can share one from a page either, only through its address in JSON.
+- A person who loses the right to read a record can still store its key in another one if both happen within the same few milliseconds. The key shows them nothing.
+- A name that people choose with `key` in the form of a service is taken for everybody. So an author learns that a draft with that name exists, also if they may not see it.
 - A person signs in with a key that somebody gave them, and pastes it into a field. A page has no form for a password that people choose, and none to sign up.
 - The words of `html.done` and of `html.refused` stand at the start of the page or of the form. No program can put them in another place.
 - A form cannot let a person choose which record it changes. The Kit refuses a control for that key, because the form needs the version of the record that the person saw. Give each record a form or a button of its own.

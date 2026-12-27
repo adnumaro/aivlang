@@ -154,6 +154,14 @@ fn a_shop_has_products_carts_orders_and_staff() {
     let main = site.page("ana", "/cart/");
     assert!(main.contains("2 × ") && main.contains("Green") && main.contains("Black"), "{main}");
     assert!(site.page("ben", "/cart/").contains("You have no cart yet."));
+    // Each line has a button that takes it out again.
+    assert_eq!(site.act("ana", &black, "pick", &[("count", "9")]).0, 303);
+    let form = sending(&site.page("ana", "/cart/"), "drop", &[]);
+    assert_eq!(site.send("ana", "/cart/", &form).0, 303);
+    let main = site.page("ana", "/cart/");
+    assert!(main.contains("Green") && !main.contains("Black"), "{main}");
+    assert_eq!(site.act("ana", &black, "pick", &[("count", "1")]).0, 303);
+    let main = site.page("ana", "/cart/");
     let form = sending(&main, "buy", &[]);
     let (code, order) = site.send("ana", "/cart/", &form);
     assert_eq!(code, 303, "{order}");
@@ -298,6 +306,65 @@ fn each_person_has_the_rights_of_their_roles() {
     assert_eq!(site.read("editor", &format!("/orders/{one}")), None);
     assert_eq!(list("editor", "/orders?within=main"), Some(0));
     assert_eq!(list("editor", "/carts"), Some(1));
+}
+
+/// An editor writes the shop here, and never learns or replaces what is in the safe.
+#[test]
+fn nobody_changes_a_field_that_they_do_not_read() {
+    let first = json!({"name":"Tea","open":true,"safe":"under the desk"});
+    let site = Site::new("shop", first, &[], |root| {
+        projects::edit(root, "src/domain.aivl", "Shop(name String, open Bool)", "Shop(name String, open Bool, safe String)");
+        projects::fill(root, "access/shop", &["safe=owner", "write.by=editor"]);
+    });
+    let put = |name: &str, version: u32, value: Value| {
+        site.ask(name, "PUT", "/shops/main", &json!({"id":format!("{name}{version}"),"version":version,"value":value})).0
+    };
+    // Neither a guess nor another text says anything.
+    for safe in ["under the desk", "on the roof"] {
+        assert_eq!(put("editor", 1, json!({"name":"Tea","open":true,"safe":safe})), 403);
+    }
+    assert_eq!(put("editor", 1, json!({"name":"Coffee","open":true})), 200);
+    assert_eq!(site.act("editor", "/desk/", "rename", &[("name", "Both")]).0, 303);
+    let all = json!({"name":"Both","open":true,"safe":"under the desk"});
+    assert_eq!(site.read("owner", "/shops/main"), Some(all.clone()));
+    // The owner sends the whole value.
+    assert_ne!(put("owner", 3, json!({"name":"Tea","open":true})), 200);
+    assert_eq!(put("owner", 3, all), 200);
+}
+
+/// The next page of a list is a place in it, so it would say that there is more.
+#[test]
+fn a_list_does_not_say_how_much_is_there_for_others() {
+    let site = shop(&["ana", "ben"], |_| {});
+    let green = site.product("Green", 5);
+    let cart = site.cart("ana", &[&green]);
+    for at in 0..22 {
+        site.done("ana", "POST", "/orders", json!({"id":format!("o{at}"),"input":{"cart":cart}}));
+    }
+    let nothing = json!({"items":[],"next":null});
+    let list = |name: &str, path: &str| site.ask(name, "GET", path, &NONE).1;
+    // A member reads no order, and an owner of the shop no cart.
+    for (name, path) in [("member", "/orders?within=main"), ("ben", "/orders?within=main"), ("owner", "/carts?within=main"), ("editor", "/carts?within=main")] {
+        assert_eq!(list(name, path), nothing, "{name} {path}");
+    }
+    assert!(list("editor", "/orders?within=main")["next"].is_string() && list("ana", "/orders?within=main")["next"].is_string());
+    drop(site);
+
+    // The page of a post that this person does not get says what a list of its comments has.
+    let site = Site::new("blog", json!({"name":"Notes"}), &["ana"], |root| {
+        projects::edit(root, "src/site.aivl", "    Error(Nil) -> Error(Nil)\n  Remark", "    Error(Nil) -> key, after |> comment.public hidden Ok\n  Remark");
+        projects::edit(root, "src/site.aivl", "older next = case next", "hidden page comment.Listed = frame(\"Hidden\", [listed(map(page.items, spoken)), more(page.next)])\nolder next = case next");
+    });
+    let post = |status: &str| json!({"blog":"main","slug":"one","title":"One","body":"","status":status});
+    site.done("editor", "POST", "/posts", json!({"id":"one","value":post("Published")}));
+    for at in 0..22 {
+        site.done("ana", "POST", "/comments", json!({"id":format!("c{at}"),"value":{"post":"one","text":"Nice"}}));
+    }
+    assert!(site.page("", "/post/one/").contains("Nice"));
+    site.done("editor", "PUT", "/posts/one", json!({"id":"two","version":1,"value":post("Draft")}));
+    let main = site.page("", "/post/one/");
+    assert!(main.contains("Hidden") && main.contains("There is nothing here yet.") && main.contains("These are all."), "{main}");
+    assert_eq!(main.replace("/one/", "/none/"), site.page("", "/post/none/"));
 }
 
 /// Several people with a role change the pages of a wiki, and somebody without one gets nothing.

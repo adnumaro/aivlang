@@ -2,6 +2,34 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+- One service keeps several kinds of record, such as products, carts and orders. Each kind has a form in `contracts/access/`, its type and its rule, which is `main` in the module with its name. Until now a second form there was refused. The [guide](docs/guide/pages/several-kinds.md) builds a shop, and `examples/shop`, `examples/blog` and `examples/wiki` are whole services with pages.
+
+  - A record names another one by its key: `Order(shop shop.Key, lines List(Bought))`. A key of another kind does not compile there. A key that somebody sends has to belong to a record that they may read, and the answer is the same for a missing record and a forbidden one.
+
+  - `within.field=shop` in the form of access puts a record into the one that its field `shop` names. A role counts for a record and for everything in it, where an owner counts as an editor. `write.by=editor` lets editors change a record, so several people edit one page of a wiki. `public.when='status Published'` hides a draft and all that lies in it from everybody without a role.
+
+  - The form in `contracts/web/` names its kind with `record`, so an address can have another name than the kind. `create` and `update` name functions of the program that build or change a record from an input, the old record and the records that these name. The service fills them, so an order takes the prices from the products and not from the browser. If one of those records changes before the result is stored, the function runs again. `key=slug` makes the text of a field the key, so a post has the address `/post/first/`. `first=newest` turns a list around.
+
+  - A view reads every kind that its form grants, with `get`, `many`, `list`, `mine` and `public`. In a kind that lies in another one, `list` and `public` take the key of the record around first. If a view asks for a record that another one names, the service fetches all that this one names together, so a page with 40 lines of a cart asks two questions.
+
+  - An act names its kind and its operation, as `Buy.does=order.create`. A button for an operation that needs no other record is shown only if the operation would accept it now.
+
+  - `aivk walk` goes through such a service too, also as somebody who has just signed in and as somebody who has only records of their own. It asks operations as well, with the records that they need.
+
+  - `aivk people own ana shop=main` starts a record that nobody can create in the service, or gives it to somebody else. `aivk grants` refuses a kind whose type has changed while it has records, and says how many. `--leave KIND` gives them up. Another state, another order of the fields and a new field of the type `Result(T, Nil)` are no such change.
+
+- The forms decide where the people of a service are. With `owned`, `share.by`, `write.by=editor`, `public.when`, an operation or several kinds of record they are in the database, and otherwise in the file of the operator. The option `--people-in-database` of `aivk deploy` is gone. A service with `owned` and its people in a file needs a new namespace, and so does one with its people in the database, because the tables are other ones. `owned` with lists inside a record stays in the file.
+
+- The key of a record that somebody creates is 32 hexadecimal digits in a service with its people in the database. Before, it was the name of the person as a digest and a number, so two keys of one person had the same start.
+
+- Whoever has reached the limit of `owned` gets the reason `full` in `refused`, and the page answers with the status 422 and no longer 403.
+
+- `aivk people list` also names people who have only a role.
+
+- A parameter with the name of a kind and the type of its key, as in `other line Line product product.Key`, gets the right message if the module does not import the store: `A002` with the command that adds it.
+
 ## 0.3.0-dev.40
 
 In this version a program has web pages. A page is a value that a function builds with the new module `aiv/html`. A program lists all its pages in one type, and a contract, which is a file of the project, gives each page its address. A site is a program with pages and without a database, and `aivk build` writes the pages that need no server as files. A service is a program that Aiv builds from a project and that keeps its records in PostgreSQL. Its pages show each person their records and take forms. A form is built from an act, which is a value that names what a person asks for. `aivk judge` checks one page, and `aivk walk` checks every page that a person can reach. Both work out what a person who uses a screen reader or a keyboard gets, and no browser runs for that. Aiv UI, the interface library of earlier versions, is removed. AI agents wrote all of this. Seven AI readers that had not written the code checked it once, and the agents that wrote it repaired what the readers found. Nobody read the repairs again, and nobody outside the project has reviewed this version.

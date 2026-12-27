@@ -218,6 +218,7 @@ impl Index {
             Ok(())
         })?;
         for record in records {
+            index.lies(record, records)?;
             if let Some((path, source)) = index.shown(record, policies) {
                 let keys = format!("{}{}", resources::KEYS, record.name);
                 index.5.insert(keys, resources::KEY.into());
@@ -245,6 +246,23 @@ impl Index {
             index.keeps(record, sources, policies)?;
         }
         Ok(index)
+    }
+
+    /// The type of the field with the record around, before a view gets a store with it.
+    fn lies(&self, record: &resources::Record, all: &[resources::Record]) -> Result<(), Diagnostic> {
+        let own = |(_, name): &&(String, String)| text_of(name) == record.name;
+        let Some((home, name)) = self.2.iter().find(own) else { return Ok(()) };
+        let fields = self.0.get(home).and_then(|names| names.get(name)).into_iter().flatten();
+        let ty = fields.filter(|(field, _)| Some(field) == record.within.as_ref()).map(|(_, ty)| ty).next();
+        let kinds = || all.iter().map(|record| record.name.as_str());
+        match ty.is_none_or(|ty| ty.strip_suffix(".Key").is_some_and(|kind| kinds().any(|own| own == kind))) {
+            true => Ok(()),
+            false => {
+                let field = record.within.as_deref().unwrap_or_default();
+                let others = kinds().filter(|own| *own != record.name).collect::<Vec<_>>();
+                Err(resources::apart(&record.name, name, field, &others))
+            }
+        }
     }
 
     /// A record keeps no Day yet. The compiler would say so in the module of the store, which no

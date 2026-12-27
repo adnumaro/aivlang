@@ -47,10 +47,10 @@ repricing _ price sale = [html.number(price, "Price in cents", []), html.select(
 
 basket page cart.Listed!Read<product> = frame("Your cart", chosen(page.items))
 chosen items List(cart.Found)!Read<product> = case items
-  [mine, ..] -> [listed(map(mine.value.lines, wanted)), html.button(Buy(mine.key), [html.text("Order all of it")])]
+  [mine, ..] -> [listed(map(mine.value.lines, wanted(mine.key))), html.button(Buy(mine.key), [html.text("Order all of it")])]
   [] -> [html.p([html.text("You have no cart yet.")])]
-wanted line Line!Read<product> = case product.get(line.product)
-  Ok(found) -> html.li([html.text(times(line.count)), html.text(found.value.name)])
+wanted line Line cart!Read<product> = case product.get(line.product)
+  Ok(found) -> html.li([html.text(times(line.count)), html.text(found.value.name), html.button(Drop(key: cart, product: line.product), [html.text("Take out " <> found.value.name)])])
   Error(Nil) -> html.li([html.text("Something that is gone")])
 times count = f"$count:d × "
 
@@ -75,6 +75,7 @@ renaming _ name open = [html.input(name, "Name of the shop", []), html.checkbox(
 done act key page = case act
   Start(..) -> html.done(page, "Your cart is open.")
   Pick(..) -> html.done(Basket, "It is in your cart.")
+  Drop(..) -> html.done(page, "It is out of your cart.")
   Buy(..) -> html.done(Receipt(order.key(key)), "Ordered.")
   Send(..) -> html.done(page, "Sent.")
   Cancel(..) -> html.done(page, "Cancelled.")

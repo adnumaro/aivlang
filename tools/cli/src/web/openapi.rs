@@ -73,7 +73,7 @@ fn receipt(key: &Value, version: Value) -> Value {
     object(json!({"commit":{"const":true},"id":id(),"key":key,"version":version}))
 }
 
-fn key(owned: Option<u32>) -> Value {
+pub(super) fn key(owned: Option<u32>) -> Value {
     if let Some(quota) = owned {
         // With more records than slots the people are in the database, and a key ends in 01.
         let last = if quota > super::OWNED_IN_FILE {
@@ -536,9 +536,8 @@ pub(super) fn query(
     body: &Ty,
     answer: &Ty,
     rejected: Option<&Ty>,
-    owned: Option<u32>,
+    key: Value,
 ) -> Value {
-    let key = key(owned);
     let mut op = operation(
         Some(&key),
         Some(schema(app, body)),
@@ -660,6 +659,12 @@ pub(crate) fn kinds(app: &Checked, kinds: &[crate::kinds::Kind]) -> Value {
                 view
             })
             .collect();
+        // Whoever changes a record sends the fields that they read.
+        let blind = kind.write == "editor" && kind.roles.keys().any(|field| !kind.can_read("editor", field));
+        let whole = match blind {
+            true => json!({"anyOf":views.iter().filter(|view| view["x-aiv-role"] != "member").collect::<Vec<_>>()}),
+            false => full.clone(),
+        };
         let asks = |own: &crate::kinds::Operation, base: Value| {
             let mut body = base;
             if let Some(input) = &own.input {
@@ -702,7 +707,7 @@ pub(crate) fn kinds(app: &Checked, kinds: &[crate::kinds::Kind]) -> Value {
         };
         if !kind.operated() {
             let least = u64::from(kind.grows());
-            paths[&one]["put"] = changed(object(json!({"id":id(),"version":version(least),"value":full})));
+            paths[&one]["put"] = changed(object(json!({"id":id(),"version":version(least),"value":whole})));
         }
         for (name, ask) in kind.operations.iter().filter(|(name, _)| *name != "create") {
             let mut post = changed(asks(ask, json!({"id":id(),"version":version(1)})));
@@ -714,8 +719,7 @@ pub(crate) fn kinds(app: &Checked, kinds: &[crate::kinds::Kind]) -> Value {
         }
         for (name, function) in &web.post {
             if let Ok(ask) = super::asked(app, name, function, web.reads.get(name), &|_, _| true) {
-                let mut post = query(app, &ask.body, &ask.answer, ask.rejected.as_ref(), None);
-                post["parameters"][0]["schema"] = own.clone();
+                let mut post = query(app, &ask.body, &ask.answer, ask.rejected.as_ref(), own.clone());
                 post["x-aiv-operation"] = json!(function);
                 paths[format!("{one}/{name}")]["post"] = post;
             }

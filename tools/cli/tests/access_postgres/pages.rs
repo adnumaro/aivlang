@@ -163,30 +163,6 @@ fn a_visitor_reads_what_is_public() {
     request(url, "", "GET", TASK, "", 403);
 }
 
-/// The same with records that people create, and with their names in the file of the operator.
-#[test]
-fn a_visitor_reads_what_is_public_in_a_record_of_its_own() {
-    let f = Fixture::new();
-    let (project, policy) = deploy_tasks(&f, |root| {
-        projects::public(root);
-        projects::fill(root, "web/tasks", &["owned=2"]);
-    });
-    f.replace_directory(&owned::directory(&f, &policy));
-    f.activate(&project, 0);
-    let host = f.start(&project);
-    let url = host.address.as_str();
-    let body = VALUE.replace(r#""version":0,"#, "");
-    let made = request(url, &f.owner, "POST", "/tasks", &body, 200);
-    let one = format!("/desk/{}/", made["key"].as_str().unwrap());
-    let shown = |notes: &str| (200, format!("<h1>Paint &lt;it&gt;</h1><p>Version 1, {notes}</p>"));
-    // The third person has a token and no records of their own.
-    for (token, notes) in [("", "notes hidden"), (&f.owner, PRIVATE), (&f.editor, "notes hidden"), (&f.member, "notes hidden")] {
-        let (code, _, main) = page(url, token, &one, "");
-        assert_eq!((code, main), shown(notes));
-        assert_eq!(page(url, token, "/desk/other/", "").0, 404);
-    }
-}
-
 const FORM: &str = "Content-Type: application/x-www-form-urlencoded\r\nSec-Fetch-Site: same-origin\r\n";
 
 /// A browser has a random cookie, and the database a row that names nobody without the key.

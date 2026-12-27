@@ -13,6 +13,7 @@ The database does learn some things:
 - the name of the key, but not the key
 - the fields that the form of [access](access-and-roles.md) lists in `sql.plaintext`. Without that list, every field is encrypted
 - with [the people in the database](access-and-roles.md#people-in-the-database), which rows belong to the same person, with which role, and when a role changed
+- with [several kinds of record](several-kinds.md), how many kinds there are, which records are of the same kind or lie in the same record, and which of them everybody may see
 
 A project with a transaction does not compile without the encryption, as we saw in [aiv.toml](aiv-toml.md#settings).
 
@@ -22,7 +23,7 @@ A project with a transaction does not compile without the encryption, as we saw 
 
 Without the key nobody can read the records, not even you. Keep a copy apart from the backups of the database.
 
-`aivk migrate` changes the key or the cipher. It writes the whole history again, in one step, so plan a pause. With [the people in the database](access-and-roles.md#people-in-the-database), it also seals every token, every role and the history of the roles again.
+`aivk migrate` changes the key or the cipher. It writes the whole history again, in one step, so plan a pause. With [the people in the database](access-and-roles.md#people-in-the-database), it also seals every kind, the place of every record, every token, every role and the history of the roles again.
 
 First keep a copy of `aiv.toml` as it is, here `previous.toml`. Then put the new `key_id` and the name of the environment variable with the new key into its `[encryption]` part, for example `key_id = "v2"` and `key_env = "AIV_SHOP_KEY_2"`. Both keys have to be in their environment variables:
 

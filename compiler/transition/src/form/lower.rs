@@ -347,7 +347,7 @@ impl Forms {
         let apart = [
             (&COLLECTIONS, "lists that people edit item by item"),
             (&RECORDS, "records whose operations stand in contracts/records/"),
-            (&QUEUE, "a queue"),
+            (&QUEUE, "queue"),
         ];
         for (kind, what) in apart {
             for (name, _) in self.of(kind.folder) {
@@ -357,9 +357,11 @@ impl Forms {
         }
         let mut all = Table::new();
         for (name, sheet) in self.of(ACCESS.folder) {
-            for field in ["publish.field", "sql.plaintext"] {
+            for (field, why) in [
+                ("publish.field", "A service whose people are in the database has no approvals yet. Write none, and public.when for a draft that visitors do not see."),
+                ("sql.plaintext", "A service whose people are in the database has no columns for reports yet. Write none."),
+            ] {
                 if sheet.get(field).is_some_and(|value| value != "none") {
-                    let why = "A service whose people are in the database has none yet. Write none, and public.when for a draft that visitors do not see.";
                     refuse(&ACCESS, name, problem("U017", 0, field, why));
                 }
             }

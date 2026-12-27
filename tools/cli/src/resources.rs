@@ -34,9 +34,18 @@ pub(crate) struct Record {
     /// Whether the people and the records of the service are rows of the database.
     rows: bool,
     /// The field with the key of the record in which one lies.
-    within: Option<String>,
+    pub(crate) within: Option<String>,
     listed: bool,
     owned: bool,
+}
+
+/// What says that a field with this name is no key of the record around.
+pub(crate) fn apart(kind: &str, record: &str, field: &str, others: &[&str]) -> crate::Diagnostic {
+    crate::Diagnostic::project("H014", format!(
+        "contracts/access/{kind}.aivf · within.field · {field} says in which record a {record} lies, so its type is the key of another kind, as {field} {}.Key. There is {}.",
+        others.first().unwrap_or(&"shop"),
+        if others.is_empty() { "none".to_owned() } else { others.join(", ") }
+    ))
 }
 
 /// Every kind of record that the forms of a service name.

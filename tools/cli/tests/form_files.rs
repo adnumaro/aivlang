@@ -217,7 +217,7 @@ fn every_field_explains_itself() {
                 assert!(field.details.len() > 20, "{told}");
                 let example = kind.judge(&name, field.example);
                 assert!(example.is_ok(), "{told}={} · {example:?}", field.example);
-                let least = ["?", "none", "false", "owner", "1", "strict"];
+                let least = ["?", "none", "false", "owner", "1", "strict", "oldest"];
                 assert!(least.contains(&field.start), "{told} starts {}", field.start);
                 assert!(kind.judge(&name, "?").is_err() && kind.judge(&name, "").is_err());
             }

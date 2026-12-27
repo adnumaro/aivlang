@@ -43,6 +43,9 @@ publish.field=none
 publish.minimum=none
 sql.plaintext=none
 share.by=none
+within.field=none
+write.by=owner
+public.when=none
 effort=member
 status=member
 title=member
@@ -50,9 +53,9 @@ notes=owner
 Give each field of the record its lowest reader, as aivk form access/task title=member. It takes owner | editor | member | public. The owner reads everything.
 ```
 
-A `member` can read the title, the status and the effort. The `notes` are only for the `owner`. The first three lines are for [publications](access-and-roles.md#approving-a-publication) and [reports](storage-keys-and-audit.md).
+A `member` can read the title, the status and the effort. The `notes` are only for the `owner`. The first three lines are for [publications](access-and-roles.md#approving-a-publication) and [reports](storage-keys-and-audit.md), and the next four for [sharing](access-and-roles.md#sharing-a-record) and for services with [several kinds of record](several-kinds.md).
 
-Two more forms say what the service offers: its address, `/tasks`, and one question that it can answer, `estimate`:
+Two more forms say what the service offers: its address, `/tasks`, and one question that it can answer, `estimate`. A value `none` leaves something out that this service does not need:
 
 ```run
 aivk form web/tasks --project shop
@@ -60,10 +63,16 @@ aivk form queries/estimate --project shop
 ```
 
 ```output
+record=none
 list=false
+first=oldest
 owned=none
+create=none
+update=none
+key=none
 operation=task.estimate
 reads=effort, status
+record=none
 ```
 
 Each module has a form too, which says [what it may use](modules-and-permissions.md). `aiv.toml` holds the settings. They name the module in which the program starts, the cipher, the variable that will hold the key, and the role that the service uses in the database. The key itself is never in the project.

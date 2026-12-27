@@ -9,7 +9,7 @@ A contract about [a service outside](contracts.md) needs a signature. These rule
 A person has a role for each record, and not one for the whole service:
 
 - The **owner** reads everything and writes the record.
-- An **editor** reads the fields that are for editors and members, and writes where a form says so.
+- An **editor** reads the fields that are for editors and members, and writes the record if its form says `write.by=editor`.
 - A **member** reads the fields that are for members.
 
 We keep pages. Each one has a title, a draft and some notes:
@@ -54,6 +54,9 @@ publish.field=none
 publish.minimum=none
 sql.plaintext=none
 share.by=none
+within.field=none
+write.by=owner
+public.when=none
 title=owner
 draft=owner
 notes=owner
@@ -68,7 +71,7 @@ aivk form access/page title=member draft=editor
 ```
 
 ```output
-access/page · 7 of 7 filled.
+access/page · 10 of 10 filled.
 Only the owner reads notes.
 ```
 
@@ -88,8 +91,8 @@ aivk check
 ```
 
 ```output
-web/pages · 2 of 2 filled.
-queries/length · 2 of 2 filled.
+web/pages · 7 of 7 filled.
+queries/length · 3 of 3 filled.
 OK · 2 modules · 2 functions · types, architecture, and effects
 ```
 
@@ -121,7 +124,7 @@ cd ..
 ```
 
 ```output
-queries/length · 2 of 2 filled.
+queries/length · 3 of 3 filled.
 H002 · Route length cannot select draft. Use a field that a member may read, with the same nominal type as the stored record.
 ```
 
@@ -136,7 +139,7 @@ aivk form web/tasks list=true owned=2 --project shop
 ```
 
 ```output
-web/tasks · 2 of 2 filled.
+web/tasks · 7 of 7 filled.
 ```
 
 Now the service chooses the keys. With `aivk dev shop`, there are two people, `owner` and `second_owner`:
@@ -147,7 +150,7 @@ curl -q --config $owner $url --data '{"id": "a", "value": {"title": "First", "st
 ```
 
 ```output
-{"commit":true,"id":"a","key":"….01","version":1}
+{"commit":true,"id":"a","key":"…","version":1}
 ```
 
 ```live
@@ -158,7 +161,7 @@ curl -q --config $second_owner $url/KEY
 ```
 
 ```output
-{"items":[{"key":"….01","version":1}],"next":null}
+{"items":[{"key":"…","version":1}],"next":null}
 {"items":[],"next":null}
 {"error":"denied"}
 ```
@@ -176,7 +179,7 @@ aivk form access/task share.by=owner --project shop
 ```
 
 ```output
-access/task · 8 of 8 filled.
+access/task · 11 of 11 filled.
 Only the owner reads notes.
 ```
 
@@ -188,7 +191,7 @@ curl -q --config $owner $url --data '{"id": "a", "value": {"title": "First", "st
 ```
 
 ```output
-{"commit":true,"id":"a","key":"….01","version":1}
+{"commit":true,"id":"a","key":"…","version":1}
 ```
 
 ```live
@@ -199,8 +202,8 @@ curl -q --config $second_owner $url/KEY/people
 ```
 
 ```output
-{"key":"….01","person":"second_owner","role":"member"}
-{"key":"….01","value":{"effort":9,"status":"Open","title":"First"},"version":1}
+{"key":"…","person":"second_owner","role":"member"}
+{"key":"…","value":{"effort":9,"status":"Open","title":"First"},"version":1}
 {"error":"denied"}
 ```
 
@@ -214,12 +217,12 @@ curl -q --config $second_owner $url/KEY
 ```
 
 ```output
-{"key":"….01","person":"second_owner","role":"none"}
+{"key":"…","person":"second_owner","role":"none"}
 {"items":[{"person":"owner","role":"owner"}],"next":null}
 {"error":"denied"}
 ```
 
-An owner gives the roles `editor` and `member`. With `share.by=editor`, editors can share too, but they give only the role `member`, and they change only members. Nobody can give themselves another role, and the owner of a record never changes. Everybody but the owner can leave a record: they send their own name with the role `none`, whatever `share.by` says. In this kind of service only the owner writes a record, and an editor reads more fields than a member.
+An owner gives the roles `editor` and `member`. With `share.by=editor`, editors can share too, but they give only the role `member`, and they change only members. Nobody can give themselves another role, and the owner of a record never changes. Everybody but the owner can leave a record: they send their own name with the role `none`, whatever `share.by` says. Only the owner writes a record. With `write.by=editor` in the same form, editors write it too, and only the fields that they read: an editor sends the others neither in JSON nor through a page.
 
 The answer is the same for a name that the service does not know. So an owner cannot find out who uses the service, and also does not notice a wrong name. A role can come first: the person has it as soon as somebody adds them.
 
@@ -227,11 +230,11 @@ Sharing has no limit of its own. Whoever may share can add any number of names, 
 
 A change of a role counts from the next request.
 
-Sharing needs [the people in the database](#people-in-the-database). `aivk dev` does that by itself.
+A role can also come from [the record around](several-kinds.md#a-role-counts-for-everything-inside), as the one of the staff of a shop on its products.
 
 ## Where people come from
 
-`aivk dev` invents its people. In a real service there are two places for them, a file or the database. A service uses one of them and never both.
+`aivk dev` invents its people. In a real service there are two places for them, a file or the database. The forms decide which one it is, and a service never uses both.
 
 ### People in a file
 
@@ -241,12 +244,14 @@ The database holds the fingerprint of that file. If the file and the database do
 
 ### People in the database
 
-A web service with `owned` in its form can keep its people in PostgreSQL instead. Then nobody replaces a file for a new person or a new record, and people can share. It also raises the limit of `owned` from 64 to 1,000,000 records for each person.
+As soon as people create records of their own or share them, a file would change all the time. So the people of a service are in PostgreSQL if one of its forms has `owned`, `share.by`, `write.by=editor`, `public.when` or an [operation](several-kinds.md#an-operation-reads-other-records), and in every service with [several kinds of record](several-kinds.md). Each person can own up to 1,000,000 records of a kind.
 
-The operator chooses this with the first deployment. An existing namespace, the part of the database that belongs to a service, cannot change its mode:
+An existing namespace, the part of the database that belongs to a service, cannot change the place. If the forms do, `aivk deploy` asks for a new namespace.
+
+The operator deploys such a service like any other one:
 
 ```sh
-aivk deploy shop --postgres shop --people-in-database
+aivk deploy shop --postgres shop
 aivk grants shop --postgres shop --expect 0
 ```
 
@@ -261,15 +266,15 @@ aivk people remove bob shop --postgres shop
 aivk people list shop --postgres shop
 ```
 
-To change a token, add the new one and then remove the old one. The last command removes every token of the person. If there was nothing to remove, for example after a wrong name, `aivk people remove` fails. `aivk people list` prints a line for each person who has a token or records of their own, with the number of both. A token is 64 hexadecimal digits, and the service stops accepting it as soon as the command ends.
+To change a token, add the new one and then remove the old one. The last command removes every token of the person. If there was nothing to remove, for example after a wrong name, `aivk people remove` fails. `aivk people list` prints a line for each person who has a token, a role or records of their own, with the number of tokens and of records. A token is 64 hexadecimal digits, and the service stops accepting it as soon as the command ends.
 
 A name is permanent. The records and the roles of a person stay when their tokens go. Whoever is added later under the same name has all of them, so never give a used name to somebody else.
 
-The database learns more in this mode: which rows belong to the same person, with which role, and when a role changed. The names of people and records are encrypted. Each row that gives a right also has a seal, made with the key of the service. The service ignores a row whose seal does not fit, for example one that somebody copied to another record. `aivk audit --deep` finds such a row.
+The database learns more here: which rows belong to the same person, with which role, and when a role changed. It also sees how many kinds of record there are, which records are of one kind or lie in the same one, and which of them everybody may see. The names of people, kinds and records are encrypted. Each row that gives a right also has a seal, made with the key of the service. The service ignores a row whose seal does not fit, for example one that somebody copied to another record. `aivk audit --deep` finds such a row.
 
 A token or a role with a seal that does not fit gives no right, so removing its row takes nothing from anybody. `aivk audit --deep` and `aivk migrate` name each such row, up to a hundred at a time, as the condition that finds it, such as `tokens WHERE token='\x3f…'`. To remove one in the namespace `shop`, put `DELETE FROM aiv_tx_shop.` before that line and run the statement with the deployment login. The audit runs with the service login, which cannot read the history of the roles, so only `aivk migrate` names rows of `grant_history`. A line that starts with `ledger` is different: it is a version of a record. If it was a real one, removing it loses that version, so look for it in a backup first.
 
-A seal does not say when it was made. Somebody who can change the tables and has an old copy of a row can put it back: a token that the operator removed, or a role that the owner took away. The seal fits, so the revocation is undone, and `aivk audit --deep` still passes. They can also set back the count of the records that a person owns, and the person can then create more. They cannot change `share.by` or `owned` that way. The service compares both with its own forms and refuses every request if they differ, and `aivk audit` reports it.
+A seal does not say when it was made. Somebody who can change the tables and has an old copy of a row can put it back: a token that the operator removed, or a role that the owner took away. The seal fits, so the revocation is undone, and `aivk audit --deep` still passes. They can also set back the count of the records that a person owns, and the person can then create more. They cannot change `share.by`, `write.by` or `owned` that way. The service compares them with its own forms at each write and refuses it if they differ, and `aivk audit` reports it. With `public.when` they can show everybody what lies in a hidden record, such as the comments on a draft, and not the draft itself.
 
 [Another key](storage-keys-and-audit.md#the-key) ends that for the copies made before it: the service no longer accepts them. A row that somebody put back before the change is sealed again like every other one. Whoever has the old key can still read what was copied before the change.
 
@@ -293,23 +298,23 @@ A role that somebody made with the leaked key is still there. No command finds i
 
 A client that is reading a list in pages has to start again after the change. The service answers with status 400 and `{"error":"position"}` to a `next` from before.
 
-Services with a publication, collections, a queue, several databases or records with operations of their own read their people from a file. The Kit says so if a form asks for more than the file can do:
+Services with a publication, columns for reports, lists inside a record, a queue, several databases or [records under a project](records.md) read their people from a file. With lists inside a record, each person can still own up to 64 of these records. The Kit refuses a form that needs the other place:
 
 ```run
 cd shop
-aivk form web/tasks owned=100
-aivk grants --postgres shop --expect 0
-aivk form web/tasks owned=2
-aivk form access/task share.by=none
+aivk form access/task sql.plaintext=effort
+aivk check
+aivk form access/task sql.plaintext=none share.by=none
 cd ..
 ```
 
 ```output
-web/tasks · 2 of 2 filled.
-P430 · share.by=owner needs the people in the database. Deploy a new namespace with aivk deploy --postgres NAME --people-in-database.
+access/task · 11 of 11 filled.
+Only the owner reads notes.
+Written, and aivk check refuses it:
 ...
-web/tasks · 2 of 2 filled.
-access/task · 8 of 8 filled.
+U017 · contracts/access/task.aivf · sql.plaintext · A service whose people are in the database has no columns for reports yet. Write none.
+access/task · 11 of 11 filled.
 Only the owner reads notes.
 ```
 
@@ -355,8 +360,8 @@ aivk inspect shop --web | jq -c '.paths | keys'
 ```
 
 ```output
-access/chapter · 7 of 7 filled.
-web/chapters · 2 of 2 filled.
+access/chapter · 10 of 10 filled.
+web/chapters · 7 of 7 filled.
 OK · 2 modules · 1 function · types, architecture, and effects
 ["/chapters/{key}","/chapters/{key}/publish"]
 ```
@@ -427,7 +432,7 @@ AIV_TRUST_FILE=$PWD/trust.txt aivk build shop
 
 ```output
 Signed contracts/project.seal · alice …
-access/chapter · 7 of 7 filled.
+access/chapter · 10 of 10 filled.
 U006 · contracts/project.seal · The forms are not as they were approved:
   - access/chapter content=editor
   + access/chapter content=member

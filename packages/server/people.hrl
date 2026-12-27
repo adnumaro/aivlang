@@ -34,6 +34,9 @@ people_action(_) -> error(no_intent).
 record_action(Intent) -> people_action(Intent).
 record_writes(Kind, Role) -> people_height(Role) >= maps:get(least, kind(Kind)).
 
+%% Whether somebody with this role may give these fields another value: only ones that they read.
+record_changes(Kind, Role, Names) -> [] =:= [Name || Name <- people_hidden(kind(Kind), Role), lists:member(Name, Names)].
+
 %% Whether somebody with this role on the record above, which they see, creates one in it.
 record_grows(Kind, Role) ->
     #{owned := Most, least := Least} = kind(Kind),
@@ -375,6 +378,10 @@ people_fields(Kind, Role, Value) ->
     #{roles := Roles} = kind(Kind),
     maps:filter(fun(Field, _) -> people_field(Role, maps:get(Field, Roles)) end, Value).
 
+%% The fields that somebody with this role does not read. They change none of them, and hear no
+%% more about a guess than that it is refused.
+people_hidden(#{roles := Roles}, Role) -> [Field || Field := Least <- Roles, not people_field(Role, Least)].
+
 people_field(owner, _) -> true;
 people_field(_, public) -> true;
 people_field(denied, _) -> false;
@@ -497,7 +504,7 @@ people_page(What, #{list := true, newest := Newest, within := Within} = K, Place
     {Name, Source} = case What of
         public ->
             In = <<"g.kind=$2 AND g.parent=$3 AND g.shown">>,
-            {<<"aiv_people_public">>, <<"SELECT 0 AS mode, v.* FROM (", (Walk(<<"records">>, In, In))/binary, ") AS v">>};
+            {<<"aiv_people_public">>, <<"SELECT 0 AS mode, v.* FROM (", (Walk(<<"records">>, <<In/binary, " AND h.has">>, In))/binary, ") AS v">>};
         mine -> {<<"aiv_people_mine">>, <<"SELECT 0 AS mode, v.* FROM (", (Mine(<<" AND g.role=3 AND $3::bytea IS NOT NULL">>))/binary, ") AS v">>};
         list when Parent =:= <<>> ->
             {<<"aiv_people_list">>, <<"SELECT 0 AS mode, v.* FROM (", (Mine(<<" AND $3::bytea IS NOT NULL">>))/binary, ") AS v">>};
@@ -508,18 +515,24 @@ people_page(What, #{list := true, newest := Newest, within := Within} = K, Place
                 "UNION ALL SELECT 2, v.* FROM (", (Walk(<<"grants">>, <<"g.person=t.person AND NOT h.has AND g.kind=$2", There/binary>>,
                                                        <<"g.person=w.person AND g.kind=$2", There/binary>>))/binary, ") AS v">>}
     end,
-    %% Whether the person has a role on the record above.
-    Has = case Name of
+    %% Whether the person has a role above with which they read these records, and whether
+    %% everybody may see the records above. Without that the list has nothing, and says nothing
+    %% about how much there is.
+    {Has, Least} = case Name of
         <<"aiv_people_within">> ->
-            <<" LEFT JOIN LATERAL (SELECT EXISTS (SELECT FROM ", Schema/binary, ".records AS a JOIN ", Schema/binary,
-              ".grants AS o ON o.entity_key=ANY(a.above || a.entity_key) WHERE a.entity_key=$3 AND o.person=t.person) AS has) AS h ON true">>;
-        _ -> <<>>
+            {<<" LEFT JOIN LATERAL (SELECT EXISTS (SELECT FROM ", Schema/binary, ".records AS a JOIN ", Schema/binary,
+               ".grants AS o ON o.entity_key=ANY(a.above || a.entity_key) WHERE a.entity_key=$3 AND o.person=t.person "
+               "AND least(o.role, 2) >= $6::integer) AS has) AS h ON true">>, [max(1, people_height(maps:get(reads, K)))]};
+        <<"aiv_people_public">> ->
+            {<<" LEFT JOIN LATERAL (SELECT NOT EXISTS (SELECT FROM ", Schema/binary, ".records AS p JOIN ", Schema/binary,
+               ".records AS a ON a.entity_key=ANY(p.above || p.entity_key) WHERE p.entity_key=$3 AND NOT a.shown) AS has) AS h ON true">>, []};
+        _ -> {<<>>, []}
     end,
     {Self, Rows} = people_select(Live, Digest, <<Name/binary, (case Newest of true -> <<"_new">>; false -> <<>> end)/binary>>,
         <<", m.mode, m.ord, " ?PEOPLE_WHOLE>>,
         <<Has/binary, " LEFT JOIN LATERAL (", Source/binary, ") AS m ON true", (people_whole(Schema))/binary,
           " ORDER BY m.ord", (case Newest of true -> <<" DESC">>; false -> <<>> end)/binary>>,
-        [Number, case Parent of none -> <<>>; _ -> Parent end, From, Limit + 1]),
+        [Number, case Parent of none -> <<>>; _ -> Parent end, From, Limit + 1 | Least]),
     people_position_known(Known),
     %% The role above came or went between two pages, and the places of one list mean nothing in
     %% the other one.
@@ -579,14 +592,19 @@ people_changes(#{name := Kind, operated := Operated} = K, Key, Id, V, Ask, Ns, D
             Time = erlang:system_time(second),
             First = [Author, Created] = case Made of none -> [Actor, Time]; _ -> Made end,
             {Next, Given} = case Ask of
-                {write, Value} -> {Value, #{}};
-                {change, Fields} -> {maps:merge(Old, Fields), #{}};
+                {write, Value} when is_map(Value) ->
+                    %% Whoever does not read a field sends the value without it.
+                    Hidden = people_hidden(K, Role),
+                    gate_require(map_size(maps:with(Hidden, Value)) =:= 0),
+                    {maps:merge(maps:with(Hidden, Old), Value), #{}};
+                {change, Fields} ->
+                    gate_require(map_size(maps:with(people_hidden(K, Role), Fields)) =:= 0),
+                    {maps:merge(Old, Fields), #{}};
                 {operation, Run, _} ->
                     Ctx = #{<<"role">> => people_word(Role), <<"actor">> => Actor, <<"author">> => Author,
                             <<"now">> => Time, <<"created">> => Created, <<"key">> => Key},
                     people_run(K, Run, Ctx, Input, Old, Found, Digest, Live)
             end,
-            is_map(Next) orelse throw(aiv_invalid),
             ok = people_vote(K, Command#{<<"value">> => Next}, Old),
             ok = people_stays(K, Key, V, Old, Next),
             ok = people_refers(K, Old, Next, maps:merge(Found, Given), Digest, Live),

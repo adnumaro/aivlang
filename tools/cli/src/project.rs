@@ -1911,7 +1911,9 @@ fn infer_modules(
         parsed.insert(name.clone(), backend::parse(&name, &source)?);
         sources.insert(name, source);
     }
-    for (name, source) in names.keys() {
+    // Only whoever imports a store can name the key of its records.
+    let named = |path: &str| path.strip_prefix(resources::KEYS).is_some_and(|kind| stores.iter().any(|store| store == kind));
+    for (name, source) in names.keys().filter(|(path, _)| named(path)) {
         parsed.insert(name.clone(), backend::parse(name, source)?);
         sources.insert(name.clone(), source.clone());
     }

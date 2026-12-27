@@ -5,4 +5,5 @@ put old Cart input Put product Product =
   product.sale == SoldOut -> Error("sold_out")
   product.shop != old.shop -> Error("other_shop")
   _ -> Ok(Cart(..old, lines: [Line(product: input.product, count: input.count), ..filter(old.lines, other(input.product))]))
+drop old input Taken = Cart(..old, lines: filter(old.lines, other(input.product)))
 other line Line product = line.product != product

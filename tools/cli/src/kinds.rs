@@ -299,13 +299,8 @@ fn kind(
     }
     let within = form.within.as_ref().map(|field| {
         let kind = key_of(&fields[field]).filter(|kind| forms.contains_key(*kind));
-        let kind = kind.ok_or_else(|| {
-            let kinds = listed(forms.keys().filter(|own| *own != name));
-            wrong(format!(
-                "within.field · {field} says in which record a {record} lies, so its type is the key of another kind, as {field} {}.Key. There is {kinds}.",
-                forms.keys().find(|own| *own != name).map_or("shop", |own| own)
-            ))
-        })?;
+        let others: Vec<_> = forms.keys().filter(|own| *own != name).map(String::as_str).collect();
+        let kind = kind.ok_or_else(|| resources::apart(name, record, field, &others))?;
         Ok::<_, Diagnostic>((field.clone(), kind.to_owned()))
     });
     let within = within.transpose()?;
@@ -337,6 +332,11 @@ fn kind(
         if form.write == "owner" {
             return Err(wrong(format!(
                 "write.by · A {record} belongs to no person, because people create it in the record above and are editors here, so nobody could write one. Give it write.by=editor. If each person has some of their own, give owned in contracts/web/."
+            )));
+        }
+        if form.access.share.as_deref() == Some("owner") {
+            return Err(wrong(format!(
+                "share.by · Nobody owns a {record}, so nobody could share one. Write editor, or none if the people of the record above are enough."
             )));
         }
         if !alone.is_empty() {
@@ -551,7 +551,7 @@ fn operation(
     }
     if changes && !old {
         return Err(wrong(format!(
-            "{function} changes a {record}, so it takes the one that is there, as {short} old {record} = Ok({record}(..old, ...))."
+            "{function} changes the record {record}, so it takes the one that is there, as {short} old {record} = Ok({record}(..old, ...))."
         )));
     }
     // Without the field nobody knows in which record the new one would lie before it is made.

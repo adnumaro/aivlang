@@ -236,7 +236,9 @@ page_may(Doing, Act, Fields, Person, Owner) ->
         {child, unread} -> page_granted({child, page_key(element(3, Doing), Act)}, Person, Owner);
         {_, unread} -> unread;
         {change, #{role := Role, open := Open}} ->
-            record_writes(element(2, Doing), Role) andalso Open andalso page_draft(Act, Fields);
+            record_writes(element(2, Doing), Role) andalso Open
+                andalso record_changes(element(2, Doing), Role, [Name || {Name, _, _} <- Fields])
+                andalso page_draft(Act, Fields);
         {operation, #{role := Role} = Mine} ->
             record_writes(element(2, Doing), Role) andalso page_suits(Doing, Act, Fields, Mine);
         {publish, #{role := Role, open := Open, version := Version}} ->

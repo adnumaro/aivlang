@@ -53,7 +53,7 @@ measure() {
     if [ "$people" = rows ]; then
         tables='tokens grants grant_history ledger'
         "$kit" form web/tasks list=true owned=1000000 --project "$app" >/dev/null
-        "$kit" deploy "$app" --postgres "$ns" --people-in-database >/dev/null
+        "$kit" deploy "$app" --postgres "$ns" >/dev/null
         "$kit" grants "$app" --postgres "$ns" --expect 0 >/dev/null
         shape=$(sql -c "SELECT shape FROM aiv_tx_$ns.contract")
     else
