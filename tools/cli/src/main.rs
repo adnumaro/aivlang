@@ -462,7 +462,7 @@ enum Action {
         #[arg(long, value_name = "DIGEST")]
         expect: Option<String>,
     },
-    /// Run a local web project on a fresh disposable PostgreSQL database.
+    /// Serve a site, or run a web project on a fresh disposable PostgreSQL database.
     #[cfg(feature = "server")]
     Dev {
         #[arg(default_value = ".")]
@@ -629,7 +629,7 @@ enum Action {
         #[arg(long)]
         import_v1: bool,
     },
-    /// Serve generated reads or a typed transaction. Defaults to loopback HTTP.
+    /// Serve the pages of a site, generated reads or a typed transaction. Defaults to loopback HTTP.
     Serve {
         #[arg(default_value = ".")]
         path: PathBuf,
@@ -638,8 +638,8 @@ enum Action {
         /// Transaction namespace in AIV_DATABASE_URL. Uses the BEAM connection pool.
         #[arg(long, conflicts_with = "workers")]
         postgres: Option<String>,
-        /// Private HTTPS deployment file (absolute path). Only for guarded web services.
-        #[arg(long, requires = "postgres", value_name = "FILE")]
+        /// Private HTTPS deployment file (absolute path). For sites and guarded web services.
+        #[arg(long, value_name = "FILE")]
         https: Option<PathBuf>,
         #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u8).range(1..=64))]
         workers: u8,
@@ -1249,7 +1249,7 @@ fn execute(
                 info["web"] = web.report.clone();
             }
             if let Some(site) = &app.pages {
-                info["pages"] = site.report();
+                info["pages"] = site.report(app.gate.as_ref());
             }
             if let Some(acts) = &app.acts {
                 info["acts"] = acts.report(app.pages.as_ref());
@@ -1301,7 +1301,17 @@ fn execute(
                 for page in &site.pages {
                     let row = page.effects.iter().map(|effect| Name(effect).into());
                     let address = &show::Message::from(page.shown());
-                    show::say(shown!["  ", Name(&page.name), " ", address, " ! {", Shown::list(row, ", "), "}"]);
+                    let who = match (page.private(), &app.gate) {
+                        (true, Some(gate)) => {
+                            let field = |(field, role): (&&str, &&str)| match *role {
+                                "member" => Name(field).into(),
+                                role => shown![Name(field), " (", Name(role), ")"],
+                            };
+                            shown![" · signed in · can show ", Shown::list(gate.readers().iter().map(field), ", ")]
+                        }
+                        _ => shown![""],
+                    };
+                    show::say(shown!["  ", Name(&page.name), " ", address, " ! {", Shown::list(row, ", "), "}", who]);
                 }
                 if let Some(acts) = &app.acts {
                     show::say(shown!["acts/", Name(&acts.module), " · what each page offers"]);
@@ -1386,6 +1396,23 @@ fn execute(
             }
             let artifact = bundle.build(root, &app)?;
             runtime::serve(&artifact, namespace, *port, &app, https.as_deref())?;
+        }
+        #[cfg(feature = "server")]
+        Serve { port, https, .. } if pages::sited(&app) && bundle.files.is_empty() => {
+            if https.as_ref().is_some_and(|path| !path.is_absolute()) {
+                return Err(Diagnostic::project(
+                    "I004",
+                    "--https takes the absolute path of a deployment file.",
+                ));
+            }
+            runtime::serve_site(root, &app, *port, https.as_deref())?;
+        }
+        #[cfg(feature = "server")]
+        Serve { https: Some(_), .. } => {
+            return Err(Diagnostic::project(
+                "I004",
+                "--https goes with a site or with --postgres NAMESPACE.",
+            ));
         }
         #[cfg(feature = "server")]
         Serve { port, workers, .. } => bundle.serve(root, &app, *port, *workers)?,

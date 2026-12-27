@@ -155,9 +155,14 @@ impl App {
     }
 
     pub(super) fn serve(&self) -> Host {
+        self.serve_with(&[])
+    }
+
+    fn serve_with(&self, more: &[&str]) -> Host {
         let mut child = self
             .kit("serve")
             .args(["--port", "0"])
+            .args(more)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .spawn()
@@ -166,7 +171,7 @@ impl App {
         BufReader::new(child.stdout.take().unwrap())
             .read_line(&mut line)
             .unwrap();
-        let address = line.trim().strip_prefix("http://").expect("an address");
+        let address = line.trim().split_once("://").expect("an address").1;
         let address = address.trim_end_matches('/').to_owned();
         Host(child, address)
     }
@@ -258,6 +263,30 @@ pub(super) fn creation(id: &str) -> Value {
 
 pub(super) fn done(id: &str, of: &str) -> Value {
     json!({"id":id,"version":1,"value":{"title":format!("Task {of}"),"status":"Done","effort":9,"notes":"Mine"}})
+}
+
+/// The listener reads its private files as the user that runs it. With a directory of people
+/// somebody has asked for that user before, and here nobody has.
+#[test]
+fn a_service_with_people_in_the_database_has_a_certificate() {
+    let app = App::new("none", "2", &["alice"]);
+    let keys = tempdir().unwrap();
+    let config = projects::certificate(keys.path());
+    let host = app.serve_with(&["--https", config.to_str().unwrap()]);
+    let ask = |secret: &str| {
+        let out = Command::new("curl")
+            .args(["-q", "--silent", "--show-error", "--noproxy", "*", "--max-time", "10"])
+            .arg("--cacert")
+            .arg(config.with_file_name("cert.pem"))
+            .args(["--header", &format!("Authorization: Bearer {secret}")])
+            .arg(format!("https://{}/tasks", host.1))
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{out:?}");
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()
+    };
+    assert_eq!(ask(&token("alice")), json!({"items":[],"next":null}));
+    assert_eq!(ask(NOBODY), json!({"error":"denied"}));
 }
 
 #[test]
@@ -808,4 +837,57 @@ fn a_person_leaves_a_record_whatever_the_form_says() {
     assert_eq!(host.keys("carol"), [key.as_str()]);
     host.share("carol", &key, "carol", "none");
     assert!(host.keys("carol").is_empty());
+}
+
+/// The same pages when the people are in the database: whoever creates a record owns it, and a
+/// person who gets a role sees what the form gives to that role.
+#[test]
+fn pages_show_the_records_of_a_person_and_what_others_share() {
+    let app = App::placed("owner", "30");
+    projects::desk(app.project());
+    let done = app.ok(app.kit("deploy").arg("--people-in-database"), None);
+    assert_eq!(done["people"], "database");
+    app.activate(0);
+    for name in ["alice", "bob"] {
+        app.add(name, name);
+    }
+    let host = app.serve();
+    let get = |name: &str, path: &str| {
+        let secret = if name == "nobody" { NOBODY.into() } else { token(name) };
+        let (code, _, main) = projects::page(&host.1, &secret, path, "");
+        (code, main)
+    };
+    let empty = "<h1>Tasks</h1><ul></ul><p>No more</p>";
+    assert_eq!(get("alice", "/desk/"), (200, empty.into()));
+    assert_eq!(get("nobody", "/desk/"), (401, "<h1>Sign in</h1>".into()));
+    let keys: Vec<_> = (0..21).map(|n| host.create("alice", &format!("n{n}"))).collect();
+    let (code, first) = get("alice", "/desk/");
+    assert_eq!((code, first.matches("<li>").count()), (200, 20));
+    assert!(first.contains(&format!("<li><a href=\"/desk/{}/\">Task n0</a></li>", keys[0])), "{first}");
+    let next = first.split_once("<p><a href=\"").unwrap().1.split_once('"').unwrap().0;
+    assert!(next.starts_with("/desk/?after="), "{next}");
+    let (code, second) = get("alice", next);
+    assert_eq!((code, second.matches("<li>").count()), (200, 1));
+    assert!(second.contains("Task n20") && second.ends_with("<p>No more</p>"), "{second}");
+    // A place in the list that nobody gave out leads to the start. The same place has the same
+    // address each time, so a browser that has the page gets no second copy.
+    assert_eq!(get("alice", "/desk/?after=zz").1, first);
+    let (_, head, _) = projects::page(&host.1, &token("alice"), "/desk/", "");
+    let tag = format!("If-None-Match: {}\r\n", projects::header(&head, "ETag"));
+    assert_eq!(projects::page(&host.1, &token("alice"), "/desk/", &tag).0, 304);
+    let one = format!("/desk/{}/", keys[3]);
+    let shown = |notes: &str| (200, format!("<h1>Task n3</h1><p>Version 1, {notes}</p>"));
+    assert_eq!(get("alice", &one), shown("Mine"));
+    assert_eq!(get("bob", &one).0, 404);
+    assert_eq!(get("nobody", &one).0, 401);
+    assert_eq!(get("bob", "/desk/").1, empty);
+    host.share("alice", &keys[3], "bob", "member");
+    assert_eq!(get("bob", &one), shown("notes hidden"));
+    assert_eq!(get("bob", "/desk/").1.matches("<li>").count(), 1);
+    host.share("alice", &keys[3], "bob", "none");
+    assert_eq!(get("bob", &one).0, 404);
+    // Without its token a person is nobody.
+    let removed = app.ok(&mut app.command(&["people", "remove", "bob"]), None);
+    assert_eq!(removed["removed"], 1);
+    assert_eq!(get("bob", &one).0, 401);
 }

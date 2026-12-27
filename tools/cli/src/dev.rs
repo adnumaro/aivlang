@@ -1,10 +1,10 @@
-//! Local development with the same generated service and PostgreSQL policy
-//! used in deployment. Never inherit a deployment URL, identity file or key.
+//! Local development with the same host of pages, or the same generated service and
+//! PostgreSQL policy, as in deployment. Never inherit a deployment URL, identity file or key.
 use aiv_transition::show;
 use crate::{
     Diagnostic, database,
     devdb::{self, DevDb},
-    infra, project, runtime,
+    infra, pages, project, runtime,
 };
 use serde_json::{Value, json};
 use std::{
@@ -149,7 +149,15 @@ fn bound_address(line: &str) -> Option<String> {
     (port > 0).then(|| format!("http://127.0.0.1:{port}"))
 }
 
-fn serve(mut server: Server, route: &str, mut info: Value) -> Result<()> {
+/// `broken` says what to look at if the service ends by itself.
+/// With `site` the service has pages too, and the answer says where.
+fn serve(
+    mut server: Server,
+    route: &str,
+    mut info: Value,
+    site: bool,
+    broken: &'static str,
+) -> Result<()> {
     let output = server.0.stdout.take().expect("piped server stdout");
     let (send, ready) = mpsc::sync_channel(1);
     thread::spawn(move || {
@@ -169,9 +177,7 @@ fn serve(mut server: Server, route: &str, mut info: Value) -> Result<()> {
             if stopped() {
                 break;
             }
-            return Err(fail(
-                "The development service exited. Check OTP and PostgreSQL availability.",
-            ));
+            return Err(fail(broken));
         }
         if listening {
             thread::sleep(Duration::from_millis(100));
@@ -179,8 +185,10 @@ fn serve(mut server: Server, route: &str, mut info: Value) -> Result<()> {
         }
         match ready.recv_timeout(Duration::from_millis(100)) {
             Ok(address) => {
-                info["disposable"] = json!(true);
                 info["url"] = json!(format!("{address}{route}"));
+                if site {
+                    info["site"] = json!(address);
+                }
                 show::json(&info);
                 // Nobody knows the address, so nobody can use the service.
                 if !show::intact() {
@@ -200,9 +208,42 @@ fn serve(mut server: Server, route: &str, mut info: Value) -> Result<()> {
     Ok(())
 }
 
+/// A private folder for one run, which ends with Ctrl-C.
+fn prepared() -> Result<tempfile::TempDir> {
+    ctrlc::set_handler(|| STOP.store(true, Ordering::Relaxed))
+        .map_err(|_| fail("Could not install the development shutdown handler."))?;
+    let mut builder = tempfile::Builder::new();
+    #[cfg(unix)]
+    builder.permissions(std::os::unix::fs::PermissionsExt::from_mode(0o700));
+    Ok(builder.prefix("aiv-dev-").tempdir()?)
+}
+
+/// A site has no database, no people and no key, so it needs no Docker.
+fn site(app: &project::Checked) -> Result<()> {
+    let work = prepared()?;
+    let dir = work.path().canonicalize()?;
+    runtime::site(app, &dir)?;
+    let program = crate::bundle::link(&dir)?;
+    let mut cmd = runtime::service_command(&["AIV_TRACE"]);
+    cmd.arg(program)
+        .args(["--site", "--port", "0"])
+        .current_dir(&dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped());
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
+    let broken = "The site stopped. Check OTP, and that the page in failed can be built.";
+    serve(Server(cmd.spawn()?), "", json!({}), false, broken)?;
+    work.close()?;
+    Ok(())
+}
+
 pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<()> {
     *sources = project::load(root)?;
     let app = project::check(root, sources)?;
+    if pages::sited(&app) {
+        return site(&app);
+    }
     if !app.shards().is_empty() {
         return Err(fail(
             "Development mode starts one temporary database. Use deploy, grants and serve for postgres.shards.",
@@ -210,7 +251,7 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
     }
     let (Some(web), Some(gate)) = (&app.web, &app.gate) else {
         return Err(fail(
-            "Use a project with a form in contracts/web/. Start one with aivk new NAME --web.",
+            "Use a project with a form in contracts/pages/ or in contracts/web/. Start a service with aivk new NAME --web.",
         ));
     };
     if !infra::inputs(root)?.is_empty() {
@@ -222,12 +263,7 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
         .as_str()
         .ok_or_else(|| fail("Missing web route."))?;
     let (seal, role) = database::contract(&app)?;
-    ctrlc::set_handler(|| STOP.store(true, Ordering::Relaxed))
-        .map_err(|_| fail("Could not install the development shutdown handler."))?;
-    let mut builder = tempfile::Builder::new();
-    #[cfg(unix)]
-    builder.permissions(std::os::unix::fs::PermissionsExt::from_mode(0o700));
-    let work = builder.prefix("aiv-dev-").tempdir()?;
+    let work = prepared()?;
     let dir = work.path().canonicalize()?;
     let program = runtime::compile(&app, &dir)?;
     let service = crate::bundle::link(&dir)?;
@@ -259,7 +295,7 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
         if stopped() {
             return Ok(());
         }
-        let mut cmd = runtime::service_command(&[]);
+        let mut cmd = runtime::service_command(&["AIV_TRACE"]);
         cmd.arg(service)
             .args(["--postgres", NAMESPACE, "--port", "0"])
             .current_dir(&dir)
@@ -272,7 +308,10 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
         }
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
-        serve(Server(cmd.spawn()?), &route, paths)
+        let mut info = paths;
+        info["disposable"] = json!(true);
+        let broken = "The development service exited. Check OTP and PostgreSQL availability.";
+        serve(Server(cmd.spawn()?), &route, info, app.pages.is_some(), broken)
     })();
     db.close()?;
     work.close()?;

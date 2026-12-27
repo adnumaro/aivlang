@@ -101,7 +101,7 @@ fn service(body: &str, more: &str) -> TempDir {
     projects::fill(&root, "modules/asks", &["exports=none", "imports=domain,aiv/store/task"]);
     projects::fill(&root, "modules/sitemap", &["exports=none", "imports=aiv/store/task"]);
     projects::fill(&root, "modules/site", &["exports=view,done,refused,say,lost", "imports=aiv/html,aiv/store/task,asks,domain,sitemap"]);
-    projects::fill(&root, "pages/sitemap", &["view=site.view", "missing=site.lost", "Home.path=/", "One.path=/tasks/{key}/"]);
+    projects::fill(&root, "pages/sitemap", &["view=site.view", "missing=site.lost", "Home.path=/", "One.path=/desk/{key}/"]);
     projects::fill(&root, "acts/asks", &["done=site.done", "refused=site.refused", "say=site.say", "Rename.does=task.change", "Finish.does=task.change", "Add.does=task.create"]);
     dir
 }
@@ -308,6 +308,35 @@ fn a_type_of_a_store_has_its_name_in_front() {
     assert!(!text.contains("P008"), "{text}");
 }
 
+/// A view reads a record and offers acts on it, and no text of the Kit has a name that no
+/// source can write.
+#[test]
+fn a_view_offers_acts_on_the_record_that_it_reads() {
+    let dir = service("html.p([html.text(\"-\")])", "");
+    let root = &dir.path().join("shop");
+    let site = root.join("src/site.aivl");
+    let text = fs::read_to_string(&site).unwrap();
+    let (_, rest) = text.split_once("done act key").unwrap();
+    let view = r#"view page!Read<task> = case page
+  Home -> Ok(frame([html.h1([html.text("Tasks")])]))
+  One(key) -> case task.get(key)
+    Ok(found) -> found |> one Ok
+    Error(Nil) -> Error(Nil)
+one found task.Found = frame([html.h1([html.text("Task")]), html.form(Rename(key: found.key, title: found.value.title), renaming)])
+done act key"#;
+    fs::write(&site, format!("{view}{rest}{RENAMING}enter = lost\n")).unwrap();
+    projects::fill(root, "modules/site", &["exports=view,done,refused,say,lost,enter", "grants=Read<task>"]);
+    projects::fill(root, "pages/sitemap", &["sign_in=site.enter"]);
+    let (ok, text) = asked(&["inspect"], root);
+    assert!(ok && text.contains("  One · Rename\n"), "{text}");
+    let types = asked(&["context", "site", "--types"], root).1;
+    for line in ["aiv/store/task.Found(key task.Key, version Int, value task.Shown)", "aiv/store/task.Listed(items List(task.Found), next Result(String, Nil))", "opaque aiv/store/task.Key", "status Status"] {
+        assert!(types.contains(line), "{line}\n{types}");
+    }
+    let calls = asked(&["describe", "site.one"], root).1;
+    assert!(calls.contains("Calls aiv/html.form,") && !calls.contains("aiv/$form") && !calls.contains("aiv/pages"), "{calls}");
+}
+
 #[test]
 fn a_form_stands_where_a_browser_leaves_it() {
     let form = "html.form(Rename(key: \"1\", title: _), renaming)";
@@ -345,9 +374,15 @@ fn every_trouble_has_its_words() {
     assert!(text.starts_with("T005 · This row also matches Unknown."), "{text}");
     let text = write(whole.replace("say trouble = case trouble", "say trouble String = case trouble"));
     assert!(!text.is_empty());
-    // A page that no address leads to gets no submission.
+    // A page without an address of its own gets no submission.
     let text = write(whole.replace("lost = frame([html.text(\"Nothing here\")])", "lost = frame([html.form(Rename(key: \"1\", title: _), renaming)])\nrenaming _ title = [html.input(title, \"Title\", []), html.submit([html.text(\"Go\")])]"));
-    assert!(text.starts_with("H012 · site.lost is shown at an address that leads to no page"), "{text}");
+    assert!(text.starts_with("H012 · site.lost is what a person sees at an address that leads to no page, and site.lost asks Rename there."), "{text}");
+    for (field, when) in [("failed", "when a view fails"), ("sign_in", "who has to sign in first")] {
+        projects::fill(root, "pages/sitemap", &["missing=none", &format!("{field}=site.lost")]);
+        let text = asked(&["check"], root).1;
+        assert!(text.starts_with(&format!("H012 · site.lost is what a person sees {when}, and ")), "{text}");
+        projects::fill(root, "pages/sitemap", &[&format!("{field}=none")]);
+    }
 }
 
 /// Each way in which the contract, the acts and the two functions can disagree.
@@ -434,12 +469,12 @@ lost = "#;
         ("modules/asks", &["exports=none", &format!("imports={kinds}")]),
         ("modules/sitemap", &["exports=none", "imports=aiv/store/project"]),
         ("modules/site", &["exports=view,done,refused,say,lost", &format!("imports=aiv/html,{kinds},asks,sitemap")]),
-        ("pages/sitemap", &["view=site.view", "missing=site.lost", "Home.path=/", "One.path=/projects/{key}/"]),
+        ("pages/sitemap", &["view=site.view", "missing=site.lost", "Home.path=/", "One.path=/desk/{key}/"]),
         ("acts/asks", &["done=site.done", "refused=site.refused", "say=site.say", "Create.does=task.create", "Approve.does=task.approve", "Close.does=project.change"]),
     ] {
         projects::fill(root, form, values);
     }
-    let (ok, text) = asked(&["judge", "--page", "/projects/a/"], root);
+    let (ok, text) = asked(&["judge", "--page", "/desk/a/"], root);
     assert!(ok, "{text}");
     for (given, says) in [
         ("Create.does=project.create", "The service does no project.create. It does project.change, task.approve, task.create, task.edit.\n"),

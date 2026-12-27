@@ -1,5 +1,5 @@
 -module('aiv@pages').
--export([address/1, written/1, read/1, page/1, document/2, pairs/1, value/2, texts/2]).
+-export([address/1, written/1, read/1, page/1, document/2, document/4, pairs/1, value/2, texts/2]).
 -export([asked/1, searched/1, goal/1, id/1, secret/0, blank/0, field/1, like/2, liked/2, said/2, sent/1, refused/1, say/1]).
 
 %% The addresses of the pages of a program, in both directions. The compiler adds page/1,
@@ -24,11 +24,15 @@ tag(Page) -> element(1, Page).
 
 %% The HTML of a page with its one address in the head. A page answers at other spellings too,
 %% and a search engine then knows which one counts.
-document(Page, Html) ->
+document(Page, Html) -> document(Page, Html, <<>>, <<>>).
+
+%% A host that has a certificate knows its origin. Then the address is whole, as search engines
+%% ask for it. More goes at the end of the head, and only the host has something for it.
+document(Page, Html, Origin, More) ->
     {url, Address} = address(Page),
     [Head, Rest] = binary:split('aiv@html':render(Html), <<"</head>">>),
     Href = binary:replace(Address, <<"&">>, <<"&amp;">>, [global]),
-    iolist_to_binary([Head, "<link rel=\"canonical\" href=\"", Href, "\"></head>", Rest]).
+    iolist_to_binary([Head, "<link rel=\"canonical\" href=\"", Origin, Href, "\">", More, "</head>", Rest]).
 
 %% An address that the source writes. The compiler has checked it, and a file has its digest.
 written(Text) -> {url, file(Text)}.

@@ -48,7 +48,7 @@ None of this says that a program does what you wanted. A rule can have the right
 ### Pages
 
 - [aiv/html](aiv-html.md) has the elements of a page that people read. It has no dialog, video, drawing or frame, and no attribute besides those that its page describes.
-- No program can receive [a form](forms-and-acts.md) yet. A visitor who has not signed in will not be able to send one either, because every operation of a service belongs to a person.
+- No program can receive [an act](forms-and-acts.md) or a key to sign in yet. Only a search works. A visitor who has not signed in will not be able to send an act either, because every operation of a service belongs to a person.
 - A form cannot take a file, a decimal number or a time. It cannot get another row without a new page.
 - Without a script, a browser shows its own error page if the answer to a form never arrives, and not the words of the program.
 - Chromium does not say of an `html.select` that a person has to choose something. The words of the program say it after the form was sent.
@@ -62,7 +62,14 @@ None of this says that a program does what you wanted. A rule can have the right
 - `aivk judge` does not notice every rule of the HTML standard that a page breaks. It leaves out the ones that change nothing for a person, such as a `figcaption` in the middle of a `figure`.
 - A link to a page of the program leads to a page, and an address of a file to a file. Whether another site still has a page, Aiv does not know. An address from data can lead nowhere. `aivk build` finds those that lead to nothing in the site itself, but only in [the pages that it writes as files](a-site.md#a-page-that-does-not-exist).
 - Aiv finds a class in the text of a stylesheet. It does not know whether the rule applies to the element, or whether the page loads that stylesheet.
-- No program can serve [a site](a-site.md) yet. `aivk build` writes the pages without effects and without a state as files, and names the others.
+- [A site](serving-a-site.md) speaks HTTP/1.1. It does not listen on port 80 for addresses that begin with `http://`, and browsers load at most six files at a time from it. A proxy in front of it can do both.
+- [A page of a service](pages-of-a-service.md) reads the main record alone. It cannot read the items of a list with documents of their own or the records of a family, and a service with several databases has no pages.
+- Each question of a view to the service is a transaction of its own, so two of them can see two moments. A page may ask 32 questions.
+- Nobody can sign in with a browser yet. A page with a record needs the token in a header, as the JSON routes do.
+- The files of `static` are in memory while a site runs, so 200 MB of images need 200 MB.
+- A program cannot change the headers of its pages. A page can load no script, font or stylesheet of another site.
+- The address of a page has a fixed number of parts, and a field takes one of them. A `/` in its value is written as `%2F`. With `Docs.path=/docs/{rest}/` the page `Docs("a/b/c")` has the address `/docs/a%2Fb%2Fc/`, and `/docs/a/b/c/` leads to no page. So a tree of documents cannot be one page with one field.
+- The script that updates an open page is tested in Chromium 160 only. Nobody has run it in Firefox, in a Safari that has `precommitHandler` (27.3 and later) or with a screen reader. A browser without `precommitHandler`, such as Safari 27.2, does not use the script and loads each page in full.
 - If the address of a page changes in the contract, the old address leads nowhere. Nothing keeps a list of old ones.
 
 ### Services

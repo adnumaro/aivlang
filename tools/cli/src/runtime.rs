@@ -466,6 +466,18 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                     )
                 })
                 .unwrap_or_default();
+            // The pages of a service. An operator's worker has none.
+            let pages = served(app, admin)
+                .then(|| {
+                    [
+                        "-define(AIV_PAGES,true).",
+                        &crate::pages::host(app),
+                        aiv_http::PAGES,
+                        aiv_runtime::FAILURE,
+                    ]
+                    .join("\n")
+                })
+                .unwrap_or_default();
             let fallback = "main(_) -> halt(64).";
             let (head, tail) = worker.split_once(fallback).expect("worker main fallback");
             let modes = if app.gate.is_some() {
@@ -495,8 +507,9 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                  main([\"--verify\",Name]) -> seal_verify(Name);\n\
                  main([\"--key-check\",Name]) -> seal_check(Name);\n\
                  main([\"--migrate\",Name,Cipher,Id,Env]) -> seal_migrate(Name,Cipher,Id,Env);\n\
-                 {fallback}{tail}\n{topology}{guarded}{asks}\n{}\n{access}\n{web}\n{storage}\n{routing}\n{admin}",
-                aiv_server::LEDGER
+                 {fallback}{tail}\n{topology}{guarded}{asks}\n{pages}\n{}\n{}\n{access}\n{web}\n{storage}\n{routing}\n{admin}",
+                aiv_server::LEDGER,
+                aiv_http::LISTEN
             )
         }
     };
@@ -539,7 +552,37 @@ pub(crate) fn compile_with_admin(
             aiv_runtime::FAILURE
         ),
     };
-    assemble(app, dir, admin, &wrapper, None)
+    #[cfg(feature = "server")]
+    if served(app, admin) {
+        crate::pages::stage(app, dir)?;
+    }
+    assemble(app, dir, admin, &wrapper, None, false)
+}
+
+/// Whether this is a service that also has pages, and no worker of an operator.
+#[cfg(feature = "server")]
+fn served(app: &Checked, admin: &str) -> bool {
+    admin.is_empty() && app.web.is_some() && app.pages.is_some()
+}
+
+/// The host of a program that has pages and no service.
+#[cfg(feature = "server")]
+pub(crate) fn site(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
+    portable(app)?;
+    crate::pages::stage(app, dir)?;
+    let own = crate::pages::host(app);
+    let wrapper = [
+        "-module(aiv_entry).\n-export([main/1]).\nmain([\"--site\" | Args]) -> site(Args);\nmain(_) -> halt(64).",
+        "-include_lib(\"kernel/include/file.hrl\").\n-define(MAX_FRAME, 1048576).\n-define(LOCAL, {127,0,0,1}).",
+        &own,
+        aiv_http::LISTEN,
+        aiv_http::PAGES,
+        aiv_http::HTTPS,
+        aiv_server::IDENTITY,
+        aiv_runtime::FAILURE,
+    ]
+    .join("\n");
+    assemble(app, dir, "", &wrapper, None, true)
 }
 
 /// Run a program with this entry in the folder that comes back. In it every part of a page
@@ -558,7 +601,7 @@ pub(crate) fn judged(
         "-module(aiv_entry).\n-export([main/1]).\nmain(_) ->\n    try {body} of _ -> ok\n    catch error:{{needs_itself,_}} -> halt(1);\n        _:Reason:Stack -> failed(Reason, Stack) end.\n{more}{}",
         aiv_runtime::FAILURE
     );
-    let program = assemble(app, dir, "", &wrapper, Some(values))?;
+    let program = assemble(app, dir, "", &wrapper, Some(values), false)?;
     let mut command = aivlang::beam_command("escript", &[]);
     command.env_remove("ERL_LIBS").current_dir(dir).arg(program);
     let out = held(&mut command)?;
@@ -574,12 +617,14 @@ pub(crate) fn judged(
 
 /// Compile the program behind this entry and pack it in one file. `values` names what the
 /// entry asks for in each module, and then a page says where the source builds its parts.
+/// `site` says that the entry is the host of its pages.
 fn assemble(
     app: &Checked,
     dir: &Path,
     admin: &str,
     wrapper: &str,
     values: Option<&BTreeMap<&str, Vec<String>>>,
+    site: bool,
 ) -> Result<PathBuf, Diagnostic> {
     fs::write(dir.join("aiv_entry.erl"), wrapper)?;
     // Every application module is a root. External harnesses may call its
@@ -652,6 +697,7 @@ fn assemble(
     let mut args = vec!["package.escript".into()];
     // What the program would run beside, and how the packager keeps it away.
     let (held, secret) = match app.mode {
+        _ if site => ("shared", "the key of its certificate"),
         Entry::Transaction if !admin.is_empty() && app.dispatch.is_some() => ("dispatch", ""),
         Entry::Transaction | Entry::Private => ("shared", "the ledger and its keys"),
         Entry::Console if !app.outbound.is_empty() => ("shared", "the credential of its calls"),
@@ -689,6 +735,15 @@ pub(crate) fn worker_file(entry: &str) -> String {
 }
 
 pub fn build(root: &Path, app: &Checked) -> Result<PathBuf, Diagnostic> {
+    built(root, &worker_file(&app.entry), |dir| compile(app, dir))
+}
+
+/// Compile a program in a fresh directory and put it under this name in `build/`.
+fn built(
+    root: &Path,
+    name: &str,
+    compile: impl Fn(&Path) -> Result<PathBuf, Diagnostic>,
+) -> Result<PathBuf, Diagnostic> {
     let out = root.join("build");
     if out.is_symlink() {
         return Err(Diagnostic::project(
@@ -698,13 +753,13 @@ pub fn build(root: &Path, app: &Checked) -> Result<PathBuf, Diagnostic> {
     }
     fs::create_dir_all(&out)?;
     let staging = tempfile::tempdir_in(&out)?;
-    let program = compile(app, staging.path())?;
+    let program = compile(staging.path())?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(&program, fs::Permissions::from_mode(0o755))?;
     }
-    let dest = out.join(worker_file(&app.entry));
+    let dest = out.join(name);
     crate::terms::output(staging.path(), &dest)?;
     fs::rename(program, &dest)?;
     Ok(dest)
@@ -714,7 +769,7 @@ pub fn run(app: &Checked, namespace: Option<&str>, provision: bool) -> Result<()
     if app.mode == Entry::Pages {
         return Err(Diagnostic::project(
             "A009",
-            "This program has pages and no main, so there is nothing to run. aivk build writes the pages as files.",
+            "This program has pages and no main, so there is nothing to run. aivk dev serves the pages, and aivk build writes them as files.",
         ));
     }
     let protected = app.mode == Entry::Private;
@@ -818,6 +873,25 @@ pub(crate) fn database_inputs(app: &Checked) -> Vec<String> {
     }
 }
 
+/// Serve the pages of a program that has no service. It ends with this command.
+#[cfg(feature = "server")]
+pub(crate) fn serve_site(
+    root: &Path,
+    app: &Checked,
+    port: u16,
+    https: Option<&Path>,
+) -> Result<(), Diagnostic> {
+    let name = worker_file(&app.entry).replace(".escript", "-site.escript");
+    let program = built(root, &name, |dir| site(app, dir))?;
+    let mut cmd = service_command(&["AIV_TRACE"]);
+    cmd.arg(program)
+        .args(["--site", "--port", &port.to_string()]);
+    if let Some(path) = https {
+        cmd.arg("--https").arg(path);
+    }
+    replace(cmd)
+}
+
 #[cfg(feature = "server")]
 pub(crate) fn serve(
     program: &Path,
@@ -850,6 +924,12 @@ pub(crate) fn serve(
     if let Some(path) = https {
         cmd.arg("--https").arg(path);
     }
+    replace(cmd)
+}
+
+/// Become this service. Signals and the exit status are then its own.
+#[cfg(feature = "server")]
+fn replace(mut cmd: std::process::Command) -> Result<(), Diagnostic> {
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;

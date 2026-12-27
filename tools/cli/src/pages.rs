@@ -4,6 +4,8 @@
 //! address that the source writes, stands wherever `aiv/html` takes a `Url`.
 mod build;
 mod css;
+#[cfg(feature = "server")]
+mod host;
 mod reach;
 #[cfg(test)]
 mod tests;
@@ -19,6 +21,8 @@ use aiv_transition::{Acts, Pages, form, form::argument, show::Message};
 pub(crate) use build::write;
 pub(crate) use css::{DIR, Files};
 pub(crate) use reach::{function, said};
+#[cfg(feature = "server")]
+pub(crate) use host::{host, sited, stage};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fmt::Write,
@@ -27,6 +31,8 @@ use std::{
 pub(crate) use texts::{addresses, classes, links, meant};
 
 const HTML: &str = crate::equations::html::MODULE;
+/// The first word of the addresses that belong to the host.
+pub(crate) const OWN: &str = "aiv";
 /// The Kit alone calls it. No source can import it.
 pub(crate) const MODULE: &str = "aiv/pages";
 pub(crate) const PAGE: &str = "Page";
@@ -313,18 +319,51 @@ pub(crate) struct Site {
     pub(crate) write: Option<String>,
     /// What gives the page for an address that leads to none.
     pub(crate) missing: Option<String>,
+    /// What gives the page for a view that fails.
+    pub(crate) failed: Option<String>,
+    /// What gives the page for somebody who has to sign in first.
+    pub(crate) sign_in: Option<String>,
     /// Whether the view gives a Result, so that a page may not exist.
     pub(crate) tries: bool,
     pub(crate) pages: Vec<Page>,
 }
 
+const MISSING: &str = "at an address that leads to no page";
+const FAILED: &str = "when a view fails";
+const SIGN_IN: &str = "who has to sign in first";
+
 impl Site {
-    /// The pages for whoever asks what the program has.
-    pub(crate) fn report(&self) -> serde_json::Value {
-        let page = |page: &Page| serde_json::json!({"page":page.name,"address":page.shown(),"effects":page.effects,"asks":page.asks});
+    /// The pages without an address of their own, and when a person sees each of them.
+    pub(crate) fn others(&self) -> impl Iterator<Item = (&str, &'static str)> {
+        let all = [
+            (&self.missing, MISSING),
+            (&self.failed, FAILED),
+            (&self.sign_in, SIGN_IN),
+        ];
+        all.into_iter()
+            .filter_map(|(name, when)| Some((name.as_deref()?, when)))
+    }
+
+    /// The pages for whoever asks what the program has. A page that reads a record says who
+    /// opens it, and each field that it can show with who reads that field.
+    pub(crate) fn report(&self, gate: Option<&crate::access::Gate>) -> serde_json::Value {
+        let page = |page: &Page| {
+            let mut report = serde_json::json!({"page":page.name,"address":page.shown(),"effects":page.effects,"asks":page.asks});
+            report["open_to"] = serde_json::json!(if page.private() { "signed_in" } else { "everybody" });
+            if let (true, Some(gate)) = (page.private(), gate) {
+                report["can_show"] = serde_json::json!(gate.readers());
+            }
+            report
+        };
         let pages: Vec<_> = self.pages.iter().map(page).collect();
         serde_json::json!({"type":format!("{}.{PAGE}", self.module),"view":self.view,"may_be_absent":self.tries,"pages":pages})
     }
+}
+
+/// The first word of the addresses of the service, if the program has one.
+pub(crate) fn base(app: &Checked) -> Option<&str> {
+    let base = app.web.as_ref()?.report["base"].as_str()?;
+    base.strip_prefix('/')
 }
 
 impl Page {
@@ -339,6 +378,11 @@ impl Page {
         let field =
             |part: &Part| matches!(part, Part::Field(at, _) if self.fields[*at].name == name);
         self.path.iter().any(field)
+    }
+
+    /// Whether its view reads a record of the service. What it shows belongs to a person then.
+    pub(crate) fn private(&self) -> bool {
+        self.effects.iter().any(|effect| effect.starts_with("Read<"))
     }
 
     pub(crate) fn has_state(&self) -> bool {
@@ -445,6 +489,9 @@ pub(crate) fn check(app: &Checked, spec: &Pages) -> Result<Site, Diagnostic> {
             "{source} has no type Page. Write one with a constructor for each page, as Page = Home | Post(slug String)."
         )));
     };
+    if !app.shards().is_empty() {
+        return Err(refuse("A service with several databases has no pages yet. Take the form away, or postgres.shards out of aiv.toml.".into()));
+    }
     let mut faults: Vec<String> = Vec::new();
     let mut pages = Vec::new();
     let mut missing = Vec::new();
@@ -552,6 +599,18 @@ pub(crate) fn check(app: &Checked, spec: &Pages) -> Result<Site, Diagnostic> {
                 _ => {}
             }
         }
+        if let Some(Part::Word(word)) = path.first() {
+            if word == OWN {
+                faults.push(format!(
+                    "{name}.path · /{OWN}/ is for the host, which serves its script there. Begin with another word."
+                ));
+            }
+            if base(app) == Some(word) {
+                faults.push(format!(
+                    "{name}.path · The service answers in JSON at /{word}. Begin with another word, or give the form web/{word} another name."
+                ));
+            }
+        }
         pages.push(Page {
             name,
             fields,
@@ -606,15 +665,29 @@ pub(crate) fn check(app: &Checked, spec: &Pages) -> Result<Site, Diagnostic> {
     let tries = view(app, spec, &pages)?;
     let reach = |page: &Page| reach::effects(app, &spec.view, &page.name);
     let found: Vec<_> = pages.iter().map(reach).collect();
-    pages
-        .iter_mut()
-        .zip(found)
-        .for_each(|(page, (effects, asks))| (page.effects, page.asks) = (effects, asks));
+    for (page, (effects, asks)) in pages.iter_mut().zip(found) {
+        reads(app, &spec.view, Some(&page.name), &effects)?;
+        (page.effects, page.asks) = (effects, asks);
+    }
+    for name in [&spec.missing, &spec.sign_in].into_iter().flatten() {
+        reads(app, name, None, &app.effects[name])?;
+    }
+    if spec.sign_in.is_none()
+        && let Some(page) = pages.iter().find(|page| page.private())
+    {
+        return Err(refuse(format!(
+            "{} shows a record of the service, so somebody has to sign in first. Name the page that asks for it, as {}.",
+            page.name,
+            command(spec, &["sign_in=site.sign_in".into()])
+        )));
+    }
     Ok(Site {
         module: spec.module.clone(),
         view: spec.view.clone(),
         write: spec.write.clone(),
         missing: spec.missing.clone(),
+        failed: spec.failed.clone(),
+        sign_in: spec.sign_in.clone(),
         tries,
         pages,
     })
@@ -714,14 +787,27 @@ fn view(app: &Checked, spec: &Pages, pages: &[Page]) -> Result<bool, Diagnostic>
             ),
         ));
     }
-    if let Some(missing) = &spec.missing {
-        let (module, name) = missing.split_once('.').expect("a judged name");
-        let own = exported(app, module, name).ok_or_else(|| hidden("missing", missing))?;
+    let others = [
+        ("missing", &spec.missing, MISSING),
+        ("failed", &spec.failed, FAILED),
+        ("sign_in", &spec.sign_in, SIGN_IN),
+    ];
+    for (field, value, when) in others {
+        let Some(value) = value else { continue };
+        let (module, name) = value.split_once('.').expect("a judged name");
+        let own = exported(app, module, name).ok_or_else(|| hidden(field, value))?;
+        let at = own.name.as_ref().map_or(0, |(span, _)| span.start);
         if !own.arguments.is_empty() || !is(&own.return_type, HTML, "Html") {
-            let at = own.name.as_ref().map_or(0, |(span, _)| span.start);
             let why = format!(
-                "{missing} is what a person sees at an address that leads to no page, so it takes nothing and gives an Html."
+                "{value} is what a person sees {when}, so it takes nothing and gives an Html."
             );
+            return Err(Diagnostic::at("H006", module, at, why));
+        }
+        // An effect could fail for the same reason as the view.
+        if field == "failed"
+            && let Some(acts) = acts(&app.effects[value])
+        {
+            let why = format!("{value} is what a person sees {when}, so it needs nothing else, and it {acts}. Write it without one.");
             return Err(Diagnostic::at("H006", module, at, why));
         }
     }
@@ -858,6 +944,41 @@ pub(crate) fn source(app: &Checked) -> Result<String, Diagnostic> {
 pub(crate) fn binary(text: &str) -> String {
     let bytes: Vec<_> = text.bytes().map(|b| b.to_string()).collect();
     format!("<<{}>>", bytes.join(","))
+}
+
+/// A browser asks for a page whenever it likes, also twice and before a person wants it. So
+/// what gives a page may look at something and may change nothing.
+fn reads(
+    app: &Checked,
+    start: &str,
+    page: Option<&str>,
+    effects: &BTreeSet<String>,
+) -> Result<(), Diagnostic> {
+    // The record of a service has no other way into a page than a view.
+    let record = app.gate.as_ref().filter(|_| page.is_some());
+    let record = record.map(|gate| format!("Read<{}>", crate::resources::named(&gate.policy)));
+    let allowed = |effect: &&String| {
+        matches!(effect.as_str(), "Abort" | "Clock" | "Trace") || Some(*effect) == record.as_ref()
+    };
+    let Some(effect) = effects.iter().find(|effect| !allowed(effect)) else {
+        return Ok(());
+    };
+    let kind = effect.split('<').next().unwrap_or_default();
+    let why = match kind {
+        "Print" => "nobody reads what a page prints. Take it out, or use trace, which the operator switches on".to_owned(),
+        "Read" if page.is_none() && app.gate.is_some() => "this page is for somebody of whom the service knows nothing. Take it out".into(),
+        "Read" => "that store is in memory and empty at each request, so it never has anything for a page. Take it out".into(),
+        "Write" => "a browser can ask for a page at any time, also twice. A view only reads. Take it out".into(),
+        "Http" => "a call can act outside, and a browser can ask for a page at any time. Make the call in main or through a queue, and take it out here".into(),
+        _ => format!("no page can have the effect {effect}. Take it out"),
+    };
+    let (path, module, at) = reach::trail(app, start, page, effect);
+    let of = page.map_or(String::new(), |page| format!(" for the page {page}"));
+    let message = format!(
+        "{start} has the effect {effect}{of} ({}), and {why}.",
+        path.join(" → ")
+    );
+    Err(Diagnostic::at("H011", &module, at, message))
 }
 
 /// The effects of a function in a sentence about it.

@@ -134,7 +134,7 @@ impl Checked {
 pub enum Profile<'a> {
     Aiv(
         crate::inputs::Contracts,
-        bool,
+        Option<&'a aiv_transition::Access>,
         Option<&'a aiv_transition::Web>,
         &'a crate::outbound::Destinations,
         Option<&'a aiv_transition::Delivery>,
@@ -1467,15 +1467,22 @@ fn check_once(
         postgres,
         encryption,
     } = spec;
-    let guarded = access.is_some();
     // Bind all modules (including helpers) before lowering equations. The
     // byte-exact manifest and sorted source map make a rule change a new
     // explicit deployment decision, independently of storage compatibility.
-    let rule = web.as_ref().filter(|w| !w.records.is_empty()).map(|_| {
-        runtime::shape_id(&serde_json::to_string(&("aiv/records/v1", config, &*sources)).unwrap())
+    let rule = web.as_ref().filter(|w| !w.records.is_empty()).map(|web| {
+        let bound = match pages {
+            Some(_) => serde_json::to_string(&deciding(&entry, &modules, web, config, sources)),
+            None => serde_json::to_string(&("aiv/records/v1", config, &*sources)),
+        };
+        runtime::shape_id(&bound.unwrap())
     });
     let bind = |app: &mut Checked, web: Option<aiv_transition::Web>| -> Result<(), Diagnostic> {
-        app.gate = access.map(|a| crate::access::check(app, a)).transpose()?;
+        let paged = pages.is_some();
+        app.gate = access
+            .as_ref()
+            .map(|a| crate::access::check(app, a.clone(), web.as_ref(), paged))
+            .transpose()?;
         if let Some(delivery) = &app.dispatch {
             crate::delivery::check(app, delivery)?;
         }
@@ -1526,7 +1533,7 @@ fn check_once(
     };
     let profile = Profile::Aiv(
         crate::inputs::parse(inputs, &modules, sources)?,
-        guarded,
+        access.as_ref(),
         web.as_ref(),
         &outbound,
         dispatch.as_ref(),
@@ -1560,6 +1567,40 @@ fn check_once(
     paged(&mut app, &generated)?;
     app.transitions = transitions;
     Ok(app)
+}
+
+/// What a rule can depend on in a program with pages: the forms and the sources without the ones
+/// that only the pages use. A page decides nothing, so nobody has to activate a new one.
+fn deciding(
+    entry: &str,
+    modules: &BTreeMap<String, Policy>,
+    web: &aiv_transition::Web,
+    config: &str,
+    sources: &BTreeMap<String, String>,
+) -> (&'static str, String, BTreeMap<String, String>) {
+    let families = web.records.values().flat_map(|family| {
+        let named = [Some(&family.create), family.capacity.as_ref(), family.units.as_ref()];
+        named.into_iter().flatten().chain(family.update.values())
+    });
+    let operations = web.post.values().chain(families);
+    let mut open: Vec<&str> = operations.filter_map(|name| Some(name.split_once('.')?.0)).collect();
+    open.push(entry);
+    let mut kept = BTreeSet::new();
+    while let Some(module) = open.pop() {
+        if kept.insert(module)
+            && let Some(policy) = modules.get(module)
+        {
+            open.extend(policy.imports.iter().map(String::as_str));
+        }
+    }
+    let mut forms: toml::Table = config.parse().expect("forms that were read before");
+    forms.remove("pages");
+    if let Some(toml::Value::Table(own)) = forms.get_mut("modules") {
+        own.retain(|name, _| kept.contains(name));
+    }
+    let own = sources.iter().filter(|(name, _)| kept.contains(name.as_str()));
+    let own = own.map(|(name, text)| (name.clone(), text.clone())).collect();
+    ("aiv/records/v1 with pages", forms.to_string(), own)
 }
 
 fn source_of(module: &str) -> serde_json::Value {
@@ -1646,7 +1687,11 @@ fn infer_modules(
             "External adapters require an Aiv program.",
         ));
     }
-    let guarded = matches!(profile, Profile::Aiv(_, true, ..));
+    let access = match profile {
+        Profile::Aiv(_, access, ..) => access,
+        Profile::Gleam(_) => None,
+    };
+    let guarded = access.is_some();
     let mut web = None;
     let mut inputs = crate::inputs::Contracts::new();
     let none = crate::outbound::Destinations::new();
@@ -1673,7 +1718,8 @@ fn infer_modules(
     let mut stores = resources::expand(&mut policies)?;
     let mut names = Index::default();
     if !is_gleam {
-        names = Index::build(sources, &policies, destinations)?;
+        let record = access.map(|access| resources::Record::new(access, web));
+        names = Index::build(sources, &policies, destinations, record.as_ref())?;
         for (module, function, selection) in web.iter().flat_map(|web| web.routes()) {
             if let Some(source) = sources.get(module) {
                 names.view(module, source, function, selection, inputs.get(module))?;
@@ -1801,7 +1847,7 @@ fn infer_modules(
     }
     for resource in &stores {
         let name = format!("{}{resource}", resources::PREFIX);
-        let source = resources::source(resource);
+        let source = names.store(resource);
         parsed.insert(name.clone(), backend::parse(&name, &source)?);
         sources.insert(name, source);
     }

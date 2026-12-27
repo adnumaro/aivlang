@@ -7,6 +7,8 @@ mod collection;
 mod owned;
 #[path = "owned_storage.rs"]
 mod owned_storage;
+#[path = "pages.rs"]
+mod pages;
 #[path = "query.rs"]
 mod query;
 #[path = "records.rs"]

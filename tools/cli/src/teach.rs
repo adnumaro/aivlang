@@ -409,9 +409,9 @@ view which = case which
   Post(slug) -> post(slug)
   Tasks(sort, page) -> Ok(tasks(sort, page))
 It gives an Html, or a Result(Html, Nil) with Error(Nil) for a page that does not exist, as a slug that nobody wrote.
-aivk form pages/sitemap view=site.view write=site.posts missing=site.lost Home.path=/ Post.path=/blog/{slug}/ Tasks.path=/tasks/ Tasks.state='sort Due, page 1'
+aivk form pages/sitemap view=site.view write=site.posts missing=site.lost failed=site.sorry Home.path=/ Post.path=/blog/{slug}/ Tasks.path=/tasks/ Tasks.state='sort Due, page 1'
 sitemap is the module of Page. path names the page and each field outside state. state is the query, each field with its value at the start: a number, a "text", true, Due, or none. A field is a String, an Int, a Bool, a type whose constructors have no fields or a type around one of the first three. In state it can also be a Result(T, Nil) or a List(T).
-posts = [Post("first")] is a List(Page) without effects. aivk build writes these pages and every page without fields into build/, if their view has no effects and their address no state, with the files of static/. lost is an Html for an address that leads to no page, and becomes 404.html. Such a program needs no main. aivk judge judges the pages in posts, lost, and each page whose path has no field, with its state at the start. Of a page with an effect it judges the function that builds it, in an equation with sample values: sample = tasks([Task("Paint")]). --page /blog/first/ judges one address. aivk inspect lists the address and the effects of each page."#,
+posts = [Post("first")] is a List(Page) without effects. aivk build writes these pages and every page without fields into build/, if their view has no effects and their address no state, with the files of static/. lost is an Html for an address that leads to no page, and becomes 404.html. sorry is one for a view that stops or takes more than a second. aivk dev serves the site without Docker, and aivk bundle makes one file that serves it. A view may have the effects Clock and Trace. In a service with access/task the grant Read<task> gives it the store task: task.get(task.Key)->Result(task.Found, Nil) with found.key, found.version and found.value.title, and with list=true in web/ task.list(after)->task.Listed with page.items and page.next for the state after Result(String, Nil). A field that not every reader may see is a Result(T, Nil). Such pages need sign_in=site.sign_in, an Html for somebody without a token. Such a program needs no main. aivk judge judges the pages in posts, lost, and each page whose path has no field, with its state at the start. Of a page with an effect it judges the function that builds it, in an equation with sample values: sample = tasks([Task("Paint")]). --page /blog/first/ judges one address. aivk inspect lists the address and the effects of each page."#,
     acts => r#"What a person can ask is one type, Act, in a module without equations:
 Act = Rename(key task.Key, title String) | Finish(key task.Key, status Status) | Find(number Int)
 html.button(Finish(key: task.key, status: Done), [html.text("Finish " <> task.title)]) is a whole form.
@@ -427,7 +427,7 @@ done act key = case act
   Find(number) -> html.go(One(number))
   _ -> html.done(One(key), "Saved.")
 html.go is for an act without does. refused act gives html.wrong("title", "Too long.") for a field or html.refused("Not allowed."). say trouble = case trouble has the words for Empty, NoNumber, NoDay, NoChoice, Stale (the page is out of date) and Unknown (no answer came).
-html.sign_in("This key is not known.", signing) gives signing one field for html.password. html.sign_out([...]) is a button. No program can receive any of these forms yet."#,
+html.sign_in("This key is not known.", signing) gives signing one field for html.password. html.sign_out([...]) is a button. A served site answers a search. No program receives an act or a key yet."#,
     branch => "Use exhaustive case for patterns. One aligned pattern -> result per line. Move complex arms to helpers.",
     ;
     conditions {
@@ -1180,6 +1180,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "H010" => {
             "aivk build writes the pages without fields and those in write. Every link of them leads to one of these pages, to a page that needs a server or to a file of static/. See aivk teach --pages."
         }
+        "H011" => {
+            "A browser asks for a page whenever it likes, also twice and ahead of time. So what gives a page may use Clock and Trace and nothing else. Take the call out of the view and of what it calls. A value that somebody computed before can stand in the source. See aivk teach --pages."
+        }
         "H012" => {
             "The function of html.form gets every field of the act in its order, each by its own name. _ in the function keeps the value that the act has, and _ in the act needs a control in the function. See aivk teach --acts."
         }
@@ -1335,7 +1338,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Use a running local Docker engine with a Unix socket and the PostgreSQL 19 image. Retry aivk dev. Keep deployment credentials separate."
         }
         "P425" => {
-            "Run aivk dev on a project with one form in contracts/web/ and the server Kit. Create a fresh project with aivk new NAME --web."
+            "Run aivk dev with the server Kit on a project with a form in contracts/pages/ or one in contracts/web/. A site needs no Docker. Create a fresh service with aivk new NAME --web."
         }
         "P426" => {
             "Check both layouts, votes, disabled grant epochs and keys. Rollback requires the exact original copy. Audit both namespaces before retrying. See aivk teach --repartition."

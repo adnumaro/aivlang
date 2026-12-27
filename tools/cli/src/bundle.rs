@@ -1,6 +1,6 @@
 //! Build from checked sources in a fresh directory. Only the verified archive
 //! crosses the boundary into the output directory.
-use crate::{Diagnostic, database, infra, project::Checked, runtime, terms};
+use crate::{Diagnostic, database, infra, pages, project::Checked, runtime, terms};
 #[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
 use std::{
@@ -13,11 +13,13 @@ const APP: &str = "app.escript";
 
 /// Whether this program can become a bundle in this directory.
 pub(crate) fn fits(app: &Checked, plans: &infra::Bundle, out: &Path) -> Result<(), Diagnostic> {
-    database::contract(app)?;
+    if !pages::sited(app) {
+        database::contract(app)?;
+    }
     if !plans.files.is_empty() {
         return Err(Diagnostic::project(
             "P401",
-            "Bundle a PostgreSQL entry without separate infrastructure plans.",
+            "Bundle a service or a site without separate infrastructure plans.",
         ));
     }
     if out.file_name().is_none() || out.is_symlink() || out.try_exists()? {
@@ -47,7 +49,10 @@ pub(crate) fn build(
     staging.permissions(fs::Permissions::from_mode(0o700));
     let stage = staging.tempdir_in(parent)?;
     let dir = stage.path();
-    runtime::compile(app, dir)?;
+    match pages::sited(app) {
+        true => runtime::site(app, dir)?,
+        false => runtime::compile(app, dir)?,
+    };
     let archive = link(dir)?;
     terms::output(dir, Path::new(APP))?;
     // Reserve the directory exclusively, even if a concurrent build won
@@ -80,7 +85,7 @@ pub(crate) fn link(dir: &Path) -> Result<PathBuf, Diagnostic> {
     if !pack.status.success() {
         return Err(Diagnostic::project(
             "B002",
-            "Could not package the embedded PostgreSQL service. Check the Aiv modules and OTP installation.",
+            "Could not package the service. Check the Aiv modules and OTP installation.",
         ));
     }
 
@@ -97,7 +102,7 @@ pub(crate) fn link(dir: &Path) -> Result<PathBuf, Diagnostic> {
     if !probe.status.success() || probe.stdout != b"OK\n" {
         return Err(Diagnostic::project(
             "B002",
-            "Could not load the embedded PostgreSQL service under this OTP installation.",
+            "Could not load the service under this OTP installation.",
         ));
     }
 

@@ -1432,7 +1432,7 @@ A page more costs a third of a millisecond. While the other agents worked, the l
 
 **A name from data.** A picture that somebody uploaded is no page and no file of the project, so nothing can check its address. `html.path(["uploads", name])` keeps the name one part of the address. Before, a name such as `..` left the folder: a browser takes it out of a path, also as `%2E%2E`. Now it gets a mark, as in `/uploads/~..`. We tried it without this function. `html.url("/uploads/" <> name)` refuses a name with a space, lets `a?b` become another address and accepts `..`.
 
-**Where it stops.** No program serves a page yet, so what a host does with a second spelling of an address is a plan. The checks follow what the source writes and what the build writes as a file. An address from data on a page that needs a server can lead nowhere. The Kit does not look whether the place after a `#` exists, whether another site still answers or whether a rule of a stylesheet applies to the element. A path has a fixed number of parts. An address that changes in the contract leaves no redirect behind.
+**Where it stops.** The checks follow what the source writes and what the build writes as a file. An address from data on a page that needs a server can lead nowhere. The Kit does not look whether the place after a `#` exists, whether another site still answers or whether a rule of a stylesheet applies to the element. A path has a fixed number of parts. An address that changes in the contract leaves no redirect behind.
 
 ## What a person gets from a page
 
@@ -1528,7 +1528,7 @@ The answer for the four pages without a defect is `OK · 4 pages`, 6 tokens.
 
 ## Forms and acts
 
-[A form](../guide/pages/forms-and-acts.md) is built from an act, a value of a closed type, and the Kit reads a submission back into one. This section asks what the spelling costs, whether the reader gives back what a form holds, what a browser makes of the page and which mistakes a program can still have. The author of the forms, an AI agent, made every measurement on 27 December 2026 with OTP 29.0.6 on an Apple computer with 10 cores. No fresh author has written a form, and no program has received one from a browser.
+[A form](../guide/pages/forms-and-acts.md) is built from an act, a value of a closed type, and the Kit reads a submission back into one. This section asks what the spelling costs, whether the reader gives back what a form holds, what a browser makes of the page and which mistakes a program can still have. The author of the forms, an AI agent, made every measurement on 27 December 2026 with OTP 29.0.6 on an Apple computer with 10 cores. No fresh author has written a form, and no program has received an act from a browser.
 
 **Three spellings.** Counted with `o200k_base`, with the function that makes the controls. The HTML is the plainest one that works. It has no reader, no words about a mistake and nothing that fills the form again.
 
@@ -1564,7 +1564,7 @@ The second one is built. A server takes an act wherever it comes from, so a line
 
 **What it costs to read.** `aivk teach --acts` has 563 tokens. `examples/pages` had 1,873 and has 2,126 with a page for a search.
 
-**Where it stops.** The server of the Kit receives no form yet, so nothing here has stored a record. What happens with a form that somebody sends twice, or after somebody else changed the record, is a plan. `refused` explains a decision that the rule of the service has made, and nothing compares the two: if the rule changes, the words can be wrong. The page was not tried in Firefox, Safari or with a screen reader. The choices of a `select` that come from data do not limit what somebody can send. There is no form for a visitor who has not signed in, and none for a file.
+**Where it stops.** The host answers a search, which we tried with `examples/pages`. It receives no act yet, so nothing here has stored a record. What happens with a form that somebody sends twice, or after somebody else changed the record, is a plan. `refused` explains a decision that the rule of the service has made, and nothing compares the two: if the rule changes, the words can be wrong. The page was not tried in Firefox, Safari or with a screen reader. The choices of a `select` that come from data do not limit what somebody can send. There is no form for a visitor who has not signed in, and none for a file.
 
 ## Public evidence and its limits
 

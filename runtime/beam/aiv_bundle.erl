@@ -8,6 +8,7 @@ main(Args) ->
         ["--check"] -> check();
         ["--postgres" | _] -> aiv_entry:main(Args);
         ["--protected", _] -> aiv_entry:main(Args);
+        ["--site" | _] -> aiv_entry:main(Args);
         _ -> halt(64)
     end.
 
@@ -22,6 +23,6 @@ check() ->
         {module, json} = code:ensure_loaded(json),
         io:put_chars("OK\n")
     catch _:_ ->
-        io:put_chars(standard_error, "Embedded PostgreSQL service unavailable.\n"),
+        io:put_chars(standard_error, "This service cannot start under this Erlang/OTP installation.\n"),
         halt(74)
     end.

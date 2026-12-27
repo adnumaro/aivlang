@@ -5,7 +5,27 @@
 -error("Web routes require guarded access").
 -endif.
 
-http_request(Socket, Owner, _, Request) ->
+-ifdef(AIV_PAGES).
+%% The first word of an address says whether the service or a page answers. No page has the
+%% word of the service.
+http_request(Socket, Owner, Host, {_, Path, _, _} = Request, Keep) ->
+    Base = web_base(),
+    N = byte_size(Base),
+    Own = case Path of
+        <<Base:N/binary>> -> true;
+        <<Base:N/binary, Next, _/binary>> -> Next =:= $/ orelse Next =:= $?;
+        _ -> false
+    end,
+    case Own of
+        true -> web_request(Socket, Owner, Request);
+        false -> page_request(Socket, Owner, Host, Request, Keep)
+    end;
+http_request(Socket, Owner, _, Request, _) -> web_request(Socket, Owner, Request).
+-else.
+http_request(Socket, Owner, _, Request, _) -> web_request(Socket, Owner, Request).
+-endif.
+
+web_request(Socket, Owner, Request) ->
     Start = erlang:monotonic_time(microsecond),
     {Kind, Status, Reply, Head} = try web_api(Owner, Request)
         catch _:_ -> {invalid, 400, #{<<"error">> => <<"invalid">>}, false}
@@ -35,6 +55,8 @@ web_admission(Result, Kind, Start) ->
 -endif.
 
 web_api(Owner, {Method, Path, Headers, Bytes}) ->
+    %% A link on another website never leads to the service.
+    false = is_map_key(cross, Headers),
     Body = fun() -> decode(json_body(Headers, Bytes)) end,
     Call = fun
         ({record_op,_,_} = Action) -> dispatch(Owner, ?HTTP_BODY(Headers, Action));
@@ -236,6 +258,16 @@ web_page({_,Tokens,Records}, Digest, After, Limit, Live) ->
                       Key =/= <<".">>, Key =/= <<"..">>, gate_role(Actor,Grant) =/= denied]),
     web_page_keys(Keys, Limit, Live).
 
+%% The same page with the value of each record, as far as this person may read it.
+web_shown({_,Tokens,Records}, Digest, After, Limit, Live) ->
+    Actor = gate_lookup(Digest, Tokens),
+    Roles = #{Key => Role || Key := Grant <- Records, Key > After, Key =/= <<".">>, Key =/= <<"..">>,
+                             Role <- [gate_role(Actor, Grant)], Role =/= denied},
+    {#{<<"items">> := Items} = Page, read} =
+        web_page_keys(lists:sort(maps:keys(Roles)), Limit, fun doc_project_key/1, Live, values),
+    {Page#{<<"items">> := [Item#{<<"value">> := gate_read(maps:get(Key, Roles), Value)}
+                           || #{<<"key">> := Key, <<"value">> := Value} = Item <- Items]}, read}.
+
 web_page_keys(Keys, Limit, Live) ->
     web_page_keys(Keys, Limit, fun doc_project_key/1, Live).
 
@@ -280,13 +312,19 @@ web_full_revision(Seal, Physical, Frame) ->
     {Version, _} = pg_value(Physical, Command),
     Version.
 
-web_page_keys(Keys, Limit, StorageKey, {postgres,Conn,{Schema,Seal}} = Live) ->
+web_page_keys(Keys, Limit, StorageKey, Live) -> web_page_keys(Keys, Limit, StorageKey, Live, keys).
+
+web_page_keys(Keys, Limit, StorageKey, {postgres,Conn,{Schema,Seal}} = Live, What) ->
+    {Name, Columns} = case What of
+        keys -> {<<"aiv_page">>, web_page_columns()};
+        values -> {<<"aiv_page_values">>, <<"l.*">>}
+    end,
     Pairs = [{Key, StorageKey(Key)} || Key <- Keys],
     Indexes = [seal_index(Seal, <<"entity">>, Physical) || {_, Physical} <- Pairs],
     %% Send only keyed indexes in byte-sorted key order. Select the latest
     %% request per existing key in one snapshot, then load at most Limit+1
     %% frames. The catalog check binds ledger column order including visible.
-    pg_cached(Conn, <<"aiv_page">>, <<
+    pg_cached(Conn, Name, <<
         "DECLARE aiv_web_page NO SCROLL CURSOR FOR "
         "WITH page AS MATERIALIZED ("
         "SELECT g.ord, latest.request_id FROM pg_catalog.unnest($1::bytea[]) "
@@ -294,10 +332,10 @@ web_page_keys(Keys, Limit, StorageKey, {postgres,Conn,{Schema,Seal}} = Live) ->
         "SELECT request_id FROM ", Schema/binary, ".ledger "
         "WHERE entity_key=g.entity ORDER BY revision DESC LIMIT 1) AS latest "
         "ORDER BY g.ord LIMIT $2) "
-        "SELECT page.ord, ", (web_page_columns())/binary, " FROM page JOIN ", Schema/binary,
+        "SELECT page.ord, ", Columns/binary, " FROM page JOIN ", Schema/binary,
         ".ledger AS l USING (request_id) ORDER BY page.ord"
     >>, [Indexes, Limit + 1]),
-    Rows = web_fetch(Live, list_to_tuple(Pairs), []),
+    Rows = web_fetch(Live, list_to_tuple(Pairs), [], What),
     pg_cached(Conn, <<"aiv_page_close">>, <<"CLOSE aiv_web_page">>, []),
     {Items, Next} = case length(Rows) of
         Count when Count > Limit ->
@@ -309,16 +347,22 @@ web_page_keys(Keys, Limit, StorageKey, {postgres,Conn,{Schema,Seal}} = Live) ->
 
 %% Keep a small batch of ciphertexts in memory. Authenticate the lookahead
 %% too, since its existence determines whether we disclose a cursor.
-web_fetch({postgres, Conn, _} = Live, Keys, Acc) ->
+web_fetch({postgres, Conn, {_, Seal}} = Live, Keys, Acc, What) ->
     case pg_cached(Conn, <<"aiv_page_rows">>, <<"FETCH FORWARD 8 FROM aiv_web_page">>, []) of
         #{rows := []} -> lists:reverse(Acc);
         #{rows := Rows} ->
             Next = lists:foldl(fun([Pos|Frame], Items) ->
                 {Key, Physical} = element(Pos, Keys),
-                Version = web_page_revision(Live, Physical, Frame),
-                [#{<<"key">> => Key, <<"version">> => Version}|Items]
+                Item = case What of
+                    keys -> #{<<"version">> => web_page_revision(Live, Physical, Frame)};
+                    values ->
+                        {Command, _} = pg_auth_frame(Seal, Frame),
+                        {Version, Value} = pg_value(Physical, Command),
+                        #{<<"version">> => Version, <<"value">> => Value}
+                end,
+                [Item#{<<"key">> => Key}|Items]
             end, Acc, Rows),
-            web_fetch(Live, Keys, Next)
+            web_fetch(Live, Keys, Next, What)
     end.
 
 %% Hold no database locks while running the pure query. Give the worker

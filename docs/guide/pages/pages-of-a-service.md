@@ -1,0 +1,138 @@
+# The pages of a service
+
+In this guide a [service](first-web-service.md) gets pages, as in the guide on [a site](a-site.md). Each person sees their records in the browser, and only the fields that they may read. We see how a view reads a record and what somebody sees who has not signed in.
+
+## A view reads a record
+
+We begin with the service that keeps tasks. It has to list them, so we allow that in its form:
+
+```run
+aivk new shop --web > new.txt
+aivk form web/tasks --project shop list=true
+```
+
+```output
+web/tasks · 2 of 2 filled.
+```
+
+A page shows the tasks of a person, and another one shows a single task. The key of the task is in its address, and `task.Key` is the type of that key:
+
+```text shop/src/sitemap.aivl
+Page = Home | Tasks(after Result(String, Nil)) | One(key task.Key)
+```
+
+```text shop/src/site.aivl
+view page!Read<task> = case page
+  Home -> Ok(frame("Desk", [html.p([html.a(Tasks(Error(Nil)), [html.text("Your tasks")])])]))
+  Tasks(after) -> after |> task.list tasks Ok
+  One(key) -> case task.get(key)
+    Ok(found) -> found |> one Ok
+    Error(Nil) -> Error(Nil)
+tasks page task.Listed = frame("Tasks", [rows(page.items)])
+rows items = case items
+  [] -> html.p([html.text("There are no tasks yet.")])
+  _ -> html.ul(map(items, row))
+row found task.Found = html.li([html.a(One(found.key), [html.text(found.value.title)])])
+one found task.Found = frame(found.value.title, [html.p([html.text(noted(found.value.notes))])])
+noted notes = case notes
+  Ok(text) -> text
+  Error(Nil) -> "The notes are for the owner."
+lost = frame("Nothing here", [html.p([html.text("There is no page here for you.")])])
+sign_in = frame("Sign in", [html.p([html.text("This page is for people of the service.")])])
+frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
+```
+
+The grant `Read<task>` brings the store `task`, which holds the records of the form `access/task`. Its types always carry its name, as in `task.Found`. Two of its functions read:
+
+- `task.get(key)` takes a `task.Key` and gives a `task.Found` with the `key`, the `version` and the `value` of the record.
+- `task.list(after)` gives a `task.Listed` with up to 20 records in `items`, and in `next` what to pass for the following ones, which is a string and no key. It exists only if the form of the service has `list=true`.
+
+A third one, `task.key("demo")`, makes a key from a string.
+
+`Error(Nil)` is the answer for a task that does not exist and for one that this person may not read. The view cannot tell them apart, and neither can the person. Nothing in the store writes, because [a view only looks](serving-a-site.md#a-view-only-looks).
+
+## Fields that not everybody has
+
+In the form `access/task` a member reads the title and only the owner the notes. So `found.value.title` is a string, and `found.value.notes` is a `Result(String, Nil)`. The view has to say what a member sees in their place, as `noted` does. Aiv takes these types from the form:
+
+```run
+aivk form modules/sitemap --project shop exports=none imports=aiv/store/task
+aivk form modules/site --project shop exports=view,lost,sign_in imports=aiv/html,domain,sitemap 'grants=Read<task>'
+aivk form pages/sitemap --project shop view=site.view missing=site.lost sign_in=site.sign_in Home.path=/ Tasks.path=/desk/ 'Tasks.state=after none' 'One.path=/desk/{key}/'
+aivk check shop
+aivk form access/task --project shop title=editor
+aivk form access/task --project shop title=member
+```
+
+```output
+modules/sitemap · 5 of 5 filled.
+modules/site · 5 of 5 filled.
+pages/sitemap · 11 of 11 filled.
+OK · 4 modules · 11 functions · types, architecture, and effects
+access/task · 8 of 8 filled.
+Only the owner reads notes.
+Written, and aivk check refuses it:
+T001 · Expected String and found Result(String, Nil).
+  Also T001 on line 12: the same.
+  src/site.aivl:11:67
+  | l.li([html.a(One(found.key), [html.text(found.value.title)])])
+  |                                         ^
+access/task · 8 of 8 filled.
+Only the owner reads notes.
+```
+
+When we took the title away from members, the view stopped compiling at the place that shows it.
+
+## Who sees what
+
+`aivk dev shop` starts the service as before. Its answer has one more address, `site`, for the pages. The owner stores a task, and then we ask for its page as the owner, as a member and as nobody:
+
+```live
+curl -q --config $owner -X PUT $url --data '{"id": "create", "version": 0, "value": {"title": "Build shelves", "status": "Open", "effort": 9, "notes": "Buy screws"}}'
+curl -q --config $owner $site/desk/ | grep -o '<main>.*</main>'
+curl -q --config $owner $site/desk/demo/ | grep -o '<main>.*</main>'
+curl -q --config $member $site/desk/demo/ | grep -o '<main>.*</main>'
+curl -o /dev/null -w '%{http_code}' $site/desk/demo/
+curl -o /dev/null -w '%{http_code}' $site/desk/other/
+curl -q --config $owner -o /dev/null -w '%{http_code}' $site/desk/other/
+```
+
+```output
+{"commit":true,"id":"create","key":"demo","version":1}
+<main><h1>Tasks</h1><ul><li><a href="/desk/demo/">Build shelves</a></li></ul></main>
+<main><h1>Build shelves</h1><p>Buy screws</p></main>
+<main><h1>Build shelves</h1><p>The notes are for the owner.</p></main>
+401
+401
+404
+```
+
+Nobody writes this check. The Kit knows that `Tasks` and `One` read a record, so they are for people of the service. Somebody who has not signed in gets the status 401 with the page that the contract names in `sign_in`, whether or not the task exists. `Home` reads nothing, so it is for everybody. `aivk inspect shop` says who opens each page, in `open_to`, and which fields it can show, in `can_show`.
+
+The person is known by the same token as in the JSON routes. A browser cannot send it yet. A page can have [a form to sign in](forms-and-acts.md#signing-in), and the service does not take it.
+
+## What nobody keeps
+
+A page with a record belongs to one person. No shared cache may keep it, and the browser of that person asks each time whether it has changed:
+
+```live
+curl -q --config $owner -o /dev/null -w '%header{cache-control}' $site/desk/demo/
+curl -o /dev/null -w '%header{cache-control}' $site/
+```
+
+```output
+private, no-cache
+public, max-age=0, s-maxage=60
+```
+
+If the operator takes the token of somebody away, or the role in a record, their next request sees that.
+
+## What a page costs
+
+Each `get` and each `list` is a question of its own to the database. A list brings the values of its records, so a page with a list needs one question and not one for each row. A page may ask 32 questions. After that the person sees the page in `failed`, and the operator a line with the name of the page.
+
+Two questions of one page can see two moments. If somebody changes a task between them, the page can show the old list beside the new task.
+
+Pages and JSON routes live side by side: a page has no address that begins with the word of the service, which is `tasks` here. In a service with [documents](lists-and-documents.md), a page reads the main record without its documents.
+
+@checks tools/cli/tests/access_roles.rs, tools/cli/tests/access_postgres/pages.rs, tools/cli/tests/people_postgres.rs

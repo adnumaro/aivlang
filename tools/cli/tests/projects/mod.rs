@@ -41,6 +41,36 @@ pub fn place(name: &str, to: &Path) {
     fs::copy(from.join("aiv.toml"), to.join("aiv.toml")).unwrap();
 }
 
+/// A private deployment file for `--https` with a certificate for localhost, which stands beside
+/// it as cert.pem.
+#[cfg(unix)]
+pub fn certificate(folder: &Path) -> std::path::PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    // A host follows no symbolic link to a private file.
+    let folder = folder.canonicalize().unwrap();
+    let file = |name: &str| folder.join(name);
+    let made = Command::new("openssl")
+        .args(["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1"])
+        .args(["-nodes", "-days", "2", "-subj", "/CN=localhost"])
+        .args(["-addext", "subjectAltName=DNS:localhost", "-keyout"])
+        .arg(file("key.pem"))
+        .arg("-out")
+        .arg(file("cert.pem"))
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "{made:?}");
+    let config = format!(
+        "{{\"host\":\"localhost\",\"cert_file\":{:?},\"key_file\":{:?}}}",
+        file("cert.pem"),
+        file("key.pem")
+    );
+    fs::write(file("https.json"), config).unwrap();
+    for name in ["key.pem", "cert.pem", "https.json"] {
+        fs::set_permissions(file(name), fs::Permissions::from_mode(0o600)).unwrap();
+    }
+    file("https.json")
+}
+
 /// Fill fields of a form. No value makes no command.
 #[track_caller]
 pub fn fill(root: &Path, form: &str, values: &[&str]) {
@@ -531,4 +561,84 @@ fn labels(all: &str, name: &str) -> Vec<String> {
     fields.push(word);
     let first = |field: &String| field.trim().split(' ').next().unwrap().to_owned();
     fields.iter().map(first).collect()
+}
+
+/// Give the service of the example `tasks` a page with its list and one for each task.
+#[track_caller]
+pub fn desk(root: &Path) {
+    let view = r#"view page!Read<task> = case page
+  Home -> Ok(frame("Desk", []))
+  Tasks(after) -> after |> task.list tasks Ok
+  One(key) -> case task.get(key)
+    Ok(found) -> found |> one Ok
+    Error(Nil) -> Error(Nil)
+  Many(n) -> Ok(frame("Many", rows(n)))
+tasks page task.Listed = frame("Tasks", [html.ul(map(page.items, row)), more(page.next)])
+more next = case next
+  Ok(key) -> html.p([html.a(Tasks(Ok(key)), [html.text("More")])])
+  Error(Nil) -> html.p([html.text("No more")])
+row found task.Found = html.li([html.a(One(found.key), [html.text(found.value.title)])])
+one found task.Found =
+  version = found.version
+  frame(found.value.title, [html.p([html.text(f"Version $version:d, " <> noted(found.value.notes))])])
+noted notes = case notes
+  Ok(text) -> text
+  Error(Nil) -> "notes hidden"
+rows n =
+  n > 0 -> [read(f"none$n:d"), ..rows(n - 1)]
+  _ -> []
+read text =
+  key = task.key(text)
+  case task.get(key)
+    Ok(_) -> html.p([html.text(text)])
+    Error(Nil) -> html.p([html.text("none")])
+lost = frame("Nothing here", [])
+enter = frame("Sign in", [])
+sorry = frame("Later", [])
+frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
+"#;
+    let pages = "Page = Home | Tasks(after Result(String, Nil)) | One(key task.Key) | Many(n Int)\n";
+    fs::write(root.join("src/sitemap.aivl"), pages).unwrap();
+    fs::write(root.join("src/site.aivl"), view).unwrap();
+    fill(root, "modules/sitemap", &["exports=none", "imports=aiv/store/task"]);
+    fill(
+        root,
+        "modules/site",
+        &["exports=view,lost,enter,sorry", "imports=aiv/html,domain,sitemap", "grants=Read<task>", "calls=none"],
+    );
+    fill(root, "web/tasks", &["list=true"]);
+    fill(
+        root,
+        "pages/sitemap",
+        &[
+            "view=site.view", "missing=site.lost", "sign_in=site.enter", "failed=site.sorry", "Home.path=/",
+            "Tasks.path=/desk/", "Tasks.state=after none", "One.path=/desk/{key}/", "Many.path=/many/{n}/",
+        ],
+    );
+}
+
+/// The status, the head and the text of the main element of a page, for whoever has this token.
+pub fn page(address: &str, token: &str, path: &str, headers: &str) -> (u16, String, String) {
+    use std::io::{Read, Write};
+    let mut socket = std::net::TcpStream::connect(address).unwrap();
+    socket.set_read_timeout(Some(std::time::Duration::from_secs(9))).unwrap();
+    let bearer = match token {
+        "" => String::new(),
+        token => format!("Authorization: Bearer {token}\r\n"),
+    };
+    write!(socket, "GET {path} HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n{bearer}{headers}\r\n").unwrap();
+    let mut answer = String::new();
+    socket.read_to_string(&mut answer).unwrap();
+    assert!(token.is_empty() || !answer.contains(token));
+    let (head, body) = answer.split_once("\r\n\r\n").unwrap();
+    let code = head.split(' ').nth(1).unwrap().parse().unwrap();
+    let main = body.split_once("<main>").and_then(|(_, rest)| rest.split_once("</main>"));
+    (code, head.to_owned(), main.map_or(body, |(main, _)| main).to_owned())
+}
+
+/// One header of an answer.
+#[track_caller]
+pub fn header<'a>(head: &'a str, name: &str) -> &'a str {
+    let found = head.lines().find_map(|line| line.strip_prefix(&format!("{name}: ")));
+    found.unwrap_or_else(|| panic!("no {name}\n{head}"))
 }

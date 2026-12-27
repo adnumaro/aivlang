@@ -1,11 +1,13 @@
-%% Only the escript of a guarded web service links this listener. Read private deployment
-%% inputs once, after PostgreSQL and the identity directory have opened.
+%% The host of a web service or of pages links this listener. Read private deployment
+%% inputs once, after everything else has opened.
 -include_lib("public_key/include/public_key.hrl").
 
 https_listener(File) ->
-    fun(Port, Options, {guarded, {_, Uid}, _, _}) ->
+    fun(Port, Options, State) ->
         process_flag(sensitive, true),
         try
+            %% With a directory the host has asked for its user before.
+            Uid = case State of {guarded, {_, Own}, _, _} -> Own; _ -> effective_uid() end,
             {ok, _} = application:ensure_all_started(ssl),
             {Bind, Host, Credentials} = https_config(File, Uid),
             {ok, L} = ssl:listen(Port, [

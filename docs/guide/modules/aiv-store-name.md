@@ -24,7 +24,7 @@ Map / Map
 
 Each store has its own type of key and of receipt. A key of another store does not work here, as [Effects](effects.md#one-store-for-each-kind-of-data) shows.
 
-Like [aiv/store](aiv-store.md), it is empty again the next time the program runs.
+Like [aiv/store](aiv-store.md), it is empty again the next time the program runs. In a service the store with the name of its record is another one: it holds the records, and [the views of its pages](pages-of-a-service.md) read them.
 
 ## Types
 

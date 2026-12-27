@@ -344,7 +344,7 @@ fn a_field_that_an_address_cannot_carry_is_refused() {
 fn the_effects_belong_to_a_page() {
     let dir = site("", "");
     let root = dir.path();
-    let view = r#"view page!Print,Clock = case page
+    let view = r#"view page!Clock,Trace = case page
   Post(slug) -> frame(slug, [])
   _ -> frame(heading(page), body(page))
 heading other = case other
@@ -357,31 +357,116 @@ title page!Clock = case page
 now!Clock =
   time = clock.now()
   f"At $time:d"
-body page!Print = case page
-  Member(..) -> [html.text(print("read"))]
+body page!Trace = case page
+  Member(..) -> [html.text(trace("read"))]
   _ -> []
 written = [Post("first")]
 lost!Clock = now() |> frame([])
 frame title body = Html(lang: "en", title: title, head: [], before: [], main: body, after: [])
 "#;
     fs::write(root.join("src/site.aivl"), view).unwrap();
-    projects::fill(root, "modules/site", &["imports+=aiv/clock,aiv/console", "grants=Clock,Print"]);
+    projects::fill(root, "modules/site", &["imports+=aiv/clock,aiv/observe", "grants=Clock,Trace"]);
     let text = accepted(&["inspect"], root);
     let (_, pages) = text.split_once("pages/sitemap · the effects of each page\n").unwrap();
     assert_eq!(
         pages,
-        "  Home / ! {}\n  Pricing /pricing/ ! {Clock}\n  Post /blog/{slug}/ ! {}\n  NewPost /blog/new/ ! {}\n  Tasks /tasks/?sort={sort}&page={page}&tags={tags}&team={team} ! {}\n  Member /teams/{team}/{role}/{name}/{active}/ ! {Print}\n"
+        "  Home / ! {}\n  Pricing /pricing/ ! {Clock}\n  Post /blog/{slug}/ ! {}\n  NewPost /blog/new/ ! {}\n  Tasks /tasks/?sort={sort}&page={page}&tags={tags}&team={team} ! {}\n  Member /teams/{team}/{role}/{name}/{active}/ ! {Trace}\n"
     );
     let report: serde_json::Value = serde_json::from_str(&accepted(&["inspect", "--json"], root)).unwrap();
-    assert_eq!(report["pages"]["pages"][1], serde_json::json!({"page":"Pricing","address":"/pricing/","effects":["Clock"],"asks":[]}));
+    assert_eq!(report["pages"]["pages"][1], serde_json::json!({"page":"Pricing","address":"/pricing/","effects":["Clock"],"asks":[],"open_to":"everybody"}));
     let text = accepted(&["build"], root);
     let (_, text) = text.split_once("Built · ").unwrap();
     assert_eq!(
         text,
-        "./build/site · 3 pages · 2 other files\nPricing · No file, because its view has the effect Clock.\nTasks · No file, because its address has a state, and a host of files does not read one.\nMember · No file, because its view has the effect Print.\n404.html · No file, because site.lost has the effect Clock.\n"
+        "./build/site · 3 pages · 2 other files\nPricing · No file, because its view has the effect Clock.\nTasks · No file, because its address has a state, and a host of files does not read one.\nMember · No file, because its view has the effect Trace.\n404.html · No file, because site.lost has the effect Clock.\n"
     );
     projects::edit(root, "src/site.aivl", "[Post(\"first\")]", "[Post(\"first\"), Pricing]");
     assert_eq!(refused(&["build"], root), "H010 · site.written holds Pricing, and no file can hold that page: its view has the effect Clock. Take it out of site.written.");
+}
+
+/// A browser asks for a page twice and ahead of time. So what gives a page changes nothing, and
+/// the message has the way to the call. An effect of another part of the program is no matter.
+#[test]
+fn a_view_only_looks() {
+    let dir = site("", "");
+    let root = dir.path();
+    let view = |more: &str, lost: &str| {
+        format!(
+            r#"view page!Clock,Print,Read,Write = case page
+  Post(slug) -> frame(noted(slug))
+  _ -> frame("Page")
+noted slug = {more}
+keep slug =
+  _ = store.put("last", slug)
+  slug
+written = [Post("first")]
+lost{lost}
+frame title = Html(lang: "en", title: title, head: [], before: [], main: [], after: [])
+"#
+        )
+    };
+    projects::fill(root, "modules/site", &["imports+=aiv/clock,aiv/console,aiv/store", "grants=Clock,Print,Read,Write"]);
+    let says = |more: &str, lost: &str| {
+        fs::write(root.join("src/site.aivl"), view(more, lost)).unwrap();
+        refused(&["check"], root)
+    };
+    let quiet = " = frame(\"Lost\")";
+    assert_eq!(
+        says("keep(slug)", quiet),
+        "H011 · site.view has the effect Write for the page Post (site.view → site.noted → site.keep → aiv/store.put), and a browser can ask for a page at any time, also twice. A view only reads. Take it out."
+    );
+    assert_eq!(
+        says("print(slug)", quiet),
+        "H011 · site.view has the effect Print for the page Post (site.view → site.noted → aiv/console.print), and nobody reads what a page prints. Take it out, or use trace, which the operator switches on."
+    );
+    assert!(says("case store.get(slug)\n  Ok(text) -> text\n  Error(Nil) -> slug", quiet).contains(
+        "(site.view → site.noted → aiv/store.get), and that store is in memory and empty at each request"
+    ));
+    assert!(says("slug", "!Write = \"Lost\" |> keep frame").starts_with(
+        "H011 · site.lost has the effect Write (site.lost → site.keep → aiv/store.put), and a browser"
+    ));
+    // Nobody asks for a page through this function.
+    let idle = view("slug", quiet).replace("view page!Clock,Print,Read,Write", "view page");
+    fs::write(root.join("src/site.aivl"), idle).unwrap();
+    accepted(&["check"], root);
+}
+
+/// The page for a view that fails has to be there when everything else is not.
+#[test]
+fn the_page_for_a_failure_needs_nothing() {
+    let dir = site("", "sorry = frame(\"Later\", [html.h1([html.text(\"Later\")])])\nlate!Clock =\n  time = clock.now()\n  frame(f\"$time:d\", [])\n");
+    let root = dir.path();
+    projects::fill(root, "modules/site", &["exports+=late,sorry", "imports+=aiv/clock", "grants=Clock"]);
+    projects::fill(root, "pages/sitemap", &["failed=site.sorry"]);
+    accepted(&["check"], root);
+    // The judge has it, because no page of the site gives it.
+    assert!(accepted(&["judge", "--page", "site.sorry", "--tree"], root).starts_with("page \"Later\""));
+    projects::fill(root, "pages/sitemap", &["failed=site.late"]);
+    assert_eq!(refused(&["check"], root), "H006 · site.late is what a person sees when a view fails, so it needs nothing else, and it has the effect Clock. Write it without one.");
+    projects::fill(root, "pages/sitemap", &["failed=site.written"]);
+    assert_eq!(refused(&["check"], root), "H006 · site.written is what a person sees when a view fails, so it takes nothing and gives an Html.");
+}
+
+/// What a host needs for itself, and what it would let no browser load.
+#[test]
+fn some_addresses_belong_to_the_host() {
+    let dir = site("", "");
+    let root = dir.path();
+    projects::fill(root, "pages/sitemap", &["Pricing.path=/aiv/prices"]);
+    assert_eq!(refused(&["check"], root), "H006 · contracts/pages/sitemap.aivf · Pricing.path · /aiv/ is for the host, which serves its script there. Begin with another word.");
+    projects::fill(root, "pages/sitemap", &["Pricing.path=/prices/aiv"]);
+    accepted(&["check"], root);
+    fs::create_dir(root.join("static/aiv")).unwrap();
+    fs::write(root.join("static/aiv/a.txt"), "").unwrap();
+    assert_eq!(refused(&["check"], root), "H008 · \"static/aiv/a.txt\" · The addresses that begin with /aiv/ are for the host. Put the file in another folder.");
+    fs::remove_dir_all(root.join("static/aiv")).unwrap();
+    let says = "is a stylesheet of another site, and a page loads only its own. Put the file in static/ and write its address, as \"/site.css\".";
+    projects::edit(root, "src/site.aivl", "html.stylesheet(\"/site.css\")", "html.stylesheet(\"https://cdn.example.org/a.css\")");
+    assert_eq!(refused(&["check"], root), format!("H008 · \"https://cdn.example.org/a.css\" {says}"));
+    // Through a name and a parameter too.
+    projects::edit(root, "src/site.aivl", "html.stylesheet(\"https://cdn.example.org/a.css\")", "sheet(look)");
+    projects::edit(root, "src/site.aivl", "written =", "sheet file = html.stylesheet(file)\nlook = \"https://cdn.example.org/b.css\"\nwritten =");
+    assert_eq!(refused(&["check"], root), format!("H008 · \"https://cdn.example.org/b.css\" {says}"));
 }
 
 /// What any host of files serves: a folder for each page, and every file under its name.
@@ -390,16 +475,16 @@ fn the_pages_become_files() {
     let body = "html.a(Tasks(sort: Due, page: 1, tags: [], team: Error(Nil)), []), html.a(Post(\"first\"), [])";
     let dir = site(body, "");
     let root = dir.path();
-    projects::edit(root, "src/site.aivl", "[Post(\"first\")]", "[Post(\"first\"), Post(\"a/b\"), Post(\"new\"), Post(\"é & 日本\")]");
+    projects::edit(root, "src/site.aivl", "[Post(\"first\")]", "[Post(\"first\"), Post(\"a+b\"), Post(\"new\"), Post(\"é & 日本\")]");
     fs::write(root.join("static/robots.txt"), "User-agent: *\n").unwrap();
     accepted(&["build"], root);
     let all = [
-        "404.html", "blog/a/b/index.html", "blog/first/index.html", "blog/new/index.html", "blog/~new/index.html", "blog/é & 日本/index.html",
+        "404.html", "blog/a+b/index.html", "blog/first/index.html", "blog/new/index.html", "blog/~new/index.html", "blog/é & 日本/index.html",
         "images/a b.svg", "index.html", "pricing/index.html", "robots.txt", "site.css",
     ];
     assert_eq!(files(&root.join("build/site")), all);
     // Again, and without what is gone. A file of somebody else stays where it is.
-    projects::edit(root, "src/site.aivl", ", Post(\"a/b\")", "");
+    projects::edit(root, "src/site.aivl", ", Post(\"a+b\")", "");
     accepted(&["build"], root);
     assert_eq!(files(&root.join("build/site")).len(), all.len() - 1);
     fs::write(root.join("build/site/notes.txt"), "mine").unwrap();
@@ -408,7 +493,8 @@ fn the_pages_become_files() {
     // What no file can be, and a link that only the finished pages show.
     let long = format!("Post(\"{}\")", "x".repeat(300));
     for (value, says) in [
-        ("Post(\"../../x\")", "The page \"/blog/..%2F..%2Fx/\" can have no file, because its address is no name that a folder can have."),
+        ("Post(\"../../x\")", "The page \"/blog/..%2F..%2Fx/\" can have no file, because one of its values has a / in it, and a host of files would look in another folder. Give the field another value, or serve the site instead of its files."),
+        ("Post(\"a/b\")", "The page \"/blog/a%2Fb/\" can have no file, because one of its values has a / in it"),
         (long.as_str(), "can have no file, because its address is no name that a folder can have."),
         ("Pricing, Post(\"/\")", "can have no file"),
     ] {
@@ -448,7 +534,7 @@ fn another_target_refuses_the_pages() {
     assert!(text.contains("J001") && text.contains("The pages of contracts/pages/"), "{text}");
     assert_eq!(
         refused(&["run"], dir.path()),
-        "A009 · This program has pages and no main, so there is nothing to run. aivk build writes the pages as files."
+        "A009 · This program has pages and no main, so there is nothing to run. aivk dev serves the pages, and aivk build writes them as files."
     );
 }
 

@@ -9,7 +9,9 @@ const home = fileURLToPath(new URL('../../', import.meta.url));
 const kit = join(home, 'bin/aivk');
 /** A page with `@kit NAME` needs one of these besides, so its examples run only with --live. */
 export const kits = {javascript: join(home, 'bin/javascript/aivk'), native: join(home, 'bin/native/aivk'), packages: kit};
-const kinds = ['aiv', 'output', 'built', 'values', 'types', 'sh', 'toml', 'forms', 'input', 'run', 'live', 'json', 'text', 'css'];
+const kinds = ['aiv', 'output', 'built', 'values', 'types', 'sh', 'toml', 'forms', 'input', 'run', 'live', 'site', 'json', 'text', 'css'];
+/** Commands that run in order in the folder of the page. */
+export const commanded = kind => ['run', 'live', 'site'].includes(kind);
 const file = ({kind, name}) => kind === 'aiv' ? name : name?.includes('.') && ['toml', 'json', 'text'].includes(kind);
 export const refused = output => /^[A-Z]+\d+ · /.test(output);
 
@@ -22,7 +24,7 @@ export function extract(id, source) {
     const at = `${id}, block ${i + 1}`, before = blocks[i - 1], after = blocks[i + 1];
     const joined = text.includes(`@@${i - 1}@@\n\n@@${i}@@`);
     if (!kinds.includes(kind) || name && !file(blocks[i]) || ['json', 'text'].includes(kind) && !name) problems.push(`${at} has the unknown kind "${kind}"`);
-    if (kind === 'output' && !(joined && (['input', 'run', 'live'].includes(before.kind) || before.kind === 'aiv' && !before.name))
+    if (kind === 'output' && !(joined && (before.kind === 'input' || commanded(before.kind) || before.kind === 'aiv' && !before.name))
       || kind === 'input' && !(joined && before.kind === 'aiv')) problems.push(`${at} does not follow a program`);
     if (kind === 'built' && !(joined && before.kind === 'output' && !refused(before.code)
       && ['aiv', 'input'].includes(blocks[i - 2]?.kind))) problems.push(`${at} does not follow a program that runs`);
@@ -36,7 +38,7 @@ const plain = 'entry = "main"';
 /** Every program of a page. A toml block or a forms block starts a project, or the two together. `aiv NAME` adds a
  * module to it, `css` is its stylesheet static/site.css and `aiv` is its entry. */
 export function programs(id, blocks, problems = []) {
-  const list = [], commands = blocks.some(({kind}) => kind === 'run' || kind === 'live');
+  const list = [], commands = blocks.some(({kind}) => commanded(kind));
   let manifest, forms, css, modules = {}, entry = 'main', idle, session;
   const step = item => {
     if (!session) list.push(session = {at: id, steps: []});
@@ -44,10 +46,10 @@ export function programs(id, blocks, problems = []) {
   };
   for (const [i, {kind, name, code}] of blocks.entries()) {
     const at = `${id}, block ${i + 1}`;
-    if (kind === 'run' || kind === 'live') {
+    if (commanded(kind)) {
       // A command without an output block prints nothing.
       const output = blocks[i + 1]?.kind === 'output' ? blocks[i + 1] : null;
-      step({at, command: code, live: kind === 'live', output, expected: output?.code ?? ''}), idle = null;
+      step({at, command: code, live: kind === 'live', ...kind === 'site' && {site: true}, output, expected: output?.code ?? ''}), idle = null;
     }
     else if (file(blocks[i]) && kind !== 'aiv') step({path: name, code});
     else if (kind === 'toml') {
@@ -130,7 +132,8 @@ export async function execute({manifest, forms, css, modules, input}, command = 
   }
 }
 
-/** Start the service of the page on a disposable PostgreSQL. It answers with its address and a curl file for each person. */
+/** Start the site of the page, or its service on a disposable PostgreSQL. It answers with its address and a curl file for
+ * each person. */
 async function serve(place) {
   const {PATH, HOME} = process.env;
   const child = spawn(kit, ['dev', 'shop'], {cwd: place, env: {PATH, HOME, LANG: 'en_US.UTF-8'}});
@@ -147,7 +150,7 @@ async function serve(place) {
 }
 
 /** Run the commands of a page in order, in one directory. The project of the page is in `shop`.
- * A live command needs the service, and runs only when `live` is set. */
+ * A live command needs a service with Docker, and runs only when `live` is set. A site needs none. */
 export async function play({steps, kit: other = 'packages'}, check, live = false) {
   const place = mkdtempSync(join(tmpdir(), 'aiv-guide-')), last = {};
   let service;
@@ -169,12 +172,13 @@ export async function play({steps, kit: other = 'packages'}, check, live = false
         continue;
       }
       // Another form is another service, so it starts again after the change.
-      if (rest.live) service ??= await serve(place);
+      const served = rest.live || rest.site;
+      if (served) service ??= await serve(place);
       else if (/\baivk form\b.*=/.test(command)) {
         await service?.stop();
         service = null;
       }
-      const setup = `aivk() { '${kits[other]}' "$@"; }\ncurl() { command curl -s "$@" && echo; }\n${rest.live ? service.names : ''}`;
+      const setup = `aivk() { '${kits[other]}' "$@"; }\ncurl() { command curl -s "$@" && echo; }\n${served ? service.names : ''}`;
       const {out} = await start('sh', ['-c', `${setup}{ ${copied(command)}\n} 2>&1`], '', place);
       for (const [, name, value] of out.matchAll(/"(base|id|revision|key)": ?"([^"]+)"/g)) last[name.toUpperCase()] = value;
       last.DIGEST = out.match(/--expect ([0-9a-f]+)/)?.[1] ?? last.DIGEST;

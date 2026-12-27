@@ -218,12 +218,17 @@ offline:
     for file in tools/cli/tests/*.rs; do
         name=$(basename "$file" .rs)
         case "$name" in
-            infra_*|outbound_tls|delivery_postgres|access_postgres|embedded_postgres|grant_upgrade|dispatch|entity_storage|native_host|people_postgres|privacy_postgres|history_import|shards|shard_load|shard_moves|rebalance|move_rooms|transfer|page_script) continue ;;
+            infra_*|outbound_tls|delivery_postgres|access_postgres|embedded_postgres|grant_upgrade|dispatch|entity_storage|native_host|people_postgres|privacy_postgres|history_import|shards|shard_load|shard_moves|rebalance|move_rooms|transfer|page_script|serve_site) continue ;;
         esac
         set -- "$@" --test "$name"
     done
     {{ CARGO }} test -p aivlang --locked --offline "$@"
     {{ CARGO }} test -p aivlang --locked --offline --no-default-features --features javascript --test javascript --test kit_sources --test prepare
+
+# Ask a site for its pages and files over loopback, with and without a certificate. Needs OTP,
+# curl and openssl, and no database.
+site-check:
+    {{ CARGO }} test --locked --offline -p aivlang --test serve_site
 
 # Replay every recorded escape on the server and the native Kit. It prints the last line of each,
 # with the count of open cases, and passes. Needs OTP and the cached Linux ARM64 image.

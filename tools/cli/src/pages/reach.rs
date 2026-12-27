@@ -13,7 +13,46 @@ use aiv_core::{
     },
     type_::ValueConstructorVariant,
 };
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+
+/// The way from a function to the first call that has this effect: the names, and the place of
+/// the call in the source. With a page, only what gives that page counts at first.
+pub(super) fn trail(
+    app: &Checked,
+    start: &str,
+    page: Option<&str>,
+    effect: &str,
+) -> (Vec<String>, String, u32) {
+    let mut reach = Reach::new(app, page.unwrap_or_default());
+    reach.enter(start, if page.is_some() { 0 } else { usize::MAX });
+    let has = |name: &String| app.effects.get(name).is_some_and(|row| row.contains(effect));
+    // Behind a function that does not get the page, everything counts.
+    let mut open: Vec<_> = reach.outside.iter().filter(|name| has(name)).cloned().collect();
+    while let Some(name) = open.pop() {
+        let known = reach.outside.clone();
+        reach.enter(&name, usize::MAX);
+        open.extend(reach.outside.difference(&known).filter(|name| has(name)).cloned());
+    }
+    let mut path: Vec<String> = Vec::new();
+    let (mut module, mut at) = (start.split('.').next().unwrap_or_default().to_owned(), 0);
+    if let Some((owner, call, place)) = reach.acts.get(effect) {
+        (module, at) = (owner.split('.').next().unwrap_or_default().into(), *place);
+        path.push(call.clone());
+        let mut name = owner.clone();
+        // The first caller of each function was there before it, so this ends at the start.
+        while path.len() <= reach.callers.len() + 1 {
+            path.push(name.clone());
+            match reach.callers.get(&name) {
+                Some(caller) if name != start => name = caller.clone(),
+                _ => break,
+            }
+        }
+    } else {
+        path.push(start.into());
+    }
+    path.reverse();
+    (path, module, at)
+}
 
 struct Reach<'a> {
     app: &'a Checked,
@@ -27,9 +66,15 @@ struct Reach<'a> {
     asks: BTreeSet<String>,
     /// Each call of aiv/html with its module, its place and a text that comes first.
     calls: Vec<Said>,
-    module: &'a str,
     /// Where the names that hold the value were given, in the function that is read.
     held: BTreeSet<u32>,
+    /// The function that is read, and who called each one first.
+    owner: String,
+    callers: BTreeMap<String, String>,
+    /// Functions of the program that do not get the value.
+    outside: BTreeSet<String>,
+    /// The first call with each effect: its function, what it calls and its place.
+    acts: BTreeMap<String, (String, String, u32)>,
 }
 
 pub(crate) fn function<'a>(app: &'a Checked, name: &str) -> Option<&'a TypedFunction> {
@@ -88,8 +133,11 @@ impl<'a> Reach<'a> {
             found: BTreeSet::new(),
             asks: BTreeSet::new(),
             calls: Vec::new(),
-            module: "",
             held: BTreeSet::new(),
+            owner: String::new(),
+            callers: BTreeMap::new(),
+            outside: BTreeSet::new(),
+            acts: BTreeMap::new(),
         }
     }
 
@@ -98,18 +146,19 @@ impl<'a> Reach<'a> {
         else {
             return;
         };
-        let own = name
-            .split_once('.')
-            .and_then(|(module, _)| self.app.modules.get_key_value(module));
-        let outside =
-            std::mem::replace(&mut self.module, own.map_or("", |(name, _)| name.as_str()));
         let own = fun.arguments.get(at).map(|arg| arg.location.start);
         let outer = std::mem::replace(&mut self.held, own.into_iter().collect());
+        let caller = std::mem::replace(&mut self.owner, name.into());
         fun.body
             .iter()
             .for_each(|statement| self.visit_typed_statement(statement));
         self.held = outer;
-        self.module = outside;
+        self.owner = caller;
+    }
+
+    /// The module of the function that is read.
+    fn module(&self) -> &str {
+        self.owner.split('.').next().unwrap_or_default()
     }
 
     fn holds(&self, expr: &TypedExpr) -> bool {
@@ -144,7 +193,12 @@ impl<'ast> Visit<'ast> for Reach<'_> {
             self.asks.extend(crate::acts::offered(expr, &acts.module));
         }
         match expr {
-            TypedExpr::Call { fun, arguments, .. } => {
+            TypedExpr::Call {
+                fun,
+                arguments,
+                location,
+                ..
+            } => {
                 if let Some(name) = function_name(fun) {
                     if let Some(own) = name.strip_prefix("aiv/html.") {
                         let first = match arguments.first().map(|arg| &arg.value) {
@@ -153,24 +207,33 @@ impl<'ast> Visit<'ast> for Reach<'_> {
                         };
                         self.calls.push(Said {
                             name: own.to_owned(),
-                            module: self.module.to_owned(),
+                            module: self.module().to_owned(),
                             at: expr.location().start,
                             first,
                         });
                     }
-                    match primitive(&name) {
+                    let own = primitive(&name);
+                    if own.is_none() && name != self.owner {
+                        let owner = self.owner.clone();
+                        self.callers.entry(name.clone()).or_insert(owner);
+                    }
+                    match own {
                         Some(Primitive::Pure) => {}
-                        Some(Primitive::Effect(effect)) => drop(self.found.insert(effect)),
+                        Some(Primitive::Effect(effect)) => {
+                            let act = (self.owner.clone(), name, location.start);
+                            self.acts.entry(effect.clone()).or_insert(act);
+                            self.found.insert(effect);
+                        }
                         None => match arguments.iter().position(|arg| self.holds(&arg.value)) {
                             Some(at) if function(self.app, &name).is_some() => {
                                 self.enter(&name, at)
                             }
                             _ => {
-                                self.found.extend(
-                                    self.app.effects.get(&name).into_iter().flatten().cloned(),
-                                );
+                                let own = self.app.effects.get(&name).into_iter().flatten();
+                                self.found.extend(own.cloned());
                                 // Its effects are known, and what it offers is not.
                                 self.offers(&name);
+                                self.outside.insert(name);
                             }
                         },
                     }

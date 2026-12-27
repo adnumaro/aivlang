@@ -60,7 +60,7 @@ pub enum Encryption {
     Projection { visible: BTreeMap<String, String> },
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Access {
     /// The form that says all of this, as access/page. It is no part of the policy.
@@ -177,6 +177,10 @@ pub struct Pages {
     pub write: Option<String>,
     /// The page for an address that leads to none.
     pub missing: Option<String>,
+    /// The page for a view that fails.
+    pub failed: Option<String>,
+    /// The page for somebody who has to sign in first.
+    pub sign_in: Option<String>,
     #[serde(default)]
     pub page: BTreeMap<String, Address>,
 }

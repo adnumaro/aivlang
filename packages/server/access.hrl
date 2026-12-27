@@ -319,6 +319,10 @@ gate_web_action({collection,After,Limit}) ->
     {{collection,Limit},fun(Directory,_Ns,Digest,Live) ->
         web_page(Directory,Digest,After,Limit,Live)
     end};
+%% For a view, with the values that the person may read.
+gate_web_action({shown,After,Limit}) ->
+    true = web_collection(),
+    fun(Directory,_Ns,Digest,Live) -> web_shown(Directory,Digest,After,Limit,Live) end;
 gate_web_action({changes,Key,Id,_,_}=Intent) ->
     0 = map_size(web_documents()),
     fun(Directory,Ns,Digest,Live) ->

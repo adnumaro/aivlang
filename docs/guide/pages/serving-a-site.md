@@ -1,0 +1,190 @@
+# Serving a site
+
+In this guide we serve the pages of a site, also the ones that no file can hold. We see what a browser may keep, what a view may do and what a person gets when a view fails.
+
+## A page for each request
+
+A travel agency has a front page, a page for each town and a list of trips. The front page says how old the prices are, so it reads the clock. The list has several parts, and its address says which one is open:
+
+```forms
+aivk form modules/sitemap exports=none
+aivk form modules/main exports=view,lost,sorry imports=aiv/clock,aiv/html,sitemap grants=Clock
+```
+
+```css
+.menu { list-style: none }
+```
+
+```aiv sitemap
+Page = Home | Town(name String) | Trips(part Int)
+```
+
+```aiv main
+view page!Clock = case page
+  Home -> clock.now() |> front Ok
+  Town("Lima") -> Ok(frame("Lima", [html.p([html.a(Trips(1), [html.text("All trips")])])]))
+  Town(_) -> Error(Nil)
+  Trips(part) -> Ok(frame(f"Trips, part $part:d", [html.p([html.a(Trips(part + 1), [html.text("More")])])]))
+front time Int = frame("Prices", [html.p([html.text(f"Read at $time:d")])])
+lost = frame("Nothing here", [html.p([html.text("No page is at this address.")])])
+sorry = frame("Something went wrong", [html.p([html.text("Try again in a minute.")])])
+frame title parts = Html(lang: "en", title, head: [html.stylesheet("/site.css")], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
+```
+
+```run
+aivk form pages/sitemap --project shop view=main.view missing=main.lost failed=main.sorry Home.path=/ Town.path=/towns/{name}/ Trips.path=/trips/ 'Trips.state=part 1'
+```
+
+```output
+pages/sitemap · 11 of 11 filled.
+```
+
+This command serves the site until you press Ctrl-C. It needs Erlang and nothing else, because a site has no database:
+
+```sh
+aivk dev shop
+```
+
+It prints a line of JSON with the address. In another terminal, copy the address into a variable and ask for the pages:
+
+```site
+curl $url/towns/Lima/ | grep -o '<main>.*</main>'
+curl "$url/trips/?part=3" | grep -o '<main>.*</main>'
+curl $url/towns/Atlantis/ | grep -o '<h1>.*</h1>'
+```
+
+```output
+<main><h1>Lima</h1><p><a href="/trips/">All trips</a></p></main>
+<main><h1>Trips, part 3</h1><p><a href="/trips/?part=4">More</a></p></main>
+<h1>Nothing here</h1>
+```
+
+A page for which the view gives an `Error` has the status 404, and the person sees the page that the contract names in `missing`. So does an address that leads to no page.
+
+Each page has one address. If somebody leaves the `/` at the end out, or writes the address in another way, the host sends the browser to the right one:
+
+```site
+curl -o /dev/null -w '%{http_code} %{redirect_url}' $url/towns/Lima | sed "s#$url##"
+curl -o /dev/null -w '%{http_code}' "$url/trips/?part=3&from=newsletter"
+```
+
+```output
+308 /towns/Lima/
+200
+```
+
+An unknown name after the `?` changes nothing. Newsletters and other sites add such names to their links.
+
+## What a browser may keep
+
+We never say which page a cache may keep. The host knows it from the effects of the view:
+
+```site
+for page in /towns/Lima/ /; do curl -o /dev/null -w '%header{cache-control}' $url$page; done
+```
+
+```output
+public, max-age=0, s-maxage=60
+no-cache
+```
+
+| The view of the page | A browser | A shared cache in front of the site |
+|---|---|---|
+| has no effects | keeps the page and asks each time whether it is still the one | gives it to everybody for 60 seconds without asking |
+| has an effect, such as `Clock` | keeps the page and asks each time | keeps it and asks each time |
+| reads a [record of a service](pages-of-a-service.md) | keeps the page and asks each time | does not keep it |
+
+If nothing has changed, the answer is the status 304 without the page. For a page without effects the host knows that without calling the view. So after a new version everybody sees the new page at once, and only a shared cache can be a minute behind.
+
+A file of the folder `static` has a digest in its address. With the digest of the file that is there, a browser keeps it for a year:
+
+```site
+address=$(curl $url/ | grep -o '/site.css[^"]*')
+curl -o /dev/null -w '%header{cache-control}' $url$address
+curl -o /dev/null -w '%header{cache-control}' $url/site.css
+```
+
+```output
+public, max-age=31536000, immutable
+no-cache
+```
+
+## A view only looks
+
+A browser asks for a page whenever it likes: twice, or before the person has pressed the link. So a view may look at something, and it may not change anything. Aiv refuses a view that does:
+
+```run
+cp shop/src/main.aivl main.txt
+sed 's/Ok(frame("Lima"/Ok(frame(noted("Lima")/; s/^view page!Clock/view page!Clock,Write/' main.txt > shop/src/main.aivl
+printf 'noted name =\n  _ = store.put("last", name)\n  name\n' >> shop/src/main.aivl
+aivk form modules/main --project shop imports+=aiv/store grants+=Write
+aivk check shop
+cp main.txt shop/src/main.aivl
+aivk form modules/main --project shop imports-=aiv/store grants-=Write
+```
+
+```output
+modules/main · 5 of 5 filled.
+H011 · main.view has the effect Write for the page Town (main.view → main.noted → aiv/store.put), and a browser can ask for a page at any time, also twice. A view only reads. Take it out.
+...
+modules/main · 5 of 5 filled.
+```
+
+The effects that a view may have are `Clock`, [`Trace`](aiv-observe.md) and `Abort`. In a service it can also [read the record](pages-of-a-service.md). The message names the page and the way from the view to the call.
+
+## When a view fails
+
+A view can stop, and it can take too long. After one second the host ends it, as it ends a question of [a service](first-web-service.md). It also ends a view that needs too much memory. The person then sees the page that the contract names in `failed`, with the status 500 or 503:
+
+```run
+sed 's/  Trips(part) -> Ok(frame(f"Trips, part $part:d"/  Trips(part) -> Ok(frame(heading(part)/; s/^view page!Clock/view page!Abort,Clock/' main.txt > shop/src/main.aivl
+printf 'heading part =\n  part < 1000 -> f"Trips, part $part:d"\n  _ -> panic as "no such part"\n' >> shop/src/main.aivl
+aivk form modules/main --project shop grants+=Abort
+```
+
+```output
+modules/main · 5 of 5 filled.
+```
+
+```site
+curl "$url/trips/?part=7" | grep -o '<h1>.*</h1>'
+curl -w ' %{http_code}' "$url/trips/?part=5000" | grep -o '<h1>.*</h1>\|...$'
+```
+
+```output
+<h1>Trips, part 7</h1>
+<h1>Something went wrong</h1>
+500
+```
+
+`aivk dev` shows a line for whoever runs the site: the page, whether the view stopped, took too long or needed too much memory, and the function in which it stopped. The line has no address and no text of a person, also if the message of a `panic` holds one.
+
+The page in `failed` has no effects, and the host builds it when it starts. So it is there when nothing else works. Without one the person sees only `500 Internal Server Error`.
+
+## What comes with each page
+
+The host sends a policy that tells the browser what the page may load. An author writes nothing for it, because `aiv/html` has no script, no style in the page and no frame:
+
+- Styles and fonts come from the site itself. Aiv refuses the address of a stylesheet of another site.
+- Images come from anywhere. With a certificate they need `https`.
+- Nobody can show the page in a frame of another site.
+- A page runs no script, with one exception: a page with a state loads a small script of the Kit. It shows the next state without loading the whole page again, and every page works without it.
+
+A link on another website leads to a page as usual. Nothing else of another website gets an answer, so nobody can load the images of our site into theirs.
+
+## On a server
+
+`aivk serve shop --port 8080` serves the site on the same computer. For a server, `aivk bundle` puts the program, the pages and the files into one file, which needs Erlang/OTP and nothing else of Aiv:
+
+```sh
+aivk bundle shop --out build/shop
+./app.escript --site --port 8443 --https /run/aiv/https.json
+```
+
+The file `https.json` names the certificate, as in [Deployment](deployment.md#https). With a certificate the host knows the name of the site, so each page has its whole address in the line with `canonical`.
+
+The host keeps a connection open for the next page or image, for 15 seconds and for up to 512 connections. All files of `static` are in memory while it runs.
+
+A page with an effect or a state has no file, and this host serves it. In the next guide the Kit [judges the pages](judging-a-page.md) for somebody who hears them.
+
+@checks tools/cli/tests/serve_site.rs, tools/cli/tests/pages.rs, just site-check

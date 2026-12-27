@@ -10,7 +10,7 @@ use crate::{
 use aiv_core::{
     ast::{TypedModule, TypedRecordConstructor},
     parse::SpannedString,
-    type_::printer::Printer,
+    type_::printer::{Names, Printer},
 };
 use aiv_transition::show::{self, Foreign, Name, Shown};
 use aiv_transition::shown;
@@ -96,7 +96,12 @@ fn parameters(names: &[SpannedString]) -> Vec<String> {
 
 // Print the checked annotations in their defining module. This preserves
 // parameter names and aliases without copying comments or implementation text.
-fn constructor_signature(variant: &TypedRecordConstructor, page: bool) -> String {
+// A type of a store shows as another module writes it, with the name of the store.
+fn constructor_signature(
+    variant: &TypedRecordConstructor,
+    page: bool,
+    store: Option<&Names>,
+) -> String {
     let mut text = variant.name.clone();
     if !variant.arguments.is_empty() {
         text.push('(');
@@ -108,9 +113,10 @@ fn constructor_signature(variant: &TypedRecordConstructor, page: bool) -> String
                 text.push_str(label);
                 text.push_str(": ");
             }
-            match page {
-                true => text.push_str(&html::field(&field.ast)),
-                false => field.ast.print(&mut text),
+            match store {
+                Some(names) => text.push_str(&Printer::new(names).print_type(&field.type_)),
+                None if page => text.push_str(&html::field(&field.ast)),
+                None => field.ast.print(&mut text),
             }
         }
         text.push(')');
@@ -122,10 +128,12 @@ fn collect_types(
     ast: &TypedModule,
     own: bool,
     bare: Option<&BTreeMap<String, String>>,
+    names: &Names,
     canonical: bool,
     types: &mut BTreeMap<String, PublicType>,
 ) {
     let page = ast.name == html::MODULE;
+    let store = ast.name.starts_with(resources::PREFIX).then_some(names);
     for data in &ast.definitions.custom_types {
         if !data.publicity.is_public() || page && html::hidden(&data.name) {
             continue;
@@ -137,7 +145,7 @@ fn collect_types(
             Definition::Constructors(
                 data.constructors
                     .iter()
-                    .map(|variant| constructor_signature(variant, page))
+                    .map(|variant| constructor_signature(variant, page, store))
                     .map(|text| match bare {
                         Some(bare) => names::respell(&text, bare),
                         None => text,
@@ -242,7 +250,7 @@ pub(crate) fn interface(
             .expect("import already validated");
         if include_types {
             let bare = app.bare.get(dep);
-            collect_types(ast, own, bare, app.canonical, &mut types);
+            collect_types(ast, own, bare, &names, app.canonical, &mut types);
         }
         for fun in &ast.definitions.functions {
             let Some((_, name)) = &fun.name else {

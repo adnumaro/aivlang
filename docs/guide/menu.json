@@ -19,6 +19,7 @@
       ["modules-and-permissions", "Modules and permissions"],
       ["html-pages", "HTML pages"],
       ["a-site", "A site"],
+      ["serving-a-site", "Serving a site"],
       ["judging-a-page", "Judging a page"],
       ["json-and-workers", "JSON and workers"]
     ]],
@@ -36,6 +37,7 @@
     ]],
     ["Services on PostgreSQL", [
       ["first-web-service", "Your first web service"],
+      ["pages-of-a-service", "The pages of a service"],
       ["transactions-and-votes", "Transactions and votes"],
       ["records", "Records under a project"],
       ["access-and-roles", "Access and roles"],

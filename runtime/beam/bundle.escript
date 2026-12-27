@@ -7,7 +7,9 @@ main([]) ->
     code:del_path("."),
     {ok, Sections} = escript:extract("program.escript", []),
     {archive, Archive} = lists:keyfind(archive, 1, Sections),
-    {ok, Program} = zip:extract(Archive, [memory]),
+    {ok, Entries} = zip:extract(Archive, [memory]),
+    %% What a site has in its folder static/, and no module.
+    {Statics, Program} = lists:partition(fun({Name, _}) -> lists:prefix("static/", Name) end, Entries),
     Modules = maps:from_list([service_module(File) || File <- Program]),
     true = maps:size(Modules) =:= length(Program),
     true = maps:is_key(aiv_entry, Modules),
@@ -21,7 +23,7 @@ main([]) ->
     ok = escript:create("app.escript",
         [shebang, {comment, "generated"},
          {emu_args, "-no_dot_erlang -env ERL_CRASH_DUMP_SECONDS 0 -escript main aiv_bundle"},
-         {archive, lists:keysort(1, Files), []}]).
+         {archive, lists:keysort(1, Files) ++ lists:keysort(1, Statics), []}]).
 
 %% Accept only compiler-generated modules with matching flat archive names.
 service_module({Name, Bin}) ->
@@ -34,6 +36,8 @@ service_module({Name, Bin}) ->
         "aiv_json" -> ok;
         "aiv_search" -> ok;
         "aiv_value" -> ok;
+        %% A site whose main calls a service has the client, and the host never starts it.
+        "aiv_outbound" -> ok;
         "aiv@" ++ _ -> ok;
         "aivapp@@" ++ _ -> ok
     end,

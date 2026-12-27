@@ -830,29 +830,28 @@ fn refusal(app: &Checked, module: &str, at: u32, field: Option<&str>) -> Result<
     Err(Diagnostic::at("H012", module, at, why))
 }
 
-/// A page that stands at an address of no page gets no submission, because a form goes back
-/// to the address that shows it.
+/// A form goes back to the address that shows it. These pages stand at the address of another
+/// page or of none, so nobody would get what somebody sends from there.
 fn nowhere(app: &Checked) -> Result<(), Diagnostic> {
     let Some((site, acts)) = app.pages.as_ref().zip(app.acts.as_ref()) else {
         return Ok(());
     };
-    let Some(missing) = &site.missing else {
-        return Ok(());
-    };
-    let (mut next, mut seen) = (vec![missing.clone()], BTreeSet::new());
-    while let Some(name) = next.pop() {
-        let Some(own) = function(app, &name).filter(|_| seen.insert(name.clone())) else {
-            continue;
-        };
-        if let Some(act) = built(&own.body, &acts.module).into_iter().next() {
-            let (module, _) = name.split_once('.').expect("a judged name");
-            let at = own.name.as_ref().map_or(0, |(span, _)| span.start);
-            let why = format!(
-                "{missing} is shown at an address that leads to no page, and {name} asks {act} there. A form goes back to the address of its page, so nobody would get it. Take it out, or link to the page that has it."
-            );
-            return Err(Diagnostic::at("H012", module, at, Message::from(why)));
+    for (start, when) in site.others() {
+        let (mut next, mut seen) = (vec![start.to_owned()], BTreeSet::new());
+        while let Some(name) = next.pop() {
+            let Some(own) = function(app, &name).filter(|_| seen.insert(name.clone())) else {
+                continue;
+            };
+            if let Some(act) = built(&own.body, &acts.module).into_iter().next() {
+                let (module, _) = name.split_once('.').expect("a judged name");
+                let at = own.name.as_ref().map_or(0, |(span, _)| span.start);
+                let why = format!(
+                    "{start} is what a person sees {when}, and {name} asks {act} there. A form goes back to the address of its page, so nobody would get it. Take it out, or link to the page that has it."
+                );
+                return Err(Diagnostic::at("H012", module, at, Message::from(why)));
+            }
+            next.extend(describe::uses(own));
         }
-        next.extend(describe::uses(own));
     }
     Ok(())
 }

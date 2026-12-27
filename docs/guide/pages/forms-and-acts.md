@@ -2,7 +2,7 @@
 
 In this guide people change the records of a service from a page. We list what they can ask in one type, build a form and a button from it, and say what they read afterwards.
 
-> **Preview.** No program can receive a form yet. The Kit checks everything on this page, and `aivk judge` shows what a person gets.
+> **Preview.** A served site answers [a search](a-site.md#a-search). No program can receive an act or a key yet. The Kit checks everything on this page, and `aivk judge` shows what a person gets.
 
 ## One type lists what people can ask
 
@@ -56,6 +56,8 @@ say trouble = case trouble
 frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
 ```
 
+The title stands in the source here. A view that [reads the task](pages-of-a-service.md#a-view-reads-a-record) takes both values from it, as in `Rename(key: found.key, title: found.value.title)`.
+
 `html.form` takes an act and the name of a function that we write. The function gets the fields of the act in their order, and makes the controls.
 
 - `renaming` writes `_` for the key, so the key stays as it is and nobody sees it.
@@ -74,7 +76,7 @@ The source does not say what `Rename` does with a task. That is a [contract](con
 aivk form modules/asks --project shop exports=none imports=domain,aiv/store/task
 aivk form modules/sitemap --project shop exports=none imports=aiv/store/task
 aivk form modules/site --project shop exports=view,done,refused,say imports=aiv/html,aiv/store/task,asks,domain,sitemap
-aivk form pages/sitemap --project shop view=site.view Home.path=/ One.path=/tasks/{key}/
+aivk form pages/sitemap --project shop view=site.view Home.path=/ One.path=/desk/{key}/
 aivk form acts/asks --project shop done=site.done refused=site.refused say=site.say Rename.does=task.change Finish.does=task.change
 ```
 
@@ -82,7 +84,7 @@ aivk form acts/asks --project shop done=site.done refused=site.refused say=site.
 modules/asks · 5 of 5 filled.
 modules/sitemap · 5 of 5 filled.
 modules/site · 5 of 5 filled.
-pages/sitemap · 7 of 7 filled.
+pages/sitemap · 9 of 9 filled.
 acts/asks · 5 of 5 filled.
 Written, and aivk check refuses it:
 H012 · site.done says that Add changed something, and nothing says what it does. Its fields fit task.create: aivk form acts/asks Add.does=task.create. If Add changes nothing, write html.go(...) without words.
@@ -95,12 +97,12 @@ We left `Add` out, and the Kit proposes what it can be. We take it:
 
 ```run
 aivk form acts/asks --project shop Add.does=task.create
-aivk judge shop --page /tasks/7/ --tree
+aivk judge shop --page /desk/7/ --tree
 ```
 
 ```output
 acts/asks · 6 of 6 filled.
-page "Build shelves" en /tasks/7/
+page "Build shelves" en /desk/7/
  main
   heading 1 "Build shelves"
   form
