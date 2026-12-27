@@ -1,6 +1,6 @@
 # What the trials establish
 
-These are development observations from builds up to 0.3.0-dev.2. There are eight exceptions. The one on [the pages of a site](#the-pages-of-a-site) used the source after 0.3.0-dev.39. The [trial with outside services](#nine-authors-and-three-outside-services) used 0.3.0-dev.12, the measurement of [counting the uses of a function](#counting-the-uses-of-a-function) used 0.3.0-dev.26, the one of [building a long decision](#building-a-long-decision) used 0.3.0-dev.31, 0.3.0-dev.32 and 0.3.0-dev.33, the one of [the cost of a type annotation](#the-cost-of-a-type-annotation) used 0.3.0-dev.33 and 0.3.0-dev.34, and those of [six functions for a list](#six-functions-for-a-list), [a page as a value](#a-page-as-a-value) and [putting a page over the open one](#putting-a-page-over-the-open-one) used the work after 0.3.0-dev.39. Service timings from 0.2.0 and earlier say nothing about the speed of the current version. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate 0.2.0-dev.15 builds. Their measurements predate the final change to draft authorship. Token counts of Aiv programs on this page belong to the syntax of the release that each section names. Today the same programs have [one syntax](reference.md#functions-and-decisions) and other counts.
+These are development observations from builds up to 0.3.0-dev.2. There are nine exceptions. Those on [the pages of a site](#the-pages-of-a-site) and [the host of the pages](#the-host-of-the-pages) used the source after 0.3.0-dev.39. The [trial with outside services](#nine-authors-and-three-outside-services) used 0.3.0-dev.12, the measurement of [counting the uses of a function](#counting-the-uses-of-a-function) used 0.3.0-dev.26, the one of [building a long decision](#building-a-long-decision) used 0.3.0-dev.31, 0.3.0-dev.32 and 0.3.0-dev.33, the one of [the cost of a type annotation](#the-cost-of-a-type-annotation) used 0.3.0-dev.33 and 0.3.0-dev.34, and those of [six functions for a list](#six-functions-for-a-list), [a page as a value](#a-page-as-a-value) and [putting a page over the open one](#putting-a-page-over-the-open-one) used the work after 0.3.0-dev.39. Service timings from 0.2.0 and earlier say nothing about the speed of the current version. The strongest result concerns a specific denied operation, durable state and retry. The evidence still cannot establish that an agent can replace an entire backend at lower cost. The two application exercises used synthetic data outside this repository on intermediate 0.2.0-dev.15 builds. Their measurements predate the final change to draft authorship. Token counts of Aiv programs on this page belong to the syntax of the release that each section names. Today the same programs have [one syntax](reference.md#functions-and-decisions) and other counts.
 
 ## Which objectives have evidence
 
@@ -1433,6 +1433,70 @@ A page more costs a third of a millisecond. While the other agents worked, the l
 **A name from data.** A picture that somebody uploaded is no page and no file of the project, so nothing can check its address. `html.path(["uploads", name])` keeps the name one part of the address. Before, a name such as `..` left the folder: a browser takes it out of a path, also as `%2E%2E`. Now it gets a mark, as in `/uploads/~..`. We tried it without this function. `html.url("/uploads/" <> name)` refuses a name with a space, lets `a?b` become another address and accepts `..`.
 
 **Where it stops.** The checks follow what the source writes and what the build writes as a file. An address from data on a page that needs a server can lead nowhere. The Kit does not look whether the place after a `#` exists, whether another site still answers or whether a rule of a stylesheet applies to the element. A path has a fixed number of parts. An address that changes in the contract leaves no redirect behind.
+
+## The host of the pages
+
+A program with pages needs a host for each page that no file can hold. This section asks who may keep an answer, what one costs, what a browser shows after somebody has signed out and what it fetches ahead. The author, an AI agent, made every measurement on 26 and 27 December 2026 with OTP 29.0.6 on an Apple computer with 10 cores, while other agents worked on it. The guide has the rules, for [a site](../guide/pages/serving-a-site.md) and for [the pages of a service](../guide/pages/pages-of-a-service.md).
+
+**Who may keep an answer.** No author writes it. The Kit knows the effects of each page, and the host knows whether the request has a token or a session.
+
+| What the view of the page does | A visitor gets | A person who has signed in gets |
+|---|---|---|
+| nothing | a page that everybody may keep, for 60 seconds without a question | the same |
+| asks `person.signed_in()` | the same as above | a page that only their browser keeps, and asks each time |
+| reads the clock | a page that everybody may keep, and has to ask each time | the same |
+| reads a record with public fields | the same as above | a page that only their browser keeps, and asks each time |
+| reads another record, or a list | the status 401 and the page to sign in | a page that only their browser keeps, and asks each time |
+
+The first version took every page that reads a record for one that needs a person. A blog or a shop whose texts are records would have asked each visitor to sign in. The reader `public` came from there.
+
+**What an answer costs.** `node bench/pages/host.mjs` starts a service with `aivk dev` and a site with a certificate, and asks each address again and again from Node.js on the same computer. The numbers are the lowest median of three rounds, at a load of 8.
+
+| Answer | Connection kept, ms | New connection, ms |
+|---|---|---|
+| a page without effects, 50 rows | 0.13 | 0.22 |
+| the same, status 304 | 0.08 | 0.14 |
+| a page that reads the clock | 0.08 | 0.14 |
+| a file of 6 KB | 0.07 | 0.12 |
+| a page that asks who is there, for a visitor | 0.09 | 0.16 |
+| the same, for a session | 0.94 | 1.28 |
+| a page with one record, with a token | 3.72 | 3.96 |
+| the same, for a session | 3.57 | 3.97 |
+| the same, status 304 | 3.56 | 3.80 |
+| a page with a list of 20 records | 5.23 | 5.46 |
+| a page with that list and 20 times `get` | 59.84 | 64.79 |
+| the JSON route of the record | 3.28 | 3.25 |
+| the JSON route of the list, 20 keys | 5.70 | 5.26 |
+| a server of Node.js with a fixed text of 1.5 KB | 0.07 | 0.15 |
+| a page without effects, HTTPS | 0.17 | 2.06 |
+| the server of Node.js, HTTPS | 0.07 | 1.45 |
+
+A page with a record costs what the JSON route of that record costs. Each question of a view is a transaction of its own, so the time grows with their number, by about 2.7 ms for each `get`. That is why a page may ask 32 questions and no more: the page that asks 33 fails, and the operator learns its name. The answer 304 saves the way of the text and not the question.
+
+**After somebody has signed out.** A small server in Node.js and Chromium 160 without a window. A person signs in, opens two private pages, signs out and goes back.
+
+| The private page has | One step back shows | Requests |
+|---|---|---|
+| `private, no-cache` | the private page | none |
+| the same and `Vary: Cookie` | the page to sign in | one |
+| the same, and the answer to the sign-out has `Clear-Site-Data: "cache"` | the page to sign in | one |
+| `no-store` | the page to sign in | one |
+
+The host sends the second and the third together. The same steps with `aivk dev` gave the page to sign in after one step and after two. A browser can also keep a whole page in its memory. This Chromium never did, also with a flag that asks for it, so the script asks the server when it hears that a page came from there, and a test makes that event.
+
+**Ahead of the click.** The pointer rested for 0.7 seconds on a link of a site that `aivk serve` served. Chromium 160 fetched `/blog/a/`, whose view does nothing, and used it on the click without another request. It did not fetch `/blog/new/`, whose view reads the clock and whose address looks the same. The policy of the page does not stop the rules, with and without `script-src`.
+
+**While somebody develops.** With four modules, 1.2 to 1.5 seconds passed from saving a file to the change in the open page, and the document stayed the same. Compiling the host again took a third of the 1.9 seconds of the first version. `aivk dev` now takes over what it has compiled from the same source. At a high load it once took 5 seconds.
+
+**What failed on the way.**
+
+- `--https` did not start for a service with its people in the database. That was so in 0.3.0-dev.39. A test starts one now.
+- The link to the next records was another one each time, because its place was sealed with a random number. So a page with a list never answered 304. For a page the number now follows from the place and the key.
+- A page that needs a person opened with an invented token if its view asked nothing for that address, such as a list of zero rows. It showed no record. The host now looks for the token in that case too.
+- In a service whose records have operations of their own, the pages were part of the digest of their rule. A new text on a page would have asked the operator to activate the policy again.
+- The first loop of `aivk dev` would have deleted the folder of the running version after two failed builds. We saw that while reading it.
+
+**Where it stops.** A person needs a page with a form to sign in, and `aiv/html` has no form yet. There is no list of public records for a visitor, because the database has no index for it. In one run a read that the service refused took about 7 ms and a granted one about 3 ms: a refusal throws the connection to the database away, for the JSON routes too. Nobody ran a page in Firefox or Safari, and nobody tried many people at once.
 
 ## What a person gets from a page
 

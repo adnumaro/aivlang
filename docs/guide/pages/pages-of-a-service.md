@@ -217,7 +217,7 @@ As soon as one field is public, a view gets every other one as a `Result`, also 
 
 ## What a page costs
 
-Each `get` and each `list` is a question of its own to the database. A list brings the values of its records, so a page with a list needs one question and not one for each row. A page may ask 32 questions. After that the person sees the page in `failed`, and the operator a line with the name of the page.
+Each `get` and each `list` is a question of its own to the database. A list brings the values of its records, so a page with a list needs one question and not one for each row. On one computer, a page with one record took 4 ms, and one with a list of 20 records and another question for each of them 60 ms. A page may ask 32 questions. After that the person sees the page in `failed`, and the operator a line with the name of the page.
 
 Two questions of one page can see two moments. If somebody changes a task between them, the page can show the old list beside the new task.
 

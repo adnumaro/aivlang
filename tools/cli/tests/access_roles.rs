@@ -298,9 +298,10 @@ fn only_a_page_of_a_service_asks_who_has_signed_in() {
     let root = dir.path();
     projects::public(root);
     projects::fill(root, "modules/task", &["imports+=aiv/person", "grants=Person"]);
-    projects::edit(root, "src/task.aivl", "main key next Task prior =", "main!Person key next Task prior =\n  here = person.signed_in()");
-    projects::edit(root, "src/task.aivl", "!allowed ->", "!allowed || here ->");
-    assert!(!first(root).is_empty());
+    fs::write(root.join("src/task.aivl"), "main next Task!Person = person.signed_in() || next.title != \"\"\n").unwrap();
+    projects::fill(root, "modules/task", &["exports=main"]);
+    fs::remove_file(root.join("contracts/queries/estimate.aivf")).unwrap();
+    assert!(first(root).starts_with("A009 · main fits no host."), "{}", first(root));
     let site = tempfile::tempdir().unwrap();
     let root = site.path().join("site");
     kit(site.path(), &["new", "site"], true);

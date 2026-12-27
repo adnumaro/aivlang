@@ -1,0 +1,157 @@
+// What an answer of the host of pages costs: a service with `aivk dev` and a site with a
+// certificate, beside a server of Node.js that sends a fixed text. Three rounds, and the lowest
+// median of each case, because something else can run on the computer at the same time.
+import http from 'node:http';
+import https from 'node:https';
+import {spawn, execFileSync} from 'node:child_process';
+import {chmodSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir, loadavg} from 'node:os';
+import {join, resolve} from 'node:path';
+
+const kit = resolve(process.argv[2] ?? 'bin/aivk'), dir = realpathSync(mkdtempSync(join(tmpdir(), 'aiv-host-'))), shop = join(dir, 'shop');
+const aivk = (...args) => execFileSync(kit, args, {cwd: dir, stdio: ['ignore', 'ignore', 'pipe']});
+const form = (name, ...values) => aivk('form', name, '--project', 'shop', ...values);
+const write = (name, text) => writeFileSync(join(shop, name), text);
+const frame = 'frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])\n';
+const rows = `numbers n all =
+  n > 0 -> numbers(n - 1, [n, ..all])
+  _ -> all
+number n = html.li([html.text(f"Row $n:d")])
+now!Clock =
+  time = clock.now()
+  html.p([html.text(f"$time:d")])
+`;
+
+aivk('new', 'shop', '--web');
+mkdirSync(join(shop, 'static'));
+write('static/a.txt', 'x'.repeat(6000));
+write('src/sitemap.aivl', 'Page = Rows | Now | Who | All | Each | One(key String)\n');
+write('src/site.aivl', `view page!Clock,Person,Read<task> = case page
+  Rows -> Ok(frame("Rows", [html.ul(map(numbers(50, []), number))]))
+  Now -> Ok(frame("Now", [now()]))
+  Who -> Ok(frame(hello(person.signed_in()), []))
+  All -> Ok(frame("All", [html.ul(map(mine(), title))]))
+  Each -> Ok(frame("Each", [html.ul(map(mine(), again))]))
+  One(key) -> case task.get(key)
+    Ok(found) -> Ok(frame(found.value.title, []))
+    Error(Nil) -> Error(Nil)
+hello there =
+  there -> "Welcome back"
+  _ -> "Welcome"
+mine!Read<task> =
+  page = task.list(Error(Nil))
+  page.items
+title found Found = html.li([html.text(found.value.title)])
+again found Found!Read<task> = case task.get(found.key)
+  Ok(own) -> title(own)
+  Error(Nil) -> html.li([html.text("none")])
+enter = frame("Sign in", [])
+${rows}${frame}`);
+form('modules/sitemap', 'exports=none');
+form('modules/site', 'exports=view,enter', 'imports=aiv/html,aiv/clock,aiv/person,domain,sitemap', 'grants=Clock,Person,Read<task>');
+form('web/tasks', 'list=true', 'owned=30');
+form('pages/sitemap', 'view=site.view', 'sign_in=site.enter', 'Rows.path=/', 'Now.path=/now/', 'Who.path=/who/', 'All.path=/list/', 'Each.path=/each/', 'One.path=/one/{key}/');
+
+const children = [];
+const started = child => new Promise((done, failed) => {
+  children.push(child);
+  let out = '';
+  child.on('exit', () => failed(Error('It ended before it answered.')));
+  child.stdout.on('data', data => { out += data; if (out.includes('\n')) done(out.trim()); });
+});
+process.on('uncaughtException', error => {
+  console.error(error);
+  for (const child of children) child.kill('SIGINT');
+  process.exitCode = 1;
+});
+const dev = spawn(kit, ['dev', 'shop'], {cwd: dir, stdio: ['ignore', 'pipe', 'inherit']});
+const told = JSON.parse(await started(dev)), token = readFileSync(told.owner, 'utf8').match(/Bearer ([0-9a-f]+)/)[1];
+const ask = (site, path, {method = 'GET', body, headers, agent} = {}) => new Promise((done, failed) => {
+  const {hostname, port, protocol} = new URL(site), secure = protocol === 'https:';
+  const more = body ? {'content-length': Buffer.byteLength(body)} : {};
+  const request = (secure ? https : http).request({hostname, port, path, method, agent, rejectUnauthorized: false, headers: {...headers, ...more}}, answer => {
+    let size = 0;
+    answer.on('data', data => size += data.length);
+    answer.on('end', () => done({status: answer.statusCode, size, headers: answer.headers}));
+  });
+  request.on('error', failed);
+  request.end(body);
+});
+
+const own = {authorization: `Bearer ${token}`};
+let key;
+for (let n = 0; n < 20; n++) {
+  const body = JSON.stringify({id: `r${n}`, value: {title: `Task ${n}`, status: 'Open', effort: 9, notes: 'x'}});
+  const path = new URL(told.url).pathname, {status} = await ask(told.site, path, {method: 'POST', body, headers: {...own, 'content-type': 'application/json'}});
+  if (status !== 200) throw Error(`A record was refused with ${status}.`);
+}
+key = JSON.parse(execFileSync('curl', ['-q', '--config', told.owner, told.url])).items[0].key;
+const entered = await ask(told.site, '/aiv/session', {method: 'POST', body: `token=${token}`, headers: {'content-type': 'application/x-www-form-urlencoded'}});
+const cookie = {cookie: entered.headers['set-cookie'][0].split(';')[0]};
+const tag = async (path, headers) => ({...headers, 'if-none-match': (await ask(told.site, path, {headers})).headers.etag});
+
+// The same page without effects, with a certificate.
+const cert = join(dir, 'cert.pem'), pem = join(dir, 'key.pem');
+execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-days', '2', '-subj', '/CN=localhost',
+  '-addext', 'subjectAltName=DNS:localhost', '-keyout', pem, '-out', cert], {stdio: 'ignore'});
+for (const file of [cert, pem]) chmodSync(file, 0o600);
+writeFileSync(join(dir, 'https.json'), JSON.stringify({bind: '127.0.0.1', host: 'localhost', cert_file: cert, key_file: pem}), {mode: 0o600});
+const only = join(dir, 'only');
+mkdirSync(join(only, 'src'), {recursive: true});
+writeFileSync(join(only, 'aiv.toml'), 'entry = "site"\n');
+writeFileSync(join(only, 'src/sitemap.aivl'), 'Page = Rows\n');
+writeFileSync(join(only, 'src/site.aivl'), `view page = case page\n  Rows -> frame("Rows", [html.ul(map(numbers(50, []), number))])\n${rows.split('now!Clock')[0]}${frame}`);
+aivk('form', 'modules/sitemap', '--project', 'only', 'exports=none');
+aivk('form', 'modules/site', '--project', 'only', 'exports=view', 'imports=aiv/html,sitemap');
+aivk('form', 'pages/sitemap', '--project', 'only', 'view=site.view', 'Rows.path=/');
+const site = spawn(kit, ['serve', 'only', '--port', '0', '--https', join(dir, 'https.json')], {cwd: dir, stdio: ['ignore', 'pipe', 'inherit']});
+const safe = await started(site);
+
+const text = 'x'.repeat(1500), fixed = (_, answer) => answer.end(text);
+const plain = http.createServer(fixed).listen(0, '127.0.0.1'), tls = https.createServer({cert: readFileSync(cert), key: readFileSync(pem)}, fixed).listen(0, '127.0.0.1');
+await Promise.all([plain, tls].map(server => new Promise(done => server.on('listening', done))));
+
+const cases = [
+  ['a page without effects, 50 rows', told.site, '/', {}],
+  ['the same, status 304', told.site, '/', await tag('/', {})],
+  ['a page that reads the clock', told.site, '/now/', {}],
+  ['a file of 6 KB', told.site, '/a.txt', {}],
+  ['signed_in, a visitor', told.site, '/who/', {}],
+  ['signed_in, with a session', told.site, '/who/', cookie],
+  ['a page with one record, with a token', told.site, `/one/${key}/`, own],
+  ['the same, with a session', told.site, `/one/${key}/`, cookie],
+  ['the same, status 304', told.site, `/one/${key}/`, await tag(`/one/${key}/`, cookie)],
+  ['a page with a list of 20 records', told.site, '/list/', own],
+  ['a page with the list and 20 times get', told.site, '/each/', own],
+  ['the JSON route of the record', told.site, `${new URL(told.url).pathname}/${key}`, own],
+  ['the JSON route of the list, 20 keys', told.site, new URL(told.url).pathname, own],
+  ['Node.js, a fixed text of 1.5 KB', `http://127.0.0.1:${plain.address().port}`, '/', {}],
+  ['a page without effects, HTTPS', safe, '/', {}],
+  ['Node.js, the fixed text, HTTPS', `https://localhost:${tls.address().port}`, '/', {}],
+];
+const median = async (one, time) => {
+  const all = [], end = performance.now() + time;
+  await one();
+  do {
+    const start = performance.now();
+    await one();
+    all.push(performance.now() - start);
+  } while (performance.now() < end);
+  return all.sort((a, b) => a - b)[all.length >> 1];
+};
+const found = cases.map(() => ({kept: Infinity, fresh: Infinity}));
+for (let round = 0; round < 3; round++) for (const [at, [, from, path, headers]] of cases.entries()) {
+  const Agent = from.startsWith('https') ? https.Agent : http.Agent;
+  const kept = new Agent({keepAlive: true, maxSockets: 1}), fresh = new Agent({keepAlive: false, maxCachedSessions: 0});
+  const best = found[at], one = agent => () => ask(from, path, {headers, agent});
+  best.kept = Math.min(best.kept, await median(one(kept), 300));
+  best.fresh = Math.min(best.fresh, await median(one(fresh), 300));
+  best.status = (await one(kept)()).status;
+  kept.destroy();
+}
+console.log(`load ${loadavg()[0].toFixed(0)}\n| Answer | Status | Connection kept, ms | New connection, ms |\n|---|---|---|---|`);
+for (const [at, [name]] of cases.entries()) console.log(`| ${name} | ${found[at].status} | ${found[at].kept.toFixed(2)} | ${found[at].fresh.toFixed(2)} |`);
+for (const child of [dev, site]) child.removeAllListeners('exit'), child.kill('SIGINT');
+await new Promise(done => dev.on('exit', done));
+rmSync(dir, {recursive: true, force: true});
+process.exit(0);
