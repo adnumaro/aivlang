@@ -27,6 +27,8 @@ listen(Port, Open, State, Owner) ->
         {packet, http_bin}, {packet_size, ?LINE_READ}, {send_timeout, 5000}
     ],
     {L, Scheme, Host} = Open(Port, Options, State),
+    %% How people reach this host. Behind a proxy the socket does not say it.
+    persistent_term:put(aiv_scheme, Scheme),
     Main = self(),
     spawn_link(fun() ->
         process_flag(trap_exit, true),
@@ -197,8 +199,7 @@ http_headers(Method, Socket, Host, Deadline) ->
     false = maps:is_key(<<"content-encoding">>, Headers),
     %% Native clients need no browser headers. When present they must
     %% describe this listener, even for requests with an explicit bearer.
-    Scheme = case Socket of {ssl,_} -> <<"https://">>; {gen_tcp,_} -> <<"http://">> end,
-    Origin = <<Scheme/binary,Host/binary>>,
+    Origin = <<(persistent_term:get(aiv_scheme))/binary,Host/binary>>,
     Origin = maps:get(<<"origin">>, Headers, Origin),
     case maps:get(<<"sec-fetch-site">>, Headers, <<"none">>) of
         Own when Own =:= <<"none">>; Own =:= <<"same-origin">> -> Headers;

@@ -839,9 +839,10 @@ type Submission {
   )
 }
 
-/// The words for a field, and those for a form that shows no such field.
+/// The words for a field, those for a list to choose from, where nobody typed anything, and those
+/// for a form that shows no such field.
 type Fault {
-  Fault(field: String, text: String, otherwise: String)
+  Fault(field: String, text: String, choice: String, otherwise: String)
 }
 
 type Context {
@@ -1189,6 +1190,14 @@ fn about(wrong: List(Fault), name: String) -> String {
   }
 }
 
+fn chosen(wrong: List(Fault), name: String) -> String {
+  case wrong {
+    [] -> ""
+    [one, ..] if one.field == name -> one.choice
+    [_, ..rest] -> chosen(rest, name)
+  }
+}
+
 fn entry(form: Place, name: String) -> Result(Entry, Nil) {
   case form {
     Outside -> Error(Nil)
@@ -1351,7 +1360,10 @@ fn shown(
   let id = id <> "-" <> name
   let own = shared(all, "", "", "")
   let #(hint, purpose, signed) = settings(all, #("", "", False))
-  let fault = about(wrong, name)
+  let fault = case control {
+    Select -> chosen(wrong, name)
+    _ -> about(wrong, name)
+  }
   let given = case typed, given {
     Ok(all), _ -> texts(all, name)
     Error(_), Ok(texts) -> texts

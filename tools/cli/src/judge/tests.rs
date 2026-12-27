@@ -204,11 +204,10 @@ const ACT: &str = "Act = Book(name String, note Result(String, Nil), size Size, 
 Size = Small | Large
 ";
 const ASKING: &str = "view page = case page
-  Home -> frame([html.form(Book(name: _, note: _, size: _, cabin: Small, seats: 2, on: _, insured: True, tags: [Large], then: _), booking), html.sign_in(\"no\", signing), html.sign_out([html.text(\"Sign out\")])])
+  Home -> frame([html.form(Book(name: _, note: _, size: _, cabin: Small, seats: 2, on: _, insured: True, tags: [Large], then: _), booking)])
   Tasks(words) -> frame([html.form(Tasks(words), searching)])
 booking name note size cabin seats on insured tags then = [html.h2([html.text(\"Book\")]), html.input(name, \"Name\", [html.hint(\"As in your passport\"), html.autocomplete(\"name\")]), html.textarea(note, \"Note\", []), html.radios(size, \"Size\", sizes, [html.hint(\"Pick one\")]), html.select(cabin, \"Cabin\", sizes, []), html.number(seats, \"Seats\", [html.signed]), html.date(on, \"Day\", []), html.checkbox(insured, \"With insurance\", [html.hint(\"Free\")]), html.checkboxes(tags, \"Tags\", sizes, []), html.p([html.text(\"Now \"), html.a(Home, [html.text(\"leave\")])]), html.choose(then, Small, [html.text(\"Book \"), html.strong([html.text(\"now\")])]), html.choose(then, Large, [html.text(\"Book later\")])]
 sizes = [html.option(Small, \"Small\"), html.option(Large, \"Large & wide\")]
-signing token = [html.password(token, \"Your key\", []), html.submit([html.text(\"Sign in\")])]
 searching words = [html.input(words, \"Search\", []), html.submit([html.text(\"Go\")])]
 done _ _ _ = html.go(Home)
 say trouble _ = case trouble
@@ -222,7 +221,8 @@ say trouble _ = case trouble
 frame main = Html(lang: \"en\", title: \"T\", head: [], before: [], main:, after: [])
 ";
 
-/// A page with every control, as it comes and after two refusals, and a search. A day has
+/// A page with every control, as it comes and after two refusals, a search, and the forms of a
+/// session. A day has
 /// parts of its own in each browser, so the form has none.
 fn forms() -> Vec<String> {
     let act = ACT.replace(", on Day", "");
@@ -244,7 +244,11 @@ fn forms() -> Vec<String> {
     std::fs::write(dir.path().join("asked.escript"), ANSWERS).unwrap();
     runtime::tool(&app, "escript", dir.path(), &["asked.escript".into()]).unwrap();
     let text = std::fs::read_to_string(dir.path().join("answers")).unwrap();
-    text.split('\u{1}').map(str::to_owned).collect()
+    let mut texts: Vec<_> = text.split('\u{1}').map(str::to_owned).collect();
+    // The forms of a session, which only a site with a service can have.
+    let door = "door = Html(lang: \"en\", title: \"T\", head: [], before: [], main: [html.sign_in(\"no\", signing), html.sign_out([html.text(\"Sign out\")])], after: [])\nsigning token = [html.password(token, \"Your key\", []), html.submit([html.text(\"Sign in\")])]\nmain!Print = door |> html.render print\n";
+    texts.extend(pages(door, &["door".into()]));
+    texts
 }
 
 /// What the program makes of a submission: the act, or the faults and the page again.
@@ -397,6 +401,11 @@ fn a_form_says_its_labels_its_choices_and_what_is_wrong() {
     checkbox \"Large & wide\"
    \"Now\" link \"leave\" /
    button \"Book now\" button \"Book later\"
+";
+    assert_eq!(said, expected, "{said}");
+    let said = tree::read(texts.last().unwrap()).unwrap().print();
+    let expected = "page \"T\" en
+ main
   form
    textbox \"Your key\" required
    button \"Sign in\"

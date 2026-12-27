@@ -14,6 +14,12 @@ main([Out]) ->
            {module, Module} = code:load_binary(Module, "", Beam) end || Module <- [aiv_json, 'aiv@html', 'aiv@pages']],
     {Module, Name} = Get(view),
     Files = case Get(write) of none -> []; {Own, Value} -> Own:Value() end,
+    %% One page has one address, so the same one twice is one file. Two things of the data had
+    %% the same name then, and one of them would be on no page.
+    Places = maps:groups_from_list(fun({_, Page}) -> Page end, fun({Place, _}) -> Place end,
+                                   [One || {_, Page} = One <- lists:enumerate(Files), is_tuple(Page)]),
+    [refuse({repeated, address(Page), iolist_to_binary(io_lib:format("~b ~b", [First, Second]))})
+        || {Page, [First, Second | _]} <- lists:sort(maps:to_list(Places))],
     Alone = Get(alone),
     Known = Alone ++ [tag(Page) || Page <- Files],
     Written = Get(written),

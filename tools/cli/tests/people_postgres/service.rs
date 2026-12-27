@@ -883,6 +883,30 @@ fn a_browser_signs_in_with_a_certificate() {
     // Without the token there is no session, whatever the cookie says.
     ask("/aiv/session", &["--data", &form]);
     assert!(ask("/desk/", &[]).starts_with("HTTP/1.1 200 "));
+    // Behind a proxy that has the certificate the cookie is the same, and only a form of the
+    // name that people use signs somebody in.
+    let file = config.with_file_name("proxy.json");
+    std::fs::write(&file, r#"{"host":"desk.example"}"#).unwrap();
+    std::fs::set_permissions(&file, std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
+    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let mut behind = app.kit("serve").args(["--port", &port.to_string(), "--https"]).arg(&file)
+        .stdin(Stdio::null()).stdout(Stdio::piped()).spawn().unwrap();
+    let mut line = String::new();
+    BufReader::new(behind.stdout.take().unwrap()).read_line(&mut line).unwrap();
+    assert_eq!(line, "https://desk.example/\n");
+    let send = |origin: &str| {
+        let mut socket = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        write!(socket, "POST /aiv/session HTTP/1.1\r\nHost: desk.example\r\nOrigin: {origin}\r\nConnection: close\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: {}\r\n\r\n{form}", form.len()).unwrap();
+        let mut answer = String::new();
+        socket.read_to_string(&mut answer).unwrap();
+        answer
+    };
+    let moved = send("https://desk.example");
+    let set = projects::header(&moved, "Set-Cookie");
+    assert!(moved.starts_with("HTTP/1.1 303 ") && set.starts_with("__Host-aiv-session=") && set.ends_with("; Secure"), "{moved}");
+    assert!(send("http://desk.example").starts_with("HTTP/1.1 400 "));
+    behind.kill().unwrap();
+    behind.wait().unwrap();
     app.ok(&mut app.command(&["people", "remove", "alice"]), None);
     assert!(ask("/desk/", &[]).starts_with("HTTP/1.1 401 "));
 }

@@ -214,10 +214,10 @@ filled({own, Tag, Kind}, Texts) ->
         {ok, Value} -> {ok, {Tag, Value}};
         Error -> Error
     end;
-%% A browser sends nothing for choices of which nobody took one. If the form has no control
-%% for the field, `refused` gives the words for a page that is out of date.
-filled({set, _}, []) -> {error, no_choice};
-filled(_, []) -> {error, empty};
+%% A browser sends nothing for choices of which nobody took one, and something for every other
+%% control. If the form has no control for the field, `refused` gives the words for a page that
+%% is out of date.
+filled(_, []) -> {error, no_choice};
 filled(bool, Texts) -> read_as(bool, Texts, stale);
 filled(Kind, [Text]) ->
     case nothing(Text) of
@@ -247,9 +247,10 @@ nothing(Text) -> string:trim(Text) =:= <<>>.
 %% the one with the form.
 refused({refused, Name, Form, Texts, Faults}, Page) ->
     Stale = say(stale, Page),
-    {submission, Name, Form, Texts, [{fault, Field, say(Why, Page), Stale} || {Field, Why} <- Faults], <<>>, false};
+    Choice = fun(empty) -> no_choice; (Why) -> Why end,
+    {submission, Name, Form, Texts, [{fault, Field, say(Why, Page), say(Choice(Why), Page), Stale} || {Field, Why} <- Faults], <<>>, false};
 refused({{wrong, Field, Text}, Name, Form, Texts}, _) ->
-    {submission, Name, Form, Texts, [{fault, Field, Text, Text}], <<>>, false};
+    {submission, Name, Form, Texts, [{fault, Field, Text, Text, Text}], <<>>, false};
 refused({{refused, Text}, Name, Form, Texts}, _) ->
     {submission, Name, Form, Texts, [], Text, false};
 refused({Why, Name, Form, Texts}, Page) when is_atom(Why) ->

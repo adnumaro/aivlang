@@ -195,7 +195,7 @@ aivk bundle shop --out build/shop
 ./app.escript --site --port 8443 --https /run/aiv/https.json
 ```
 
-The file `https.json` names the certificate, as in [Deployment](deployment.md#https). With a certificate the host knows the name of the site, so each page has its whole address in the line with `canonical`.
+The file `https.json` names the certificate, or only the name of the site if a proxy on the same machine has the certificate, as in [Deployment](deployment.md#https). With this file the host knows the name of the site, so each page has its whole address in the line with `canonical`.
 
 The host keeps a connection open for the next page or image, for 15 seconds and for up to 512 connections. All files of `static` are in memory while it runs.
 

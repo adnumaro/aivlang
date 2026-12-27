@@ -41,7 +41,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - The Kit derives the address of a page and the page of an address. A string from data is one part of a path, also if it holds `/`, `..` or a word that another page has there. A test reads thousands of generated pages back from their addresses.
 
-  - `aivk build` writes a file for each page whose view has no effects and whose address has no state, with the files of the folder `static`. The addresses end with `/` and the files are called `index.html`, which every host of files that we compared serves without a redirect. The build refuses a link of these pages that leads nowhere, and a link of any page to one for which the view gives an `Error`. The contract can name a page for an address that leads to none, and the build writes it as `404.html`. Every page has a `<link rel="canonical">` with its one address. A project with pages needs no `main`.
+  - `aivk build` writes a file for each page whose view has no effects and whose address has no state, with the files of the folder `static`. The addresses end with `/` and the files are called `index.html`, which every host of files that we compared serves without a redirect. The build refuses a link of these pages that leads nowhere, and a link of any page to one for which the view gives an `Error`. It also refuses the same page twice in `write`, because two things with one name have one address and one of them would be on no page. The contract can name a page for an address that leads to none, and the build writes it as `404.html`. Every page has a `<link rel="canonical">` with its one address. A project with pages needs no `main`.
 
   - A page or an address in the source stands wherever a type asks for a `Url`: in a call, also of a function of the application, and in a field of a record. The compiler checks the address: `"https://example.org"`, `"mailto:ada@example.org"`, `"#prices"`, or `"/site.css"` for `static/site.css`. Pages or addresses that stand beside a list of `Url` values, as in `[Home, ..more]`, become addresses too. The address of a file gets the first 12 characters of the SHA-256 of its content. The addresses in a stylesheet have to lead to a file too. The address of a page as a string becomes the value of that page, and `aivk build` leaves it in the source.
 
@@ -64,6 +64,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
   - Each page comes with a policy that forbids scripts, styles in the page, frames and plugins, which `aiv/html` has no element for. Only a page with a state in its address loads the script of the Kit, `packages/http/page.mjs`.
 
   - Aiv refuses the address of a stylesheet of another site, a page whose address begins with `/aiv/`, a file in `static/aiv/`, and a file for a page with a `/` in the value of a field, because a host of files would look for it in another folder.
+
+  - A proxy on the same machine can have the certificate. The file for `--https` then names only the host, and the service answers for that name as if it had the certificate itself, with the cookie of a session that travels only over HTTPS. This holds for a service without pages too.
 
   - A service with its people in the database can start with `--https`. Before, it stopped with "Aiv HTTPS unavailable", whatever the deployment file said.
 
@@ -131,7 +133,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - Whoever signs in from a page comes back to that page, also after a wrong key.
 
-  - `html.sign_in` and `html.sign_out` are the forms of a session. Only `html.password` takes the key, and no act can carry one.
+  - `html.sign_in` and `html.sign_out` are the forms of a session. Only `html.password` takes the key, and no act can carry one. A site without a service cannot have them.
 
   - `aivk judge` reads forms and controls as Chromium does. `Y011` is new and refuses a control without words, and `Y012` a form that nobody can send. `aivk inspect` lists the acts that each page offers and those that no page offers.
 

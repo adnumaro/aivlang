@@ -124,7 +124,7 @@ page_request({gen_tcp, Handle} = Socket, _, _, {'GET', <<"/aiv/changes">>, _, _}
     end;
 page_request(Socket, Owner, Host, {Method, Target, Headers, Given}, Keep) ->
     Start = erlang:monotonic_time(microsecond),
-    Origin = case Socket of {ssl, _} -> <<"https://", Host/binary>>; _ -> <<>> end,
+    Origin = case persistent_term:get(aiv_scheme) of <<"https://">> = Safe -> <<Safe/binary, Host/binary>>; _ -> <<>> end,
     {Kind, Status, Fields, Body} = case Method of
         _ when Method =:= 'GET'; Method =:= 'HEAD' -> page_answer(Target, Headers, Origin, Owner);
         'POST' -> page_post(Target, Headers, Given, Origin, Owner);
@@ -451,7 +451,7 @@ page_send({Transport, Handle}, Status, Fields, Body, Head, Keep) ->
         _ -> [<<"Content-Length: ">>, integer_to_binary(byte_size(Body)), <<"\r\n">>]
     end,
     %% Whoever has a certificate wants no request without it.
-    Always = case Transport of ssl -> <<"Strict-Transport-Security: max-age=31536000\r\n">>; _ -> <<>> end,
+    Always = case persistent_term:get(aiv_scheme) of <<"https://">> -> <<"Strict-Transport-Security: max-age=31536000\r\n">>; _ -> <<>> end,
     Sent = Transport:send(Handle, [
         <<"HTTP/1.1 ">>, page_phrase(Status), <<"\r\nDate: ">>, httpd_util:rfc1123_date(), <<"\r\n">>, Length,
         [[Name, <<": ">>, Value, <<"\r\n">>] || {Name, Value} <- Fields],
