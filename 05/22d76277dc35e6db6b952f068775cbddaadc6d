@@ -1,0 +1,226 @@
+docs/guide/pages/serving-a-site.md
+  s_b3b767128d707b::t_750e664d817c47 25,27-32,136,158
+docs/guide/pages/cost-and-authorship.md
+  s_b3b767128d707b::t_750e664d817c47 39-48
+docs/research/handoff.md
+  s_b3b767128d707b::t_750e664d817c47 28
+tools/cli/tests/html.rs
+  s_b3b767128d707b::t_750e664d817c47 13,170-171,173,200,285,389,486,508,513-514,521-533,546-549,551-583,586-692,738,773,780,799,802-807,809-811,813-814,869-873,912,919-923,926-927,929-935,938,941-955,958-962,965-966,968-970,972-995,1005,1009,1058-1160
+tools/cli/tests/object_syntax.rs
+  s_b3b767128d707b::t_750e664d817c47 185-187,195-196
+tools/cli/tests/pages.rs
+  s_b3b767128d707b::t_750e664d817c47 17,26,141,162-163,185-208,283-284,287,289,291,296,461,631,638,647,668
+tools/cli/src/judge/tests.rs
+  s_b3b767128d707b::t_750e664d817c47 272-274,276,313,1040,1042,1074,1077
+tools/cli/src/equations/html/named.rs
+  s_b3b767128d707b::t_750e664d817c47 1-525
+tools/cli/src/judge/walk.rs
+  s_b3b767128d707b::t_750e664d817c47 585
+README.md
+  s_b3b767128d707b::t_750e664d817c47 5
+tools/cli/tests/closers.rs
+  s_b3b767128d707b::t_750e664d817c47 1-252
+tools/cli/tests/serve_site.rs
+  s_b3b767128d707b::t_750e664d817c47 16,27,39,416,508-509
+pages/render.mjs
+  s_b3b767128d707b::t_750e664d817c47 5,7,166-167,171
+compiler/core/src/type_/pipe.rs
+  s_b3b767128d707b::t_750e664d817c47 4,344,377-399,428-458,534-547
+  s_b3b767128d707b::t_4848c30e7e2764 548-550
+tools/cli/src/equations/html.rs
+  s_b3b767128d707b::t_750e664d817c47 18-19,21,24-25,196-205,485,864
+docs/research/status.md
+  s_b3b767128d707b::t_750e664d817c47 3,15-19,33,37,39
+docs/guide/pages/cases-of-a-page.md
+  s_b3b767128d707b::t_c196a50512d4f6 17-20,80,97
+examples/pages/src/landing.aivl
+  s_b3b767128d707b::t_750e664d817c47 1-28
+bench/pages/scale.mjs
+  s_b3b767128d707b::t_750e664d817c47 32,38-39,47
+tools/cli/src/equations/forms.rs
+  s_b3b767128d707b::t_750e664d817c47 19-21,44-74,81-82,494-501,505-509,513
+examples/pages/src/main.aivl
+  s_b3b767128d707b::t_750e664d817c47 12-15
+tools/cli/src/judge/rules.rs
+  s_b3b767128d707b::t_750e664d817c47 273,390,457,570
+tools/cli/src/equations/explain.rs
+  s_b3b767128d707b::t_750e664d817c47 243-246,259,679-681
+  s_b3b767128d707b::t_5d6e1810549c86 682-684
+docs/research/tour.md
+  s_b3b767128d707b::t_750e664d817c47 3
+tools/cli/tests/access_roles.rs
+  s_b3b767128d707b::t_750e664d817c47 163,196,201,249,251,256-257,289-290
+tools/cli/tests/access_postgres/acts.rs
+  s_b3b767128d707b::t_750e664d817c47 369-370
+docs/guide/pages/a-site.md
+  s_b3b767128d707b::t_750e664d817c47 26-28,30-38,116,125-126,145-146,201,203,273
+docs/research/current.md
+  s_b3b767128d707b::t_750e664d817c47 3,5,23
+  s_b3b767128d707b::t_fd008cc6903ee4 24
+docs/guide/pages/chains.md
+  s_b3b767128d707b::t_750e664d817c47 43-44
+Cargo.toml
+  s_b3b767128d707b::t_750e664d817c47 8
+examples/pages/src/search.aivl
+  s_b3b767128d707b::t_750e664d817c47 1-7,12-14
+tools/cli/src/equations/annotations.rs
+  s_b3b767128d707b::t_750e664d817c47 225,305
+tools/cli/src/teach.rs
+  s_b3b767128d707b::t_750e664d817c47 392-395,397,400,402-405,409,420,422,1272,1449,1488
+  s_b3b767128d707b::t_688c0adc9d8036 438
+docs/research/evidence.md
+  s_b3b767128d707b::t_750e664d817c47 1243,1255,1257,1259,1263-1346
+  s_b3b767128d707b::t_c8c31e5ce2a56f 1347
+docs/research/tour/adapter-evidence.json
+  s_b3b767128d707b::t_750e664d817c47 2
+examples/pages/src/site.aivl
+  s_b3b767128d707b::t_750e664d817c47 1-14,18-20
+tools/cli/tests/projects/mod.rs
+  s_b3b767128d707b::t_750e664d817c47 574,580,583,587,591-593,618-619,621,642-643,651-652,686,702,704-706,709,719-720,724
+docs/guide/live.json
+  s_b3b767128d707b::t_750e664d817c47 2-18
+packages/postgres/README.md
+  s_b3b767128d707b::t_750e664d817c47 3
+docs/guide/pages/pages-of-a-service.md
+  s_b3b767128d707b::t_750e664d817c47 26-28,34,36,38-43,47-49,87-91
+docs/research/tour/evidence.json
+  s_b3b767128d707b::t_750e664d817c47 2-3
+docs/guide/pages/walking-through-a-site.md
+  s_b3b767128d707b::t_750e664d817c47 28,33-35,37-39,41-42,53-57,75-78,90,92,114,116,204,206
+tools/cli/tests/syntax.rs
+  s_b3b767128d707b::t_750e664d817c47 580-581
+tools/cli/tests/refusals.rs
+  s_b3b767128d707b::t_750e664d817c47 569
+tools/cli/tests/page_cases.rs
+  s_b3b767128d707b::t_3480f207f66c89 27-29,32-33,37-41,355,358-363,368-370,372-374,376-378,380-383,385-387,389-394,396-398,401-407,412-416,418,422-424,427-428,431-432,436-438,443-444
+  s_b3b767128d707b::t_bc6ac7f35cabf4 30-31,34-36,419-420,457,486-487,490-491,536,539
+  s_b3b767128d707b::t_20e37662e60e7d 299
+docs/guide/pages/forms-and-acts.md
+  s_b3b767128d707b::t_750e664d817c47 36,40-46,63-67,104,179,329-330,357,372,405-406,408-413
+  s_b3b767128d707b::t_170faba7bc3856 407,414
+examples/pages/src/article.aivl
+  s_b3b767128d707b::t_750e664d817c47 1-5,7,9-13
+pages/README.md
+  s_b3b767128d707b::t_750e664d817c47 69
+examples/desk/src/cases.aivl
+  s_b3b767128d707b::t_20e37662e60e7d 41-42
+docs/guide/modules/aiv-html.md
+  s_b3b767128d707b::t_750e664d817c47 13-14,21,115,117,159,238,269,295,439,441,504,509,548,568,636,703,726,741,802,804-814
+  s_b3b767128d707b::t_c196a50512d4f6 417
+docs/research/README.md
+  s_b3b767128d707b::t_750e664d817c47 29
+tools/cli/src/equations/names.rs
+  s_b3b767128d707b::t_750e664d817c47 1442,1449,1478
+pages/versions.json
+  s_b3b767128d707b::t_750e664d817c47 2
+tools/cli/src/equations/pipes.rs
+  s_b3b767128d707b::t_750e664d817c47 4-6,13,201-202,296-298,317-322,324,326,329,340-345,348-349,355-403,406,408-420
+bench/pages/host.mjs
+  s_b3b767128d707b::t_750e664d817c47 16,20-21,24,34-42,44,47,49-54,71,73,76,134
+docs/research/Aiv-tour.sha256
+  s_b3b767128d707b::t_750e664d817c47 1
+tools/cli/tests/walk.rs
+  s_b3b767128d707b::t_750e664d817c47 36,44,51,53,55-57,64-65,96-98,102,104,117,126,138,150,162,175,202,218,232,243,253,277,296,313,339-341,346-347,353,359,392,407,421,423,425,432,440-442,455,457,482,492,506,508,516
+tools/cli/src/library.rs
+  s_b3b767128d707b::t_750e664d817c47 94
+compiler/core/src/type_/environment.rs
+  s_b3b767128d707b::t_750e664d817c47 60-98,103,203
+tools/cli/src/equations/loops.rs
+  s_b3b767128d707b::t_750e664d817c47 552-554
+bench/html/time.aivl
+  s_b3b767128d707b::t_750e664d817c47 2-5,8-13,16
+docs/guide/pages/html-pages.md
+  s_b3b767128d707b::t_750e664d817c47 15,22,30,42-43,53-54,59-61,66,78-79,88-89,100-175,182-185,194-195,201-202,207-209,215,236,247-250,255,258-259,265,280,285-286,295
+docs/research/tour/native-evidence.json
+  s_b3b767128d707b::t_750e664d817c47 2
+tools/cli/src/equations/words.rs
+  s_b3b767128d707b::t_750e664d817c47 6,27,37,45,69,79
+docs/guide/modules/aiv-person.md
+  s_b3b767128d707b::t_750e664d817c47 21
+docs/research/principles.md
+  s_b3b767128d707b::t_750e664d817c47 47
+docs/guide/pages/what-is-computed-and-when.md
+  s_b3b767128d707b::t_750e664d817c47 310-313
+tools/cli/src/backend.rs
+  s_b3b767128d707b::t_750e664d817c47 15,153,158-189,235
+tools/cli/src/equations.rs
+  s_b3b767128d707b::t_750e664d817c47 7,768-789,806-807,963,1024,1317
+tools/cli/src/repair.rs
+  s_b3b767128d707b::t_750e664d817c47 29,48-76,122-124,151-152,187,275-285,887,1056,1140,1383
+compiler/core/src/analyse.rs
+  s_b3b767128d707b::t_750e664d817c47 185,198,270,729,736
+tools/cli/tests/chains.rs
+  s_b3b767128d707b::t_750e664d817c47 145-146
+docs/guide/pages/judging-a-page.md
+  s_b3b767128d707b::t_170faba7bc3856 84,88
+  s_b3b767128d707b::t_750e664d817c47 20-21,24-28,39-41,51-52,55-59,89,135-138,146-149,164-166,168-169
+docs/guide/pages/repairing-a-project.md
+  s_b3b767128d707b::t_750e664d817c47 9,33-45,53-54,79
+tools/cli/tests/acts.rs
+  s_b3b767128d707b::t_750e664d817c47 20-23,115,119,129,141,165,185,193,211,213,215,218,227,233,239-268,272,304,334,372,376,401-402,415,423,428-431,463,485,514,605,608,610,613-614,658,671,678,685,693,704,712-713,715,721
+tools/cli/src/equations/chain.rs
+  s_b3b767128d707b::t_750e664d817c47 32-55,175-177,180-196,198-216,334-336
+tools/cli/src/pages/tests.rs
+  s_b3b767128d707b::t_750e664d817c47 91,94
+examples/desk/src/site.aivl
+  s_b3b767128d707b::t_750e664d817c47 2,8-12,15,18,25-26,28,31-33,36-39,41,43,66,68-72,74
+examples/pages/src/wiki.aivl
+  s_b3b767128d707b::t_750e664d817c47 1-15,18-19
+tools/cli/src/corrected.rs
+  s_b3b767128d707b::t_750e664d817c47 7-8,15,39-41,55,62,72,75,77,84-86,91,94-113,144-153,155,162,199-200,306-310,489,524-539,541,626-630,717
+tools/cli/src/equations/closers.rs
+  s_b3b767128d707b::t_750e664d817c47 1-423
+tools/cli/src/tried.rs
+  s_b3b767128d707b::t_750e664d817c47 1-201
+tools/cli/src/told.rs
+  s_b3b767128d707b::t_750e664d817c47 1-231
+docs/research/Aiv.sha256
+  s_b3b767128d707b::t_750e664d817c47 1
+tools/cli/src/project.rs
+  s_b3b767128d707b::t_750e664d817c47 3,30-33,86-89,616-625,705-707,710-712,757-810,829-830,845,853-857,873-876,1323,1484,2117,2146,2157,2163,2167-2169,2267-2268
+compiler/core/src/type_/expression.rs
+  s_b3b767128d707b::t_750e664d817c47 11,305-364,412,4198-4204,4206-4337,4340,4342-4405,4410-4411,4456,4481,4490-4491
+tools/cli/tests/corrected.rs
+  s_b3b767128d707b::t_750e664d817c47 6,665-670
+tools/cli/tests/judge.rs
+  s_b3b767128d707b::t_750e664d817c47 45,50,57,64,69,74,81,88,102,116,123,131,138,145,152,154,159,166,171,178,185,193,200,202,207,214,219,224,246,249,285,289,291-294,296-297,303,326-328,364,393,395,447-448,450,459,500,555-557,559-561,658-659,663-664,666,691
+docs/guide/pages/effects.md
+  s_b3b767128d707b::t_750e664d817c47 167
+tools/cli/tests/access_postgres/records.rs
+  s_b3b767128d707b::t_750e664d817c47 72,74,87
+CHANGELOG.md
+  s_b3b767128d707b::t_750e664d817c47 23-55
+  s_b3b767128d707b::t_64059af774cead 56
+docs/research/roadmap.md
+  s_b3b767128d707b::t_750e664d817c47 3,31
+tools/cli/tests/repair.rs
+  s_b3b767128d707b::t_750e664d817c47 378
+tools/cli/tests/lessons.rs
+  s_b3b767128d707b::t_750e664d817c47 94
+compiler/core/src/type_.rs
+  s_b3b767128d707b::t_750e664d817c47 25
+tools/cli/src/loops.rs
+  s_b3b767128d707b::t_750e664d817c47 5,427-428,430,435-436,438-449,452,454-460,589,602
+tools/cli/src/equations/html/refused.rs
+  s_b3b767128d707b::t_750e664d817c47 3,7,62-64,81-99,376-377,379-383,447,589-595,597-606,618-639,665-669,793-802,815-835,849-885,910-917,919
+tools/cli/src/equations/html/alone.rs
+  s_b3b767128d707b::t_750e664d817c47 1-250
+Cargo.lock
+  s_b3b767128d707b::t_744b4a300cd8e7 108,112,116,174,182,186,194,198,202,206,220,224,228,232,245
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0522d76277dc35e6db6b952f068775cbddaadc6d",
+  "prompts": {},
+  "sessions": {
+    "s_b3b767128d707b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cc6256af-2401-4ce2-862d-1054b594f798",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
