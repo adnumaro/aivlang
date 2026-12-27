@@ -233,6 +233,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
     let judged = judged(app, &functions, args.page.as_deref())?;
     let names = judged.names();
     let mut trees = Vec::new();
+    let mut forms = false;
     let mut found = Vec::<Defect>::new();
     let mut known = BTreeMap::new();
     for (at, name) in names.iter().enumerate() {
@@ -258,6 +259,8 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
             found[at].pages.insert(name.clone());
         }
         if args.tree {
+            let sends = |node: &tree::Node| node.tag == "form" && node.get("method") == Some("post");
+            forms |= app.web.is_some() && page.nodes.iter().any(sends);
             trees.push(page.print());
         }
     }
@@ -302,6 +305,9 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
     }
     for tree in &trees {
         show::page(tree);
+    }
+    if forms {
+        show::say("Nobody asks for a page here, so it has the forms of everybody. aivk walk judges it as each person gets it.".into());
     }
     let say = if good { show::say } else { show::warn };
     for left in &judged.left {

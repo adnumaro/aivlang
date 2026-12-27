@@ -121,10 +121,9 @@ page "Tasks" en /
    button "Add"
  contentinfo
   form button "Sign out"
+Nobody asks for a page here, so it has the forms of everybody. aivk walk judges it as each person gets it.
 OK · 1 page
 ```
-
-The judge shows every form, because nobody asks for the page there.
 
 `task.change` changes the fields that the act has and leaves the others as they are. `task.create` needs every field of a task. In a service with [publications](access-and-roles.md#approving-a-publication) there is `task.publish` too, for an act that has only the key. The service decides on both as it does for its JSON address: the same people may do it, and [the rule of the service](transactions-and-votes.md) accepts or refuses the result. A page can never allow more than that.
 
@@ -412,6 +411,7 @@ page "Tasks" en
      textbox "New title of Boat" required
      button "Rename Boat"
     form button "Finish Boat"
+Nobody asks for a page here, so it has the forms of everybody. aivk walk judges it as each person gets it.
 OK · 1 page
 ```
 

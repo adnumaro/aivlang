@@ -161,7 +161,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - For every record that a page shows, the walk asks the service in memory about each change that an act could make and that no page offered this person, and about the choices that a control does not show. If the rights and the rule accept one, the condition stands only in the view. No act is sent.
 
-  - `aivk judge` and the walk stop a view that takes more than a second or too much memory, and name it with `Y015`. Before, a view that never ended kept the judge busy for ever. `aivk check` of a site says how many pages are not judged and with which commands. The `AGENTS.md` of a new project and `aivk teach` name them too. The tree of a date no longer says that it is required, because Chromium does not.
+  - `aivk judge` and the walk stop a view that takes more than a second or too much memory, and name it with `Y015`. Before, a view that never ended kept the judge busy for ever. `aivk check` of a site says how many pages are not judged and with which commands. The `AGENTS.md` of a new project and `aivk teach` name them too. The tree of a date no longer says that it is required, because Chromium does not. If a tree has forms that not everybody gets, `aivk judge` says so.
 
   - The guide has a page on [walking through a site](docs/guide/pages/walking-through-a-site.md), and the [evidence](docs/research/evidence.md#a-walk-through-a-site) has the numbers.
 
