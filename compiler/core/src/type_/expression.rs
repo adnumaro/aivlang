@@ -4360,8 +4360,10 @@ impl<'a, 'b> ExprTyper<'a, 'b> {
                     matches!(own.variant, ValueConstructorVariant::ModuleFn { .. })
                         && own.type_.return_type().is_some_and(|own| same(&own))
                 };
+                let parameter = parameters.iter().any(|own| same(&own.type_));
                 let list = part.is_some_and(|part| {
-                    self.environment.scope.values().any(result) || !self.takes_text(&part)
+                    !parameter && self.environment.scope.values().any(result)
+                        || !self.takes_text(&part)
                 });
                 if let Some(conversions) = self.environment.conversions.filter(|_| !list) {
                     let own = parameters.iter().enumerate();

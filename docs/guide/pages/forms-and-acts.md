@@ -346,7 +346,7 @@ cp site.txt shop/src/site.aivl
 ```output
 T001 · This case lacks rows. Add
     Unknown -> ?
-  src/site.aivl:16:17
+  src/site.aivl:20:17
   | say trouble _ = case trouble
   |                 ^
 ```
