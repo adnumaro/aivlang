@@ -1,0 +1,27 @@
+packages/http/pages.hrl
+  s_55ab8401dc7297::t_83415c9fa8976c 9
+tools/cli/src/pages/host.rs
+  s_55ab8401dc7297::t_83415c9fa8976c 142,146,181,183,185
+tools/cli/tests/page_script/other_site.rs
+  s_55ab8401dc7297::t_e1d0071a4f0c79 103-109
+docs/guide/pages/trust-and-known-limits.md
+  s_55ab8401dc7297::t_930f7002ed0762 91
+tools/cli/src/teach.rs
+  s_55ab8401dc7297::t_a5be9b0d47ab96 402,404,417
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "41fa570b5ce61bf181331bf41f09143c62726e0a",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "unknown"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
