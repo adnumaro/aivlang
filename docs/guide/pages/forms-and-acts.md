@@ -419,7 +419,7 @@ The page has these rows for `task.list`, and `sample` has two tasks that we wrot
 
 ## Signing in
 
-Two forms go to the service itself. `html.sign_in` takes the words for a key that nobody has, and a function that gets one field. Only `html.password` takes that field, so no act can carry a key. `html.sign_out` is a button. The service [keeps the person signed in](pages-of-a-service.md#signing-in-with-a-browser) and leads them to the page that they asked for.
+Two forms go to the service itself. `html.sign_in` takes the words for a key that nobody has, and a function that gets one field. Only `html.password` takes that field, so no act can carry a key. `html.sign_out` is a button. The service [keeps the person signed in](pages-of-a-service.md#signing-in-with-a-browser) and leads them to the page that they asked for. After a key that nobody has the form comes back with its words and an empty field.
 
 Both can stand in the source of every page, as in `frame`. The service knows who asks, so a visitor gets only `html.sign_in`, and a person only `html.sign_out`. A visitor finds the way in on the first page and is there again after signing in:
 

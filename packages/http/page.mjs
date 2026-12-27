@@ -366,9 +366,13 @@ async function ask(to, { form, data, body, headers, signal, cache }) {
         });
     })();
     if (form) {
-        // What the server did not take is still the person's.
-        const back = () => { for (const field of sent.keys()) if (field.form === form) sent.delete(field); };
-        const settled = reply.then(({ ok }) => { if (!ok) back(); }, back);
+        // What the server did not take is still the person's. A password is not once there is an
+        // answer: no page gives one back, and nobody sees that the next one goes behind it.
+        const back = answer => {
+            for (const field of sent.keys())
+                if (field.form === form && !(answer && field.type === "password")) sent.delete(field);
+        };
+        const settled = reply.then(answer => { if (!answer.ok) back(answer); }, () => back());
         if (data) answered = settled;
         await settled;
     }

@@ -1272,7 +1272,7 @@ A page works without a script: a link asks for the next page, and a form sends w
 |---|---|
 | Typed or chose something and has not sent it | It stays. The form also keeps its hidden values and its address, so that the server can see which version the person started from |
 | Sent a form that the server accepted | Its fields take what the new page has. Text typed after sending stays |
-| Sent a form that the server refused, with a status from 400 | Text, choices and chosen files stay. The hidden values come from the answer |
+| Sent a form that the server refused, with a status from 400 | Text, choices and chosen files stay. The hidden values come from the answer, and so does a password: its field is empty, because nobody would see that the next one goes behind it. What somebody typed into it after sending stays |
 | Sent a form whose answer never came | The script asks for the open page again and never sends the form again. The form stays as it was, with its old hidden values |
 | Chose an option that the new page does not have | The choice of the server |
 | Opened or closed a `details` or a `dialog` | It stays until the server changes that attribute |

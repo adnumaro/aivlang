@@ -16,7 +16,7 @@ The Kit combines these constants with generated routes and the appropriate
 stay outside the package. The listener reads them at startup.
 
 The host of pages serves [page.mjs](page.mjs) at `/aiv/page.mjs` with its digest, and only a page
-with a state in its address loads it. Run `just page-check` after each change of the script, and
+with a state in its address, a page with a form and a page of one person load it. Run `just page-check` after each change of the script, and
 read its [rules and measurements](../../docs/research/evidence.md#putting-a-page-over-the-open-one).
 
 A host brings `http_request/5` and `respond/3` for the listener. `http_request` gives `kept` if the

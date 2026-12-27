@@ -790,8 +790,8 @@ fn a_sent_field_follows_the_answer_and_typing_meanwhile_is_kept() {
     assert!(tab.same_document());
 }
 
-/// A refusal shows the form again. The text, the file and the caret stay, and the hidden values are
-/// the ones of the answer. The text also survives an act after that.
+/// A refusal shows the form again. The text, the file and the caret stay, and the password and the
+/// hidden values are the ones of the answer. The text also survives an act after that.
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]
 fn a_refusal_leaves_what_the_person_typed() {
@@ -825,7 +825,7 @@ fn a_refusal_leaves_what_the_person_typed() {
     let state = "[...document.querySelectorAll('input')].map(field => field.files?.[0].name ?? field.value)";
     assert_eq!(
         tab.js(state),
-        json!(["2", "a long text", "secret", "note.txt"])
+        json!(["2", "a long text", "", "note.txt"])
     );
     let caret = "(({ id, selectionStart, selectionEnd }) => [id, selectionStart, selectionEnd])(document.activeElement)";
     assert_eq!(tab.js(caret), json!(["text", 2, 6]));
@@ -835,9 +835,62 @@ fn a_refusal_leaves_what_the_person_typed() {
     tab.wait("document.title === 'At /list?next'");
     assert_eq!(
         tab.js(state),
-        json!(["2", "a long text", "secret", "note.txt"])
+        json!(["2", "a long text", "", "note.txt"])
     );
     assert!(tab.same_document());
+}
+
+/// Nobody can see that a wrong key is still in its field, and the next one would go behind it. So
+/// the field is empty after the answer, as in a browser without the script. What the person typed
+/// after sending is not in the answer, and neither is the key in another form.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_password_is_gone_after_the_answer_to_its_form() {
+    let gate = Gate::default();
+    let held = gate.clone();
+    let site = Site::start(move |request| {
+        let form = |id: &str, wrong: &str| format!("<form method=\"post\" action=\"/session\" id=\"{id}\">{wrong}<input type=\"password\" id=\"{id}-token\" name=\"{id}\"><button>Sign in</button></form>");
+        let shown = |wrong: &str| page("Sign in", &format!("{}{}", form("in", wrong), form("other", "")));
+        match (request.method.as_str(), request.field("in")) {
+            ("POST", Some("right")) => see("/inside"),
+            ("POST", token) => {
+                if token == Some("slow") {
+                    held.pass();
+                }
+                let mut answer = html(shown("<p role=\"alert\" tabindex=\"-1\" autofocus>This key is not known.</p>"));
+                answer.status = 401;
+                answer
+            }
+            _ if request.path == "/inside" => html(page("Inside", "")),
+            _ => html(shown("")),
+        }
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    let fields = "[...document.querySelectorAll('input')].map(field => field.value)";
+    tab.fill("#other-token", "another");
+    tab.fill("#in-token", "wrong");
+    tab.press("Enter");
+    tab.wait("document.activeElement.role === 'alert'");
+    assert_eq!(tab.js(fields), json!(["", "another"]));
+    // On its way the person adds something, which the server has not seen.
+    tab.click("#in-token");
+    tab.write("slow");
+    tab.press("Enter");
+    site.wait_for("POST", "/session", 2);
+    tab.write("er");
+    gate.open();
+    tab.wait("!document.querySelector('#in').hasAttribute('aria-busy')");
+    assert_eq!(tab.js(fields), json!(["slower", "another"]));
+    tab.click("#in-token");
+    tab.press("Enter");
+    tab.wait("document.querySelector('#in-token').value === ''");
+    // The right key goes into the empty field, and the person is in.
+    tab.click("#in-token");
+    tab.write("right");
+    tab.press("Enter");
+    tab.wait("document.title === 'Inside'");
 }
 
 #[test]
