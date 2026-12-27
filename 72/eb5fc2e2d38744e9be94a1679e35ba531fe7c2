@@ -1,0 +1,109 @@
+tools/cli/src/judge/tests.rs
+  s_2abc93c0436d63::t_dd797c2468687d 19,692
+  s_2abc93c0436d63::t_414dc14e120b41 213-214,220,261,267,355,360-361
+tools/cli/src/pages.rs
+  s_2abc93c0436d63::t_96f3ded630b13c 832-833,835-845
+  s_2abc93c0436d63::t_13bcb28d8b2d2e 834
+  s_2abc93c0436d63::t_9a43494df941c7 95-104
+tools/cli/src/project.rs
+  s_2abc93c0436d63::t_9a43494df941c7 1955,1961-1971
+  s_2abc93c0436d63::t_83a3de719df92d 1525-1528
+tools/cli/src/acts.rs
+  s_2abc93c0436d63::t_a27f549e8aaebc 49,182
+  s_2abc93c0436d63::t_83a3de719df92d 86-88,91-93,178-179,497,528,556-601,606-607,609-620,622-624,626-646,648,651-694,696-706,710-711,740,745,765-766,769-770
+  s_2abc93c0436d63::t_13bcb28d8b2d2e 602-605,608
+  s_2abc93c0436d63::t_dd797c2468687d 105-107,109-110,160,171-176,505,539-544,550
+packages/core/pages.erl
+  s_2abc93c0436d63::t_96f3ded630b13c 2-3,31,39,42,244-249,251,253-254
+docs/guide/pages/forms-and-acts.md
+  s_2abc93c0436d63::t_10121a40c8f099 205,208-217,227,230,233,327
+  s_2abc93c0436d63::t_15aaf4be1bbd04 43,45,47-48,50,56,58,188,226,299-301,312-326,328-329,332,334
+packages/server/owned.hrl
+  s_2abc93c0436d63::t_96f3ded630b13c 88
+tools/cli/src/judge/pages.rs
+  s_2abc93c0436d63::t_83417deeaf35b3 54,58,68-69,73,77,79
+  s_2abc93c0436d63::t_a27f549e8aaebc 80-84
+tools/cli/src/pages/host.rs
+  s_2abc93c0436d63::t_96f3ded630b13c 185-188
+packages/server/access.hrl
+  s_2abc93c0436d63::t_96f3ded630b13c 139,143-146,246,290,396,509-511
+packages/http/acts.hrl
+  s_2abc93c0436d63::t_96f3ded630b13c 7-9,31-37,61,68,72,77,80,89-90,95-96,98,101,112-113,117,121-122,125,132,134-137,145,147
+tools/cli/src/pages/tests.rs
+  s_2abc93c0436d63::t_d8ecb9ae7deec4 97-99
+  s_2abc93c0436d63::t_414dc14e120b41 92,95,100-101,107,151,218,225,229,233,244-245,247
+  s_2abc93c0436d63::t_a27f549e8aaebc 83,88,111,173
+tools/cli/tests/access_postgres/records.rs
+  s_2abc93c0436d63::t_414dc14e120b41 75-76,78-83,85
+tools/cli/tests/lessons.rs
+  s_2abc93c0436d63::t_ed73ce02ed2d2a 109-118,121
+tools/cli/src/judge.rs
+  s_2abc93c0436d63::t_2eaddeaf4ee40f 116
+  s_2abc93c0436d63::t_83417deeaf35b3 93-98,114-115,117-120
+  s_2abc93c0436d63::t_a36d344036475a 121-122
+tools/cli/src/teach.rs
+  s_2abc93c0436d63::t_414dc14e120b41 414,426-435,1192
+tools/cli/tests/projects/mod.rs
+  s_2abc93c0436d63::t_414dc14e120b41 594,596,599-609,615,618,715
+  s_2abc93c0436d63::t_cbb5a530b53b87 628-630
+tools/cli/tests/access_postgres/acts.rs
+  s_2abc93c0436d63::t_15aaf4be1bbd04 104
+  s_2abc93c0436d63::t_cbb5a530b53b87 103,105-109,111-115,129,148-149,159,247-249,257,279,388-393
+docs/guide/modules/aiv-html.md
+  s_2abc93c0436d63::t_15aaf4be1bbd04 130
+packages/server/people.hrl
+  s_2abc93c0436d63::t_96f3ded630b13c 241,253-254,258,414
+tools/cli/tests/serve_site.rs
+  s_2abc93c0436d63::t_414dc14e120b41 464,466-470,472
+docs/research/evidence.md
+  s_2abc93c0436d63::t_1001b056305b0a 1661
+  s_2abc93c0436d63::t_10121a40c8f099 1663
+tools/cli/src/inputs.rs
+  s_2abc93c0436d63::t_9a43494df941c7 112-152
+packages/server/records.hrl
+  s_2abc93c0436d63::t_96f3ded630b13c 170
+tools/cli/tests/acts.rs
+  s_2abc93c0436d63::t_ed73ce02ed2d2a 419-426,431-439,446-460,463-465,468-472
+  s_2abc93c0436d63::t_9a43494df941c7 461-462,466-467
+  s_2abc93c0436d63::t_15aaf4be1bbd04 355
+  s_2abc93c0436d63::t_cbb5a530b53b87 24,26-31,37,120-121,126,130,136,541,544,547
+  s_2abc93c0436d63::t_1001b056305b0a 356-357
+  s_2abc93c0436d63::t_999f69d53faea8 473-475
+docs/guide/live.json
+  s_2abc93c0436d63::t_15aaf4be1bbd04 23
+  s_2abc93c0436d63::t_10121a40c8f099 24-25
+tools/cli/tests/fixtures/access_host.escript
+  s_2abc93c0436d63::t_96f3ded630b13c 132
+tools/cli/tests/access_roles.rs
+  s_2abc93c0436d63::t_d8ecb9ae7deec4 163,230
+packages/http/pages.hrl
+  s_2abc93c0436d63::t_96f3ded630b13c 9-10,188,215,218,226-227,240,268-269,271-272,274,276,278-279,284-285,571,574-575,577-578
+packages/core/html.gleam
+  s_2abc93c0436d63::t_96f3ded630b13c 187
+bench/pages/host.mjs
+  s_2abc93c0436d63::t_414dc14e120b41 46,49-50,56,68
+docs/guide/pages/pages-of-a-service.md
+  s_2abc93c0436d63::t_15aaf4be1bbd04 44
+compiler/transition/src/form/kinds.rs
+  s_2abc93c0436d63::t_414dc14e120b41 513,516,563,566,574,577,585,588
+tools/cli/tests/people_postgres/service.rs
+  s_2abc93c0436d63::t_cbb5a530b53b87 911-912,925-926,934
+CHANGELOG.md
+  s_2abc93c0436d63::t_10121a40c8f099 118-120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "72eb5fc2e2d38744e9be94a1679e35ba531fe7c2",
+  "prompts": {},
+  "sessions": {
+    "s_2abc93c0436d63": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "212c4a19-b748-4873-b0b7-29d1864e98d4",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
