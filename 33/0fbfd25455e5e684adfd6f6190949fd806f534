@@ -1,0 +1,21 @@
+tools/cli/tests/walk.rs
+  s_b761624552504c::t_35cb8f3bd15785 384,387-388
+docs/guide/pages/several-kinds.md
+  s_b761624552504c::t_7b42a9e72e0bba 317,319
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "330fbfd25455e5e684adfd6f6190949fd806f534",
+  "prompts": {},
+  "sessions": {
+    "s_b761624552504c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02c8b7cb-8ba9-4bca-84b1-f9ae54323915",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
