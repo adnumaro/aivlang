@@ -1271,23 +1271,24 @@ A view that nests its elements closes all of them at the end of the row. In vers
 | Rows of views | How many | End in 3 or more | End in 4 or more | Open 5 or more at once | At most open | All closers |
 |---|---|---|---|---|---|---|
 | Examples, dev.40 | 57 | 45 | 29 | 27 | 9 | 444 |
-| Examples, today | 88 | 0 | 0 | 0 | 3 | 210 |
+| Examples, dev.40 after one build of today | 75 | 0 | 0 | 0 | 3 | 236 |
+| Examples, today | 89 | 0 | 0 | 0 | 3 | 209 |
 | Guide, dev.40 | 82 | 33 | 21 | 36 | 9 | 458 |
-| Guide, today, without the new section | 91 | 0 | 0 | 0 | 4 | 264 |
+| Guide, today, without the new section | 91 | 0 | 0 | 0 | 4 | 254 |
 | Bench, dev.40 | 5 | 1 | 0 | 2 | 11 | 49 |
 | Bench, today | 8 | 0 | 0 | 0 | 3 | 14 |
 
-Two rows of the new section end in three closers. They show a bracket that is missing.
+Three rows of the new section end in three closers or more. They show what a build rewrites and a bracket that is missing. In the examples of today a person chose the names. The row above them is what `aivk build` made alone of the sources of dev.40.
 
 **The tokens.** Counted with `o200k_base`, as everywhere in this book, for the files that have a view:
 
 | Sources | dev.40 | Today |
 |---|---|---|
-| Examples | 2,869 | 2,886 |
-| Guide, without the new section | 2,672 | 2,541 |
+| Examples | 2,869 | 2,893 |
+| Guide, without the new section | 2,672 | 2,553 |
 | Bench | 246 | 236 |
 
-In the examples the short form of one part and one text took 255 tokens away. The names and the chains added 272. The chain of a row with several parts is 68 of those: `[a, b] |> html.p` has a pipe that `html.p([a, b])` does not need. So the names are not free, and here they cost what the short forms save. A text that stands among other parts keeps `html.text`. The examples have 15 of them, and writing the String alone there would save 34 tokens, about 1 %. It would also hide a class that somebody writes as a text. No repair is in these numbers, because no author has written a view in this spelling yet.
+What the build made of the examples of dev.40 has 2,825 tokens. In the examples of today the short form of one part and one text took 255 tokens away. The names and the chains added 279. The chain of a row with several parts is 68 of those: `[a, b] |> html.p` has a pipe that `html.p([a, b])` does not need. So the names are not free, and here they cost what the short forms save. A text that stands among other parts keeps `html.text`. The examples have 15 of them, and writing the String alone there would save 34 tokens, about 1 %. It would also hide a class that somebody writes as a text. No repair is in these numbers, because no author has written a view in this spelling yet.
 
 `cargo test --locked -p aivlang --test html no_row_of_a_view -- --nocapture` prints the counts, and fails if a row of the examples ends in more than two closers. With `AIV_VIEWS=FOLDER` it reads another tree, such as the one of v0.3.0-dev.40. `aivk build` wrote the same pages and the same files beside them for `examples/pages` and `examples/desk` with both versions, byte for byte, and the walks of both sites give the same answer. `aivk dev` served `examples/desk` with four tasks from both versions. The 14 answers, for a visitor and for the owner, were the same after we replaced the keys, the tokens and the port, which are new each time.
 
@@ -1306,14 +1307,43 @@ In the examples the short form of one part and one text took 255 tokens away. Th
 
 A program with exactly one right place can still have been meant otherwise, if its author made a second mistake in the same equation. The Kit cannot see that. Two mistakes can also hide each other: if one row of a `case` misses a closer and a later row has one too many, all of them close, and the message is about the row between them.
 
-**What a bound would refuse.** A language could refuse a row that opens more than N brackets at once. No such rule exists. Counted over the sources of today, it would refuse these rows:
+**How long the search takes.** The Kit tries all the places in one check: each one gives the equation another text, and all of them stand in one program under names of their own. The first version checked the project once or more for each place. The times are for one `aivk check`, on a machine with other work:
 
-| N | Views in the examples | Other code in the examples | Views in the guide | Other code in the guide | Bench |
-|---|---|---|---|---|---|
-| 3 | 0 of 88 | 7 of 1,549 | 7 of 101 | 0 of 1,289 | 2 of 1,716 |
-| 4 | 0 of 88 | 1 of 1,549 | 2 of 101 | 0 of 1,289 | 0 of 1,716 |
+| Project | Right | 2 places | 12 places | 12 places, one is right |
+|---|---|---|---|---|
+| 3 equations, first version | 0.04 s | | 0.55 s | |
+| 3 equations | 0.05 s | | 0.08 s | 0.09 s |
+| 8,000 equations in one module, first version | 1.8 s | 12.1 s | 47.9 s | 18.1 s |
+| 8,000 equations in one module | 2.0 s | 4.5 s | 4.5 s | 7.4 s |
 
-Before this change N = 3 would have refused 34 of the 57 rows of views in the examples. Of the seven rows of other code, three are polynomials such as `x *. (1.0 -. s *. (0.17 -. s *. (0.008 -. s *. 0.0002)))`, two are addresses in the memory of a machine, and two are records with data. No part of a polynomial has a name that says anything.
+The columns with 2 and with 12 places end in a refusal. In the last one the program is accepted, and after a build it costs what a right one costs. An equation whose types come from a form cannot stand there twice. For one, the Kit still checks each place by itself, and only while the places times the rows of the module stay under 4,000.
+
+**A row and a name for a nested part.** `aivk build` takes an element with several parts of its own out of its row, and any element where a row opens more than three brackets or ends in more than two. In the 57 rows of views of dev.40 it did that in 15. It made 24 names. Six are the class of the element and the others are its function. Three needed a number, and they are the worst ones: `article2` and `section2`, because the module has a function with that name, and `found2` for the result of `found`. The rows of the examples changed in this way:
+
+| What the build rewrote in the examples of dev.40 | Rows |
+|---|---|
+| One part, or one text, without its list | 45 |
+| Several parts before their function | 20 |
+| A nested part with a row and a name | 15 |
+| Two calls or more as a chain | 6 |
+
+In the sources outside of views it rewrote nothing, because dev.40 has already written `n |> double double` for `double(double(n))`. A row can be in several lines of this table. The HTML files and the answers of the service are those of dev.40. A [test](../../tools/cli/tests/html.rs) builds each result again and finds nothing to change. On 8,000 equations that are flat already the pass takes no time that we could measure.
+
+A part does not move if it has an effect and something before it in its row has one too. It does not leave what a `case` asks, or a row with `&&` or `||`. If the program with the new rows did not pass, the build would keep the old ones. No source of the repository has any of these.
+
+**What the build says.** Until dev.40 it said `Corrected src/site.aivl · 2 lines`. Now each kind of correction has one line, with the number of rows, the files and one example from the source, before and after. This holds for every correction of the Kit, because all of them go through one place. [One test](../../tools/cli/tests/corrected.rs) builds a project with more than 100 modules that need 45 kinds. The words of a line are those that the refusal of the same correction uses. Only the effects in the header of a private function have no line of their own, because the first line names those functions. Nobody has measured yet whether a model writes its next view flat after it has read this.
+
+**A part that goes down.** A parameter that only goes where parts go is a text until a caller gives it a part. Then the project is analysed once more. The first version did that for each function on the way. The table has one `aivk check` of a project where N functions hand their parameter on to the next one:
+
+| N | A part, first version | A part | A text |
+|---|---|---|---|
+| 50 | 0.97 s | 0.07 s | 0.03 s |
+| 100 | 1.97 s | 0.07 s | 0.03 s |
+| 200 | 4.16 s | 0.07 s | 0.03 s |
+| 400 | 9.62 s | 0.08 s | 0.04 s |
+| 800 | 25.5 s | 0.11 s | 0.05 s |
+
+**A fault of the chain that dev.40 has too.** The Kit writes `html.div(map(["https://a.example"], link))` as a chain, and then it refused the address as one from data. It did the same to a page or an address inside a list or a tuple before `|>`. A row with a call was right and the same row as a chain was not. A list before `|>` now gets what it gets between the parentheses of a call.
 
 ## Putting a page over the open one
 

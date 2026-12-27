@@ -4,7 +4,11 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
-A page is written with named parts, one chain in a row, so that no row ends in a run of closing brackets. The Kit also helps with a bracket that is missing or wrong. The HTML of a page is the same as before.
+A page is written with named parts, one chain in a row, so that no row ends in a run of closing brackets. A build writes the names and the rows by itself, and says what it rewrote. The Kit also helps with a bracket that is missing or wrong. The HTML of a page is the same as before.
+
+- `aivk build` gives an element with several parts of its own a row and a name. So `html.section([html.h2("Today"), html.ul([a, b])])` becomes `ul = [a, b] |> html.ul` and `[html.h2("Today"), ul] |> html.section`. It does the same for any element of a row that has more than three brackets open or ends in more than two. The name is the class of the element, if it has one, or its function. A name that the author wrote stays. If the element and something before it have an effect, it stays where it is and the build names the place.
+
+- `aivk build` says what it corrected. Each kind of correction has one line, with the number of rows, the files and one example from the source, before and after. A last line says that the files on disk have changed. `aivk check` and `aivk run` still say nothing about a form that they accept. Before, a build said only how many lines of each file it had corrected.
 
 - One part, or one text, stands without a list wherever a function or a field takes a list of parts: `html.h2("A new task")`, `html.li(html.a(Home, "The start"))`, `Html(..., main: card, ...)`. Until now `aivk build` wrote `html.h2([html.text("A new task")])`. It now writes the short form in every source. A text among other parts keeps `html.text`, because a class that somebody writes as a text would show on the page and nothing would say so. A list stays if only its brackets say that a value is a part, as in `wrap part = html.div([part])`.
 
@@ -25,6 +29,8 @@ A page is written with named parts, one chain in a row, so that no row ends in a
   - If the closers of one run have the wrong kind or order, as in `f([x)]`, the Kit writes the right ones, because the opening ones leave one way.
 
   - If closers are missing or too many in one place, the Kit tries every place where they can stand or go. If exactly one gives a program without another fault, that is the correction, and `aivk build` writes it. With more than one the program is refused, and the message has the row for each. Of 459 views with one wrong bracket, made from the two example sites, the Kit gave back the source of 454 and refused the others. None became another program.
+
+- A page or an address inside a list or a tuple before `|>` becomes an address, as it does between the parentheses of a call. `html.div(map(["https://a.example"], link))` was right, and the chain that `aivk build` makes of it was refused.
 
 - Several parts without their list, as in `html.section(title, tasks)`, become a list. If a text is among them the Kit refuses the call, because the text could be meant as a class.
 
