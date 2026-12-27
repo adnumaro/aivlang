@@ -80,27 +80,35 @@ main(_) ->
     io:format("ok ~b~n", [length(Pages)]).
 "##;
 
+#[cfg(feature = "server")]
 const ASKS: &str = "Act = Rename(key String, title String) | Sign | Mark(key note.Key) | BookASeat(size Size, seats Int, on Day, insured Bool, note Result(String, Nil), name Name, tags List(String), later Result(Day, Nil))
 Size = Small | ExtraLarge
 Name = Name(String)
 ";
-const SITE: &str = "view which = case which
-  Home -> frame([html.div([html.id(\"a\"), row(\"1\")]), html.div([html.id(\"b\"), row(\"2\")]), html.button(Mark(note.key(\"9\")), [html.text(\"Mark\")])])
+#[cfg(feature = "server")]
+const SITE: &str = "view which!Read<note> = case which
+  Home -> Ok(shown(note.get(note.key(\"9\"))))
+shown _ = frame([html.div([html.id(\"a\"), row(\"1\")]), html.div([html.id(\"b\"), row(\"2\")]), html.button(Mark(note.key(\"9\")), [html.text(\"Mark\")])])
+enter _ = frame([])
 row key = html.form(Rename(key, title: \"old\"), renaming)
 renaming _ title = [html.input(title, \"Title\", []), html.submit([html.text(\"Rename\")])]
-done act _ = case act
+done act _ _ = case act
   Mark(_) -> html.done(Home, \"Published.\")
-  _ -> html.go(Home)
-refused _ = html.refused(\"no\")
-say trouble = case trouble
+  Rename(..) -> html.go(Home)
+  Sign -> html.go(Home)
+  BookASeat(..) -> html.go(Home)
+refused _ _ _ = html.refused(\"no\")
+say trouble _ = case trouble
   Empty -> \"empty\"
   NoNumber -> \"number\"
   NoDay -> \"day\"
   NoChoice -> \"choice\"
   Stale -> \"stale\"
+  SentBefore -> \"before\"
   Unknown -> \"unknown\"
 frame main = Html(lang: \"en\", title: \"\", head: [], before: [], main:, after: [])
 ";
+#[cfg(feature = "server")]
 const WITH_ACTS: &str = "entry = 'rule'
 [encryption]
 cipher = 'aes-256-gcm'
@@ -123,11 +131,13 @@ base = '/notes'
 [modules.asks]
 imports = ['aiv/day', 'aiv/store/note']
 [modules.site]
-exports = ['view', 'done', 'refused', 'say']
+exports = ['view', 'done', 'refused', 'say', 'enter']
 imports = ['aiv/html', 'aiv/store/note', 'asks', 'sitemap']
+grants = ['Read<note>']
 [pages]
 module = 'sitemap'
 view = 'site.view'
+sign_in = 'site.enter'
 page.Home.path = '/'
 [acts]
 module = 'asks'
@@ -138,6 +148,7 @@ does = { Mark = 'note.publish' }
 ";
 
 /// Every act comes back from its own form, and a refusal goes to the form that was sent.
+#[cfg(feature = "server")]
 #[test]
 fn an_act_comes_back_from_its_form_and_a_refusal_goes_to_it() {
     let sources = [
@@ -159,6 +170,7 @@ fn an_act_comes_back_from_its_form_and_a_refusal_goes_to_it() {
     crate::runtime::tool(&app, "escript", dir.path(), &["sent.escript".into()]).unwrap();
 }
 
+#[cfg(feature = "server")]
 const SENT: &str = r##"#!/usr/bin/env escript
 %%! -noinput +fnu
 -mode(compile).
@@ -184,7 +196,7 @@ main(_) ->
     end,
     [begin
         Own = Act(rand:uniform(3)),
-        {ok, Own, <<"f g">>, [{<<"Act">>, _}, {<<"Version">>, <<"3">>}]} = P:sent(Body(Own))
+        {ok, Own, _, <<"f g">>, [{<<"Act">>, _}, {<<"Version">>, <<"3">>} | _]} = P:sent(Body(Own))
     end || _ <- lists:seq(1, 4000)],
     Faults = fun(S) -> {refused, _, _, _, All} = P:sent(iolist_to_binary(["Act=book-a-seat+f&", S])), All end,
     [{Sent, Wanted} = {Sent, Faults(Sent)} || {Sent, Wanted} <- [
@@ -192,33 +204,47 @@ main(_) ->
         {"size=tiny&seats=&on=&insured=x&name=Bo&tags=&later=2026-13-01", [{<<"size">>, no_choice}, {<<"seats">>, empty}, {<<"on">>, empty}, {<<"insured">>, stale}, {<<"later">>, no_day}]},
         {"size=small&size=small&seats=" ++ lists:duplicate(500, $9) ++ "&on=+123-01-01&insured=false&name=Bo", [{<<"size">>, stale}, {<<"seats">>, no_number}, {<<"on">>, no_day}]},
         {"", [{<<"size">>, no_choice} | [{F, empty} || F <- [<<"seats">>, <<"on">>, <<"insured">>, <<"name">>]]]}]],
-    {ok, {book_a_seat, small, 4, {day, 2026, 2, 3}, false, {error, nil}, {name, <<"Bo">>}, [], {error, nil}}, _, _} =
+    {ok, {book_a_seat, small, 4, {day, 2026, 2, 3}, false, {error, nil}, {name, <<"Bo">>}, [], {error, nil}}, _, _, _} =
         P:sent(<<"Act=book-a-seat+f&size=small&seats=+4+&on=2026-02-03&insured=false&name=Bo&note=">>),
     [stale = P:sent(Gone) || Gone <- [<<>>, <<"Act=gone+f">>, <<"Act=rename">>, <<"Act=rename+f&Act=rename+f">>]],
     %% The page again, with what somebody typed in the form that was sent and in no other one.
-    Page = 'aivapp@@site':view(home),
-    Adds = fun({rename, Key, _}) -> [{<<"Version">>, <<"v", Key/binary>>}]; (_) -> [] end,
-    Answer = fun(Refused) -> 'aiv@html':answer(Page, Adds, P:say(unknown), Refused) end,
+    put(aiv_host, spawn_link(fun Host() -> receive {aiv_asked, From, Tag, _} -> From ! {Tag, {error, nil}}, Host() end end)),
+    {ok, Page} = 'aivapp@@site':view(home),
+    %% The host hears which values the form fixes, and which fields have a control.
+    Adds = fun({rename, Key, _}, Fixed, Open) ->
+                {[{<<"key">>, Key}], [<<"title">>]} = {Fixed, Open},
+                [{<<"Version">>, <<"v", Key/binary>>}];
+              (_, [{<<"key">>, <<"9">>}], []) -> [] end,
+    Told = fun(Refused, Said) -> 'aiv@html':answer(Page, Adds, P:say(unknown, home), Refused, Said) end,
+    Answer = fun(Refused) -> Told(Refused, <<>>) end,
     Has = fun(Html, Part) -> {Part, true} = {Part, binary:match(Html, Part) =/= nomatch} end,
     Count = fun(Html, Part) -> length(binary:matches(Html, Part)) end,
     Fresh = Answer({error, nil}),
-    [Has(Fresh, Part) || Part <- [<<"name=\"Version\" value=\"v1\"">>, <<"<p id=\"Unknown\" role=\"alert\" hidden=\"\">unknown</p></body>">>]],
+    [Has(Fresh, Part) || Part <- [<<"name=\"Version\" value=\"v1\"">>, <<"<meta name=\"aiv-unknown\" content=\"unknown\"></head>">>]],
     0 = Count(Fresh, <<"aria-invalid">>),
-    Empty = Answer({ok, P:refused(P:sent(<<"Act=rename+b-rename&key=2&title=+">>))}),
+    Empty = Answer({ok, P:refused(P:sent(<<"Act=rename+b-rename&key=2&title=+">>), home)}),
     Has(Empty, <<"<strong id=\"b-rename-title-error\">empty</strong><input type=\"text\" id=\"b-rename-title\" name=\"title\" aria-required=\"true\" aria-describedby=\"b-rename-title-error\" aria-invalid=\"true\" autofocus=\"\" value=\" \">">>),
     {1, 1, 1} = {Count(Empty, <<"aria-invalid">>), Count(Empty, <<"autofocus">>), Count(Empty, <<"value=\"old\"">>)},
     Sent = [{<<"key">>, <<"1">>}, {<<"title">>, <<"<new>">>}],
-    Taken = Answer({ok, P:refused({{wrong, <<"title">>, <<"taken">>}, <<"rename">>, <<"a-rename">>, Sent})}),
+    Taken = Answer({ok, P:refused({{wrong, <<"title">>, <<"taken">>}, <<"rename">>, <<"a-rename">>, Sent}, home)}),
     [Has(Taken, Part) || Part <- [<<"<strong id=\"a-rename-title-error\">taken</strong>">>, <<"value=\"&lt;new&gt;\"">>]],
     %% Words for the whole form, or for a field that it does not show, stand at its start.
     [begin
-        Whole = Answer({ok, P:refused({Why, <<"rename">>, <<"a-rename">>, Sent})}),
+        Whole = Answer({ok, P:refused({Why, <<"rename">>, <<"a-rename">>, Sent}, home)}),
         Has(Whole, <<"id=\"a-rename\"><p role=\"alert\" tabindex=\"-1\" autofocus=\"\">", Words/binary, "</p>">>),
         {0, 1, 1} = {Count(Whole, <<"aria-invalid">>), Count(Whole, <<"autofocus">>), Count(Whole, <<"&lt;new&gt;">>)}
     end || {Why, Words} <- [{{refused, <<"closed">>}, <<"closed">>}, {{wrong, <<"key">>, <<"gone">>}, <<"gone">>}, {stale, <<"stale">>}]],
-    %% A form that the page does not have any more gets nothing, and no neighbour does.
-    Fresh = Answer({ok, P:refused({stale, <<"rename">>, <<"c-rename">>, Sent})}),
-    Button = Answer({ok, P:refused({{refused, <<"no">>}, <<"mark">>, <<"mark">>, []})}),
+    %% A form that the page does not have any more gets nothing, and no neighbour does. The words
+    %% stand at the start of the page then, as those about an act that is done.
+    [begin
+        [Head, Rest] = binary:split(Fresh, <<"<main>">>),
+        Top = <<Head/binary, "<main><p role=\"", Role/binary, "\" tabindex=\"-1\" autofocus=\"\">", Words/binary, "</p>", Rest/binary>>,
+        Top = Shown
+    end || {Role, Words, Shown} <- [
+        {<<"alert">>, <<"stale">>, Answer({ok, P:refused({stale, <<"rename">>, <<"c-rename">>, Sent}, home)})},
+        {<<"alert">>, <<"stale">>, Answer({ok, P:refused(P:sent(<<"Act=rename+c-rename&key=2&title=+">>), home)})},
+        {<<"status">>, <<"Saved &lt;it&gt;.">>, Told({error, nil}, <<"Saved <it>.">>)}]],
+    Button = Answer({ok, P:refused({{refused, <<"no">>}, <<"mark">>, <<"mark">>, []}, home)}),
     Has(Fresh, <<"<form method=\"post\"><input type=\"hidden\" name=\"Act\" value=\"mark mark\" autocomplete=\"off\"><input type=\"hidden\" name=\"key\" value=\"9\" autocomplete=\"off\"><button>Mark</button></form>">>),
     Has(Button, <<"<form method=\"post\"><p role=\"alert\" tabindex=\"-1\" autofocus=\"\">no</p>">>),
     io:format("ok~n").

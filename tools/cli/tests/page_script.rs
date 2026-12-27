@@ -418,6 +418,164 @@ fn without_a_network_the_browser_says_so_and_the_text_is_one_step_back() {
     assert_eq!(site.count("POST", "/add"), 0);
 }
 
+/// A page of the Kit with a form that asks an act, and the words for an answer that never comes.
+fn acting(title: &str, first: &str) -> String {
+    let form = "<form method=\"post\" id=\"rename\"><input type=\"hidden\" name=\"Once\" value=\"1\"><input id=\"field\" name=\"text\"><button id=\"send\">Rename</button></form>";
+    let words = "<meta name=\"aiv-unknown\" content=\"Nobody knows.\"></head>";
+    page(title, &format!("{first}{form}")).replace("</head>", words)
+}
+const TOLD: &str = "[rename.firstElementChild.textContent, rename.firstElementChild.checkVisibility(), document.activeElement === rename.firstElementChild, field.value, rename.hasAttribute('aria-busy'), document.querySelectorAll('[role=alert]').length]";
+
+/// A form that is on its way says so, for the style of the page and for a screen reader.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_form_is_busy_until_its_answer() {
+    let slow = Gate::default();
+    let held = slow.clone();
+    let site = Site::start(move |request| {
+        if request.method == "POST" {
+            held.pass();
+            return see("/list");
+        }
+        html(acting("List", ""))
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    tab.click("#send");
+    site.wait_for("POST", "/list", 1);
+    assert_eq!(tab.js("rename.getAttribute('aria-busy')"), "true");
+    slow.open();
+    tab.wait("!document.querySelector('#rename').hasAttribute('aria-busy')");
+    assert_eq!(tab.js("document.querySelector('[role=alert]')"), Value::Null);
+}
+
+/// The answer to a form is lost. The page shows what the server has now, with the text and with
+/// the words of the program, and sends nothing twice. Without a network it says the same.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_form_without_an_answer_says_that_nobody_knows() {
+    let times = AtomicUsize::new(0);
+    let site = Site::start(move |request| {
+        if request.method == "POST" {
+            times.fetch_add(1, Ordering::Relaxed);
+            return lost();
+        }
+        html(acting(&format!("Done {}", times.load(Ordering::Relaxed)), ""))
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    tab.fill("#field", "a long text");
+    tab.click("#send");
+    tab.wait("document.title === 'Done 1' && rename.firstElementChild.role === 'alert'");
+    assert_eq!(tab.js(TOLD), json!(["Nobody knows.", true, true, "a long text", false, 1]));
+    assert_eq!(site.count("POST", "/list"), 1);
+    tab.call("Network.enable", json!({}));
+    let network = |offline: bool| {
+        let speed = json!({"offline":offline, "latency":0, "downloadThroughput":-1, "uploadThroughput":-1});
+        tab.call("Network.emulateNetworkConditions", speed);
+    };
+    tab.js("location.reload()");
+    tab.wait("document.readyState === 'complete' && !document.querySelector('[role=alert]')");
+    tab.fill("#field", "another text");
+    network(true);
+    // The words stand there once, however often somebody tries.
+    for _ in 0..2 {
+        tab.js("document.activeElement.blur()");
+        tab.click("#send");
+        tab.wait("document.activeElement.role === 'alert' && !rename.hasAttribute('aria-busy')");
+        assert_eq!(tab.js(TOLD), json!(["Nobody knows.", true, true, "another text", false, 1]));
+    }
+    assert_eq!(tab.js("[location.pathname, document.title]"), json!(["/list", "Done 1"]));
+    // The next page takes the words away again.
+    network(false);
+    tab.click("#send");
+    tab.wait("document.title === 'Done 2'");
+    assert_eq!(site.count("POST", "/list"), 2);
+}
+
+/// Without the script the same mark moves the focus, so with it the words about a form are never
+/// missed: at a field that was there before, and at words that take the place of others.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn what_a_page_says_about_a_form_gets_the_focus_in_an_element_that_was_there() {
+    let times = AtomicUsize::new(0);
+    let site = Site::start(move |request| {
+        let field = |id: &str, wrong: &str| {
+            let (words, marks) = match wrong {
+                "" => (String::new(), String::new()),
+                _ => (format!("<strong id=\"{id}-error\">{wrong}</strong>"), format!(" aria-invalid=\"true\" aria-describedby=\"{id}-error\" autofocus")),
+            };
+            format!("<div><label for=\"{id}\">{id}</label>{words}<input id=\"{id}\" name=\"{id}\"{marks}></div>")
+        };
+        let shown = |said: &str, wrong: &str| {
+            let said = match said {
+                "" => String::new(),
+                _ => format!("<p role=\"status\" tabindex=\"-1\" autofocus>{said}</p>"),
+            };
+            page("List", &format!("{said}<form method=\"post\" id=\"add\">{}{}<button id=\"send\">Add</button></form>", field("name", ""), field("hours", wrong)))
+        };
+        if request.method == "POST" && request.field("hours") == Some("") {
+            let mut answer = html(shown("", "Fill this in."));
+            answer.status = 422;
+            return answer;
+        }
+        if request.method == "POST" {
+            times.fetch_add(1, Ordering::Relaxed);
+            return see("/list");
+        }
+        html(match times.load(Ordering::Relaxed) {
+            0 => shown("", ""),
+            at => shown(&format!("Added {at}."), ""),
+        })
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    let focus = "document.activeElement.id || document.activeElement.textContent";
+    // By the button, and with Return in another field.
+    tab.click("#send");
+    tab.wait("document.activeElement.id === 'hours'");
+    tab.fill("#name", "Shelves");
+    tab.js("document.querySelector('#name').focus(); window.told = []");
+    tab.press("Enter");
+    tab.wait("document.activeElement.id === 'hours'");
+    assert_eq!(tab.js("told"), json!(["List"]));
+    // In that field itself the focus does not move, so its words are said.
+    tab.js("told = []");
+    tab.press("Enter");
+    tab.wait("told.length === 1");
+    assert_eq!(tab.js(&format!("[{focus}, ...told, document.querySelector('#name').value]")), json!(["hours", "Fill this in.", "Shelves"]));
+    // The words about the second act take the place of those about the first.
+    for at in 1..3 {
+        tab.fill("#hours", "3");
+        tab.click("#send");
+        tab.wait(&format!("document.querySelector('[role=status]')?.textContent === 'Added {at}.'"));
+        assert_eq!(tab.js(focus), format!("Added {at}."));
+    }
+}
+
+/// An author styles `[role=alert]`, and may show what a browser hides. The words for an answer
+/// that never comes are in the head, where no rule makes them a part of the page.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn no_stylesheet_shows_the_words_for_an_answer_that_never_comes() {
+    let style = "p, [role=alert], [hidden], head, meta, template { display: block !important; visibility: visible !important }";
+    let site = Site::start(move |request| match request.path.as_str() {
+        "/author.css" => reply(200, "text/css", style),
+        _ => html(acting("List", "").replace("</head>", "<link rel=\"stylesheet\" href=\"/author.css\"></head>")),
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    assert_eq!(tab.js("getComputedStyle(document.head).display"), "block");
+    assert_eq!(tab.js("document.querySelector('meta[name=aiv-unknown]').content"), "Nobody knows.");
+    assert_eq!(tab.js("document.documentElement.innerText.includes('Nobody')"), false);
+    let tree = tab.call("Accessibility.getFullAXTree", json!({})).to_string();
+    assert!(tree.contains("Rename") && !tree.contains("Nobody knows"), "{tree}");
+}
+
 /// The policy of a page forbids that a form ends at another origin, with and without the script. A
 /// page with an ordinary refresh gets there in both.
 #[test]
@@ -1913,7 +2071,7 @@ fn focus_goes_to_the_nearest_place_when_its_element_is_gone() {
 
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]
-fn a_new_page_gets_the_focus_at_its_heading_and_a_new_field_when_it_asks() {
+fn a_new_page_gets_the_focus_at_its_heading_or_at_the_field_that_asks() {
     let gate = Gate::default();
     let held = gate.clone();
     let site = Site::start(move |request| match request.path.as_str() {
@@ -1951,10 +2109,10 @@ fn a_new_page_gets_the_focus_at_its_heading_and_a_new_field_when_it_asks() {
     gate.open();
     tab.wait("document.title === 'At /list?late-edit'");
     assert_eq!(tab.js("document.activeElement.id"), "other");
-    // It is not new the second time.
+    // The field is there already, and the page asks again.
     tab.click("#edit");
     tab.wait("document.title === 'At /list?edit'");
-    assert_eq!(tab.js("document.activeElement.id"), "edit");
+    assert_eq!(tab.js("document.activeElement.id"), "name");
     tab.click("#make");
     tab.wait("document.title === 'At /item/7'");
     assert_eq!(tab.js("document.activeElement.tagName"), "MAIN");
@@ -2163,6 +2321,41 @@ fn a_change_of_the_view_reaches_the_open_page_and_keeps_the_text() {
     tab.wait("document.title === 'three'");
     assert_eq!(tab.js("field.value"), "typed");
     assert!(tab.same_document());
+    tell.send("").unwrap();
+}
+
+/// A tab in the background holds no connection. It learns what changed when somebody looks at it.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_hidden_tab_leaves_its_connection_to_the_others() {
+    let (tell, told) = mpsc::channel();
+    let told = Arc::new(Mutex::new(told));
+    let view = Arc::new(Mutex::new("one"));
+    let shown = view.clone();
+    let site = Site::start(move |request| match request.path.as_str() {
+        "/changes" => {
+            let mut stream = reply(200, "text/event-stream", "");
+            stream.events = Some(told.clone());
+            stream
+        }
+        _ => html(whole(*shown.lock().unwrap(), &format!("{SCRIPT}{STREAM}"), "")),
+    });
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/list"));
+    site.wait_for("GET", "/changes", 1);
+    let turn = |hidden: bool| {
+        tab.js(&format!("Object.defineProperty(document, 'hidden', {{ value: {hidden}, configurable: true }}); document.dispatchEvent(new Event('visibilitychange'))"));
+    };
+    turn(true);
+    *view.lock().unwrap() = "two";
+    tell.send("changed").unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(tab.js("document.title"), "one");
+    tell.send("").unwrap();
+    turn(false);
+    tab.wait("document.title === 'two'");
+    assert_eq!(site.count("GET", "/changes"), 2);
     tell.send("").unwrap();
 }
 

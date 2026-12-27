@@ -2,10 +2,12 @@
 %% may be kept follows from the effects of its view, and the headers follow from what a page
 %% can hold. The Kit generates the functions that start with `own_` from the checked program.
 %%
-%% own_view(Page) is {ok, Html} or {error, nil}. own_page(Tag) is {Name, Kind, Personal, Acts}:
-%% the name in the source, what holds for somebody who has not signed in (closed, kept or
-%% asked), whether the page can differ for a person, and whether the script has something to do.
-%% own_missing(), own_failed() and own_sign_in() are {ok, Html} or none. own_files() is a list
+%% own_view(Page) is {ok, Html} or {error, nil}. own_page(Tag) is
+%% {Name, Kind, Personal, State, Forms}: the name in the source, what holds for somebody who has
+%% not signed in (closed, kept or asked), whether the page can differ for a person, whether its
+%% address has a state, and whether it has a form that asks an act (packages/http/acts.hrl).
+%% own_missing(), own_failed() and own_sign_in(Page) are {ok, Html} or none, and Page is the one
+%% that somebody asked for. own_files() is a list
 %% of {Path, Entry, Type}: the path as bytes, the name in the archive and the media type.
 %% A service with pages defines AIV_WEB and AIV_PAGES. own_shown() has each field of its
 %% record that a view gets, with whether everybody has it who reads the record.
@@ -63,12 +65,28 @@ pages_start() ->
     Contents = maps:from_list(Entries),
     Files = #{Path => page_entry(Type, maps:get(Entry, Contents)) || {Path, Entry, Type} <- own_files()},
     #{<<"/aiv/page.mjs">> := {_, Digest, _, _}} = Files,
+    Runs = <<"<script type=\"module\" src=\"/aiv/page.mjs?v=", Digest/binary, "\"></script>">>,
+    %% aivk dev starts each version of the program in the place of the one before. The connection
+    %% to this address ends then, and the script asks for the open page again.
+    Watch = case os:getenv("AIV_DEV") of
+        "1" -> <<"<link rel=\"alternate\" type=\"text/event-stream\" href=\"/aiv/changes\">", Runs/binary>>;
+        _ -> none
+    end,
+    %% The pages that a browser may fetch before somebody opens them. While somebody develops,
+    %% such a page could be the one of the version before.
+    Ahead = case Files of
+        #{<<"/aiv/ahead.json">> := {_, Rules, _, _}} when Watch =:= none ->
+            [{<<"Speculation-Rules">>, <<"\"/aiv/ahead.json?v=", Rules/binary, "\"">>}];
+        _ -> []
+    end,
     Terms = #{
         files => Files,
         %% The archive holds the program, the files and this host. A text without effects
         %% depends on nothing else but its address and the origin.
         program => crypto:hash(sha256, Bytes),
-        script => <<"<script type=\"module\" src=\"/aiv/page.mjs?v=", Digest/binary, "\"></script>">>
+        script => Runs,
+        watch => Watch,
+        ahead => Ahead
     },
     ok = persistent_term:put(aiv_pages, Terms#{failed => none}),
     %% When a view fails is no time to find out that this page fails too.
@@ -88,11 +106,22 @@ page_entry(Type, Bytes) ->
 %% An image or a font is compressed already.
 page_text(<<"text/", _/binary>>) -> true;
 page_text(<<"image/svg+xml">>) -> true;
-page_text(<<"application/", Rest/binary>>) -> lists:member(Rest, [<<"json">>, <<"xml">>, <<"manifest+json">>]);
+page_text(<<"application/", Rest/binary>>) -> lists:member(Rest, [<<"json">>, <<"xml">>, <<"manifest+json">>, <<"speculationrules+json">>]);
 page_text(_) -> false.
 
 %% The answer to a request that has its turn. `kept` says that the connection stays open.
 page_request(Socket, _, _, invalid, _) -> respond(Socket, 400, none);
+page_request({gen_tcp, Handle} = Socket, _, _, {'GET', <<"/aiv/changes">>, _, _}, _) ->
+    case persistent_term:get(aiv_pages) of
+        #{watch := none} -> respond(Socket, 404, none);
+        _ ->
+            %% It waits without a turn, and ends with the browser or with this program.
+            Wait = spawn(fun() -> receive go -> _ = gen_tcp:recv(Handle, 0) after 3000 -> ok end, close_socket(Socket) end),
+            ok = gen_tcp:send(Handle, <<"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\n\r\nretry: 200\n\n">>),
+            ok = gen_tcp:controlling_process(Handle, Wait),
+            Wait ! go,
+            handed_off
+    end;
 page_request(Socket, Owner, Host, {Method, Target, Headers, Given}, Keep) ->
     Start = erlang:monotonic_time(microsecond),
     Origin = case Socket of {ssl, _} -> <<"https://", Host/binary>>; _ -> <<>> end,
@@ -149,79 +178,110 @@ page_found({error, nil}, _, Headers, Origin, Owner) ->
 page_found({ok, Page}, Path, Headers, Origin, Owner) ->
     {url, Address} = 'aiv@pages':address(Page),
     case binary:split(Address, <<"?">>) of
-        [Path | _] -> page_shown(Page, Address, Headers, Origin, Owner);
+        [Path | _] -> page_shown(Page, Address, Headers, Origin, Owner, plain);
         %% A browser keeps a 308 for as long as it likes, unless it has to ask.
         _ -> {page, 308, [{<<"Location">>, Address}, {<<"Cache-Control">>, <<"no-cache">>}], <<>>}
     end.
 
 %% A person gets a page of their own, which nobody else keeps. Whoever has not signed in, or
 %% not any more, gets the same page as everybody, until the view reads what is for somebody.
-page_shown(Page, Address, Headers, Origin, Owner) ->
-    {Name, Kind, Personal, Acts} = own_page(case Page of _ when is_atom(Page) -> Page; _ -> element(1, Page) end),
-    Give = fun(Own, Runs, Reader) ->
-        page_given(Page, Address, Headers, Origin, {Name, Own, Runs}, Reader)
-    end,
+%% Show is plain, or {Status, Refused} for the page that answers a form (page_refusal/2).
+page_shown(Page, Address, Headers, Origin, Owner, Show) ->
+    {Name, Kind, Personal, State, _} = own_page(page_tag_of(Page)),
     put(page_asked, false),
-    Who = case Personal of true -> page_person(Headers, Origin, Owner); false -> none end,
+    Who = case Personal orelse Show =/= plain of true -> page_person(Headers, Origin, Owner); false -> none end,
+    Said = case Show =:= plain andalso is_binary(Who) of
+        true -> page_said(Headers, Origin, Owner, Who, Address);
+        false -> <<>>
+    end,
+    Give = fun(Own, Runs, Reader) ->
+        Offer = page_offer(Who, Owner, Address),
+        page_given(Page, Address, Headers, Origin, {Own, Runs}, Reader, Offer, {Show, Said})
+    end,
     Mine = case Who of
-        none -> Give(Kind, Acts, none);
+        none -> Give(Kind, State, none);
         nobody -> nobody;
         {failed, _, _} -> Who;
         %% The script asks again when a browser takes this page out of its memory.
         Person -> Give(private, true, page_reader(Person, Owner))
     end,
     Open = case get(page_asked) of
-        _ when Mine =:= nobody, Kind =/= closed -> Give({visitor, Kind}, Acts, page_visitor(Owner));
+        _ when Mine =:= nobody, Kind =/= closed -> Give({visitor, Kind}, State, page_visitor(Owner));
         %% The view asked the service nothing, which then never saw this token.
         false when Kind =:= closed, Mine =/= nobody -> page_knows(Who, Owner, Mine, nobody);
         _ -> Mine
     end,
-    case Open of
-        nobody -> page_closed(Headers, Origin, Owner);
-        lost -> page_lost(Headers, Origin, Owner, Who);
-        {failed, Why, Place} -> page_failed(Name, Why, Place, Headers, Origin);
+    case {Open, Show} of
+        {nobody, _} -> page_closed(Headers, Origin, Owner, Page, {error, nil});
+        {lost, _} -> page_lost(Headers, Origin, Owner, Who);
+        %% Nobody knows whether the act is done, and the page that would say so cannot be made.
+        {{failed, Why, Place}, {503, _}} -> page_unknown(Page, Why, Place, Headers, Origin);
+        {{failed, Why, Place}, _} -> page_failed(Name, Why, Place, Headers, Origin);
         _ -> Open
     end.
 
-page_given(Page, Address, Headers, Origin, {Name, Kind, Acts}, Reader) ->
-    #{program := Program, script := Script} = persistent_term:get(aiv_pages),
+page_tag_of(Value) when is_atom(Value) -> Value;
+page_tag_of(Value) -> element(1, Value).
+
+page_name(Page) -> element(1, own_page(page_tag_of(Page))).
+
+page_given(Page, Address, Headers, Origin, {Kind, State}, Reader, Offer, {Show, Said}) ->
+    #{program := Program} = persistent_term:get(aiv_pages),
     %% The text of a view without effects follows from what is in this digest. So the answer
     %% that nothing has changed needs no view.
-    Kept = Kind =:= kept orelse Kind =:= {visitor, kept},
+    Kept = Show =:= plain andalso (Kind =:= kept orelse Kind =:= {visitor, kept}),
     Known = case Kept of true -> page_tag([Program, 0, Origin, 0, Address]); false -> none end,
     case page_same(Known, Headers) of
         true -> {page, 304, page_cache(Kind, Known), none};
         false ->
-            Own = case Acts of true -> Script; false -> <<>> end,
             Ran = page_run(fun() ->
                 case own_view(Page) of
-                    {ok, Html} -> {ok, 'aiv@pages':document(Page, Html, Origin, Own)};
+                    {ok, Html} ->
+                        Host = {fun page_adds/3, page_refusal(Show, Page), Said},
+                        {ok, 'aiv@pages':document(Page, Html, Origin, Host)};
                     {error, _} -> lost
                 end
-            end, Reader),
-            case Ran of
-                {ok, Text} ->
-                    Tag = case Kept of true -> Known; false -> page_tag(Text) end,
-                    case not Kept andalso page_same(Tag, Headers) of
-                        true -> {page, 304, page_cache(Kind, Tag), none};
-                        false -> page_whole(200, page_cache(Kind, Tag), Text, Acts, Headers, Origin)
+            end, Reader, Offer),
+            case {Ran, Show} of
+                {{ok, Text}, {Status, _}} ->
+                    page_whole(Status, page_alone(Kind), Text, State, Headers, Origin);
+                {{ok, Text}, plain} ->
+                    %% A form has values for one use, and the words about an act are said once.
+                    case get(page_offered) orelse Said =/= <<>> of
+                        true ->
+                            Cache = page_alone(Kind) ++ [page_set_cookie(said, Headers, Origin, <<>>, <<"0">>) || Said =/= <<>>],
+                            page_whole(200, Cache, Text, State, Headers, Origin);
+                        false ->
+                            %% With and without the script it is another page.
+                            Tag = case Kept of true -> Known; false -> page_tag([atom_to_binary(State), Text]) end,
+                            case not Kept andalso page_same(Tag, Headers) of
+                                true -> {page, 304, page_cache(Kind, Tag), none};
+                                false -> page_whole(200, page_cache(Kind, Tag), Text, State, Headers, Origin)
+                            end
                     end;
-                Other -> Other
+                {Other, _} -> Other
             end
     end.
 
-%% The page that asks somebody to sign in, at the address that they asked for. It is the same
-%% whether or not the record exists. A client that is no browser learns what to send.
-page_closed(Headers, Origin, Owner) ->
-    Fields = [{<<"WWW-Authenticate">>, <<"Bearer">>} | page_alone(nobody)],
-    Ran = page_run(fun() ->
-        case own_sign_in() of none -> none; {ok, Html} -> {ok, 'aiv@html':render(Html)} end
-    end, page_visitor(Owner)),
+%% The page that asks somebody to sign in, at the address that they asked for, which the form
+%% carries as Back. It is the same whether or not the record exists. A client that is no browser
+%% learns what to send. There is no Page only if a request by hand names none and / is none.
+page_closed(Headers, Origin, Owner, Page, Refused) ->
+    Fields = [{<<"WWW-Authenticate">>, <<"Bearer">>} | page_alone({visitor, closed})],
+    Ran = Page =/= none andalso page_run(fun() ->
+        case own_sign_in(Page) of
+            none -> none;
+            {ok, Html} -> {ok, 'aiv@pages':shown(Html, Page, {fun page_adds/3, page_refusal(Refused, Page), <<>>})}
+        end
+    end, page_visitor(Owner), page_offer(nobody, Owner, page_address(Page))),
     case Ran of
-        none -> {page, 401, [{<<"Content-Type">>, <<"text/plain; charset=utf-8">>} | Fields], page_phrase(401)};
+        Alone when Alone =:= false; Alone =:= none ->
+            {page, 401, [{<<"Content-Type">>, <<"text/plain; charset=utf-8">>} | Fields], page_phrase(401)};
         {ok, Text} -> page_whole(401, Fields, Text, false, Headers, Origin);
         {failed, Why, Place} -> page_failed(<<"sign_in">>, Why, Place, Headers, Origin)
     end.
+
+page_address(Page) -> {url, Address} = 'aiv@pages':address(Page), Address.
 
 %% A shared cache answers for a minute without asking. A browser always asks, so whoever
 %% opens a page after a new version sees that one.
@@ -229,7 +289,7 @@ page_cache(kept, Tag) -> page_cache(<<"public, max-age=0, s-maxage=60">>, Tag);
 page_cache(asked, Tag) -> page_cache(<<"no-cache">>, Tag);
 %% No shared cache keeps what belongs to a person. A browser gives the page back without a
 %% question on a step back, and with this Vary not after the session has ended.
-page_cache(private, Tag) -> [{<<"ETag">>, Tag} | page_alone(person)];
+page_cache(private, Tag) -> [{<<"ETag">>, Tag} | page_alone(private)];
 page_cache({visitor, Kind}, Tag) ->
     [{<<"Vary">>, ?PERSONS} | proplists:delete(<<"Vary">>, page_cache(Kind, Tag))];
 page_cache(Rule, Tag) ->
@@ -243,9 +303,10 @@ page_lost(Headers, Origin, Owner, Who) ->
             none -> none;
             {ok, Html} -> {ok, 'aiv@html':render(Html)}
         end
-    end, case Person of nobody -> page_visitor(Owner); _ -> page_reader(Person, Owner) end),
+    end, case Person of nobody -> page_visitor(Owner); _ -> page_reader(Person, Owner) end, page_offer(nobody, Owner, none)),
+    Kind = case Person of nobody -> {visitor, lost}; _ -> private end,
     case Ran of
-        {ok, Text} -> page_whole(404, page_alone(Person), Text, false, Headers, Origin);
+        {ok, Text} -> page_whole(404, page_alone(Kind), Text, false, Headers, Origin);
         none -> {missing, 404, page_plain(), page_phrase(404)};
         {failed, Why, Place} -> page_failed(<<"missing">>, Why, Place, Headers, Origin)
     end.
@@ -253,42 +314,63 @@ page_lost(Headers, Origin, Owner, Who) ->
 %% What the person sees says nothing about the program. The operator learns where to look, and
 %% nothing about who asked for what.
 page_failed(Name, Why, Place, Headers, Origin) ->
-    Event = #{event => page_failed, page => Name, why => Why},
-    request_event(case Place of <<>> -> Event; _ -> Event#{at => Place} end),
-    Status = case Why of error -> 500; asks -> 500; _ -> 503 end,
+    page_reported(Name, Why, Place),
+    Status = case Why of error -> 500; asks -> 500; unread -> 500; _ -> 503 end,
     case persistent_term:get(aiv_pages) of
         #{failed := none} -> {failed, Status, page_plain(), page_phrase(Status)};
         #{failed := Text} ->
             page_whole(Status, [{<<"Cache-Control">>, <<"no-cache">>}], Text, false, Headers, Origin)
     end.
 
+%% The act whose record the view did not read, or where a function stopped.
+page_reported(Name, Why, Place) ->
+    Event = #{event => page_failed, page => Name, why => Why},
+    request_event(case {Why, Place} of
+        {_, <<>>} -> Event;
+        {unread, _} -> Event#{act => Place};
+        _ -> Event#{at => Place}
+    end).
+
 %% A view runs alone, with the limits of a query. It gets no socket, header or address of a
 %% person, and what it leaves behind goes with its process.
-page_run(View, Reader) ->
+%% Reader answers what it reads, and Offer gives the hidden values of a form that it shows. The
+%% host keeps which version of each record it has read, because a form carries that one.
+page_run(View, Reader, Offer) ->
     Host = self(),
+    put(page_read, #{}),
+    put(page_offered, false),
     {Pid, Ref} = spawn_opt(fun() ->
         process_flag(sensitive, true),
         put(aiv_host, Host),
         exit({page, try View() catch _:Reason:Stack -> {failed, error, page_place(Reason, Stack)} end})
     end, [monitor, {max_heap_size, #{size => ?VIEW_HEAP, kill => true, error_logger => false}}]),
-    page_wait(Pid, Ref, Reader, ?VIEW_TIME, ?VIEW_ASKS).
+    page_wait(Pid, Ref, Reader, Offer, ?VIEW_TIME, ?VIEW_ASKS).
 
 %% The time of a view is its own. The time of its questions belongs to the database, which has
 %% limits for each of them.
-page_wait(Pid, Ref, Reader, Time, Asks) ->
+page_wait(Pid, Ref, Reader, Offer, Time, Asks) ->
     Start = erlang:monotonic_time(millisecond),
+    Rest = fun() -> max(0, Time - (erlang:monotonic_time(millisecond) - Start)) end,
     Stop = fun(Result) -> exit(Pid, kill), demonitor(Ref, [flush]), Result end,
     receive
         {'DOWN', Ref, process, Pid, {page, Result}} -> Result;
         {'DOWN', Ref, process, Pid, _} -> {failed, memory, <<>>};
+        {aiv_asked, Pid, Tag, {offer, Act, Fixed, Open}} ->
+            case Offer(Act, Fixed, Open) of
+                {ok, Values} ->
+                    Pid ! {Tag, Values},
+                    page_wait(Pid, Ref, Reader, Offer, Rest(), Asks);
+                {unread, Name} -> Stop({failed, unread, Name})
+            end;
         {aiv_asked, Pid, _, _} when Asks =:= 0 -> Stop({failed, asks, <<>>});
         {aiv_asked, Pid, Tag, Question} ->
             put(page_asked, true),
-            Left = Time - (erlang:monotonic_time(millisecond) - Start),
+            Left = Rest(),
             case Reader(Question) of
                 {ok, Answer} ->
+                    page_noted(Question, Answer),
                     Pid ! {Tag, Answer},
-                    page_wait(Pid, Ref, Reader, max(0, Left), Asks - 1);
+                    page_wait(Pid, Ref, Reader, Offer, Left, Asks - 1);
                 Other -> Stop(Other)
             end
     after Time -> Stop({failed, time, <<>>})
@@ -299,10 +381,18 @@ page_place(#{gleam_error := panic, module := Module, function := Name, file := F
     <<Module/binary, ".", Name/binary, " in ", File/binary, ", line ", (integer_to_binary(Line))/binary>>;
 page_place(_, Stack) -> iolist_to_binary(place(Stack)).
 
-page_whole(Status, Cache, Text, Acts, Headers, Origin) ->
+page_whole(Status, Cache, Written, Acts, Headers, Origin) ->
+    #{watch := Watch, script := Script, ahead := Ahead} = persistent_term:get(aiv_pages),
+    %% The renderer escapes what comes from data, so what looks like a tag is one.
+    Runs = Watch =/= none orelse Acts orelse binary:match(Written, <<"<form">>) =/= nomatch,
+    More = case Watch of none -> Script; _ -> Watch end,
+    Text = case Runs of
+        true -> binary:replace(Written, <<"</head>">>, <<More/binary, "</head>">>);
+        false -> Written
+    end,
     Fields = [{<<"Content-Type">>, <<"text/html; charset=utf-8">>},
-              {<<"Content-Security-Policy">>, page_policy(Acts, Origin)},
-              {<<"Cross-Origin-Opener-Policy">>, <<"same-origin">>} | Cache],
+              {<<"Content-Security-Policy">>, page_policy(Runs, Origin)},
+              {<<"Cross-Origin-Opener-Policy">>, <<"same-origin">>} | Ahead ++ Cache],
     case byte_size(Text) > ?SMALL andalso page_unzips(Headers) of
         true -> {page, Status, [{<<"Content-Encoding">>, <<"gzip">>} | Fields], zlib:gzip(Text)};
         false -> {page, Status, Fields, Text}
@@ -329,9 +419,17 @@ page_phrase(308) -> <<"308 Permanent Redirect">>;
 page_phrase(400) -> <<"400 Bad Request">>;
 page_phrase(401) -> <<"401 Unauthorized">>;
 page_phrase(404) -> <<"404 Not Found">>;
+page_phrase(403) -> <<"403 Forbidden">>;
 page_phrase(405) -> <<"405 Method Not Allowed">>;
+page_phrase(409) -> <<"409 Conflict">>;
+page_phrase(414) -> <<"414 URI Too Long">>;
+page_phrase(422) -> <<"422 Unprocessable Content">>;
+page_phrase(431) -> <<"431 Request Header Fields Too Large">>;
 page_phrase(500) -> <<"500 Internal Server Error">>;
 page_phrase(503) -> <<"503 Service Unavailable">>.
+
+page_sent_to(Kind, Where, More) ->
+    {Kind, 303, [{<<"Location">>, Where}, {<<"Cache-Control">>, <<"no-store">>} | More], <<>>}.
 
 %% Weak, because the compressed text and the plain one have the same.
 page_tag(Bytes) ->
@@ -368,23 +466,26 @@ http_request(Socket, Owner, Host, Request, Keep) -> page_request(Socket, Owner, 
 
 respond(Socket, Status, _) -> page_send(Socket, Status, page_plain(), page_phrase(Status), false, false).
 
-page_post(_, _, _, _, _) -> page_refused().
+page_post(Target, Headers, Given, Origin, Owner) -> page_act(Target, Headers, Given, Origin, Owner).
 page_person(_, _, _) -> nobody.
 page_reader(_, _) -> none.
 page_visitor(_) -> none.
 page_knows(_, _, Known, _) -> Known.
 page_alone(_) -> [{<<"Cache-Control">>, <<"no-cache">>}].
+page_offer(_, _, _) -> fun(_, _, _) -> {ok, []} end.
+page_said(_, _, _, _, _) -> <<>>.
+page_set_cookie(_, _, _, _, _) -> error(no_service).
 -else.
 %% A page that nobody gets twice without a question to the service.
-page_alone(nobody) -> [{<<"Cache-Control">>, <<"no-cache">>}, {<<"Vary">>, ?PERSONS}];
+page_alone({visitor, _}) -> [{<<"Cache-Control">>, <<"no-cache">>}, {<<"Vary">>, ?PERSONS}];
 page_alone(_) -> [{<<"Cache-Control">>, <<"private, no-cache">>}, {<<"Vary">>, ?PERSONS}].
 
 %% Who asks, as the digest of their token. The service resolves it at each question, so a token
 %% that somebody took away ends here at once.
-page_person(#{<<"authorization">> := Given}, _, _) ->
-    case Given of <<"Bearer ", Token/binary>> -> page_digest(Token); _ -> nobody end;
+%% A proxy can have an Authorization of its own, so only this kind says who asks.
+page_person(#{<<"authorization">> := <<"Bearer ", Token/binary>>}, _, _) -> page_digest(Token);
 page_person(Headers, Origin, Owner) ->
-    case page_cookie(Headers, Origin) of
+    case page_cookie(session, Headers, Origin) of
         none -> nobody;
         Session ->
             try session_person(Session, Owner)
@@ -397,24 +498,29 @@ page_digest(Token) ->
 
 %% A browser accepts the first name only with a certificate, for this host and for every path.
 %% Without one, the services on one computer share their cookies, so the name has the port.
-page_cookie_name(_, <<"https://", _/binary>>) -> <<"__Host-aiv-session">>;
-page_cookie_name(#{<<"host">> := Host}, <<>>) ->
+%% `said` is the other cookie, with the words about an act for the page after it.
+page_cookie_name(Which, _, <<"https://", _/binary>>) -> <<"__Host-aiv-", (atom_to_binary(Which))/binary>>;
+page_cookie_name(Which, #{<<"host">> := Host}, <<>>) ->
     [_, Port] = binary:split(Host, <<":">>),
-    <<"aiv-session-", Port/binary>>.
+    <<"aiv-", (atom_to_binary(Which))/binary, "-", Port/binary>>.
 
-page_cookie(Headers, Origin) ->
-    Name = page_cookie_name(Headers, Origin),
+page_cookie(Which, Headers, Origin) ->
+    Name = page_cookie_name(Which, Headers, Origin),
     Size = byte_size(Name),
     Pairs = binary:split(maps:get(<<"cookie">>, Headers, <<>>), <<";">>, [global]),
-    case [Value || Pair <- Pairs, <<Own:Size/binary, "=", Value/binary>> <- [string:trim(Pair)], Own =:= Name] of
+    case [Value || Pair <- Pairs, <<Own:Size/binary, "=", Value/binary>> <- [page_unspaced(Pair)], Own =:= Name] of
         [Value | _] -> Value;
         [] -> none
     end.
 
+%% The cookie of another program can have bytes that are no text.
+page_unspaced(<<" ", Rest/binary>>) -> page_unspaced(Rest);
+page_unspaced(Pair) -> Pair.
+
 %% No script needs the cookie. A form on another website does not send it, and a link there does.
-page_set_cookie(Headers, Origin, Value, Seconds) ->
+page_set_cookie(Which, Headers, Origin, Value, Seconds) ->
     Secure = case Origin of <<>> -> <<>>; _ -> <<"; Secure">> end,
-    {<<"Set-Cookie">>, <<(page_cookie_name(Headers, Origin))/binary, "=", Value/binary, "; Path=/; Max-Age=",
+    {<<"Set-Cookie">>, <<(page_cookie_name(Which, Headers, Origin))/binary, "=", Value/binary, "; Path=/; Max-Age=",
                          Seconds/binary, "; HttpOnly; SameSite=Lax", Secure/binary>>}.
 
 %% The two addresses for the sessions of a browser. The listener has refused every request that
@@ -426,7 +532,7 @@ page_post(Target, Headers, Given, Origin, Owner)
         Form when Target =:= <<"/aiv/session">> -> page_sign_in(Form, Headers, Origin, Owner);
         Form -> page_sign_out(Form, Headers, Origin, Owner)
     end;
-page_post(_, _, _, _, _) -> page_refused().
+page_post(Target, Headers, Given, Origin, Owner) -> page_act(Target, Headers, Given, Origin, Owner).
 
 page_form(#{<<"content-type">> := <<"application/x-www-form-urlencoded", _/binary>>}, Given)
         when byte_size(Given) =< ?FORM_SIZE ->
@@ -436,22 +542,24 @@ page_form(_, <<>>) -> #{};
 page_form(_, _) -> invalid.
 
 page_sign_in(Form, Headers, Origin, Owner) ->
-    Digest = page_digest(string:trim(maps:get(<<"token">>, Form, <<>>))),
+    %% Whoever copies a token can take a space or a line end with it.
+    Digest = try page_digest(string:trim(maps:get(<<"token">>, Form, <<>>))) catch _:_ -> nobody end,
     Known = case Digest of nobody -> nobody; _ -> page_knows(Digest, Owner, known, nobody) end,
     try Known =:= known andalso session_open(Digest, Owner) of
-        false when Known =:= nobody -> page_closed(Headers, Origin, Owner);
+        %% The address of this answer is no page, so the form keeps the one that it had.
+        false when Known =:= nobody -> page_closed(Headers, Origin, Owner, page_back(Form), {401, unknown_key});
         false -> page_unavailable(Known, Headers, Origin);
         Session ->
             %% A browser has one session. The one before ends here.
-            try session_end(page_cookie(Headers, Origin), Owner) catch _:_ -> ok end,
-            page_moved(Form, [page_set_cookie(Headers, Origin, Session, <<?SESSION_SECONDS>>)])
+            try session_end(page_cookie(session, Headers, Origin), Owner) catch _:_ -> ok end,
+            page_moved(Form, [page_set_cookie(session, Headers, Origin, Session, <<?SESSION_SECONDS>>)])
     catch _:_ -> page_unavailable({failed, unavailable, <<>>}, Headers, Origin) end.
 
 %% The browser drops every page of the site that it has kept, also those in its memory.
 page_sign_out(Form, Headers, Origin, Owner) ->
     try
-        ok = session_end(page_cookie(Headers, Origin), Owner),
-        page_moved(Form, [page_set_cookie(Headers, Origin, <<>>, <<"0">>), {<<"Clear-Site-Data">>, <<"\"cache\"">>}])
+        ok = session_end(page_cookie(session, Headers, Origin), Owner),
+        page_moved(Form, [page_set_cookie(session, Headers, Origin, <<>>, <<"0">>), {<<"Clear-Site-Data">>, <<"\"cache\"">>}])
     catch
         %% The session is still there, and nobody should believe that it has ended.
         _:_ -> page_unavailable({failed, unavailable, <<>>}, Headers, Origin)
@@ -459,13 +567,15 @@ page_sign_out(Form, Headers, Origin, Owner) ->
 
 page_unavailable({failed, Why, Place}, Headers, Origin) -> page_failed(<<"session">>, Why, Place, Headers, Origin).
 
-%% `Back` is the page where the form stood. Nothing else than a page of this site counts.
 page_moved(Form, More) ->
-    Where = case 'aiv@pages':read(maps:get(<<"Back">>, Form, <<"/">>)) of
-        {ok, Page} -> {url, Address} = 'aiv@pages':address(Page), Address;
-        {error, nil} -> <<"/">>
-    end,
-    {session, 303, [{<<"Location">>, Where}, {<<"Cache-Control">>, <<"no-store">>} | More], <<>>}.
+    Where = case page_back(Form) of none -> <<"/">>; Page -> page_address(Page) end,
+    page_sent_to(session, Where, More).
+
+%% `Back` is the page where the form stood. Nothing else than a page of this site counts, and
+%% without one it is the first page.
+page_back(Form) ->
+    Read = [Page || Address <- [maps:get(<<"Back">>, Form, <<"/">>), <<"/">>], {ok, Page} <- ['aiv@pages':read(Address)]],
+    case Read of [Page | _] -> Page; [] -> none end.
 
 %% The questions of a view have the rights of the person, as GET /tasks/KEY has them, and get
 %% what is public besides. Each is a transaction of its own, and no connection waits while the

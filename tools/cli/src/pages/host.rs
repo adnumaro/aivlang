@@ -1,16 +1,25 @@
 //! What the host of pages has to know about a checked program, as Erlang. Whether a page may
 //! be kept and whether the script has something to do there follow from the program, so no
 //! contract says it (packages/http/pages.hrl).
-use super::{OWN, Page, Site, binary};
+use super::{OWN, Page, Part, Site, binary};
 use crate::{Diagnostic, backend, project::Checked};
 use aiv_core::strings::to_snake_case;
-use std::{fs, path::Path};
+use std::{collections::BTreeSet, fs, path::Path};
 
 /// The folder of the archive with the files, each under a number: a name in `static/` can
 /// have any character.
 const FOLDER: &str = "static";
 
 impl Page {
+    /// Whether it can differ for somebody who has signed in. A form has hidden values for the
+    /// person who gets it, and the words about an act stand on the page after it.
+    fn personal(&self, app: &Checked, goals: &BTreeSet<String>) -> bool {
+        self.reads()
+            || self.effects.contains("Person")
+            || goals.contains(&self.name)
+            || app.acts.iter().any(|acts| self.asks.iter().any(|act| acts.does(act)))
+    }
+
     /// Whether its text depends on the program and its address alone, for everybody who has
     /// not signed in. A panic comes each time.
     fn kept(&self) -> bool {
@@ -54,6 +63,45 @@ fn media(name: &str) -> &'static str {
     }
 }
 
+/// The pages that a browser may fetch before somebody opens them: those that are the same for
+/// everybody each time. A page with a field leaves out the words that belong to another page.
+fn ahead(app: &Checked) -> Option<String> {
+    let pages = app.pages.iter().flat_map(|site| &site.pages);
+    let goals = crate::acts::goals(app);
+    let pages = pages.filter(|page| page.kept() && !page.personal(app, &goals));
+    let clause = |page: &Page| {
+        // The names of the fields say nothing here, and a word can have a character of the pattern.
+        let part = |(at, part): (usize, &Part)| match part {
+            Part::Word(word) => {
+                let special = |c: char| if c.is_ascii_alphanumeric() { c.into() } else { format!("\\{c}") };
+                word.chars().map(special).collect()
+            }
+            Part::Field(..) => format!(":p{at}"),
+        };
+        let parts: Vec<String> = page.path.iter().enumerate().map(part).collect();
+        let link = |parts: &[String]| {
+            let path: String = parts.iter().map(|part| format!("{part}/")).collect();
+            serde_json::json!({"href_matches":format!("/{path}")})
+        };
+        let mut all = vec![link(&parts)];
+        for (at, own) in page.path.iter().enumerate() {
+            let Part::Field(_, words) = own else { continue };
+            for word in words {
+                let mut other = parts.clone();
+                other[at] = part((at, &Part::Word(word.clone())));
+                all.push(serde_json::json!({"not":link(&other)}));
+            }
+        }
+        match all.len() {
+            1 => all.remove(0),
+            _ => serde_json::json!({"and":all}),
+        }
+    };
+    let all: Vec<_> = pages.map(clause).collect();
+    let rule = serde_json::json!({"prefetch":[{"where":{"or":all},"eagerness":"moderate"}]});
+    (!all.is_empty()).then(|| rule.to_string())
+}
+
 /// Put the files of the program into `dir`, where the packager takes them into the archive.
 pub(crate) fn stage(app: &Checked, dir: &Path) -> Result<(), Diagnostic> {
     let folder = dir.join(FOLDER);
@@ -62,7 +110,11 @@ pub(crate) fn stage(app: &Checked, dir: &Path) -> Result<(), Diagnostic> {
     for (at, name) in files.names.iter().enumerate() {
         files.copy(name, &folder.join(at.to_string()))?;
     }
-    fs::write(folder.join(files.names.len().to_string()), aiv_http::SCRIPT)?;
+    let own = files.names.len();
+    fs::write(folder.join(own.to_string()), aiv_http::SCRIPT)?;
+    if let Some(rules) = ahead(app) {
+        fs::write(folder.join((own + 1).to_string()), rules)?;
+    }
     Ok(())
 }
 
@@ -71,23 +123,30 @@ pub(crate) fn host(app: &Checked) -> String {
     let site = app.pages.as_ref().expect("a program with pages");
     let files = app.statics.clone().unwrap_or_default();
     let script = format!("{OWN}/page.mjs");
+    let rules = ahead(app).map(|_| format!("{OWN}/ahead.json"));
     let row = |(at, name): (usize, &String)| {
         let path = binary(&format!("/{name}"));
-        format!("{{{path},\"{FOLDER}/{at}\",<<\"{}\">>}}", media(name))
+        let media = match Some(name) == rules.as_ref() {
+            true => "application/speculationrules+json",
+            false => media(name),
+        };
+        format!("{{{path},\"{FOLDER}/{at}\",<<\"{media}\">>}}")
     };
-    let rows: Vec<_> = files.names.iter().chain([&script]).enumerate().map(row).collect();
+    let all = files.names.iter().chain([&script]).chain(&rules);
+    let rows: Vec<_> = all.enumerate().map(row).collect();
     let shown = app.gate.iter().flat_map(|gate| &gate.shown);
     let shown = shown.map(|(field, plain)| format!("<<\"{field}\">> => {plain}"));
     let shown: Vec<_> = shown.collect();
     format!(
-        "{}own_files() -> [{}].\nown_shown() -> #{{{}}}.\n",
-        functions(site),
+        "{}{}own_files() -> [{}].\nown_shown() -> #{{{}}}.\n",
+        functions(app, site),
+        crate::acts::host(app),
         rows.join(",\n    "),
         shown.join(",")
     )
 }
 
-fn functions(site: &Site) -> String {
+fn functions(app: &Checked, site: &Site) -> String {
     let called = |name: &str| {
         let (module, function) = name.split_once('.').expect("a judged name");
         format!("'{}':'{function}'", backend::beam_name(module))
@@ -97,9 +156,10 @@ fn functions(site: &Site) -> String {
         true => format!("own_view(Page) -> {view}(Page).\n"),
         false => format!("own_view(Page) -> {{ok, {view}(Page)}}.\n"),
     };
+    let goals = crate::acts::goals(app);
     let page = |page: &Page| {
         format!(
-            "own_page('{}') -> {{<<\"{}\">>, {}, {}, {}}}",
+            "own_page('{}') -> {{<<\"{}\">>, {}, {}, {}, {}}}",
             to_snake_case(&page.name),
             page.name,
             match (page.closed, page.kept()) {
@@ -107,8 +167,9 @@ fn functions(site: &Site) -> String {
                 (_, true) => "kept",
                 _ => "asked",
             },
-            page.reads() || page.effects.contains("Person"),
-            page.has_state()
+            page.personal(app, &goals),
+            page.has_state(),
+            !page.asks.is_empty()
         )
     };
     let pages: Vec<_> = site.pages.iter().map(page).collect();
@@ -121,6 +182,9 @@ fn functions(site: &Site) -> String {
         pages.join(";\n"),
         value("own_missing", &site.missing),
         value("own_failed", &site.failed),
-        value("own_sign_in", &site.sign_in)
+        match &site.sign_in {
+            Some(name) => format!("own_sign_in(Page) -> {{ok, {}(Page)}}.\n", called(name)),
+            None => "own_sign_in(_) -> none.\n".into(),
+        }
     )
 }

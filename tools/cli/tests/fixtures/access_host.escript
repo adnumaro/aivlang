@@ -128,7 +128,8 @@ attempt(Scope,Live) -> attempt(Scope,Live,1).
 attempt(Scope,Live,Revision) ->
     try gate_publish(Scope,<<"example">>,<<"doc">>,<<"publish">>,Revision,Live)
     catch
-        throw:aiv_denied -> denied
+        %% As gate_transact answers a route in JSON.
+        throw:Why when Why =:= aiv_denied; Why =:= aiv_sent; Why =:= aiv_changed -> denied
     end.
 
 %% Each insert is opened, resealed and opened again with a different key

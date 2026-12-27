@@ -20,6 +20,7 @@ const move = Element.prototype.moveBefore ? method(Element, "moveBefore") : inse
 const attributes = getter(Element, "attributes"), attribute = method(Element, "getAttribute");
 const setAttribute = method(Element, "setAttributeNodeNS");
 const dropAttribute = method(Element, "removeAttributeNode");
+const mark = method(Element, "setAttribute"), unmark = method(Element, "removeAttribute");
 const within = method(Element, "querySelectorAll"), some = method(Element, "querySelector");
 const equal = method(Node, "isEqualNode"), markup = getter(Element, "outerHTML");
 const matches = method(Element, "matches"), closest = method(Element, "closest");
@@ -326,9 +327,10 @@ function show({ page, ok, same }, act) {
     for (let node = focused; node; node = parent(node)) line.push(node);
     const { selectionStart: start = null, selectionEnd: end } = focused ?? {};
     const box = act?.source && closest(act.source, "dialog, [popover]");
-    // A field that asks for focus gets it when it is new and the person has not gone elsewhere.
-    const first = act && focused === act.focus && page.querySelector("[autofocus]");
     patch(page, same, act?.form);
+    // As in a browser without this script, what the page marks for the focus gets it, also in an
+    // element that was there before. Not if the person has gone elsewhere since.
+    const first = act && focused === act.focus && document.querySelector("[autofocus]");
     sent.clear();
     remember();
     // What the person did from a dialog or a menu is done, unless the answer still has it open.
@@ -345,7 +347,10 @@ function show({ page, ok, same }, act) {
         if (target === focused && start !== null && (focused.selectionStart !== start || focused.selectionEnd !== end))
             focused.setSelectionRange(start, end, focused.selectionDirection);
     }
-    if (act) document.ariaNotify?.(document.title);
+    // A field that has the focus already is not read out again, and it can have new words.
+    const about = first && first === focused && attribute(first, "aria-describedby")?.split(" ") || [];
+    const words = about.map(id => document.getElementById(id)?.textContent).join(" ");
+    if (act) document.ariaNotify?.(words || document.title);
 }
 
 // Sends the request that the browser would send, and reads a whole page or throws.
@@ -444,6 +449,8 @@ function onNavigate(event) {
     } });
 
     const flight = data && (flying = { form, text: spell(data) });
+    if (flight && form) mark(form, "aria-busy", "true");
+    let lost = false;
     event.intercept({ ...quiet, async precommitHandler(commit) {
         try {
             answer = await ask(to, request).catch(error => {
@@ -451,6 +458,7 @@ function onNavigate(event) {
                 // The answer is lost, and the server may have done what the form asks. Never send it
                 // again: show what the server has now, with the form as the person left it.
                 act = { focus: act.focus };
+                lost = true;
                 return ask(location.href, { signal });
             });
             answer.same = isSame(answer, form);
@@ -460,6 +468,7 @@ function onNavigate(event) {
         } catch (error) {
             const { response } = error;
             if (signal.aborted || response?.status === 204 || response?.status === 205) throw error;
+            if (data && !response && unsure(form)) throw error;
             // Without a network the browser shows its error page, which takes the place of a page with
             // the same address. One step more keeps this page, and the text in it, one step back.
             if (data && !response) history.pushState(null, "", location.href);
@@ -468,16 +477,35 @@ function onNavigate(event) {
             throw error;
         } finally {
             if (flying === flight) flying = null;
+            if (flight && form) unmark(form, "aria-busy");
         }
     }, async handler() {
         try {
             show(answer, act);
             path = location.pathname;
-            if (!answer.same || location.hash) event.scroll();
+            if (lost) unsure(form);
+            else if (!answer.same || location.hash) event.scroll();
         } catch {
             location.reload();
         }
     } });
+}
+
+// No answer came, so nobody knows whether the form did something. The head of a page with an act has
+// the words for that. They go to the start of the form, or of the page if the form is not there any
+// more, and the next page takes them away.
+let unsaid = null;
+function unsure(form) {
+    const text = document.querySelector("meta[name=aiv-unknown]")?.content;
+    if (!text) return false;
+    const place = form && document.contains(form) ? form : document.querySelector("main") ?? document.body;
+    unsaid?.remove();
+    unsaid = document.createElement("p");
+    mark(unsaid, "role", "alert");
+    unsaid.textContent = text;
+    insert(place, unsaid, nodes(place)[0] ?? null);
+    focusOn(unsaid, true);
+    return true;
 }
 
 const spell = data => JSON.stringify([...data].map(([name, value]) => [name, value.name ?? value]));
@@ -503,15 +531,23 @@ async function refresh() {
         if (error.response) location.reload();
     }
 }
-function listen(address, before) {
-    const stream = new EventSource(address);
-    stream.onopen = () => {
-        if (before) refresh();
-        before = true;
+function listen(address) {
+    let stream = null, before = document.hidden;
+    const open = () => {
+        // A browser has six connections for one site, and each tab would take one of them.
+        if (document.hidden) return stream?.close();
+        if (stream && stream.readyState !== EventSource.CLOSED) return;
+        stream = new EventSource(address);
+        stream.onopen = () => {
+            if (before) refresh();
+            before = true;
+        };
+        stream.onmessage = refresh;
+        // Firefox gives up when the server is away for a moment.
+        stream.onerror = () => stream.readyState === EventSource.CLOSED && setTimeout(open, 1000);
     };
-    stream.onmessage = refresh;
-    // Firefox gives up when the server is away for a moment.
-    stream.onerror = () => stream.readyState === EventSource.CLOSED && setTimeout(listen, 1000, address, true);
+    document.addEventListener("visibilitychange", open);
+    open();
 }
 
 // A browser takes a page out of its memory without a question, also after the person has signed out or

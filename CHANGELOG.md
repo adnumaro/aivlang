@@ -31,6 +31,10 @@ This is the canonical version history for the language, compiler, Kit and runtim
   - `aivk teach --html` is the lesson, and `aivk teach --library=html` lists the functions. The guide has a page on [HTML pages](docs/guide/pages/html-pages.md) and one on [the module](docs/guide/modules/aiv-html.md). `examples/pages` has a front page, an article and a page of a wiki.
 - Added a script for the browser, `packages/http/page.mjs`, that puts the next version of a page over the open one and keeps what the person was doing: typed text, focus, scroll, open parts and media. It is the same file for every application, and every page works without it. `just page-check` runs its tests in Chromium. The [evidence](docs/research/evidence.md#putting-a-page-over-the-open-one) has its rules, its size and a comparison with plain navigation, which is about as fast on pages of up to 1,000 rows.
 
+- A service whose people are in a file keeps its connection to the database when it refuses a request. Before, each refusal inside a transaction cost a new login, so a request for a record of somebody else took about 8 ms instead of 3 and loaded the database more than a granted one. A connection on which a statement failed is still thrown away.
+
+- The host of a service or of a site answers 414 to an address of more than 8,192 bytes, and 431 to such a header or to more than 32 of them. Before, the connection ended without an answer.
+
 - Added the pages of a site as one closed type. A module without equations lists them, as in `Page = Home | Pricing | Post(slug String)`, and one exported function gives the HTML of each. A page without a row in that function does not compile. Neither does a link to a page that does not exist, or one without a field: `html.a(Post("first"), [...])` takes the page itself.
 
   - A new kind of contract, `contracts/pages`, gives each page its address: `aivk form pages/sitemap view=site.view Home.path=/ Post.path=/blog/{slug}/`. The Kit proposes the address of a new page. A page keeps its address when somebody renames it in the type. The fields in `state` stand in the query, and one with its value at the start is left out. So one page has one address. Two pages with the same address, a field without a place and a field that no text can say are refused. The new codes are `H006` to `H010`.
@@ -85,6 +89,10 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - The script for the browser asks the server again when a page comes out of the memory of the browser, so a private page does not stay on the screen after somebody has signed out. A test in Chromium makes that event itself, because the headless browser does not use this memory.
 
+  - `aivk dev` builds the program again when a file in `src`, `static` or `contracts` or `aiv.toml` changes, and starts it at the same address with the same records. The open page shows the change by itself. If the new version does not compile, the one from before keeps running. For this, `aivk dev` puts the script of the Kit into every page. A change took about 1.3 seconds on one computer, for a service with four modules.
+
+  - A browser may fetch a page before somebody opens it, if the view of that page has no effects. The host says so with the header `Speculation-Rules` and a file that the Kit derives from the addresses of the pages. A page with an effect is never in it, also if its address looks like the one of another page. Chromium uses it, and other browsers ignore it.
+
   - `aivk dev` prints the address of the pages as `site`, and `aivk inspect` says who opens each page and which fields it can show. A service with several databases has no pages yet.
 
 - Added `aivk judge`. It works out from the value of a page what somebody gets who hears it or uses a keyboard: the role and the name of each part, the headings, the links with their text and the tables with their headers. It refuses what is wrong, names the repair in the words of `aiv/html` and gives the place of the call that built the part. No browser runs.
@@ -107,7 +115,19 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - A new kind of contract, `contracts/acts`, says what each act does: `aivk form acts/asks done=site.done refused=site.refused say=site.say Rename.does=task.change`. The Kit proposes the operation whose fields fit. It refuses an act without one that claims to have changed something, and a field that the operation would lose. The new code is `H012`.
 
-  - Every outcome has words, or the program does not compile. `done` has a row for each act, and `say` one for each mistake and for an answer that never arrived. A row with `_` that hides `Unknown` is refused.
+  - Every outcome has words, or the program does not compile. `done` has a row for each act, and `say` one for each mistake, for a page that is out of date, for a form that was sent before and for an answer that never arrived. Neither may have a row with `_`, which would take what nobody has thought of.
+
+  - `done`, `refused` and `say` get the page with the form, and the function in `sign_in` the page that somebody asked for. So an act can lead back to a filtered list, and a site in two languages answers in the language of the page. `refused` also gets the text of the `Reject` in the rule, so a program does not write a condition of the rule twice.
+
+  - A service does what a form asks, with the rights of the person and by the rule of the service, and leads to the page in `done`, which says so once. A refused form comes back with the text of the person and the words at the field.
+
+  - A form that comes twice is done once. If somebody else has changed the record since the person saw it, the page comes back as it is now, with the text of the person.
+
+  - The hidden values of a form carry a signature. The service does nothing that no page has offered to this person. So the view has to read the record of a form, and `H012` refuses a page that does not, and a control for the key of the record.
+
+  - The script of the pages marks a form with `aria-busy` while it is on its way, and shows the words of `Unknown` if no answer comes. Every form works without the script.
+
+  - Whoever signs in from a page comes back to that page, also after a wrong key.
 
   - `html.sign_in` and `html.sign_out` are the forms of a session. Only `html.password` takes the key, and no act can carry one.
 
@@ -117,7 +137,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - A type of a store always carries the name of the store, as in `task.Key` or `pages.Key`. `aivk build` writes it where only one store can be meant. So a second store changes nothing in a source.
 
-  - `Html` and `Node` have no parameter for the acts any more. `aivk teach --acts` is the lesson, and the guide has a page on [forms and acts](docs/guide/pages/forms-and-acts.md). `examples/pages` has a search. The [evidence](docs/research/evidence.md#forms-and-acts) has the checks and the limits. A served site answers a search, and a service takes the form to sign in. No program can receive an act yet.
+  - `Html` and `Node` have no parameter for the acts any more. `aivk teach --acts` is the lesson, and the guide has a page on [forms and acts](docs/guide/pages/forms-and-acts.md). `examples/pages` has a search, and `examples/desk` is a service with a list, a page for each task and three acts. The [evidence](docs/research/evidence.md#forms-and-acts) has the checks and the limits.
 
 - Added `aivk walk`. It goes from page to page as each person of a site or a service does, judges every page and finds what one page alone cannot show. No browser, no server and no database runs.
 
@@ -125,9 +145,11 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - The records of a service come from the types and the rule. The Kit changes one field after the other and keeps what the rule accepts, so nobody writes them, and no page shows a record that cannot exist. It also visits the service without any record.
 
-  - New codes: `Y013` for one title on two kinds of pages or on every page of a kind, `Y014` for a link to a page that this person does not get, `Y015` for a view that stops or asks too much, `Y016` for an act that no page offers, and `Y017` for a page that leads nowhere else. `Y003` covers a link to a part that another page does not have.
+  - New codes: `Y013` for one title on two kinds of pages or on every page of a kind, `Y014` for a link to a page that this person does not get, `Y015` for a view that stops or asks too much, `Y016` for an act that no page offers, `Y017` for a page that leads nowhere else, and `Y018` for an act or a choice that a view leaves out and the service accepts all the same. `Y003` covers a link to a part that another page does not have.
 
-  - Each person gets at most 1,000 pages, or as many as `--limit` says, and a list without an end takes nothing from the other kinds of pages. If anything was left out, the answer never says `OK`, and the line `Not shown` names it. `--json` has the field `complete`. It sends no act yet.
+  - Each person gets at most 1,000 pages, or as many as `--limit` says, and a list without an end takes nothing from the other kinds of pages. If anything was left out, the answer never says `OK`, and the line `Not shown` names it. `--json` has the field `complete`.
+
+  - For every record that a page shows, the walk asks the service in memory about the acts that no page offered this person with it, and about the choices that a control does not show. If the rights and the rule accept one, the condition stands only in the view. No act is sent.
 
   - `aivk judge` and the walk stop a view that takes more than a second or too much memory, and name it with `Y015`. Before, a view that never ended kept the judge busy for ever. `aivk check` of a site says how many pages are not judged and with which commands. The `AGENTS.md` of a new project and `aivk teach` name them too. The tree of a date no longer says that it is required, because Chromium does not.
 

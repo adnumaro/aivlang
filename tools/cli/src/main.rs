@@ -462,7 +462,7 @@ enum Action {
         #[arg(long, value_name = "DIGEST")]
         expect: Option<String>,
     },
-    /// Serve a site, or run a web project on a fresh disposable PostgreSQL database.
+    /// Serve a site, or run a web project on a fresh disposable PostgreSQL database. A saved change starts the next version.
     #[cfg(feature = "server")]
     Dev {
         #[arg(default_value = ".")]

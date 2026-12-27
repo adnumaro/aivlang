@@ -57,6 +57,11 @@ fn a_page_shows_each_person_what_they_may_read() {
     let cross = "Sec-Fetch-Site: cross-site\r\nSec-Fetch-Mode: navigate\r\nSec-Fetch-Dest: document\r\n";
     assert_eq!(page(url, "", "/desk/a/", cross).0, 401);
     assert_eq!(page(url, &f.member, TASK, cross).0, 400);
+    // The answer to too much is the same for a page and for a route in JSON.
+    for path in ["/desk/", "/tasks/"] {
+        let long = request(url, &f.owner, "GET", &format!("{path}{}", "a".repeat(20_000)), "", 414);
+        assert_eq!(long, json!({"error":"target"}));
+    }
     // Whoever loses their place in the directory loses the page with the next request.
     let (_, head, _) = page(url, &f.editor, "/desk/a/", "");
     let tag = format!("If-None-Match: {}\r\n", header(&head, "ETag"));
@@ -65,6 +70,39 @@ fn a_page_shows_each_person_what_they_may_read() {
     assert_eq!(page(url, &f.editor, "/desk/a/", &tag).0, 401);
     assert_eq!(get(&f.editor, "/desk/"), shut);
     assert_eq!(page(url, &f.member, "/desk/a/", &tag).0, 304);
+}
+
+/// Everybody can ask for a record that is not theirs. That costs the database no login.
+#[test]
+fn a_refused_read_keeps_its_connection() {
+    let f = Fixture::new();
+    let (project, _) = tasks_with(&f, projects::desk);
+    let host = f.start(&project);
+    let url = host.address.as_str();
+    request(url, &f.owner, "PUT", TASK, VALUE, 200);
+    let mut admin = Client::connect(&f.admin_url, NoTls).unwrap();
+    let mut open = || -> std::collections::BTreeSet<i32> {
+        let rows = admin.query("SELECT pid FROM pg_stat_activity WHERE usename = $1", &[&f.login]).unwrap();
+        rows.iter().map(|row| row.get(0)).collect()
+    };
+    // The service opens a connection when it needs one, and up to four.
+    for _ in 0..8 {
+        request(url, &f.owner, "GET", TASK, "", 200);
+    }
+    let before = open();
+    for _ in 0..8 {
+        assert_eq!(page(url, &f.owner, "/desk/other/", "").0, 404);
+        assert_eq!(page(url, &secret(), "/desk/a/", "").0, 401);
+        request(url, &f.owner, "GET", "/tasks/other", "", 403);
+        request(url, &secret(), "GET", TASK, "", 403);
+    }
+    assert!(before.is_superset(&open()), "{before:?} {:?}", open());
+    // A refusal in the middle of a write leaves nothing behind for the next request.
+    request(url, &f.owner, "PUT", TASK, &VALUE.replace("one", "two"), 403);
+    let kept = request(url, &f.owner, "GET", TASK, "", 200);
+    assert_eq!(kept["version"], 1);
+    assert_eq!(page(url, &f.member, "/desk/a/", "").0, 200);
+    assert!(before.is_superset(&open()), "{before:?} {:?}", open());
 }
 
 /// A field with the reader `public` is for whoever has the address of the page, and no other
@@ -204,6 +242,15 @@ fn a_browser_signs_in_and_out() {
     assert_eq!((code, main), (200, format!("<h1>Paint &lt;it&gt;</h1><p>Version 1, {PRIVATE}</p>")));
     assert_eq!(header(&head, "Cache-Control"), "private, no-cache");
     assert!(head.contains("script-src 'self'"), "{head}");
+    // Neither the cookie of another program nor the login of a proxy stands in the way.
+    let mut socket = TcpStream::connect(url).unwrap();
+    write!(socket, "GET /desk/a/ HTTP/1.1\r\nHost: {url}\r\nConnection: close\r\nAuthorization: Basic eDp5\r\nCookie: x=").unwrap();
+    socket.write_all(b"\xff\xfe; ").unwrap();
+    write!(socket, "{name}={owner}\r\n\r\n").unwrap();
+    let mut answer = String::new();
+    socket.read_to_string(&mut answer).unwrap();
+    assert!(answer.starts_with("HTTP/1.1 200 "), "{answer}");
+    assert_eq!(enter("token=%FF%FE", "").0, 400);
     // A copy of the table has neither the cookie nor the token.
     let all = admin.query(&rows, &[]).unwrap();
     assert_eq!(all.len(), 5);

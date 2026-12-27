@@ -563,6 +563,111 @@ fn labels(all: &str, name: &str) -> Vec<String> {
     fields.iter().map(first).collect()
 }
 
+/// The pages of the service `tasks` with a form to rename a task, one to add notes and a button
+/// to finish it, and a search that changes nothing.
+#[track_caller]
+pub fn acting(root: &Path) {
+    let texts = [
+        ("asks", "Act = Rename(key task.Key, title String) | Finish(key task.Key, status Status) | Note(key task.Key, notes Result(String, Nil)) | Find(name String)\n"),
+        ("sitemap", "Page = Home | Tasks(after Result(String, Nil)) | One(key task.Key) | Other(key task.Key)\n"),
+        ("site", r#"view page!Read<task> = case page
+  Home -> Ok(frame("Desk", [html.form(Find(_), finding)]))
+  Tasks(after) -> after |> task.list tasks Ok
+  One(key) -> case task.get(key)
+    Ok(found) -> found |> one Ok
+    Error(Nil) -> Error(Nil)
+  Other(key) -> case task.get(key)
+    Ok(_) -> Ok(frame("Other", [html.button(Finish(key: task.key("b"), status: Done), [html.text("Finish")])]))
+    Error(Nil) -> Error(Nil)
+tasks page task.Listed = frame("Tasks", map(page.items, row))
+row found task.Found = html.div([html.id(found.key), html.text(found.value.title), html.button(Finish(key: found.key, status: Done), [html.text("Finish")])])
+one found task.Found =
+  version = found.version
+  notes = noted(found.value.notes)
+  frame(found.value.title, [html.p([html.text(f"Version $version:d, $notes")]), html.form(Rename(key: found.key, title: found.value.title), renaming), html.form(Note(key: found.key, notes: Error(Nil)), noting), html.button(Finish(key: found.key, status: Done), [html.text("Finish")])])
+noted notes = case notes
+  Ok(text) -> text
+  Error(Nil) -> "notes hidden"
+renaming _ title = [html.input(title, "Title", []), html.submit([html.text("Rename")])]
+noting _ notes = [html.textarea(notes, "Notes", []), html.submit([html.text("Save")])]
+finding name = [html.input(name, "Name", []), html.submit([html.text("Go")])]
+done act key page = case act
+  Rename(title:, ..) -> html.done(One(task.key(key)), "Now it is " <> title <> ".")
+  Finish(..) -> html.done(page, "Finished.")
+  Note(..) -> html.done(One(task.key(key)), "Noted.")
+  Find(name) -> html.go(One(task.key(name)))
+refused act why page = case why
+  Ok("taken") -> html.wrong("title", "This title is taken.")
+  Ok(_) -> html.refused(place(page) <> " cannot change now.")
+  Error(Nil) -> html.refused(named(act) <> " is not allowed.")
+named act = case act
+  Rename(..) -> "Renaming"
+  _ -> "That"
+place page = case page
+  One(_) -> "This task"
+  _ -> "Nothing here"
+say trouble page = case trouble
+  Empty -> "Fill this in."
+  NoNumber -> "Write a whole number."
+  NoDay -> "Write a day."
+  NoChoice -> "Choose one."
+  Stale -> "Somebody changed it. Here it is as it is now."
+  SentBefore -> place(page) <> " has this form already."
+  Unknown -> "Nobody knows whether that was saved."
+lost = frame("Nothing here", [])
+enter page = frame(place(page) <> " needs a key", [html.sign_in("This key is not known.", signing)])
+signing token = [html.password(token, "Your key", []), html.submit([html.text("Sign in")])]
+sorry = frame("Later", [])
+frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
+"#),
+    ];
+    for (name, text) in texts {
+        fs::write(root.join(format!("src/{name}.aivl")), text).unwrap();
+    }
+    fill(root, "web/tasks", &["list=true"]);
+    // The rule refuses one title, and a finished task is closed.
+    edit(root, "src/task.aivl", "old.status == Open && next == Task(..old, status: Done)", "old.status == Open");
+    edit(root, "src/task.aivl", "  !allowed ->", "  prior != Error(Nil) && next.title == \"taken\" -> Reject(\"taken\")\n  !allowed ->");
+    fill(root, "modules/asks", &["exports=none", "imports=aiv/store/task,domain"]);
+    fill(root, "modules/sitemap", &["exports=none", "imports=aiv/store/task"]);
+    fill(root, "modules/site", &["exports=view,done,refused,say,lost,enter,sorry", "imports=aiv/html,asks,domain,sitemap", "grants=Read<task>", "calls=none"]);
+    let pages = ["view=site.view", "missing=site.lost", "sign_in=site.enter", "failed=site.sorry", "Home.path=/", "Tasks.path=/desk/", "Tasks.state=after none", "One.path=/desk/{key}/", "Other.path=/other/{key}/"];
+    fill(root, "pages/sitemap", &pages);
+    fill(root, "acts/asks", &["done=site.done", "refused=site.refused", "say=site.say", "Rename.does=task.change", "Finish.does=task.change", "Note.does=task.change"]);
+}
+
+/// The same service, where each person may add two tasks, with a form for it on the first page.
+#[track_caller]
+pub fn adding(root: &Path) {
+    acting(root);
+    edit(root, "src/asks.aivl", " | Find(", " | Add(title String, status Status, effort Int, notes String) | Find(");
+    edit(root, "src/site.aivl", "[html.form(Find(_), finding)]", "[html.form(Find(_), finding), html.form(Add(title: _, status: Open, effort: 3, notes: \"Mine\"), adding)]");
+    edit(root, "src/site.aivl", "finding name =", "adding title _ _ _ = [html.input(title, \"Title\", []), html.submit([html.text(\"Add\")])]\nfinding name =");
+    edit(root, "src/site.aivl", "  Find(name) ->", "  Add(..) -> html.done(One(task.key(key)), \"Added.\")\n  Find(name) ->");
+    fill(root, "web/tasks", &["owned=2"]);
+    fill(root, "acts/asks", &["Add.does=task.create"]);
+}
+
+/// The names and values that a browser sends for the form of a page that asks this act, with
+/// what somebody typed into some of its fields.
+#[track_caller]
+pub fn sending(page: &str, act: &str, typed: &[(&str, &str)]) -> String {
+    let plain = |text: &str| text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&");
+    let part = |tag: &str, name: &str| tag.split_once(&format!(" {name}=\"")).map(|(_, rest)| plain(rest.split('"').next().unwrap()));
+    let asks = format!("name=\"Act\" value=\"{act} ");
+    let form = page.split("<form").find(|form| form.contains(&asks)).unwrap_or_else(|| panic!("no form for {act}\n{page}"));
+    let inputs = form.split("</form>").next().unwrap().split('<').filter(|tag| tag.starts_with("input") || tag.starts_with("textarea"));
+    let mut body = String::new();
+    for tag in inputs {
+        let name = part(tag, "name").unwrap();
+        let own = typed.iter().find(|(own, _)| *own == name).map(|(_, text)| (*text).to_owned());
+        let text = own.or_else(|| part(tag, "value")).or_else(|| Some(plain(tag.split_once('>')?.1))).unwrap_or_default();
+        let quoted: String = text.bytes().map(|byte| match byte { b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'-' | b'_' => (byte as char).to_string(), byte => format!("%{byte:02X}") }).collect();
+        body += &format!("{}{name}={quoted}", if body.is_empty() { "" } else { "&" });
+    }
+    body
+}
+
 /// The pages of `desk` with a title that everybody reads, and a front page that says whether
 /// somebody has signed in.
 #[track_caller]
@@ -607,7 +712,7 @@ read text =
     Ok(_) -> html.p([html.text(text)])
     Error(Nil) -> html.p([html.text("none")])
 lost = frame("Nothing here", [])
-enter = frame("Sign in", [])
+enter _ = frame("Sign in", [])
 sorry = frame("Later", [])
 frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
 "#;
@@ -640,7 +745,8 @@ pub fn page(address: &str, token: &str, path: &str, headers: &str) -> (u16, Stri
 pub fn ask(address: &str, token: &str, method: &str, path: &str, headers: &str, body: &str) -> (u16, String, String) {
     use std::io::{Read, Write};
     let mut socket = std::net::TcpStream::connect(address).unwrap();
-    socket.set_read_timeout(Some(std::time::Duration::from_secs(9))).unwrap();
+    // An act and the page after it can both wait for a database that does not answer.
+    socket.set_read_timeout(Some(std::time::Duration::from_secs(20))).unwrap();
     let bearer = match token {
         "" => String::new(),
         token => format!("Authorization: Bearer {token}\r\n"),

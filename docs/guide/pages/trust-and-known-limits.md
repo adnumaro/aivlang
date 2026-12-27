@@ -48,7 +48,12 @@ None of this says that a program does what you wanted. A rule can have the right
 ### Pages
 
 - [aiv/html](aiv-html.md) has the elements of a page that people read. It has no dialog, video, drawing or frame, and no attribute besides those that its page describes.
-- No program can receive [an act](forms-and-acts.md) yet. A search and the form to sign in work. A visitor who has not signed in will not be able to send an act either, because every operation of a service belongs to a person.
+- A visitor who has not signed in cannot send [an act](forms-and-acts.md) that changes something, because every operation of a service belongs to a person.
+- A form cannot let a person choose which record it changes. The Kit refuses a control for that key, because the form needs the version of the record that the person saw. Give each record a form or a button of its own.
+- An act can change or publish the main record of a service, and create a record inside it. It cannot change a record inside another one, because no page can read one yet. In a service with documents it cannot change the main record.
+- The words of `html.done` are cut after 2,000 bytes. They wait one minute for the next page, and a browser without cookies never shows them.
+- Somebody who sends a form without having signed in, for example after 12 hours, loses what they typed. They sign in and come back to the page with an empty form.
+- A form that adds a record can be sent as long as [the key](storage-keys-and-audit.md#the-key) of the service stays the same, also days after its page came. It still adds the record once.
 - A form cannot take a file, a decimal number or a time. It cannot get another row without a new page.
 - Without a script, a browser shows its own error page if the answer to a form never arrives, and not the words of the program.
 - Chromium does not say of an `html.select` or an `html.date` that a person has to choose something. The words of the program say it after the form was sent.
@@ -57,7 +62,7 @@ None of this says that a program does what you wanted. A rule can have the right
 - `aivk judge` does not compute a page whose view has an effect, such as one that reads the clock. It names each of them, and [an equation with sample values](judging-a-page.md#which-pages-it-judges) takes their place. A defect that only the real data has stays unseen.
 - `aivk judge` stops a view after a second or 32 MB, as the service does, and says so. A page that `aivk build` writes as a file has no such limit yet.
 - `aivk judge` looks at one page at a time. [`aivk walk`](walking-through-a-site.md) sees that two pages have the same title, or that a link such as `html.at(Home, "prices")` leads to a place that the other page does not have.
-- `aivk walk` makes its records from the types and the rule of the service. It misses a fault that needs a text with a meaning, two records that belong together, or a value that only fits with several others. It sends no form, and it divides a list into pages itself.
+- `aivk walk` makes its records from the types and the rule of the service. It misses a fault that needs a text with a meaning, two records that belong together, or a value that only fits with several others. It sends no form. Whether the service would do what no page offers, it asks in memory, and not for a record inside another one. It divides a list into pages itself.
 - The style of a page is free CSS, and nothing reads it. So the Kit does not know whether colors have enough contrast, whether a part is visible, in which order parts stand on the screen, or whether somebody sees where the focus is. It judges a part that the CSS hides as if it were there.
 - The Kit does not know whether a text is true: a title, the `Alt` of an image or the text of a link can say something wrong. A language with a code of three letters is accepted by its form alone.
 - The roles and names of a page are compared with Chromium. Nobody has compared them with Firefox, with Safari or with what a screen reader says.
@@ -67,11 +72,12 @@ None of this says that a program does what you wanted. A rule can have the right
 - [A site](serving-a-site.md) speaks HTTP/1.1. It does not listen on port 80 for addresses that begin with `http://`, and browsers load at most six files at a time from it. A proxy in front of it can do both.
 - [A page of a service](pages-of-a-service.md) reads the main record alone. It cannot read the items of a list with documents of their own or the records of a family, and a service with several databases has no pages.
 - Each question of a view to the service is a transaction of its own, so two of them can see two moments. A page may ask 32 questions.
-- After somebody [signs in with a browser](pages-of-a-service.md#signing-in-with-a-browser), they see the front page and not the page that they asked for. A key that nobody has brings the form back without the words that you gave `html.sign_in`.
 - A session of a browser ends 12 hours after it began. No contract changes that time in this version.
 - A browser can keep a whole page in its memory for a step back. After somebody has signed out, the service asks the browser to drop such pages, and the script of a private page asks again when it comes out of that memory. Nobody has tried this memory in a real browser: the Chromium of the tests does not use it, and Firefox and Safari did not run.
-- Somebody who has not signed in can read [the public fields](pages-of-a-service.md#what-everybody-may-read) of a record whose address they have. There is no list of the public records for them yet, and the JSON routes ask for a token also for a public field.
+- Somebody who has not signed in can read [the public fields](pages-of-a-service.md#what-everybody-may-read) of a record whose address they have. A page cannot list the public records for them yet: a site for visitors can show a record, and cannot show which ones there are. The JSON routes ask for a token also for a public field.
+- Chromium [fetches a page without effects](serving-a-site.md#pages-that-come-ahead) when the pointer rests on its link, and keeps it for about five minutes. So right after a new version starts, a person can open a page of the version before. Other browsers fetch it on the click. We checked this in Chromium 160 only.
 - The files of `static` are in memory while a site runs, so 200 MB of images need 200 MB.
+- An address or a header of more than 8,192 bytes gets the status 414 or 431, and so does a request with more than 32 headers. If one line has more than 128 KB, the connection ends without an answer.
 - A program cannot change the headers of its pages. A page can load no script, font or stylesheet of another site.
 - The address of a page has a fixed number of parts, and a field takes one of them. A `/` in its value is written as `%2F`. With `Docs.path=/docs/{rest}/` the page `Docs("a/b/c")` has the address `/docs/a%2Fb%2Fc/`, and `/docs/a/b/c/` leads to no page. So a tree of documents cannot be one page with one field.
 - The script that updates an open page is tested in Chromium 160 only. Nobody has run it in Firefox, in a Safari that has `precommitHandler` (27.3 and later) or with a screen reader. A browser without `precommitHandler`, such as Safari 27.2, does not use the script and loads each page in full.

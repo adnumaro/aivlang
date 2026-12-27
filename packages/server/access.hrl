@@ -136,6 +136,14 @@ gate_grant(Grant) ->
 gate_require(true) -> ok;
 gate_require(false) -> throw(aiv_denied).
 
+%% Somebody else was faster.
+gate_fresh(true) -> ok;
+gate_fresh(false) -> throw(aiv_changed).
+
+%% The same request was done before, with these values or with others.
+gate_again(true) -> ok;
+gate_again(false) -> throw(aiv_sent).
+
 gate_lookup(Key,Map) ->
     case maps:find(Key,Map) of
         {ok,Value} -> Value;
@@ -235,7 +243,7 @@ gate_vote(Command,Previous) ->
     case vote(Command,Previous) of
         commit -> ok;
         invalid_record -> throw(aiv_invalid);
-        {reject,_} -> throw(aiv_rejected);
+        {reject,Why} -> throw({aiv_rejected,Why});
         failed -> error(vote_failed)
     end.
 
@@ -255,6 +263,7 @@ gate_parse(Bytes) when byte_size(Bytes) =< ?MAX_FRAME ->
 %% An authorized retry by the same subject precedes the new quorum check.
 %% Unmarked history is readable, but does not prove a publish intent. A
 %% previous owner-only policy could have written exactly the same payload.
+%% A route in JSON does not tell a changed record from a refusal. A form does.
 gate_publish({Publisher,editor,Grant},Ns,Key,Id,V,{postgres,Conn,Storage}=Live) ->
     {_,Field,Minimum,_} = gate_policy(),
     gate_require(Field =/= <<>>),
@@ -268,7 +277,8 @@ gate_publish({Publisher,editor,Grant},Ns,Key,Id,V,{postgres,Conn,Storage}=Live) 
             %% and the value from one authenticated version of that row.
             Draft = pg_current_command(Conn,Storage,Key),
             {Current,Previous} = pg_value(Key,Draft),
-            gate_require(V =:= Current andalso maps:get(Field,Previous) =:= <<"Draft">>),
+            gate_fresh(V =:= Current),
+            gate_require(maps:get(Field,Previous) =:= <<"Draft">>),
             #{<<"actor">> := Author} = Draft,
             gate_require(Publisher =/= Author),
             ok = gate_reviews(Grant,Ns,Key,V,Minimum,Author),
@@ -277,7 +287,7 @@ gate_publish({Publisher,editor,Grant},Ns,Key,Id,V,{postgres,Conn,Storage}=Live) 
             ok = gate_vote(Command,Previous),
             _ = gate_persist(Command#{<<"id">> := StoredId, <<"actor">> => Publisher, <<"publication">> => Field},Live),
             {receipt(Command),commit};
-        _ -> throw(aiv_denied)
+        _ -> throw(aiv_sent)
     end;
 gate_publish(_,_,_,_,_,_) -> throw(aiv_denied).
 
@@ -320,6 +330,19 @@ gate_web_action({collection,After,Limit}) ->
     {{collection,Limit},fun(Directory,_Ns,Digest,Live) ->
         web_page(Directory,Digest,After,Limit,Live)
     end};
+%% The acts of a page. No route in JSON makes these two.
+gate_web_action({change,Key,Id,V,Fields}) ->
+    %% The main record of a service with documents does not change.
+    0 = map_size(web_documents()),
+    fun(Directory,Ns,Digest,Live) ->
+        ?CHECK_ROOT(Key),
+        {Actor,Role,_} = gate_actor(Directory,Ns,Digest,Key),
+        gate_change(Role,#{<<"id">> => Id,<<"key">> => Key,<<"version">> => V},Fields,
+                    #{<<"actor">> => Actor,<<"id">> => ?ROOT_ID(Actor,Id)},Live)
+    end;
+gate_web_action({publish,Key,Id,V}) ->
+    0 = map_size(web_documents()),
+    gate_command(Key,{publish,Key,Id,V});
 gate_web_action({seen,Key}) ->
     fun({_,Tokens,Records},_Ns,Digest,Live) ->
         ?CHECK_ROOT(Key),
@@ -356,6 +379,31 @@ gate_web_action(Bytes) ->
         0 -> gate_record(Bytes);
         _ -> doc_project(Bytes)
     end.
+%% Some fields of a record, over what is there now. The rights come first, then a repetition of
+%% the same request, then the version that the person saw, and at the end the rule. The rule
+%% gets the whole record, as from the route in JSON.
+gate_change(Role,#{<<"key">> := Key,<<"version">> := V}=Command,Fields,Mine,Live) ->
+    gate_require(Role =:= owner),
+    case prior(maps:get(<<"id">>,Mine),Key,Live) of
+        none ->
+            {Now,Previous} = row(Key,Live),
+            gate_fresh(V =:= Now),
+            Next = Command#{<<"value">> => maps:merge(Previous,Fields)},
+            gate_writer(Role,Next),
+            ok = gate_draft(Next,Previous),
+            gate_commit(Next,maps:merge(Next,Mine),Previous,Live);
+        Saved ->
+            gate_again(gate_same(Saved,Command,Fields)),
+            {receipt(Command),replay}
+    end.
+
+%% The stored command has the whole record as it was then, so only the fields of the act say
+%% whether this is the same one.
+gate_same(#{<<"key">> := Key,<<"version">> := V,<<"value">> := Value},
+          #{<<"key">> := Key,<<"version">> := V},Fields) ->
+    maps:with(maps:keys(Fields),Value) =:= Fields;
+gate_same(_,_,_) -> false.
+
 %% One record for a view. Whoever has no role in it reads its public fields, and in a service
 %% with publications only those of a published record. The JSON routes never come here.
 gate_seen(Key,Role,Row) ->
@@ -389,6 +437,9 @@ gate_record(Bytes) ->
         {publish,K,_,_} -> K;
         {write,#{<<"key">> := K}} -> K
     end,
+    gate_command(Key,Parsed).
+
+gate_command(Key,Parsed) ->
     fun(Directory,Ns,Digest,Live) ->
         ?CHECK_ROOT(Key),
         {Actor,Role,_} = Scope = gate_actor(Directory,Ns,Digest,Key),
@@ -431,8 +482,8 @@ gate_write(Role,Command,Bound,Live) ->
         {new,Previous} ->
             ok = gate_draft(Command,Previous),
             gate_commit(Command,Bound,Previous,Live);
-        stale -> throw(aiv_denied);
-        conflict -> throw(aiv_denied)
+        stale -> throw(aiv_changed);
+        conflict -> throw(aiv_changed)
     end.
 
 gate_commit(Command,Bound,Previous,Live) ->
@@ -455,8 +506,9 @@ gate_transact(Input, State) ->
         throw:aiv_invalid -> gate_refusal(State,invalid);
         %% The caller may see the list. Only its place in it is unknown.
         throw:aiv_position -> {400,#{<<"error">> => <<"position">>},State,invalid};
-        throw:aiv_denied -> gate_refusal(State,denied);
-        throw:aiv_rejected -> gate_refusal(State,reject);
+        throw:Why when Why =:= aiv_denied; Why =:= aiv_changed; Why =:= aiv_sent -> gate_refusal(State,denied);
+        %% The words of the rule are for the program and not for whoever asks.
+        throw:Why when Why =:= aiv_rejected; element(1,Why) =:= aiv_rejected -> gate_refusal(State,reject);
         throw:aiv_stale_directory -> gate_refusal(State,stale_directory);
         _:_ -> gate_refusal(State,unavailable)
     end.

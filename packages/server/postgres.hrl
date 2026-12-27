@@ -75,13 +75,26 @@ pg_driver(Options) ->
 
 %% Keep the callback, process dictionary, private ETS tables and exceptions
 %% in the caller. Only an acknowledged COMMIT can return a successful value.
+%% A throw is a refusal of the caller, such as a record that is not for this person. The
+%% connection is as good as before, and a new one would cost a login for each refusal. So only
+%% an acknowledged ROLLBACK gives it back. Every other failure throws it away.
 pg_transaction(Pool, Fun, [{timeout, Timeout}]) ->
-    pg_borrow(Pool, Timeout, fun(Conn) ->
+    Ended = pg_borrow(Pool, Timeout, fun(Conn) ->
         _ = pg_execute(Conn, <<"aiv_begin">>, <<"BEGIN">>, [], more),
-        Result = Fun(Conn),
-        _ = pg_execute(Conn, <<"aiv_commit">>, <<"COMMIT">>, [], done),
-        {ok, Result}
-    end).
+        try Fun(Conn) of
+            Result ->
+                _ = pg_execute(Conn, <<"aiv_commit">>, <<"COMMIT">>, [], done),
+                {ok, Result}
+        catch throw:Refusal:Stack ->
+            try pg_execute(Conn, <<"aiv_rollback">>, <<"ROLLBACK">>, [], done) of
+                _ -> {refused, Refusal, Stack}
+            catch _:_ -> erlang:raise(throw, Refusal, Stack) end
+        end
+    end),
+    case Ended of
+        {ok, _} -> Ended;
+        {refused, Reason, Trace} -> erlang:raise(throw, Reason, Trace)
+    end.
 
 %% Parse this text on every use. Operator commands take this way: most of
 %% their statements run once, and their arrays need a plan for their size.

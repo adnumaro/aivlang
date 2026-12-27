@@ -2,8 +2,6 @@
 
 In this guide people change the records of a service from a page. We list what they can ask in one type, build a form and a button from it, and say what they read afterwards.
 
-> **Preview.** A served site answers [a search](a-site.md#a-search), and a service takes [the form to sign in](#signing-in). No program can receive an act yet. The Kit checks everything on this page, and `aivk judge` shows what a person gets.
-
 ## One type lists what people can ask
 
 We take the service with tasks from [Your first web service](first-web-service.md) and let each person have five of them:
@@ -31,32 +29,38 @@ Page = Home | One(key task.Key)
 
 ## A form and a button
 
-This is the module with the pages. Its first lines build a form for a new task, and for one task a form and a button:
+This is the module with the pages. The first page has a form for a new task. The page of one task reads it, and has a form and a button:
 
 ```text shop/src/site.aivl
-view page = case page
-  Home -> frame("Tasks", [html.form(Add(title: _, effort: 1, status: Open, notes: _), adding)])
-  One(key) -> frame("Build shelves", [html.form(Rename(key, title: "Build shelves"), renaming), html.button(Finish(key, status: Done), [html.text("Finish this task")])])
+view page!Read<task> = case page
+  Home -> Ok(frame("Tasks", [html.form(Add(title: _, effort: 1, status: Open, notes: _), adding)]))
+  One(key) -> case task.get(key)
+    Ok(found) -> found |> one Ok
+    Error(Nil) -> Error(Nil)
+one found task.Found = frame(found.value.title, [html.form(Rename(key: found.key, title: found.value.title), renaming), html.button(Finish(key: found.key, status: Done), [html.text("Finish this task")])])
 adding title effort _ notes = [html.input(title, "Title", [html.hint("At most 80 letters")]), html.number(effort, "Hours", []), html.textarea(notes, "Notes", []), html.submit([html.text("Add")])]
 renaming _ title = [html.input(title, "Title", []), html.submit([html.text("Rename")])]
-done act key = case act
+done act key page = case act
   Rename(..) -> html.done(One(task.key(key)), "Renamed.")
-  Finish(..) -> html.done(Home, "Finished.")
+  Finish(..) -> html.done(page, "Finished.")
   Add(..) -> html.done(One(task.key(key)), "Added.")
-refused act = case act
-  Add(effort:, ..) if effort <= 0 -> html.wrong("effort", "At least one hour.")
+refused _ why _ = case why
+  Ok("invalid_task") -> html.wrong("effort", "At least one hour.")
   _ -> html.refused("That is not allowed.")
-say trouble = case trouble
+say trouble _ = case trouble
   Empty -> "Fill this in."
   NoNumber -> "Write a whole number."
   NoDay -> "Write a day."
   NoChoice -> "Choose one."
   Stale -> "Somebody changed this task. Here it is as it is now, with your text."
+  SentBefore -> "You have sent this form before, with something else in it. Look before you send it again."
   Unknown -> "We do not know whether that was saved. Look before you send it again."
+enter _ = frame("Sign in", [html.sign_in("This key is not known.", signing)])
+signing token = [html.password(token, "Your key", []), html.submit([html.text("Sign in")])]
 frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
 ```
 
-The title stands in the source here. A view that [reads the task](pages-of-a-service.md#a-view-reads-a-record) takes both values from it, as in `Rename(key: found.key, title: found.value.title)`.
+`One` [reads the task](pages-of-a-service.md#a-view-reads-a-record) and takes its key and its title from there. A form for a record needs a view that has read it. We see [below](#a-form-that-is-out-of-date) why.
 
 `html.form` takes an act and the name of a function that we write. The function gets the fields of the act in their order, and makes the controls.
 
@@ -75,8 +79,8 @@ The source does not say what `Rename` does with a task. That is a [contract](con
 ```run
 aivk form modules/asks --project shop exports=none imports=domain,aiv/store/task
 aivk form modules/sitemap --project shop exports=none imports=aiv/store/task
-aivk form modules/site --project shop exports=view,done,refused,say imports=aiv/html,aiv/store/task,asks,domain,sitemap
-aivk form pages/sitemap --project shop view=site.view Home.path=/ One.path=/desk/{key}/
+aivk form modules/site --project shop exports=view,done,refused,say,enter imports=aiv/html,asks,domain,sitemap 'grants=Read<task>'
+aivk form pages/sitemap --project shop view=site.view sign_in=site.enter Home.path=/ One.path=/desk/{key}/
 aivk form acts/asks --project shop done=site.done refused=site.refused say=site.say Rename.does=task.change Finish.does=task.change
 ```
 
@@ -88,7 +92,7 @@ pages/sitemap · 9 of 9 filled.
 acts/asks · 5 of 5 filled.
 Written, and aivk check refuses it:
 H012 · site.done says that Add changed something, and nothing says what it does. Its fields fit task.create: aivk form acts/asks Add.does=task.create. If Add changes nothing, write html.go(...) without words.
-  src/site.aivl:9:14
+  src/site.aivl:12:14
   |   Add(..) -> html.done(One(task.key(key)), "Added.")
   |              ^
 ```
@@ -97,22 +101,25 @@ We left `Add` out, and the Kit proposes what it can be. We take it:
 
 ```run
 aivk form acts/asks --project shop Add.does=task.create
-aivk judge shop --page /desk/7/ --tree
+aivk judge shop --page / --tree
 ```
 
 ```output
 acts/asks · 6 of 6 filled.
-page "Build shelves" en /desk/7/
+page "Tasks" en /
  main
-  heading 1 "Build shelves"
+  heading 1 "Tasks"
   form
-   textbox "Title" required
-   button "Rename"
-  form button "Finish this task"
+   textbox "Title" required "At most 80 letters"
+   textbox "Hours" required
+   textbox "Notes"
+   button "Add"
 OK · 1 page
 ```
 
 `task.change` changes the fields that the act has and leaves the others as they are. `task.create` needs every field of a task. The service decides on both as it does for its JSON address: the same people may do it, and [the rule of the service](transactions-and-votes.md) accepts or refuses the result. A page can never allow more than that.
+
+An act for a record inside another one can create it, as `task.create` does in a service with projects. It cannot change one yet, because no page can read such a record.
 
 A field that the operation does not have is refused, because its value would be lost:
 
@@ -131,6 +138,123 @@ H006 · contracts/acts/asks.aivf · Add.does · task.create has no field tag, so
 ```
 
 An act that changes nothing has no `does`, and `done` answers it with `html.go` and a page. A button with such an act is refused, because a link does the same.
+
+## Sending a form
+
+The rule of a new service lets a person only finish a task. We let them change it as long as it is open:
+
+```run
+cp site.txt shop/src/site.aivl
+sed 's/, tag String//; s/notes String/notes Result(String, Nil)/' shop/src/asks.aivl > asks.txt
+cp asks.txt shop/src/asks.aivl
+sed 's/ && next == Task(..old, status: Done)//' shop/src/task.aivl > task.txt
+cp task.txt shop/src/task.aivl
+aivk check shop
+```
+
+```output
+OK · 5 modules · 12 functions · types, architecture, and effects
+The 2 pages are not judged yet. aivk judge looks at those that need no request, and aivk walk goes through all of them as each person does.
+```
+
+A browser sends a form to the address of its page, with the values that nobody sees. To do the same with curl we take them out of the page:
+
+```text hidden.sh
+tr '>' '\n' < page | sed -n "/value=\"$1 /,/<\/form/p" |
+  sed -n 's/.*type="hidden" name="\([^"]*\)" value="\([^"]*\)".*/data-urlencode = "\1=\2"/p' > form
+```
+
+`aivk dev shop` starts the service. The owner [signs in](pages-of-a-service.md#signing-in-with-a-browser), and curl keeps the cookie in the file `jar`. Then the owner adds a task on the first page. The number of hours is missing the first time and wrong the second time:
+
+```live
+token=$(sed -n 's/.*Bearer \([0-9a-f]*\).*/\1/p' $owner)
+curl -c jar --data "token=$token" $site/aiv/session
+curl -b jar $site/ > page
+sh hidden.sh add
+send() { curl -b jar -c jar --config form --data "title=Build shelves&effort=$1&notes=" -o answer -w '%{http_code} %header{location}' $site/; }
+send '' && grep -o '<strong.*</strong>' answer
+send 0 && grep -o '<strong.*</strong>' answer
+send 9 | tee sent
+```
+
+```output
+
+422 
+<strong id="add-effort-error">Fill this in.</strong>
+422 
+<strong id="add-effort-error">At least one hour.</strong>
+303 /desk/…/
+```
+
+The first words come from `say`. The second time the rule of the service answers `Reject("invalid_task")`, and `refused` has the words for that. The third time the rule accepts the task, and the answer leads to the page that stands in `done`. This page says what happened, once:
+
+```live
+sed 's/303 //' sent > place
+curl -b jar -c jar $site$(cat place) | grep -o '<main>.*</h1>'
+curl -b jar -c jar $site$(cat place) | grep -o '<main>.*</h1>'
+```
+
+```output
+<main><p role="status" tabindex="-1" autofocus="">Added.</p><h1>Build shelves</h1>
+<main><h1>Build shelves</h1>
+```
+
+The words travel in a cookie that only the service can read. It is for this person and this page, and ends after a minute.
+
+## A form that is out of date
+
+A form for a record carries the version that the person saw. If somebody else changes the task in the meantime, the form comes back with the text of the person, over the task as it is now. We open the page in two windows. We send the form of the first one three times, the last time with another title, and then the form of the second one:
+
+```live
+for window in one two; do
+  curl -b jar $site$(cat place) > page
+  sh hidden.sh rename
+  mv form $window
+done
+send() { curl -b jar --config $1 --data "title=$2" -o answer -w '%{http_code}' $site$(cat place); grep -o '<p role="alert" t[^<]*</p>' answer; }
+send one 'Build two shelves'
+send one 'Build two shelves'
+send one 'Build three shelves'
+send two 'Build four shelves'
+grep -o '<h1>[^<]*</h1>' answer
+grep -o 'value="Build[^"]*"' answer
+```
+
+```output
+303
+303
+409
+<p role="alert" tabindex="-1" autofocus="">You have sent this form before, with something else in it. Look before you send it again.</p>
+409
+<p role="alert" tabindex="-1" autofocus="">Somebody changed this task. Here it is as it is now, with your text.</p>
+<h1>Build two shelves</h1>
+value="Build four shelves"
+```
+
+The second time is a repetition, as when somebody presses the button twice. The service answers it as the first time and changes nothing. The page for the third one has the words of `SentBefore`, and the page for the other window those of `Stale`.
+
+So a view has to read the record of a form. If the page reads no task at all, `aivk check` refuses it. If it reads another task than the one in the form, only the data shows it. Then the service answers with the page in `failed` and writes a line with `"why":"unread"`, the page and the act.
+
+## What a request by hand can do
+
+The hidden values also hold a signature over everything that the person cannot fill in: who they are, the act, its fixed values and the version. A request that no page has offered to this person changes nothing:
+
+```live
+curl -b jar $site$(cat place) > page
+sh hidden.sh finish
+sed 's/=done/=open/' form > other
+curl -b jar --config other -o /dev/null -w '%{http_code}' $site$(cat place)
+curl -b jar --config form -o /dev/null -w '%{http_code}' $site$(cat place)
+```
+
+```output
+409
+303
+```
+
+The first request asks for another status than the button. The same happens to the form of somebody else. A person who has no right to the change gets the page back with the words of `refused` and the status 403. If the database does not answer, nobody knows whether the task has changed. Then the page has the words of `Unknown` and the status 503.
+
+An act needs a person. Without one the service answers 401 with the page in `sign_in`, and [who signs in there](#signing-in) comes back to the page with the form.
 
 ## The controls
 
@@ -158,7 +282,7 @@ aivk check shop
 
 ```output
 T001 · title is of type String, and html.checkbox gives a Bool. Write html.input, html.textarea, html.select with its choices, as in html.select(title, "...", [html.option(..., "...")], []) or html.radios with its choices, as in html.radios(title, "...", [html.option(..., "...")], []).
-  src/site.aivl:4:37
+  src/site.aivl:7:37
   | adding title effort _ notes = [html.checkbox(title, "Title", [html.hint("A
   |                                     ^
 ```
@@ -173,7 +297,9 @@ The notes of a task are a `String` in the record and a `Result(String, Nil)` in 
 
 ## What a person reads
 
-`say` has the words for what the Kit finds wrong before the program gets an act, such as an empty field. `done` has the page and the words after an act, and `refused` has the words if the service refuses it. Each of them is a `case`, so Aiv asks for a row that is missing:
+`say` has the words for what the Kit finds wrong before the program gets an act, such as an empty field. `done` has the page and the words after an act, and `refused` has the words if the service refuses it. The last value of each is the page with the form. So "Finish" in a filtered list can lead back to that list, and a site in two languages can answer in the language of the page.
+
+`done` has a row for each act and `say` one for each fault. Aiv asks for a row that is missing:
 
 ```run
 sed '/Unknown -> /d' site.txt > shop/src/site.aivl
@@ -184,14 +310,29 @@ cp site.txt shop/src/site.aivl
 ```output
 T001 · This case lacks rows. Add
     Unknown -> ?
-  src/site.aivl:13:15
-  | say trouble = case trouble
-  |               ^
+  src/site.aivl:16:17
+  | say trouble _ = case trouble
+  |                 ^
 ```
 
-`Unknown` is for a request that nobody answered. A row with `_` that would also take it is refused.
+A row with `_` would take what nobody has thought of, so these two may not have one:
 
-`refused` cannot change a decision, only explain it. The condition `effort <= 0` stands in the rule of the service too. If we change the rule and forget this row, the words are wrong and the decision is still right.
+```run
+sed 's/^  Finish(..) ->/  _ ->/; /^  Add(..) ->/d' site.txt > shop/src/site.aivl
+aivk check shop
+cp site.txt shop/src/site.aivl
+```
+
+```output
+H012 · This row also takes Finish and Add, so nobody has said what a person reads then. Write a row for each act in its place.
+  src/site.aivl:11:3
+  |   _ -> html.done(page, "Finished.")
+  |   ^
+```
+
+`Stale` is for a record that somebody else has changed, `SentBefore` for a form that comes again with something else in it, and `Unknown` for a request that nobody answered.
+
+`refused` cannot change a decision, only explain it. Its second value is `Ok` with the text of the `Reject` in [the rule](transactions-and-votes.md), and `Error(Nil)` if something else refused, such as the rights of the person. The text goes to the program and not to the person. So the condition `effort <= 0` stands only in the rule, and here are the words for it.
 
 A refused form comes back with the text that the person typed. `html.wrong` puts its words beside the control of that field, and `html.refused` at the start of the form. The first control with something wrong gets the focus, so a screen reader says its label and what is wrong with it.
 
@@ -211,7 +352,7 @@ A class or an `id` in the list of a control belongs to the `div` or the `fieldse
 
 ## Signing in
 
-Two forms go to the service itself. `html.sign_in` takes the words for a key that nobody has, and a function that gets one field. Only `html.password` takes that field, so no act can carry a key. `html.sign_out` is a button. The service [keeps the person signed in](pages-of-a-service.md#signing-in-with-a-browser):
+Two forms go to the service itself. `html.sign_in` takes the words for a key that nobody has, and a function that gets one field. Only `html.password` takes that field, so no act can carry a key. `html.sign_out` is a button. The service [keeps the person signed in](pages-of-a-service.md#signing-in-with-a-browser) and leads them to the page that they asked for:
 
 ```text shop/src/entry.aivl
 door = Html(lang: "en", title: "Sign in", head: [], before: [], main: [html.h1([html.text("Sign in")]), html.sign_in("This key is not known.", signing), html.sign_out([html.text("Sign out")])], after: [])
@@ -235,6 +376,6 @@ page "Sign in" en
 OK · 1 page
 ```
 
-`aivk inspect` lists which acts each page offers, and the acts that no page offers. The page on [aiv/html](aiv-html.md) describes every control.
+`aivk inspect` lists which acts each page offers, and the acts that no page offers. The page on [aiv/html](aiv-html.md) describes every control. The project `examples/desk` in the repository is a service with a list, a page for each task and three acts.
 
-@checks tools/cli/tests/acts.rs, just judge-check
+@checks tools/cli/tests/acts.rs, tools/cli/tests/access_postgres/acts.rs, tools/cli/tests/page_script.rs, just judge-check

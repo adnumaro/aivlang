@@ -41,7 +41,7 @@ noted notes = case notes
   Ok(text) -> text
   Error(Nil) -> "The notes are for the owner."
 lost = frame("Nothing here", [html.p([html.text("There is no page here for you.")])])
-sign_in = frame("Sign in", [html.p([html.text("This page is for people of the service.")])])
+sign_in _ = frame("Sign in", [html.p([html.text("This page is for people of the service.")])])
 frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
 ```
 
@@ -221,10 +221,12 @@ As soon as one field is public, a view gets every other one as a `Result`, also 
 
 ## What a page costs
 
-Each `get` and each `list` is a question of its own to the database. A list brings the values of its records, so a page with a list needs one question and not one for each row. A page may ask 32 questions. After that the person sees the page in `failed`, and the operator a line with the name of the page.
+Each `get` and each `list` is a question of its own to the database. A list brings the values of its records, so a page with a list needs one question and not one for each row. On one computer, a page with one record took 0.4 ms, and one with a list of 20 records and another question for each of them 7 ms. A page may ask 32 questions. After that the person sees the page in `failed`, and the operator a line with the name of the page.
 
 Two questions of one page can see two moments. If somebody changes a task between them, the page can show the old list beside the new task.
 
 Pages and JSON routes live side by side: a page has no address that begins with the word of the service, which is `tasks` here. In a service with [documents](lists-and-documents.md), a page reads the main record without its documents.
+
+A page can also [change records](forms-and-acts.md), with a form or a button.
 
 @checks tools/cli/tests/access_roles.rs, tools/cli/tests/access_postgres/pages.rs, tools/cli/tests/people_postgres.rs

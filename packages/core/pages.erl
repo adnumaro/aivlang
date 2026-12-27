@@ -1,6 +1,6 @@
 -module('aiv@pages').
--export([address/1, written/1, read/1, page/1, document/2, document/4, pairs/1, value/2, texts/2]).
--export([asked/1, searched/1, goal/1, id/1, secret/0, blank/0, field/1, like/2, liked/2, said/2, sent/1, refused/1, say/1]).
+-export([address/1, written/1, read/1, page/1, document/2, document/4, shown/3, pairs/1, value/2, texts/2]).
+-export([asked/1, searched/1, goal/1, id/1, secret/0, blank/0, field/1, like/2, liked/2, said/2, sent/1, refused/2, say/2]).
 
 %% The addresses of the pages of a program, in both directions. The compiler adds page/1,
 %% routes/1 and file/1 from the contract of the pages and their type. A page is a value of
@@ -24,15 +24,22 @@ tag(Page) -> element(1, Page).
 
 %% The HTML of a page with its one address in the head. A page answers at other spellings too,
 %% and a search engine then knows which one counts.
-document(Page, Html) -> document(Page, Html, <<>>, <<>>).
+document(Page, Html) -> headed(Page, 'aiv@html':render(Html), <<>>).
 
 %% A host that has a certificate knows its origin. Then the address is whole, as search engines
-%% ask for it. More goes at the end of the head, and only the host has something for it.
-document(Page, Html, Origin, More) ->
+%% ask for it.
+document(Page, Html, Origin, Host) -> headed(Page, shown(Html, Page, Host), Origin).
+
+headed(Page, Text, Origin) ->
     {url, Address} = address(Page),
-    [Head, Rest] = binary:split('aiv@html':render(Html), <<"</head>">>),
+    [Head, Rest] = binary:split(Text, <<"</head>">>),
     Href = binary:replace(Address, <<"&">>, <<"&amp;">>, [global]),
-    iolist_to_binary([Head, "<link rel=\"canonical\" href=\"", Origin, Href, "\">", More, "</head>", Rest]).
+    iolist_to_binary([Head, "<link rel=\"canonical\" href=\"", Origin, Href, "\"></head>", Rest]).
+
+%% A page with what only its host knows. Page is the one that shows its forms. Adds gives the hidden values of a form, Refused is
+%% {ok, refused(...)} for the form that this page answers, or {error, nil}, and Said has the
+%% words about an act that is done.
+shown(Html, Page, {Adds, Refused, Said}) -> 'aiv@html':answer(Html, Adds, say(unknown, Page), Refused, Said).
 
 %% An address that the source writes. The compiler has checked it, and a file has its digest.
 written(Text) -> {url, file(Text)}.
@@ -156,9 +163,10 @@ said({own, Tag, Kind}, {Tag, Value}) -> said(Kind, Value);
 said({own, _, Kind}, Value) -> said(Kind, Value);
 said(Kind, Value) -> hd(texts(Kind, Value)).
 
-%% The act of a submission. {ok, Act, Form, Own} has the id of its form and the values that
-%% the host put into it, whose names start with a capital. {refused, Name, Form, Texts, Faults}
-%% has everything to show the form again. stale is a form that this program does not have.
+%% The act of a submission. {ok, Act, Name, Form, Texts} has the id of its form and all its
+%% texts, also those that the host put into it, whose names start with a capital.
+%% {refused, Name, Form, Texts, Faults} has everything to show the form again. stale is a form
+%% that this program does not have.
 sent(Body) ->
     Pairs = [{Name, lines(Text)} || {Name, Text} <- pairs(Body)],
     case [Text || {<<"Act">>, Text} <- Pairs] of
@@ -175,12 +183,10 @@ sent(Tag, Name, Form, Pairs) ->
     {_, Fields} = act(Tag),
     Values = [{Field, filled(Kind, [Text || {Own, Text} <- Pairs, Own =:= Field])} || {Field, _, Kind} <- Fields],
     case [{Field, Why} || {Field, {error, Why}} <- Values] of
-        [] when Fields =:= [] -> {ok, Tag, Form, own(Pairs)};
-        [] -> {ok, list_to_tuple([Tag | [Value || {_, {ok, Value}} <- Values]]), Form, own(Pairs)};
+        [] when Fields =:= [] -> {ok, Tag, Name, Form, Pairs};
+        [] -> {ok, list_to_tuple([Tag | [Value || {_, {ok, Value}} <- Values]]), Name, Form, Pairs};
         Faults -> {refused, Name, Form, Pairs, Faults}
     end.
-
-own(Pairs) -> [Pair || {<<First, _/binary>>, _} = Pair <- Pairs, First >= $A, First =< $Z].
 
 %% A browser sends each line break as two characters, and an author writes one.
 lines(Text) -> binary:replace(Text, <<"\r\n">>, <<"\n">>, [global]).
@@ -235,16 +241,17 @@ read_as(Kind, Texts, Why) ->
 nothing(Text) -> string:trim(Text) =:= <<>>.
 
 %% A refusal as aiv/html shows it, with the words of the program. It comes from the reader, or
-%% from the program with {Refusal, Name, Form, Texts}, or it is about the whole form.
-refused({refused, Name, Form, Texts, Faults}) ->
-    Stale = say(stale),
-    {submission, Name, Form, Texts, [{fault, Field, say(Why), Stale} || {Field, Why} <- Faults], <<>>, false};
-refused({{wrong, Field, Text}, Name, Form, Texts}) ->
+%% from the program with {Refusal, Name, Form, Texts}, or it is about the whole form. Page is
+%% the one with the form.
+refused({refused, Name, Form, Texts, Faults}, Page) ->
+    Stale = say(stale, Page),
+    {submission, Name, Form, Texts, [{fault, Field, say(Why, Page), Stale} || {Field, Why} <- Faults], <<>>, false};
+refused({{wrong, Field, Text}, Name, Form, Texts}, _) ->
     {submission, Name, Form, Texts, [{fault, Field, Text, Text}], <<>>, false};
-refused({{refused, Text}, Name, Form, Texts}) ->
+refused({{refused, Text}, Name, Form, Texts}, _) ->
     {submission, Name, Form, Texts, [], Text, false};
-refused({Why, Name, Form, Texts}) when is_atom(Why) ->
-    {submission, Name, Form, Texts, [], say(Why), false}.
+refused({Why, Name, Form, Texts}, Page) when is_atom(Why) ->
+    {submission, Name, Form, Texts, [], say(Why, Page), false}.
 
 %% The names and the texts of a query or of a form, in their order. What is no text is left out.
 pairs(Text) ->

@@ -406,6 +406,8 @@ web_respond(Socket, Code, Reply, Head) ->
         404 -> {<<"404 Not Found">>, []};
         {405, Allow} -> {<<"405 Method Not Allowed">>, [<<"Allow: ">>, Allow, <<"\r\n">>]};
         409 -> {<<"409 Conflict">>, []};
+        414 -> {<<"414 URI Too Long">>, []};
+        431 -> {<<"431 Request Header Fields Too Large">>, []};
         422 -> {<<"422 Unprocessable Content">>, []};
         503 -> {<<"503 Service Unavailable">>, []}
     end,

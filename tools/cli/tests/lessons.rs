@@ -106,16 +106,19 @@ fn lessons_and_discovery_use_the_checked_program() {
     let service = root.join("service");
     let write = |name: &str, text: String| fs::write(service.join(format!("src/{name}.aivl")), text).unwrap();
     write("asks", line("Act =").to_owned() + "\n");
-    write("sitemap", "Page = One(number Int)\n".into());
-    let (_, done) = acts.split_once("\ndone act key").unwrap();
-    let done = done.split_once("\nhtml.go").unwrap().0.replace("One(key)", "One(1)");
-    let words = ["Empty", "NoNumber", "NoDay", "NoChoice", "Stale", "Unknown"].map(|name| format!("  {name} -> \"{name}\"\n"));
-    let more = "view which = case which\n  One(_) -> page(html.div([]))\nrename = html.form(Rename(key: task.key(\"1\"), title: \"\"), renaming)\npage part = Html(lang: \"en\", title: \"\", head: [], before: [], main: [part], after: [])\nrefused _ = html.refused(\"no\")\n";
-    write("site", format!("{more}{}\ndone act key{done}\nsay trouble = case trouble\n{}", line("renaming _ title"), words.concat()));
-    for form in ["asks exports=none imports=domain,aiv/store/task", "sitemap exports=none", "site exports=view,done,refused,say imports=aiv/html,aiv/store/task,asks,sitemap"] {
+    write("sitemap", "Page = One(key task.Key) | Numbered(number Int)\n".into());
+    // The equations stand there as they are, and the words of say are the names in its line.
+    let (_, done) = acts.split_once("\ndone act key page").unwrap();
+    let done = done.split_once("\nsay trouble page = case trouble has the words for ").unwrap();
+    let names = done.1.split_once(" (no answer came)").unwrap().0;
+    let names = names.split([',', ' ', '(']).filter(|word| word.starts_with(char::is_uppercase));
+    let words: String = names.map(|name| format!("  {name} -> \"{name}\"\n")).collect();
+    let more = "view which = case which\n  One(_) -> page(html.div([]))\n  Numbered(_) -> page(html.div([]))\nrename = html.form(Rename(key: task.key(\"1\"), title: \"\"), renaming)\npage part = Html(lang: \"en\", title: \"\", head: [], before: [], main: [part], after: [])\n";
+    write("site", format!("{more}{}\ndone act key page{}\nsay trouble page = case trouble\n{words}", line("renaming _ title"), done.0));
+    for form in ["asks exports=none imports=domain,aiv/store/task", "sitemap exports=none imports=aiv/store/task", "site exports=view,done,refused,say imports=aiv/html,aiv/store/task,asks,sitemap"] {
         projects::command(&service, &format!("aivk form modules/{form}"));
     }
-    projects::command(&service, "aivk form pages/sitemap view=site.view One.path=/{number}/");
+    projects::command(&service, "aivk form pages/sitemap view=site.view One.path=/desk/{key}/ Numbered.path=/number/{number}/");
     projects::command(&service, line("aivk form"));
     assert!(kit(&service, &["check"]).starts_with("OK · 5 modules"));
     // Every function of the module is in one of the two lessons.

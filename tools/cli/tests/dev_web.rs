@@ -251,6 +251,21 @@ fn fresh_project_serves_private_tasks_and_removes_credentials_on_term() {
         ),
         json!({"key":"demo","version":1,"error":{"field":"hours_per_day"}})
     );
+    // Another form is another rule, which the operator of this run activates by itself. The records
+    // stay, and so do the address and the people.
+    let app = dir.path().join("my tasks");
+    projects::fill(&app, "access/task", &["notes=member"]);
+    let shown = json!({"key":"demo","version":1,"value":task});
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let now = || {
+        let mut curl = Command::new("curl");
+        let out = curl.arg("-q").arg("--config").arg(member.unwrap()).arg(url).output().unwrap();
+        serde_json::from_slice::<Value>(&out.stdout).unwrap_or_default()
+    };
+    while now() != shown {
+        assert!(Instant::now() < deadline, "the member does not get the notes: {}", now());
+        thread::sleep(Duration::from_millis(100));
+    }
     assert!(service.terminate(), "aivk dev did not exit cleanly on TERM");
     assert!(!info.owner.try_exists().unwrap() && !member.unwrap().try_exists().unwrap());
     assert_eq!(

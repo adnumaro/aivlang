@@ -75,6 +75,14 @@ curl -o /dev/null -w '%{http_code}' "$url/trips/?part=3&from=newsletter"
 
 An unknown name after the `?` changes nothing. Newsletters and other sites add such names to their links.
 
+## Changing it while it runs
+
+`aivk dev` watches the folders `src`, `static` and `contracts` and the file `aiv.toml`. When we save a change, it builds the program again and puts the new version in the place of the old one, at the same address. The open page in the browser shows the change by itself.
+
+If the new version does not compile, the terminal has the message and the version from before keeps running.
+
+For this, `aivk dev` puts [the script of the Kit](#what-comes-with-each-page) into every page. This and [the pages that come ahead](#pages-that-come-ahead) are the only differences from a site on a server.
+
 ## What a browser may keep
 
 We never say which page a cache may keep. The host knows it from the effects of the view:
@@ -94,7 +102,7 @@ no-cache
 | has an effect, such as `Clock` | keeps the page and asks each time | keeps it and asks each time |
 | reads a [record of a service](pages-of-a-service.md) | keeps the page and asks each time | does not keep it |
 
-If nothing has changed, the answer is the status 304 without the page. For a page without effects the host knows that without calling the view. So after a new version everybody sees the new page at once, and only a shared cache can be a minute behind.
+If nothing has changed, the answer is the status 304 without the page. For a page without effects the host knows that without calling the view. So after a new version everybody sees the new page at once, except from a shared cache, which can be a minute behind, and for a page that [came ahead](#pages-that-come-ahead).
 
 A file of the folder `static` has a digest in its address. With the digest of the file that is there, a browser keeps it for a year:
 
@@ -108,6 +116,12 @@ curl -o /dev/null -w '%header{cache-control}' $url/site.css
 public, max-age=31536000, immutable
 no-cache
 ```
+
+## Pages that come ahead
+
+A browser can fetch a page while the pointer rests on its link, so that it is there on the click. The host allows it for the pages without effects, in the header `Speculation-Rules` and in a file with their addresses. A page with an effect is left out, also if its address looks like one of the others: with `/blog/{slug}/` and `/blog/new/` the file names both cases.
+
+Nobody writes these rules, and a new page is in them by itself. Chromium follows them and keeps such a page for about five minutes. Other browsers ignore the header. `aivk dev` does not send it, because the page could be one of the version before.
 
 ## A view only looks
 
@@ -168,9 +182,9 @@ The host sends a policy that tells the browser what the page may load. An author
 - Styles and fonts come from the site itself. Aiv refuses the address of a stylesheet of another site.
 - Images come from anywhere. With a certificate they need `https`.
 - Nobody can show the page in a frame of another site.
-- A page runs no script, with one exception: a page with a state loads a small script of the Kit. It shows the next state without loading the whole page again, and every page works without it.
+- A page runs no script, with one exception. A page with a state or a form loads a small script of the Kit, which shows the next page without loading everything again. So does [a page of one person](pages-of-a-service.md#what-nobody-keeps), where it asks again when the browser takes the page out of its memory. Every page works without it.
 
-A link on another website leads to a page as usual. Nothing else of another website gets an answer, so nobody can load the images of our site into theirs.
+A link on another website leads to a page as usual. Nothing else of another website gets an answer, so nobody can load the images of our site into theirs. A program that is no browser, such as the one that makes the preview of a link in a chat, still gets each file.
 
 ## On a server
 

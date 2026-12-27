@@ -1,0 +1,5 @@
+Status = Open | Done
+Task(title String, status Status, effort Int, notes String)
+Estimate(hours_per_day Int)
+Plan(days Int, completed Bool)
+InvalidCapacity(field String)

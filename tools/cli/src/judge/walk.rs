@@ -6,7 +6,9 @@ use super::{
     tree::{self, Page, quoted},
 };
 use crate::{
-    Diagnostic, backend,
+    Diagnostic,
+    acts::Acts,
+    backend,
     pages::{Site, binary, word},
     project::Checked,
     runtime,
@@ -29,7 +31,7 @@ use std::{
 /// The pages that each person gets at most, unless `--limit` says another number.
 const LIMIT: usize = 1000;
 /// The pages without an address of their own, as the program knows them.
-const ALONE: [&str; 3] = ["404.html", "failed", "sign_in"];
+const ALONE: [&str; 2] = ["404.html", "failed"];
 
 #[derive(clap::Args)]
 pub(crate) struct Args {
@@ -104,9 +106,10 @@ fn given(app: &Checked, functions: &Functions, site: &Site) -> String {
         }
     };
     format!(
-        "walk_words() -> [{}].\nwalk_numbers() -> [{}].\nwalk_written() -> {written}.\n",
+        "walk_words() -> [{}].\nwalk_numbers() -> [{}].\nwalk_written() -> {written}.\nwalk_tags() -> [{}].\n",
         texts.join(","),
-        numbers.join(",")
+        numbers.join(","),
+        app.acts.as_ref().map_or_else(String::new, Acts::tags)
     )
 }
 
@@ -222,11 +225,12 @@ fn ways(page: &Page, from: &str) -> Vec<Way> {
     all
 }
 
-/// What a browser sends from this form as it stands, and once for each other choice in it.
-fn searches(page: &Page, form: usize) -> Vec<String> {
-    let mut own = Vec::<(String, String)>::new();
-    // For each control with choices its name, the value that it has and the other ones.
-    let mut other = Vec::<(String, Option<String>)>::new();
+/// The names and the values that a form sends as it stands, and for each control with choices
+/// its name with every other value. A box that nobody ticks sends none.
+type Sent = (Vec<(String, String)>, Vec<(String, Option<String>)>);
+
+fn sent(page: &Page, form: usize) -> Sent {
+    let (mut own, mut other) = Sent::default();
     for at in page.inside(form) {
         let node = &page.nodes[at];
         let Some(name) = node.get("name").map(str::to_owned) else {
@@ -264,21 +268,95 @@ fn searches(page: &Page, form: usize) -> Vec<String> {
             _ => {}
         }
     }
-    let query = |pairs: &[(String, String)]| {
-        let pairs = pairs
-            .iter()
-            .map(|(name, value)| format!("{}={}", encoded(name), encoded(value)));
-        format!("?{}", pairs.collect::<Vec<_>>().join("&"))
-    };
-    let mut all = vec![query(&own)];
-    for (name, value) in other {
-        let mut pairs: Vec<_> = own
-            .iter()
-            .filter(|(own, _)| *own != name)
-            .cloned()
+    (own, other)
+}
+
+/// These pairs as a browser writes them, with another value for one name.
+fn query(own: &[(String, String)], changed: Option<(&str, Option<&str>)>) -> String {
+    let kept = own
+        .iter()
+        .filter(|(name, _)| changed.is_none_or(|(other, _)| name != other));
+    let kept = kept.map(|(name, value)| (&**name, &**value));
+    let new = changed.and_then(|(name, value)| Some((name, value?)));
+    let pairs = kept.chain(new);
+    let pairs = pairs.map(|(name, value)| format!("{}={}", encoded(name), encoded(value)));
+    pairs.collect::<Vec<_>>().join("&")
+}
+
+/// What a browser sends from this search as it stands, and once for each other choice in it.
+fn searches(page: &Page, form: usize) -> Vec<String> {
+    let (own, other) = sent(page, form);
+    let other = other
+        .iter()
+        .map(|(name, value)| Some((&**name, value.as_deref())));
+    std::iter::once(None)
+        .chain(other)
+        .map(|changed| format!("?{}", query(&own, changed)))
+        .collect()
+}
+
+/// A form with a value that its control does not show: the act, the field, the value and what
+/// somebody could send.
+struct Unshown {
+    act: String,
+    field: String,
+    value: String,
+    body: String,
+}
+
+/// A control shows the choices that the view gives it, and the type can have more.
+fn unshown(page: &Page, acts: &Acts) -> Vec<Unshown> {
+    let mut all = Vec::new();
+    let forms = (0..page.nodes.len()).filter(|at| page.nodes[*at].tag == "form");
+    for form in forms {
+        let (mut own, other) = sent(page, form);
+        let act = own.iter().find(|(name, _)| name == "Act");
+        let Some(act) = act.and_then(|(_, value)| value.split(' ').next().map(str::to_owned))
+        else {
+            continue;
+        };
+        for (name, value) in own.iter_mut().filter(|(_, value)| value.trim().is_empty()) {
+            *value = acts.plain(&act, name).unwrap_or_default();
+        }
+        let given: BTreeSet<_> = own.iter().map(|(name, _)| name.clone()).collect();
+        let chooses = |node: &&tree::Node| {
+            matches!(node.tag, "select" | "button")
+                || matches!(node.get("type"), Some("radio" | "checkbox"))
+        };
+        let nodes = page.inside(form).map(|at| &page.nodes[at]);
+        let fields: BTreeSet<_> = nodes
+            .filter(chooses)
+            .filter_map(|node| node.get("name"))
             .collect();
-        pairs.extend(value.map(|value| (name, value)));
-        all.push(query(&pairs));
+        for field in fields {
+            let shown = |value: &String| {
+                other
+                    .iter()
+                    .any(|(name, other)| name == field && other.as_ref() == Some(value))
+                    || own
+                        .iter()
+                        .any(|(name, other)| name == field && other == value)
+            };
+            let values = acts.values(&act, field).unwrap_or_default();
+            // A group in which nobody has chosen anything sends nothing.
+            let mut rest = own.clone();
+            for (name, value) in other
+                .iter()
+                .filter(|(name, _)| !given.contains(name) && name != field)
+            {
+                if rest.iter().all(|(own, _)| own != name) {
+                    rest.extend(value.clone().map(|value| (name.clone(), value)));
+                }
+            }
+            for (value, name) in values.into_iter().filter(|(value, _)| !shown(value)) {
+                all.push(Unshown {
+                    act: act.clone(),
+                    field: field.to_owned(),
+                    body: query(&rest, Some((field, Some(&value)))),
+                    value: name,
+                });
+            }
+        }
     }
     all
 }
@@ -313,6 +391,8 @@ struct Walk {
     kinds: BTreeSet<String>,
     /// The known addresses of each kind that were left out.
     left: BTreeMap<String, usize>,
+    /// What the walk could not ask the service.
+    unasked: BTreeSet<String>,
 }
 
 impl Walk {
@@ -347,14 +427,16 @@ impl Walk {
 fn who(person: &str) -> String {
     match person {
         "nobody" => "somebody who has not signed in".into(),
-        "member" => "a member".into(),
-        other => format!("an {other}"),
+        "editor" => "an editor".into(),
+        "owner" => "the owner".into(),
+        other => format!("a {other}"),
     }
 }
 
 /// Where every walk of a program starts.
 struct Plan<'a> {
     site: &'a Site,
+    acts: Option<&'a Acts>,
     starts: Vec<String>,
     /// The keys of the records, for a page of one that no other page leads to. Somebody gets
     /// its address in a message.
@@ -368,7 +450,9 @@ impl Walk {
         let own = |to: &str| to.split('#').next() == Some(&*answer.address);
         let leads = |node: &tree::Node| match node.tag {
             "form" => true,
-            "a" => node.get("href").is_some_and(|to| !to.starts_with('#') && !own(to)),
+            "a" => node
+                .get("href")
+                .is_some_and(|to| !to.starts_with('#') && !own(to)),
             _ => false,
         };
         if !page.nodes.iter().any(leads) {
@@ -378,19 +462,26 @@ impl Walk {
                 answer.address,
                 who(person)
             );
-            self.say("Y017", "dead-end", answer.kind.clone(), place, &answer.address, message);
+            self.say(
+                "Y017",
+                "dead-end",
+                answer.kind.clone(),
+                place,
+                &answer.address,
+                message,
+            );
         }
     }
 }
 
-/// Go through every page that this person reaches in this world.
+/// Go through every page that this person reaches in this world, and give their kinds.
 fn person(
     program: &mut Program,
     walk: &mut Walk,
     plan: &Plan,
     (world, person): (&str, &str),
     count: &mut usize,
-) -> Result<(), Diagnostic> {
+) -> Result<BTreeSet<String>, Diagnostic> {
     let limit = plan.limit;
     let mut met = BTreeSet::new();
     let mut asked = HashSet::new();
@@ -479,6 +570,41 @@ fn person(
                             anchors.push((answer.address.clone(), rules::decoded(id), way));
                         }
                     }
+                    let more = plan.acts.filter(|_| person != "nobody");
+                    for one in more.map(|acts| unshown(&page, acts)).unwrap_or_default() {
+                        let once = format!("{} {} {}", one.act, one.field, one.value);
+                        // The body of a form is no address, and none begins with this sign.
+                        if walk.known.contains_key(&("hidden-choice", once.clone())) {
+                            continue;
+                        }
+                        let name = plan
+                            .acts
+                            .and_then(|acts| acts.spelled(&one.act))
+                            .unwrap_or(&one.act);
+                        match &*program.page(world, person, &format!("!{}", one.body))?.what {
+                            "page" => {}
+                            "unasked" => {
+                                walk.unasked.insert(format!("what the service says to {name} with {}, which no control shows", one.value));
+                                continue;
+                            }
+                            _ => continue,
+                        }
+                        let message = format!(
+                            "The control of {} in the form for {name} on {} does not show {}, and the service takes it from {}. What a control shows is no limit for what somebody sends. Put the condition in the rule or the rights, or show the choice.",
+                            one.field,
+                            answer.address,
+                            one.value,
+                            who(person)
+                        );
+                        walk.say(
+                            "Y018",
+                            "hidden-choice",
+                            once,
+                            None,
+                            &answer.address,
+                            message,
+                        );
+                    }
                     open.extend(
                         ways(&page, &answer.address)
                             .into_iter()
@@ -509,6 +635,13 @@ fn person(
                     walk.say("Y015", "failed-page", once, None, &address, format!("The view {why} for {address}, so {} gets the page for a failure. The service accepts the records that this page shows. Give the view a row for them.", who(person)));
                 }
                 // The page for signing in stands there, which the contract names.
+                "closed" => {
+                    if !answer.text.is_empty() {
+                        *count += usize::from(!walk.judged.contains(&answer.text));
+                        let page = read(walk, &answer)?;
+                        walk.dead_end(&page, &answer, person);
+                    }
+                }
                 _ => {}
             }
         }
@@ -532,7 +665,7 @@ fn person(
         }
     }
     titles(walk, &seen);
-    Ok(())
+    Ok(met)
 }
 
 /// The page in the text of an answer, with what is wrong in it.
@@ -628,6 +761,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
     let theirs = (known > 0).then(|| "theirs".to_owned());
     let plan = Plan {
         site,
+        acts: app.acts.as_ref(),
         starts,
         keys: own.chain(theirs).collect(),
         limit: args.limit,
@@ -649,8 +783,14 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
     };
     let mut walk = Walk::default();
     let mut counts = Vec::new();
+    // What the service would do for somebody whom no page offers it.
+    let mut open = Vec::<(&str, String)>::new();
+    let mut unmet = Vec::<(&str, &str)>::new();
+    let acting = |page: &&crate::pages::Page| !page.asks.is_empty();
     for who in &people {
         let mut count = 0;
+        let left: usize = walk.left.values().sum();
+        let mut met = BTreeSet::new();
         for world in worlds {
             // Nobody finds these by a link.
             for own in ALONE {
@@ -664,7 +804,24 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
                     }
                 }
             }
-            person(&mut program, &mut walk, &plan, (world, who), &mut count)?;
+            met.extend(person(
+                &mut program,
+                &mut walk,
+                &plan,
+                (world, who),
+                &mut count,
+            )?);
+        }
+        // A page that this person does not come to could offer an act too.
+        let whole = left == walk.left.values().sum::<usize>();
+        if whole && *who != "nobody" {
+            let other = site.pages.iter().filter(acting);
+            let other: Vec<_> = other.filter(|page| !met.contains(&page.name)).collect();
+            if other.is_empty() {
+                let told = program.page("full", who, "!acts")?;
+                open.extend(told.text.lines().map(|line| (*who, line.to_owned())));
+            }
+            unmet.extend(other.iter().map(|page| (&*page.name, *who)));
         }
         counts.push((*who, count));
     }
@@ -705,9 +862,60 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
             false => out.push(shown![Name(act), ", which no page offered"]),
         }
     }
-    if !doing.is_empty() {
-        out.push("no act was sent".into());
+    for (page, person) in unmet {
+        // If nobody comes to this page, it stands in the list already.
+        if walk.kinds.contains(page) {
+            let own = format!("{page} for {}, to which no page leads", who(person));
+            walk.unasked.insert(own);
+        }
     }
+    for (person, line) in &open {
+        let [act, count, page, state, change] = line.split('\t').collect::<Vec<_>>()[..] else {
+            continue;
+        };
+        // If nobody is offered it, that is one thing to say and not two.
+        let name = app.acts.as_ref().and_then(|acts| acts.spelled(act));
+        let Some(name) = name.filter(|_| offered.contains(act)) else {
+            continue;
+        };
+        if count == "-" {
+            let own = format!("what the service says to {name} where no page offers it");
+            walk.unasked.insert(own);
+            continue;
+        }
+        let who = who(person);
+        let state = match state.rsplit_once(", ") {
+            Some((all, last)) => format!("{all} and {last}"),
+            None => state.to_owned(),
+        };
+        let about = match (page, &*state) {
+            ("", _) => String::new(),
+            (page, "") => format!(" for a record that {page} shows"),
+            (page, state) => format!(" for a record that {page} shows, with {state}"),
+        };
+        let change = if change.is_empty() {
+            String::new()
+        } else {
+            format!(" and stores {change}")
+        };
+        let more = match count.parse().unwrap_or(0) {
+            0 | 1 => String::new(),
+            n => format!(" The same holds for {} more.", n - 1),
+        };
+        let message = format!(
+            "No page offers {who} {name}{about}. The service does it for {who} who asks{change}.{more} The condition stands only in the view. Put it in the rule or the rights."
+        );
+        walk.say(
+            "Y018",
+            "unoffered-act-done",
+            name.to_owned(),
+            None,
+            page,
+            message,
+        );
+    }
+    let unasked = std::mem::take(&mut walk.unasked);
+    out.extend(unasked.iter().map(|text| Name(text).into()));
     let complete = out.is_empty();
 
     walk.found.sort_by(|a, b| a.place.cmp(&b.place));

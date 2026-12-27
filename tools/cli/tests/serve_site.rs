@@ -384,6 +384,192 @@ fn a_program_with_a_main_of_its_own_has_a_site_too() {
     std::thread::sleep(Duration::from_secs(1));
 }
 
+/// Whoever sends too much hears it, also while they are still sending. A browser shows an answer
+/// then, and not a broken connection.
+#[test]
+fn too_long_an_address_or_a_header_has_an_answer() {
+    let dir = project();
+    let keys = tempfile::tempdir().unwrap();
+    let config = projects::certificate(keys.path());
+    let site = Site::start(dir.path(), &[]);
+    let many = |count: usize| (0..count).map(|at| format!("X-{at}: 1\r\n")).collect::<String>();
+    let code = |path: &str, headers: &str| {
+        let (head, body) = site.ask(&format!("GET {path}"), headers);
+        (status(&head).to_owned(), String::from_utf8(body).unwrap())
+    };
+    let ok = |own: (String, String), want: &str| assert_eq!(own.0, want, "{}", own.1);
+    ok(code(&format!("/{}", "a".repeat(8191)), ""), "404");
+    for length in [8192, 9000, 20_000, 100_000] {
+        assert_eq!(code(&format!("/{}", "a".repeat(length)), ""), ("414".into(), "414 URI Too Long".into()));
+        // A long target is no way around it in the query, or with a file.
+        ok(code(&format!("/site.css?{}", "a".repeat(length)), ""), "414");
+        ok(code("/", &format!("Cookie: {}\r\n", "a".repeat(length + 1))), "431");
+    }
+    ok(code("/", &format!("Cookie: {}\r\n", "a".repeat(8192))), "200");
+    // Two headers are there already.
+    ok(code("/", &many(30)), "200");
+    assert_eq!(code("/", &many(31)), ("431".into(), "431 Request Header Fields Too Large".into()));
+    ok(code("/", &many(500)), "431");
+    // The body of a form that is on its way does not take the answer with it.
+    let form = format!("{}\r\n{}", "Content-Length: 60000\r\n", "b".repeat(60_000));
+    ok({ let (head, body) = site.ask(&format!("POST /{}", "a".repeat(9000)), &form); (status(&head).into(), String::from_utf8(body).unwrap()) }, "414");
+    // The same over TLS. The next connections are as good as before.
+    let safe = Site::start(dir.path(), &["--https", config.to_str().unwrap()]);
+    let ask = |path: &str, header: &str| {
+        let out = Command::new("curl")
+            .args(["-q", "--silent", "--show-error", "--noproxy", "*", "--max-time", "10", "--http1.1", "--output", "/dev/null", "--write-out", "%{http_code}"])
+            .arg("--cacert").arg(config.with_file_name("cert.pem")).args(["--header", header]).arg(format!("{}{path}", safe.url)).output().unwrap();
+        assert!(out.status.success(), "{out:?}");
+        String::from_utf8(out.stdout).unwrap()
+    };
+    assert_eq!(ask(&format!("/{}", "a".repeat(20_000)), "X: 1"), "414");
+    assert_eq!(ask("/", &format!("X: {}", "a".repeat(20_000))), "431");
+    assert_eq!(ask("/", "X: 1"), "200");
+    ok(code("/", ""), "200");
+}
+
+/// A browser may fetch a page before somebody opens it if its view does nothing. The rules leave
+/// out a page with an effect, also where its address looks like the one of another page.
+#[test]
+fn a_browser_may_fetch_only_pages_without_effects_ahead() {
+    let dir = project();
+    let root = dir.path();
+    projects::fill(root, "pages/sitemap", &["Now.path=/blog/right-now/"]);
+    let site = Site::start(root, &[]);
+    let mut address = String::new();
+    for path in ["/", "/blog/a/", "/blog/right-now/", "/nowhere/"] {
+        let (head, _) = site.get(path);
+        let own = head.lines().find_map(|line| line.strip_prefix("Speculation-Rules: ")).unwrap();
+        address = own.trim_matches('"').to_owned();
+        assert!(address.starts_with("/aiv/ahead.json?v="), "{own}");
+    }
+    let (head, rules) = site.get(&address);
+    assert!(head.contains("Content-Type: application/speculationrules+json\r\n") && head.contains("immutable"), "{head}");
+    let rules: serde_json::Value = serde_json::from_str(&rules).unwrap();
+    let one = |path: &str| serde_json::json!({"href_matches": path});
+    let post = serde_json::json!({"and": [one("/blog/:p1/"), {"not": one("/blog/right\\-now/")}]});
+    let all = serde_json::json!([one("/"), post, one("/tasks/"), one("/long/"), one("/slow/"), one("/broken/:p1/")]);
+    assert_eq!(rules, serde_json::json!({"prefetch": [{"where": {"or": all}, "eagerness": "moderate"}]}));
+}
+
+/// Without a service an act changes nothing, so its form leads to a page, or comes back with what
+/// is wrong with it. The page is the same for everybody.
+#[test]
+fn a_form_leads_to_the_page_of_its_act() {
+    let dir = project();
+    let root = dir.path();
+    fs::write(root.join("src/asks.aivl"), "Act = Find(slug String)\n").unwrap();
+    projects::edit(root, "src/site.aivl", "[html.p([html.a(Post(\"first\"), [html.text(\"First\")])])]", "[html.form(Find(_), finding)]");
+    let more = r#"finding slug = [html.input(slug, "Name", []), html.submit([html.text("Go")])]
+done act _ _ = case act
+  Find(slug) -> html.go(Post(slug))
+say trouble _ = case trouble
+  Empty -> "Fill this in."
+  NoNumber -> "Write a number."
+  NoDay -> "Write a day."
+  NoChoice -> "Choose one."
+  Stale -> "Try again."
+  SentBefore -> "Sent before."
+  Unknown -> "No answer came."
+"#;
+    fs::write(root.join("src/site.aivl"), fs::read_to_string(root.join("src/site.aivl")).unwrap() + more).unwrap();
+    projects::fill(root, "modules/asks", &["exports=none"]);
+    projects::fill(root, "modules/site", &["exports+=done,say", "imports+=asks"]);
+    projects::fill(root, "acts/asks", &["done=site.done", "say=site.say"]);
+    let site = Site::start(root, &[]);
+    let (head, page) = site.get("/");
+    assert!(head.contains("ETag: ") && head.contains("Speculation-Rules: "), "{head}");
+    assert!(page.contains("/aiv/page.mjs") && !page.contains("name=\"Once\""), "{page}");
+    let send = |path: &str, kind: &str, body: &str| {
+        let more = format!("Content-Type: {kind}\r\nContent-Length: {}\r\n\r\n{body}", body.len());
+        let (head, body) = site.ask(&format!("POST {path}"), &more);
+        (status(&head).to_owned(), head, String::from_utf8(body).unwrap())
+    };
+    let form = "application/x-www-form-urlencoded";
+    let (code, head, _) = send("/", form, "Act=find%20find&slug=a%20b");
+    assert_eq!((code.as_str(), header(&head, "Location"), header(&head, "Cache-Control")), ("303", "/blog/a%20b/", "no-store"));
+    let (code, head, page) = send("/", form, "Act=find%20find&slug=+");
+    assert!(code == "422" && page.contains("<strong id=\"find-slug-error\">Fill this in.</strong>") && !head.contains("ETag"), "{head}{page}");
+    for body in ["", "Act=other%20find&slug=a", "%ff"] {
+        let (code, _, page) = send("/", form, body);
+        assert!(code == "409" && page.contains("Try again."), "{code} {page}");
+    }
+    for (path, kind, wanted) in [("/", "text/plain", "400"), ("/long/", form, "405"), ("/nowhere/", form, "404"), ("/site.css", form, "404")] {
+        assert_eq!(send(path, kind, "Act=find%20find&slug=a").0, wanted, "{path}");
+    }
+}
+
+/// Whoever writes a site sees each change in the open page. A version that does not compile
+/// changes nothing but what the terminal says.
+#[test]
+fn a_change_during_development_starts_the_next_version() {
+    let dir = project();
+    let root = dir.path();
+    let log = root.join("operator.log");
+    let mut kit = Command::new(projects::KIT);
+    let kit = kit.arg("dev").arg(root).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(fs::File::create(&log).unwrap());
+    let mut process = kit.spawn().unwrap();
+    let mut line = String::new();
+    BufReader::new(process.stdout.take().unwrap()).read_line(&mut line).unwrap();
+    let told: serde_json::Value = serde_json::from_str(&line).unwrap();
+    let site = Site { process, url: told["url"].as_str().unwrap().into(), log };
+    let until = |what: &str, times: usize| {
+        for _ in 0..300 {
+            if site.said().matches(what).count() == times {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        panic!("{what}: {}", site.said());
+    };
+    assert!(!site.get("/").0.contains("Speculation-Rules"));
+    // Every page has the script and the address where it hears of a change, also one without either
+    // in a deployed site, and the one for an address that leads nowhere.
+    let watch = "<link rel=\"alternate\" type=\"text/event-stream\" href=\"/aiv/changes\"><script type=\"module\" src=\"/aiv/page.mjs?v=";
+    for path in ["/", "/tasks/", "/nowhere/", "/broken/x/"] {
+        let (head, page) = site.get(path);
+        assert_eq!(page.matches(watch).count(), 1, "{page}");
+        assert_eq!(page.matches("<script").count(), 1);
+        assert!(head.contains("connect-src 'self'"), "{head}");
+    }
+    let mut stream = site.open();
+    write!(stream, "GET /aiv/changes HTTP/1.1\r\nHost: {}\r\n\r\n", site.host()).unwrap();
+    // The view, a file of the site and a page that has a new address, each on the same port.
+    projects::edit(root, "src/site.aivl", "Home -> Ok(frame(\"Home\"", "Home -> Ok(frame(\"Changed\"");
+    until("Built again", 1);
+    let mut heard = String::new();
+    stream.read_to_string(&mut heard).unwrap();
+    assert!(heard.contains("Content-Type: text/event-stream") && heard.ends_with("\r\n\r\nretry: 200\n\n"), "{heard}");
+    let (_, page) = site.get("/");
+    assert!(page.contains("<h1>Changed</h1>"), "{page}");
+    let style = |page: &str| page.split_once("/site.css?v=").unwrap().1[..12].to_owned();
+    fs::write(root.join("static/site.css"), "body { color: blue }").unwrap();
+    until("Built again", 2);
+    assert_ne!(style(&site.get("/").1), style(&page));
+    projects::fill(root, "pages/sitemap", &["Now.path=/clock/"]);
+    until("Built again", 3);
+    assert_eq!(status(&site.get("/clock/").0), "200");
+    // Nothing of a broken version reaches the browser, however often somebody saves one.
+    for at in 1..4 {
+        projects::edit(root, "src/site.aivl", "sorry = frame(", &format!("wrong{at} = missing\nsorry = frame("));
+        until("The version from before this change keeps running.", at);
+        assert!(site.get("/").1.contains("<h1>Changed</h1>"));
+    }
+    assert!(site.said().contains("src/site.aivl:"), "{}", site.said());
+    let source = fs::read_to_string(root.join("src/site.aivl")).unwrap();
+    let good: Vec<_> = source.lines().filter(|line| !line.starts_with("wrong")).collect();
+    fs::write(root.join("src/site.aivl"), good.join("\n").replace("Changed", "Again") + "\n").unwrap();
+    until("Built again", 4);
+    assert!(site.get("/").1.contains("<h1>Again</h1>"));
+    Command::new("kill").arg("-TERM").arg(site.process.id().to_string()).status().unwrap();
+    std::thread::sleep(Duration::from_secs(1));
+    assert!(TcpStream::connect(site.host()).is_err());
+    // A site that runs for others has none of this.
+    let deployed = Site::start(root, &[]);
+    assert_eq!(status(&deployed.get("/aiv/changes").0), "404");
+    assert!(!deployed.get("/").1.contains("<script"));
+}
+
 /// A site has no database, so nothing starts one. Its bundle is one file.
 #[test]
 fn a_site_needs_no_docker_and_travels_as_one_file() {

@@ -342,6 +342,8 @@ respond(Socket, Code, Reply) ->
         200 -> <<"200 OK">>;
         400 -> <<"400 Bad Request">>;
         403 -> <<"403 Forbidden">>;
+        414 -> <<"414 URI Too Long">>;
+        431 -> <<"431 Request Header Fields Too Large">>;
         503 -> <<"503 Service Unavailable">>
     end,
     http_send(Socket, Status, [], encode_reply(Reply), false).

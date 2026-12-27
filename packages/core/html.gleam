@@ -120,8 +120,8 @@ pub opaque type Node(place) {
   Hint(String)
   Autocomplete(String)
   Signed
-  /// What the script shows when no answer comes.
-  Lost(String)
+  /// What the host says about an act, and whether it is an alert or a status.
+  Said(role: String, text: String)
 }
 
 type Control {
@@ -184,6 +184,7 @@ pub type Trouble {
   NoDay
   NoChoice
   Stale
+  SentBefore
   Unknown
 }
 
@@ -720,39 +721,70 @@ pub fn url(text: String) -> Result(Url, Nil) {
 const address = "(?i)\\A(?=https?://[a-z0-9._\\x80-\\xff-]+(:[0-9]+)?([/?#]|\\z)|mailto:.|tel:.|/(?!/)|#)[^\\x00-\\x20\\x7f\"<>\\\\^`{|}]+\\z"
 
 pub fn render(page: Html) -> String {
-  document(page, [], Host(nothing, Error(Nil)))
+  document(page, [], [], Host(nothing, Error(Nil)))
 }
 
-fn nothing(_act: Raw) -> List(#(String, String)) {
+fn nothing(
+  _act: Raw,
+  _fixed: List(#(String, String)),
+  _open: List(String),
+) -> List(#(String, String)) {
   []
 }
 
 /// The same for whoever serves the page. `adds` gives the hidden values that go with an act,
-/// `lost` the words for an answer that never arrives, and `refused` is the submission that
-/// this page answers. Only packages/core/pages.erl calls it.
+/// from the act, the values that its form fixes and the names of the fields with a control.
+/// `lost` has the words for an answer that never arrives, `refused` is the submission that this
+/// page answers, and `said` has the words about an act that is done. Only
+/// packages/core/pages.erl calls it.
 @internal
-pub fn answer(page: Html, adds: adds, lost: String, refused: refused) -> String {
+pub fn answer(
+  page: Html,
+  adds: adds,
+  lost: String,
+  refused: refused,
+  said: String,
+) -> String {
   let own = both(placed(page.before), both(placed(page.main), placed(page.after)))
+  let refused = same(refused)
+  let sender = found(refused, own)
+  let first = case said, refused, sender {
+    "", Ok(Submission(whole: "", wrong:, ..)), Error(_) -> [
+      Said("alert", elsewhere(wrong, [])),
+    ]
+    "", Ok(Submission(whole:, ..)), Error(_) -> [Said("alert", whole)]
+    "", _, _ -> []
+    _, _, _ -> [Said("status", said)]
+  }
+  // Only the script needs these words, and no stylesheet shows what is in the head.
   let last = case blank(lost) || !asks(own) {
     True -> []
-    False -> [Lost(lost)]
+    False -> ["<meta name=\"aiv-unknown\" content=\"", escaped(lost), "\">"]
   }
-  document(page, last, Host(same(adds), found(same(refused), own)))
+  document(page, first, last, Host(same(adds), sender))
 }
 
-fn document(page: Html, last: List(Node(Anywhere)), host: Host) -> String {
-  let main = Element("main", placed(page.main))
-  let body = both(placed(page.before), [main, ..both(placed(page.after), last)])
+fn document(
+  page: Html,
+  first: List(Node(Anywhere)),
+  last: List(String),
+  host: Host,
+) -> String {
+  let main = Element("main", both(first, placed(page.main)))
+  let body = both(placed(page.before), [main, ..placed(page.after)])
   join([
     "<!doctype html><html lang=\"",
     escaped(page.lang),
     "\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>",
     escaped(page.title),
     "</title>",
-    ..heads(page.head, [
-      "</head>",
-      ..node(Element("body", body), Context("", "", Outside, host), ["</html>"])
-    ])
+    ..heads(
+      page.head,
+      both(last, [
+        "</head>",
+        ..node(Element("body", body), Context("", "", Outside, host), ["</html>"])
+      ])
+    )
   ])
 }
 
@@ -777,7 +809,10 @@ fn heads(head: List(Head), rest: List(String)) -> List(String) {
 /// What only the host knows of a page: the hidden values that go with an act, and the
 /// submission that the page answers.
 type Host {
-  Host(adds: fn(Raw) -> List(#(String, String)), refused: Result(Submission, Nil))
+  Host(
+    adds: fn(Raw, List(#(String, String)), List(String)) -> List(#(String, String)),
+    refused: Result(Submission, Nil),
+  )
 }
 
 /// A submission that was refused: the name of its act, the id of its form, all its texts,
@@ -897,12 +932,7 @@ fn node(node: Node(Anywhere), context: Context, rest: List(String)) -> List(Stri
         }
         _, _ -> rest
       }
-    Lost(text) -> [
-      "<p id=\"Unknown\" role=\"alert\" hidden=\"\">",
-      escaped(text),
-      "</p>",
-      ..rest
-    ]
+    Said(role, text) -> told(role, text, rest)
     Class(_) | Id(_) | Lang(_) | Hint(_) | Autocomplete(_) | Signed -> rest
   }
 }
@@ -964,7 +994,7 @@ fn form_of(
         _ -> #(Within(id, entries, Error(Nil), [], ""), "")
       }
       let start = fn(content) {
-        let values = both(context.host.adds(act), fixed)
+        let values = both(context.host.adds(act, fixed, open(filled)), fixed)
         alert(whole, hidden("Act", name <> " " <> id, hiddens(values, content)))
       }
       ["<form method=\"post\"", ..inside(form, start)]
@@ -996,7 +1026,7 @@ fn sign(
   let entry = Entry(name: "token", kind: secret(), needed: True, kept: False, given: Ok([]))
   let form = Within(id, [entry], Error(Nil), [], "")
   let content = nodes(children, Context(..context, form:), ["</form>", ..rest])
-  let values = context.host.adds(same(SignInForm))
+  let values = context.host.adds(same(SignInForm), [], [])
   let start = attributes(#(class, id, lang), alert(whole, hiddens(values, content)))
   ["<form method=\"post\" action=\"/aiv/session\"", ..start]
 }
@@ -1023,8 +1053,13 @@ fn refilled(
 fn alert(text: String, rest: List(String)) -> List(String) {
   case text {
     "" -> rest
-    _ -> ["<p role=\"alert\" tabindex=\"-1\" autofocus=\"\">", escaped(text), "</p>", ..rest]
+    _ -> told("alert", text, rest)
   }
+}
+
+fn told(role: String, text: String, rest: List(String)) -> List(String) {
+  let rest = [" tabindex=\"-1\" autofocus=\"\">", escaped(text), "</p>", ..rest]
+  ["<p", ..attribute("role", role, rest)]
 }
 
 /// The id of a form is the nearest one around it and the name of what it asks, so it stays
@@ -1087,6 +1122,13 @@ fn filled(children: List(Node(Anywhere)), rest: List(Filled)) -> List(Filled) {
         _ -> rest
       }
     }
+  }
+}
+
+fn open(filled: List(Filled)) -> List(String) {
+  case filled {
+    [] -> []
+    [one, ..rest] -> [one.name, ..open(rest)]
   }
 }
 

@@ -61,7 +61,7 @@ stated status = case status
 noted notes = case notes
   Ok(text) -> "Notes: " <> text
   Error(Nil) -> "The notes are for the owner."
-enter = frame("Sign in", [html.p([html.text("This page is for people of the service.")])])
+enter _ = frame("Sign in", [html.p([html.text("This page is for people of the service.")])])
 frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), html.p([html.a(Home, [html.text("The start")])]), ..parts], after: [])
 "#;
 
@@ -188,8 +188,9 @@ fn each_person_walks_through_the_records_of_a_service() {
     assert_eq!((&report["ok"], &report["complete"]), (&json!(true), &json!(true)), "{report:#}");
     assert!(report["records"].as_u64().unwrap() > 20, "{report}");
     let count = |who: &str| report["people"][who].as_u64().unwrap();
-    // Somebody who has not signed in sees the start and the page for signing in.
-    assert_eq!(count("nobody"), 4);
+    // Somebody who has not signed in sees the start with and without records, and the page for
+    // signing in, which is the same one for every page here.
+    assert_eq!(count("nobody"), 3);
     assert!(count("member") == count("owner") && count("editor") == count("owner") && count("owner") > 25, "{report}");
 
     // A fault that only a finished task has, and one that only a member sees.
@@ -218,7 +219,107 @@ fn each_person_walks_through_the_records_of_a_service() {
     let report = walked(root, &[]);
     assert_eq!((&report["ok"], &report["complete"]), (&json!(true), &json!(true)), "{report:#}");
     let records = report["records"].as_u64().unwrap();
-    assert_eq!(report["people"]["nobody"], 4 + records);
+    assert_eq!(report["people"]["nobody"], 3 + records);
+}
+
+const SAY: &str = "say trouble _ = case trouble\n  Empty -> \"Fill this in.\"\n  NoNumber -> \"Write a number.\"\n  NoDay -> \"Write a day.\"\n  NoChoice -> \"Choose one.\"\n  Stale -> \"Look again.\"\n  SentBefore -> \"Sent before.\"\n  Unknown -> \"Nobody knows.\"\n";
+
+/// The service of `service`, whose page of a task has this in the place of its state.
+fn acting(act: &str, offer: &str) -> TempDir {
+    let dir = service();
+    let root = &dir.path().join("shop");
+    let view = TASKS.replace("html.p([html.text(stated(found.value.status))])", "offer(found.key, found.value.status, found.value.effort)");
+    fs::write(root.join("src/asks.aivl"), format!("Act = {act}\n")).unwrap();
+    fs::write(root.join("src/site.aivl"), format!("{view}done _ _ _ = html.done(Desk(Error(Nil)), \"Done.\")\nrefused _ _ _ = html.refused(\"No.\")\n{SAY}{offer}")).unwrap();
+    projects::fill(root, "modules/asks", &["exports=none", "imports=aiv/store/task,domain"]);
+    projects::fill(root, "modules/site", &["exports=view,enter,done,refused,say", "imports=aiv/html,aiv/store/task,asks,domain,sitemap"]);
+    let name = act.split('(').next().unwrap();
+    projects::fill(root, "acts/asks", &["done=site.done", "refused=site.refused", "say=site.say", &format!("{name}.does=task.change")]);
+    dir
+}
+
+const FINISH: &str = "Finish(key task.Key, status Status)";
+const FINISHING: &str = "finish key status = case status\n  Open -> html.button(Finish(key, status: Done), [html.text(\"Finish\")])\n  Done -> html.p([html.text(\"This is done.\")])\n";
+
+/// The signature of a form stops whoever sends what no page offered. So the walk asks whether
+/// the service would do it without that signature: then only the view knows the condition.
+#[test]
+fn a_condition_that_stands_only_in_the_view_is_a_finding() {
+    let right = acting(FINISH, &format!("offer key status _ = finish(key, status)\n{FINISHING}"));
+    let report = walked(&right.path().join("shop"), &[]);
+    assert_eq!((&report["ok"], &report["complete"]), (&json!(true), &json!(true)), "{report:#}");
+
+    let hidden = format!("offer key status effort =\n  effort > 5 -> html.p([html.text(\"Ask somebody else.\")])\n  _ -> finish(key, status)\n{FINISHING}");
+    let dir = acting(FINISH, &hidden);
+    let root = &dir.path().join("shop");
+    let report = walked(root, &[]);
+    let found = findings(&report);
+    assert!(found.len() == 1 && found[0].0 == "Y018", "{report:#}");
+    let says = &found[0].1;
+    assert!(says.starts_with("No page offers the owner Finish for a record that /desk/r0"), "{says}");
+    assert!(says.contains(" shows, with status Open and effort ") && says.contains("The service does it for the owner who asks and stores status Done."), "{says}");
+    assert_eq!(report, walked(root, &[]));
+
+    // The same condition in the rule, and the walk has nothing to say.
+    let rule = root.join("src/task.aivl");
+    let old = fs::read_to_string(&rule).unwrap();
+    let from = "Ok(old) -> old.status == Open && ";
+    assert!(old.contains(from));
+    fs::write(&rule, old.replace(from, "Ok(old) -> old.effort <= 5 && old.status == Open && ")).unwrap();
+    let report = walked(root, &[]);
+    assert!(findings(&report).is_empty(), "{report:#}");
+}
+
+/// A control shows some choices, and somebody can send any of the type.
+#[test]
+fn a_choice_that_a_control_does_not_show_is_no_limit() {
+    let form = |more: &str| format!("offer key status _ = case status\n  Open -> html.form(Move(key, status: Open), moving)\n  Done -> html.p([html.text(\"This is done.\")])\nmoving _ status = [html.select(status, \"Status\", [html.option(Open, \"Open\"){more}], []), html.submit([html.text(\"Move\")])]\n");
+    let act = "Move(key task.Key, status Status)";
+    let dir = acting(act, &form(""));
+    let report = walked(&dir.path().join("shop"), &[]);
+    let found = findings(&report);
+    assert!(found.len() == 1 && found[0].0 == "Y018", "{report:#}");
+    assert!(found[0].1.starts_with("The control of status in the form for Move on /desk/r001/ does not show Done, and the service takes it from the owner."), "{found:?}");
+    let dir = acting(act, &form(", html.option(Done, \"Done\")"));
+    let report = walked(&dir.path().join("shop"), &[]);
+    assert_eq!((&report["ok"], &report["complete"]), (&json!(true), &json!(true)), "{report:#}");
+}
+
+/// The walk has no record inside another one, so it cannot ask about an act on it. It says so
+/// where a page leaves the act out, and never that all is right.
+#[test]
+fn an_act_that_the_walk_cannot_ask_about_is_named() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = &dir.path().join("shop");
+    assert!(asked(dir.path(), &["new", "shop", "--records"]).0);
+    let site = |form: &str| format!("view page!Read<project> = case page\n  Home -> Ok(frame(\"Projects\", [html.p([html.a(Site, [html.text(\"About\")])])]))\n  Site -> Ok(frame(\"About\", []))\n  One(key) -> case project.get(key)\n    Ok(found) -> Ok(numbered(found.value.quota, offer(found.key, found.value.quota)))\n    Error(Nil) -> Error(Nil)\noffer key quota = {form}\nadding _ title = [html.input(title, \"Title\", []), html.submit([html.text(\"Add\")])]\ndone _ key _ = html.done(One(project.key(key)), \"Added.\")\nrefused _ _ _ = html.refused(\"No.\")\nenter _ = frame(\"Sign in\", [])\nnumbered quota part = frame(f\"Up to $quota:d\", [part])\n{SAY}frame title parts = Html(lang: \"en\", title, head: [], before: [], main: [html.h1([html.text(title)]), html.p([html.a(Home, [html.text(\"The start\")])]), ..parts], after: [])\n");
+    let always = "html.form(AddTask(project: key, title: _), adding)";
+    fs::write(root.join("src/asks.aivl"), "Act = AddTask(project project.Key, title String)\n").unwrap();
+    fs::write(root.join("src/sitemap.aivl"), "Page = Home | Site | One(key project.Key)\n").unwrap();
+    fs::write(root.join("src/site.aivl"), site(always)).unwrap();
+    for (form, values) in [
+        ("access/project", &["archived=member", "closes_at=member", "quota=member"][..]),
+        ("modules/asks", &["exports=none", "imports=aiv/store/project"]),
+        ("modules/sitemap", &["exports=none", "imports=aiv/store/project"]),
+        ("modules/site", &["exports=view,done,refused,say,enter", "imports=aiv/html,aiv/store/project,asks,sitemap", "grants=Read<project>"]),
+        ("pages/sitemap", &["view=site.view", "sign_in=site.enter", "Home.path=/", "Site.path=/about/", "One.path=/desk/{key}/"]),
+        ("acts/asks", &["done=site.done", "refused=site.refused", "say=site.say", "AddTask.does=task.create"]),
+    ] {
+        projects::fill(root, form, values);
+    }
+    let report = walked(root, &[]);
+    assert_eq!(report["not_shown"], json!([]), "{report:#}");
+    let hidden = site(&format!("case quota\n  0 -> html.p([html.text(\"This one is full.\")])\n  _ -> {always}"));
+    fs::write(root.join("src/site.aivl"), hidden).unwrap();
+    let report = walked(root, &[]);
+    assert_eq!((&report["complete"], &report["not_shown"]), (&json!(false), &json!(["what the service says to AddTask where no page offers it"])), "{report:#}");
+}
+
+/// The example has every part of a small service with pages, and `just judge-check` walks it too.
+#[test]
+fn the_example_with_acts_has_no_finding() {
+    let report = walked(Path::new("../../examples/desk"), &[]);
+    assert_eq!((&report["ok"], &report["complete"]), (&json!(true), &json!(true)), "{report:#}");
 }
 
 /// The walk names what no accepted record has, and a rule that accepts nothing.

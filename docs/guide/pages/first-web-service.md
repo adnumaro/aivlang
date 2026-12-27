@@ -88,6 +88,8 @@ owner=/path/from/the/answer/owner.curl
 member=/path/from/the/answer/member.curl
 ```
 
+When we save a change of the project, `aivk dev` builds the service again and starts it at the same address. The records stay. Only a change of the record itself, of its storage in `aiv.toml` or of the address needs a new start, and that begins with an empty database.
+
 ## Writing and reading
 
 The owner stores the first version of the task:

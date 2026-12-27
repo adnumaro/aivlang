@@ -92,8 +92,12 @@ fn judged(
         let key = format!("{module}.{name}");
         let pure = app.effects.get(&key).is_none_or(BTreeSet::is_empty);
         let own = wanted.is_none_or(|page| page == key) && !used.contains(&key);
-        if fun.arguments.is_empty() && pure && own {
-            all.push((module.to_string(), name.to_string()));
+        let given = match site.filter(|site| site.sign_in.as_ref() == Some(&key)) {
+            Some(site) => asked_for(site),
+            None => fun.arguments.is_empty().then(String::new),
+        };
+        if let Some(given) = given.filter(|_| pure && own) {
+            all.push((module.to_string(), name.to_string(), given));
         }
     }
     all.sort();
@@ -107,6 +111,15 @@ fn judged(
         return Err(Diagnostic::project("Y010", why));
     }
     pages::judged(app, site.map(|site| (site, None)), &all)
+}
+
+/// A page for the function that asks somebody to sign in: one that needs it, or any other. An
+/// address with a field says nothing about its value, so then somebody calls it with one.
+fn asked_for(site: &crate::pages::Site) -> Option<String> {
+    let of = |closed: bool| site.pages.iter().filter(move |page| page.closed == closed);
+    let address = of(true).chain(of(false)).find_map(crate::pages::Page::fixed)?;
+    let address = crate::pages::binary(&address);
+    Some(format!("element(2, 'aiv@pages':read({address}))"))
 }
 
 fn functions(app: &Checked) -> Functions<'_> {

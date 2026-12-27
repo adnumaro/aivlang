@@ -39,12 +39,17 @@ one found task.Found = frame(found.value.title, [finish(found.key, found.value.s
 finish key status = case status
   Open -> html.button(Finish(key, status: Done), [html.text("Finish")])
   _ -> html.p([html.text("This task is done.")])
-done _ _ = html.done(Tasks(Error(Nil)), "Finished.")
-refused _ = html.refused("That is not allowed.")
-say trouble = case trouble
+done _ _ _ = html.done(Tasks(Error(Nil)), "Finished.")
+refused _ _ _ = html.refused("That is not allowed.")
+say trouble _ = case trouble
+  Empty -> "Fill this in."
+  NoNumber -> "Write a whole number."
+  NoDay -> "Write a day."
+  NoChoice -> "Choose one."
+  Stale -> "Somebody has changed this task. Here it is as it is now."
+  SentBefore -> "You have sent this form before."
   Unknown -> "We do not know whether that was saved. Look before you send it again."
-  _ -> "Look at the page as it is now."
-enter = frame("Sign in", [html.sign_in("This key is not known.", signing)])
+enter _ = frame("Sign in", [html.sign_in("This key is not known.", signing)])
 signing token = [html.password(token, "Your key", []), html.submit([html.text("Sign in")])]
 frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [html.p([html.a(Home, [html.text("The start")])])])
 ```
@@ -68,8 +73,7 @@ Y008 · html.ul is empty, so nobody can tell whether there is nothing or somethi
   src/site.aivl:7:42 · site.tasks · /desk/
   | tasks page task.Listed = frame("Tasks", [html.ul(map(page.items, row)), mo
   |                                          ^
-1 finding in 91 pages of 4 kinds · nobody 4 · member 29 · editor 29 · owner 29 · 23 records
-Not shown · no act was sent
+1 finding in 84 pages of 4 kinds · nobody 3 · member 27 · editor 27 · owner 27 · 23 records
 The walk divides a list into pages itself. Which record and which field a person gets comes from the service.
 ```
 
@@ -85,8 +89,7 @@ aivk walk shop
 ```
 
 ```output
-No finding in 91 pages of 4 kinds · nobody 4 · member 29 · editor 29 · owner 29 · 23 records
-Not shown · no act was sent
+OK · 84 pages of 4 kinds · nobody 3 · member 27 · editor 27 · owner 27 · 23 records
 The walk divides a list into pages itself. Which record and which field a person gets comes from the service.
 ```
 
@@ -96,9 +99,43 @@ Nobody writes them. The Kit starts from a plain task and changes one field after
 
 The view asks for these records as it asks in the service. Which record a person gets and which of its fields comes from the same functions that serve them. There is one exception, and the last line says it: the walk itself divides a list into pages. No database runs and no address is opened. A clock stands still, so the same program gives the same answer.
 
+## A condition that only the view has
+
+A service does [what a form asks](forms-and-acts.md) by its rights and its rule. A view can offer less than that, and then a condition of the service stands in a page. We offer the button only for a task of up to five hours:
+
+```run
+sed 's/^one found.*/one found task.Found = frame(found.value.title, [short(found.key, found.value.status, found.value.effort)])/' shop/src/site.aivl > site.txt
+mv site.txt shop/src/site.aivl
+printf 'short key status effort =\n  effort > 5 -> html.p([html.text("This task takes too long.")])\n  _ -> finish(key, status)\n' >> shop/src/site.aivl
+aivk walk shop
+```
+
+```output
+Y018 · No page offers the owner Finish for a record that /desk/r008/ shows, with status Open and effort 1000000. The service does it for the owner who asks and stores status Done. The same holds for 1 more. The condition stands only in the view. Put it in the rule or the rights.
+1 finding in 84 pages of 4 kinds · nobody 3 · member 27 · editor 27 · owner 27 · 23 records
+The walk divides a list into pages itself. Which record and which field a person gets comes from the service.
+```
+
+No page offers this button, so nobody can press it. But the service also has a [route in JSON](first-web-service.md), and there the owner finishes the task of 1,000,000 hours. For every record that a page shows to a person, the walk takes the acts that no page offered them with it. It puts other values into the fields of the act and asks the service in memory whether it would store them. Nothing is sent and nothing is stored.
+
+If the five hours are a condition, they belong in the rule. The button can stay hidden in the view, so that nobody presses it in vain:
+
+```run
+sed 's/old.status == Open \&\&/old.effort <= 5 \&\& old.status == Open \&\&/' shop/src/task.aivl > task.txt
+mv task.txt shop/src/task.aivl
+aivk walk shop
+```
+
+```output
+OK · 84 pages of 4 kinds · nobody 3 · member 27 · editor 27 · owner 27 · 23 records
+The walk divides a list into pages itself. Which record and which field a person gets comes from the service.
+```
+
+The same holds for a control with choices. If a `select` shows three of the four alternatives of a type, somebody can send the fourth one. The walk asks the service about it, and it is a finding if the service takes it.
+
 ## What it could not show
 
-A walk that left something out never ends with `OK`. The line `Not shown` has one of three reasons.
+A walk that left something out never ends with `OK`. The line `Not shown` has one of four reasons.
 
 **A limit.** Each person gets at most 1,000 pages. The kinds of pages take turns, so a calendar without an end does not use up the pages of the others:
 
@@ -107,8 +144,8 @@ aivk walk shop --limit 12
 ```
 
 ```output
-No finding in 40 pages of 4 kinds · nobody 4 · member 12 · editor 12 · owner 12 · 23 records
-Not shown · 51 more addresses of One past the limit of 12 · no act was sent
+No finding in 39 pages of 4 kinds · nobody 3 · member 12 · editor 12 · owner 12 · 23 records
+Not shown · 45 more addresses of One past the limit of 12
 The walk divides a list into pages itself. Which record and which field a person gets comes from the service.
 ```
 
@@ -121,20 +158,22 @@ aivk walk shop
 ```
 
 ```output
-No finding in 91 pages of 4 kinds · nobody 4 · member 29 · editor 29 · owner 29 · 23 records
-Not shown · no record with status Archived · no act was sent
+No finding in 84 pages of 4 kinds · nobody 3 · member 27 · editor 27 · owner 27 · 23 records
+Not shown · no record with status Archived
 The walk divides a list into pages itself. Which record and which field a person gets comes from the service.
 ```
 
 A value that only fits together with several others can be missing in the same way.
 
-**An act.** The walk looks at the forms and buttons of each page and sends none of them. If nothing else was left out, an act that no page offers to anybody is a finding.
+**A page to which no page leads.** Its address has a field that is no key of a record, so the walk cannot guess it. Name one such page in [`write`](a-site.md), and the walk starts there too.
+
+**An act.** The walk has no [record inside another one](forms-and-acts.md). So it cannot ask what the service says to an act on such a record where no page offers it, and names the act. If something else was left out, an act that no page offered to anybody stands here too. Otherwise that is a finding.
 
 With `--json`, the field `complete` says whether everything was shown. The command fails if there is a finding, as `aivk judge` does.
 
 ## What it finds
 
-The walk has every rule of [`aivk judge`](judging-a-page.md#what-it-refuses), and six that need more than one page or a person:
+The walk has every rule of [`aivk judge`](judging-a-page.md#what-it-refuses), and seven that need more than one page or a person:
 
 | Code | What is wrong |
 |---|---|
@@ -144,8 +183,9 @@ The walk has every rule of [`aivk judge`](judging-a-page.md#what-it-refuses), an
 | [`Y015`](diagnostics.md#y015) | A view that stops for a record that the service accepts, takes more than a second or asks the service more than 32 times |
 | [`Y016`](diagnostics.md#y016) | An act that no page offers to anybody |
 | [`Y017`](diagnostics.md#y017) | A page without a link to another one, a form or a button for this person |
+| [`Y018`](diagnostics.md#y018) | An act or a choice that the view leaves out and the service accepts from this person |
 
-It cannot know whether a text means what it should. The titles of its records are words with a number, so an address or a name in a string looks like any other word. It does not put two records in relation to each other. For such a page write [an equation with sample values](judging-a-page.md#which-pages-it-judges).
+It cannot know whether a text means what it should. The titles of its records are words with a number, so an address or a name in a string looks like any other word. It does not put two records in relation to each other. For a [publication](access-and-roles.md) it asks for the role and the rule, and not whether enough people have agreed. For such a page write [an equation with sample values](judging-a-page.md#which-pages-it-judges).
 
 In the last guide of this group we write a program that answers requests in [JSON](json-and-workers.md).
 

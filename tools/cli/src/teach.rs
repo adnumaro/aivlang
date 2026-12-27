@@ -412,7 +412,7 @@ view which = case which
 It gives an Html, or a Result(Html, Nil) with Error(Nil) for a page that does not exist, as a slug that nobody wrote.
 aivk form pages/sitemap view=site.view write=site.posts missing=site.lost failed=site.sorry Home.path=/ Post.path=/blog/{slug}/ Tasks.path=/tasks/ Tasks.state='sort Due, page 1'
 sitemap is the module of Page. path names the page and each field outside state. state is the query, each field with its value at the start: a number, a "text", true, Due, or none. A field is a String, an Int, a Bool, a type whose constructors have no fields or a type around one of the first three. In state it can also be a Result(T, Nil) or a List(T).
-posts = [Post("first")] is a List(Page) without effects. aivk build writes these pages and every page without fields into build/, if their view has no effects and their address no state, with the files of static/. lost is an Html for an address that leads to no page, and becomes 404.html. sorry is one for a view that stops or takes more than a second. aivk dev serves the site without Docker, and aivk bundle makes one file that serves it. A view may have the effects Clock and Trace. In a service with access/task the grant Read<task> gives it the store task: task.get(task.Key)->Result(task.Found, Nil) with found.key, found.version and found.value.title, and with list=true in web/ task.list(after)->task.Listed with page.items and page.next for the state after Result(String, Nil). A field that not every reader may see is a Result(T, Nil). Such pages need sign_in=site.sign_in, an Html for somebody who has not signed in. With title=public in access/task, task.get shows them the title, and every field that is not public is a Result. aiv/person with the grant Person has person.signed_in()->Bool. A program with pages and no service needs no main. aivk judge judges the pages in posts, lost, and each page whose path has no field, with its state at the start. Of a page with an effect it judges the function that builds it, in an equation with sample values: sample = tasks([Task("Paint")]). --page /blog/first/ judges one address. aivk inspect lists the address and the effects of each page. aivk walk judges every page that a person can reach, in a service with records that its rule accepts."#,
+posts = [Post("first")] is a List(Page) without effects. aivk build writes these pages and every page without fields into build/, if their view has no effects and their address no state, with the files of static/. lost is an Html for an address that leads to no page, and becomes 404.html. sorry is one for a view that stops or takes more than a second. aivk dev serves the site without Docker and shows each saved change in the open page, and aivk bundle makes one file that serves it. A view may have the effects Clock and Trace. In a service with access/task the grant Read<task> gives it the store task: task.get(task.Key)->Result(task.Found, Nil) with found.key, found.version and found.value.title, and with list=true in web/ task.list(after)->task.Listed with page.items and page.next for the state after Result(String, Nil). A field that not every reader may see is a Result(T, Nil). Such pages need sign_in=site.sign_in, a function that gets the page and gives an Html for somebody who has not signed in. With title=public in access/task, task.get shows them the title, and every field that is not public is a Result. aiv/person with the grant Person has person.signed_in()->Bool. A program with pages and no service needs no main. aivk judge judges the pages in posts, lost, and each page whose path has no field, with its state at the start. Of a page with an effect it judges the function that builds it, in an equation with sample values: sample = tasks([Task("Paint")]). --page /blog/first/ judges one address. aivk inspect lists the address and the effects of each page. aivk walk judges every page that a person can reach, in a service with records that its rule accepts."#,
     acts => r#"What a person can ask is one type, Act, in a module without equations:
 Act = Rename(key task.Key, title String) | Finish(key task.Key, status Status) | Find(number Int)
 html.button(Finish(key: task.key, status: Done), [html.text("Finish " <> task.title)]) is a whole form.
@@ -424,11 +424,16 @@ A field that may stay empty is a Result(T, Nil), because in an act a String alwa
 html.form(Tasks(sort, words), searching) of a page is a search. A person fills fields of its state.
 aivk form acts/asks done=site.done refused=site.refused say=site.say Rename.does=task.change Finish.does=task.change
 asks is the module of Act. does is what the service does, by its own rule: change, create, publish or an operation of contracts/records/. The fields of the act are those of the record, with key for the record. A String of the record that may be empty is a Result(String, Nil) in the act.
-done act key = case act
-  Find(number) -> html.go(One(number))
-  _ -> html.done(One(key), "Saved.")
-html.go is for an act without does. refused act gives html.wrong("title", "Too long.") for a field or html.refused("Not allowed."). say trouble = case trouble has the words for Empty, NoNumber, NoDay, NoChoice, Stale (the page is out of date) and Unknown (no answer came).
-html.sign_in("This key is not known.", signing) gives signing one field for html.password. html.sign_out([...]) is a button. A served site answers a search, and a service takes the key. No program receives an act yet."#,
+done act key page = case act
+  Rename(..) -> html.done(One(task.key(key)), "Renamed.")
+  Finish(..) -> html.done(page, "Finished.")
+  Find(number) -> html.go(Numbered(number))
+refused _ why _ = case why
+  Ok("taken") -> html.wrong("title", "This title is taken.")
+  _ -> html.refused("That is not allowed.")
+say trouble page = case trouble has the words for Empty, NoNumber, NoDay, NoChoice, Stale (somebody changed the record), SentBefore (this form was sent before, with other values) and Unknown (no answer came).
+page is the one with the form, key a String, and why the text of the Reject of the rule or Error(Nil). html.go is for an act without does. done and say take no row _.
+html.sign_in("This key is not known.", signing) gives signing one field for html.password. It stands in the page of sign_in, enter page = Html(...), which gets the page that somebody asked for. html.sign_out([...]) is a button. A form for a record needs a view that has read it, as Rename(key: found.key, ...), and no control for the key."#,
     branch => "Use exhaustive case for patterns. One aligned pattern -> result per line. Move complex arms to helpers.",
     ;
     conditions {
@@ -1185,7 +1190,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "A browser asks for a page whenever it likes, also twice and ahead of time. So what gives a page may use Clock and Trace and nothing else. Take the call out of the view and of what it calls. A value that somebody computed before can stand in the source. See aivk teach --pages."
         }
         "H012" => {
-            "The function of html.form gets every field of the act in its order, each by its own name. _ in the function keeps the value that the act has, and _ in the act needs a control in the function. See aivk teach --acts."
+            "The function of html.form gets every field of the act in its order, each by its own name. _ in the function keeps the value that the act has, and _ in the act needs a control in the function. done has a row for each act and say one for each fault, without _. See aivk teach --acts."
         }
         "H005" => {
             "A query gets a view with the fields that its form reads. Name that type on the first parameter, and the Kit makes it in domain. Keep the approved fields fixed. See aivk teach --service."
@@ -1237,6 +1242,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "Y016" => {
             "The contract says what the act does, and aivk walk saw it in no form and no button, for any person and any record. Offer it on a page, or take it out of the type Act and out of the contract."
+        }
+        "Y018" => {
+            "The view leaves something out that the service still does for this person, who can send it without the page. Put the condition into the rule in main, or into the form of access, and keep it in the view too. If the service may do it, offer it on the page."
         }
         "Y017" => {
             "A person who comes to this page can only go back. Lead them on: put a link to another page into the part that all pages share, or into the row of this page, as html.a(Home, [html.text(\"All towns\")]). A link to the page itself leads nowhere."

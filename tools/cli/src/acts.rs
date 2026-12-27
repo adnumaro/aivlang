@@ -35,12 +35,21 @@ pub(crate) struct Act {
     fields: Vec<(String, Kind)>,
     /// What the service does for it, and nothing if it changes nothing.
     does: Option<String>,
+    /// The field with the key of the record that it changes, and the kind of that record.
+    changes: Option<(String, String)>,
+    /// The operation and its fields, as Erlang for the host.
+    #[cfg(feature = "server")]
+    host: String,
 }
 
 /// The acts of a checked program.
 #[derive(Clone)]
 pub(crate) struct Acts {
     pub(crate) module: String,
+    #[cfg(feature = "server")]
+    done: String,
+    #[cfg(feature = "server")]
+    refused: Option<String>,
     say: String,
     pub(crate) all: Vec<Act>,
 }
@@ -51,6 +60,66 @@ impl Acts {
     pub(crate) fn doing(&self) -> impl Iterator<Item = &str> {
         let own = self.all.iter().filter(|act| act.does.is_some());
         own.map(|act| &*act.name)
+    }
+
+    /// The act that a form names so, with what the service does for it.
+    #[cfg(feature = "server")]
+    fn named(&self, own: &str) -> Option<(&Act, &str)> {
+        let mut all = self.all.iter();
+        let act = all.find(|act| word(&act.name) == own)?;
+        Some((act, act.does.as_deref()?))
+    }
+
+    /// Its name in the source.
+    #[cfg(feature = "server")]
+    pub(crate) fn spelled(&self, own: &str) -> Option<&str> {
+        self.named(own).map(|(act, _)| &*act.name)
+    }
+
+    /// Every value of a field, as a form and as the source write it, if its type has a few
+    /// with names.
+    #[cfg(feature = "server")]
+    pub(crate) fn values(&self, own: &str, field: &str) -> Option<Vec<(String, String)>> {
+        let (act, _) = self.named(own)?;
+        let mut kind = &act.fields.iter().find(|(name, _)| name == field)?.1;
+        while let Kind::Optional(inner) | Kind::List(inner) = kind {
+            kind = inner;
+        }
+        match kind {
+            Kind::Set(all) => Some(all.iter().map(|name| (word(name), name.clone())).collect()),
+            _ => None,
+        }
+    }
+
+    /// What somebody could write into a field that has to be filled.
+    #[cfg(feature = "server")]
+    pub(crate) fn plain(&self, own: &str, field: &str) -> Option<String> {
+        let (act, _) = self.named(own)?;
+        let mut kind = &act.fields.iter().find(|(name, _)| name == field)?.1;
+        while let Kind::Own(_, inner) = kind {
+            kind = inner;
+        }
+        Some(match kind {
+            Kind::Text => "Word".into(),
+            Kind::Int => "1".into(),
+            Kind::Day => "2026-12-31".into(),
+            Kind::Bool => "false".into(),
+            Kind::Set(all) => word(all.first()?),
+            Kind::Own(..) | Kind::Optional(_) | Kind::List(_) => return None,
+        })
+    }
+
+    /// The constructors of the acts that do something in the service, as Erlang.
+    #[cfg(feature = "server")]
+    pub(crate) fn tags(&self) -> String {
+        let all = self.doing().map(|name| format!("'{}'", to_snake_case(name)));
+        all.collect::<Vec<_>>().join(",")
+    }
+
+    /// Whether the service does something for this act.
+    #[cfg(feature = "server")]
+    pub(crate) fn does(&self, name: &str) -> bool {
+        self.all.iter().any(|act| act.name == name && act.does.is_some())
     }
 
     /// The acts for whoever asks what the program has, with the pages that offer each one.
@@ -75,10 +144,14 @@ fn named(ty: &Type, module: &str, name: &str) -> bool {
         .is_some_and(|(own, ty)| own == module && ty == name)
 }
 
-/// The contract and the type `Act` together, or everything that keeps them apart.
-pub(crate) fn check(app: &Checked, spec: &Contract) -> Result<Acts, Diagnostic> {
+/// The contract and the type `Act` together, or everything that keeps them apart. `page` is the
+/// module of the type Page, if the program has pages.
+pub(crate) fn check(app: &Checked, spec: &Contract, page: Option<&str>) -> Result<Acts, Diagnostic> {
     let file = form::ACTS.place(&spec.module, form::file::AIVF);
     let refuse = |why: String| Diagnostic::project("H006", format!("{file} · {why}"));
+    let page = page.ok_or_else(|| {
+        refuse("This program has no pages, so nobody can send a form. Name the module with the type Page, as aivk form pages/sitemap view=site.view Home.path=/.".into())
+    })?;
     let source = format!("src/{}.{}", spec.module, crate::EXT);
     let Some(module) = app.modules.get(&spec.module) else {
         return Err(refuse(format!(
@@ -90,7 +163,12 @@ pub(crate) fn check(app: &Checked, spec: &Contract) -> Result<Acts, Diagnostic> 
             "{source} has no type Act. Write one with a constructor for each thing that a person can ask, as Act = Rename(key task.Key, title String) | Finish(key task.Key)."
         )));
     };
+    let names: Vec<_> = own.constructors.iter().map(|one| one.name.as_str()).collect();
+    DONE.check(app, spec, page, &spec.done)?;
+    DONE.rows(app, &spec.done, (&spec.module, ACT), &names)?;
     let mut all = Vec::new();
+    // Where the refusals name a field, and why it is none if no act that comes there has it.
+    let mut fields_of_refusals = BTreeMap::new();
     let offers = operations(app);
     if let Some(name) = spec
         .does
@@ -137,29 +215,35 @@ pub(crate) fn check(app: &Checked, spec: &Contract) -> Result<Acts, Diagnostic> 
             act: &name,
             types: &types,
             command: format!("aivk form acts/{} {name}.does", spec.module),
+            documents: app.gate.as_ref().is_some_and(|gate| gate.documents),
         };
         doing.fits(&offers, does.as_deref()).map_err(&refuse)?;
-        answers(app, spec, &doing, &offers, does.is_some())?;
-        all.push(Act { name, fields, does });
+        answers(app, spec, &doing, &offers, does.is_some(), &mut fields_of_refusals)?;
+        let own = offers.iter().find(|own| Some(&own.name) == does.as_ref());
+        all.push(Act {
+            changes: own.and_then(Operation::changes),
+            #[cfg(feature = "server")]
+            host: own.map_or(Ok("none,[]".into()), |own| own.host(app, &types))?,
+            name,
+            fields,
+            does,
+        });
     }
-    let (module, name) = spec.say.split_once('.').expect("a judged name");
-    let say = exported(app, module, name).ok_or_else(|| {
-        refuse(format!("say · {module} exports no {name}."))
-            .unapproved(&["modules", module, "exports", name])
-    })?;
-    let pure = app.effects.get(&spec.say).is_some_and(BTreeSet::is_empty);
-    let takes = matches!(&say.arguments[..], [only] if named(&only.type_, html::MODULE, "Trouble"));
-    if !pure || !takes || !say.return_type.is_string() {
-        let at = say.name.as_ref().map_or(0, |(span, _)| span.start);
-        let why = format!(
-            "{} has the words for what goes wrong in a form, so it takes a Trouble, gives a String and has no effects, as {name} trouble = case trouble with a row for each of them.",
-            spec.say
-        );
-        return Err(Diagnostic::at("H006", module, at, why));
+    if let Some(refused) = &spec.refused {
+        REFUSED.check(app, spec, page, refused)?;
     }
-    hidden(app)?;
+    let mut unknown = fields_of_refusals.into_iter();
+    if let Some(((module, at), Some(why))) = unknown.find(|(_, why)| why.is_some()) {
+        return Err(Diagnostic::at("H012", &module, at, why));
+    }
+    SAY.check(app, spec, page, &spec.say)?;
+    SAY.rows(app, &spec.say, (html::MODULE, "Trouble"), &TROUBLES)?;
     Ok(Acts {
         module: spec.module.clone(),
+        #[cfg(feature = "server")]
+        done: spec.done.clone(),
+        #[cfg(feature = "server")]
+        refused: spec.refused.clone(),
         say: spec.say.clone(),
         all,
     })
@@ -174,6 +258,54 @@ struct Operation {
     fields: Vec<(String, Ty)>,
     /// Whether every field has to be there. A change leaves the others as they are.
     whole: bool,
+    work: Work,
+}
+
+#[derive(Clone, PartialEq)]
+enum Work {
+    Change,
+    Create,
+    Publish,
+    /// An operation of a record inside another one.
+    Child(String),
+}
+
+impl Operation {
+    /// The kind of the record, as `task` in task.change.
+    fn record(&self) -> &str {
+        self.name.split('.').next().unwrap_or_default()
+    }
+
+    /// The field with the key of the record that is there already, and its kind.
+    fn changes(&self) -> Option<(String, String)> {
+        let own = matches!(self.work, Work::Change | Work::Publish);
+        own.then(|| ("key".into(), self.record().into()))
+    }
+
+    /// Whether no page can show the version of the record that it changes. A view reads the
+    /// main record alone.
+    fn unread(&self) -> bool {
+        matches!(&self.work, Work::Child(name) if name != "create")
+    }
+
+    /// What the host has to know (packages/http/acts.hrl).
+    #[cfg(feature = "server")]
+    fn host(&self, app: &Checked, types: &[(String, Ty)]) -> Result<String, Diagnostic> {
+        let at = |name: &str| types.iter().position(|(own, _)| own == name).map_or(0, |at| at + 2);
+        let kind = binary(self.record());
+        let does = match &self.work {
+            Work::Change => format!("{{change,{kind},{}}}", at("key")),
+            Work::Publish => format!("{{publish,{kind},{}}}", at("key")),
+            Work::Create => "create".into(),
+            Work::Child(name) => format!("{{child,{},{}}}", binary(name), at(&self.keys[0].0)),
+        };
+        let mut fields = Vec::new();
+        for (name, ty) in self.fields.iter().filter(|(name, _)| at(name) > 0) {
+            let shape = crate::typed_vote::case_value(ty, &app.modules)?;
+            fields.push(format!("{{{},{},{shape}}}", binary(name), at(name)));
+        }
+        Ok(format!("{does},[{}]", fields.join(",")))
+    }
 }
 
 fn key(record: &str) -> Ty {
@@ -200,7 +332,7 @@ fn operations(app: &Checked) -> Vec<Operation> {
     };
     let own = ty(&rule.arguments[usize::from(!gate.unary)].type_);
     let record = named(&own);
-    let one = |name: &str, own: bool, fields, whole| Operation {
+    let one = |name: &str, own: bool, fields, whole, work| Operation {
         name: format!("{record}.{name}"),
         keys: own
             .then(|| ("key".to_owned(), key(&record)))
@@ -208,12 +340,18 @@ fn operations(app: &Checked) -> Vec<Operation> {
             .collect(),
         fields,
         whole,
+        work,
     };
+    // The main record of a service with documents does not change after its creation.
+    if gate.documents {
+        return Vec::new();
+    }
     let mut all = vec![one(
         "change",
         true,
         fields(app, &own).into_iter().collect(),
         false,
+        Work::Change,
     )];
     if gate.owned.is_some() {
         all.push(one(
@@ -221,10 +359,11 @@ fn operations(app: &Checked) -> Vec<Operation> {
             false,
             fields(app, &own).into_iter().collect(),
             true,
+            Work::Create,
         ));
     }
     if gate.policy.publish.is_some() {
-        all.push(one("publish", true, vec![], true));
+        all.push(one("publish", true, vec![], true, Work::Publish));
     }
     for (_, family) in record_families(app) {
         for (name, own) in family["operations"].as_object().into_iter().flatten() {
@@ -249,6 +388,7 @@ fn operations(app: &Checked) -> Vec<Operation> {
                     .map(|input| fields(app, &input).into_iter().collect())
                     .unwrap_or_default(),
                 whole: true,
+                work: Work::Child(name.clone()),
             });
         }
     }
@@ -269,6 +409,8 @@ struct Doing<'a> {
     act: &'a str,
     types: &'a [(String, Ty)],
     command: String,
+    /// Whether this is a service with documents.
+    documents: bool,
 }
 
 impl Doing<'_> {
@@ -334,8 +476,12 @@ impl Doing<'_> {
         let Some(does) = does else { return Ok(()) };
         let act = self.act;
         let Some(own) = offers.iter().find(|own| own.name == does) else {
-            let all: Vec<_> = offers.iter().map(|own| own.name.as_str()).collect();
+            let all = offers.iter().filter(|own| !own.unread());
+            let all: Vec<_> = all.map(|own| own.name.as_str()).collect();
             return Err(match all.is_empty() {
+                true if self.documents => format!(
+                    "{act}.does · A service with documents changes nothing through a page yet, so nothing can do {does}. Its addresses in JSON can."
+                ),
                 true => format!(
                     "{act}.does · This program has no service, so nothing can do {does}. A service has forms in contracts/access/ and contracts/web/."
                 ),
@@ -355,6 +501,12 @@ impl Doing<'_> {
                 }
             });
         };
+        if own.unread() {
+            return Err(format!(
+                "{act}.does · A form carries the version of the record that the person saw, and no view can read a {} yet. So only the address of the service in JSON can do {does}. Take {act} out.",
+                own.record()
+            ));
+        }
         self.apart(own)
             .map_or(Ok(()), |why| Err(format!("{act}.does · {why}")))
     }
@@ -363,13 +515,14 @@ impl Doing<'_> {
     fn proposed(&self, offers: &[Operation]) -> String {
         let fit: Vec<_> = offers
             .iter()
-            .filter(|own| self.apart(own).is_none())
+            .filter(|own| !own.unread() && self.apart(own).is_none())
             .map(|own| own.name.as_str())
             .collect();
         match &fit[..] {
             [] if offers.is_empty() => "This program has no service that could do it.".to_owned(),
             [] => {
-                let all: Vec<_> = offers.iter().map(|own| own.name.as_str()).collect();
+                let all = offers.iter().filter(|own| !own.unread());
+                let all: Vec<_> = all.map(|own| own.name.as_str()).collect();
                 format!(
                     "The service does {}, and the fields of {} fit none of them.",
                     all.join(", "),
@@ -402,7 +555,7 @@ fn spelled(ty: &Ty) -> String {
     }
 }
 
-/// The two functions with what a person reads after an act. Each has the act first. What one
+/// The two functions with what a person reads after an act. Each gets the act first. What one
 /// of them says has to agree with what the contract lets the act do.
 fn answers(
     app: &Checked,
@@ -410,52 +563,10 @@ fn answers(
     doing: &Doing,
     offers: &[Operation],
     does: bool,
+    fields: &mut BTreeMap<(String, u32), Option<String>>,
 ) -> Result<(), Diagnostic> {
     let act = doing.act;
     let file = form::ACTS.place(&spec.module, form::file::AIVF);
-    let shaped = |field: &str, value: &str, gives: &str, takes: usize| {
-        let (module, name) = value.split_once('.').expect("a judged name");
-        let own = exported(app, module, name).ok_or_else(|| {
-            Diagnostic::project(
-                "H006",
-                format!("{file} · {field} · {module} exports no {name}."),
-            )
-            .unapproved(&["modules", module, "exports", name])
-        })?;
-        let first = own.arguments.first().is_some_and(|arg| {
-            named(&arg.type_, &spec.module, ACT)
-                || matches!(
-                    &*aiv_core::type_::collapse_links(arg.type_.clone()),
-                    Type::Var { .. }
-                )
-        });
-        let reads = app.effects.get(value).is_some_and(|row| {
-            row.iter()
-                .all(|effect| effect.starts_with("Read<") || effect == "Clock")
-        });
-        let whole = own.arguments.len() == takes
-            && own.arguments.get(1).is_none_or(|arg| {
-                arg.type_.is_string()
-                    || matches!(
-                        &*aiv_core::type_::collapse_links(arg.type_.clone()),
-                        Type::Var { .. }
-                    )
-            });
-        if first && reads && whole && named(&own.return_type, html::MODULE, gives) {
-            return Ok(());
-        }
-        let at = own.name.as_ref().map_or(0, |(span, _)| span.start);
-        let why = match takes {
-            2 => format!(
-                "{value} says where a person goes after an act, so it takes an Act and the key of the record as a String, gives an html.Done and changes nothing, as {name} act key = case act with a row for each act."
-            ),
-            _ => format!(
-                "{value} has the words for an act that the service refuses, so it takes an Act, gives an html.Refusal and changes nothing, as {name} act = case act."
-            ),
-        };
-        Err(Diagnostic::at("H006", module, at, why))
-    };
-    shaped("done", &spec.done, "Done", 2)?;
     for said in pages::said(app, &spec.done, act) {
         let why = match (said.name.as_str(), does) {
             ("done", false) => format!(
@@ -475,72 +586,189 @@ fn answers(
             true => Err(Diagnostic::project(
                 "H006",
                 format!(
-                    "{file} · refused · The service can refuse {act}, and nothing says what a person reads then. Name a function act -> html.Refusal, as aivk form acts/{} refused=site.refused.",
+                    "{file} · refused · The service can refuse {act}, and nothing says what a person reads then. Name a function (act, why, page) -> html.Refusal, as aivk form acts/{} refused=site.refused.",
                     spec.module
                 ),
             )),
             false => Ok(()),
         };
     };
-    shaped("refused", refused, "Refusal", 1)?;
     for said in pages::said(app, refused, act) {
         let Some(field) = said.first.filter(|_| said.name == "wrong") else {
             continue;
         };
-        if !doing.types.iter().any(|(name, _)| *name == field) {
+        // A row for a reason of the rule takes several acts. The words go to the field in the form
+        // of the one that has it, and to the start of the form of another one.
+        let place = (said.module.clone(), said.at);
+        if doing.types.iter().any(|(name, _)| *name == field) {
+            fields.insert(place, None);
+        } else {
             let all: Vec<_> = doing.types.iter().map(|(name, _)| name.as_str()).collect();
             let why = format!(
                 "{act} has no field {field}, so its form has no control for these words. It has {}. For words about the whole form write html.refused(\"...\").",
                 all.join(", ")
             );
-            return Err(Diagnostic::at("H012", &said.module, said.at, why));
+            fields.entry(place).or_insert(Some(why));
         }
     }
     Ok(())
 }
 
-/// A row for every trouble that nobody named also takes the one where nobody knows what
-/// happened. Then a person would read the words for something else.
-fn hidden(app: &Checked) -> Result<(), Diagnostic> {
-    struct Rows(Option<u32>);
-    fn takes(pattern: &TypedPattern) -> bool {
-        match pattern {
-            Pattern::Assign { pattern, .. } => takes(pattern),
-            pattern => pattern.always_matches(),
-        }
-    }
-    impl<'ast> Visit<'ast> for Rows {
-        fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
-            if let TypedExpr::Case {
-                subjects, clauses, ..
-            } = expr
-                && let Some(at) = subjects
-                    .iter()
-                    .position(|one| named(&one.type_(), html::MODULE, "Trouble"))
-            {
-                let rows = clauses.iter().flat_map(|clause| {
-                    std::iter::once(&clause.pattern).chain(&clause.alternative_patterns)
-                });
-                let mut rows = rows.map(|row| &row[at]);
-                let unknown = |row: &TypedPattern| matches!(row, Pattern::Constructor { name, .. } if name == "Unknown");
-                let first = rows.find(|row| unknown(row) || takes(row));
-                if let Some(row) = first.filter(|row| !unknown(row)) {
-                    self.0.get_or_insert(row.location().start);
-                }
-            }
-            visit::visit_typed_expr(self, expr);
-        }
-    }
-    for (name, module) in &app.modules {
-        let mut rows = Rows(None);
-        rows.visit_typed_module(module);
-        if let Some(at) = rows.0 {
-            let why = "This row also matches Unknown. Add the row Unknown before it, and say what a person does when nobody knows whether it was saved.";
-            return Err(Diagnostic::at("T005", name, at, why));
-        }
-    }
-    Ok(())
+/// A function with what a person reads: what it gets, what it gives and whether it may read.
+struct Answer {
+    field: &'static str,
+    takes: &'static [&'static str],
+    gives: &'static str,
+    reads: bool,
+    /// How an author writes it, after its name.
+    shape: &'static str,
+    why: &'static str,
 }
+
+const DONE: Answer = Answer {
+    field: "done",
+    takes: &[ACT, "String", pages::PAGE],
+    gives: "Done",
+    reads: true,
+    shape: "act key page = case act with a row for each act",
+    why: "says where a person goes after an act, so it takes an Act, the key of the record as a String and the page with the form, gives an html.Done and changes nothing",
+};
+const REFUSED: Answer = Answer {
+    field: "refused",
+    takes: &[ACT, "Result", pages::PAGE],
+    gives: "Refusal",
+    reads: true,
+    shape: "act why page = case act",
+    why: "has the words for an act that the service refuses, so it takes an Act, the text of the Reject of the rule as a Result(String, Nil) and the page with the form, gives an html.Refusal and changes nothing",
+};
+const SAY: Answer = Answer {
+    field: "say",
+    takes: &["Trouble", pages::PAGE],
+    gives: "String",
+    reads: false,
+    shape: "trouble page = case trouble with a row for each of them",
+    why: "has the words for what goes wrong in a form, so it takes a Trouble and the page with the form, gives a String and has no effects",
+};
+
+impl Answer {
+    /// The function that the contract names, or how it has to look. `page` is the module of the
+    /// type Page.
+    fn check(&self, app: &Checked, spec: &Contract, page: &str, value: &str) -> Result<(), Diagnostic> {
+        let (module, name) = value.split_once('.').expect("a judged name");
+        let own = exported(app, module, name).ok_or_else(|| {
+            let file = form::ACTS.place(&spec.module, form::file::AIVF);
+            let why = format!("{file} · {} · {module} exports no {name}.", self.field);
+            Diagnostic::project("H006", why).unapproved(&["modules", module, "exports", name])
+        })?;
+        // A function that does not use a value says nothing about its type.
+        let open = |ty: &std::sync::Arc<Type>| matches!(&*aiv_core::type_::collapse_links(ty.clone()), Type::Var { .. });
+        let is = |ty: &std::sync::Arc<Type>, wanted: &str| match wanted {
+            _ if open(ty) => true,
+            "String" => ty.is_string(),
+            "Result" => ty.result_types().is_some_and(|(ok, error)| {
+                (ok.is_string() || open(&ok)) && (error.is_nil() || open(&error))
+            }),
+            ACT => named(ty, &spec.module, ACT),
+            pages::PAGE => named(ty, page, pages::PAGE),
+            name => named(ty, html::MODULE, name),
+        };
+        let allowed = |effect: &String| self.reads && (effect.starts_with("Read<") || effect == "Clock");
+        let fits = own.arguments.len() == self.takes.len()
+            && own.arguments.iter().zip(self.takes).all(|(arg, wanted)| is(&arg.type_, wanted))
+            && is(&own.return_type, self.gives)
+            && app.effects.get(value).is_some_and(|row| row.iter().all(allowed));
+        if fits {
+            return Ok(());
+        }
+        let at = own.name.as_ref().map_or(0, |(span, _)| span.start);
+        let why = format!("{value} {}, as {name} {}.", self.why, self.shape);
+        Err(Diagnostic::at("H006", module, at, why))
+    }
+
+    /// Each act has its own words, and so has each fault. A row that takes the others without a
+    /// name would also take one that comes later, and nobody would have thought of it.
+    fn rows(&self, app: &Checked, value: &str, ty: (&str, &str), all: &[&str]) -> Result<(), Diagnostic> {
+        struct Rows<'a> {
+            ty: (&'a str, &'a str),
+            all: &'a [&'a str],
+            looks: bool,
+            found: Option<(u32, Vec<&'a str>)>,
+        }
+        fn takes(pattern: &TypedPattern) -> bool {
+            match pattern {
+                Pattern::Assign { pattern, .. } => takes(pattern),
+                pattern => pattern.always_matches(),
+            }
+        }
+        fn whole(pattern: &TypedPattern) -> Option<&str> {
+            match pattern {
+                Pattern::Assign { pattern, .. } => whole(pattern),
+                Pattern::Constructor { name, arguments, .. } => {
+                    arguments.iter().all(|arg| arg.value.always_matches()).then_some(name)
+                }
+                _ => None,
+            }
+        }
+        impl<'ast> Visit<'ast> for Rows<'_> {
+            fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
+                if let TypedExpr::Case { subjects, clauses, .. } = expr
+                    && let Some(at) = subjects.iter().position(|one| named(&one.type_(), self.ty.0, self.ty.1))
+                {
+                    self.looks = true;
+                    let mut open = self.all.to_vec();
+                    for clause in clauses {
+                        for row in std::iter::once(&clause.pattern).chain(&clause.alternative_patterns) {
+                            if takes(&row[at]) && !open.is_empty() {
+                                self.found.get_or_insert((row[at].location().start, open.clone()));
+                            }
+                            let others = row.iter().enumerate().all(|(own, one)| own == at || takes(one));
+                            if let Some(name) = whole(&row[at]).filter(|_| others && clause.guard.is_none()) {
+                                open.retain(|one| *one != name);
+                            }
+                        }
+                    }
+                }
+                visit::visit_typed_expr(self, expr);
+            }
+        }
+        let list = |names: &[&str]| match names {
+            [one] => (*one).to_owned(),
+            [first @ .., last] => format!("{} and {last}", first.join(", ")),
+            [] => String::new(),
+        };
+        let mut rows = Rows { ty, all, looks: false, found: None };
+        let (mut next, mut seen) = (vec![value.to_owned()], BTreeSet::new());
+        while let Some(key) = next.pop() {
+            let Some(own) = function(app, &key).filter(|_| seen.insert(key.clone())) else {
+                continue;
+            };
+            rows.visit_typed_function(own);
+            if let Some((at, names)) = &rows.found {
+                let (module, _) = key.split_once('.').expect("a function of the source");
+                let why = format!(
+                    "This row also takes {}, so nobody has said what a person reads then. Write a row for each {} in its place.",
+                    list(names),
+                    if self.field == "say" { "of them" } else { "act" }
+                );
+                return Err(Diagnostic::at("H012", module, *at, why));
+            }
+            next.extend(describe::uses(own));
+        }
+        if rows.looks || all.len() < 2 {
+            return Ok(());
+        }
+        let (module, name) = value.split_once('.').expect("a judged name");
+        let own = function(app, value).and_then(|own| own.name.as_ref());
+        let why = format!(
+            "{value} says the same for {}. Write {name} {}.",
+            list(all),
+            self.shape
+        );
+        Err(Diagnostic::at("H012", module, own.map_or(0, |(span, _)| span.start), why))
+    }
+}
+
+const TROUBLES: [&str; 7] = ["Empty", "NoNumber", "NoDay", "NoChoice", "Stale", "SentBefore", "Unknown"];
 
 /// The functions of the module `aiv@pages` for the acts of a program, and none for one that
 /// has no acts.
@@ -570,14 +798,70 @@ pub(crate) fn source(acts: Option<&Acts>) -> String {
     match acts.and_then(|acts| acts.say.split_once('.')) {
         Some((module, name)) => writeln!(
             out,
-            "say(Why) -> '{}':'{}'(Why).",
+            "say(Why, Page) -> '{}':'{}'(Why, Page).",
             crate::backend::beam_name(module),
             escape_erlang_existing_name(name)
         )
         .unwrap(),
-        None => out += "say(_) -> <<>>.\n",
+        None => out += "say(_, _) -> <<>>.\n",
     }
     out
+}
+
+/// The functions of the program that the host of the pages calls for an act.
+#[cfg(feature = "server")]
+pub(crate) fn host(app: &Checked) -> String {
+    let all = app.acts.iter().flat_map(|acts| &acts.all);
+    let mut out: String = all
+        .map(|act| format!("own_act('{}') -> {{{},{}}};\n", to_snake_case(&act.name), binary(&word(&act.name)), act.host))
+        .collect();
+    out += "own_act(_) -> error(undeclared).\n";
+    let called = |name: &str| {
+        let (module, name) = name.split_once('.').expect("a judged name");
+        let name = escape_erlang_existing_name(name);
+        format!("'{}':'{name}'", crate::backend::beam_name(module))
+    };
+    let own = app.acts.as_ref();
+    out += &match own {
+        Some(acts) => format!("own_done(Act, Key, Page) -> {}(Act, Key, Page).\n", called(&acts.done)),
+        None => "own_done(_, _, _) -> error(undeclared).\n".into(),
+    };
+    out += &match own.and_then(|acts| acts.refused.as_ref()) {
+        Some(name) => format!("own_refused(Act, Why, Page) -> {}(Act, Why, Page).\n", called(name)),
+        None => "own_refused(_, _, _) -> error(undeclared).\n".into(),
+    };
+    out
+}
+
+/// The pages that a person can reach after an act. The words about it stand there once, so
+/// nobody else may get such a page.
+#[cfg(feature = "server")]
+pub(crate) fn goals(app: &Checked) -> BTreeSet<String> {
+    struct Pages<'a>(&'a str, BTreeSet<String>);
+    impl<'ast> Visit<'ast> for Pages<'_> {
+        fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
+            if is_constructor(expr)
+                && let Some((module, name, ty)) = constructor(expr)
+                && module == self.0
+                && ty == pages::PAGE
+            {
+                self.1.insert(name);
+            }
+            visit::visit_typed_expr(self, expr);
+        }
+    }
+    let (Some(acts), Some(site)) = (&app.acts, &app.pages) else {
+        return BTreeSet::new();
+    };
+    let mut found = Pages(&site.module, BTreeSet::new());
+    let (mut next, mut seen) = (vec![acts.done.clone()], BTreeSet::new());
+    while let Some(name) = next.pop() {
+        if let Some(own) = function(app, &name).filter(|_| seen.insert(name.clone())) {
+            found.visit_typed_function(own);
+            next.extend(describe::uses(own));
+        }
+    }
+    found.1
 }
 
 /// A form of the source: what it asks, its function, and each field with whether somebody
@@ -772,7 +1056,33 @@ pub(crate) fn forms(app: &Checked) -> Result<(), Diagnostic> {
             refusal(app, name, *at, field.as_deref())?;
         }
     }
+    unread(app)?;
     nowhere(app)
+}
+
+/// A form of a record carries the version that the person saw. A page whose view reads no
+/// record cannot know it. A view that reads another record than the one of its form fails when
+/// somebody opens the page, because only the data says which one it is.
+fn unread(app: &Checked) -> Result<(), Diagnostic> {
+    let (Some(acts), Some(site)) = (&app.acts, &app.pages) else {
+        return Ok(());
+    };
+    let changing = |page: &pages::Page| {
+        let mut all = acts.all.iter().filter(|act| page.asks.contains(&act.name));
+        all.find_map(|act| Some((act.name.clone(), act.changes.clone()?)))
+    };
+    let mut without = site.pages.iter().filter(|page| !page.reads());
+    let Some((page, (act, (field, kind)))) = without.find_map(|page| Some((page, changing(page)?))) else {
+        return Ok(());
+    };
+    let (module, _) = site.view.split_once('.').expect("a judged name");
+    let at = function(app, &site.view).and_then(|own| own.name.as_ref());
+    let at = at.map_or(0, |(span, _)| span.start);
+    let why = format!(
+        "The page {} offers {act}, which changes a {kind}, and {} reads none for it. The form has to know which version the person saw. Read the record with {kind}.get(key) or {kind}.list(after), and take {field} from it, as in {act}({field}: found.key, ...).",
+        page.name, site.view
+    );
+    Err(Diagnostic::at("H012", module, at, why))
 }
 
 fn paired(app: &Checked, form: &Form) -> Result<(), Diagnostic> {
@@ -787,11 +1097,23 @@ fn paired(app: &Checked, form: &Form) -> Result<(), Diagnostic> {
     let site = app.pages.as_ref();
     let page = site.filter(|site| ty == pages::PAGE && *module == site.module);
     let page = page.and_then(|site| site.pages.iter().find(|page| page.name == *asks));
+    // A person who names the record would change one whose version nobody has shown them.
+    let act = app.acts.iter().filter(|acts| ty == ACT && *module == acts.module);
+    let changes = act.flat_map(|acts| &acts.all).find(|act| act.name == *asks);
+    let changes = changes.and_then(|act| act.changes.as_ref());
     for (i, (field, missing)) in form.fields.iter().enumerate() {
         let argument = &own.arguments[i];
         let given = argument.get_variable_name();
         let at = argument.location.start;
         let used = given.is_some() && uses(&own.body, at);
+        if let Some((key, kind)) = changes
+            && key == field
+            && (used || *missing)
+        {
+            return refuse(format!(
+                "{field} says which {kind} {asks} changes, so nobody can fill it in. Give each {kind} a form or a button of its own, as in {asks}({field}: found.key, ...), and write _ for {field} in {short}."
+            ));
+        }
         if given.is_some() && !used {
             let why = format!(
                 "{short} gets {field} and makes no control of it. Write _ in its place if it stays as it is, or a control such as html.input({field}, \"...\", [])."

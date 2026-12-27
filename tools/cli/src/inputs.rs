@@ -109,6 +109,47 @@ pub(crate) fn bind_vote(ast: &mut UntypedModule) -> Option<SrcSpan> {
     None
 }
 
+/// The last parameter of a function that a contract gives a page. The host passes a Page there,
+/// and a function that only hands it on would leave its type to whatever takes it. `home` is the
+/// module of the type. The answer is the place of an annotation that says it once more.
+pub(crate) fn bind_page(
+    ast: &mut UntypedModule,
+    name: &str,
+    takes: usize,
+    home: &str,
+) -> Option<(String, usize)> {
+    let own = ast.definitions.iter_mut().find_map(|item| match &mut item.definition {
+        Definition::Function(fun) if fun.name.as_ref().is_some_and(|(_, own)| own == name) => Some(fun),
+        _ => None,
+    })?;
+    if own.arguments.len() != takes {
+        return None;
+    }
+    let page = own.arguments.last_mut()?;
+    let at = page.location;
+    let ty = TypeAstConstructorName::Qualified {
+        module: qualifier(home).into(),
+        module_location: at,
+        dot_location: at.start,
+        name: Some(("Page".into(), at)),
+    };
+    match &page.annotation {
+        None => {
+            page.annotation = Some(TypeAst::Constructor(TypeAstConstructor {
+                name: ty,
+                location: at,
+                arguments: vec![],
+                start_parentheses: None,
+            }));
+            None
+        }
+        Some(TypeAst::Constructor(own)) if matches!(&own.name, TypeAstConstructorName::Qualified { module, name: Some((name, _)), .. } if *module == qualifier(home) && name == "Page") => {
+            Some((name.to_owned(), takes - 1))
+        }
+        Some(_) => None,
+    }
+}
+
 /// If a source declares this type, as Party(..), Party = .. or pub type Party.
 fn declares(source: &str, name: &str) -> bool {
     source.lines().any(|line| {

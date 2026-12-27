@@ -160,7 +160,7 @@ fn a_page_changes_no_right() {
 
     let records = projects::example("records");
     let root = records.path();
-    let view = "view page!Read<project> = case page\n  One(key) -> case project.get(key)\n    Ok(found) -> found |> one Ok\n    Error(Nil) -> Error(Nil)\none found project.Found =\n  version = found.version\n  frame(f\"$version:d\")\nenter = frame(\"Sign in\")\nframe title = Html(lang: \"en\", title, head: [], before: [], main: [html.h1([html.text(title)])], after: [])\n";
+    let view = "view page!Read<project> = case page\n  One(key) -> case project.get(key)\n    Ok(found) -> found |> one Ok\n    Error(Nil) -> Error(Nil)\none found project.Found =\n  version = found.version\n  frame(f\"$version:d\")\nenter _ = frame(\"Sign in\")\nframe title = Html(lang: \"en\", title, head: [], before: [], main: [html.h1([html.text(title)])], after: [])\n";
     fs::write(root.join("src/sitemap.aivl"), "Page = One(key project.Key)\n").unwrap();
     fs::write(root.join("src/site.aivl"), view).unwrap();
     projects::fill(root, "modules/sitemap", &["exports=none", "imports=aiv/store/project"]);
@@ -227,7 +227,7 @@ fn a_page_of_a_service_has_a_way_in_and_an_address_of_its_own() {
     assert_eq!(first(root), "H008 · \"static/tasks/a.txt\" · The addresses that begin with /tasks/ are for the service. Put the file in another folder.");
     fs::remove_dir_all(root.join("static")).unwrap();
     // Nobody is there yet whose record this page could show.
-    projects::edit(root, "src/site.aivl", "enter = frame(\"Sign in\", [])", "enter!Read<task> = frame(\"Sign in\", [read(\"a\")])");
+    projects::edit(root, "src/site.aivl", "enter _ = frame(\"Sign in\", [])", "enter _!Read<task> = frame(\"Sign in\", [read(\"a\")])");
     assert!(first(root).starts_with("H011 · site.enter has the effect Read<task> (site.enter → site.read → aiv/store/task.get), and this page is for somebody of whom the service knows nothing."), "{}", first(root));
 }
 
@@ -298,9 +298,10 @@ fn only_a_page_of_a_service_asks_who_has_signed_in() {
     let root = dir.path();
     projects::public(root);
     projects::fill(root, "modules/task", &["imports+=aiv/person", "grants=Person"]);
-    projects::edit(root, "src/task.aivl", "main key next Task prior =", "main!Person key next Task prior =\n  here = person.signed_in()");
-    projects::edit(root, "src/task.aivl", "!allowed ->", "!allowed || here ->");
-    assert!(!first(root).is_empty());
+    fs::write(root.join("src/task.aivl"), "main next Task!Person = person.signed_in() || next.title != \"\"\n").unwrap();
+    projects::fill(root, "modules/task", &["exports=main"]);
+    fs::remove_file(root.join("contracts/queries/estimate.aivf")).unwrap();
+    assert!(first(root).starts_with("A009 · main fits no host."), "{}", first(root));
     let site = tempfile::tempdir().unwrap();
     let root = site.path().join("site");
     kit(site.path(), &["new", "site"], true);

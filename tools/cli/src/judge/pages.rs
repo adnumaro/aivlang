@@ -57,11 +57,11 @@ fn called(key: &str) -> String {
 }
 
 /// The pages of the site, or the one at the address `wanted`, and those that these equations
-/// without parameters and effects give.
+/// without effects give. Each has its module, its name and what it gets.
 pub(super) fn judged(
     app: &Checked,
     site: Option<(&Site, Option<&str>)>,
-    equations: &[(String, String)],
+    equations: &[(String, String, String)],
 ) -> Result<Judged, Diagnostic> {
     let mut body = Vec::new();
     let mut lost = None;
@@ -71,21 +71,25 @@ pub(super) fn judged(
         let pure = |name: &&String| app.effects[*name].is_empty();
         lost = site.missing.as_ref().filter(any).filter(pure);
     }
-    let render = |file: &str, name: &str, page: String| {
-        format!("alone(\"{file}\", {}, fun() -> 'aiv@html':render({page}()) end)", binary(name))
+    let render = |file: &str, name: &str, page: String, given: &str| {
+        let name = binary(name);
+        format!("alone(\"{file}\", {name}, fun() -> 'aiv@html':render({page}({given})) end)")
     };
     let mut own = Vec::new();
     if let Some(name) = lost {
-        body.push(render("lost.html", LOST, called(name)));
+        body.push(render("lost.html", LOST, called(name), ""));
         own.push((LOST.to_owned(), "lost.html".to_owned()));
     }
     let mut values = BTreeMap::<&str, Vec<String>>::new();
-    for (at, (module, name)) in equations.iter().enumerate() {
+    for (at, (module, name, given)) in equations.iter().enumerate() {
         let file = format!("equation{at}.html");
         let key = format!("{module}.{name}");
-        body.push(render(&file, &key, call(module, name)));
-        let value = escape_erlang_existing_name(name).to_owned();
-        values.entry(module).or_default().push(value);
+        body.push(render(&file, &key, call(module, name), given));
+        // The contract has the function with a parameter, so its module exports it already.
+        if given.is_empty() {
+            let value = escape_erlang_existing_name(name).to_owned();
+            values.entry(module).or_default().push(value);
+        }
         own.push((key, file));
     }
     let dir = runtime::judged(app, &body.join(",\n        "), &values)?;

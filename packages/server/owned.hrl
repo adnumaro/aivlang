@@ -21,6 +21,7 @@ owned_action(Payload, Quota) ->
         {create,_,_} -> Payload;
         {collection,_,_} -> Payload;
         {shown,_,_} -> Payload;
+        {change,_,_,_,_} -> Payload;
         {changes,_,_,_,_} -> Payload;
         {people,_,_,_} -> Payload;
         {share,_,_,_} -> Payload;
@@ -56,6 +57,11 @@ owned_apply({changes,Key,Id,_,_}=Intent, {Ns,Subject,_,Keys}, Live) ->
     gate_require(lists:member(Key, Keys)),
     related_changes(Intent, gate_ref(Ns, Key, Subject), owner,
                     owned_hash(<<"request">>, Ns, Subject, Id), Live);
+owned_apply({change,Key,Id,V,Fields}, {Ns,Subject,_,Keys}, Live) ->
+    gate_require(lists:member(Key, Keys)),
+    gate_change(owner, #{<<"id">> => Id,<<"key">> => Key,<<"version">> => V}, Fields,
+                #{<<"actor">> => gate_ref(Ns, Key, Subject),
+                  <<"id">> => owned_hash(<<"request">>, Ns, Subject, Id)}, Live);
 owned_apply({write,#{<<"key">> := Key, <<"version">> := V, <<"id">> := Id} = Command},
             {Ns,Subject,_,Keys}, Live) ->
     gate_require(V > 0 andalso lists:member(Key, Keys)),
@@ -79,7 +85,7 @@ owned_apply({create,Id,Value}, {Ns,Subject,Prefix,Keys}, Live) ->
     case Saved of
         none -> gate_commit(Command, Bound, #{}, Live);
         Bound -> {receipt(Command),replay};
-        _ -> throw(aiv_denied)
+        _ -> throw(aiv_sent)
     end;
 owned_apply(_, _, _) -> throw(aiv_invalid).
 

@@ -152,10 +152,26 @@ pub(crate) fn compile_erlang(
     dir: &Path,
     files: &[String],
 ) -> Result<(), Diagnostic> {
+    // While somebody develops, most files are the same as in the version before.
+    let before = fs::read_to_string(dir.join(BEFORE)).ok().map(PathBuf::from);
+    let taken = |file: &&String| {
+        let Some(before) = &before else { return false };
+        let [old, new] = [before, dir].map(|dir| fs::read(dir.join(file)));
+        let beam = Path::new(file).with_extension("beam");
+        matches!((old, new), (Ok(old), Ok(new)) if old == new)
+            && fs::copy(before.join(&beam), dir.join(&beam)).is_ok()
+    };
+    let changed: Vec<_> = files.iter().filter(|file| !taken(file)).cloned().collect();
+    if changed.is_empty() {
+        return Ok(());
+    }
     fs::write(dir.join("compile.escript"), aiv_runtime::COMPILE)?;
-    let args = [&["compile.escript".to_owned()], files].concat();
+    let args = [&["compile.escript".to_owned()], &changed[..]].concat();
     tool(app, "escript", dir, &args)
 }
+
+/// The file in a folder of `aivk dev` with the folder of the version before.
+pub(crate) const BEFORE: &str = "before";
 
 /// The output of a tool whose standard input is a pipe that nobody writes to. The
 /// system closes it when the Kit ends, also after SIGKILL. A script that waits for
@@ -484,6 +500,8 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                     .join("\n")
                 })
                 .unwrap_or_default();
+            // After the operations of the service, whose words it uses.
+            let acts = served(app, admin).then_some(aiv_http::ACTS).unwrap_or_default();
             let fallback = "main(_) -> halt(64).";
             let (head, tail) = worker.split_once(fallback).expect("worker main fallback");
             let modes = if app.gate.is_some() {
@@ -513,7 +531,7 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                  main([\"--verify\",Name]) -> seal_verify(Name);\n\
                  main([\"--key-check\",Name]) -> seal_check(Name);\n\
                  main([\"--migrate\",Name,Cipher,Id,Env]) -> seal_migrate(Name,Cipher,Id,Env);\n\
-                 {fallback}{tail}\n{topology}{guarded}{asks}\n{pages}\n{}\n{}\n{access}\n{web}\n{storage}\n{routing}\n{admin}",
+                 {fallback}{tail}\n{topology}{guarded}{asks}\n{pages}\n{}\n{}\n{access}\n{acts}\n{web}\n{storage}\n{routing}\n{admin}",
                 aiv_server::LEDGER,
                 aiv_http::LISTEN
             )
@@ -588,6 +606,7 @@ fn site_wrapper(app: &Checked) -> String {
         &own,
         aiv_http::LISTEN,
         aiv_http::PAGES,
+        aiv_http::ACTS,
         aiv_http::HTTPS,
         aiv_server::IDENTITY,
         aiv_runtime::FAILURE,

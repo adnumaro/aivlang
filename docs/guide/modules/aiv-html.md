@@ -127,6 +127,7 @@ What the Kit finds wrong in a form before the program gets an act, and an answer
 - `NoDay`: the text is no day of the calendar.
 - `NoChoice`: nobody chose one of the values.
 - `Stale`: the form comes from a page that is out of date.
+- `SentBefore`: the form was sent before, and comes again with something else in it.
 - `Unknown`: no answer came, so nobody knows whether the act was done.
 
 ### Url

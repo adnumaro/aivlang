@@ -616,6 +616,7 @@ impl Target {
         db: &crate::devdb::DevDb,
         key: &str,
         identity: &Path,
+        epoch: i64,
     ) -> Result<()> {
         let (seal, role) = contract(app)?;
         let proof = host_with(
@@ -634,7 +635,7 @@ impl Target {
         let plan = self.plan(app, &shape, check_proof(&proof)?, false)?;
         let mut client = connect_with_roots(true, role, db.admin_url(), None)?;
         db_policy::deploy(&mut client, &plan).map_err(|e| Diagnostic::project("P407", e))?;
-        db_policy::activate(&mut client, &plan, 0, &digest).map_err(|_| unconfirmed_directory())?;
+        db_policy::activate(&mut client, &plan, epoch, &digest).map_err(|_| unconfirmed_directory())?;
         let mut service = connect_with_roots(false, role, db.service_url(), None)?;
         let audit = db_policy::audit_state(&mut service, &plan).map_err(invalid)?;
         reject(audit.issues)?;
@@ -833,6 +834,7 @@ impl Target {
         db: &crate::devdb::DevDb,
         key: &str,
         people: &[(&str, String)],
+        epoch: i64,
     ) -> Result<()> {
         let (seal, role) = contract(app)?;
         let ask = |args: &[&str], input: Option<&str>| {
@@ -844,7 +846,7 @@ impl Target {
         let mut client = connect_with_roots(true, role, db.admin_url(), None)?;
         let failed = |e| Diagnostic::project("P407", e);
         db_policy::deploy(&mut client, &plan).map_err(failed)?;
-        db_policy::activate_people(&mut client, &plan, 0, &activation(app)?).map_err(failed)?;
+        db_policy::activate_people(&mut client, &plan, epoch, &activation(app)?).map_err(failed)?;
         for (person, digest) in people {
             let row = ask(&["--people-row", &self.postgres, person], Some(digest))?;
             let [token, person, sealed] = &sealed_row(&row)?;
