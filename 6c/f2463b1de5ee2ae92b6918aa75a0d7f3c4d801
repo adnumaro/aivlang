@@ -1,0 +1,49 @@
+tools/cli/src/teach.rs
+  s_b761624552504c::t_cc4cde0f595082 190
+packages/postgres/connect.hrl
+  s_b761624552504c::t_50cf5cab33fc66 106-109,113
+docs/research/tour/evidence.json
+  s_b761624552504c::t_62de14dcb11e3d 3,3086,3197
+packages/http/acts.hrl
+  s_b761624552504c::t_50cf5cab33fc66 297-301
+tools/cli/tests/syntax.rs
+  s_b761624552504c::t_cc4cde0f595082 903
+bench/grants/run.sh
+  s_b761624552504c::t_896de6535ccd64 162-165
+docs/research/current.md
+  s_b761624552504c::t_f4a148a2bc1f5e 8
+  s_b761624552504c::t_cc4cde0f595082 7
+packages/server/access.hrl
+  s_b761624552504c::t_50cf5cab33fc66 296
+bench/keys/run.sh
+  s_b761624552504c::t_2bd077e167123a 107
+bench/postgres/reuse.patch
+  s_b761624552504c::t_123ad6092e780a 92-94
+tools/cli/src/web/openapi.rs
+  s_b761624552504c::t_cc4cde0f595082 651-652,655
+packages/server/people.hrl
+  s_b761624552504c::t_50cf5cab33fc66 40-42
+  s_b761624552504c::t_e4731da2cf7c41 736-738
+tools/cli/tests/delivery.rs
+  s_b761624552504c::t_d14a6c80cf5194 516-521
+docs/guide/pages/several-kinds.md
+  s_b761624552504c::t_8f3eac70c77239 206-207
+docs/research/evidence.md
+  s_b761624552504c::t_811a659b4acb3f 1719-1738
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6cf2463b1de5ee2ae92b6918aa75a0d7f3c4d801",
+  "prompts": {},
+  "sessions": {
+    "s_b761624552504c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02c8b7cb-8ba9-4bca-84b1-f9ae54323915",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
