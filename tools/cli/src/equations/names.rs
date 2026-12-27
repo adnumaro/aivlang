@@ -234,7 +234,41 @@ impl Index {
                 index.0.insert(path.clone(), types);
             }
         }
+        if let Some(record) = record {
+            index.keeps(record, sources, policies)?;
+        }
         Ok(index)
+    }
+
+    /// A record keeps no Day yet. The compiler would say so in the module of the store, which no
+    /// author has written.
+    fn keeps(
+        &self,
+        record: &resources::Record,
+        sources: &BTreeMap<String, String>,
+        policies: &BTreeMap<String, Policy>,
+    ) -> Result<(), Diagnostic> {
+        let days = |home: &String| policies.get(home).is_some_and(|own| own.imports.contains("aiv/day"));
+        let own = |(home, name): &&(String, String)| text_of(name) == record.name() && days(home);
+        let is = |ty: &str| ty.split(|c: char| !c.is_alphanumeric()).any(|word| word == "Day");
+        let Some((home, name, field, ty)) = self.2.iter().find(own).and_then(|(home, name)| {
+            let mut fields = self.0.get(home)?.get(name)?.iter();
+            fields.find(|(_, ty)| is(ty)).map(|(field, ty)| (home, name, field, ty))
+        }) else {
+            return Ok(());
+        };
+        // An act with the same field gets the same type.
+        let own = self.0.iter().filter(|(path, _)| sources.contains_key(*path));
+        let same = own.flat_map(|(_, types)| types).filter(|(other, fields)| {
+            *other != name && fields.contains(&(field.clone(), ty.clone()))
+        });
+        let all: Vec<_> = std::iter::once(name).chain(same.map(|(name, _)| name)).cloned().collect();
+        let control = if all.len() > 1 { " Its control is html.input." } else { "" };
+        let tokens = scan(home, &sources[home])?;
+        let from = tokens.iter().position(|token| matches!(&token.1, Token::UpName { name: own } if own == name));
+        let at = tokens[from.unwrap_or(0)..].iter().find(|token| matches!(&token.1, Token::Name { name } if name == field));
+        let why = format!("{field} of {name} is a Day, and a record keeps none yet. Write {field} {} in {}, and the day as text, as in \"2026-12-31\".{control}", ty.replace("Day", "String"), all.join(" and "));
+        Err(Diagnostic::at("T001", home, at.map_or(0, |token| token.0), why))
     }
 
     /// The store with the record of a service: its module and its source.

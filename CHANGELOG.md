@@ -143,6 +143,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - The function of a form has a parameter for each field, with its name and in its order, or `_`. `aivk check` says which parameter gets which field, also in another module. If only the order is wrong, `aivk build` corrects it.
 
+  - A record cannot keep a `Day` yet. `aivk check` says so at the field in the source of the program, and names each act that has the same field.
+
   - A type of a store always carries the name of the store, as in `task.Key` or `pages.Key`. `aivk build` writes it where only one store can be meant. So a second store changes nothing in a source.
 
   - `aivk teach --acts` is the lesson, and the guide has a page on [forms and acts](docs/guide/pages/forms-and-acts.md). `examples/pages` has a search, and `examples/desk` is a service with a list, a page for each task and three acts. The [evidence](docs/research/evidence.md#forms-and-acts) has the checks and the limits.

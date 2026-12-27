@@ -530,6 +530,39 @@ fn an_act_is_an_operation_of_the_service() {
     }
 }
 
+/// No record keeps a day yet. The refusal stands at the field in the source of its author, and not
+/// in the module that the Kit writes for the store.
+#[test]
+fn a_day_in_a_record_is_refused_at_its_field() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = &dir.path().join("desk");
+    assert!(Command::new("cp").args(["-R", "../../examples/desk"]).arg(root).status().unwrap().success());
+    let edit = |file: &str, from: &str, to: &str| {
+        let path = root.join(file);
+        let old = fs::read_to_string(&path).unwrap();
+        assert!(old.contains(from), "{from}");
+        fs::write(&path, old.replacen(from, to, 1)).unwrap();
+    };
+    edit("src/domain.aivl", "notes String)", "notes String, due Day)");
+    edit("src/asks.aivl", "Finish(key", "Move(key task.Key, due Day) | Finish(key");
+    edit("src/site.aivl", "  Finish(..) ->", "  Move(..) -> html.done(page, \"Moved.\")\n  Finish(..) ->");
+    for (form, value) in [("modules/domain", "imports+=aiv/day"), ("modules/asks", "imports+=aiv/day"), ("access/task", "due=member"), ("acts/asks", "Move.does=task.change")] {
+        projects::fill(root, form, &[value]);
+    }
+    let (ok, text) = asked(&["check"], root);
+    let says = "T001 · due of Task is a Day, and a record keeps none yet. Write due String in Task and Move, and the day as text, as in \"2026-12-31\". Its control is html.input.\n  src/domain.aivl:2:";
+    assert!(!ok && text.starts_with(says), "{text}");
+
+    // Whoever changes only the record reads the rest at the act.
+    edit("src/domain.aivl", "due Day", "due String");
+    edit("src/asks.aivl", "notes Result(String, Nil))", "notes Result(String, Nil), due String)");
+    edit("src/site.aivl", "notes: _), adding)", "notes: _, due: \"2026-12-31\"), adding)");
+    edit("src/site.aivl", "adding title effort _ notes =", "adding title effort _ notes _ =");
+    let (ok, text) = asked(&["check"], root);
+    let says = "H006 · contracts/acts/asks.aivf · Move.does · due of Move is of type Day, and task.change takes it as String.";
+    assert!(!ok && text.starts_with(says), "{text}");
+}
+
 /// The records inside another one. An act names the kind of record and carries both keys.
 #[test]
 fn an_act_changes_a_record_inside_another() {

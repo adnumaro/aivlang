@@ -55,6 +55,7 @@ None of this says that a program does what you wanted. A rule can have the right
 - The words of `html.done` and of `html.refused` stand at the start of the page or of the form. No program can put them in another place.
 - A form cannot let a person choose which record it changes. The Kit refuses a control for that key, because the form needs the version of the record that the person saw. Give each record a form or a button of its own.
 - An act can change or publish the main record of a service, and create a record inside it. It cannot change a record inside another one, because no page can read one yet, nor an item of a [list inside a record](lists-and-documents.md). In a service with documents it cannot change the main record.
+- A day from a form reaches a page with a state, such as a search, and no record. A record keeps a day as text for now, as in `"2026-12-31"`.
 - The words of `html.done` are cut after 2,000 bytes. They wait one minute for the next page, and a browser without cookies never shows them.
 - Somebody who sends a form without having signed in, for example after 12 hours, loses what they typed. They sign in and come back to the page with an empty form.
 - A form that adds a record can be sent as long as [the key](storage-keys-and-audit.md#the-key) of the service stays the same, also days after its page came. It still adds the record once.

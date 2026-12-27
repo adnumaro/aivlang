@@ -254,7 +254,7 @@ show.part(html.table([html.tbody([html.tr([html.td([html.colspan(2), html.text("
 
 ### date
 
-A control for a [`Day`](aiv-day.md#day-type), as in `html.date(day, "Day", [])`.
+A control for a [`Day`](aiv-day.md#day-type), as in `html.date(day, "Day", [])`. The day can go into [the state of a page](a-site.md#the-state-of-a-page), as in a search, and not into a record: a record keeps a day as text for now.
 
 ### dd
 
