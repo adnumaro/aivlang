@@ -1,0 +1,21 @@
+tools/cli/src/equations/names/tests.rs
+  s_b761624552504c::t_6add6c35ac9aad 52,59-62
+tools/cli/src/equations/rows.rs
+  s_b761624552504c::t_6add6c35ac9aad 413-414,417-421,423,425
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "983016a425cebdd27ea7a05bea1a9e08f861a3da",
+  "prompts": {},
+  "sessions": {
+    "s_b761624552504c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02c8b7cb-8ba9-4bca-84b1-f9ae54323915",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
