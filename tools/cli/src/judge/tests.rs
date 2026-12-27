@@ -377,7 +377,7 @@ fn a_form_says_its_labels_its_choices_and_what_is_wrong() {
     let texts = forms();
     for text in &texts {
         let page = tree::read(text).unwrap();
-        let found: Vec<_> = rules::judge(&page)
+        let found: Vec<_> = rules::judge(&page, None)
             .into_iter()
             .map(|one| one.message)
             .collect();
@@ -789,7 +789,7 @@ nest n =
 fn a_chain_that_a_browser_cuts_is_refused() {
     let texts = pages(DEEP, &["fits".into(), "cut".into()]);
     let said = |text| {
-        rules::judge(&tree::read(text).unwrap())
+        rules::judge(&tree::read(text).unwrap(), None)
             .into_iter()
             .map(|one| one.message)
             .collect::<Vec<_>>()
@@ -821,7 +821,7 @@ rows n =
         let once = || {
             let start = std::time::Instant::now();
             let page = tree::read(text).unwrap();
-            assert!(rules::judge(&page).is_empty());
+            assert!(rules::judge(&page, None).is_empty());
             let judged = start.elapsed().as_secs_f64();
             assert!(!page.print().is_empty());
             (judged, start.elapsed().as_secs_f64())

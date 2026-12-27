@@ -37,7 +37,7 @@ aivk form pages/sitemap --project shop view=main.view missing=main.lost failed=m
 ```
 
 ```output
-pages/sitemap · 11 of 11 filled.
+pages/sitemap · 12 of 12 filled.
 ```
 
 This command serves the site until you press Ctrl-C. It needs Erlang and nothing else, because a site has no database:
@@ -184,11 +184,69 @@ The page in `failed` has no effects, and the host builds it when it starts. So i
 The host sends a policy that tells the browser what the page may load. An author writes nothing for it, because `aiv/html` has no script, no style in the page and no frame:
 
 - Styles and fonts come from the site itself. Aiv refuses the address of a stylesheet of another site.
-- Images come from anywhere. With a certificate they need `https`.
+- Images and icons come from the site itself, and from [the sites that the contract lists](#images-of-another-site).
 - Nobody can show the page in a frame of another site.
 - A page runs no script, with one exception. A page with a state or a form loads a small script of the Kit, which shows the next page without loading everything again. So does [a page of one person](pages-of-a-service.md#what-nobody-keeps), where it asks again when the browser takes the page out of its memory. Every page works without it.
 
+The header `X-DNS-Prefetch-Control` asks the browser not to look up the names of the sites in the links before somebody presses one.
+
 A link on another website leads to a page as usual. Nothing else of another website gets an answer, so nobody can load the images of our site into theirs. A program that is no browser, such as the one that makes the preview of a link in a chat, still gets each file.
+
+## Images of another site
+
+A browser asks for the images of a page as soon as somebody opens it. If an image is on another site, that site gets its address, with everything that the program has written into it. In [a service](pages-of-a-service.md) this can be a field that only the person who opened the page may read.
+
+So a page shows only the images of its own site, unless the contract lists another one. If the address stands in the program, Aiv refuses it before the program runs:
+
+```run
+sed 's/-> "Lima", more(1, "All trips")/-> "Lima", [photo, more(1, "All trips")]/' main.txt > shop/src/main.aivl
+echo 'photo = html.img("https://pictures.example/lima.webp", Alt("The coast of Lima"), [])' >> shop/src/main.aivl
+aivk check shop
+```
+
+```output
+H008 · "https://pictures.example/lima.webp" is an image of another site, and a page shows only those of the sites that its contract lists. Put the file in static/ and write its address there, or list that site: aivk form pages/sitemap img+=https://pictures.example
+  src/main.aivl:11:18
+  | photo = html.img("https://pictures.example/lima.webp", Alt("The coast of L
+  |                  ^
+```
+
+A file in `static` tells nobody anything, so that is the better repair. If the image has to stay on the other site, we list the site in the field `img`. An operator [signs the contract](contracts.md), and so decides whether that site may learn what stands in the addresses:
+
+```run
+aivk form pages/sitemap --project shop img+=https://pictures.example
+```
+
+```output
+pages/sitemap · 12 of 12 filled.
+```
+
+```site
+curl -o /dev/null -w '%header{content-security-policy}' $url/towns/Lima/ | grep -o "img-src[^;]*"
+```
+
+```output
+img-src 'self' https://pictures.example
+```
+
+Each site stands there with `https://` and its name, and with its port if that is not 443. A path, a `*` and `http://` are refused.
+
+An address can also come from data, through [`html.url`](aiv-html.md#url). `aivk check` cannot see it, and the policy stops it all the same: the browser does not ask for the image. [`aivk judge`](judging-a-page.md) and [`aivk walk`](walking-through-a-site.md) name such an image in the pages that they compute.
+
+A stylesheet can name only files of `static`, also if the contract lists a site. The rule below asks for its image only if the text of a field begins with a B, so it would tell the other site something about that text:
+
+```css
+.menu { list-style: none }
+input[value^="B"] { background: url("https://pictures.example/b.png") }
+```
+
+```run
+aivk check shop
+```
+
+```output
+H008 · "static/site.css" · line 2 · "https://pictures.example/b.png" is no file of static/. A stylesheet can name nothing else: a page loads no data:, and a rule could tell another site what a field holds. Put the file in static/ and write its address, as "/image.svg".
+```
 
 ## On a server
 

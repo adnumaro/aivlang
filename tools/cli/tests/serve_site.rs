@@ -11,13 +11,14 @@ use std::{
 };
 use tempfile::TempDir;
 
-const TYPES: &str = "Page = Home | Post(slug String) | Tasks(page Int) | Now | Long | Slow | Broken(secret String)\n";
+const TYPES: &str = "Page = Home | Post(slug String) | Tasks(page Int) | Now | Same | Long | Slow | Broken(secret String)\n";
 const VIEW: &str = r#"view page!Abort,Clock = case page
   Home -> Ok(frame("Home", html.p(html.a(Post("first"), "First"))))
   Post("none") -> Error(Nil)
   Post(slug) -> Ok(frame(slug, []))
   Tasks(at) -> Ok(frame(f"Tasks $at:d", []))
   Now -> now() |> frame([]) Ok
+  Same -> same() |> frame([]) Ok
   Long -> Ok(frame("Long", map(rows(400, []), row)))
   Slow -> Ok(frame(text(fib(60)), []))
   Broken(secret) -> Ok(frame(stop(secret), []))
@@ -33,6 +34,9 @@ stop secret = panic as f"no $secret"
 now!Clock =
   time = clock.now()
   f"Second $time:d"
+same!Clock = case clock.now() > 0
+  True -> "The same"
+  False -> "Another"
 posts = [Post("first")]
 lost = frame("Nothing here", [])
 sorry = frame("Later", [])
@@ -58,7 +62,7 @@ fn project() -> TempDir {
         &[
             "view=site.view", "write=site.posts", "missing=site.lost", "failed=site.sorry",
             "Home.path=/", "Post.path=/blog/{slug}/", "Tasks.path=/tasks/", "Tasks.state=page 1",
-            "Now.path=/now/", "Long.path=/long/", "Slow.path=/slow/", "Broken.path=/broken/{secret}/",
+            "Now.path=/now/", "Same.path=/same/", "Long.path=/long/", "Slow.path=/slow/", "Broken.path=/broken/{secret}/",
         ],
     );
     dir
@@ -192,7 +196,7 @@ fn the_headers_follow_from_the_page() {
     std::thread::sleep(Duration::from_millis(1100));
     assert_eq!(same("/now/", &kept[2]), "200");
     // A script only where it has something to do, and then the policy allows it.
-    let strict = "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' https: http:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+    let strict = "default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
     let (head, body) = site.get("/");
     assert_eq!(header(&head, "Content-Security-Policy"), strict);
     assert!(!body.contains("<script"), "{body}");
@@ -208,12 +212,23 @@ fn the_headers_follow_from_the_page() {
     for name in ["X-Content-Type-Options", "Cross-Origin-Resource-Policy", "Date"] {
         header(&head, name);
     }
+    assert_eq!(header(&site.get("/same/").0, "X-DNS-Prefetch-Control"), "off");
     // A changed stylesheet changes the page, although no source did.
     drop(site);
     fs::write(dir.path().join("static/site.css"), "body { color: blue }\n").unwrap();
     let site = Site::start(dir.path(), &[]);
     let (head, _) = site.ask("GET /", &format!("If-None-Match: {}\r\n", kept[0]));
     assert_eq!(status(&head), "200");
+    // And so does the list of other sites with images. A browser that has the same text would keep
+    // the policy from before with it.
+    let before = site.get("/same/").0;
+    let again = |site: &Site| site.ask("GET /same/", &format!("If-None-Match: {}\r\n", header(&before, "ETag"))).0;
+    assert_eq!(status(&again(&site)), "304");
+    drop(site);
+    projects::fill(dir.path(), "pages/sitemap", &["img=https://pictures.example:8443, https://a.example"]);
+    let site = Site::start(dir.path(), &[]);
+    let head = again(&site);
+    assert_eq!((status(&head), header(&head, "Content-Security-Policy")), ("200", &*strict.replace("img-src 'self'", "img-src 'self' https://a.example https://pictures.example:8443")));
 }
 
 /// While a new version starts, the old host can get the address of a new file.
@@ -332,8 +347,7 @@ fn a_connection_stays_open() {
     drop(waiting);
 }
 
-/// With a certificate the host knows its name. It says so in each page, and lets no picture
-/// come without encryption.
+/// With a certificate the host knows its name. It says so in each page.
 #[test]
 fn a_certificate_gives_the_site_a_name() {
     let dir = project();
@@ -350,7 +364,7 @@ fn a_certificate_gives_the_site_a_name() {
     };
     let whole = curl(&["--include", &format!("{}/blog/first/", site.url)]);
     assert!(whole.contains(&format!("<link rel=\"canonical\" href=\"{}/blog/first/\"></head>", site.url)), "{whole}");
-    assert!(whole.contains("img-src 'self' https:; "), "{whole}");
+    assert!(whole.contains("img-src 'self'; "), "{whole}");
     assert!(whole.contains("Strict-Transport-Security: max-age=31536000\r\n"), "{whole}");
     let (one, two) = (format!("{}/", site.url), format!("{}/site.css", site.url));
     let new = curl(&["--output", "/dev/null", "--output", "/dev/null", "--write-out", "%{num_connects} ", &one, &two]);
@@ -395,7 +409,7 @@ fn a_proxy_with_the_certificate_gives_the_site_a_name() {
         all
     };
     let page = ask("GET /blog/first/", "trips.example", "");
-    for part in ["HTTP/1.1 200", "<link rel=\"canonical\" href=\"https://trips.example/blog/first/\">", "Strict-Transport-Security: max-age=31536000\r\n", "img-src 'self' https:; "] {
+    for part in ["HTTP/1.1 200", "<link rel=\"canonical\" href=\"https://trips.example/blog/first/\">", "Strict-Transport-Security: max-age=31536000\r\n", "img-src 'self'; "] {
         assert!(page.contains(part), "{part} {page}");
     }
     for (host, more) in [("127.0.0.1", ""), ("other.example", ""), ("trips.example", "Origin: http://trips.example\r\n")] {
@@ -579,7 +593,7 @@ fn a_change_during_development_starts_the_next_version() {
         let (head, page) = site.get(path);
         assert_eq!(page.matches(watch).count(), 1, "{page}");
         assert_eq!(page.matches("<script").count(), 1);
-        assert!(head.contains("connect-src 'self'"), "{head}");
+        assert!(head.contains("connect-src 'self'") && head.contains("img-src 'self'; "), "{head}");
     }
     let mut stream = site.open();
     write!(stream, "GET /aiv/changes HTTP/1.1\r\nHost: {}\r\n\r\n", site.host()).unwrap();

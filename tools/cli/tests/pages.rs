@@ -273,8 +273,67 @@ fn every_file_that_a_stylesheet_names_is_there() {
         refused(&["check"], dir.path()),
         "H008 · \"static/site.css\" · line 2 · No file is at \"images/c.svg\". Put one in static/, or correct the address."
     );
-    fs::write(dir.path().join("static/site.css"), "b { background: url(https://a.example/b.svg), url(data:x), url('/images/a b.svg#c') }").unwrap();
+    // No other site, also with an address that the contract lists for images, and no data:.
+    projects::fill(dir.path(), "pages/sitemap", &["img=https://a.example"]);
+    for (sheet, line, address) in [
+        ("b { background: url(https://a.example/b.svg) }", 1, "https://a.example/b.svg"),
+        ("input[value^=\"B\"] {\r\n  background: image-set('//a.example/b.svg' 1x);\r\n}", 2, "//a.example/b.svg"),
+        ("/* a */\n@IMPORT 'https://a.example/b.css';", 2, "https://a.example/b.css"),
+        ("@font-face {\n  src: u\\72l(\"https\\3a //a.example/b.woff2\") }", 2, "https://a.example/b.woff2"),
+        ("b { background: url(data:image/svg+xml,b) }", 1, "data:image/svg+xml,b"),
+    ] {
+        fs::write(dir.path().join("static/site.css"), sheet).unwrap();
+        assert_eq!(
+            refused(&["check"], dir.path()),
+            format!("H008 · \"static/site.css\" · line {line} · \"{address}\" is no file of static/. A stylesheet can name nothing else: a page loads no data:, and a rule could tell another site what a field holds. Put the file in static/ and write its address, as \"/image.svg\".")
+        );
+    }
+    fs::write(dir.path().join("static/site.css"), "b { background: var(--a, image-set(var(--b) 1x)) }").unwrap();
+    assert_eq!(
+        refused(&["check"], dir.path()),
+        "H008 · \"static/site.css\" · line 1 · The Kit cannot tell whether \"var\" gives an address here. Write each address itself, as image-set(\"/image.avif\" 1x)."
+    );
+    let own = "@namespace url(http://www.w3.org/1999/xhtml);\nb { background: url(/image.svg), image-set('image.svg' 1x), URL('images/a b.svg#c') }";
+    fs::write(dir.path().join("static/site.css"), own).unwrap();
+    fs::write(dir.path().join("static/image.svg"), "<svg/>").unwrap();
     accepted(&["check"], dir.path());
+    // The end of its name is no way around it, because a host serves this one as a stylesheet too.
+    fs::write(dir.path().join("static/OTHER.CSS"), "b { background: url(//a.example/b.svg) }").unwrap();
+    assert!(refused(&["check"], dir.path()).starts_with("H008 · \"static/OTHER.CSS\" · line 1 · \"//a.example/b.svg\" is no file of static/."));
+}
+
+/// The policy of the host lets a page show no image of another site, and nobody would see why.
+/// Whoever follows the message has a page that shows it.
+#[test]
+fn an_image_of_another_site_is_in_the_contract() {
+    let dir = site("photo(boat)", "photo from Url = html.img(from, Decoration, [])\nboat = \"https://Pictures.example:443/boat.png?a#b\"\n");
+    let root = dir.path();
+    let says = |address: &str| format!("H008 · \"{address}\" is an image of another site, and a page shows only those of the sites that its contract lists. Put the file in static/ and write its address there");
+    let (ok, text) = asked(&["check"], root);
+    let line = format!("{}, or list that site: aivk form pages/sitemap img+=https://pictures.example", says("https://Pictures.example:443/boat.png?a#b"));
+    assert!(!ok && text.starts_with(&format!("{line}\n  src/site.aivl:15:8")), "{text}");
+    projects::command(root, line.split_once("list that site: ").unwrap().1);
+    accepted(&["check"], root);
+    // Another port is another site, and so is the name above it.
+    for (address, more) in [
+        ("https://pictures.example:8443/boat.png", ", or list that site: aivk form pages/sitemap img+=https://pictures.example:8443"),
+        ("https://example.org/boat.png", ", or list that site: aivk form pages/sitemap img+=https://example.org"),
+        ("http://pictures.example/boat.png", ", or write https:// if that site has it there too."),
+        ("https://192.0.2.7/boat.png", ". The contract can only list a site by its name in ASCII letters."),
+    ] {
+        let dir = site(&format!("html.img(\"{address}\", Decoration, [])"), "");
+        projects::fill(dir.path(), "pages/sitemap", &["img=https://pictures.example"]);
+        assert_eq!(refused(&["check"], dir.path()), says(address) + more);
+    }
+    // The icon too. A browser loads neither a link nor the image of a preview.
+    let head = |parts: &str| {
+        let dir = site("html.a(\"https://a.example\", \"A\")", "");
+        projects::edit(dir.path(), "src/site.aivl", "head: html.stylesheet(\"/site.css\")", &format!("head: [html.stylesheet(\"/site.css\"), {parts}]"));
+        asked(&["check"], dir.path())
+    };
+    let (ok, text) = head("html.icon(\"https://a.example/a.svg\")");
+    assert!(!ok && text.starts_with(&says("https://a.example/a.svg")), "{text}");
+    assert!(head("html.preview(\"https://a.example/a.png\", Decoration)").0);
 }
 
 /// A class without a rule changes nothing on the page, and nobody notices.
