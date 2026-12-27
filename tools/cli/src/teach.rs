@@ -393,13 +393,13 @@ page names = Html(lang: "en", title: "People", head: [html.description("Who work
 item name = html.li([html.a(html.fragment(name), [html.text(name)])])
 main = ["Ada", "Bo"] |> page html.render
 An element has its name in HTML and takes one list. html.class("a b"), html.id("x") and html.lang("fr") stand in that list with the children. html.id("x") writes id="x".
-Text, inline elements and links stand in p h1 h2 h3 h4 h5 h6 pre dt caption, and in the inline elements span strong em small mark cite q code kbd sub sup.
-Everything stands in header nav section article aside footer div blockquote figure figcaption li dd th td. figcaption goes in figure.
+Text, inline elements and links stand in p h1 h2 h3 h4 h5 h6 pre dt caption, and in the inline elements span strong em small mark cite q code kbd sub sup. html.time(day, [...]) is one too, with a Day of aiv/day.
+Everything stands in header nav section article aside footer div blockquote figure figcaption li dd th td. figcaption goes in figure. html.details(html.summary([...]), [...]) opens when somebody presses the summary.
 html.nav("Contents", [...]) and html.aside("Tips", [...]) take the name that a person hears for them first.
-ul and ol take li. dl takes dt and dd. table takes caption, thead, tbody and tfoot, these three take tr, and tr takes th and td.
-html.a(url, [...]) holds what may stand in its place, without another link. html.img(url, Alt("A boat"), [html.class("wide")]), or Decoration in place of Alt. html.br and html.hr are values.
+ul and ol take li. dl takes dt and dd. table takes caption, thead, tbody and tfoot, these three take tr, and tr takes th and td. A cell also takes html.colspan(2) and html.rowspan(2).
+html.a(url, [...]) holds what may stand in its place, without another link. html.img(url, Alt("A boat"), [html.size(640, 480), html.lazy]), or Decoration in place of Alt. The size is in pixels, and html.lazy loads the image when it is near. html.br, html.hr and html.lazy are values.
 A Url is a page of the program (see --pages) or a text that the Kit checks: "https://example.org", "mailto:ada@example.org", "/boat.webp" for static/boat.webp, "#people". html.fragment(id) and html.at(url, id) take an id from data. html.url(text)->Result(Url,Nil) reads an address from data. html.path(["uploads", name]) is for a name from data that is no page, and name stays one segment.
-html.stylesheet("/site.css") and html.description(text) go in head. Each class has a rule in a stylesheet of static/ and comes from a literal, also through case. There is no raw HTML, script, style or event. Forms and buttons: --acts.
+html.stylesheet("/site.css"), html.icon("/icon.svg"), html.description(text) and html.preview("https://example.org/boat.webp", Alt("A boat")) go in head. A chat shows the preview for a link, and takes only a whole address. Each class has a rule in a stylesheet of static/ and comes from a literal, also through case. There is no raw HTML, script, style or event. Forms and buttons: --acts.
 aivk judge refuses a page that somebody who hears it cannot use. It judges the pages of a site (see --pages) and each other equation without parameters that gives an Html, so write one with sample values: front = page(["Ada", "Bo"]). A page has one h1 and skips no level after it. Each link has a text of its own for its address. A table has th in thead or first in each row. Without items, write a sentence and no empty ul."##,
     pages => r#"The pages of a site are one type, Page, in a module without equations:
 Page = Home | Post(slug String) | Tasks(sort Sort, page Int)
@@ -1211,7 +1211,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "An id stands once in a page. A part that a list builds takes its id from its item, as html.id(f\"row-$id:d\")."
         }
         "Y006" => {
-            "html.table takes one html.caption, one html.thead, html.tbody and one html.tfoot, in this order. html.th names a column in html.thead and a row in the others. Every row has the same number of cells, and an empty one is html.td([])."
+            "html.table takes one html.caption, one html.thead, html.tbody and one html.tfoot, in this order. html.th names a column in html.thead and a row in the others. Every row has the same number of columns, and an empty cell is html.td([]). html.colspan(2) counts as two, and html.rowspan(2) counts in the next row too."
         }
         "Y007" => {
             "People jump to the menu, the main part or the foot of a page. Only one html.header and one html.footer stand outside main, html.article and html.section. html.nav and html.aside start with the name that a person hears, as in html.nav(\"Contents\", [...]). Two of one kind need different names, and a name from data has to have a word."
@@ -1226,7 +1226,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "aivk judge judges the pages of a site whose view has no effect, and every other equation without parameters that gives an Html. Write one for each kind of page, with sample values, as front = page(\"Lima\", 30), and one for the case without data. A page with an effect needs a function without effects that takes its data."
         }
         "Y011" => {
-            "A screen reader says the label with each control, and nobody hears a control without one. Each control, group, choice and button needs words, and two in one form need different ones. When a list from data has no choices, write a sentence in its place."
+            "A screen reader says the label with each control, and nobody hears a control without one. Each control, group, choice, button and html.summary needs words, and two in one form need different ones. When a list from data has no choices, write a sentence in its place."
         }
         "Y012" => {
             "A form needs a button and exactly one source for each field: a value where the act is written, one control, or html.choose on every button. A field that may stay empty is a Result(T, Nil). See aivk teach --acts."

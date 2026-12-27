@@ -63,7 +63,7 @@ H009 · The class "fair" does nothing, because static/site.css has no rule for i
 
 The class can also come from a `case` or from a parameter, as long as each text for it stands in the program. A class that is made of data is refused, and the message says how to choose one with `case`.
 
-If a string stands in the list by itself, it can only be text. The Kit writes `html.text` around it, and an integer becomes a string first:
+If a string stands in the list by itself, it can only be text. The Kit writes `html.text` around it. A number, or a name that holds an integer, becomes a string first:
 
 ```aiv
 main!Print = Html(lang: "en", title: "Fares", head: [], before: [], main: [fare("Lima", 30)], after: []) |> html.render print
@@ -78,6 +78,8 @@ fare town euros Int = html.p([town, " costs ", euros, " euros"])
 main!Print = Html(lang: "en", title: "Fares", head: [], before: [], main: [fare("Lima", 30)], after: []) |> html.render print
 fare town euros = html.p([html.text(town), html.text(" costs "), html.text(f"$euros:d"), html.text(" euros")])
 ```
+
+A field such as `trip.euros` or a calculation needs a name of its own before it can go in as text, because [a template takes names only](kernel.md#string).
 
 What only one element needs goes before its list. A link needs an address, and an image needs an address and a text for people who do not see it:
 
@@ -121,7 +123,7 @@ note = html.p([html.text("Note"), html.p([html.text("Prices change on Monday")])
 ```
 
 ```output
-T001 · html.p cannot hold html.p. Take the inner html.p out, or replace the outer html.p with one of these: article, blockquote, div, figure, footer, header, section. html.p takes these parts: a, br, cite, code, em, img, kbd, mark, q, small, span, strong, sub, sup, text.
+T001 · html.p cannot hold html.p. Take the inner html.p out, or replace the outer html.p with one of these: article, blockquote, div, figure, footer, header, section. html.p takes these parts: a, br, cite, code, em, img, kbd, mark, q, small, span, strong, sub, sup, text, time.
   src/main.aivl:2:15
   | note = html.p([html.text("Note"), html.p([html.text("Prices change on Mond
   |               ^
@@ -140,9 +142,9 @@ T001 · html.ul cannot hold html.p. Put html.p in html.li.
 These rules hold however deep an element is:
 
 - `p`, the headings and `pre` take text and inline elements.
-- A link takes what the place around it takes, but no other link.
+- A link takes what the place around it takes, but nothing else that can be pressed: no other link, no form, no button and no `details`.
 - `ul` and `ol` take `li`, and `dl` takes `dt` and `dd`.
-- `figcaption` goes in `figure` only.
+- `figcaption` goes in `figure` only, and `summary` in `details` only.
 - `table` takes `caption`, `thead`, `tbody` and `tfoot`. The last three take `tr`, and `tr` takes `th` and `td`.
 
 A name for a part is good for one kind of place. Here `town` stands in a paragraph and in a `div`:

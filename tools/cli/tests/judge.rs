@@ -122,7 +122,15 @@ const DEFECTS: &[(&str, &str, &[&str])] = &[
         "Y006 uneven-rows",
         r#"html.h1(["A"]), html.table([html.thead([html.tr([html.th(["B"]), html.th(["C"])])]), html.tbody([html.tr([html.td(["1"])])])])"#,
         &[
-            "The number of cells in this html.tr is 1 and in the first one of the table 2, so cells stand under the wrong column. Give each row 2. An empty cell is html.td([]).",
+            "The number of columns in this html.tr is 1 and in the first one of the table 2, so cells stand under the wrong column. Give each row 2. An empty cell is html.td([]).",
+        ],
+    ),
+    (
+        // Its first cell holds the first column of the last row too.
+        "Y006 uneven-rows",
+        r#"html.h1(["A"]), html.table([html.thead([html.tr([html.th(["B"]), html.th([html.colspan(2), "C"])])]), html.tbody([html.tr([html.th([html.rowspan(2), "D"]), html.td(["1"]), html.td(["2"])]), html.tr([html.td(["3"]), html.td(["4"]), html.td(["5"])])])])"#,
+        &[
+            "The number of columns in this html.tr is 4 and in the first one of the table 3, so cells stand under the wrong column. Give each row 3. An empty cell is html.td([]).",
         ],
     ),
     (
@@ -212,6 +220,11 @@ const DEFECTS: &[(&str, &str, &[&str])] = &[
         &["html.figcaption \"C\" is the second one of its html.figure. Put both texts in one."],
     ),
     (
+        "Y011 empty-summary",
+        r#"html.h1(["A"]), html.details(html.summary([html.strong([])]), [html.p(["B"])])"#,
+        &["This html.summary has no text, so nobody hears what it opens. Put html.text into it."],
+    ),
+    (
         "Y001 language",
         r#"html.h1([html.lang("english"), "A"])"#,
         &[
@@ -279,6 +292,9 @@ fn what_a_person_can_use_is_accepted() {
         r#"html.article([html.header([html.h2(["B"])]), html.footer(["C"])]), html.article([html.header([html.h2(["D"])]), html.aside("G", ["E"]), html.aside("H", ["F"])])"#,
         r#"html.a("https://b.example", [html.img("https://x.example/b.png", Alt("B"), [])]), html.img("https://x.example/c.png", Decoration, [])"#,
         r#"html.h2(["B"]), html.h3(["C"]), html.h2(["D"]), html.dl([html.dt(["E"]), html.dt(["F"]), html.dd(["G"]), html.dd(["H"])])"#,
+        // Cells over several columns and rows, and one that goes past the end of its group.
+        r#"html.table([html.thead([html.tr([html.th([html.rowspan(2), "B"]), html.th([html.colspan(2), "C"])]), html.tr([html.th(["D"]), html.th(["E"])])]), html.tbody([html.tr([html.th(["F"]), html.td([html.colspan(2), html.rowspan(9), "1"])]), html.tr([html.th(["G"])])]), html.tbody([html.tr([html.th(["H"]), html.td(["2"]), html.td(["3"])])])])"#,
+        r#"html.details(html.summary(["B"]), [html.id("b"), html.p(["C"])]), html.details(html.summary(["D"]), [html.id("d"), html.a("https://e.example", ["E"])])"#,
         // Only one of these holds a link, or their ids or their links tell them apart.
         r#"html.ul([plain("b"), plain("c")]), html.ul([row("d"), row("e")]), html.ol([to("f"), to("g")])"#,
     ];
@@ -293,7 +309,7 @@ fn what_a_person_can_use_is_accepted() {
     let out = judge(dir.path(), &[]);
     assert_eq!(
         (out.status.code(), &*String::from_utf8_lossy(&out.stdout)),
-        (Some(0), "OK · 7 pages\n")
+        (Some(0), "OK · 9 pages\n")
     );
 }
 
@@ -374,10 +390,11 @@ fn a_page_that_nobody_judged_is_no_success() {
 
 #[test]
 fn the_tree_says_what_a_person_gets() {
-    let main = r#"html.h1(["Fares"]), html.p(["From ", html.strong(["Lima"]), ". ", html.a("https://rules.example", ["The rules"]), "."]), html.ul([html.li(["Cash"]), html.li([html.h2(["Card"]), html.p(["Say \"yes\""])])]), html.table([html.caption(["Prices"]), html.thead([html.tr([html.th(["To"]), html.th(["Euros"])])]), html.tbody([html.tr([html.th([html.a("https://quito.example", ["Quito"])]), html.td(["30"])])])]), html.a("https://help.example", [html.h2(["Help"]), html.p(["Ask us"])]), html.img("https://x.example/a.png", Alt("A map"), []), html.img("https://x.example/b.png", Decoration, []), html.div([html.div(["End"])]), html.hr"#;
+    let main = r#"html.h1(["Fares"]), html.p(["From ", html.strong(["Lima"]), ". ", html.a("https://rules.example", ["The rules"]), "."]), html.ul([html.li(["Cash"]), html.li([html.h2(["Card"]), html.p(["Say \"yes\""])])]), html.table([html.caption(["Prices"]), html.thead([html.tr([html.th(["To"]), html.th(["Euros"])])]), html.tbody([html.tr([html.th([html.a("https://quito.example", ["Quito"])]), html.td(["30"])])])]), html.a("https://help.example", [html.h2(["Help"]), html.p(["Ask us"])]), html.img("https://x.example/a.png", Alt("A map"), []), html.img("https://x.example/b.png", Decoration, []), html.details(html.summary([html.strong(["Who"]), " pays?"]), [html.p(["You, until ", html.time(Day(year: 2027, month: 1, day: 4), ["Monday"]), "."])]), html.table([html.tbody([html.tr([html.th([html.rowspan(2), "Bus"]), html.td([html.colspan(3)])])])]), html.div([html.div(["End"])]), html.hr"#;
     let dir = project(&format!(
         "main!Print = \"\" |> print\npage = Html(lang: \"en\", title: \"Fares\", head: [], before: [], main: [{main}], after: [html.footer([\"2026\"])])\n"
     ));
+    projects::fill(dir.path(), "modules/main", &["imports+=aiv/day"]);
     let out = judge(dir.path(), &["--tree"]);
     let tree = "page \"Fares\" en
  main
@@ -393,6 +410,11 @@ fn the_tree_says_what_a_person_gets() {
    heading 2 \"Help\"
    \"Ask us\"
   image \"A map\"
+  group
+   summary \"Who pays?\"
+   \"You, until Monday.\"
+  table
+   row \"Bus\" over 2 rows | \"\" over 3 columns
   \"End\"
   separator
  contentinfo \"2026\"

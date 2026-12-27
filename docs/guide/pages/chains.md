@@ -125,6 +125,37 @@ label town = "To " <> town
 To Lima or To Quito
 ```
 
+Behind `case` stands one value or a call, and no chain. The message is about the arrow of the first row, and its cause is the line above:
+
+```aiv
+main!Print = "Lima" |> sign print
+sign town = case town |> label frame
+  "[To Lima]" -> "Gate 4"
+  _ -> "No bus"
+label town = "To " <> town
+frame line = "[" <> line <> "]"
+```
+
+```output
+P003 · -> cannot stand here.
+```
+
+Give the `case` a function of its own, and let the chain end with it:
+
+```aiv
+main!Print = "Lima" |> sign print
+sign town = town |> label frame gate
+gate line = case line
+  "[To Lima]" -> "Gate 4"
+  _ -> "No bus"
+label town = "To " <> town
+frame line = "[" <> line <> "]"
+```
+
+```output
+Gate 4
+```
+
 You do not have to remember when to use which. If a chain is the right form, `aivk build` writes the chain, as it did at the start of this page. If a call is the right form, it writes the call.
 
 Next we look at how a function chooses between several results.

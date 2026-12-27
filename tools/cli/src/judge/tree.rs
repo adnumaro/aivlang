@@ -21,6 +21,8 @@ fn block(tag: &str) -> bool {
             | "footer"
             | "div"
             | "blockquote"
+            | "details"
+            | "summary"
             | "figure"
             | "figcaption"
             | "h1"
@@ -245,6 +247,8 @@ impl<'a> Page<'a> {
                     _ => return None,
                 },
                 "blockquote" => "blockquote",
+                "details" => "group",
+                "summary" => "summary",
                 "figure" => "figure",
                 "figcaption" => "figcaption",
                 "ul" | "ol" => "list",
@@ -279,6 +283,7 @@ impl<'a> Page<'a> {
                 "mark" => "mark",
                 "sub" => "subscript",
                 "sup" => "superscript",
+                "time" => "time",
                 // Nothing tells a person that these are there.
                 "div" | "section" | "thead" | "tbody" | "tfoot" | "pre" | "span" | "small"
                 | "cite" | "q" | "kbd" | "label" | "legend" => "",
@@ -464,7 +469,7 @@ impl<'a> Page<'a> {
         }
         match node.role {
             "link" | "heading" | "term" | "cell" | "columnheader" | "rowheader" | "button"
-            | "option" => {
+            | "option" | "summary" => {
                 let mut out = String::new();
                 self.gather(at, true, &mut Before::nothing(""), &mut out);
                 collapsed(&out)
@@ -566,7 +571,7 @@ impl<'a> Page<'a> {
             role => role.to_owned(),
         };
         let name = match node.role {
-            "heading" | "term" => String::new(),
+            "heading" | "term" | "summary" => String::new(),
             _ => self.name(at),
         };
         let mut line = label;
@@ -674,7 +679,13 @@ impl<'a> Page<'a> {
 
     fn cell(&self, at: usize) -> String {
         let run = self.run(&self.children(at).collect::<Vec<_>>());
-        if run.is_empty() { "\"\"".into() } else { run }
+        let mut out = if run.is_empty() { "\"\"".into() } else { run };
+        for (name, what) in [("colspan", "columns"), ("rowspan", "rows")] {
+            if let Some(count) = self.nodes[at].get(name) {
+                out += &format!(" over {count} {what}");
+            }
+        }
+        out
     }
 }
 

@@ -489,6 +489,38 @@ pub(crate) fn addresses(
     }
     files.check(super::base(app))?;
     let flow = Flow::new(app);
+    // Another website reads this address, and it does not know the one of the site.
+    for call in flow.calls(&format!("{HTML}.preview")) {
+        let short = match flow.texts(
+            call.module,
+            call.owner,
+            call.arguments[0],
+            &mut BTreeSet::new(),
+        ) {
+            Ok(texts) => {
+                let short = texts.iter().find(|text| !text.text.starts_with("https://"));
+                short
+                    .map(|text| text.place(0))
+                    .map(|(module, at)| (module.to_owned(), at))
+            }
+            // A page and these two functions never give a whole one.
+            Err(data) => {
+                let made = [
+                    format!("{MODULE}.address"),
+                    format!("{HTML}.path"),
+                    format!("{HTML}.fragment"),
+                ];
+                let mut made = made.iter().flat_map(|name| flow.calls(name));
+                let own = made.any(|own| own.module == data.module && own.at.start == data.at);
+                own.then_some((data.module, data.at))
+            }
+        };
+        let Some((module, at)) = short else {
+            continue;
+        };
+        let why = "Another website reads the image of html.preview, and it takes only a whole address. Write the one that the image has on the internet, as \"https://example.org/boat.png\".";
+        return Err(Diagnostic::at("H008", &module, at, why));
+    }
     for call in flow.calls(&format!("{MODULE}.written")) {
         let refuse = |why: String| Err(Diagnostic::at("H008", call.module, call.at.start, why));
         let texts = match flow.texts(

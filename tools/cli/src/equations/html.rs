@@ -392,6 +392,14 @@ fn in_form(place: &Term) -> bool {
     beside(place).is_some_and(|[_, form]| form.name == "InForm")
 }
 
+/// Whether only one kind of element takes what stands here, such as the size of an image. It is
+/// no answer for any other place.
+fn setting(place: &Term) -> bool {
+    let cell = |own: &Term| own.name == "InCell";
+    matches!(place.name.as_str(), "InControl" | "NoContent" | "InDetails")
+        || place.args.get(1).is_some_and(cell)
+}
+
 /// A public constructor with its type and its fields.
 struct Constructor {
     owner: String,
@@ -496,13 +504,13 @@ impl Module {
             .filter(|part| part.stands().is_some_and(|place| !place.open()))
     }
 
-    /// The same for this place. What stands only in a form or sets a control is no answer
+    /// The same for this place. What stands only in a form or sets one element is no answer
     /// anywhere else.
     fn known(&self, place: &Term) -> impl Iterator<Item = &Part> {
-        let (asked, set) = (in_form(place), place.name == "InControl");
+        let asked = in_form(place);
         self.content().filter(move |part| {
-            let sets = part.stands().is_some_and(|place| place.name == "InControl");
-            (asked || !part.asks()) && (set || !sets)
+            let stands = part.stands().unwrap();
+            (asked || !part.asks()) && (!setting(stands) || stands.fits(place))
         })
     }
 
@@ -541,14 +549,6 @@ impl Module {
             .known(place)
             .filter(|part| !part.stands().unwrap().fits(place))
             .collect();
-        if fitting.is_empty() {
-            let own = self
-                .parts
-                .iter()
-                .filter(|part| part.stands().is_some_and(Term::open));
-            let names: Vec<_> = own.map(|part| format!("html.{}", part.name)).collect();
-            return format!("only {}", joined(&names, "and"));
-        }
         match others.len() < fitting.len() {
             true => named(&others, "every part except ", "every part except these"),
             false => named(&fitting, "", "these parts"),
@@ -562,6 +562,14 @@ impl Module {
         }
         if in_form(stands) {
             return "html.form, in the list that its function gives".to_owned();
+        }
+        // One part, and no list of them.
+        let alone = |part: &&Part| {
+            let mut places = part.inputs.iter().filter_map(|(_, input)| input.place());
+            places.any(|(place, listed)| !listed && place == stands)
+        };
+        if let Some(part) = self.parts.iter().find(alone) {
+            return format!("html.{}, before its list", part.name);
         }
         // What a form takes comes from its function, and its message says so.
         let elements = self
@@ -615,7 +623,10 @@ impl Module {
                     // A link takes what its own place takes.
                     (Some(stands), Some(place)) if place.follows(stands) => {
                         let less = self.fitting(stands).into_iter();
-                        let less = less.filter(|part| !part.stands().unwrap().fits(place));
+                        let less = less.filter(|part| {
+                            let stands = part.stands().unwrap();
+                            !stands.fits(place) && !setting(stands)
+                        });
                         let less = named(&less.collect::<Vec<_>>(), "", "these");
                         add(
                             takes,
@@ -636,7 +647,12 @@ impl Module {
                     }
                     _ => {}
                 }
-                if let Some(stands) = part.stands().filter(|stands| !whole && !stands.open()) {
+                // Of the whole module the line of the element says it, except for these.
+                let own = |place: &Term| {
+                    setting(place) && !matches!(place.name.as_str(), "InControl" | "NoContent")
+                };
+                let stands = part.stands().filter(|stands| !stands.open());
+                if let Some(stands) = stands.filter(|stands| !whole || own(stands)) {
                     let holders = self
                         .content()
                         .filter(|part| part.takes().is_some_and(|takes| takes.fits(stands)));
@@ -757,14 +773,11 @@ impl Module {
                 named(&between, "", "one of these")
             );
         }
-        if self.fitting(place).is_empty() {
-            return format!("{start} It takes {}.", self.taken(place));
-        }
         let stands = holder
             .strip_prefix("html.")
             .and_then(|name| self.part(name)?.stands());
-        // Nothing takes the place of a control.
-        let wrapper = place.name != "InControl";
+        // Nothing takes the place of an image or a control.
+        let wrapper = !setting(place);
         let mut instead = around.or(stands).filter(|_| wrapper);
         let mut instead = instead.take().map(holding).unwrap_or_default();
         // The place may be known only in part. An element that stands in fewer places than
@@ -799,6 +812,9 @@ impl Module {
                 // A phrase does not start a sentence.
                 let child = if child.contains(' ') { "It" } else { child };
                 format!("{start} {child} goes in {}.", named(&holders, "", ""))
+            }
+            0 if setting(gives) && gives.name != "InControl" => {
+                format!("{start} {child} goes in {}.", self.goes_in(gives))
             }
             _ => format!(
                 "{start} Take {child} out. Here {holder} takes {}.",
@@ -991,8 +1007,8 @@ mod tests {
 pub fn menu(children: List(Node(InList(around)))) -> Node(Inside(FlowContent, caption, around)) {
   Element(\"menu\", placed(children))
 }
-pub fn time(children: List(Node(Inside(PhrasingContent, NoCaption, around)))) -> Node(Inside(kind, caption, around)) {
-  Element(\"time\", placed(children))
+pub fn var(children: List(Node(Inside(PhrasingContent, NoCaption, around)))) -> Node(Inside(kind, caption, around)) {
+  Element(\"var\", placed(children))
 }
 ";
         let page = Module::read(&format!("{}{menu}", aiv_standard::HTML));
@@ -1006,11 +1022,11 @@ pub fn time(children: List(Node(Inside(PhrasingContent, NoCaption, around)))) ->
             "html.menu cannot hold html.p. Put html.p in html.li."
         );
         assert!(
-            says("p", "menu").ends_with("strong, sub, sup, text, time."),
+            says("p", "menu").ends_with("strong, sub, sup, text, time, var."),
             "{}",
             says("p", "menu")
         );
-        assert!(refused(&page, "p", "time").is_none());
+        assert!(refused(&page, "p", "var").is_none());
     }
 
     /// Every pair that the types refuse has a repair, and what it offers does fit.
@@ -1027,7 +1043,7 @@ pub fn time(children: List(Node(Inside(PhrasingContent, NoCaption, around)))) ->
                 let Some(text) = refused(page, &holder.name, &child.name) else {
                     continue;
                 };
-                let kind = ["Put ", "Take ", " goes in ", "It takes only "]
+                let kind = ["Put ", "Take ", " goes in "]
                     .iter()
                     .find(|kind| text.contains(*kind));
                 assert!(kind.is_some(), "{text}");
@@ -1041,7 +1057,10 @@ pub fn time(children: List(Node(Inside(PhrasingContent, NoCaption, around)))) ->
                         "Around",
                         "InForm",
                         "InControl",
-                        "InButton"
+                        "InButton",
+                        "InSummary",
+                        "InCell",
+                        "InDetails"
                     ]
                     .iter()
                     .any(|word| text.contains(word)),
@@ -1056,14 +1075,13 @@ pub fn time(children: List(Node(Inside(PhrasingContent, NoCaption, around)))) ->
                         let Some(between) = page.part(name) else {
                             continue;
                         };
-                        assert!(
-                            between.takes().unwrap().fits(child.stands().unwrap()),
-                            "{text}"
-                        );
+                        let mut places = between.inputs.iter().filter_map(|(_, own)| own.place());
+                        let stands = child.stands().unwrap();
+                        assert!(places.any(|(place, _)| place.fits(stands)), "{text}");
                     }
                 }
             }
         }
-        assert_eq!(kinds.len(), 4, "{kinds:?}");
+        assert_eq!(kinds.len(), 3, "{kinds:?}");
     }
 }
