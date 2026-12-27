@@ -112,10 +112,10 @@ sed -n '/^found/,/^shed/p; /^listed/,/^owner/p; /^list_names/p; /^owner_f/p' des
 ```output
 Desk, One · Not judged, because the data comes from an effect: Read<task>. …
 OK · 7 pages · 16 cases · 2 not judged
-found title status notes = task.Found(key: task.key(title), version: 1, value: task.Shown(title:, status:, effort: 3, notes:))
+found title status notes = task.Found(key: task.key(title), version: 1, value: task.Shown(title, status, effort: 3, notes))
 boat = found("Boat", Open, Ok("Buy paint"))
 shed = found("Shed", Done, Ok(""))
-listed items next = task.Listed(items, next) |> site.desk
+listed items next = site.desk(task.Listed(items, next))
 two_tasks = listed([boat, shed], Ok("Shed"))
 owner = site.one(boat)
 list_names_each_task = html.expect(two_tasks, ["page Your tasks", " item Boat", "  link Boat", "  no text done", " item Shed", "  link Shed", "  text done"])
@@ -135,7 +135,7 @@ sed -n '/^page/,/^finish/p; /^finishing_says_so/,/^$/p; /^no_hours/,/html.expect
 ```
 
 ```output
-page = One(task.key("Boat"))
+page = "Boat" |> task.key One
 finish = Finish(key: task.key("Boat"), status: Done)
 finishing_says_so =
   done = site.done(finish, "Boat", page)

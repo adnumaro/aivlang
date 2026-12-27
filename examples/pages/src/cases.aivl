@@ -1,9 +1,9 @@
 shown page = case main.view(page)
   Ok(html) -> html
   Error(Nil) -> main.missing
-found = shown(Search("berth"))
-nothing = shown(Search("submarine"))
-towers = shown(Topic("lighthouses"))
+found = "berth" |> Search shown
+nothing = "submarine" |> Search shown
+towers = "lighthouses" |> Topic shown
 
 every_page_leads_to_the_others = html.expect(towers, ["banner", " navigation Main", "  link Pricing", "  link Blog", "  link Wiki", "  link Search"])
 front_page_has_the_price_of_each_plan = html.expect(shown(Home), ["text Day", "text €0", "text Season", "text €49"])

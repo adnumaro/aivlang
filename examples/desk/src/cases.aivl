@@ -1,12 +1,12 @@
-found title status notes = task.Found(key: task.key(title), version: 1, value: task.Shown(title:, status:, effort: 3, notes:))
+found title status notes = task.Found(key: task.key(title), version: 1, value: task.Shown(title, status, effort: 3, notes))
 boat = found("Boat", Open, Ok("Buy paint"))
 shed = found("Shed", Done, Ok(""))
-page = One(task.key("Boat"))
+page = "Boat" |> task.key One
 finish = Finish(key: task.key("Boat"), status: Done)
-listed items next = task.Listed(items, next) |> site.desk
+listed items next = site.desk(task.Listed(items, next))
 two_tasks = listed([boat, shed], Ok("Shed"))
 owner = site.one(boat)
-member = found("Boat", Open, Error(Nil)) |> site.one
+member = "Boat", Open, Error(Nil) |> found site.one
 over = site.one(shed)
 
 list_names_each_task = html.expect(two_tasks, ["page Your tasks", " item Boat", "  link Boat", "  no text done", " item Shed", "  link Shed", "  text done"])

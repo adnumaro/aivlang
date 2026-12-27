@@ -435,8 +435,8 @@ say trouble page = case trouble has the words for Empty, NoNumber, NoDay, NoChoi
 page is the one with the form, key a String, and why the text of the Reject of the rule or Error(Nil). html.go is for an act without does. done and say take no row _.
 html.sign_in("This key is not known.", signing) gives signing one field for html.password. html.sign_out([...]) is a button. Put both on every page: a visitor gets only the first, a person only the second, and no view asks. enter page = Html(...) in sign_in gets the page that somebody asked for. A form for a record needs a view that has read it, as Rename(key: found.key, ...), and no control for the key."#,
     cases => r#"A case says what a person hears on a page who does not see it. It is an equation without parameters, and aivk judge holds each one:
-boat status = task.Found(key: task.key("boat"), version: 1, value: task.Shown(title: "Boat", status:, effort: 3, notes: Ok("Buy paint")))
-page = One(task.key("boat"))
+boat status = task.Found(key: task.key("boat"), version: 1, value: task.Shown(title: "Boat", status, effort: 3, notes: Ok("Buy paint")))
+page = "boat" |> task.key One
 finish = Finish(key: task.key("boat"), status: Done)
 change = Change(key: task.key("boat"), title: "Boat", effort: 0)
 open_task = html.expect(site.one(boat(Open)), ["heading 1 Boat", "text Buy paint", "form", " textbox Title", "  value Boat", " button Save"])
