@@ -1,0 +1,34 @@
+docs/guide/pages/repairing-a-project.md
+  s_ba90bcba4cb7b8::t_3e4aa80083f02d 9,33-45,53-54,79
+docs/guide/pages/effects.md
+  s_ba90bcba4cb7b8::t_3e4aa80083f02d 167
+docs/guide/pages/html-pages.md
+  s_ba90bcba4cb7b8::t_0c35c158b3bf6d 194
+  s_ba90bcba4cb7b8::t_3e4aa80083f02d 116-143,158-160,182-184
+  s_ba90bcba4cb7b8::t_02d3a008d7f6ac 195
+docs/guide/pages/what-is-computed-and-when.md
+  s_ba90bcba4cb7b8::t_3e4aa80083f02d 310-313
+tools/cli/src/equations/html/named.rs
+  s_ba90bcba4cb7b8::t_f93589fe119989 79-80,325-326,330,382
+  s_ba90bcba4cb7b8::t_849cf27a7450ae 345-362,370-376,381,383-385,406,459,461,471-472,480-482
+  s_ba90bcba4cb7b8::t_85d343a64f341f 11,271-273,460,462-470,473-479,483-485
+  s_ba90bcba4cb7b8::t_cd631077b826c0 486-493
+docs/guide/modules/aiv-html.md
+  s_ba90bcba4cb7b8::t_3e4aa80083f02d 13-14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dcf5b75bf1d799e1eaee5cba462b596e380dc283",
+  "prompts": {},
+  "sessions": {
+    "s_ba90bcba4cb7b8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ad27be27-fcd7-46b7-85fa-0e86104bd072",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
