@@ -648,7 +648,7 @@ pub fn doors(root: &Path) {
 pub fn adding(root: &Path) {
     acting(root);
     edit(root, "src/asks.aivl", " | Find(", " | Add(title String, status Status, effort Int, notes String) | Find(");
-    edit(root, "src/site.aivl", "[html.form(Find(_), finding)]", "[html.form(Find(_), finding), html.form(Add(title: _, status: Open, effort: 3, notes: \"Mine\"), adding)]");
+    edit(root, "src/site.aivl", "\"Desk\", html.form(Find(_), finding)", "\"Desk\", [html.form(Find(_), finding), html.form(Add(title: _, status: Open, effort: 3, notes: \"Mine\"), adding)]");
     edit(root, "src/site.aivl", "finding name =", "adding title _ _ _ = [html.input(title, \"Title\", []), html.submit(\"Add\")]\nfinding name =");
     edit(root, "src/site.aivl", "  Find(name) ->", "  Add(..) -> html.done(One(task.key(key)), \"Added.\")\n  Find(name) ->");
     fill(root, "web/tasks", &["owned=2"]);
