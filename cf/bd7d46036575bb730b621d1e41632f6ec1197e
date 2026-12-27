@@ -1,0 +1,35 @@
+packages/http/pages.hrl
+  s_2abc93c0436d63::t_cd739844846972 366-367
+tools/cli/tests/serve_site.rs
+  s_2abc93c0436d63::t_cd739844846972 387-430
+CHANGELOG.md
+  s_2abc93c0436d63::t_15a59e0803d6d9 36-37
+packages/http/listen.hrl
+  s_2abc93c0436d63::t_cd739844846972 14-16,18-20,27,91-101,157-158,163-177,216,219-220
+docs/guide/pages/serving-a-site.md
+  s_2abc93c0436d63::t_15a59e0803d6d9 187
+tools/cli/tests/access_postgres/pages.rs
+  s_2abc93c0436d63::t_15a59e0803d6d9 60-64
+packages/http/web.hrl
+  s_2abc93c0436d63::t_cd739844846972 409-410
+packages/server/ledger.hrl
+  s_2abc93c0436d63::t_cd739844846972 345-346
+docs/guide/pages/trust-and-known-limits.md
+  s_2abc93c0436d63::t_15a59e0803d6d9 67,70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cfbd7d46036575bb730b621d1e41632f6ec1197e",
+  "prompts": {},
+  "sessions": {
+    "s_2abc93c0436d63": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "212c4a19-b748-4873-b0b7-29d1864e98d4",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
