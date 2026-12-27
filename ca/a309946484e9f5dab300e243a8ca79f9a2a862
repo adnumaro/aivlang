@@ -1,0 +1,51 @@
+packages/postgres/src/policy.rs
+  s_b761624552504c::t_0e0ef0d604ff0f 925-935,940-941
+  s_b761624552504c::t_4a442ebe147d38 810-822,839-841,848,900-913,919-924,936-939
+  s_b761624552504c::t_a6efc3e8424b27 823-834,849,854,860,918,942
+  s_b761624552504c::t_c63601e04c5a8d 943
+packages/server/people.hrl
+  s_b761624552504c::t_4a442ebe147d38 111,114-116,943,951,962-963,969-986,1004
+tools/cli/src/database/live.rs
+  s_b761624552504c::t_452982c08fc995 244,1080-1081,1182
+  s_b761624552504c::t_a6efc3e8424b27 333,335-347,644,659,831,841,992,1073,1082-1083,1134,1143
+  s_b761624552504c::t_4a442ebe147d38 178-179,248-249,255,272-274,348-360,458,469-471,988-991
+  s_b761624552504c::t_a533aedab36817 472
+tools/cli/tests/people_postgres/kinds.rs
+  s_b761624552504c::t_7b6b53ad6a0c80 646
+  s_b761624552504c::t_b6b4e85851c069 874-910
+  s_b761624552504c::t_18bb7dde62fa1f 650
+  s_b761624552504c::t_ad12f87c642f4a 586,640-645,647-649,651-652
+tools/cli/src/runtime.rs
+  s_b761624552504c::t_4a442ebe147d38 503
+docs/research/evidence.md
+  s_b761624552504c::t_2d75ba0ac1d2a8 1694
+  s_b761624552504c::t_18bb7dde62fa1f 1690-1693,1696-1697,1701
+  s_b761624552504c::t_cbd6dac956b898 1695,1702
+tools/cli/tests/people_postgres/rows.rs
+  s_b761624552504c::t_b6b4e85851c069 97,487,501,728
+  s_b761624552504c::t_a6efc3e8424b27 98,205-209,488,502,729,1152,1154,1160-1162
+tools/cli/tests/syntax.rs
+  s_b761624552504c::t_7b6b53ad6a0c80 900
+docs/guide/pages/access-and-roles.md
+  s_b761624552504c::t_ad12f87c642f4a 275
+CHANGELOG.md
+  s_b761624552504c::t_06d6daf2528adf 33-34
+docs/guide/pages/several-kinds.md
+  s_b761624552504c::t_9ef8e003939463 305-308
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "caa309946484e9f5dab300e243a8ca79f9a2a862",
+  "prompts": {},
+  "sessions": {
+    "s_b761624552504c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02c8b7cb-8ba9-4bca-84b1-f9ae54323915",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
