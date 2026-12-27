@@ -1,0 +1,25 @@
+CHANGELOG.md
+  s_ba90bcba4cb7b8::t_4d2a7324e6b799 31
+tools/cli/tests/closers.rs
+  s_ba90bcba4cb7b8::t_4d2a7324e6b799 120
+docs/research/tour/evidence.json
+  s_ba90bcba4cb7b8::t_3bc150f66d1888 3
+docs/research/evidence.md
+  s_ba90bcba4cb7b8::t_4d2a7324e6b799 1306
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bed84f5dcaf8a9168405b046159c2e557e6afac6",
+  "prompts": {},
+  "sessions": {
+    "s_ba90bcba4cb7b8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ad27be27-fcd7-46b7-85fa-0e86104bd072",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
