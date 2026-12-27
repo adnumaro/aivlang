@@ -214,7 +214,8 @@ A task of 31 hours has an empty list on its page. The number 62 stands in the so
 - One that needs two numbers or two texts together, or a certain value in each of three fields.
 - One that needs a text with a meaning. The titles of the records are words with a number, so an address or a name in a string looks like any other word.
 - One that needs two records that belong together.
-- A record that people can reach only through its address, because no list has a link to it. The walk opens its page and does not say that nobody leads there.
+- A page to which no link leads, as when a list has no link to its second page. The walk opens the page of every record through its address, and does not say that people have no other way to it.
+- A `select` that shows some numbers or some texts, where the service takes any other one too.
 
 For a [publication](access-and-roles.md) the walk asks for the role and the rule, and not whether enough people have agreed. For a page with such a fault write [an equation with sample values](judging-a-page.md#which-pages-it-judges).
 
