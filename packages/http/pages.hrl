@@ -70,13 +70,21 @@ pages_start() ->
         "1" -> {<<>>, <<"<link rel=\"alternate\" type=\"text/event-stream\" href=\"/aiv/changes\">", Runs/binary>>};
         _ -> {Runs, none}
     end,
+    %% The pages that a browser may fetch before somebody opens them. While somebody develops,
+    %% such a page could be the one of the version before.
+    Ahead = case Files of
+        #{<<"/aiv/ahead.json">> := {_, Rules, _, _}} when Watch =:= none ->
+            [{<<"Speculation-Rules">>, <<"\"/aiv/ahead.json?v=", Rules/binary, "\"">>}];
+        _ -> []
+    end,
     Terms = #{
         files => Files,
         %% The archive holds the program, the files and this host. A text without effects
         %% depends on nothing else but its address and the origin.
         program => crypto:hash(sha256, Bytes),
         script => Acting,
-        watch => Watch
+        watch => Watch,
+        ahead => Ahead
     },
     ok = persistent_term:put(aiv_pages, Terms#{failed => none}),
     %% When a view fails is no time to find out that this page fails too.
@@ -96,7 +104,7 @@ page_entry(Type, Bytes) ->
 %% An image or a font is compressed already.
 page_text(<<"text/", _/binary>>) -> true;
 page_text(<<"image/svg+xml">>) -> true;
-page_text(<<"application/", Rest/binary>>) -> lists:member(Rest, [<<"json">>, <<"xml">>, <<"manifest+json">>]);
+page_text(<<"application/", Rest/binary>>) -> lists:member(Rest, [<<"json">>, <<"xml">>, <<"manifest+json">>, <<"speculationrules+json">>]);
 page_text(_) -> false.
 
 %% The answer to a request that has its turn. `kept` says that the connection stays open.
@@ -320,13 +328,14 @@ page_place(_, Stack) -> iolist_to_binary(place(Stack)).
 
 page_whole(Status, Cache, Written, Acts, Headers, Origin) ->
     %% The renderer escapes what comes from data, so the first of these ends the head.
-    {Text, Runs} = case persistent_term:get(aiv_pages) of
-        #{watch := none} -> {Written, Acts};
-        #{watch := Watch} -> {binary:replace(Written, <<"</head>">>, <<Watch/binary, "</head>">>), true}
+    #{watch := Watch, ahead := Ahead} = persistent_term:get(aiv_pages),
+    {Text, Runs} = case Watch of
+        none -> {Written, Acts};
+        _ -> {binary:replace(Written, <<"</head>">>, <<Watch/binary, "</head>">>), true}
     end,
     Fields = [{<<"Content-Type">>, <<"text/html; charset=utf-8">>},
               {<<"Content-Security-Policy">>, page_policy(Runs, Origin)},
-              {<<"Cross-Origin-Opener-Policy">>, <<"same-origin">>} | Cache],
+              {<<"Cross-Origin-Opener-Policy">>, <<"same-origin">>} | Ahead ++ Cache],
     case byte_size(Text) > ?SMALL andalso page_unzips(Headers) of
         true -> {page, Status, [{<<"Content-Encoding">>, <<"gzip">>} | Fields], zlib:gzip(Text)};
         false -> {page, Status, Fields, Text}

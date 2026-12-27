@@ -81,7 +81,7 @@ An unknown name after the `?` changes nothing. Newsletters and other sites add s
 
 If the new version does not compile, the terminal has the message and the version from before keeps running.
 
-For this, `aivk dev` puts [the script of the Kit](#what-comes-with-each-page) into every page. This is the one difference from the pages of a site on a server.
+For this, `aivk dev` puts [the script of the Kit](#what-comes-with-each-page) into every page. This and [the pages that come ahead](#pages-that-come-ahead) are the only differences from a site on a server.
 
 ## What a browser may keep
 
@@ -102,7 +102,7 @@ no-cache
 | has an effect, such as `Clock` | keeps the page and asks each time | keeps it and asks each time |
 | reads a [record of a service](pages-of-a-service.md) | keeps the page and asks each time | does not keep it |
 
-If nothing has changed, the answer is the status 304 without the page. For a page without effects the host knows that without calling the view. So after a new version everybody sees the new page at once, and only a shared cache can be a minute behind.
+If nothing has changed, the answer is the status 304 without the page. For a page without effects the host knows that without calling the view. So after a new version everybody sees the new page at once, except from a shared cache, which can be a minute behind, and for a page that [came ahead](#pages-that-come-ahead).
 
 A file of the folder `static` has a digest in its address. With the digest of the file that is there, a browser keeps it for a year:
 
@@ -116,6 +116,12 @@ curl -o /dev/null -w '%header{cache-control}' $url/site.css
 public, max-age=31536000, immutable
 no-cache
 ```
+
+## Pages that come ahead
+
+A browser can fetch a page while the pointer rests on its link, so that it is there on the click. The host allows it for the pages without effects, in the header `Speculation-Rules` and in a file with their addresses. A page with an effect is left out, also if its address looks like one of the others: with `/blog/{slug}/` and `/blog/new/` the file names both cases.
+
+Nobody writes these rules, and a new page is in them by itself. Chromium follows them and keeps such a page for about five minutes. Other browsers ignore the header. `aivk dev` does not send it, because the page could be one of the version before.
 
 ## A view only looks
 

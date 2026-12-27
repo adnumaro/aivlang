@@ -384,6 +384,30 @@ fn a_program_with_a_main_of_its_own_has_a_site_too() {
     std::thread::sleep(Duration::from_secs(1));
 }
 
+/// A browser may fetch a page before somebody opens it if its view does nothing. The rules leave
+/// out a page with an effect, also where its address looks like the one of another page.
+#[test]
+fn a_browser_may_fetch_only_pages_without_effects_ahead() {
+    let dir = project();
+    let root = dir.path();
+    projects::fill(root, "pages/sitemap", &["Now.path=/blog/right-now/"]);
+    let site = Site::start(root, &[]);
+    let mut address = String::new();
+    for path in ["/", "/blog/a/", "/blog/right-now/", "/nowhere/"] {
+        let (head, _) = site.get(path);
+        let own = head.lines().find_map(|line| line.strip_prefix("Speculation-Rules: ")).unwrap();
+        address = own.trim_matches('"').to_owned();
+        assert!(address.starts_with("/aiv/ahead.json?v="), "{own}");
+    }
+    let (head, rules) = site.get(&address);
+    assert!(head.contains("Content-Type: application/speculationrules+json\r\n") && head.contains("immutable"), "{head}");
+    let rules: serde_json::Value = serde_json::from_str(&rules).unwrap();
+    let one = |path: &str| serde_json::json!({"href_matches": path});
+    let post = serde_json::json!({"and": [one("/blog/:p1/"), {"not": one("/blog/right\\-now/")}]});
+    let all = serde_json::json!([one("/"), post, one("/tasks/"), one("/long/"), one("/slow/"), one("/broken/:p1/")]);
+    assert_eq!(rules, serde_json::json!({"prefetch": [{"where": {"or": all}, "eagerness": "moderate"}]}));
+}
+
 /// Whoever writes a site sees each change in the open page. A version that does not compile
 /// changes nothing but what the terminal says.
 #[test]
@@ -407,6 +431,7 @@ fn a_change_during_development_starts_the_next_version() {
         }
         panic!("{what}: {}", site.said());
     };
+    assert!(!site.get("/").0.contains("Speculation-Rules"));
     // Every page has the script and the address where it hears of a change, also one without either
     // in a deployed site, and the one for an address that leads nowhere.
     let watch = "<link rel=\"alternate\" type=\"text/event-stream\" href=\"/aiv/changes\"><script type=\"module\" src=\"/aiv/page.mjs?v=";
