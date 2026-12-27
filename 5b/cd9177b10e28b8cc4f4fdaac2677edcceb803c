@@ -1,0 +1,59 @@
+runtime/beam/package.escript
+  s_b3b767128d707b::t_164669085fd26b 5-7,9-11,15,80,87,91,96,109
+  s_b3b767128d707b::t_36019a2852d4c8 86,88-89
+  s_b3b767128d707b::t_cc5cc41a1b7851 84-85,90
+docs/guide/pages/forms-and-acts.md
+  s_b3b767128d707b::t_a1529110c80d2f 111-113,115,117-119,121-128,130-131,411-412,414-430,435
+docs/guide/pages/trust-and-known-limits.md
+  s_b3b767128d707b::t_a1529110c80d2f 69
+docs/guide/pages/judging-a-page.md
+  s_b3b767128d707b::t_a1529110c80d2f 153,171-175,177-183,185-189,193,195,215,219-220,225
+docs/guide/pages/cases-of-a-page.md
+  s_b3b767128d707b::t_6615b28807bbd6 1-179
+docs/guide/menu.json
+  s_b3b767128d707b::t_a1529110c80d2f 24
+tools/cli/src/judge/tests.rs
+  s_b3b767128d707b::t_200dc70497ec4b 343-348
+  s_b3b767128d707b::t_a33d2547a9a205 1029
+CHANGELOG.md
+  s_b3b767128d707b::t_cbd0c3bcb8aa04 5-22
+docs/research/current.md
+  s_b3b767128d707b::t_cbd0c3bcb8aa04 7-8
+docs/research/evidence.md
+  s_b3b767128d707b::t_cbd0c3bcb8aa04 1518,1524,1537,1548,1586,1600-1602,1604,1610-1652
+  s_b3b767128d707b::t_a9981159b07a99 1653
+tools/cli/src/acts.rs
+  s_b3b767128d707b::t_061ce331705822 991-993,997,1059
+  s_b3b767128d707b::t_164669085fd26b 894-895
+tools/cli/src/teach.rs
+  s_b3b767128d707b::t_153f18ae55c513 90,437-453,1242-1244,1246
+tools/cli/tests/lessons.rs
+  s_b3b767128d707b::t_153f18ae55c513 124-134
+docs/research/roadmap.md
+  s_b3b767128d707b::t_cbd0c3bcb8aa04 35
+docs/guide/modules/aiv-html.md
+  s_b3b767128d707b::t_a1529110c80d2f 76-79,161-172,325-330,409-417
+  s_b3b767128d707b::t_f73d64f95304be 418
+docs/research/status.md
+  s_b3b767128d707b::t_cbd0c3bcb8aa04 21-23
+tools/cli/src/runtime.rs
+  s_b3b767128d707b::t_5b6c86be48575a 785-787
+tools/cli/tests/page_cases.rs
+  s_b3b767128d707b::t_f286b1fb138fa8 71-74,83-86,490-534,539-543,545-548
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5bcd9177b10e28b8cc4f4fdaac2677edcceb803c",
+  "prompts": {},
+  "sessions": {
+    "s_b3b767128d707b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cc6256af-2401-4ce2-862d-1054b594f798",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
