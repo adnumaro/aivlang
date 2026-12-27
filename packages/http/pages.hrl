@@ -6,6 +6,7 @@
 %% {Name, Kind, Personal, State, Forms}: the name in the source, what holds for somebody who has
 %% not signed in (closed, kept or asked), whether the page can differ for a person, whether its
 %% address has a state, and whether it has a form that asks an act (packages/http/acts.hrl).
+%% own_img() has the other sites that the contract lists for images, each after a blank.
 %% own_missing(), own_failed() and own_sign_in(Page) are {ok, Html} or none, and Page is the one
 %% that somebody asked for. own_files() is a list
 %% of {Path, Entry, Type}: the path as bytes, the name in the archive and the media type.
@@ -255,8 +256,8 @@ page_given(Page, Address, Headers, Origin, {Kind, State}, Reader, Offer, {Show, 
                             Cache = page_alone(Kind) ++ [page_set_cookie(said, Headers, Origin, <<>>, <<"0">>) || Said =/= <<>>],
                             page_whole(200, Cache, Text, State, Headers, Origin);
                         false ->
-                            %% With and without the script it is another page.
-                            Tag = case Kept of true -> Known; false -> page_tag([atom_to_binary(State), Text]) end,
+                            %% The policy is in the tag, because a 304 leaves a browser the one that it has.
+                            Tag = case Kept of true -> Known; false -> page_tag([page_policy(State), Text]) end,
                             case not Kept andalso page_same(Tag, Headers) of
                                 true -> {page, 304, page_cache(Kind, Tag), none};
                                 false -> page_whole(200, page_cache(Kind, Tag), Text, State, Headers, Origin)
@@ -387,7 +388,7 @@ page_place(#{gleam_error := panic, module := Module, function := Name, file := F
     <<Module/binary, ".", Name/binary, " in ", File/binary, ", line ", (integer_to_binary(Line))/binary>>;
 page_place(_, Stack) -> iolist_to_binary(place(Stack)).
 
-page_whole(Status, Cache, Written, Acts, Headers, Origin) ->
+page_whole(Status, Cache, Written, Acts, Headers, _) ->
     #{watch := Watch, script := Script, ahead := Ahead} = persistent_term:get(aiv_pages),
     %% The renderer escapes what comes from data, so what looks like a tag is one.
     Runs = Watch =/= none orelse Acts orelse binary:match(Written, <<"<form">>) =/= nomatch,
@@ -397,7 +398,9 @@ page_whole(Status, Cache, Written, Acts, Headers, Origin) ->
         false -> Written
     end,
     Fields = [{<<"Content-Type">>, <<"text/html; charset=utf-8">>},
-              {<<"Content-Security-Policy">>, page_policy(Runs, Origin)},
+              {<<"Content-Security-Policy">>, page_policy(Runs)},
+              %% No policy keeps a browser from looking up the name in a link before somebody presses it.
+              {<<"X-DNS-Prefetch-Control">>, <<"off">>},
               {<<"Cross-Origin-Opener-Policy">>, <<"same-origin">>} | Ahead ++ Cache],
     case byte_size(Text) > ?SMALL andalso page_unzips(Headers) of
         true -> {page, Status, [{<<"Content-Encoding">>, <<"gzip">>} | Fields], zlib:gzip(Text)};
@@ -405,14 +408,15 @@ page_whole(Status, Cache, Written, Acts, Headers, Origin) ->
     end.
 
 %% aiv/html has no element for a script, a style, a frame or a plugin, so this forbids nothing
-%% that a page can hold. A page without the script of the Kit cannot run any.
-page_policy(Acts, Origin) ->
-    Images = case Origin of <<>> -> <<"'self' https: http:">>; _ -> <<"'self' https:">> end,
+%% that a page can hold, except an image of another site. A browser asks for one by itself, and
+%% its address can say what only this person may read. So the contract lists each of those sites.
+%% A page without the script of the Kit cannot run any.
+page_policy(Acts) ->
     Runs = case Acts of
         true -> <<"; script-src 'self'; connect-src 'self'; require-trusted-types-for 'script'; trusted-types aiv-page">>;
         false -> <<>>
     end,
-    <<"default-src 'none'; style-src 'self'; font-src 'self'; img-src ", Images/binary,
+    <<"default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'", (own_img())/binary,
       "; form-action 'self'; base-uri 'none'; frame-ancestors 'none'", Runs/binary>>.
 
 page_plain() ->

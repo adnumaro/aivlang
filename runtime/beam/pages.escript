@@ -4,7 +4,8 @@
 
 %% Write a file for each page of a checked program that needs no server. The Kit gives the
 %% plan, and this gives back what it refuses: a page that does not exist, a value that names
-%% no file, and a link that leads nowhere.
+%% no file, and a link that leads nowhere. It also gives back the images of other sites, each
+%% with its page, and the Kit looks for those sites in the contract.
 main([Out]) ->
     {ok, Plan} = file:consult("pages.plan"),
     Get = fun(Key) -> proplists:get_value(Key, Plan) end,
@@ -60,14 +61,15 @@ main([Out]) ->
         end,
         Target = filename:join(Out, file(Address)),
         case filelib:ensure_dir(Target) =:= ok andalso file:write_file(Target, Text, [exclusive, raw]) of
-            ok -> ok;
+            ok -> [[Address, $\n, Image, $\n] || Image <- images(Text)];
             {error, eexist} -> refuse({twice, Address});
             _ -> refuse({name, Address})
         end
     end,
-    lists:foreach(Write, Pages),
+    Images = lists:map(Write, Pages),
     %% The hosts of files give this one for every address without a file.
-    [Write({<<"/404.html">>, '404'}) || Get(missing) =/= none],
+    Lost = [Write({<<"/404.html">>, '404'}) || Get(missing) =/= none],
+    ok = file:write_file("pages.images", [Images, Lost]),
     ok = file:write_file("pages.done", integer_to_binary(length(Pages))).
 
 tag(Page) when is_atom(Page) -> Page;
@@ -75,9 +77,12 @@ tag(Page) -> element(1, Page).
 
 address(Page) -> {url, Address} = 'aiv@pages':address(Page), Address.
 
-%% The text of a page has " as &quot;, so this stands nowhere else.
-links(Text) ->
-    case re:run(Text, <<" (?:href|src)=\"(/[^\"]*)\"">>, [global, {capture, [1], binary}]) of
+%% The text of a page has " as &quot;, so these stand nowhere else.
+links(Text) -> named(Text, <<" (?:href|src)=\"(/[^\"]*)\"">>).
+images(Text) -> named(Text, <<"<(?:img src|link rel=\"icon\" href)=\"([a-zA-Z]+://[^\"]*)\"">>).
+
+named(Text, Pattern) ->
+    case re:run(Text, Pattern, [global, {capture, [1], binary}]) of
         {match, All} -> [binary:replace(Link, <<"&amp;">>, <<"&">>, [global]) || [Link] <- lists:usort(All)];
         nomatch -> []
     end.

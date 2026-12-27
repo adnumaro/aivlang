@@ -560,6 +560,16 @@ pub(crate) fn addresses(
             }
         }
     }
+    // Nobody would see why the host keeps a browser from an image of another site.
+    for call in ["img", "icon"].iter().flat_map(|name| flow.calls(&format!("{HTML}.{name}"))) {
+        let texts = flow.texts(call.module, call.owner, call.arguments[0], &mut BTreeSet::new());
+        for text in texts.into_iter().flatten() {
+            if let Some(why) = app.pages.as_ref().and_then(|site| site.unlisted(&text.text)) {
+                let (module, at) = text.place(0);
+                return Err(Diagnostic::at("H008", module, at, why));
+            }
+        }
+    }
     // A stylesheet of somebody else could change what a page says, so a host lets no browser
     // load one. Nobody would see why the page has no style.
     for call in flow.calls(&format!("{HTML}.stylesheet")) {

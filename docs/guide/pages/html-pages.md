@@ -95,6 +95,8 @@ more = "https://example.org/towns/lima", "More about Lima" |> html.a html.p
 
 If the image is there only to look nice, write `Decoration` in place of `Alt`. An image without either of them does not compile, and neither does `Alt("")`.
 
+This program prints its page. In [a site](a-site.md) a page shows the images of the folder `static`, and those of another site only if [the contract lists that site](serving-a-site.md#images-of-another-site).
+
 A `nav` and an `aside` take a name before the list, as in `html.nav("Contents", [...])`. The page does not show it. A screen reader says it, so a person can tell the menu of the site from the contents of an article.
 
 ## A name for each part

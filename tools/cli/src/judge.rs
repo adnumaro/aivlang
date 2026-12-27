@@ -224,7 +224,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
     for (at, name) in names.iter().enumerate() {
         let text = judged.text(at)?;
         let page = tree::read(&text).ok_or_else(|| unread(name))?;
-        for finding in rules::judge(&page) {
+        for finding in rules::judge(&page, app.pages.as_ref()) {
             let place = finding
                 .place
                 .map(|(module, offset)| (module.to_owned(), offset));

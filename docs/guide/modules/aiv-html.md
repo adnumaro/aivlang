@@ -395,7 +395,7 @@ An `hr`, a line between two parts of a text. It is a value and has no parenthese
 
 ### icon
 
-The small image of the site, which a browser shows in its tab. It goes in the `head` of the document, as in `html.icon("/icon.svg")` for the file `static/icon.svg`.
+The small image of the site, which a browser shows in its tab. It goes in the `head` of the document, as in `html.icon("/icon.svg")` for the file `static/icon.svg`. An icon of another site needs [that site in the contract](serving-a-site.md#images-of-another-site), as an image does.
 
 ### id
 
@@ -413,7 +413,7 @@ show.part(html.p(html.id(""))) == "<p></p>"
 
 An image, with its address, what takes its place and its attributes.
 
-The list takes `size`, `lazy`, `class`, `id` and `lang`.
+The list takes `size`, `lazy`, `class`, `id` and `lang`. In a site the image is a file of the folder `static`, or it comes from another site that [the contract lists](serving-a-site.md#images-of-another-site).
 
 ```values
 show.part(html.img("https://example.org/boat.png", Alt("A boat"), [])) == "<img src=\"https://example.org/boat.png\" alt=\"A boat\">"
@@ -729,7 +729,7 @@ Reads an address from a string, or returns `Error(Nil)`.
 
 It accepts an address that starts with `https://` or `http://` and the name of a server, `mailto:`, `tel:`, a single `/` or `#`. It refuses every other scheme, such as `javascript:`, and an address with a space, a control character, a quote, a backslash or a user name before the server. A few of the addresses that it accepts lead nowhere, such as one with a port that is too high.
 
-It does not ask whose site it is. If people write the address, the link can lead to any site, so show where it goes or choose the sites that you accept.
+It does not ask whose site it is. If people write the address, the link can lead to any site, so show where it goes or choose the sites that you accept. An image at such an address shows only if it is on the site itself or on one that [the contract lists](serving-a-site.md#images-of-another-site).
 
 ```values
 show.takes("https://example.org/a?b=c")
