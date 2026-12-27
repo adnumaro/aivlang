@@ -452,6 +452,49 @@ fn a_browser_may_fetch_only_pages_without_effects_ahead() {
     assert_eq!(rules, serde_json::json!({"prefetch": [{"where": {"or": all}, "eagerness": "moderate"}]}));
 }
 
+/// Without a service an act changes nothing, so its form leads to a page, or comes back with what
+/// is wrong with it. The page is the same for everybody.
+#[test]
+fn a_form_leads_to_the_page_of_its_act() {
+    let dir = project();
+    let root = dir.path();
+    fs::write(root.join("src/asks.aivl"), "Act = Find(slug String)\n").unwrap();
+    projects::edit(root, "src/site.aivl", "[html.p([html.a(Post(\"first\"), [html.text(\"First\")])])]", "[html.form(Find(_), finding)]");
+    let more = r#"finding slug = [html.input(slug, "Name", []), html.submit([html.text("Go")])]
+done act _ = case act
+  Find(slug) -> html.go(Post(slug))
+say trouble = case trouble
+  Stale -> "Try again."
+  Unknown -> "No answer came."
+  _ -> "Fill this in."
+"#;
+    fs::write(root.join("src/site.aivl"), fs::read_to_string(root.join("src/site.aivl")).unwrap() + more).unwrap();
+    projects::fill(root, "modules/asks", &["exports=none"]);
+    projects::fill(root, "modules/site", &["exports+=done,say", "imports+=asks"]);
+    projects::fill(root, "acts/asks", &["done=site.done", "say=site.say"]);
+    let site = Site::start(root, &[]);
+    let (head, page) = site.get("/");
+    assert!(head.contains("ETag: ") && head.contains("Speculation-Rules: "), "{head}");
+    assert!(page.contains("/aiv/page.mjs") && !page.contains("name=\"Once\""), "{page}");
+    let send = |path: &str, kind: &str, body: &str| {
+        let more = format!("Content-Type: {kind}\r\nContent-Length: {}\r\n\r\n{body}", body.len());
+        let (head, body) = site.ask(&format!("POST {path}"), &more);
+        (status(&head).to_owned(), head, String::from_utf8(body).unwrap())
+    };
+    let form = "application/x-www-form-urlencoded";
+    let (code, head, _) = send("/", form, "Act=find%20find&slug=a%20b");
+    assert_eq!((code.as_str(), header(&head, "Location"), header(&head, "Cache-Control")), ("303", "/blog/a%20b/", "no-store"));
+    let (code, head, page) = send("/", form, "Act=find%20find&slug=+");
+    assert!(code == "422" && page.contains("<strong id=\"find-slug-error\">Fill this in.</strong>") && !head.contains("ETag"), "{head}{page}");
+    for body in ["", "Act=other%20find&slug=a", "%ff"] {
+        let (code, _, page) = send("/", form, body);
+        assert!(code == "409" && page.contains("Try again."), "{code} {page}");
+    }
+    for (path, kind, wanted) in [("/", "text/plain", "400"), ("/long/", form, "405"), ("/nowhere/", form, "404"), ("/site.css", form, "404")] {
+        assert_eq!(send(path, kind, "Act=find%20find&slug=a").0, wanted, "{path}");
+    }
+}
+
 /// Whoever writes a site sees each change in the open page. A version that does not compile
 /// changes nothing but what the terminal says.
 #[test]

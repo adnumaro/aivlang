@@ -223,6 +223,9 @@ fn a_form_adds_a_record_once() {
     let host = f.start(&project);
     let url = host.address.as_str();
     let form = |token: &str, title: &str| sending(&page(url, token, "/", "").2, "add", &[("title", title)]);
+    // The page has values for this person, so no browser fetches it before somebody opens it.
+    let (_, head, _) = page(url, &f.owner, "/", "");
+    assert!(!head.contains("ETag") && !head.contains("Speculation-Rules"), "{head}");
     let first = form(&f.owner, "One");
     let (code, head, _) = send(url, &f.owner, "/", &first);
     let place = header(&head, "Location");
