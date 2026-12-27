@@ -1521,6 +1521,7 @@ fn check_once(
         if app.holes.is_empty() {
             let site = pages.as_ref().map(|spec| crate::pages::check(app, spec));
             app.pages = site.transpose()?;
+            crate::pages::asks(app)?;
             crate::pages::meant(app, app.pages.as_ref(), sources)?;
         }
         Ok::<_, Diagnostic>(())

@@ -9,6 +9,13 @@ owned_directory(#{<<"tokens">> := Tokens, <<"owners">> := Owners}) ->
 
 %% Only the exact HTTP collection route can construct a create intent.
 %% Pipe commands and keyed PUTs always go through the update-only path.
+owned_action({seen,Key} = Intent, Quota) ->
+    fun(people, Ns, Digest, Live) -> people_apply(Intent, Ns, Digest, Live);
+       ({_,Tokens,{owners,Set}}, Ns, Digest, Live) ->
+        Subject = maps:get(Digest, Tokens, none),
+        Own = sets:is_element(Subject, Set) andalso lists:member(Key, element(4, owned_scope(Ns, Subject, Quota))),
+        gate_seen(Key, case Own of true -> owner; false -> denied end, fun() -> row(Key, Live) end)
+    end;
 owned_action(Payload, Quota) ->
     Intent = case Payload of
         {create,_,_} -> Payload;
@@ -23,11 +30,13 @@ owned_action(Payload, Quota) ->
        ({_,Tokens,{owners,Set}}, Ns, Digest, Live) ->
         Subject = gate_lookup(Digest, Tokens),
         gate_require(sets:is_element(Subject, Set)),
-        Prefix = owned_hash(<<"keys">>, Ns, Subject, <<>>),
-        Keys = [<<Prefix/binary, $., ($0 + I div 10), ($0 + I rem 10)>>
-                || I <- lists:seq(1, Quota)],
-        owned_apply(Intent, {Ns,Subject,Prefix,Keys}, Live)
+        owned_apply(Intent, owned_scope(Ns, Subject, Quota), Live)
     end.
+
+owned_scope(Ns, Subject, Quota) ->
+    Prefix = owned_hash(<<"keys">>, Ns, Subject, <<>>),
+    {Ns,Subject,Prefix,[<<Prefix/binary, $., ($0 + I div 10), ($0 + I rem 10)>>
+                        || I <- lists:seq(1, Quota)]}.
 
 %% Opaque, permanent subjects are independent of bearer and seal rotations.
 %% Both inputs after the domain separator are validated identifiers.

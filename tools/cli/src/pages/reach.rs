@@ -23,16 +23,7 @@ pub(super) fn trail(
     page: Option<&str>,
     effect: &str,
 ) -> (Vec<String>, String, u32) {
-    let mut reach = Reach::new(app, page.unwrap_or_default());
-    reach.enter(start, if page.is_some() { 0 } else { usize::MAX });
-    let has = |name: &String| app.effects.get(name).is_some_and(|row| row.contains(effect));
-    // Behind a function that does not get the page, everything counts.
-    let mut open: Vec<_> = reach.outside.iter().filter(|name| has(name)).cloned().collect();
-    while let Some(name) = open.pop() {
-        let known = reach.outside.clone();
-        reach.enter(&name, usize::MAX);
-        open.extend(reach.outside.difference(&known).filter(|name| has(name)).cloned());
-    }
+    let reach = Reach::all(app, start, page, effect);
     let mut path: Vec<String> = Vec::new();
     let (mut module, mut at) = (start.split('.').next().unwrap_or_default().to_owned(), 0);
     if let Some((owner, call, place)) = reach.acts.get(effect) {
@@ -54,6 +45,11 @@ pub(super) fn trail(
     (path, module, at)
 }
 
+/// Whether what gives this page can call an operation that has this effect.
+pub(super) fn calls(app: &Checked, view: &str, page: &str, effect: &str, operation: &str) -> bool {
+    Reach::all(app, view, Some(page), effect).operations.contains(operation)
+}
+
 struct Reach<'a> {
     app: &'a Checked,
     constructor: &'a str,
@@ -69,6 +65,8 @@ struct Reach<'a> {
     outside: BTreeSet<String>,
     /// The first call with each effect: its function, what it calls and its place.
     acts: BTreeMap<String, (String, String, u32)>,
+    /// Every operation with an effect that something calls.
+    operations: BTreeSet<String>,
 }
 
 pub(super) fn function<'a>(app: &'a Checked, name: &str) -> Option<&'a TypedFunction> {
@@ -97,6 +95,20 @@ fn takes(pattern: &TypedPattern, constructor: &str) -> (bool, bool) {
 }
 
 impl<'a> Reach<'a> {
+    /// Also what lies behind each function that does not get the page. Everything counts there.
+    fn all(app: &'a Checked, start: &str, page: Option<&'a str>, effect: &str) -> Self {
+        let mut reach = Reach::new(app, page.unwrap_or_default());
+        reach.enter(start, if page.is_some() { 0 } else { usize::MAX });
+        let has = |name: &String| app.effects.get(name).is_some_and(|row| row.contains(effect));
+        let mut open: Vec<_> = reach.outside.iter().filter(|name| has(name)).cloned().collect();
+        while let Some(name) = open.pop() {
+            let known = reach.outside.clone();
+            reach.enter(&name, usize::MAX);
+            open.extend(reach.outside.difference(&known).filter(|name| has(name)).cloned());
+        }
+        reach
+    }
+
     fn new(app: &'a Checked, constructor: &'a str) -> Self {
         Reach {
             app,
@@ -108,6 +120,7 @@ impl<'a> Reach<'a> {
             callers: BTreeMap::new(),
             outside: BTreeSet::new(),
             acts: BTreeMap::new(),
+            operations: BTreeSet::new(),
         }
     }
 
@@ -155,6 +168,7 @@ impl<'ast> Visit<'ast> for Reach<'_> {
                     match own {
                         Some(Primitive::Pure) => {}
                         Some(Primitive::Effect(effect)) => {
+                            self.operations.insert(name.clone());
                             let act = (self.owner.clone(), name, location.start);
                             self.acts.entry(effect.clone()).or_insert(act);
                             self.found.insert(effect);

@@ -124,6 +124,10 @@ pub fn matches(s: String, regex: String) -> Bool
         "@external(erlang, \"aiv_rt\", \"now\")\npub fn now() -> Int\n",
     ),
     (
+        "aiv/person",
+        "@external(erlang, \"aiv_rt\", \"signed_in\")\npub fn signed_in() -> Bool\n",
+    ),
+    (
         "aiv/store",
         "@external(erlang, \"aiv_rt\", \"get_value\")\npub fn get(key: String) -> Result(String, Nil)\n@external(erlang, \"aiv_rt\", \"put_value\")\npub fn put(key: String, value: String) -> Nil\n",
     ),

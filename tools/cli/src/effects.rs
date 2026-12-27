@@ -72,6 +72,7 @@ pub(crate) fn primitive(name: &str) -> Option<Primitive> {
         | "aiv/external/gleam_string.uppercase" => Some("External"),
         "aiv/observe.tap" | "aiv/observe.trace" => Some("Trace"),
         "aiv/clock.now" => Some("Clock"),
+        "aiv/person.signed_in" => Some("Person"),
         "aiv/store.get" => Some("Read"),
         "aiv/store.put" => Some("Write"),
         _ => None,

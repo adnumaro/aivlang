@@ -230,3 +230,81 @@ fn a_page_of_a_service_has_a_way_in_and_an_address_of_its_own() {
     projects::edit(root, "src/site.aivl", "enter = frame(\"Sign in\", [])", "enter!Read<task> = frame(\"Sign in\", [read(\"a\")])");
     assert!(first(root).starts_with("H011 · site.enter has the effect Read<task> (site.enter → site.read → aiv/store/task.get), and this page is for somebody of whom the service knows nothing."), "{}", first(root));
 }
+
+/// Somebody who has not signed in reads what is public in one record. So the view has to say
+/// what they see in place of every other field.
+#[test]
+fn a_public_field_opens_the_pages_with_one_record() {
+    let dir = projects::example("tasks");
+    let root = dir.path();
+    projects::public(root);
+    let pages = report(root)["pages"]["pages"].clone();
+    let who = |at: usize| (pages[at]["page"].as_str().unwrap(), pages[at]["open_to"].as_str().unwrap());
+    // A list is for a person, and the front page asks who is there.
+    let all = [("Home", "everybody"), ("Tasks", "signed_in"), ("One", "everybody"), ("Many", "everybody")];
+    assert_eq!([0, 1, 2, 3].map(who), all);
+    assert_eq!(pages[2]["can_show"]["title"], "public");
+    let text = kit(root, &["inspect"], true);
+    assert!(text.contains("One /desk/{key}/ ! {Read<task>} · everybody · can show effort (member), notes (owner), status (member), title (public)\n"), "{text}");
+    projects::edit(root, "src/site.aivl", "frame(found.value.title, [", "frame(found.value.effort, [");
+    assert!(first(root).starts_with("T001 · Expected String and found Result("), "{}", first(root));
+    projects::edit(root, "src/site.aivl", "frame(found.value.effort, [", "frame(found.value.title, [");
+    // Without a list nobody has to sign in, and the page for it can be left out.
+    projects::fill(root, "pages/sitemap", &["sign_in=none"]);
+    assert!(first(root).starts_with("H006 · contracts/pages/sitemap.aivf · Tasks shows a record"), "{}", first(root));
+    projects::edit(root, "src/site.aivl", "after |> task.list tasks Ok", "Ok(frame(\"Tasks\", [more(after)]))");
+    projects::edit(root, "src/site.aivl", "tasks page Listed = frame(\"Tasks\", [html.ul(map(page.items, row)), more(page.next)])\n", "");
+    projects::edit(root, "src/site.aivl", "row found Found = html.li([html.a(One(found.key), [html.text(found.value.title)])])\n", "");
+    kit(root, &["check"], true);
+}
+
+/// The Kit asks about an edit that shows something to more people, once and with the way back.
+#[test]
+fn a_page_that_opens_to_more_people_is_a_question() {
+    let dir = projects::example("tasks");
+    let root = dir.path();
+    projects::desk(root);
+    let asked = |root: &Path| -> Vec<String> {
+        let out = Command::new(KIT).env_clear().current_dir(root).arg("check").output().unwrap();
+        assert!(out.status.success(), "{out:?}");
+        let text = String::from_utf8(out.stderr).unwrap();
+        text.lines().map(str::to_owned).collect()
+    };
+    assert_eq!(asked(root), [""; 0]);
+    projects::fill(root, "access/task", &["title=public"]);
+    let field = "H012 · title in the form access/task is public now, also for somebody who has not signed in. At the last check it was for the role member. Many, One can show it to them. Is this intended? If it is, do nothing. If not: aivk form access/task title=member";
+    let said: serde_json::Value = serde_json::from_str(&kit(root, &["check", "--json"], true)).unwrap();
+    let notice = &said["notices"][0];
+    assert_eq!((said["notices"].as_array().unwrap().len(), &notice["code"], &notice["before"]), (1, &json!("H012"), &json!("member")));
+    assert_eq!((&notice["field"], &notice["pages"]), (&json!("access/task.title"), &json!(["One", "Many"])));
+    assert_eq!(format!("H012 · {}", notice["message"].as_str().unwrap()), field);
+    // It asked, so the next command does not.
+    assert_eq!(asked(root), [""; 0]);
+    projects::fill(root, "access/task", &["title=member"]);
+    assert_eq!(asked(root), [""; 0]);
+    projects::fill(root, "access/task", &["title=public"]);
+    assert_eq!(asked(root), [field]);
+    // A view that reads nothing shows what stands in the source.
+    projects::edit(root, "src/site.aivl", "after |> task.list tasks Ok", "Ok(frame(\"Tasks\", [more(after)]))");
+    projects::edit(root, "src/site.aivl", "tasks page Listed = frame(\"Tasks\", [html.ul(map(page.items, row)), more(page.next)])\n", "");
+    projects::edit(root, "src/site.aivl", "row found Found = html.li([html.a(One(found.key), [html.text(found.value.title)])])\n", "");
+    assert_eq!(asked(root), ["H012 · Everybody can open Tasks now, because its view reads no record any more, and what stands in the source is for everybody. At the last check somebody had to sign in. Is this intended? If it is, do nothing. If not, undo that edit."]);
+}
+
+/// Only the host of the pages of a service knows who is there.
+#[test]
+fn only_a_page_of_a_service_asks_who_has_signed_in() {
+    let dir = projects::example("tasks");
+    let root = dir.path();
+    projects::public(root);
+    projects::fill(root, "modules/task", &["imports+=aiv/person", "grants=Person"]);
+    projects::edit(root, "src/task.aivl", "main key next Task prior =", "main!Person key next Task prior =\n  here = person.signed_in()");
+    projects::edit(root, "src/task.aivl", "!allowed ->", "!allowed || here ->");
+    assert!(!first(root).is_empty());
+    let site = tempfile::tempdir().unwrap();
+    let root = site.path().join("site");
+    kit(site.path(), &["new", "site"], true);
+    fs::write(root.join("src/main.aivl"), "main!Person,Print = case person.signed_in()\n  True -> print(\"yes\")\n  False -> print(\"no\")\n").unwrap();
+    projects::fill(&root, "modules/main", &["exports=main", "imports=aiv/console,aiv/person", "grants=Person,Print"]);
+    assert_eq!(first(&root), "H011 · main.main has the effect Person (main.main → aiv/person.signed_in), and nobody opens a page there. Ask for it in the view of the pages.");
+}

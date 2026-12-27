@@ -11,7 +11,13 @@ mod reach;
 mod tests;
 mod texts;
 
-use crate::{Diagnostic, Policy, equations::names, project::Checked, web::exported};
+use crate::{
+    Diagnostic, Policy,
+    equations::names,
+    project::Checked,
+    record::{Question, Record},
+    web::exported,
+};
 use aiv_core::{
     ast::{TypedCustomType, TypedModule},
     strings::to_snake_case,
@@ -236,6 +242,8 @@ pub(crate) struct Page {
     pub(crate) path: Vec<Part>,
     /// What its view does, for this page and no other one.
     pub(crate) effects: BTreeSet<String>,
+    /// Whether nobody opens it without signing in.
+    pub(crate) closed: bool,
 }
 
 /// The pages of a checked program.
@@ -264,8 +272,8 @@ impl Site {
     pub(crate) fn report(&self, gate: Option<&crate::access::Gate>) -> serde_json::Value {
         let page = |page: &Page| {
             let mut report = serde_json::json!({"page":page.name,"address":page.shown(),"effects":page.effects});
-            report["open_to"] = serde_json::json!(if page.private() { "signed_in" } else { "everybody" });
-            if let (true, Some(gate)) = (page.private(), gate) {
+            report["open_to"] = serde_json::json!(if page.closed { "signed_in" } else { "everybody" });
+            if let (true, Some(gate)) = (page.reads(), gate) {
                 report["can_show"] = serde_json::json!(gate.readers());
             }
             report
@@ -282,8 +290,8 @@ pub(crate) fn base(app: &Checked) -> Option<&str> {
 }
 
 impl Page {
-    /// Whether its view reads a record of the service. What it shows belongs to a person then.
-    pub(crate) fn private(&self) -> bool {
+    /// Whether its view reads records of the service.
+    pub(crate) fn reads(&self) -> bool {
         self.effects.iter().any(|effect| effect.starts_with("Read<"))
     }
 
@@ -518,6 +526,7 @@ pub(crate) fn check(app: &Checked, spec: &Pages) -> Result<Site, Diagnostic> {
             fields,
             path,
             effects: BTreeSet::new(),
+            closed: false,
         });
     }
     let gone: Vec<_> = spec
@@ -573,12 +582,25 @@ pub(crate) fn check(app: &Checked, spec: &Pages) -> Result<Site, Diagnostic> {
     for name in [&spec.missing, &spec.sign_in].into_iter().flatten() {
         reads(app, name, None, &app.effects[name])?;
     }
+    // Somebody who has not signed in reads what is public in one record, and gets no list. A
+    // page that asks who is there decides itself what it reads for whom.
+    let mut stops = None;
+    for page in pages.iter_mut().filter(|page| page.reads()) {
+        let gate = app.gate.as_ref().expect("a record of the service");
+        let name = crate::resources::named(&gate.policy);
+        let list = format!("{}{name}.list", crate::resources::PREFIX);
+        let lists = || reach::calls(app, &spec.view, &page.name, &format!("Read<{name}>"), &list);
+        if !gate.open() || lists() {
+            page.closed = !page.effects.contains("Person");
+            stops.get_or_insert(&page.name);
+        }
+    }
     if spec.sign_in.is_none()
-        && let Some(page) = pages.iter().find(|page| page.private())
+        && let Some(page) = stops
     {
         return Err(refuse(format!(
             "{} shows a record of the service, so somebody has to sign in first. Name the page that asks for it, as {}.",
-            page.name,
+            page,
             command(spec, &["sign_in=site.sign_in".into()])
         )));
     }
@@ -861,13 +883,16 @@ fn reads(
     let record = app.gate.as_ref().filter(|_| page.is_some());
     let record = record.map(|gate| format!("Read<{}>", crate::resources::named(&gate.policy)));
     let allowed = |effect: &&String| {
-        matches!(effect.as_str(), "Abort" | "Clock" | "Trace") || Some(*effect) == record.as_ref()
+        matches!(effect.as_str(), "Abort" | "Clock" | "Trace")
+            || Some(*effect) == record.as_ref()
+            || *effect == "Person" && app.gate.is_some()
     };
     let Some(effect) = effects.iter().find(|effect| !allowed(effect)) else {
         return Ok(());
     };
     let kind = effect.split('<').next().unwrap_or_default();
     let why = match kind {
+        "Person" => "nobody can sign in to a program without a service. Take it out".into(),
         "Print" => "nobody reads what a page prints. Take it out, or use trace, which the operator switches on".to_owned(),
         "Read" if page.is_none() && app.gate.is_some() => "this page is for somebody of whom the service knows nothing. Take it out".into(),
         "Read" => "that store is in memory and empty at each request, so it never has anything for a page. Take it out".into(),
@@ -882,6 +907,75 @@ fn reads(
         path.join(" → ")
     );
     Err(Diagnostic::at("H011", &module, at, message))
+}
+
+/// Only the host of the pages knows who is there, so main cannot ask it.
+pub(crate) fn asks(app: &Checked) -> Result<(), Diagnostic> {
+    let main = format!("{}.main", app.entry);
+    if !app.effects.get(&main).is_some_and(|row| row.contains("Person")) {
+        return Ok(());
+    }
+    let (path, module, at) = reach::trail(app, &main, None, "Person");
+    let message = format!(
+        "{main} has the effect Person ({}), and nobody opens a page there. Ask for it in the view of the pages.",
+        path.join(" → ")
+    );
+    Err(Diagnostic::at("H011", &module, at, message))
+}
+
+/// The code of a question about who opens a page.
+const OPENED: &str = "H012";
+
+/// Who opens each page and who reads each field that a page can show.
+pub(crate) fn readers(app: &Checked) -> Vec<(String, &str)> {
+    let pages = app.pages.iter().flat_map(|site| &site.pages);
+    let pages = pages.map(|page| {
+        let who = if page.closed { "signed_in" } else { "everybody" };
+        (format!("page {}", page.name), who)
+    });
+    let fields = app.gate.iter().flat_map(|gate| {
+        let form = &gate.policy.form;
+        let own = move |(field, who)| (format!("{form} {field}"), who);
+        gate.readers().into_iter().map(own)
+    });
+    pages.chain(fields).collect()
+}
+
+/// One question for each field that an edit made public, and one for each page that it opened
+/// to everybody for another reason.
+pub(crate) fn opened(app: &Checked, old: &Record) -> Vec<Question> {
+    let mut all = Vec::new();
+    let pages = || app.pages.iter().flat_map(|site| &site.pages).filter(|page| !page.closed);
+    for (name, who) in readers(app) {
+        let before = ["member", "editor", "owner"].into_iter().find(|role| old.had(&name, role));
+        let (Some(before), "public") = (before, who) else { continue };
+        let (form, field) = name.split_once(' ').expect("a form and its field");
+        let shows: Vec<_> = pages().filter(|page| page.reads()).map(|page| &*page.name).collect();
+        let shown = match shows.is_empty() {
+            true => "No page shows it to them yet.".into(),
+            false => format!("{} can show it to them.", sentence(shows.iter().copied())),
+        };
+        let message = format!(
+            "{field} in the form {form} is public now, also for somebody who has not signed in. At the last check it was for the role {before}. {shown} Is this intended? If it is, do nothing. If not: aivk form {form} {field}={before}"
+        );
+        let report = serde_json::json!({"code":OPENED,"field":format!("{form}.{field}"),"pages":shows,"before":before,"message":message});
+        all.push(Question { code: OPENED, message, report });
+    }
+    for page in pages().filter(|page| old.had(&format!("page {}", page.name), "signed_in")) {
+        let why = match (page.reads(), page.effects.contains("Person")) {
+            (true, true) => "its view asks person.signed_in() and decides itself who sees what",
+            (true, false) if !all.is_empty() => continue,
+            (true, false) => "its view reads only what is public",
+            (false, _) => "its view reads no record any more, and what stands in the source is for everybody",
+        };
+        let message = format!(
+            "Everybody can open {} now, because {why}. At the last check somebody had to sign in. Is this intended? If it is, do nothing. If not, undo that edit.",
+            page.name
+        );
+        let report = serde_json::json!({"code":OPENED,"page":page.name,"before":"signed_in","message":message});
+        all.push(Question { code: OPENED, message, report });
+    }
+    all
 }
 
 /// The effects of a function in a sentence about it.

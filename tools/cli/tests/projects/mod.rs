@@ -563,6 +563,20 @@ fn labels(all: &str, name: &str) -> Vec<String> {
     fields.iter().map(first).collect()
 }
 
+/// The pages of `desk` with a title that everybody reads, and a front page that says whether
+/// somebody has signed in.
+#[track_caller]
+pub fn public(root: &Path) {
+    desk(root);
+    let site = "src/site.aivl";
+    edit(root, site, "view page!Read<task>", "view page!Person,Read<task>");
+    edit(root, site, "frame(\"Desk\", [])", "frame(\"Desk\", [who()])");
+    let who = "who!Person = case person.signed_in()\n  True -> html.p([html.text(\"Signed in\")])\n  False -> html.p([html.text(\"A visitor\")])\n";
+    edit(root, site, "lost = frame(\"Nothing here\", [])", &format!("{who}lost!Person = frame(\"Nothing here\", [who()])"));
+    fill(root, "modules/site", &["imports+=aiv/person", "grants+=Person"]);
+    fill(root, "access/task", &["title=public"]);
+}
+
 /// Give the service of the example `tasks` a page with its list and one for each task.
 #[track_caller]
 pub fn desk(root: &Path) {

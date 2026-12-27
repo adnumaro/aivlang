@@ -109,6 +109,7 @@ These are the grants:
 | `Print` | print |
 | `Trace` | [log a place](aiv-observe.md) of the program |
 | `Clock` | read [the time](aiv-clock.md) |
+| `Person` | ask whether [somebody has signed in](aiv-person.md) |
 | `Abort` | stop the program |
 | `Read`, `Write` | use [the store](aiv-store.md) that all modules share |
 | `Read<NAME>`, `Write<NAME>` | use [a store of its own](aiv-store-name.md) |

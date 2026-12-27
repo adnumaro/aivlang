@@ -142,12 +142,22 @@ people_from(Schema) ->
 people_grant(Schema) ->
     <<" LEFT JOIN ", Schema/binary, ".grants AS g ON g.entity_key=$2 AND g.person=t.person">>.
 
-people_latest(Schema) ->
+people_latest(Schema) -> people_latest(Schema, <<"g.entity_key">>).
+people_latest(Schema, Entity) ->
     <<" LEFT JOIN LATERAL (SELECT " ?AIV_COLUMNS " FROM ", Schema/binary,
-      ".ledger WHERE entity_key=g.entity_key ORDER BY revision DESC LIMIT 1) AS latest ON true">>.
+      ".ledger WHERE entity_key=", Entity/binary, " ORDER BY revision DESC LIMIT 1) AS latest ON true">>.
 
-people_select({postgres, Pool, {Schema, Seal}}, Digest, Name, Fields, Joins, Params) ->
+people_select({postgres, _, {_, Seal}} = Live, Digest, Name, Fields, Joins, Params) ->
     Token = people_token(Seal, Digest),
+    {Person, Sealed, Rows} = people_ask(Live, Token, Name, Fields, Joins, Params),
+    gate_require(Person =/= nil),
+    Stored = crypto:hash(sha256, Token),
+    case people_unseal(Seal, <<"token">>, [Stored, Person], Sealed) of
+        {Digest, Subject} -> {#{name => Subject, person => Person, sealed => Sealed, token => Token}, Rows};
+        _ -> throw(aiv_denied)
+    end.
+
+people_ask({postgres, Pool, {Schema, Seal}}, Token, Name, Fields, Joins, Params) ->
     #{rows := [First | _] = Rows} = people_query(Pool, Name, <<
         "SELECT ", (pg_contract_fields())/binary,
         ", pg_catalog.current_setting('statement_timeout'), share, k.owned"
@@ -165,14 +175,7 @@ people_select({postgres, Pool, {Schema, Seal}}, Digest, Name, Fields, Joins, Par
         Policy when Epoch > 0 -> {Share, Most} = {atom_to_binary(web_share()), web_owned()};
         _ -> throw(aiv_stale_directory)
     end,
-    gate_require(Person =/= nil),
-    Stored = crypto:hash(sha256, Token),
-    case people_unseal(Seal, <<"token">>, [Stored, Person], Sealed) of
-        {Digest, Subject} ->
-            Self = #{name => Subject, person => Person, sealed => Sealed, token => Token},
-            {Self, [lists:nthtail(16, Row) || Row <- Rows]};
-        _ -> throw(aiv_denied)
-    end.
+    {Person, Sealed, [lists:nthtail(16, Row) || Row <- Rows]}.
 
 %% The own grant. A row whose seal does not open is no grant.
 people_mine(Seal, Key, #{person := Person} = Self, Number, Sealed) ->
@@ -196,6 +199,18 @@ people_apply({read, Key}, _, Digest, {postgres, _, {Schema, Seal}} = Live) ->
     #{role := Role} = people_mine(Seal, Key, Self, Number, Sealed),
     {Version, Value} = people_value(Seal, Key, Frame),
     {#{<<"key">> => Key, <<"version">> => Version, <<"value">> => gate_read(Role, Value)}, read};
+%% For a view. No row of a token has the digest of no bytes, so nobody is there without one.
+people_apply({seen, Key}, _, Digest, {postgres, _, {Schema, Seal}} = Live) ->
+    Entity = seal_index(Seal, <<"entity">>, Key),
+    By = case gate_open() of true -> <<"$2">>; false -> <<"g.entity_key">> end,
+    Ask = [<<"aiv_people_seen">>, <<", g.role, g.sealed, " ?AIV_LATEST>>,
+           <<(people_grant(Schema))/binary, (people_latest(Schema, By))/binary>>, [Entity]],
+    {Self, [[Number, Sealed | Frame]]} = case Digest of
+        none -> {_, _, Rows} = apply(fun people_ask/6, [Live, <<>> | Ask]), {none, Rows};
+        _ -> apply(fun people_select/6, [Live, Digest | Ask])
+    end,
+    Role = case Number of nil -> denied; _ -> maps:get(role, people_mine(Seal, Key, Self, Number, Sealed)) end,
+    gate_seen(Key, Role, fun() -> people_value(Seal, Key, Frame) end);
 people_apply({write, #{<<"key">> := Key, <<"version">> := V, <<"id">> := Id} = Command},
              Ns, Digest, {postgres, _, {Schema, Seal}} = Live) ->
     gate_require(V > 0),

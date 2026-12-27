@@ -91,7 +91,7 @@ fn server_required() -> Diagnostic {
 pub const EXT: &str = "aivl";
 const MANIFEST: &str = "aiv.toml";
 const KNOWN: &[&str] = &[
-    "Read", "Write", "Print", "Trace", "Clock", "Abort", "External", "Machine",
+    "Read", "Write", "Print", "Trace", "Clock", "Person", "Abort", "External", "Machine",
 ];
 type Effects = BTreeMap<String, BTreeSet<String>>;
 
@@ -700,7 +700,7 @@ fn create(path: &Path) -> Result<(), Diagnostic> {
 fn ask(root: &Path, app: &project::Checked) -> bool {
     let (notices, record) = record::Record::compare(root, app);
     for notice in &notices {
-        show::refusal(effects::GAINED, &notice.message().into(), None);
+        show::refusal(notice.code, &notice.message.clone().into(), None);
     }
     let asked = notices.is_empty() || show::intact();
     if asked {
@@ -1170,7 +1170,7 @@ fn execute(
             app.contracts.report(&mut info);
             let (notices, record) = record::Record::compare(root, &app);
             if !notices.is_empty() {
-                let notices: Vec<_> = notices.iter().map(effects::Notice::report).collect();
+                let notices: Vec<_> = notices.iter().map(|notice| &notice.report).collect();
                 info["notices"] = json!(notices);
             }
             show::json(&info);
@@ -1297,13 +1297,14 @@ fn execute(
                 for page in &site.pages {
                     let row = page.effects.iter().map(|effect| Name(effect).into());
                     let address = &show::Message::from(page.shown());
-                    let who = match (page.private(), &app.gate) {
+                    let who = match (page.reads(), &app.gate) {
                         (true, Some(gate)) => {
                             let field = |(field, role): (&&str, &&str)| match *role {
-                                "member" => Name(field).into(),
+                                "member" if page.closed => Name(field).into(),
                                 role => shown![Name(field), " (", Name(role), ")"],
                             };
-                            shown![" · signed in · can show ", Shown::list(gate.readers().iter().map(field), ", ")]
+                            let who = if page.closed { " · signed in" } else { " · everybody" };
+                            shown![who, " · can show ", Shown::list(gate.readers().iter().map(field), ", ")]
                         }
                         _ => shown![""],
                     };

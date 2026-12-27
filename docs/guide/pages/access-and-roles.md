@@ -57,7 +57,7 @@ share.by=none
 title=owner
 draft=owner
 notes=owner
-Give each field of the record its lowest reader, as aivk form access/page title=member. It takes owner | editor | member. The owner reads everything.
+Give each field of the record its lowest reader, as aivk form access/page title=member. It takes owner | editor | member | public. The owner reads everything.
 ```
 
 We give the title to members and the draft to editors:
@@ -73,6 +73,8 @@ Only the owner reads notes.
 ```
 
 If you add a field to the record and forget to say who can read it, nobody else sees it.
+
+A field can also have the reader `public`. Then [the pages of the service](pages-of-a-service.md#what-everybody-may-read) show it to somebody who has not signed in. For every route in JSON it is a field for members.
 
 ## What a function can read
 

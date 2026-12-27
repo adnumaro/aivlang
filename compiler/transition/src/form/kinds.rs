@@ -57,8 +57,8 @@ pub static ACCESS: Kind = Kind {
         ),
     ],
     places: &[
-        field("read", "owner | editor | member", "", Take::Word, "").told(
-            "The lowest role that may read this field of the record. The owner reads everything. A field that nobody mentions is for the owner alone.",
+        field("read", "owner | editor | member | public", "", Take::Word, "").told(
+            "The lowest role that may read this field of the record. The owner reads everything. A field that nobody mentions is for the owner alone. With public, a page shows the field also to somebody who has not signed in.",
             "member",
         ),
     ],

@@ -164,7 +164,7 @@ fn a_fill_counts_what_the_listing_shows() {
 fn a_reader_that_is_none_is_refused_under_the_name_of_the_field() {
     let dir = projects::example("documents");
     let (good, _, refused) = kit(dir.path(), &["form", "access/project", "notes=reader"]);
-    let why = "U003 · contracts/access/project.aivf · notes · This value is not accepted. notes takes owner | editor | member.\n";
+    let why = "U003 · contracts/access/project.aivf · notes · This value is not accepted. notes takes owner | editor | member | public.\n";
     assert!(!good && refused == why, "{refused}");
 }
 

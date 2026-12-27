@@ -118,7 +118,7 @@ fn document_member(
         }
         parent = root;
         if collection.write != web.collections[root].write
-            || ["member", "editor"]
+            || ["public", "member", "editor"]
                 .iter()
                 .any(|role| gate.can_read(role, name) != gate.can_read(role, root))
         {
@@ -223,7 +223,7 @@ pub(super) fn check(
                     "Reference {name}.{field} requires a declared collection as its target."
                 )));
             };
-            if ["member", "editor"]
+            if ["public", "member", "editor"]
                 .iter()
                 .any(|role| gate.can_read(role, name) && !gate.can_read(role, target))
             {

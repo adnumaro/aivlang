@@ -11,9 +11,11 @@ use std::{fs, path::Path};
 const FOLDER: &str = "static";
 
 impl Page {
-    /// Whether its text depends on the program and its address alone. A panic comes each time.
+    /// Whether its text depends on the program and its address alone, for everybody who has
+    /// not signed in. A panic comes each time.
     fn kept(&self) -> bool {
-        self.effects.iter().all(|effect| effect == "Abort")
+        let same = |effect: &String| matches!(effect.as_str(), "Abort" | "Person");
+        self.effects.iter().all(same)
     }
 }
 
@@ -97,16 +99,16 @@ fn functions(site: &Site) -> String {
     };
     let page = |page: &Page| {
         format!(
-            "own_page('{}') -> {{<<\"{}\">>, {}, {}}}",
+            "own_page('{}') -> {{<<\"{}\">>, {}, {}, {}}}",
             to_snake_case(&page.name),
             page.name,
-            match (page.private(), page.kept()) {
-                (true, _) => "private",
+            match (page.closed, page.kept()) {
+                (true, _) => "closed",
                 (_, true) => "kept",
                 _ => "asked",
             },
-            // A private page needs the script when it comes back from the memory of a browser.
-            page.has_state() || page.private()
+            page.reads() || page.effects.contains("Person"),
+            page.has_state()
         )
     };
     let pages: Vec<_> = site.pages.iter().map(page).collect();
