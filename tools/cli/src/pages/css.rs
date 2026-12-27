@@ -101,9 +101,9 @@ impl Files {
 
     /// The first address of a stylesheet that leads to no file.
     /// `base` is the first word of the addresses of the service.
-    pub(crate) fn check(&self, base: Option<&str>) -> Result<(), Diagnostic> {
-        for (own, who) in [(Some(super::OWN), "the host"), (base, "the service")] {
-            let Some(own) = own else { continue };
+    pub(crate) fn check(&self, bases: &[&str]) -> Result<(), Diagnostic> {
+        let service = bases.iter().map(|base| (*base, "the service"));
+        for (own, who) in [(super::OWN, "the host")].into_iter().chain(service) {
             let taken = |name: &&String| name.split('/').next() == Some(own);
             if let Some(name) = self.names.iter().find(taken) {
                 let why = shown![

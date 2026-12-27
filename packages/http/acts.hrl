@@ -2,9 +2,11 @@
 %% it to the page that shows it. The Kit generates what a program does with each act.
 %%
 %% own_act(Tag) is {Name, Does, Fields}. Does is none for an act that changes nothing, or
-%% {change, Kind, At}, {publish, Kind, At}, create or {child, Operation, At}: the kind of the
-%% record, and the place of its key in the act. Fields is a list of {Name, At, Shape} with what
-%% goes into the record. own_done(Act, Key, Page) and own_refused(Act, Why, Page) are the two
+%% {change, Kind, At}, {publish, Kind, At}, {operation, Kind, Name, At}, {create, Kind, Form, Above}
+%% or {child, Operation, At}: the kind of the record, and the place of its key in the act. Form is
+%% value, or input for an operation of the program, and Above is none or {Kind, At} with the
+%% record in which the new one lies. Fields is a list of {Name, At, Shape} with what goes into
+%% the record. own_done(Act, Key, Page) and own_refused(Act, Why, Page) are the two
 %% functions of the program with the words, for acts that it has. Page is the one with the form,
 %% and Why has the words of the rule that refused, or {error, nil} if something else did.
 %%
@@ -116,8 +118,7 @@ page_do(Act, {Own, Form, Texts}, Show, Page, Headers, Origin, Owner) ->
             Start = erlang:monotonic_time(microsecond),
             {Outcome, Answer} = try
                 {Version, Once} = page_offered(Person, Own, Texts, Owner),
-                Action = page_action(Does, Act, Fields, Version, Once),
-                {#{<<"key">> := Key}, Done} = gate_authorized(Person, Action, Owner),
+                {#{<<"key">> := Key}, Done} = page_service(page_intent(Does, Act, Fields, Version, Once), Person, Owner),
                 true = Done =:= commit orelse Done =:= replay,
                 {Done, fun() -> page_done(Act, Key, Page, Headers, Origin, Owner, Person) end}
             catch
@@ -139,13 +140,19 @@ page_do(Act, {Own, Form, Texts}, Show, Page, Headers, Origin, Owner) ->
             end
     end.
 
-page_action({change, _, At}, Act, Fields, Version, Once) ->
-    gate_action({change, page_key(At, Act), Once, Version, page_fields(Fields, Act)});
-page_action({publish, _, At}, Act, _, Version, Once) ->
-    gate_action({publish, page_key(At, Act), Once, Version});
-page_action(create, Act, Fields, _, Once) -> gate_action({create, Once, page_fields(Fields, Act)});
-page_action({child, Operation, At}, Act, Fields, _, Once) ->
-    ?ACTION({record_op, page_key(At, Act), {write, Once, Operation, one, [page_fields(Fields, Act)]}}).
+page_intent({change, Kind, At}, Act, Fields, Version, Once) ->
+    {change, Kind, page_key(At, Act), Once, Version, page_fields(Fields, Act)};
+page_intent({operation, Kind, Name, At}, Act, Fields, Version, Once) ->
+    {operation, Kind, Name, page_key(At, Act), Once, Version, page_input(Fields, Act)};
+page_intent({publish, Kind, At}, Act, _, Version, Once) -> {publish, Kind, page_key(At, Act), Once, Version};
+page_intent({create, Kind, value, _}, Act, Fields, _, Once) -> {create, Kind, Once, {value, page_fields(Fields, Act)}};
+page_intent({create, Kind, input, _}, Act, Fields, _, Once) -> {create, Kind, Once, {input, page_input(Fields, Act)}};
+page_intent({child, Operation, At}, Act, Fields, _, Once) ->
+    {record_op, page_key(At, Act), {write, Once, Operation, one, [page_fields(Fields, Act)]}}.
+
+%% An operation that takes nothing from the person gets no input.
+page_input([], _) -> none;
+page_input(Fields, Act) -> page_fields(Fields, Act).
 
 page_key(At, Act) ->
     {key, Key} = element(At, Act),
@@ -159,6 +166,7 @@ page_value(string, {error, nil}) -> <<>>;
 page_value(string, {ok, Text}) -> Text;
 page_value({nullable, _}, {error, nil}) -> null;
 page_value({nullable, Shape}, {ok, Value}) -> page_value(Shape, Value);
+page_value({key, _}, {key, Key}) -> Key;
 page_value({list, Shape}, Values) -> [page_value(Shape, Value) || Value <- Values];
 page_value({enum, _, All}, Value) -> element(1, lists:keyfind(Value, 2, All));
 page_value({record, _, _, Fields}, Value) ->
@@ -215,19 +223,49 @@ page_known(_, _) -> false.
 
 %% The rights of the service, as the act itself asks them. The role came with the record, so a
 %% list with a button in each row asks nothing more. The rule decides about the values later.
-page_may(create, _, _, Person, Owner) -> page_granted(create, Person, Owner);
+page_may({create, Kind, _, none}, _, _, Person, Owner) -> page_granted({create, Kind, none}, Person, Owner);
 %% The person still has to choose the record above the new one.
-page_may({child, _, At}, Act, _, _, _) when element(At, Act) =:= '$blank' -> true;
-page_may({Does, _, At} = Doing, Act, Fields, Person, Owner) ->
+page_may({create, _, _, {_, At}}, Act, _, _, _) when element(At, Act) =:= '$blank' -> true;
+page_may({create, Kind, _, {Above, At}}, Act, _, Person, Owner) ->
     {key, Key} = element(At, Act),
-    case {Does, page_mine(Doing, Act)} of
+    page_granted({create, Kind, case is_map_key({Above, Key}, get(page_kept)) of true -> {read, Above, Key}; false -> Key end}, Person, Owner);
+page_may({child, _, At}, Act, _, _, _) when element(At, Act) =:= '$blank' -> true;
+page_may(Doing, Act, Fields, Person, Owner) ->
+    case {element(1, Doing), page_mine(Doing, Act)} of
         {child, #{role := Role}} -> Role =/= denied;
-        {child, unread} -> page_granted({child, Key}, Person, Owner);
+        {child, unread} -> page_granted({child, page_key(element(3, Doing), Act)}, Person, Owner);
         {_, unread} -> unread;
-        {change, #{role := Role, open := Open}} -> Role =:= owner andalso Open andalso page_draft(Act, Fields);
+        {change, #{role := Role, open := Open}} ->
+            record_writes(element(2, Doing), Role) andalso Open andalso page_draft(Act, Fields);
+        {operation, #{role := Role} = Mine} ->
+            record_writes(element(2, Doing), Role) andalso page_suits(Doing, Act, Fields, Mine);
         {publish, #{role := Role, open := Open, version := Version}} ->
-            Role =:= editor andalso Open andalso page_granted({publish, Key, Version}, Person, Owner)
+            Role =:= editor andalso Open andalso
+                page_granted({publish, page_key(element(3, Doing), Act), Version}, Person, Owner)
     end.
+
+%% An operation can refuse a role, as one that only the staff may use. The host tries it with
+%% the values of the form, and with plain ones where somebody still has to give some. If it
+%% refuses this person and takes the same from somebody with another role, nobody shows them the
+%% form. If it refuses all of them, something else is the reason, and the words of the refusal
+%% say it.
+-ifdef(AIV_KINDS).
+page_suits({operation, Kind, Name, _}, Act, Fields, Mine) ->
+    Given = #{Field => case element(At, Act) of '$blank' -> page_blank(Shape); Value -> page_value(Shape, Value) end
+              || {Field, At, Shape} <- Fields},
+    people_suits(Kind, Name, case Fields of [] -> none; _ -> Given end, Mine).
+
+page_blank(string) -> <<"Word">>;
+page_blank(int) -> 1;
+page_blank(bool) -> false;
+page_blank({enum, _, [{Name, _} | _]}) -> Name;
+page_blank({nullable, _}) -> null;
+page_blank({list, _}) -> [];
+page_blank({key, _}) -> <<"key">>;
+page_blank({record, _, _, Fields}) -> #{Name => page_blank(Shape) || {Name, Shape} <- Fields}.
+-else.
+page_suits(_, _, _, _) -> true.
+-endif.
 
 %% Only a publication gives the field of the drafts another value.
 page_draft(Act, Fields) ->
@@ -237,26 +275,50 @@ page_draft(Act, Fields) ->
         _ -> true
     end.
 
+%% Several forms of one page can ask the same.
 page_granted(What, Person, Owner) ->
-    try {_, read} = gate_authorized(Person, gate_action({may, What}), Owner), true
+    case get(page_rights) of
+        #{What := May} -> May;
+        Rights ->
+            May = page_ask_right(What, Person, Owner),
+            put(page_rights, Rights#{What => May}),
+            May
+    end.
+
+page_ask_right({create, Kind, {read, Above, Key}}, _, _) ->
+    case get(page_read) of #{{Above, Key} := #{role := Role}} -> record_grows(Kind, Role); _ -> false end;
+page_ask_right(What, Person, Owner) ->
+    try {_, read} = page_service({may, What}, Person, Owner), true
     catch throw:_ -> false; _:_ -> unavailable end.
 
 %% What the view has read of the record of an act. If it read the record twice, that is the
 %% first time: then the act is out of date and never overwrites what nobody has seen.
-page_mine(create, _) -> unread;
+page_mine({create, _, _, _}, _) -> unread;
 page_mine({child, _, At}, Act) ->
     {key, Key} = element(At, Act),
     case [Mine || {{_, Own}, Mine} <- maps:to_list(get(page_read)), Own =:= Key] of [Mine] -> Mine; _ -> unread end;
-page_mine({_, Kind, At}, Act) ->
-    {key, Key} = element(At, Act),
-    maps:get({Kind, Key}, get(page_read), unread).
+page_mine(Doing, Act) ->
+    {key, Key} = element(element(tuple_size(Doing), Doing), Act),
+    maps:get({element(2, Doing), Key}, get(page_read), unread).
 
-page_noted(Kind, #{<<"key">> := Key, <<"version">> := Version, <<"role">> := Role, <<"open">> := Open}) ->
+page_noted(Kind, #{<<"key">> := Key, <<"version">> := Version, <<"role">> := Role, <<"open">> := Open} = Raw) ->
     Read = get(page_read),
     Role =:= denied orelse put(page_known, true),
-    is_map_key({Kind, Key}, Read) orelse
-        put(page_read, Read#{{Kind, Key} => #{version => Version, role => Role, open => Open}}),
+    is_map_key({Kind, Key}, Read) orelse begin
+        put(page_read, Read#{{Kind, Key} => #{version => Version, role => Role, open => Open, key => Key,
+                                              whole => maps:get(<<"whole">>, Raw, none)}}),
+        page_names(Kind, Raw)
+    end,
     ok.
+
+%% The keys of other records in what the view gets, for the first question about one of them.
+-ifdef(AIV_KINDS).
+page_names(Kind, #{<<"value">> := Value}) ->
+    [put(page_beside, All#{Of => maps:put(Key, true, maps:get(Of, All, #{}))})
+     || {Of, Key} <- kind_keys(own_shape(Kind), Value), All <- [get(page_beside)]].
+-else.
+page_names(_, _) -> ok.
+-endif.
 
 page_sum(Person, Name, Fixed, Open, Version, Once, Owner) ->
     {_, {_, Seal}} = session_store(Owner),

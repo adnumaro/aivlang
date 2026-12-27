@@ -9,43 +9,95 @@ use std::{
 
 pub const PREFIX: &str = "aiv/store/";
 
-/// The record of a service, which its pages read from the store with its name.
-pub(crate) struct Record<'a> {
-    access: &'a aiv_transition::Access,
-    web: Option<&'a aiv_transition::Web>,
+/// The type of the key of each kind of record has a module of its own. A record can hold the
+/// key of another one, and the store of a kind needs the types of its fields, so one module
+/// for both would need itself.
+pub const KEYS: &str = "aiv/key/";
+
+/// Who may read a field, from the fewest people to the most.
+pub(crate) const READERS: [&str; 4] = ["owner", "editor", "member", "public"];
+
+/// The place of a role among the readers. A field that nobody mentions is for the owner.
+pub(crate) fn reader(role: &str) -> usize {
+    let role = role.strip_suffix(" Exp").unwrap_or(role);
+    READERS.iter().position(|own| *own == role).unwrap_or(0)
 }
 
-impl<'a> Record<'a> {
-    pub(crate) fn new(
-        access: &'a aiv_transition::Access,
-        web: Option<&'a aiv_transition::Web>,
-    ) -> Self {
-        Self { access, web }
+/// A kind of record of a service, which its pages read from the store with its name.
+pub(crate) struct Record {
+    pub(crate) name: String,
+    read: BTreeMap<String, String>,
+    /// The fields that are stored apart. In a service with documents each item of a list is.
+    apart: BTreeSet<String>,
+    /// Whether nobody but the owner reads a record.
+    alone: bool,
+    /// Whether the people and the records of the service are rows of the database.
+    rows: bool,
+    /// The field with the key of the record in which one lies.
+    within: Option<String>,
+    listed: bool,
+    owned: bool,
+}
+
+/// Every kind of record that the forms of a service name.
+pub(crate) fn records(
+    access: Option<&aiv_transition::Access>,
+    web: Option<&aiv_transition::Web>,
+    kinds: &BTreeMap<String, aiv_transition::KindForms>,
+) -> Vec<Record> {
+    let of_file = access.map(|access| {
+        let documents = web.filter(|web| !web.documents.is_empty());
+        let apart = documents.map(|web| web.collections.keys().cloned().collect());
+        Record {
+            name: named(access).to_owned(),
+            read: access.read.clone(),
+            apart: apart.unwrap_or_default(),
+            alone: web.is_some_and(|web| web.owned.is_some()),
+            rows: false,
+            within: None,
+            listed: web.is_some_and(|web| web.collection),
+            owned: false,
+        }
+    });
+    let of_rows = kinds.iter().map(|(name, kind)| Record {
+        name: name.clone(),
+        read: kind.access.read.clone(),
+        apart: BTreeSet::new(),
+        alone: false,
+        rows: true,
+        within: kind.within.clone(),
+        listed: kind.web.as_ref().is_some_and(|web| web.list),
+        owned: kind.web.as_ref().is_some_and(|web| web.owned.is_some()),
+    });
+    of_file.into_iter().chain(of_rows).collect()
+}
+
+impl Record {
+    fn role(&self, field: &str) -> usize {
+        self.read.get(field).map_or(0, |role| reader(role))
     }
 
-    /// Its name in the form, as `task` for access/task.
-    pub(crate) fn name(&self) -> &'a str {
-        named(self.access)
+    /// Whether somebody who has not signed in reads a part of a record.
+    pub(crate) fn open(&self) -> bool {
+        self.read.values().any(|role| reader(role) == 3)
     }
 
     /// Whether everybody who reads a record reads this field. Another field is a Result for a
     /// view, so that nobody forgets who does not see it.
     fn plain(&self, field: &str) -> bool {
-        let role = |role: &String| role.strip_suffix(" Exp").unwrap_or(role).to_owned();
-        let own = self.access.read.get(field).map(role);
-        // Somebody who has not signed in reads a record that has a public field.
-        if self.access.read.values().any(|one| role(one) == "public") {
-            return own.as_deref() == Some("public");
+        let own = self.role(field);
+        let most = self.read.values().map(|role| reader(role)).max().unwrap_or(0);
+        match (self.rows, self.open()) {
+            // Whoever reads no field of a record does not get it.
+            (true, _) => own == most,
+            // Somebody who has not signed in reads a record that has a public field.
+            (false, true) => own == 3,
+            (false, false) => self.alone || own == 2,
         }
-        let alone = self.access.share.is_none() && self.web.is_some_and(|web| web.owned.is_some());
-        alone || own.as_deref() == Some("member")
     }
 
-    /// Whether the record holds this field. In a service with documents each item of a list is
-    /// stored alone.
     fn holds(&self, field: &str) -> bool {
-        let apart = |web: &aiv_transition::Web| !web.documents.is_empty() && web.collections.contains_key(field);
-        !self.web.is_some_and(apart)
+        !self.apart.contains(field)
     }
 
     /// The fields that a view gets, each with whether everybody has it.
@@ -54,15 +106,21 @@ impl<'a> Record<'a> {
         held.map(|field| (field.clone(), self.plain(field))).collect()
     }
 
-    pub(crate) fn listed(&self) -> bool {
-        self.web.is_some_and(|web| web.collection)
+    /// The questions with which a view gets a list, by the name of the function.
+    pub(crate) fn lists(&self) -> Vec<&'static str> {
+        let all = [
+            ("list", self.listed),
+            ("mine", self.listed && self.owned),
+            ("public", self.listed && self.rows && self.open()),
+        ];
+        all.into_iter().filter(|(_, has)| *has).map(|(name, _)| name).collect()
     }
 
     /// The module that a view imports. `fields` has each field with its type as a module of
     /// this program writes it, and `modules` says which name stands for which of them.
     pub(crate) fn source(&self, fields: &[(String, String)], modules: &[String]) -> String {
-        let name = self.name();
-        let mut out = String::new();
+        let name = &self.name;
+        let mut out = format!("import {KEYS}{name} as own\n");
         for (at, module) in modules.iter().enumerate() {
             writeln!(out, "import {module} as m{at}").unwrap();
         }
@@ -70,38 +128,59 @@ impl<'a> Record<'a> {
             true => format!("{field}: {ty}"),
             false => format!("{field}: Result({ty}, Nil)"),
         };
-        let fields = fields.iter().filter(|(field, _)| self.holds(field));
-        let fields: Vec<_> = fields.map(field).collect();
+        let held = fields.iter().filter(|(field, _)| self.holds(field));
+        let held: Vec<_> = held.map(field).collect();
         write!(
             out,
-            r#"pub opaque type Key {{ Key(String) }}
-pub fn key(id: String) -> Key {{ Key(id) }}
+            r#"pub type Key = own.Key
+pub fn key(id: String) -> own.Key {{ own.key(id) }}
 pub type Shown {{ Shown({}) }}
-pub type Found {{ Found(key: Key, version: Int, value: Shown) }}
+pub type Found {{ Found(key: own.Key, version: Int, value: Shown) }}
 @external(erlang, "aiv_rt", "asked")
-fn found(question: String, record: String, key: String) -> Result(Found, Nil)
-pub fn get(key: Key) -> Result(Found, Nil) {{
-  let Key(id) = key
-  found("get", "{name}", id)
-}}
+fn found(question: String, record: String, key: own.Key) -> Result(Found, Nil)
+pub fn get(key: own.Key) -> Result(Found, Nil) {{ found("get", "{name}", key) }}
 "#,
-            fields.join(", ")
+            held.join(", ")
         )
         .unwrap();
-        if self.listed() {
+        if self.rows {
             write!(
                 out,
-                r#"pub type Listed {{ Listed(items: List(Found), next: Result(String, Nil)) }}
-@external(erlang, "aiv_rt", "asked")
-fn listed(question: String, record: String, after: Result(String, Nil)) -> Listed
-pub fn list(after: Result(String, Nil)) -> Listed {{ listed("list", "{name}", after) }}
+                r#"@external(erlang, "aiv_rt", "asked")
+fn several(question: String, record: String, keys: List(own.Key)) -> List(Found)
+pub fn many(keys: List(own.Key)) -> List(Found) {{ several("many", "{name}", keys) }}
 "#
+            )
+            .unwrap();
+        }
+        let lists = self.lists();
+        if !lists.is_empty() {
+            out += r#"pub type Listed { Listed(items: List(Found), next: Result(String, Nil)) }
+@external(erlang, "aiv_rt", "asked")
+fn listed(question: String, record: String, place: #(a, Result(String, Nil))) -> Listed
+"#;
+        }
+        // The type of the key of the record above.
+        let above = self.within.as_ref().and_then(|own| fields.iter().find(|(field, _)| field == own));
+        for list in lists {
+            // What a person owns can lie in several records.
+            let (takes, place) = match above.filter(|_| list != "mine") {
+                Some((_, ty)) => (format!("above: {ty}, "), "Ok(above)"),
+                None => (String::new(), "Error(Nil)"),
+            };
+            writeln!(
+                out,
+                r#"pub fn {list}({takes}after: Result(String, Nil)) -> Listed {{ listed("{list}", "{name}", #({place}, after)) }}"#
             )
             .unwrap();
         }
         out
     }
 }
+
+/// The module with the type of the key of a kind of record. Each kind has its own.
+pub(crate) const KEY: &str =
+    "pub opaque type Key { Key(String) }\npub fn key(id: String) -> Key { Key(id) }\n";
 
 /// The name of the record in the form of its readers.
 pub(crate) fn named(access: &aiv_transition::Access) -> &str {

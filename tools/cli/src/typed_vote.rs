@@ -114,6 +114,10 @@ fn shape(
             )),
         };
     }
+    // The key of another record. Its shape names the kind, so a changed name is another type.
+    if let Some(kind) = path.strip_prefix(crate::resources::KEYS) {
+        return Ok(format!("{{key,<<\"{kind}\">>}}"));
+    }
     let t = modules
         .get(path)
         .and_then(|m| {

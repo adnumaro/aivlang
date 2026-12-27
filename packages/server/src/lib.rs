@@ -13,6 +13,7 @@ pub const DISPATCH_POOL: &str = include_str!("../dispatch_pool.hrl");
 pub const DOCUMENTS: &str = include_str!("../documents.hrl");
 pub const FOLLOWERS: &str = include_str!("../followers.hrl");
 pub const FOLLOWERS_SCHEMA: &str = include_str!("../followers_schema.hrl");
+pub const GATE: &str = include_str!("../gate.hrl");
 pub const IDENTITY: &str = include_str!("../identity.hrl");
 pub const LEDGER: &str = include_str!("../ledger.hrl");
 pub const MAINTENANCE: &str = include_str!("../maintenance.hrl");
@@ -42,6 +43,7 @@ pub const TEMPLATES: &[(&str, &str)] = &[
     ("documents.hrl", DOCUMENTS),
     ("followers.hrl", FOLLOWERS),
     ("followers_schema.hrl", FOLLOWERS_SCHEMA),
+    ("gate.hrl", GATE),
     ("identity.hrl", IDENTITY),
     ("ledger.hrl", LEDGER),
     ("maintenance.hrl", MAINTENANCE),

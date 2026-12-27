@@ -26,6 +26,11 @@ fn schema(app: &Checked, ty: &Ty) -> Value {
             _ => unreachable!(),
         };
     }
+    if let Some(kind) = crate::kinds::key_of(ty) {
+        let mut own = key(None);
+        own["x-aiv-key-of"] = json!(kind);
+        return own;
+    }
     let def = app.modules[module]
         .definitions
         .custom_types
@@ -631,6 +636,100 @@ fn project_key() -> Value {
     parent
 }
 
+/// The addresses of every kind of a service whose people are in the database.
+pub(crate) fn kinds(app: &Checked, kinds: &[crate::kinds::Kind]) -> Value {
+    let mut paths = json!({});
+    for kind in kinds {
+        let Some(web) = &kind.served else { continue };
+        let full = schema(app, &kind.ty);
+        let own = match web.key {
+            None if web.owned.is_some() || kind.within.is_some() => {
+                json!({"type":"string","pattern":"^[0-9a-f]{32}$"})
+            }
+            _ => key(None),
+        };
+        let one = format!("{}/{{key}}", web.base);
+        let views: Vec<_> = ["member", "editor", "owner"]
+            .into_iter()
+            .filter(|role| kind.roles.keys().any(|field| kind.can_read(role, field)))
+            .map(|role| {
+                let mut props = full["properties"].clone();
+                props.as_object_mut().unwrap().retain(|field, _| kind.can_read(role, field));
+                let mut view = object(props);
+                view["x-aiv-role"] = json!(role);
+                view
+            })
+            .collect();
+        let asks = |own: &crate::kinds::Operation, base: Value| {
+            let mut body = base;
+            if let Some(input) = &own.input {
+                body["input"] = schema(app, input);
+            }
+            object(body)
+        };
+        if web.list {
+            let mut list = collection(&own, web.owned, true, &revision());
+            if let Some((_, above)) = &kind.within {
+                list["parameters"].as_array_mut().unwrap().push(json!({
+                    "in":"query","name":"within","allowReserved":true,"schema":key(None),"x-aiv-key-of":above,
+                    "description":format!("The key of a {above}. The list has the records in it on which the caller has a role. Without it the caller gets those that they own.")
+                }));
+            }
+            paths[&web.base]["get"] = list;
+        }
+        if kind.grows() {
+            let body = match kind.operations.get("create") {
+                Some(own) => asks(own, json!({"id":id()})),
+                None => object(json!({"id":id(),"value":full})),
+            };
+            let mut post = operation(None, Some(body), receipt(&own, json!({"type":"integer","const":1})));
+            post["description"] = json!(
+                "Create a record. A request ID belongs to the caller. Repeat the same request to recover its receipt."
+            );
+            if let Some(most) = web.owned {
+                post["x-aiv-owner-quota"] = json!(most);
+            }
+            paths[&web.base]["post"] = post;
+        }
+        paths[&one]["get"] = operation(Some(&own), None, snapshot(&own, json!({"anyOf":views})));
+        let changed = |body: Value| {
+            let mut updated = revision();
+            updated["minimum"] = json!(if kind.grows() { 2 } else { 1 });
+            let mut change = operation(Some(&own), Some(body), receipt(&own, updated));
+            change["x-aiv-write"] = json!(kind.write);
+            change["x-aiv-request-scope"] = json!("per_person_and_record");
+            change
+        };
+        if !kind.operated() {
+            let least = u64::from(kind.grows());
+            paths[&one]["put"] = changed(object(json!({"id":id(),"version":version(least),"value":full})));
+        }
+        for (name, ask) in kind.operations.iter().filter(|(name, _)| *name != "create") {
+            let mut post = changed(asks(ask, json!({"id":id(),"version":version(1)})));
+            post["x-aiv-operation"] = json!(ask.function);
+            paths[format!("{one}/{name}")]["post"] = post;
+        }
+        if let Some(role) = kind.share() {
+            paths[format!("{one}/people")] = people(&own, role);
+        }
+        for (name, function) in &web.post {
+            if let Ok(ask) = super::asked(app, name, function, web.reads.get(name), &|_, _| true) {
+                let mut post = query(app, &ask.body, &ask.answer, ask.rejected.as_ref(), None);
+                post["parameters"][0]["schema"] = own.clone();
+                post["x-aiv-operation"] = json!(function);
+                paths[format!("{one}/{name}")]["post"] = post;
+            }
+        }
+    }
+    let first = kinds.iter().find_map(|kind| kind.served.as_ref()).map_or("", |web| &web.base);
+    json!({
+        "openapi":"3.1.1","info":{"title":format!("Aiv {first}"),"version":env!("CARGO_PKG_VERSION")},
+        "components":{"securitySchemes":{"bearer":{"type":"http","scheme":"bearer"}}},
+        "security":[{"bearer":[]}],
+        "paths":paths
+    })
+}
+
 pub(super) fn resource(app: &Checked, state: &Ty, config: &Web) -> Value {
     let base = &config.base;
     let path = format!("{base}/{{key}}");
@@ -659,7 +758,6 @@ pub(super) fn resource(app: &Checked, state: &Ty, config: &Web) -> Value {
     };
     let access = app.gate.as_ref().unwrap();
     let documents = !config.documents.is_empty();
-    let shared = access.policy.share.is_some();
     let mut paths = json!({});
     if documents {
         document_paths(&mut paths, &path, &key, &full, config, access);
@@ -673,7 +771,7 @@ pub(super) fn resource(app: &Checked, state: &Ty, config: &Web) -> Value {
     }
     let views: Vec<_> = ["member", "editor", "owner"]
         .into_iter()
-        .filter(|role| config.owned.is_none() || shared || *role == "owner")
+        .filter(|role| config.owned.is_none() || *role == "owner")
         .map(|role| {
             let mut props = full["properties"].clone();
             props
@@ -697,7 +795,7 @@ pub(super) fn resource(app: &Checked, state: &Ty, config: &Web) -> Value {
     }
     if config.collection {
         paths[base] =
-            json!({"get":collection(&key, config.owned, shared, &read["properties"]["version"])});
+            json!({"get":collection(&key, config.owned, false, &read["properties"]["version"])});
     }
     paths[&path] = json!({
         "get":operation(Some(&key),None,read),
@@ -713,9 +811,6 @@ pub(super) fn resource(app: &Checked, state: &Ty, config: &Web) -> Value {
         let request = object(json!({"id":id(),"version":version(1)}));
         doc["paths"][format!("{path}/publish")] =
             json!({"post":operation(Some(&key),Some(request),receipt(&key, revision()))});
-    }
-    if let Some(role) = &access.policy.share {
-        doc["paths"][format!("{path}/people")] = people(&key, role);
     }
     if let Some(quota) = config.owned {
         let create = object(json!({"id":id(),"value":full}));

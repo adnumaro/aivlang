@@ -75,6 +75,64 @@ pub struct Access {
     pub read: BTreeMap<String, String>,
 }
 
+/// One kind of record of a service whose people are in the database.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct KindForms {
+    pub access: Access,
+    /// The field with the key of the record in which this one lies.
+    pub within: Option<String>,
+    /// The lowest role that changes one.
+    #[serde(default = "owner")]
+    pub write: String,
+    /// What each of these fields says in a record that everybody may see.
+    #[serde(default)]
+    pub when: BTreeMap<String, String>,
+    pub web: Option<Served>,
+}
+
+/// What people do with the records of one kind, at its address and on a page.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Served {
+    /// The form that says it, as web/orders.
+    pub form: String,
+    pub base: String,
+    pub list: bool,
+    /// Whether a list begins with the record that came last.
+    pub newest: bool,
+    /// How many records of this kind each person can create.
+    pub owned: Option<u32>,
+    /// The operation that builds a new one.
+    pub create: Option<String>,
+    #[serde(default)]
+    pub update: BTreeMap<String, String>,
+    /// The field whose text is the key.
+    pub key: Option<String>,
+    #[serde(default)]
+    pub post: BTreeMap<String, String>,
+    #[serde(default)]
+    pub reads: BTreeMap<String, Vec<String>>,
+}
+
+impl Served {
+    /// The module and the function of each query, with the fields that it reads.
+    pub fn routes(&self) -> Vec<(&str, &str, &Vec<String>)> {
+        routes(&self.post, &self.reads)
+    }
+}
+
+fn routes<'a>(
+    post: &'a BTreeMap<String, String>,
+    reads: &'a BTreeMap<String, Vec<String>>,
+) -> Vec<(&'a str, &'a str, &'a Vec<String>)> {
+    let route = |(name, fields): (&String, &'a Vec<String>)| {
+        let (module, function) = post.get(name)?.split_once('.')?;
+        Some((module, function, fields))
+    };
+    reads.iter().filter_map(route).collect()
+}
+
 /// A bounded list field on the guarded record. Its item type comes from Aiv.
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -159,11 +217,7 @@ pub struct Web {
 impl Web {
     /// The module and the function of each query, with the fields that it reads.
     pub fn routes(&self) -> Vec<(&str, &str, &Vec<String>)> {
-        let route = |(name, fields)| {
-            let (module, function) = self.post.get(name)?.split_once('.')?;
-            Some((module, function, fields))
-        };
-        self.reads.iter().filter_map(route).collect()
+        routes(&self.post, &self.reads)
     }
 }
 
@@ -220,6 +274,10 @@ pub struct Manifest {
     pub dispatch: Option<Delivery>,
     pub access: Option<Access>,
     pub web: Option<Web>,
+    /// Every kind of record of a service whose people are in the database. Then `access` and
+    /// `web` say nothing.
+    #[serde(default)]
+    pub kinds: BTreeMap<String, KindForms>,
     pub pages: Option<Pages>,
     pub acts: Option<Acts>,
     pub encryption: Option<Encryption>,
@@ -261,6 +319,8 @@ struct Source {
     dispatch: Option<Delivery>,
     access: Option<Access>,
     web: Option<WebSource>,
+    #[serde(default)]
+    kinds: BTreeMap<String, KindForms>,
     pages: Option<Pages>,
     acts: Option<Acts>,
     encryption: Option<Encryption>,
@@ -436,6 +496,7 @@ impl Source {
             dispatch: self.dispatch,
             access: self.access,
             web,
+            kinds: self.kinds,
             pages: self.pages,
             acts: self.acts,
             encryption: self.encryption,
@@ -458,6 +519,7 @@ const MOVED: &[(&str, &str)] = &[
     ("outbound", "outbound/NAME"),
     ("dispatch", "queue/RECORD"),
     ("access", "access/RECORD"),
+    ("kinds", "access/RECORD"),
     ("web", "web/NAME"),
     ("pages", "pages/MODULE"),
     ("acts", "acts/MODULE"),

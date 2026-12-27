@@ -9,14 +9,19 @@
 %% own_missing(), own_failed() and own_sign_in(Page) are {ok, Html} or none, and Page is the one
 %% that somebody asked for. own_files() is a list
 %% of {Path, Entry, Type}: the path as bytes, the name in the archive and the media type.
-%% A service with pages defines AIV_WEB and AIV_PAGES. own_shown() has each field of its
-%% record that a view gets, with whether everybody has it who reads the record.
+%% A service with pages defines AIV_WEB and AIV_PAGES. For each kind of record own_shape(Kind) is
+%% its type, own_open(Kind) says whether somebody who has not signed in reads a part of it, and
+%% own_shown(Kind) has each field that a view gets, with whether everybody has it who reads the
+%% record.
 
 %% The milliseconds and the words of memory that a view has, as a query of a service.
 -define(VIEW_TIME, 1000).
 -define(VIEW_HEAP, 4000000).
-%% The questions that one page may ask the service. Each one is a transaction of its own.
+%% The statements that one page may ask the database for. A record that the page has read before
+%% needs none.
 -define(VIEW_ASKS, 32).
+%% The records that one of them brings.
+-define(VIEW_MANY, 100).
 %% The bytes that a sent form may have.
 -define(FORM_SIZE, 8192).
 %% What a page can depend on besides its address, if it differs for a person.
@@ -342,19 +347,20 @@ page_reported(Name, Why, Place) ->
 %% the person may do with it.
 page_run(View, Reader, Offer) ->
     Host = self(),
-    put(page_read, #{}),
+    [put(Name, #{}) || Name <- [page_read, page_kept, page_beside, page_rights]],
     put(page_offered, false),
     put(page_known, false),
+    put(page_asks, ?VIEW_ASKS),
     {Pid, Ref} = spawn_opt(fun() ->
         process_flag(sensitive, true),
         put(aiv_host, Host),
         exit({page, try View() catch _:Reason:Stack -> {failed, error, page_place(Reason, Stack)} end})
     end, [monitor, {max_heap_size, #{size => ?VIEW_HEAP, kill => true, error_logger => false}}]),
-    page_wait(Pid, Ref, Reader, Offer, ?VIEW_TIME, ?VIEW_ASKS).
+    page_wait(Pid, Ref, Reader, Offer, ?VIEW_TIME).
 
 %% The time of a view is its own. The time of its questions belongs to the database, which has
 %% limits for each of them.
-page_wait(Pid, Ref, Reader, Offer, Time, Asks) ->
+page_wait(Pid, Ref, Reader, Offer, Time) ->
     Start = erlang:monotonic_time(millisecond),
     Rest = fun() -> max(0, Time - (erlang:monotonic_time(millisecond) - Start)) end,
     Stop = fun(Result) -> exit(Pid, kill), demonitor(Ref, [flush]), Result end,
@@ -365,18 +371,17 @@ page_wait(Pid, Ref, Reader, Offer, Time, Asks) ->
             case Offer(Question) of
                 {ok, Told} ->
                     Pid ! {Tag, Told},
-                    page_wait(Pid, Ref, Reader, Offer, Rest(), Asks);
+                    page_wait(Pid, Ref, Reader, Offer, Rest());
                 %% The person is unknown, or nobody can say who it is.
                 Other -> Stop(Other)
             end;
-        {aiv_asked, Pid, _, _} when Asks =:= 0 -> Stop({failed, asks, <<>>});
         {aiv_asked, Pid, Tag, Question} ->
             put(page_asked, true),
             Left = Rest(),
-            case Reader(Question) of
+            case try Reader(Question) catch throw:page_asks -> {failed, asks, <<>>} end of
                 {ok, Answer} ->
                     Pid ! {Tag, Answer},
-                    page_wait(Pid, Ref, Reader, Offer, Left, Asks - 1);
+                    page_wait(Pid, Ref, Reader, Offer, Left);
                 Other -> Stop(Other)
             end
     after Time -> Stop({failed, time, <<>>})
@@ -587,53 +592,109 @@ page_back(Form) ->
 %% what is public besides. Each is a transaction of its own, and no connection waits while the
 %% view computes.
 page_reader(Digest, Owner) ->
-    fun({<<"signed_in">>, _, _}) -> page_knows(Digest, Owner, {ok, true}, {ok, false});
-       ({<<"get">>, Record, Key}) -> page_get(Record, Key, Digest, Owner);
-       ({<<"list">>, Record, After}) ->
-            From = case After of {ok, Text} -> Text; _ -> <<>> end,
-            page_list(Record, From, Digest, Owner)
+    fun({<<"signed_in">>, _, _}) ->
+            case get(page_known) of
+                true -> {ok, true};
+                false -> page_spend(1), page_knows(Digest, Owner, {ok, true}, {ok, false})
+            end;
+       ({<<"get">>, Kind, {key, Key}}) -> page_get(Kind, Key, Digest, Owner);
+       ({<<"many">>, Kind, Keys}) -> page_many(Kind, [Key || {key, Key} <- Keys], Digest, Owner);
+       ({What, Kind, {Above, After}}) -> page_list(binary_to_existing_atom(What), Kind, Above, After, Digest, Owner)
     end.
 
-%% Somebody who has not signed in. A list holds what is for a person.
+%% Somebody who has not signed in. A list holds what is for a person, but for the public one.
 page_visitor(Owner) ->
     fun({<<"signed_in">>, _, _}) -> {ok, false};
-       ({<<"get">>, Record, Key}) ->
-            case gate_open() of true -> page_get(Record, Key, none, Owner); false -> nobody end;
-       ({<<"list">>, _, _}) -> nobody
+       ({What, Kind, Key}) when What =:= <<"get">>; What =:= <<"many">>; What =:= <<"public">> ->
+            case own_open(Kind) of true -> (page_reader(none, Owner))({What, Kind, Key}); false -> nobody end;
+       (_) -> nobody
     end.
 
-%% The key of a record cannot be every text, and an address can.
-page_get(Record, Key, Digest, Owner) ->
-    page_record(fun() ->
-        try match = web_key(Key) catch error:_ -> throw(aiv_invalid) end,
-        gate_action({seen, Key})
-    end, Digest, Owner, {error, nil}, fun(Raw) -> page_read(Record, Raw) end).
+page_spend(Many) ->
+    case get(page_asks) - Many of
+        Left when Left >= 0 -> put(page_asks, Left), ok;
+        _ -> throw(page_asks)
+    end.
+
+%% One page sees one version of a record, however often it asks. The first question for a key
+%% that another record named brings every such record of that kind, so a view that goes
+%% through a list and asks for each one needs one statement and not one for each.
+page_get(Kind, Key, Digest, Owner) ->
+    case get(page_kept) of
+        #{{Kind, Key} := Answer} -> {ok, Answer};
+        Kept ->
+            Named = maps:get(Kind, get(page_beside), #{}),
+            Others = case Named of
+                #{Key := _} -> [Other || Other <- maps:keys(Named), Other =/= Key, not is_map_key({Kind, Other}, Kept)];
+                _ -> []
+            end,
+            case page_fetch(Kind, [Key | lists:sublist(Others, ?VIEW_MANY - 1)], Digest, Owner) of
+                ok -> {ok, maps:get({Kind, Key}, get(page_kept))};
+                Other -> Other
+            end
+    end.
+
+page_many(Kind, Keys, Digest, Owner) ->
+    Kept = get(page_kept),
+    Missing = lists:uniq([Key || Key <- Keys, not is_map_key({Kind, Key}, Kept)]),
+    length(Missing) =< ?VIEW_MANY * ?VIEW_ASKS orelse throw(page_asks),
+    case page_fetches(Kind, Missing, Digest, Owner) of
+        ok -> {ok, [Found || Now <- [get(page_kept)], Key <- Keys, {ok, Found} <- [maps:get({Kind, Key}, Now)]]};
+        Other -> Other
+    end.
+
+page_fetches(_, [], _, _) -> ok;
+page_fetches(Kind, Keys, Digest, Owner) ->
+    {Now, Later} = lists:split(min(length(Keys), ?VIEW_MANY), Keys),
+    case page_fetch(Kind, Now, Digest, Owner) of ok -> page_fetches(Kind, Later, Digest, Owner); Other -> Other end.
+
+%% Every key has an answer afterwards. The key of a record cannot be every text, and an
+%% address can.
+page_fetch(Kind, Keys, Digest, Owner) ->
+    Good = [Key || Key <- Keys, try web_key(Key) of match -> true catch error:_ -> false end],
+    Asked = case Good of
+        [] -> {ok, []};
+        _ -> page_record({get, Kind, Good}, Digest, Owner, [], fun(Raw) when is_map(Raw) -> [Raw]; (Raws) -> Raws end)
+    end,
+    case Asked of
+        {ok, Raws} ->
+            [page_read(Kind, Raw) || Raw <- Raws],
+            Nothing = #{{Kind, Key} => {error, nil} || Key <- Keys},
+            put(page_kept, maps:merge(Nothing, get(page_kept))),
+            ok;
+        Other -> Other
+    end.
 
 %% A record for the view, while the host keeps what a form for it needs.
-page_read(Record, Raw) ->
-    Typed = page_typed(Raw),
-    Typed =:= {error, nil} orelse page_noted(Record, Raw),
-    Typed.
+page_read(Kind, #{<<"key">> := Key} = Raw) ->
+    Typed = page_typed(Kind, Raw),
+    Typed =:= {error, nil} orelse page_noted(Kind, Raw),
+    Kept = get(page_kept),
+    is_map_key({Kind, Key}, Kept) orelse put(page_kept, Kept#{{Kind, Key} => Typed}),
+    maps:get({Kind, Key}, get(page_kept)).
 
 %% An address can hold any place in a list. One that nobody gave out leads to the start.
-page_list(Record, From, Digest, Owner) ->
+page_list(What, Kind, Above, After, Digest, Owner) ->
     Nothing = {listed, [], {error, nil}},
-    case page_record(fun() -> gate_action({shown, From, web_collection_default()}) end, Digest, Owner, unknown,
+    Place = case Above of {ok, {key, Key}} -> {ok, Key}; {error, nil} -> none end,
+    From = case After of {ok, Text} -> Text; _ -> <<>> end,
+    case page_record({What, Kind, Place, From, web_collection_default()}, Digest, Owner, unknown,
                      fun(#{<<"items">> := Items, <<"next">> := Next}) ->
-                         put(page_known, true),
-                         All = [Found || Item <- Items, {ok, Found} <- [page_read(Record, Item)]],
+                         Digest =:= none orelse put(page_known, true),
+                         All = [Found || Item <- Items, {ok, Found} <- [page_read(Kind, Item)]],
                          {listed, All, case Next of null -> {error, nil}; _ -> {ok, Next} end}
                      end) of
         {ok, unknown} when From =:= <<>> -> {ok, Nothing};
-        {ok, unknown} -> page_list(Record, <<>>, Digest, Owner);
+        {ok, unknown} -> page_list(What, Kind, Above, {error, nil}, Digest, Owner);
         Answer -> Answer
     end.
 
 %% `None` is the answer for a record that is not there or not for this person.
 page_record(Intent, Digest, Owner, None, Typed) ->
+    page_spend(1),
     Start = erlang:monotonic_time(microsecond),
     {Outcome, Answer} = try
-        {Result, read} = gate_authorized(Digest, Intent(), Owner),
+        {Result, read} = page_service(Intent, Digest, Owner),
         {read, {ok, Typed(Result)}}
     catch
         throw:aiv_denied -> {denied, page_knows(Digest, Owner, {ok, None}, nobody)};
@@ -644,6 +705,9 @@ page_record(Intent, Digest, Owner, None, Typed) ->
     request_trace(transaction, outcome, Outcome, case Answer of {ok, _} -> 200; _ -> 503 end, Start),
     Answer.
 
+%% Everything that a page asks of the service, with the rights of this person.
+page_service(Intent, Digest, Owner) -> gate_authorized(Digest, record_action(Intent), Owner).
+
 %% The service refuses an unknown token and somebody else's record in the same words. The
 %% person has to sign in again only for the first.
 page_knows(none, _, Known, _) -> Known;
@@ -651,17 +715,20 @@ page_knows(Digest, Owner, Known, Unknown) ->
     try page_token(Digest, Owner) of true -> put(page_known, true), Known; false -> Unknown
     catch _:_ -> {failed, unavailable, <<>>} end.
 
+-ifdef(AIV_KINDS).
+page_token(Digest, {people, _, Db}) -> people_knows(Digest, Db).
+-else.
 page_token(Digest, {guarded, Source, Ns, _}) ->
     {_, Tokens, _} = gate_directory(Source, Ns),
-    is_map_key(Digest, Tokens);
-page_token(Digest, {people, _, Db}) -> people_knows(Digest, Db).
+    is_map_key(Digest, Tokens).
+-endif.
 
 %% The value as a view gets it. A field that this person may not read is an Error, and a record
 %% without a field that everybody reads is none for this program.
-page_typed(#{<<"version">> := 0}) -> {error, nil};
-page_typed(#{<<"key">> := Key, <<"version">> := Version, <<"value">> := Value}) ->
-    {record, _, _, Fields} = aiv_schema(),
-    Own = own_shown(),
+page_typed(_, #{<<"version">> := 0}) -> {error, nil};
+page_typed(Kind, #{<<"key">> := Key, <<"version">> := Version, <<"value">> := Value}) ->
+    {record, _, _, Fields} = own_shape(Kind),
+    Own = own_shown(Kind),
     try {ok, {found, {key, Key}, Version, list_to_tuple([shown | [
         case {maps:get(Field, Own), Value} of
             {true, #{Field := Given}} -> decode_record(Shape, Given);

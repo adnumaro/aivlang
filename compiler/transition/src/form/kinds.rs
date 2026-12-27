@@ -20,10 +20,15 @@ fn literal(text: &str) -> bool {
         || number()
 }
 
+/// A state of a set of them, or a truth value.
+fn state(text: &str) -> bool {
+    matches!(text, "true" | "false") || nominal(text)
+}
+
 /// Who may read each field of the record that a program decides about.
 pub static ACCESS: Kind = Kind {
     folder: "access",
-    about: "who may read each field of a record, who may share it, and how many people approve it",
+    about: "who may read each field of a kind of record, who may change it, and in which record it lies",
     fields: &[
         field(
             "publish.field",
@@ -52,8 +57,34 @@ pub static ACCESS: Kind = Kind {
             "status",
         ),
         field("share.by", "none | editor | owner", NONE, Take::Word, "").told(
-            "The lowest role that may give a record to other people and take it back. With it the service has the route people. An owner gives the roles editor and member, and an editor gives member. It goes with owned in the form of the web service, and the people have to be in the database.",
+            "The lowest role that may give a record to other people and take it back. With it the service has the route people. An owner gives the roles editor and member, and an editor gives member. The people of such a service are in the database.",
             "owner",
+        ),
+        field(
+            "within.field",
+            "field | none",
+            NONE,
+            Take::One(own_name),
+            "Name a field that holds the key of another record, as shop for a field shop shop.Key.",
+        )
+        .told(
+            "The field with the key of the record in which this one lies. Whoever has a role there has it here too, and an owner there is an editor here. A record stays in the one in which it was created.",
+            "shop",
+        ),
+        field("write.by", "owner | editor", "owner", Take::Word, "").told(
+            "The lowest role that may change this record. It is also the role in the record above that may create one, unless owned in the form of web lets each person create their own.",
+            "editor",
+        ),
+        field(
+            "public.when",
+            "field Value, .. | none",
+            NONE,
+            Take::Pairs(own_name, state),
+            "Write a field and the state that it has to have, as status Published.",
+        )
+        .told(
+            "What a record has to say before its public fields are for everybody. Until then only people with a role in it read them.",
+            "status Published",
         ),
     ],
     places: &[
@@ -75,18 +106,59 @@ pub static ACCESS: Kind = Kind {
     ..PLAIN
 };
 
-/// The address of a service, which is the name of the form.
+/// The address of a kind of record, which is the name of the form.
 pub static WEB: Kind = Kind {
     folder: "web",
-    about: "a web service, whose address is the name of the form",
+    about: "what people do with a kind of record, and its address, which is the name of the form",
     fields: &[
+        field(
+            "record",
+            "record | none",
+            NONE,
+            Take::One(own_name),
+            "Name a form in contracts/access/, as product for access/product.",
+        )
+        .told(
+            "The kind of record that this form is about. A service with one kind needs no name here.",
+            "product",
+        ),
         field("list", TRUTH, "false", Take::Word, "").told(
-            "true lets a person list the keys of the records that they may read. Without it they have to know a key.",
+            "true lets a person list the records that they may read. Without it they have to know a key.",
             "true",
         ),
+        field("first", "oldest | newest", "oldest", Take::Word, "").told(
+            "Which record a list begins with. The order is the one in which they were created.",
+            "newest",
+        ),
         field("owned", "1..1000000 | none", NONE, Take::Number, "It goes with list=true.").told(
-            "Each person creates records of their own, up to this number. Nobody else sees them unless share.by in the form of access lets somebody share one. More than 64 need the people in the database.",
+            "Each person creates records of their own, up to this number, and owns them. Nobody else sees them unless they have a role in the record above, share.by lets somebody share one, or a field is public.",
             "2",
+        ),
+        field(
+            "create",
+            "module.function | none",
+            NONE,
+            Take::One(operation),
+            "It is an exported pure function that gives a Result(RECORD, Nil), or a Result(RECORD, String) with the reason.",
+        )
+        .told(
+            "The operation that builds a new record from what a person asks. It gets the input, the records that the input names and, if it asks, a context. With it nobody can send a whole record of their own.",
+            "order.place",
+        ),
+        field(
+            "update",
+            "name module.function, .. | none",
+            NONE,
+            Take::Pairs(|name| own_name(name) && !matches!(name, "create" | "change" | "people"), operation),
+            "Write a name for the operation and an exported pure function that gets the record and gives a Result(RECORD, Nil) or a Result(RECORD, String).",
+        )
+        .told(
+            "The operations that change a record. With them nobody can replace one in another way.",
+            "send order.send, cancel order.cancel",
+        ),
+        field("key", "field | none", NONE, Take::One(own_name), "Name a field of the record that is a String.").told(
+            "The field whose text is the key of the record, for an address that people can read. No two records of this kind have the same one, and it never changes. Without it the service chooses a key.",
+            "slug",
         ),
     ],
     fits: |sheet| {
@@ -122,6 +194,17 @@ pub static QUERIES: Kind = Kind {
         .told(
             "The fields of the record that the function gets, and no other. The Kit makes the type of its first parameter from them. If the program declares that type itself, it has exactly these fields.",
             "title",
+        ),
+        field(
+            "record",
+            "record | none",
+            NONE,
+            Take::One(own_name),
+            "Name a form in contracts/access/, as product for access/product.",
+        )
+        .told(
+            "The kind of record that the question is about. A service with one kind needs no name here.",
+            "product",
         ),
     ],
     named: |name| short(name) && !matches!(name, "main" | "publish" | "people"),

@@ -70,8 +70,9 @@ pub(crate) struct Index(
     BTreeMap<String, Option<String>>,
     /// The parameters of each equation, by its module and its name.
     BTreeMap<(String, String), Vec<Parameter>>,
-    /// The source of the store with the record of a service.
-    Option<(String, String)>,
+    /// The source of the store of each kind of record of a service, and of the module with the
+    /// type of its key.
+    BTreeMap<String, String>,
 );
 
 /// A parameter in the head of an equation. It has no name if it is a `_`.
@@ -131,7 +132,7 @@ enum Found<'a> {
 
 /// Whether this module is a store, whose types are always written behind its name.
 fn stored(path: &str) -> bool {
-    path.starts_with(resources::PREFIX)
+    path.starts_with(resources::PREFIX) || path.starts_with(resources::KEYS)
 }
 
 fn last(path: &str) -> &str {
@@ -177,9 +178,9 @@ fn declared(ast: &UntypedModule, private: bool) -> Names {
 fn library<'a>(
     path: &str,
     destinations: &Destinations,
-    record: &'a Option<(String, String)>,
+    records: &'a BTreeMap<String, String>,
 ) -> Option<Cow<'a, str>> {
-    if let Some((_, source)) = record.as_ref().filter(|(own, _)| own == path) {
+    if let Some(source) = records.get(path) {
         return Some(source.into());
     }
     if let Some((_, source)) = project::library().find(|(name, _)| *name == path) {
@@ -206,7 +207,7 @@ impl Index {
         sources: &BTreeMap<String, String>,
         policies: &BTreeMap<String, Policy>,
         destinations: &Destinations,
-        record: Option<&resources::Record>,
+        records: &[resources::Record],
     ) -> Result<Self, Diagnostic> {
         let mut index = Self::default();
         let written = |name: &String| policies.get(name).is_none_or(|policy| !policy.generated);
@@ -216,7 +217,13 @@ impl Index {
             }
             Ok(())
         })?;
-        index.5 = record.and_then(|record| index.shown(record, policies));
+        for record in records {
+            if let Some((path, source)) = index.shown(record, policies) {
+                let keys = format!("{}{}", resources::KEYS, record.name);
+                index.5.insert(keys, resources::KEY.into());
+                index.5.insert(path, source);
+            }
+        }
         for path in policies.values().flat_map(|p| &p.imports) {
             if path.starts_with("aiv/")
                 && !index.0.contains_key(path)
@@ -234,7 +241,7 @@ impl Index {
                 index.0.insert(path.clone(), types);
             }
         }
-        if let Some(record) = record {
+        for record in records {
             index.keeps(record, sources, policies)?;
         }
         Ok(index)
@@ -249,7 +256,7 @@ impl Index {
         policies: &BTreeMap<String, Policy>,
     ) -> Result<(), Diagnostic> {
         let days = |home: &String| policies.get(home).is_some_and(|own| own.imports.contains("aiv/day"));
-        let own = |(home, name): &&(String, String)| text_of(name) == record.name() && days(home);
+        let own = |(home, name): &&(String, String)| text_of(name) == record.name && days(home);
         let is = |ty: &str| ty.split(|c: char| !c.is_alphanumeric()).any(|word| word == "Day");
         let Some((home, name, field, ty)) = self.2.iter().find(own).and_then(|(home, name)| {
             let mut fields = self.0.get(home)?.get(name)?.iter();
@@ -277,7 +284,7 @@ impl Index {
         record: &resources::Record,
         policies: &BTreeMap<String, Policy>,
     ) -> Option<(String, String)> {
-        let own = |(_, name): &&(String, String)| text_of(name) == record.name();
+        let own = |(_, name): &&(String, String)| text_of(name) == record.name;
         let (home, name) = self.2.iter().find(own)?;
         let mut modules = Vec::new();
         let mut place = |module: &str| {
@@ -289,11 +296,17 @@ impl Index {
             format!("m{at}")
         };
         let imports = policies.get(home).map(|policy| &policy.imports);
-        let known = |name: &str| {
+        let known = |module: Option<&str>, name: &str| {
             let has = |path: &&String| self.0.get(*path).is_some_and(|own| own.contains_key(name));
-            std::iter::once(home)
-                .chain(imports.into_iter().flatten())
-                .find(has)
+            let named = |path: &&String| module.is_none_or(|own| last(path) == own);
+            let own = || imports.into_iter().flatten().filter(named);
+            // The store of a kind that another one holds the key of has not been read yet.
+            let key = module.filter(|_| name == "Key").and_then(|_| own().find(|path| stored(path)));
+            if let Some(name) = key.and_then(|path| path.strip_prefix(resources::PREFIX)) {
+                return Some(format!("{}{name}", resources::KEYS));
+            }
+            let mut all = std::iter::once(home).chain(own());
+            all.find(has).cloned()
         };
         // Every name of a type with the module that declares it.
         let mut whole = |ty: &str| {
@@ -305,9 +318,10 @@ impl Index {
                 let end = rest[start..]
                     .find(|c| !word(c))
                     .map_or(rest.len(), |end| start + end);
-                let bare = rest[start..end].rsplit('.').next().unwrap_or_default();
-                match known(bare).filter(|_| !PRELUDE.contains(&bare)) {
-                    Some(module) => out.push_str(&format!("{}.{bare}", place(module))),
+                let whole = &rest[start..end];
+                let (module, bare) = whole.rsplit_once('.').map_or((None, whole), |(own, bare)| (Some(own), bare));
+                match known(module, bare).filter(|_| !PRELUDE.contains(&bare)) {
+                    Some(module) => out.push_str(&format!("{}.{bare}", place(&module))),
                     None => out.push_str(bare),
                 }
                 rest = &rest[end..];
@@ -319,17 +333,19 @@ impl Index {
             .iter()
             .map(|(field, ty)| (field.clone(), whole(ty)))
             .collect();
-        let path = format!("{}{}", resources::PREFIX, record.name());
+        let path = format!("{}{}", resources::PREFIX, record.name);
         Some((path, record.source(&fields, &modules)))
     }
 
     /// The source of the store with this name.
     pub(crate) fn store(&self, name: &str) -> String {
-        let own = self.5.as_ref().filter(|(path, _)| {
-            path.strip_prefix(resources::PREFIX)
-                .is_some_and(|own| own == name)
-        });
-        own.map_or_else(|| resources::source(name), |(_, source)| source.clone())
+        let own = self.5.get(&format!("{}{name}", resources::PREFIX));
+        own.cloned().unwrap_or_else(|| resources::source(name))
+    }
+
+    /// The modules with the type of the key of each kind of record, with their source.
+    pub(crate) fn keys(&self) -> impl Iterator<Item = (&String, &String)> {
+        self.5.iter().filter(|(path, _)| path.starts_with(resources::KEYS))
     }
 
     /// The declarations of one module.

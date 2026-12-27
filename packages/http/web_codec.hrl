@@ -14,6 +14,8 @@ web_encode(string, S) when is_binary(S) ->
         S -> S;
         _ -> throw(bad_record)
     end;
+web_encode({key, _}, {key, Key}) when is_binary(Key) ->
+    try match = web_key(Key), Key catch error:_ -> throw(bad_record) end;
 web_encode({list, T}, L) when is_list(L) -> [web_encode(T, E) || E <- L];
 web_encode({enum, _, Variants}, Atom) when is_atom(Atom) ->
     case [Name || {Name, Tag} <- Variants, Tag =:= Atom] of

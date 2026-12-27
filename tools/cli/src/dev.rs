@@ -120,11 +120,14 @@ fn identity(dir: &Path, policy: &str, clients: Clients) -> Result<Value> {
     Ok(paths)
 }
 
-/// The same two people as rows, for a service that needs them there.
-fn residents(dir: &Path) -> Result<(Value, Vec<(&'static str, String)>)> {
+/// People as rows, for a service that has them there. If it has records that nobody can create,
+/// `main` of each is there with an owner, an editor and a member. The second owner has no role
+/// but in what they create.
+fn residents(dir: &Path, started: bool) -> Result<(Value, Vec<(&'static str, String)>)> {
     let mut paths = json!({});
     let mut people = Vec::new();
-    for name in ["owner", "second_owner"] {
+    let staff: &[_] = if started { &["editor", "member"] } else { &[] };
+    for name in ["owner", "second_owner"].iter().chain(staff).copied() {
         let path = dir.join(format!("{name}.curl"));
         people.push((name, credential(&path)?));
         paths[name] = json!(path);
@@ -236,6 +239,9 @@ fn serve(
         return Ok(());
     };
     info["url"] = json!(format!("{address}{route}"));
+    for (_, base) in info["addresses"].as_object_mut().into_iter().flatten() {
+        *base = json!(format!("{address}{}", base.as_str().unwrap_or_default()));
+    }
     if site {
         info["site"] = json!(address);
     }
@@ -330,18 +336,23 @@ fn site(root: &Path, app: &project::Checked) -> Result<()> {
 /// What the database of this run was made for. Another record needs another one.
 fn stored(app: &project::Checked) -> Result<String> {
     let (seal, role) = database::contract(app)?;
-    let shape = match crate::web::needs_people(app) {
-        Some(_) => runtime::people_shape(app),
-        None => runtime::contract_shape(app),
-    };
-    let base = app.web.as_ref().map(|web| &web.report["base"]);
-    Ok(json!([shape, role, seal.cipher, seal.key_id, seal.key_env, base]).to_string())
+    let shape = runtime::contract_shape(app);
+    let kinds: Vec<_> = app.rows.iter().flat_map(|_| &app.kinds).map(crate::kinds::Kind::tag).collect();
+    Ok(json!([shape, role, seal.cipher, seal.key_id, seal.key_env, kinds, bases(app)]).to_string())
+}
+
+/// The address of each kind of record.
+fn bases(app: &project::Checked) -> BTreeMap<&str, &str> {
+    let one = app.web.iter().filter_map(|web| web.report["base"].as_str()).map(|base| ("", base));
+    let kinds = app.kinds.iter().filter_map(|kind| Some((kind.name.as_str(), kind.served.as_ref()?.base.as_str())));
+    one.chain(kinds).collect()
 }
 
 /// What an operator would activate again, or deploy once more.
 fn rules(app: &project::Checked) -> String {
-    let gate = app.gate.as_ref().map(|gate| (&gate.digest, gate.owned, &gate.policy.share));
-    json!([gate, crate::web::sessions(app)]).to_string()
+    let gate = app.gate.as_ref().map(|gate| (&gate.digest, gate.owned));
+    let rows = app.rows.as_ref().map(|rows| &rows.digest);
+    json!([gate, rows, crate::web::sessions(app)]).to_string()
 }
 
 pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result<()> {
@@ -355,19 +366,16 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
             "Development mode starts one temporary database. Use deploy, grants and serve for postgres.shards.",
         ));
     }
-    let (Some(web), Some(gate)) = (&app.web, &app.gate) else {
+    if app.web.is_none() && app.rows.is_none() {
         return Err(fail(
             "Use a project with a form in contracts/pages/ or in contracts/web/. Start a service with aivk new NAME --web.",
         ));
-    };
+    }
     if !infra::inputs(root)?.is_empty() {
         return Err(fail(
             "Development mode requires a single web service without separate infrastructure.",
         ));
     }
-    let base = web.report["base"]
-        .as_str()
-        .ok_or_else(|| fail("Missing web route."))?;
     let (seal, role) = database::contract(&app)?;
     let work = prepared()?;
     let dir = work.path().canonicalize()?;
@@ -375,16 +383,27 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
         Ok((runtime::compile(app, own)?, crate::bundle::link(own)?))
     };
     let (program, service) = build(&app, &folder(&dir, 0, None)?)?;
-    let clients = Clients::for_service(gate, web);
-    let route = if clients == Clients::Owned {
-        base.to_owned()
-    } else {
-        format!("{base}/demo")
-    };
+    let all = bases(&app);
+    let own = app.kinds.iter().find(|kind| all.contains_key(kind.name.as_str()));
+    let begun = |kind: &crate::kinds::Kind| kind.within.is_none() && kind.owned().is_none();
     let file = dir.join("identity.json");
-    let (paths, people) = match crate::web::needs_people(&app) {
-        Some(_) => residents(&dir).map(|(paths, people)| (paths, Some(people)))?,
-        None => (identity(&dir, &gate.digest, clients)?, None),
+    let (route, paths, people) = match (&app.web, &app.gate) {
+        (Some(web), Some(gate)) => {
+            let clients = Clients::for_service(gate, web);
+            let base = all.values().next().ok_or_else(|| fail("Missing web route."))?;
+            let route = if clients == Clients::Owned { (*base).to_owned() } else { format!("{base}/demo") };
+            (route, identity(&dir, &gate.digest, clients)?, None)
+        }
+        _ => {
+            let own = own.ok_or_else(|| fail("Missing web route."))?;
+            let base = all[own.name.as_str()];
+            let route = if begun(own) { format!("{base}/{}", database::STARTED) } else { base.to_owned() };
+            let (mut paths, people) = residents(&dir, app.kinds.iter().any(begun))?;
+            if app.kinds.len() > 1 {
+                paths["addresses"] = json!(all);
+            }
+            (route, paths, Some(people))
+        }
     };
     let key = devdb::random_hex(32)?;
     if stopped() {
@@ -429,9 +448,9 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
         serve(root, &dir, first, &route, info, app.pages.is_some(), broken, |own, port, sources| {
             *sources = project::load(root)?;
             let app = project::check(root, sources)?;
-            let (Some(_), Some(gate)) = (&app.web, &app.gate) else {
+            if app.web.is_none() && app.rows.is_none() {
                 return Err(fail("This project is no web service any more. Start aivk dev again."));
-            };
+            }
             if stored(&app)? != held {
                 return Err(fail(
                     "The record, its storage or the address of the service changed, and the database of this run holds the earlier one. Start aivk dev again. That begins with an empty database.",
@@ -439,7 +458,7 @@ pub(crate) fn run(root: &Path, sources: &mut BTreeMap<String, String>) -> Result
             }
             let (program, service) = build(&app, own)?;
             if rules(&app) != active {
-                if people.is_none() {
+                if let Some(gate) = app.gate.as_ref().filter(|_| people.is_none()) {
                     permit(&file, &gate.digest)?;
                 }
                 prepare(&app, &program)?;

@@ -9,9 +9,8 @@ owned_directory(#{<<"tokens">> := Tokens, <<"owners">> := Owners}) ->
 
 %% Only the exact HTTP collection route can construct a create intent.
 %% Pipe commands and keyed PUTs always go through the update-only path.
-owned_action({seen,Key} = Intent, Quota) ->
-    fun(people, Ns, Digest, Live) -> people_apply(Intent, Ns, Digest, Live);
-       ({_,Tokens,{owners,Set}}, Ns, Digest, Live) ->
+owned_action({seen,Key}, Quota) ->
+    fun({_,Tokens,{owners,Set}}, Ns, Digest, Live) ->
         Subject = maps:get(Digest, Tokens, none),
         Own = sets:is_element(Subject, Set) andalso lists:member(Key, element(4, owned_scope(Ns, Subject, Quota))),
         gate_seen(Key, case Own of true -> owner; false -> denied end, fun() -> row(Key, Live) end)
@@ -24,12 +23,9 @@ owned_action(Payload, Quota) ->
         {may,_} -> Payload;
         {change,_,_,_,_} -> Payload;
         {changes,_,_,_,_} -> Payload;
-        {people,_,_,_} -> Payload;
-        {share,_,_,_} -> Payload;
         Bytes -> parse(Bytes)
     end,
-    fun(people, Ns, Digest, Live) -> people_apply(Intent, Ns, Digest, Live);
-       ({_,Tokens,{owners,Set}}, Ns, Digest, Live) ->
+    fun({_,Tokens,{owners,Set}}, Ns, Digest, Live) ->
         Subject = gate_lookup(Digest, Tokens),
         gate_require(sets:is_element(Subject, Set)),
         owned_apply(Intent, owned_scope(Ns, Subject, Quota), Live)

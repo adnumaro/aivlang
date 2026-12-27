@@ -261,8 +261,8 @@ fn create(schema: &str, role: &str, people: bool, table: &str, columns: &[Column
 fn insert(schema: &str, guarded: bool, people: bool) -> String {
     let (columns, values) = if people {
         (
-            ", grant_epoch, grant_digest, people, share, owned",
-            ", 0, '', 'rows', 'none', 0",
+            ", grant_epoch, grant_digest, people",
+            ", 0, '', 'rows'",
         )
     } else if guarded {
         (", grant_epoch, grant_digest", ", 0, ''")
@@ -414,8 +414,8 @@ pub struct GrantState {
     pub epoch: i64,
     pub split_fenced: bool,
     digest: String,
-    /// With the people in the database: who may share, and how many records a person owns.
-    rules: Option<(String, i32)>,
+    /// With the people in the database: what it says about each kind of record.
+    rules: Option<Vec<KindRow>>,
 }
 
 impl GrantState {
@@ -432,12 +432,12 @@ impl GrantState {
         !self.split_fenced && self.epoch > 0 && !self.digest.is_empty()
     }
 
-    /// The two rules beside the digest of these forms are the ones of the forms.
+    /// The rules beside the digest of these forms are the ones of the forms.
     pub fn keeps(&self, forms: &Forms<'_>) -> bool {
-        self.digest != forms.digest
-            || self.rules.as_ref().is_some_and(|(share, owned)| {
-                (share.as_str(), *owned) == (forms.share, forms.owned)
-            })
+        let same = |rows: &Vec<KindRow>| {
+            forms.kinds.iter().all(|own| rows.iter().any(|row| row.rules() == own.rules()))
+        };
+        self.digest != forms.digest || self.rules.as_ref().is_some_and(same)
     }
 
     pub fn matches(&self, fingerprint: &str) -> bool {
@@ -488,9 +488,7 @@ pub fn audit_state(db: &mut Client, plan: &Plan<'_>) -> Result<Audit, String> {
         let mut state = GrantState::new(row.get(0), row.get(1));
         state.split_fenced = row.get(2);
         if plan.people {
-            let query = format!("SELECT share, owned FROM {schema}.contract WHERE singleton");
-            let row = tx.query_one(&query, &[]).map_err(failure)?;
-            state.rules = Some((row.get(0), row.get(1)));
+            state.rules = Some(kind_rows(&mut tx, &schema)?);
         }
         Some(state)
     } else {
@@ -696,9 +694,9 @@ pub fn deploy_with_issuer(
         .transpose()?;
     if installed.is_some_and(|people| people != plan.people) {
         return Err(if plan.people {
-            "This namespace reads its people from the file of the operator. Choose a new namespace."
+            "This namespace reads its people from the file of the operator, and the forms of this project keep them in the database. Choose a new namespace."
         } else {
-            "This namespace keeps its people in the database. Deploy it with --people-in-database."
+            "This namespace keeps its people in the database, and the forms of this project keep them in a file. Choose a new namespace."
         }
         .into());
     }
@@ -769,21 +767,54 @@ pub fn namespace_people(
     .map_err(failure)
 }
 
-/// What the forms of a project say about its people. An operator activates it.
-#[derive(Clone, Copy)]
-pub struct Forms<'a> {
-    pub digest: &'a str,
-    /// The lowest role that may share: none, editor or owner.
-    pub share: &'a str,
+/// One kind of record: its number, the one of the kind above or 0, the lowest role that
+/// changes a record, the lowest that shares one, and how many a person can own. Only the host
+/// can seal its name and its type.
+#[derive(Clone, PartialEq, Eq)]
+pub struct KindRow {
+    pub kind: i64,
+    pub parent: i64,
+    pub lowest: i16,
+    pub share: String,
     pub owned: i32,
+    pub sealed: Vec<u8>,
 }
 
-/// Open the service for exactly these forms. Every request waits for the change.
+impl KindRow {
+    fn rules(&self) -> (i64, i64, i16, &str, i32) {
+        (self.kind, self.parent, self.lowest, &self.share, self.owned)
+    }
+}
+
+fn kind_rows(tx: &mut Transaction<'_>, schema: &str) -> Result<Vec<KindRow>, String> {
+    let query = format!("SELECT kind, parent, lowest, share, owned, sealed FROM {schema}.kinds ORDER BY kind");
+    let rows = tx.query(&query, &[]).map_err(failure)?;
+    let one = |row: postgres::Row| KindRow {
+        kind: row.get(0),
+        parent: row.get(1),
+        lowest: row.get(2),
+        share: row.get(3),
+        owned: row.get(4),
+        sealed: row.get(5),
+    };
+    Ok(rows.into_iter().map(one).collect())
+}
+
+/// What the forms of a project say about its people and records. An operator activates it.
+pub struct Forms<'a> {
+    pub digest: &'a str,
+    pub kinds: &'a [KindRow],
+}
+
+/// Open the service for exactly these forms. Every request waits for the change. `leave` has the
+/// kinds that the operator gives up: their records stay, and nobody reaches them. A kind that
+/// has records and is neither in the forms nor given up stops the change.
 pub fn activate_people(
     db: &mut Client,
     plan: &Plan<'_>,
     expected: i64,
     forms: &Forms<'_>,
+    leave: &[i64],
 ) -> Result<i64, String> {
     let schema = plan.schema()?;
     let mut tx = lock_grants(db, plan, &schema)?;
@@ -791,19 +822,111 @@ pub fn activate_people(
     if !issues.is_empty() {
         return Err(issues.join(" "));
     }
+    let own: Vec<_> = forms.kinds.iter().map(|kind| kind.kind).collect();
+    tx.execute(
+        &format!(
+            "DELETE FROM {schema}.kinds c WHERE c.kind <> ALL ($1::bigint[]) AND (c.kind = ANY ($2::bigint[])
+               OR NOT EXISTS (SELECT FROM {schema}.records r WHERE r.kind = c.kind))"
+        ),
+        &[&own, &leave],
+    )
+    .map_err(failure)?;
+    let others = tx
+        .query_one(
+            &format!("SELECT EXISTS (SELECT FROM {schema}.kinds c WHERE c.kind <> ALL ($1::bigint[]))"),
+            &[&own],
+        )
+        .map_err(failure)?;
+    if others.get(0) {
+        return Err("A kind of record without a form has got records. Look again.".into());
+    }
+    for kind in forms.kinds {
+        tx.execute(
+            &format!(
+                "INSERT INTO {schema}.kinds (kind, parent, lowest, share, owned, sealed) VALUES ($1, $2, $3, $4, $5, $6)
+                 ON CONFLICT (kind) DO UPDATE SET parent = EXCLUDED.parent, lowest = EXCLUDED.lowest,
+                   share = EXCLUDED.share, owned = EXCLUDED.owned, sealed = EXCLUDED.sealed"
+            ),
+            &[&kind.kind, &kind.parent, &kind.lowest, &kind.share, &kind.owned, &kind.sealed],
+        )
+        .map_err(failure)?;
+    }
     let row = tx
         .query_opt(
             &format!(
-                "UPDATE ONLY {schema}.contract
-                 SET grant_epoch=grant_epoch+1, grant_digest=$1, share=$2, owned=$3
-                 WHERE singleton AND grant_epoch=$4 RETURNING grant_epoch"
+                "UPDATE ONLY {schema}.contract SET grant_epoch=grant_epoch+1, grant_digest=$1
+                 WHERE singleton AND grant_epoch=$2 RETURNING grant_epoch"
             ),
-            &[&forms.digest, &forms.share, &forms.owned, &expected],
+            &[&forms.digest, &expected],
         )
         .map_err(failure)?
         .ok_or("Grant epoch changed. Audit before retrying.")?;
     tx.commit().map_err(failure)?;
     Ok(row.get(0))
+}
+
+/// A record that an operator starts, with its owner. The host has sealed every part.
+pub struct Start<'a> {
+    pub entity: &'a [u8],
+    pub kind: i64,
+    pub record: &'a [u8],
+    pub person: &'a [u8],
+    pub grant: &'a [u8],
+    pub history: &'a [u8],
+    /// 3 for its owner. `aivk dev` also gives the lower roles.
+    pub role: i16,
+}
+
+/// Give a record without a parent to a person, and make it if it is not there. It has no value
+/// before its owner stores one. Whoever owned it before has no role in it any more. The answer
+/// says whether it is new.
+pub fn own_record(db: &mut Client, plan: &Plan<'_>, start: &Start<'_>) -> Result<bool, String> {
+    let schema = plan.schema()?;
+    let mut tx = change_people(db, plan, &schema)?;
+    let rules = tx
+        .query_opt(
+            &format!("SELECT parent, owned FROM {schema}.kinds WHERE kind = $1"),
+            &[&start.kind],
+        )
+        .map_err(failure)?
+        .ok_or("The forms of this project are not active. Run aivk grants first.")?;
+    if (rules.get::<_, i64>(0), rules.get::<_, i32>(1)) != (0, 0) {
+        return Err("People create such a record in the service, so an operator gives none away.".into());
+    }
+    let made = tx
+        .execute(
+            &format!(
+                "INSERT INTO {schema}.records (entity_key, kind, parent, above, seq, shown, sealed)
+                 VALUES ($1, $2, '', '{{}}', nextval('{schema}.{}'), false, $3) ON CONFLICT DO NOTHING",
+                people::SEQUENCE
+            ),
+            &[&start.entity, &start.kind, &start.record],
+        )
+        .map_err(failure)?;
+    tx.execute(
+        &format!("DELETE FROM {schema}.grants WHERE entity_key = $1 AND ((role = 3 AND $3::smallint = 3) OR person = $2)"),
+        &[&start.entity, &start.person, &start.role],
+    )
+    .map_err(failure)?;
+    tx.execute(
+        &format!(
+            "INSERT INTO {schema}.grants (entity_key, person, kind, role, seq, sealed)
+             VALUES ($1, $2, $3, $5, nextval('{schema}.{}'), $4)",
+            people::SEQUENCE
+        ),
+        &[&start.entity, &start.person, &start.kind, &start.grant, &start.role],
+    )
+    .map_err(failure)?;
+    tx.execute(
+        &format!(
+            "INSERT INTO {schema}.{} (at, entity_key, person, role, actor, sealed) VALUES (now(), $1, $2, $4, $2, $3)",
+            people::HISTORY
+        ),
+        &[&start.entity, &start.person, &start.history, &start.role],
+    )
+    .map_err(failure)?;
+    tx.commit().map_err(failure)?;
+    Ok(made == 1)
 }
 
 /// The rows of a token, which only the host of the service can seal.
@@ -836,13 +959,6 @@ fn change_people<'a>(
 pub fn add_token(db: &mut Client, plan: &Plan<'_>, row: &Token<'_>) -> Result<bool, String> {
     let schema = plan.schema()?;
     let mut tx = change_people(db, plan, &schema)?;
-    tx.execute(
-        &format!(
-            "INSERT INTO {schema}.people (person, owned) VALUES ($1, 0) ON CONFLICT DO NOTHING"
-        ),
-        &[&row.person],
-    )
-    .map_err(failure)?;
     let added = tx
         .execute(
             &format!(

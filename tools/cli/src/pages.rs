@@ -44,6 +44,8 @@ pub(crate) const MODULE: &str = "aiv/pages";
 pub(crate) const PAGE: &str = "Page";
 /// Each store has a type of its own for the keys of its records.
 pub(crate) const STORE: &str = crate::resources::PREFIX;
+/// The module with the type of the key of a kind of record.
+pub(crate) const KEYS: &str = crate::resources::KEYS;
 
 /// What the compiler puts around a value that stands where a `Url` goes, or where a form or a
 /// button takes what it asks.
@@ -76,14 +78,13 @@ pub(crate) fn conversions(
     // The key of a record names the part that shows it. Nowhere else is a key a text.
     let imports = policies.values().flat_map(|policy| &policy.imports);
     let stores: BTreeSet<_> = imports.filter(|path| path.starts_with(STORE)).collect();
-    all.extend(stores.into_iter().map(|store| {
-        Conversion {
-            to: (PRELUDE_MODULE_NAME.into(), "String".into()),
-            only: ["id", "fragment", "at"]
-                .map(|name| (HTML.into(), name.into()))
-                .into(),
-            ..one((store, "Key"), "", "id")
-        }
+    // A kind of record has the type of its key in a module of its own.
+    let keys = stores.iter().filter_map(|path| path.strip_prefix(STORE)).map(|name| format!("{KEYS}{name}"));
+    let keys: Vec<_> = keys.chain(stores.iter().map(|path| (*path).clone())).collect();
+    all.extend(keys.iter().map(|module| Conversion {
+        to: (PRELUDE_MODULE_NAME.into(), "String".into()),
+        only: ["id", "fragment", "at"].map(|name| (HTML.into(), name.into())).into(),
+        ..one((module, "Key"), "", "id")
     }));
     if let Some(spec) = acts {
         let act = (spec.module.as_str(), crate::acts::ACT);
@@ -154,7 +155,7 @@ impl Kind {
             return Some(Kind::Day);
         }
         // The key of a record is a type around one String, and only its store has it.
-        if module.starts_with(STORE) && name == "Key" {
+        if (module.starts_with(STORE) || module.starts_with(KEYS)) && name == "Key" {
             return Some(Kind::Own("Key".into(), Box::new(Kind::Text)));
         }
         let own = declared(modules.get(module.as_str())?, name)?;
@@ -366,12 +367,16 @@ impl Site {
 
     /// The pages for whoever asks what the program has. A page that reads a record says who
     /// opens it, and each field that it can show with who reads that field.
-    pub(crate) fn report(&self, gate: Option<&crate::access::Gate>) -> serde_json::Value {
+    pub(crate) fn report(&self, kinds: &[crate::kinds::Kind]) -> serde_json::Value {
         let page = |page: &Page| {
             let mut report = serde_json::json!({"page":page.name,"address":page.shown(),"effects":page.effects,"asks":page.asks});
             report["open_to"] = serde_json::json!(if page.closed { "signed_in" } else { "everybody" });
-            if let (true, Some(gate)) = (page.reads(), gate) {
-                report["can_show"] = serde_json::json!(gate.readers());
+            let read = kinds.iter().filter(|kind| page.reads_kind(&kind.name));
+            let read: BTreeMap<_, _> = read.map(|kind| (&kind.name, kind.readers())).collect();
+            match read.values().next() {
+                Some(only) if kinds.len() == 1 => report["can_show"] = serde_json::json!(only),
+                Some(_) => report["can_show"] = serde_json::json!(read),
+                None => {}
             }
             report
         };
@@ -380,10 +385,11 @@ impl Site {
     }
 }
 
-/// The first word of the addresses of the service, if the program has one.
-pub(crate) fn base(app: &Checked) -> Option<&str> {
-    let base = app.web.as_ref()?.report["base"].as_str()?;
-    base.strip_prefix('/')
+/// The first word of each address of the service.
+pub(crate) fn bases(app: &Checked) -> Vec<&str> {
+    let one = app.web.iter().filter_map(|web| web.report["base"].as_str());
+    let kinds = app.kinds.iter().filter_map(|kind| kind.served.as_ref()).map(|web| web.base.as_str());
+    one.chain(kinds).filter_map(|base| base.strip_prefix('/')).collect()
 }
 
 impl Page {
@@ -403,6 +409,11 @@ impl Page {
     /// Whether its view reads records of the service.
     pub(crate) fn reads(&self) -> bool {
         self.effects.iter().any(|effect| effect.starts_with("Read<"))
+    }
+
+    /// Whether its view reads records of this kind.
+    pub(crate) fn reads_kind(&self, kind: &str) -> bool {
+        self.effects.contains(&format!("Read<{kind}>"))
     }
 
     pub(crate) fn has_state(&self) -> bool {
@@ -640,7 +651,7 @@ pub(crate) fn check(app: &Checked, spec: &Pages) -> Result<Site, Diagnostic> {
                     "{name}.path · /{OWN}/ is for the host, which serves its script there. Begin with another word."
                 ));
             }
-            if base(app) == Some(word) {
+            if bases(app).contains(&word.as_str()) {
                 faults.push(format!(
                     "{name}.path · The service answers in JSON at /{word}. Begin with another word, or give the form web/{word} another name."
                 ));
@@ -709,17 +720,22 @@ pub(crate) fn check(app: &Checked, spec: &Pages) -> Result<Site, Diagnostic> {
     for name in [&spec.missing, &spec.sign_in].into_iter().flatten() {
         reads(app, name, None, &app.effects[name])?;
     }
-    // Somebody who has not signed in reads what is public in one record, and gets no list. A
-    // page that asks who is there decides itself what it reads for whom.
+    // Somebody who has not signed in reads what is public, and gets no list of a person. A page
+    // that asks who is there decides itself what it reads for whom.
     let mut stops = None;
-    for page in pages.iter_mut().filter(|page| page.reads()) {
-        let gate = app.gate.as_ref().expect("a record of the service");
-        let name = crate::resources::named(&gate.policy);
-        let list = format!("{}{name}.list", crate::resources::PREFIX);
-        let lists = || reach::calls(app, &spec.view, &page.name, &format!("Read<{name}>"), &list);
-        if !gate.open() || lists() {
+    for page in &mut pages {
+        let read = app.kinds.iter().filter(|kind| page.reads_kind(&kind.name));
+        let stop = read.clone().any(|kind| {
+            let name = &kind.name;
+            let calls = |list: &str| {
+                let own = format!("{}{name}.{list}", crate::resources::PREFIX);
+                reach::calls(app, &spec.view, &page.name, &format!("Read<{name}>"), &own)
+            };
+            !kind.open() || kind.lists.iter().any(|list| *list != "public" && calls(list))
+        });
+        if stop {
             page.closed = !page.effects.contains("Person");
-            stops.get_or_insert(&page.name);
+            stops.get_or_insert(page.name.clone());
         }
     }
     if spec.sign_in.is_none()
@@ -1049,13 +1065,13 @@ fn reads(
     page: Option<&str>,
     effects: &BTreeSet<String>,
 ) -> Result<(), Diagnostic> {
-    // The record of a service has no other way into a page than a view.
-    let record = app.gate.as_ref().filter(|_| page.is_some());
-    let record = record.map(|gate| format!("Read<{}>", crate::resources::named(&gate.policy)));
+    // The records of a service have no other way into a page than a view.
+    let service = !app.kinds.is_empty();
+    let records: Vec<_> = app.kinds.iter().map(|kind| format!("Read<{}>", kind.name)).collect();
     let allowed = |effect: &&String| {
         matches!(effect.as_str(), "Abort" | "Clock" | "Trace")
-            || Some(*effect) == record.as_ref()
-            || *effect == "Person" && app.gate.is_some()
+            || page.is_some() && records.contains(effect)
+            || *effect == "Person" && service
     };
     let Some(effect) = effects.iter().find(|effect| !allowed(effect)) else {
         return Ok(());
@@ -1064,7 +1080,7 @@ fn reads(
     let why = match kind {
         "Person" => "nobody can sign in to a program without a service. Take it out".into(),
         "Print" => "nobody reads what a page prints. Take it out, or use trace, which the operator switches on".to_owned(),
-        "Read" if page.is_none() && app.gate.is_some() => "this page is for somebody of whom the service knows nothing. Take it out".into(),
+        "Read" if page.is_none() && service => "this page is for somebody of whom the service knows nothing. Take it out".into(),
         "Read" => "that store is in memory and empty at each request, so it never has anything for a page. Take it out".into(),
         "Write" => "a browser can ask for a page at any time, also twice. A view only reads. Take it out".into(),
         "Http" => "a call can act outside, and a browser can ask for a page at any time. Make the call in main or through a queue, and take it out here".into(),
@@ -1103,10 +1119,9 @@ pub(crate) fn readers(app: &Checked) -> Vec<(String, &str)> {
         let who = if page.closed { "signed_in" } else { "everybody" };
         (format!("page {}", page.name), who)
     });
-    let fields = app.gate.iter().flat_map(|gate| {
-        let form = &gate.policy.form;
-        let own = move |(field, who)| (format!("{form} {field}"), who);
-        gate.readers().into_iter().map(own)
+    let fields = app.kinds.iter().flat_map(|kind| {
+        let own = move |(field, who)| (format!("access/{} {field}", kind.name), who);
+        kind.readers().into_iter().map(own)
     });
     pages.chain(fields).collect()
 }
@@ -1120,7 +1135,8 @@ pub(crate) fn opened(app: &Checked, old: &Record) -> Vec<Question> {
         let before = ["member", "editor", "owner"].into_iter().find(|role| old.had(&name, role));
         let (Some(before), "public") = (before, who) else { continue };
         let (form, field) = name.split_once(' ').expect("a form and its field");
-        let shows: Vec<_> = pages().filter(|page| page.reads()).map(|page| &*page.name).collect();
+        let kind = form.strip_prefix("access/").unwrap_or(form);
+        let shows: Vec<_> = pages().filter(|page| page.reads_kind(kind)).map(|page| &*page.name).collect();
         let shown = match shows.is_empty() {
             true => "No page shows it to them yet.".into(),
             false => format!("{} can show it to them.", sentence(shows.iter().copied())),

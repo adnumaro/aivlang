@@ -5,25 +5,7 @@
 -error("Web routes require guarded access").
 -endif.
 
--ifdef(AIV_PAGES).
-%% The first word of an address says whether the service or a page answers. No page has the
-%% word of the service.
-http_request(Socket, Owner, Host, {_, Path, _, _} = Request, Keep) ->
-    Base = web_base(),
-    N = byte_size(Base),
-    Own = case Path of
-        <<Base:N/binary>> -> true;
-        <<Base:N/binary, Next, _/binary>> -> Next =:= $/ orelse Next =:= $?;
-        _ -> false
-    end,
-    case Own of
-        true -> web_request(Socket, Owner, Request);
-        false -> page_request(Socket, Owner, Host, Request, Keep)
-    end;
-http_request(Socket, Owner, _, Request, _) -> web_request(Socket, Owner, Request).
--else.
-http_request(Socket, Owner, _, Request, _) -> web_request(Socket, Owner, Request).
--endif.
+web_owns(First) -> <<"/", First/binary>> =:= web_base().
 
 web_request(Socket, Owner, Request) ->
     Start = erlang:monotonic_time(microsecond),
@@ -62,8 +44,6 @@ web_api(Owner, {Method, Path, Headers, Bytes}) ->
         ({record_op,_,_} = Action) -> dispatch(Owner, ?HTTP_BODY(Headers, Action));
         ({collection,_,_} = Page) -> dispatch(Owner, ?HTTP_BODY(Headers, Page));
         ({create,_,_} = Create) -> dispatch(Owner, ?HTTP_BODY(Headers, Create));
-        ({people,_,_,_} = People) -> dispatch(Owner, ?HTTP_BODY(Headers, People));
-        ({share,_,_,_} = Share) -> dispatch(Owner, ?HTTP_BODY(Headers, Share));
         ({changes,_,_,_,_} = Changes) -> dispatch(Owner, ?HTTP_BODY(Headers, Changes));
         ({document,_,_,_} = Operation) -> dispatch(Owner, ?HTTP_BODY(Headers, Operation));
         ({presence,_,_,_,_} = Presence) -> dispatch(Owner, ?HTTP_BODY(Headers, Presence));
@@ -72,7 +52,7 @@ web_api(Owner, {Method, Path, Headers, Bytes}) ->
             true = byte_size(Json) =< ?MAX_FRAME,
             dispatch(Owner, ?HTTP_BODY(Headers, Json))
     end,
-    Route = web_shared(web_route(Path), Owner),
+    Route = web_route(Path),
     {Status, Result} = web_handle(Route, Method, Headers, Body, Call),
     Reply = case Result of
         {stream, Root, Room, Snapshot} ->
@@ -101,8 +81,6 @@ web_route(Path) ->
         _ -> missing
     end.
 
-web_key(Key) when Key =/= <<".">>, Key =/= <<"..">> -> identifier(Key).
-
 web_collection_route(Params) ->
     case web_collection() of
         true -> {collection, Params};
@@ -128,9 +106,6 @@ web_resource(Key, [<<"publish">>]) ->
         {_, <<>>, _, _} -> missing;
         _ -> {publish, Key}
     end;
-web_resource(Key, [<<"people">>]) -> web_people(Key, []);
-web_resource(Key, [<<"people?", Query/binary>>]) ->
-    web_people(Key, binary:split(Query, <<"&">>, [global]));
 web_resource(Key, [Name]) ->
     case web_query_name(Name) of
         true -> {query, Key, Name};
@@ -145,18 +120,6 @@ web_resource(Key, [Name, Id | Tail]) ->
         false -> missing
     end;
 web_resource(_, _) -> missing.
-
-web_people(Key, Params) -> {people, Key, Params}.
-
-%% The form says who may share. With the people in the database somebody can also
-%% leave a record that an earlier form let others share.
-web_shared({people, _, _} = Route, Owner) ->
-    case web_share() =/= none orelse element(1, Owner) =:= people of
-        true -> Route;
-        false -> missing
-    end;
-web_shared(Route, _) -> Route.
-
 
 web_handle(missing, _, _, _, _) -> web_missing();
 web_handle({record_op, _Key, _Route}, _Method, _Headers, _Body, _Call) ->
@@ -185,19 +148,6 @@ web_handle({Kind, Key, Name, Arg}, Method, Headers, _, Call)
             related_read(Key, Name, Kind, Arg, Call);
         _ -> {{405, <<"GET">>}, #{<<"error">> => <<"method">>}}
     end;
-web_handle({people, Key, Args}, 'GET', Headers, _, Call) ->
-    <<"0">> = maps:get(<<"content-length">>, Headers, <<"0">>),
-    Params = lists:foldl(fun web_param/2, #{}, Args),
-    Call({people, Key, maps:get('after', Params, <<>>),
-          maps:get(limit, Params, web_collection_default())});
-web_handle({people, Key, []}, 'POST', _, Body, Call) ->
-    #{<<"person">> := Person, <<"role">> := Role} = Input = Body(),
-    2 = map_size(Input),
-    match = identifier(Person),
-    true = lists:member(Role, [<<"none">>, <<"member">>, <<"editor">>]),
-    Call({share, Key, Person, Role});
-web_handle({people, _, _}, _, _, _, _) ->
-    {{405, <<"GET, POST">>}, #{<<"error">> => <<"method">>}};
 web_handle({collection, Args}, 'GET', Headers, _, Call) ->
     <<"0">> = maps:get(<<"content-length">>, Headers, <<"0">>),
     Params = lists:foldl(fun web_param/2, #{}, Args),
@@ -232,15 +182,14 @@ web_handle({query, Key, Name}, 'POST', _, Body, Call) ->
     case web_read(Key, Call) of
         {200, #{<<"version">> := V, <<"value">> := Value}} ->
             %% Reduce the caller's read to the query's fields before spawn.
-            web_evaluate(Name, Key, V, maps:with(web_query_fields(Name), Value), Request);
+            Given = maps:with(web_query_fields(Name), Value),
+            web_evaluate(fun() -> web_query(Name, Given, Request) end, Key, V);
         Other -> Other
     end;
 web_handle({record, _}, _, _, _, _) ->
     {{405, <<"GET, PUT">>}, #{<<"error">> => <<"method">>}};
 web_handle(_, _, _, _, _) ->
     {{405, <<"POST">>}, #{<<"error">> => <<"method">>}}.
-
-web_missing() -> {404, #{<<"error">> => <<"missing">>}}.
 
 %% Never distinguish a missing record from a denied read until authorization
 %% succeeds. The existing transaction applies gate_read and rechecks access.
@@ -364,52 +313,4 @@ web_fetch({postgres, Conn, {_, Seal}} = Live, Keys, Acc, What) ->
             web_fetch(Live, Keys, Next, What)
     end.
 
-%% Hold no database locks while running the pure query. Give the worker
-%% only the filtered snapshot and ordinary input. Encode and bound the whole
-%% reply before passing it back to the reader.
-web_evaluate(Name, Key, V, Value, Request) ->
-    {Pid, Ref} = spawn_opt(fun() ->
-        process_flag(sensitive, true),
-        Result = try
-            {Code, Field, Answer} = case web_query(Name, Value, Request) of
-                {rejected, Error} when is_map(Error) -> {422, <<"error">>, Error};
-                Success when is_map(Success) -> {200, <<"value">>, Success}
-            end,
-            Json = encode_reply(#{<<"key">> => Key, <<"version">> => V, Field => Answer}),
-            true = iolist_size(Json) =< ?MAX_FRAME,
-            {Code, iolist_to_binary(Json)}
-        catch
-            throw:bad_record -> invalid;
-            _:_ -> failed
-        end,
-        exit({web, Result})
-    end, [monitor, {max_heap_size, #{size => 4000000, kill => true, error_logger => false}}]),
-    Failure = {503, #{<<"error">> => <<"unavailable">>}},
-    receive
-        {'DOWN', Ref, process, Pid, {web, {Status, Bytes}}} -> {Status, Bytes};
-        {'DOWN', Ref, process, Pid, {web, invalid}} -> {400, #{<<"error">> => <<"invalid">>}};
-        {'DOWN', Ref, process, Pid, _} -> Failure
-    after 1000 ->
-        exit(Pid, kill),
-        demonitor(Ref, [flush]),
-        Failure
-    end.
-
-respond(Socket, Code, Reply) -> web_respond(Socket, Code, Reply, false).
-
-web_respond(Socket, Code, Reply, Head) ->
-    {Status, Extra} = case Code of
-        200 -> {<<"200 OK">>, []};
-        400 -> {<<"400 Bad Request">>, []};
-        403 -> {<<"403 Forbidden">>, []};
-        404 -> {<<"404 Not Found">>, []};
-        {405, Allow} -> {<<"405 Method Not Allowed">>, [<<"Allow: ">>, Allow, <<"\r\n">>]};
-        409 -> {<<"409 Conflict">>, []};
-        414 -> {<<"414 URI Too Long">>, []};
-        431 -> {<<"431 Request Header Fields Too Large">>, []};
-        422 -> {<<"422 Unprocessable Content">>, []};
-        503 -> {<<"503 Service Unavailable">>, []}
-    end,
-    Json = case is_binary(Reply) of true -> Reply; false -> encode_reply(Reply) end,
-    http_send(Socket, Status, [<<"Cache-Control: no-store\r\n">>, Extra], Json, Head).
 -endif.

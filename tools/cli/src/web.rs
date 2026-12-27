@@ -1,6 +1,6 @@
 //! Guarded HTTP resources. Only the manifest can expose a named query.
 //! A query receives a member projection and a separate, closed request.
-mod openapi;
+pub(crate) mod openapi;
 mod projection;
 mod records;
 mod related;
@@ -15,8 +15,8 @@ use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
-const COLLECTION_DEFAULT: usize = 20;
-const COLLECTION_MAX: usize = 100;
+pub(crate) const COLLECTION_DEFAULT: usize = 20;
+pub(crate) const COLLECTION_MAX: usize = 100;
 const ROOM_TTL_SECONDS: usize = 15;
 const ROOM_MAX_PEERS: usize = 64;
 const EDIT_WINDOW: usize = 16;
@@ -24,28 +24,6 @@ const DOCUMENT_MAX_TARGETS: usize = 64;
 const DOCUMENT_MAX_USES: usize = 1024;
 /// The slots of a person whose records the file of the operator names.
 pub(crate) const OWNED_IN_FILE: u32 = 64;
-
-/// Whether the people of this service can be in the database. A record comes into
-/// being there only when a person creates it.
-pub(crate) fn people(app: &Checked) -> bool {
-    app.dispatch.is_none()
-        && app.shards().is_empty()
-        && app
-            .gate
-            .as_ref()
-            .is_some_and(|gate| gate.owned.is_some() && gate.related.is_none() && !gate.documents)
-}
-
-/// What only a namespace with its people in the database can do for this service.
-#[cfg(feature = "server")]
-pub(crate) fn needs_people(app: &Checked) -> Option<String> {
-    let gate = app.gate.as_ref()?;
-    match (&gate.policy.share, gate.owned) {
-        (Some(role), _) => Some(format!("share.by={role}")),
-        (None, Some(most)) if most > OWNED_IN_FILE => Some(format!("owned={most}")),
-        _ => None,
-    }
-}
 
 pub(crate) struct Service {
     pub records: Option<String>,
@@ -101,7 +79,7 @@ pub(crate) fn fields(app: &Checked, record: &Ty) -> BTreeMap<String, Ty> {
 /// Whether a browser signs in to the pages of this service, which need a table for that.
 #[cfg(feature = "server")]
 pub(crate) fn sessions(app: &Checked) -> bool {
-    app.gate.is_some() && app.pages.is_some()
+    !app.kinds.is_empty() && app.pages.is_some()
 }
 
 /// Every stored value with the lowest role that reads it and its type. Named
@@ -177,7 +155,7 @@ pub(crate) fn record_families(app: &Checked) -> impl Iterator<Item = (&String, &
         .flatten()
 }
 
-fn segment(s: &str) -> bool {
+pub(crate) fn segment(s: &str) -> bool {
     valid_name(s) && !s.contains('/') && s.len() <= 64
 }
 
@@ -199,9 +177,97 @@ fn operation_target<'a>(app: &'a Checked, operation: &str) -> Option<(&'a TypedF
     ))
 }
 
-fn binary_fields(fields: &BTreeMap<String, Ty>) -> String {
+/// One question about a record: what it reads, what it takes and what it gives.
+struct Asked {
+    selected: Vec<String>,
+    body: Ty,
+    answer: Ty,
+    rejected: Option<Ty>,
+    /// Its body for the host, with a Value and a Request.
+    call: String,
+}
+
+/// The operation of a question. `seen` says whether whoever may ask reads a field of this type.
+fn asked(
+    app: &Checked,
+    name: &str,
+    operation: &str,
+    reads: Option<&Vec<String>>,
+    seen: &dyn Fn(&String, &Ty) -> bool,
+) -> Result<Asked, Diagnostic> {
+    let missing = || {
+        invalid(format!(
+            "Route {name} requires an exported pure operation (view, request) -> response or Result(response, reason). Use public records."
+        ))
+    };
+    let (handler, target) = operation_target(app, operation).ok_or_else(missing)?;
+    let [view, body] = handler.arguments.as_slice() else {
+        return Err(missing());
+    };
+    let ty = |t: &aiv_core::type_::Type| Ty::of(t, &mut BTreeMap::new());
+    let view = ty(&view.type_);
+    let body = ty(&body.type_);
+    let output = ty(&handler.return_type);
+    let (answer, rejected) = match &output {
+        Ty::Named(_, m, t, parts) if m == aiv_core::type_::PRELUDE_MODULE_NAME && t == "Result" => {
+            (parts[0].clone(), Some(parts[1].clone()))
+        }
+        _ => (output.clone(), None),
+    };
+    let wire = |t| typed_vote::web_record(t, &app.modules);
+    let (projection, request, response) = (wire(&view)?, wire(&body)?, wire(&answer)?);
+    let callee = format!("{target}(View, Body)");
+    let result = if let Some(reason) = &rejected {
+        let failure = wire(reason)?;
+        format!(
+            "case {callee} of\n        {{ok,V}} -> web_encode({response},V);\n        {{error,E}} -> {{rejected,web_encode({failure},E)}}\n    end"
+        )
+    } else {
+        format!("web_encode({response}, {callee})")
+    };
+    let selected = fields(app, &view);
+    if let Some(approved) = reads
+        && (selected.len() != approved.len()
+            || approved.iter().any(|field| !selected.contains_key(field)))
+    {
+        return Err(Diagnostic::project(
+            "H005",
+            format!(
+                "queries/{name} reads {}, and the type of the first parameter of {operation} has {}. Give both the same fields.",
+                approved.join(", "),
+                selected.keys().cloned().collect::<Vec<_>>().join(", ")
+            ),
+        ));
+    }
+    if let Some((field, _)) = selected.iter().find(|(field, ty)| !seen(field, ty)) {
+        return Err(Diagnostic::project(
+            "H002",
+            format!(
+                "Route {name} cannot select {field}. Use a field that a member may read, with the same nominal type as the stored record."
+            ),
+        ));
+    }
+    let call = format!(
+        "    View = web_project({projection}, Value),\n    Body = decode_record({request}, Request),\n    {result}"
+    );
+    Ok(Asked { selected: selected.into_keys().collect(), body, answer, rejected, call })
+}
+
+/// The same question for the host of a service with kinds: its body, and the fields that it reads.
+pub(crate) fn question(
+    app: &Checked,
+    name: &str,
+    operation: &str,
+    reads: Option<&Vec<String>>,
+    seen: &dyn Fn(&String, &Ty) -> bool,
+) -> Result<(String, String), Diagnostic> {
+    let own = asked(app, name, operation, reads, seen)?;
+    Ok((own.call, binary_fields(&own.selected)))
+}
+
+fn binary_fields(fields: &[String]) -> String {
     fields
-        .keys()
+        .iter()
         .map(|field| format!("<<\"{field}\">>"))
         .collect::<Vec<_>>()
         .join(",")
@@ -265,74 +331,18 @@ pub(crate) fn check(
                 "Use a lowercase route name of up to 64 characters. The names publish and people are for the service.",
             ));
         }
-        let missing = || {
-            invalid(format!(
-                "Route {name} requires an exported pure operation (view, request) -> response or Result(response, reason). Use public records."
-            ))
-        };
-        let (handler, target) = operation_target(app, operation).ok_or_else(missing)?;
-        let [view, body] = handler.arguments.as_slice() else {
-            return Err(missing());
-        };
-        let ty = |t: &aiv_core::type_::Type| Ty::of(t, &mut BTreeMap::new());
-        let view = ty(&view.type_);
-        let body = ty(&body.type_);
-        let output = ty(&handler.return_type);
-        let (answer, rejected) = match &output {
-            Ty::Named(_, m, t, parts)
-                if m == aiv_core::type_::PRELUDE_MODULE_NAME && t == "Result" =>
-            {
-                (&parts[0], Some(&parts[1]))
-            }
-            _ => (&output, None),
-        };
-        let wire = |t| typed_vote::web_record(t, &app.modules);
-        let (projection, request, response) = (wire(&view)?, wire(&body)?, wire(answer)?);
-        let callee = format!("{target}(View, Body)");
-        let result = if let Some(reason) = rejected {
-            let failure = wire(reason)?;
-            format!(
-                "case {callee} of\n        {{ok,V}} -> web_encode({response},V);\n        {{error,E}} -> {{rejected,web_encode({failure},E)}}\n    end"
-            )
-        } else {
-            format!("web_encode({response}, {callee})")
-        };
-        let selected = fields(app, &view);
-        if let Some(approved) = config.reads.get(name)
-            && (selected.len() != approved.len()
-                || approved.iter().any(|field| !selected.contains_key(field)))
-        {
-            return Err(Diagnostic::project(
-                "H005",
-                format!(
-                    "queries/{name} reads {}, and the type of the first parameter of {operation} has {}. Give both the same fields.",
-                    approved.join(", "),
-                    selected.keys().cloned().collect::<Vec<_>>().join(", ")
-                ),
-            ));
-        }
-        for (field, t) in &selected {
-            if visible.get(field) != Some(t) {
-                return Err(Diagnostic::project(
-                    "H002",
-                    format!(
-                        "Route {name} cannot select {field}. Use a field that a member may read, with the same nominal type as the stored record."
-                    ),
-                ));
-            }
-        }
+        let own = asked(app, name, operation, config.reads.get(name), &|field, ty| {
+            visible.get(field) == Some(ty)
+        })?;
         let path = format!("{base}/{{key}}/{name}");
-        let mut post = openapi::query(app, &body, answer, rejected, config.owned);
+        let mut post = openapi::query(app, &own.body, &own.answer, own.rejected.as_ref(), config.owned);
         post["x-aiv-operation"] = json!(operation);
         spec["paths"][&path] = json!({"post":post});
-        routes.insert(
-            name,
-            json!({"operation":operation,"read":selected.keys().collect::<Vec<_>>()}),
-        );
+        routes.insert(name, json!({"operation":operation,"read":own.selected}));
         writeln!(names, "web_query_name(<<\"{name}\">>) -> true;").unwrap();
-        let keys = binary_fields(&selected);
+        let keys = binary_fields(&own.selected);
         writeln!(selectors, "web_query_fields(<<\"{name}\">>) -> [{keys}];").unwrap();
-        writeln!(calls, "web_query(<<\"{name}\">>, Value, Request) ->\n    View = web_project({projection}, Value),\n    Body = decode_record({request}, Request),\n    {result};").unwrap();
+        writeln!(calls, "web_query(<<\"{name}\">>, Value, Request) ->\n{};", own.call).unwrap();
     }
     // A changed HTTP authority surface needs a new directory activation.
     // Keep storage and the grant identity of non-web projects unchanged.
@@ -375,13 +385,6 @@ pub(crate) fn check(
             "key":"host","request_ids":"per_owner"});
     }
     dispatch.push_str(&owned);
-    let share = gate.policy.share.as_deref().unwrap_or("none");
-    writeln!(dispatch, "web_share() -> {share}.").unwrap();
-    if share != "none" {
-        report["get"] = json!("filtered");
-        report["people"] = json!({"path":format!("{base}/{{key}}/people"),"share":share,
-            "list":"GET","change":"POST","roles":["editor","member","none"]});
-    }
     let collections = related::dispatch(&config);
     if related.is_some() {
         authority.push_str(&collections);
@@ -481,9 +484,8 @@ pub(crate) fn check(
 }
 
 pub(crate) fn document(app: &Checked) -> Result<&Value, Diagnostic> {
-    app.web
-        .as_ref()
-        .map(|service| &service.spec)
+    let rows = app.rows.as_ref().map(|rows| &rows.spec);
+    rows.or(app.web.as_ref().map(|service| &service.spec))
         .ok_or_else(|| invalid("No form in contracts/web/ in this project."))
 }
 
@@ -491,9 +493,10 @@ pub(crate) fn document(app: &Checked) -> Result<&Value, Diagnostic> {
 impl Service {
     pub fn host(&self) -> String {
         format!(
-            "{}\n{}\n{}\n{}\n{}\n{}\n{}",
+            "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
             self.dispatch,
             aiv_http::WEB_CODEC,
+            aiv_http::WEB_ANSWER,
             aiv_http::WEB,
             aiv_server::OWNED,
             aiv_server::RELATED,
@@ -519,7 +522,7 @@ fn worker_selection_matches_the_checked_projection_without_changing_grants() {
     assert!(host.contains(r#"web_query_fields(<<"estimate">>) -> [<<"effort">>,<<"status">>];"#));
     assert!(
         host.contains(
-            "web_evaluate(Name, Key, V, maps:with(web_query_fields(Name), Value), Request)"
+            "Given = maps:with(web_query_fields(Name), Value)"
         )
     );
 }

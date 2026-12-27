@@ -1,0 +1,17 @@
+main next Order = next.lines != [] && next.total > 0
+place input Place cart Cart shop Shop products Dict(product.Key, Product) =
+  lines = map(cart.lines, bought(products))
+  !shop.open -> Error("closed")
+  !all(lines, priced) -> Error("sold_out")
+  _ -> Ok(Order(shop: cart.shop, lines:, total: fold(lines, 0, more), stage: Placed))
+bought line Line products = case dict.get(products, line.product)
+  Ok(Product(name:, price:, sale: Selling, ..)) -> Bought(product: line.product, name:, count: line.count, price:)
+  _ -> Bought(product: line.product, name: "", count: line.count, price: 0)
+priced line Bought = line.price > 0
+more sum line Bought = sum + line.price * line.count
+send ctx Acting old Order =
+  ctx.role == Editor && old.stage == Placed -> Ok(Order(..old, stage: Sent))
+  _ -> Error("not_now")
+cancel old Order =
+  old.stage == Placed -> Ok(Order(..old, stage: Cancelled))
+  _ -> Error("not_now")

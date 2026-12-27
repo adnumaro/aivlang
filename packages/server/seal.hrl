@@ -26,8 +26,10 @@ seal_keys(Scope, {Cipher, KeyId, Env, _Role}, Shape) ->
 seal_index(#{index := Index}, Kind, Value) ->
     crypto:mac(hmac, sha256, Index, [Kind, 0, Value]).
 
-seal_metadata(Seal, #{<<"id">> := Id, <<"key">> := Key, <<"version">> := V}) ->
-    [seal_index(Seal, <<"request">>, Id), seal_index(Seal, <<"entity">>, Key), V + 1].
+seal_metadata(Seal, #{<<"id">> := Id, <<"key">> := Key, <<"version">> := V} = Command) ->
+    %% In a service with kinds of record two kinds can have the same key.
+    Name = case Command of #{<<"kind">> := Tag} -> <<Tag/binary, 0, Key/binary>>; _ -> Key end,
+    [seal_index(Seal, <<"request">>, Id), seal_index(Seal, <<"entity">>, Name), V + 1].
 
 seal_aad(#{context := Context}, Position, Request, Entity, Revision)
         when byte_size(Request) =:= 32, byte_size(Entity) =:= 32,

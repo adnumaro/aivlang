@@ -135,15 +135,33 @@ pub(crate) fn host(app: &Checked) -> String {
     };
     let all = files.names.iter().chain([&script]).chain(&rules);
     let rows: Vec<_> = all.enumerate().map(row).collect();
-    let shown = app.gate.iter().flat_map(|gate| &gate.shown);
-    let shown = shown.map(|(field, plain)| format!("<<\"{field}\">> => {plain}"));
-    let shown: Vec<_> = shown.collect();
+    let mut kinds = String::new();
+    for kind in &app.kinds {
+        let shown = kind.shown.iter().map(|(field, plain)| format!("<<\"{field}\">> => {plain}"));
+        let shown: Vec<_> = shown.collect();
+        for (own, value) in [
+            ("own_shape", kind.shape().to_owned()),
+            ("own_open", kind.open().to_string()),
+            ("own_shown", format!("#{{{}}}", shown.join(","))),
+        ] {
+            kinds += &format!("{own}(<<\"{}\">>) -> {value};\n", kind.name);
+        }
+    }
+    // The clauses of one function stand together.
+    let mut kinds: Vec<_> = kinds.lines().map(str::to_owned).collect();
+    kinds.sort();
+    let kinds: String = ["own_open", "own_shape", "own_shown"]
+        .iter()
+        .map(|own| {
+            let all = kinds.iter().filter(|line| line.starts_with(own));
+            all.map(|line| format!("{line}\n")).collect::<String>() + &format!("{own}(_) -> error(no_kind).\n")
+        })
+        .collect();
     format!(
-        "{}{}own_files() -> [{}].\nown_shown() -> #{{{}}}.\n",
+        "{}{}own_files() -> [{}].\n{kinds}",
         functions(app, site),
         crate::acts::host(app),
         rows.join(",\n    "),
-        shown.join(",")
     )
 }
 

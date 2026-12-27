@@ -1,0 +1,64 @@
+%% What every guarded service does with a request, whether its people stand in a file of the
+%% operator (access.hrl) or are rows of the database (people.hrl).
+%% Only an explicit policy decision may produce a denial in private traces.
+%% Runtime failures still receive the same opaque response on the wire.
+gate_require(true) -> ok;
+gate_require(false) -> throw(aiv_denied).
+
+%% Somebody else was faster.
+gate_fresh(true) -> ok;
+gate_fresh(false) -> throw(aiv_changed).
+
+%% The same request was done before, with these values or with others.
+gate_again(true) -> ok;
+gate_again(false) -> throw(aiv_sent).
+
+gate_lookup(Key,Map) ->
+    case maps:find(Key,Map) of
+        {ok,Value} -> Value;
+        error -> throw(aiv_denied)
+    end.
+
+%% The directory supplies a stable, non-reassignable local subject. Scope
+%% references to one document. Keep them inside the authenticated frame,
+%% independent of the current credential, encryption key and review policy.
+gate_ref(Ns,Key,Actor) ->
+    binary:encode_hex(crypto:hash(sha256,[<<"aiv/access/2/actor">>,0,Ns,0,Key,0,Actor]),lowercase).
+
+gate_voted(Outcome) ->
+    case Outcome of
+        commit -> ok;
+        invalid_record -> throw(aiv_invalid);
+        {reject,Why} -> throw({aiv_rejected,Why});
+        failed -> error(vote_failed)
+    end.
+
+gate_packet({http,<<"Bearer ",Token/binary>>,Bytes}) -> {Token,Bytes};
+gate_packet(<<Token:64/binary," ",Bytes/binary>>) -> {Token,Bytes}.
+
+gate_input(Input) ->
+    try
+        {Token,Payload} = gate_packet(Input),
+        hex(Token),
+        {Token,?ACTION(Payload)}
+    catch error:_ -> throw(aiv_invalid) end.
+
+gate_transact(Input, State) ->
+    try
+        {Token,Action} = gate_input(Input),
+        Digest = binary:encode_hex(crypto:hash(sha256,Token),lowercase),
+        {Result,Outcome} = gate_authorized(Digest, Action, State),
+        Status = case Outcome of conflict -> 409; capacity -> 503; missing -> 404; _ -> 200 end,
+        {Status,Result,State,Outcome}
+    catch
+        throw:aiv_invalid -> gate_refusal(State,invalid);
+        %% The caller may see the list. Only its place in it is unknown.
+        throw:aiv_position -> {400,#{<<"error">> => <<"position">>},State,invalid};
+        throw:Why when Why =:= aiv_denied; Why =:= aiv_changed; Why =:= aiv_sent -> gate_refusal(State,denied);
+        %% The words of the rule are for the program and not for whoever asks.
+        throw:Why when Why =:= aiv_rejected; element(1,Why) =:= aiv_rejected -> gate_refusal(State,reject);
+        throw:aiv_stale_directory -> gate_refusal(State,stale_directory);
+        _:_ -> gate_refusal(State,unavailable)
+    end.
+
+gate_refusal(State,Outcome) -> {403,#{<<"error">> => <<"denied">>},State,Outcome}.

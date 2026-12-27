@@ -94,7 +94,7 @@ pub(super) fn issues(
     // prevents writes. Match the exact set for each mode independently.
     let (append_grant, append_policy) = if rows {
         (
-            "('tokens','SELECT'), ('grants','SELECT'), ",
+            "('kinds','SELECT'), ('records','SELECT'), ('tokens','SELECT'), ('grants','SELECT'), ",
             format!(
                 "
                  UNION ALL
