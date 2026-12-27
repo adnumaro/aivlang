@@ -1,0 +1,36 @@
+tools/cli/tests/people_postgres/pages.rs
+  s_b761624552504c::t_b8b8d45db478d9 1-106
+tools/cli/tests/people_postgres.rs
+  s_b761624552504c::t_8674f5d6d9ee9d 10-11
+tools/cli/tests/people_postgres/service.rs
+  s_b761624552504c::t_b8b8d45db478d9 50,57-58,60-62,78,80-81
+  s_b761624552504c::t_8674f5d6d9ee9d 51-56,75-77,79,82-86,203-206,208-212,228
+  s_b761624552504c::t_331d567dac76f3 63-65
+tools/cli/tests/people_postgres/kinds.rs
+  s_b761624552504c::t_b15423ca666565 166,256,258-259,269,325-326,448,451,465
+  s_b761624552504c::t_331d567dac76f3 171-172,319-323
+  s_b761624552504c::t_eeb1d7653ca6a5 196-199,202-204,207-255,257,260-268,270-318,324,327-447,449-450,452-464,466-565
+  s_b761624552504c::t_2052b29ce99c40 1-165,167-170,173-195,200-201,205-206,566
+tools/cli/tests/people_postgres/keys.rs
+  s_b761624552504c::t_8674f5d6d9ee9d 38-41,44,87
+packages/http/web_codec.hrl
+  s_b761624552504c::t_528e70031f3330 17
+tools/cli/tests/walk.rs
+  s_b761624552504c::t_534533dc7577de 150
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "34495cdbe385a4843c4d641d4e079a46ebf170ba",
+  "prompts": {},
+  "sessions": {
+    "s_b761624552504c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02c8b7cb-8ba9-4bca-84b1-f9ae54323915",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
