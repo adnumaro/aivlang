@@ -86,11 +86,6 @@ fn lessons_and_discovery_use_the_checked_program() {
     projects::modules(&own, &grants.replace("aiv/dict", "aiv/html"));
     fs::write(own.join("src/main.aivl"), program).unwrap();
     assert!(kit(&own, &["check"]).starts_with("OK · 1 module · 3 functions"));
-    let card = html.split_once("closers:\n").unwrap().1.split_once("Text, inline").unwrap().0;
-    fs::create_dir(own.join("static")).unwrap();
-    fs::write(own.join("static/site.css"), ".note {}\n").unwrap();
-    fs::write(own.join("src/main.aivl"), format!("{program}{card}")).unwrap();
-    assert!(kit(&own, &["build"]).starts_with("Built"));
     // And this one is a whole site, with the command that fills its contract.
     let pages = kit(root, &["teach", "--pages"]);
     let line = |start: &str| pages.lines().find(|line| line.starts_with(start)).unwrap();

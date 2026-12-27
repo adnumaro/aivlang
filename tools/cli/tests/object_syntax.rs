@@ -172,7 +172,7 @@ fn keys_are_static_and_unique_within_each_object_after_decoding() {
 fn malformed_fields_cannot_escape_their_group_or_hide_a_statement() {
     for (bad, code) in [
         ("# {}", "P004"),
-        ("#{", "P004"),
+        ("#{", "P003"),
         ("#{,}", "P007"),
         ("#{x}", "P004"),
         ("#{x:}", "P004"),

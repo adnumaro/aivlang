@@ -394,11 +394,7 @@ page names =
   Html(lang: "en", title: "People", head: html.description("Who works here"), before: [], main: [html.h1("People"), people], after: [])
 item name = html.fragment(name), name |> html.a html.li
 main = ["Ada", "Bo"] |> page html.render
-An element has its name in HTML and takes its parts in one list. html.class("a b"), html.id("x") and html.lang("fr") stand in that list with the children. html.id("x") writes id="x". One part, or one text, stands without a list, as in html.h1("People") and html.p(html.br). Beside other parts a text is html.text("a").
-Name a part in a row of its own, and write each row as one chain, with the list before its element. Then no row ends in a run of closers:
-card =
-  note = [html.class("note"), html.text("Two are open.")] |> html.p
-  [html.h2("Tasks"), note] |> html.section
+An element has its name in HTML and takes its parts in one list. html.class("a b"), html.id("x") and html.lang("fr") stand in that list with the children. html.id("x") writes id="x". One part, or one text, stands without a list, as in html.h1("People") and html.p(html.br). Beside other parts a text is html.text("a"). Name each part in a row of its own, as people above, and write a row as one chain, the list before its element. Then no row ends in a run of closers.
 Text, inline elements and links stand in p h1 h2 h3 h4 h5 h6 pre dt caption, and in the inline elements span strong em small mark cite q code kbd sub sup. html.time(day, [...]) is one too, with a Day of aiv/day.
 Everything stands in header nav section article aside footer div blockquote figure figcaption li dd th td. figcaption goes in figure. html.details(html.summary([...]), [...]) opens when somebody presses the summary.
 html.nav("Contents", [...]) and html.aside("Tips", [...]) take the name that a person hears for them first.
@@ -1469,7 +1465,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Object fields accept String, Int, Bool or Value. Type unresolved parameters, as in n Int. Wrap a List(Value) with json.array(xs)."
         }
         "P003" => {
-            "Close each ( [ and { in the order in which they open. If one closer is missing or too many and only one place gives a right program, the Kit writes it. Else the message has the row for each place. Name a part in a row of its own, and few are open at once. Write name x y = expression on one line. Indent continuation lines for case arms, leading bindings and decisions. One guard per line, then _ -> value. Never nest rows inside a case arm. A pattern for a list has one ..rest, at its end."
+            "Close each ( [ and { in the order in which they open. The Kit writes a closer if only one place is right, and otherwise shows the rows. Write name x y = expression on one line. Indent continuation lines for case arms, leading bindings and decisions. One guard per line, then _ -> value. Never nest rows inside a case arm. A pattern for a list has one ..rest, at its end."
         }
         "P002" | "E202" => {
             "Match the approved public contract. Queries cannot write. In equations, omit ! for pure functions and attach required effects to the header, as in main!Print = print(\"ok\")."

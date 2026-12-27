@@ -10,7 +10,7 @@ use crate::{position, repair::Evidence};
 use std::collections::BTreeSet;
 
 /// More places than an equation of a common size has. Each one costs a check of the project.
-const PLACES: usize = 24;
+const PLACES: usize = 12;
 
 /// shortcut: the time to find the places grows with the square of the tokens. A longer
 /// equation gets the message alone. Go through it once if such equations become common.
@@ -277,7 +277,9 @@ pub(super) fn parsed(
 pub(super) fn check(module: &str, source: &str, tokens: &[Spanned]) -> Result<(), Diagnostic> {
     for line in declarations(source, tokens) {
         // A type declaration says for itself what it misses.
-        if !matches!(line[0].1, Token::Name { .. }) {
+        // A brace without its # belongs to another language, and that is the fault to name.
+        let brace = |pair: &[Spanned]| pair[1].1 == Token::LeftBrace && pair[0].1 != Token::Hash;
+        if !matches!(line[0].1, Token::Name { .. }) || line.windows(2).any(brace) {
             continue;
         }
         let written = line.iter().filter(|t| t.0 < t.2 && t.1 != Token::NewLine);
