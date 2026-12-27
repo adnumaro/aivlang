@@ -36,7 +36,7 @@ The research behind the documentation is in the [product book](docs/research/REA
 
 ## Build and run
 
-You need Git, [just](https://just.systems/man/en/installation.html), [stable Rust and Cargo](https://rustup.rs/), [Erlang/OTP 28.4 or newer](https://www.erlang.org/downloads) with `erlc` and `escript` on your path, and a C compiler. On macOS the Apple Command Line Tools have one. Services need OTP 29, and the command that tries them on a disposable database needs Docker. The documentation needs Node.js 22.
+You need Git, [just](https://just.systems/man/en/installation.html), [stable Rust and Cargo](https://rustup.rs/), [Erlang/OTP 28.4 or newer](https://www.erlang.org/downloads) with `erlc` and `escript` on your path, and a C compiler. On macOS the Apple Command Line Tools have one. Services need OTP 29, and the command that tries them on a disposable database needs Docker. The tests, and [the approval of a contract](docs/guide/pages/contracts.md#signing), need an OTP with OpenSSL 3.5 or newer. The documentation needs Node.js 22.
 
 ```sh
 git clone https://github.com/adnumaro/aivlang.git

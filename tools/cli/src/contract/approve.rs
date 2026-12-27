@@ -5,30 +5,25 @@
 //! in src/ needs no new signature. An environment without a trust file asks for none.
 use super::{
     hold, say,
-    seal::hex,
-    trust::{self, Key, Role, Trust},
+    store::{last, remember},
+    trust::{self, BOTH, Key, Role, Trust},
 };
-use crate::{Diagnostic, infra::identifier, runtime::shape_id};
+use crate::{Diagnostic, runtime::shape_id};
 use aiv_transition::{
     form::{self, OUTBOUND, lower::Forms, store},
     show::{self, Message, Name},
     shown,
 };
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    fs,
-    path::Path,
-};
+use std::{collections::BTreeSet, path::Path};
 
 pub const FILE: &str = "contracts/project.seal";
 
-/// Which forms there are, what they grant, a line for each value, and who signed for it.
+/// Which forms there are and what they grant, a line for each value.
 #[derive(Default)]
 struct Approval {
     rows: Vec<String>,
     /// The declarations beside the forms, each with the form in front.
     types: Vec<String>,
-    signatures: BTreeMap<String, String>,
 }
 
 impl Approval {
@@ -52,7 +47,6 @@ impl Approval {
         Ok(Self {
             rows,
             types: types.map(|(whole, own)| format!("{whole} {own}")).collect(),
-            signatures: BTreeMap::new(),
         })
     }
 
@@ -69,9 +63,7 @@ impl Approval {
     }
 
     fn text(&self) -> String {
-        let signed = self.signatures.iter();
-        let signed: String = signed.map(|(name, by)| format!("  {name} {by}\n")).collect();
-        format!("digest {}\n{}\nsignatures\n{signed}", self.digest(), self.body())
+        format!("digest {}\n{}", self.digest(), self.body())
     }
 
     /// Only a text that this Kit writes for values that a form can have. After an edit by
@@ -83,15 +75,7 @@ impl Approval {
         });
         let mut part = || parts.next()?;
         let (rows, types) = (part()?, part()?);
-        let signed = part()?.into_iter().map(|line| {
-            let (name, by) = line.split_once(' ')?;
-            Some((name.to_owned(), by.to_owned()))
-        });
-        let own = Self {
-            rows,
-            types,
-            signatures: signed.collect::<Option<_>>()?,
-        };
+        let own = Self { rows, types };
         (own.text() == text && own.plain()).then_some(own)
     }
 
@@ -118,12 +102,10 @@ impl Approval {
             })
         };
         let ordered = |rows: &[String]| rows.is_sorted_by(|a, b| a < b);
-        let signed = |(name, by): (&String, &String)| identifier(name) && hex(by, 128);
         ordered(&self.rows)
             && ordered(&self.types)
             && self.rows.iter().all(row)
             && self.types.iter().all(declared)
-            && self.signatures.iter().all(signed)
     }
 
     /// The lines that one of the two has and the other has not.
@@ -134,19 +116,6 @@ impl Approval {
         lines.extend(now.difference(&old).map(|row| (row.clone(), '+')));
         lines.sort();
         lines.into_iter().map(|(row, sign)| format!("  {sign} {row}")).collect()
-    }
-
-    /// The signatures of listed approvers that hold for these lines.
-    fn holding(&self, trust: &Trust) -> Result<Vec<String>, Diagnostic> {
-        let message = trust.contracts(&self.digest());
-        let signed: Vec<_> = self
-            .signatures
-            .iter()
-            .map(|(name, by)| (name.clone(), message.clone(), by.clone()))
-            .collect();
-        let good = trust.verify(Role::Approver, &signed)?;
-        let good = signed.iter().zip(good).filter(|(_, good)| *good);
-        Ok(good.map(|((name, ..), _)| trust.approver(name)).collect())
     }
 }
 
@@ -192,10 +161,11 @@ pub fn judge(
         lines.push(shown!["Undo what you did not mean. ", sign]);
         return Ok(Some(Err(Diagnostic::project("U006", Message::lines(&lines)))));
     }
-    let by = old.holding(trust)?;
+    let signatures = trust::signatures(root, FILE)?;
+    let (by, lacks) = trust.approvers(FILE, &trust.contracts(&old.digest()), &signatures)?;
     if by.len() < trust.approvals {
         let why = format!(
-            "{FILE} · {} of {} approvals of a key that this environment trusts. {sign}",
+            "{FILE} · {} of {} approvals of a key that this environment trusts. {lacks}{sign}",
             by.len(),
             trust.approvals
         );
@@ -219,15 +189,11 @@ pub fn seal(root: &Path, key: Option<&Path>, expect: Option<&str>) -> Result<(),
     // Two approvers can sign at the same time, and each adds a signature.
     let held = hold(root)?;
     let forms = Forms::read(root)?;
-    let mut new = Approval::of(&forms)?;
+    let new = Approval::of(&forms)?;
     let old = sealed(root).ok().flatten();
-    // An approval is of one text. Another text loses it.
-    if let Some(old) = old.as_ref().filter(|old| old.digest() == new.digest()) {
-        new.signatures = old.signatures.clone();
-    }
     let digest = new.digest();
     let Some(key) = key else {
-        held.put(FILE, new.text())?;
+        held.seal(FILE, &new.text())?;
         match &old {
             Some(old) if old.digest() == digest => say(format!("Unchanged {FILE} · {digest}")),
             _ => say(format!("Sealed {FILE} · {digest} · Nobody has approved it.")),
@@ -239,7 +205,6 @@ pub fn seal(root: &Path, key: Option<&Path>, expect: Option<&str>) -> Result<(),
         .ok_or_else(|| trust::wrong("This environment trusts no key. Nothing was signed."))?;
     let holder = Key::read(root, key)?;
     let message = trust.contracts(&digest);
-    let signature = trust.sign(Role::Approver, &holder, &message)?;
     let statement = shape_id(&message);
     // What this key signed last lies beside it, where no author can write.
     let kept = trust.memory(key, "project");
@@ -251,10 +216,14 @@ pub fn seal(root: &Path, key: Option<&Path>, expect: Option<&str>) -> Result<(),
             ));
         }
         None => {
-            let last = fs::read_to_string(&kept).ok().and_then(|text| Approval::read(&text));
-            let own = |last: &Approval| Ok::<_, Diagnostic>(last.holding(&trust)?.contains(&trust.approver(&holder.name)));
+            trust.admit(Role::Approver, &holder)?;
+            let last = last(&kept).and_then(|(text, by)| Some((Approval::read(&text)?, by)));
             let last = match last {
-                Some(last) => own(&last)?.then_some(last),
+                Some((last, by)) => {
+                    let text = trust.contracts(&last.digest());
+                    let own = trust.verify(Role::Approver, &[(&holder.name, &text, &by)])?;
+                    (own == [BOTH]).then_some(last)
+                }
                 None => None,
             };
             say(match last {
@@ -278,9 +247,11 @@ pub fn seal(root: &Path, key: Option<&Path>, expect: Option<&str>) -> Result<(),
             return Ok(());
         }
     }
-    new.signatures.insert(holder.name.clone(), signature);
-    fs::write(&kept, new.text())?;
-    held.put(FILE, new.text())?;
+    let old = trust::signatures(root, FILE)?.remove(&holder.name).unwrap_or_default();
+    let signature = trust.sign(Role::Approver, &holder, &message, &old)?;
+    remember(&kept, &new.text(), &signature)?;
+    held.seal(FILE, &new.text())?;
+    held.put(&trust::sig(FILE, &holder.name), signature)?;
     say(format!("Signed {FILE} · {}", trust.approver(&holder.name)));
     Ok(())
 }

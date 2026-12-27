@@ -71,6 +71,32 @@ pub fn certificate(folder: &Path) -> std::path::PathBuf {
     file("https.json")
 }
 
+/// The two parts of the key in a file that `aivk contract key` wrote.
+pub fn private(file: &str) -> String {
+    let text = fs::read_to_string(file).unwrap();
+    text.trim_end().rsplit(' ').next().unwrap().to_owned()
+}
+
+/// A signature over a text of the holder of `public`, made without the Kit: Ed25519 and then
+/// SLH-DSA-SHA2-128s, each by its part of `private`. A forger can give parts of two keys.
+#[track_caller]
+pub fn signature(private: &str, public: &str, text: &str) -> Vec<u8> {
+    let dir = tempdir().unwrap();
+    let script = r#"#!/usr/bin/env escript
+main([Private, Public, Text]) ->
+    <<Ed:32/binary, Slh:64/binary>> = binary:decode_hex(list_to_binary(Private)),
+    All = iolist_to_binary(["aiv/two-signatures/v1 ed25519+slh-dsa-sha2-128s ", Public, "\n", Text]),
+    ok = file:write_file("signature", [crypto:sign(eddsa, none, All, [Ed, ed25519]),
+        crypto:sign(slh_dsa_sha2_128s, none, All, Slh)]).
+"#;
+    fs::write(dir.path().join("sign.escript"), script).unwrap();
+    let mut sign = Command::new("escript");
+    sign.args(["sign.escript", private, public, text]);
+    let out = sign.current_dir(dir.path()).output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    fs::read(dir.path().join("signature")).unwrap()
+}
+
 /// Fill fields of a form. No value makes no command.
 #[track_caller]
 pub fn fill(root: &Path, form: &str, values: &[&str]) {

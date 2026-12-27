@@ -885,13 +885,13 @@ fn a_copy_counts_only_by_the_seal_that_the_key_signed() {
     );
 
     // A seal that this key did not sign is no last approval, whoever put it there.
-    let signed = fs::read_to_string(&kept).unwrap();
-    let (at, line) = signed.lines().enumerate().last().unwrap();
-    assert!(line.starts_with("  alice "), "{at} {line}");
-    let end = if line.ends_with('0') { "1" } else { "0" };
-    let forged = format!("{}{end}\n", &signed[..signed.len() - 2]);
-    for text in [&*forged, "", "digest 0\n"] {
+    let signature = desk.kept().with_extension("shop.sig");
+    let (text, by) = (fs::read_to_string(&kept).unwrap(), fs::read(&signature).unwrap());
+    let mut forged = by.clone();
+    forged[7_000] ^= 1;
+    for (text, by) in [(&*text, &forged), (&*text, &Vec::new()), ("", &by), ("digest 0\n", &by)] {
         fs::write(&kept, text).unwrap();
+        fs::write(&signature, by).unwrap();
         let said = desk.review();
         assert!(
             said.starts_with("Review · shop · your first approval, so all of it\n"),
@@ -1203,7 +1203,7 @@ fn a_draft_says_what_is_still_open() {
     );
 }
 
-/// Two approvers sign at the same time, and the seal has both.
+/// Two approvers sign at the same time, and both signatures lie beside the seal.
 #[test]
 fn two_signatures_at_the_same_time_are_two() {
     let desk = Desk::new();
@@ -1238,10 +1238,8 @@ fn two_signatures_at_the_same_time_are_two() {
         for mut one in some {
             assert!(one.wait().unwrap().success());
         }
-        let seal = desk.read(SEAL);
-        assert!(
-            seal.contains("\n  alice ") && seal.contains("\n  bob "),
-            "{turn} {seal}"
-        );
+        let (ok, said) = desk.kit(&["check"]);
+        assert!(ok && said.contains("Approved · shop · alice "), "{turn} {said}");
+        assert!(said.contains(", bob "), "{turn} {said}");
     }
 }
