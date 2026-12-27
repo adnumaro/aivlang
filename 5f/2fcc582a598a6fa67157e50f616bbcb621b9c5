@@ -1,0 +1,40 @@
+tools/cli/src/equations/html/alone.rs
+  s_ba90bcba4cb7b8::t_67ba45b8e8e990 210
+tools/cli/src/corrected.rs
+  s_ba90bcba4cb7b8::t_a8cff59fa284e6 84-86,94-113,145-151
+tools/cli/tests/closers.rs
+  s_ba90bcba4cb7b8::t_aa50117ec091c4 85,124,136
+tools/cli/tests/pages.rs
+  s_ba90bcba4cb7b8::t_771ebcb2d8ea60 185-208
+tools/cli/tests/corrected.rs
+  s_ba90bcba4cb7b8::t_771ebcb2d8ea60 6
+  s_ba90bcba4cb7b8::t_aa50117ec091c4 665-670
+compiler/core/src/type_/pipe.rs
+  s_ba90bcba4cb7b8::t_67ba45b8e8e990 344,377,428-430,432,434,441-455
+  s_ba90bcba4cb7b8::t_a8cff59fa284e6 431,433,435-440,534-547
+  s_ba90bcba4cb7b8::t_0b6d7123a9af20 456-458,548-550
+tools/cli/tests/syntax.rs
+  s_ba90bcba4cb7b8::t_aa50117ec091c4 580-581
+compiler/core/src/type_/expression.rs
+  s_ba90bcba4cb7b8::t_67ba45b8e8e990 4410
+examples/pages/src/landing.aivl
+  s_ba90bcba4cb7b8::t_599eb1deee91ae 17-18
+tools/cli/src/told.rs
+  s_ba90bcba4cb7b8::t_bb5d8b0292fe14 153-161
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5f2fcc582a598a6fa67157e50f616bbcb621b9c5",
+  "prompts": {},
+  "sessions": {
+    "s_ba90bcba4cb7b8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ad27be27-fcd7-46b7-85fa-0e86104bd072",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
