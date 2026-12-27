@@ -92,6 +92,16 @@ pub(crate) fn conversions(
     all
 }
 
+/// The functions of the contracts that get a page as their last value, and how many they get.
+pub(crate) fn given<'a>(spec: Option<&'a Pages>, acts: Option<&'a Acts>) -> Vec<(&'a str, usize)> {
+    let enter = spec.and_then(|spec| spec.sign_in.as_deref()).map(|name| (name, 1));
+    let acts = acts.into_iter().flat_map(|spec| {
+        let refused = spec.refused.as_deref().map(|name| (name, 3));
+        [Some((&*spec.done, 3)), Some((&*spec.say, 2)), refused]
+    });
+    acts.chain([enter]).flatten().collect()
+}
+
 /// How a text says a value, in an address or in a form.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Kind {
@@ -819,10 +829,20 @@ fn view(app: &Checked, spec: &Pages, pages: &[Page]) -> Result<bool, Diagnostic>
         let (module, name) = value.split_once('.').expect("a judged name");
         let own = exported(app, module, name).ok_or_else(|| hidden(field, value))?;
         let at = own.name.as_ref().map_or(0, |(span, _)| span.start);
-        if !own.arguments.is_empty() || !is(&own.return_type, HTML, "Html") {
-            let why = format!(
-                "{value} is what a person sees {when}, so it takes nothing and gives an Html."
-            );
+        // The language of a page and the way back can depend on what somebody asked for.
+        let takes = match &own.arguments[..] {
+            [only] => field == "sign_in" && (page(&only.type_) || matches!(&*collapse_links(only.type_.clone()), Type::Var { .. })),
+            all => field != "sign_in" && all.is_empty(),
+        };
+        if !takes || !is(&own.return_type, HTML, "Html") {
+            let why = match field {
+                "sign_in" => format!(
+                    "{value} is what a person sees {when}, so it takes the page that they asked for and gives an Html, as {name} page = Html(...)."
+                ),
+                _ => format!(
+                    "{value} is what a person sees {when}, so it takes nothing and gives an Html."
+                ),
+            };
             return Err(Diagnostic::at("H006", module, at, why));
         }
         // An effect could fail for the same reason as the view.

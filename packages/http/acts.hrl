@@ -4,8 +4,9 @@
 %% own_act(Tag) is {Name, Does, Fields}. Does is none for an act that changes nothing, or
 %% {change, Kind, At}, {publish, Kind, At}, create or {child, Operation, At}: the kind of the
 %% record, and the place of its key in the act. Fields is a list of {Name, At, Shape} with what
-%% goes into the record. own_done(Act, Key) and own_refused(Act) are the two functions of the
-%% program with the words, for acts that it has.
+%% goes into the record. own_done(Act, Key, Page) and own_refused(Act, Why, Page) are the two
+%% functions of the program with the words, for acts that it has. Page is the one with the form,
+%% and Why has the words of the rule that refused, or {error, nil} if something else did.
 %%
 %% A form carries four values of the host. Version is the one of the record that the view has
 %% read. Once names this form, so that a second press finds the receipt of the first. Offer has
@@ -27,14 +28,13 @@ page_adds(Act, Fixed, Open) -> page_ask({offer, Act, Fixed, Open}).
 
 %% What the page says about the form that it answers. It calls the program, so it belongs into
 %% the process of a view.
-page_refusal(plain) -> {error, nil};
-page_refusal({error, nil}) -> {error, nil};
-page_refusal({_, unknown_key}) -> page_refusal({0, {unknown, <<>>, <<>>, []}});
-page_refusal({_, unknown}) -> page_refusal({0, {unknown, <<"-">>, <<>>, []}});
-page_refusal({_, stale}) -> page_refusal({0, {stale, <<"-">>, <<>>, []}});
-page_refusal({_, {act, Act, Name, Form, Texts}}) ->
-    {ok, 'aiv@pages':refused({own_refused(Act), Name, Form, Texts})};
-page_refusal({_, Refused}) -> {ok, 'aiv@pages':refused(Refused)}.
+page_refusal(plain, _) -> {error, nil};
+page_refusal({error, nil}, _) -> {error, nil};
+page_refusal({_, unknown_key}, Page) -> page_refusal({0, {unknown, <<>>, <<>>, []}}, Page);
+page_refusal({_, stale}, Page) -> page_refusal({0, {stale, <<"-">>, <<>>, []}}, Page);
+page_refusal({_, {act, Why, Act, Name, Form, Texts}}, Page) ->
+    {ok, 'aiv@pages':refused({own_refused(Act, Why, Page), Name, Form, Texts}, Page)};
+page_refusal({_, Refused}, Page) -> {ok, 'aiv@pages':refused(Refused, Page)}.
 
 %% A form has the version that this person saw. If the view reads a record twice, that is the
 %% first one: then the act is out of date and never overwrites what nobody has seen.
@@ -58,26 +58,26 @@ page_act(Target, Headers, Given, Origin, Owner) ->
     case 'aiv@pages':read(Target) of
         {error, nil} -> page_lost(Headers, Origin, Owner, page_person(Headers, Origin, Owner));
         {ok, Page} ->
-            {Name, _, _, _, Forms} = own_page(page_tag_of(Page)),
+            {_, _, _, _, Forms} = own_page(page_tag_of(Page)),
             {url, Address} = 'aiv@pages':address(Page),
             Show = fun(Status, Why) -> page_shown(Page, Address, Headers, Origin, Owner, {Status, Why}) end,
             case Forms andalso Kind =:= form andalso
                  page_run(fun() -> {ok, 'aiv@pages':sent(Given)} end, none, none) of
                 false when Forms -> {page, 400, page_plain(), page_phrase(400)};
                 false -> page_refused();
-                {failed, Why, Place} -> page_failed(Name, Why, Place, Headers, Origin);
+                {failed, Why, Place} -> page_failed(page_name(Page), Why, Place, Headers, Origin);
                 {ok, stale} -> Show(409, stale);
                 {ok, {refused, _, _, _, _} = Refused} -> Show(422, Refused);
                 {ok, {ok, Act, Own, Form, Texts}} ->
-                    page_do(Act, {act, Act, Own, Form, Texts}, Show, Address, Name, Headers, Origin, Owner)
+                    page_do(Act, {Own, Form, Texts}, Show, Page, Headers, Origin, Owner)
             end
     end.
 
 %% Where a person goes after an act, and the words that they read there.
-page_done(Act, Key, Name, Headers, Origin, Owner, Person) ->
+page_done(Act, Key, Page, Headers, Origin, Owner, Person) ->
     Reader = case Person of nobody -> page_visitor(Owner); _ -> page_reader(Person, Owner) end,
     Ran = page_run(fun() ->
-        case own_done(Act, Key) of
+        case own_done(Act, Key, Page) of
             %% The compiler has put the address in the place of the page.
             {done, Where, Words} -> {ok, {Where, Words}};
             {go, Where} -> {ok, {Where, <<>>}}
@@ -86,19 +86,19 @@ page_done(Act, Key, Name, Headers, Origin, Owner, Person) ->
     case Ran of
         {ok, {Next, <<>>}} -> page_sent_to(act, Next, []);
         {ok, {Next, Said}} -> page_sent_to(act, Next, [page_saying(Headers, Origin, Owner, Person, Next, Said)]);
-        nobody -> page_closed(Headers, Origin, Owner, none, {error, nil});
-        {failed, Why, Place} -> page_failed(Name, Why, Place, Headers, Origin)
+        nobody -> page_closed(Headers, Origin, Owner, Page, {error, nil});
+        {failed, Why, Place} -> page_failed(page_name(Page), Why, Place, Headers, Origin)
     end.
 
 %% Nobody knows whether the act is done, and the page with the form cannot be made either. So
 %% the words stand on the page for a view that fails, or alone.
-page_unknown(Name, Why, Place, Headers, Origin) ->
-    page_reported(Name, Why, Place),
+page_unknown(Page, Why, Place, Headers, Origin) ->
+    page_reported(page_name(Page), Why, Place),
     Ran = page_run(fun() ->
-        Words = 'aiv@pages':say(unknown),
+        Words = 'aiv@pages':say(unknown, Page),
         case own_failed() of
             none -> {ok, none, Words};
-            {ok, Html} -> {ok, 'aiv@pages':shown(Html, {fun page_adds/3, {error, nil}, Words})}
+            {ok, Html} -> {ok, 'aiv@pages':shown(Html, Page, {fun page_adds/3, {error, nil}, Words})}
         end
     end, none, fun(_, _, _) -> {ok, []} end),
     case Ran of
@@ -109,30 +109,32 @@ page_unknown(Name, Why, Place, Headers, Origin) ->
 
 -ifndef(AIV_WEB).
 %% Without a service no act does anything, so each one leads to a page.
-page_do(Act, _, _, _, Name, Headers, Origin, Owner) ->
-    page_done(Act, <<>>, Name, Headers, Origin, Owner, nobody).
+page_do(Act, _, _, Page, Headers, Origin, Owner) ->
+    page_done(Act, <<>>, Page, Headers, Origin, Owner, nobody).
 
 page_saying(_, _, _, _, _, _) -> error(no_service).
 -else.
-page_do(Act, Sent, Show, Address, Name, Headers, Origin, Owner) ->
+page_do(Act, {Own, Form, Texts}, Show, Page, Headers, Origin, Owner) ->
     Person = page_person(Headers, Origin, Owner),
     case {own_act(page_tag_of(Act)), Person} of
         {{_, none, _}, _} when is_binary(Person); Person =:= nobody ->
-            page_done(Act, <<>>, Name, Headers, Origin, Owner, Person);
-        {_, nobody} -> page_closed(Headers, Origin, Owner, Address, {error, nil});
+            page_done(Act, <<>>, Page, Headers, Origin, Owner, Person);
+        {_, nobody} -> page_closed(Headers, Origin, Owner, Page, {error, nil});
         {_, {failed, _, _}} -> page_unavailable(Person, Headers, Origin);
         {{_, Does, Fields}, _} ->
-            {act, _, Own, Form, Texts} = Sent,
+            Words = fun(Why) -> {act, Why, Act, Own, Form, Texts} end,
             Start = erlang:monotonic_time(microsecond),
             {Outcome, Answer} = try
                 {Version, Once} = page_offered(Person, Own, Texts, Owner),
                 Action = page_action(Does, Act, Fields, Version, Once),
                 {#{<<"key">> := Key}, Done} = gate_authorized(Person, Action, Owner),
                 true = Done =:= commit orelse Done =:= replay,
-                {Done, fun() -> page_done(Act, Key, Name, Headers, Origin, Owner, Person) end}
+                {Done, fun() -> page_done(Act, Key, Page, Headers, Origin, Owner, Person) end}
             catch
-                throw:aiv_denied -> {denied, page_knows(Person, Owner, {403, Sent}, nobody)};
-                throw:aiv_rejected -> {reject, {422, Sent}};
+                throw:aiv_denied -> {denied, page_knows(Person, Owner, {403, Words({error, nil})}, nobody)};
+                throw:aiv_rejected -> {reject, {422, Words({error, nil})}};
+                throw:{aiv_rejected, Why} -> {reject, {422, Words({ok, Why})}};
+                throw:aiv_sent -> {sent, {409, {sent_before, Own, Form, Texts}}};
                 throw:Old when Old =:= aiv_changed; Old =:= aiv_invalid -> {stale, {409, {stale, Own, Form, Texts}}};
                 %% The answer of the database is lost, and the act may be done.
                 _:_ -> {unavailable, {503, {unknown, Own, Form, Texts}}}
@@ -140,9 +142,9 @@ page_do(Act, Sent, Show, Address, Name, Headers, Origin, Owner) ->
             Code = case Answer of {Number, _} -> Number; nobody -> 401; {failed, _, _} -> 503; _ -> 303 end,
             request_trace(transaction, outcome, Outcome, Code, Start),
             case Answer of
-                nobody -> page_closed(Headers, Origin, Owner, Address, {error, nil});
+                nobody -> page_closed(Headers, Origin, Owner, Page, {error, nil});
                 {failed, _, _} -> Show(503, {unknown, Own, Form, Texts});
-                {Status, Why} -> Show(Status, Why);
+                {Status, Told} -> Show(Status, Told);
                 _ -> Answer()
             end
     end.

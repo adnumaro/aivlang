@@ -46,6 +46,7 @@ pub(crate) struct Act {
 #[derive(Clone)]
 pub(crate) struct Acts {
     pub(crate) module: String,
+    #[cfg(feature = "server")]
     done: String,
     #[cfg(feature = "server")]
     refused: Option<String>,
@@ -82,10 +83,14 @@ fn named(ty: &Type, module: &str, name: &str) -> bool {
         .is_some_and(|(own, ty)| own == module && ty == name)
 }
 
-/// The contract and the type `Act` together, or everything that keeps them apart.
-pub(crate) fn check(app: &Checked, spec: &Contract) -> Result<Acts, Diagnostic> {
+/// The contract and the type `Act` together, or everything that keeps them apart. `page` is the
+/// module of the type Page, if the program has pages.
+pub(crate) fn check(app: &Checked, spec: &Contract, page: Option<&str>) -> Result<Acts, Diagnostic> {
     let file = form::ACTS.place(&spec.module, form::file::AIVF);
     let refuse = |why: String| Diagnostic::project("H006", format!("{file} · {why}"));
+    let page = page.ok_or_else(|| {
+        refuse("This program has no pages, so nobody can send a form. Name the module with the type Page, as aivk form pages/sitemap view=site.view Home.path=/.".into())
+    })?;
     let source = format!("src/{}.{}", spec.module, crate::EXT);
     let Some(module) = app.modules.get(&spec.module) else {
         return Err(refuse(format!(
@@ -97,7 +102,12 @@ pub(crate) fn check(app: &Checked, spec: &Contract) -> Result<Acts, Diagnostic> 
             "{source} has no type Act. Write one with a constructor for each thing that a person can ask, as Act = Rename(key task.Key, title String) | Finish(key task.Key)."
         )));
     };
+    let names: Vec<_> = own.constructors.iter().map(|one| one.name.as_str()).collect();
+    DONE.check(app, spec, page, &spec.done)?;
+    DONE.rows(app, &spec.done, (&spec.module, ACT), &names)?;
     let mut all = Vec::new();
+    // Where the refusals name a field, and why it is none if no act that comes there has it.
+    let mut fields_of_refusals = BTreeMap::new();
     let offers = operations(app);
     if let Some(name) = spec
         .does
@@ -147,7 +157,7 @@ pub(crate) fn check(app: &Checked, spec: &Contract) -> Result<Acts, Diagnostic> 
             documents: app.gate.as_ref().is_some_and(|gate| gate.documents),
         };
         doing.fits(&offers, does.as_deref()).map_err(&refuse)?;
-        answers(app, spec, &doing, &offers, does.is_some())?;
+        answers(app, spec, &doing, &offers, does.is_some(), &mut fields_of_refusals)?;
         let own = offers.iter().find(|own| Some(&own.name) == does.as_ref());
         all.push(Act {
             changes: own.and_then(Operation::changes),
@@ -158,24 +168,18 @@ pub(crate) fn check(app: &Checked, spec: &Contract) -> Result<Acts, Diagnostic> 
             does,
         });
     }
-    let (module, name) = spec.say.split_once('.').expect("a judged name");
-    let say = exported(app, module, name).ok_or_else(|| {
-        refuse(format!("say · {module} exports no {name}."))
-            .unapproved(&["modules", module, "exports", name])
-    })?;
-    let pure = app.effects.get(&spec.say).is_some_and(BTreeSet::is_empty);
-    let takes = matches!(&say.arguments[..], [only] if named(&only.type_, html::MODULE, "Trouble"));
-    if !pure || !takes || !say.return_type.is_string() {
-        let at = say.name.as_ref().map_or(0, |(span, _)| span.start);
-        let why = format!(
-            "{} has the words for what goes wrong in a form, so it takes a Trouble, gives a String and has no effects, as {name} trouble = case trouble with a row for each of them.",
-            spec.say
-        );
-        return Err(Diagnostic::at("H006", module, at, why));
+    if let Some(refused) = &spec.refused {
+        REFUSED.check(app, spec, page, refused)?;
     }
-    hidden(app)?;
+    let mut unknown = fields_of_refusals.into_iter();
+    if let Some(((module, at), Some(why))) = unknown.find(|(_, why)| why.is_some()) {
+        return Err(Diagnostic::at("H012", &module, at, why));
+    }
+    SAY.check(app, spec, page, &spec.say)?;
+    SAY.rows(app, &spec.say, (html::MODULE, "Trouble"), &TROUBLES)?;
     Ok(Acts {
         module: spec.module.clone(),
+        #[cfg(feature = "server")]
         done: spec.done.clone(),
         #[cfg(feature = "server")]
         refused: spec.refused.clone(),
@@ -490,7 +494,7 @@ fn spelled(ty: &Ty) -> String {
     }
 }
 
-/// The two functions with what a person reads after an act. Each has the act first. What one
+/// The two functions with what a person reads after an act. Each gets the act first. What one
 /// of them says has to agree with what the contract lets the act do.
 fn answers(
     app: &Checked,
@@ -498,52 +502,10 @@ fn answers(
     doing: &Doing,
     offers: &[Operation],
     does: bool,
+    fields: &mut BTreeMap<(String, u32), Option<String>>,
 ) -> Result<(), Diagnostic> {
     let act = doing.act;
     let file = form::ACTS.place(&spec.module, form::file::AIVF);
-    let shaped = |field: &str, value: &str, gives: &str, takes: usize| {
-        let (module, name) = value.split_once('.').expect("a judged name");
-        let own = exported(app, module, name).ok_or_else(|| {
-            Diagnostic::project(
-                "H006",
-                format!("{file} · {field} · {module} exports no {name}."),
-            )
-            .unapproved(&["modules", module, "exports", name])
-        })?;
-        let first = own.arguments.first().is_some_and(|arg| {
-            named(&arg.type_, &spec.module, ACT)
-                || matches!(
-                    &*aiv_core::type_::collapse_links(arg.type_.clone()),
-                    Type::Var { .. }
-                )
-        });
-        let reads = app.effects.get(value).is_some_and(|row| {
-            row.iter()
-                .all(|effect| effect.starts_with("Read<") || effect == "Clock")
-        });
-        let whole = own.arguments.len() == takes
-            && own.arguments.get(1).is_none_or(|arg| {
-                arg.type_.is_string()
-                    || matches!(
-                        &*aiv_core::type_::collapse_links(arg.type_.clone()),
-                        Type::Var { .. }
-                    )
-            });
-        if first && reads && whole && named(&own.return_type, html::MODULE, gives) {
-            return Ok(());
-        }
-        let at = own.name.as_ref().map_or(0, |(span, _)| span.start);
-        let why = match takes {
-            2 => format!(
-                "{value} says where a person goes after an act, so it takes an Act and the key of the record as a String, gives an html.Done and changes nothing, as {name} act key = case act with a row for each act."
-            ),
-            _ => format!(
-                "{value} has the words for an act that the service refuses, so it takes an Act, gives an html.Refusal and changes nothing, as {name} act = case act."
-            ),
-        };
-        Err(Diagnostic::at("H006", module, at, why))
-    };
-    shaped("done", &spec.done, "Done", 2)?;
     for said in pages::said(app, &spec.done, act) {
         let why = match (said.name.as_str(), does) {
             ("done", false) => format!(
@@ -563,72 +525,189 @@ fn answers(
             true => Err(Diagnostic::project(
                 "H006",
                 format!(
-                    "{file} · refused · The service can refuse {act}, and nothing says what a person reads then. Name a function act -> html.Refusal, as aivk form acts/{} refused=site.refused.",
+                    "{file} · refused · The service can refuse {act}, and nothing says what a person reads then. Name a function (act, why, page) -> html.Refusal, as aivk form acts/{} refused=site.refused.",
                     spec.module
                 ),
             )),
             false => Ok(()),
         };
     };
-    shaped("refused", refused, "Refusal", 1)?;
     for said in pages::said(app, refused, act) {
         let Some(field) = said.first.filter(|_| said.name == "wrong") else {
             continue;
         };
-        if !doing.types.iter().any(|(name, _)| *name == field) {
+        // A row for a reason of the rule takes several acts. The words go to the field in the form
+        // of the one that has it, and to the start of the form of another one.
+        let place = (said.module.clone(), said.at);
+        if doing.types.iter().any(|(name, _)| *name == field) {
+            fields.insert(place, None);
+        } else {
             let all: Vec<_> = doing.types.iter().map(|(name, _)| name.as_str()).collect();
             let why = format!(
                 "{act} has no field {field}, so its form has no control for these words. It has {}. For words about the whole form write html.refused(\"...\").",
                 all.join(", ")
             );
-            return Err(Diagnostic::at("H012", &said.module, said.at, why));
+            fields.entry(place).or_insert(Some(why));
         }
     }
     Ok(())
 }
 
-/// A row for every trouble that nobody named also takes the one where nobody knows what
-/// happened. Then a person would read the words for something else.
-fn hidden(app: &Checked) -> Result<(), Diagnostic> {
-    struct Rows(Option<u32>);
-    fn takes(pattern: &TypedPattern) -> bool {
-        match pattern {
-            Pattern::Assign { pattern, .. } => takes(pattern),
-            pattern => pattern.always_matches(),
-        }
-    }
-    impl<'ast> Visit<'ast> for Rows {
-        fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
-            if let TypedExpr::Case {
-                subjects, clauses, ..
-            } = expr
-                && let Some(at) = subjects
-                    .iter()
-                    .position(|one| named(&one.type_(), html::MODULE, "Trouble"))
-            {
-                let rows = clauses.iter().flat_map(|clause| {
-                    std::iter::once(&clause.pattern).chain(&clause.alternative_patterns)
-                });
-                let mut rows = rows.map(|row| &row[at]);
-                let unknown = |row: &TypedPattern| matches!(row, Pattern::Constructor { name, .. } if name == "Unknown");
-                let first = rows.find(|row| unknown(row) || takes(row));
-                if let Some(row) = first.filter(|row| !unknown(row)) {
-                    self.0.get_or_insert(row.location().start);
-                }
-            }
-            visit::visit_typed_expr(self, expr);
-        }
-    }
-    for (name, module) in &app.modules {
-        let mut rows = Rows(None);
-        rows.visit_typed_module(module);
-        if let Some(at) = rows.0 {
-            let why = "This row also matches Unknown. Add the row Unknown before it, and say what a person does when nobody knows whether it was saved.";
-            return Err(Diagnostic::at("T005", name, at, why));
-        }
-    }
-    Ok(())
+/// A function with what a person reads: what it gets, what it gives and whether it may read.
+struct Answer {
+    field: &'static str,
+    takes: &'static [&'static str],
+    gives: &'static str,
+    reads: bool,
+    /// How an author writes it, after its name.
+    shape: &'static str,
+    why: &'static str,
 }
+
+const DONE: Answer = Answer {
+    field: "done",
+    takes: &[ACT, "String", pages::PAGE],
+    gives: "Done",
+    reads: true,
+    shape: "act key page = case act with a row for each act",
+    why: "says where a person goes after an act, so it takes an Act, the key of the record as a String and the page with the form, gives an html.Done and changes nothing",
+};
+const REFUSED: Answer = Answer {
+    field: "refused",
+    takes: &[ACT, "Result", pages::PAGE],
+    gives: "Refusal",
+    reads: true,
+    shape: "act why page = case act",
+    why: "has the words for an act that the service refuses, so it takes an Act, the text of the Reject of the rule as a Result(String, Nil) and the page with the form, gives an html.Refusal and changes nothing",
+};
+const SAY: Answer = Answer {
+    field: "say",
+    takes: &["Trouble", pages::PAGE],
+    gives: "String",
+    reads: false,
+    shape: "trouble page = case trouble with a row for each of them",
+    why: "has the words for what goes wrong in a form, so it takes a Trouble and the page with the form, gives a String and has no effects",
+};
+
+impl Answer {
+    /// The function that the contract names, or how it has to look. `page` is the module of the
+    /// type Page.
+    fn check(&self, app: &Checked, spec: &Contract, page: &str, value: &str) -> Result<(), Diagnostic> {
+        let (module, name) = value.split_once('.').expect("a judged name");
+        let own = exported(app, module, name).ok_or_else(|| {
+            let file = form::ACTS.place(&spec.module, form::file::AIVF);
+            let why = format!("{file} · {} · {module} exports no {name}.", self.field);
+            Diagnostic::project("H006", why).unapproved(&["modules", module, "exports", name])
+        })?;
+        // A function that does not use a value says nothing about its type.
+        let open = |ty: &std::sync::Arc<Type>| matches!(&*aiv_core::type_::collapse_links(ty.clone()), Type::Var { .. });
+        let is = |ty: &std::sync::Arc<Type>, wanted: &str| match wanted {
+            _ if open(ty) => true,
+            "String" => ty.is_string(),
+            "Result" => ty.result_types().is_some_and(|(ok, error)| {
+                (ok.is_string() || open(&ok)) && (error.is_nil() || open(&error))
+            }),
+            ACT => named(ty, &spec.module, ACT),
+            pages::PAGE => named(ty, page, pages::PAGE),
+            name => named(ty, html::MODULE, name),
+        };
+        let allowed = |effect: &String| self.reads && (effect.starts_with("Read<") || effect == "Clock");
+        let fits = own.arguments.len() == self.takes.len()
+            && own.arguments.iter().zip(self.takes).all(|(arg, wanted)| is(&arg.type_, wanted))
+            && is(&own.return_type, self.gives)
+            && app.effects.get(value).is_some_and(|row| row.iter().all(allowed));
+        if fits {
+            return Ok(());
+        }
+        let at = own.name.as_ref().map_or(0, |(span, _)| span.start);
+        let why = format!("{value} {}, as {name} {}.", self.why, self.shape);
+        Err(Diagnostic::at("H006", module, at, why))
+    }
+
+    /// Each act has its own words, and so has each fault. A row that takes the others without a
+    /// name would also take one that comes later, and nobody would have thought of it.
+    fn rows(&self, app: &Checked, value: &str, ty: (&str, &str), all: &[&str]) -> Result<(), Diagnostic> {
+        struct Rows<'a> {
+            ty: (&'a str, &'a str),
+            all: &'a [&'a str],
+            looks: bool,
+            found: Option<(u32, Vec<&'a str>)>,
+        }
+        fn takes(pattern: &TypedPattern) -> bool {
+            match pattern {
+                Pattern::Assign { pattern, .. } => takes(pattern),
+                pattern => pattern.always_matches(),
+            }
+        }
+        fn whole(pattern: &TypedPattern) -> Option<&str> {
+            match pattern {
+                Pattern::Assign { pattern, .. } => whole(pattern),
+                Pattern::Constructor { name, arguments, .. } => {
+                    arguments.iter().all(|arg| arg.value.always_matches()).then_some(name)
+                }
+                _ => None,
+            }
+        }
+        impl<'ast> Visit<'ast> for Rows<'_> {
+            fn visit_typed_expr(&mut self, expr: &'ast TypedExpr) {
+                if let TypedExpr::Case { subjects, clauses, .. } = expr
+                    && let Some(at) = subjects.iter().position(|one| named(&one.type_(), self.ty.0, self.ty.1))
+                {
+                    self.looks = true;
+                    let mut open = self.all.to_vec();
+                    for clause in clauses {
+                        for row in std::iter::once(&clause.pattern).chain(&clause.alternative_patterns) {
+                            if takes(&row[at]) && !open.is_empty() {
+                                self.found.get_or_insert((row[at].location().start, open.clone()));
+                            }
+                            let others = row.iter().enumerate().all(|(own, one)| own == at || takes(one));
+                            if let Some(name) = whole(&row[at]).filter(|_| others && clause.guard.is_none()) {
+                                open.retain(|one| *one != name);
+                            }
+                        }
+                    }
+                }
+                visit::visit_typed_expr(self, expr);
+            }
+        }
+        let list = |names: &[&str]| match names {
+            [one] => (*one).to_owned(),
+            [first @ .., last] => format!("{} and {last}", first.join(", ")),
+            [] => String::new(),
+        };
+        let mut rows = Rows { ty, all, looks: false, found: None };
+        let (mut next, mut seen) = (vec![value.to_owned()], BTreeSet::new());
+        while let Some(key) = next.pop() {
+            let Some(own) = function(app, &key).filter(|_| seen.insert(key.clone())) else {
+                continue;
+            };
+            rows.visit_typed_function(own);
+            if let Some((at, names)) = &rows.found {
+                let (module, _) = key.split_once('.').expect("a function of the source");
+                let why = format!(
+                    "This row also takes {}, so nobody has said what a person reads then. Write a row for each {} in its place.",
+                    list(names),
+                    if self.field == "say" { "of them" } else { "act" }
+                );
+                return Err(Diagnostic::at("H012", module, *at, why));
+            }
+            next.extend(describe::uses(own));
+        }
+        if rows.looks || all.len() < 2 {
+            return Ok(());
+        }
+        let (module, name) = value.split_once('.').expect("a judged name");
+        let own = function(app, value).and_then(|own| own.name.as_ref());
+        let why = format!(
+            "{value} says the same for {}. Write {name} {}.",
+            list(all),
+            self.shape
+        );
+        Err(Diagnostic::at("H012", module, own.map_or(0, |(span, _)| span.start), why))
+    }
+}
+
+const TROUBLES: [&str; 7] = ["Empty", "NoNumber", "NoDay", "NoChoice", "Stale", "SentBefore", "Unknown"];
 
 /// The functions of the module `aiv@pages` for the acts of a program, and none for one that
 /// has no acts.
@@ -658,12 +737,12 @@ pub(crate) fn source(acts: Option<&Acts>) -> String {
     match acts.and_then(|acts| acts.say.split_once('.')) {
         Some((module, name)) => writeln!(
             out,
-            "say(Why) -> '{}':'{}'(Why).",
+            "say(Why, Page) -> '{}':'{}'(Why, Page).",
             crate::backend::beam_name(module),
             escape_erlang_existing_name(name)
         )
         .unwrap(),
-        None => out += "say(_) -> <<>>.\n",
+        None => out += "say(_, _) -> <<>>.\n",
     }
     out
 }
@@ -683,12 +762,12 @@ pub(crate) fn host(app: &Checked) -> String {
     };
     let own = app.acts.as_ref();
     out += &match own {
-        Some(acts) => format!("own_done(Act, Key) -> {}(Act, Key).\n", called(&acts.done)),
-        None => "own_done(_, _) -> error(undeclared).\n".into(),
+        Some(acts) => format!("own_done(Act, Key, Page) -> {}(Act, Key, Page).\n", called(&acts.done)),
+        None => "own_done(_, _, _) -> error(undeclared).\n".into(),
     };
     out += &match own.and_then(|acts| acts.refused.as_ref()) {
-        Some(name) => format!("own_refused(Act) -> {}(Act).\n", called(name)),
-        None => "own_refused(_) -> error(undeclared).\n".into(),
+        Some(name) => format!("own_refused(Act, Why, Page) -> {}(Act, Why, Page).\n", called(name)),
+        None => "own_refused(_, _, _) -> error(undeclared).\n".into(),
     };
     out
 }

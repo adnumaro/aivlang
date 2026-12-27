@@ -136,9 +136,13 @@ gate_grant(Grant) ->
 gate_require(true) -> ok;
 gate_require(false) -> throw(aiv_denied).
 
-%% Somebody else was faster, or the same request comes with other values.
+%% Somebody else was faster.
 gate_fresh(true) -> ok;
 gate_fresh(false) -> throw(aiv_changed).
+
+%% The same request was done before, with these values or with others.
+gate_again(true) -> ok;
+gate_again(false) -> throw(aiv_sent).
 
 gate_lookup(Key,Map) ->
     case maps:find(Key,Map) of
@@ -239,7 +243,7 @@ gate_vote(Command,Previous) ->
     case vote(Command,Previous) of
         commit -> ok;
         invalid_record -> throw(aiv_invalid);
-        {reject,_} -> throw(aiv_rejected);
+        {reject,Why} -> throw({aiv_rejected,Why});
         failed -> error(vote_failed)
     end.
 
@@ -283,7 +287,7 @@ gate_publish({Publisher,editor,Grant},Ns,Key,Id,V,{postgres,Conn,Storage}=Live) 
             ok = gate_vote(Command,Previous),
             _ = gate_persist(Command#{<<"id">> := StoredId, <<"actor">> => Publisher, <<"publication">> => Field},Live),
             {receipt(Command),commit};
-        _ -> throw(aiv_changed)
+        _ -> throw(aiv_sent)
     end;
 gate_publish(_,_,_,_,_,_) -> throw(aiv_denied).
 
@@ -389,7 +393,7 @@ gate_change(Role,#{<<"key">> := Key,<<"version">> := V}=Command,Fields,Mine,Live
             ok = gate_draft(Next,Previous),
             gate_commit(Next,maps:merge(Next,Mine),Previous,Live);
         Saved ->
-            gate_fresh(gate_same(Saved,Command,Fields)),
+            gate_again(gate_same(Saved,Command,Fields)),
             {receipt(Command),replay}
     end.
 
@@ -502,8 +506,9 @@ gate_transact(Input, State) ->
         throw:aiv_invalid -> gate_refusal(State,invalid);
         %% The caller may see the list. Only its place in it is unknown.
         throw:aiv_position -> {400,#{<<"error">> => <<"position">>},State,invalid};
-        throw:Why when Why =:= aiv_denied; Why =:= aiv_changed -> gate_refusal(State,denied);
-        throw:aiv_rejected -> gate_refusal(State,reject);
+        throw:Why when Why =:= aiv_denied; Why =:= aiv_changed; Why =:= aiv_sent -> gate_refusal(State,denied);
+        %% The words of the rule are for the program and not for whoever asks.
+        throw:Why when Why =:= aiv_rejected; element(1,Why) =:= aiv_rejected -> gate_refusal(State,reject);
         throw:aiv_stale_directory -> gate_refusal(State,stale_directory);
         _:_ -> gate_refusal(State,unavailable)
     end.

@@ -6,7 +6,8 @@
 %% {Name, Kind, Personal, State, Forms}: the name in the source, what holds for somebody who has
 %% not signed in (closed, kept or asked), whether the page can differ for a person, whether its
 %% address has a state, and whether it has a form that asks an act (packages/http/acts.hrl).
-%% own_missing(), own_failed() and own_sign_in() are {ok, Html} or none. own_files() is a list
+%% own_missing(), own_failed() and own_sign_in(Page) are {ok, Html} or none, and Page is the one
+%% that somebody asked for. own_files() is a list
 %% of {Path, Entry, Type}: the path as bytes, the name in the archive and the media type.
 %% A service with pages defines AIV_WEB and AIV_PAGES. own_shown() has each field of its
 %% record that a view gets, with whether everybody has it who reads the record.
@@ -184,7 +185,7 @@ page_found({ok, Page}, Path, Headers, Origin, Owner) ->
 
 %% A person gets a page of their own, which nobody else keeps. Whoever has not signed in, or
 %% not any more, gets the same page as everybody, until the view reads what is for somebody.
-%% Show is plain, or {Status, Refused} for the page that answers a form (page_refusal/1).
+%% Show is plain, or {Status, Refused} for the page that answers a form (page_refusal/2).
 page_shown(Page, Address, Headers, Origin, Owner, Show) ->
     {Name, Kind, Personal, State, _} = own_page(page_tag_of(Page)),
     put(page_asked, false),
@@ -211,16 +212,18 @@ page_shown(Page, Address, Headers, Origin, Owner, Show) ->
         _ -> Mine
     end,
     case {Open, Show} of
-        {nobody, _} -> page_closed(Headers, Origin, Owner, Address, {error, nil});
+        {nobody, _} -> page_closed(Headers, Origin, Owner, Page, {error, nil});
         {lost, _} -> page_lost(Headers, Origin, Owner, Who);
         %% Nobody knows whether the act is done, and the page that would say so cannot be made.
-        {{failed, Why, Place}, {503, _}} -> page_unknown(Name, Why, Place, Headers, Origin);
+        {{failed, Why, Place}, {503, _}} -> page_unknown(Page, Why, Place, Headers, Origin);
         {{failed, Why, Place}, _} -> page_failed(Name, Why, Place, Headers, Origin);
         _ -> Open
     end.
 
 page_tag_of(Value) when is_atom(Value) -> Value;
 page_tag_of(Value) -> element(1, Value).
+
+page_name(Page) -> element(1, own_page(page_tag_of(Page))).
 
 page_given(Page, Address, Headers, Origin, {Kind, State}, Reader, Offer, {Show, Said}) ->
     #{program := Program} = persistent_term:get(aiv_pages),
@@ -234,7 +237,7 @@ page_given(Page, Address, Headers, Origin, {Kind, State}, Reader, Offer, {Show, 
             Ran = page_run(fun() ->
                 case own_view(Page) of
                     {ok, Html} ->
-                        Host = {fun page_adds/3, page_refusal(Show), Said},
+                        Host = {fun page_adds/3, page_refusal(Show, Page), Said},
                         {ok, 'aiv@pages':document(Page, Html, Origin, Host)};
                     {error, _} -> lost
                 end
@@ -262,20 +265,23 @@ page_given(Page, Address, Headers, Origin, {Kind, State}, Reader, Offer, {Show, 
 
 %% The page that asks somebody to sign in, at the address that they asked for, which the form
 %% carries as Back. It is the same whether or not the record exists. A client that is no browser
-%% learns what to send.
-page_closed(Headers, Origin, Owner, Back, Refused) ->
+%% learns what to send. There is no Page only if a request by hand names none and / is none.
+page_closed(Headers, Origin, Owner, Page, Refused) ->
     Fields = [{<<"WWW-Authenticate">>, <<"Bearer">>} | page_alone({visitor, closed})],
-    Ran = page_run(fun() ->
-        case own_sign_in() of
+    Ran = Page =/= none andalso page_run(fun() ->
+        case own_sign_in(Page) of
             none -> none;
-            {ok, Html} -> {ok, 'aiv@pages':shown(Html, {fun page_adds/3, page_refusal(Refused), <<>>})}
+            {ok, Html} -> {ok, 'aiv@pages':shown(Html, Page, {fun page_adds/3, page_refusal(Refused, Page), <<>>})}
         end
-    end, page_visitor(Owner), page_offer(nobody, Owner, Back)),
+    end, page_visitor(Owner), page_offer(nobody, Owner, page_address(Page))),
     case Ran of
-        none -> {page, 401, [{<<"Content-Type">>, <<"text/plain; charset=utf-8">>} | Fields], page_phrase(401)};
+        Alone when Alone =:= false; Alone =:= none ->
+            {page, 401, [{<<"Content-Type">>, <<"text/plain; charset=utf-8">>} | Fields], page_phrase(401)};
         {ok, Text} -> page_whole(401, Fields, Text, false, Headers, Origin);
         {failed, Why, Place} -> page_failed(<<"sign_in">>, Why, Place, Headers, Origin)
     end.
+
+page_address(Page) -> {url, Address} = 'aiv@pages':address(Page), Address.
 
 %% A shared cache answers for a minute without asking. A browser always asks, so whoever
 %% opens a page after a new version sees that one.
@@ -561,16 +567,15 @@ page_sign_out(Form, Headers, Origin, Owner) ->
 
 page_unavailable({failed, Why, Place}, Headers, Origin) -> page_failed(<<"session">>, Why, Place, Headers, Origin).
 
-%% `Back` is the page where the form stood. Nothing else than a page of this site counts.
 page_moved(Form, More) ->
-    Where = case page_back(Form) of none -> <<"/">>; Address -> Address end,
+    Where = case page_back(Form) of none -> <<"/">>; Page -> page_address(Page) end,
     page_sent_to(session, Where, More).
 
+%% `Back` is the page where the form stood. Nothing else than a page of this site counts, and
+%% without one it is the first page.
 page_back(Form) ->
-    case 'aiv@pages':read(maps:get(<<"Back">>, Form, <<"/">>)) of
-        {ok, Page} -> {url, Address} = 'aiv@pages':address(Page), Address;
-        {error, nil} -> none
-    end.
+    Read = [Page || Address <- [maps:get(<<"Back">>, Form, <<"/">>), <<"/">>], {ok, Page} <- ['aiv@pages':read(Address)]],
+    case Read of [Page | _] -> Page; [] -> none end.
 
 %% The questions of a view have the rights of the person, as GET /tasks/KEY has them, and get
 %% what is public besides. Each is a transaction of its own, and no connection waits while the

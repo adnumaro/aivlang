@@ -41,7 +41,7 @@ noted notes = case notes
   Ok(text) -> text
   Error(Nil) -> "The notes are for the owner."
 lost = frame("Nothing here", [html.p([html.text("There is no page here for you.")])])
-sign_in = frame("Sign in", [html.p([html.text("This page is for people of the service.")])])
+sign_in _ = frame("Sign in", [html.p([html.text("This page is for people of the service.")])])
 frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
 ```
 

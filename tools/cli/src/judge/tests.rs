@@ -16,7 +16,7 @@ fn pages(source: &str, names: &[String]) -> Vec<String> {
     let app = project::check_config(FORM, &mut sources, &Default::default()).unwrap();
     let names: Vec<_> = names
         .iter()
-        .map(|name| ("main".to_owned(), name.clone()))
+        .map(|name| ("main".to_owned(), name.clone(), String::new()))
         .collect();
     texts(&judged::judged(&app, None, &names).unwrap())
 }
@@ -210,13 +210,14 @@ booking name note size cabin seats on insured tags then = [html.h2([html.text(\"
 sizes = [html.option(Small, \"Small\"), html.option(Large, \"Large & wide\")]
 signing token = [html.password(token, \"Your key\", []), html.submit([html.text(\"Sign in\")])]
 searching words = [html.input(words, \"Search\", []), html.submit([html.text(\"Go\")])]
-done _ _ = html.go(Home)
-say trouble = case trouble
+done _ _ _ = html.go(Home)
+say trouble _ = case trouble
   Empty -> \"Fill this in.\"
   NoNumber -> \"Write a number.\"
   NoDay -> \"Write a day.\"
   NoChoice -> \"Choose one.\"
   Stale -> \"Look again.\"
+  SentBefore -> \"Sent before.\"
   Unknown -> \"Nobody knows.\"
 frame main = Html(lang: \"en\", title: \"T\", head: [], before: [], main:, after: [])
 ";
@@ -257,13 +258,13 @@ main(_) ->
     end || File <- filelib:wildcard("aiv*.erl")],
     P = 'aiv@pages',
     {ok, Body} = file:read_file("body"),
-    Answer = fun(Refused) -> 'aiv@html':answer('aivapp@@site':view(home), fun(_, _, _) -> [{<<"Once">>, <<"1">>}] end, P:say(unknown), Refused, <<>>) end,
+    Answer = fun(Refused) -> 'aiv@html':answer('aivapp@@site':view(home), fun(_, _, _) -> [{<<"Once">>, <<"1">>}] end, P:say(unknown, home), Refused, <<>>) end,
     {Read, Page} = case Body of
         <<>> -> {[], Answer({error, nil})};
         _ ->
             case P:sent(Body) of
                 {ok, Act, _, _, _} -> {Act, <<>>};
-                {refused, _, _, _, Faults} = Refused -> {Faults, Answer({ok, P:refused(Refused)})}
+                {refused, _, _, _, Faults} = Refused -> {Faults, Answer({ok, P:refused(Refused, home)})}
             end
     end,
     ok = file:write_file("read", unicode:characters_to_binary(io_lib:format("~0tp", [Read]))),
@@ -351,13 +352,13 @@ main(_) ->
         {module, M} = code:load_binary(M, "", Beam)
     end || File <- filelib:wildcard("aiv*.erl")],
     P = 'aiv@pages',
-    Answer = fun(Page, Refused) -> 'aiv@html':answer('aivapp@@site':view(Page), fun(_, _, _) -> [{<<"Once">>, <<"1">>}] end, P:say(unknown), Refused, <<>>) end,
+    Answer = fun(Page, Refused) -> 'aiv@html':answer('aivapp@@site':view(Page), fun(_, _, _) -> [{<<"Once">>, <<"1">>}] end, P:say(unknown, home), Refused, <<>>) end,
     Sent = <<"Act=book+book&name=&note=a%0D%0Ab&seats=1x&cabin=none&insured=false&tags=small&then=small">>,
     Pairs = P:pairs(Sent),
     ok = file:write_file("answers", lists:join(1, [
         Answer(home, {error, nil}),
-        Answer(home, {ok, P:refused(P:sent(Sent))}),
-        Answer(home, {ok, P:refused({{refused, <<"Not allowed.">>}, <<"book">>, <<"book">>, Pairs})}),
+        Answer(home, {ok, P:refused(P:sent(Sent), home)}),
+        Answer(home, {ok, P:refused({{refused, <<"Not allowed.">>}, <<"book">>, <<"book">>, Pairs}, home)}),
         Answer({tasks, <<"a b">>}, {error, nil})])).
 "##;
 
@@ -688,7 +689,7 @@ fn the_judge_reads_the_page_that_the_program_writes() {
     let app = project::check_config(FORM, &mut sources, &Default::default()).unwrap();
     let names: Vec<_> = names
         .into_iter()
-        .map(|name| ("main".to_owned(), name))
+        .map(|name| ("main".to_owned(), name, String::new()))
         .collect();
     let judged = texts(&judged::judged(&app, None, &names).unwrap());
     let written = printed(&app);

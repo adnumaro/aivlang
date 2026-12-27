@@ -1658,9 +1658,9 @@ A page does not have to be computed again to know this. The hidden values have a
 
 **What failed on the way.** A page for a visitor and one for a member can have the same text, and only the second one has the script. When the script became the last thing that the host adds, both had the same `ETag`, and a browser could have kept the page of the other. A test of the public pages found it. A button whose act changes nothing was refused, but not if a function stood between the two. The type `Done` of a project was refused because aiv/html had one of that name. The names of these types are free now, and no text of the Kit shows them. `html.id` had a type of its own for a moment, and then an equation that used a name both as an `id` and as a text did not compile. It takes a string again, and the key of a record.
 
-**What it costs to read.** `aivk teach --acts` has 582 tokens. `examples/pages` had 1,873 and has 2,126 with a page for a search.
+**What it costs to read.** `aivk teach --acts` has 686 tokens. `examples/pages` had 1,873 and has 2,126 with a page for a search.
 
-**Where it stops.** No page can read a record inside another one, so no form can change such a record, and `aivk check` refuses the act. An act that adds a record has no version, so its form stays good until the key of the service changes. `refused` explains a decision that the rule of the service has made, and nothing compares the two: if the rule changes, the words can be wrong. The page was not tried in Firefox, Safari or with a screen reader. The choices of a `select` that come from data do not limit what somebody can send. There is no form for a visitor who has not signed in, and none for a file.
+**Where it stops.** No page can read a record inside another one, so no form can change such a record, and `aivk check` refuses the act. An act that adds a record has no version, so its form stays good until the key of the service changes. `refused` gets the text of the `Reject` of the rule, and nothing compares the texts of the two: if the rule gives another one, the person reads the words of the row with `_`. The page was not tried in Firefox, Safari or with a screen reader. The choices of a `select` that come from data do not limit what somebody can send. There is no form for a visitor who has not signed in, and none for a file.
 
 ## Public evidence and its limits
 

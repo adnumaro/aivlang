@@ -182,6 +182,9 @@ fn functions(app: &Checked, site: &Site) -> String {
         pages.join(";\n"),
         value("own_missing", &site.missing),
         value("own_failed", &site.failed),
-        value("own_sign_in", &site.sign_in)
+        match &site.sign_in {
+            Some(name) => format!("own_sign_in(Page) -> {{ok, {}(Page)}}.\n", called(name)),
+            None => "own_sign_in(_) -> none.\n".into(),
+        }
     )
 }

@@ -591,23 +591,31 @@ noted notes = case notes
 renaming _ title = [html.input(title, "Title", []), html.submit([html.text("Rename")])]
 noting _ notes = [html.textarea(notes, "Notes", []), html.submit([html.text("Save")])]
 finding name = [html.input(name, "Name", []), html.submit([html.text("Go")])]
-done act key = case act
+done act key page = case act
   Rename(title:, ..) -> html.done(One(task.key(key)), "Now it is " <> title <> ".")
-  Finish(..) -> html.done(One(task.key(key)), "Finished.")
+  Finish(..) -> html.done(page, "Finished.")
   Note(..) -> html.done(One(task.key(key)), "Noted.")
   Find(name) -> html.go(One(task.key(name)))
-refused act = case act
-  Rename(title: "taken", ..) -> html.wrong("title", "This title is taken.")
-  _ -> html.refused("That is not allowed.")
-say trouble = case trouble
+refused act why page = case why
+  Ok("taken") -> html.wrong("title", "This title is taken.")
+  Ok(_) -> html.refused(place(page) <> " cannot change now.")
+  Error(Nil) -> html.refused(named(act) <> " is not allowed.")
+named act = case act
+  Rename(..) -> "Renaming"
+  _ -> "That"
+place page = case page
+  One(_) -> "This task"
+  _ -> "Nothing here"
+say trouble page = case trouble
   Empty -> "Fill this in."
   NoNumber -> "Write a whole number."
   NoDay -> "Write a day."
   NoChoice -> "Choose one."
   Stale -> "Somebody changed it. Here it is as it is now."
+  SentBefore -> place(page) <> " has this form already."
   Unknown -> "Nobody knows whether that was saved."
 lost = frame("Nothing here", [])
-enter = frame("Sign in", [html.sign_in("This key is not known.", signing)])
+enter page = frame(place(page) <> " needs a key", [html.sign_in("This key is not known.", signing)])
 signing token = [html.password(token, "Your key", []), html.submit([html.text("Sign in")])]
 sorry = frame("Later", [])
 frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
@@ -617,8 +625,9 @@ frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1
         fs::write(root.join(format!("src/{name}.aivl")), text).unwrap();
     }
     fill(root, "web/tasks", &["list=true"]);
-    // Two titles tell a refusal of the rule from everything else, and a finished task is closed.
-    edit(root, "src/task.aivl", "old.status == Open && next == Task(..old, status: Done)", "old.status == Open && next.title != \"taken\"");
+    // The rule refuses one title, and a finished task is closed.
+    edit(root, "src/task.aivl", "old.status == Open && next == Task(..old, status: Done)", "old.status == Open");
+    edit(root, "src/task.aivl", "  !allowed ->", "  prior != Error(Nil) && next.title == \"taken\" -> Reject(\"taken\")\n  !allowed ->");
     fill(root, "modules/asks", &["exports=none", "imports=aiv/store/task,domain"]);
     fill(root, "modules/sitemap", &["exports=none", "imports=aiv/store/task"]);
     fill(root, "modules/site", &["exports=view,done,refused,say,lost,enter,sorry", "imports=aiv/html,asks,domain,sitemap", "grants=Read<task>", "calls=none"]);
@@ -703,7 +712,7 @@ read text =
     Ok(_) -> html.p([html.text(text)])
     Error(Nil) -> html.p([html.text("none")])
 lost = frame("Nothing here", [])
-enter = frame("Sign in", [])
+enter _ = frame("Sign in", [])
 sorry = frame("Later", [])
 frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
 "#;

@@ -238,7 +238,7 @@ people_apply({change, Key, Id, V, Fields}, Ns, Digest, Live) ->
         people_record(Live, Digest, Key, Request),
     gate_require(Role =:= owner),
     Command = #{<<"id">> => Id, <<"key">> => Key, <<"version">> => V},
-    Same = fun(none) -> false; (Saved) -> gate_same(Saved, Command, Fields) end,
+    Same = fun(Saved) -> gate_again(gate_same(Saved, Command, Fields)) end,
     case Prior of
         none ->
             gate_fresh(V =:= Now),
@@ -250,11 +250,12 @@ people_apply({change, Key, Id, V, Fields}, Ns, Digest, Live) ->
                 true -> {receipt(Command), commit};
                 false ->
                     {_, _, Other} = people_record(Live, Digest, Key, Request),
-                    gate_fresh(Same(Other)),
+                    gate_fresh(Other =/= none),
+                    Same(Other),
                     {receipt(Command), replay}
             end;
         _ ->
-            gate_fresh(Same(Prior)),
+            Same(Prior),
             {receipt(Command), replay}
     end;
 %% The key comes from the person and the request, so that a repetition finds it.
@@ -410,7 +411,7 @@ people_again(Live, Digest, #{<<"key">> := Key} = Command, #{<<"id">> := Request}
     case Prior of
         Bound -> {receipt(Command), replay};
         none -> throw(Refusal);
-        _ -> throw(aiv_changed)
+        _ -> throw(aiv_sent)
     end.
 
 %% Whether the next revision of the record is this one now.

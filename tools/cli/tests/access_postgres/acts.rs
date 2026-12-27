@@ -100,9 +100,19 @@ fn a_form_changes_the_record_and_says_so_once() {
     let body = shop.form(owner, ONE, "note", &[("notes", " ")]);
     assert_eq!(shop.send(owner, ONE, &body).0, 303);
     assert_eq!(shop.stored()["value"]["notes"], "");
-    let body = shop.form(owner, "/desk/", "finish", &[]);
-    assert_eq!(shop.send(owner, "/desk/", &body).0, 303);
+    // An act leads back to the page with its form, as it was.
+    let list = "/desk/?after=0";
+    let body = shop.form(owner, list, "finish", &[]);
+    let old = shop.form(owner, ONE, "rename", &[("title", "Late")]);
+    let (code, head, _) = shop.send(owner, list, &body);
+    assert_eq!((code, header(&head, "Location")), (303, list));
+    assert!(shop.get(owner, list, &kept(&head)).2.contains(">Finished.</p><h1>Tasks</h1>"));
     assert_eq!(shop.stored()["value"]["status"], "Done");
+    // The rule says why it refuses, and the program says it to the person in words of its own.
+    let (code, _, main) = shop.send(owner, ONE, &old);
+    assert!(code == 409 && main.contains(STALE), "{main}");
+    let (code, _, main) = shop.send(owner, ONE, &sending(&main, "rename", &[]));
+    assert!(code == 422 && main.contains(">This task cannot change now.</p>") && !main.contains("bad_transition"), "{main}");
 }
 
 /// The page comes back with what the person typed and with the words at the right place.
@@ -116,7 +126,7 @@ fn a_refused_form_keeps_what_somebody_typed() {
     for (token, title, code, says) in [
         (owner, " ", 422, "<strong id=\"rename-title-error\">Fill this in.</strong>"),
         (owner, "taken", 422, "<strong id=\"rename-title-error\">This title is taken.</strong>"),
-        (member, "Ours", 403, "id=\"rename\"><p role=\"alert\" tabindex=\"-1\" autofocus=\"\">That is not allowed.</p>"),
+        (member, "Ours", 403, "id=\"rename\"><p role=\"alert\" tabindex=\"-1\" autofocus=\"\">Renaming is not allowed.</p>"),
     ] {
         let (given, head, main) = shop.send(token, ONE, &of(token, title));
         assert_eq!(given, code, "{main}");
@@ -135,7 +145,8 @@ fn a_refused_form_keeps_what_somebody_typed() {
     // The same form with another text is another wish, and it is never answered as done.
     let once = of(owner, "First");
     assert_eq!(shop.send(owner, ONE, &once).0, 303);
-    assert_eq!(shop.send(owner, ONE, &once.replace("First", "Second")).0, 409);
+    let (code, _, main) = shop.send(owner, ONE, &once.replace("First", "Second"));
+    assert!(code == 409 && main.contains(">This task has this form already.</p>") && main.contains("value=\"Second\""), "{main}");
     assert_eq!(shop.stored()["value"]["title"], "First");
     // A repetition is still the first one after somebody else has changed another field.
     let mut next: Value = serde_json::from_str(&task(4, "First")).unwrap();
@@ -145,7 +156,7 @@ fn a_refused_form_keeps_what_somebody_typed() {
     assert_eq!(shop.stored()["version"], 5);
     // Without a person there is the page to sign in, which leads back to this one.
     let (code, _, main) = shop.send("", ONE, &once);
-    assert!(code == 401 && main.contains("name=\"Back\" value=\"/desk/a/\""), "{code} {main}");
+    assert!(code == 401 && main.contains("name=\"Back\" value=\"/desk/a/\"") && main.contains("<h1>This task needs a key</h1>"), "{code} {main}");
 }
 
 /// The service does nothing that no page has offered to this person, whatever somebody writes
@@ -233,7 +244,9 @@ fn a_form_adds_a_record_once() {
     assert!(page(url, &f.owner, place, &kept(&head)).2.contains(">Added.</p><h1>One</h1><p>Version 1, Mine</p>"));
     let (code, again, _) = send(url, &f.owner, "/", &first);
     assert_eq!((code, header(&again, "Location")), (303, place));
-    assert_eq!(send(url, &f.owner, "/", &first.replace("One", "Two")).0, 409);
+    // Nobody has changed anything, so the page says that this form was sent before.
+    let (code, _, main) = send(url, &f.owner, "/", &first.replace("One", "Two"));
+    assert!(code == 409 && main.contains(">Nothing here has this form already.</p>") && main.contains("value=\"Two\""), "{main}");
     assert_eq!(send(url, &f.owner, "/", &first.replace("status=open", "status=done")).0, 409);
     assert_eq!(send(url, &f.editor, "/", &first).0, 409);
     let (code, _, main) = send(url, &f.owner, "/", &form(&f.owner, "taken"));
@@ -241,7 +254,7 @@ fn a_form_adds_a_record_once() {
     // Two is what each person may have.
     let (code, _, main) = send(url, &f.owner, "/", &form(&f.owner, "Three"));
     assert_eq!(code, 403);
-    assert!(main.contains("That is not allowed.") && main.contains("value=\"Three\""), "{main}");
+    assert!(main.contains(">That is not allowed.</p>") && main.contains("value=\"Three\""), "{main}");
     let list = request(url, &f.owner, "GET", "/tasks", "", 200);
     assert_eq!(list["items"].as_array().unwrap().len(), 2);
     // Who owns a record changes it, and for somebody else it is not there.
@@ -263,7 +276,7 @@ fn a_button_publishes_what_others_have_approved() {
         for (file, from, to) in [
             ("src/domain.aivl", "Open | Done", "Draft | Published"),
             ("src/task.aivl", "next.status == Open", "next.status == Draft"),
-            ("src/task.aivl", "old.status == Open && next.title", "next.title"),
+            ("src/task.aivl", "old.status == Open", "old.status == Draft"),
             ("src/task.aivl", "task.status == Done", "task.status == Published"),
             ("src/asks.aivl", " | Find(", " | Publish(key task.Key) | Find("),
             ("src/site.aivl", "one found task.Found =\n", "one found task.Found =\n  publish = html.button(Publish(found.key), [html.text(\"Publish\")])\n"),
@@ -372,7 +385,12 @@ fn a_person_who_signs_in_comes_back_to_the_page() {
     };
     let (code, head, again) = shop.send("", "/aiv/session", &form(&main, "nobody"));
     assert_eq!(code, 401);
-    assert!(again.contains("<p role=\"alert\" tabindex=\"-1\" autofocus=\"\">This key is not known.</p>") && !head.contains("Set-Cookie"), "{again}");
+    assert!(again.contains("<p role=\"alert\" tabindex=\"-1\" autofocus=\"\">This key is not known.</p>") && again.contains("<h1>This task needs a key</h1>") && !head.contains("Set-Cookie"), "{again}");
+    // The page of a request by hand that names none is the first one.
+    for back in ["", "&Back=%2Fnowhere%2F", "&Back=https%3A%2F%2Fexample.com%2F"] {
+        let (code, _, first) = shop.send("", "/aiv/session", &format!("token=nobody{back}"));
+        assert!(code == 401 && first.contains("<h1>Nothing here needs a key</h1>") && first.contains("name=\"Back\" value=\"/\""), "{first}");
+    }
     let (code, head, _) = shop.send("", "/aiv/session", &form(&again, &shop.f.owner));
     assert_eq!((code, header(&head, "Location")), (303, ONE));
     // The session does an act as the token does, and the policy of the operator still counts.

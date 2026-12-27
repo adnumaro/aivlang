@@ -40,21 +40,22 @@ view page!Read<task> = case page
 one found task.Found = frame(found.value.title, [html.form(Rename(key: found.key, title: found.value.title), renaming), html.button(Finish(key: found.key, status: Done), [html.text("Finish this task")])])
 adding title effort _ notes = [html.input(title, "Title", [html.hint("At most 80 letters")]), html.number(effort, "Hours", []), html.textarea(notes, "Notes", []), html.submit([html.text("Add")])]
 renaming _ title = [html.input(title, "Title", []), html.submit([html.text("Rename")])]
-done act key = case act
+done act key page = case act
   Rename(..) -> html.done(One(task.key(key)), "Renamed.")
-  Finish(..) -> html.done(Home, "Finished.")
+  Finish(..) -> html.done(page, "Finished.")
   Add(..) -> html.done(One(task.key(key)), "Added.")
-refused act = case act
-  Add(effort:, ..) if effort <= 0 -> html.wrong("effort", "At least one hour.")
+refused _ why _ = case why
+  Ok("invalid_task") -> html.wrong("effort", "At least one hour.")
   _ -> html.refused("That is not allowed.")
-say trouble = case trouble
+say trouble _ = case trouble
   Empty -> "Fill this in."
   NoNumber -> "Write a whole number."
   NoDay -> "Write a day."
   NoChoice -> "Choose one."
   Stale -> "Somebody changed this task. Here it is as it is now, with your text."
+  SentBefore -> "You have sent this form before, with something else in it. Look before you send it again."
   Unknown -> "We do not know whether that was saved. Look before you send it again."
-enter = frame("Sign in", [html.sign_in("This key is not known.", signing)])
+enter _ = frame("Sign in", [html.sign_in("This key is not known.", signing)])
 signing token = [html.password(token, "Your key", []), html.submit([html.text("Sign in")])]
 frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1([html.text(title)]), ..parts], after: [])
 ```
@@ -184,7 +185,7 @@ send 9 | tee sent
 303 /desk/…/
 ```
 
-The first words come from `say` and the second from `refused`. The third time the rule accepts the task, and the answer leads to the page that stands in `done`. This page says what happened, once:
+The first words come from `say`. The second time the rule of the service answers `Reject("invalid_task")`, and `refused` has the words for that. The third time the rule accepts the task, and the answer leads to the page that stands in `done`. This page says what happened, once:
 
 ```live
 sed 's/303 //' sent > place
@@ -201,16 +202,19 @@ The words travel in a cookie that only the service can read. It is for this pers
 
 ## A form that is out of date
 
-A form for a record carries the version that the person saw. If somebody else changes the task in the meantime, the form comes back with the text of the person, over the task as it is now. We send one form three times, and the last time with another title:
+A form for a record carries the version that the person saw. If somebody else changes the task in the meantime, the form comes back with the text of the person, over the task as it is now. We open the page in two windows. We send the form of the first one three times, the last time with another title, and then the form of the second one:
 
 ```live
-curl -b jar $site$(cat place) > page
-sh hidden.sh rename
-send() { curl -b jar --config form --data "title=$1" -o answer -w '%{http_code}' $site$(cat place); }
-send 'Build two shelves'
-send 'Build two shelves'
-send 'Build three shelves'
-grep -o '<p role="alert" t[^<]*</p>' answer
+for window in one two; do
+  curl -b jar $site$(cat place) > page
+  sh hidden.sh rename
+  mv form $window
+done
+send() { curl -b jar --config $1 --data "title=$2" -o answer -w '%{http_code}' $site$(cat place); grep -o '<p role="alert" t[^<]*</p>' answer; }
+send one 'Build two shelves'
+send one 'Build two shelves'
+send one 'Build three shelves'
+send two 'Build four shelves'
 grep -o '<h1>[^<]*</h1>' answer
 grep -o 'value="Build[^"]*"' answer
 ```
@@ -219,12 +223,14 @@ grep -o 'value="Build[^"]*"' answer
 303
 303
 409
+<p role="alert" tabindex="-1" autofocus="">You have sent this form before, with something else in it. Look before you send it again.</p>
+409
 <p role="alert" tabindex="-1" autofocus="">Somebody changed this task. Here it is as it is now, with your text.</p>
 <h1>Build two shelves</h1>
-value="Build three shelves"
+value="Build four shelves"
 ```
 
-The second time is a repetition, as when somebody presses the button twice. The service answers it as the first time and changes nothing.
+The second time is a repetition, as when somebody presses the button twice. The service answers it as the first time and changes nothing. The page for the third one has the words of `SentBefore`, and the page for the other window those of `Stale`.
 
 So a view has to read the record of a form. If the page reads no task at all, `aivk check` refuses it. If it reads another task than the one in the form, only the data shows it. Then the service answers with the page in `failed` and writes a line with `"why":"unread"`, the page and the act.
 
@@ -290,7 +296,9 @@ The notes of a task are a `String` in the record and a `Result(String, Nil)` in 
 
 ## What a person reads
 
-`say` has the words for what the Kit finds wrong before the program gets an act, such as an empty field. `done` has the page and the words after an act, and `refused` has the words if the service refuses it. Each of them is a `case`, so Aiv asks for a row that is missing:
+`say` has the words for what the Kit finds wrong before the program gets an act, such as an empty field. `done` has the page and the words after an act, and `refused` has the words if the service refuses it. The last value of each is the page with the form. So "Finish" in a filtered list can lead back to that list, and a site in two languages can answer in the language of the page.
+
+`done` has a row for each act and `say` one for each fault. Aiv asks for a row that is missing:
 
 ```run
 sed '/Unknown -> /d' site.txt > shop/src/site.aivl
@@ -301,14 +309,29 @@ cp site.txt shop/src/site.aivl
 ```output
 T001 · This case lacks rows. Add
     Unknown -> ?
-  src/site.aivl:16:15
-  | say trouble = case trouble
-  |               ^
+  src/site.aivl:16:17
+  | say trouble _ = case trouble
+  |                 ^
 ```
 
-`Unknown` is for a request that nobody answered. A row with `_` that would also take it is refused.
+A row with `_` would take what nobody has thought of, so these two may not have one:
 
-`refused` cannot change a decision, only explain it. The condition `effort <= 0` stands in the rule of the service too. If we change the rule and forget this row, the words are wrong and the decision is still right.
+```run
+sed 's/^  Finish(..) ->/  _ ->/; /^  Add(..) ->/d' site.txt > shop/src/site.aivl
+aivk check shop
+cp site.txt shop/src/site.aivl
+```
+
+```output
+H012 · This row also takes Finish and Add, so nobody has said what a person reads then. Write a row for each act in its place.
+  src/site.aivl:11:3
+  |   _ -> html.done(page, "Finished.")
+  |   ^
+```
+
+`Stale` is for a record that somebody else has changed, `SentBefore` for a form that comes again with something else in it, and `Unknown` for a request that nobody answered.
+
+`refused` cannot change a decision, only explain it. Its second value is `Ok` with the text of the `Reject` in [the rule](transactions-and-votes.md), and `Error(Nil)` if something else refused, such as the rights of the person. The text goes to the program and not to the person. So the condition `effort <= 0` stands only in the rule, and here are the words for it.
 
 A refused form comes back with the text that the person typed. `html.wrong` puts its words beside the control of that field, and `html.refused` at the start of the form. The first control with something wrong gets the focus, so a screen reader says its label and what is wrong with it.
 

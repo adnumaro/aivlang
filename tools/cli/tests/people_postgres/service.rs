@@ -908,7 +908,8 @@ fn a_form_changes_a_record_by_the_rights_of_now() {
     let (code, place) = send("alice", "/", &first);
     assert_eq!(code, 303, "{place}");
     assert_eq!(send("alice", "/", &first), (303, place.clone()));
-    assert_eq!(send("alice", "/", &first.replace("One", "Two")).0, 409);
+    let (code, main) = send("alice", "/", &first.replace("One", "Two"));
+    assert!(code == 409 && main.contains("Nothing here has this form already."), "{main}");
     assert_eq!(send("bob", "/", &first).0, 409);
     assert_eq!(send("alice", "/", &adding("Two")).0, 303);
     assert_eq!(send("alice", "/", &adding("Three")).0, 403);
@@ -921,7 +922,8 @@ fn a_form_changes_a_record_by_the_rights_of_now() {
     }
     let (code, main) = send("alice", &place, &old);
     assert!(code == 409 && main.contains("value=\"Late\"") && main.contains("<h1>Mine</h1>"), "{main}");
-    assert_eq!(send("alice", &place, &mine.replace("Mine", "Other")).0, 409);
+    let (code, main) = send("alice", &place, &mine.replace("Mine", "Other"));
+    assert!(code == 409 && main.contains("This task has this form already."), "{main}");
     let (code, main) = send("alice", &place, &form("alice", "rename", "taken"));
     assert!(code == 422 && main.contains("This title is taken."), "{main}");
     // Bob gets a role and a form, and the form is worth what the role is worth when it arrives.
@@ -929,7 +931,7 @@ fn a_form_changes_a_record_by_the_rights_of_now() {
     host.share("alice", key, "bob", "member");
     let theirs = form("bob", "rename", "Ours");
     let (code, main) = send("bob", &place, &theirs);
-    assert!(code == 403 && main.contains("That is not allowed.") && main.contains("value=\"Ours\""), "{main}");
+    assert!(code == 403 && main.contains("Renaming is not allowed.") && main.contains("value=\"Ours\""), "{main}");
     // Two forms of the same version at once: one is done.
     let two = ["A", "B", "C"].map(|title| form("alice", "rename", title));
     let codes = std::thread::scope(|scope| two.each_ref().map(|body| scope.spawn(|| send("alice", &place, body).0)).map(|one| one.join().unwrap()));

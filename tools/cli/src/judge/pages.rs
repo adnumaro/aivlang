@@ -51,11 +51,11 @@ fn called(key: &str) -> String {
 }
 
 /// The pages of the site, or the one at the address `wanted`, and those that these equations
-/// without parameters and effects give.
+/// without effects give. Each has its module, its name and what it gets.
 pub(super) fn judged(
     app: &Checked,
     site: Option<(&Site, Option<&str>)>,
-    equations: &[(String, String)],
+    equations: &[(String, String, String)],
 ) -> Result<Judged, Diagnostic> {
     let mut body = Vec::new();
     let mut lost = None;
@@ -65,20 +65,23 @@ pub(super) fn judged(
         let pure = |name: &&String| app.effects[*name].is_empty();
         lost = site.missing.as_ref().filter(any).filter(pure);
     }
-    let render = |file: &str, page: String| {
-        format!("ok = file:write_file(\"{file}\", 'aiv@html':render({page}()))")
+    let render = |file: &str, page: String, given: &str| {
+        format!("ok = file:write_file(\"{file}\", 'aiv@html':render({page}({given})))")
     };
     let mut own = Vec::new();
     if let Some(name) = lost {
-        body.push(render("lost.html", called(name)));
+        body.push(render("lost.html", called(name), ""));
         own.push((LOST.to_owned(), "lost.html".to_owned()));
     }
     let mut values = BTreeMap::<&str, Vec<String>>::new();
-    for (at, (module, name)) in equations.iter().enumerate() {
+    for (at, (module, name, given)) in equations.iter().enumerate() {
         let file = format!("equation{at}.html");
-        body.push(render(&file, call(module, name)));
-        let value = escape_erlang_existing_name(name).to_owned();
-        values.entry(module).or_default().push(value);
+        body.push(render(&file, call(module, name), given));
+        // The contract has the function with a parameter, so its module exports it already.
+        if given.is_empty() {
+            let value = escape_erlang_existing_name(name).to_owned();
+            values.entry(module).or_default().push(value);
+        }
         own.push((format!("{module}.{name}"), file));
     }
     let more = site.map_or("", |_| aiv_runtime::JUDGE);

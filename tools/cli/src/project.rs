@@ -1522,7 +1522,10 @@ fn check_once(
     // The type and its contract, and then the links that the source could mean only so.
     let paged = |app: &mut Checked, sources: &BTreeMap<String, String>| {
         if app.holes.is_empty() {
-            let asked = acts.as_ref().map(|spec| crate::acts::check(app, spec));
+            let asked = acts.as_ref().map(|spec| {
+                let page = pages.as_ref().map(|site| site.module.as_str());
+                crate::acts::check(app, spec, page)
+            });
             app.acts = asked.transpose()?;
             let site = pages.as_ref().map(|spec| crate::pages::check(app, spec));
             app.pages = site.transpose()?;
@@ -1949,12 +1952,23 @@ fn infer_modules(
             .get(&format!("{entry}.main"))
             .is_some_and(BTreeSet::is_empty);
     // The host gives the key and the stored value their types.
-    let given = match (parsed.get(&entry), sources.get(&entry)) {
+    let mut given = match (parsed.get(&entry), sources.get(&entry)) {
         (Some(ast), Some(source)) if vote => {
             annotations::needless(&entry, source, ast, &crate::inputs::given(ast, source))
         }
         _ => vec![],
     };
+    for (function, takes) in crate::pages::given(paged, asked) {
+        let home = paged.map_or("", |spec| spec.module.as_str());
+        let (module, name) = function.split_once('.').expect("a judged name");
+        if policies.get(module).is_some_and(|own| own.imports.contains(home))
+            && let Some(ast) = parsed.get_mut(module)
+            && let Some(place) = crate::inputs::bind_page(ast, name, takes, home)
+            && let Some(source) = sources.get(module)
+        {
+            given.extend(annotations::needless(module, source, ast, &[place]));
+        }
+    }
     let mixed = if vote {
         parsed.get_mut(&entry).and_then(crate::inputs::bind_vote)
     } else {

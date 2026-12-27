@@ -43,16 +43,17 @@ write('src/site.aivl', `view page!Clock,Person,Read<task> = case page
     Error(Nil) -> Error(Nil)
 renaming _ title = [html.input(title, "Title", []), html.submit([html.text("Rename")])]
 adding title _ _ _ = [html.input(title, "Title", []), html.submit([html.text("Add")])]
-done act key = case act
+done act key _ = case act
   Rename(..) -> html.done(Desk(task.key(key)), "Renamed.")
   Add(..) -> html.done(Desk(task.key(key)), "Added.")
-refused _ = html.refused("That is not allowed.")
-say trouble = case trouble
+refused _ _ _ = html.refused("That is not allowed.")
+say trouble _ = case trouble
   Empty -> "Fill this in."
   NoNumber -> "Write a whole number."
   NoDay -> "Write a day."
   NoChoice -> "Choose one."
   Stale -> "Somebody changed this task."
+  SentBefore -> "You have sent this form before."
   Unknown -> "Nobody knows whether that was saved."
 hello there =
   there -> "Welcome back"
@@ -64,7 +65,7 @@ title found task.Found = html.li([html.text(found.value.title)])
 again found task.Found!Read<task> = case task.get(found.key)
   Ok(own) -> title(own)
   Error(Nil) -> html.li([html.text("none")])
-enter = frame("Sign in", [])
+enter _ = frame("Sign in", [])
 ${rows}${frame}`);
 form('modules/sitemap', 'exports=none', 'imports=aiv/store/task');
 form('modules/asks', 'exports=none', 'imports=domain,aiv/store/task');

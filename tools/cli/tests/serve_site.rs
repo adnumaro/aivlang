@@ -461,12 +461,16 @@ fn a_form_leads_to_the_page_of_its_act() {
     fs::write(root.join("src/asks.aivl"), "Act = Find(slug String)\n").unwrap();
     projects::edit(root, "src/site.aivl", "[html.p([html.a(Post(\"first\"), [html.text(\"First\")])])]", "[html.form(Find(_), finding)]");
     let more = r#"finding slug = [html.input(slug, "Name", []), html.submit([html.text("Go")])]
-done act _ = case act
+done act _ _ = case act
   Find(slug) -> html.go(Post(slug))
-say trouble = case trouble
+say trouble _ = case trouble
+  Empty -> "Fill this in."
+  NoNumber -> "Write a number."
+  NoDay -> "Write a day."
+  NoChoice -> "Choose one."
   Stale -> "Try again."
+  SentBefore -> "Sent before."
   Unknown -> "No answer came."
-  _ -> "Fill this in."
 "#;
     fs::write(root.join("src/site.aivl"), fs::read_to_string(root.join("src/site.aivl")).unwrap() + more).unwrap();
     projects::fill(root, "modules/asks", &["exports=none"]);

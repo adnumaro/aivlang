@@ -85,7 +85,7 @@ owned_apply({create,Id,Value}, {Ns,Subject,Prefix,Keys}, Live) ->
     case Saved of
         none -> gate_commit(Command, Bound, #{}, Live);
         Bound -> {receipt(Command),replay};
-        _ -> throw(aiv_changed)
+        _ -> throw(aiv_sent)
     end;
 owned_apply(_, _, _) -> throw(aiv_invalid).
 

@@ -21,15 +21,20 @@ const SITE: &str = r#"view page = case page
   Task(key) -> frame([html.text(key)])
 searching _ words _ = [html.input(words, "Search", []), html.submit([html.text("Search")])]
 lost = frame([html.text("Nothing here")])
-done act _ = case act
+done act _ _ = case act
   Close -> html.go(Home)
-  _ -> html.go(Tasks(sort: Due, words: "", team: Error(Nil)))
-say trouble = case trouble
+  Rename(..) -> tasks
+  Delete(_) -> tasks
+  Book(..) -> tasks
+  Assign(..) -> tasks
+tasks = html.go(Tasks(sort: Due, words: "", team: Error(Nil)))
+say trouble _ = case trouble
   Empty -> "Fill this in."
   NoNumber -> "Write a whole number."
   NoDay -> "Write a day."
   NoChoice -> "Choose one."
   Stale -> "Look at the page as it is now."
+  SentBefore -> "You have sent this form before."
   Unknown -> "Nobody knows whether it was saved."
 frame body = Html(lang: "en", title: "T", head: [], before: [], main: body, after: [])
 "#;
@@ -112,22 +117,23 @@ const SERVICE: &str = r#"view page!Read<task> = case page
     Ok(found) -> found |> one Ok
     Error(Nil) -> Error(Nil)
 one found task.Found = frame([html.h1([html.text("Task")]), html.button(Finish(key: found.key, status: Done), [html.text("Finish")])])
-enter = lost
-done act key = case act
+enter _ = lost
+done act key _ = case act
   Rename(..) -> html.done(One(task.key(key)), "Renamed.")
   Finish(..) -> html.done(Home, "Finished.")
   Add(..) -> html.done(One(task.key(key)), "Added.")
   Find(_) -> html.go(Home)
-refused act = case act
+refused act _ _ = case act
   Add(effort:, ..) if effort <= 0 -> html.wrong("effort", "At least one hour.")
   _ -> html.refused("That is not allowed.")
 lost = frame([html.text("Nothing here")])
-say trouble = case trouble
+say trouble _ = case trouble
   Empty -> "Fill this in."
   NoNumber -> "Write a whole number."
   NoDay -> "Write a day."
   NoChoice -> "Choose one."
   Stale -> "Look at the page as it is now."
+  SentBefore -> "You have sent this form before."
   Unknown -> "Nobody knows whether it was saved."
 frame main = Html(lang: "en", title: "Tasks", head: [], before: [], main, after: [])
 "#;
@@ -346,6 +352,9 @@ fn a_view_offers_acts_on_the_record_that_it_reads() {
     for line in ["aiv/store/task.Found(key task.Key, version Int, value task.Shown)", "aiv/store/task.Listed(items List(task.Found), next Result(String, Nil))", "opaque aiv/store/task.Key", "status Status", "site.view  fn(Page) -> Result(Html, Nil)", "aiv/html.go  fn(Page) -> Done", "aiv/html.button  fn(Act, List(Node)) -> Node"] {
         assert!(types.contains(line), "{line}\n{types}");
     }
+    // The page that asks for a key gets the one that somebody wanted, and the judge gives it one.
+    let text = asked(&["judge", "--page", "site.enter"], root).1;
+    assert!(text.starts_with("Y002 · The page has no html.h1.") && text.contains(" · site.enter\n"), "{text}");
     let calls = asked(&["describe", "site.one"], root).1;
     assert!(calls.contains("Calls aiv/html.form,") && !calls.contains("aiv/$form") && !calls.contains("aiv/pages"), "{calls}");
 }
@@ -407,17 +416,60 @@ fn every_trouble_has_its_words() {
     let text = write(whole.replace(row, ""));
     assert!(text.contains("This case lacks rows. Add") && text.contains("Unknown -> ?"), "{text}");
     let text = write(whole.replace(row, "  _ -> \"Something went wrong.\"\n"));
-    assert!(text.starts_with("T005 · This row also matches Unknown."), "{text}");
-    let text = write(whole.replace("say trouble = case trouble", "say trouble String = case trouble"));
-    assert!(!text.is_empty());
+    assert!(text.starts_with("H012 · This row also takes Unknown, so nobody has said what a person reads then. Write a row for each of them in its place.\n"), "{text}");
+    let rows = whole.split_once("  Stale ->").unwrap().1.split_once("frame body").unwrap().0;
+    let text = write(whole.replace(&format!("  Stale ->{rows}"), "  Unknown -> \"Nobody knows.\"\n  other -> also(other)\nalso _ = \"Wrong.\"\n"));
+    assert!(text.starts_with("H012 · This row also takes Stale and SentBefore, so"), "{text}");
+    let text = write(whole.replace("say trouble _ = case trouble\n", "say _ _ = \"Wrong.\"\nother trouble = case trouble\n"));
+    assert!(text.starts_with("H012 · site.say says the same for Empty, NoNumber, NoDay, NoChoice, Stale, SentBefore and Unknown. Write say trouble page = case trouble with a row for each of them.\n"), "{text}");
+    let text = write(whole.replace("say trouble _ = case trouble", "say trouble = case trouble"));
+    assert!(text.starts_with("H006 · site.say has the words for what goes wrong in a form, so it takes a Trouble and the page with the form, gives a String and has no effects, as say trouble page = case trouble with a row for each of them.\n"), "{text}");
     // A page without an address of its own gets no submission.
     let text = write(whole.replace("lost = frame([html.text(\"Nothing here\")])", "lost = frame([html.form(Rename(key: \"1\", title: _), renaming)])\nrenaming _ title = [html.input(title, \"Title\", []), html.submit([html.text(\"Go\")])]"));
     assert!(text.starts_with("H012 · site.lost is what a person sees at an address that leads to no page, and site.lost asks Rename there."), "{text}");
     for (field, when) in [("failed", "when a view fails"), ("sign_in", "who has to sign in first")] {
-        projects::fill(root, "pages/sitemap", &["missing=none", &format!("{field}=site.lost")]);
+        // Somebody who signs in asked for a page, and nobody did when a view fails.
+        projects::fill(root, "pages/sitemap", &["missing=none"]);
+        if field == "sign_in" {
+            projects::fill(root, "pages/sitemap", &["sign_in=site.lost"]);
+            let text = asked(&["check"], root).1;
+            assert!(text.starts_with("H006 · site.lost is what a person sees who has to sign in first, so it takes the page that they asked for and gives an Html, as lost page = Html(...).\n"), "{text}");
+            projects::edit(root, "src/site.aivl", "lost = frame(", "lost _ = frame(");
+        }
+        projects::fill(root, "pages/sitemap", &[&format!("{field}=site.lost")]);
         let text = asked(&["check"], root).1;
         assert!(text.starts_with(&format!("H012 · site.lost is what a person sees {when}, and ")), "{text}");
         projects::fill(root, "pages/sitemap", &[&format!("{field}=none")]);
+    }
+}
+
+/// Each act has its own row, so a new one cannot say what another one says. The function with
+/// the refusals gets a reason of the rule, and may have a row for the rest.
+#[test]
+fn every_act_has_its_own_row() {
+    let dir = service("html.p([html.text(\"-\")])", "");
+    let root = &dir.path().join("shop");
+    let site = fs::read_to_string(root.join("src/site.aivl")).unwrap();
+    let says = |from: &str, to: &str| {
+        assert!(site.contains(from), "{from}");
+        fs::write(root.join("src/site.aivl"), site.replacen(from, to, 1)).unwrap();
+        asked(&["check"], root).1
+    };
+    let add = "  Add(..) -> html.done(One(task.key(key)), \"Added.\")\n  Find(_) -> html.go(Home)\n";
+    for (from, to, wanted) in [
+        (add, "  Find(_) -> html.go(Home)\n  _ -> html.done(Home, \"Saved.\")\n", "H012 · This row also takes Add, so nobody has said what a person reads then. Write a row for each act in its place.\n"),
+        // A row for some values of an act leaves the others to the last one.
+        (add, "  Add(title: \"\", ..) -> html.done(Home, \"Emptied.\")\n  Find(number) if number > 3 -> html.go(Home)\n  _ -> html.done(Home, \"Saved.\")\n", "H012 · This row also takes Add and Find, so"),
+        ("done act key _ = case act\n", "done act key _ = named(act, key)\nnamed act key = case act\n", "OK · "),
+        ("done act key _ = case act\n", "done act key = case act\n", "H006 · site.done says where a person goes after an act, so it takes an Act, the key of the record as a String and the page with the form, gives an html.Done and changes nothing, as done act key page = case act with a row for each act.\n"),
+        ("done act key _ = case act\n", "done _ _ _ = html.done(Home, \"Saved.\")\nother act key = case act\n", "H012 · "),
+        // The contract says that the last value is a page, so nobody writes its type.
+        ("done act key _ = case act\n  Rename(..) -> html.done(One(task.key(key)), \"Renamed.\")\n  Finish(..) -> html.done(Home, ", "done act key page = case act\n  Rename(..) -> html.done(One(task.key(key)), \"Renamed.\")\n  Finish(..) -> html.done(page, ", "OK · "),
+        ("refused act _ _ = case act\n", "refused act = case act\n", "H006 · site.refused has the words for an act that the service refuses, so it takes an Act, the text of the Reject of the rule as a Result(String, Nil) and the page with the form, gives an html.Refusal and changes nothing, as refused act why page = case act.\n"),
+        ("refused act _ _ = case act\n", "refused act why page = case act, why, page\n  Add(..), Ok(text), Home -> html.wrong(\"title\", text)\n  _, _, _ -> other(act)\nother act = case act\n", "OK · "),
+    ] {
+        let text = says(from, to);
+        assert!(text.starts_with(wanted), "{to}\n{text}");
     }
 }
 
@@ -486,13 +538,13 @@ fn an_act_changes_a_record_inside_another() {
   One(key) -> case project.get(key)
     Ok(found) -> Ok(frame([html.h1([html.text("Project")]), html.form(Create(project: found.key, title: _), adding), html.form(Close(key: found.key, closes_at: 3), closing)]))
     Error(Nil) -> Error(Nil)
-enter = lost
+enter _ = lost
 adding _ title = [html.input(title, "Title", []), html.submit([html.text("Add")])]
 closing _ closes_at = [html.number(closes_at, "Closes at", []), html.submit([html.text("Close")])]
-done act key = case act
+done act key _ = case act
   Create(project, ..) -> html.done(One(key: project), "Added.")
   Close(..) -> html.done(One(project.key(key)), "Changed.")
-refused act = html.refused("That is not allowed.")
+refused _ _ _ = html.refused("That is not allowed.")
 lost = "#;
     for (name, text) in [
         ("asks", "Act = Create(project project.Key, title String) | Close(key project.Key, closes_at Int)\n"),

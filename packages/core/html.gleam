@@ -184,6 +184,7 @@ pub type Trouble {
   NoDay
   NoChoice
   Stale
+  SentBefore
   Unknown
 }
 

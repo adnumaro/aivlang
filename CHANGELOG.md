@@ -115,7 +115,9 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - A new kind of contract, `contracts/acts`, says what each act does: `aivk form acts/asks done=site.done refused=site.refused say=site.say Rename.does=task.change`. The Kit proposes the operation whose fields fit. It refuses an act without one that claims to have changed something, and a field that the operation would lose. The new code is `H012`.
 
-  - Every outcome has words, or the program does not compile. `done` has a row for each act, and `say` one for each mistake and for an answer that never arrived. A row with `_` that hides `Unknown` is refused.
+  - Every outcome has words, or the program does not compile. `done` has a row for each act, and `say` one for each mistake, for a page that is out of date, for a form that was sent before and for an answer that never arrived. Neither may have a row with `_`, which would take what nobody has thought of.
+
+  - `done`, `refused` and `say` get the page with the form, and the function in `sign_in` the page that somebody asked for. So an act can lead back to a filtered list, and a site in two languages answers in the language of the page. `refused` also gets the text of the `Reject` in the rule, so a program does not write a condition of the rule twice.
 
   - A service does what a form asks, with the rights of the person and by the rule of the service, and leads to the page in `done`, which says so once. A refused form comes back with the text of the person and the words at the field.
 

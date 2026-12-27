@@ -510,10 +510,10 @@ pub static PAGES: Kind = Kind {
             "module.value | none",
             NONE,
             Take::One(callee),
-            "It is exported, takes nothing and gives an Html.",
+            "It is an exported function page -> Html.",
         )
         .told(
-            "What somebody sees who has not signed in and asks for a page with a record of the service. Only such a page needs it.",
+            "What somebody sees who has not signed in and asks for a page with a record of the service. It gets the page that they asked for. Only such a page needs it.",
             "site.sign_in",
         ),
     ],
@@ -560,10 +560,10 @@ pub static ACTS: Kind = Kind {
             "module.function",
             "?",
             Take::One(callee),
-            "It is an exported function (act, key String) -> html.Done.",
+            "It is an exported function (act, key String, page) -> html.Done.",
         )
         .told(
-            "The page that a person goes to after each act, and what they read there. The key is the one of the record that the act changed or made.",
+            "The page that a person goes to after each act, and what they read there. The key is the one of the record that the act changed or made, and page is the one with the form.",
             "site.done",
         ),
         field(
@@ -571,10 +571,10 @@ pub static ACTS: Kind = Kind {
             "module.function | none",
             NONE,
             Take::One(callee),
-            "It is an exported function act -> html.Refusal.",
+            "It is an exported function (act, why Result(String, Nil), page) -> html.Refusal.",
         )
         .told(
-            "What a person reads when the service refuses an act. It cannot change the decision. It goes with an act that has does.",
+            "What a person reads when the service refuses an act. It gets the text of the Reject of the rule, or Error(Nil) if something else refused. It cannot change the decision. It goes with an act that has does.",
             "site.refused",
         ),
         field(
@@ -582,10 +582,10 @@ pub static ACTS: Kind = Kind {
             "module.function",
             "?",
             Take::One(callee),
-            "It is an exported function trouble -> String without effects.",
+            "It is an exported function (trouble, page) -> String without effects.",
         )
         .told(
-            "The words for what the Kit finds wrong in a form, such as an empty field, for a page that is out of date and for an answer that never arrives. It has a row for each Trouble of aiv/html.",
+            "The words for what the Kit finds wrong in a form, such as an empty field, for a page that is out of date, for a form that was sent before and for an answer that never arrives. It has a row for each Trouble of aiv/html.",
             "site.say",
         ),
     ],
