@@ -667,11 +667,14 @@ fn the_answers_are_short() {
     ] {
         let dir = projects::example("pages");
         projects::edit(dir.path(), &format!("src/{file}.aivl"), from, to);
+        // The cases of the example notice some of these too.
+        fs::remove_file(dir.path().join("src/cases.aivl")).unwrap();
+        fs::remove_file(dir.path().join("contracts/modules/cases.aivf")).unwrap();
         let text = said(&judge(dir.path(), &[]));
         println!("{file} o200k_base {}\n{text}", count(&text));
         assert!(
             text.contains(&format!("  src/{file}.aivl:"))
-                && text.ends_with("1 finding in 8 pages · 10 cases\n"),
+                && text.ends_with("1 finding in 5 pages\n"),
             "{text}"
         );
     }
