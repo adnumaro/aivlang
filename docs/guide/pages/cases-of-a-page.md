@@ -92,9 +92,9 @@ aivk check shop
 
 ```output
 T001 · "no buton Save" begins with no word for a part of a page. aivk judge --tree prints the lines that a case can have. If only the words count, write "text buton Save".
-  src/main.aivl:9:69
-  | te = html.expect(two, ["heading 1 Berths", "no buton Save", "item North", 
-  |                                            ^
+  src/main.aivl:9:66
+  | = html.expect(two, ["heading 1 Berths", "no buton Save", "item North", " t
+  |                                         ^
 ```
 
 If a program builds the line, as with `f"button Book $name"`, the check cannot see it. Then the case fails with the same words. A case without any line fails too.
@@ -131,7 +131,7 @@ The module `site` has to export the two functions, and the form of `cases` lists
 What a person hears after [an act](forms-and-acts.md) is a page too. `html.after_done` gives a page with the words of `done`, and `html.after_refused` gives it with the form of the act and the words of `refused`:
 
 ```run
-sed -n '/^page/,/^finish/p; /^finishing_says_so/,/^$/p; /^no_hours/,/^$/p' desk/src/cases.aivl
+sed -n '/^page/,/^finish/p; /^finishing_says_so/,/^$/p; /^no_hours/,/html.expect/p' desk/src/cases.aivl
 ```
 
 ```output
@@ -145,7 +145,6 @@ no_hours_come_back_with_what_was_typed =
   change = Change(key: task.key("Boat"), title: "Boat house", effort: 0)
   why = site.refused(change, Ok("invalid_task"), page)
   html.expect(html.after_refused(owner, change, why), ["textbox Title", " value Boat house", "textbox Hours", " wrong", " value 0", " text At least one hour."])
-
 ```
 
 `site.done` and `site.refused` are the functions of the program that say [what a person reads](forms-and-acts.md#what-a-person-reads). The first case gives them the finished task, because that is the page that comes next. The second one has the values that somebody typed in the act itself, and `"invalid_task"` is the reason that the rule of the service gives. The title comes back as it was typed.
