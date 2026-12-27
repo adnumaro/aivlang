@@ -157,7 +157,7 @@ fn given(app: &Checked, functions: &Functions, site: &Site) -> String {
     // A service whose people stand in a file has no list of its kinds.
     let only = match (&app.rows, &app.kinds[..]) {
         (None, [kind]) => format!("walk_only() -> {}.\n", binary(&kind.name)),
-        (Some(_), _) => format!("walk_owners() -> {}.\n", owners(app)),
+        (Some(_), _) => format!("walk_people() -> [{}].\n", people(app).join(",")),
         _ => String::new(),
     };
     format!(
@@ -992,12 +992,6 @@ fn people(app: &Checked) -> Vec<&'static str> {
         all.push("owner");
     }
     all
-}
-
-/// How many of them have records of their own.
-fn owners(app: &Checked) -> usize {
-    let own = |who: &&&str| !matches!(**who, "nobody" | "newcomer");
-    people(app).iter().filter(own).count()
 }
 
 /// Walk through the pages of a project. The answer says whether all of them are right.

@@ -125,12 +125,11 @@ walk_most(Kind) -> case kind(Kind) of #{owned := 0} -> infinity; #{owned := Most
 
 %% The records of their own that somebody has: no more than the service lets them create, and
 %% each of the people has other ones. A page about one record shows them all.
-walk_held(_, newcomer, _) -> [];
 walk_held(Records, Person, Kind) ->
-    All = lists:sort([Key || {Of, Key} := {_, mine} <- Records, Of =:= Kind]),
+    All = lists:sort([Key || walk_owns(Kind, Person), {Of, Key} := {_, mine} <- Records, Of =:= Kind]),
     case walk_most(Kind) of
         Most when Most < length(All) ->
-            At = maps:get(Person, #{member => 0, owner => 1, person => 2, editor => 3}, 0) * Most rem length(All),
+            At = maps:get(Person, #{person => 1, owner => 2, editor => 3}, 0) * Most rem length(All),
             {Before, After} = lists:split(At, All),
             lists:sublist(After ++ Before, Most);
         _ -> All
@@ -139,9 +138,20 @@ walk_held(Records, Person, Kind) ->
 %% What nobody has in a list, because the service lets nobody have so many.
 walk_unheld(Kind, Found) ->
     Most = walk_most(Kind),
-    [[<<"a list of ">>, Kind, <<" with ">>, integer_to_binary(Found - Most * walk_owners()),
+    Owners = length([Person || Person <- walk_people(), walk_owns(Kind, Person)]),
+    [[<<"a list of ">>, Kind, <<" with ">>, integer_to_binary(Found - Most * Owners),
       <<" more values that the rule accepts, because one person has at most ">>, integer_to_binary(Most)]
-     || Most =/= infinity, Found > Most * walk_owners()].
+     || Most =/= infinity, Found > Most * Owners].
+
+%% Who owns the records that lie in no other one or in one of an operator. The staff changes the
+%% records of others, so it owns only what nobody but the owner reads.
+walk_owns(_, Person) when Person =:= nobody; Person =:= newcomer -> false;
+walk_owns(Kind, Person) ->
+    case kind(Kind) of
+        #{owned := 0} -> false;
+        #{reads := owner} -> true;
+        _ -> Person =:= case lists:any(fun walk_started/1, kinds()) of true -> person; false -> owner end
+    end.
 
 walk_full(Records, Person, Kind) -> length(walk_held(Records, Person, Kind)) >= walk_most(Kind).
 walk_text_key(Kind) -> maps:get(key, kind(Kind)).
@@ -201,16 +211,18 @@ walk_around(_, _, #{within := none}, _) -> none;
 walk_around(Records, Person, #{within := {Field, Above}}, Value) ->
     case walk_record(Records, Person, Above, map_get(Field, Value)) of [Around] -> Around; [] -> none end.
 
-%% Whoever walks as the staff has that role on what an operator has started, and owns records of
-%% their own as everybody does who has not come just now. Without a record of an operator the
-%% role is the one on each record.
+%% Whoever walks as the staff has that role on what an operator has started. Without a record of
+%% an operator the role is the one on each record that lies in no other one.
 walk_role(_, theirs, _) -> denied;
 walk_role(_, _, Person) when Person =:= nobody; Person =:= newcomer -> denied;
 walk_role(#{within := Within, owned := 0}, _, Person) ->
     case Within =:= none andalso Person =/= person of true -> Person; false -> denied end;
-walk_role(#{within := none}, _, Person) ->
-    case lists:any(fun walk_started/1, kinds()) of true -> owner; false -> Person end;
-walk_role(_, _, _) -> owner.
+walk_role(#{name := Kind, within := Within}, _, Person) ->
+    case walk_owns(Kind, Person) of
+        true -> owner;
+        false when Within =:= none -> case lists:any(fun walk_started/1, kinds()) of true -> denied; false -> Person end;
+        false -> denied
+    end.
 
 %% Whether the rights let this person change this record, and whether the service stores it.
 walk_right(Records, Person, Kind, Key) ->

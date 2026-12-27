@@ -362,6 +362,34 @@ fn the_host_says_who_gets_a_form_in_the_walk_too() {
     assert!(found.len() == 2 && found.iter().all(|(code, says)| code == "Y018" && says.contains(" for a record that /desk/r0") && says.contains("offers the owner ")), "{report:#}");
 }
 
+/// A record comes after the one in which it lies, and everybody walks who has other rights than
+/// the one before.
+#[test]
+fn a_service_with_several_kinds_of_record_is_walked_through() {
+    let all = ["editor", "member", "newcomer", "nobody", "owner", "person"];
+    for (example, people) in [("shop", &all[..]), ("blog", &all), ("wiki", &all[..5])] {
+        let report = walked(projects::example(example).path(), &[]);
+        assert_eq!((&report["ok"], &report["findings"]), (&json!(true), &json!([])), "{example} {report:#}");
+        let own: Vec<_> = report["people"].as_object().unwrap().keys().map(String::as_str).collect();
+        assert_eq!(own, people, "{example}");
+    }
+    let walk = |edits: &[(&str, &str)]| {
+        let dir = projects::example("shop");
+        for (from, to) in edits {
+            projects::edit(dir.path(), "src/site.aivl", from, to);
+        }
+        findings(&walked(dir.path(), &[]))
+    };
+    // Only somebody without a cart sees this, while the shop has products.
+    let found = walk(&[("[] -> html.button(Start(place), [html.text(\"Open a cart\")])", "[] -> html.ul([])")]);
+    assert!(found.iter().any(|(code, _)| code == "Y008"), "{found:?}");
+    // An order that the staff cannot send from its page, and the operation would.
+    let send = "html.button(Send(found.key), [html.text(\"Mark as sent\")])";
+    let sending = "sending key total =\n  total > 5 -> html.p([html.text(\"Too much to send.\")])\n  _ -> html.button(Send(key), [html.text(\"Mark as sent\")])\nbought line Bought =";
+    let found = walk(&[(send, "sending(found.key, found.value.total)"), ("bought line Bought =", sending)]);
+    assert!(found.len() == 1 && found[0].0 == "Y018" && found[0].1.starts_with("No page offers an editor Send"), "{found:?}");
+}
+
 /// Write these files anew with each pair replaced, and walk.
 fn changed(root: &Path, edits: &[(&str, &str, &str)], more: &[&str]) -> Value {
     let mut old = Vec::new();

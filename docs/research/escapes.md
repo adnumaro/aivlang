@@ -897,6 +897,22 @@ The functions for a list, `map` and the five others, came in `fd836c36` on 26 De
 
 The mistake had a warning. While the functions were written, the check of a rule had taken three names at one place for one variable. The author gave those names places of their own and wrote that down for others, and did not look for the same mistake in the code of the loops. It is [the fix that closed the case and not the pattern](#the-fix-closed-the-case-and-not-the-pattern).
 
+## Three in several kinds of record
+
+One agent wrote [several kinds of record](evidence.md#several-kinds-of-record) in one service, with tests for every role. The tests passed. Then the agent read its own code once more, as somebody who wants what is not theirs, and found three faults.
+
+| Id | What was wrong | Why no test showed it |
+|---|---|---|
+| M1 | With `write.by=editor`, an editor who sent a whole record replaced a field that only the owner reads | The tests asked who may write a record, and not who may write each field |
+| M2 | A list of records that a person may not read was empty and had a next page, so it told that there were more than 20 | The tests had two such records, and a page holds 20 |
+| M3 | The same for the comments on a post that is a draft again | The view asks for the post first, and gives no page without it |
+
+M1 broke a rule that the [lists inside a record](../guide/pages/lists-and-documents.md) already had: whoever writes something reads it. It stood in the check of one form and in no other place.
+
+**What Aiv could do.** M2 and M3 are one question: does the answer to a person depend on something that they may not read? A test can ask it without knowing any fault. It sends the same request to two services that differ only in what this person may not read, and both answers have to be the same. The Kit knows who reads each field, so it could build both services itself. `aivk walk` has the records for it, but it divides the lists itself, so today it would not have found these two. Nobody has built that comparison. For M1 it would take the two services after the same write.
+
+The faults were in the host of the service, in Erlang and SQL. The checks of Aiv read Aiv, so none of them could see it.
+
 ## Where the defects lived
 
 All 17, and those found later in the Kit and in the queue, are in Rust or Erlang. None is in Aiv source. The first in Aiv source are [U1 to U8](#eight-in-the-aiv-ui-library), found in a library after this was written. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.

@@ -28,6 +28,12 @@ No text of the Kit shows the types that say where a part may stand. A signature 
 
 The Kit stops at a `[ui]` section. Keep the original application with its matching Kit. Removing the declaration alone does not replace the interface or its access checks. The [last source snapshot with the old interface](https://github.com/adnumaro/aivlang/tree/f49f97c0d90e9cd02fc9ee21b28b78e095b9d0a9) preserves the experiments.
 
+## Several kinds of record
+
+A service keeps [several kinds of record](../guide/pages/several-kinds.md), each with its type, its rule and its forms. A record names another one by a key with a type of its own. A role belongs to a record and counts for what lies in it. The functions of the program build and change records from what the service has read, and one step of the database stores the result if nothing of it has changed. [The evidence](evidence.md#several-kinds-of-record) has the tests, the costs and the forms that fit.
+
+**Open:** A change is about one record, so a stock and an order cannot change together. A list has the order of creation and no search. Nothing can be removed, and a record stays where it was created. An operation gets at most 100 records. A changed type of a kind that has records stops the operator until they give these records up, unless only a state or a field that can be missing is new. Publications, queues, lists inside a record, documents and several databases need a service with one kind.
+
 ## New in 0.3.0-dev.40
 
 A program has web pages and forms, and Aiv UI is removed. A page is a value that a function builds with the module `aiv/html`. A program lists all its pages in one type, and a contract gives each page its address. `aivk build` writes the pages that need no server as files. A service shows each person their records and takes forms. Each form is built from an act, which is a value that names what a person asks for. `aivk judge` checks one page, and `aivk walk` checks every page that a person can reach. Both work out what a person who uses a screen reader or a keyboard gets, and no browser runs for that. [Interface support](#interface-support) says what each part does and what is open. AI agents wrote this version. Seven AI readers that had not written the code checked it once, and the agents that wrote it repaired what the readers found. Nobody read the repairs again. The agent that leads the work then used one service with `curl` and in a browser. That found two more faults, and both are repaired. Nobody outside the project has reviewed the security of the pages.

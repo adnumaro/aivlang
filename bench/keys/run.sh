@@ -49,23 +49,24 @@ measure() {
     mkdir -p "$app" "$run/data"
     cp -R examples/tasks/. "$app"
     sed "s/aiv_tasks/aiv_$ns/" examples/tasks/aiv.toml > "$app/aiv.toml"
-    local tables=ledger
+    local tables=ledger kind=none
     if [ "$people" = rows ]; then
-        tables='tokens grants grant_history ledger'
+        tables='tokens records grants grant_history ledger'
         "$kit" form web/tasks list=true owned=1000000 --project "$app" >/dev/null
         "$kit" deploy "$app" --postgres "$ns" >/dev/null
         "$kit" grants "$app" --postgres "$ns" --expect 0 >/dev/null
         shape=$(sql -c "SELECT shape FROM aiv_tx_$ns.contract")
+        kind=$(sql -c "SELECT kind || ':' || sealed::text FROM aiv_tx_$ns.kinds")
     else
         "$kit" deploy "$app" --postgres "$ns" >/dev/null
         shape=$("$kit" inspect "$app" --json | jq -r .transaction.namespace_shape)
     fi
-    escript bench/keys/rows.escript "$ns" "$shape" "$r" "$g" 10000 "$bytes" "$run/data" >/dev/null
+    escript bench/keys/rows.escript "$ns" "$shape" "$kind" "$r" "$g" 10000 "$bytes" "$run/data" >/dev/null
     for table in $tables; do
         sql -c "COPY aiv_tx_$ns.$table FROM STDIN" < "$run/data/$table"
         rm "$run/data/$table"
     done
-    [ "$people" = file ] || sql -c "INSERT INTO aiv_tx_$ns.people SELECT t.person, count(g.person) FROM aiv_tx_$ns.tokens t LEFT JOIN aiv_tx_$ns.grants g ON g.person = t.person AND g.role = 3 GROUP BY 1"
+    [ "$people" = file ] || sql -c "INSERT INTO aiv_tx_$ns.people SELECT person, kind, count(*) FROM aiv_tx_$ns.grants WHERE role = 3 GROUP BY 1, 2"
     sql -c 'VACUUM ANALYZE' -c CHECKPOINT
     "$kit" audit "$app" --postgres "$ns" --deep --json | jq -e --argjson r "$r" '.history_rows == $r' >/dev/null
     sed 's/AIV_TASKS_KEY/AIV_OLD_KEY/' "$app/aiv.toml" > "$run/previous.toml"

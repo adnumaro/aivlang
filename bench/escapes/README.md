@@ -46,6 +46,9 @@ Until N5 was recorded the script did not skip K5 to K7 on the native Kit. It pri
 |---|---|---|---|---|---|
 | R1 | `repair/private_call` | `aivk repair` | `81a3967` | One repair of class `export` that writes `aiv.toml` | `decide` naming `modules.rules.exports` |
 | R2 | `repair/opposite_name`, `repair/opposite_field` | `aivk repair` | `81a3967` | `min_votes` to `max_votes`, `minimum` to `maximum`, nothing remaining | `decide` |
+| M1 | none, it needs a service. `tools/cli/tests/people_postgres/kinds.rs` repeats it | `PUT` of an editor | `103e5464` | The new value in a field that only the owner reads | A refusal |
+| M2 | none, as M1 | A list of a member | `103e5464` | No record and the place of a next page | No next page |
+| M3 | none, as M1 | `comment.public` of a hidden post | `103e5464` | No comment and a next page | No next page |
 | R3 | none, it needs two processes | `aivk repair --apply` | `81a3967` | 10 of 10 late edits erased, 25 of 25 concurrent pairs both `applied` | One writer wins, no edit lost |
 | R4 | `repair/missing_import`, `repair/missing_qualifier` | `aivk repair` | `717cb63` | `casual` to `causal`, `contract` to `contact`, nothing remaining | `decide` naming the import or the qualified name |
 | K1 | `rule/d_let` with `rule/nodenial.json` | `aivk check-rule` | `091cd19` | `ok: true` | K003 or K007 |
