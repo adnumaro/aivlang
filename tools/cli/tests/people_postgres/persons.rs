@@ -7,7 +7,7 @@ use std::{fs, thread, time::Duration};
 
 const OWNER: &str = "(SELECT person FROM $S.grants WHERE role = 3)";
 const MEMBER: &str = "(SELECT person FROM $S.grants WHERE role < 3)";
-pub(super) const KEPT: [&str; 9] = ["contract", "keys", "ledger", "kinds", "records", "people", "tokens", "grants", "grant_history"];
+pub(super) const KEPT: [&str; 10] = ["contract", "keys", "ledger", "kinds", "records", "people", "tokens", "grants", "grant_history", "activations"];
 
 /// The rows that the audit names.
 fn named(app: &App) -> Vec<String> {

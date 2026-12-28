@@ -598,6 +598,10 @@ enum Action {
         /// database, and nobody reaches them.
         #[arg(long, value_name = "KIND")]
         leave: Vec<String>,
+        /// Show every activation of this namespace: when it was, whose approvals of the forms
+        /// counted, and which lines of them changed. It changes nothing.
+        #[arg(long, conflicts_with_all = ["expect", "disable", "leave"])]
+        history: bool,
     },
     /// Collect a redacted engineering record or verify a separately retained digest.
     Evidence(assurance::Args),
@@ -1012,7 +1016,7 @@ fn execute(
     // The only commands that go on without an approved comparison, or when a
     // recording contradicts a contract.
     let unsampled = match cmd {
-        Audit { .. } | Grants { disable: true, .. } => true,
+        Audit { .. } | Grants { disable: true, .. } | Grants { history: true, .. } => true,
         // It compares the samples itself, before anybody has approved them.
         Inspect { samples: true, .. } => true,
         #[cfg(feature = "server")]
@@ -1058,7 +1062,7 @@ fn execute(
         Serve { .. }
             | Deploy { .. }
             | Migrate { .. }
-            | Grants { disable: false, .. }
+            | Grants { disable: false, history: false, .. }
             | People {
                 change: PeopleChange::Add { .. } | PeopleChange::Remove { .. } | PeopleChange::Own { .. }
             }
@@ -1146,7 +1150,11 @@ fn execute(
             expect,
             disable,
             leave,
-        } => db.grants(&app, *expect, *disable, leave)?,
+            history,
+        } => match history {
+            true => db.history(&app)?,
+            false => db.grants(&app, *expect, *disable, leave)?,
+        },
         #[cfg(feature = "server")]
         Audit {
             db,

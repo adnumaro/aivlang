@@ -327,6 +327,22 @@ access/task · 12 of 12 filled.
 Only the owner reads notes.
 ```
 
+### Since when somebody could read a field
+
+Each `aivk grants` leaves a row in the database. With `--history` the command prints them, the oldest first, and changes nothing:
+
+```sh
+aivk grants shop --postgres shop --history
+```
+
+For each activation it says the number, the time in UTC, whose [approvals of the forms](#signing-the-rules) counted, and the lines that changed, in the words of that review. So the number with the line `+ access/task notes=member` says since when members could read the notes. It does not say whether they did, because Aiv keeps no log of what people read.
+
+Closing the service with `--disable` has a number too. So has another file of the people: the history has the SHA-256 of the file and no name that stands in it.
+
+The row is written in the same step that activates the forms, and its time is the one of PostgreSQL right before that step. It is encrypted with the key of the service, and it opens only under its own number and time. The service has no access to the table, and no command deletes a row. If somebody has changed or removed one, the history says which.
+
+A line about who reads or changes a record holds from its number on, because the service refuses every request until its forms are active. A form that needs no activation, such as the one of a page, can have changed earlier, when the new program started.
+
 ### Who a person is
 
 Aiv does not check passwords, and it does not offer a page to sign up. Who a person is, and how they get their token, is up to you.
@@ -406,7 +422,7 @@ project shop
 approver alice PUBLIC
 ```
 
-`aivk contract seal` without the name of a service shows each form, and under it what it grants, a line for each value. A field that belongs to the owner alone grants nothing, so it has no line. A form whose values are all the ones it starts with has only its own line. The [types beside a form](aiv-toml.md#parameters) are in the review too, each on one line with its fields in their order. The line of `modules/chapter` says which modules the rule may use:
+`aivk contract seal` without the name of a service shows each form, and under it what it grants, a line for each value. A field that belongs to the owner alone grants nothing, so it has no line. A form whose values are all the ones it starts with has only its own line. How long a browser [stays signed in](pages-of-a-service.md#signing-in-with-a-browser) to a service has a line from the start, with its meaning in words, because the first value grants something too. The [types beside a form](aiv-toml.md#parameters) are in the review too, each on one line with its fields in their order. The line of `modules/chapter` says which modules the rule may use:
 
 ```run
 AIV_TRUST_FILE=$PWD/trust.txt aivk contract seal shop --key alice.key

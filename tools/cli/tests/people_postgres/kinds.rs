@@ -680,7 +680,7 @@ fn a_copy_of_the_database_shows_places_and_no_words() {
     // Which ones lie in one, and that this one is of another kind.
     assert_eq!(site.app.space.one::<i64>("SELECT count(*) FROM $S.records r JOIN $S.records p ON p.entity_key = r.parent AND p.kind <> r.kind"), 3);
     assert_eq!(site.app.space.one::<i64>("SELECT count(*) FROM $S.kinds"), 3);
-    for table in ["contract", "kinds", "records", "people", "tokens", "grants", "grant_history", "ledger"] {
+    for table in ["contract", "kinds", "records", "people", "tokens", "grants", "grant_history", "activations", "ledger"] {
         let all: String = site.app.space.one(&format!("SELECT string_agg(t::text, ' ') FROM $S.{table} t"));
         for word in ["comment", "status", "Published", "Notebook", "beginning", "Heading", "Sentence", "Remarkable", "second", "editor", &start, &said] {
             let digits: String = word.bytes().map(|byte| format!("{byte:02x}")).collect();
@@ -742,7 +742,8 @@ fn no_other_table_has_the_name_of_a_person_not_even_sealed() {
     assert_eq!(tables("Nice"), BTreeSet::from(["ledger".to_owned()]));
     assert_eq!(tables("theirs"), ["records", "grants", "grant_history", "ledger"].map(str::to_owned).into());
     let seen: BTreeSet<_> = texts.lines().map(|line| line.split(' ').next().unwrap()).collect();
-    assert_eq!(seen, BTreeSet::from(["contract", "grant_history", "grants", "keys", "kinds", "ledger", "people", "records", "sessions", "tokens"]));
+    assert_eq!(tables("access/blog"), BTreeSet::from(["activations".to_owned()]));
+    assert_eq!(seen, BTreeSet::from(["activations", "contract", "grant_history", "grants", "keys", "kinds", "ledger", "people", "records", "sessions", "tokens"]));
 }
 
 /// Several people with a role change the pages of a wiki, and somebody without one gets nothing.

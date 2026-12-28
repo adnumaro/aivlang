@@ -180,6 +180,12 @@ fn a_visitor_reads_what_is_public() {
 
 const FORM: &str = "Content-Type: application/x-www-form-urlencoded\r\nSec-Fetch-Site: same-origin\r\n";
 
+/// The row of a session, from the value of its cookie.
+fn id(value: &str) -> Vec<u8> {
+    let hex: Vec<u8> = (0..32).map(|at| u8::from_str_radix(&value[2 * at..2 * at + 2], 16).unwrap()).collect();
+    Sha256::digest(hex).to_vec()
+}
+
 /// A browser has a random cookie, and the database a row that names nobody without the key.
 #[test]
 fn a_browser_signs_in_and_out() {
@@ -257,10 +263,6 @@ fn a_browser_signs_in_and_out() {
     let (code, _, _) = page(url, "", TASK, &cookie(&owner));
     assert_eq!(code, 403);
     // A row of another person under this id does not open.
-    let id = |value: &str| {
-        let hex: Vec<u8> = (0..32).map(|at| u8::from_str_radix(&value[2 * at..2 * at + 2], 16).unwrap()).collect();
-        Sha256::digest(hex).to_vec()
-    };
     let (member, _) = begin(&f.member, "", "");
     let swap = format!("UPDATE {table} SET sealed = (SELECT sealed FROM {table} WHERE id = $1) WHERE id = $2");
     admin.execute(&swap, &[&id(&owner), &id(&member)]).unwrap();
@@ -295,6 +297,94 @@ fn a_browser_signs_in_and_out() {
     let port = host.address.split_once(':').unwrap().1;
     assert_eq!(page(&host.address, "", "/desk/a/", &format!("Cookie: aiv-session-{port}={owner}\r\n")).0, 401);
     assert_eq!(page(&host.address, &f.owner, "/desk/a/", "").0, 200);
+}
+
+/// Seal a session again as if it had begun earlier, which needs the key of the service.
+const EARLIER: &str = r#"#!/usr/bin/env escript
+-mode(compile).
+-compile(nowarn_unused_function).
+-define(MAX_FRAME, 1048576).
+-include("ROOT/../../packages/server/seal.hrl").
+aiv_shape() -> error(none).
+stored(_) -> error(none).
+main([Name, Shape | Given]) ->
+    [Mark, Keys, Id, Row, Seconds] = [binary:decode_hex(list_to_binary(One)) || One <- Given],
+    Scope = seal_scope([<<"postgres">>, list_to_binary(Name)]),
+    Own = seal_unwrap(seal_root("AIV_EDITORIAL_KEY"), Scope, list_to_binary(Shape), [Mark, Keys]),
+    Seal = seal_keys(Scope, list_to_binary(Shape), Own),
+    <<Began:64, Digest/binary>> = seal_row_open(Seal, <<"session">>, [Id], Row),
+    Sealed = seal_row(Seal, <<"session">>, [Id], <<(Began - binary:decode_unsigned(Seconds)):64, Digest/binary>>),
+    io:put_chars(binary:encode_hex(Sealed)).
+"#;
+
+fn earlier(f: &Fixture, policy: &Value, cookie: &str, seconds: u32) {
+    let mut admin = Client::connect(&f.admin_url, NoTls).unwrap();
+    let (ns, id) = (format!("aiv_tx_{}", f.ns), id(cookie));
+    let row = admin.query_one(&format!("SELECT k.mark, k.sealed, s.sealed FROM {ns}.keys k, {ns}.sessions s WHERE s.id = $1"), &[&id]).unwrap();
+    let given = [row.get(0), row.get(1), id.clone(), row.get(2), seconds.to_be_bytes().to_vec()];
+    let given = given.map(|one: Vec<u8>| one.iter().map(|byte| format!("{byte:02x}")).collect::<String>());
+    let file = f.root.path().join("earlier.escript");
+    fs::write(&file, EARLIER.replace("ROOT", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    let mut script = Command::new("escript");
+    script.arg(&file).args([&f.ns, policy["transaction"]["namespace_shape"].as_str().unwrap()]).args(given);
+    let out = script.env("AIV_EDITORIAL_KEY", &f.key).output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let sql = format!("UPDATE {ns}.sessions SET sealed = decode($1, 'hex') WHERE id = $2");
+    admin.execute(&sql, &[&String::from_utf8(out.stdout).unwrap(), &id]).unwrap();
+}
+
+/// The form says how long a session lasts, and the row when it began. Only the key of the service
+/// writes that. So the program that answers decides, and nobody who writes the table does.
+#[test]
+fn a_session_lasts_as_long_as_the_form_says() {
+    let f = Fixture::new();
+    let (project, policy) = tasks_with(&f, projects::desk);
+    let mut admin = Client::connect(&f.admin_url, NoTls).unwrap();
+    let table = format!("aiv_tx_{}.sessions", f.ns);
+    let serve = |minutes: u32| {
+        projects::fill(&project, "pages/sitemap", &[&format!("session_minutes={minutes}")]);
+        f.start(&project)
+    };
+    // The name of the cookie has the port, and each start takes another one.
+    let port = |host: &Host| host.address.split_once(':').unwrap().1.to_owned();
+    let begin = |host: &Host, seconds: u32| {
+        let (code, head, _) = ask(&host.address, "", "POST", "/aiv/session", FORM, &format!("token={}", f.owner));
+        assert_eq!(code, 303, "{head}");
+        let set = header(&head, "Set-Cookie");
+        let value = set.strip_prefix(&format!("aiv-session-{}=", port(host))).unwrap()[..64].to_owned();
+        assert!(set.contains(&format!("; Max-Age={seconds}; ")), "{set}");
+        value
+    };
+    let open = |host: &Host, value: &str| page(&host.address, "", "/desk/", &format!("Cookie: aiv-session-{}={value}\r\n", port(host))).0;
+    // One minute, for whoever moves the end in the table too.
+    let host = serve(1);
+    let one = begin(&host, 60);
+    admin.batch_execute(&format!("UPDATE {table} SET ends = now() + interval '1 year'")).unwrap();
+    assert_eq!(open(&host, &one), 200);
+    earlier(&f, &policy, &one, 60);
+    assert_eq!(open(&host, &one), 401);
+    // A shorter time ends an older session with its next request, and a longer one after it does
+    // not bring that one back.
+    let host = serve(60);
+    let [old, young] = [begin(&host, 3600), begin(&host, 3600)];
+    earlier(&f, &policy, &old, 1800);
+    assert_eq!((open(&host, &old), open(&host, &young)), (200, 200));
+    let host = serve(20);
+    assert_eq!((open(&host, &old), open(&host, &young)), (401, 200));
+    // Neither does it bring back one whose row nobody has deleted yet.
+    let last = begin(&host, 1200);
+    admin.execute(&format!("UPDATE {table} SET ends = now() WHERE id = $1"), &[&id(&last)]).unwrap();
+    let host = serve(576_000);
+    assert_eq!([&old, &young, &last].map(|own| open(&host, own)), [401, 200, 401]);
+    let long = begin(&host, 34_560_000);
+    // Whoever writes the table can put back a row that they have copied, and nobody notices.
+    let row = admin.query_one(&format!("SELECT ends, sealed FROM {table} WHERE id = $1"), &[&id(&long)]).unwrap();
+    let cookie = format!("{FORM}Cookie: aiv-session-{}={long}\r\n", port(&host));
+    assert_eq!(ask(&host.address, "", "POST", "/aiv/session/end", &cookie, "").0, 303);
+    assert_eq!(open(&host, &long), 401);
+    let (ends, sealed): (std::time::SystemTime, Vec<u8>) = (row.get(0), row.get(1));
+    admin.execute(&format!("INSERT INTO {table} VALUES ($1, $2, $3)"), &[&id(&long), &ends, &sealed]).unwrap();
+    assert_eq!(open(&host, &long), 200);
 }
 
 /// A service gets its first pages in a namespace that exists, and it can lose them again.

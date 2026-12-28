@@ -444,6 +444,63 @@ fn about(program: &Path, seal: &Seal, args: &[&str], mode: HostInputs<'_>, own: 
     Ok((told, Person { number, new }))
 }
 
+/// Run the host and look at each line of its answer as it comes. False if nobody reads what this
+/// command says any more.
+fn each(app: &Checked, program: &Path, args: &[&str], failed: impl Fn() -> Diagnostic, mut visit: impl FnMut(Value)) -> Result<bool> {
+    let mut inputs = vec![&*contract(app)?.0.key_env, "AIV_ADMIN_DATABASE_URL"];
+    if !app.shards().is_empty() {
+        inputs.push("AIV_SHARD");
+    }
+    let mut child = runtime::service_command(&inputs)
+        .arg(program)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let lines = std::io::BufReader::new(child.stdout.take().expect("piped stdout"));
+    for line in std::io::BufRead::lines(lines) {
+        let line = line?;
+        if !line.is_empty() {
+            visit(serde_json::from_str(&line).map_err(|_| failed())?);
+        }
+        if !show::intact() {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Ok(false);
+        }
+    }
+    match child.wait()?.success() {
+        true => Ok(true),
+        false => Err(failed()),
+    }
+}
+
+/// What an operator activates, as a line for the host that remembers it.
+fn opens(app: &Checked, digest: &str) -> String {
+    json!({"digest":digest,"approved_by":app.contracts.approved,"lines":app.contracts.lines}).to_string()
+}
+
+/// The same for whoever closes the service.
+const CLOSES: &str = r#"{"digest":""}"#;
+
+/// The row that remembers the next activation. Only the host can seal it.
+fn remembered(app: &Checked, program: &Path, ns: &str, expect: i64, given: &str) -> Result<db_policy::Activation> {
+    let bad = || Diagnostic::project("P421", "Nothing has changed. The host did not seal the row of this activation.");
+    let bytes = host_input(program, contract(app)?.0, &["--activation", ns, &expect.to_string()], mode(app), Some(given))?;
+    let row: Value = serde_json::from_slice(&bytes).map_err(|_| bad())?;
+    match (row["at"].as_i64(), row["sealed"].as_str().and_then(unhex)) {
+        (Some(at), Some(sealed)) => Ok(db_policy::Activation { at, sealed }),
+        _ => Err(bad()),
+    }
+}
+
+/// A row that opens for nobody. The database of `aivk dev` ends with the command, so no host has to
+/// start and seal one for each saved version.
+fn forgotten() -> db_policy::Activation {
+    db_policy::Activation { at: 0, sealed: vec![0; 105] }
+}
+
 /// Write a record that the host has sealed for its owner. The answer says whether it is new.
 fn started(db: &mut Client, plan: &Plan<'_>, (row, person): &(Value, Person)) -> Result<bool> {
     let bad = || Diagnostic::project("P403", "The host did not seal this record.");
@@ -481,7 +538,12 @@ fn host_input(
 ) -> Result<Vec<u8>> {
     let key_check = matches!(args[0], "--key-check" | "--people-check" | "--people-row" | "--people-name" | "--people-start");
     let error = || {
-        if args[0] == "--record-activate" {
+        if args[0] == "--activation" {
+            Diagnostic::project(
+                "P421",
+                "Nothing has changed. The host could not seal the row of this activation. Run audit, which says what is wrong with the key, the login or the tables.",
+            )
+        } else if args[0] == "--record-activate" {
             Diagnostic::project(
                 "P421",
                 "Record activation unconfirmed. Verify the epoch, grants, storage identity and previously adopted field defaults before retrying.",
@@ -523,7 +585,7 @@ fn host_input(
         | ["--people-name", _, _, _]
         | ["--people-start", _, _, _, _, _] => (),
         ["--verify", _] => inputs.push("AIV_DATABASE_URL"),
-        ["--import-v1" | "--people-kinds", _] | ["--people-told", _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
+        ["--import-v1" | "--people-kinds", _] | ["--people-told" | "--activation", _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
         ["--migrate", _, previous, _] => inputs.extend(["AIV_ADMIN_DATABASE_URL", *previous]),
         _ => return Err(error()),
     }
@@ -641,6 +703,10 @@ fn readable(bytes: &[u8], code: &str, why: &'static str) -> Result<()> {
         return Ok(());
     };
     let rows: Vec<_> = rows.iter().filter_map(Value::as_str).collect();
+    Err(damaged(&rows, code, why))
+}
+
+fn damaged(rows: &[&str], code: &str, why: &'static str) -> Diagnostic {
     let mut found = Diagnostic::project(
         code,
         Message::framed(why.into(), &format!("\n{}", rows.join("\n"))),
@@ -650,7 +716,7 @@ fn readable(bytes: &[u8], code: &str, why: &'static str) -> Result<()> {
             .map(|row| Message::from(row.to_string()))
             .collect(),
     );
-    Err(found)
+    found
 }
 
 fn count(bytes: &[u8]) -> Result<u64> {
@@ -843,7 +909,7 @@ impl Target {
         let own = self.keys(app, program, &shape, &mut client, &[], HostInputs::Local(key.as_ref()))?;
         let plan = self.plan(app, &shape, &own.proof)?;
         db_policy::deploy(&mut client, &plan, own.keys.as_ref()).map_err(|e| Diagnostic::project("P407", e))?;
-        db_policy::activate(&mut client, &plan, epoch, &digest).map_err(|_| unconfirmed_directory())?;
+        db_policy::activate_directory(&mut client, &plan, epoch, &digest, None, &forgotten()).map_err(|_| unconfirmed_directory())?;
         let mut service = connect_with_roots(false, role, db.service_url(), None)?;
         let audit = db_policy::audit_state(&mut service, &plan).map_err(invalid)?;
         reject(audit.issues)?;
@@ -1007,29 +1073,101 @@ impl Target {
                     "The list of people is not complete. Check the key and the deployment login.",
                 )
             };
-            let mut child =
-                runtime::service_command(&[&contract(app)?.0.key_env, "AIV_ADMIN_DATABASE_URL"])
-                    .arg(program)
-                    .args(["--people-list", plan.namespace])
-                    .stdin(Stdio::null())
-                    .stdout(Stdio::piped())
-                    .stderr(Stdio::null())
-                    .spawn()?;
-            let lines = std::io::BufReader::new(child.stdout.take().expect("piped stdout"));
-            for line in std::io::BufRead::lines(lines) {
-                let line = line?;
-                if !line.is_empty() {
-                    show::json(&serde_json::from_str(&line).map_err(|_| failed())?);
+            each(app, program, &["--people-list", plan.namespace], failed, |row| show::json(&row))?;
+            Ok(())
+        })
+    }
+
+    /// What operators have activated, the oldest first: when, whose approvals of the forms
+    /// counted, and the lines that changed.
+    pub fn history(&self, app: &Checked) -> Result<()> {
+        if app.gate.is_none() && app.rows.is_none() {
+            return Err(Diagnostic::project("P421", "Nobody activates a service without roles, so it has no history."));
+        }
+        self.execute(app, true, |program, plan, own, db| {
+            opened(own)?;
+            let audit = db_policy::audit_state(db, plan).map_err(|e| Diagnostic::project("P404", e))?;
+            reject(audit.issues)?;
+            let state = audit.grants.ok_or_else(unconfirmed_directory)?;
+            let (now, mut last, mut lost) = (state.epoch, 0, Vec::new());
+            // The digest of the last row, if that one opens.
+            let mut current = None;
+            // Every number has a row, so one that is gone is missed.
+            let gone = |from: i64, to: i64, lost: &mut Vec<String>| {
+                let (rows, place) = match from == to {
+                    true => (from.to_string(), format!("='{from}'")),
+                    false => (format!("{from} to {to}"), format!(" BETWEEN {from} AND {to}")),
+                };
+                match from {
+                    from if from > to => {}
+                    1 => show::say(shown![Name(&rows), " · No row is there. The table is younger, or somebody has removed it."]),
+                    _ => {
+                        show::say(shown![Name(&rows), " · No row is there. Somebody has removed it."]);
+                        lost.push(format!("activations WHERE epoch{place}"));
+                    }
                 }
-                if !show::intact() {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Ok(());
+            };
+            let (mut digest, mut forms, mut lines) = (String::new(), String::new(), Vec::new());
+            let failed = || Diagnostic::project("P404", "The history is not complete. Check the key and the deployment login.");
+            let whole = each(app, program, &["--activations", plan.namespace], failed, |row| {
+                let text = |name: &str| row[name].as_str().unwrap_or_default().to_owned();
+                let all = |name: &str| row[name].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect::<Vec<_>>();
+                let epoch = row["epoch"].as_i64().unwrap_or_default();
+                gone(last + 1, now.min(epoch - 1), &mut lost);
+                (last, current) = (epoch, row["digest"].as_str().map(str::to_owned));
+                if current.is_none() {
+                    show::say(shown![epoch, " · This row does not open. Somebody has changed it."]);
+                    lost.push(format!("activations WHERE epoch='{epoch}'"));
+                    return;
                 }
+                let (own, by) = (text("digest"), all("approved_by").join(", "));
+                let who = match (own.is_empty(), by.is_empty()) {
+                    (true, _) => "Closed for everybody.".into(),
+                    (_, true) => "No approval was asked for.".into(),
+                    _ => shown!["Approved by ", Name(&by)],
+                };
+                show::say(shown![epoch, " · ", Name(&text("at").replace('Z', " UTC")), " · ", who]);
+                if own.is_empty() {
+                    return;
+                }
+                let (same, other) = (text("forms") == forms, own != digest);
+                if row["lines"].is_array() {
+                    let new = all("lines");
+                    for line in crate::contract::between(&lines, &new) {
+                        show::say((&Message::from(line)).into());
+                    }
+                    lines = new;
+                } else {
+                    show::say(match (same, other && app.rows.is_some()) {
+                        (false, _) => "  The lines of its forms stood in a row that does not open or is gone.".into(),
+                        (_, true) => "  The same forms, with another type of a record or of an operation.".into(),
+                        _ => "  The same forms.".into(),
+                    });
+                }
+                if other && app.rows.is_none() {
+                    show::say(shown!["  The file of the people has the SHA-256 ", Name(&own)]);
+                }
+                (digest, forms) = (own, text("forms"));
+            })?;
+            if !whole {
+                return Ok(());
             }
-            match child.wait()?.success() {
+            gone(last + 1, now, &mut lost);
+            // Whoever also sets the number back cannot hide which forms are active.
+            let fits = |own: String| if own.is_empty() { !state.enabled() } else { state.matches(&own) };
+            if last == now && !current.is_none_or(fits) {
+                show::say("The contract has other forms than the last row. Somebody has changed it, or removed a row.".into());
+                lost.push("contract WHERE singleton".into());
+            }
+            if now == 0 {
+                show::say("Nobody has activated anything yet.".into());
+            } else if !lines.is_empty() {
+                show::say("A form that needs no activation, such as the one of a page, can have changed before the number that shows it.".into());
+            }
+            let lost: Vec<_> = lost.iter().map(String::as_str).collect();
+            match lost.is_empty() {
                 true => Ok(()),
-                false => Err(failed()),
+                false => Err(damaged(&lost, "P404", "The history has damage in these rows:")),
             }
         })
     }
@@ -1090,7 +1228,7 @@ impl Target {
             let mode = HostInputs::Development(key, db.admin_url());
             told(host_input(program, seal, &["--people-told", &self.postgres, &numbers(kinds)], mode, None))
         };
-        db_policy::activate_people(&mut client, &plan, epoch, &activation(app, &own)?, &[], again).map_err(unchanged)?;
+        db_policy::activate_people(&mut client, &plan, epoch, &activation(app, &own)?, &forgotten(), &[], again).map_err(unchanged)?;
         for (person, digest) in people {
             let (told, who) = ask(&mut client, &["--people-row", &self.postgres, person], digest)?;
             let [token, sealed] = &sealed_token(&told)?;
@@ -1202,17 +1340,21 @@ impl Target {
                 let left = left_kinds(app, program, plan, leave)?;
                 let seal = contract(app)?.0;
                 let again = |kinds: &[i64]| told(host(app, program, seal, &["--people-told", plan.namespace, &numbers(kinds)]));
-                let epoch = db_policy::activate_people(db, plan, expect, &activation(app, own)?, &left, again)
+                let forms = activation(app, own)?;
+                let row = remembered(app, program, plan.namespace, expect, &opens(app, forms.digest))?;
+                let epoch = db_policy::activate_people(db, plan, expect, &forms, &row, &left, again)
                     .map_err(unchanged)?;
                 show::json(&json!({"ok":true,"namespace":plan.namespace,"epoch":epoch,"enabled":true}));
                 return Ok(());
             }
             if !disable && app.web.as_ref().is_some_and(|web| web.records.is_some()) {
-                let summary = host(
-                    app,
+                // The host reads the file, so it puts the digest there itself.
+                let summary = host_input(
                     program,
                     contract(app)?.0,
                     &["--record-activate", plan.namespace, &expect.to_string()],
+                    mode(app),
+                    Some(&opens(app, "")),
                 )?;
                 let expected =
                     json!({"ok":true,"namespace":plan.namespace,"epoch":expect + 1,"enabled":true});
@@ -1227,12 +1369,15 @@ impl Target {
             } else {
                 directory_binding(program, contract(app)?.0, plan.namespace)?
             };
+            let given = if disable { CLOSES.into() } else { opens(app, &digest) };
+            let row = remembered(app, program, plan.namespace, expect, &given)?;
             let epoch = db_policy::activate_directory(
                 db,
                 plan,
                 expect,
                 &digest,
                 issuer.as_deref(),
+                &row,
             )
             .map_err(|_| {
                 Diagnostic::project(

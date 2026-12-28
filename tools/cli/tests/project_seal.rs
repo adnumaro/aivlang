@@ -130,6 +130,34 @@ fn a_change_of_authority_shows_as_text_and_waits_for_an_approval() {
     desk.refused(&["build"], "\n  - access/task title=member\n");
 }
 
+/// The time of a session grants something also as the Kit begins it, so whoever signs reads it, and
+/// what it means. A site without a service has no session.
+#[test]
+fn the_review_says_how_long_a_session_lasts() {
+    let desk = Desk::new("desk", 1);
+    let line = |minutes: &str, time: &str| {
+        format!("pages/sitemap session_minutes={minutes} (a person signs in again {time} after they did, however often they come back)\n")
+    };
+    let start = line("720", "12 hours");
+    let review = desk.sign("alice");
+    assert!(review.contains(&format!("\n  + {start}")), "{review}");
+    let text = fs::read_to_string(desk.root().join(SEAL)).unwrap();
+    assert!(text.contains("\n  pages/sitemap session_minutes=720\n"), "{text}");
+    for (minutes, time) in [("1", "1 minute"), ("15", "15 minutes"), ("1500", "1 day and 1 hour"), ("576000", "400 days")] {
+        projects::fill(desk.root(), "pages/sitemap", &[&format!("session_minutes={minutes}")]);
+        let review = desk.good(&["contract", "seal", "--key", &desk.key("alice")]);
+        let lines = format!("changes since your last approval\n  + {}  - {start}", line(minutes, time));
+        assert!(review.contains(&lines), "{review}");
+    }
+    desk.refused(&["build"], &format!("as they were approved:\n  + {}  - {start}", line("576000", "400 days")));
+    for wrong in ["0", "576001", "none", "7.5"] {
+        let why = "session_minutes · This value is not accepted. session_minutes takes 1..576000. 576000 minutes are 400 days, and browsers keep no cookie longer. So this limit is theirs and not one of Aiv.";
+        desk.refused(&["form", "pages/sitemap", &format!("session_minutes={wrong}")], why);
+    }
+    let site = Desk::new("pages", 1).sign("alice");
+    assert!(site.contains("\n  + pages/sitemap view=main.view\n") && !site.contains("session"), "{site}");
+}
+
 #[test]
 fn enough_listed_keys_have_to_sign_the_same_lines() {
     let desk = Desk::new("tasks", 2);

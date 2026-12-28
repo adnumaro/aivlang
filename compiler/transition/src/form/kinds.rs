@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Aiv contributors
 
 //! What each form of a project holds, except that of a service outside. A field
-//! that grants something starts as a hole, or with the value that grants least.
+//! that grants something starts as a hole, or with the value that grants least. One
+//! that starts with more tells whoever approves the form what that is (`saying`).
 //!
 //! A file holds the names and the values and nothing about what they mean. So the
 //! meaning of a field never changes under its name: a change of meaning is a new
@@ -548,6 +549,15 @@ fn start(text: &str) -> bool {
     text == NONE || nominal(text) || literal(text)
 }
 
+/// Minutes in the units that a reader knows, as 1 day and 1 hour.
+fn lasting(minutes: &str) -> String {
+    let minutes: u32 = minutes.parse().unwrap_or(0);
+    let units = [(minutes / 1440, "day"), (minutes / 60 % 24, "hour"), (minutes % 60, "minute")];
+    let own = units.into_iter().filter(|(count, _)| *count > 0);
+    let own = own.map(|(count, unit)| format!("{count} {unit}{}", if count == 1 { "" } else { "s" }));
+    own.collect::<Vec<_>>().join(" and ")
+}
+
 /// The pages of a program, for the module whose type `Page` lists them.
 pub static PAGES: Kind = Kind {
     folder: "pages",
@@ -609,6 +619,18 @@ pub static PAGES: Kind = Kind {
             "What somebody sees who has not signed in and asks for a page with a record of the service. It gets the page that they asked for. Only such a page needs it.",
             "site.sign_in",
         ),
+        field(
+            "session_minutes",
+            "1..576000",
+            "720",
+            Take::Number,
+            "576000 minutes are 400 days, and browsers keep no cookie longer. So this limit is theirs and not one of Aiv.",
+        )
+        .told(
+            "How many minutes a browser stays signed in to a service. After that the person signs in again, however often they came back. A shorter time also ends the sessions that are older than it.",
+            "15",
+        )
+        .saying(|minutes| format!("a person signs in again {} after they did, however often they come back", lasting(minutes))),
     ],
     part: Part {
         fields: &[

@@ -29,8 +29,9 @@ main([File, Name]) ->
         end,
         Sealed = [<<"kinds">>, <<"records">>, <<"keys">>, <<"tokens">>, <<"grants">>, <<"grant_history">>],
         [{Table, Opened(Table)} || Table <- Sealed]
-            ++ [{Table, Rows(<<"t::text">>, Table)} || Table <- [<<"contract">>, <<"people">>, <<"ledger">>, <<"sessions">> | Sealed]]
+            ++ [{Table, Rows(<<"t::text">>, Table)} || Table <- [<<"contract">>, <<"people">>, <<"ledger">>, <<"sessions">>, <<"activations">> | Sealed]]
             ++ [{<<"ledger">>, [element(2, aiv_entry:pg_auth_frame(Seal, Row)) || Row <- Rows(<<"request_id, entity_key, revision, frame">>, <<"ledger">>)]},
+                {<<"activations">>, [zlib:unzip(aiv_entry:activation_text(Seal, Row)) || Row <- Rows(<<"epoch, timestamptz_send(at), sealed">>, <<"activations">>)]},
                 {<<"sessions">>, [case aiv_entry:session_unseal(Seal, Id, Own) of <<Digest/binary>> -> Digest end || [Id, Own] <- Rows(<<"id, sealed">>, <<"sessions">>)]}]
     end, [{timeout, infinity}]),
     [io:put_chars([Table, " ", binary:encode_hex(Text, lowercase), "\n"]) || {Table, Found} <- All, Text <- texts(Found)].

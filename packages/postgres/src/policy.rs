@@ -53,7 +53,7 @@ pub fn guard(
 ) -> Result<String, String> {
     let schema = checked_schema(namespace, role)?;
     let fits = |sessions| {
-        let issues = catalog::issues(&schema, role, read_only, projected, guarded, people, sessions);
+        let issues = catalog::issues(&schema, role, read_only, projected, guarded, people, guarded, sessions);
         format!("NOT EXISTS ({issues})")
     };
     // The namespace keeps its sessions when a later version has no pages.
@@ -150,16 +150,31 @@ const SESSION: &[Column] = &[
 fn session_index(schema: &str) -> String {
     format!("CREATE INDEX sessions_ends ON {schema}.{SESSIONS} USING btree (ends)")
 }
+/// What each number of the contract stood for, and when. The host seals it
+/// (packages/server/maintenance.hrl). Only an operator reads it or adds a row, in the transaction
+/// that makes the activation, and nothing deletes one.
+const ACTIVATIONS: &str = "activations";
+const ACTIVATION: &[Column] = &[
+    ("epoch", "bigint", "(epoch > 0)"),
+    ("at", "timestamp with time zone", "(at IS NOT NULL)"),
+    (
+        "sealed",
+        "bytea",
+        "((octet_length(sealed) >= 105) AND (octet_length(sealed) <= 1310720))",
+    ),
+];
 /// The tables of a namespace, each with its columns in order.
 fn tables(
     projected: bool,
     guarded: bool,
     people: bool,
+    past: bool,
     sessions: bool,
 ) -> impl Iterator<Item = (&'static str, Vec<Column>)> {
     let rows = people.then_some(people::TABLES).into_iter().flatten();
+    let past = past.then_some(&(ACTIVATIONS, ACTIVATION));
     let own = sessions.then_some(&(SESSIONS, SESSION));
-    TABLES.iter().chain(rows).chain(own).map(move |&(table, columns)| {
+    TABLES.iter().chain(rows).chain(past).chain(own).map(move |&(table, columns)| {
         let mut columns = columns.to_vec();
         match table {
             "ledger" => columns.extend(projections(projected)),
@@ -174,14 +189,21 @@ fn tables(
     })
 }
 type Key = (&'static str, &'static str, &'static str);
-fn keys(people: bool, sessions: bool) -> impl Iterator<Item = &'static Key> {
+fn keys(people: bool, past: bool, sessions: bool) -> impl Iterator<Item = &'static Key> {
+    const PAST: &Key = &(ACTIVATIONS, "activations_pkey", "PRIMARY KEY (epoch)");
     const OWN: &Key = &(SESSIONS, "sessions_pkey", "PRIMARY KEY (id)");
     KEYS.iter()
         .chain(people.then_some(people::KEYS).into_iter().flatten())
+        .chain(past.then_some(PAST))
         .chain(sessions.then_some(OWN))
 }
 fn readable(table: &str) -> bool {
     matches!(table, "contract" | KEPT | "ledger" | SESSIONS) || people::READ.contains(&table)
+}
+/// Where the functions of the service read and write. To the keys they only add somebody, and to
+/// what operators have activated they have no way.
+fn called(table: &str) -> bool {
+    !matches!(table, KEPT | ACTIVATIONS)
 }
 const KEYS: &[Key] = &[
     ("contract", "contract_pkey", "PRIMARY KEY (singleton)"),
@@ -219,7 +241,7 @@ fn ddl(
         format!("REVOKE ALL ON SCHEMA {schema} FROM PUBLIC"),
         format!(r#"GRANT USAGE ON SCHEMA {schema} TO "{role}""#),
     ];
-    let all = tables(projected, guarded, people, sessions);
+    let all = tables(projected, guarded, people, guarded, sessions);
     statements.extend(all.flat_map(|(table, columns)| create(schema, role, people, table, &columns)));
     if people {
         statements.extend(people::ddl(schema, role));
@@ -242,7 +264,7 @@ fn create(schema: &str, role: &str, people: bool, table: &str, columns: &[Column
         let collation = if ty == "text" { r#" COLLATE "C""# } else { "" };
         format!("{column} {ty}{collation} NOT NULL CHECK ({check})")
     });
-    let keys = keys(people, true)
+    let keys = keys(people, true, true)
         .filter(|k| k.0 == table)
         .map(|&(_, key, def)| format!("CONSTRAINT {key} {def}"));
     let fields = fields.chain(keys).collect::<Vec<_>>().join(",\n    ");
@@ -264,7 +286,6 @@ fn create(schema: &str, role: &str, people: bool, table: &str, columns: &[Column
             format!(r#"GRANT SELECT ON TABLE {name} TO "{role}""#),
         ]);
     }
-    // A function of the service adds somebody to the keys, and nothing else there.
     if people {
         let caller = people::caller(role);
         statements.extend(match table {
@@ -272,7 +293,8 @@ fn create(schema: &str, role: &str, people: bool, table: &str, columns: &[Column
                 format!("CREATE POLICY service_function ON {name} FOR SELECT TO CURRENT_USER USING {caller}"),
                 format!("CREATE POLICY service_person ON {name} FOR INSERT TO CURRENT_USER WITH CHECK {}", people::newcomer(role)),
             ],
-            _ => vec![format!("CREATE POLICY service_function ON {name} FOR ALL TO CURRENT_USER USING {caller} WITH CHECK {caller}")],
+            _ if called(table) => vec![format!("CREATE POLICY service_function ON {name} FOR ALL TO CURRENT_USER USING {caller} WITH CHECK {caller}")],
+            _ => vec![],
         });
     }
     if table == SESSIONS {
@@ -378,11 +400,11 @@ fn configure(tx: &mut Transaction<'_>) -> Result<(), String> {
 }
 
 /// Only whether something has the name of the table. The audit says whether it is the table.
-fn has_sessions(tx: &mut Transaction<'_>, schema: &str) -> Result<bool, String> {
+fn has(tx: &mut Transaction<'_>, schema: &str, table: &str) -> Result<bool, String> {
     tx.query_one(
         "SELECT EXISTS (SELECT FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE n.nspname = $1 AND c.relname = $2)",
-        &[&schema, &SESSIONS],
+        &[&schema, &table],
     )
     .map(|row| row.get(0))
     .map_err(failure)
@@ -390,12 +412,21 @@ fn has_sessions(tx: &mut Transaction<'_>, schema: &str) -> Result<bool, String> 
 
 /// What the tables are, without a look at what is in them.
 fn drift(tx: &mut Transaction<'_>, plan: &Plan<'_>, schema: &str) -> Result<Vec<String>, String> {
+    let missing = if plan.guarded && !has(tx, schema, ACTIVATIONS)? {
+        "This namespace has no table of its activations. If it is from before that table, run aivk deploy once more, which adds it. Otherwise somebody has removed it."
+    } else if plan.sessions && !has(tx, schema, SESSIONS)? {
+        "This service has pages now, and its namespace has no table for their sessions. Run aivk deploy once more, which adds it."
+    } else {
+        return installed(tx, plan, schema);
+    };
+    Ok(vec![missing.into()])
+}
+
+/// The same for a namespace that can still lack a table which the next deployment adds.
+fn installed(tx: &mut Transaction<'_>, plan: &Plan<'_>, schema: &str) -> Result<Vec<String>, String> {
+    let past = plan.guarded && has(tx, schema, ACTIVATIONS)?;
     // The namespace keeps its sessions when a later version has no pages.
-    let sessions = plan.guarded && has_sessions(tx, schema)?;
-    if plan.sessions && !sessions {
-        let missing = "This service has pages now, and its namespace has no table for their sessions. Run aivk deploy once more, which adds it.";
-        return Ok(vec![missing.into()]);
-    }
+    let sessions = plan.guarded && has(tx, schema, SESSIONS)?;
     let query = catalog::issues(
         schema,
         plan.role,
@@ -403,6 +434,7 @@ fn drift(tx: &mut Transaction<'_>, plan: &Plan<'_>, schema: &str) -> Result<Vec<
         plan.projected,
         plan.guarded,
         plan.people,
+        past,
         sessions,
     );
     let rows = tx.query(&query, &[]).map_err(failure)?;
@@ -430,8 +462,7 @@ fn kept(db: &mut Client, plan: &Plan<'_>, column: &str, value: &[u8]) -> Result<
     let schema = plan.schema()?;
     let mut tx = db.build_transaction().read_only(true).start().map_err(failure)?;
     configure(&mut tx)?;
-    // A service that has got its first pages has no table for the sessions until it is deployed again.
-    if !drift(&mut tx, &Plan { sessions: false, ..*plan }, &schema)?.is_empty() {
+    if !installed(&mut tx, plan, &schema)?.is_empty() {
         return Ok(None);
     }
     let row = tx.query_opt(&format!("SELECT holder, mark, sealed FROM {schema}.{KEPT} WHERE {column}=$1"), &[&value]);
@@ -604,13 +635,20 @@ fn lock_grants<'a>(
     Ok(tx)
 }
 
-pub fn activate(
-    db: &mut Client,
-    plan: &Plan<'_>,
-    expected: i64,
-    digest: &str,
-) -> Result<i64, String> {
-    activate_directory(db, plan, expected, digest, None)
+/// The row that remembers an activation. Only the host of the service can seal it, for the number
+/// after the one that the operator expects.
+pub struct Activation {
+    pub at: i64,
+    pub sealed: Vec<u8>,
+}
+
+fn remember(tx: &mut Transaction<'_>, schema: &str, epoch: i64, row: &Activation) -> Result<(), String> {
+    let sql = format!(
+        "INSERT INTO {schema}.{ACTIVATIONS} (epoch, at, sealed) VALUES ($1, {}, $2)",
+        people::moment("$3::bigint")
+    );
+    tx.execute(&sql, &[&epoch, &row.sealed, &row.at]).map_err(failure)?;
+    Ok(())
 }
 
 /// A deployment-owned registration pins this single-primary namespace.
@@ -621,6 +659,7 @@ pub fn activate_directory(
     expected: i64,
     digest: &str,
     issuer: Option<&str>,
+    own: &Activation,
 ) -> Result<i64, String> {
     let schema = plan.schema()?;
     let mut tx = lock_grants(db, plan, &schema)?;
@@ -655,6 +694,7 @@ pub fn activate_directory(
         .query_opt(&sql, &[&digest, &expected])
         .map_err(failure)?
         .ok_or("Grant epoch changed. Audit before retrying.")?;
+    remember(&mut tx, &schema, row.get(0), own)?;
     tx.commit().map_err(failure)?;
     Ok(row.get(0))
 }
@@ -736,10 +776,12 @@ pub fn deploy_with_issuer(
         tx.batch_execute(&people::months(&schema))
             .map_err(failure)?;
     }
-    // The first version with pages.
-    if exists && plan.sessions && !has_sessions(&mut tx, &schema)? {
-        let table = create(&schema, plan.role, plan.people, SESSIONS, SESSION);
-        tx.batch_execute(&table.join("; ")).map_err(failure)?;
+    // A namespace from before this table, and the first version with pages.
+    for (wanted, table, columns) in [(plan.guarded, ACTIVATIONS, ACTIVATION), (plan.sessions, SESSIONS, SESSION)] {
+        if exists && wanted && !has(&mut tx, &schema, table)? {
+            let table = create(&schema, plan.role, plan.people, table, columns);
+            tx.batch_execute(&table.join("; ")).map_err(failure)?;
+        }
     }
     if !exists {
         if legacy(&mut tx, plan.namespace)? {
@@ -882,6 +924,7 @@ pub fn activate_people(
     plan: &Plan<'_>,
     expected: i64,
     forms: &Forms<'_>,
+    own: &Activation,
     leave: &[i64],
     said: impl FnOnce(&[i64]) -> Result<Vec<Said>, String>,
 ) -> Result<i64, Unchanged> {
@@ -891,10 +934,10 @@ pub fn activate_people(
     if !issues.is_empty() {
         return Err(issues.join(" ").into());
     }
-    let own: Vec<_> = forms.kinds.iter().map(|kind| kind.kind).collect();
+    let kinds: Vec<_> = forms.kinds.iter().map(|kind| kind.kind).collect();
     // A kind is a number of 64 bits here, and 0 is none. Two kinds with one number would be one.
     let mut known = std::collections::BTreeSet::from([0]);
-    if !own.iter().all(|kind| known.insert(*kind)) {
+    if !kinds.iter().all(|kind| known.insert(*kind)) {
         return Err(Unchanged::Refused("Two kinds of record get the same number in the database with this key, so nothing has changed. Give one of them another name.".into()));
     }
     tx.execute(
@@ -902,13 +945,13 @@ pub fn activate_people(
             "DELETE FROM {schema}.kinds c WHERE c.kind <> ALL ($1::bigint[]) AND (c.kind = ANY ($2::bigint[])
                OR NOT EXISTS (SELECT FROM {schema}.records r WHERE r.kind = c.kind))"
         ),
-        &[&own, &leave],
+        &[&kinds, &leave],
     )
     .map_err(failure)?;
     let others = tx
         .query_one(
             &format!("SELECT EXISTS (SELECT FROM {schema}.kinds c WHERE c.kind <> ALL ($1::bigint[]))"),
-            &[&own],
+            &[&kinds],
         )
         .map_err(failure)?;
     if others.get(0) {
@@ -940,6 +983,7 @@ pub fn activate_people(
     if !others.is_empty() {
         say_again(&mut tx, &schema, &said(&others)?)?;
     }
+    remember(&mut tx, &schema, row.get(0), own)?;
     tx.commit().map_err(failure)?;
     Ok(row.get(0))
 }

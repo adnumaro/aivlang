@@ -353,6 +353,9 @@ pub(crate) struct Site {
     pub(crate) failed: Option<String>,
     /// What gives the page for somebody who has to sign in first.
     pub(crate) sign_in: Option<String>,
+    /// How long a browser stays signed in to the service.
+    #[cfg(feature = "server")]
+    pub(crate) session_minutes: u32,
     /// Whether the view gives a Result, so that a page may not exist.
     pub(crate) tries: bool,
     pub(crate) pages: Vec<Page>,
@@ -774,6 +777,8 @@ pub(crate) fn check(app: &Checked, spec: &Pages) -> Result<Site, Diagnostic> {
         missing: spec.missing.clone(),
         failed: spec.failed.clone(),
         sign_in: spec.sign_in.clone(),
+        #[cfg(feature = "server")]
+        session_minutes: spec.session_minutes,
         tries,
         pages,
     })

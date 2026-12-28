@@ -197,13 +197,14 @@ fn functions(app: &Checked, site: &Site) -> String {
         None => format!("{own}() -> none.\n"),
     };
     format!(
-        "{view}{}.\n{}{}{}",
+        "{view}{}.\n{}{}{}own_session_minutes() -> {}.\n",
         pages.join(";\n"),
         value("own_missing", &site.missing),
         value("own_failed", &site.failed),
         match &site.sign_in {
             Some(name) => format!("own_sign_in(Page) -> {{ok, {}(Page)}}.\n", called(name)),
             None => "own_sign_in(_) -> none.\n".into(),
-        }
+        },
+        site.session_minutes
     )
 }

@@ -495,10 +495,11 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
             let acts = served(app, admin).then_some(aiv_http::ACTS).unwrap_or_default();
             let fallback = "main(_) -> halt(64).";
             let (head, tail) = worker.split_once(fallback).expect("worker main fallback");
+            const PAST: &str = "main([\"--activation\",Name,Epoch]) -> activation_row(Name,Epoch);\nmain([\"--activations\",Name]) -> activation_list(Name);\n";
             let modes = if app.rows.is_some() {
                 let start = head.split_once("main(").expect("worker entry").0;
                 format!(
-                    "{start}main([\"--people-check\",Name|People]) -> people_check(Name,People);\nmain([\"--people-kinds\",Name]) -> people_kinds(Name);\nmain([\"--people-row\",Name,Person]) -> people_row(Name,Person);\nmain([\"--people-name\",Name,Old,New]) -> people_renamed(Name,Old,New);\nmain([\"--people-start\",Name,Person,Kind,Key,Role]) -> people_start(Name,Person,Kind,Key,Role);\nmain([\"--people-list\",Name]) -> people_list(Name);\nmain([\"--people-told\",Name,Kinds]) -> people_corrected(Name,Kinds);\n"
+                    "{start}{PAST}main([\"--people-check\",Name|People]) -> people_check(Name,People);\nmain([\"--people-kinds\",Name]) -> people_kinds(Name);\nmain([\"--people-row\",Name,Person]) -> people_row(Name,Person);\nmain([\"--people-name\",Name,Old,New]) -> people_renamed(Name,Old,New);\nmain([\"--people-start\",Name,Person,Kind,Key,Role]) -> people_start(Name,Person,Kind,Key,Role);\nmain([\"--people-list\",Name]) -> people_list(Name);\nmain([\"--people-told\",Name,Kinds]) -> people_corrected(Name,Kinds);\n"
                 )
             } else if app.gate.is_some() {
                 // A guarded program has neither a raw decision channel nor a file host.
@@ -509,7 +510,7 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                     ""
                 };
                 format!(
-                    "{start}{record_grants}main([\"--grant-check\",Name]) -> gate_check(Name);\n"
+                    "{start}{PAST}{record_grants}main([\"--grant-check\",Name]) -> gate_check(Name);\n"
                 )
             } else {
                 format!(
