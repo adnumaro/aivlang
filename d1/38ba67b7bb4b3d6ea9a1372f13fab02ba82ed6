@@ -1,0 +1,32 @@
+docs/guide/menu.json
+  s_55ab8401dc7297::t_8d0495966c9443 51
+docs/research/current.md
+  s_55ab8401dc7297::t_9ffff0778ab442 11
+docs/guide/pages/access-and-roles.md
+  s_55ab8401dc7297::t_8d0495966c9443 253,305-306,439
+docs/guide/pages/erasing-a-person.md
+  s_55ab8401dc7297::t_1a16fb198063a1 1-112,115-116,122,124-129
+  s_55ab8401dc7297::t_8d0495966c9443 113-114,117-121,123
+docs/guide/pages/storage-keys-and-audit.md
+  s_55ab8401dc7297::t_8d0495966c9443 26,58,97-98,108,129-130,150
+docs/guide/pages/aiv-toml.md
+  s_55ab8401dc7297::t_8d0495966c9443 32,72
+docs/guide/pages/trust-and-known-limits.md
+  s_55ab8401dc7297::t_8d0495966c9443 111,130,132-133
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d138ba67b7bb4b3d6ea9a1372f13fab02ba82ed6",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
