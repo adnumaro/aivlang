@@ -2,6 +2,20 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.3.0-dev.47
+
+- `aivk walk` says who learns a field that the form of access keeps from them. A button can copy the field into another one, a rule or an operation can decide by it, and a page can put it into an address of another site. The walk does the same acts in stores that differ in one field of one record. If somebody who may not read the field gets something else, the walk names them, what hands it on, and two values with what each of them gave. The code is `Y040` if a browser asks the other site by itself, and `Y041` otherwise. Both are information, and the program stays accepted, because a shop whose staff reads a cart after the order means it.
+
+- What the walk finds stands in the contracts. `contracts/learns/KIND` has a line for each way, such as `notes.act.Change=editors, members`. Only the Kit writes it, and `aivk form learns/KIND` shows it. The review of `aivk contract seal --key` has these lines among the others, and the approval covers them. So a program that tells somebody more needs a new approval, and every other change of the source needs none, as before.
+
+- `aivk bundle` and `aivk deploy` look at the program too, and so does the review, for a minute at most. If a line changes, they write it and say so, and the service waits for `aivk grants`. Without `--expect`, `aivk grants` prints each of these lines. If the minute is not enough, the command says that nobody has looked at all of the program, and goes on.
+
+- `aivk walk` uses every core, and `--limit` counts the pages of each kind of record and no longer all of them together. So a program with many kinds is walked through as a small one is. `--json` has the lines of `contracts/learns/` that came or went in `changed`. The walk ends if one of its processes needs more than 1 GB.
+
+- `aivk walk` goes through a service without pages too, by its requests in JSON. Before, it ended there with `Y010`.
+
+- The new code `Y042` says that the service itself gave somebody a field that it keeps from them. No program can cause that.
+
 ## 0.3.0-dev.46
 
 - One service keeps several kinds of record, such as products, carts and orders. Each kind has a form in `contracts/access/`, its type and its rule, which is `main` in the module with its name. Until now a second form there was refused. The [guide](docs/guide/pages/several-kinds.md) builds a shop, and `examples/shop`, `examples/blog` and `examples/wiki` are whole services with pages.
