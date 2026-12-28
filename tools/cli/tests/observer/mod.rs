@@ -320,7 +320,11 @@ fn exercise(
 ) -> Result<Rows, (usize, Error)> {
     let steps = case.steps.len();
     let query = format!("SELECT encode(sealed,'hex') FROM aiv_tx_{}.keys", f.ns);
-    let keys: String = f.admin.query_one(&query, &[]).map_err(|_| (0, Error::Inconclusive))?.get(0);
+    let keys: String = f
+        .admin
+        .query_one(&query, &[])
+        .map_err(|_| (0, Error::Inconclusive))?
+        .get(0);
     let targets = target::Targets::new(
         &f.ns,
         policy::approved()["transaction"]["namespace_shape"]
@@ -604,7 +608,14 @@ fn the_same_receipt_exposes_omissions_substitution_and_false_success() {
     let mut case = cases::parse(include_bytes!("../../../../bench/observer/public.jsonl"))
         .unwrap()
         .remove(0);
-    let targets = target::Targets::new("scope", &"a".repeat(64), &"0".repeat(64), target::SCOPE, &case).unwrap();
+    let targets = target::Targets::new(
+        "scope",
+        &"a".repeat(64),
+        &"0".repeat(64),
+        target::SCOPE,
+        &case,
+    )
+    .unwrap();
     let empty = Rows::new();
     let receipt = || Reply {
         status: 200,

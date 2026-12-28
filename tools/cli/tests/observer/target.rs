@@ -181,7 +181,8 @@ mod tests {
     #[test]
     fn a_read_only_case_has_no_expected_append() {
         let case = sample(json!([{"do":"read","as":"alice","key":"a","expect":"absent"}]));
-        let targets = Targets::new("scope", &"a".repeat(64), &"0".repeat(64), SCOPE, &case).unwrap();
+        let targets =
+            Targets::new("scope", &"a".repeat(64), &"0".repeat(64), SCOPE, &case).unwrap();
         assert!(!targets.matches(&Rows::new(), &Rows::new(), &case.steps[0].request));
     }
 }
