@@ -16,7 +16,7 @@ What is [about a person](access-and-roles.md#whom-a-record-is-about) is encrypte
 aivk people erase ana shop --postgres shop
 ```
 
-For each kind of record it prints how many records go as a whole, which fields go from the others and which ones stay there. It names the records that nobody owns afterwards, and [what no erasure reaches](#what-stays). It reads the first [piece](storage-keys-and-audit.md#the-key) of every version for that, so it takes longer in a large service.
+For each kind of record it prints how many records go as a whole, which fields go from the others and which ones stay there. It names the records that nobody owns afterwards, and [what no erasure reaches](#what-stays). It reads the first [piece](storage-keys-and-audit.md#the-key) of every version for that. In one run, on a computer that did other work too, a million versions took about 20 seconds.
 
 A person without an account has a record that stands for them. Name it by its kind and its key, as `client=KEY`. Somebody with an account and such a record is two people here, and nothing in the service knows that they are one. Erase both.
 
@@ -70,7 +70,7 @@ It does this for everybody whose days are over, in this order:
 
 If somebody stops the command, run it again. It goes on where the tables say, and nobody notices a difference meanwhile, because nobody opens what is left.
 
-Every request waits while PostgreSQL writes `keys` anew, and the command prints for how long that was.
+The service goes on meanwhile. Every request waits while PostgreSQL writes `keys` anew, and the command prints for how long that was. In the same run it was 45 milliseconds with 20,000 people and 170 with 100,000. With a million versions the whole command took about 20 seconds, and 51 for somebody who was in 100,000 of them. No request failed, and the longest one took 0.17 seconds.
 
 A backup that runs at the same moment is in the way of the second step, and any transaction that began before the erasure is in the way of the last one. PostgreSQL keeps the old row for it. Then the command says what is left, and the next run goes on.
 
