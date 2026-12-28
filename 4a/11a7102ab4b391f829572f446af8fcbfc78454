@@ -1,0 +1,34 @@
+docs/research/current.md
+  s_02d958bd5f8824::t_163294db72a931 29
+tools/cli/src/judge/compare.rs
+  s_02d958bd5f8824::t_163294db72a931 256
+  s_02d958bd5f8824::t_a7bc7a188c371e 29-30
+tools/cli/tests/verdicts.rs
+  s_02d958bd5f8824::t_163294db72a931 54
+docs/research/tour/evidence.json
+  s_55ab8401dc7297::t_5b00fc72abbae3 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4a11a7102ab4b391f829572f446af8fcbfc78454",
+  "prompts": {},
+  "sessions": {
+    "s_02d958bd5f8824": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf503fc5-0eb0-4a0c-afc1-abed305a51d7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    },
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
