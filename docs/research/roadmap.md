@@ -1,54 +1,123 @@
 # Aiv roadmap
 
-**Current development build · 0.3.0-dev.49.** The [workspace version](../../Cargo.toml) identifies the compiler. The numbers below group the questions it has to answer. Each exit test applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
-
-[Review the 0.2 evidence](release.md) before starting a new [autonomous change](#0-3-autonomous-changes). The [workspace split](workspace.md) separates toolchain and application dependencies.
-
-The [freestanding compiler experiment](arm64.md) has its own acceptance tests. Check the console and server profiles without native sources. Verify [native Kit selection](../../tests/native-kit.sh) and compare the emitted ELF before and after backend changes. Require bounded memory tests and negative capability checks. Extend the differential test corpus before increasing language coverage. Recheck the [string corpus](arm64.md#string-parity) on each OTP or regex engine upgrade. Close [the matches that OTP gives up](arm64.md#what-still-differs) only in a way that keeps the patterns on which both targets agree. Investigate a recoverable result for dynamic patterns before using the [bounded matcher](arm64.md#pattern-limits) in long-lived processes. Extend the [recoverable input check](arm64.md#recoverable-input-check) to long-running input with per-request reclamation. Recheck the [literal and JSON cases](arm64.md#erlang-string-literals) and [prefix guards](arm64.md#regression-cases) on each supported OTP version. Measure arena growth for repeated suffix extraction. Keep normalization explicit. For Qwen, keep the [Candle comparisons](../../bench/qwen/parity/README.md) and [NFC tests](../../bench/qwen/nfc/README.md) passing as the implementation changes. Extend coverage of Unicode category boundaries and long generations. Measure energy, memory, response times and accuracy on physical mobile devices. Raw machine access is for trusted system modules only.
+**Current development build · 0.3.0-dev.49.** The [workspace version](../../Cargo.toml) identifies the compiler. Each exit test below applies to a declared profile. Evidence for one profile cannot establish a general guarantee.
 
 **The product test** is whether an agent can turn a requirement into an accepted change, explain the result and recover from failure without a person editing code. Product engineering decides what should happen and who may authorize it. The [design principles](principles.md) require the compiler to derive mechanical decisions and keep the agent's reading bounded whenever the contracts permit. Test whether [generating information on demand](principles.md#5-generate-information-on-demand) reduces total work without hiding a changed obligation.
 
-| Milestone | Evidence available | What still decides it |
+The roadmap says what comes next. It does not limit a design. The [principles](principles.md) do that.
+
+| Step | What it brings | What ends it |
 |---|---|---|
-| 0.1 | Working compiler and in-memory example | Preserve the baseline on every change |
-| 0.2 | [Independent acceptance](independent.md) and guarded publication | Require the trusted pins and live results on every new candidate |
-| 0.3 | A document service and verified generation for finite predicates | Security by default and a base for design, then an audit in which an agent completes an unseen request and a revision |
-| 0.4 | Local protocol checks and executable controls | Justify the added cost and test freshness beyond one invocation |
-| 0.5 | Recoverable delivery to a local inbox | Bound recovery and queue growth under sustained failures |
-| 0.6 | Local HTTP, PostgreSQL, migration and restore experiments | Demonstrate a safe rollout and recovery across deployments |
+| [0.3.0](#0-3-0-security-by-default-and-the-base-of-the-ui) | Security by default and the base of the UI | A complete audit of the language, a licence and the stable release |
+| [0.3.1](#0-3-1-the-style-library) | A closed library of styles on that base, then more operations on data | A page takes its look from the library, and another one brings a stylesheet of its own |
+| [The study again](#the-branching-stories-study-again) | Branching Stories on the stable version, with a functional test | Its result, and an announcement that follows it |
+| [0.4.0](#0-4-0-concurrency-and-recovery) | Concurrency and recovery | Every job explained after failures and under continuous load |
+| [Without a version](#later-0-x-work) | Types and lifetimes, adapters and deployment, a versioned specification | The exit test of each |
 
-## Independent web applications
+The [targets, the Kit and the storage](#regular-work-of-the-development-line) get regular work beside these steps, and the [research](#research-beside-the-releases) runs next to them. [Independent acceptance](#0-2-authority-and-acceptance) is a condition of every release candidate.
 
-Use the [syntax inventory](tour.md#inventory) as a baseline for syntax changes. Before removing a spelling, test it, its expansion and a case where an apparently similar expression changes a binding or result. Extend the sample as new operations appear. The measured counts apply to the sampled contexts only.
+## 0.3.0 Security by default and the base of the UI
+
+The stable version waits for two pieces of work and then for an audit. The first is security by default. The second is a base on which the design of an application is written in Aiv.
+
+### Next development builds
+
+Each development build carries one checked piece and the small corrections that belong to the same code. A correction does not wait for a piece that is late. It goes out alone, and the piece takes the next number.
+
+### Security by default
+
+These parts work: [images and stylesheets only from the own site](../guide/pages/serving-a-site.md#images-of-another-site) unless the contract lists another one for images, [two signatures](../guide/pages/contracts.md#signing) under an approval, a [key exchange](../guide/pages/deployment.md#the-connection-to-the-database) that the Kit names and can insist on, [who learns a field that they may not read](../guide/pages/walking-through-a-site.md#who-learns-a-field-that-they-may-not-read), [random keys of the service](../guide/pages/storage-keys-and-audit.md#the-key), a key for each person, [whom a record is about](../guide/pages/access-and-roles.md#whom-a-record-is-about) and the [length of a session](../guide/pages/pages-of-a-service.md#signing-in-with-a-browser). Five parts are missing:
+
+1. **A count of versions for each reader.** The number that a person gets with a record counts only the changes that they can see. So it does not tell them that a field changed which they may not read.
+2. **Erasing a person.** The form of access already says [whom each field is about](../guide/pages/access-and-roles.md#whom-a-record-is-about). A command erases what is about a person, and says what stays.
+3. **The root key in a file.** The key of the operator [arrives in an environment variable](../guide/pages/trust-and-known-limits.md#data-and-keys), which other programs of the same account can read on some systems. A file takes its place.
+4. **A notice about copies.** The Kit says when a program stores in another place what somebody wrote about a person, because an erasure would not find it there.
+5. **The last change of the stored format.** A namespace gets a number for its format, so a later version can tell which one it opens.
+
+A part belongs to this list if it changes what is stored or signed, or closes a known hole.
+
+### The base of the UI
+
+The base is [pages](../guide/pages/html-pages.md), [forms](../guide/pages/forms-and-acts.md), [menus and dialogs](../guide/pages/menus-and-dialogs.md), and the [judge](../guide/pages/judging-a-page.md) of what somebody gets who hears a page. Four parts are missing:
+
+1. **`aivk check` judges the pages.** An author then gets the findings of the judge without asking for them.
+2. **The vocabulary of HTML.** The elements that a design needs and [aiv/html](../guide/modules/aiv-html.md) does not have, icons among them.
+3. **`aivk compare`.** It puts a design beside the page of the program in a browser and names each difference.
+4. **The parts of a form field.** A program can place the label, the control and the words about a mistake itself. They come from `aiv/ui`, a module of the Kit that is written in Aiv.
+
+The style of a page is a stylesheet of the application. The compiler understands only Aiv.
+
+### The audit, the licence and the release
+
+A complete audit of the language follows when both pieces are finished. The repository has no licence of its own yet, and its owner decides which one it gets. The stable release follows both.
+
+**Exit test.** This test is a part of the audit. Give an agent a new requirement followed by an unannounced change, including the quorum revision and a response to a reopened view. Require a plan, checked implementation, tests, formatted artifact and a report connecting each requirement to an observation. A business clarification is allowed. A manual code repair disqualifies the run. A confidently generated service that contradicts the prose must fail independent acceptance.
+
+## 0.3.1 The style library
+
+The version starts with a closed library of styles on the base of the UI. An application that wants another look writes it in Aiv with a stylesheet of its own. The library is a choice and no limit.
+
+**Exit test.** Build one application with the library alone, and another one from a design that the library does not have. `aivk check` accepts both, and neither needs a change of the Kit.
+
+What follows has no fixed order.
+
+- **New fields in stored records.** A new field that every record has needs a value for the old ones. Without one an operator has to give the old records up.
+- **Large lists and finding records by a field.** A list has the order of creation, so a shop cannot show one category. The owner decides how, after a measurement, because it settles what the database can read.
+- **Removing a record.** The owner decides this too, after a measurement, because it settles which data stays. One question is what happens while another record names it.
+- **One change of several records.** Taking a piece from the stock and storing the order together. All of them go to the rule of their kind, and all or none is stored.
+- **A queue** for one of several kinds, so that a shop can take payments.
+- **Lists that people edit item by item, documents, rooms, approvals and several databases** in a service with several kinds. They work with one kind and its people in a file.
+- **The words about a whole form.** [They stand at the start of the page or of the form](../guide/pages/trust-and-known-limits.md#pages). A program should be able to put them in another place.
+
+## The Branching Stories study again
+
+After the stable release a smaller form of the [Branching Stories study](https://adnumaro.github.io/aivlang/branching-stories/index.html) runs on it. The published one used 0.3.0-dev.2 and compared what authoring costs. This one adds a functional test, so it also says whether each application does what the brief asks. An announcement of Aiv follows its result.
+
+**Exit test.** Fix the brief, the functional test and the budget before the first author starts. Report every build, also those that do not finish or fail the test.
+
+## 0.4.0 Concurrency and recovery
+
+**Incremental scan.** Scanning prior history is a cost of [dispatch](dispatch.md#transfer-and-recovery-under-load). Compare an incremental scan with the full authenticated replay after late commits, cancellation, restoration and concurrent key changes. A simple maximum identifier could skip a late commit.
+
+**Contention.** Measure the [inbox](dispatch.md#inspect-without-delivery) under sustained contention.
+
+**Decision.** Use monitored BEAM workers with bounded admission, expiring leases and a retry limit. The [dispatcher tests](../../tools/cli/tests/dispatch.rs) interrupt workers before and after the local inbox commit, force reassignment and reject late acknowledgements. Two dispatchers produced 128 distinct inbox rows for 128 eligible commits in one run. The ownership trail survives process loss.
+
+The [dispatcher](dispatch.md) runs in batches and scans the entire source history. Persistent history grows. A recipient outside the database needs its own duplicate handling. The current scheduler exercises selected interleavings. General typed actor messaging and supervision remain open.
+
+**Exit test.** Reproduce failures on both sides of publication and delivery. Explain every pending, completed and exhausted job from durable evidence. Under continuous load, measure backlog, age of the oldest job, retries, memory and recovery time. Any lost obligation, second publication or unauthorized completion blocks expansion. Replace the full scan if it cannot keep up while preserving recovery after a crash.
+
+## Regular work of the development line
+
+This work goes on in every development version. No stable version waits for it, and a piece goes out when it is checked.
+
+### Targets
+
+Linux ARM64, JavaScript and console programs are targets of the language like Erlang/OTP with services. A change of the language counts for each of them, or the target refuses the program.
+
+**Linux ARM64.** The [native target](arm64.md) has its own acceptance tests. Check the console and server profiles without native sources. Verify [native Kit selection](../../tests/native-kit.sh) and compare the emitted ELF before and after backend changes. Require bounded memory tests and negative capability checks. Extend the differential test corpus before increasing language coverage. Recheck the [string corpus](arm64.md#string-parity) on each OTP or regex engine upgrade. Close [the matches that OTP gives up](arm64.md#what-still-differs) only in a way that keeps the patterns on which both targets agree. Investigate a recoverable result for dynamic patterns before using the [bounded matcher](arm64.md#pattern-limits) in long-lived processes. Extend the [recoverable input check](arm64.md#recoverable-input-check) to long-running input with per-request reclamation. Recheck the [literal and JSON cases](arm64.md#erlang-string-literals) and [prefix guards](arm64.md#regression-cases) on each supported OTP version. Measure arena growth for repeated suffix extraction. Keep normalization explicit. For Qwen, keep the [Candle comparisons](../../bench/qwen/parity/README.md) and [NFC tests](../../bench/qwen/nfc/README.md) passing as the implementation changes. Extend coverage of Unicode category boundaries and long generations. Measure energy, memory, response times and accuracy on physical mobile devices. Raw machine access is for trusted system modules only.
+
+**JavaScript.** The optional [JavaScript backend](../../backends/javascript/README.md) has a distinct [compiler identity](../../tools/cli/tests/kit_sources.rs). Keep the answers of a [client](../guide/pages/browser-clients.md) equal to those on Erlang/OTP.
+
+**Console.** The [console Kit](workspace.md#select-a-kit) builds without the parts for services. Keep running a [valid program](../../examples/hello/src/main.aivl) and checking that the [forbidden operation](../../examples/rejected/src/main.aivl) fails before execution.
+
+### Language and Kit
+
+**Syntax.** Use the [syntax inventory](tour.md#inventory) as a baseline for syntax changes. Before removing a spelling, test it, its expansion and a case where an apparently similar expression changes a binding or result. Extend the sample as new operations appear. The measured counts apply to the sampled contexts only.
 
 Track [Aiv source, manifests and infrastructure](tour.md#inventory) separately. Keep the [parenthesis probes](Aiv-tour.html#tour-syntax-review) and [annotation cases](Aiv-tour.html#tour-explicit-parameters) reproducible when testing a change of the grammar.
 
-**Distribution.** [Component selection](external.md#prepare-a-project) avoids installing the full library set. Compare cold download bytes, advisory traffic, warm verification and final executable size separately. The optional [JavaScript backend](../../backends/javascript/README.md) has a distinct [compiler identity](../../tools/cli/tests/kit_sources.rs).
-
-**Restart the frontend.** Design it from the ground up. An application must own its content, routes, forms, actions and data model. Test the same primitives on a public landing page, forms with different kinds of input, a dashboard, a blog and a wiki. Include a static site without a database or sign-in. A new application must require no change to the Kit. [Five of these six kinds](evidence.md#forms-and-acts) were built that way by agents that read only the guide. The sixth, a wiki that several people write, is [one of the examples](evidence.md#several-kinds-of-record). The work has seven pieces:
-
-1. **Built.** [Six functions](../guide/pages/going-through-a-list.md) go through a list and take the name of a function, and [two dots](../guide/pages/lists-and-tuples.md) put a list anywhere in another one. The Kit writes each use as a loop that calls the function directly. [The count](evidence.md#six-functions-for-a-list) of the sources decided which functions are in.
-2. **Built.** The module [aiv/html](../guide/modules/aiv-html.md): a page as a value, and its renderer. Every page that compiles has a text, and [a parser reads the same tree](evidence.md#a-page-as-a-value) from it. Three pages exist as [real programs](../../examples/pages/src/site.aivl). A view names its parts, and [no row of the examples ends in more than two closers](evidence.md#the-closers-of-a-view). No nesting is refused: the build writes the rows and says so. Open: whether a model that reads it writes the next view in this way.
-3. **Built.** The [pages of an application](../guide/pages/a-site.md) as one closed type, a contract with the address of each and a static file for each page without effects. [The check](evidence.md#the-pages-of-a-site) reads generated pages back from their addresses. Open: a list of old addresses that lead to the new ones.
-4. **Built.** The [host serves pages](../guide/pages/serving-a-site.md), at [these costs](evidence.md#the-host-of-the-pages), and deduces from the effects of each whether it can be kept and whether it needs a person. A view [reads the record of a service](../guide/pages/pages-of-a-service.md) with the rights of that person, or its public fields without one. A browser signs in with a token and gets a session, which is a row of the database. `aivk dev` starts each saved version in the place of the one before, and the open page shows it.
-5. **Built.** [Forms and acts](../guide/pages/forms-and-acts.md): an act is a value of a closed type of the application that names what somebody asks. A form is built from one, and a submission is read back into one. A contract says which operation of the service each act is. What changes nothing is a link or a search. [The check](evidence.md#forms-and-acts) reads generated acts back. The service does an act if a page has offered it to this person, and a form that comes twice is done once. Open: a form for somebody who has not signed in, deleting and sharing from a page, and files. [Of 25 forms that applications have](evidence.md#which-forms-fit-now) 16 fit now, and two more as text.
-6. **The judge of one page is built.** [`aivk judge`](../guide/pages/judging-a-page.md) computes the accessible tree from the value of a page, which [agrees with Chromium](evidence.md#what-a-person-gets-from-a-page), and refuses what is wrong. It judges each page of a site that can be computed without a request, with its state at the start, and the others through equations with sample values. [`aivk walk`](../guide/pages/walking-through-a-site.md) goes through every page and state that a person reaches, for each role, with [records that the rule accepts](evidence.md#a-walk-through-a-site). It also finds a condition that stands only in a view: an act that no page offers to a person and that the service would accept from them. A program says what a page has to contain in [cases](../guide/pages/cases-of-a-page.md), in the words that a person hears, and [they held](evidence.md#cases-of-a-page) while the views were written again in three ways. Open: the acts on a record inside another one, a case that gives records and a person and asks for the page, and cases from an author who has not seen the view.
-7. **The script is built.** One small fixed [script of the Kit](evidence.md#putting-a-page-over-the-open-one) puts the next version of a page over the open one and keeps what the person was doing. The host puts it on the pages with a state or a form. Open: a part that moves to its new place when the page changes.
-
-**The data of an application.** Such an application keeps more than one kind of record. [Built](evidence.md#several-kinds-of-record): one service with [several kinds](../guide/pages/several-kinds.md), records that name each other, roles that count for everything inside a record, operations that read other records, drafts and names in the address. A shop, a wiki and a blog are examples. Open, each with what the examples cannot do without it:
-
-- **One change of several records.** Taking a piece from the stock and storing the order together. All of them go to the rule of their kind, and all or none is stored.
-- **Finding records by a field.** A list has the order of creation, so a shop cannot show one category.
-- **Removing a record**, refused while another one names it.
-- **A queue** for one of several kinds, so that a shop can take payments.
-- **A changed type.** A new field that every record has needs a value for the old ones. Until then an operator gives the old records up.
-- **Lists that people edit item by item, documents, rooms, approvals and several databases** in a service with several kinds. They work with one kind and its people in a file.
-
-The style is the application's own CSS for now. A tool that turns HTML into Aiv is separate and comes later. The compiler understands only Aiv.
-
-Require server-rendered HTML with safe defaults, accessible controls and an adaptive layout derived from the compatibility target. Check reading and submitting with scripts disabled, keyboard navigation, small screens and data that contains markup. Test authorization, request origin and replay at the server. Keep each experiment outside the language until independent applications can use it without inheriting a particular workflow.
+**Distribution.** [Component selection](external.md#prepare-a-project) avoids installing the full library set. Compare cold download bytes, advisory traffic, warm verification and final executable size separately.
 
 **Guard behavior across Kits.** Extend the [guard comparison](evidence.md#literal-emission-and-string-guards) when another compiler correction can change a decision. A general proof that two releases have equivalent behavior remains open.
+
+**Forms for the files in `infra`.** They still hold contracts as text: the tables, the queries and who may run them. Give each a form that only the Kit writes, as [every other contract](../guide/pages/aiv-toml.md) has.
+
+**Lessons that are enough.** An author should work from [the answers of the Kit](#what-an-author-needs-from-the-kit) and leave the documents closed. The lesson on contracts waits until every contract has its form, or it would be written twice. Then run a trial with two groups. The rules of one name the Kit alone, and those of the other also name the documents.
+
+**A trial of what the build does for an author.** The build corrects a mistake that has only one possible fix, the Kit asks about an effect that an edit gave to a function, and it keeps a record of the last check. No trial has measured whether the three together save an author work. Run one with fresh authors, with and without them, and count the tokens and the rounds that a mistake costs.
+
+### Storage and records
 
 **Limits under load.** Require equivalence of [byte length](reference.md#measure-text) on multi-byte inputs and recovery after repeated refusals before accepting a new runtime target. Measure time waiting for a project lock separately from time waiting for a database connection. Include a cold project while another project retries. Require recovery and a bounded memory measurement before widening the [read window](records.md#read-a-batch).
 
@@ -68,55 +137,27 @@ Require server-rendered HTML with safe defaults, accessible controls and an adap
 
 **Next acceptance tests.** Verify changes spanning two independent resources when a shared aggregate would exceed the size budget. Keep rollback and old receipts valid through a schema change. Before widening the adapter catalog, require an independently maintained test of each boundary, authenticated dependency metadata for the full selected graph and a policy for deployed artifacts after a new advisory.
 
-## 0.1 Working compiler
+## Independent web applications
 
-The local baseline includes packaging with names that overlap OTP and a strict compiler library lint run. These preserve the build while work on later milestones proceeds. Assess any performance improvement with equivalent workloads before claiming it.
+An application owns its content, routes, forms, actions and data model, and a new one requires no change to the Kit. Test the same primitives on a public landing page, forms with different kinds of input, a dashboard, a blog and a wiki. Include a static site without a database or sign-in. These questions about [pages](../guide/pages/html-pages.md) and their [services](../guide/pages/pages-of-a-service.md) are open:
 
-The [first snapshot](releases.json) records 30 tests for version 0.1.0. The compiler checked module boundaries, types and effects and generated code for BEAM. Keep running a [valid program](../../examples/hello/src/main.aivl) and checking that the [forbidden operation](../../examples/rejected/src/main.aivl) fails before execution.
+- **Views.** Whether a model that reads what the build rewrote writes the next view in this way.
+- **Addresses.** A list of old addresses that lead to the new ones.
+- **Forms.** A form for somebody who has not signed in, sharing from a page, and files. [Of 25 forms that applications have](evidence.md#which-forms-fit-now) 16 fit, and two more as text.
+- **The judge and the walk.** The acts on a record inside another one, a case that gives records and a person and asks for the page, and cases from an author who has not seen the view.
+- **The script of the Kit.** A part that moves to its new place when the page changes.
 
-The [original experiment](results.md) found two programs with the same permissions that reported different outcomes after a denial. This is why later acceptance checks compare stored state and receipts as well as replies.
+Require server-rendered HTML with safe defaults, accessible controls and an adaptive layout derived from the compatibility target. Check reading and submitting with scripts disabled, keyboard navigation, small screens and data that contains markup. Test authorization, request origin and replay at the server. Keep each experiment outside the language until independent applications can use it without inheriting a particular workflow.
 
-## 0.2 Authority and acceptance
+## Research beside the releases
 
-**0.2.0.** The [operator](independent.md) freezes the service, evaluator and approved policy before the custodian opens the cases. A separate [blind change](../../bench/acceptance-020/README.md) tests the new refusal and its exception. Compare the signed observation and two controls in the [release record](release.md).
-
-**Observer.** Repeat the [observer experiment](evidence.md#testing-the-observer) on an unseen change. Retain the [independent acceptance](independent.md) gate, which a public regression test cannot replace.
-
-The [approval comparison](evidence.md#checking-both-directions-of-an-approval-change) looks in both directions. Its finite reference covers 520 voting policies. An email comparison also identifies new collection and changes of purpose. Future work must check the actual identity provider, storage and release path against those declarations.
-
-The [source fingerprint](reference.md#which-kit-issued-a-ticket) detects a change of Kit inputs under the same package version. An independent release path must still identify the exact compiler, deployed program and approving authority. The compiler cannot attest to its own trustworthiness.
-
-**Decision.** Keep the application vote pure. A trusted host owns the proposed record, the live authorization check and the write. [Nominal resources](../../tools/cli/tests/resources.rs) distinguish stores. A [protected access contract](../../tools/cli/src/access.rs) binds the publication field and read roles to a typed record. SQL visibility requires its own approval. The separate [protected email entry](../../tools/cli/tests/privacy.rs) restricts how a stored address can be released. General information flow after arbitrary decryption remains open.
-
-The original [publication requirements](specification.md) still govern the test.
-
-| Requirement | Evidence in the current design | Scope and limitations |
-|---|---|---|
-| PUB-01 · Current approvals | The [host](../../packages/server/access.hrl) checks the revision, intersects distinct reviewers with active editors and excludes both the stored author and the current owner. The [HTTP tests](../../tools/cli/tests/access_postgres.rs) cover transfer, staged file changes and both orders of [local activation](access.md#activate-a-directory) against a transaction. | [Online issuance](issuer.md) orders revocation against transactions on one primary. Identity proofing is the operator’s responsibility. |
-| PUB-02 · One publication | The host derives the published value from the stored draft. Only the same currently authorized subject can replay a receipt, including after a quorum change. [Independent observations](../../tools/cli/tests/intent.rs) distinguish replay from another write. | [Race two editors](publication.md) on independent listeners sharing a primary, including both policy orders and a lost reply. Recovery still requires a valid identity. |
-| PUB-03 · Recoverable work | The authenticated commit is itself the source of [pending work](dispatch.md). A later scan can recover it. | [Per-follower delivery](followers.md) covers durable in-app notices, opt-out and replay. Reading the notice and external channels are separate. |
-
-**Exit test.** Put the issuer, approved policy and acceptance cases outside the author's write access. Reject omitted writes, a substituted target, widened authority and false success after denial. Accept equivalent policy representations within the declared comparison. If a valid receipt and the observed history disagree, stop delivery and preserve the discrepancy for review.
-
-## 0.3 Autonomous changes
-
-### Next development builds
-
-Each development build carries one checked piece and the small corrections that belong to the same code. A correction does not wait for a piece that is late. It goes out alone, and the piece takes the next number.
-
-**Before the stable 0.3.0.** The stable version waits for two pieces of work, and then for an audit. The first is security by default. Five parts of it are out: [a page takes images and stylesheets only from its own site](../guide/pages/serving-a-site.md#images-of-another-site), unless the contract lists another site for images; [an approval has two signatures](../guide/pages/contracts.md#signing) by two algorithms; the Kit says which key exchange it got from PostgreSQL and can insist on a hybrid one; `aivk walk` says [who learns a field that they may not read](../guide/pages/walking-through-a-site.md#who-learns-a-field-that-they-may-not-read), and what it finds stands in the contract that somebody signs; and each encrypted value has a key of its own, which comes from [random keys of the service](../guide/pages/storage-keys-and-audit.md#the-key). The other parts are: a key for each person, and a record of whose each datum is; the length of a session as a value that the application sets; and erasing a person. A piece is on this list if it changes what is stored or signed, or closes a known hole. The second is a base on which the design of an application is written in Aiv, so that a design from a design tool can come into a program. How that works is under study, and nothing of it is decided. One part that every way needs is out: [menus and dialogs](../guide/pages/menus-and-dialogs.md) that open without a script. A complete audit of the language follows both, and the stable release follows the audit. The [exit test](#existing-evidence-and-open-experiments) of this milestone, in which an agent completes a new requirement and an unannounced change without a person repairing code, is a part of that audit and no condition of its own.
-
-**Lessons that are enough.** An author should work from [the answers of the Kit](#what-an-author-needs-from-the-kit) and leave the documents closed. The lesson on contracts waits until every contract has its form, or it would be written twice. Then run a trial with two groups. The rules of one name the Kit alone, and those of the other also name the documents.
-
-**Every contract out of `aiv.toml`.** `aiv.toml` still holds contracts beside configuration: what a module may import and do, who reads each field of a record, what a service offers, and in which state of a record the queue sends a call to an outside service. The contract for an outside service already has [a form of its own](contracts.md), which only the Kit writes. Give every other contract a form that fits it, and leave only configuration in `aiv.toml`.
-
-**A trial of what the build does for an author.** The build corrects a mistake that has only one possible fix, the Kit asks about an effect that an edit gave to a function, and it keeps a record of the last check. No trial has measured whether the three together save an author work. Run one with fresh authors, with and without them, and count the tokens and the rounds that a mistake costs.
+No release waits for these trials.
 
 ### Next author trials
 
-Use one application for these trials. Freeze the manifest, projections, trusted identity source, types, independent Aiv tests and author budget before each change. The 0.3 exit test below remains open.
+Use one application for these trials. Freeze the manifest, projections, trusted identity source, types, independent Aiv tests and author budget before each change. The [exit test](#the-audit-the-licence-and-the-release) of the stable version is separate.
 
-**Two writers and a picture.** Once basic forms work, test whether one writer can replace a picture while another edits text offline. Require both changes to survive, a choice on conflicting edits and recovery after a disconnect.
+**Two writers and a picture.** Test whether one writer can replace a picture while another edits text offline. Require both changes to survive, a choice on conflicting edits and recovery after a disconnect.
 
 **State.** `aivk repair`, `aivk check-rule` and `aivk reading` were checked by replay and by reviewers in separate sessions. None was tried with a fresh author, so their cost per accepted delivery is not measured. Outbound calls and contracts were tried: [nine authors](evidence.md#nine-authors-and-three-outside-services) delivered one program with three outside services, and an accepted delivery in Aiv cost about five times the input tokens of one in TypeScript. A quarter to a third of an Aiv author's input went into learning, most of it into documents of the repository and not into the lessons of the Kit. The book gives [five causes that we see](evidence.md#why-the-authors-read-documents-and-not-lessons), with counts. Next: [what an author needs from the Kit](#what-an-author-needs-from-the-kit), so that it does not read the chapters. `aivk check-rule` still needs a trial where one author writes the rule and another writes the cases. A project without an approved copy gets variants for the actor comparison only. The [review record](escapes.md) keeps the cases found on the way and proposes what could prevent each pattern.
 
@@ -126,7 +167,7 @@ Use one application for these trials. Freeze the manifest, projections, trusted 
 
 #### Experimental imports across web frameworks
 
-Study components from any web framework or standard JavaScript against one framework-independent typed contract. Aiv should render the HTML on the server and ship only the behavior and assets the page needs. Keep npm optional. Reject an import explicitly if the contract cannot be preserved. The 0.3 goal is to test whether a bounded profile transfers across ecosystems. General compatibility is neither promised nor required for release.
+Study components from any web framework or standard JavaScript against one framework-independent typed contract. Aiv should render the HTML on the server and ship only the behavior and assets the page needs. Keep npm optional. Reject an import explicitly if the contract cannot be preserved. The goal is to test whether a bounded profile transfers across ecosystems. General compatibility is neither promised nor required for release.
 
 Freeze the profile and acceptance cases before revealing a pinned component from a third ecosystem, Svelte. Derive behavior without package-specific rules. Compare keyboard actions, focus, accessible names, roles and states, ordered event traces and the submitted form field name and value with the original. Reaching the same state with an extra click must fail. Reject undeclared effects and require a fresh review after a version change.
 
@@ -134,7 +175,7 @@ Measure build time, dependencies and build downloads separately from bytes trans
 
 ### Parallel service research
 
-These proposals can run alongside the 0.3 trials. They add no release requirements. Use synthetic data and freeze the expected outcomes in independent Aiv tests.
+Use synthetic data and freeze the expected outcomes in independent Aiv tests.
 
 #### Find projects and move a resource
 
@@ -181,7 +222,7 @@ Drop the reply after a successful charge and reconcile through verified webhooks
 
 [Contracts](contracts.md) test a stricter form of the same item. The Kit records the replies, and a signature from outside the repository covers the declaration and the program. Exit test: a fresh author reaches a first accepted destination in at most two checks, an approver finds a planted change from the review alone, and no tree without an approval sends. In the [trial with outside services](evidence.md#nine-authors-and-three-outside-services) three approvers refused nine planted changes and the Kit built no project without an approval. The first part is not shown: the three authors ran five to seven checks, and one or two of them failed. The changes were blunt, so the next trial hides one inside a recorded reply and lets an author argue for it. Next: remember the newest approval in the queue's database and let a contract state a bound on an `Int` input. A contract can describe [replies with changing keys or several shapes](contracts.md#replies-with-changing-keys-or-several-shapes) and what happens to [one item that does not match](contracts.md#one-item-that-does-not-fit). Next there: request bodies with several shapes, optional inputs, and waiting and repeating as a policy of the contract.
 
-**Combined trial.** Find a project by text, commit the move and payment intent together, then lose the payment reply. Restart and reconcile through the test double. Check one reservation, one receipt and one charge in the [0.5 recovery](#0-5-concurrency-and-recovery) and [0.6 adapter](#0-6-adapters-and-deployment) trials.
+**Combined trial.** Find a project by text, commit the move and payment intent together, then lose the payment reply. Restart and reconcile through the test double. Check one reservation, one receipt and one charge in the [recovery](#0-4-0-concurrency-and-recovery) and [adapter](#adapters-and-deployment) trials.
 
 ### Existing evidence and open experiments
 
@@ -223,8 +264,6 @@ bin/aivk derive examples/review --change "Require 3 approvals."
 ```
 
 For an existing operation, use `discover` to find authorized calls, `teach` for missing syntax and `ticket` for a scoped edit. The [impact experiment](impact.md) selected every function with an observed change among 32 candidate signatures in four finite comparisons. It also selected an unreachable case. Keep full verification even when the reading list shrinks. A changed policy requires broader review. Work on a partly broken tree and reliable explanations of missing context remain open.
-
-**Exit test.** This test is a part of [the audit before the stable 0.3.0](#next-development-builds). Give an agent a new requirement followed by an unannounced change, including the quorum revision and a response to a reopened view. Require a plan, checked implementation, tests, formatted artifact and a report connecting each requirement to an observation. A business clarification is allowed. A manual code repair disqualifies the run. A confidently generated service that contradicts the prose must fail independent acceptance.
 
 ### Ideas beyond the roadmap
 
@@ -279,7 +318,31 @@ One [need without an answer](evidence.md#what-the-kit-answers-today) has no shar
 
 **Test.** Plant a disclosed field and count how often a fresh author sends one to a log or a provider. If no author does, do not build it.
 
-## 0.4 Types and lifetimes
+## 0.2 Authority and acceptance
+
+Every release candidate needs the trusted pins and the live results of this section again.
+
+**0.2.0.** The [operator](independent.md) freezes the service, evaluator and approved policy before the custodian opens the cases. A separate [blind change](../../bench/acceptance-020/README.md) tests the new refusal and its exception. Compare the signed observation and two controls in the [release record](release.md).
+
+**Observer.** Repeat the [observer experiment](evidence.md#testing-the-observer) on an unseen change. Retain the [independent acceptance](independent.md) gate, which a public regression test cannot replace.
+
+The [approval comparison](evidence.md#checking-both-directions-of-an-approval-change) looks in both directions. Its finite reference covers 520 voting policies. An email comparison also identifies new collection and changes of purpose. Future work must check the actual identity provider, storage and release path against those declarations.
+
+The [source fingerprint](reference.md#which-kit-issued-a-ticket) detects a change of Kit inputs under the same package version. An independent release path must still identify the exact compiler, deployed program and approving authority. The compiler cannot attest to its own trustworthiness.
+
+**Decision.** Keep the application vote pure. A trusted host owns the proposed record, the live authorization check and the write. [Nominal resources](../../tools/cli/tests/resources.rs) distinguish stores. A [protected access contract](../../tools/cli/src/access.rs) binds the publication field and read roles to a typed record. SQL visibility requires its own approval. The separate [protected email entry](../../tools/cli/tests/privacy.rs) restricts how a stored address can be released. General information flow after arbitrary decryption remains open.
+
+The original [publication requirements](specification.md) still govern the test.
+
+| Requirement | Evidence in the current design | Scope and limitations |
+|---|---|---|
+| PUB-01 · Current approvals | The [host](../../packages/server/access.hrl) checks the revision, intersects distinct reviewers with active editors and excludes both the stored author and the current owner. The [HTTP tests](../../tools/cli/tests/access_postgres.rs) cover transfer, staged file changes and both orders of [local activation](access.md#activate-a-directory) against a transaction. | [Online issuance](issuer.md) orders revocation against transactions on one primary. Identity proofing is the operator’s responsibility. |
+| PUB-02 · One publication | The host derives the published value from the stored draft. Only the same currently authorized subject can replay a receipt, including after a quorum change. [Independent observations](../../tools/cli/tests/intent.rs) distinguish replay from another write. | [Race two editors](publication.md) on independent listeners sharing a primary, including both policy orders and a lost reply. Recovery still requires a valid identity. |
+| PUB-03 · Recoverable work | The authenticated commit is itself the source of [pending work](dispatch.md). A later scan can recover it. | [Per-follower delivery](followers.md) covers durable in-app notices, opt-out and replay. Reading the notice and external channels are separate. |
+
+**Exit test.** Put the issuer, approved policy and acceptance cases outside the author's write access. Reject omitted writes, a substituted target, widened authority and false success after denial. Accept equivalent policy representations within the declared comparison. If a valid receipt and the observed history disagree, stop delivery and preserve the discrepancy for review.
+
+## Types and lifetimes
 
 **Obligations from a contract.** Before extending the local checker, test whether an operation contract can generate the obligations of the [dispatcher](dispatch.md#transfer-and-recovery-under-load) for a second resource with different cancellation rules.
 
@@ -291,19 +354,7 @@ The original [controls](../../tools/cli/tests/protocol.rs) expose a safe pattern
 
 **Exit test.** Repeat valid and invalid transfers on unseen code. Apply a delayed reply already waiting when the view closed. Require the current owner to check freshness at application time. Expand the type system only when a measured reduction in escaped errors warrants the added rejections, compilation time and author effort.
 
-## 0.5 Concurrency and recovery
-
-**Incremental scan.** Scanning prior history is a cost of [dispatch](dispatch.md#transfer-and-recovery-under-load). Compare an incremental scan with the full authenticated replay after late commits, cancellation, restoration and concurrent key changes. A simple maximum identifier could skip a late commit.
-
-**Contention.** Measure the [inbox](dispatch.md#inspect-without-delivery) under sustained contention.
-
-**Decision.** Use monitored BEAM workers with bounded admission, expiring leases and a retry limit. The [dispatcher tests](../../tools/cli/tests/dispatch.rs) interrupt workers before and after the local inbox commit, force reassignment and reject late acknowledgements. Two dispatchers produced 128 distinct inbox rows for 128 eligible commits in one run. The ownership trail survives process loss.
-
-The [dispatcher](dispatch.md) runs in batches and scans the entire source history. Persistent history grows. A recipient outside the database needs its own duplicate handling. The current scheduler exercises selected interleavings. General typed actor messaging and supervision remain open.
-
-**Exit test.** Reproduce failures on both sides of publication and delivery. Explain every pending, completed and exhausted job from durable evidence. Under continuous load, measure backlog, age of the oldest job, retries, memory and recovery time. Any lost obligation, second publication or unauthorized completion blocks expansion. Replace the full scan if it cannot keep up while preserving recovery after a crash.
-
-## 0.6 Adapters and deployment
+## Adapters and deployment
 
 **Narrow updates.** In the single-record web profile, the [inventory change](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.3/bench/web/stock.md) requires the owner to supply every protected field on an update. A smaller request should name the operation, include the expected version and carry only the fields it can change. Bind the operation and its exact input to the authenticated receipt. Keep the existing host in charge of all unchanged values. Exercise collisions between an old replacement and a new command, including identical final states, and close alternate update paths before granting a narrower role.
 
@@ -318,7 +369,9 @@ The [dispatcher](dispatch.md) runs in batches and scans the entire source histor
 
 ## Later 0.x work
 
-Version the language specification, format compatibility rules, dependency resolution, diagnostics and reproducible packages. A new request and an update to an existing application must each survive independent review, authorized deployment, observation and recovery. An incompatible request should surface the product decision it requires before any write. Stable distribution remains a future decision.
+[Types and lifetimes](#types-and-lifetimes) and [adapters and deployment](#adapters-and-deployment) have no version yet.
+
+Version the language specification, format compatibility rules, dependency resolution, diagnostics and reproducible packages. A new request and an update to an existing application must each survive independent review, authorized deployment, observation and recovery. An incompatible request should surface the product decision it requires before any write.
 
 **No deprecation after 1.0.0.** This is an intention, and nothing of it is built. A model that learned one version of Aiv keeps writing that version after the language has changed. So a version after 1.0.0 does not deprecate a form of an earlier one. The compiler accepts the older form when it is clear what it means, and `aivk build` rewrites it in the syntax of the newest version, as it [corrects a mistake](../guide/pages/repairing-a-project.md#what-the-kit-corrects-itself) today. For a form that the Kit cannot rewrite, its message teaches the new one. A source file keeps one syntax, the newest. Each correction is a separate rule outside the core of the compiler, and the compiler does not keep every old form for ever. Before 1.0.0 a project of an earlier version is refused until somebody rewrites it. From 1.0.0 the Kit also brings a form in `contracts/` of an earlier stable version up to date by itself.
 
