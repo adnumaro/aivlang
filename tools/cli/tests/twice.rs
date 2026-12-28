@@ -505,9 +505,11 @@ fn a_change_that_nobody_else_sees_tells_nobody_else() {
     button(root, "Keep(key: found.key, memo: found.value.title)", "Keep the title");
     edit(root, "src/task.aivl", "Ok(old) -> old.status == Open", "Ok(old) -> old.status == Open && (old.memo == next.memo || old.notes == \"paid\")");
     assert_eq!(told(root), [""; 0]);
-    // The same walk, if every version counted for whoever reads the task.
+    // The same walk, if every version counted for whoever reads the task. Then a memo that is the title
+    // already says as much as the notes.
     let tools = faulty(&root.join("tools"), &[("twice_counts(_) -> false.", "twice_counts(_) -> true.")], "");
-    assert_eq!(sentences(&report(root, Some(&tools))), [format!("Y041 · {NOTES}it decides whether the rule of task refuses.")]);
+    let both = "Y041 · Members and editors of a task learn memo and notes, which only its owner may read: they decide whether the rule of task refuses.";
+    assert_eq!(sentences(&report(root, Some(&tools))), [both]);
 }
 
 /// When somebody is erased, what is about them goes, whatever the rule wants. No field ever had that
@@ -538,17 +540,19 @@ fn what_an_erasure_leaves_tells_nobody_a_value() {
 /// Old faults of the host, put back one at a time. No program can cause what they do.
 #[test]
 fn a_fault_of_the_service_is_a_finding() {
-    let gives = "    #{<<\"key\">> => Key, <<\"version\">> => Version, <<\"value\">> => people_fields(Kind, Role, Value),\n      <<\"role\">> => Role";
-    let hidden = "                    gate_require(map_size(maps:with(Hidden, Value)) =:= 0),";
+    let gives = "    #{<<\"key\">> => Key, <<\"version\">> => gate_number(Role, Seen), <<\"value\">> => people_fields(Kind, Role, Value),\n      <<\"role\">> => Role";
+    let hidden = "            gate_require(map_size(maps:with(Hidden, Value)) =:= 0),";
     for (old, new, wanted) in [
         // Whoever sent a whole record in JSON replaced the fields that they may not read.
         (
-            &*format!("                {{write, Value}} when is_map(Value) ->\n                    %% Whoever does not read a field sends the value without it.\n                    Hidden = people_hidden(K, Role),\n{hidden}\n                    {{maps:merge(maps:with(Hidden, Old), Value), #{{}}}};"),
-            "                {write, Value} -> {Value, #{}};",
+            &*format!("        {{write, Value}} when is_map(Value) ->\n{hidden}\n            {{maps:merge(maps:with(Hidden, Old), Value), #{{}}}};"),
+            "        {write, Value} -> {Value, #{}};",
             "Y042 · Editors of a task replace notes, which only its owner may read: the service stores what they send.",
         ),
         (gives, &gives.replace("people_fields(Kind, Role, Value)", "Value"), "Y042 · Members and editors of a task learn notes, which only its owner may read: the service gives it to the page One."),
-        (hidden, "                    maps:with(Hidden, Value) =:= maps:with(maps:keys(maps:with(Hidden, Value)), Old) orelse throw(aiv_denied),", "Y041 · Members and editors of a task learn notes, which only its owner may read: it decides whether the rule of task refuses."),
+        // An editor who guesses the notes hears whether that is right. Nobody else does, because their
+        // number stays when nothing changes that they read.
+        (hidden, "            maps:with(Hidden, Value) =:= maps:with(maps:keys(maps:with(Hidden, Value)), Old) orelse throw(aiv_denied),", "Y041 · Editors of a task learn notes, which only its owner may read: it decides whether the rule of task refuses."),
     ] {
         let dir = edited();
         assert_eq!(sentences(&report(dir.path(), None)), [""; 0]);
