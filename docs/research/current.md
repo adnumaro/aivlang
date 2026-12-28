@@ -1,8 +1,8 @@
 # Aiv today
 
-**0.3.0-dev.48 · 28 December 2026**
+**0.3.0-dev.49 · 28 December 2026**
 
-**New in this build** · A service has [random keys of its own](../guide/pages/storage-keys-and-audit.md#the-key), and each value is encrypted with a key that only this value has. Another key of the operator touches one row, and `aivk migrate --leaked` gives every record other keys after a leak. A namespace that an earlier version deployed does not open any more, and no command brings its records over.
+**New in this build** · With the people in the database, [a person is a random number in the tables](../guide/pages/access-and-roles.md#people-in-the-database) and has a key of their own. The form of each kind of record says [whom a record is about](../guide/pages/access-and-roles.md) in `about.whom`, and what is about a person is encrypted with the key of that person. Whoever signs the forms reads what an erasure would take and what stays. No command erases anybody yet. `session_minutes` says how long a browser stays signed in. A namespace that an earlier version deployed does not open any more, and no command brings its records over.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 
