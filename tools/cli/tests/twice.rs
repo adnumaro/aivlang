@@ -253,7 +253,11 @@ fn a_picture_in_a_button_tells_its_site() {
     for off in ["False", "True"] {
         let dir = with_part("badge(found.key, found.value.notes)", &format!("badge key notes = case html.url(\"https://map.example/at?place=\" <> told(notes))\n  Ok(address) -> html.button(Finish(key, status: Done), [html.disabled({off}), html.img(address, Alt(\"Close it\"), [])])\n  Error(Nil) -> html.p(\"no address\")"));
         fill(dir.path(), "pages/sitemap", &["img=https://map.example"]);
-        assert_eq!(told(dir.path()), [format!("Y040 · {MAP}")], "{off}");
+        let mut found = told(dir.path());
+        found.sort();
+        // Only the page of an open task has the button, so the site learns that too.
+        let open = MAP.replace("notes", "status").replace("its owner", "its members, editors and owner");
+        assert_eq!(found, [format!("Y040 · {MAP}"), format!("Y040 · {open}")], "{off}");
     }
 }
 
