@@ -319,7 +319,7 @@ A task of 31 hours has an empty list on its page. The number 62 stands in the so
 - A way over two acts gets the name of the act that crosses the line, with the field from there. If a button copies the notes into a memo of the owner and another one the memo into the title, the walk names the memo.
 - A yes or no that others see for more than half of the values. That keeps an honest rule quiet, such as one that wants some notes before a task is finished.
 - How long an answer takes, how long it is, and whether a record exists.
-- Which other records stand in a list that has a button in each row. A person picks the row, so the walk does not take that for something that the program tells.
+- The buttons of the other rows, if a record comes into a list or leaves it because of the field. The rows then move, and a person picks one by what it says, so the walk looks only at the button of the record itself.
 - What somebody writes into an [outside service](delivery-and-recovery.md), a publication, a document or a list inside a record. Of a long list of records only the first two and the last one change.
 - What PostgreSQL does. The walk divides lists into pages itself.
 

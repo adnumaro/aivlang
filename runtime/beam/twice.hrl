@@ -128,9 +128,10 @@ twice_count([#{place := Place, value := Act} = Form | Rest], Seen) ->
     [Form#{nth => {About, N}} | twice_count(Rest, Seen#{{Place, About} => N})].
 
 %% Some page lacks a button of the first one and has another one from the same place. If no page has
-%% two from there, the program has picked the record, and all of them are the same button. Otherwise
-%% the rows of a list have moved, and whoever sees it picks a row by what it says. So the button of
-%% another record says nothing there by coming or going.
+%% two from there, the program has picked the record, and all of them are the same button. In a list
+%% the rows have moved if the changed record gets or loses its own button. Whoever sees them picks a
+%% row by what it says, so there the button of another record says nothing by coming or going. If the
+%% changed record keeps what it has, something else decides about the other rows, and that counts.
 twice_same([First | Others] = Pages, {_, Key}) ->
     Names = fun(#{forms := Forms}) -> [{Place, Nth} || #{place := Place, nth := Nth} <- Forms] end,
     Places = fun(All) -> lists:usort([Place || {Place, _} <- All]) end,
@@ -139,8 +140,9 @@ twice_same([First | Others] = Pages, {_, Key}) ->
         [] -> Pages;
         Moved ->
             All = lists:map(Names, Pages),
-            Rows = [Place || Place <- Moved, lists:any(fun(One) -> length([x || {At, _} <- One, At =:= Place]) > 1 end, All)],
-            [Page#{forms := [case lists:member(Place, Moved -- Rows) of true -> Form#{nth := proplists:get_value(Place, Own)}; false -> Form end
+            Lists = [Place || Place <- Moved, lists:any(fun(One) -> length([x || {At, _} <- One, At =:= Place]) > 1 end, All)],
+            Rows = [Place || Place <- Lists, twice_differ([[Nth || {At, {About, _} = Nth} <- One, At =:= Place, lists:member(Key, About)] || One <- All])],
+            [Page#{forms := [case lists:member(Place, Moved -- Lists) of true -> Form#{nth := proplists:get_value(Place, Own)}; false -> Form end
                              || #{place := Place, nth := Nth} = Form <- Forms,
                                 not lists:member(Place, Rows) orelse lists:member(Key, element(1, Nth)) orelse lists:all(fun(One) -> lists:member({Place, Nth}, One) end, All)]}
              || #{forms := Forms} = Page <- Pages]
