@@ -12,7 +12,7 @@ twice_sweep(World) ->
     persistent_term:put(twice_plan, none),
     Units = [{page, Person, Page} || {{walk_shape, Person, _}, Pages} <- lists:sort(get()), Page <- Pages]
         ++ [{json, Person, Kind} || Person <- walk_people(), Person =/= nobody, Kind <- walk_kinds()],
-    Run = fun() -> twice_merge(twice_parallel(fun(Unit) -> twice_unit(World, Unit) end, Units, Known)) end,
+    Run = fun() -> twice_merge(walk_parallel(fun(Unit) -> twice_unit(World, Unit) end, Units, Known)) end,
     {Before, Runs} = Run(),
     %% What the program itself gives away already says nothing about a copy.
     Said = [{Of, Field} || #{name := {Of, _}, field := Field} <- Before],

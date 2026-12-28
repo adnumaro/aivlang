@@ -185,7 +185,7 @@ fn loads(app: &Checked) -> String {
     each.collect::<Vec<_>>().join(",")
 }
 
-/// The program that gives one page after the other.
+/// The program that gives the pages.
 struct Program {
     dir: tempfile::TempDir,
     child: Child,
@@ -244,9 +244,24 @@ impl Program {
         ))
     }
 
+    /// Ask for these pages at once. The program makes them side by side and answers in this order.
+    fn pages<T: AsRef<str>>(
+        &mut self,
+        world: &str,
+        person: &str,
+        addresses: &[T],
+    ) -> Result<Vec<Answer>, Diagnostic> {
+        if addresses.is_empty() {
+            return Ok(Vec::new());
+        }
+        let all: Vec<_> = addresses.iter().map(AsRef::as_ref).collect();
+        let line = format!("{world}\t{person}\t{}\n", all.join("\t"));
+        self.ask.write_all(line.as_bytes())?;
+        all.iter().map(|_| self.answer()).collect()
+    }
+
     fn page(&mut self, world: &str, person: &str, address: &str) -> Result<Answer, Diagnostic> {
-        writeln!(self.ask, "{world}\t{person}\t{address}")?;
-        self.answer()
+        Ok(self.pages(world, person, &[address])?.remove(0))
     }
 }
 
@@ -682,27 +697,30 @@ impl<'a> Tour<'a> {
         }
     }
 
-    /// Take an address for later, and give the one that its page writes. Anything else on the
-    /// site is a file, which `aivk check` has looked for.
-    fn open(
+    /// Take these addresses for later, and give for each the one that its page writes. Anything
+    /// else on the site is a file, which `aivk check` has looked for.
+    fn open<T: AsRef<str>>(
         &mut self,
         program: &mut Program,
         walk: &mut Walk,
-        to: &str,
-    ) -> Result<Option<String>, Diagnostic> {
-        if !walk.read.contains_key(to) {
-            let own = program.page("full", "-", to)?;
+        all: &[T],
+    ) -> Result<Vec<Option<String>>, Diagnostic> {
+        let new = all.iter().map(AsRef::as_ref);
+        let new: BTreeSet<_> = new.filter(|to| !walk.read.contains_key(*to)).collect();
+        let new: Vec<_> = new.into_iter().collect();
+        for (to, own) in new.iter().zip(program.pages("full", "-", &new)?) {
             let own = (own.what == "page").then_some((own.address, own.kind));
-            walk.read.insert(to.to_owned(), own);
+            walk.read.insert((*to).to_owned(), own);
         }
-        let Some((address, kind)) = &walk.read[to] else {
-            return Ok(None);
+        let mut own = |to: &T| {
+            let (address, kind) = walk.read[to.as_ref()].as_ref()?;
+            if self.known.insert(address.clone()) {
+                let queue = self.queues.entry(kind.clone()).or_default();
+                queue.push_back(address.clone());
+            }
+            Some(address.clone())
         };
-        if self.known.insert(address.clone()) {
-            let queue = self.queues.entry(kind.clone()).or_default();
-            queue.push_back(address.clone());
-        }
-        Ok(Some(address.clone()))
+        Ok(all.iter().map(&mut own).collect())
     }
 
     /// Get every page that is open, and those to which it leads.
@@ -721,15 +739,21 @@ impl<'a> Tour<'a> {
             if turn.is_empty() {
                 return Ok(());
             }
-            for (kind, address) in turn {
-                if self.kinds.get(&kind).is_some_and(|got| *got >= plan.limit) {
-                    self.cut = true;
-                    walk.left.entry(kind).or_default().insert(address);
-                } else {
-                    let before = self.count;
-                    self.page(program, walk, plan, &address)?;
-                    *self.kinds.entry(kind).or_default() += self.count - before;
-                }
+            // A turn has one page of each kind, so none of them counts for the limit of another.
+            let (over, turn): (Vec<_>, Vec<_>) = turn.into_iter().partition(|(kind, _)| {
+                let got = self.kinds.get(kind);
+                got.is_some_and(|got| *got >= plan.limit)
+            });
+            self.cut |= !over.is_empty();
+            for (kind, address) in over {
+                walk.left.entry(kind).or_default().insert(address);
+            }
+            let (kinds, turn): (Vec<_>, Vec<_>) = turn.into_iter().unzip();
+            let answers = program.pages(self.world, self.person, &turn)?;
+            for ((kind, address), answer) in kinds.into_iter().zip(&turn).zip(answers) {
+                let before = self.count;
+                self.page(program, walk, plan, address, answer)?;
+                *self.kinds.entry(kind).or_default() += self.count - before;
             }
         }
     }
@@ -740,8 +764,8 @@ impl<'a> Tour<'a> {
         walk: &mut Walk,
         plan: &Plan,
         address: &str,
+        answer: Answer,
     ) -> Result<(), Diagnostic> {
-        let answer = program.page(self.world, self.person, address)?;
         match &*answer.what {
             "page" => {
                 self.count += 1;
@@ -812,8 +836,10 @@ impl<'a> Tour<'a> {
                 self.choice(program, walk, acts, answer, one)?;
             }
         }
-        for way in ways(&page, &answer.address, &plan.word) {
-            if let Some(to) = self.open(program, walk, &way.to)? {
+        let ways = ways(&page, &answer.address, &plan.word);
+        let all: Vec<_> = ways.iter().map(|way| &way.to).collect();
+        for (to, way) in self.open(program, walk, &all)?.into_iter().zip(ways) {
+            if let Some(to) = to {
                 self.links.entry((way.place.clone(), to)).or_insert(way);
             }
         }
@@ -1094,10 +1120,9 @@ fn gone<'a>(
                 walk.dead_end(plan, &page, &answer, tour.person);
             }
         }
-        let full = tour.world == "full";
-        let keyed = plan.keyed.iter().filter(|_| full);
-        for to in plan.starts.iter().chain(keyed) {
-            tour.open(program, walk, to)?;
+        tour.open(program, walk, &plan.starts)?;
+        if tour.world == "full" {
+            tour.open(program, walk, &plan.keyed)?;
         }
         tour.go(program, walk, plan)?;
     }
@@ -1115,9 +1140,7 @@ fn gone<'a>(
         for tour in &mut tours {
             let world = tour.world;
             for (_, all) in got.iter().filter(|(own, _)| *own == world) {
-                for to in all {
-                    tour.open(program, walk, to)?;
-                }
+                tour.open(program, walk, all)?;
             }
             tour.go(program, walk, plan)?;
         }

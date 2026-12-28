@@ -1,6 +1,6 @@
-%% The entry of `aivk walk`, beside the host of the pages. Each line of the input asks for one
-%% page: the world, the person and the address, with a tab between them. The answer is one line
-%% with what became of it, its own address, its kind and the length of the text behind it.
+%% The entry of `aivk walk`, beside the host of the pages. Each line of the input asks for pages:
+%% the world, the person and the addresses, with a tab between them. The answer to each address is
+%% one line with what became of it, its own address, its kind and the length of the text behind it.
 %% The Kit adds walk_words/0 and walk_numbers/0, the texts and numbers that the rule compares.
 
 %% The search for records ends by itself. If it has found this many, the walk says that it
@@ -20,29 +20,61 @@ walk(Most) ->
     {Records, Missing} = walk_records(),
     %% An operator starts some records. Before anybody adds one they are the only ones there.
     Begun = [One || {{Kind, <<"main">>}, _} = One <- Records, walk_started(Kind)],
-    Worlds = #{empty => maps:from_list(Begun), full => maps:from_list(Records)},
-    put(walk_records, [{Kind, Value} || {{Kind, _}, {Value, mine}} <- Records]),
-    walk_tell(records, integer_to_binary(length(Records)), <<>>, lists:join($\n, Missing)),
-    walk_tell(keys, <<>>, <<>>, lists:join($\n, [[Kind, $\t, Key] || Whose <- [mine, theirs], {{Kind, Key}, {_, Own}} <- Records, Own =:= Whose])),
+    %% Every process reads the worlds from here, and none has a copy of its own.
+    persistent_term:put(walk_worlds, #{empty => maps:from_list(Begun), full => maps:from_list(Records)}),
     Written = [begin {url, Address} = 'aiv@pages':address(Page), Address end || Page <- walk_written()],
-    walk_tell(written, walk_word(Records), <<>>, lists:join($\n, Written)),
-    walk_tell(many, <<>>, <<>>, lists:join($\n, walk_many(Records))),
-    walk_next(Worlds).
+    walk_tell([{records, integer_to_binary(length(Records)), <<>>, lists:join($\n, Missing)},
+               {keys, <<>>, <<>>, lists:join($\n, [[Kind, $\t, Key] || Whose <- [mine, theirs], {{Kind, Key}, {_, Own}} <- Records, Own =:= Whose])},
+               {written, walk_word(Records), <<>>, lists:join($\n, Written)},
+               {many, <<>>, <<>>, lists:join($\n, walk_many(Records))}]),
+    walk_next().
 
-walk_next(Worlds) ->
+walk_next() ->
     case file:read_line(standard_io) of
         eof -> ok;
         {ok, Line} ->
-            [World, Person, Address] = binary:split(binary:part(Line, 0, byte_size(Line) - 1), <<"\t">>, [global]),
+            [World, Person | Addresses] = binary:split(binary:part(Line, 0, byte_size(Line) - 1), <<"\t">>, [global]),
             put(walk_world, World),
-            {What, Own, Kind, Text} = walk_page(Address, maps:get(binary_to_existing_atom(World), Worlds), binary_to_atom(Person)),
-            walk_tell(What, Own, Kind, walk_heard(Text)),
-            walk_next(Worlds)
+            walk_tell(walk_pages(Addresses, map_get(binary_to_existing_atom(World), persistent_term:get(walk_worlds)), binary_to_atom(Person))),
+            walk_next()
     end.
 
-walk_tell(What, Own, Kind, Text) ->
-    Bytes = iolist_to_binary(Text),
-    ok = file:write(standard_io, [atom_to_binary(What), $\t, Own, $\t, Kind, $\t, integer_to_binary(byte_size(Bytes)), $\n, Bytes]).
+walk_tell(Answers) ->
+    ok = file:write(standard_io, [begin
+        Bytes = iolist_to_binary(Text),
+        [atom_to_binary(What), $\t, Own, $\t, Kind, $\t, integer_to_binary(byte_size(Bytes)), $\n, Bytes]
+    end || {What, Own, Kind, Text} <- Answers]).
+
+%% A single question stays in this process. Several pages are made side by side, and then each one
+%% leaves here what it would have left if they had come one after the other. Beside others a view
+%% can run out of time that has enough of it alone, so whatever has stopped runs again here.
+walk_pages(Addresses, Records, Person) when Person =:= '-'; tl(Addresses) =:= [] -> [walk_made(Address, Records, Person) || Address <- Addresses];
+walk_pages(Addresses, Records, Person) ->
+    World = get(walk_world),
+    Made = walk_parallel(fun(Address) ->
+        put(walk_world, World),
+        Answer = walk_made(Address, Records, Person),
+        {Answer, [One || {Name, _} = One <- erase(), is_tuple(Name)]}
+    end, Addresses, []),
+    [case Answer of
+        {failed, _, _, [Why | _]} when Why =:= <<"time">>; Why =:= <<"memory">> -> walk_made(Address, Records, Person);
+        _ -> [walk_keep(One) || One <- Left], Answer
+    end || {Address, {Answer, Left}} <- lists:zip(Addresses, Made)].
+
+walk_made(Address, Records, Person) -> {What, Own, Kind, Text} = walk_page(Address, Records, Person), {What, Own, Kind, walk_heard(Text)}.
+
+%% As many at a time as this machine has cores, and the answers in the order of the items. Known is
+%% what each process has in its dictionary at the start.
+walk_parallel(Do, Items, Known) ->
+    {Self, Next, All} = {self(), atomics:new(1, []), list_to_tuple(Items)},
+    Pids = [spawn_link(fun() -> [put(Name, Value) || {Name, Value} <- Known], Self ! {self(), walk_work(Do, All, Next)} end)
+            || _ <- lists:seq(1, min(tuple_size(All), erlang:system_info(schedulers_online)))],
+    [Own || {_, Own} <- lists:keysort(1, lists:append([receive {Pid, Own} -> Own end || Pid <- Pids]))].
+walk_work(Do, All, Next) ->
+    case atomics:add_get(Next, 1, 1) of
+        At when At =< tuple_size(All) -> [{At, Do(element(At, All))} | walk_work(Do, All, Next)];
+        _ -> []
+    end.
 
 %% What aiv/html reads in the text of a page: its lines and its parts. Other answers stay.
 walk_heard(<<"<!doctype html>", _/binary>> = Text) ->
@@ -102,7 +134,7 @@ walk_ran(Own, Name, {ok, Text}) -> {page, Own, Name, Text};
 walk_ran(Own, Name, lost) -> {lost, Own, Name, <<>>};
 walk_ran(Own, Name, nobody) -> {closed, Own, Name, <<>>};
 walk_ran(Own, Name, {failed, Why, Place} = Ran) ->
-    walk_stopped(Ran) andalso get(walk_world) =:= <<"full">> andalso persistent_term:put(walk_stopped, true),
+    walk_stopped(Ran) andalso get(walk_world) =:= <<"full">> andalso put(walk_stopped, true),
     {failed, Own, Name, [atom_to_binary(Why), $\t, Place]}.
 
 %% Whether a page, a rule or an operation had no time or no memory left. Another computer can have
@@ -118,6 +150,7 @@ walk_reader(_, _) -> none.
 walk_offer(_, Person) -> page_offer(Person, none, none).
 walk_shown(_, _, _, _, _) -> ok.
 walk_shaped(_, _, _) -> ok.
+walk_keep(_) -> ok.
 walk_word(_) -> <<>>.
 walk_unoffered(_, _) -> <<>>.
 walk_choice(_, _, _) -> none.
@@ -418,6 +451,12 @@ walk_shaped({page, _, Name, <<_, _/binary>> = Text}, Person, Page) ->
     length(walk_list(Shape)) < ?TWICE_PAGES andalso put(Shape, [Page | walk_list(Shape)]);
 walk_shaped(_, _, _) -> ok.
 
+%% What a page has left in the process that made it, for the questions that come later.
+walk_keep({{walk_shown, _, Person, Record}, {How, Address}}) -> walk_shown(page, Person, Record, How, Address);
+walk_keep({{walk_failed, _, _, _} = Name, true}) -> put(Name, true);
+walk_keep({{walk_shape, _, _} = Name, [Page]}) -> length(walk_list(Name)) < ?TWICE_PAGES andalso put(Name, [Page | walk_list(Name)]);
+walk_keep({{walk_offered, _, _, _} = Name, Offers}) -> put(Name, (Offers -- walk_list(Name)) ++ walk_list(Name)).
+
 %% Whether a page shows a form to this person is up to the host too, in page_offer/3. The walk
 %% keeps what a page offered to whom. Nobody sends these forms, so they get no hidden values.
 walk_offer(Records, Person) ->
@@ -572,7 +611,7 @@ walk_choice(Choice, Records, Person) ->
                 {_, Does, Fields} = own_act(page_tag_of(Act)),
                 Given = page_fields(Fields, Act),
                 Of = case Does of {child, _, _} -> none; _ -> element(2, Does) end,
-                Tries = [Given | [maps:merge(Given, maps:with(Others, Value)) || {Kind, Value} <- get(walk_records), Kind =:= Of]],
+                Tries = [Given | [maps:merge(Given, maps:with(Others, Value)) || {Kind, _} := {Value, mine} <- map_get(full, persistent_term:get(walk_worlds)), Kind =:= Of]],
                 walk_takes(Does, Act, Tries, Records, Person);
             _ -> false
         end

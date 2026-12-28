@@ -108,6 +108,24 @@ fn a_page_that_hands_a_field_on_is_told_with_everybody_who_learns_it() {
     assert_eq!(found, wanted);
 }
 
+/// Pages that are made side by side leave behind what they would have left one after the other. If
+/// each of them has stopped there, all of them come again one by one, and the walk says the same.
+#[test]
+fn pages_side_by_side_say_what_they_say_one_by_one() {
+    let walked = |faults: &[(&str, &str)]| {
+        let dir = desk();
+        let root = dir.path();
+        button(root, "Change(key: found.key, title: told(found.value.notes), effort: found.value.effort)", "Mark as seen");
+        edit(root, SITE, FINISH, "finishing(found)]");
+        add(root, SITE, &format!("{TOLD}\nfinishing found task.Found =\n  found.value.effort > 8 -> html.p(\"Too long to finish it here.\")\n  _ -> html.button(Finish(key: found.key, status: Done), \"Finish this task\")\n"));
+        report(root, Some(&faulty(&root.join("tools"), faults, "")))
+    };
+    let beside = walked(&[]);
+    assert_eq!(walked(&[("Answer = walk_made(Address, Records, Person),", "Answer = {failed, Address, <<>>, [<<\"time\">>]},")]), beside);
+    let found = sentences(&beside);
+    assert!(found.len() == 2 && found[0].starts_with("Y018 · No page offers ") && found[1].starts_with("Y041 · "), "{found:?}");
+}
+
 /// A rule tells whoever sees the task that it refuses, and whoever asks what its words say. The
 /// yes or no and the amount are two things, and somebody can want only one of them.
 #[test]

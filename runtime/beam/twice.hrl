@@ -27,21 +27,11 @@ twice(World) ->
     Known = [Pair || {{walk_known, _}, _} = Pair <- get()],
     Units = [{page, Person, Page} || {{walk_shape, Person, _}, Pages} <- lists:sort(get()), Page <- Pages]
         ++ [{json, Person, Kind} || Person <- walk_people(), Person =/= nobody, Kind <- walk_kinds()],
-    {Flows, Runs} = twice_merge(twice_parallel(fun(Unit) -> twice_unit(World, Unit) end, Units, Known)),
+    {Flows, Runs} = twice_merge(walk_parallel(fun(Unit) -> twice_unit(World, Unit) end, Units, Known)),
     %% A rule that refuses every change of a record can mean it.
     Never = lists:uniq([case twice_acts() of #{Act := Name} -> Name; _ -> twice_function(Kind, Act) end || {{stored, Kind, Act}, 0} <- lists:sort(maps:to_list(Runs)), Act =/= <<"main">>]),
     Lines = [twice_line(Way, Runs) || Way <- twice_ways(World, Flows)],
-    [[json:encode(Line), $\n] || Line <- Lines ++ [#{never => Never, whole => not persistent_term:get(walk_stopped, false)}]].
-
-%% As many at a time as this machine has cores.
-twice_parallel(Do, Items, Known) ->
-    Self = self(),
-    Give = spawn_link(fun() -> twice_give(Items) end),
-    Pids = [spawn_link(fun() -> [put(Name, Value) || {Name, Value} <- Known], Self ! {self(), twice_work(Do, Give)} end)
-            || _ <- lists:seq(1, erlang:system_info(schedulers_online))],
-    lists:append([receive {Pid, Own} -> Own end || Pid <- Pids]).
-twice_give(Items) -> receive {Pid, more} -> case Items of [] -> Pid ! none, twice_give([]); [One | Rest] -> Pid ! {item, One}, twice_give(Rest) end end.
-twice_work(Do, Give) -> Give ! {self(), more}, receive none -> []; {item, Item} -> [Do(Item) | twice_work(Do, Give)] end.
+    [[json:encode(Line), $\n] || Line <- Lines ++ [#{never => Never, whole => get(walk_stopped) =:= undefined andalso not persistent_term:get(walk_stopped, false)}]].
 
 %% ---- One page of one person, or everything that a person can ask of one kind in JSON
 
