@@ -1,0 +1,19 @@
+docs/guide/live.json
+  s_4ac54d2fd87c27::t_6e39b83cba3d0e 2-3,6-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6a32814cc585bf6ad64fc5bba688d40bec640e2a",
+  "prompts": {},
+  "sessions": {
+    "s_4ac54d2fd87c27": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f268a98-4ec6-4c81-a5bf-4f3b0388b9a8",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
