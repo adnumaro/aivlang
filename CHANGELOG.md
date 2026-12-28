@@ -16,7 +16,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - `aivk check` refuses a path of `html.shape` with a character that no path has, and points at it. A browser would leave out the rest of the drawing without a word. A path from data with such a character draws nothing.
 
-  - `aivk judge` and `aivk walk` read all of these as Chromium does. They refuse an icon alone without words, and a label that leaves out a word that shows.
+  - `aivk judge` and `aivk walk` read all of these as Chromium does. They refuse an icon alone without words, and a label that leaves out a word that shows. Where the walk compares who learns a field, a button that is out of use counts as none, each `html.choose` is a button with one value, and a button has the words of its `html.label`.
 
 - A button opens the menu or the dialog of its own row, also if two rows do the same and say something different. In 0.3.0-dev.45 the second button opened the first one then, and showed its text. The same happened to a record whose name is that of another one with the name of an act behind it, such as `Boat-change` beside `Boat`: its button opened nothing.
 
