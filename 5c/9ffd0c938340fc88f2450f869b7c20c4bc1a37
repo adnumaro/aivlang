@@ -1,0 +1,38 @@
+docs/guide/pages/deployment.md
+  s_55ab8401dc7297::t_b0d1cc0ace9ab3 31,78,84,86,88,90
+tools/cli/src/teach.rs
+  s_55ab8401dc7297::t_8f02b5c7565a1b 215,1413
+tools/cli/src/database/live.rs
+  s_55ab8401dc7297::t_8f02b5c7565a1b 134-135,169-171,174-178,1183-1185
+docs/guide/pages/trust-and-known-limits.md
+  s_55ab8401dc7297::t_b0d1cc0ace9ab3 122-124
+packages/postgres/src/endpoint.rs
+  s_55ab8401dc7297::t_8f02b5c7565a1b 16,18-22,28-29,42,45,56,75,128,132,147,250,252-254
+README.md
+  s_55ab8401dc7297::t_b0d1cc0ace9ab3 115
+packages/postgres/connect.hrl
+  s_55ab8401dc7297::t_8f02b5c7565a1b 74-79,86
+packages/postgres/README.md
+  s_55ab8401dc7297::t_b0d1cc0ace9ab3 29-31,34-38
+packages/postgres/remote.sh
+  s_55ab8401dc7297::t_689f49de18652e 12,122,142
+tools/cli/tests/embedded_postgres.rs
+  s_55ab8401dc7297::t_67a5842dd0334f 9,13,157-159,161-170,173-186,190-192,195,421,423-424,427-430
+  s_55ab8401dc7297::t_689f49de18652e 18,160,171-172,187-189,193-194,196-197,290-293,296,360,363,368-375,377,400-407,418-420,422,425-426,432,464,476-477,526
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5c9ffd0c938340fc88f2450f869b7c20c4bc1a37",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
