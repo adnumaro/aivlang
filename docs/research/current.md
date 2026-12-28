@@ -1,8 +1,8 @@
 # Aiv today
 
-**0.3.0-dev.47 · 28 December 2026**
+**0.3.0-dev.48 · 28 December 2026**
 
-**New in this build** · `aivk walk` says [who learns a field that they may not read](../guide/pages/walking-through-a-site.md#who-learns-a-field-that-they-may-not-read), and each way stands as a line in [`contracts/learns/`](../guide/pages/walking-through-a-site.md#it-stands-in-the-contracts) that an approval covers. The walk uses every core, and `--limit` counts the pages of each kind of record.
+**New in this build** · A service has [random keys of its own](../guide/pages/storage-keys-and-audit.md#the-key), and each value is encrypted with a key that only this value has. Another key of the operator touches one row, and `aivk migrate --leaked` gives every record other keys after a leak. A namespace that an earlier version deployed does not open any more, and no command brings its records over.
 
 The number of a version [counts what its reader could see](../guide/pages/access-and-roles.md#the-number-of-a-version). So nobody [learns from it](escapes.md#what-a-number-and-a-refusal-tell) that something hidden has changed, and a hidden change is in nobody's way.
 

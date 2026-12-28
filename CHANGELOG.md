@@ -2,6 +2,30 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## 0.3.0-dev.48
+
+- **A namespace that an earlier version deployed does not open any more, and no command brings its records over.** The service does not start, and `aivk audit` says `P404`. The notes below say how to begin again.
+
+- A service has random keys of its own. `aivk deploy` makes them and puts them into the new table `keys`, encrypted with yours. Your key encrypts that one row and nothing else. The service reads the row when it starts and never writes it.
+
+- `aivk migrate PROJECT --postgres NAME --from previous.toml` gives a namespace another key of yours. It encrypts one row again and touches no record, so it takes the same time however many records there are, and a service that runs goes on. The new key needs a variable with another name.
+
+- After a leak add `--leaked`. Every record, token and role is encrypted again with new keys. While the command runs nobody gets an answer, and the service has to start again with your new key. The report says what an old key still opens.
+
+- Each value has a key of its own, by [XAES-256-GCM](https://c2sp.org/XAES-256-GCM), and belongs to its place in the tables. A version of a record is encrypted in two pieces. A list of keys opens only the first one of each, however large the records are. A text is made a little longer before it is encrypted, by less than an eighth, so its size says little.
+
+- `actor` and `author` come from a key of the service. A list of names no longer tells who is behind one.
+
+- The seal of a change of a role covers its time. `aivk migrate --leaked` stops at a row that somebody moved to another day, and names it.
+
+- If a key does not open a namespace, the service and `aivk audit` say so, and also that somebody may have put back older tables.
+
+- `cipher` in `aiv.toml` takes `aes-256-gcm` and nothing else. `chacha20-poly1305` is gone, and so is `aivk deploy --upgrade-access`.
+
+- `aivk inspect --crypto` also compares the cipher of this Erlang with its published answers.
+
+- `sh packages/postgres/test.sh` ends with the tests of a service with several databases. They were marked as ignored, and no suite ran them.
+
 ## 0.3.0-dev.47
 
 - `aivk walk` says who learns a field that the form of access keeps from them. A button can copy the field into another one, a rule or an operation can decide by it, and a page can put it into an address of another site. The walk does the same acts in stores that differ in one field of one record. If somebody who may not read the field gets something else, the walk names them, what hands it on, and two values with what each of them gave. The code is `Y040` if a browser asks the other site by itself, and `Y041` otherwise. Both are information, and the program stays accepted, because a shop whose staff reads a cart after the order means it.
@@ -34,7 +58,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - `aivk walk` goes through such a service too, also as somebody who has just signed in and as somebody who has only records of their own. It asks operations as well, with the records that they need. The new code `Y020` names a rule that accepts a record with more keys than the 100 records that the service gives to one operation. A person who gets there reads the words for `too_many`, and the operator a line with the operation and the limit.
 
-  - `aivk people own ana shop=main` starts a record that nobody can create in the service, or gives it to somebody else. `aivk grants` refuses a kind whose type has changed while it has records, and says how many. `--leave KIND` gives them up. Another state, another order of the fields and a new field of the type `Result(T, Nil)` are no such change.
+  - `aivk people own PERSON KIND=KEY`, as in `aivk people own ana shop=main`, starts a record that nobody can create in the service, or gives it to somebody else. `aivk grants` refuses a kind whose type has changed while it has records, and says how many. `--leave KIND` gives them up. Another state, another order of the fields and a new field of the type `Result(T, Nil)` are no such change.
 
 - The forms decide where the people of a service are. With `owned`, `share.by`, `write.by=editor`, `public.when`, an operation or several kinds of record they are in the database, and otherwise in the file of the operator. The option `--people-in-database` of `aivk deploy` is gone. A service with `owned` and its people in a file needs a new namespace, and so does one with its people in the database, because the tables are other ones. `owned` with lists inside a record stays in the file.
 
