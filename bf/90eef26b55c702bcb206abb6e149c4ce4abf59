@@ -1,0 +1,31 @@
+tools/cli/src/judge/walk.rs
+  s_1efe148ed4d180::t_485c6b381ab708 1234,1251-1252,1254-1257,1263-1281
+  s_1efe148ed4d180::t_b41e3e643cb64a 1291,1294,1297
+tools/cli/src/project.rs
+  s_1efe148ed4d180::t_485c6b381ab708 2358
+  s_1efe148ed4d180::t_057793810a9a0a 107-108
+tools/cli/src/main.rs
+  s_1efe148ed4d180::t_485c6b381ab708 565-566,1443,1445-1448,1567
+CHANGELOG.md
+  s_1efe148ed4d180::t_b395a041f98e7a 9
+docs/guide/pages/walking-through-a-site.md
+  s_1efe148ed4d180::t_714d7c457d86ef 229
+tools/cli/src/database/live.rs
+  s_1efe148ed4d180::t_006f3bd0e147a4 1147-1149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bf90eef26b55c702bcb206abb6e149c4ce4abf59",
+  "prompts": {},
+  "sessions": {
+    "s_1efe148ed4d180": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c733ff32-02cd-4ec7-ad12-05370bd3f0fe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
