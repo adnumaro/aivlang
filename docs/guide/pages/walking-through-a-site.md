@@ -1,6 +1,6 @@
 # Walking through a site
 
-In this guide the Kit goes from page to page as each person of a service would, and judges every page on the way. We see which records it uses, what it finds and what it says when it could not show everything.
+In this guide the Kit goes from page to page as each person of a service would, and judges every page on the way. We see which records it uses, what it finds, who learns a field that they may not read, and what it says when it could not show everything.
 
 ## A person, a page and a record
 
@@ -144,6 +144,69 @@ The walk divides a list into pages itself. Which record and which field a person
 
 The same holds for a control with choices. If a `select` shows three of the four alternatives of a type, somebody can send the fourth one. The walk asks the service about it, with the values of real records in the other fields, and it is a finding if the service takes it. A `select` for a number or a text has no list of all values, so the walk does not ask about one.
 
+## Who learns a field that they may not read
+
+The form of access says [who reads a field](access-and-roles.md). A program can still tell others what stands in it. In a copy of our service, a task can be finished only if its notes say `paid`:
+
+```run
+cp -R shop other
+sed 's/old.status == Open \&\&/old.notes == "paid" \&\& old.status == Open \&\&/' other/src/task.aivl > task.txt
+mv task.txt other/src/task.aivl
+aivk walk other
+```
+
+```output
+Y041 · Members and editors of a task learn notes, which only its owner may read: it decides whether the rule of task refuses.
+  With notes "paid": stored. With "Desk": refused
+  Is this intended? If it is, do nothing. If not, decide by something that they may read.
+  19 of 445 pairs of runs showed it · one yes or no · with the button "Finish"
+  src/task.aivl:1:1 · task.main · /desk/r001/ and 1 more
+  | main key next Task prior =
+  | ^
+No finding in 84 pages of 4 kinds · nobody 3 · member 27 · editor 27 · owner 27 · 23 records
+Not shown · a change by Finish that the service stores
+The walk divides a list into pages itself. Which record and which field a person gets comes from the service.
+```
+
+No page shows the notes to a member. But a member sees whether the task is done, and now that says something about the notes.
+
+The walk knows nothing about the purpose of the program. When it has been everywhere, it does each act again in several stores. They are equal but for one field of one record. The same person opens the same page and presses the same button, or sends the same in JSON. Then the walk looks at what each role gets in each store. Whoever may not read the field and gets something else has learned something about it. The answers come from the functions that serve people, as before.
+
+The message names everybody who learns it and what tells them, with two values and what came of each. The last line says how often it happened and how much they learn: the value itself, or `one yes or no`. The place is the button, the operation or the rule that does it.
+
+This is a question and no finding, because a program can mean it. In the shop of the repository the staff reads what was in a cart as soon as it is an order:
+
+```run
+cp -R $AIV/examples/shop order
+aivk walk order
+```
+
+```output
+Y041 · Editors and the owner of the shop learn lines of a cart, which only its owner may read: order.place writes it into lines and total of an order.
+  With lines [(count: 1, product: "r001")]: total 1. With [(count: 1, product: "r002")]: total 2
+  Is this intended? If it is, do nothing. If not, leave lines out of what order.place stores.
+...
+```
+
+That is what ordering means. The Kit cannot tell it from a leak, so it asks. It asks once and keeps that in `build/.asked`. Later walks only count what they asked before, and with `--json` the field `questions` has all of them. A question comes again if somebody else learns the field, or learns it in another way.
+
+Two of these are findings, and the walk fails. A browser asks for a picture, an icon, a preview and a style sheet by itself. If the address of one holds a field, another site gets it as soon as somebody opens the page: that is [`Y040`](diagnostics.md#y040). [`Y042`](diagnostics.md#y042) says that the service itself gave a field away. No program can cause that.
+
+An act of which no store showed anything stands in the line `Not shown`. The walk knows nothing about it.
+
+A service without pages has rules and operations too, so the walk compares them there as well:
+
+```run
+cp -R $AIV/examples/tasks bare
+aivk walk bare
+```
+
+```output
+OK · 13 records
+```
+
+This is a help for the author and no protection. The service does what the program says, whatever the answer to the question is. And [no line proves nothing](#what-it-does-not-reach).
+
 ## What it could not show
 
 A walk that knows that it left something out never ends with `OK`. The line `Not shown` says what that was.
@@ -184,7 +247,7 @@ With `--json`, the field `complete` says whether everything was shown. The comma
 
 ## What it finds
 
-The walk has every rule of [`aivk judge`](judging-a-page.md#what-it-refuses), and eight that need more than one page or a person:
+The walk has every rule of [`aivk judge`](judging-a-page.md#what-it-refuses), and eleven that need more than one page, a person or two stores:
 
 | Code | What is wrong |
 |---|---|
@@ -196,6 +259,9 @@ The walk has every rule of [`aivk judge`](judging-a-page.md#what-it-refuses), an
 | [`Y017`](diagnostics.md#y017) | A page without a link to another page of the site, a form or a button for this person. The button to sign out is none |
 | [`Y018`](diagnostics.md#y018) | An act or a choice that the view leaves out and the service accepts from this person |
 | [`Y020`](diagnostics.md#y020) | A record that the rule accepts and that names more records than an operation of the service can get |
+| [`Y040`](diagnostics.md#y040) | A field of a record in an address of another site for which a browser asks by itself |
+| [`Y041`](diagnostics.md#y041) | Somebody learns a field that they may not read. This is a question, and the walk does not fail |
+| [`Y042`](diagnostics.md#y042) | The service itself gave somebody such a field, or let them replace it |
 
 ## What it does not reach
 
@@ -222,6 +288,16 @@ A task of 31 hours has an empty list on its page. The number 62 stands in the so
 - One that needs two records that belong together.
 - A page to which no link leads, as when a list has no link to its second page. The walk opens the page of every record through its address, and does not say that people have no other way to it.
 - A `select` that shows some numbers or some texts, where the service takes any other one too.
+
+**No line about a field proves nothing.** The comparison finds what its values show. It misses these ways to tell somebody a field:
+
+- A decision by a text that no record has. The walk uses the texts and numbers of the source, and does not make up a text that fits a pattern, such as `text.matches(notes, "^PO-[0-9]{6}$")`.
+- A decision that needs two hidden fields at once.
+- A way over two acts gets the name of the act that crosses the line, with the field from there. If a button copies the notes into a memo of the owner and another one the memo into the title, the walk names the memo.
+- A yes or no that others see for more than half of the values. That keeps an honest rule quiet, such as one that wants some notes before a task is finished.
+- How long an answer takes, how long it is, and whether a record exists.
+- What somebody writes into an [outside service](delivery-and-recovery.md), a publication, a document or a list inside a record. Of a long list of records only the first two and the last one change.
+- What PostgreSQL does. The walk divides lists into pages itself.
 
 For a [publication](access-and-roles.md) the walk asks for the role and the rule, and not whether enough people have agreed. For a page with such a fault write [an equation with sample values](judging-a-page.md#which-pages-it-judges).
 

@@ -76,6 +76,8 @@ Only the owner reads notes.
 
 If you add a field to the record and forget to say who can read it, nobody else sees it.
 
+The form says who gets a field from the service. The program can still copy it into a field that others read, or decide by it. [`aivk walk`](walking-through-a-site.md#who-learns-a-field-that-they-may-not-read) asks about that.
+
 A field can also have the reader `public`. Then [the pages of the service](pages-of-a-service.md#what-everybody-may-read) show it to somebody who has not signed in. The address of the record in JSON gives them the same fields.
 
 ## What a function can read

@@ -505,7 +505,7 @@ twice_seen(Right, {Kind, _} = Name, Done, After, Same, Raw) ->
     Reads = [[{Which, Item, Item =/= none andalso One =/= none andalso element(1, One) =:= stored andalso element(2, One) =:= Which}
               || Which <- Written, Item <- [twice_item(Store, Right, Which)]] || {Store, One} <- lists:zip(After, Done)],
     Stored = [Which || {stored, Which, _} <- Done],
-    To = case Written of [] -> none; [Name | _] -> same; [{Kind, _} | _] -> another; [{Other, _} | _] -> Other end,
+    To = case Written of [] -> none; [Name] -> same; [{Kind, _}] -> another; [{Other, _} | _] -> Other end,
     case twice_differ(Reads) andalso lists:usort(Stored) of
         false -> [];
         [Which] when Same ->
@@ -518,7 +518,7 @@ twice_seen(Right, {Kind, _} = Name, Done, After, Same, Raw) ->
             %% or for fewer.
             Sees = length([x || [{_, _, true}] <- Reads]),
             [{What, [Shown(One, Row) || {One, Row} <- lists:zip(Done, Reads)], To} || Raw orelse Fields =/= [] orelse Sees > 0 andalso 2 * Sees =< length(Done)];
-        _ -> [{which, [case One of {stored, {_, Key}, _} -> {changes, Key}; _ -> none end || One <- Done], To}]
+        _ -> [{which, [case One of {stored, {_, Key}, _} -> {changes, Key}; _ -> none end || One <- Done], element(1, hd(Written))}]
     end.
 
 %% ---- What is told
@@ -623,7 +623,7 @@ twice_line({{_, Kind, How, To, By, Readers, May, Bit}, Ways}, Runs) ->
     {Rule, Says, Edit} = case How of
         writes -> {writes, [Deed, " writes ", It, " into ", twice_and(lists:usort([Into || {_, {writes, Into}, _} <- Ways])), case To of same -> []; _ -> [" of ", Changed] end],
                    ["leave ", twice_and(Fields), " out of ", case By of {form, _, _, _, _, _} -> "the form"; _ -> ["what ", Deed, " stores"] end]};
-        which -> {which, [Decides, "which ", case To of same -> Kind; another -> Kind; _ -> To end, " ", Deed, " changes"], "choose the record by something that they may read"};
+        which -> {which, [Decides, "which ", To, " ", Deed, " changes"], "choose the record by something that they may read"};
         words -> {words, [Deed, " says ", It, " in the answer to whoever asks"], "refuse with words that do not say it"};
         offers -> {offers, [Deed, " is there only for some values of ", It], "decide by something that they may read"};
         shows -> {offers, [Deed, " is there only for some values of ", It], "decide by something that they may read"};

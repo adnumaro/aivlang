@@ -1302,6 +1302,15 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "Y020" => {
             "The service reads each record that an operation asks for, and stops at 100. aivk walk gave the rule a record that names more, and the rule took it. Say in main how many a list may have, as list.length(next.lines) <= 90. The words for the refusal too_many are for a list that a person sends."
         }
+        "Y040" => {
+            "A browser asks for a picture, an icon, a preview and a style sheet by itself. So the site in the address gets this field as soon as somebody opens the page. aivk walk has opened it with two values and got two addresses. Take the field out of the address. If it only decides which address stands there, show that in words. A file in static/ needs no other site."
+        }
+        "Y041" => {
+            "aivk walk did the same twice, with another value in one field, and somebody who may not read that field got another answer. The message says who they all are, what tells them and an example. A program can mean that, as a shop whose staff reads what was in a cart once it is an order. Then do nothing: the program is accepted, and the walk asks once. If it is not meant, leave the field out of what the act stores or says, or decide by a field that these people read. Repair the program and not the form of access."
+        }
+        "Y042" => {
+            "The form of access keeps this field from these people, and the service gave it to them or let them replace it. A program cannot do that, so the Kit is at fault. Report it with the message and do not serve this program."
+        }
         "Y017" => {
             "A person who comes to this page can only go back. Lead them on: put a link to another page into the part that all pages share, or into the row of this page, as html.a(Home, \"All towns\"). A link to the page itself leads nowhere."
         }

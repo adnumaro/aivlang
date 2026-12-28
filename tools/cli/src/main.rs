@@ -664,7 +664,7 @@ enum Action {
     },
     /// Judge the pages of a project for somebody who hears them or uses a keyboard. No browser runs.
     Judge(judge::Args),
-    /// Walk through the pages of a site as each person does, with records that the rule accepts, and judge each one. No browser and no database runs.
+    /// Walk through the pages of a site as each person does, with records that the rule accepts, and judge each one. Say who learns a field of a service that they may not read. No browser and no database runs.
     #[cfg(feature = "server")]
     Walk(judge::walk::Args),
     /// Run the checked entry on BEAM. Pure workers read JSON lines from stdin.

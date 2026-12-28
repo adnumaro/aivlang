@@ -6,7 +6,8 @@ use super::{Defect, Functions, reached, walk::Place};
 use crate::{
     acts::Acts,
     effects::{function_name, is_constructor},
-    pages::{Site, behind, binary, word},
+    equations::{forms, html},
+    pages::{MODULE, Site, behind, binary, word},
     project::Checked,
 };
 use aiv_core::{
@@ -64,7 +65,8 @@ impl<'ast> Visit<'ast> for Compared {
             TypedExpr::Int { value, .. } if self.counts => return self.number(value),
             TypedExpr::BinOp { operator, .. } => *operator != BinOp::Concatenate,
             TypedExpr::Call { fun, .. } if !is_constructor(fun) => {
-                let writes = |name: String| name.starts_with("aiv/html.") || name.starts_with("aiv/pages.");
+                // The Kit itself writes the names of the fields into the calls for a form.
+                let writes = |name: String| [html::MODULE, forms::MODULE, MODULE].contains(&name.split('.').next().unwrap_or_default());
                 !function_name(fun).is_some_and(writes)
             }
             // A value inside another one counts as that one does, as in Ok("paid").

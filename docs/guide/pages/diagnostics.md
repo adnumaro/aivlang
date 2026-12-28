@@ -38,7 +38,7 @@ The tables `inputs` and `intent`, the search for functions and the entry of a tr
 
 ## Pages
 
-What `aivk judge` refuses in a [page](judging-a-page.md).
+What `aivk judge` refuses in a [page](judging-a-page.md), and what [`aivk walk`](walking-through-a-site.md) finds in a service.
 
 @diagnostics Y
 
