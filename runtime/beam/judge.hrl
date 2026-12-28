@@ -17,7 +17,7 @@ site(Addresses, Values, Pure, View) ->
         {What, Next} = case Text of
             {failed, _, _} -> {Text, At};
             _ when is_atom(Text) -> {Text, At};
-            _ -> ok = file:write_file(integer_to_list(At) ++ ".html", Text), {page, At + 1}
+            _ -> judged_write(integer_to_list(At), Text), {page, At + 1}
         end,
         {judged_line(What, atom_to_binary(Tag(Page)), Address), Next}
     end,
@@ -28,8 +28,26 @@ site(Addresses, Values, Pure, View) ->
 alone(File, Name, Page) ->
     judged_told(case judged(Page) of
         {failed, _, _} = Failed -> judged_line(Failed, <<>>, Name);
-        Text -> ok = file:write_file(File, Text), []
+        Text -> judged_write(File, Text), []
     end).
+
+%% A case: its page, and the line that a person does not hear there.
+cased(File, Name, Case) ->
+    judged_told(case judged(Case) of
+        {failed, _, _} = Failed -> judged_line(Failed, <<>>, Name);
+        Own ->
+            judged_write(File, 'aiv@html':render('aiv@html':page_of(Own))),
+            Missing = [lists:join(0, [Why, Line, Around | Heard]) || {Why, Line, Around, Heard} <- 'aiv@html':missing(Own)],
+            ok = file:write_file(File ++ ".missing", Missing), []
+    end).
+
+%% The text of a page, and what aiv/html reads in it: its lines and its parts.
+judged_write(File, Text) ->
+    ok = file:write_file(File ++ ".html", Text),
+    case 'aiv@html':read(Text) of
+        {ok, {Lines, Parts}} -> ok = file:write_file(File ++ ".parts", [Lines, 0, Parts]);
+        {error, nil} -> ok
+    end.
 
 judged_told(Lines) -> ok = file:write_file("pages", Lines, [append]).
 

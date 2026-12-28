@@ -69,6 +69,9 @@ fn every_part_has_its_text() {
         ("img", r#"html.img("/x", Decoration, [html.id("i")])"#, format!(r#"<img src="/x{EMPTY}" alt="" id="i">"#)),
         ("size lazy", r#"html.img("/x", Alt("a"), [html.lazy, html.class("x"), html.size(640, 480)])"#, format!(r#"<img src="/x{EMPTY}" alt="a" width="640" height="480" loading="lazy" class="x">"#)),
         ("details summary", r#"html.details(html.summary([html.id("s"), html.text("a")]), [html.id("d"), html.text("b")])"#, r#"<details id="d"><summary id="s">a</summary>b</details>"#.to_owned()),
+        ("name", r#"html.details(html.summary("a"), [html.name("b & c"), html.name("d"), html.text("e")])"#, r#"<details name="d"><summary>a</summary>e</details>"#.to_owned()),
+        ("popover close", r#"html.popover(html.summary([html.id("s"), html.text("a & "), html.strong("b")]), [html.id("d"), html.text("c"), html.close("e")])"#, r#"<button type="button" popovertarget="d" id="s">a &amp; <strong>b</strong></button><div popover="" role="group" aria-label="a &amp; b" id="d">c<button type="button" popovertarget="d" popovertargetaction="hide">e</button></div>"#.to_owned()),
+        ("dialog", r#"html.dialog(html.summary("a"), [html.id("d"), html.class("x"), html.close([html.class("y"), html.text("e")])])"#, r#"<button type="button" commandfor="d" command="show-modal" popovertarget="d">a</button><dialog popover="" closedby="any" aria-label="a" class="x" id="d"><button type="button" commandfor="d" command="close" popovertarget="d" popovertargetaction="hide" class="y">e</button></dialog>"#.to_owned()),
         ("colspan rowspan", r#"html.table([html.tbody([html.tr([html.th([html.rowspan(2)]), html.td([html.text("a"), html.colspan(3), html.class("x")])])])])"#, r#"<table><tbody><tr><th rowspan="2" scope="row"></th><td colspan="3" class="x">a</td></tr></tbody></table>"#.to_owned()),
         ("nav", r#"html.nav("A & b", [html.id("i"), html.text("a")])"#, r#"<nav aria-label="A &amp; b" id="i">a</nav>"#.to_owned()),
         ("aside", r#"html.aside("Tips", [html.text("a")])"#, r#"<aside aria-label="Tips">a</aside>"#.to_owned()),
@@ -112,10 +115,24 @@ fn every_part_has_its_text() {
     for name in listed {
         // The next tests have these.
         let other = ["render", "stylesheet", "description", "icon", "preview", "time", "url", "at", "path"].contains(&name.as_str());
+        // tools/cli/tests/page_cases.rs has what a case needs.
+        let other = other || ["heard", "expect", "after_done", "after_refused"].contains(&name.as_str());
         // These need an act, and tools/cli/tests/acts.rs has them.
         let form = "form button submit choose input textarea number date checkbox select radios checkboxes option hint autocomplete signed wrong refused done go password sign_in sign_out";
         let form = form.split(' ').any(|own| own == name);
         assert!(other || form || words.contains(&name.as_str()), "{name}");
+    }
+}
+
+/// Two rows whose menus begin with the same button. Each opens its own.
+#[test]
+fn a_button_opens_the_menu_of_its_own_row() {
+    let more = "row to = html.li(html.popover(html.summary(\"More about \" <> to), [html.sign_out(\"Sign out\"), html.a(html.fragment(to), \"Read it\")]))\n";
+    let text = rendered("html.ul([row(\"a\"), row(\"b\")])", more);
+    let ids: Vec<_> = text.split(" popovertarget=\"").skip(1).map(|rest| rest.split_once('"').unwrap().0).collect();
+    assert_eq!(ids, ["popover::sign-out;@%23a", "popover::sign-out;@%23b"]);
+    for id in ids {
+        assert_eq!(text.matches(&format!(" id=\"{id}\"")).count(), 1, "{text}");
     }
 }
 
@@ -143,16 +160,19 @@ fn no_element_has_a_name() {
     let has = |name: &str| listed.iter().any(|own| own == name);
     assert!(has("img") && has("br"));
     // The one of a form writes its id, its method and its address. See tools/cli/tests/acts.rs.
-    for absent in ["name", "iframe", "object", "embed"] {
+    for absent in ["iframe", "object", "embed"] {
         assert!(!has(absent), "{absent}");
     }
+    // Only a details takes one, and a script of the page cannot find that by its name.
+    assert!(lesson().contains("\nhtml.name goes in html.details\n"), "{}", lesson());
     assert!(lesson().contains("\nhtml.class id lang go in the list of any element\n"), "{}", lesson());
     let odd = r#"x\" name=\"title"#;
     let all = format!("[html.class(\"{odd}\"), html.id(\"{odd}\"), html.lang(\"{odd}\")]");
     let image = format!("html.img(html.fragment(\"{odd}\"), Alt(\"{odd}\"), {all})");
     let link = format!("html.a(html.fragment(\"{odd}\"), {all})");
     let nav = format!("html.nav(\"{odd}\", {all})");
-    for (part, own) in [(image, vec!["img src", "alt"]), (link, vec!["a href"]), (nav, vec!["nav aria-label"])] {
+    let details = format!("html.details(html.summary(\"a\"), [html.name(\"{odd}\"), ..{all}])");
+    for (part, own) in [(image, vec!["img src", "alt"]), (link, vec!["a href"]), (nav, vec!["nav aria-label"]), (details, vec!["details name"])] {
         let text = rendered(&part, "");
         let tag = text.split(['<', '>']).nth(1).unwrap();
         // What stands outside the quotes.
@@ -381,8 +401,12 @@ fn a_part_in_the_wrong_place_gets_the_element_that_it_needs() {
         ("html.figure([html.a(\"https://example.org\", [html.figcaption([])])])", "html.a cannot hold html.figcaption. Put html.figcaption in html.figure."),
         ("html.div([html.colspan(2)])", "html.div cannot hold html.colspan. html.colspan goes in html.td or html.th."),
         ("html.p([html.lazy])", "html.p cannot hold html.lazy. html.lazy goes in html.img."),
-        ("html.div([html.summary([]), html.p([])])", "html.div cannot hold html.summary. html.summary goes in html.details, before its list."),
-        ("html.details(html.summary([]), [html.summary([])])", "html.details cannot hold html.summary. html.summary goes in html.details, before its list."),
+        ("html.div([html.summary([]), html.p([])])", "html.div cannot hold html.summary. html.summary goes in html.details, html.dialog or html.popover, before its list."),
+        ("html.details(html.summary([]), [html.summary([])])", "html.details cannot hold html.summary. html.summary goes in html.details, html.dialog or html.popover, before its list."),
+        ("html.dialog(html.p([]), [])", "html.dialog cannot hold html.p. Take html.p out. Here html.dialog takes html.summary."),
+        ("html.close(\"a\")", "html.close goes in html.dialog or html.popover only, however deep, and closes the one around it."),
+        ("html.section([html.div([html.close(\"a\")])])", "html.close goes in html.dialog or html.popover only, however deep, and closes the one around it."),
+        ("html.popover(html.summary(\"a\"), [html.name(\"b\")])", "html.popover cannot hold html.name. html.name goes in html.details."),
         ("html.details([html.summary([]), html.p([])])", "html.details(summary, children) takes 2 values, and this call has 1. For summary write html.summary(children)."),
         ("html.img(\"#a\")", "html.img(src, alt, attributes) takes 3 values, and this call has 1. For src write a page of the program, an address in quotes as \"https://example.org\", or html.fragment(id). For alt write Alt(String) or Decoration."),
         ("html.details(html.p([]), [])", "html.details cannot hold html.p. Take html.p out. Here html.details takes html.summary."),
@@ -710,7 +734,7 @@ fn no_text_for_an_author_names_the_type_of_a_place() {
         kit.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
         let out = kit.wait_with_output().unwrap();
         let text = String::from_utf8([out.stdout, out.stderr].concat()).unwrap();
-        for hidden in ["Inside", "InList", "InTerms", "InTable", "InRow", "FlowContent", "PhrasingContent", "WithLinks", "NoLinks", "WithCaption", "NoCaption", "NoContent", "Around", "InForm", "NoForm", "InButton", "InControl", "InSummary", "InCell", "InDetails"] {
+        for hidden in ["Inside", "InList", "InTerms", "InTable", "InRow", "FlowContent", "PhrasingContent", "WithLinks", "NoLinks", "WithCaption", "NoCaption", "NoContent", "Around", "InForm", "NoForm", "InButton", "InControl", "InSummary", "InCell", "InDetails", "InGroup", "InBox", "NoBox"] {
             assert!(!text.contains(hidden), "aivk {args}\n{text}");
         }
         text
@@ -721,7 +745,7 @@ fn no_text_for_an_author_names_the_type_of_a_place() {
             assert!(text.lines().any(|own| own.trim() == *line), "aivk {args}\n{text}");
         }
     };
-    let card = "view.card goes in before, main and after of Html, and in these elements: a, article, aside, blockquote, dd, details, div, figcaption, figure, footer, header, li, nav, section, td, th";
+    let card = "view.card goes in before, main and after of Html, and in these elements: a, article, aside, blockquote, dd, details, dialog, div, figcaption, figure, footer, header, li, nav, popover, section, td, th";
     let word = "view.word goes in before, main and after of Html, and in every element except these: dl, img, ol, table, tbody, tfoot, thead, tr, ul";
     says("describe view.row", &["public view.row(name String) -> Node", "view.row goes in html.ol or html.ul"]);
     says("describe view.page --signature", &["view.page(rows List(Node))->Html", "view.page takes html.li"]);
@@ -734,10 +758,12 @@ fn no_text_for_an_author_names_the_type_of_a_place() {
     says("teach --library=html", &[
         "html.ELEMENT(List(Node))->Node for each element without a line of its own.",
         "One part, or one text, stands without a list, as in html.p(html.br) and html.p(\"a\").",
-        "html.a takes what its own place takes, except these: a, button, details, figcaption, form, sign_in, sign_out",
+        "html.a takes what its own place takes, except these: a, button, details, dialog, figcaption, form, popover, sign_in, sign_out",
         "html.colspan rowspan go in html.td or html.th",
         "html.img takes html.lazy or html.size",
-        "html.summary goes in html.details, before its list",
+        "html.close goes in the list of html.dialog or html.popover",
+        "html.name goes in html.details",
+        "html.summary goes in html.details, html.dialog or html.popover, before its list",
         "html.button(Act,List(Node))->Node",
         "html.number(Field(Int),String,List(Node))->Node",
         "html.done(Page,String)->Done",
@@ -844,7 +870,8 @@ fn only_the_kit_builds_a_part() {
         let first = first.split(' ').map(|word| if word.parse::<u8>().is_ok() { "N" } else { word });
         assert_eq!(first.collect::<Vec<_>>().join(" "), format!("T008 · {says}"), "{part}");
     }
-    for name in ["raw", "element", "script", "style", "onclick", "iframe", "svg"] {
+    // The module has a private `items` and `line` of its own.
+    for name in ["raw", "items", "line", "element", "script", "style", "onclick", "iframe", "svg"] {
         let says = format!("aiv/html has no {name}. aivk teach --library=html prints what it has.");
         let text = repair(&format!("html.p([html.{name}(\"a\")])"), "");
         // The compiler can add the name that is nearest.

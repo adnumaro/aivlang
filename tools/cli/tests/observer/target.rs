@@ -18,6 +18,8 @@ impl Targets {
         namespace: &str,
         shape: &str,
         root: &str,
+        // The row in which the namespace has its keys, encrypted with the root key.
+        keys: &str,
         case: &Case,
     ) -> Result<Self, Error> {
         let mut writes = Vec::new();
@@ -42,7 +44,7 @@ impl Targets {
             .iter()
             .map(|&(id, key, _, person)| (id, key, person))
             .collect();
-        let mut input = serde_json::to_vec(&(namespace, shape, root, pairs))
+        let mut input = serde_json::to_vec(&(namespace, shape, root, keys, pairs))
             .map_err(|_| Error::Inconclusive)?;
         input.push(b'\n');
         let mut child = aivlang::beam_command("escript", &[])
@@ -96,6 +98,10 @@ impl Targets {
     }
 }
 
+/// Such a row of the namespaces "scope" and "other", for a root key and a shape that are public.
+pub(super) const SCOPE: &str = "0107070707070707070707070707070707070707070707070746ebf68da086a32e00674c4ea47aafcedf579d73918352db3410724c60b1e3c5cf658601539c353cdc82fd7e53da945574244f48426ebfa7353e2d10c8c600ecc4693e181be8d71f7c8fe78762afae82359b9acfcfa09b020dc0d7f479030d8ac67649ad119f6b7b9d44350b3d6095a44d794ff75fd4c526f4d40be598aded9fb662390010846266a55d186458c4bc85621510da5dbf606b20453f8d3ba9a68ec56187e37e97d7f1dc325f4f081f5abf5d2b5232dbc9db911055b44ca07121a619ac11e2fadcd4b04661deee0f577d41";
+const OTHER: &str = "0107070707070707070707070707070707070707070707070756e23d4a9ec8df34e36d8e0429b825a14b8e0e159ed2ceb5498b9e8e25a0318fb6e648c618ebd6705213544cc9d9f6221f6738efee0c377fe543758813c09704403ac3ff04c6cdc59c2c1718797f84196f3cd208b26b3d6b568fbf9e9a0334576da48e5aa02e064f05976bef927540469e39b16897adf6c9c4b4dab15b10350c987f04fffe9796487396791e6930f2cabdbe5c1df7d35b2fa7e6fa507fdb38ed4494c0cb8cf1661452423669a7134f763b13d18d98285c057a0fe9b9d676b6aa38729900163affb82522994e984a8165";
+
 #[cfg(test)]
 mod tests {
     use super::super::{cases, fingerprint};
@@ -124,16 +130,17 @@ mod tests {
              "value":{"title":"First","content":"Notes","status":"Draft"}},
             {"do":"publish","as":"bob","id":"p1","key":"a","version":1,"expect":"commit"}
         ]));
-        let targets = |ns| Targets::new(ns, &"a".repeat(64), &"0".repeat(64), &case).unwrap();
-        let expected = targets("scope");
-        let other = targets("other");
+        let targets = |ns, keys| Targets::new(ns, &"a".repeat(64), &"0".repeat(64), keys, &case);
+        let expected = targets("scope", SCOPE).unwrap();
+        let other = targets("other", OTHER).unwrap();
+        assert!(matches!(targets("scope", OTHER), Err(Error::Inconclusive)));
         let [first, second] = expected.0.as_slice() else {
             panic!("missing target")
         };
         // Public all-zero test key. Pin the four raw PostgreSQL indices in input order.
         assert_eq!(
             fingerprint(&[first.indices.as_slice(), second.indices.as_slice()].concat()),
-            "be14c11ab4b8b307b6da58c70accbc1eb23162a3c1f0032b508341c895dcfbb4"
+            "d4631ca8539156c336d55bf939c4808a60afc9a36f5edc21cc907f82153fe214"
         );
         let mut before = Rows::new();
         append(&mut before, first);
@@ -174,7 +181,8 @@ mod tests {
     #[test]
     fn a_read_only_case_has_no_expected_append() {
         let case = sample(json!([{"do":"read","as":"alice","key":"a","expect":"absent"}]));
-        let targets = Targets::new("scope", &"a".repeat(64), &"0".repeat(64), &case).unwrap();
+        let targets =
+            Targets::new("scope", &"a".repeat(64), &"0".repeat(64), SCOPE, &case).unwrap();
         assert!(!targets.matches(&Rows::new(), &Rows::new(), &case.steps[0].request));
     }
 }

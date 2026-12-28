@@ -174,7 +174,7 @@ rp_pin() -> <<"{old_pin}{new_pin}">>.
                 .output()
                 .map_err(|_| failed())?;
         if !out.status.success() {
-            return Err(failed());
+            return Err(database::stopped(out.status, failed));
         }
         let result: Value = serde_json::from_slice(&out.stdout).map_err(|_| failed())?;
         if result["ok"] != true {

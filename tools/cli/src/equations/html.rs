@@ -27,7 +27,7 @@ pub(crate) const TEXT: &str = "aiv/html.text";
 /// The types that no source writes, with the words that an author reads for them. The name
 /// itself stays free for a type of the application, so the printer puts the module in front
 /// and `plainly` takes it away.
-pub(crate) const SILENT: [(&str, &str); 8] = [
+pub(crate) const SILENT: [(&str, &str); 9] = [
     ("Asked", "Act"),
     ("Target", "ActOrPage"),
     ("Goal", "Page"),
@@ -36,6 +36,7 @@ pub(crate) const SILENT: [(&str, &str); 8] = [
     ("Secret", "Secret"),
     ("Done", "Done"),
     ("Refusal", "Refusal"),
+    ("Case", "Case"),
 ];
 
 /// A type. A name in lowercase stands for any type.
@@ -380,6 +381,11 @@ impl Part {
         self.stands().is_some_and(in_form)
     }
 
+    /// Whether it stands only in a popover or a dialog.
+    fn closes(&self) -> bool {
+        self.stands().and_then(in_box) == Some(true)
+    }
+
     /// Whether it takes such a part while it stands in `place`. A link takes what its own
     /// place takes.
     fn holds(&self, place: &Term, gives: &Term) -> bool {
@@ -409,9 +415,16 @@ fn in_form(place: &Term) -> bool {
 /// Whether only one kind of element takes what stands here, such as the size of an image. It is
 /// no answer for any other place.
 fn setting(place: &Term) -> bool {
-    let cell = |own: &Term| own.name == "InCell";
+    let own = |own: &Term| matches!(own.name.as_str(), "InCell" | "InGroup");
     matches!(place.name.as_str(), "InControl" | "NoContent" | "InDetails")
-        || place.args.get(1).is_some_and(cell)
+        || place.args.get(1).is_some_and(own)
+}
+
+/// Whether what stands or is taken here is in a popover or a dialog, or is in none.
+fn in_box(place: &Term) -> Option<bool> {
+    let [press, _] = beside(place)?;
+    let named = press.args.first().filter(|own| !own.open())?;
+    Some(named.name == "InBox")
 }
 
 /// A public constructor with its type and its fields.
@@ -521,10 +534,12 @@ impl Module {
     /// The same for this place. What stands only in a form or sets one element is no answer
     /// anywhere else.
     fn known(&self, place: &Term) -> impl Iterator<Item = &Part> {
-        let asked = in_form(place);
+        let (asked, closed) = (in_form(place), in_box(place) == Some(true));
         self.content().filter(move |part| {
             let stands = part.stands().unwrap();
-            (asked || !part.asks()) && (!setting(stands) || stands.fits(place))
+            (asked || !part.asks())
+                && (closed || !part.closes())
+                && (!setting(stands) || stands.fits(place))
         })
     }
 
@@ -539,11 +554,11 @@ impl Module {
         fn within(place: &Term, name: &str) -> bool {
             !place.open() && (place.name == name || place.args.iter().any(|arg| within(arg, name)))
         }
-        let mut places = self
-            .parts
-            .iter()
-            .flat_map(|part| part.stands().into_iter().chain(part.takes()));
-        places.any(|place| within(place, name))
+        let parts = self.parts.iter();
+        let parts = parts.flat_map(|part| part.stands().into_iter().chain(part.takes()));
+        let fields = self.constructors.iter().flat_map(|one| &one.fields);
+        let fields = fields.filter_map(|(_, own)| own.place().map(|(place, _)| place));
+        parts.chain(fields).any(|place| within(place, name))
     }
 
     /// Whether this is a place of the module, and not a type of the application.
@@ -554,6 +569,13 @@ impl Module {
                 .parts
                 .iter()
                 .any(|part| part.takes().is_some_and(|takes| takes.name == place.name))
+    }
+
+    /// The elements that a button in them can close.
+    fn boxes(&self) -> Vec<String> {
+        let takes = |part: &&Part| part.takes().and_then(in_box) == Some(true);
+        let boxes = self.content().filter(takes);
+        boxes.map(|part| format!("html.{}", part.name)).collect()
     }
 
     /// What a place takes, by the names of its parts or of the ones that it leaves out.
@@ -577,13 +599,17 @@ impl Module {
         if in_form(stands) {
             return "html.form, in the list that its function gives".to_owned();
         }
+        if in_box(stands) == Some(true) {
+            return format!("the list of {}", joined(&self.boxes(), "or"));
+        }
         // One part, and no list of them.
         let alone = |part: &&Part| {
             let mut places = part.inputs.iter().filter_map(|(_, input)| input.place());
             places.any(|(place, listed)| !listed && place == stands)
         };
-        if let Some(part) = self.parts.iter().find(alone) {
-            return format!("html.{}, before its list", part.name);
+        let alone: Vec<_> = self.parts.iter().filter(alone).collect();
+        if !alone.is_empty() {
+            return format!("{}, before its list", named(&alone, "", ""));
         }
         // What a form takes comes from its function, and its message says so.
         let elements = self
@@ -662,15 +688,17 @@ impl Module {
                     _ => {}
                 }
                 // Of the whole module the line of the element says it, except for these.
+                let boxed = |place: &Term| in_box(place) == Some(true);
                 let own = |place: &Term| {
-                    setting(place) && !matches!(place.name.as_str(), "InControl" | "NoContent")
+                    let control = matches!(place.name.as_str(), "InControl" | "NoContent");
+                    boxed(place) || setting(place) && !control
                 };
                 let stands = part.stands().filter(|stands| !stands.open());
                 if let Some(stands) = stands.filter(|stands| !whole || own(stands)) {
                     let holders = self
                         .content()
                         .filter(|part| part.takes().is_some_and(|takes| takes.fits(stands)));
-                    if holders.count() <= 4 {
+                    if boxed(stands) || holders.count() <= 4 {
                         add(goes, self.goes_in(stands), true, short);
                     }
                 }
@@ -703,14 +731,16 @@ impl Module {
     /// The function that turns a String into a part.
     fn text(&self) -> Option<&Part> {
         self.content().find(|part| {
-            let line = part.stands().is_some_and(|place| place.name == "Inside");
+            let line = |place: &Term| place.name == "Inside" && !setting(place);
+            let line = part.stands().is_some_and(line);
             line && matches!(&part.inputs[..], [(_, input)] if input.name == "String")
         })
     }
 
     /// The element that takes no part of the kind that `gives` brings with it, however deep,
     /// if that is all that keeps the two apart, and what the part brings.
-    fn within(&self, place: &Term, gives: &Term) -> Option<(&Part, String)> {
+    /// It is the one that holds the part, or else the first that can be around it.
+    fn within(&self, holder: &str, place: &Term, gives: &Term) -> Option<(&Part, String)> {
         let (inner, outer) = (beside(gives)?, beside(place)?);
         let kind = |term: &Term| term.args[..term.args.len() - 1].to_vec();
         let same = place.name == gives.name
@@ -730,7 +760,10 @@ impl Module {
             let all = self.content();
             all.filter(|part| marks(part.takes()) && !marks(part.stands()))
         };
-        let refusing = refusing().find(whole).or_else(|| refusing().next())?;
+        let own = |part: &&Part| holder.strip_prefix("html.") == Some(&part.name);
+        let refusing = (refusing().find(own))
+            .or_else(|| refusing().find(whole))
+            .or_else(|| refusing().next())?;
         let brings = match &inner[1] {
             form if form.open() => "html.a",
             form if form.name == "InForm" => "A control",
@@ -760,7 +793,13 @@ impl Module {
                 "{child} goes in html.form only, in the list that its function gives.{alone}"
             );
         }
-        if let Some((outer, inner)) = self.within(place, gives) {
+        if in_box(gives) == Some(true) && in_box(place) == Some(false) {
+            let boxes = joined(&self.boxes(), "or");
+            return format!(
+                "{child} goes in {boxes} only, however deep, and closes the one around it."
+            );
+        }
+        if let Some((outer, inner)) = self.within(holder, place, gives) {
             // The part itself says more than what it can hold.
             let own = child.strip_prefix("html.").and_then(|name| self.part(name));
             let own = own.filter(|part| part.stands().and_then(beside).is_some());
@@ -876,11 +915,10 @@ impl Module {
                 false => format!("{name}({})", fields.join(", ")),
             }
         });
-        let calls = self
-            .parts
-            .iter()
-            .filter(|part| part.gives == *ty)
-            .map(Part::call);
+        // One that takes such a value first is no way to get one.
+        let from = |part: &&Part| part.inputs.iter().all(|(_, input)| input != ty);
+        let calls = self.parts.iter().filter(|part| part.gives == *ty);
+        let calls = calls.filter(from).map(Part::call);
         let sure: Vec<_> = own.chain(calls).collect();
         let result =
             |part: &&Part| part.gives.name == "Result" && part.gives.args.first() == Some(ty);
@@ -906,7 +944,7 @@ impl Module {
 }
 
 /// The first text without a word where a person hears one: the name of a part, or what
-/// stands for an image.
+/// stands for an image. Or the first line of a case that no page can have.
 struct Blank(Option<(u32, String)>);
 
 impl<'ast> Visit<'ast> for Blank {
@@ -919,6 +957,9 @@ impl<'ast> Visit<'ast> for Blank {
             && value.trim().is_empty()
         {
             self.0.get_or_insert((location.start, why));
+        }
+        if self.0.is_none() {
+            self.0 = unread_lines(expr);
         }
         visit::visit_typed_expr(self, expr);
     }
@@ -974,6 +1015,92 @@ pub(crate) fn blank(module: &str, ast: &TypedModule) -> Result<(), Diagnostic> {
         Some((at, why)) => Err(Diagnostic::at("T001", module, at, why)),
         None => Ok(()),
     }
+}
+
+/// The words with which a line of a case can begin, with a name and without one.
+fn words(list: &str) -> Vec<&'static str> {
+    let (_, rest) = aiv_standard::HTML
+        .split_once(&format!("\nconst {list} = ["))
+        .expect("a list of aiv/html");
+    let (list, _) = rest.split_once(']').expect("the end of a list");
+    list.split('"').skip(1).step_by(2).collect()
+}
+
+/// What is wrong with a line of a case, as `word` of aiv/html says it at run time.
+fn misfit(line: &str) -> Option<&'static str> {
+    let line = line.split_ascii_whitespace().collect::<Vec<_>>();
+    let line = line.strip_prefix(&["no"]).unwrap_or(&line);
+    let role = line.first().copied().unwrap_or_default();
+    let name = line.get(1).copied();
+    if role == "heading" {
+        let level = name.is_some_and(|level| matches!(level, "1" | "2" | "3" | "4" | "5" | "6"));
+        return (!level).then_some("level");
+    }
+    match (words("with_name").contains(&role), name) {
+        (true, None) if role == "text" => Some("wordless"),
+        (true, _) => None,
+        (_, name) if words("without_name").contains(&role) => name.and(Some("nameless")),
+        _ => Some("role"),
+    }
+}
+
+/// Why a line of a case can say nothing about a page.
+pub(crate) fn unfit(why: &str, line: &str) -> String {
+    let line = line.trim();
+    let own = line.strip_prefix("no ").unwrap_or(line);
+    let (role, name) = own.split_once(' ').unwrap_or((own, ""));
+    let shown = crate::judge::quoted(line);
+    match why {
+        "empty" => "This case has no line, so it would hold for every page. Say what a person hears, as in html.expect(page, [\"heading 1 Tasks\", \"button Add\"]).".into(),
+        "jump" => format!("{shown} has more than one space more than the line before it. One more space puts a line inside the one above, and the first line has none."),
+        "leaf" => format!("{shown} stands inside a line with text, and nothing stands inside a text. Give both the same spaces."),
+        "wordless" => format!("{shown} has no words. Write text with the words that a person hears."),
+        "level" => format!("A heading has its level, as in \"heading 1 {}\". If the level does not matter, write \"text {0}\".", if name.is_empty() { "Tasks" } else { name }),
+        "nameless" if matches!(role, "row" | "listitem" | "article") => format!("Nobody hears a name for {role}, so {shown} would never be there. \"item {name}\" is the part of a list or of a table in which a person hears these words."),
+        "nameless" => format!("Nobody hears a name for {role}, so {shown} would never be there. Write {role} alone, and what is in it below it with one more space."),
+        _ => format!("{shown} begins with no word for a part of a page. aivk judge --tree prints the lines that a case can have. If only the words count, write \"text {own}\"."),
+    }
+}
+
+/// Refuse a line of a case that stands in the source and that no page could have.
+fn unread_lines(expr: &TypedExpr) -> Option<(u32, String)> {
+    let TypedExpr::Call { fun, arguments, .. } = expr else {
+        return None;
+    };
+    let own = crate::effects::function_name(fun)?;
+    if own.strip_prefix(MODULE) != Some(".expect") {
+        return None;
+    }
+    let TypedExpr::List { elements, tail, .. } = &arguments.get(1)?.value else {
+        return None;
+    };
+    if elements.is_empty() && tail.is_none() {
+        return Some((expr.location().start, unfit("empty", "")));
+    }
+    // The spaces of the line before and whether it is a text, as long as the source has it.
+    let mut before = Some(None);
+    for element in elements {
+        let TypedExpr::String {
+            value, location, ..
+        } = element
+        else {
+            before = None;
+            continue;
+        };
+        let depth = value.len() - value.trim_start_matches(' ').len();
+        let fault = match before {
+            Some(None) if depth > 0 => Some("jump"),
+            Some(Some((above, _))) if depth > above + 1 => Some("jump"),
+            Some(Some((above, true))) if depth > above => Some("leaf"),
+            _ => misfit(value),
+        };
+        if let Some(why) = fault {
+            return Some((location.start, unfit(why, value)));
+        }
+        let text = value.trim_start().trim_start_matches("no ");
+        before = Some(Some((depth, text.starts_with("text "))));
+    }
+    None
 }
 
 /// What a hole needs, in the names of the parts.

@@ -128,19 +128,24 @@ pub struct Cluster {
 
 impl Cluster {
     pub fn single() -> Self {
-        Self::create(false, 4, false)
+        Self::create(false, 4, false, false)
     }
     pub fn start() -> Self {
-        Self::create(true, 4, false)
+        Self::create(true, 4, false, false)
     }
     pub fn concentrated() -> Self {
-        Self::create(true, PROJECTS.len(), false)
+        Self::create(true, PROJECTS.len(), false, false)
     }
     pub fn movable() -> Self {
-        Self::create(true, PROJECTS.len(), true)
+        Self::create(true, PROJECTS.len(), true, false)
     }
 
-    fn create(sharded: bool, on_east: usize, rebalance: bool) -> Self {
+    /// Everybody may read the title of a project, also without a token.
+    pub fn open(on_east: usize, rebalance: bool) -> Self {
+        Self::create(true, on_east, rebalance, true)
+    }
+
+    fn create(sharded: bool, on_east: usize, rebalance: bool, open: bool) -> Self {
         // Keep the project keys fixed while controlling the distribution.
         let ns = loop {
             let name = format!("sh_{}", &secret()[..12]);
@@ -166,6 +171,9 @@ impl Cluster {
             config = config.replace("[postgres]", "[postgres]\nrebalance = true");
         }
         fs::write(root.path().join("aiv.toml"), config).unwrap();
+        if open {
+            projects::command(root.path(), "aivk form access/project title=public");
+        }
         let report = checked(
             Command::new(KIT)
                 .arg("inspect")
@@ -310,6 +318,11 @@ impl Web {
     }
 
     pub fn as_user(&self, token: &str, method: &str, path: &str, input: Value) -> (u16, Value) {
+        self.ask(Some(token), method, path, input)
+    }
+
+    /// Without a token this is somebody who has not signed in.
+    pub fn ask(&self, token: Option<&str>, method: &str, path: &str, input: Value) -> (u16, Value) {
         let mut socket = TcpStream::connect(&self.address).unwrap();
         socket
             .set_read_timeout(Some(Duration::from_secs(10)))
@@ -319,10 +332,11 @@ impl Web {
         } else {
             input.to_string()
         };
-        write!(socket, "{method} {path} HTTP/1.1\r\nHost: {}\r\nAuthorization: Bearer {token}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", self.address, body.len()).unwrap();
+        let who = token.map_or(String::new(), |token| format!("Authorization: Bearer {token}\r\n"));
+        write!(socket, "{method} {path} HTTP/1.1\r\nHost: {}\r\n{who}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}", self.address, body.len()).unwrap();
         let mut response = String::new();
         socket.read_to_string(&mut response).unwrap();
-        assert!(!response.contains(token));
+        assert!(token.is_none_or(|token| !response.contains(token)));
         let (head, text) = response.split_once("\r\n\r\n").unwrap();
         let status = head
             .split_ascii_whitespace()
@@ -352,6 +366,25 @@ impl Web {
             );
         }
     }
+}
+
+/// Each project has one title for whoever has a role in it and for everybody else, and the host
+/// asks the database that has the project.
+pub fn everybody_reads(cluster: &Cluster, web: &Web) {
+    for key in PROJECTS {
+        let path = format!("/projects/{key}");
+        let title = json!({"key":key,"version":1,"value":{"title":key}});
+        // The member has a role in every other project.
+        for who in [Some(&web.editor), Some(&cluster.member), None] {
+            let answer = web.ask(who.map(String::as_str), "GET", &path, Value::Null);
+            assert_eq!(answer, (200, title.clone()), "{path}");
+        }
+        assert_eq!(web.as_user(&secret(), "GET", &path, Value::Null).0, 403);
+        // The documents of a project are for the people of it.
+        let flow = format!("{path}/flows/main");
+        assert_eq!(web.ask(None, "GET", &flow, Value::Null).0, 403);
+    }
+    assert_eq!(web.ask(None, "GET", "/projects/nowhere", Value::Null).0, 403);
 }
 
 pub fn flow() -> Value {

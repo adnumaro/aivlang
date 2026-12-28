@@ -1,30 +1,84 @@
 use super::{pages as judged, rules, tree};
 use crate::{equations::html::fitting, project, runtime};
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, path::Path};
+use std::{collections::BTreeMap, path::Path, sync::OnceLock};
 
 #[allow(dead_code)]
 #[path = "../../tests/page_script/browser.rs"]
 mod browser;
 
 const FORM: &str = "entry='main'\n[modules.main]\nexports=['main']\nimports=['aiv/html','aiv/console','aiv/day']\ngrants=['Print']\n";
-const BODY: &str = "Inside(FlowContent, NoCaption, Around(WithLinks, NoForm))";
+const BODY: &str = "Inside(FlowContent, NoCaption, Around(WithLinks(NoBox), NoForm))";
+
+fn equations(names: &[String], case: bool) -> Vec<judged::Equation> {
+    let own = |name: &String| judged::Equation {
+        module: "main".into(),
+        name: name.clone(),
+        given: String::new(),
+        case,
+    };
+    names.iter().map(own).collect()
+}
+
+fn checked(source: &str) -> project::Checked {
+    let mut sources = BTreeMap::from([("main".to_owned(), source.to_owned())]);
+    project::check_config(FORM, &mut sources, &Default::default()).unwrap()
+}
 
 /// The pages of a program that gives them in these equations.
 fn pages(source: &str, names: &[String]) -> Vec<String> {
-    let mut sources = BTreeMap::from([("main".to_owned(), source.to_owned())]);
-    let app = project::check_config(FORM, &mut sources, &Default::default()).unwrap();
-    let names: Vec<_> = names
-        .iter()
-        .map(|name| ("main".to_owned(), name.clone(), String::new()))
-        .collect();
-    texts(&judged::judged(&app, None, &names).unwrap())
+    let app = checked(source);
+    texts(&judged::judged(&app, None, &equations(names, false)).unwrap())
 }
 
 fn texts(judged: &judged::Judged) -> Vec<String> {
-    let all = 0..judged.names().len();
-    all.map(|at| judged.text(at).unwrap()).collect()
+    (0..judged.names().len())
+        .map(|at| judged.text(at))
+        .collect()
 }
+
+/// What aiv/html reads in these texts, and nothing for one that it did not write.
+fn trees(texts: &[String]) -> Vec<String> {
+    timed(texts).0
+}
+
+/// The same with the seconds that each one took, the best of five.
+fn timed(texts: &[String]) -> (Vec<String>, Vec<f64>) {
+    static READER: OnceLock<tempfile::TempDir> = OnceLock::new();
+    let dir = READER.get_or_init(|| {
+        let dir = tempfile::tempdir().unwrap();
+        let source = "main!Print = page |> html.render print\npage = Html(lang: \"en\", title: \"T\", head: [], before: [], main: [], after: [])\n";
+        runtime::compile(&checked(source), dir.path()).unwrap();
+        std::fs::write(dir.path().join("reads.escript"), READER_OF_TEXTS).unwrap();
+        dir
+    });
+    let own = tempfile::tempdir().unwrap();
+    std::fs::write(own.path().join("texts"), texts.join("\u{1}")).unwrap();
+    let mut command = aivlang::beam_command("escript", &[]);
+    let command = command.current_dir(dir.path()).arg("reads.escript");
+    let out = command.arg(own.path()).output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    let file = |name: &str| std::fs::read_to_string(own.path().join(name)).unwrap();
+    let trees = file("trees").split('\u{1}').map(str::to_owned).collect();
+    let times = file("times");
+    let times = times.lines().map(|time| time.parse::<f64>().unwrap() / 1e6);
+    (trees, times.collect())
+}
+
+const READER_OF_TEXTS: &str = r##"#!/usr/bin/env escript
+%%! -noinput +fnu
+-mode(compile).
+main([Own]) ->
+    {ok, M, Beam} = compile:file("aiv@html.erl", [binary, report_errors]),
+    {module, M} = code:load_binary(M, "", Beam),
+    {ok, Texts} = file:read_file(filename:join(Own, "texts")),
+    Read = [begin
+        Times = [element(1, timer:tc(fun() -> 'aiv@html':read(Text) end)) || _ <- lists:seq(1, 5)],
+        {lists:min(Times), case 'aiv@html':read(Text) of {ok, {Lines, Parts}} -> [Lines, 0, Parts]; {error, nil} -> <<>> end}
+    end || Text <- binary:split(Texts, <<1>>, [global])],
+    ok = file:write_file(filename:join(Own, "times"), [[integer_to_list(Time), 10] || {Time, _} <- Read]),
+    ok = file:write_file(filename:join(Own, "trees"), lists:join(1, [Tree || {_, Tree} <- Read])).
+"##;
 
 /// The site of the repository, and its pages for the judge.
 fn example() -> (project::Checked, judged::Judged) {
@@ -139,16 +193,18 @@ fn parts(random: &mut Random, place: &str, depth: usize) -> String {
     }
     for (name, takes) in chosen {
         let inner = takes.as_ref().map(|takes| parts(random, takes, depth - 1));
-        if *name == "details" {
+        if matches!(*name, "details" | "popover" | "dialog") {
             let summary = "Inside(PhrasingContent, NoCaption, Around(InSummary, NoForm))";
             let summary = parts(random, summary, depth - 1);
             let inner = inner.unwrap();
-            list.push(format!("html.details(html.summary({summary}), {inner})"));
+            list.push(format!("html.{name}(html.summary({summary}), {inner})"));
             continue;
         }
         let to = format!("html.fragment({})", literal(random.pick(WORDS)));
         list.push(match (*name, inner) {
-            ("text", _) => format!("html.text({})", literal(random.pick(WORDS))),
+            (name @ ("text" | "name"), _) => {
+                format!("html.{name}({})", literal(random.pick(WORDS)))
+            }
             ("a", Some(inner)) => format!("html.a({to}, {inner})"),
             ("img", Some(inner)) => {
                 let alt = match random.below(3) {
@@ -233,9 +289,8 @@ say trouble _ = case trouble
 frame main = Html(lang: \"en\", title: \"T\", head: [], before: [], main:, after: [])
 ";
 
-/// A page with every control, as it comes and after two refusals, a search, and the forms of a
-/// session.
-fn forms() -> Vec<String> {
+/// The program with a form that has every control, and the folder with its modules.
+fn asking() -> (project::Checked, tempfile::TempDir) {
     let sources = [
         ("sitemap", "Page = Home | Tasks(words String)\n"),
         ("asks", ACT),
@@ -246,6 +301,13 @@ fn forms() -> Vec<String> {
     let app = project::check_config(ASKED, &mut sources, &Default::default()).unwrap();
     let dir = tempfile::tempdir().unwrap();
     runtime::compile(&app, dir.path()).unwrap();
+    (app, dir)
+}
+
+/// A page with every control, as it comes and after two refusals, a search, and the forms of a
+/// session.
+fn forms() -> Vec<String> {
+    let (app, dir) = asking();
     std::fs::write(dir.path().join("asked.escript"), ANSWERS).unwrap();
     runtime::tool(&app, "escript", dir.path(), &["asked.escript".into()]).unwrap();
     let text = std::fs::read_to_string(dir.path().join("answers")).unwrap();
@@ -254,6 +316,189 @@ fn forms() -> Vec<String> {
     let door = "door = Html(lang: \"en\", title: \"T\", head: [], before: [], main: [html.sign_in(\"no\", signing), html.sign_out(\"Sign out\")], after: [])\nsigning token = [html.password(token, \"Your key\", []), html.submit(\"Sign in\")]\nmain!Print = door |> html.render print\n";
     texts.extend(pages(door, &["door".into()]));
     texts
+}
+
+/// The page of a case after an act, beside the one that the host gives for the same form.
+const AFTER: &str = r##"#!/usr/bin/env escript
+%%! -noinput +fnu
+-mode(compile).
+main(_) ->
+    [begin
+        {ok, M, Beam} = compile:file(File, [binary, report_errors]),
+        {module, M} = code:load_binary(M, "", Beam)
+    end || File <- filelib:wildcard("aiv*.erl")],
+    P = 'aiv@pages',
+    H = 'aiv@html',
+    View = 'aivapp@@site':view(home),
+    Sent = <<"Act=book+book&name=Ada&note=&size=large&cabin=small&seats=3&on=2026-12-31&insured=false&tags=large&then=small">>,
+    {ok, Act, <<"book">>, <<"book">>, _} = P:sent(Sent),
+    Host = fun(Refused, Said) ->
+        {ok, {Lines, _}} = H:read(H:answer(View, fun(_) -> true end, fun(_, _, _) -> [{<<"Once">>, <<"1">>}] end, <<>>, Refused, Said)),
+        Lines
+    end,
+    [begin
+        Own = H:heard(H:after_refused(View, P:asked(Act), Why)),
+        Own = Host({ok, P:refused({Why, <<"book">>, <<"book">>, P:pairs(Sent)}, home)}, <<>>)
+    end || Why <- [{refused, <<"Not allowed.">>}, {wrong, <<"seats">>, <<"Too many.">>}, {wrong, <<"size">>, <<"None left.">>}, {wrong, <<"cabin">>, <<"None left.">>}]],
+    Done = H:heard(H:after_done(View, H:done(home, <<"Booked.">>))),
+    Done = Host({error, nil}, <<"Booked.">>),
+    Plain = H:heard(H:after_done(View, H:go(home))),
+    Plain = Host({error, nil}, <<>>),
+    %% The host knows a form by its id. If the page has given it another one since, the text is
+    %% lost, and no case can tell, because it has only the page that comes back.
+    Lost = Host({ok, P:refused({{refused, <<"No.">>}, <<"book">>, <<"berth-book">>, P:pairs(Sent)}, home)}, <<>>),
+    nomatch = binary:match(Lost, <<"value Ada">>),
+    {_, _} = binary:match(Host({ok, P:refused({{refused, <<"No.">>}, <<"book">>, <<"book">>, P:pairs(Sent)}, home)}, <<>>), <<"value Ada">>).
+"##;
+
+/// A menu with a link and a dialog, and one with a dialog alone, for each of two rows.
+const BOXES: &str = "view page = case page
+  Home -> Html(lang: \"en\", title: \"T\", head: [], before: [], main: [html.h1(\"A\"), row(1), row(2)], after: [])
+row key Int =
+  sure = html.summary(f\"Drop $key:d\"), [html.close(\"Keep it\"), html.form(Drop(key, why: _), dropping)] |> html.dialog
+  menu = html.summary(f\"More about $key:d\"), [html.a(Home, \"Start\"), sure] |> html.popover
+  name = html.summary(f\"Rename $key:d\"), [html.close(\"Close\"), html.form(Name(key, title: _), naming)] |> html.dialog
+  [menu, html.popover(html.summary(f\"Also $key:d\"), name)] |> html.div
+dropping _ why = [html.input(why, \"Why\", []), html.submit(\"Drop it\")]
+naming _ title = [html.input(title, \"Title\", []), html.submit(\"Rename\")]
+done act _ _ = case act
+  Drop(..) -> html.go(Home)
+  Name(..) -> html.go(Home)
+say trouble _ = case trouble
+  Empty -> \"Fill this in.\"
+  NoNumber -> \"Write a number.\"
+  NoDay -> \"Write a day.\"
+  NoChoice -> \"Choose one.\"
+  Stale -> \"Look again.\"
+  SentBefore -> \"Sent before.\"
+  Unknown -> \"Nobody knows.\"
+";
+
+const OFFERS: &str = r##"#!/usr/bin/env escript
+%%! -noinput +fnu
+-mode(compile).
+main(_) ->
+    [begin
+        {ok, M, Beam} = compile:file(File, [binary, report_errors]),
+        {module, M} = code:load_binary(M, "", Beam)
+    end || File <- filelib:wildcard("aiv*.erl")],
+    P = 'aiv@pages',
+    Answer = fun(Offers, Refused) -> 'aiv@html':answer('aivapp@@site':view(home), Offers, fun(_, _, _) -> [] end, <<>>, Refused, <<>>) end,
+    All = Answer(fun(_) -> true end, {error, nil}),
+    Id = <<"dialog::name:key=2-name">>,
+    {_, _} = binary:match(All, <<"id=\"", Id/binary, "\"">>),
+    Pairs = P:pairs(<<"Act=name+x&key=2&title=Boat">>),
+    Refused = P:refused({{refused, <<"Not now.">>}, <<"name">>, Id, Pairs}, home),
+    ok = file:write_file("answers", lists:join(1, [All, Answer(fun(_) -> false end, {error, nil}), Answer(fun(_) -> true end, {ok, Refused})])).
+"##;
+
+/// Nobody gets a menu or a dialog for what they may not ask, and a form that comes back shows
+/// with everything around it.
+#[test]
+fn the_host_leaves_out_a_dialog_without_its_act_and_opens_the_one_that_was_refused() {
+    let sources = [
+        ("sitemap", "Page = Home\n"),
+        (
+            "asks",
+            "Act = Drop(key Int, why String) | Name(key Int, title String)\n",
+        ),
+        ("site", BOXES),
+    ];
+    let sources = sources.map(|(name, text)| (name.to_owned(), text.to_owned()));
+    let config = ASKED.lines().filter(|line| !line.starts_with("page.Tasks"));
+    let config = config.collect::<Vec<_>>().join("\n");
+    let app = project::check_config(&config, &mut sources.into(), &Default::default()).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    runtime::compile(&app, dir.path()).unwrap();
+    std::fs::write(dir.path().join("asked.escript"), OFFERS).unwrap();
+    runtime::tool(&app, "escript", dir.path(), &["asked.escript".into()]).unwrap();
+    let text = std::fs::read_to_string(dir.path().join("answers")).unwrap();
+    let texts: Vec<_> = text.split('\u{1}').map(str::to_owned).collect();
+    let trees = trees(&texts);
+    let lines = |at: usize| tree::read(&trees[at]).unwrap().lines;
+    let some = lines(0);
+    assert!(
+        some.contains("button Also 2") && some.contains("dialog Drop 1"),
+        "{some}"
+    );
+    let menu = |key: u8| {
+        format!("\n  button More about {key}\n  group More about {key}\n   link Start\n    to /")
+    };
+    let left = format!(" main\n  heading 1 A{}{}", menu(1), menu(2));
+    assert!(lines(1).trim_end().ends_with(&left), "{}", lines(1));
+    // The dialog of the second row and the menu around it, and nothing else.
+    let shown = &texts[2];
+    assert_eq!(shown.matches("<dialog open=\"\"").count(), 1, "{shown}");
+    assert_eq!(shown.matches("<div role=\"group\"").count(), 1, "{shown}");
+    let (_, after) = lines(2).split_once("dialog Rename 2").unwrap();
+    assert!(
+        after.contains("alert\n") && after.contains("value Boat"),
+        "{after}"
+    );
+    assert!(!lines(0).contains("alert"));
+}
+
+/// Menus and dialogs in pairs. Those of a pair begin with the same and do not do the same, and
+/// the last two do.
+const PAIRS: &str = "view page = case page
+  Home -> Html(lang: \"en\", title: \"T\", head: [], before: [], main: [html.h1(\"A\"), ..pairs], after: [])
+pairs = [first(1), first(2), second(1), second(2), third(Small), third(Large), left, right, leads(\"#a\"), leads(\"#b\"), listed(\"#a\"), listed(\"#b\"), one, one]
+sure parts = html.dialog(html.summary(\"Sure?\"), [html.close(\"No\"), ..parts])
+every = html.form(Name(key: 0, title: _), naming)
+first key Int = sure([every, html.form(Name(key, title: _), naming)])
+second key Int = html.popover(html.summary(\"More\"), [every, sure([html.form(Name(key, title: _), naming)])])
+third size = sure([html.form(Set(key: 1, size: _), setting(size))])
+left = sure([html.form(Pair(one: \"a\", two: _), leaving)])
+right = sure([html.form(Pair(one: _, two: \"a\"), taking)])
+leads to = sure([every, html.p(html.a(html.fragment(to), \"Read\"))])
+listed to = html.popover(html.summary(\"More\"), html.a(html.fragment(to), \"Read\"))
+one = sure([html.form(Name(key: 3, title: \"b\"), naming)])
+naming _ title = [html.input(title, \"Title\", []), html.submit(\"Go\")]
+setting _ size to = [html.choose(size, to, \"Go\")]
+leaving _ two = [html.input(two, \"Two\", []), html.submit(\"Go\")]
+taking one _ = [html.input(one, \"One\", []), html.submit(\"Go\")]
+done act _ _ = case act
+  Name(..) -> html.go(Home)
+  Set(..) -> html.go(Home)
+  Pair(..) -> html.go(Home)
+";
+
+/// A button opens the first part with the id that it names. So two of them share one only if
+/// they ask the same and lead to the same.
+#[test]
+fn a_menu_has_the_id_of_all_that_it_does() {
+    let (_, say) = BOXES.split_once("say trouble").unwrap();
+    let sources = [
+        ("sitemap", "Page = Home\n".to_owned()),
+        ("asks", "Act = Name(key Int, title String) | Set(key Int, size Size) | Pair(one String, two String)\nSize = Small | Large\n".to_owned()),
+        ("site", format!("{PAIRS}say trouble{say}")),
+    ];
+    let sources = sources.map(|(name, text)| (name.to_owned(), text));
+    let config = ASKED.lines().filter(|line| !line.starts_with("page.Tasks"));
+    let config = config.collect::<Vec<_>>().join("\n");
+    let app = project::check_config(&config, &mut sources.into(), &Default::default()).unwrap();
+    let judged = judged::judged(&app, Some((app.pages.as_ref().unwrap(), None)), &[]).unwrap();
+    let tree = judged.tree(0);
+    let page = tree::read(&tree).unwrap();
+    // Those of the page itself, and none that stands in another one.
+    let own = page.children(page.find("main").unwrap());
+    let own = own.filter(|at| page.nodes[*at].opens());
+    let ids: Vec<_> = own.map(|at| page.nodes[at].get("id").unwrap()).collect();
+    assert_eq!(ids.len(), 14, "{ids:?}");
+    for pair in ids[..12].chunks(2) {
+        assert_ne!(pair[0], pair[1]);
+    }
+    assert_eq!(ids[12], ids[13]);
+    let known: std::collections::BTreeSet<_> = ids.iter().collect();
+    assert_eq!(known.len(), 13, "{ids:?}");
+    assert_eq!(ids[1], "dialog::name:key=0;name:key=2");
+}
+
+#[test]
+fn a_case_gets_the_page_that_the_host_answers() {
+    let (app, dir) = asking();
+    std::fs::write(dir.path().join("after.escript"), AFTER).unwrap();
+    runtime::tool(&app, "escript", dir.path(), &["after.escript".into()]).unwrap();
 }
 
 /// What the program makes of a submission: the act, or the faults and the page again.
@@ -286,16 +531,7 @@ main(_) ->
 #[ignore = "requires Chromium"]
 fn a_browser_sends_what_the_reader_understands() {
     use std::sync::{Arc, Mutex};
-    let sources = [
-        ("sitemap", "Page = Home | Tasks(words String)\n"),
-        ("asks", ACT),
-        ("site", ASKING),
-    ];
-    let mut sources =
-        BTreeMap::from(sources.map(|(name, text)| (name.to_owned(), text.to_owned())));
-    let app = project::check_config(ASKED, &mut sources, &Default::default()).unwrap();
-    let dir = tempfile::tempdir().unwrap();
-    runtime::compile(&app, dir.path()).unwrap();
+    let (app, dir) = asking();
     std::fs::write(dir.path().join("reads.escript"), READS).unwrap();
     let read = |body: &str| {
         std::fs::write(dir.path().join("body"), body).unwrap();
@@ -368,17 +604,18 @@ main(_) ->
         Answer(home, {error, nil}),
         Answer(home, {ok, P:refused(P:sent(Sent), home)}),
         Answer(home, {ok, P:refused({{refused, <<"Not allowed.">>}, <<"book">>, <<"book">>, Pairs}, home)}),
-        Answer({tasks, <<"a b">>}, {error, nil})])).
+        Answer({tasks, <<"a b">>}, {error, nil}),
+        'aiv@html':answer('aivapp@@site':view(home), fun(_) -> true end, fun(_, _, _) -> [] end, <<>>, {error, nil}, <<"Booked.">>)])).
 "##;
 
 /// The judge accepts a form with every control, also after a refusal, and says what a person
 /// gets from it.
 #[test]
 fn a_form_says_its_labels_its_choices_and_what_is_wrong() {
-    let texts = forms();
-    for text in &texts {
+    let trees = trees(&forms());
+    for text in &trees {
         let page = tree::read(text).unwrap();
-        let found: Vec<_> = rules::judge(&page)
+        let found: Vec<_> = rules::judge(&page, None)
             .into_iter()
             .map(|one| one.message)
             .collect();
@@ -388,35 +625,62 @@ fn a_form_says_its_labels_its_choices_and_what_is_wrong() {
             ["The page has no html.h1. Put one in main: that says what the page is about."]
         );
     }
-    let said = tree::read(&texts[1]).unwrap().print();
-    let expected = "page \"T\" en
+    let said = tree::read(&trees[1]).unwrap().lines;
+    let expected = "page T
+ language en
  main
   form
-   heading 2 \"Book\"
-   textbox \"Name\" required wrong \"As in your passport Fill this in.\"
-   textbox \"Note\"
-   radiogroup \"Size\" required wrong \"Pick one Choose one.\"
-    radio \"Small\"
-    radio \"Large & wide\"
-   combobox \"Cabin\" wrong \"Choose one.\" (\"\" | \"Small\" | \"Large & wide\")
-   textbox \"Seats\" required wrong \"Write a number.\"
-   date \"Day\" wrong \"Fill this in.\"
-   checkbox \"With insurance\" \"Free\"
-   group \"Tags\"
-    checkbox \"Small\" checked
-    checkbox \"Large & wide\"
-   \"Now\" link \"leave\" /
-   button \"Book now\" button \"Book later\"
-";
+   heading 2 Book
+   textbox Name
+    required
+    wrong
+    text As in your passport
+    text Fill this in.
+   textbox Note
+    value a b
+   radiogroup Size
+    required
+    wrong
+    text Pick one
+    text Choose one.
+    radio Small
+    radio Large & wide
+   combobox Cabin
+    wrong
+    text Choose one.
+    option
+    option Small
+    option Large & wide
+   textbox Seats
+    required
+    wrong
+    value 1x
+    text Write a number.
+   date Day
+    wrong
+    text Fill this in.
+   checkbox With insurance
+    text Free
+   group Tags
+    checkbox Small
+     checked
+    checkbox Large & wide
+   text Now
+   link leave
+    to /
+   button Book now
+   button Book later";
     assert_eq!(said, expected, "{said}");
-    let said = tree::read(texts.last().unwrap()).unwrap().print();
-    let expected = "page \"T\" en
+    let said = tree::read(trees.last().unwrap()).unwrap().lines;
+    let expected = "page T
+ language en
  main
   form
-   textbox \"Your key\" required
-   button \"Sign in\"
-  form button \"Sign out\"
-";
+   textbox Your key
+    required
+   button Sign in
+  form
+   button Sign out";
     assert_eq!(said, expected, "{said}");
 }
 
@@ -479,7 +743,7 @@ fn state(required: bool, wrong: bool, checked: bool, described: &str) -> String 
 fn ours(page: &tree::Page, at: usize, depth: usize, out: &mut Lines) {
     let node = &page.nodes[at];
     if node.role == "text" {
-        return out.text(depth, &node.text);
+        return out.text(depth, node.text);
     }
     if page.hidden(at) {
         return;
@@ -503,10 +767,10 @@ fn ours(page: &tree::Page, at: usize, depth: usize, out: &mut Lines) {
     if shown {
         let has = |name: &str| node.get(name).is_some();
         let state = state(
-            page.required(at),
+            node.required,
             has("aria-invalid"),
             has("checked"),
-            &page.described(at),
+            node.notes,
         );
         out.node(depth, &role, &(page.name(at) + &state));
     }
@@ -518,12 +782,21 @@ fn ours(page: &tree::Page, at: usize, depth: usize, out: &mut Lines) {
     }
 }
 
-fn theirs(nodes: &BTreeMap<&str, &Value>, at: &Value, depth: usize, out: &mut Lines) {
-    let text = |value: &Value| value["value"].as_str().unwrap_or_default().to_owned();
-    let role = text(&at["role"]);
-    let role = match role.as_str() {
-        "InlineTextBox" | "ListMarker" => return,
-        "StaticText" => return out.text(depth, &text(&at["name"])),
+fn value(value: &Value) -> String {
+    value["value"].as_str().unwrap_or_default().to_owned()
+}
+
+/// Whether Chromium says this about a node.
+fn is(at: &Value, name: &str) -> bool {
+    let mut all = at["properties"].as_array().into_iter().flatten();
+    let own = all.find(|one| one["name"] == name);
+    own.is_some_and(|one| one["value"]["value"] == true || one["value"]["value"] == "true")
+}
+
+/// The role that Chromium gives, in the words of our tree.
+fn their_role(at: &Value) -> String {
+    let role = value(&at["role"]);
+    match role.as_str() {
         // No screen reader says where a group of rows begins.
         "RootWebArea" | "generic" | "none" | "rowgroup" | "LabelText" | "Legend"
         | "MenuListPopup" => "".into(),
@@ -531,7 +804,7 @@ fn theirs(nodes: &BTreeMap<&str, &Value>, at: &Value, depth: usize, out: &mut Li
         "DescriptionList" => "terms".into(),
         "LineBreak" => "break".into(),
         "Date" => "date".into(),
-        "DisclosureTriangle" => "summary".into(),
+        "DisclosureTriangle" | "DisclosureTriangleGrouped" => "summary".into(),
         "LayoutTable" => "table".into(),
         "LayoutTableRow" => "row".into(),
         "LayoutTableCell" => "cell".into(),
@@ -541,22 +814,24 @@ fn theirs(nodes: &BTreeMap<&str, &Value>, at: &Value, depth: usize, out: &mut Li
             format!("heading {}", level["value"]["value"])
         }
         other => other.to_owned(),
-    };
+    }
+}
+
+fn theirs(nodes: &BTreeMap<&str, &Value>, at: &Value, depth: usize, out: &mut Lines) {
+    let role = their_role(at);
+    match role.as_str() {
+        "InlineTextBox" | "ListMarker" => return,
+        "StaticText" => return out.text(depth, &value(&at["name"])),
+        _ => {}
+    }
     let shown = !role.is_empty() && at["ignored"] == false;
     if shown {
-        let name = text(&at["name"]);
-        let is = |name: &str| {
-            let mut all = at["properties"].as_array().into_iter().flatten();
-            let own = all
-                .find(|one| one["name"] == name)
-                .map(|one| &one["value"]["value"]);
-            own.is_some_and(|value| *value == true || *value == "true")
-        };
+        let name = value(&at["name"]);
         let state = state(
-            is("required"),
-            is("invalid"),
-            is("checked"),
-            &text(&at["description"]),
+            is(at, "required"),
+            is(at, "invalid"),
+            is(at, "checked"),
+            &value(&at["description"]),
         );
         out.node(
             depth,
@@ -575,8 +850,86 @@ fn theirs(nodes: &BTreeMap<&str, &Value>, at: &Value, depth: usize, out: &mut Li
     }
 }
 
+/// What Chromium says about a page in the lines of ours. It leaves out what the lines leave
+/// out: how a word looks, the text that is the name of the part around it, and the words that
+/// belong to a control or a table and stand beside it.
+fn their_lines(
+    nodes: &BTreeMap<&str, &Value>,
+    at: &Value,
+    (depth, named): (usize, bool),
+    notes: &[&Value],
+    out: &mut Lines,
+) {
+    let role = their_role(at);
+    match role.as_str() {
+        "InlineTextBox" | "ListMarker" | "caption" | "break" => return,
+        "StaticText" if named => return,
+        "StaticText" => return out.text(depth, &value(&at["name"])),
+        _ if notes.contains(&&at["backendDOMNodeId"]) => return,
+        _ => {}
+    }
+    let label = matches!(at["role"]["value"].as_str(), Some("LabelText" | "Legend"));
+    let quiet = "paragraph list sectionheader sectionfooter strong emphasis code mark subscript superscript time";
+    let shown = !role.is_empty() && at["ignored"] == false;
+    let shown = shown && !quiet.split(' ').any(|quiet| quiet == role);
+    let mut inside = (depth, named || label);
+    if shown {
+        out.node(depth, &role, &value(&at["name"]));
+        for (name, word) in [
+            ("required", "required"),
+            ("invalid", "wrong"),
+            ("checked", "checked"),
+        ] {
+            if is(at, name) {
+                out.node(depth + 1, word, "");
+            }
+        }
+        if role == "textbox" && !value(&at["value"]).is_empty() {
+            out.node(depth + 1, "value", &value(&at["value"]));
+        }
+        out.text(depth + 1, &value(&at["description"]));
+        let by_content = "link term cell columnheader rowheader button option summary";
+        let by_content =
+            role.starts_with("heading ") || by_content.split(' ').any(|own| own == role);
+        inside = (depth + 1, by_content);
+    }
+    if matches!(role.as_str(), "textbox" | "date" | "option") {
+        return;
+    }
+    for child in at["childIds"].as_array().into_iter().flatten() {
+        if let Some(child) = nodes.get(child.as_str().unwrap()) {
+            their_lines(nodes, child, inside, notes, out);
+        }
+    }
+}
+
+/// Our lines without those that Chromium has elsewhere: the address of a link, the language,
+/// the size of a cell, the choice of a select and the day in a date.
+fn our_lines(page: &str) -> Lines {
+    let mut out = Lines::default();
+    let mut above = vec![""];
+    for line in page.lines().skip(1) {
+        let text = line.trim_start_matches(' ');
+        let depth = line.len() - text.len();
+        let (role, name) = text.split_once(' ').unwrap_or((text, ""));
+        above.truncate(depth);
+        match role {
+            "text" => out.text(depth - 1, name),
+            "to" | "language" | "address" | "columns" | "rows" | "chosen" => {}
+            "value" if above.last() == Some(&"date") => {}
+            "heading" => {
+                let (level, name) = name.split_once(' ').unwrap_or((name, ""));
+                out.node(depth - 1, &format!("heading {level}"), name);
+            }
+            _ => out.node(depth - 1, role, name),
+        }
+        above.push(role);
+    }
+    out
+}
+
 /// Every role and every name that Chromium gives, for the four pages of the example and for
-/// random ones that the types accept.
+/// random ones that the types accept. And the same for the lines that an author reads.
 #[test]
 #[ignore = "requires Chromium"]
 fn chromium_gives_the_same_tree() {
@@ -584,24 +937,31 @@ fn chromium_gives_the_same_tree() {
     texts.extend(forms());
     // The deepest page that the judge accepts.
     texts.extend(pages(DEEP, &["fits".into()]));
-    for seed in 1..=4 {
+    // Each gives 200 pages. The full comparison in the book has 15.
+    let seeds = std::env::var("AIV_JUDGE_SEEDS").map_or(4, |seeds| seeds.parse().unwrap());
+    for seed in 1..=seeds {
         let (source, names) = generated(200, seed);
         texts.extend(pages(&source, &names));
     }
     let browser = browser::Browser::start();
     let tab = browser.tab("");
     let frame = tab.call("Page.getFrameTree", json!({}));
-    let (mut nodes, mut wrong) = (0, Vec::new());
+    let (mut nodes, mut lines, mut wrong) = (0, 0, Vec::new());
+    let trees = trees(&texts);
     for (at, text) in texts.iter().enumerate() {
-        let page = tree::read(text).unwrap();
+        let page = tree::read(&trees[at]).unwrap();
         let mut own = Lines::default();
         ours(&page, page.find("body").unwrap(), 0, &mut own);
         // What a closed part holds comes once a person opens it, and the judge has it at once.
-        let html = unmarked(text).replace("<details", "<details open=\"\"");
+        let html = unmarked(text)
+            .replace("<details", "<details open=\"\"")
+            .replace("<dialog popover=\"\"", "<dialog open=\"\"")
+            .replace("<div popover=\"\"", "<div popover=\"manual\"");
         tab.call(
             "Page.setDocumentContent",
             json!({"frameId":frame["frameTree"]["frame"]["id"], "html":html}),
         );
+        tab.js("document.querySelectorAll('[popover]').forEach(one => one.showPopover())");
         let reply = tab.call("Accessibility.getFullAXTree", json!({}));
         let all = reply["nodes"].as_array().unwrap();
         let by_id = all
@@ -614,9 +974,39 @@ fn chromium_gives_the_same_tree() {
             spoken(all[0]["name"]["value"].as_str().unwrap_or_default()),
             spoken(&page.title())
         );
-        let (own, other) = (own.whole(), other.whole());
-        nodes += own.len();
-        if own != other {
+        let notes: Vec<_> = all
+            .iter()
+            .flat_map(|node| node["properties"].as_array().into_iter().flatten())
+            .filter(|one| one["name"] == "describedby")
+            .flat_map(|one| {
+                one["value"]["relatedNodes"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+            })
+            .map(|node| &node["backendDOMNodeId"])
+            .collect();
+        let mut said = Lines::default();
+        their_lines(&by_id, &all[0], (0, false), &notes, &mut said);
+        // Chromium takes a table with one cell for a way to place things, and a heading in it for
+        // a cell. The judge refuses such a page, because it has no data.
+        let placing = all
+            .iter()
+            .any(|node| node["role"]["value"] == "LayoutTableCell");
+        let cells = |lines: Vec<String>| -> Vec<String> {
+            let cell = |line: String| match placing {
+                true => (line.replacen("rowheader", "cell", 1)).replacen("columnheader", "cell", 1),
+                false => line,
+            };
+            lines.into_iter().map(cell).collect()
+        };
+        let both = [
+            (cells(own.whole()), cells(other.whole())),
+            (cells(our_lines(page.lines).whole()), cells(said.whole())),
+        ];
+        nodes += both[0].0.len();
+        lines += both[1].0.len();
+        for (own, other) in both.into_iter().filter(|(own, other)| own != other) {
             let line = own
                 .iter()
                 .zip(&other)
@@ -626,7 +1016,7 @@ fn chromium_gives_the_same_tree() {
                 lines[line.saturating_sub(3)..lines.len().min(line + 2)].join("\n")
             };
             let file = std::env::temp_dir().join(format!("judge-{at}.html"));
-            std::fs::write(&file, html).unwrap();
+            std::fs::write(&file, &html).unwrap();
             wrong.push(format!(
                 "{}\nours\n{}\nChromium\n{}",
                 file.display(),
@@ -636,7 +1026,7 @@ fn chromium_gives_the_same_tree() {
         }
     }
     println!(
-        "{} · {} pages, {nodes} nodes, {} pages with a difference",
+        "{} · {} pages, {nodes} nodes, {lines} lines, {} differences",
         browser.version(),
         texts.len(),
         wrong.len()
@@ -665,15 +1055,16 @@ fn printed(app: &project::Checked) -> String {
 #[test]
 fn the_judge_reads_the_page_that_the_program_writes() {
     let mut seen = std::collections::BTreeSet::new();
-    let mut read = |judged: &str, written: &str| {
+    let mut read = |judged: &judged::Judged, at: usize, written: &str| {
+        let (text, parts) = (judged.text(at), judged.tree(at));
         assert!(!written.contains(aiv_core::erlang::PLACE));
-        assert_eq!(unmarked(judged), written);
-        let page = tree::read(judged).unwrap();
+        assert_eq!(unmarked(&text), written);
+        let page = tree::read(&parts).unwrap();
         // Every element that takes a list says where it was built.
         let placed =
             |node: &tree::Node| node.place.is_some() || ["", "br", "hr"].contains(&node.tag);
         let body = page.find("body").unwrap();
-        assert!(page.nodes[body..].iter().all(placed), "{judged}");
+        assert!(page.nodes[body..].iter().all(placed), "{text}");
         seen.extend(page.nodes.iter().map(|node| node.tag.to_owned()));
     };
     // The files that `aivk build` writes for a site.
@@ -692,40 +1083,36 @@ fn the_judge_reads_the_page_that_the_program_writes() {
         ]
     );
     // The address of a search has a state, so it has no file.
-    let written = names.iter().zip(texts(&judged));
-    for (name, text) in written.filter(|(name, _)| *name != "/search/") {
+    let written = names.iter().enumerate();
+    for (at, name) in written.filter(|(_, name)| *name != "/search/") {
         let file = match name.strip_prefix('/') {
             Some(folder) => format!("{folder}index.html"),
             None => name.clone(),
         };
         read(
-            &text,
+            &judged,
+            at,
             &std::fs::read_to_string(built.folder.join(file)).unwrap(),
         );
     }
     let (source, names) = generated(150, 7);
-    let mut sources = BTreeMap::from([("main".to_owned(), source)]);
-    let app = project::check_config(FORM, &mut sources, &Default::default()).unwrap();
-    let names: Vec<_> = names
-        .into_iter()
-        .map(|name| ("main".to_owned(), name, String::new()))
-        .collect();
-    let judged = texts(&judged::judged(&app, None, &names).unwrap());
+    let app = checked(&source);
+    let judged = judged::judged(&app, None, &equations(&names, false)).unwrap();
     let written = printed(&app);
     let written = written.split_inclusive("</html>\n");
     let written: Vec<_> = written.map(|page| page.trim_end_matches('\n')).collect();
-    assert_eq!(judged.len(), written.len());
-    judged
-        .iter()
-        .zip(written)
-        .for_each(|(judged, written)| read(judged, written));
+    assert_eq!(judged.names().len(), written.len());
+    for (at, written) in written.into_iter().enumerate() {
+        read(&judged, at, written);
+    }
     let every = [
-        "Inside(FlowContent, WithCaption, Around(WithLinks, NoForm))",
-        "InList(Around(WithLinks, NoForm))",
-        "InTerms(Around(WithLinks, NoForm))",
-        "InTable(Around(WithLinks, NoForm))",
-        "InRows(Around(WithLinks, NoForm))",
-        "InRow(Around(WithLinks, NoForm))",
+        "Inside(FlowContent, WithCaption, Around(WithLinks(NoBox), NoForm))",
+        "InList(Around(WithLinks(NoBox), NoForm))",
+        "InTerms(Around(WithLinks(NoBox), NoForm))",
+        "InTable(Around(WithLinks(NoBox), NoForm))",
+        "InRows(Around(WithLinks(NoBox), NoForm))",
+        "InRow(Around(WithLinks(NoBox), NoForm))",
+        "Inside(FlowContent, NoCaption, Around(WithLinks(InBox), NoForm))",
         "InDetails",
     ];
     for (name, _) in every
@@ -733,7 +1120,12 @@ fn the_judge_reads_the_page_that_the_program_writes() {
         .flat_map(|place| fitting(place))
         .filter(|(name, _)| *name != "text" && !ASKS.contains(name))
     {
-        assert!(seen.contains(name), "{name}");
+        let tag = match name {
+            "popover" => "div",
+            "close" => "button",
+            name => name,
+        };
+        assert!(seen.contains(tag), "{name}");
     }
 }
 
@@ -746,33 +1138,68 @@ fn only_the_text_of_aiv_html_is_read() {
         )
     };
     let body = "<p id=\"a&amp;b\">&lt;b&gt; &quot;c&quot;&#13;d</p><pre>\n\nd</pre><br>";
-    let text = page(body);
-    let read = tree::read(&text).unwrap();
-    let paragraph = &read.nodes[read.find("p").unwrap()];
+    let mut texts = vec![page(body)];
+    texts.extend(
+        [
+            "<p>a",
+            "a</p>",
+            "<p>a</div>",
+            "<P>a</P>",
+            "<p id=a>b</p>",
+            "&nbsp;",
+            "a & b",
+            "<!-- a -->",
+            "<blink></blink>",
+            "<pre>a</pre>",
+            "<br/>",
+        ]
+        .map(page),
+    );
+    texts.push(format!("{}<p></p>", texts[0]));
+    let trees = trees(&texts);
+    let read = tree::read(&trees[0]).unwrap();
+    let paragraph = read.find("p").unwrap();
     assert_eq!(
         (
-            paragraph.get("id"),
-            &*read.nodes[read.find("p").unwrap() + 1].text
+            read.nodes[paragraph].get("id"),
+            read.nodes[paragraph + 1].text
         ),
         (Some("a&b"), "<b> \"c\"\rd")
     );
     assert_eq!(read.nodes[read.find("pre").unwrap() + 1].text, "\nd");
-    for body in [
-        "<p>a",
-        "a</p>",
-        "<p>a</div>",
-        "<P>a</P>",
-        "<p id=a>b</p>",
-        "&nbsp;",
-        "a & b",
-        "<!-- a -->",
-        "<blink></blink>",
-        "<pre>a</pre>",
-        "<br/>",
-    ] {
-        assert!(tree::read(&page(body)).is_none(), "{body}");
+    for (text, tree) in texts.iter().zip(&trees).skip(1) {
+        assert_eq!(tree, "", "{text}");
     }
-    assert!(tree::read(&format!("{text}<p></p>")).is_none());
+}
+
+/// What a person hears is what a case can hold: the lines of a page, copied into a case of the
+/// same page, hold, whatever stands in it.
+#[test]
+fn a_page_holds_its_own_lines() {
+    let (mut source, names) = generated(150, 11);
+    source += "held page =\n  lines = page |> html.heard json.split(\"\\n\")\n  html.expect(page, lines)\n";
+    for name in &names {
+        source += &format!("case_{name} = held({name})\n");
+    }
+    let mut sources = BTreeMap::from([("main".to_owned(), source)]);
+    let form = FORM.replace("'aiv/day'", "'aiv/day','aiv/json'");
+    let app = project::check_config(&form, &mut sources, &Default::default()).unwrap();
+    let cases: Vec<_> = names.iter().map(|name| format!("case_{name}")).collect();
+    let judged = judged::judged(&app, None, &equations(&cases, true)).unwrap();
+    assert_eq!(judged.cases(), 150);
+    let mut lines = 0;
+    for at in 0..judged.cases() {
+        let tree = judged.tree(at);
+        lines += tree::read(&tree).unwrap().lines.lines().count();
+        if let Some(missing) = judged.missing(at) {
+            let own = tree::read(&tree).unwrap().lines;
+            panic!(
+                "{}: {} in {:?}\n{own}",
+                missing.why, missing.line, missing.around
+            );
+        }
+    }
+    assert!(lines > 1000, "{lines}");
 }
 
 const DEEP: &str = "main!Print = \"\" |> print
@@ -788,15 +1215,15 @@ nest n =
 /// describes a tree that no browser has.
 #[test]
 fn a_chain_that_a_browser_cuts_is_refused() {
-    let texts = pages(DEEP, &["fits".into(), "cut".into()]);
+    let texts = trees(&pages(DEEP, &["fits".into(), "cut".into()]));
     let said = |text| {
-        rules::judge(&tree::read(text).unwrap())
+        rules::judge(&tree::read(text).unwrap(), None)
             .into_iter()
             .map(|one| one.message)
             .collect::<Vec<_>>()
     };
     assert_eq!(said(&texts[0]), Vec::<String>::new());
-    let end = |text| tree::read(text).unwrap().print().contains("\"end\"");
+    let end = |text| tree::read(text).unwrap().lines.contains("text end");
     assert!(end(&texts[0]) && !end(&texts[1]));
     assert_eq!(
         said(&texts[1]),
@@ -818,31 +1245,29 @@ rows n =
   _ -> [html.tr([html.class(\"row\"), html.td(f\"$n:d\"), html.td(html.a(html.path([\"people\", f\"$n:d\"]), f\"Name <$n:d> & Co\")), html.td(f\"person$n:d@example.org\"), html.td(\"12.50\")]), ..rows(n - 1)]
 ";
     let texts = pages(source, &["small".into(), "large".into()]);
-    let time = |text: &str| {
-        let once = || {
+    let (trees, times) = timed(&texts);
+    let time = |at: usize| {
+        let once = |_| {
             let start = std::time::Instant::now();
-            let page = tree::read(text).unwrap();
-            assert!(rules::judge(&page).is_empty());
-            let judged = start.elapsed().as_secs_f64();
-            assert!(!page.print().is_empty());
-            (judged, start.elapsed().as_secs_f64())
+            let page = tree::read(&trees[at]).unwrap();
+            assert!(rules::judge(&page, None).is_empty());
+            start.elapsed().as_secs_f64()
         };
-        (0..5)
-            .map(|_| once())
-            .reduce(|a, b| (a.0.min(b.0), a.1.min(b.1)))
-            .unwrap()
+        let judged = (0..5).map(once).reduce(f64::min).unwrap();
+        (judged, times[at])
     };
-    let (small, large) = (time(&texts[0]), time(&texts[1]));
+    let (small, large) = (time(0), time(1));
     let whole = unmarked(&texts[1]).len();
     println!("{whole} bytes, {} with the places", texts[1].len());
     println!(
-        "1,000 rows {:.0} ms and 4,000 rows {:.0} ms to judge, {:.0} and {:.0} ms with the tree",
+        "1,000 rows {:.0} ms and 4,000 rows {:.0} ms to judge, {:.0} and {:.0} ms to read",
         small.0 * 1e3,
         large.0 * 1e3,
         small.1 * 1e3,
         large.1 * 1e3
     );
     let grows = texts[1].len() as f64 / texts[0].len() as f64;
+    assert!(large.0 / small.0 < 2.5 * grows, "{small:?} {large:?}");
     assert!(large.1 / small.1 < 2.5 * grows, "{small:?} {large:?}");
 }
 
@@ -855,8 +1280,12 @@ fn text(body: &str) -> String {
 /// Names that Chromium 160 gave for these links.
 #[test]
 fn words_of_two_parts_are_joined_as_in_a_browser() {
-    for (link, name) in [
+    let all = [
         ("<footer>N</footer>y", "N y"),
+        (
+            "<q>x</q><button type=\"button\" popovertarget=\"a\">y</button>z",
+            "“x” y z",
+        ),
         // The part between them has no words, and stands in the same run as the second.
         ("<footer>N</footer><em></em>y", "Ny"),
         ("<footer>N</footer> <em></em> y", "Ny"),
@@ -873,17 +1302,18 @@ fn words_of_two_parts_are_joined_as_in_a_browser() {
             "<table><caption>A</caption></table><table><caption>B</caption></table>",
             "A B",
         ),
-    ] {
-        let text = text(&format!("<a href=\"/a\">{link}</a>"));
-        let page = tree::read(&text).unwrap();
-        assert_eq!(page.name(page.find("a").unwrap()), name, "{link}");
+    ];
+    let texts = all.map(|(link, _)| text(&format!("<a href=\"/a\">{link}</a>")));
+    for ((link, name), tree) in all.iter().zip(trees(&texts)) {
+        let page = tree::read(&tree).unwrap();
+        assert_eq!(page.name(page.find("a").unwrap()), *name, "{link}");
     }
 }
 
 /// A `mark` stands for any element that holds what a person does in it.
 #[test]
 fn a_part_that_holds_what_a_person_does_needs_an_id() {
-    for (body, expected) in [
+    let all = [
         // Two brothers, also when somebody wrote both by hand.
         ("<div><mark>a</mark></div><div>b</div>", vec!["div"]),
         (
@@ -917,9 +1347,10 @@ fn a_part_that_holds_what_a_person_does_needs_an_id() {
             "<ul><li><a href=\"/ana\">Ana</a></li><li><a href=\"/ana\">Ana</a></li></ul>",
             vec![],
         ),
-    ] {
-        let text = text(body);
-        let page = tree::read(&text).unwrap();
+    ];
+    let texts: Vec<_> = all.iter().map(|(body, _)| text(body)).collect();
+    for ((body, expected), tree) in all.iter().zip(trees(&texts)) {
+        let page = tree::read(&tree).unwrap();
         let found: Vec<_> = rules::kept(&page, "mark details")
             .into_iter()
             .map(|one| one.message)
@@ -928,6 +1359,6 @@ fn a_part_that_holds_what_a_person_does_needs_an_id() {
             .iter()
             .map(|message| message["This html.".len()..].split(' ').next().unwrap())
             .collect();
-        assert_eq!(tags, expected, "{body}");
+        assert_eq!(tags, *expected, "{body}");
     }
 }

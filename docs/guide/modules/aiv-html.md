@@ -18,7 +18,7 @@ today = [html.id("today"), html.text("Fish & "), html.strong("chips")] |> html.p
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Menu</title></head><body><main><p id="today">Fish &amp; <strong>chips</strong></p></main></body></html>
 ```
 
-An element has the name that it has in HTML and takes its parts in one list. The children stand in that list, and so do the attributes `class`, `id` and `lang`. A single part, or a single string, stands without the list, as in `html.h1("Menu")`. The same holds wherever a function of the program or a field of `Html` takes a list of parts. `nav` and `aside` take a name before the list, `details` its `summary` and `time` a day. `br` and `hr` take no list, so they have no attributes.
+An element has the name that it has in HTML and takes its parts in one list. The children stand in that list, and so do the attributes `class`, `id` and `lang`. A single part, or a single string, stands without the list, as in `html.h1("Menu")`. The same holds wherever a function of the program or a field of `Html` takes a list of parts. `nav` and `aside` take a name before the list, `details`, `popover` and `dialog` a `summary`, and `time` a day. `br` and `hr` take no list, so they have no attributes.
 
 What people ask from a page has a guide of its own, [Forms and acts](forms-and-acts.md). The end of this page has a form with [each control](#controls). In the signatures below, `Page` and `Act` are the types of your program with those names, and `ActOrPage` stands for both.
 
@@ -73,6 +73,10 @@ T001 · Alt needs the words that a person hears in place of the image. Write the
 ```
 
 A text from data can still be blank. Then `render` writes no `alt`, because the image is not decoration and nobody has said what it shows.
+
+### Case
+
+What a page has to say, for `aivk judge`. `expect` builds one, and the guide on [cases of a page](cases-of-a-page.md) shows how to write it.
 
 ### Choice
 
@@ -149,11 +153,23 @@ Two other values can stand wherever a function or a field takes a `Url`, and Aiv
 
 A link to an address, around its children.
 
-It takes what its own place takes, but nothing else that can be pressed: no other link, no form, no button and no `details`. In a `p` it holds text and inline elements, and in a `div` it can hold a heading or a whole card.
+It takes what its own place takes, but nothing else that can be pressed: no other link, no form, no button, no `details`, no `popover` and no `dialog`. In a `p` it holds text and inline elements, and in a `div` it can hold a heading or a whole card.
 
 ```values
 show.part(html.a("https://example.org/", "Prices")) == "<a href=\"https://example.org/\">Prices</a>"
 ```
+
+### after_done
+
+The page that a person gets after an act that was done, for a case. The words of `done` stand at its start, as the service puts them there.
+
+The first value is the page that comes next. With `go`, which has no words, it stays as it is.
+
+### after_refused
+
+The page that a person gets after an act that was refused, for a case. The form of this act comes back with what the act holds, as if somebody had typed it, and with the words of `wrong` or `refused`.
+
+The page has to have a form or a button for this act. Otherwise the words stand at its start, as in a service that does not find the form. Of several forms it is the one with the same fixed values, such as the key of a record.
 
 ### article
 
@@ -243,6 +259,14 @@ A `code`, a piece of code. Inside a `pre` it keeps its lines.
 
 It takes text, inline elements and links.
 
+### close
+
+A button that closes the [`popover`](#popover) or the [`dialog`](#dialog) that it stands in, as in `html.close("Not yet")`.
+
+It can stand anywhere in their list, however deep, and in a form there too. It sends nothing. Aiv refuses it in any other place.
+
+It takes text and inline elements.
+
 ### colspan
 
 Lets a cell go over several columns.
@@ -271,7 +295,7 @@ A short description of the page, for search engines. It goes in the `head` of th
 
 A `details`, a part that a person opens and closes.
 
-The first value is its `summary`, which always shows. Every `details` has exactly one, and it comes before the list. It starts closed, and no function opens it. It cannot stand in a link.
+The first value is its `summary`, which always shows. Every `details` has exactly one, and it comes before the list. It starts closed, and no function opens it. Only a page that gives a refused form back shows it open. It cannot stand in a link.
 
 The list takes text and any element that is no part of a list, a table or a figure.
 
@@ -279,7 +303,21 @@ The list takes text and any element that is no part of a list, a table or a figu
 show.part(html.details(html.summary("Who pays?"), html.p("The sender"))) == "<details><summary>Who pays?</summary><p>The sender</p></details>"
 ```
 
-If a page has several of them, [`aivk judge`](judging-a-page.md) asks for an `html.id` in the list of each. With it the script of the Kit knows which one a person has opened when the page changes.
+If a page has several of them, [`aivk judge`](judging-a-page.md) asks for an `html.id` in the list of each. With it the script of the Kit knows which one a person has opened when the page changes. With the same [`name`](#name) at most one of them is open.
+
+### dialog
+
+A button, and a `dialog` that it opens over the page.
+
+The first value is a `summary`, which becomes the button and gives the dialog its name. While the dialog is open, nothing behind it can be pressed. It closes by an [`html.close`](#close), by the Escape key and after an act from it. [`aivk judge`](judging-a-page.md) refuses one without an `html.close`. It goes where a `details` goes.
+
+The list takes text and any element that is no part of a list, a table or a figure, and `close`.
+
+```values
+show.part(html.dialog(html.summary("Rules"), [html.id("rules"), html.close("Close")])) == "<button type=\"button\" commandfor=\"rules\" command=\"show-modal\" popovertarget=\"rules\">Rules</button><dialog popover=\"\" closedby=\"any\" aria-label=\"Rules\" id=\"rules\"><button type=\"button\" commandfor=\"rules\" command=\"close\" popovertarget=\"rules\" popovertargetaction=\"hide\">Close</button></dialog>"
+```
+
+Without an `html.id` the Kit writes one. See [Menus and dialogs](menus-and-dialogs.md).
 
 ### div
 
@@ -306,6 +344,12 @@ It takes text, inline elements and links.
 An `em`, for words that you stress.
 
 It takes text, inline elements and links.
+
+### expect
+
+Says what a person has to hear on a page. An equation without parameters that calls it is a case, and [`aivk judge`](cases-of-a-page.md) holds it.
+
+Each line has a role and a name, as `heard` writes them, and one more space puts it inside the line above. `no` in front says that nobody hears it, `text` finds whole words in any part, and `item` a part of a list or a table with these words. Aiv refuses a line of the source that no page could have.
 
 ### figcaption
 
@@ -385,6 +429,16 @@ A `header`, for the start of the page or of a part of it.
 
 It takes text and any element that is no part of a list, a table or a figure.
 
+### heard
+
+What a person hears who does not see the page: the lines that [`aivk judge --tree`](judging-a-page.md#what-a-person-gets) prints.
+
+The time that it needs grows with the length of the page.
+
+```values
+html.heard(Html(lang: "en", title: "Fares", head: [], before: [], main: html.h1("Fares"), after: [])) == "page Fares\n language en\n main\n  heading 1 Fares"
+```
+
 ### hint
 
 A short text that helps with a control. A screen reader says it with the control.
@@ -395,7 +449,7 @@ An `hr`, a line between two parts of a text. It is a value and has no parenthese
 
 ### icon
 
-The small image of the site, which a browser shows in its tab. It goes in the `head` of the document, as in `html.icon("/icon.svg")` for the file `static/icon.svg`.
+The small image of the site, which a browser shows in its tab. It goes in the `head` of the document, as in `html.icon("/icon.svg")` for the file `static/icon.svg`. An icon of another site needs [that site in the contract](serving-a-site.md#images-of-another-site), as an image does.
 
 ### id
 
@@ -413,7 +467,7 @@ show.part(html.p(html.id(""))) == "<p></p>"
 
 An image, with its address, what takes its place and its attributes.
 
-The list takes `size`, `lazy`, `class`, `id` and `lang`.
+The list takes `size`, `lazy`, `class`, `id` and `lang`. In a site the image is a file of the folder `static`, or it comes from another site that [the contract lists](serving-a-site.md#images-of-another-site).
 
 ```values
 show.part(html.img("https://example.org/boat.png", Alt("A boat"), [])) == "<img src=\"https://example.org/boat.png\" alt=\"A boat\">"
@@ -460,6 +514,16 @@ A `mark`, for words that stand out.
 
 It takes text, inline elements and links.
 
+### name
+
+The group of a [`details`](#details). It goes in the list of a `details` only.
+
+```values
+show.part(html.details(html.summary("Who pays?"), [html.name("rent"), html.text("The sender")])) == "<details name=\"rent\"><summary>Who pays?</summary>The sender</details>"
+```
+
+Of all `details` with one name in a page at most one is open. When somebody opens another one, the browser closes it.
+
 ### nav
 
 A `nav`, for a group of links.
@@ -505,6 +569,20 @@ Each string is one part of the address and stays in its folder, whatever charact
 ```values
 show.pictures(["a/b?.png", ".."]) == ["<a href=\"/uploads/a%2Fb%3F.png\"></a>", "<a href=\"/uploads/~..\"></a>"]
 ```
+
+### popover
+
+A button, and what opens beside it: a menu, or a short explanation.
+
+The first value is a `summary`, which becomes the button and gives the list its name. A second press, a press beside it, the Escape key and an [`html.close`](#close) close it, and so does an act from it. It goes where a `details` goes.
+
+The list takes text and any element that is no part of a list, a table or a figure, and `close`.
+
+```values
+show.part(html.popover(html.summary("Tide"), [html.id("tide"), html.text("Low")])) == "<button type=\"button\" popovertarget=\"tide\">Tide</button><div popover=\"\" role=\"group\" aria-label=\"Tide\" id=\"tide\">Low</div>"
+```
+
+Without an `html.id` the Kit writes one. See [Menus and dialogs](menus-and-dialogs.md).
 
 ### pre
 
@@ -640,7 +718,7 @@ It takes text and inline elements.
 
 ### summary
 
-The part of a [`details`](#details) that always shows. It goes nowhere else.
+The part of a [`details`](#details) that always shows, or the button that opens a [`popover`](#popover) or a [`dialog`](#dialog). It goes nowhere else.
 
 A person presses it to open the rest, so it takes text and inline elements, and no link or button. [`aivk judge`](judging-a-page.md) refuses one without words.
 
@@ -729,7 +807,7 @@ Reads an address from a string, or returns `Error(Nil)`.
 
 It accepts an address that starts with `https://` or `http://` and the name of a server, `mailto:`, `tel:`, a single `/` or `#`. It refuses every other scheme, such as `javascript:`, and an address with a space, a control character, a quote, a backslash or a user name before the server. A few of the addresses that it accepts lead nowhere, such as one with a port that is too high.
 
-It does not ask whose site it is. If people write the address, the link can lead to any site, so show where it goes or choose the sites that you accept.
+It does not ask whose site it is. If people write the address, the link can lead to any site, so show where it goes or choose the sites that you accept. An image at such an address shows only if it is on the site itself or on one that [the contract lists](serving-a-site.md#images-of-another-site).
 
 ```values
 show.takes("https://example.org/a?b=c")

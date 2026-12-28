@@ -26,6 +26,8 @@ use aiv_core::{
 use aiv_transition::{Acts, Pages, form, form::argument, show::Message};
 pub(crate) use build::write;
 pub(crate) use css::{DIR, Files};
+#[cfg(feature = "server")]
+pub(crate) use reach::behind;
 pub(crate) use reach::{function, said};
 #[cfg(feature = "server")]
 pub(crate) use host::{host, sited, stage};
@@ -356,6 +358,8 @@ pub(crate) struct Site {
     /// How long a browser stays signed in to the service.
     #[cfg(feature = "server")]
     pub(crate) session_minutes: u32,
+    /// The other sites whose images a page can show.
+    pub(crate) img: Vec<String>,
     /// Whether the view gives a Result, so that a page may not exist.
     pub(crate) tries: bool,
     pub(crate) pages: Vec<Page>,
@@ -366,6 +370,23 @@ const FAILED: &str = "when a view fails";
 const SIGN_IN: &str = "who has to sign in first";
 
 impl Site {
+    /// The site of a service that only answers in JSON, for a program that wants to have one.
+    #[cfg(feature = "server")]
+    pub(crate) fn none() -> Self {
+        Site {
+            module: String::new(),
+            view: "none.view".into(),
+            write: None,
+            missing: None,
+            failed: None,
+            sign_in: None,
+            session_minutes: 0,
+            img: Vec::new(),
+            tries: false,
+            pages: Vec::new(),
+        }
+    }
+
     /// The pages without an address of their own, and when a person sees each of them.
     pub(crate) fn others(&self) -> impl Iterator<Item = (&str, &'static str)> {
         let all = [
@@ -375,6 +396,30 @@ impl Site {
         ];
         all.into_iter()
             .filter_map(|(name, when)| Some((name.as_deref()?, when)))
+    }
+
+    /// Why no page shows an image from this address, if it is on another site that the contract
+    /// does not list. The policy of the host stops it (packages/http/pages.hrl).
+    pub(crate) fn unlisted(&self, address: &str) -> Option<String> {
+        let (scheme, rest) = address.split_once("://")?;
+        let safe = scheme.eq_ignore_ascii_case("https");
+        if !safe && !scheme.eq_ignore_ascii_case("http") {
+            return None;
+        }
+        let host = rest.split(['/', '?', '#']).next().unwrap_or_default().to_ascii_lowercase();
+        let origin = format!("https://{}", host.strip_suffix(":443").unwrap_or(&host));
+        if safe && self.img.contains(&origin) {
+            return None;
+        }
+        let list = match (safe, form::origin(&origin)) {
+            (true, true) => format!(", or list that site: aivk form pages/{} img+={origin}", self.module),
+            (true, false) => ". The contract can only list a site by its name in ASCII letters.".into(),
+            (false, _) => ", or write https:// if that site has it there too.".into(),
+        };
+        Some(format!(
+            "{} is an image of another site, and a page shows only those of the sites that its contract lists. Put the file in {DIR}/ and write its address there{list}",
+            form::quote(address)
+        ))
     }
 
     /// The pages for whoever asks what the program has. A page that reads a record says who
@@ -779,6 +824,7 @@ pub(crate) fn check(app: &Checked, spec: &Pages) -> Result<Site, Diagnostic> {
         sign_in: spec.sign_in.clone(),
         #[cfg(feature = "server")]
         session_minutes: spec.session_minutes,
+        img: spec.img.clone(),
         tries,
         pages,
     })

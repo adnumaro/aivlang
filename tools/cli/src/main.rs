@@ -562,7 +562,7 @@ enum Action {
         #[arg(long, requires = "target", required_if_eq("target", "aarch64-linux"))]
         freestanding: bool,
     },
-    /// Package a PostgreSQL service as one executable for OTP. Corrects src/ like build.
+    /// Package a PostgreSQL service as one executable for OTP. Corrects src/ like build, and writes contracts/learns/ like walk.
     Bundle {
         #[arg(default_value = ".")]
         path: PathBuf,
@@ -680,7 +680,7 @@ enum Action {
     },
     /// Judge the pages of a project for somebody who hears them or uses a keyboard. No browser runs.
     Judge(judge::Args),
-    /// Walk through the pages of a site as each person does, with records that the rule accepts, and judge each one. No browser and no database runs.
+    /// Walk through the pages of a site as each person does, with records that the rule accepts, and judge each one. Say who learns a field of a service that they may not read, and write it into contracts/learns/. No browser and no database runs.
     #[cfg(feature = "server")]
     Walk(judge::walk::Args),
     /// Run the checked entry on BEAM. Pure workers read JSON lines from stdin.
@@ -737,7 +737,7 @@ fn ask(root: &Path, app: &project::Checked) -> bool {
     }
     let asked = notices.is_empty() || show::intact();
     if asked {
-        record.write(root);
+        record.write(root, record::CHECKED);
     }
     asked
 }
@@ -1033,6 +1033,13 @@ fn execute(
         _ if unsampled => project::check_without_samples(root, sources)?,
         _ => project::check(root, sources)?,
     };
+    // Who learns what stands in the contracts before a program goes out, so whoever signs them or
+    // runs `aivk grants` hears of a change.
+    #[cfg(feature = "server")]
+    let app = match cmd {
+        Bundle { .. } | Deploy { dry_run: false, .. } => judge::walk::out(root, app, sources)?,
+        _ => app,
+    };
     let bundle = &app.bundle;
     hex_policy::announce(&app.external);
     let n = app.policies.len();
@@ -1223,7 +1230,7 @@ fn execute(
             }
             show::json(&info);
             if notices.is_empty() || show::intact() {
-                record.write(root);
+                record.write(root, record::CHECKED);
             }
         }
         Check { .. } => {
@@ -1290,7 +1297,7 @@ fn execute(
         }
         #[cfg(feature = "server")]
         Walk(args) => {
-            if !judge::walk::run(root, &app, args)? {
+            if !judge::walk::run(root, &judge::walk::sited(app), args)? {
                 std::process::exit(1);
             }
         }

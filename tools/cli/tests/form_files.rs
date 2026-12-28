@@ -16,6 +16,7 @@ fn values(kind: &Kind) -> &'static [&'static str] {
         "outbound" => &["host=localhost", "charge.method=POST", "Charge.id=a.id"],
         "queue" => &["on=stage", "people=Draft, Pending", "Pending.send=a.b"],
         "access" => &["publish.field=status", "publish.minimum=2", "title=member"],
+        "learns" => &["notes.act.Change=editors, members (one yes or no)", "notes.page.One=https://map.example", "title.page.main=the owner of the wiki"],
         "web" => &["list=true", "owned=2"],
         "queries" => &["operation=page.length", "reads=title"],
         "collections" => &["limit=64", "refs=flow flows"],
@@ -27,6 +28,11 @@ fn values(kind: &Kind) -> &'static [&'static str] {
         "modules" => &["exports=main", "grants=Print", "main.via=main.total"],
         other => panic!("{other} has no values here"),
     }
+}
+
+/// The name in the first line of a form. The program gives them to one that nobody fills.
+fn first(kind: &Kind) -> &'static str {
+    kind.fields.first().map_or_else(|| values(kind)[0].split_once('=').unwrap().0, |field| field.name)
 }
 
 fn written(kind: &'static Kind) -> Vec<u8> {
@@ -87,7 +93,8 @@ fn answers(root: &Path, kind: &Kind, what: &str, bytes: &[u8], code: &str, why: 
             !out.status.success() && said.starts_with(&start),
             "{whole} · {what} · {args:?}\n{said}"
         );
-        assert!(said.contains(&format!("aivk form {whole}")), "{said}");
+        let walks = kind.folder == "learns" && said.contains("aivk walk writes it again");
+        assert!(walks || said.contains(&format!("aivk form {whole}")), "{said}");
     }
     fs::remove_file(to).unwrap();
 }
@@ -104,7 +111,7 @@ fn nobody_changes_the_structure_of_a_form() {
         assert!(known.is_some_and(|(name, sheet)| name == "order" && sheet.kind() == *kind));
         let (start, body) = whole[..whole.len() - MARK].split_at(START);
         let text = std::str::from_utf8(body).unwrap();
-        let first = format!("[\"{}\"", kind.fields[0].name);
+        let first = format!("[\"{}\"", first(kind));
         assert!(text.contains(&first), "{}", kind.folder);
         // An editor keeps the bytes and does not know of the mark.
         let without = text.replacen(&first, "[\"\"", 1);
@@ -141,8 +148,10 @@ fn nobody_changes_the_structure_of_a_form() {
             all["values"][0][0] = name.into();
             marked(start, ordered(&all).as_bytes())
         };
-        let why = "Another version of the Kit wrote this form, for other fields. This one has no field invented.by.nobody";
-        answers(root, kind, "a name of nobody", &named("invented.by.nobody"), "U012", why);
+        // A field and what hands it on are two names or three, and a field of a record is one.
+        let nobody = if kind.folder == "learns" { "invented" } else { "invented.by.nobody" };
+        let why = format!("Another version of the Kit wrote this form, for other fields. This one has no field {nobody}");
+        answers(root, kind, "a name of nobody", &named(nobody), "U012", &why);
         for name in ["", "Approved by an operator", "a\nb"] {
             refused(root, kind, name, &named(name));
         }
@@ -203,7 +212,7 @@ fn a_form_of_another_version_is_written_again_by_one_command() {
 #[test]
 fn every_field_explains_itself() {
     for kind in KINDS {
-        assert!(!kind.about.is_empty() && !kind.fields.is_empty());
+        assert!(!kind.about.is_empty() && !(kind.fields.is_empty() && kind.places.is_empty()));
         for (part, fields) in [("", kind.fields), ("part", kind.part.fields)] {
             for field in fields {
                 let name = match part {
@@ -245,8 +254,16 @@ fn the_kit_lists_and_fills_each_kind_of_form() {
         assert!(ok && all.contains(&format!("aivk form {}/NAME · ", kind.folder)), "{all}");
         let whole = format!("{}/order", kind.folder);
         let (ok, blank) = kit(&["form", &whole]);
-        assert!(ok && blank.starts_with(&format!("{}=", kind.fields[0].name)), "{blank}");
-        let (ok, told) = kit(&["form", &whole, kind.fields[0].name]);
+        if kind.folder == "learns" {
+            assert!(ok && blank.contains("If it has no line, that proves nothing."), "{blank}");
+            for more in [values(kind), &[first(kind)], &["--remove"]] {
+                let (ok, said) = kit(&[&["form", &whole], more].concat());
+                assert!(!ok && said.starts_with("U013 · Nobody fills learns/order.") && !root.join("contracts/learns").exists(), "{said}");
+            }
+            continue;
+        }
+        assert!(ok && blank.starts_with(&format!("{}=", first(kind))), "{blank}");
+        let (ok, told) = kit(&["form", &whole, first(kind)]);
         assert!(ok && told.contains("\nDetails: ") && told.contains("\nExample: "), "{told}");
         assert!(!root.join(kind.place("order", file::AIVF)).exists());
         let (ok, said) = kit(&[&["form", &whole], values(kind)].concat());

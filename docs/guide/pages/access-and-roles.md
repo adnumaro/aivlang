@@ -76,6 +76,8 @@ Only the owner reads notes.
 
 If you add a field to the record and forget to say who can read it, nobody else sees it.
 
+The form says who gets a field from the service. The program can still copy it into a field that others read, or decide by it. [`aivk walk`](walking-through-a-site.md#who-learns-a-field-that-they-may-not-read) names everybody who learns something so.
+
 A field can also have the reader `public`. Then [the pages of the service](pages-of-a-service.md#what-everybody-may-read) show it to somebody who has not signed in. The address of the record in JSON gives them the same fields.
 
 ## What a function can read
@@ -335,7 +337,7 @@ Each `aivk grants` leaves a row in the database. With `--history` the command pr
 aivk grants shop --postgres shop --history
 ```
 
-For each activation it says the number, the time in UTC, whose [approvals of the forms](#signing-the-rules) counted, and the lines that changed, in the words of that review. So the number with the line `+ access/task notes=member` says since when members could read the notes. It does not say whether they did, because Aiv keeps no log of what people read.
+For each activation it says the number, the time in UTC, whose [approvals of the forms](#signing-the-rules) counted, and the lines that changed, in the words of that review. So the number with the line `+ access/task notes=member` says since when members could read the notes. A line of `learns/` says since when [the program tells them a field](walking-through-a-site.md#it-stands-in-the-contracts) all the same. The history does not say whether anybody did, because Aiv keeps no log of what people read.
 
 Closing the service with `--disable` has a number too. So has another file of the people: the history has the SHA-256 of the file and no name that stands in it.
 
@@ -445,7 +447,9 @@ The review has 11 lines above this one. If you see fewer, your view is cut: writ
 Nothing is signed. To approve exactly this, add --expect …
 ```
 
-Alice repeats the command with the option from the last line. `DIGEST` stands for its value. The lines and her signature go into `contracts/project.seal`, which is text and belongs in the repository:
+Before the review, the Kit looks at [who learns a field](walking-through-a-site.md#it-stands-in-the-contracts) that these forms keep from them. If the program hands one on, a line of `learns/` stands among the others. It says who learns it and by what, and Alice signs it with the rest. This program has no such line, and the last lines of the review say that this proves nothing. If the program does not pass `aivk check`, or needs more than a minute for this, the review says that nobody has looked at all of it. The lines of `learns/` then stay as they were.
+
+Alice repeats the command with the option from the last line. `DIGEST` stands for its value. The lines go into `contracts/project.seal`, which is text, and [her signature](contracts.md#signing) into `contracts/project.alice.sig`. Both files belong in the repository:
 
 ```run
 AIV_TRUST_FILE=$PWD/trust.txt aivk contract seal shop --key alice.key --expect DIGEST
@@ -462,6 +466,6 @@ U006 · contracts/project.seal · The forms are not as they were approved:
   Undo what you did not mean. An operator reviews the forms with aivk contract seal --key FILE.
 ```
 
-The signature is about the forms and not about the program, so a change of the source needs no new one. Every change of a form needs one, also a change that takes a right away, and so does a form that somebody adds or removes. The approval also has no end: an older one stays valid. If an author puts back old forms with the seal that was signed for them, the Kit accepts both. Whoever takes a permission away has to look at the forms that are deployed. Without `AIV_TRUST_FILE` the Kit asks for no signature here. An operator sets that variable where the program is built, deployed and started. Then `aivk build`, `bundle`, `run`, `serve`, `generate`, `deploy`, `migrate`, `grants`, `rebalance`, `repartition`, `provision` and `dispatch` refuse to go on if the approval is missing or does not fit the forms. `aivk audit` and `aivk grants --disable` never ask for one, so an operator can always look and stop the service. The seal also helps if an editor has damaged a form: the message then has the command that fills it again with the values of the seal. The next build compares them with the signature.
+The signature is about the forms and not about the program, so most changes of the source need no new one. A change that tells somebody a field changes a line of `learns/`, and that needs one. Every other change of a form needs one too, also a change that takes a right away, and so does a form that somebody adds or removes. The approval also has no end: an older one stays valid. If an author puts back old forms with the seal that was signed for them, the Kit accepts both. Whoever takes a permission away has to look at the forms that are deployed. Without `AIV_TRUST_FILE` the Kit asks for no signature here. An operator sets that variable where the program is built, deployed and started. Then `aivk build`, `bundle`, `run`, `serve`, `generate`, `deploy`, `migrate`, `grants`, `rebalance`, `repartition`, `provision` and `dispatch` refuse to go on if the approval is missing or does not fit the forms. `aivk audit` and `aivk grants --disable` never ask for one, so an operator can always look and stop the service. The seal also helps if an editor has damaged a form: the message then has the command that fills it again with the values of the seal. The next build compares them with the signature.
 
 @checks tools/cli/tests/access_offline.rs, tools/cli/tests/access_roles.rs, tools/cli/tests/project_seal.rs, tools/cli/tests/people_postgres.rs, just publication-check
