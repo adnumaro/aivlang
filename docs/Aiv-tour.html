@@ -336,7 +336,7 @@ body:has(#tour[data-live]:not([hidden])) :is(#rail, .skip) {display:none}
         <a href="#tour-inventory" data-view="inventory" aria-label="Syntax inventory">Syntax<span> inventory</span></a>
         <a href="#tour-rejected" data-view="rejected">Diagnostics</a>
       </div>
-      <span class="tour-version">Aiv 0.3.0-dev.45</span>
+      <span class="tour-version">Aiv 0.3.0-dev.46</span>
       <button type="button" class="open-index" aria-controls="tour-index" aria-expanded="false">Index ☰</button>
     </div></header>
     <div id="tour-lessons">
@@ -344,7 +344,7 @@ body:has(#tour[data-live]:not([hidden])) :is(#rail, .skip) {display:none}
         <label><span>Find a lesson</span><input type="search" placeholder="Find a lesson…" autocomplete="off"></label>
         <select aria-label="Jump to topic"><option value="">Jump to topic…</option><option value="hello">First expressions</option><option value="linear-chain">Functions &amp; flow</option><option value="explicit-parameters">Types &amp; inference</option><option value="results">Results</option><option value="string-templates">Data &amp; collections</option><option value="json-worker">Workers &amp; streams</option><option value="module-boundaries">Modules &amp; authority</option><option value="policy-module">Policy modules</option><option value="contract-inputs">Contracts &amp; services</option><option value="server-setup">Server setup</option><option value="postgres-ledger">PostgreSQL &amp; policies</option><option value="linked-lists">Documents &amp; collaboration</option><option value="entity-schema">Infrastructure &amp; SQL</option><optgroup label="Field guides"><option value="reference">Types at a glance</option><option value="api">Imported types and calls</option><option value="syntax-review">When can parentheses go?</option><option value="deployment">Activate a PostgreSQL service</option><option value="privacy">Keep a reply opaque</option><option value="adapters">Call Gleam and Elixir packages</option><option value="native">Compile a native transition</option><option value="tooling">Ask the Kit about a function</option><option value="decisions">Check a finite decision</option></optgroup></select>
         <div class="rail-list"><div><h3>First expressions</h3><a href="#tour-hello"><span>01</span>Print a line</a><a href="#tour-expressions"><span>02</span>Print an expression</a><a href="#tour-print-text"><span>03</span>Print a string variable</a><a href="#tour-print-price"><span>04</span>Print a literal dollar</a><a href="#tour-truth"><span>05</span>Choose a Boolean</a><a href="#tour-precedence"><span>06</span>Group arithmetic</a><a href="#tour-integers"><span>07</span>Write the same integer</a><a href="#tour-division"><span>08</span>Split into whole groups</a><a href="#tour-floats"><span>09</span>Calculate with floats</a><a href="#tour-logic"><span>10</span>Combine conditions</a></div><div><h3>Functions &amp; flow</h3><a href="#tour-linear-chain"><span>11</span>Send a result forward</a><a href="#tour-chain-arguments"><span>12</span>Supply extra inputs</a><a href="#tour-no-arguments"><span>13</span>Name a value</a><a href="#tour-ordered-arguments"><span>14</span>Pass arguments in order</a><a href="#tour-local-types"><span>15</span>Leave out a parameter type</a><a href="#tour-local-bindings"><span>16</span>Name an intermediate value</a><a href="#tour-decision-rows"><span>17</span>Choose the first true row</a><a href="#tour-boolean-choice"><span>18</span>Express a two-way choice</a><a href="#tour-effectful-helper"><span>19</span>Sequence two effects</a><a href="#tour-nested-calls"><span>20</span>Call helpers inside a branch</a></div><div><h3>Types &amp; inference</h3><a href="#tour-explicit-parameters"><span>21</span>Take two typed inputs</a><a href="#tour-mixed-parameters"><span>22</span>Combine different types</a><a href="#tour-typed-pair"><span>23</span>Give a tuple its shape</a><a href="#tour-type-variables"><span>24</span>Reuse one helper for several types</a><a href="#tour-typed-result"><span>25</span>Type success and failure</a><a href="#tour-typed-dictionary"><span>26</span>Type keys and stored values</a><a href="#tour-named-parameters"><span>27</span>Keep two record types distinct</a><a href="#tour-codepoint-types"><span>28</span>Decode a single UTF-8 code point</a><a href="#tour-select-policy"><span>29</span>Switch a policy by value</a></div><div><h3>Results</h3><a href="#tour-results"><span>30</span>Return and match a failure</a></div><div><h3>Data &amp; collections</h3><a href="#tour-string-templates"><span>31</span>Write a ticket label</a><a href="#tour-unicode-length"><span>32</span>Measure a name</a><a href="#tour-tuple-fields"><span>33</span>Read a pair by position</a><a href="#tour-list-head"><span>34</span>Add someone to a queue</a><a href="#tour-list-functions"><span>35</span>Go through a list</a><a href="#tour-list-recursion"><span>36</span>Visit each item once</a><a href="#tour-case-guards"><span>37</span>Refine a match</a><a href="#tour-string-prefix"><span>38</span>Split a ticket code</a><a href="#tour-local-variants"><span>39</span>Represent two states</a><a href="#tour-domain-records"><span>40</span>Share a record across modules</a><a href="#tour-dictionary"><span>41</span>Look up a booking</a><a href="#tour-json-objects"><span>42</span>Build a JSON object</a><a href="#tour-json-paths"><span>43</span>Follow a nested JSON path</a><a href="#tour-json-numbers"><span>44</span>Keep numeric input strict</a></div><div><h3>Workers &amp; streams</h3><a href="#tour-json-worker"><span>45</span>Read one JSON line at a time</a><a href="#tour-list-module"><span>46</span>Count items in a JSON array</a><a href="#tour-text-module"><span>47</span>Clean a gate code</a><a href="#tour-pure-flow"><span>48</span>Replay an event in memory</a></div><div><h3>Modules &amp; authority</h3><a href="#tour-module-boundaries"><span>49</span>Call an exported function</a><a href="#tour-required-call"><span>50</span>Require a direct call</a><a href="#tour-scoped-resource"><span>51</span>Scope an effect to a store</a><a href="#tour-view-generation"><span>52</span>Reject a late reply</a></div><div><h3>Policy modules</h3><a href="#tour-policy-module"><span>53</span>Swap the policy behind a call</a></div><div><h3>Contracts &amp; services</h3><a href="#tour-contract-inputs"><span>54</span>Bind a project contract</a><a href="#tour-trace-values"><span>55</span>Trace a value</a><a href="#tour-transaction-vote"><span>56</span>Vote on a write</a><a href="#tour-projected-query"><span>57</span>Limit an HTTP query</a></div><div><h3>Server setup</h3><a href="#tour-server-setup"><span>58</span>Configure a server in aiv.toml</a><a href="#tour-publication"><span>59</span>Require independent approval</a></div><div><h3>PostgreSQL &amp; policies</h3><a href="#tour-postgres-ledger"><span>60</span>Append a revision</a><a href="#tour-postgres-reads"><span>61</span>Choose what each reader sees</a><a href="#tour-postgres-private"><span>62</span>Scope creation to an owner</a><a href="#tour-postgres-capacity"><span>63</span>Reserve units under a parent</a><a href="#tour-postgres-actor"><span>64</span>Restrict an edit to its author</a></div><div><h3>Documents &amp; collaboration</h3><a href="#tour-linked-lists"><span>65</span>Connect two lists in a single change</a><a href="#tour-document-roots"><span>66</span>Give each track its own revision</a><a href="#tour-track-rooms"><span>67</span>Share a live editing room</a></div><div><h3>Infrastructure &amp; SQL</h3><a href="#tour-entity-schema"><span>68</span>Generate a SQL projection</a><a href="#tour-native-reads"><span>69</span>Compile a native read plan</a></div><div><h3>Field guides</h3><a href="#tour-reference"><span>↳</span>Types at a glance</a><a href="#tour-api"><span>↳</span>Imported types and calls</a><a href="#tour-syntax-review"><span>↳</span>When can parentheses go?</a><a href="#tour-deployment"><span>↳</span>Activate a PostgreSQL service</a><a href="#tour-privacy"><span>↳</span>Keep a reply opaque</a><a href="#tour-adapters"><span>↳</span>Call Gleam and Elixir packages</a><a href="#tour-native"><span>↳</span>Compile a native transition</a><a href="#tour-tooling"><span>↳</span>Ask the Kit about a function</a><a href="#tour-decisions"><span>↳</span>Check a finite decision</a></div><p hidden>No lessons found.</p></div>
-        <div class="rail-end">69 lessons · 9 guides<span>0.3.0-dev.45</span></div>
+        <div class="rail-end">69 lessons · 9 guides<span>0.3.0-dev.46</span></div>
       </div>
       <div class="reading">
         <h1 class="sr">Aiv language tour</h1>
@@ -1988,8 +1988,8 @@ aivk form modules/domain exports<span class="lit-keyword">=</span>none</code></p
     <h2><a href="#tour-transaction-vote">Vote on a write <span aria-hidden="true">#</span></a></h2>
     <p>The host proposes a record. Return a vote to accept it or explain the refusal. Only the host writes to PostgreSQL.</p>
     <div class="example">
-      <div class="program"><div class="file-line"><span>src/main.aivl</span>
-    <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
+      <div class="program"><div class="file-line"><span>src/page.aivl</span>
+    <button type="button" class="clip" aria-label="Copy src/page.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code>main key next <span class="lit-value">Page</span> prior <span class="lit-keyword">=</span>
   next.title <span class="lit-keyword">==</span> <span class="lit-string">&quot;&quot;</span> <span class="lit-keyword">-&gt;</span> <span class="lit-value">Reject</span>(<span class="lit-string">&quot;empty_title&quot;</span>)
   _ <span class="lit-keyword">-&gt;</span> <span class="lit-value">Commit</span></code></pre></div>
@@ -1997,14 +1997,12 @@ aivk form modules/domain exports<span class="lit-keyword">=</span>none</code></p
     <button type="button" class="clip" aria-label="Copy src/domain.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code><span class="lit-value">Page</span>(title <span class="lit-value">String</span>)</code></pre></div></details><details class="project"><summary>contracts.sh</summary><div class="program"><div class="file-line"><span>contracts.sh</span>
     <button type="button" class="clip" aria-label="Copy contracts.sh"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
-    <pre tabindex="0"><code>aivk form modules/main exports<span class="lit-keyword">=</span>main imports<span class="lit-keyword">=</span>aiv/tx,domain
+    <pre tabindex="0"><code>aivk form modules/page exports<span class="lit-keyword">=</span>main imports<span class="lit-keyword">=</span>aiv/tx,domain
 aivk form modules/domain exports<span class="lit-keyword">=</span>none
 aivk form access/page title<span class="lit-keyword">=</span>member
 aivk form web/pages list<span class="lit-keyword">=</span>false</code></pre></div></details><details class="project"><summary>aiv.toml</summary><div class="program"><div class="file-line"><span>aiv.toml</span>
     <button type="button" class="clip" aria-label="Copy aiv.toml"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
-    <pre tabindex="0"><code>entry <span class="lit-keyword">=</span> <span class="lit-string">&quot;main&quot;</span>
-
-[encryption]
+    <pre tabindex="0"><code>[encryption]
 cipher <span class="lit-keyword">=</span> <span class="lit-string">&quot;aes-256-gcm&quot;</span>
 key_id <span class="lit-keyword">=</span> <span class="lit-string">&quot;v1&quot;</span>
 key_env <span class="lit-keyword">=</span> <span class="lit-string">&quot;AIV_TOUR_KEY&quot;</span>
@@ -2032,8 +2030,8 @@ bin/aivk inspect <span class="lit-value">PROJECT</span> --web</code></pre></div>
     <h2><a href="#tour-projected-query">Limit an HTTP query <span aria-hidden="true">#</span></a></h2>
     <p>POST /rooms/{key}/fits checks capacity. The Kit builds RoomView from the seats field selected in the form queries/fits. The query cannot read the owner note.</p>
     <div class="example">
-      <div class="program"><div class="file-line"><span>src/main.aivl</span>
-    <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
+      <div class="program"><div class="file-line"><span>src/room.aivl</span>
+    <button type="button" class="clip" aria-label="Copy src/room.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code>main key next <span class="lit-value">Room</span> prior <span class="lit-keyword">=</span>
   next.seats &lt; <span class="lit-value">0</span> <span class="lit-keyword">-&gt;</span> <span class="lit-value">Reject</span>(<span class="lit-string">&quot;negative_seats&quot;</span>)
   _ <span class="lit-keyword">-&gt;</span> <span class="lit-value">Commit</span>
@@ -2048,15 +2046,13 @@ fits room <span class="lit-value">RoomView</span> ask <span class="lit-value">Re
 <span class="lit-value">Answer</span>(allowed <span class="lit-value">Bool</span>)
 <span class="lit-value">Invalid</span>(field <span class="lit-value">String</span>)</code></pre></div></details><details class="project"><summary>contracts.sh</summary><div class="program"><div class="file-line"><span>contracts.sh</span>
     <button type="button" class="clip" aria-label="Copy contracts.sh"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
-    <pre tabindex="0"><code>aivk form modules/main exports<span class="lit-keyword">=</span>main,fits imports<span class="lit-keyword">=</span>aiv/tx,domain
+    <pre tabindex="0"><code>aivk form modules/room exports<span class="lit-keyword">=</span>main,fits imports<span class="lit-keyword">=</span>aiv/tx,domain
 aivk form modules/domain exports<span class="lit-keyword">=</span>none
 aivk form access/room seats<span class="lit-keyword">=</span>member
 aivk form web/rooms list<span class="lit-keyword">=</span>false
-aivk form queries/fits operation<span class="lit-keyword">=</span>main.fits reads<span class="lit-keyword">=</span>seats</code></pre></div></details><details class="project"><summary>aiv.toml</summary><div class="program"><div class="file-line"><span>aiv.toml</span>
+aivk form queries/fits operation<span class="lit-keyword">=</span>room.fits reads<span class="lit-keyword">=</span>seats</code></pre></div></details><details class="project"><summary>aiv.toml</summary><div class="program"><div class="file-line"><span>aiv.toml</span>
     <button type="button" class="clip" aria-label="Copy aiv.toml"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
-    <pre tabindex="0"><code>entry <span class="lit-keyword">=</span> <span class="lit-string">&quot;main&quot;</span>
-
-[encryption]
+    <pre tabindex="0"><code>[encryption]
 cipher <span class="lit-keyword">=</span> <span class="lit-string">&quot;aes-256-gcm&quot;</span>
 key_id <span class="lit-keyword">=</span> <span class="lit-string">&quot;v1&quot;</span>
 key_env <span class="lit-keyword">=</span> <span class="lit-string">&quot;AIV_TOUR_KEY&quot;</span>
@@ -2087,24 +2083,22 @@ bin/aivk inspect <span class="lit-value">PROJECT</span> --web</code></pre></div>
     <div class="example">
       <div class="program"><div class="file-line"><span>aiv.toml</span>
     <button type="button" class="clip" aria-label="Copy aiv.toml"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
-    <pre tabindex="0"><code>entry <span class="lit-keyword">=</span> <span class="lit-string">&quot;main&quot;</span>
-
-[encryption]
+    <pre tabindex="0"><code>[encryption]
 cipher <span class="lit-keyword">=</span> <span class="lit-string">&quot;aes-256-gcm&quot;</span>
 key_id <span class="lit-keyword">=</span> <span class="lit-string">&quot;v1&quot;</span>
 key_env <span class="lit-keyword">=</span> <span class="lit-string">&quot;AIV_TOUR_KEY&quot;</span>
 
 [postgres]
 role <span class="lit-keyword">=</span> <span class="lit-string">&quot;aiv_tour&quot;</span></code></pre></div>
-      <details class="project" open><summary>src/main.aivl</summary><div class="program"><div class="file-line"><span>src/main.aivl</span>
-    <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
+      <details class="project" open><summary>src/page.aivl</summary><div class="program"><div class="file-line"><span>src/page.aivl</span>
+    <button type="button" class="clip" aria-label="Copy src/page.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code>main key next <span class="lit-value">Page</span> prior <span class="lit-keyword">=</span>
   next.title <span class="lit-keyword">==</span> <span class="lit-string">&quot;&quot;</span> <span class="lit-keyword">-&gt;</span> <span class="lit-value">Reject</span>(<span class="lit-string">&quot;empty_title&quot;</span>)
   _ <span class="lit-keyword">-&gt;</span> <span class="lit-value">Commit</span></code></pre></div></details><details class="project" open><summary>src/domain.aivl</summary><div class="program"><div class="file-line"><span>src/domain.aivl</span>
     <button type="button" class="clip" aria-label="Copy src/domain.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code><span class="lit-value">Page</span>(title <span class="lit-value">String</span>, notes <span class="lit-value">String</span>)</code></pre></div></details><details class="project" open><summary>contracts.sh</summary><div class="program"><div class="file-line"><span>contracts.sh</span>
     <button type="button" class="clip" aria-label="Copy contracts.sh"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
-    <pre tabindex="0"><code>aivk form modules/main exports<span class="lit-keyword">=</span>main imports<span class="lit-keyword">=</span>aiv/tx,domain
+    <pre tabindex="0"><code>aivk form modules/page exports<span class="lit-keyword">=</span>main imports<span class="lit-keyword">=</span>aiv/tx,domain
 aivk form modules/domain exports<span class="lit-keyword">=</span>none
 aivk form access/page title<span class="lit-keyword">=</span>member
 aivk form web/pages list<span class="lit-keyword">=</span>false</code></pre></div></details>
@@ -2129,8 +2123,8 @@ bin/aivk inspect <span class="lit-value">PROJECT</span> --web</code></pre></div>
     <h2><a href="#tour-publication">Require independent approval <span aria-hidden="true">#</span></a></h2>
     <p>The write vote checks content. A separate access rule governs publication of the exact draft revision. Reading the draft, approving it and publishing it are separate capabilities.</p>
     <div class="example">
-      <div class="program"><div class="file-line"><span>src/main.aivl</span>
-    <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
+      <div class="program"><div class="file-line"><span>src/page.aivl</span>
+    <button type="button" class="clip" aria-label="Copy src/page.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code>main key next <span class="lit-value">Page</span> prior <span class="lit-keyword">=</span>
   t <span class="lit-keyword">=</span> protocol.<span class="lit-call">begin</span>(next)
   next.title <span class="lit-keyword">==</span> <span class="lit-string">&quot;&quot;</span> <span class="lit-keyword">-&gt;</span> protocol.<span class="lit-call">cancel</span>(t,<span class="lit-string">&quot;empty&quot;</span>)
@@ -2140,14 +2134,12 @@ bin/aivk inspect <span class="lit-value">PROJECT</span> --web</code></pre></div>
     <pre tabindex="0"><code><span class="lit-value">Status</span> <span class="lit-keyword">=</span> <span class="lit-value">Draft</span> | <span class="lit-value">Published</span>
 <span class="lit-value">Page</span>(title <span class="lit-value">String</span>, notes <span class="lit-value">String</span>, status <span class="lit-value">Status</span>)</code></pre></div></details><details class="project"><summary>contracts.sh</summary><div class="program"><div class="file-line"><span>contracts.sh</span>
     <button type="button" class="clip" aria-label="Copy contracts.sh"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
-    <pre tabindex="0"><code>aivk form modules/main exports<span class="lit-keyword">=</span>main imports<span class="lit-keyword">=</span>aiv/protocol,domain
+    <pre tabindex="0"><code>aivk form modules/page exports<span class="lit-keyword">=</span>main imports<span class="lit-keyword">=</span>aiv/protocol,domain
 aivk form modules/domain exports<span class="lit-keyword">=</span>none
 aivk form access/page title<span class="lit-keyword">=</span>member status<span class="lit-keyword">=</span>member notes<span class="lit-keyword">=</span>editor publish.field<span class="lit-keyword">=</span>status publish.minimum<span class="lit-keyword">=</span><span class="lit-value">2</span>
 aivk form web/pages list<span class="lit-keyword">=</span>false</code></pre></div></details><details class="project"><summary>aiv.toml</summary><div class="program"><div class="file-line"><span>aiv.toml</span>
     <button type="button" class="clip" aria-label="Copy aiv.toml"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
-    <pre tabindex="0"><code>entry <span class="lit-keyword">=</span> <span class="lit-string">&quot;main&quot;</span>
-
-[encryption]
+    <pre tabindex="0"><code>[encryption]
 cipher <span class="lit-keyword">=</span> <span class="lit-string">&quot;aes-256-gcm&quot;</span>
 key_id <span class="lit-keyword">=</span> <span class="lit-string">&quot;v1&quot;</span>
 key_env <span class="lit-keyword">=</span> <span class="lit-string">&quot;AIV_TOUR_KEY&quot;</span>
@@ -2176,8 +2168,8 @@ bin/aivk inspect <span class="lit-value">PROJECT</span> --web</code></pre></div>
     <h2><a href="#tour-postgres-ledger">Append a revision <span aria-hidden="true">#</span></a></h2>
     <p>A meter can start at any nonnegative reading and must never decrease. Aiv compares the proposal with the last committed reading. The host appends the accepted proposal.</p>
     <div class="example">
-      <div class="program"><div class="file-line"><span>src/main.aivl</span>
-    <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
+      <div class="program"><div class="file-line"><span>src/meter.aivl</span>
+    <button type="button" class="clip" aria-label="Copy src/meter.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code>main key next <span class="lit-value">Meter</span> prior <span class="lit-keyword">=</span>
   floor <span class="lit-keyword">=</span> <span class="lit-keyword">case</span> prior
     <span class="lit-value">Error</span>(<span class="lit-value">Nil</span>) <span class="lit-keyword">-&gt;</span> <span class="lit-value">0</span>
@@ -2188,14 +2180,12 @@ bin/aivk inspect <span class="lit-value">PROJECT</span> --web</code></pre></div>
     <button type="button" class="clip" aria-label="Copy src/domain.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code><span class="lit-value">Meter</span>(reading <span class="lit-value">Int</span>)</code></pre></div></details><details class="project"><summary>contracts.sh</summary><div class="program"><div class="file-line"><span>contracts.sh</span>
     <button type="button" class="clip" aria-label="Copy contracts.sh"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
-    <pre tabindex="0"><code>aivk form modules/main exports<span class="lit-keyword">=</span>main imports<span class="lit-keyword">=</span>aiv/tx,domain
+    <pre tabindex="0"><code>aivk form modules/meter exports<span class="lit-keyword">=</span>main imports<span class="lit-keyword">=</span>aiv/tx,domain
 aivk form modules/domain exports<span class="lit-keyword">=</span>none
 aivk form access/meter reading<span class="lit-keyword">=</span>member
 aivk form web/meters list<span class="lit-keyword">=</span>false</code></pre></div></details><details class="project"><summary>aiv.toml</summary><div class="program"><div class="file-line"><span>aiv.toml</span>
     <button type="button" class="clip" aria-label="Copy aiv.toml"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
-    <pre tabindex="0"><code>entry <span class="lit-keyword">=</span> <span class="lit-string">&quot;main&quot;</span>
-
-[encryption]
+    <pre tabindex="0"><code>[encryption]
 cipher <span class="lit-keyword">=</span> <span class="lit-string">&quot;aes-256-gcm&quot;</span>
 key_id <span class="lit-keyword">=</span> <span class="lit-string">&quot;v1&quot;</span>
 key_env <span class="lit-keyword">=</span> <span class="lit-string">&quot;AIV_TOUR_KEY&quot;</span>
@@ -2230,21 +2220,19 @@ bin/aivk inspect <span class="lit-value">PROJECT</span> --web
     <h2><a href="#tour-postgres-reads">Choose what each reader sees <span aria-hidden="true">#</span></a></h2>
     <p>Members may read a ticket title and its open flag. The note stays with the owner. Only the flag also gets a plaintext SQL copy.</p>
     <div class="example">
-      <div class="program"><div class="file-line"><span>src/main.aivl</span>
-    <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
+      <div class="program"><div class="file-line"><span>src/ticket.aivl</span>
+    <button type="button" class="clip" aria-label="Copy src/ticket.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code>main ticket <span class="lit-value">Ticket</span> <span class="lit-keyword">=</span> ticket.title <span class="lit-keyword">!=</span> <span class="lit-string">&quot;&quot;</span></code></pre></div>
       <details class="project"><summary>src/domain.aivl</summary><div class="program"><div class="file-line"><span>src/domain.aivl</span>
     <button type="button" class="clip" aria-label="Copy src/domain.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code><span class="lit-value">Ticket</span>(title <span class="lit-value">String</span>, open <span class="lit-value">Bool</span>, note <span class="lit-value">String</span>)</code></pre></div></details><details class="project"><summary>contracts.sh</summary><div class="program"><div class="file-line"><span>contracts.sh</span>
     <button type="button" class="clip" aria-label="Copy contracts.sh"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
-    <pre tabindex="0"><code>aivk form modules/main exports<span class="lit-keyword">=</span>main imports<span class="lit-keyword">=</span>aiv/tx,domain
+    <pre tabindex="0"><code>aivk form modules/ticket exports<span class="lit-keyword">=</span>main imports<span class="lit-keyword">=</span>aiv/tx,domain
 aivk form modules/domain exports<span class="lit-keyword">=</span>none
 aivk form access/ticket title<span class="lit-keyword">=</span>member open<span class="lit-keyword">=</span>member sql.plaintext<span class="lit-keyword">=</span>open
 aivk form web/tickets list<span class="lit-keyword">=</span>false</code></pre></div></details><details class="project"><summary>aiv.toml</summary><div class="program"><div class="file-line"><span>aiv.toml</span>
     <button type="button" class="clip" aria-label="Copy aiv.toml"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
-    <pre tabindex="0"><code>entry <span class="lit-keyword">=</span> <span class="lit-string">&quot;main&quot;</span>
-
-[encryption]
+    <pre tabindex="0"><code>[encryption]
 cipher <span class="lit-keyword">=</span> <span class="lit-string">&quot;aes-256-gcm&quot;</span>
 key_id <span class="lit-keyword">=</span> <span class="lit-string">&quot;v1&quot;</span>
 key_env <span class="lit-keyword">=</span> <span class="lit-string">&quot;AIV_TOUR_KEY&quot;</span>
@@ -2275,21 +2263,19 @@ bin/aivk inspect <span class="lit-value">PROJECT</span> --web
     <h2><a href="#tour-postgres-private">Scope creation to an owner <span aria-hidden="true">#</span></a></h2>
     <p>A private collection gives each approved owner two note slots. The application validates the text. The host allocates a key for that subject.</p>
     <div class="example">
-      <div class="program"><div class="file-line"><span>src/main.aivl</span>
-    <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
+      <div class="program"><div class="file-line"><span>src/note.aivl</span>
+    <button type="button" class="clip" aria-label="Copy src/note.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code>main note <span class="lit-value">Note</span> <span class="lit-keyword">=</span> note.text <span class="lit-keyword">!=</span> <span class="lit-string">&quot;&quot;</span></code></pre></div>
       <details class="project"><summary>src/domain.aivl</summary><div class="program"><div class="file-line"><span>src/domain.aivl</span>
     <button type="button" class="clip" aria-label="Copy src/domain.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code><span class="lit-value">Note</span>(text <span class="lit-value">String</span>)</code></pre></div></details><details class="project"><summary>contracts.sh</summary><div class="program"><div class="file-line"><span>contracts.sh</span>
     <button type="button" class="clip" aria-label="Copy contracts.sh"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
-    <pre tabindex="0"><code>aivk form modules/main exports<span class="lit-keyword">=</span>main imports<span class="lit-keyword">=</span>aiv/tx,domain
+    <pre tabindex="0"><code>aivk form modules/note exports<span class="lit-keyword">=</span>main imports<span class="lit-keyword">=</span>aiv/tx,domain
 aivk form modules/domain exports<span class="lit-keyword">=</span>none
 aivk form access/note text<span class="lit-keyword">=</span>owner
 aivk form web/notes list<span class="lit-keyword">=</span>true owned<span class="lit-keyword">=</span><span class="lit-value">2</span></code></pre></div></details><details class="project"><summary>aiv.toml</summary><div class="program"><div class="file-line"><span>aiv.toml</span>
     <button type="button" class="clip" aria-label="Copy aiv.toml"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
-    <pre tabindex="0"><code>entry <span class="lit-keyword">=</span> <span class="lit-string">&quot;main&quot;</span>
-
-[encryption]
+    <pre tabindex="0"><code>[encryption]
 cipher <span class="lit-keyword">=</span> <span class="lit-string">&quot;aes-256-gcm&quot;</span>
 key_id <span class="lit-keyword">=</span> <span class="lit-string">&quot;v1&quot;</span>
 key_env <span class="lit-keyword">=</span> <span class="lit-string">&quot;AIV_TOUR_KEY&quot;</span>
@@ -2322,8 +2308,8 @@ bin/aivk inspect <span class="lit-value">PROJECT</span> --web
     <h2><a href="#tour-postgres-capacity">Reserve units under a parent <span aria-hidden="true">#</span></a></h2>
     <p>A load belongs to one trip. Accept positive weights before closing time. The host checks the total against the trip quota in the same PostgreSQL transaction.</p>
     <div class="example">
-      <div class="program"><div class="file-line"><span>src/main.aivl</span>
-    <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
+      <div class="program"><div class="file-line"><span>src/trip.aivl</span>
+    <button type="button" class="clip" aria-label="Copy src/trip.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code>main trip <span class="lit-value">Trip</span> <span class="lit-keyword">=</span> trip.quota &gt;<span class="lit-keyword">=</span> <span class="lit-value">0</span>
 
 pack clock trip input <span class="lit-keyword">=</span>
@@ -2335,19 +2321,17 @@ pack clock trip input <span class="lit-keyword">=</span>
     <pre tabindex="0"><code><span class="lit-value">Trip</span>(quota <span class="lit-value">Int</span>, closes <span class="lit-value">Int</span>)
 <span class="lit-value">Clock</span>(now <span class="lit-value">Int</span>)
 <span class="lit-value">Request</span>(kg <span class="lit-value">Int</span>)
-<span class="lit-value">Load</span>(weight <span class="lit-value">Int</span>)</code></pre></div></details><details class="project"><summary>contracts/modules/main.aivl</summary><div class="program"><div class="file-line"><span>contracts/modules/main.aivl</span>
-    <button type="button" class="clip" aria-label="Copy contracts/modules/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
+<span class="lit-value">Load</span>(weight <span class="lit-value">Int</span>)</code></pre></div></details><details class="project"><summary>contracts/modules/trip.aivl</summary><div class="program"><div class="file-line"><span>contracts/modules/trip.aivl</span>
+    <button type="button" class="clip" aria-label="Copy contracts/modules/trip.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code><span class="lit-value">PackInput</span>(clock <span class="lit-value">Clock</span>, trip <span class="lit-value">Trip</span>, input <span class="lit-value">Request</span>)</code></pre></div></details><details class="project"><summary>contracts.sh</summary><div class="program"><div class="file-line"><span>contracts.sh</span>
     <button type="button" class="clip" aria-label="Copy contracts.sh"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
-    <pre tabindex="0"><code>aivk form modules/main exports<span class="lit-keyword">=</span>main,pack imports<span class="lit-keyword">=</span>domain
+    <pre tabindex="0"><code>aivk form modules/trip exports<span class="lit-keyword">=</span>main,pack imports<span class="lit-keyword">=</span>domain
 aivk form modules/domain exports<span class="lit-keyword">=</span>none
 aivk form access/trip quota<span class="lit-keyword">=</span>editor closes<span class="lit-keyword">=</span>editor
 aivk form web/trips list<span class="lit-keyword">=</span>false
-aivk form records/loads create<span class="lit-keyword">=</span>main.pack write<span class="lit-keyword">=</span>editor capacity<span class="lit-keyword">=</span>quota units<span class="lit-keyword">=</span>weight</code></pre></div></details><details class="project"><summary>aiv.toml</summary><div class="program"><div class="file-line"><span>aiv.toml</span>
+aivk form records/loads create<span class="lit-keyword">=</span>trip.pack write<span class="lit-keyword">=</span>editor capacity<span class="lit-keyword">=</span>quota units<span class="lit-keyword">=</span>weight</code></pre></div></details><details class="project"><summary>aiv.toml</summary><div class="program"><div class="file-line"><span>aiv.toml</span>
     <button type="button" class="clip" aria-label="Copy aiv.toml"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
-    <pre tabindex="0"><code>entry <span class="lit-keyword">=</span> <span class="lit-string">&quot;main&quot;</span>
-
-[encryption]
+    <pre tabindex="0"><code>[encryption]
 cipher <span class="lit-keyword">=</span> <span class="lit-string">&quot;aes-256-gcm&quot;</span>
 key_id <span class="lit-keyword">=</span> <span class="lit-string">&quot;v1&quot;</span>
 key_env <span class="lit-keyword">=</span> <span class="lit-string">&quot;AIV_TOUR_KEY&quot;</span>
@@ -2377,8 +2361,8 @@ bin/aivk inspect <span class="lit-value">PROJECT</span> --web</code></pre></div>
     <h2><a href="#tour-postgres-actor">Restrict an edit to its author <span aria-hidden="true">#</span></a></h2>
     <p>Editors and owners can submit edits. The update checks the original creator too. Changing the title must preserve the task’s position.</p>
     <div class="example">
-      <div class="program"><div class="file-line"><span>src/main.aivl</span>
-    <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
+      <div class="program"><div class="file-line"><span>src/board.aivl</span>
+    <button type="button" class="clip" aria-label="Copy src/board.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code>main board <span class="lit-value">Board</span> <span class="lit-keyword">=</span> board.limit &gt; <span class="lit-value">0</span>
 
 add ctx board input <span class="lit-keyword">=</span>
@@ -2396,20 +2380,18 @@ set old title <span class="lit-keyword">=</span> <span class="lit-value">Task</s
 <span class="lit-value">Slot</span>(position <span class="lit-value">Int</span>)
 <span class="lit-value">Who</span>(actor <span class="lit-value">String</span>, author <span class="lit-value">String</span>)
 <span class="lit-value">Title</span>(title <span class="lit-value">String</span>)
-<span class="lit-value">Task</span>(title <span class="lit-value">String</span>, rank <span class="lit-value">Int</span>)</code></pre></div></details><details class="project"><summary>contracts/modules/main.aivl</summary><div class="program"><div class="file-line"><span>contracts/modules/main.aivl</span>
-    <button type="button" class="clip" aria-label="Copy contracts/modules/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
+<span class="lit-value">Task</span>(title <span class="lit-value">String</span>, rank <span class="lit-value">Int</span>)</code></pre></div></details><details class="project"><summary>contracts/modules/board.aivl</summary><div class="program"><div class="file-line"><span>contracts/modules/board.aivl</span>
+    <button type="button" class="clip" aria-label="Copy contracts/modules/board.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code><span class="lit-value">AddInput</span>(ctx <span class="lit-value">Slot</span>, board <span class="lit-value">Board</span>, input <span class="lit-value">Title</span>)
 <span class="lit-value">RenameInput</span>(ctx <span class="lit-value">Who</span>, board <span class="lit-value">Board</span>, old <span class="lit-value">Task</span>, input <span class="lit-value">Title</span>)</code></pre></div></details><details class="project"><summary>contracts.sh</summary><div class="program"><div class="file-line"><span>contracts.sh</span>
     <button type="button" class="clip" aria-label="Copy contracts.sh"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
-    <pre tabindex="0"><code>aivk form modules/main exports<span class="lit-keyword">=</span>main,add,rename imports<span class="lit-keyword">=</span>domain
+    <pre tabindex="0"><code>aivk form modules/board exports<span class="lit-keyword">=</span>main,add,rename imports<span class="lit-keyword">=</span>domain
 aivk form modules/domain exports<span class="lit-keyword">=</span>none
 aivk form access/board limit<span class="lit-keyword">=</span>editor
 aivk form web/boards list<span class="lit-keyword">=</span>false
-aivk form records/tasks create<span class="lit-keyword">=</span>main.add write<span class="lit-keyword">=</span>editor capacity<span class="lit-keyword">=</span>limit update<span class="lit-keyword">=</span>'rename main.rename'</code></pre></div></details><details class="project"><summary>aiv.toml</summary><div class="program"><div class="file-line"><span>aiv.toml</span>
+aivk form records/tasks create<span class="lit-keyword">=</span>board.add write<span class="lit-keyword">=</span>editor capacity<span class="lit-keyword">=</span>limit update<span class="lit-keyword">=</span>'rename board.rename'</code></pre></div></details><details class="project"><summary>aiv.toml</summary><div class="program"><div class="file-line"><span>aiv.toml</span>
     <button type="button" class="clip" aria-label="Copy aiv.toml"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
-    <pre tabindex="0"><code>entry <span class="lit-keyword">=</span> <span class="lit-string">&quot;main&quot;</span>
-
-[encryption]
+    <pre tabindex="0"><code>[encryption]
 cipher <span class="lit-keyword">=</span> <span class="lit-string">&quot;aes-256-gcm&quot;</span>
 key_id <span class="lit-keyword">=</span> <span class="lit-string">&quot;v1&quot;</span>
 key_env <span class="lit-keyword">=</span> <span class="lit-string">&quot;AIV_TOUR_KEY&quot;</span>
@@ -2444,8 +2426,8 @@ bin/aivk inspect <span class="lit-value">PROJECT</span> --web
     <h2><a href="#tour-linked-lists">Connect two lists in a single change <span aria-hidden="true">#</span></a></h2>
     <p>A conference has tracks and talks. Every talk needs a track and a positive duration. The host checks links. Aiv decides whether the duration is valid.</p>
     <div class="example">
-      <div class="program"><div class="file-line"><span>src/main.aivl</span>
-    <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
+      <div class="program"><div class="file-line"><span>src/event.aivl</span>
+    <button type="button" class="clip" aria-label="Copy src/event.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code>main event <span class="lit-value">Event</span> <span class="lit-keyword">=</span> <span class="lit-call">all</span>(event.talks,valid)
 
 valid t <span class="lit-value">Talk</span> <span class="lit-keyword">=</span> t.minutes &gt; <span class="lit-value">0</span></code></pre></div>
@@ -2455,16 +2437,14 @@ valid t <span class="lit-value">Talk</span> <span class="lit-keyword">=</span> t
 <span class="lit-value">Talk</span>(id <span class="lit-value">String</span>, track <span class="lit-value">String</span>, minutes <span class="lit-value">Int</span>)
 <span class="lit-value">Event</span>(name <span class="lit-value">String</span>, tracks <span class="lit-value">List</span>(<span class="lit-value">Track</span>), talks <span class="lit-value">List</span>(<span class="lit-value">Talk</span>))</code></pre></div></details><details class="project"><summary>contracts.sh</summary><div class="program"><div class="file-line"><span>contracts.sh</span>
     <button type="button" class="clip" aria-label="Copy contracts.sh"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
-    <pre tabindex="0"><code>aivk form modules/main exports<span class="lit-keyword">=</span>main imports<span class="lit-keyword">=</span>aiv/tx,domain
+    <pre tabindex="0"><code>aivk form modules/event exports<span class="lit-keyword">=</span>main imports<span class="lit-keyword">=</span>aiv/tx,domain
 aivk form modules/domain exports<span class="lit-keyword">=</span>none
 aivk form access/event name<span class="lit-keyword">=</span>member tracks<span class="lit-keyword">=</span>member talks<span class="lit-keyword">=</span>member
 aivk form web/events list<span class="lit-keyword">=</span>true
 aivk form collections/tracks limit<span class="lit-keyword">=</span><span class="lit-value">8</span> write<span class="lit-keyword">=</span>editor
 aivk form collections/talks limit<span class="lit-keyword">=</span><span class="lit-value">32</span> write<span class="lit-keyword">=</span>editor refs<span class="lit-keyword">=</span>'track tracks'</code></pre></div></details><details class="project"><summary>aiv.toml</summary><div class="program"><div class="file-line"><span>aiv.toml</span>
     <button type="button" class="clip" aria-label="Copy aiv.toml"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
-    <pre tabindex="0"><code>entry <span class="lit-keyword">=</span> <span class="lit-string">&quot;main&quot;</span>
-
-[encryption]
+    <pre tabindex="0"><code>[encryption]
 cipher <span class="lit-keyword">=</span> <span class="lit-string">&quot;aes-256-gcm&quot;</span>
 key_id <span class="lit-keyword">=</span> <span class="lit-string">&quot;v1&quot;</span>
 key_env <span class="lit-keyword">=</span> <span class="lit-string">&quot;AIV_TOUR_KEY&quot;</span>
@@ -2500,8 +2480,8 @@ bin/aivk inspect <span class="lit-value">PROJECT</span> --web</code></pre></div>
     <h2><a href="#tour-document-roots">Give each track its own revision <span aria-hidden="true">#</span></a></h2>
     <p>Add speaker profiles. A talk belongs to one track and can link to a speaker. Two tracks can change independently while sharing a speaker.</p>
     <div class="example">
-      <div class="program"><div class="file-line"><span>src/main.aivl</span>
-    <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
+      <div class="program"><div class="file-line"><span>src/event.aivl</span>
+    <button type="button" class="clip" aria-label="Copy src/event.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code>main event <span class="lit-value">Event</span> <span class="lit-keyword">=</span> <span class="lit-call">fits</span>(event.talks,<span class="lit-value">90</span>)
 
 fits talks <span class="lit-value">List</span>(<span class="lit-value">Talk</span>) left <span class="lit-keyword">=</span> <span class="lit-keyword">case</span> talks
@@ -2515,7 +2495,7 @@ fits talks <span class="lit-value">List</span>(<span class="lit-value">Talk</spa
 <span class="lit-value">Talk</span>(id <span class="lit-value">String</span>, track <span class="lit-value">String</span>, speaker <span class="lit-value">Result</span>(<span class="lit-value">String</span>, <span class="lit-value">Nil</span>), minutes <span class="lit-value">Int</span>)
 <span class="lit-value">Event</span>(name <span class="lit-value">String</span>, tracks <span class="lit-value">List</span>(<span class="lit-value">Track</span>), talks <span class="lit-value">List</span>(<span class="lit-value">Talk</span>), speakers <span class="lit-value">List</span>(<span class="lit-value">Speaker</span>))</code></pre></div></details><details class="project"><summary>contracts.sh</summary><div class="program"><div class="file-line"><span>contracts.sh</span>
     <button type="button" class="clip" aria-label="Copy contracts.sh"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
-    <pre tabindex="0"><code>aivk form modules/main exports<span class="lit-keyword">=</span>main imports<span class="lit-keyword">=</span>aiv/tx,domain
+    <pre tabindex="0"><code>aivk form modules/event exports<span class="lit-keyword">=</span>main imports<span class="lit-keyword">=</span>aiv/tx,domain
 aivk form modules/domain exports<span class="lit-keyword">=</span>none
 aivk form access/event name<span class="lit-keyword">=</span>member tracks<span class="lit-keyword">=</span>member talks<span class="lit-keyword">=</span>member speakers<span class="lit-keyword">=</span>member
 aivk form web/events list<span class="lit-keyword">=</span>true
@@ -2523,9 +2503,7 @@ aivk form collections/tracks limit<span class="lit-keyword">=</span><span class=
 aivk form collections/speakers limit<span class="lit-keyword">=</span><span class="lit-value">64</span> write<span class="lit-keyword">=</span>editor document<span class="lit-keyword">=</span>true
 aivk form collections/talks limit<span class="lit-keyword">=</span><span class="lit-value">32</span> write<span class="lit-keyword">=</span>editor refs<span class="lit-keyword">=</span>'speaker speakers, track tracks'</code></pre></div></details><details class="project"><summary>aiv.toml</summary><div class="program"><div class="file-line"><span>aiv.toml</span>
     <button type="button" class="clip" aria-label="Copy aiv.toml"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
-    <pre tabindex="0"><code>entry <span class="lit-keyword">=</span> <span class="lit-string">&quot;main&quot;</span>
-
-[encryption]
+    <pre tabindex="0"><code>[encryption]
 cipher <span class="lit-keyword">=</span> <span class="lit-string">&quot;aes-256-gcm&quot;</span>
 key_id <span class="lit-keyword">=</span> <span class="lit-string">&quot;v1&quot;</span>
 key_env <span class="lit-keyword">=</span> <span class="lit-string">&quot;AIV_TOUR_KEY&quot;</span>
@@ -2562,8 +2540,8 @@ bin/aivk inspect <span class="lit-value">PROJECT</span> --web</code></pre></div>
     <h2><a href="#tour-track-rooms">Share a live editing room <span aria-hidden="true">#</span></a></h2>
     <p>In this smaller project each track has a name and a venue. The room reports presence and revisions. The application still validates each proposed change.</p>
     <div class="example">
-      <div class="program"><div class="file-line"><span>src/main.aivl</span>
-    <button type="button" class="clip" aria-label="Copy src/main.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
+      <div class="program"><div class="file-line"><span>src/event.aivl</span>
+    <button type="button" class="clip" aria-label="Copy src/event.aivl"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
     <pre tabindex="0"><code>main event <span class="lit-value">Event</span> <span class="lit-keyword">=</span> <span class="lit-keyword">case</span> event.tracks
   [] <span class="lit-keyword">-&gt;</span> <span class="lit-value">True</span>
   [track] <span class="lit-keyword">-&gt;</span> track.name <span class="lit-keyword">!=</span> <span class="lit-string">&quot;&quot;</span> <span class="lit-keyword">&amp;&amp;</span> track.venue <span class="lit-keyword">!=</span> <span class="lit-string">&quot;&quot;</span>
@@ -2573,15 +2551,13 @@ bin/aivk inspect <span class="lit-value">PROJECT</span> --web</code></pre></div>
     <pre tabindex="0"><code><span class="lit-value">Track</span>(id <span class="lit-value">String</span>, name <span class="lit-value">String</span>, venue <span class="lit-value">String</span>)
 <span class="lit-value">Event</span>(name <span class="lit-value">String</span>, tracks <span class="lit-value">List</span>(<span class="lit-value">Track</span>))</code></pre></div></details><details class="project"><summary>contracts.sh</summary><div class="program"><div class="file-line"><span>contracts.sh</span>
     <button type="button" class="clip" aria-label="Copy contracts.sh"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
-    <pre tabindex="0"><code>aivk form modules/main exports<span class="lit-keyword">=</span>main imports<span class="lit-keyword">=</span>aiv/tx,domain
+    <pre tabindex="0"><code>aivk form modules/event exports<span class="lit-keyword">=</span>main imports<span class="lit-keyword">=</span>aiv/tx,domain
 aivk form modules/domain exports<span class="lit-keyword">=</span>none
 aivk form access/event name<span class="lit-keyword">=</span>member tracks<span class="lit-keyword">=</span>member
 aivk form web/events list<span class="lit-keyword">=</span>true
 aivk form collections/tracks limit<span class="lit-keyword">=</span><span class="lit-value">8</span> write<span class="lit-keyword">=</span>editor document<span class="lit-keyword">=</span>true rooms<span class="lit-keyword">=</span>true</code></pre></div></details><details class="project"><summary>aiv.toml</summary><div class="program"><div class="file-line"><span>aiv.toml</span>
     <button type="button" class="clip" aria-label="Copy aiv.toml"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M3 11H2.5A1.5 1.5 0 0 1 1 9.5V2.6C1 1.7 1.7 1 2.5 1H9c1 0 1.5.5 1.5 1.5V3"/></svg><span>Copy</span></button></div>
-    <pre tabindex="0"><code>entry <span class="lit-keyword">=</span> <span class="lit-string">&quot;main&quot;</span>
-
-[encryption]
+    <pre tabindex="0"><code>[encryption]
 cipher <span class="lit-keyword">=</span> <span class="lit-string">&quot;aes-256-gcm&quot;</span>
 key_id <span class="lit-keyword">=</span> <span class="lit-string">&quot;v1&quot;</span>
 key_env <span class="lit-keyword">=</span> <span class="lit-string">&quot;AIV_TOUR_KEY&quot;</span>
@@ -3085,7 +3061,7 @@ must_allow <span class="lit-keyword">=</span> [{role<span class="lit-keyword">=<
     </div>
     <div id="tour-inventory" tabindex="-1">
       <div id="tour-rejected" tabindex="-1"></div><div id="tour-multiple" tabindex="-1"></div>
-      <div class="overline">Aiv 0.3.0-dev.45</div>
+      <div class="overline">Aiv 0.3.0-dev.46</div>
       <h1>Syntax inventory</h1>
       <p class="intro-line"><a href="#tour-multiple">25 of 152 operations</a> have multiple accepted forms in this sample.
         14 have an equivalent spelling beyond sugar. The other 11 have only sugar or its expansion as an alternative.</p>
@@ -6974,17 +6950,17 @@ decide actor =
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
     <details class="comparison"><summary>2 rejected · 3 alternatives tested</summary>
-      <p><b>src/main.aivl</b> · A refusal carries a reason. The result must be a transaction vote.</p>
+      <p><b>src/page.aivl</b> · A refusal carries a reason. The result must be a transaction vote.</p>
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>Error(&quot;empty_title&quot;)</code></div>
       <div><p>An Error is a Result. The host expects a vote.</p>
-      <p class="location"><strong>T001</strong> · src/main.aivl:3:3</p><p class="message">Expected Result(a, String) and found Decision.</p>
+      <p class="location"><strong>T001</strong> · src/page.aivl:3:3</p><p class="message">Expected Result(a, String) and found Decision.</p>
         
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>Reject</code></div>
       <div><p>The reason is missing.</p>
-      <p class="location"><strong>T001</strong> · src/main.aivl:3:3</p><p class="message">Expected fn(String) -&gt; Decision and found Decision.</p>
+      <p class="location"><strong>T001</strong> · src/page.aivl:3:3</p><p class="message">Expected fn(String) -&gt; Decision and found Decision.</p>
         
       </div>
     </div><div class="probe allowed">
@@ -7003,7 +6979,7 @@ decide actor =
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
     <details class="comparison"><summary>1 rejected · 2 alternatives tested</summary>
-      <p><b>src/main.aivl</b> · The constructor carries nothing. The host already has the proposed record.</p>
+      <p><b>src/page.aivl</b> · The constructor carries nothing. The host already has the proposed record.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Corrected by aivk build</span><code>_ -&gt; Commit()</code></div>
       <div><p>A constructor without fields takes no parentheses.</p>
@@ -7012,7 +6988,7 @@ decide actor =
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>_ -&gt; Commit(next)</code></div>
       <div><p>The vote never carries the record.</p>
-      <p class="location"><strong>T001</strong> · src/main.aivl:3:8</p><p class="message">Type mismatch
+      <p class="location"><strong>T001</strong> · src/page.aivl:3:8</p><p class="message">Type mismatch
 This value is being called as a function but its type is:
 
     Decision</p>
@@ -7029,17 +7005,17 @@ This value is being called as a function but its type is:
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
     <details class="comparison"><summary>2 rejected · 3 alternatives tested</summary>
-      <p><b>src/main.aivl</b> · Use a fresh name for the generated type. Room already names the stored record.</p>
+      <p><b>src/room.aivl</b> · Use a fresh name for the generated type. Room already names the stored record.</p>
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>room Room</code></div>
       <div><p>Room already names the stored record.</p>
-      <p class="location"><strong>H005</strong> · Project</p><p class="message">queries/fits reads seats, and the type of the first parameter of main.fits has note, seats. Give both the same fields.</p>
+      <p class="location"><strong>H005</strong> · Project</p><p class="message">queries/fits reads seats, and the type of the first parameter of room.fits has note, seats. Give both the same fields.</p>
         
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>room</code></div>
       <div><p>The Kit needs a name for the type that it generates.</p>
-      <p class="location"><strong>H005</strong> · src/main.aivl:5:6</p><p class="message">Name a fresh domain record on the first query parameter. Keep its fields in the form of the query.</p>
+      <p class="location"><strong>H005</strong> · src/room.aivl:5:6</p><p class="message">Name a fresh domain record on the first query parameter. Keep its fields in the form of the query.</p>
         
       </div>
     </div><div class="probe allowed">
@@ -7058,7 +7034,7 @@ This value is being called as a function but its type is:
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
     <details class="comparison"><summary>1 rejected · 3 alternatives tested</summary>
-      <p><b>src/main.aivl</b> · Wrap the payload in Error to return a failure beside a possible answer.</p>
+      <p><b>src/room.aivl</b> · Wrap the payload in Error to return a failure beside a possible answer.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Corrected by aivk build</span><code>&quot;count&quot; |&gt; Invalid Error</code></div>
       <div><p>Constructors nest. A pipe is for calls.</p>
@@ -7096,7 +7072,7 @@ This value is being called as a function but its type is:
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>aivk form web/pages port=8443</code></div>
       <div><p>The port belongs to the serve command.</p>
-      <p class="location"><strong>U002</strong> · Project</p><p class="message">contracts/web/pages.aivf · port · There is no such field. The fields are list, owned.</p>
+      <p class="location"><strong>U002</strong> · Project</p><p class="message">contracts/web/pages.aivf · port · There is no such field. The fields are record, list, first, owned, create, update.</p>
         
       </div>
     </div>
@@ -7120,7 +7096,7 @@ This value is being called as a function but its type is:
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>key_file = &quot;key.bin&quot;</code></div>
       <div>
-      <p class="location"><strong>A000</strong> · Project</p><p class="message">Invalid aiv.toml near byte 16. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role, with shards and rebalance for several servers. Never paste key material.</p>
+      <p class="location"><strong>A000</strong> · Project</p><p class="message">Invalid aiv.toml near byte 0. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role, with shards and rebalance for several servers. Never paste key material.</p>
         
       </div>
     </div>
@@ -7134,7 +7110,7 @@ This value is being called as a function but its type is:
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
     <details class="comparison"><summary>1 rejected · 2 alternatives tested</summary>
-      <p><b>src/main.aivl</b> · The entry contract fixes the key type and the prior result type.</p>
+      <p><b>src/page.aivl</b> · The entry contract fixes the key type and the prior result type.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Corrected by aivk build</span><code>main key String next Page prior Result(Page,Nil) =</code></div>
       <div><p>The entry contract already gives the other two types.</p>
@@ -7143,7 +7119,7 @@ This value is being called as a function but its type is:
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>main key next Page prior Page =</code></div>
       <div><p>The prior can be absent on creation.</p>
-      <p class="location"><strong>D004</strong> · src/main.aivl:1:1</p><p class="message">Typed transaction · Expected main(String, T, Result(T, Nil)) with the same nominal T.
+      <p class="location"><strong>D004</strong> · src/page.aivl:1:1</p><p class="message">Typed transaction · Expected main(String, T, Result(T, Nil)) with the same nominal T.
 To derive the key and previous value types, annotate only the second parameter of main.</p>
         <p>Use a closed record. See aivk teach --error D004.</p>
       </div>
@@ -7182,17 +7158,17 @@ U018 · contracts/access/page.aivf · publish.minimum · Give the number of appr
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
     <details class="comparison"><summary>2 rejected · 2 alternatives tested</summary>
-      <p><b>src/main.aivl</b> · Resolve each returning path exactly once.</p>
+      <p><b>src/page.aivl</b> · Resolve each returning path exactly once.</p>
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>protocol.commit(next)</code></div>
       <div>
-      <p class="location"><strong>T001</strong> · src/main.aivl:4:24</p><p class="message">Expected Transaction(a) and found Page.</p>
+      <p class="location"><strong>T001</strong> · src/page.aivl:4:24</p><p class="message">Expected Transaction(a) and found Page.</p>
         
       </div>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>next |&gt; protocol.begin protocol.commit</code></div>
       <div><p>The handle needs a name of its own before a step can use it.</p>
-      <p class="location"><strong>L002</strong> · src/main.aivl:4:16</p><p class="message">main.main · Sequence protocol steps in bindings, case subjects or direct expressions.</p>
+      <p class="location"><strong>L002</strong> · src/page.aivl:4:16</p><p class="message">page.main · Sequence protocol steps in bindings, case subjects or direct expressions.</p>
         
       </div>
     </div>
@@ -7215,7 +7191,7 @@ U018 · contracts/access/page.aivf · publish.minimum · Give the number of appr
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>aivk form web/meters base=/meters</code></div>
       <div>
-      <p class="location"><strong>U002</strong> · Project</p><p class="message">contracts/web/meters.aivf · base · There is no such field. The fields are list, owned.</p>
+      <p class="location"><strong>U002</strong> · Project</p><p class="message">contracts/web/meters.aivf · base · There is no such field. The fields are record, list, first, owned, create, update.</p>
         
       </div>
     </div>
@@ -7233,7 +7209,7 @@ U018 · contracts/access/page.aivf · publish.minimum · Give the number of appr
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>login = &quot;aiv_tour&quot;</code></div>
       <div>
-      <p class="location"><strong>A000</strong> · Project</p><p class="message">Invalid aiv.toml near byte 103. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role, with shards and rebalance for several servers. Never paste key material.</p>
+      <p class="location"><strong>A000</strong> · Project</p><p class="message">Invalid aiv.toml near byte 87. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role, with shards and rebalance for several servers. Never paste key material.</p>
         
       </div>
     </div><div class="probe denied">
@@ -7258,7 +7234,7 @@ U018 · contracts/access/page.aivf · publish.minimum · Give the number of appr
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
     <details class="comparison"><summary>1 rejected · 2 alternatives tested</summary>
-      <p><b>src/main.aivl</b> · Extract the stored reading before comparing it with the proposal.</p>
+      <p><b>src/meter.aivl</b> · Extract the stored reading before comparing it with the proposal.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Different meaning</span><code>Ok(old) -&gt; next.reading</code></div>
       <div><p>Comparing the proposal to itself would let every replacement through.</p>
@@ -7267,7 +7243,7 @@ U018 · contracts/access/page.aivf · publish.minimum · Give the number of appr
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>Ok(old) -&gt; prior.reading</code></div>
       <div><p>prior is a Result. Only its Ok case holds a Meter.</p>
-      <p class="location"><strong>T001</strong> · src/main.aivl:4:22</p><p class="message">Unknown record field
+      <p class="location"><strong>T001</strong> · src/meter.aivl:4:22</p><p class="message">Unknown record field
 This field does not exist
 The value being accessed has this type:
 
@@ -7403,11 +7379,11 @@ It does not have any fields.</p>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
     <details class="comparison"><summary>1 rejected · 2 alternatives tested</summary>
-      <p><b>src/main.aivl</b> · The trusted context is separate from the client request.</p>
+      <p><b>src/trip.aivl</b> · The trusted context is separate from the client request.</p>
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>input.now &gt;= trip.closes</code></div>
       <div><p>The request has no clock.</p>
-      <p class="location"><strong>T001</strong> · src/main.aivl:4:9</p><p class="message">Unknown record field
+      <p class="location"><strong>T001</strong> · src/trip.aivl:4:9</p><p class="message">Unknown record field
 Did you mean `kg`?
 The value being accessed has this type:
 
@@ -7434,11 +7410,11 @@ It has these accessible fields:
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
     <details class="comparison"><summary>1 rejected · 3 alternatives tested</summary>
-      <p><b>src/main.aivl</b> · The handler returns a Result with the new child on success and Nil on refusal.</p>
+      <p><b>src/trip.aivl</b> · The handler returns a Result with the new child on success and Nil on refusal.</p>
       <div class="probe denied">
       <div><span class="tag">Rejected</span><code>Load(input.kg)</code></div>
       <div><p>The other rows return a Result.</p>
-      <p class="location"><strong>T001</strong> · src/main.aivl:6:3</p><p class="message">Expected Result(a, Nil) and found Load.</p>
+      <p class="location"><strong>T001</strong> · src/trip.aivl:6:3</p><p class="message">Expected Result(a, Nil) and found Load.</p>
         
       </div>
     </div><div class="probe allowed">
@@ -7462,7 +7438,7 @@ It has these accessible fields:
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
     <details class="comparison"><summary>1 rejected · 2 alternatives tested</summary>
-      <p><b>src/main.aivl</b> · Deny the command if the caller differs from the original author.</p>
+      <p><b>src/board.aivl</b> · Deny the command if the caller differs from the original author.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Different meaning</span><code>ctx.actor != ctx.author</code></div>
       <div><p>Denies the author and allows other eligible actors past this check.</p>
@@ -7471,7 +7447,7 @@ It has these accessible fields:
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>input.actor == ctx.author</code></div>
       <div><p>The request says nothing about its sender.</p>
-      <p class="location"><strong>T001</strong> · src/main.aivl:8:9</p><p class="message">Unknown record field
+      <p class="location"><strong>T001</strong> · src/board.aivl:8:9</p><p class="message">Unknown record field
 Did you mean `title`?
 The value being accessed has this type:
 
@@ -7493,7 +7469,7 @@ It has these accessible fields:
       <div class="others"><div><code>set old Task title = Task(title, rank: old.rank)</code><small>Equivalent · Copies the same rank for this type. Reading old.rank needs the type of old. The new code still changes the record rule identity.</small></div></div>
     </div>
     <details class="comparison"><summary>1 rejected · 4 alternatives tested</summary>
-      <p><b>src/main.aivl</b> · The update keeps rank. A variable with the name of its field stands alone.</p>
+      <p><b>src/board.aivl</b> · The update keeps rank. A variable with the name of its field stands alone.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Corrected by aivk build</span><code>set old title = Task(..old, title: title)</code></div>
       <div><p>Write the name once.</p>
@@ -7507,7 +7483,7 @@ It has these accessible fields:
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>set old title = Task(title)</code></div>
       <div><p>rank is missing. Only an update can leave a field out.</p>
-      <p class="location"><strong>P009</strong> · src/main.aivl:11:17</p><p class="message">Write each field of Task(title String, rank Int) by name. Missing rank. Only a pattern can end with .. to skip fields.</p>
+      <p class="location"><strong>P009</strong> · src/board.aivl:11:17</p><p class="message">Write each field of Task(title String, rank Int) by name. Missing rank. Only a pattern can end with .. to skip fields.</p>
         <p>See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.</p>
       </div>
     </div>
@@ -7621,7 +7597,7 @@ It has these accessible fields:
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
     <details class="comparison"><summary>1 rejected · 2 alternatives tested</summary>
-      <p><b>src/main.aivl</b> · all asks this about each talk of the list.</p>
+      <p><b>src/event.aivl</b> · all asks this about each talk of the list.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Different meaning</span><code>t.minutes &gt;= 0</code></div>
       <div><p>Allows a zero-minute talk.</p>
@@ -7630,7 +7606,7 @@ It has these accessible fields:
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>t &gt; 0</code></div>
       <div><p>t is one talk and no number.</p>
-      <p class="location"><strong>T001</strong> · src/main.aivl:3:16</p><p class="message">Expected Int and found Talk.</p>
+      <p class="location"><strong>T001</strong> · src/event.aivl:3:16</p><p class="message">Expected Int and found Talk.</p>
         
       </div>
     </div>
@@ -7692,7 +7668,7 @@ It has these accessible fields:
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
     <details class="comparison"><summary>1 rejected · 2 alternatives tested</summary>
-      <p><b>src/main.aivl</b> · The guard already checked that this duration is positive and fits the remaining time.</p>
+      <p><b>src/event.aivl</b> · The guard already checked that this duration is positive and fits the remaining time.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Different meaning</span><code>fits(rest,left)</code></div>
       <div><p>Bounds each talk separately but never subtracts its duration from the total.</p>
@@ -7701,7 +7677,7 @@ It has these accessible fields:
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>fits(rest)</code></div>
       <div>
-      <p class="location"><strong>T001</strong> · src/main.aivl:5:56</p><p class="message">Incorrect arity
+      <p class="location"><strong>T001</strong> · src/event.aivl:5:56</p><p class="message">Incorrect arity
 Expected 2 arguments, got 1</p>
         
       </div>
@@ -7769,7 +7745,7 @@ Expected 2 arguments, got 1</p>
       <div class="others"><small>No other equivalent spelling counted</small></div>
     </div>
     <details class="comparison"><summary>1 rejected · 2 alternatives tested</summary>
-      <p><b>src/main.aivl</b> · The singleton pattern binds the local root. Metadata creation also needs an empty-list case.</p>
+      <p><b>src/event.aivl</b> · The singleton pattern binds the local root. Metadata creation also needs an empty-list case.</p>
       <div class="probe allowed">
       <div><span class="tag">Accepted · Different meaning</span><code>[track, .._]</code></div>
       <div><p>Also matches a longer list, even though a document vote only receives one track at a time.</p>
@@ -7778,7 +7754,7 @@ Expected 2 arguments, got 1</p>
     </div><div class="probe denied">
       <div><span class="tag">Rejected</span><code>track</code></div>
       <div>
-      <p class="location"><strong>T001</strong> · src/main.aivl:3:18</p><p class="message">Unknown record field
+      <p class="location"><strong>T001</strong> · src/event.aivl:3:18</p><p class="message">Unknown record field
 This field does not exist
 The value being accessed has this type:
 
@@ -7885,7 +7861,7 @@ It does not have any fields.</p>
     </details>
   </section>
     </div>
-    <div class="tour-end">Aiv 0.3.0-dev.45 · Offline reference  <a href="#tour">Back to lessons ↑</a></div></main><script>;(() => {
+    <div class="tour-end">Aiv 0.3.0-dev.46 · Offline reference  <a href="#tour">Back to lessons ↑</a></div></main><script>;(() => {
   const root = document.getElementById('tour');
   const get = selector => root.querySelector(selector);
   const items = selector => Array.from(root.querySelectorAll(selector));
