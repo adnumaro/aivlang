@@ -1,0 +1,24 @@
+tools/cli/tests/lessons.rs
+  s_4ac54d2fd87c27::t_1959c5b0f25c11 133
+  s_4ac54d2fd87c27::t_1a50b0e8cd1d44 132
+tools/cli/src/teach.rs
+  s_4ac54d2fd87c27::t_50aae223672b69 400
+  s_4ac54d2fd87c27::t_1959c5b0f25c11 405,422
+  s_4ac54d2fd87c27::t_b70e2220e80501 403
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8ff788301f1798c693fcd32d1ad12a7ec0a49a29",
+  "prompts": {},
+  "sessions": {
+    "s_4ac54d2fd87c27": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f268a98-4ec6-4c81-a5bf-4f3b0388b9a8",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
