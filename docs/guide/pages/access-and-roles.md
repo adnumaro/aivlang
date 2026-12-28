@@ -250,7 +250,7 @@ So nobody learns from a number that something hidden has changed, or how often. 
 
 The service counts for everybody without a role, for members, for editors and for the owner. Where editors [approve a publication](#approving-a-publication), every change counts for them, also one of a field that they do not read, because an approval is for one version and no other. A draft that everybody can see from now on is version 1 for them, however often it changed before, and so is a comment that lies below it. How many versions there really are stands in the database, and no answer says it.
 
-If another form opens or closes a field, or a record around this one is published or hidden, somebody gets something else and keeps their number until the next change that they see. So a program that keeps copies has to read them again after that. The same holds after somebody is [erased](erasing-a-person.md). While they are only closed, whoever would read a field about them gets a number that is larger by 1,000,000,000 with the record.
+If another form opens or closes a field, or a record around this one is published or hidden, somebody gets something else and keeps their number until the next change that they see. So a program that keeps copies has to read them again after that. The same holds after somebody is [erased](erasing-a-person.md). While somebody is only [closed](erasing-a-person.md#the-days-to-think-again), the number is larger by 1,000,000,000, in the record and in a list, for whoever would read a field about them.
 
 Where a record has [lists that several people change](lists-and-documents.md), the number counts every version and is the same for everybody.
 

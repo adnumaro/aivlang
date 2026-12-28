@@ -32,7 +32,7 @@ If something has changed since you read it, such as a new record of hers, the co
 
 From then on Ana is *closed*. Nobody gets anything of hers. Her tokens and her sessions in browsers are gone. A record that is about her as a whole is not there any more, and a field that is about her says `Error(Nil)`. Her name is free, and whoever gets it has nothing of hers.
 
-Others go on. Whoever changes a record with a field about her does not see that field and cannot write into it. The service keeps what it had in the new version, under her key. So it still opens her key, for this and for the commands of an operator that check or encrypt every version. It gives nothing of that to anybody.
+Others go on. Nobody creates a record that is about her as a whole. Whoever changes a record with a field about her does not see that field and cannot write into it. The service keeps what it had in the new version, under her key. So it still opens her key, for this and for the commands of an operator that check or encrypt every version. It gives nothing of that to anybody.
 
 For 7 days you can take her back:
 
@@ -42,7 +42,7 @@ aivk people erase ana shop --postgres shop --undo
 
 Everything is as before, but she needs a new token. If somebody else has her name by then, the command asks for another one: `--undo --name ana.gil`. `aivk people list` says who is closed and until when.
 
-Whoever would read a field about somebody who is closed gets another [number](access-and-roles.md#the-number-of-a-version) with the record, larger by 1,000,000,000. A form or a program that has read the record without the field sends that number, and after an undo the service refuses it. So nobody stores an empty field over what is there again.
+Whoever would read a field about somebody who is closed gets another [number](access-and-roles.md#the-number-of-a-version) of the record, larger by 1,000,000,000. A form or a program that has read the record without the field sends that number, and after an undo the service refuses it. So nobody stores an empty field over what is there again.
 
 How many days there are is for the app to say:
 
@@ -63,14 +63,16 @@ aivk people erase --due shop --postgres shop --list /backups/shop-erased.txt
 It does this for everybody whose days are over, in this order:
 
 1. It writes a line into the list, with a number and the day and without a name, and waits until the line is on the disk.
-2. It destroys the key, the name and the 16 bytes that stand for the person in [references](storage-keys-and-audit.md#the-key). This is one step, and nobody opens anything of theirs after it.
+2. It destroys the key, the name and the 16 bytes that stand for the person in [references](storage-keys-and-audit.md#the-key). This is one step, and nobody opens anything of theirs after it. It waits for each request that runs, for a second at most.
 3. It reads the first piece of every version. If a version has a piece of theirs, it is encrypted again without it, so that not even the size of the piece stays.
 4. It takes their number out of the other tables. In the history of the roles one mark stands in its place, which everybody who was erased shares, because what happened stays.
 5. It lets PostgreSQL write the table `keys` anew, because the file of the table still has the row from before.
 
 If somebody stops the command, run it again. It goes on where the tables say, and nobody notices a difference meanwhile, because nobody opens what is left.
 
-Every request waits while PostgreSQL writes `keys` anew, and the command prints for how long that was. A backup that reads the tables at the same moment is in the way of that step. Then the command says that it has not ended, and the next run goes on.
+Every request waits while PostgreSQL writes `keys` anew, and the command prints for how long that was.
+
+A backup that runs at the same moment is in the way of the second step, and any transaction that began before the erasure is in the way of the last one. PostgreSQL keeps the old row for it. Then the command says what is left, and the next run goes on.
 
 A version that does not open for anybody is named and stops nothing.
 
@@ -122,7 +124,7 @@ aivk audit shop --postgres shop --deep --erased /backups/shop-erased.txt
 
 This audit is the one check that notices somebody who is back. It also says if the list lacks somebody who is erased.
 
-If the list is lost, `aivk people erased shop --postgres shop` prints it from the tables. Do that before you need it, because after a restore the tables do not have it.
+If the list is lost, the next run with `--list` writes a whole one from the tables, and `aivk people erased shop --postgres shop` prints it. Do that before you need it, because after a restore the tables do not have it.
 
 The page about [deployment](deployment.md) says how a service gets to a server.
 
