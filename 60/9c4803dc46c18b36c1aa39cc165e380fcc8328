@@ -1,0 +1,34 @@
+tools/cli/src/judge/compare.rs
+  s_02d958bd5f8824::t_857b9fcf2f19a1 1100,1205
+  s_02d958bd5f8824::t_e64e91f70f8d08 1005-1006,1014,1061,1064-1075,1086,1105-1128
+  s_02d958bd5f8824::t_3c4516a8794944 1042-1044
+tools/cli/src/judge/compare/pixels.js
+  s_02d958bd5f8824::t_e50ca9a9239cb7 38,96-100
+tools/cli/src/judge/compare/page.js
+  s_02d958bd5f8824::t_e50ca9a9239cb7 92-97
+  s_02d958bd5f8824::t_3c4516a8794944 83-91
+tools/cli/tests/compare.rs
+  s_02d958bd5f8824::t_857b9fcf2f19a1 614-635,639-640
+  s_02d958bd5f8824::t_5d6d1cc76018b8 722-758
+  s_02d958bd5f8824::t_31b96a17a8fa1a 636-638
+docs/research/evidence.md
+  s_02d958bd5f8824::t_ec7caedfd6aead 1890-1904,1906-1910,1912-1916
+  s_02d958bd5f8824::t_fc5d835e787397 1911
+  s_02d958bd5f8824::t_c407fbcb4ae9c5 1905
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "609c4803dc46c18b36c1aa39cc165e380fcc8328",
+  "prompts": {},
+  "sessions": {
+    "s_02d958bd5f8824": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf503fc5-0eb0-4a0c-afc1-abed305a51d7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
