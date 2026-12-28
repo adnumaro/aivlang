@@ -334,13 +334,22 @@ fn an_honest_program_gets_no_line() {
 
 /// Each row of a list has a menu with its own button, and a person picks the row by what it says.
 /// A task that is done leaves the first three that are open, the fourth one comes in, and every
-/// row after it moves up.
+/// row after it moves up. If the notes of the first task decide about the button of every row, that
+/// is told all the same.
 #[test]
 fn a_menu_in_each_row_of_a_list_gets_no_line() {
     let dir = desk();
     edit(dir.path(), SITE, "\"Your tasks\", [rows(page.items), ", "soon = page.items |> filter(waiting) filter(early(#)) rows\n  \"Your tasks\", [soon, ");
     add(dir.path(), SITE, "\nwaiting found task.Found = found.value.status == Open\nearly _ at = at < 3\n");
     assert_eq!(told(dir.path()), [""; 0]);
+    let dir = desk();
+    edit(dir.path(), SITE, "  _ -> items |> map(row) html.ul", "  [first, ..] -> items |> map(row(first)) html.ul");
+    edit(dir.path(), SITE, "row found task.Found =\n", "row found task.Found first task.Found =\n");
+    edit(dir.path(), SITE, "choices(found))", "[closing(found, first), ..choices(found)])");
+    add(dir.path(), SITE, "\nclosing found task.Found first task.Found = case first.value.notes\n  Ok(\"paid\") -> html.button(Finish(key: found.key, status: Done), \"Close it\")\n  _ -> html.p(\"Not paid yet.\")\n");
+    let some = "the button \"Close it\" is there only for some values of it.";
+    let others = format!("Y041 · Members and editors of another task without a role on this one learn notes of a task, which only its owner may read: {some}");
+    assert_eq!(told(dir.path()), [others, format!("Y041 · {NOTES}{some}")]);
 }
 
 /// If no store makes an act possible, the walk knows nothing about it and says so.
