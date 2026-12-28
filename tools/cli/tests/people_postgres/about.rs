@@ -25,7 +25,12 @@ pub(super) struct Practice {
 }
 
 pub(super) fn practice(people: &[&str]) -> Practice {
-    let site = Site::new("practice", json!({"name":"Main","phone":"111"}), people, |_| {});
+    practice_with(people, |_| {})
+}
+
+/// The same with other forms.
+pub(super) fn practice_with(people: &[&str], change: impl FnOnce(&std::path::Path)) -> Practice {
+    let site = Site::new("practice", json!({"name":"Main","phone":"111"}), people, change);
     let make = |name: &str, path: &str, id: &str, value: Value| site.done(name, "POST", path, json!({"id":id,"value":value}));
     let client = |id: &str| make("editor", "/clients", id, json!({"practice":"main","name":format!("Client {id}")}));
     let (a, b) = (client("a"), client("b"));

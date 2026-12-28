@@ -1,7 +1,7 @@
 //! `aivk people erase` on a deployed service with invented people: closing somebody, taking them back,
 //! and the end. What is left of somebody is looked for in every answer, in the tables opened with the
 //! keys of the service, in a dump and in the files of the database.
-use super::about::{Practice, practice};
+use super::about::{Practice, practice, practice_with};
 use super::keys::{WAIT, between, renew};
 use super::kinds::Site;
 use super::pages::get;
@@ -277,6 +277,35 @@ fn what_others_change_keeps_what_is_about_somebody_who_is_closed() {
     assert_eq!(all.site.audited(&[]).unwrap()["erasures"]["closed"], 0);
 }
 
+/// Somebody has read a bill without the address, because its client was closed, and sends it when they are back.
+/// What they send would store nothing over the address that is there again, so they have to read it first.
+/// The same holds for what somebody has read before the client was closed.
+#[test]
+fn nobody_sends_back_what_they_have_read_without_a_field() {
+    let all = practice(&[]);
+    let client = format!("client={}", all.a);
+    let number = |name: &str| all.site.ask(name, "GET", &all.path("bills"), &GONE).1["version"].as_i64().unwrap();
+    let send = |id: &str, number: i64, address: Value, total: i64| {
+        let value = json!({"practice":"main","client":all.a,"total":total,"phone":"222","address":address,"remark":"Pays late"});
+        all.site.ask("editor", "PUT", &all.path("bills"), &json!({"id":id,"version":number,"value":value}))
+    };
+    let first = number("editor");
+    all.site.close(&client);
+    let away = number("editor");
+    assert!(first == 1 && away != 1 && number("member") == away);
+    assert_eq!(send("old", first, GONE, 6).0, 403);
+    // With the number of now the change goes in, and the receipt has the next one.
+    let (code, done) = send("now", away, GONE, 6);
+    assert_eq!((code, &done["version"], number("editor")), (200, &json!(away + 1), away + 1), "{done}");
+    all.site.undo(&client, &[]).unwrap();
+    assert_eq!(number("editor"), 2);
+    assert_eq!(send("late", away + 1, GONE, 7).0, 403);
+    assert_eq!((all.seen("bills").unwrap()["address"].clone(), all.parts(&all.bill).len()), (json!("Street a"), 2));
+    // Whoever has read it again can take the address away.
+    assert_eq!(send("again", 2, GONE, 7).0, 200);
+    assert_eq!(all.seen("bills").unwrap()["address"], GONE);
+}
+
 /// Two things end what the host carries over: a new value that is about somebody else by now, and a bill
 /// that names another client.
 #[test]
@@ -438,10 +467,12 @@ fn a_command_that_somebody_kills_goes_on() {
         // The list has both before anything is destroyed.
         assert_eq!(fs::read_to_string(&list).unwrap().lines().count(), 2, "{needle}");
         assert_eq!(state(&all), json!({"closed":0,"overdue":overdue,"unfinished":unfinished,"erased":0}), "{needle}");
-        // Every answer, a page and an operation are the same after each of these moments.
-        let now = ["editor", "member", "bob"].map(|name| all.everything(name));
-        assert!(seen.as_ref().is_none_or(|before| *before == now), "{needle}");
-        seen = Some(now);
+        // From the erasure on every answer and every page are the same in each of these moments.
+        if unfinished > 0 {
+            let now = ["editor", "member", "bob"].map(|name| all.everything(name));
+            assert!(seen.as_ref().is_none_or(|before| *before == now), "{needle}");
+            seen = Some(now);
+        }
     }
     assert_eq!(all.put("editor", "between", |value| value["total"] = json!(6)).0, 200);
     assert_eq!(all.seen("bills").unwrap(), json!({"address":null,"client":all.a,"phone":"222","practice":"main","remark":null,"total":6}));
@@ -518,28 +549,37 @@ fn nothing_is_stored_under_a_key_that_is_gone() {
     assert_eq!(all.site.app.space.one::<i64>(count), before);
 }
 
-/// The owner of the practice is closed while a change of a bill is on its way. It says nothing about
-/// them, so it goes through at the second try, and the version keeps the remark about them.
+/// The owner of the practice is closed while two changes of a bill are on their way. Bob does not read the
+/// remark about them, so nothing has changed for him: his change goes through at the second try, and the
+/// version keeps the remark. The editor has read it, so they have to look again.
 #[test]
 fn a_change_on_its_way_keeps_what_is_about_somebody_who_is_closed() {
-    let mut all = practice(&[]);
+    let mut all = practice_with(&["bob"], |root| projects::fill(root, "access/bill", &["write.by=editor"]));
+    assert_eq!(all.site.ask("owner", "POST", "/practices/main/people", &json!({"person":"bob","role":"editor"})).0, 200);
     all.site.close("owner");
     all.run("CREATE TABLE $S_closed AS SELECT * FROM $S.keys");
     all.site.undo("owner", &[]).unwrap();
-    let (host, way) = all.site.held("aiv_people_write");
-    let value = json!({"practice":"main","client":all.a,"total":6,"phone":"222","address":"Street a","remark":null});
+    all.run("CREATE TABLE $S_open AS SELECT * FROM $S.keys");
     let path = all.path("bills");
-    let done = thread::scope(|scope| {
-        let asked = scope.spawn(|| host.to("editor", "PUT", &path, &json!({"id":"late","version":1,"value":value})));
-        way.stopped.recv_timeout(WAIT).unwrap();
-        all.site.app.space.run("UPDATE $S.keys k SET sealed = c.sealed, name = c.name FROM $S_closed c WHERE c.holder = k.holder; DROP TABLE $S_closed");
-        way.go.send(true).unwrap();
-        asked.join().unwrap()
-    });
-    assert_eq!(done.0, 200, "{}", done.1);
-    assert_eq!(all.parts(&all.bill)[1], "2 client/A=address editor=phone nobody=client,practice,total owner=remark");
+    let value = json!({"practice":"main","client":all.a,"total":6,"phone":"222","address":"Street a"});
+    let mut read = value.clone();
+    read["remark"] = json!("Pays late");
+    for (name, value, code) in [("editor", read, 403), ("bob", value, 200)] {
+        all.run("UPDATE $S.keys k SET sealed = c.sealed, name = c.name FROM $S_open c WHERE c.holder = k.holder");
+        let (host, way) = all.site.held("aiv_people_write");
+        let done = thread::scope(|scope| {
+            let asked = scope.spawn(|| host.to(name, "PUT", &path, &json!({"id":"late","version":1,"value":value})));
+            way.stopped.recv_timeout(WAIT).unwrap();
+            all.site.app.space.run("UPDATE $S.keys k SET sealed = c.sealed, name = c.name FROM $S_closed c WHERE c.holder = k.holder");
+            way.go.send(true).unwrap();
+            asked.join().unwrap()
+        });
+        assert_eq!(done.0, code, "{name} {}", done.1);
+    }
+    assert_eq!(all.parts(&all.bill)[1..], ["2 client/A=address editor=phone nobody=client,practice,total owner=remark"]);
     all.site.undo("owner", &[]).unwrap();
-    assert_eq!(all.seen("bills").unwrap()["remark"], "Pays late");
+    assert_eq!((&all.seen("bills").unwrap()["remark"], &all.seen("bills").unwrap()["total"]), (&json!("Pays late"), &json!(6)));
+    all.run("DROP TABLE $S_open, $S_closed");
 }
 
 /// The tables come from a backup from before the erasure. With the list everybody is erased again, and

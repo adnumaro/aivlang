@@ -736,9 +736,19 @@ people_gives(#{kind := Kind, value := Value} = Record) ->
 
 %% For a page: what the person reads, and for the host alone the role and the whole value, on
 %% which the forms of the page depend.
-people_raw(#{kind := Kind, key := Key, seen := Seen, value := Value, role := Role}) ->
-    #{<<"key">> => Key, <<"version">> => gate_number(Role, Seen), <<"value">> => people_fields(Kind, Role, Value),
+people_raw(#{kind := Kind, key := Key, value := Value, role := Role} = Record) ->
+    #{<<"key">> => Key, <<"version">> => people_version(Record), <<"value">> => people_fields(Kind, Role, Value),
       <<"role">> => Role, <<"open">> => true, <<"whole">> => Value}.
+
+%% The number that this person gets with a record. It is another one while somebody is closed about whom
+%% they would read a field, because no version says that. So nobody sends back what they have read
+%% without that field, once an erasure is undone, and stores nothing over what is there again.
+-define(PEOPLE_AWAY, 1000000000).
+people_version(#{kind := Kind, role := Role, seen := Seen, parts := Parts} = Record) ->
+    #{roles := Roles} = kind(Kind),
+    Holders = maps:get(holders, Record, #{}),
+    Away = [Field || {[Holder], Names, _} <- Parts, #{Holder := {ends, _}} <- [Holders], Field <- Names, people_field(Role, map_get(Field, Roles))],
+    gate_number(Role, Seen) + case Away of [] -> 0; _ -> ?PEOPLE_AWAY end.
 
 people_get(Found, Name) ->
     case Found of
@@ -749,9 +759,9 @@ people_get(Found, Name) ->
 %% `held` is for a question about the record, which only people with a role ask.
 people_apply({What, Kind, Key}, _, Digest, Live) when What =:= read; What =:= held ->
     {_, Found} = people_load(Live, Digest, [{Kind, Key}], read),
-    #{seen := Seen, value := Value, role := Role} = people_get(Found, {Kind, Key}),
+    #{value := Value, role := Role} = Record = people_get(Found, {Kind, Key}),
     gate_require(What =:= read orelse Role =/= denied),
-    {#{<<"key">> => Key, <<"version">> => gate_number(Role, Seen), <<"value">> => people_fields(Kind, Role, Value)}, read};
+    {#{<<"key">> => Key, <<"version">> => people_version(Record), <<"value">> => people_fields(Kind, Role, Value)}, read};
 %% Several records for a view, each only if this person gets it.
 people_apply({get, Kind, Keys}, _, Digest, Live) ->
     {_, Found} = people_load(Live, Digest, [{Kind, Key} || Key <- Keys], page),
@@ -948,11 +958,11 @@ people_repeated(Live, Request, Id, Role, Ask, Refusal) ->
     case people_receipt(Live, Request) of
         {#{<<"key">> := Key, <<"seen">> := Seen} = Then, Texts} ->
             people_again(Then, Texts, Ask),
-            {people_done(Id, Key, Role, Seen), replay};
+            {people_done(Id, Key, gate_number(Role, Seen)), replay};
         _ -> throw(Refusal)
     end.
 
-people_done(Id, Key, Role, Seen) -> #{<<"commit">> => true, <<"id">> => Id, <<"key">> => Key, <<"version">> => gate_number(Role, Seen)}.
+people_done(Id, Key, Number) -> #{<<"commit">> => true, <<"id">> => Id, <<"key">> => Key, <<"version">> => Number}.
 
 %% Change one record: look at it, find out what it becomes, and store that if everything that
 %% it rests on is still as it was. No lock waits for code of the program. If something has
@@ -970,8 +980,9 @@ people_changes(#{name := Kind, operated := Operated} = K, Key, Id, V, Ask, Ns, D
     gate_require(people_writes(Record)),
     Request = gate_named(Seal, [<<"change">>, people_name(K, Key), maps:get(refers, Self), <<V:64>>, Id]),
     Again = fun(Refusal) -> people_repeated(Live, Request, Id, Role, Ask, Refusal) end,
-    try gate_fresh(V =:= gate_number(Role, Before)), people_changed(K, Record, Request, Ask, Ns, Self, Found, Digest, Live) of
-        {1, Seen} -> {people_done(Id, Key, Role, Seen), commit};
+    try gate_fresh(V =:= people_version(Record)), people_changed(K, Record, Request, Ask, Ns, Self, Found, Digest, Live) of
+        %% What was left out of the record that they have read is left out of the next one.
+        {1, Seen} -> {people_done(Id, Key, gate_number(Role, Seen) + V - gate_number(Role, Before)), commit};
         {2, _} when Tries > 1 -> people_changes(K, Key, Id, V, Ask, Ns, Digest, Live, Tries - 1);
         %% Nothing is written, and that is known.
         {2, _} -> throw(aiv_changed);
