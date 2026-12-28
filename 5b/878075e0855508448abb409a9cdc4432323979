@@ -1,0 +1,35 @@
+bench/escapes/README.md
+  s_b761624552504c::t_f49ed8ec29d784 53-54
+docs/research/escapes.md
+  s_b761624552504c::t_298dc50ac3a720 900,920-930
+docs/research/evidence.md
+  s_b761624552504c::t_2a7807444d7d84 1845
+packages/server/access.hrl
+  s_b761624552504c::t_9e78e167b29ed6 341,344
+packages/server/shards.hrl
+  s_b761624552504c::t_9dc25730ea0f7e 52,54-57
+tools/cli/tests/pages.rs
+  s_b761624552504c::t_a6bd41d6af02ff 811-829
+tools/cli/tests/rebalance.rs
+  s_b761624552504c::t_0edd1a2f6c8c5d 15,91-106
+tools/cli/tests/shards.rs
+  s_b761624552504c::t_2a6b01c58ab828 17,58-69
+tools/cli/tests/shards/support.rs
+  s_b761624552504c::t_73169f31c8dc7b 131,134,137,140,143-148,174-176,321-325,335-336,339,371-389
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5b878075e0855508448abb409a9cdc4432323979",
+  "prompts": {},
+  "sessions": {
+    "s_b761624552504c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "02c8b7cb-8ba9-4bca-84b1-f9ae54323915",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
