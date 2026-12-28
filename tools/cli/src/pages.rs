@@ -3,7 +3,7 @@
 //! directions of the address from the two (packages/core/pages.erl). A page value, or an
 //! address that the source writes, stands wherever `aiv/html` takes a `Url`.
 mod build;
-mod css;
+pub(crate) mod css;
 #[cfg(feature = "server")]
 mod host;
 mod reach;

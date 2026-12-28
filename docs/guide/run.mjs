@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 const home = fileURLToPath(new URL('../../', import.meta.url));
 const kit = join(home, 'bin/aivk');
 /** A page with `@kit NAME` needs one of these besides, so its examples run only with --live. */
-export const kits = {javascript: join(home, 'bin/javascript/aivk'), native: join(home, 'bin/native/aivk'), packages: kit};
+export const kits = {javascript: join(home, 'bin/javascript/aivk'), native: join(home, 'bin/native/aivk'), packages: kit, chromium: kit};
 const kinds = ['aiv', 'output', 'built', 'values', 'types', 'sh', 'toml', 'forms', 'input', 'run', 'live', 'site', 'json', 'text', 'css'];
 /** Commands that run in order in the folder of the page. */
 export const commanded = kind => ['run', 'live', 'site'].includes(kind);

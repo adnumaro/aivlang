@@ -597,6 +597,24 @@ pub(crate) fn site(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
     assemble(app, dir, "", &site_wrapper(app), None, true)
 }
 
+/// The same program for `aivk compare`: each part of a page says where the source builds it, and
+/// the clock stands still.
+#[cfg(feature = "server")]
+pub(crate) fn compared(app: &Checked, dir: &Path) -> Result<PathBuf, Diagnostic> {
+    portable(app)?;
+    crate::pages::stage(app, dir)?;
+    let wrapper = roomier(site_wrapper(app));
+    assemble(app, dir, "", &wrapper, Some(&BTreeMap::new()), true)
+}
+
+/// As in judge.hrl: with the places of its parts a page takes more memory.
+#[cfg(feature = "server")]
+fn roomier(wrapper: String) -> String {
+    let heap = "-define(VIEW_HEAP, 4000000).";
+    assert!(wrapper.contains(heap), "the memory of a view");
+    wrapper.replacen(heap, "-define(VIEW_HEAP, 6400000).", 1)
+}
+
 #[cfg(feature = "server")]
 fn site_wrapper(app: &Checked) -> String {
     let own = crate::pages::host(app);
@@ -637,10 +655,7 @@ pub(crate) fn walked(
     };
     let last = "main(_) -> halt(64).";
     assert!(wrapper.contains(last), "the last entry of the host");
-    // As in judge.hrl: with the places of its parts a page takes more memory.
-    let heap = "-define(VIEW_HEAP, 4000000).";
-    assert!(wrapper.contains(heap), "the memory of a view");
-    let wrapper = wrapper.replacen(heap, "-define(VIEW_HEAP, 6400000).", 1);
+    let wrapper = roomier(wrapper);
     let wrapper = wrapper.replacen(last, &format!("main([\"--walk\"]) -> walk();\n{last}"), 1);
     let wrapper = [&wrapper, own, aiv_runtime::WALK].join("\n");
     let program = assemble(app, temp.path(), "", &wrapper, Some(&BTreeMap::new()), false)?;

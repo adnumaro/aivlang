@@ -1,0 +1,1713 @@
+//! `aivk compare` draws a design and the page written in Aiv in one Chromium each, presses the
+//! same things in both, and says where the pictures differ. A design runs its own script, so
+//! `compare/browser.rs` and `compare/server.rs` keep it away from everything but its folder.
+use super::{Defect, functions, gives_page, pages as judged, tell};
+use crate::{Diagnostic, dev, pages, project::Checked, runtime};
+use aiv_transition::show::{self, Foreign, Message, Name, Shown};
+use aiv_transition::shown;
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::{Path, PathBuf},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicUsize, Ordering},
+    },
+    thread,
+    time::{Duration, Instant},
+};
+
+mod browser;
+mod server;
+#[cfg(test)]
+mod tests;
+use browser::{Browser, Failure, Tab};
+use server::{DESIGN, PROJECT, RUNTIME, Server};
+
+const PAGE: &str = include_str!("compare/page.js");
+const PIXELS: &str = include_str!("compare/pixels.js");
+/// A pixel differs if one of its three colors is further away than this, of 255.
+const LEAST: u32 = 0;
+/// What somebody types into a field.
+const TYPED: &str = "Abc 12";
+/// The states of one artboard at most. The rest is counted.
+const STATES: usize = 200;
+/// The states that are drawn at once.
+const DESKS: usize = 5;
+/// The controls that one of them touches before another one takes over.
+const TOUCHES: usize = 8;
+/// Longer than this, no artboard is worth waiting for.
+const DRAWING: Duration = Duration::from_secs(20);
+/// The findings of one state at most. A page that shows something else differs everywhere.
+const MOST: usize = 12;
+/// The findings that somebody reads at once. `--json` has them all.
+const SHOWN: usize = 30;
+
+#[derive(clap::Args)]
+pub(crate) struct Args {
+    /// The folder of a design artifact, or a folder or a file with HTML pages or pictures.
+    design: PathBuf,
+    /// Which page belongs to an artboard, as Main=/ or Main=site.sample. Main@390=/ draws both 390 pixels wide. 'Main > Save'='site.saved' presses Save in the design first, and a > after the = does so on the page.
+    #[arg(value_name = "ARTBOARD=PAGE")]
+    pairs: Vec<String>,
+    /// The project with the pages, if it is not this folder.
+    #[arg(long, default_value = ".")]
+    pub project: PathBuf,
+    #[arg(long)]
+    pub json: bool,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    /// An artboard of a design artifact, which needs the runtime of the tool.
+    Artboard,
+    Html,
+    Picture,
+}
+
+/// One picture of the design, by the name of its file.
+struct Board {
+    name: String,
+    file: String,
+    kind: Kind,
+    width: Option<u32>,
+    height: Option<u32>,
+}
+
+struct Pair<'a> {
+    board: &'a Board,
+    width: Option<u32>,
+    /// What somebody presses in the design before the first picture, and on the page.
+    first: [Vec<String>; 2],
+    page: String,
+}
+
+fn fail(why: impl Into<Message>) -> Diagnostic {
+    Diagnostic::project("Y022", why)
+}
+
+/// The artboards of the design and the folder that they lie in.
+fn boards(design: &Path) -> Result<(PathBuf, Vec<Board>), Diagnostic> {
+    let plain = |file: &Path| {
+        let name = file.file_name()?.to_str()?.to_owned();
+        let (stem, end) = name.rsplit_once('.')?;
+        let kind = match end.to_ascii_lowercase().as_str() {
+            "html" | "htm" => Kind::Html,
+            "png" | "jpg" | "jpeg" | "webp" => Kind::Picture,
+            _ => return None,
+        };
+        let stem = stem.strip_suffix(".dc").unwrap_or(stem).to_owned();
+        let kind = if name.ends_with(".dc.html") {
+            Kind::Artboard
+        } else {
+            kind
+        };
+        Some(Board {
+            name: stem,
+            file: name,
+            kind,
+            width: None,
+            height: None,
+        })
+    };
+    if design.is_file() {
+        let board = plain(design).ok_or_else(|| {
+            fail("A design is a folder, an HTML page or a picture as PNG, JPEG or WebP.")
+        })?;
+        let folder = design.parent().filter(|own| !own.as_os_str().is_empty());
+        return Ok((folder.unwrap_or(Path::new(".")).to_owned(), vec![board]));
+    }
+    for folder in [design.join("project"), design.to_owned()] {
+        let index = folder.join("canvas.json");
+        let Ok(text) = fs::read_to_string(&index) else {
+            continue;
+        };
+        let index: Value = serde_json::from_str(&text).map_err(|_| {
+            fail("The canvas.json of this design is no JSON. Save it again as the artifact has it.")
+        })?;
+        let size = |board: &Value, name: &str| board[name].as_f64().map(|own| own.round() as u32);
+        let all = index["boards"].as_object().into_iter().flatten();
+        let mut found: Vec<_> = all
+            .map(|(file, board)| Board {
+                name: file.strip_suffix(".dc.html").unwrap_or(file).to_owned(),
+                file: file.clone(),
+                kind: Kind::Artboard,
+                width: size(board, "w"),
+                height: size(board, "h"),
+            })
+            .collect();
+        let order: Vec<_> = index["order"].as_array().into_iter().flatten().collect();
+        found.sort_by_key(|board| {
+            order
+                .iter()
+                .position(|own| own.as_str() == Some(&board.file))
+        });
+        return Ok((folder, found));
+    }
+    let mut found: Vec<_> = fs::read_dir(design)
+        .map_err(|_| {
+            fail(shown![
+                "There is no design at ",
+                Name(&design.display().to_string()),
+                "."
+            ])
+        })?
+        .flatten()
+        .filter_map(|entry| plain(&entry.path()))
+        .collect();
+    found.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok((design.to_owned(), found))
+}
+
+fn pairs<'a>(
+    boards: &'a [Board],
+    given: &[String],
+    site: Option<&pages::Site>,
+) -> Result<Vec<Pair<'a>>, Diagnostic> {
+    let names = || Shown::list(boards.iter().map(|board| Name(&board.name).into()), ", ");
+    if boards.is_empty() {
+        return Err(fail(
+            "This design has no artboard, no HTML page and no picture.",
+        ));
+    }
+    if given.is_empty() {
+        let page = site.and_then(|site| site.pages.iter().find_map(pages::Page::fixed));
+        let page = page.unwrap_or("site.sample".into());
+        return Err(fail(shown![
+            "Say which page belongs to each artboard, as ",
+            Name(&boards[0].name),
+            "=",
+            Name(&page),
+            ". An address belongs to a site, and an equation without parameters gives any page with sample values. The design has ",
+            names(),
+            "."
+        ]));
+    }
+    let steps = |text: &str| -> (String, Vec<String>) {
+        let mut parts = text.split(" > ").map(|part| part.trim().to_owned());
+        (parts.next().unwrap_or_default(), parts.collect())
+    };
+    given
+        .iter()
+        .map(|pair| {
+            let (left, right) = pair.split_once('=').ok_or_else(|| {
+                fail(shown![
+                    Foreign(pair),
+                    " names no page. Write it as Main=/ or Main=site.sample."
+                ])
+            })?;
+            let ((name, design), (page, own)) = (steps(left), steps(right));
+            let (name, width) = match name.split_once('@') {
+                None => (name.as_str(), None),
+                Some((name, width)) => {
+                    let width = width
+                        .parse()
+                        .ok()
+                        .filter(|width| (40..=8000).contains(width));
+                    (
+                        name,
+                        Some(width.ok_or_else(|| {
+                            fail("A width is a number of pixels from 40 to 8000, as in Main@390=/.")
+                        })?),
+                    )
+                }
+            };
+            let board = boards
+                .iter()
+                .find(|board| board.name == name)
+                .ok_or_else(|| {
+                    fail(shown![
+                        "This design has no artboard ",
+                        Foreign(name),
+                        ". It has ",
+                        names(),
+                        "."
+                    ])
+                })?;
+            Ok(Pair {
+                board,
+                width,
+                first: [design, own],
+                page,
+            })
+        })
+        .collect()
+}
+
+/// Something that a person can press, as `page.js` tells it.
+#[derive(Clone)]
+struct Control {
+    /// What it is in the design, wherever it stands: its words without their numbers, and which
+    /// of those with the same words.
+    key: String,
+    words: Vec<String>,
+    kind: String,
+    href: Option<String>,
+    middle: [f64; 2],
+}
+
+impl Control {
+    /// Everything that somebody can press now.
+    fn all(tab: &Tab) -> Result<Vec<Self>, Failure> {
+        let told = ask(tab, json!({"do":"controls"}))?;
+        let mut all: Vec<_> = told
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(Self::read)
+            .collect();
+        let mut met = BTreeMap::<String, usize>::new();
+        for control in &mut all {
+            let words = control
+                .words
+                .join(" ")
+                .replace(|c: char| c.is_ascii_digit(), "#");
+            let key = format!("{} {words}", control.kind);
+            let count = met.entry(key.clone()).or_default();
+            *count += 1;
+            control.key = format!("{key} {count}");
+        }
+        Ok(all)
+    }
+
+    fn read(value: &Value) -> Self {
+        let number = |name: &str| value[name].as_f64().unwrap_or_default();
+        Self {
+            key: String::new(),
+            words: value["words"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+                .collect(),
+            kind: value["kind"].as_str().unwrap_or_default().to_owned(),
+            href: value["href"].as_str().map(str::to_owned),
+            middle: [
+                number("x") + number("w") / 2.0,
+                number("y") + number("h") / 2.0,
+            ],
+        }
+    }
+    fn called(&self) -> String {
+        self.words
+            .first()
+            .cloned()
+            .unwrap_or_else(|| format!("a {} without words", self.kind))
+    }
+    fn told(&self) -> Shown {
+        let kind = match &*self.kind {
+            "link" => "link ",
+            "text" | "select" | "other" => "field ",
+            "choice" => "choice ",
+            _ => "button ",
+        };
+        shown![
+            kind,
+            Foreign(&cut(&self.called())),
+            " at ",
+            whole(self.middle[0]),
+            ",",
+            whole(self.middle[1])
+        ]
+    }
+    /// Whether the comparison can press it and stay here.
+    fn presses(&self) -> bool {
+        !self.leaves() && !["select", "other"].contains(&&*self.kind)
+    }
+    /// Whether it leads to another page, which is compared by itself.
+    fn leaves(&self) -> bool {
+        self.kind == "link"
+            && self
+                .href
+                .as_deref()
+                .is_some_and(|href| !href.starts_with('#') && !href.is_empty())
+    }
+}
+
+fn whole(number: f64) -> i64 {
+    number.round() as i64
+}
+/// A text of a design is from outside. It stays on one line and short.
+fn cut(text: &str) -> String {
+    match text.char_indices().nth(80) {
+        Some((at, _)) => format!("{}…", &text[..at]),
+        None => text.to_owned(),
+    }
+}
+
+struct Shot {
+    picture: Arc<str>,
+    width: u32,
+}
+
+fn ask(tab: &Tab, what: Value) -> Result<Value, Failure> {
+    tab.ask(PAGE, what)
+}
+
+/// The page at the top and at rest, whole.
+fn shoot(tab: &Tab, width: u32, height: u32) -> Result<Shot, Failure> {
+    tab.mouse("mouseMoved", 0.0, 0.0)?;
+    let calm = ask(tab, json!({"do":"calm"}))?;
+    let number = |name: &str| calm[name].as_f64().unwrap_or_default().ceil() as u32;
+    let own = number("height").clamp(height, 16000);
+    Ok(Shot {
+        picture: tab.strip(0.0, width, own)?.into(),
+        width: number("width"),
+    })
+}
+
+/// Pictures until two in a row are the same, or until `like` is reached.
+fn settled(
+    tab: &Tab,
+    width: u32,
+    height: u32,
+    like: Option<&Shot>,
+    least: Duration,
+) -> Result<Shot, Failure> {
+    let start = Instant::now();
+    let mut last: Option<Shot> = None;
+    loop {
+        let shot = shoot(tab, width, height)?;
+        let same = |other: &Shot| other.picture == shot.picture;
+        let still = last.as_ref().is_some_and(same) && start.elapsed() > least;
+        if like.is_some_and(same) || still || start.elapsed() > Duration::from_secs(3) {
+            return Ok(shot);
+        }
+        last = Some(shot);
+        thread::sleep(Duration::from_millis(40));
+    }
+}
+
+/// Presses this control, or types into it. The answer is what was pressed, and `None` if the
+/// page has nothing with these words and nothing at this place.
+fn press(tab: &Tab, wanted: &Control) -> Result<Option<Value>, Failure> {
+    let mut question = json!({"do":"find", "words":wanted.words});
+    if wanted.middle[0] >= 0.0 {
+        question["x"] = json!(wanted.middle[0]);
+        question["y"] = json!(wanted.middle[1]);
+    }
+    let found = ask(tab, question)?;
+    if found.is_null() || found["covered"] == true {
+        return Ok(None);
+    }
+    let [x, y] = [0, 1].map(|at| found["at"][at].as_f64().unwrap_or_default());
+    for kind in ["mouseMoved", "mousePressed", "mouseReleased"] {
+        tab.mouse(kind, x, y)?;
+    }
+    if found["kind"] == "text" {
+        tab.call("Input.insertText", json!({"text":TYPED}))?;
+    }
+    Ok(Some(found))
+}
+
+/// A control that somebody names in the command.
+fn named(words: &str) -> Control {
+    Control {
+        key: String::new(),
+        words: vec![words.to_owned()],
+        kind: "button".into(),
+        href: None,
+        middle: [-1.0, -1.0],
+    }
+}
+
+/// Everything that one run has found out.
+#[derive(Default)]
+struct Report {
+    found: Vec<Defect>,
+    known: BTreeMap<(Message, Option<(String, u32)>), usize>,
+    boards: Vec<Value>,
+    states: usize,
+    same: usize,
+    /// Controls that nobody could compare, by the reason.
+    left: BTreeMap<&'static str, BTreeSet<String>>,
+}
+
+impl Report {
+    fn add(
+        &mut self,
+        code: &'static str,
+        rule: &'static str,
+        message: Message,
+        place: Option<(String, u32)>,
+        state: &str,
+    ) {
+        let at = *self
+            .known
+            .entry((message.clone(), place.clone()))
+            .or_insert_with(|| {
+                self.found.push(Defect {
+                    code,
+                    rule,
+                    message,
+                    place,
+                    pages: BTreeSet::new(),
+                });
+                self.found.len() - 1
+            });
+        self.found[at].pages.insert(state.to_owned());
+    }
+
+    fn leave(&mut self, why: &'static str, control: String) {
+        self.left.entry(why).or_default().insert(control);
+    }
+
+    /// Everything of this one after what is here.
+    fn take(&mut self, other: Self) {
+        for Defect {
+            code,
+            rule,
+            message,
+            place,
+            pages,
+        } in other.found
+        {
+            for state in pages {
+                self.add(code, rule, message.clone(), place.clone(), &state);
+            }
+        }
+        self.states += other.states;
+        self.same += other.same;
+        for (why, controls) in other.left {
+            self.left.entry(why).or_default().extend(controls);
+        }
+    }
+}
+
+/// The two sides of a comparison, and an empty tab that counts pixels.
+struct Bench<'a> {
+    folder: &'a Path,
+    server: &'a Server,
+    design: Option<Browser>,
+    page: &'a Browser,
+    /// The address of a page: of the site, or of an equation.
+    origin: String,
+    /// Whether it is the page of an equation, which has no other pages around it.
+    alone: bool,
+    pages: &'a [Pair<'a>],
+    faces: Vec<Value>,
+}
+
+/// The tabs of one thread: both sides, and the one that counts pixels.
+struct Desk<'a> {
+    design: Tab<'a>,
+    page: Tab<'a>,
+    judge: Tab<'a>,
+}
+
+/// The presses that lead to a state, and what was there before the last one: both pictures and
+/// what somebody could press.
+#[derive(Default)]
+struct Visit {
+    path: Vec<Control>,
+    before: [Arc<str>; 2],
+    met: Arc<BTreeSet<String>>,
+}
+
+impl Visit {
+    /// How somebody gets there, for a finding.
+    fn state(&self, name: &str) -> String {
+        self.path.iter().fold(name.to_owned(), |all, step| {
+            format!("{all} > {}", cut(&step.called()))
+        })
+    }
+    /// A control under the press that brought it. So the menu of each row is tried, and a row
+    /// that a filter only moves is not tried again.
+    fn brings(&self, control: &Control) -> String {
+        format!(
+            "{} > {}",
+            self.path.last().map_or("", |last| &last.key),
+            control.key
+        )
+    }
+}
+
+/// Gives each thread the next of these jobs. The answers come in the order of the jobs.
+fn spread<'a, J: Sync, A: Send>(
+    desks: &mut [Desk<'a>],
+    jobs: &[J],
+    run: impl Fn(&mut Desk<'a>, &J) -> Result<A, Failure> + Sync,
+) -> Result<Vec<A>, Failure> {
+    let next = AtomicUsize::new(0);
+    let done: Vec<_> = jobs.iter().map(|_| Mutex::new(None)).collect();
+    thread::scope(|scope| {
+        for desk in desks {
+            scope.spawn(|| {
+                loop {
+                    let at = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(job) = jobs.get(at) else { break };
+                    let answer = run(&mut *desk, job);
+                    // A browser that hangs once does not answer the others either.
+                    if answer.is_err() {
+                        next.store(jobs.len(), Ordering::Relaxed);
+                    }
+                    *done[at].lock().expect("a place") = Some(answer);
+                }
+            });
+        }
+    });
+    let mut answers = Vec::new();
+    let mut open = false;
+    for one in done {
+        match one.into_inner().expect("a place") {
+            Some(answer) => answers.push(answer?),
+            None => open = true,
+        }
+    }
+    match open {
+        true => Err(Failure::Gone),
+        false => Ok(answers),
+    }
+}
+
+/// What somebody found there.
+#[derive(Default)]
+struct Seen {
+    report: Report,
+    /// The controls that the last press has brought.
+    controls: Vec<Control>,
+    pictures: [Arc<str>; 2],
+    met: Arc<BTreeSet<String>>,
+    good: bool,
+}
+
+/// Where one artboard is drawn, and what comes before its first picture.
+struct Scene {
+    design: String,
+    page: String,
+    width: u32,
+    height: u32,
+    lent: Vec<Value>,
+}
+
+fn wanted_place(place: &Value) -> Option<(String, u32)> {
+    let (module, offset) = place.as_str()?.rsplit_once(':')?;
+    Some((module.to_owned(), offset.parse().ok()?))
+}
+
+/// What the script of a page says, as one or more messages.
+fn finding(one: &Value) -> Option<Message> {
+    let number = |value: &Value| whole(value.as_f64().unwrap_or_default());
+    let spot = |of: &Value| shown![number(&of[0]), ",", number(&of[1])];
+    let size = |of: &Value| shown![number(&of[2]), " × ", number(&of[3])];
+    let part = &one["part"];
+    let text = cut(part["text"].as_str().unwrap_or_default());
+    let part_name: Shown = match (part["kind"].as_str().unwrap_or_default(), &*text) {
+        ("text", text) => shown!["The text ", Foreign(text)],
+        ("drawing", _) => "The drawing".into(),
+        ("image", _) => "The image".into(),
+        ("field", "") => "The field".into(),
+        ("field", text) => shown!["The field with ", Foreign(text)],
+        _ => shown!["The box of ", size(&part["box"])],
+    };
+    Some(match one["what"].as_str()? {
+        "gone" => shown![
+            part_name,
+            " at ",
+            spot(&part["box"]),
+            " of the design is not on the page."
+        ]
+        .into(),
+        "more" => shown![
+            part_name,
+            " at ",
+            spot(&part["box"]),
+            " of the page is not in the design."
+        ]
+        .into(),
+        "look" => {
+            let looks = one["looks"].as_array()?.iter().map(|look| {
+                let [name, design, page] =
+                    [0, 1, 2].map(|at| cut(look[at].as_str().unwrap_or_default()));
+                let plain = |text: &str| match text.is_empty() {
+                    true => "nothing".into(),
+                    false => Shown::from(Name(text)),
+                };
+                shown![
+                    Name(&name),
+                    " ",
+                    plain(&design),
+                    " in the design and ",
+                    plain(&page),
+                    " on the page"
+                ]
+            });
+            shown![
+                part_name,
+                " at ",
+                spot(&one["box"]),
+                " has ",
+                Shown::list(looks, ", "),
+                "."
+            ]
+            .into()
+        }
+        "size" => shown![
+            part_name,
+            " at ",
+            spot(&one["box"]),
+            " is ",
+            size(&one["box"]),
+            " on the page and ",
+            size(&one["from"]),
+            " in the design."
+        ]
+        .into(),
+        "moved" => {
+            let by = |at: usize| (one["by"][at].as_f64().unwrap_or_default() * 10.0).round() / 10.0;
+            let along = |by: f64, one: &'static str, other: &'static str| match by {
+                0.0 => None,
+                by => Some(shown![
+                    Name(&by.abs().to_string()),
+                    " px ",
+                    if by > 0.0 { one } else { other }
+                ]),
+            };
+            let ways = [
+                along(by(0), "further right", "further left"),
+                along(by(1), "lower", "higher"),
+            ];
+            let ways = Shown::list(ways.into_iter().flatten(), " and ");
+            let more = match one["more"].as_u64()? as usize {
+                0 => "".into(),
+                1 => ", and so does 1 other part".into(),
+                more => shown![", and so do ", more, " other parts"],
+            };
+            shown![
+                part_name,
+                " at ",
+                spot(&one["box"]),
+                " stands ",
+                ways,
+                " than in the design",
+                more,
+                "."
+            ]
+            .into()
+        }
+        _ => shown![
+            number(&one["pixels"]),
+            " pixels differ by at most ",
+            number(&one["most"]),
+            " of 255 in ",
+            size(&one["box"]),
+            " at ",
+            spot(&one["box"]),
+            ", and no part there says why. ",
+            match part.is_null() {
+                true => "The page has nothing there.".into(),
+                false => shown!["The page has there: ", part_name, "."],
+            }
+        ]
+        .into(),
+    })
+}
+
+impl Bench<'_> {
+    fn design(&mut self) -> Result<&Browser, Diagnostic> {
+        if self.design.is_none() {
+            self.design = Some(Browser::start(Some(self.server.port))?);
+        }
+        Ok(self.design.as_ref().expect("a browser"))
+    }
+
+    /// The artboard as somebody first sees it.
+    fn draw(&self, tab: &Tab, scene: &Scene, kind: Kind) -> Result<(), Failure> {
+        tab.open(&scene.design)?;
+        if kind == Kind::Artboard {
+            let start = Instant::now();
+            while ask(tab, json!({"do":"drawn"}))? != true {
+                if start.elapsed() > DRAWING || dev::stopped() {
+                    return Err(Failure::Refused(match tab.said() {
+                        Some(why) => format!("its script stopped: {}", cut(&why)),
+                        None => "nothing appeared in 20 seconds".into(),
+                    }));
+                }
+                thread::sleep(Duration::from_millis(20));
+            }
+        }
+        if !scene.lent.is_empty() {
+            ask(tab, json!({"do":"lend", "faces":scene.lent}))?;
+        }
+        Ok(())
+    }
+
+    /// The fonts that the design asks another site for and that no file of the project gives.
+    fn fonts(
+        &self,
+        tab: &Tab,
+        scene: &mut Scene,
+        report: &mut Report,
+        state: &str,
+    ) -> Result<(), Failure> {
+        let failed = ask(tab, json!({"do":"fonts"}))?;
+        let mut wanted: BTreeMap<String, BTreeSet<u32>> = BTreeMap::new();
+        for family in failed["failed"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+        {
+            wanted.entry(family.to_owned()).or_default();
+        }
+        let asked = self.design.as_ref().map(Browser::asked).unwrap_or_default();
+        for address in asked
+            .iter()
+            .filter(|address| address.contains("//fonts.googleapis.com/css"))
+        {
+            for (family, weights) in families(address) {
+                wanted.entry(family).or_default().extend(weights);
+            }
+        }
+        for (family, weights) in wanted {
+            let own = self.faces.iter().filter(|face| {
+                face["family"]
+                    .as_str()
+                    .is_some_and(|own| own.eq_ignore_ascii_case(&family))
+            });
+            let own: Vec<_> = own.collect();
+            for face in &own {
+                let path = face["path"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .trim_start_matches('/');
+                scene.lent.push(json!({"family":family, "weight":face["weight"], "style":face["style"], "url":format!("{DESIGN}{PROJECT}{path}")}));
+            }
+            let has = |weight: &u32| {
+                own.iter().any(|face| {
+                    let range = face["weight"]
+                        .as_str()
+                        .unwrap_or_default()
+                        .replace("normal", "400")
+                        .replace("bold", "700");
+                    let range: Vec<u32> = range
+                        .split(' ')
+                        .filter_map(|own| own.parse().ok())
+                        .collect();
+                    range.first().is_some_and(|low| low <= weight)
+                        && range.last().is_some_and(|high| high >= weight)
+                })
+            };
+            let missing: Vec<_> = weights.iter().filter(|weight| !has(weight)).collect();
+            if own.is_empty() || !missing.is_empty() {
+                let weights = match missing.is_empty() {
+                    true => "".into(),
+                    false => shown![
+                        " with the weights ",
+                        Shown::list(missing.into_iter().map(|weight| Shown::from(*weight)), ", ")
+                    ],
+                };
+                report.add("Y023", "missing-font", shown![
+                    "The design uses the font ", Foreign(&cut(&family)), weights,
+                    ", and no file has it. Both pictures use another font there, so nobody knows whether they are the same."
+                ].into(), None, state);
+            }
+        }
+        Ok(())
+    }
+
+    fn compare(&mut self, pair: &Pair, report: &mut Report) -> Result<(), Diagnostic> {
+        let name = match pair.width {
+            Some(width) => format!("{}@{width}", pair.board.name),
+            None => pair.board.name.clone(),
+        };
+        let name = pair.first[0]
+            .iter()
+            .fold(name, |all, step| format!("{all} > {step}"));
+        let (states, same) = (report.states, report.same);
+        let why = match pair.board.kind {
+            Kind::Picture => self.picture(pair, &name, report)?,
+            _ => self.walk(pair, &name, report)?,
+        };
+        if let Some(why) = &why {
+            report.add(
+                "Y022",
+                "not-compared",
+                shown![
+                    "The artboard ",
+                    Name(&name),
+                    " was not compared, because ",
+                    &Message::from(why.clone()),
+                    "."
+                ]
+                .into(),
+                None,
+                &name,
+            );
+        }
+        report.boards.push(json!({"artboard":name, "page":pair.page, "states":report.states - states, "same":report.same - same, "not_compared":why}));
+        Ok(())
+    }
+
+    /// Both sides in every state that a press leads to. The answer says why there is none.
+    fn walk(
+        &mut self,
+        pair: &Pair,
+        name: &str,
+        report: &mut Report,
+    ) -> Result<Option<String>, Diagnostic> {
+        let board = pair.board;
+        if board.kind == Kind::Artboard && !self.folder.join(RUNTIME).is_file() {
+            return Ok(Some(format!(
+                "the runtime that draws it is not there. Read the file artifact-type/dc-runtime.js of the artifact and save it as {RUNTIME} beside {}",
+                board.file
+            )));
+        }
+        let encoded = pages::css::encoded(&board.file);
+        let mut scene = Scene {
+            design: format!("{DESIGN}/{encoded}"),
+            page: format!("{}{}", self.origin, pair.address()),
+            width: pair.width.or(board.width).unwrap_or(1280),
+            height: board.height.unwrap_or(800),
+            lent: Vec::new(),
+        };
+        self.design()?;
+        let result = self.states(pair, name, &mut scene, report);
+        match result {
+            Ok(()) => Ok(None),
+            Err(failure) => {
+                // Whatever still runs there ends with its browser.
+                self.design = None;
+                Ok(Some(failure.why()))
+            }
+        }
+    }
+
+    fn states(
+        &self,
+        pair: &Pair,
+        name: &str,
+        scene: &mut Scene,
+        report: &mut Report,
+    ) -> Result<(), Failure> {
+        let mut desks = vec![self.desk(scene)?];
+        self.draw(&desks[0].design, scene, pair.board.kind)?;
+        self.fonts(&desks[0].design, scene, report, name)?;
+        let scene = &*scene;
+        let mut layer = vec![Visit::default()];
+        let (mut known, mut touched) = (BTreeSet::new(), BTreeSet::new());
+        let mut count = 0;
+        // All states that one press more leads to, several at once. Their order is that of the
+        // design, so two runs say the same.
+        while !layer.is_empty() {
+            for visit in layer.split_off(layer.len().min(STATES - count)) {
+                let last = visit.path.last().expect("a press").called();
+                report.leave("because an artboard has more than 200 states", last);
+            }
+            count += layer.len();
+            while desks.len() < layer.len().min(DESKS) {
+                desks.push(self.desk(scene)?);
+            }
+            let all = spread(&mut desks, &layer, |desk, visit| {
+                self.visit(desk, pair, name, scene, visit)
+            })?;
+            let mut following = Vec::new();
+            let mut touches = Vec::new();
+            for (visit, seen) in layer.iter().zip(all) {
+                report.take(seen.report);
+                let mut fresh = Vec::new();
+                for control in seen.controls {
+                    if touched.insert(control.key.clone()) {
+                        fresh.push(control.clone());
+                    }
+                    // What follows a state that differs would only say it again.
+                    let on = seen.good || visit.path.is_empty();
+                    if on && known.insert(visit.brings(&control)) && control.presses() {
+                        let mut path = visit.path.clone();
+                        path.push(control);
+                        following.push(Visit {
+                            path,
+                            before: seen.pictures.clone(),
+                            met: seen.met.clone(),
+                        });
+                    }
+                }
+                touches.extend(
+                    fresh
+                        .chunks(TOUCHES)
+                        .map(|some| (visit, seen.good, some.to_vec())),
+                );
+            }
+            while desks.len() < touches.len().min(DESKS) {
+                desks.push(self.desk(scene)?);
+            }
+            for own in spread(&mut desks, &touches, |desk, (visit, good, controls)| {
+                self.touches(desk, pair, name, scene, visit, *good, controls)
+            })? {
+                report.take(own);
+            }
+            layer = following;
+        }
+        Ok(())
+    }
+
+    fn desk(&self, scene: &Scene) -> Result<Desk<'_>, Failure> {
+        let page = self.page.tab()?;
+        page.size(scene.width, scene.height, 1)?;
+        page.still()?;
+        Ok(Desk {
+            design: self.fresh(scene)?,
+            page,
+            judge: self.page.tab()?,
+        })
+    }
+
+    fn fresh(&self, scene: &Scene) -> Result<Tab<'_>, Failure> {
+        let tab = self.design.as_ref().expect("a browser").tab()?;
+        tab.size(scene.width, scene.height, 1)?;
+        tab.still()?;
+        Ok(tab)
+    }
+
+    /// Goes to a state on both sides. The answer is the picture of each, and `None` if there is
+    /// nothing to compare, which the report then says.
+    fn reach<'a>(
+        &'a self,
+        desk: &mut Desk<'a>,
+        pair: &Pair,
+        scene: &Scene,
+        visit: &Visit,
+        state: &str,
+        report: &mut Report,
+    ) -> Result<Option<[Shot; 2]>, Failure> {
+        if dev::stopped() {
+            return Err(Failure::Refused("somebody stopped the command".into()));
+        }
+        let Visit { path, before, .. } = visit;
+        let last = path.last().map(Control::called).unwrap_or_default();
+        let (width, height) = (scene.width, scene.height);
+        // The design first: it says what there is to see. What it has stored before is gone.
+        desk.design = self.fresh(scene)?;
+        self.draw(&desk.design, scene, pair.board.kind)?;
+        for step in &pair.first[0] {
+            if press(&desk.design, &named(step))?.is_none() {
+                return Err(Failure::Refused(format!(
+                    "the design has nothing with the words {} to press",
+                    Foreign(step)
+                )));
+            }
+            settled(&desk.design, width, height, None, Duration::ZERO)?;
+        }
+        for (at, step) in path.iter().enumerate() {
+            if press(&desk.design, step)?.is_none() {
+                report.leave("because something covers them in the design", last);
+                return Ok(None);
+            }
+            if at + 1 < path.len() {
+                settled(&desk.design, width, height, None, Duration::ZERO)?;
+            }
+        }
+        let shot = settled(&desk.design, width, height, None, Duration::from_millis(60))?;
+        if !path.is_empty() && shot.picture == before[0] {
+            report.leave("because they change nothing in the design", last);
+            return Ok(None);
+        }
+
+        let page = &desk.page;
+        page.open(&scene.page)?;
+        for step in &pair.first[1] {
+            if press(page, &named(step))?.is_none() {
+                return Err(Failure::Refused(format!(
+                    "the page has nothing with the words {} to press",
+                    Foreign(step)
+                )));
+            }
+            settled(page, width, height, None, Duration::from_millis(100))?;
+        }
+        for (at, step) in path.iter().enumerate() {
+            if press(page, step)?.is_none() {
+                report.add(
+                    "Y021",
+                    "no-control",
+                    shown![
+                        "The design has a ",
+                        step.told(),
+                        ", and the page has nothing to press with these words or at this place."
+                    ]
+                    .into(),
+                    None,
+                    state,
+                );
+                return Ok(None);
+            }
+            if at + 1 < path.len() {
+                settled(page, width, height, None, Duration::from_millis(100))?;
+            }
+        }
+        let own = settled(page, width, height, Some(&shot), Duration::from_millis(300))?;
+        if self.alone && !path.is_empty() && page.sent() {
+            report.leave("because they lead to another page. Name the page after it, as 'Main > Save'=site.saved", last);
+            return Ok(None);
+        }
+        Ok(Some([shot, own]))
+    }
+
+    /// One state on both sides, and what somebody can press in it.
+    fn visit<'a>(
+        &'a self,
+        desk: &mut Desk<'a>,
+        pair: &Pair,
+        name: &str,
+        scene: &Scene,
+        visit: &Visit,
+    ) -> Result<Seen, Failure> {
+        let mut seen = Seen::default();
+        let state = visit.state(name);
+        let Some([shot, own]) = self.reach(desk, pair, scene, visit, &state, &mut seen.report)?
+        else {
+            return Ok(seen);
+        };
+        seen.report.states += 1;
+        if let Some(step) = visit
+            .path
+            .last()
+            .filter(|_| own.picture == visit.before[1] && own.picture != shot.picture)
+        {
+            let does = if step.kind == "text" {
+                "Typing into the "
+            } else {
+                "Pressing the "
+            };
+            seen.report.add(
+                "Y021",
+                "no-change",
+                shown![
+                    does,
+                    step.told(),
+                    " changes the design, and the page stays as it is."
+                ]
+                .into(),
+                None,
+                &state,
+            );
+            return Ok(seen);
+        }
+        seen.good = self.judge(
+            &desk.judge,
+            [&desk.design, &desk.page],
+            [&shot, &own],
+            [0, 0],
+            &mut seen.report,
+            &state,
+        )?;
+        seen.report.same += usize::from(seen.good);
+        if own.width > scene.width && own.width != shot.width {
+            seen.report.add(
+                "Y020",
+                "different",
+                shown![
+                    "The page is ",
+                    own.width,
+                    " pixels wide in a window of ",
+                    scene.width,
+                    ", and the design is ",
+                    shot.width,
+                    "."
+                ]
+                .into(),
+                None,
+                &state,
+            );
+        }
+        let controls = Control::all(&desk.design)?;
+        seen.met = Arc::new(controls.iter().map(|control| control.key.clone()).collect());
+        seen.controls = controls
+            .into_iter()
+            .filter(|control| !visit.met.contains(&control.key))
+            .collect();
+        seen.pictures = [shot.picture, own.picture];
+        Ok(seen)
+    }
+
+    /// The controls that this state shows for the first time: with the mouse on each and with
+    /// the keyboard, and where a link leads.
+    #[expect(clippy::too_many_arguments)]
+    fn touches<'a>(
+        &'a self,
+        desk: &mut Desk<'a>,
+        pair: &Pair,
+        name: &str,
+        scene: &Scene,
+        visit: &Visit,
+        good: bool,
+        controls: &[Control],
+    ) -> Result<Report, Failure> {
+        let mut report = Report::default();
+        let state = visit.state(name);
+        if self
+            .reach(desk, pair, scene, visit, &state, &mut Report::default())?
+            .is_none()
+        {
+            return Ok(report);
+        }
+        for control in controls {
+            // A difference that is there without the mouse has been told.
+            if good {
+                self.touched(
+                    &desk.judge,
+                    [&desk.design, &desk.page],
+                    control,
+                    scene.width,
+                    &mut report,
+                    &state,
+                )?;
+            }
+            if control.leaves() {
+                self.leads(&desk.page, control, &mut report, &state)?;
+            } else if !control.presses() {
+                report.leave(
+                    "because the comparison does not know how to change such a field",
+                    control.called(),
+                );
+            }
+        }
+        Ok(report)
+    }
+
+    /// Whether two pictures are the same. If not, the report says why.
+    fn judge(
+        &self,
+        judge: &Tab,
+        tabs: [&Tab; 2],
+        shots: [&Shot; 2],
+        from: [i64; 2],
+        report: &mut Report,
+        state: &str,
+    ) -> Result<bool, Failure> {
+        if shots[0].picture == shots[1].picture {
+            return Ok(true);
+        }
+        let mut question = json!({"design":&*shots[0].picture, "page":&*shots[1].picture, "least":LEAST, "from":from});
+        let quick = judge.ask(PIXELS, question.clone())?;
+        if quick["pixels"] == 0 {
+            return Ok(true);
+        }
+        question["wanted"] = ask(tabs[0], json!({"do":"parts"}))?;
+        question["given"] = ask(tabs[1], json!({"do":"parts"}))?;
+        let answer = judge.ask(PIXELS, question)?;
+        self.told(&answer, report, state);
+        Ok(false)
+    }
+
+    fn told(&self, answer: &Value, report: &mut Report, state: &str) {
+        let found = answer["found"].as_array().map_or(&[][..], Vec::as_slice);
+        for one in found.iter().take(MOST) {
+            if let Some(message) = finding(one) {
+                report.add(
+                    "Y020",
+                    "different",
+                    message,
+                    wanted_place(&one["place"]),
+                    state,
+                );
+            }
+        }
+        if found.len() > MOST {
+            report.add(
+                "Y020",
+                "different",
+                shown![found.len() - MOST, " more parts are not the same there."].into(),
+                None,
+                state,
+            );
+        }
+    }
+
+    /// The same control under the mouse and with the keyboard on it, in the strip around it.
+    fn touched(
+        &self,
+        judge: &Tab,
+        tabs: [&Tab; 2],
+        control: &Control,
+        width: u32,
+        report: &mut Report,
+        state: &str,
+    ) -> Result<(), Failure> {
+        for (how, said) in [
+            ("mouse", "with the mouse on "),
+            ("keyboard", "with the keyboard on "),
+        ] {
+            let mut shots = Vec::new();
+            let top = (control.middle[1] - 60.0).max(0.0);
+            for tab in tabs {
+                let question = json!({"do":"find", "words":control.words, "x":control.middle[0], "y":control.middle[1], "focus":how == "keyboard"});
+                let found = ask(tab, question)?;
+                if found.is_null() || found["covered"] == true {
+                    return Ok(());
+                }
+                let at = |at: usize| found["at"][at].as_f64().unwrap_or_default();
+                match how {
+                    "mouse" => tab.mouse("mouseMoved", at(0), at(1))?,
+                    _ => tab.mouse("mouseMoved", 0.0, 0.0)?,
+                }
+                ask(tab, json!({"do":"calm", "focus":true, "stay":true}))?;
+                let picture = tab.strip(top, width, 120)?;
+                shots.push(Shot {
+                    picture: picture.into(),
+                    width,
+                });
+            }
+            let state = format!("{state}, {said}{}", cut(&control.called()));
+            report.states += 1;
+            let good = self.judge(
+                judge,
+                tabs,
+                [&shots[0], &shots[1]],
+                [0, whole(top)],
+                report,
+                &state,
+            )?;
+            report.same += usize::from(good);
+        }
+        for tab in tabs {
+            tab.mouse("mouseMoved", 0.0, 0.0)?;
+            ask(tab, json!({"do":"calm"}))?;
+        }
+        Ok(())
+    }
+
+    /// A link to another artboard leads to its page.
+    fn leads(
+        &self,
+        own: &Tab,
+        control: &Control,
+        report: &mut Report,
+        state: &str,
+    ) -> Result<(), Failure> {
+        let question = json!({"do":"find", "words":control.words, "x":control.middle[0], "y":control.middle[1]});
+        let found = ask(own, question)?;
+        let href = control.href.as_deref().unwrap_or_default();
+        if found.is_null() || found["kind"] != "link" {
+            report.add(
+                "Y021",
+                "no-control",
+                shown![
+                    "The design has a ",
+                    control.told(),
+                    " to ",
+                    Foreign(&cut(href)),
+                    ", and the page has no link with these words or at this place."
+                ]
+                .into(),
+                None,
+                state,
+            );
+            return Ok(());
+        }
+        let file = href
+            .split(['#', '?'])
+            .next()
+            .unwrap_or_default()
+            .trim_start_matches(['.', '/']);
+        let page = self
+            .pages
+            .iter()
+            .find(|pair| pair.board.file == file && pair.first[0].is_empty());
+        let leads = found["href"].as_str().unwrap_or_default();
+        let path = |address: &str| {
+            address
+                .split(['#', '?'])
+                .next()
+                .unwrap_or_default()
+                .to_owned()
+        };
+        if let Some(page) = page.filter(|page| page.page.starts_with('/'))
+            && path(&page.page) != path(leads)
+        {
+            report.add(
+                "Y021",
+                "no-control",
+                shown![
+                    "The ",
+                    control.told(),
+                    " leads to ",
+                    Foreign(&cut(leads)),
+                    ", and in the design to the artboard ",
+                    Name(&page.board.name),
+                    ", whose page is ",
+                    Name(&page.page),
+                    "."
+                ]
+                .into(),
+                wanted_place(&found["place"]),
+                state,
+            );
+        }
+        Ok(())
+    }
+
+    /// A picture shows one state, so there is nothing to press in it.
+    fn picture(
+        &mut self,
+        pair: &Pair,
+        name: &str,
+        report: &mut Report,
+    ) -> Result<Option<String>, Diagnostic> {
+        let bytes = fs::read(self.folder.join(&pair.board.file))?;
+        let mut run = || -> Result<(), Failure> {
+            let (own, judge) = (self.page.tab()?, self.page.tab()?);
+            let design = base64(&bytes);
+            let size = judge.ask(PIXELS, json!({"design":design}))?;
+            let number = |name: &str| size[name].as_u64().unwrap_or_default() as u32;
+            let width = pair.width.unwrap_or(number("width"));
+            let scale = number("width") / width.max(1);
+            if scale == 0 || scale > 4 || scale * width != number("width") {
+                return Err(Failure::Refused(format!(
+                    "the picture is {} pixels wide, which is no whole multiple of {width}",
+                    number("width")
+                )));
+            }
+            own.size(width, number("height") / scale, scale)?;
+            own.still()?;
+            own.open(&format!("{}{}", self.origin, pair.address()))?;
+            for step in &pair.first[1] {
+                if press(&own, &named(step))?.is_none() {
+                    return Err(Failure::Refused(format!(
+                        "the page has nothing with the words {} to press",
+                        Foreign(step)
+                    )));
+                }
+                settled(
+                    &own,
+                    width,
+                    number("height") / scale,
+                    None,
+                    Duration::from_millis(100),
+                )?;
+            }
+            let shot = settled(
+                &own,
+                width,
+                number("height") / scale,
+                None,
+                Duration::from_millis(300),
+            )?;
+            let given = ask(&own, json!({"do":"parts"}))?;
+            let answer = judge.ask(PIXELS, json!({"design":design, "page":&*shot.picture, "least":LEAST, "given":given, "scale":scale, "near":scale}))?;
+            self.told(&answer, report, name);
+            report.states += 1;
+            report.same += usize::from(answer["pixels"] == 0);
+            Ok(())
+        };
+        Ok(run().err().map(|failure| failure.why()))
+    }
+}
+
+/// The families and the weights that an address of Google Fonts names.
+fn families(address: &str) -> Vec<(String, BTreeSet<u32>)> {
+    let query = address.split_once('?').map_or("", |(_, query)| query);
+    let names = query
+        .split('&')
+        .filter_map(|part| part.strip_prefix("family="));
+    names
+        .map(|own| {
+            let own = own
+                .replace('+', " ")
+                .replace("%20", " ")
+                .replace("%3A", ":")
+                .replace("%40", "@")
+                .replace("%3B", ";")
+                .replace("%2C", ",");
+            let (name, axes) = own.split_once(':').unwrap_or((&own, ""));
+            let (axes, values) = axes.split_once('@').unwrap_or_default();
+            let at = axes.split(',').position(|axis| axis == "wght");
+            let weights = values
+                .split(';')
+                .filter_map(|value| value.split(',').nth(at?)?.split("..").next()?.parse().ok());
+            (name.to_owned(), weights.collect())
+        })
+        .collect()
+}
+
+fn base64(bytes: &[u8]) -> String {
+    const SIGNS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut text = String::with_capacity(bytes.len() * 4 / 3 + 4);
+    for group in bytes.chunks(3) {
+        let all = group
+            .iter()
+            .fold(0, |all, byte| all << 8 | u32::from(*byte))
+            << (8 * (3 - group.len()));
+        for at in 0..4 {
+            text.push(match at <= group.len() {
+                true => SIGNS[(all >> (18 - 6 * at) & 63) as usize] as char,
+                false => '=',
+            });
+        }
+    }
+    text
+}
+
+impl Pair<'_> {
+    /// An equation has an address of its own while it is compared.
+    fn address(&self) -> String {
+        match self.page.starts_with('/') {
+            true => self.page.clone(),
+            false => format!("/aiv/{}/", self.page),
+        }
+    }
+}
+
+/// The pages of these equations, each part with its place in the source.
+fn rendered(app: &Checked, names: &BTreeSet<&str>) -> Result<BTreeMap<String, String>, Diagnostic> {
+    let all = functions(app);
+    let mut equations = Vec::new();
+    for name in names {
+        let own = all.iter().find(|(module, own, fun)| {
+            format!("{module}.{own}") == **name && gives_page(fun) && fun.arguments.is_empty()
+        });
+        let pure = app.effects.get(*name).is_none_or(BTreeSet::is_empty);
+        let Some((module, own, _)) = own.filter(|_| pure) else {
+            return Err(fail(shown![
+                Foreign(name),
+                " is no address of a site, which starts with /, and no equation without parameters and effects that gives an Html. Write one with the values of the design, as sample = tools([Tool(\"Ladder\")])."
+            ]));
+        };
+        equations.push(judged::Equation {
+            module: module.to_string(),
+            name: own.to_string(),
+            given: String::new(),
+            case: false,
+        });
+    }
+    if equations.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let pages = judged::judged(app, None, &equations)?;
+    if let Some(page) = pages.stopped.first() {
+        return Err(Diagnostic::project(
+            "Y015",
+            Message::from(format!("The page of {} {}.", page.page, page.why)),
+        ));
+    }
+    let texts = pages.names().into_iter().enumerate();
+    Ok(texts
+        .map(|(at, name)| (format!("/aiv/{name}/"), pages.text(at)))
+        .collect())
+}
+
+/// Compare a design with the pages of a project. The answer says whether all of it is the same.
+pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagnostic> {
+    let (folder, boards) = boards(&args.design)?;
+    let pairs = pairs(&boards, &args.pairs, app.pages.as_ref())?;
+    let (site, equations): (Vec<_>, Vec<_>) =
+        pairs.iter().partition(|pair| pair.page.starts_with('/'));
+    if let Some(pair) = site.first().filter(|_| !pages::sited(app)) {
+        return Err(fail(shown![
+            Name(&pair.page),
+            " needs a person who asks for it and records in a database. Compare an equation that gives the same page with the values of the design, as ",
+            Name(&pair.board.name),
+            "=site.sample."
+        ]));
+    }
+    let files = root.join(pages::DIR);
+    let texts = rendered(app, &equations.iter().map(|pair| &*pair.page).collect())?;
+    Browser::installed()?;
+    let work = dev::prepared()?;
+    let dir = work.path().canonicalize()?;
+    let alone = Server::pages(texts, files.clone())?;
+    let served = match site.is_empty() {
+        true => None,
+        false => {
+            runtime::compared(app, &dir)?;
+            let mut command = runtime::service_command(&[]);
+            command
+                .arg(crate::bundle::link(&dir)?)
+                .args(["--site", "--port", "0"])
+                .current_dir(&dir);
+            match dev::start(&mut command, "The site stopped. Check it with aivk dev.")? {
+                None => return Ok(false),
+                Some(served) => Some(served),
+            }
+        }
+    };
+    let gate = Server::design(&folder, files.is_dir().then_some(files))?;
+    let page = Browser::start(None)?;
+    let mut report = Report::default();
+    let mut design = None;
+    for pair in &pairs {
+        if dev::stopped() {
+            return Ok(false);
+        }
+        let own = pair.page.starts_with('/');
+        let origin = match (&served, own) {
+            (Some((_, address)), true) => address.clone(),
+            _ => format!("http://127.0.0.1:{}", alone.port),
+        };
+        let faces = faces(&page, &format!("{origin}{}", pair.address())).map_err(|failure| {
+            fail(shown![
+                "The page ",
+                Name(&pair.page),
+                " does not open: ",
+                Foreign(&failure.why())
+            ])
+        })?;
+        let mut bench = Bench {
+            folder: &folder,
+            server: &gate,
+            design,
+            page: &page,
+            origin,
+            alone: !own,
+            pages: &pairs,
+            faces,
+        };
+        bench.compare(pair, &mut report)?;
+        design = bench.design;
+    }
+    // Half a comparison says nothing.
+    if dev::stopped() {
+        return Ok(false);
+    }
+    let mut refused: BTreeSet<String> = design
+        .iter()
+        .flat_map(Browser::asked)
+        .filter(|address| {
+            !address.starts_with(DESIGN) && !address.starts_with("blob:") && address.contains("//")
+        })
+        .collect();
+    for address in gate.refused() {
+        // Of an address behind TLS the gate sees the host alone.
+        let host = address
+            .strip_prefix("CONNECT ")
+            .and_then(|host| host.split(':').next());
+        let known = match host {
+            Some(host) => refused
+                .iter()
+                .any(|known| known.contains(&format!("//{host}"))),
+            None => refused.contains(address.split(' ').next_back().unwrap_or_default()),
+        };
+        if !known {
+            refused.insert(address.strip_prefix(DESIGN).unwrap_or(&address).to_owned());
+        }
+    }
+    let drawn = pairs
+        .iter()
+        .any(|pair| pair.board.kind == Kind::Artboard)
+        .then(|| fs::read(folder.join(RUNTIME)).ok())
+        .flatten();
+    let drawn = drawn.map(|bytes| {
+        Sha256::digest(bytes)
+            .iter()
+            .take(6)
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>()
+    });
+    finish(root, app, args, &boards, &pairs, report, &refused, drawn)
+}
+
+fn faces(page: &Browser, address: &str) -> Result<Vec<Value>, Failure> {
+    let tab = page.tab()?;
+    tab.open(address)?;
+    let fonts = ask(&tab, json!({"do":"fonts"}))?;
+    Ok(fonts["faces"].as_array().cloned().unwrap_or_default())
+}
+
+#[expect(clippy::too_many_arguments)]
+fn finish(
+    root: &Path,
+    app: &Checked,
+    args: &Args,
+    boards: &[Board],
+    pairs: &[Pair],
+    mut report: Report,
+    refused: &BTreeSet<String>,
+    drawn: Option<String>,
+) -> Result<bool, Diagnostic> {
+    let good = report.found.is_empty();
+    let total = report.found.len();
+    if !args.json {
+        report.found.truncate(SHOWN);
+    }
+    let findings = tell(root, app, &functions(app), &report.found, args.json)?;
+    let unnamed: Vec<_> = boards
+        .iter()
+        .filter(|board| !pairs.iter().any(|pair| pair.board.name == board.name))
+        .map(|board| &*board.name)
+        .collect();
+    if args.json {
+        show::json(
+            &json!({"ok":good, "artboards":report.boards, "states":report.states, "same":report.same, "findings":findings,
+            "not_pressed":report.left, "without_a_page":unnamed, "refused":refused, "drawn_by":drawn.map(|sum| format!("{RUNTIME} {sum}"))}),
+        );
+        return Ok(good);
+    }
+    let say = if good { show::say } else { show::warn };
+    if total > SHOWN {
+        say(shown![
+            total - SHOWN,
+            " more findings. Repair these first, or read all of them with --json."
+        ]);
+    }
+    for (why, controls) in &report.left {
+        let names = controls
+            .iter()
+            .take(8)
+            .map(|name| Foreign(&cut(name)).into());
+        let more = match controls.len().saturating_sub(8) {
+            0 => "".into(),
+            more => shown![" and ", more, " more"],
+        };
+        say(shown![
+            "Not compared, ",
+            *why,
+            ": ",
+            Shown::list(names, ", "),
+            more,
+            "."
+        ]);
+    }
+    if !refused.is_empty() {
+        let all = refused.iter().map(|address| Foreign(&cut(address)).into());
+        say(shown![
+            "The design asked for this and did not get it: ",
+            Shown::list(all, ", "),
+            "."
+        ]);
+    }
+    if !unnamed.is_empty() {
+        say(shown![
+            "No page is named for ",
+            Shown::list(unnamed.iter().map(|name| Name(name).into()), ", "),
+            "."
+        ]);
+    }
+    if let Some(sum) = drawn {
+        say(shown![
+            "The artboards were drawn by ",
+            RUNTIME,
+            " ",
+            Name(&sum),
+            "."
+        ]);
+    }
+    let names: BTreeSet<_> = pairs.iter().map(|pair| &pair.board.name).collect();
+    let counts = shown![
+        names.len(),
+        " of ",
+        boards.len(),
+        if boards.len() == 1 {
+            " artboard"
+        } else {
+            " artboards"
+        },
+        " · ",
+        report.same,
+        " of ",
+        report.states,
+        " pictures the same"
+    ];
+    if good {
+        show::say(shown!["OK · ", counts]);
+    } else {
+        show::warn(shown![
+            total,
+            if total == 1 { " finding" } else { " findings" },
+            " · ",
+            counts
+        ]);
+    }
+    Ok(good)
+}

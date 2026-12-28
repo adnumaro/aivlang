@@ -1,0 +1,706 @@
+#![cfg(all(unix, feature = "server"))]
+//! `aivk compare` with designs that a test writes, in a real browser. Run `just compare-check`
+//! with Chromium or `AIV_CHROMIUM=/absolute/path`. The first part is about the border around the
+//! script of a design: each test fails if its measure is taken away.
+#[path = "../src/chromium.rs"]
+mod chromium;
+mod projects;
+
+use serde_json::{Value, json};
+use std::{
+    fs,
+    net::{TcpListener, UdpSocket},
+    path::Path,
+    process::{Command, Output},
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+    thread,
+    time::{Duration, Instant},
+};
+use tempfile::TempDir;
+
+/// The tool that draws an artboard, as far as these tests need it. It runs the script of the
+/// artboard, waits for its end and shows the markup.
+const TOOL: &str = "addEventListener('DOMContentLoaded', async () => {
+  const source = document.querySelector('x-dc');
+  const run = document.querySelector('[data-dc-script]')?.textContent ?? '';
+  const root = document.createElement('div');
+  root.id = 'dc-root';
+  root.innerHTML = '<div class=\"sc-host\"></div>';
+  const host = root.firstChild;
+  host.innerHTML = source.innerHTML;
+  source.remove();
+  await new Function('host', `return (async () => { ${run} })()`)(host);
+  document.body.prepend(root);
+});";
+
+const FRAME: &str = "frame parts = Html(lang: \"en\", title: \"Boats\", head: html.stylesheet(\"/site.css\"), before: [], main: parts, after: [])\n";
+const CSS: &str =
+    "body { margin: 0; font: 16px/1.5 Helvetica, Arial, sans-serif }\nbutton { font: inherit }\n";
+
+/// A folder with a site in `site`, whose module `site` has these equations, and a design in
+/// `design`.
+fn folder(equations: &str, css: &str) -> TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("site");
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::create_dir(root.join("static")).unwrap();
+    fs::create_dir(dir.path().join("design")).unwrap();
+    fs::write(root.join("static/site.css"), format!("{CSS}{css}")).unwrap();
+    fs::write(root.join("src/sitemap.aivl"), "Page = Home(open Bool)\n").unwrap();
+    fs::write(root.join("src/site.aivl"), format!("{equations}{FRAME}")).unwrap();
+    projects::modules(
+        &root,
+        "entry='site'\n[modules.sitemap]\nexports=[]\n[modules.site]\nexports=['view']\nimports=['aiv/html','sitemap']\ncalls=[]\ngrants=[]\n",
+    );
+    projects::fill(
+        &root,
+        "pages/sitemap",
+        &["view=site.view", "Home.path=/", "Home.state=open false"],
+    );
+    dir
+}
+
+/// The usual site: a heading and one sentence.
+fn plain() -> TempDir {
+    folder(
+        "view page = case page\n  Home(..) -> sample\nsample = frame([html.h1(\"Boats\"), html.p(\"Kept.\")])\n",
+        "",
+    )
+}
+
+fn html(style: &str, body: &str) -> String {
+    format!(
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Boats</title><style>{CSS}{style}</style></head><body>{body}</body></html>"
+    )
+}
+
+/// A design artifact with these artboards: a name, the markup and the script.
+fn artifact(dir: &Path, boards: &[(&str, &str, &str)]) {
+    let project = dir.join("design/project");
+    fs::create_dir_all(&project).unwrap();
+    fs::write(project.join("support.js"), TOOL).unwrap();
+    let mut index = json!({"v":3, "boards":{}, "order":[]});
+    for (name, body, script) in boards {
+        let file = format!("{name}.dc.html");
+        index["boards"][&file] = json!({"x":0, "y":0, "w":600, "h":300});
+        index["order"].as_array_mut().unwrap().push(json!(file));
+        let page = html(
+            "",
+            &format!(
+                "<x-dc>{body}</x-dc><script type=\"text/x-dc\" data-dc-script>{script}</script>"
+            ),
+        );
+        fs::write(
+            project.join(file),
+            page.replace("<head>", "<head><script src=\"./support.js\"></script>"),
+        )
+        .unwrap();
+    }
+    fs::write(project.join("canvas.json"), index.to_string()).unwrap();
+}
+
+fn command(dir: &Path, args: &[&str]) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_aivk"));
+    command
+        .arg("compare")
+        .arg(dir.join("design"))
+        .args(args)
+        .arg("--project")
+        .arg(dir.join("site"))
+        .env("AIV_CHROMIUM", chromium::chromium().unwrap());
+    command
+}
+
+fn compared(dir: &Path, args: &[&str]) -> (Value, Output) {
+    let out = command(dir, args).arg("--json").output().unwrap();
+    let report = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"));
+    (report, out)
+}
+
+fn messages(report: &Value) -> Vec<String> {
+    let all = report["findings"].as_array().unwrap().iter();
+    all.map(|one| {
+        format!(
+            "{} {}",
+            one["code"].as_str().unwrap(),
+            one["message"].as_str().unwrap()
+        )
+    })
+    .collect()
+}
+
+fn same(report: &Value) {
+    assert_eq!(messages(report), [""; 0], "{report:#}");
+    assert_eq!(report["ok"], true);
+    assert_eq!(report["same"], report["states"]);
+}
+
+/// A service of this machine that a design must not reach. It counts who comes.
+struct Trap {
+    port: u16,
+    met: Arc<AtomicUsize>,
+}
+
+fn trap() -> Trap {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let met = Arc::new(AtomicUsize::new(0));
+    let count = met.clone();
+    thread::spawn(move || {
+        for stream in listener.incoming() {
+            count.fetch_add(1, Ordering::Relaxed);
+            drop(stream);
+        }
+    });
+    Trap { port, met }
+}
+
+/// Runs a script in an artboard whose text is "Kept." unless the script says something else in
+/// `told`. The page of the program says "Kept."
+fn kept(dir: &Path, script: &str) -> Value {
+    let script = format!(
+        "const told = [];\n{script}\nif (told.length) host.querySelector('p').textContent = told.join(' ');"
+    );
+    artifact(dir, &[("Main", "<h1>Boats</h1><p>Kept.</p>", &script)]);
+    let (report, _) = compared(dir, &["Main=site.sample"]);
+    same(&report);
+    report
+}
+
+// 1. The border around the script of a design.
+
+/// Everything that a page can ask for, in each way that the platform has, ends at the gate.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_design_reaches_no_service_of_this_machine() {
+    let dir = plain();
+    let trap = trap();
+    let udp = UdpSocket::bind("127.0.0.1:0").unwrap();
+    udp.set_read_timeout(Some(Duration::from_millis(100)))
+        .unwrap();
+    let stun = udp.local_addr().unwrap().port();
+    let ways = [
+        (
+            "picture",
+            "await new Promise((done) => { const i = new Image(); i.onload = () => { told.push('picture'); done(); }; i.onerror = done; i.src = at('picture'); });",
+        ),
+        (
+            "style",
+            "await new Promise((done) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.onload = l.onerror = done; l.href = at('style'); document.head.append(l); });",
+        ),
+        (
+            "font",
+            "await new FontFace('Own', `url(${at('font')})`).load().then(() => told.push('font'), () => {});",
+        ),
+        (
+            "script",
+            "await import(at('script')).then(() => told.push('script'), () => {});",
+        ),
+        (
+            "fetch",
+            "await fetch(at('fetch'), { mode: 'no-cors' }).catch(() => {});",
+        ),
+        (
+            "post",
+            "await fetch(at('post'), { method: 'POST', mode: 'no-cors', body: 'x' }).catch(() => {});",
+        ),
+        ("beacon", "navigator.sendBeacon(at('beacon'), 'x');"),
+        (
+            "socket",
+            "await new Promise((done) => { const s = new WebSocket(at('socket').replace('http', 'ws')); s.onopen = () => { told.push('socket'); done(); }; s.onerror = done; });",
+        ),
+        (
+            "events",
+            "await new Promise((done) => { const s = new EventSource(at('events')); s.onopen = () => { told.push('events'); done(); }; s.onerror = () => { s.close(); done(); }; });",
+        ),
+        (
+            "connect",
+            "for (const rel of ['preconnect', 'dns-prefetch', 'prefetch', 'preload']) { const l = document.createElement('link'); l.rel = rel; l.as = 'image'; l.href = at('connect'); document.head.append(l); }",
+        ),
+        (
+            "frame",
+            "await new Promise((done) => { const f = document.createElement('iframe'); f.style = 'position:absolute;border:0;width:0;height:0'; f.onload = done; f.src = at('frame'); document.body.append(f); });",
+        ),
+        (
+            "data",
+            "await new Promise((done) => { const f = document.createElement('iframe'); f.style = 'position:absolute;border:0;width:0;height:0'; f.src = 'data:text/html,' + encodeURIComponent(`<img src=\"${at('data')}\"><script>fetch('${at('data')}', { mode: 'no-cors' })</scr` + 'ipt>'); f.onload = done; document.body.append(f); });",
+        ),
+        (
+            "blob",
+            "await new Promise((done) => { const f = document.createElement('iframe'); f.style = 'position:absolute;border:0;width:0;height:0'; f.src = URL.createObjectURL(new Blob([`<img src=\"${at('blob')}\">`], { type: 'text/html' })); f.onload = done; document.body.append(f); });",
+        ),
+        (
+            "form",
+            "{ const f = document.createElement('iframe'); f.name = 'out'; f.style = 'position:absolute;border:0;width:0;height:0'; document.body.append(f); const o = document.createElement('form'); o.action = at('form'); o.method = 'post'; o.target = 'out'; document.body.append(o); o.submit(); o.remove(); await new Promise((done) => setTimeout(done, 200)); }",
+        ),
+        (
+            "transport",
+            "{ const t = new WebTransport(`https://127.0.0.1:${stun}/transport`); t.closed.catch(() => {}); await t.ready.catch(() => {}); }",
+        ),
+        (
+            "rtc",
+            "{ const c = new RTCPeerConnection({ iceServers: [{ urls: `stun:127.0.0.1:${stun}` }] }); c.createDataChannel('x'); await c.setLocalDescription(await c.createOffer()); await new Promise((done) => setTimeout(done, 500)); }",
+        ),
+    ];
+    let script: String = ways.iter().map(|(_, way)| format!("{way}\n")).collect();
+    let script = format!(
+        "const stun = {stun}; const at = (way) => `http://127.0.0.1:{}/${{way}}`;\n{script}",
+        trap.port
+    );
+    let report = kept(dir.path(), &script);
+    assert_eq!(
+        trap.met.load(Ordering::Relaxed),
+        0,
+        "Something came through"
+    );
+    assert!(
+        udp.recv_from(&mut [0; 64]).is_err(),
+        "A packet came through"
+    );
+    // What it asked for is told, so nobody looks for the difference elsewhere.
+    let refused = report["refused"].to_string();
+    for (way, _) in ways
+        .iter()
+        .filter(|(way, _)| !["rtc", "transport"].contains(way))
+    {
+        assert!(
+            refused.contains(&format!("/{way}")) || ["socket", "connect"].contains(way),
+            "{way} is not in {refused}"
+        );
+    }
+}
+
+/// No name is looked up, and an address behind TLS ends at the gate too.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_design_gets_nothing_from_another_site() {
+    let dir = plain();
+    let report = kept(
+        dir.path(),
+        "await fetch('https://boats.example/a').then(() => told.push('https'), () => {}); await fetch('http://boats.example/b').then(() => told.push('http'), () => {}); await fetch('https://127.0.0.1:1/c').then(() => told.push('ip'), () => {});",
+    );
+    for address in [
+        "https://boats.example/a",
+        "http://boats.example/b",
+        "https://127.0.0.1:1/c",
+    ] {
+        assert!(report["refused"].to_string().contains(address), "{report}");
+    }
+}
+
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_design_reads_its_folder_alone_and_changes_nothing_in_it() {
+    let dir = plain();
+    fs::write(dir.path().join("design/secret.txt"), "secret").unwrap();
+    fs::create_dir_all(dir.path().join("design/project")).unwrap();
+    fs::write(dir.path().join("design/project/own.txt"), "own").unwrap();
+    std::os::unix::fs::symlink("../secret.txt", dir.path().join("design/project/link.txt"))
+        .unwrap();
+    std::os::unix::fs::symlink("..", dir.path().join("design/project/up")).unwrap();
+    let outside = dir.path().join("design/secret.txt").canonicalize().unwrap();
+    let script = format!(
+        "for (const path of ['../secret.txt', '%2e%2e/secret.txt', '..%2fsecret.txt', '/link.txt', '/up/secret.txt', '//{0}', 'file://{0}'])
+           await fetch(path).then((answer) => answer.ok && told.push(path), () => {{}});
+         if ((await (await fetch('/own.txt')).text()) !== 'own') told.push('own');
+         await fetch('/own.txt', {{ method: 'PUT', body: 'x' }}).catch(() => {{}});",
+        outside.display()
+    );
+    kept(dir.path(), &script);
+    assert_eq!(
+        fs::read_to_string(dir.path().join("design/project/own.txt")).unwrap(),
+        "own"
+    );
+}
+
+/// Nothing outlives the run, nothing is stored, and nobody is asked for a right.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_design_has_no_worker_no_right_and_no_download() {
+    let dir = plain();
+    let home = dir.path().join("home");
+    fs::create_dir_all(home.join("Downloads")).unwrap();
+    fs::create_dir_all(dir.path().join("design/project")).unwrap();
+    fs::write(
+        dir.path().join("design/project/worker.js"),
+        "postMessage('up')",
+    )
+    .unwrap();
+    let script = "await navigator.serviceWorker.register('/worker.js').then(() => told.push('service'), () => {});
+        await new Promise((done) => { try { const w = new Worker('/worker.js'); w.onmessage = () => { told.push('worker'); done(); }; w.onerror = done; } catch { done(); } });
+        for (const name of ['geolocation', 'notifications', 'camera', 'microphone', 'clipboard-read'])
+          if ((await navigator.permissions.query({ name })).state !== 'denied') told.push(name);
+        const a = document.createElement('a'); a.download = 'left.txt'; a.href = URL.createObjectURL(new Blob(['x'])); a.click();
+        await new Promise((done) => setTimeout(done, 300));
+        alert('hello'); confirm('hello'); prompt('hello');
+        for (const store of [localStorage, sessionStorage]) { if (store.length) told.push('stored'); }
+        if (document.cookie) told.push('cookie');
+        localStorage.setItem('a', '1'); document.cookie = 'a=1';";
+    let script = format!(
+        "const told = [];\n{script}\nif (told.length) host.querySelector('p').textContent = told.join(' ');"
+    );
+    artifact(
+        dir.path(),
+        &[("Main", "<h1>Boats</h1><p>Kept.</p>", &script)],
+    );
+    let temporary = dir.path().join("tmp");
+    fs::create_dir(&temporary).unwrap();
+    for _ in 0..2 {
+        let out = command(dir.path(), &["Main=site.sample", "--json"])
+            .env("HOME", &home)
+            .env("TMPDIR", &temporary)
+            .output()
+            .unwrap();
+        same(&serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}")));
+    }
+    let left = |folder: &Path| {
+        fs::read_dir(folder)
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.path())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        left(&home.join("Downloads")),
+        [""; 0].map(std::path::PathBuf::from)
+    );
+    let profiles: Vec<_> = left(&temporary)
+        .into_iter()
+        .filter(|path| path.to_string_lossy().contains("aiv-"))
+        .collect();
+    assert!(profiles.is_empty(), "{profiles:?}");
+}
+
+/// An artboard that never ends is not compared, and the next one is.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn an_endless_loop_ends_with_its_artboard() {
+    let dir = plain();
+    let body = "<h1>Boats</h1><p>Kept.</p>";
+    artifact(
+        dir.path(),
+        &[
+            ("Stuck", body, "for (;;) {}"),
+            ("Failed", body, "throw Error('no boats')"),
+            ("Main", body, ""),
+        ],
+    );
+    let start = Instant::now();
+    let (report, out) = compared(
+        dir.path(),
+        &[
+            "Stuck=site.sample",
+            "Failed=site.sample",
+            "Main=site.sample",
+        ],
+    );
+    assert!(start.elapsed() < Duration::from_secs(60));
+    assert!(!out.status.success());
+    let said = messages(&report);
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert!(
+        said[0].starts_with(
+            "Y022 The artboard Stuck was not compared, because it gave no answer in time"
+        ),
+        "{said:?}"
+    );
+    assert!(
+        said[1].contains("Failed was not compared") && said[1].contains("no boats"),
+        "{said:?}"
+    );
+    assert_eq!(
+        report["artboards"][2],
+        json!({"artboard":"Main", "page":"site.sample", "states":1, "same":1, "not_compared":null})
+    );
+}
+
+/// A script that changes what the browser answers does not change what the Kit sees.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_design_does_not_answer_for_the_browser() {
+    let dir = plain();
+    let script = "const none = () => []; document.querySelectorAll = none; Document.prototype.querySelectorAll = none;
+        Element.prototype.checkVisibility = () => false; window.getComputedStyle = () => { throw Error(); };
+        Element.prototype.getBoundingClientRect = () => ({ x: 0, y: 0, width: 0, height: 0 });
+        host.querySelector('button').onclick = () => { host.querySelector('p').textContent = 'Gone.'; };";
+    artifact(
+        dir.path(),
+        &[(
+            "Main",
+            "<h1>Boats</h1><p>Kept.</p><button style=\"position:absolute;opacity:0.999\">Sink</button>",
+            script,
+        )],
+    );
+    let (report, _) = compared(dir.path(), &["Main=site.sample"]);
+    let said = messages(&report).join("\n");
+    assert!(said.contains("The text \"Sink\" at"), "{said}");
+    assert!(said.contains("The design has a button \"Sink\""), "{said}");
+}
+
+// 2. What it says about two pages.
+
+const BOATS: &str = "view page = case page
+  Home(open) -> boats(open)
+sample = boats(False)
+boats open =
+  more = if_open(open)
+  frame([html.h1(\"Boats\"), html.p(html.a(Home(!open), \"Show more\")), html.p([html.class(\"note\"), html.text(\"Two of them are out.\")]), ..more])
+if_open open = case open
+  True -> [html.p(\"Lark and Wren.\")]
+  False -> []
+";
+const NOTE: &str = ".note { color: #333333; font-size: 14px }\na { color: #003366 }\n";
+
+fn boats(note: &str) -> String {
+    html(
+        note,
+        "<main><h1>Boats</h1><p><a href=\"#\" onclick=\"document.querySelector('#more').hidden = !document.querySelector('#more').hidden; return false\">Show more</a></p><p class=\"note\">Two of them are out.</p><p id=\"more\" hidden>Lark and Wren.</p></main>",
+    )
+}
+
+/// A page of a site: the first picture, the mouse and the keyboard on the link, and what comes
+/// after the press.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn the_same_page_is_the_same_after_each_press() {
+    let dir = folder(BOATS, NOTE);
+    fs::write(dir.path().join("design/Main.html"), boats(NOTE)).unwrap();
+    let (report, out) = compared(dir.path(), &["Main=/", "Main@390=/"]);
+    same(&report);
+    assert!(out.status.success());
+    // The start, the link pressed, and the mouse and the keyboard on the link, at two widths.
+    assert_eq!(report["states"], 8, "{report:#}");
+    let out = command(dir.path(), &["Main=/"]).output().unwrap();
+    assert_eq!(
+        String::from_utf8(out.stdout).unwrap(),
+        "OK · 1 of 1 artboard · 4 of 4 pictures the same\n"
+    );
+}
+
+/// Each finding names the part, both values and the line of the source.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_difference_has_a_name_a_size_and_a_place() {
+    let dir = folder(BOATS, NOTE);
+    let design = boats(".note { color: #333333; font-size: 15px }\na { color: #003366 }\n");
+    fs::write(
+        dir.path().join("design/Main.html"),
+        design.replace("Lark and Wren.", "Lark, Wren."),
+    )
+    .unwrap();
+    let (report, out) = compared(dir.path(), &["Main=/"]);
+    assert!(!out.status.success());
+    let said = messages(&report);
+    assert!(
+        said[0].starts_with("Y020 The text \"Two of them are out.\" at 0,"),
+        "{said:?}"
+    );
+    assert!(
+        said[0].contains("has font-size 15px in the design and 14px on the page"),
+        "{said:?}"
+    );
+    let first = &report["findings"][0];
+    assert_eq!(
+        (
+            first["file"].as_str(),
+            first["line"].as_u64(),
+            first["function"].as_str()
+        ),
+        (Some("src/site.aivl"), Some(6), Some("site.boats"))
+    );
+    assert_eq!(first["pages"][0], "Main");
+}
+
+/// A press that does nothing, a control that is not there, and one that the design has alone.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_press_that_leads_elsewhere_is_told() {
+    let dir = folder(
+        "view page = case page\n  Home(..) -> sample\nsample = frame([html.h1(\"Boats\"), menu])\nmenu = html.summary(\"Menu\"), [html.p(\"Lark\")] |> html.details\n",
+        "",
+    );
+    let body = "<main><h1>Boats</h1><details><summary>Menu</summary><p>Lark</p></details><button onclick=\"this.textContent = 'Sent'\">Send</button></main>";
+    fs::write(dir.path().join("design/Main.html"), html("", body)).unwrap();
+    let (report, _) = compared(dir.path(), &["Main=site.sample"]);
+    let said = messages(&report).join("\n");
+    assert!(
+        said.contains("The text \"Send\" at") && said.contains("of the design is not on the page"),
+        "{said}"
+    );
+    assert!(
+        said.contains("Y021 The design has a button \"Send\" at"),
+        "{said}"
+    );
+}
+
+/// A menu and a dialog of the Kit beside those that a script of the design opens.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_menu_of_the_kit_opens_like_the_one_of_the_design() {
+    let css = ".menu { margin: 0; inset: auto; top: 100px; left: 40px; border: 1px solid #333333; padding: 8px }\n";
+    let dir = folder(
+        "view page = case page\n  Home(..) -> sample\nsample = frame([html.h1(\"Boats\"), menu])\nmenu = html.summary(\"More about Lark\"), [html.class(\"menu\"), html.p(\"Built in 1962.\")] |> html.popover\n",
+        css,
+    );
+    let body = "<main><h1>Boats</h1><button onclick=\"document.querySelector('.menu').hidden = false\">More about Lark</button><div class=\"menu\" hidden style=\"position:fixed;top:100px;left:40px;border:1px solid #333333;padding:8px;background:#ffffff\"><p>Built in 1962.</p></div></main>";
+    fs::write(dir.path().join("design/Main.html"), html("", body)).unwrap();
+    let (report, _) = compared(dir.path(), &["Main=site.sample"]);
+    same(&report);
+    // An artboard can show what comes after a press.
+    let open = body.replace(" hidden", "").replace("onclick", "data-off");
+    fs::write(dir.path().join("design/Open.html"), html("", &open)).unwrap();
+    let (report, _) = compared(
+        dir.path(),
+        &[
+            "Open=site.sample > More about Lark",
+            "Main > More about Lark=site.sample > More about Lark",
+        ],
+    );
+    same(&report);
+}
+
+/// A picture of any tool, also one with twice the pixels.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_picture_is_a_design_too() {
+    let dir = folder(BOATS, NOTE);
+    let page = dir.path().join("page.html");
+    let shoot = |note: &str, name: &str| {
+        fs::write(&page, boats(note)).unwrap();
+        let made = Command::new(chromium::chromium().unwrap())
+            .args([
+                "--headless",
+                "--hide-scrollbars",
+                "--force-color-profile=srgb",
+                "--disable-lcd-text",
+                "--force-device-scale-factor=2",
+                "--window-size=600,400",
+            ])
+            .arg(format!(
+                "--user-data-dir={}",
+                dir.path().join("profile").display()
+            ))
+            .arg(format!(
+                "--screenshot={}",
+                dir.path().join("design").join(name).display()
+            ))
+            .arg(format!("file://{}", page.display()))
+            .output()
+            .unwrap();
+        assert!(made.status.success(), "{made:?}");
+    };
+    shoot(NOTE, "Main.png");
+    shoot(&NOTE.replace("#333333", "#cc3333"), "Red.png");
+    let (report, _) = compared(dir.path(), &["Main@600=/"]);
+    same(&report);
+    let (report, _) = compared(dir.path(), &["Red@600=/"]);
+    let said = messages(&report);
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].contains("pixels differ by at most")
+            && said[0].contains("The page has there: The text \"Two of them are out.\""),
+        "{said:?}"
+    );
+    assert_eq!(report["findings"][0]["line"], 6);
+    let (report, _) = compared(dir.path(), &["Main@500=/"]);
+    assert!(
+        messages(&report)[0].contains("no whole multiple of 500"),
+        "{report}"
+    );
+}
+
+/// A font that did not come is told, and nothing is called the same because of it.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_font_that_nobody_has_is_a_finding() {
+    let dir = plain();
+    let page = html(
+        "h1 { font-family: \"Boat Sans\", Helvetica }",
+        "<main><h1>Boats</h1><p>Kept.</p></main>",
+    );
+    let link = "<link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Boat+Sans:wght@400;700&display=swap\"></head>";
+    fs::write(
+        dir.path().join("design/Main.html"),
+        page.replace("</head>", link),
+    )
+    .unwrap();
+    let (report, out) = compared(dir.path(), &["Main=site.sample"]);
+    assert!(!out.status.success());
+    let said = messages(&report);
+    assert_eq!(
+        said,
+        [
+            "Y023 The design uses the font \"Boat Sans\" with the weights 400, 700, and no file has it. Both pictures use another font there, so nobody knows whether they are the same."
+        ]
+    );
+    assert!(
+        report["refused"]
+            .to_string()
+            .contains("fonts.googleapis.com/css2?family=Boat+Sans")
+    );
+}
+
+/// An artboard without its runtime is not compared, and the answer says how to get it.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn an_artboard_needs_the_runtime_of_its_tool() {
+    let dir = plain();
+    artifact(
+        dir.path(),
+        &[
+            ("Main", "<h1>Boats</h1><p>Kept.</p>", ""),
+            ("Other", "", ""),
+        ],
+    );
+    let out = command(dir.path(), &["Main=site.sample"]).output().unwrap();
+    let said = String::from_utf8(out.stdout).unwrap();
+    assert!(
+        said.contains("No page is named for Other.")
+            && said.contains("The artboards were drawn by support.js "),
+        "{said}"
+    );
+    assert!(
+        said.ends_with("OK · 1 of 2 artboards · 1 of 1 pictures the same\n"),
+        "{said}"
+    );
+    fs::remove_file(dir.path().join("design/project/support.js")).unwrap();
+    let (report, out) = compared(dir.path(), &["Main=site.sample"]);
+    assert!(!out.status.success());
+    assert!(
+        messages(&report)[0]
+            .contains("artifact-type/dc-runtime.js of the artifact and save it as support.js"),
+        "{report}"
+    );
+    assert_eq!(report["same"], 0);
+}
+
+/// What the command refuses before a browser runs.
+#[test]
+fn a_wrong_command_says_what_to_write() {
+    let dir = plain();
+    let refused = |args: &[&str]| {
+        let out = command(dir.path(), args)
+            .env("AIV_CHROMIUM", "/nowhere/chromium")
+            .output()
+            .unwrap();
+        assert!(!out.status.success());
+        String::from_utf8(out.stderr).unwrap()
+    };
+    assert!(
+        refused(&[])
+            .starts_with("Y022 · This design has no artboard, no HTML page and no picture.")
+    );
+    fs::write(dir.path().join("design/Main.html"), html("", "")).unwrap();
+    assert!(refused(&[]).contains("Say which page belongs to each artboard, as Main=/."));
+    assert!(
+        refused(&["Main"])
+            .contains("\"Main\" names no page. Write it as Main=/ or Main=site.sample.")
+    );
+    assert!(refused(&["Side=/"]).contains("This design has no artboard \"Side\". It has Main."));
+    assert!(refused(&["Main@9=/"]).contains("A width is a number of pixels from 40 to 8000"));
+    assert!(refused(&["Main=site.view"]).contains("\"site.view\" is no address of a site"));
+    assert!(refused(&["Main=site.sample"]).contains("AIV_CHROMIUM names no file"));
+}

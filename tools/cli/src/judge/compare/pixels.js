@@ -1,0 +1,163 @@
+// Counts the pixels that differ between two pictures and says which parts are at fault. It runs
+// in an empty tab of the browser that draws the application, so no design has a hand in it.
+async ({ design, page, least, wanted, given, from = [0, 0], scale = 1, near = 0 }) => {
+  const read = async (text) => {
+    const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes]), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    context.drawImage(image, 0, 0);
+    return context.getImageData(0, 0, image.width, image.height);
+  };
+  if (page === undefined) {
+    const { width, height } = await read(design);
+    return { width, height };
+  }
+  const [a, b] = [await read(design), await read(page)];
+  const [width, height] = [Math.max(a.width, b.width), Math.max(a.height, b.height)];
+  // How far a pixel is from what stands at its place in the other picture. A picture that another
+  // program made has other edges on its letters, so with `near` a pixel only has to lie between
+  // the darkest and the lightest of the neighbours of that place.
+  const distance = (one, two, x, y) => {
+    let far = 0;
+    for (let color = 0; color < 3; color++) {
+      const own = one.data[(y * one.width + x) * 4 + color];
+      let [low, high] = [255, 0];
+      for (let j = Math.max(0, y - near); j <= Math.min(two.height - 1, y + near); j++) {
+        for (let i = Math.max(0, x - near); i <= Math.min(two.width - 1, x + near); i++) {
+          const other = two.data[(j * two.width + i) * 4 + color];
+          low = Math.min(low, other);
+          high = Math.max(high, other);
+        }
+      }
+      far = Math.max(far, low - own, own - high);
+    }
+    return far;
+  };
+  const CELL = 8;
+  const across = Math.ceil(width / CELL);
+  const cells = new Uint32Array(across * Math.ceil(height / CELL));
+  const peaks = new Uint8Array(cells.length);
+  let pixels = 0;
+  let most = 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let apart = 255;
+      if (x < a.width && x < b.width && y < a.height && y < b.height) {
+        const [i, j] = [(y * a.width + x) * 4, (y * b.width + x) * 4];
+        apart = Math.max(Math.abs(a.data[i] - b.data[j]), Math.abs(a.data[i + 1] - b.data[j + 1]), Math.abs(a.data[i + 2] - b.data[j + 2]));
+        if (near && apart > least) apart = Math.max(distance(a, b, x, y), distance(b, a, x, y));
+      }
+      if (apart <= least) continue;
+      pixels++;
+      most = Math.max(most, apart);
+      const cell = Math.floor(y / CELL) * across + Math.floor(x / CELL);
+      cells[cell]++;
+      peaks[cell] = Math.max(peaks[cell], apart);
+    }
+  }
+
+  // Cells that lie at most two apart are one region.
+  const regions = [];
+  const left = new Set();
+  cells.forEach((count, at) => count && left.add(at));
+  for (const start of left) {
+    left.delete(start);
+    const open = [start];
+    const region = { x0: Infinity, y0: Infinity, x1: 0, y1: 0, pixels: 0, most: 0 };
+    while (open.length) {
+      const at = open.pop();
+      const [x, y] = [at % across, Math.floor(at / across)];
+      region.pixels += cells[at];
+      region.most = Math.max(region.most, peaks[at]);
+      [region.x0, region.y0] = [Math.min(region.x0, x), Math.min(region.y0, y)];
+      [region.x1, region.y1] = [Math.max(region.x1, x), Math.max(region.y1, y)];
+      for (let down = -2; down <= 2; down++) {
+        for (let right = -2; right <= 2; right++) {
+          const next = at + down * across + right;
+          if (x + right >= 0 && x + right < across && left.delete(next)) open.push(next);
+        }
+      }
+    }
+    const box = [region.x0, region.y0, region.x1 - region.x0 + 1, region.y1 - region.y0 + 1].map((n, i) => (n * CELL) / scale + (from[i] ?? 0));
+    regions.push({ box, pixels: region.pixels, most: region.most });
+  }
+  regions.sort((one, two) => two.pixels - one.pixels);
+  const answer = { pixels, most, sizes: [[a.width, a.height], [b.width, b.height]], regions: regions.slice(0, 5), more: Math.max(0, regions.length - 5), found: [] };
+  if (!pixels || !given) return answer;
+
+  const meets = (one, two) => one[0] < two[0] + two[2] && two[0] < one[0] + one[2] && one[1] < two[1] + two[3] && two[1] < one[1] + one[3];
+  const wide = ([x, y, w, h]) => [x - 2, y - 2, w + 4, h + 4];
+  const inside = (box) => regions.some((region) => meets(wide(box), region.box));
+  const apart = (one, two) => Math.hypot(one[0] - two[0], one[1] - two[1]) + Math.hypot(one[2] - two[2], one[3] - two[3]);
+  const place = ([x, y, w, h], [px, py, pw, ph]) => Math.max(Math.abs(x - px), Math.abs(y - py), Math.abs(x + w - px - pw), Math.abs(y + h - py - ph));
+
+  // A picture says nothing about its parts, so only the page can.
+  const at = (box) => {
+    const [x, y] = [box[0] + box[2] / 2, box[1] + box[3] / 2];
+    const over = given.filter((part) => meets(part.box, box));
+    const size = (part) => part.box[2] * part.box[3];
+    const holds = over.filter((part) => x >= part.box[0] && x <= part.box[0] + part.box[2] && y >= part.box[1] && y <= part.box[1] + part.box[3]);
+    return (holds.length ? holds : over).sort((one, two) => size(one) - size(two))[0];
+  };
+  const found = [];
+  if (wanted) {
+    const free = new Set(given);
+    const pairs = [];
+    const lone = [];
+    // The parts that agree in everything find each other first, then the nearest with the same
+    // text, and boxes that cover each other.
+    const taken = (part, fits) => {
+      let best;
+      for (const other of free) {
+        if (other.kind !== part.kind || !fits(other)) continue;
+        const far = apart(part.box, other.box);
+        if (!best || far < best.far) best = { other, far };
+      }
+      if (best) {
+        free.delete(best.other);
+        pairs.push([part, best.other]);
+      }
+      return Boolean(best);
+    };
+    const cover = (one, two) => {
+      const w = Math.min(one[0] + one[2], two[0] + two[2]) - Math.max(one[0], two[0]);
+      const h = Math.min(one[1] + one[3], two[1] + two[3]) - Math.max(one[1], two[1]);
+      const both = Math.max(0, w) * Math.max(0, h);
+      return both / (one[2] * one[3] + two[2] * two[3] - both);
+    };
+    const equal = (one, two) => one.text === two.text && place(one.box, two.box) < 0.6 && Object.keys(one.css).every((name) => one.css[name] === two.css[name]);
+    let open = wanted.filter((part) => !taken(part, (other) => equal(part, other)));
+    pairs.length = 0;
+    open = open.filter((part) => !(part.text && taken(part, (other) => other.text === part.text)));
+    open = open.filter((part) => part.kind === "text" || !taken(part, (other) => cover(part.box, other.box) > 0.4));
+    lone.push(...open.map((part) => ({ what: "gone", part })), ...[...free].map((part) => ({ what: "more", part })));
+    for (const one of lone) if (inside(one.part.box)) found.push({ ...one, box: one.part.box, place: one.what === "more" ? one.part.place : at(one.part.box)?.place });
+
+    const shifts = new Map();
+    for (const [part, other] of pairs) {
+      if (!inside(part.box) && !inside(other.box)) continue;
+      const looks = Object.keys(part.css).filter((name) => part.css[name] !== other.css[name]).map((name) => [name, part.css[name], other.css[name]]);
+      const [x, y, w, h] = part.box.map((n, i) => Math.round((other.box[i] - n) * 10) / 10);
+      if (looks.length) found.push({ what: "look", part, looks, box: other.box, place: other.place });
+      else if (Math.abs(w) > 0.5 || Math.abs(h) > 0.5) found.push({ what: "size", part, box: other.box, from: part.box, place: other.place });
+      else if (Math.abs(x) > 0.05 || Math.abs(y) > 0.05) {
+        // One part that is too high moves all below it, so only the first of them is news.
+        const key = `${Math.round(x)} ${Math.round(y)}`;
+        const first = shifts.get(key);
+        if (first) first.more++;
+        else shifts.set(key, { what: "moved", part, box: other.box, by: [x, y], more: 0, place: other.place });
+      }
+    }
+    for (const shift of shifts.values()) found.push(shift);
+  }
+  for (const region of regions) {
+    if (found.some((one) => meets(wide(one.box), region.box))) continue;
+    const part = at(region.box);
+    found.push({ what: "pixels", part, box: region.box, pixels: region.pixels, most: region.most, place: part?.place });
+  }
+  const order = { gone: 0, more: 1, look: 2, size: 3, pixels: 4, moved: 5 };
+  found.sort((one, two) => order[one.what] - order[two.what] || one.box[1] - two.box[1] || one.box[0] - two.box[0]);
+  answer.found = found;
+  return answer;
+}

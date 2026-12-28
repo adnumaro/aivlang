@@ -16,6 +16,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+#[cfg(feature = "server")]
+pub(crate) mod compare;
 mod pages;
 mod rules;
 #[cfg(test)]

@@ -24,39 +24,8 @@ pub fn page_script() -> PathBuf {
 }
 const PATIENCE: Duration = Duration::from_secs(15);
 
-fn chromium() -> PathBuf {
-    if let Some(bin) = env::var_os("AIV_CHROMIUM") {
-        let path = PathBuf::from(bin);
-        assert!(path.is_absolute() && path.is_file(), "Check AIV_CHROMIUM");
-        return path;
-    }
-    for path in [
-        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-        "/Applications/Chromium.app/Contents/MacOS/Chromium",
-        "/usr/bin/chromium",
-        "/usr/bin/google-chrome",
-        "/usr/bin/chromium-browser",
-    ] {
-        if Path::new(path).is_file() {
-            return path.into();
-        }
-    }
-    // A cached headless shell also works.
-    let home = PathBuf::from(env::var_os("HOME").unwrap());
-    for dir in ["Library/Caches/ms-playwright", ".cache/ms-playwright"] {
-        for entry in fs::read_dir(home.join(dir)).into_iter().flatten().flatten() {
-            for platform in ["mac-arm64", "mac-x64", "linux64", "linux-arm64"] {
-                let path = entry.path().join(format!(
-                    "chrome-headless-shell-{platform}/chrome-headless-shell"
-                ));
-                if path.is_file() {
-                    return path;
-                }
-            }
-        }
-    }
-    panic!("Set AIV_CHROMIUM to the full path of a Chromium executable")
-}
+#[path = "../../src/chromium.rs"]
+mod chromium;
 
 pub struct Browser {
     process: Child,
@@ -86,7 +55,7 @@ impl Browser {
                 r#"exec "$@" 3<&0 4>&1 </dev/null >/dev/null"#,
                 "browser",
             ])
-            .arg(chromium())
+            .arg(chromium::chromium().unwrap())
             .args([
                 "--headless",
                 "--no-first-run",

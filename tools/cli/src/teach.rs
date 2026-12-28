@@ -185,7 +185,7 @@ ratio a b =
   b == 0 -> Error("zero")
   _ -> Ok(a / b)
 aivk skeleton MODULE drafts equations
-aivk judge and aivk walk judge pages
+aivk judge and aivk walk judge pages, aivk compare holds them against a design
 aivk teach MODULE.FUNCTION prepares one function, aivk teach --error CODE explains a message
 Lessons by kind of program. Ask for all before the dot at once, as in aivk teach --syntax --library:
 "#;
@@ -1268,6 +1268,18 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "Y018" => {
             "The view leaves something out that the service still does for this person, who can send it without the page. Put the condition into the rule in main, or into the form of access, and keep it in the view too. If the service may do it, offer it on the page."
+        }
+        "Y020" => {
+            "aivk compare drew the design and the page, and the message has what is different: first the value of the design, then the one of the page. Change the stylesheet or the view, not the design. Repair the first finding of a page first, because a part that is too high or too low moves everything below it."
+        }
+        "Y021" => {
+            "Somebody can press this in the design, and on the page nothing comes of it. Write a link for what only changes the page, a form or a button for an act, and html.popover, html.dialog or html.details for what opens. If the design leads to a page that this equation cannot show, name both, as 'Main > Save'=site.saved."
+        }
+        "Y022" => {
+            "aivk compare has not compared this, so nothing is known about it. An address belongs to a site. A page of a service needs an equation without parameters that gives it with the values of the design, as Main=site.sample. An artboard of a design artifact needs the file artifact-type/dc-runtime.js of that artifact, saved as support.js beside it."
+        }
+        "Y023" => {
+            "A page loads fonts only from its own site. Put the files of the font into static/, one for each weight or one with all of them, and name them in an @font-face of the stylesheet. aivk compare then draws the design with them too. Do not take another font without asking, because the design names this one."
         }
         "Y017" => {
             "A person who comes to this page can only go back. Lead them on: put a link to another page into the part that all pages share, or into the row of this page, as html.a(Home, \"All towns\"). A link to the page itself leads nowhere."
