@@ -49,12 +49,12 @@ async page => {
 
   // A message quotes a line of the program and marks the place below it. A quoted line that wraps moves the mark.
   const marks = () => page.evaluate(() => [...document.querySelectorAll('.result code')].every(code => {
-    const text = code.textContent, end = text.search(/\n *\| *\^/)
-    if (end < 0) return true
-    const line = document.createRange()
-    line.setStart(code.firstChild, text.lastIndexOf('\n', end - 1) + 1)
-    line.setEnd(code.firstChild, end)
-    return new Set([...line.getClientRects()].map(r => Math.round(r.top))).size === 1
+    const quotes = [...code.querySelectorAll('.quote')]
+    return quotes.length === (code.textContent.match(/\n *\| *\^/g) ?? []).length && quotes.every(quote => {
+      const lines = document.createRange()
+      lines.selectNodeContents(quote)
+      return new Set([...lines.getClientRects()].map(r => Math.round(r.top))).size === 2
+    })
   }))
 
   await page.goto(home)

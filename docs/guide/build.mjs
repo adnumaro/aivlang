@@ -186,10 +186,12 @@ function highlight(code) {
   return html + escape(code.slice(start));
 }
 const pre = html => `<pre tabindex="0"><code>${html}</code></pre>`;
+// A message quotes a line of the program and puts a ^ below it. Both stay together on a narrow screen.
+const quote = html => html.replace(/^ *\|.*\n *\| *\^.*$/gm, '<span class="quote">$&</span>');
 const caption = text => `<div class="file">${escape(text)}</div>`;
 function example(blocks, i) {
   const {kind, name, code} = blocks[i];
-  const result = (label, text) => `<div class="result ${label === 'Refused' ? 'refused' : ''}"><span>${label}</span>${text === undefined ? '' : pre(escape(text))}</div>`;
+  const result = (label, text) => `<div class="result ${label === 'Refused' ? 'refused' : ''}"><span>${label}</span>${text === undefined ? '' : pre(quote(escape(text)))}</div>`;
   if (kind === 'checks') return `<p class="checks">Checks in the repository for this page: ${code.split(', ').map(name => `<code>${escape(name)}</code>`).join(', ')}</p>`;
   if (kind === 'plain') return `<p>${escape(code)}</p>`;
   if (kind === 'signature') return `<div class="signature">${pre(highlight(code))}</div>`;
