@@ -2995,10 +2995,13 @@ fn gathered(part: Part, naming: Bool, before: Spoken) -> Spoken {
   case part.role {
     // A drawing that says nothing is not there at all.
     "" if part.tag == "svg" -> before
+    // An aside without a name is no landmark in another part, and still in no name.
+    "" if part.tag == "aside" && naming -> joined(part, [], True, before)
     // Nobody notices this part, so what is in it stands beside it.
     "" if !own -> inside(part, naming, before)
     role -> {
-      let apart = naming && set_apart(role)
+      let group = part.tag == "section" && role == "group"
+      let apart = naming && { set_apart(role) || group }
       let named = naming && marked(part, "aria-label")
       let written = case role {
         "text" -> said_if(part.text)

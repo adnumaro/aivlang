@@ -913,10 +913,22 @@ fn chromium_gives_the_same_tree() {
     let browser = browser::Browser::start();
     let tab = browser.tab("");
     let frame = tab.call("Page.getFrameTree", json!({}));
-    let (mut nodes, mut lines, mut wrong) = (0, 0, Vec::new());
+    let (mut nodes, mut lines, mut wrong, mut vast) = (0, 0, Vec::new(), 0);
     let trees = trees(&texts);
     for (at, text) in texts.iter().enumerate() {
         let page = tree::read(&trees[at]).unwrap();
+        // Chromium reads a hundred parts for a name and leaves out the rest. The quotes of a q are
+        // four more.
+        let named = "heading link cell rowheader columnheader term button summary table";
+        let long = |(at, node): (usize, &tree::Node)| {
+            let quotes = page.nodes[at..node.end].iter().filter(|one| one.tag == "q");
+            let parts = node.end - at + 4 * quotes.count();
+            named.split(' ').any(|role| role == node.role) && parts > 100
+        };
+        if page.nodes.iter().enumerate().any(long) {
+            vast += 1;
+            continue;
+        }
         let mut own = Lines::default();
         ours(&page, page.find("body").unwrap(), 0, &mut own);
         // What a closed part holds comes once a person opens it, and the judge has it at once.
@@ -1009,9 +1021,9 @@ fn chromium_gives_the_same_tree() {
         }
     }
     println!(
-        "{} · {} pages, {nodes} nodes, {lines} lines, {} differences",
+        "{} · {} pages, {nodes} nodes, {lines} lines, {} differences, {vast} pages with a name of more than 100 parts left out",
         browser.version(),
-        texts.len(),
+        texts.len() - vast,
         wrong.len()
     );
     assert!(
@@ -1273,6 +1285,15 @@ fn words_of_two_parts_are_joined_as_in_a_browser() {
         (
             "<q>x</q><button type=\"button\" popovertarget=\"a\">y</button>z",
             "“x” y z",
+        ),
+        // Such a group takes no name from what is in it.
+        (
+            "x<section role=\"group\"><nav aria-label=\"N\">c</nav></section>",
+            "x",
+        ),
+        (
+            "x<section role=\"group\" aria-label=\"N\">c</section>",
+            "x N",
         ),
         // The part between them has no words, and stands in the same run as the second.
         ("<footer>N</footer><em></em>y", "Ny"),

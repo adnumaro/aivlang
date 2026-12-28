@@ -84,8 +84,9 @@ fn the_example_is_walked_through_without_a_finding() {
     let dir = projects::example("pages");
     let (good, text) = asked(dir.path(), &["walk"]);
     assert!(good, "{text}");
-    // The search is sent empty, with a word of its results and with one that nothing has.
-    assert_eq!(text, "OK · 7 pages of 5 kinds\n");
+    // The search is sent empty, with a word of its results and with one that nothing has, and it
+    // has two links with words of their own.
+    assert_eq!(text, "OK · 9 pages of 5 kinds\n");
 }
 
 /// What one page alone cannot show, each once.

@@ -727,7 +727,9 @@ fn a_site_of_three_pages() {
         }
     }
     for (page, part) in [
-        (0, r#"<div class="plans"><article class="plan"><h3>Day</h3>"#),
+        (0, r#"<section role="group" aria-label="Plans" class="plans"><article class="plan"><h3>Day</h3>"#),
+        (0, r#"<progress aria-label="Berths taken in all harbours" value="1204" max="1650"></progress>"#),
+        (0, r#"<li>Vigo, 62 of 100 berths taken<span class="bar" data-part="62"></span></li>"#),
         (0, r#"<img src="/images/mira.svg?v="#),
         (1, r#"<a href="https://rules.example.org/berths?lang=en&amp;v=2#free">the rules</a>.</p>"#),
         (1, "<pre>\n<code class=\"language-sql\">\nselect *\n  from berths\n where depth &gt; 2 &amp;&amp; length &lt; 12;\n</code></pre>"),

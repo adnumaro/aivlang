@@ -1171,7 +1171,7 @@ pub fn var(children: List(Node(Inside(PhrasingContent, NoCaption, around)))) -> 
             "html.menu cannot hold html.p. Put html.p in html.li."
         );
         assert!(
-            says("p", "menu").ends_with("strong, sub, sup, text, time, var."),
+            says("p", "menu").ends_with("strong, sub, sup, svg, text, time, var."),
             "{}",
             says("p", "menu")
         );
