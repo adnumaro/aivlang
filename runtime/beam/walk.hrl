@@ -342,7 +342,10 @@ walk_run(Records, Person, Kind, Name, Role, Key, Previous, Input) ->
         {Next, _} = people_run(kind(Kind), Name, Ctx, Input, Previous, #{}, <<"walk">>, Live),
         ok = people_refers(kind(Kind), case Previous of none -> #{}; _ -> Previous end, Next, #{}, <<"walk">>, Live),
         {ok, Next}
-    catch _:_ -> refused end.
+    catch
+        error:operation_failed -> put(walk_halted, [{Kind, Key} | walk_list(walk_halted)]), refused;
+        _:_ -> refused
+    end.
 
 %% What people_load/3 has for a walker in place of the rows of the database.
 walk_load({Records, Person}, Wanted) ->
@@ -520,20 +523,23 @@ walk_covered(Offers, Previous, Next) ->
 %% rule accept it, so only the view stands in the way. Each act comes once, with the number of
 %% records, a page with the first one, what it holds and what would change. An act of which the
 %% walk has never seen the service store anything has a question mark, and one that it cannot ask
-%% about a hyphen.
+%% about a hyphen. An operation that has stopped beside others runs again here alone, as a page does.
 walk_unoffered(Records, Person) ->
     Own = lists:sort([{Name, Value} || Name := {Value, mine} <- Records]),
     Seen = [Pair || {Name, _} = Pair <- Own, get({walk_shown, get(walk_world), Person, Name}) =/= undefined,
                     get({walk_failed, get(walk_world), Person, Name}) =:= undefined],
     Known = [Pair || {Name, _} = Pair <- get(), Name =:= walk_world orelse element(1, Name) =:= walk_known orelse element(3, Name) =:= Person],
-    walk_parallel(fun(Tag) -> case walk_open(own_act(Tag), Tag, Seen, Person, Records, Own) of
-        [] -> <<>>;
-        [One] when is_binary(One) -> [element(1, own_act(Tag)), $\t, One, <<"\t\t\t\n">>];
-        [{{Kind, _} = Record, Value, Next} | _] = All ->
-            {Name, _, _} = own_act(Tag),
-            {_, Page} = get({walk_shown, get(walk_world), Person, Record}),
-            [lists:join($\t, [Name, integer_to_binary(length(All)), Page, walk_said(Kind, Value), walk_changed(Kind, Value, Next)]), $\n]
-    end end, walk_tags(), Known).
+    Open = fun(Tag, Among) -> put(walk_halted, []), {Tag, walk_open(own_act(Tag), Tag, Among, Person, Records, Own), get(walk_halted)} end,
+    [case Halted =/= [] andalso Open(Tag, [Pair || {Name, _} = Pair <- Seen, lists:member(Name, Halted)]) of
+        false -> walk_unoffer(Tag, Person, Found);
+        {_, More, _} -> walk_unoffer(Tag, Person, lists:sort(Found ++ More))
+    end || {Tag, Found, Halted} <- walk_parallel(fun(Tag) -> Open(Tag, Seen) end, walk_tags(), Known)].
+
+walk_unoffer(_, _, []) -> <<>>;
+walk_unoffer(Tag, _, [One]) when is_binary(One) -> [element(1, own_act(Tag)), $\t, One, <<"\t\t\t\n">>];
+walk_unoffer(Tag, Person, [{{Kind, _} = Record, Value, Next} | _] = All) ->
+    {_, Page} = get({walk_shown, get(walk_world), Person, Record}),
+    [lists:join($\t, [element(1, own_act(Tag)), integer_to_binary(length(All)), Page, walk_said(Kind, Value), walk_changed(Kind, Value, Next)]), $\n].
 
 walk_open({_, {change, Kind, _}, Fields}, _, All, Person, Records, Own) ->
     Names = [Name || {Name, _, _} <- Fields],

@@ -140,6 +140,28 @@ fn pages_side_by_side_say_what_they_say_one_by_one() {
     assert!(found.len() == 2 && found[0].starts_with("Y018 · No page offers ") && found[1].starts_with("Y041 · "), "{found:?}");
 }
 
+/// An operation of the program that is stopped beside nine others has enough time alone. Taken for
+/// a refusal it would hide that the service does what no page offers.
+#[test]
+fn an_operation_that_stops_beside_others_runs_again_alone() {
+    let walked = |faults: &[(&str, &str)], more: &str| {
+        let dir = desk();
+        let root = dir.path();
+        operated(root, "Task(..old, effort: old.effort + 1)");
+        edit(root, SITE, "html.button(Seen(found.key), \"Mark as seen\")]", "seeing(found)]");
+        add(root, SITE, "\nseeing found task.Found =\n  found.value.effort > 8 -> html.p(\"Too long to see it here.\")\n  _ -> html.button(Seen(found.key), \"Mark as seen\")\n");
+        report(root, Some(&faulty(&root.join("tools"), faults, more)))
+    };
+    let alone = walked(&[], "");
+    let stopped = walked(
+        &[("    Result = people_alone(fun() ->", "    Result = first({Kind, Name, maps:with([<<\"key\">>, <<\"role\">>], Ctx)}, fun() ->")],
+        "\nfirst(Own, Run) ->\n    case persistent_term:get({first, Own}, new) of\n        new -> persistent_term:put({first, Own}, seen), failed;\n        seen -> people_alone(Run)\n    end.\n",
+    );
+    assert_eq!(stopped, alone);
+    let found = sentences(&alone);
+    assert!(found.len() == 1 && found[0].starts_with("Y018 · No page offers ") && found[0].contains(" Seen with effort "), "{found:?}");
+}
+
 /// A menu and a dialog open without an act, so what somebody presses is the button in them, and
 /// the line has its words and not those of the button that opens them.
 #[test]
