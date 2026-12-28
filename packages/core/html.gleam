@@ -40,7 +40,8 @@ pub opaque type InCell {
   InCell
 }
 
-pub opaque type WithLinks {
+/// `box` is InBox or NoBox.
+pub opaque type WithLinks(box) {
   WithLinks
 }
 
@@ -65,6 +66,15 @@ pub opaque type InForm {
 
 pub opaque type NoForm {
   NoForm
+}
+
+/// Whether a popover or a dialog is around it, which a button in it can close.
+pub opaque type InBox {
+  InBox
+}
+
+pub opaque type NoBox {
+  NoBox
 }
 
 /// The items of ul and ol.
@@ -92,7 +102,12 @@ pub opaque type InRow(around) {
   InRow
 }
 
-/// The part of a details that always shows.
+/// The list of a details. Only a details can belong to a group of them.
+pub opaque type InGroup {
+  InGroup
+}
+
+/// The part of a details that always shows, and the button of a popover or a dialog.
 pub opaque type InDetails {
   InDetails
 }
@@ -115,7 +130,7 @@ pub opaque type Node(place) {
   Id(String)
   Lang(String)
   /// What one element has and others have not, such as the size of an image: its name, and
-  /// the attributes as they stand in the tag. No text of a program is in them.
+  /// the attributes as they stand in the tag.
   Own(String, String)
   Element(String, List(Node(Anywhere)))
   /// A tag, the name that a person hears for it, and its list.
@@ -130,6 +145,10 @@ pub opaque type Node(place) {
   SignIn(String, List(Node(Anywhere)))
   SignOut(List(Node(Anywhere)))
   Submit(List(Node(Anywhere)))
+  /// The list of the button that opens it, and its own.
+  Box(Box, List(Node(Anywhere)), List(Node(Anywhere)))
+  /// A button that closes the nearest of them.
+  Close(List(Node(Anywhere)))
   /// A button that fills the field with this name.
   Choose(String, Raw, List(Node(Anywhere)))
   /// The name of its field, the words that a person hears for it, the choices and the
@@ -142,6 +161,12 @@ pub opaque type Node(place) {
   Said(role: String, text: String)
   /// A refused submission in front of the page that answers it, for a case.
   Refill(Submission)
+}
+
+/// What opens over the page.
+type Box {
+  Popover
+  Dialog
 }
 
 type Control {
@@ -227,9 +252,9 @@ pub type Html {
     lang: String,
     title: String,
     head: List(Head),
-    before: List(Node(Inside(FlowContent, NoCaption, Around(WithLinks, NoForm)))),
-    main: List(Node(Inside(FlowContent, NoCaption, Around(WithLinks, NoForm)))),
-    after: List(Node(Inside(FlowContent, NoCaption, Around(WithLinks, NoForm)))),
+    before: List(Node(Inside(FlowContent, NoCaption, Around(WithLinks(NoBox), NoForm)))),
+    main: List(Node(Inside(FlowContent, NoCaption, Around(WithLinks(NoBox), NoForm)))),
+    after: List(Node(Inside(FlowContent, NoCaption, Around(WithLinks(NoBox), NoForm)))),
   )
 }
 
@@ -268,7 +293,7 @@ pub fn lang(tag: String) -> Node(place) {
 pub fn a(
   href: Url,
   children: List(Node(Inside(kind, NoCaption, Around(NoLinks, form)))),
-) -> Node(Inside(kind, caption, Around(WithLinks, form))) {
+) -> Node(Inside(kind, caption, Around(WithLinks(box), form))) {
   Anchor(href, placed(children))
 }
 
@@ -366,9 +391,43 @@ pub fn figcaption(
 /// So there is exactly one, and nothing in it can be pressed.
 pub fn details(
   summary: Node(InDetails),
-  children: List(Node(Inside(FlowContent, NoCaption, Around(WithLinks, form)))),
-) -> Node(Inside(FlowContent, caption, Around(WithLinks, form))) {
+  children: List(Node(Inside(FlowContent, InGroup, Around(WithLinks(box), form)))),
+) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), form))) {
   Element("details", [same(summary), ..placed(children)])
+}
+
+/// Of all details with this name a browser keeps at most one open.
+pub fn name(group: String) -> Node(Inside(FlowContent, InGroup, around)) {
+  Own("name", join(attribute("name", group, [])))
+}
+
+/// A button, and what opens beside it when somebody presses it.
+pub fn popover(
+  summary: Node(InDetails),
+  children: List(Node(Inside(FlowContent, NoCaption, Around(WithLinks(InBox), form)))),
+) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), form))) {
+  Box(Popover, listed_in(summary), placed(children))
+}
+
+/// The same, and nothing else on the page can be pressed until it closes.
+pub fn dialog(
+  summary: Node(InDetails),
+  children: List(Node(Inside(FlowContent, NoCaption, Around(WithLinks(InBox), form)))),
+) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), form))) {
+  Box(Dialog, listed_in(summary), placed(children))
+}
+
+pub fn close(
+  children: List(Node(Inside(PhrasingContent, NoCaption, Around(InButton, form)))),
+) -> Node(Inside(kind, caption, Around(WithLinks(InBox), form))) {
+  Close(placed(children))
+}
+
+fn listed_in(summary: Node(InDetails)) -> List(Node(Anywhere)) {
+  case same(summary) {
+    Element(_, children) -> children
+    _ -> []
+  }
 }
 
 pub fn summary(
@@ -598,21 +657,21 @@ fn counted(name: String, count: Int) -> String {
 /// The Kit gives `children` the fields of what the form asks. See `equations/forms.rs`.
 pub fn form(
   asks: Target,
-  children: List(Node(Inside(FlowContent, NoCaption, Around(WithLinks, InForm)))),
-) -> Node(Inside(FlowContent, caption, Around(WithLinks, NoForm))) {
+  children: List(Node(Inside(FlowContent, NoCaption, Around(WithLinks(box), InForm)))),
+) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), NoForm))) {
   Form(asks, placed(children))
 }
 
 pub fn button(
   asks: Asked,
   children: List(Node(Inside(PhrasingContent, NoCaption, Around(InButton, NoForm)))),
-) -> Node(Inside(FlowContent, caption, Around(WithLinks, NoForm))) {
+) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), NoForm))) {
   Button(same(asks), placed(children))
 }
 
 pub fn submit(
   children: List(Node(Inside(PhrasingContent, NoCaption, Around(InButton, InForm)))),
-) -> Node(Inside(kind, caption, Around(WithLinks, InForm))) {
+) -> Node(Inside(kind, caption, Around(WithLinks(box), InForm))) {
   Submit(placed(children))
 }
 
@@ -620,7 +679,7 @@ pub fn choose(
   field: Field(value),
   value: value,
   children: List(Node(Inside(PhrasingContent, NoCaption, Around(InButton, InForm)))),
-) -> Node(Inside(kind, caption, Around(WithLinks, InForm))) {
+) -> Node(Inside(kind, caption, Around(WithLinks(box), InForm))) {
   Choose(same(field), same(value), placed(children))
 }
 
@@ -628,7 +687,7 @@ pub fn input(
   field: Field(String),
   label: String,
   settings: List(Node(InControl)),
-) -> Node(Inside(FlowContent, caption, Around(WithLinks, InForm))) {
+) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), InForm))) {
   Control(Line, same(field), label, [], placed(settings))
 }
 
@@ -636,7 +695,7 @@ pub fn textarea(
   field: Field(String),
   label: String,
   settings: List(Node(InControl)),
-) -> Node(Inside(FlowContent, caption, Around(WithLinks, InForm))) {
+) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), InForm))) {
   Control(Area, same(field), label, [], placed(settings))
 }
 
@@ -644,7 +703,7 @@ pub fn number(
   field: Field(Int),
   label: String,
   settings: List(Node(InControl)),
-) -> Node(Inside(FlowContent, caption, Around(WithLinks, InForm))) {
+) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), InForm))) {
   Control(Whole, same(field), label, [], placed(settings))
 }
 
@@ -652,7 +711,7 @@ pub fn date(
   field: Field(Day),
   label: String,
   settings: List(Node(InControl)),
-) -> Node(Inside(FlowContent, caption, Around(WithLinks, InForm))) {
+) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), InForm))) {
   Control(Date, same(field), label, [], placed(settings))
 }
 
@@ -660,7 +719,7 @@ pub fn checkbox(
   field: Field(Bool),
   label: String,
   settings: List(Node(InControl)),
-) -> Node(Inside(FlowContent, caption, Around(WithLinks, InForm))) {
+) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), InForm))) {
   Control(Tick, same(field), label, [], placed(settings))
 }
 
@@ -669,7 +728,7 @@ pub fn select(
   label: String,
   choices: List(Choice(value)),
   settings: List(Node(InControl)),
-) -> Node(Inside(FlowContent, caption, Around(WithLinks, InForm))) {
+) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), InForm))) {
   Control(Select, same(field), label, same(choices), placed(settings))
 }
 
@@ -678,7 +737,7 @@ pub fn radios(
   label: String,
   choices: List(Choice(value)),
   settings: List(Node(InControl)),
-) -> Node(Inside(FlowContent, caption, Around(WithLinks, InForm))) {
+) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), InForm))) {
   Control(Radios, same(field), label, same(choices), placed(settings))
 }
 
@@ -687,7 +746,7 @@ pub fn checkboxes(
   label: String,
   choices: List(Choice(value)),
   settings: List(Node(InControl)),
-) -> Node(Inside(FlowContent, caption, Around(WithLinks, InForm))) {
+) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), InForm))) {
   Control(Ticks, same(field), label, same(choices), placed(settings))
 }
 
@@ -695,21 +754,21 @@ pub fn password(
   field: Field(Secret),
   label: String,
   settings: List(Node(InControl)),
-) -> Node(Inside(FlowContent, caption, Around(WithLinks, InForm))) {
+) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), InForm))) {
   Control(Password, same(field), label, [], placed(settings))
 }
 
 /// The Kit gives `children` the field for the secret.
 pub fn sign_in(
   text: String,
-  children: List(Node(Inside(FlowContent, NoCaption, Around(WithLinks, InForm)))),
-) -> Node(Inside(FlowContent, caption, Around(WithLinks, NoForm))) {
+  children: List(Node(Inside(FlowContent, NoCaption, Around(WithLinks(box), InForm)))),
+) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), NoForm))) {
   SignIn(text, placed(children))
 }
 
 pub fn sign_out(
   children: List(Node(Inside(PhrasingContent, NoCaption, Around(InButton, NoForm)))),
-) -> Node(Inside(FlowContent, caption, Around(WithLinks, NoForm))) {
+) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), NoForm))) {
   SignOut(placed(children))
 }
 
@@ -957,7 +1016,7 @@ fn document(
       page,
       both(last, [
         "</head>",
-        ..node(Element("body", body), Context("", "", Outside, host), ["</html>"])
+        ..node(Element("body", body), Context("", "", Outside, Error(Nil), host), ["</html>"])
       ])
     )
   ])
@@ -1046,8 +1105,15 @@ type Fault {
 }
 
 type Context {
-  /// `scope` is what a th in this part of a table names, and `id` the nearest id around it.
-  Context(scope: String, id: String, form: Place, host: Host)
+  /// `scope` is what a th in this part of a table names, `id` the nearest id around it and
+  /// `box` the nearest popover or dialog with its id.
+  Context(
+    scope: String,
+    id: String,
+    form: Place,
+    box: Result(#(Box, String), Nil),
+    host: Host,
+  )
 }
 
 type Place {
@@ -1103,6 +1169,13 @@ fn node(node: Node(Anywhere), context: Context, rest: List(String)) -> List(Stri
       let inside = nodes(children, within(context, own), ["</time>", ..rest])
       ["<time", ..special(children, "time", attributes(own, inside))]
     }
+    Element("details", children) -> {
+      let own = shared(children, "", "", "")
+      let context = within(context, own)
+      let inside = attributes(own, nodes(children, context, ["</details>", ..rest]))
+      let inside = flag("open=\"\"", comes_back(children, context), inside)
+      ["<details", ..special(children, "name", inside)]
+    }
     Element(tag, children) -> {
       let context = case tag {
         "thead" -> Context(..context, scope: "col")
@@ -1139,6 +1212,13 @@ fn node(node: Node(Anywhere), context: Context, rest: List(String)) -> List(Stri
       ..tagged("button", children, context, ["</form>", ..rest])
     ]
     Submit(children) -> tagged("button", children, context, rest)
+    Box(box, button, children) -> box_of(box, button, children, context, rest)
+    Close(children) ->
+      case context.box {
+        Ok(#(box, id)) -> pressed(children, ties(box, id, True, _), context, rest)
+        // The compiler lets it stand nowhere else.
+        Error(_) -> rest
+      }
     Choose(name, value, children) -> {
       let own = shared(children, "", "", "")
       let inside = nodes(children, context, ["</button>", ..rest])
@@ -1171,6 +1251,239 @@ fn tagged(
   let own = shared(children, "", "", "")
   let inside = nodes(children, within(context, own), ["</", tag, ">", ..rest])
   ["<", tag, ..attributes(own, inside)]
+}
+
+/// A button that sends nothing, also in a form.
+fn pressed(
+  children: List(Node(Anywhere)),
+  ties: fn(List(String)) -> List(String),
+  context: Context,
+  rest: List(String),
+) -> List(String) {
+  let inside = nodes(children, context, ["</button>", ..rest])
+  ["<button type=\"button\"", ..ties(attributes(shared(children, "", "", ""), inside))]
+}
+
+/// What ties a button to a popover or a dialog. A browser that does not know `commandfor` goes
+/// by `popovertarget` and opens the dialog as a popover. The others never read it.
+fn ties(box: Box, id: String, closes: Bool, rest: List(String)) -> List(String) {
+  let #(command, action) = case closes {
+    True -> #(" command=\"close\"", [" popovertargetaction=\"hide\"", ..rest])
+    False -> #(" command=\"show-modal\"", rest)
+  }
+  let rest = attribute("popovertarget", id, action)
+  case box {
+    Popover -> rest
+    Dialog -> attribute("commandfor", id, [command, ..rest])
+  }
+}
+
+/// A button and what it opens. The name is written out, because a dialog that is open makes
+/// its button inert, and then the button gives none.
+fn box_of(
+  box: Box,
+  button: List(Node(Anywhere)),
+  children: List(Node(Anywhere)),
+  context: Context,
+  rest: List(String),
+) -> List(String) {
+  let #(id, nearest) = box_id(box, button, children, context.id)
+  let #(class, _, lang) = shared(children, "", "", "")
+  let inner = Context(..context, id: nearest, box: Ok(#(box, id)))
+  let #(start, end) = case box, comes_back(children, inner) {
+    Popover, False -> #("<div popover=\"\" role=\"group\"", "</div>")
+    // No attribute opens one, so it stands in the page until the next one comes.
+    Popover, True -> #("<div role=\"group\"", "</div>")
+    Dialog, False -> #("<dialog popover=\"\" closedby=\"any\"", "</dialog>")
+    Dialog, True -> #("<dialog open=\"\" popover=\"\" closedby=\"any\"", "</dialog>")
+  }
+  let inside = attributes(#(class, id, lang), nodes(children, inner, [end, ..rest]))
+  let own = [start, ..words("aria-label", collapsed(join(line_of(button, []))), inside)]
+  pressed(button, ties(box, id, False, _), context, own)
+}
+
+/// The words of a button in one line.
+fn line_of(children: List(Node(Anywhere)), rest: List(String)) -> List(String) {
+  case children {
+    [] -> rest
+    [child, ..more] -> {
+      let rest = line_of(more, rest)
+      case child {
+        Text(text) -> [text, ..rest]
+        Image(_, Alt(text), _) -> [" ", text, " ", ..rest]
+        Void(_) -> [" ", ..rest]
+        Element(_, own) -> line_of(own, rest)
+        _ -> rest
+      }
+    }
+  }
+}
+
+/// The id of a popover or a dialog, and the nearest one for the forms in it. Without one of
+/// its own it says everything that somebody can do in it: what each form asks, with the values
+/// that it fixes, such as the key of a record, and where each link leads. So two of them have
+/// one id only if they do the same, and the page script never hands an open one to a neighbour.
+fn box_id(
+  box: Box,
+  button: List(Node(Anywhere)),
+  children: List(Node(Anywhere)),
+  around: String,
+) -> #(String, String) {
+  let #(_, own, _) = shared(children, "", "", "")
+  case own {
+    "" -> {
+      let leads = led(children, [])
+      let does = case asked(children, []) {
+        // This number can be the same for two texts that somebody looks for, and then a button
+        // opens the wrong text, and never another act or another address.
+        [] -> [digits(sum(<<join(told_by(button, told_by(children, []))):utf8>>, 7)), ..leads]
+        asks -> both(asks, leads)
+      }
+      let kind = case box {
+        Popover -> "popover:"
+        Dialog -> "dialog:"
+      }
+      case around {
+        // In another one of these, what it holds is enough to tell it from the others.
+        "" | "popover:" <> _ | "dialog:" <> _ -> {
+          let id = join([kind, ":", ..parted_by(does)])
+          #(id, id)
+        }
+        _ -> #(join([kind, quoted(around), ":", ..parted_by(does)]), around)
+      }
+    }
+    _ -> #(own, own)
+  }
+}
+
+/// `quoted` leaves none of the marks between the parts of an id in a text.
+fn parted_by(texts: List(String)) -> List(String) {
+  case texts {
+    [] | [_] -> texts
+    [text, ..rest] -> [text, ";", ..parted_by(rest)]
+  }
+}
+
+/// What each form in these parts asks, in their order.
+fn asked(children: List(Node(Anywhere)), rest: List(String)) -> List(String) {
+  case children {
+    [] -> rest
+    [child, ..more] -> {
+      let rest = asked(more, rest)
+      case child {
+        Element(_, own) | Labelled(_, _, own) | Box(_, _, own) -> asked(own, rest)
+        Form(Ask(_, name, entries), own) -> [ask(name, entries, own), ..rest]
+        Form(Search(path, _, entries), own) -> [ask(path, entries, own), ..rest]
+        Button(Ask(_, name, entries), _) -> [ask(name, entries, []), ..rest]
+        SignIn(_, _) -> ["sign-in", ..rest]
+        SignOut(_) -> ["sign-out", ..rest]
+        _ -> rest
+      }
+    }
+  }
+}
+
+/// The name of an act or the path of a page, with the values that this form fixes and those of
+/// its buttons. What a control begins with is no part of it: somebody else can change that
+/// while the form is open.
+fn ask(name: String, entries: List(Entry), children: List(Node(Anywhere))) -> String {
+  let values = both(fixed(entries, filled(children, [])), offers(children, entries, []))
+  join([quoted(name), ..each_quoted(values)])
+}
+
+fn offers(
+  children: List(Node(Anywhere)),
+  entries: List(Entry),
+  rest: List(#(String, String)),
+) -> List(#(String, String)) {
+  case children {
+    [] -> rest
+    [child, ..more] -> {
+      let rest = offers(more, entries, rest)
+      case child {
+        Element(_, own) | Labelled(_, _, own) | Box(_, _, own) -> offers(own, entries, rest)
+        Choose(name, value, _) ->
+          case entry(Within("", entries, Error(Nil), [], ""), name) {
+            Ok(entry) -> [#(name, said(entry.kind, value)), ..rest]
+            Error(_) -> rest
+          }
+        _ -> rest
+      }
+    }
+  }
+}
+
+fn each_quoted(values: List(#(String, String))) -> List(String) {
+  case values {
+    [] -> []
+    [#(name, text), ..rest] -> [":", quoted(name), "=", quoted(text), ..each_quoted(rest)]
+  }
+}
+
+/// Where each link in these parts leads.
+fn led(children: List(Node(Anywhere)), rest: List(String)) -> List(String) {
+  case children {
+    [] -> rest
+    [child, ..more] -> {
+      let rest = led(more, rest)
+      case child {
+        Element(_, own) | Labelled(_, _, own) | Box(_, _, own) | Form(_, own) -> led(own, rest)
+        SignIn(_, own) -> led(own, rest)
+        Anchor(Url(href), _) -> ["@" <> quoted(href), ..rest]
+        _ -> rest
+      }
+    }
+  }
+}
+
+/// The remainder of these bytes as one number, which stays small enough to be quick.
+fn sum(bytes: BitArray, so_far: Int) -> Int {
+  case bytes {
+    <<n, rest:bytes>> -> sum(rest, { so_far * 257 + n } % 562_949_953_421_231)
+    _ -> so_far
+  }
+}
+
+/// The words, the addresses and the fields in these parts.
+fn told_by(children: List(Node(Anywhere)), rest: List(String)) -> List(String) {
+  case children {
+    [] -> rest
+    [child, ..more] -> {
+      let rest = told_by(more, rest)
+      // The class of a part is not here. The judge adds one, and its page has the same ids.
+      case child {
+        Text(text) -> [text, "\u{0}", ..rest]
+        Anchor(Url(href), own) -> [href, "\u{0}", ..told_by(own, rest)]
+        Image(Url(src), _, _) -> [src, "\u{0}", ..rest]
+        Control(_, name, _, _, _) -> [name, "\u{0}", ..rest]
+        Element(_, own) | Labelled(_, _, own) | Submit(own) | Choose(_, _, own) ->
+          told_by(own, rest)
+        Box(_, button, own) -> told_by(button, told_by(own, rest))
+        _ -> rest
+      }
+    }
+  }
+}
+
+/// Whether a form in these parts, or a field of the form around them, comes back with
+/// something wrong. Then nobody has to open them again to see it.
+fn comes_back(children: List(Node(Anywhere)), context: Context) -> Bool {
+  let field = case context.form {
+    Within(wrong: [_, ..] as wrong, ..) -> first(filled(children, []), wrong) != ""
+    _ -> False
+  }
+  field
+  || case context.host.refused {
+    Error(_) -> False
+    Ok(own) -> {
+      let all = senders(children, context.id, own.act, [])
+      case own.act, own.only {
+        "", _ -> all != []
+        _, True -> sent_by(own.form, all) != []
+        _, False -> equals(sent_by(own.form, all), own.texts) != []
+      }
+    }
+  }
 }
 
 fn within(context: Context, own: #(String, String, String)) -> Context {
@@ -1344,7 +1657,8 @@ fn filled(children: List(Node(Anywhere)), rest: List(Filled)) -> List(Filled) {
       case child {
         Control(_, name, _, _, _) -> [Filled(name, True), ..rest]
         Choose(name, _, _) -> [Filled(name, False), ..rest]
-        Element(_, own) | Labelled(_, _, own) | Anchor(_, own) -> filled(own, rest)
+        Element(_, own) | Labelled(_, _, own) | Anchor(_, own) | Box(_, _, own) ->
+          filled(own, rest)
         _ -> rest
       }
     }
@@ -1469,7 +1783,26 @@ fn offered(children: List(Node(Anywhere)), offers: fn(Raw) -> Bool) -> List(Node
       Labelled(tag, name, offered(own, offers)),
       ..offered(rest, offers)
     ]
+    [Box(box, button, own), ..rest] -> {
+      let left = offered(own, offers)
+      // Nobody opens it for what it asked.
+      case asks(own, True) && !leads(left) {
+        True -> offered(rest, offers)
+        False -> [Box(box, button, left), ..offered(rest, offers)]
+      }
+    }
     [own, ..rest] -> [own, ..offered(rest, offers)]
+  }
+}
+
+/// Whether something in these parts leads on. A button that only closes them does not.
+fn leads(children: List(Node(Anywhere))) -> Bool {
+  case children {
+    [] -> False
+    [Element(_, own), ..rest] | [Labelled(_, _, own), ..rest] -> leads(own) || leads(rest)
+    [Anchor(_, _), ..] | [Form(_, _), ..] | [Button(_, _), ..] | [Box(_, _, _), ..] -> True
+    [SignIn(_, _), ..] | [SignOut(_), ..] | [Control(_, _, _, _, _), ..] -> True
+    [_, ..rest] -> leads(rest)
   }
 }
 
@@ -1479,7 +1812,7 @@ fn asks(children: List(Node(Anywhere)), session: Bool) -> Bool {
     [] -> False
     [Form(Ask(..), _), ..] | [Button(_, _), ..] -> True
     [SignIn(..), ..] | [SignOut(_), ..] if session -> True
-    [Element(_, own), ..rest] | [Labelled(_, _, own), ..rest] ->
+    [Element(_, own), ..rest] | [Labelled(_, _, own), ..rest] | [Box(_, _, own), ..rest] ->
       asks(own, session) || asks(rest, session)
     [_, ..rest] -> asks(rest, session)
   }
@@ -1528,7 +1861,7 @@ fn sent_by(form: String, all: List(Sender)) -> List(Sender) {
   }
 }
 
-/// Each form that asks the act with this name.
+/// Each form that asks the act with this name. The one to sign in has none, as in a Submission.
 fn senders(
   children: List(Node(Anywhere)),
   around: String,
@@ -1545,6 +1878,8 @@ fn senders(
             #(_, "", _) -> senders(inside, around, act, rest)
             #(_, id, _) -> senders(inside, id, act, rest)
           }
+        Box(box, button, inside) ->
+          senders(inside, box_id(box, button, inside, around).1, act, rest)
         Form(Ask(_, name, _) as asks, inside) if name == act -> [
           identity(asks, inside, around),
           ..rest
@@ -1553,6 +1888,7 @@ fn senders(
           identity(asks, [], around),
           ..rest
         ]
+        SignIn(_, _) if act == "" -> [#("", []), ..rest]
         _ -> rest
       }
     }
@@ -2008,9 +2344,11 @@ fn grown(rest: List(String), open: List(Open), run: Int, shown: Bool) -> Result(
           let part = Part(..top.part, children: reversed(top.part.children, []))
           let around = Part(..around, children: [part, ..around.children])
           let open = [Open(..parent, part: around), ..more]
-          case block(tag) {
-            True -> worded(text, rest, open, run + 1, False)
-            False -> worded(text, rest, open, run, shown)
+          case block(tag), tag {
+            True, _ -> worded(text, rest, open, run + 1, False)
+            // It shows in its line, also without a word.
+            _, "button" -> worded(text, rest, open, run, True)
+            _, _ -> worded(text, rest, open, run, shown)
           }
         }
         _ -> Error(Nil)
@@ -2174,6 +2512,7 @@ fn block(tag: String) -> Bool {
   case tag {
     "body" | "main" | "header" | "nav" | "section" | "article" | "aside" | "footer" -> True
     "div" | "blockquote" | "details" | "summary" | "figure" | "figcaption" -> True
+    "dialog" -> True
     "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "p" | "pre" | "hr" -> True
     "ul" | "ol" | "li" | "dl" | "dt" | "dd" | "table" | "caption" -> True
     "thead" | "tbody" | "tfoot" | "tr" | "th" | "td" | "form" | "fieldset" | "legend" -> True
@@ -2241,6 +2580,9 @@ fn role(part: Part, around: Open) -> Result(String, Nil) {
         "hidden" -> Ok("")
         _ -> Error(Nil)
       }
+    "dialog" -> Ok("dialog")
+    // A popover says that it is a group.
+    "div" -> Ok(got(part, "role"))
     "blockquote" -> Ok("blockquote")
     "details" -> Ok("group")
     "summary" -> Ok("summary")
@@ -2277,7 +2619,7 @@ fn role(part: Part, around: Open) -> Result(String, Nil) {
     "sub" -> Ok("subscript")
     "sup" -> Ok("superscript")
     "time" -> Ok("time")
-    "div" | "section" | "thead" | "tbody" | "tfoot" | "pre" | "span" | "small" -> Ok("")
+    "section" | "thead" | "tbody" | "tfoot" | "pre" | "span" | "small" -> Ok("")
     "cite" | "q" | "kbd" | "label" | "legend" -> Ok("")
     _ -> Error(Nil)
   }
@@ -2403,7 +2745,7 @@ fn words_of(part: Part, naming: Bool) -> String {
 
 /// What stands before the next part of a name: the texts in reverse, the run of the last part
 /// and whether it is an image that says nothing, and whether the last words are a label, such
-/// as the text of an image.
+/// as the text of an image or of a button.
 type Spoken {
   Spoken(out: List(String), last: Result(#(Int, Bool), Nil), label: Bool)
 }
@@ -2423,7 +2765,7 @@ fn gathered(part: Part, naming: Bool, before: Spoken) -> Spoken {
         _ if apart -> said_if(own_name(part))
         _ -> inside(part, naming, Spoken([], Error(Nil), False)).out
       }
-      joined(part, written, apart || role == "image", before)
+      joined(part, written, apart || role == "image" || role == "button", before)
     }
   }
 }
@@ -2455,11 +2797,16 @@ fn inside(part: Part, naming: Bool, before: Spoken) -> Spoken {
       joined(part, ["”"], False, all_gathered(part.children, naming, before))
     }
     _ ->
-      case marked(part, "hidden") {
+      case marked(part, "hidden") || opens(part) {
         True -> before
         False -> all_gathered(part.children, naming, before)
       }
   }
+}
+
+/// A popover or a dialog. Until somebody opens it, nothing around it has its words.
+fn opens(part: Part) -> Bool {
+  part.role == "dialog" || part.tag == "div" && part.role == "group"
 }
 
 fn all_gathered(parts: List(Part), naming: Bool, before: Spoken) -> Spoken {
@@ -2803,8 +3150,8 @@ fn all_of(texts: List(String)) -> String {
 const with_name = [
   "page", "navigation", "complementary", "link", "image", "button", "textbox", "date",
   "combobox", "option", "checkbox", "radio", "radiogroup", "group", "summary", "table", "cell",
-  "columnheader", "rowheader", "term", "to", "value", "language", "address", "columns", "rows",
-  "text", "item",
+  "columnheader", "rowheader", "term", "dialog", "to", "value", "language", "address", "columns",
+  "rows", "text", "item",
 ]
 
 const without_name = [
@@ -2959,11 +3306,20 @@ fn laid(all: List(Heard), flow: Flow) -> #(List(Span), Flow) {
           Flow([words, "\u{0}", ..flow.out], flow.at + size_of(words) + 1, first + 1, run)
       }
       let from = flow.at - size_of(words)
-      let #(inside, flow) = laid(inside, flow)
+      let #(inside, flow) = laid(inside, apart_from(role, flow))
+      let flow = apart_from(role, flow)
       let own = Span(role, name, first, flow.count, from, flow.at, inside)
       let #(more, flow) = laid(rest, flow)
       #([own, ..more], flow)
     }
+  }
+}
+
+/// A button stands in a line of text, and no word goes on from the one into the other.
+fn apart_from(role: String, flow: Flow) -> Flow {
+  case role {
+    "button" -> Flow(..flow, run: 0)
+    _ -> flow
   }
 }
 
@@ -2991,8 +3347,8 @@ fn holding(
         [span, ..] -> miss("there", line, some(said_by([span], "", False, []), 8))
       }
     [Wanted(role: "text", name:, line:, ..) as one, ..rest] -> {
-      let places = places(text, name, scope)
-      case next_place(places, after.text), places {
+      let places = said_places(text, name, scope)
+      case next_place(places, after.text, Error(Nil)), places {
         Ok(end), _ -> {
           let after = After(..after, text: end, line:, held:)
           holding(rest, scope, text, around, after)
@@ -3025,11 +3381,35 @@ fn is_about(role: String) -> Bool {
 }
 
 /// The end of the first of these places after this one.
-fn next_place(places: List(#(Int, Int)), after: Int) -> Result(Int, Nil) {
-  case places {
-    [] -> Error(Nil)
-    [#(from, to), ..] if from >= after -> Ok(to)
-    [_, ..rest] -> next_place(rest, after)
+fn next_place(
+  places: List(#(Int, Int)),
+  after: Int,
+  best: Result(Int, Nil),
+) -> Result(Int, Nil) {
+  case places, best {
+    [], _ -> best
+    [#(from, _), ..rest], _ if from < after -> next_place(rest, after, best)
+    [#(_, to), ..rest], Ok(other) if other <= to -> next_place(rest, after, best)
+    [#(_, to), ..rest], _ -> next_place(rest, after, Ok(to))
+  }
+}
+
+/// Where these words are said, and where they are a whole text, also if a link goes on from it
+/// without a gap.
+fn said_places(text: String, name: String, scope: Span) -> List(#(Int, Int)) {
+  both(places(text, name, scope), own_texts(scope.inside, name, []))
+}
+
+fn own_texts(spans: List(Span), name: String, rest: List(#(Int, Int))) -> List(#(Int, Int)) {
+  case spans {
+    [] -> rest
+    [span, ..more] -> {
+      let rest = own_texts(span.inside, name, own_texts(more, name, rest))
+      case span.role == "text" && span.name == name {
+        True -> [#(span.from, span.to), ..rest]
+        False -> rest
+      }
+    }
   }
 }
 
@@ -3112,7 +3492,7 @@ fn good(
 fn standing(one: Wanted, scope: Span, text: String) -> List(Span) {
   case one.role {
     "text" ->
-      case places(text, one.name, scope) {
+      case said_places(text, one.name, scope) {
         [] -> []
         [#(from, _), ..] -> [holder(scope, from)]
       }

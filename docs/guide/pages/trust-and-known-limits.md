@@ -47,7 +47,9 @@ None of this says that a program does what you wanted. A rule can have the right
 
 ### Pages
 
-- [aiv/html](aiv-html.md) has the elements and attributes that its page describes and no others: no `dialog`, `svg`, `picture`, `video` or `iframe`, no `target` for a link that opens in another tab, and no `disabled` for a control or a button.
+- [aiv/html](aiv-html.md) has the elements and attributes that its page describes and no others: no `svg`, `picture`, `video` or `iframe`, no `target` for a link that opens in another tab, and no `disabled` for a control or a button.
+- The Kit tells a [menu or a dialog](menus-and-dialogs.md) without a form from the others by its links and by a number made of its texts. Somebody who writes a text into a record can look for one with the same number. Then the button of another row opens their text, and never another act or another link.
+- Nobody has opened a [menu or a dialog](menus-and-dialogs.md) in Firefox or Safari. The Kit goes by the data of MDN there. Safari before 26.2 and Firefox before 144 open a dialog, but the page behind it can still be pressed.
 - A visitor who has not signed in cannot send [an act](forms-and-acts.md) that changes something, because every operation of a service belongs to a person.
 - A program has one kind of record that people own, and a page reads only that one. A second form in `contracts/access/` is refused.
 - Only the person who created a record can change it with a form. So several people cannot edit one page of a wiki, and nobody can delete a record or share it from a page.

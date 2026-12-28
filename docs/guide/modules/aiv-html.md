@@ -18,7 +18,7 @@ today = [html.id("today"), html.text("Fish & "), html.strong("chips")] |> html.p
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Menu</title></head><body><main><p id="today">Fish &amp; <strong>chips</strong></p></main></body></html>
 ```
 
-An element has the name that it has in HTML and takes its parts in one list. The children stand in that list, and so do the attributes `class`, `id` and `lang`. A single part, or a single string, stands without the list, as in `html.h1("Menu")`. The same holds wherever a function of the program or a field of `Html` takes a list of parts. `nav` and `aside` take a name before the list, `details` its `summary` and `time` a day. `br` and `hr` take no list, so they have no attributes.
+An element has the name that it has in HTML and takes its parts in one list. The children stand in that list, and so do the attributes `class`, `id` and `lang`. A single part, or a single string, stands without the list, as in `html.h1("Menu")`. The same holds wherever a function of the program or a field of `Html` takes a list of parts. `nav` and `aside` take a name before the list, `details`, `popover` and `dialog` a `summary`, and `time` a day. `br` and `hr` take no list, so they have no attributes.
 
 What people ask from a page has a guide of its own, [Forms and acts](forms-and-acts.md). The end of this page has a form with [each control](#controls). In the signatures below, `Page` and `Act` are the types of your program with those names, and `ActOrPage` stands for both.
 
@@ -153,7 +153,7 @@ Two other values can stand wherever a function or a field takes a `Url`, and Aiv
 
 A link to an address, around its children.
 
-It takes what its own place takes, but nothing else that can be pressed: no other link, no form, no button and no `details`. In a `p` it holds text and inline elements, and in a `div` it can hold a heading or a whole card.
+It takes what its own place takes, but nothing else that can be pressed: no other link, no form, no button, no `details`, no `popover` and no `dialog`. In a `p` it holds text and inline elements, and in a `div` it can hold a heading or a whole card.
 
 ```values
 show.part(html.a("https://example.org/", "Prices")) == "<a href=\"https://example.org/\">Prices</a>"
@@ -259,6 +259,14 @@ A `code`, a piece of code. Inside a `pre` it keeps its lines.
 
 It takes text, inline elements and links.
 
+### close
+
+A button that closes the [`popover`](#popover) or the [`dialog`](#dialog) that it stands in, as in `html.close("Not yet")`.
+
+It can stand anywhere in their list, however deep, and in a form there too. It sends nothing. Aiv refuses it in any other place.
+
+It takes text and inline elements.
+
 ### colspan
 
 Lets a cell go over several columns.
@@ -287,7 +295,7 @@ A short description of the page, for search engines. It goes in the `head` of th
 
 A `details`, a part that a person opens and closes.
 
-The first value is its `summary`, which always shows. Every `details` has exactly one, and it comes before the list. It starts closed, and no function opens it. It cannot stand in a link.
+The first value is its `summary`, which always shows. Every `details` has exactly one, and it comes before the list. It starts closed, and no function opens it. Only a page that gives a refused form back shows it open. It cannot stand in a link.
 
 The list takes text and any element that is no part of a list, a table or a figure.
 
@@ -295,7 +303,21 @@ The list takes text and any element that is no part of a list, a table or a figu
 show.part(html.details(html.summary("Who pays?"), html.p("The sender"))) == "<details><summary>Who pays?</summary><p>The sender</p></details>"
 ```
 
-If a page has several of them, [`aivk judge`](judging-a-page.md) asks for an `html.id` in the list of each. With it the script of the Kit knows which one a person has opened when the page changes.
+If a page has several of them, [`aivk judge`](judging-a-page.md) asks for an `html.id` in the list of each. With it the script of the Kit knows which one a person has opened when the page changes. With the same [`name`](#name) at most one of them is open.
+
+### dialog
+
+A button, and a `dialog` that it opens over the page.
+
+The first value is a `summary`, which becomes the button and gives the dialog its name. While the dialog is open, nothing behind it can be pressed. It closes by an [`html.close`](#close), by the Escape key and after an act from it. [`aivk judge`](judging-a-page.md) refuses one without an `html.close`. It goes where a `details` goes.
+
+The list takes text and any element that is no part of a list, a table or a figure, and `close`.
+
+```values
+show.part(html.dialog(html.summary("Rules"), [html.id("rules"), html.close("Close")])) == "<button type=\"button\" commandfor=\"rules\" command=\"show-modal\" popovertarget=\"rules\">Rules</button><dialog popover=\"\" closedby=\"any\" aria-label=\"Rules\" id=\"rules\"><button type=\"button\" commandfor=\"rules\" command=\"close\" popovertarget=\"rules\" popovertargetaction=\"hide\">Close</button></dialog>"
+```
+
+Without an `html.id` the Kit writes one. See [Menus and dialogs](menus-and-dialogs.md).
 
 ### div
 
@@ -492,6 +514,16 @@ A `mark`, for words that stand out.
 
 It takes text, inline elements and links.
 
+### name
+
+The group of a [`details`](#details). It goes in the list of a `details` only.
+
+```values
+show.part(html.details(html.summary("Who pays?"), [html.name("rent"), html.text("The sender")])) == "<details name=\"rent\"><summary>Who pays?</summary>The sender</details>"
+```
+
+Of all `details` with one name in a page at most one is open. When somebody opens another one, the browser closes it.
+
 ### nav
 
 A `nav`, for a group of links.
@@ -537,6 +569,20 @@ Each string is one part of the address and stays in its folder, whatever charact
 ```values
 show.pictures(["a/b?.png", ".."]) == ["<a href=\"/uploads/a%2Fb%3F.png\"></a>", "<a href=\"/uploads/~..\"></a>"]
 ```
+
+### popover
+
+A button, and what opens beside it: a menu, or a short explanation.
+
+The first value is a `summary`, which becomes the button and gives the list its name. A second press, a press beside it, the Escape key and an [`html.close`](#close) close it, and so does an act from it. It goes where a `details` goes.
+
+The list takes text and any element that is no part of a list, a table or a figure, and `close`.
+
+```values
+show.part(html.popover(html.summary("Tide"), [html.id("tide"), html.text("Low")])) == "<button type=\"button\" popovertarget=\"tide\">Tide</button><div popover=\"\" role=\"group\" aria-label=\"Tide\" id=\"tide\">Low</div>"
+```
+
+Without an `html.id` the Kit writes one. See [Menus and dialogs](menus-and-dialogs.md).
 
 ### pre
 
@@ -672,7 +718,7 @@ It takes text and inline elements.
 
 ### summary
 
-The part of a [`details`](#details) that always shows. It goes nowhere else.
+The part of a [`details`](#details) that always shows, or the button that opens a [`popover`](#popover) or a [`dialog`](#dialog). It goes nowhere else.
 
 A person presses it to open the rest, so it takes text and inline elements, and no link or button. [`aivk judge`](judging-a-page.md) refuses one without words.
 
