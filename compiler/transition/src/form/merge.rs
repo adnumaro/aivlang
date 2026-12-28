@@ -347,6 +347,16 @@ mod tests {
         assert_eq!((new.get("title"), clashes.len()), (None, 1));
         let (_, clashes) = merge(None, &form("access/a", &[]), &access("member"));
         assert_eq!(clashes.len(), 1, "a field that nobody names is for the owner");
+        // A field without a line of its own is about whomever the record is about, on each side.
+        let base = form("access/a", &[("about.whom", "nobody")]);
+        let ours = form("access/a", &[("about.whom", "owner")]);
+        for (theirs, line, left) in [("owner", None, 0), ("above", None, 1)] {
+            let theirs = form("access/a", &[("about.whom", "nobody"), ("phone.about", theirs)]);
+            for sides in [[&ours, &theirs], [&theirs, &ours]] {
+                let (new, clashes) = merge(Some(&base), sides[0], sides[1]);
+                assert_eq!((new.get("about.whom"), new.get("phone.about"), clashes.len()), (Some("owner"), line, left));
+            }
+        }
     }
 
     #[test]

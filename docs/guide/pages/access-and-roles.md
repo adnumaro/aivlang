@@ -139,7 +139,10 @@ aivk form web/tasks list=true owned=2 --project shop
 
 ```output
 web/tasks · 6 of 6 filled.
+access/task · about.whom=owner, because nobody but the owner reads such a record.
 ```
+
+The second line is about [whom a record is about](#whom-a-record-is-about), which counts when somebody is erased.
 
 Now the service chooses the keys. With `aivk dev shop`, there are two people, `owner` and `second_owner`:
 
@@ -171,15 +174,16 @@ The second person does not see the record in the list, and cannot read it even w
 
 ## Sharing a record
 
-In the service of the last section each record has one reader for ever. With `share.by` in the form of access, its owner can let other people in:
+In the service of the last section each record has one reader for ever. With `share.by` in the form of access, its owner can let other people in. Now others read it too, so we also say that a task is about its owner:
 
 ```run
-aivk form access/task share.by=owner --project shop
+aivk form access/task share.by=owner about.whom=owner --project shop
 ```
 
 ```output
-access/task · 12 of 12 filled.
+access/task · 13 of 13 filled.
 Only the owner reads notes.
+task: goes whole when its owner is erased
 ```
 
 Now each record has the address `people`. The owner creates a task and gives the second person the role of a member. Here the names of the two people are `owner` and `second_owner`:
@@ -318,12 +322,12 @@ cd ..
 ```
 
 ```output
-access/task · 12 of 12 filled.
+access/task · 13 of 13 filled.
 Only the owner reads notes.
 Written, and aivk check refuses it:
 ...
 U017 · contracts/access/task.aivf · sql.plaintext · A service whose people are in the database has no columns for reports yet. Write none.
-access/task · 12 of 12 filled.
+access/task · 13 of 13 filled.
 Only the owner reads notes.
 ```
 
@@ -342,6 +346,76 @@ Closing the service with `--disable` has a number too. So has another file of th
 The row is written in the same step that activates the forms, and its time is the one of PostgreSQL right before that step. It is encrypted with the key of the service, and it opens only under its own number and time. The service has no access to the table, and no command deletes a row. If somebody has changed or removed one, the history says which.
 
 A line about who reads or changes a record holds from its number on, because the service refuses every request until its forms are active. A form that needs no activation, such as the one of a page, can have changed earlier, when the new program started.
+
+### Whom a record is about
+
+When somebody is erased, what is about them has to go, and the rest has to stay. A shop keeps the orders of a customer who leaves, and the address in them goes. No type says which is which, so the form of each kind of record says it in `about.whom`:
+
+| Answer | Whom the record is about |
+|---|---|
+| `owner` | who owns it |
+| `above` | who owns the record around it, such as in what others write about somebody |
+| `itself` | a person without an account, for whom the record stands, such as a client or a patient |
+| a field, such as `client` | the person for whom the record stands whose key is in that field |
+| `nobody` | nobody, so the record stays |
+
+With every answer but `nobody` the record goes whole when that person is erased. The Kit lists the answers that a kind can have:
+
+```run
+aivk form access/task share.by=owner about.whom=none --project shop
+```
+
+```output
+access/task · 12 of 13 filled · left: about.whom
+about.whom=? owner | nobody | itself | above | field
+Only the owner reads notes.
+Whom is a record of the kind task about? It has title, status, effort, notes. When somebody is erased:
+  about.whom=owner · The record goes whole when its owner is erased, and nothing stays.
+  about.whom=nobody · Nothing goes, and every field stays.
+  about.whom=itself · The record goes whole when the person for whom it stands is erased, and nothing stays.
+  about.whom=nobody FIELD.about=ANSWER · That field goes, and the others stay. Its type is Result(T, Nil), which no field has here.
+```
+
+Where nobody but the owner reads a record, the Kit writes `about.whom=owner` by itself. For every other kind it asks, and `aivk check` refuses the project until somebody has answered. No answer is right for every kind, and a wrong `nobody` would never show.
+
+A field can differ from its record. We keep the tasks and let the notes go with their owner:
+
+```run
+aivk form access/task about.whom=nobody notes.about=owner --project shop
+```
+
+```output
+access/task · 14 of 14 filled.
+Only the owner reads notes.
+task.effort: stays, whoever is erased
+task.notes: goes when its owner is erased
+task.status: stays, whoever is erased
+task.title: stays, whoever is erased
+Written, and aivk check refuses it:
+U045 · contracts/access/task.aivf · notes.about · notes can go while the record stays, and its type has no room for that. In src/domain.aivl write notes Result(String, Nil), with Ok(..) around each value.
+```
+
+The notes can be gone while the task is still there, and every program that reads them has to have an answer for that. In a record that goes whole no field needs it.
+
+```run
+sed -i.bak 's/notes String/notes Result(String, Nil)/' shop/src/domain.aivl && rm shop/src/domain.aivl.bak
+aivk check shop
+aivk contract seal shop | grep erased
+```
+
+```output
+OK · 2 modules · 2 functions · types, architecture, and effects
+  + task.effort: stays, whoever is erased
+  + task.notes: goes when its owner is erased
+  + task.status: stays, whoever is erased
+  + task.title: stays, whoever is erased
+```
+
+Whoever [signs the forms](#signing-the-rules) reads these lines, with every field that stays. So a new field in the type of a record needs their approval too, although no form has changed.
+
+An answer has to lead to somebody. Nobody owns a record that the staff creates in another one, so `owner` is refused there with `U046`. `above` skips a record around it that nobody owns, and takes the next one. The Kit guesses nothing from the name of a field, such as `email`.
+
+No command erases a person yet. A service whose people stand in a file has no such line in its forms, and no way to erase anybody.
 
 ### Who a person is
 

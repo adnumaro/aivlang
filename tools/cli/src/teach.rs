@@ -346,9 +346,9 @@ aivk form modules/domain exports=none imports=aiv/store/product,aiv/store/shop
 aivk form modules/shop exports=main imports=domain
 aivk form modules/product exports=main imports=domain
 aivk form modules/order exports=main,place,settle imports=domain
-aivk form access/shop name=public share.by=owner
-aivk form access/product shop=public name=public price=public within.field=shop write.by=editor
-aivk form access/order shop=editor product=editor count=editor total=editor paid=editor within.field=shop write.by=editor
+aivk form access/shop name=public share.by=owner about.whom=nobody
+aivk form access/product shop=public name=public price=public within.field=shop write.by=editor about.whom=nobody
+aivk form access/order shop=editor product=editor count=editor total=editor paid=editor within.field=shop write.by=editor about.whom=nobody
 aivk form web/shops record=shop
 aivk form web/products record=product list=true
 aivk form web/orders record=order list=true owned=1000 create=order.place update='settle order.settle'
@@ -371,6 +371,7 @@ settle ctx Acting old Order =
   _ -> Error("not_now")
 A role counts for its record and for all that lies in it by within.field, where an owner counts as an editor. A person has the highest one. write.by=editor lets editors change the record. owned=1000 lets each person create that many of their own. Without it whoever writes in the record around creates one. The first shop comes from the operator, with aivk people own ana shop=main, and a source names it shop.key("main").
 public.when=status.Published hides a record from everybody without a role until it has this value. name.field=slug gives a record a name that no other one in the same record has. A view finds it with post.named(blog, "first"), and a taken one is refused with Ok("taken"). The rule limits it with ^ and $, as text.matches(next.slug, "^[a-z0-9-]+$"). first=newest turns a list around.
+about.whom says whom a record is about. When somebody is erased, what is about them goes: owner, above for the owner of the record around it, itself for a client without an account, a field such as client with the key of such a record, or nobody, and then it stays. address.about=owner says it for one field, whose type is Result(T, Nil). A wrong nobody never shows, so ask if the task does not say it. aivk form access/order about.whom lists the answers.
 An operation takes what it names: a context with some of role, actor, author, key, now and created, the input, the old record, a record whose key stands in a field with the name of the parameter, and products Dict(product.Key, Product) with every key before it. It gives the record or a Result of it with Nil or a String. actor and author are references that differ in each record, so compare them only inside one. If something that it was given changes before the record is stored, it runs again. It gets at most 100 records, so the rule limits a list of keys.
 A view reads product.get(key), product.many(keys), product.list(shop, after) with what this person has a role on, product.public(shop, after) with what everybody may see, and order.mine(after). Without within.field, list and public take after alone. An act names its kind: Buy.does=order.create Settle.does=order.settle."#,
     print => r#"show name!Print = print(f"Hello $name!")
@@ -1195,6 +1196,12 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Finish each handle on every branch. Commit or cancel the vote and close each view."
         }
         "L005" => "Keep the handle owner pure. Move effects outside its function.",
+        "U045" => {
+            "An erasure takes this field and leaves the record, so its type needs room for nothing: Result(T, Nil), which is Error(Nil) afterwards. Change the type as the message says, and write Ok(value) where a value is given. If the field has to stay, give it the same answer as about.whom, and its line goes. Never write nobody only to keep the type."
+        }
+        "U046" => {
+            "This kind of record cannot have this answer, so no erasure could follow it. aivk form access/KIND about.whom lists the ones that it can have, and what each of them takes. owner needs somebody who owns each record, above a record around it that somebody owns, and a field the key of a record whose form says itself. Ask whoever is responsible for the service before you write nobody, because a wrong one never shows."
+        }
         "H001" => {
             "Map each query to an exported pure operation on a member view and request. Return a public record or Result(reply,reason). Keep one guarded /resource base. See aivk teach --web, --collaborate or --documents."
         }

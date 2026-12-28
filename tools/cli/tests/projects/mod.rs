@@ -33,7 +33,8 @@ pub fn example(name: &str) -> TempDir {
 
 /// The same in a folder that the test chooses.
 pub fn place(name: &str, to: &Path) {
-    let from = Path::new("../../examples").join(name);
+    let places = ["../../examples", "tests/fixtures"].map(|folder| Path::new(folder).join(name));
+    let from = places.into_iter().find(|from| from.is_dir()).expect("an example or a fixture");
     fs::create_dir_all(to).unwrap();
     for folder in ["src", "contracts", "static"] {
         copy(&from.join(folder), &to.join(folder));

@@ -111,3 +111,98 @@ fn the_forms_of_the_two_places_for_people_do_not_go_together() {
         assert!(!good && told.contains("U017 · ") && told.contains(says), "{says}\n{told}");
     }
 }
+
+/// Whom each record is about. No answer is right for every kind, and a wrong one never shows. So
+/// nothing builds without one, and the Kit gives it only where nobody but the owner reads.
+#[test]
+fn somebody_says_whom_a_record_is_about() {
+    let dir = projects::example("practice");
+    let root = dir.path();
+    let form = |values: &str| {
+        let out = Command::new(projects::KIT).args(["form"]).args(values.split(' ')).current_dir(root).output().unwrap();
+        String::from_utf8([out.stdout, out.stderr].concat()).unwrap()
+    };
+    let (good, told) = check(root);
+    assert!(good, "{told}");
+    // The word for no answer takes the line out, and then the Kit lists what this kind can say.
+    let told = form("access/note about.whom=none");
+    let question = "about.whom=? owner | nobody | itself | above | field
+Whom is a record of the kind note about? It has client, text. When somebody is erased:
+  about.whom=nobody · Nothing goes, and every field stays.
+  about.whom=itself · The record goes whole when the person for whom it stands is erased, and nothing stays.
+  about.whom=above · The record goes whole when the owner of the practice around it is erased, and nothing stays.
+  about.whom=client · The record goes whole when the person for whom its client stands is erased, and nothing stays.
+  about.whom=nobody FIELD.about=ANSWER · That field goes, and the others stay. Its type is Result(T, Nil), which no field has here.
+";
+    assert_eq!(told, format!("access/note · 10 of 11 filled · left: about.whom\n{question}"));
+    let (good, told) = check(root);
+    assert!(!good && told.starts_with("U001 · contracts/access/note.aivf · about.whom · Still open. When somebody is erased, what goes and what stays? aivk form access/note about.whom lists"), "{told}");
+    let (line, answers) = question.split_once('\n').unwrap();
+    let (asked, listed) = (form("access/note about.whom"), form("access/note"));
+    assert!(asked.contains(answers) && listed.contains(&format!("\n{line}\n")) && listed.contains(answers), "{asked}\n{listed}");
+    assert!(form("access/note about.whom=client").ends_with("filled.\nnote: goes whole when the person for whom its client stands is erased\n"));
+
+    // A field that says what the record says has no line, so there is one spelling.
+    projects::fill(root, "access/bill", &["total.about=nobody", "address.about=nobody"]);
+    let listed = projects::listing(root, "access/bill");
+    assert!(listed.contains("\nabout.whom=nobody\n") && !listed.contains("total.about") && !listed.contains("address.about"), "{listed}");
+    let bill = form("access/bill");
+    for line in ["bill.address: stays, whoever is erased", "bill.phone: goes when its owner is erased", "bill.remark: goes when the owner of the practice around it is erased"] {
+        assert!(bill.contains(&format!("\n{line}\n")), "{line}\n{bill}");
+    }
+
+    // Nobody else reads a cart, so the Kit says it. When others read it, somebody has to say it.
+    let dir = projects::example("shop");
+    let root = dir.path();
+    let form = |values: &[&str]| {
+        let out = Command::new(projects::KIT).args(["form", "access/cart"]).args(values).current_dir(root).output().unwrap();
+        String::from_utf8([out.stdout, out.stderr].concat()).unwrap()
+    };
+    let told = form(&["about.whom=none"]);
+    assert!(told.ends_with("access/cart · about.whom=owner, because nobody but the owner reads such a record.\ncart: goes whole when its owner is erased\n"), "{told}");
+    assert!(form(&["about.whom=nobody"]).contains("cart.lines: stays, whoever is erased"));
+    assert!(!form(&["lines=editor"]).contains("left:"), "somebody has answered");
+    form(&["lines=owner", "about.whom=owner"]);
+    assert!(form(&["lines=editor"]).contains("left: about.whom"));
+    assert!(check(root).1.starts_with("U001 · contracts/access/cart.aivf · about.whom"));
+    assert!(!form(&["lines=owner"]).contains("left:") && check(root).0);
+    assert!(!form(&["lines=editor", "about.whom=owner"]).contains("left:") && check(root).0);
+}
+
+#[test]
+fn a_form_has_only_answers_that_an_erasure_can_follow() {
+    let form = |form, values| refused_in(form, values);
+    // A field that can go alone has room for nothing, and the Kit names the change.
+    form("access/bill", (&["total.about=owner"], "U045 · ", "total can go while the record stays, and its type has no room for that. In src/domain.aivl write total Result(Int, Nil), with Ok(..) around each value."));
+    form("access/opinion", (&["about.whom=owner"], "U046 · ", "about.whom · Nobody owns a record of the kind opinion"));
+    form("access/practice", (&["about.whom=above"], "U046 · ", "about.whom · A record of the kind practice lies in no other one."));
+    form("access/bill", (&["phone.about=practice"], "U046 · ", "phone.about · The field practice names a record of the kind practice, and that stands for no person. If it does, say so there first: aivk form access/practice about.whom=itself"));
+    form("access/bill", (&["phone.about=total"], "U046 · ", "phone.about · The field total holds no key of another record."));
+    form("access/bill", (&["client.about=owner"], "U046 · ", "client.about · client says where the record lies or whom other fields are about"));
+    // Without a person behind the client, nobody says whom the notes are about.
+    form("access/client", (&["about.whom=nobody"], "U046 · contracts/access/bill.aivf · address.about", "stands for no person"));
+    // A record goes whole or stays, and only one that stays has fields that go.
+    let dir = projects::example("practice");
+    let out = Command::new(projects::KIT).args(["form", "access/diary", "text.about=nobody"]).current_dir(dir.path()).output().unwrap();
+    let told = String::from_utf8(out.stderr).unwrap();
+    assert!(told.starts_with("U018 · contracts/access/diary.aivf · text.about · The record goes with somebody, and then nothing of it stays."), "{told}");
+    // The people of this service stand in a file, so the Kit takes such a line out again. If a branch
+    // brings one along, a check names the command.
+    let dir = projects::example("tasks");
+    let (form, web) = (dir.path().join("contracts/access/task.aivf"), dir.path().join("contracts/web/tasks.aivf"));
+    let before = [&form, &web].map(|file| fs::read(file).unwrap());
+    projects::fill(dir.path(), "access/task", &["about.whom=owner"]);
+    assert_eq!(fs::read(&form).unwrap(), before[0]);
+    projects::fill(dir.path(), "web/tasks", &["list=true", "owned=2"]);
+    assert!(check(dir.path()).0 && projects::listing(dir.path(), "access/task").contains("about.whom=owner"));
+    fs::write(&web, &before[1]).unwrap();
+    let (good, told) = check(dir.path());
+    assert!(!good && told.starts_with("U017 · contracts/access/task.aivf · about.whom · The people of this service stand in a file, and it erases nobody."), "{told}");
+    projects::command(dir.path(), told.trim_end().split_once("Take the line out: ").unwrap().1);
+    assert!(check(dir.path()).0 && fs::read(&form).unwrap() == before[0]);
+}
+
+#[track_caller]
+fn refused_in(form: &'static str, (values, code, says): (&'static [&'static str], &str, &str)) {
+    refused("practice", &[Form(form, values)], code, says);
+}

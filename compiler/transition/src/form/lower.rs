@@ -173,11 +173,7 @@ impl Forms {
         } else if let Some((name, sheet)) = self.of(ACCESS.folder).next() {
             tables.insert("access".into(), access(name, sheet).into());
             if let Some(line) = sheet.places().keys().find(|line| line.contains('.')) {
-                let command = match line.as_str() {
-                    WHOM => format!("{WHOM}=none"),
-                    line => format!("{WHOM}=nobody {line}=nobody, and then {WHOM}=none"),
-                };
-                let why = format!("The people of this service stand in a file, and it erases nobody. So its form says nothing about that. Take the line out: aivk form access/{name} {command}");
+                let why = format!("The people of this service stand in a file, and it erases nobody. So its form says nothing about that. Take the line out: aivk form access/{name} {WHOM}=none");
                 refuse(&ACCESS, name, problem("U017", 0, line, why));
             }
         }

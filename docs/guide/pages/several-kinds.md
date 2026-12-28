@@ -47,17 +47,23 @@ within.field=shop
 name.field=none
 write.by=editor
 public.when=none
+about.whom=nobody
 cost=editor
 name=public
 price=public
 sale=public
 shop=public
 Give each field of the record its lowest reader, as aivk form access/product shop=member. It takes owner | editor | member | public. The owner reads everything.
+product.cost: stays, whoever is erased
+product.name: stays, whoever is erased
+product.price: stays, whoever is erased
+product.sale: stays, whoever is erased
+product.shop: stays, whoever is erased
 ```
 
 `aiv.toml` names no `entry` in a service with such forms, because the name of the form already says where the rule is.
 
-Two lines are new here. `within.field=shop` says that a product lies in the record whose key is in its field `shop`. `write.by=editor` says that an editor may change it, and not its owner alone.
+Three lines are new here. `within.field=shop` says that a product lies in the record whose key is in its field `shop`. `write.by=editor` says that an editor may change it, and not its owner alone. `about.whom=nobody` says that a product is about no person, so it stays when somebody is erased. A cart goes with its customer. [Every kind has such a line](access-and-roles.md#whom-a-record-is-about).
 
 ## A role counts for everything inside
 

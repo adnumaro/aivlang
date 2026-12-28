@@ -395,19 +395,28 @@ fn other(
 }
 
 /// Say in each form of a kind that only its owner reads that it is about them. Every other kind
-/// has a question that somebody has to answer. A line for each form that got the answer.
+/// has a question that somebody has to answer. A service whose people stand in a file erases
+/// nobody, so there the lines go. The answer is a line for each form that changed.
 fn answered(held: &Held, root: &Path) -> Result<Vec<String>, Diagnostic> {
     let forms = Forms::read(root)?;
-    let sure = |(name, sheet, each): &(&str, &Sheet, bool)| {
-        !sheet.places().contains_key(WHOM) && (*each || sheet.get("within.field") == Some("none")) && about::alone(sheet)
-            && forms.unanswered().contains(name)
-    };
+    let (rows, open) = (forms.rows(), forms.unanswered());
     let mut lines = Vec::new();
-    for (name, sheet, _) in forms.rows().into_iter().filter(sure) {
-        let mut sheet = sheet.clone();
-        sheet.set(WHOM, "owner").expect("one of the words");
-        held.put(&ACCESS.place(name, FORM), file::write(name, &sheet))?;
-        lines.push(format!("access/{name} · {WHOM}=owner, because nobody but the owner reads such a record."));
+    for (whole, sheet) in forms.iter().filter(|(_, sheet)| *sheet.kind() == ACCESS) {
+        let (_, name) = form::find(whole).expect("the name of a form");
+        let mut own = sheet.clone();
+        if rows.is_empty() {
+            let about: Vec<_> = sheet.places().keys().filter(|line| line.contains('.')).collect();
+            let gone: Vec<_> = about.into_iter().filter_map(|line| own.forget(line)).collect();
+            if !gone.is_empty() {
+                lines.push(format!("{whole} · {} is gone, because the people of this service stand in a file, and it erases nobody.", gone.join(", ")));
+            }
+        } else if open.contains(&name) && about::alone(sheet) && rows.iter().any(|(own, _, each)| *own == name && (*each || sheet.get("within.field") == Some("none"))) {
+            own.set(WHOM, "owner").expect("one of the words");
+            lines.push(format!("{whole} · {WHOM}=owner, because nobody but the owner reads such a record."));
+        }
+        if own != *sheet {
+            held.put(&ACCESS.place(name, FORM), file::write(name, &own))?;
+        }
     }
     Ok(lines)
 }
