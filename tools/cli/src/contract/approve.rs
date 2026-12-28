@@ -223,7 +223,7 @@ fn today(root: &Path, forms: &Forms) -> Vec<String> {
         .and_then(|mut sources| crate::project::check(root, &mut sources))
         .and_then(crate::judge::walk::sentences);
     #[cfg(not(feature = "server"))]
-    let told: Result<Vec<String>, _> = Err(root).map_err(|_| crate::server_required());
+    let told = crate::project::load(root).and_then(|_| Err::<Vec<String>, _>(crate::server_required()));
     let told = match told {
         Ok(told) => told,
         // Its text can quote a source file. The code is enough here.

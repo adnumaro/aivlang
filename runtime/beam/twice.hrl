@@ -632,7 +632,7 @@ twice_line({{_, Kind, How, To, By, Readers, May, Bit}, Ways}, Runs) ->
     Page = ["the page ", case By of {page, Name, _} -> Name; _ -> "" end],
     {Rule, Says, Edit} = case How of
         writes -> {writes, [Deed, " writes ", It, " into ", twice_and(lists:usort([Into || {_, {writes, Into}, _} <- Ways])), case To of same -> []; _ -> [" of ", Changed] end],
-                   ["leave ", twice_and(Fields), " out of ", case By of {form, _, _, _, _, _} -> "the form"; _ -> ["what ", Deed, " stores"] end]};
+                   ["leave ", twice_and(Fields), " out of what ", Deed, " writes"]};
         which -> {which, [Decides, "which ", To, " ", Deed, " changes"], "choose the record by something that they may read"};
         words -> {words, [Deed, " says ", It, " in the answer to whoever asks"], "refuse with words that do not say it"};
         offers -> {offers, [Deed, " is there only for some values of ", It], "decide by something that they may read"};
@@ -704,7 +704,7 @@ twice_role(owner) -> <<"the owner">>.
 
 twice_named({deed, Kind, <<"main">>}) -> ["the rule of ", Kind];
 twice_named({deed, Kind, Run}) -> twice_function(Kind, Run);
-twice_named({form, _, _, Act, <<>>, _}) -> ["the form for ", map_get(Act, twice_acts())];
+twice_named({form, _, _, Act, <<>>, _}) -> ["the act ", map_get(Act, twice_acts())];
 twice_named({form, _, _, _, Label, _}) -> ["the button ", twice_foreign(Label)];
 twice_named(_) -> [].
 twice_function(Kind, Run) -> hd([Name || {Of, Own, Name} <- twice_runs(), Of =:= Kind, Own =:= Run]).

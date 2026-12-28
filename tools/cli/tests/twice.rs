@@ -270,7 +270,7 @@ fn a_notice_comes_once_and_again_for_somebody_else() {
     assert_eq!(rows[..4], [
         "Y041 · Members and editors of a task learn notes, which only its owner may read: the button \"Mark as seen\" writes it into title.",
         "  With notes \"Word 1\": title \"Word 1\". With \"word\": title \"word\"",
-        "  Is this intended? If it is, do nothing. If not, leave notes out of the form. Whoever signs the contracts reads this too.",
+        "  Is this intended? If it is, do nothing. If not, leave notes out of what the button \"Mark as seen\" writes. Whoever signs the contracts reads this too.",
         "  21 of 21 pairs of runs showed it · the value",
     ], "{asked}");
     assert!(rows[4].starts_with("  src/site.aivl:") && rows[4].contains(" · site.open · /desk/r001/ and "), "{asked}");

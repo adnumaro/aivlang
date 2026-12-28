@@ -182,7 +182,7 @@ aivk walk order
 ```output
 Y041 · Editors and the owner of the shop learn lines of a cart, which only its owner may read: order.place writes it into lines and total of an order.
   With lines [(count: 1, product: "r001")]: total 1. With [(count: 1, product: "r002")]: total 2
-  Is this intended? If it is, do nothing. If not, leave lines out of what order.place stores. Whoever signs the contracts reads this too.
+  Is this intended? If it is, do nothing. If not, leave lines out of what order.place writes. Whoever signs the contracts reads this too.
 ...
 ```
 
