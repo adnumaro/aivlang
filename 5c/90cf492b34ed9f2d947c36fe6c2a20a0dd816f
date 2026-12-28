@@ -1,0 +1,21 @@
+tools/cli/src/contract/approve.rs
+  s_1efe148ed4d180::t_ede6a0fd681a90 200-204
+tools/cli/src/judge/walk.rs
+  s_1efe148ed4d180::t_ede6a0fd681a90 1171-1173,1177-1178,1181,1191-1210,1218-1220
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5c90cf492b34ed9f2d947c36fe6c2a20a0dd816f",
+  "prompts": {},
+  "sessions": {
+    "s_1efe148ed4d180": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c733ff32-02cd-4ec7-ad12-05370bd3f0fe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
