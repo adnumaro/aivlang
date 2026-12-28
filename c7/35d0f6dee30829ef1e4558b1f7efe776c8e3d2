@@ -1,0 +1,37 @@
+compiler/transition/src/form.rs
+  s_55ab8401dc7297::t_cd43b1104e281d 149
+compiler/transition/src/form/kinds.rs
+  s_55ab8401dc7297::t_27c654b9457967 123-159
+compiler/transition/src/form/lower.rs
+  s_55ab8401dc7297::t_9d224d04922a21 8,169,287-298,386
+compiler/transition/src/form/merge.rs
+  s_55ab8401dc7297::t_8bd063c3f47a12 44,83-87,97,357-388
+compiler/transition/src/form/store.rs
+  s_55ab8401dc7297::t_9610a5234473ab 6,235-238,241
+compiler/transition/src/manifest.rs
+  s_55ab8401dc7297::t_d073f403a551f1 76-79
+tools/cli/src/access.rs
+  s_55ab8401dc7297::t_4987bcde29fde7 175-177
+tools/cli/src/contract/sheet.rs
+  s_55ab8401dc7297::t_01e1f0dd1367f4 14,272-274,345-347
+tools/cli/src/kinds.rs
+  s_55ab8401dc7297::t_b957cad1fe1aa1 45-46,181,376,736-738
+tools/cli/tests/form_files.rs
+  s_55ab8401dc7297::t_c8a44168061ea3 19,33-37,96-97,114,151-154,215,256-265
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c735d0f6dee30829ef1e4558b1f7efe776c8e3d2",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
