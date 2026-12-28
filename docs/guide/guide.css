@@ -86,11 +86,12 @@ td:first-child { min-width: 128px }
 .result { background: #1c3e3a; padding: 12px 22px 14px }
 .result + .result { border-top: 1px solid #ffffff1c }
 .result pre { padding: 0; overflow-x: auto }
-/* A message quotes a line of the program and puts a ^ below it. Long text wraps, but never before
-   the 43 characters of the longest quoted line. pages/browser-check.js looks for a longer one. */
-.result code { display: block; width: max-content; max-width: max(100%, 43ch) }
-.result span { display: block; font: 600 11px/1.6 var(--mono); letter-spacing: .085em; text-transform: uppercase; color: #a5e6ca }
-.refused span { color: #ffb79c }
+/* A message quotes a line of the program and puts a ^ below it. The quote never wraps, so that the ^
+   stays under its place, and scrolls if it is too long. pages/browser-check.js looks at each one. */
+.result code { display: block }
+.quote { white-space: pre }
+.result > span { display: block; font: 600 11px/1.6 var(--mono); letter-spacing: .085em; text-transform: uppercase; color: #a5e6ca }
+.refused > span { color: #ffb79c }
 .copy { position: absolute; top: 9px; right: 10px; font-size: 13px; line-height: 1; color: #d7eae3; background: var(--deep); padding: 7px 8px; border-radius: 5px; opacity: 0 }
 .example:hover .copy, .copy:focus-visible { opacity: 1 }
 /* Without a mouse the button is always there, so it gets a row of its own above the program. */
