@@ -337,10 +337,10 @@ gate_web_action({may,{child,Key}}) ->
 %% The same question from the address in JSON. There a token that nobody has is refused.
 gate_web_action({view,Key}) ->
     Seen = gate_web_action({seen,Key}),
-    fun({_,Tokens,_}=Directory,Ns,Digest,Live) ->
+    {Key,fun({_,Tokens,_}=Directory,Ns,Digest,Live) ->
         gate_require(Digest =:= none orelse is_map_key(Digest,Tokens)),
         gate_viewed(Seen(Directory,Ns,Digest,Live))
-    end;
+    end};
 gate_web_action({seen,Key}) ->
     fun({_,Tokens,Records},_Ns,Digest,Live) ->
         ?CHECK_ROOT(Key),
