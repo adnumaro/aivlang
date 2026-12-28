@@ -8,6 +8,8 @@ mod approve;
 mod evidence;
 mod fill;
 mod judge;
+#[cfg(feature = "server")]
+mod learns;
 mod merge;
 mod record;
 mod reply;
@@ -39,7 +41,7 @@ use seal::{Row, Seal};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 #[cfg(feature = "server")]
-pub use approve::between;
+pub use {approve::{between, unseen}, learns::{Learned, learns}};
 pub use merge::merge;
 pub use sheet::{beside, overview, sheet, shown, update, usage};
 use std::{
@@ -48,7 +50,7 @@ use std::{
     path::{Path, PathBuf},
 };
 use store::Kept;
-use trust::{Key, Role, Trust};
+use trust::{BOTH, Key, Role, Signatures, Trust, half, sig, signatures};
 use types::Decl;
 
 const OUTBOUND: &str = "outbound";
@@ -235,16 +237,33 @@ impl Held {
         fs::rename(new, path)?;
         Ok(())
     }
+
+    /// Write a seal. A signature is of one text, so another text loses those beside it.
+    /// Their files are returned.
+    fn seal(&self, file: &str, new: &str) -> Result<Vec<String>, Diagnostic> {
+        let mut lost = Vec::new();
+        if text(&self.root, file).ok().flatten().as_deref() != Some(new) {
+            for name in signatures(&self.root, file)?.keys() {
+                let own = sig(file, name);
+                fs::remove_file(self.root.join(&own))?;
+                lost.push(own);
+            }
+        }
+        self.put(file, new)?;
+        Ok(lost)
+    }
 }
 
 /// The files of one destination: its form with its calls, its types, its seal,
-/// and the samples that judge them.
+/// and the samples that judge them. The last two have signatures beside them.
 #[derive(Clone, Default, PartialEq)]
 struct Parts {
     sheet: Option<Sheet>,
     types: Option<String>,
     seal: Option<String>,
+    approved: Signatures,
     samples: Option<String>,
+    recorded: Signatures,
     beside: Beside,
 }
 
@@ -291,7 +310,9 @@ fn files(root: &Path, name: &str, manifest: &str) -> Result<Parts, Diagnostic> {
         sheet,
         types: text(root, &place(name, TYPES))?,
         seal: text(root, &place(name, SEAL))?,
+        approved: signatures(root, &place(name, SEAL))?,
         samples: text(root, &format!("samples/{name}.toml"))?,
+        recorded: signatures(root, &format!("samples/{name}.toml"))?,
         beside: Beside::of(manifest),
     })
 }
@@ -591,6 +612,14 @@ impl Contracts {
                     held.put(&place(name, end), text.as_bytes().to_vec())?;
                 }
             }
+            for (file, all) in [
+                (place(name, SEAL), &parts.approved),
+                (format!("samples/{name}.toml"), &parts.recorded),
+            ] {
+                for (name, by) in all {
+                    held.put(&sig(&file, name), by)?;
+                }
+            }
         }
         Ok(())
     }
@@ -688,7 +717,7 @@ impl Contracts {
             let approval = match standing(name, parts, &basis) {
                 Ok(seal) => {
                     unsealed = seal.evidence(&basis.samples).1;
-                    doubt(trust.as_ref(), name, &seal, &basis.samples, Some(&program))?
+                    doubt(trust.as_ref(), name, parts, &seal, &basis.samples, Some(&program))?
                 }
                 Err(why) => Err(why),
             };
@@ -1010,6 +1039,7 @@ fn program(
 fn doubt(
     trust: Option<&Trust>,
     name: &str,
+    parts: &Parts,
     seal: &Seal,
     samples: &[evidence::Sample],
     program: Option<&BTreeMap<String, String>>,
@@ -1021,14 +1051,13 @@ fn doubt(
         ))));
     };
     if let Some(unsigned) = unsigned(trust, name, samples)? {
-        return Ok(Err(trust::unrecorded(format!(
-            "samples/{name}.toml · {unsigned} · No trusted recorder signed this recording for this contract. An operator records it."
-        ))));
+        return Ok(Err(trust::unrecorded(format!("{unsigned} An operator records it."))));
     }
-    let by = signers(trust, seal)?;
+    let message = trust.approval(&seal.digest, &seal.program_digest());
+    let (by, lacks) = trust.approvers(&file, &message, &parts.approved)?;
     if by.len() < trust.approvals {
         return Ok(Err(trust::nobody(format!(
-            "{file} · {} of {} approvals. {}",
+            "{file} · {} of {} approvals. {lacks}{}",
             by.len(),
             trust.approvals,
             again(name)
@@ -1047,40 +1076,39 @@ fn doubt(
     Ok(Ok(by))
 }
 
-/// The trusted approvers whose signatures fit a seal and the program in it,
-/// each with its key.
-fn signers(trust: &Trust, seal: &Seal) -> Result<Vec<String>, Diagnostic> {
-    let message = trust.approval(&seal.digest, &seal.program_digest());
-    let signed: Vec<_> = seal
-        .signatures
-        .iter()
-        .map(|(by, signature)| (by.clone(), message.clone(), signature.clone()))
-        .collect();
-    let good = trust.verify(Role::Approver, &signed)?;
-    let good = signed.into_iter().zip(good).filter(|(_, good)| *good);
-    Ok(good.map(|((by, ..), _)| trust.approver(&by)).collect())
-}
-
-/// The first recording that no trusted recorder signed for this contract.
+/// The first recording that no trusted recorder signed for this contract, and what is
+/// wrong with it.
 fn unsigned(
     trust: &Trust,
     name: &str,
     samples: &[evidence::Sample],
 ) -> Result<Option<String>, Diagnostic> {
     let recorded: Vec<_> = samples.iter().filter(|sample| sample.recorded).collect();
+    let text = |sample: &&evidence::Sample| trust.recording(name, &sample.mark);
+    let texts: Vec<_> = recorded.iter().map(text).collect();
     let signed: Vec<_> = recorded
         .iter()
-        .map(|sample| {
-            let (by, signature) = sample.signed.clone().unwrap_or_default();
-            (by, trust.recording(name, &sample.mark), signature)
+        .zip(&texts)
+        .map(|(sample, text)| match &sample.signed {
+            Some((by, signature)) => (by.as_str(), text.as_str(), &signature[..]),
+            None => ("", text.as_str(), &[][..]),
         })
         .collect();
-    let good = trust.verify(Role::Recorder, &signed)?;
-    Ok(recorded
-        .iter()
-        .zip(good)
-        .find(|(_, good)| !good)
-        .map(|(sample, _)| sample.name.clone()))
+    let held = trust.verify(Role::Recorder, &signed)?;
+    let bad = recorded.iter().zip(held).find(|(_, held)| *held != BOTH);
+    Ok(bad.map(|(sample, held)| {
+        let file = format!("samples/{name}.toml");
+        let own = sig(&file, &sample.name);
+        let more = match (&sample.signed, half(held)) {
+            (Some((_, signature)), _) if signature.is_empty() => format!(" There is no {own}."),
+            (_, Some(half)) => format!(" In {own}, {half}"),
+            _ => String::new(),
+        };
+        format!(
+            "{file} · {} · No trusted recorder signed this recording for this contract.{more}",
+            sample.name
+        )
+    }))
 }
 
 /// Who goes on where an approval is missing, and the command.
@@ -1269,10 +1297,8 @@ fn seal(
     let mut new = Seal::new(name, parts, &basis);
     let old = parts.seal.as_ref().and_then(|text| Seal::read(name, text));
     let file = place(name, SEAL);
-    // An approval is of one text. Another text loses it.
     if let Some(old) = old.as_ref().filter(|old| old.digest == new.digest) {
         new.program = old.program.clone();
-        new.signatures = old.signatures.clone();
     }
     let show = |new: &Seal, program: Option<&Program>, old: Option<&Seal>, kept: Option<&Kept>| {
         let now = review::Now {
@@ -1286,7 +1312,7 @@ fn seal(
         review::review(&now, old, kept)
     };
     let Some(key) = key else {
-        held.put(&file, new.text())?;
+        held.seal(&file, &new.text())?;
         let digest = &new.digest;
         // Whoever signs reads another text. This one says what the author changed.
         let program = old.as_ref().filter(|old| !old.program.is_empty());
@@ -1307,20 +1333,13 @@ fn seal(
     };
     let trust = Trust::here(root)?
         .ok_or_else(|| trust::wrong("This environment trusts no key. Nothing was signed."))?;
-    if let Some(sample) = unsigned(&trust, name, &basis.samples)? {
-        return Err(trust::unrecorded(format!(
-            "samples/{name}.toml · {sample} · No trusted recorder signed this recording for this contract. Nothing was signed."
-        )));
+    if let Some(unsigned) = unsigned(&trust, name, &basis.samples)? {
+        return Err(trust::unrecorded(format!("{unsigned} Nothing was signed.")));
     }
     let program = current(root)?;
-    if new.program != program.digests {
-        // The others approved other code.
-        new.signatures.clear();
-        new.program = program.digests.clone();
-    }
+    new.program = program.digests.clone();
     let holder = Key::read(root, key)?;
     let message = trust.approval(&new.digest, &new.program_digest());
-    let signature = trust.sign(Role::Approver, &holder, &message)?;
     let statement = crate::runtime::shape_id(&message);
     // What this key signed last lies beside it, where no author can write.
     let kept = Kept::at(trust.memory(key, name));
@@ -1332,9 +1351,14 @@ fn seal(
             ));
         }
         None => {
-            let last = kept.seal().and_then(|text| Seal::read(name, &text));
+            trust.admit(Role::Approver, &holder)?;
+            let last = kept.seal().and_then(|(text, by)| Some((Seal::read(name, &text)?, by)));
             let last = match last {
-                Some(last) => approves(&trust, &last, &holder.name)?.then_some(last),
+                Some((last, by)) => {
+                    let text = trust.approval(&last.digest, &last.program_digest());
+                    let own = trust.verify(Role::Approver, &[(&holder.name, &text, &by)])?;
+                    (own == [BOTH]).then_some(last)
+                }
                 None => None,
             };
             say(match last {
@@ -1368,25 +1392,18 @@ fn seal(
             return Ok(());
         }
     }
-    new.signatures.insert(holder.name.clone(), signature);
-    kept.keep(&new.text(), &program)?;
-    held.put(&file, new.text())?;
+    let old = parts.approved.get(&holder.name).map_or(&[][..], |own| own);
+    let signature = trust.sign(Role::Approver, &holder, &message, old)?;
+    kept.keep(&new.text(), &signature, &program)?;
+    // The others signed the text that lies there. With other code this is another text.
+    held.seal(&file, &new.text())?;
+    held.put(&sig(&file, &holder.name), signature)?;
     say(format!("Signed {file} · {}", trust.approver(&holder.name)));
     Ok(())
 }
 
 /// The closed list of what an approval is about.
 const COVERS: &str = "Decide from this text and from the files that it tells you to open. An approval covers this contract with its samples, aiv.toml, every other form in contracts/, src/ and infra/. It does not cover the Kit, OTP, a credential, the database, or how long it holds: an older approval stays valid.";
-
-/// Whether this approver signed this seal with its program.
-fn approves(trust: &Trust, seal: &Seal, by: &str) -> Result<bool, Diagnostic> {
-    let message = trust.approval(&seal.digest, &seal.program_digest());
-    let Some(signature) = seal.signatures.get(by) else {
-        return Ok(false);
-    };
-    let signed = [(by.to_owned(), message, signature.clone())];
-    Ok(trust.verify(Role::Approver, &signed)? == [true])
-}
 
 /// What the Kit writes about a destination that somebody has filled.
 pub fn create(
@@ -2021,6 +2038,29 @@ reply = "Page"
         // No command hands it over, also where nobody asks for a signature.
         assert_eq!(app.contracts.granted().unwrap_err().code, "U022");
         assert!(app.contracts.release().is_err() && !app.contracts.signable());
+    }
+
+    /// A copy without the signatures would be a project that nobody approved.
+    #[test]
+    fn a_copy_of_the_contracts_has_their_signatures() {
+        let (dir, copy) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let root = dir.path();
+        for folder in ["contracts/outbound", "samples"] {
+            fs::create_dir_all(root.join(folder)).unwrap();
+        }
+        let signatures = ["contracts/outbound/gateway.alice.sig", "samples/gateway.charge.paid.sig"];
+        for file in signatures {
+            fs::write(root.join(file), file).unwrap();
+        }
+        fs::write(root.join(place("gateway", FORM)), FORMS).unwrap();
+        fs::write(root.join(place("gateway", TYPES)), DATA).unwrap();
+        let read = |root: &Path| Contracts::read(root, "entry = \"main\"\n".into()).ok().unwrap();
+        let contracts = read(root);
+        let parts = &contracts.parts["gateway"];
+        let found = [&parts.approved["alice"], &parts.recorded["charge.paid"]];
+        assert_eq!(found, signatures.map(str::as_bytes));
+        contracts.write(copy.path()).ok().unwrap();
+        assert!(read(copy.path()) == contracts);
     }
 
     /// The client is made from one verdict, so this holds for every artifact.

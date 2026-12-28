@@ -366,8 +366,10 @@ fn a_session_lasts_as_long_as_the_form_says() {
     // A shorter time ends an older session with its next request, and a longer one after it does
     // not bring that one back.
     let host = serve(60);
-    let [old, young] = [begin(&host, 3600), begin(&host, 3600)];
-    earlier(&f, &policy, &old, 1800);
+    let [old, unused, young] = [(); 3].map(|()| begin(&host, 3600));
+    for own in [&old, &unused] {
+        earlier(&f, &policy, own, 1800);
+    }
     assert_eq!((open(&host, &old), open(&host, &young)), (200, 200));
     let host = serve(20);
     assert_eq!((open(&host, &old), open(&host, &young)), (401, 200));
@@ -376,6 +378,9 @@ fn a_session_lasts_as_long_as_the_form_says() {
     admin.execute(&format!("UPDATE {table} SET ends = now() WHERE id = $1"), &[&id(&last)]).unwrap();
     let host = serve(576_000);
     assert_eq!([&old, &young, &last].map(|own| open(&host, own)), [401, 200, 401]);
+    // One that nobody used while the time was shorter counts again. Only a request ends it, or the
+    // end that it had when it began.
+    assert_eq!(open(&host, &unused), 200);
     let long = begin(&host, 34_560_000);
     // Whoever writes the table can put back a row that they have copied, and nobody notices.
     let row = admin.query_one(&format!("SELECT ends, sealed FROM {table} WHERE id = $1"), &[&id(&long)]).unwrap();

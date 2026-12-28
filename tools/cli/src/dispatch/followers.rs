@@ -164,7 +164,7 @@ pub(super) fn execute(
     let submitted = child.stdin.take().unwrap().write_all(payload.as_bytes());
     let output = child.wait_with_output().map_err(|_| error())?;
     if submitted.is_err() || !output.status.success() {
-        return Err(error());
+        return Err(crate::database::stopped(output.status, error));
     }
     let reply: serde_json::Value = serde_json::from_slice(&output.stdout).map_err(|_| error())?;
     if reply["ok"] != true {

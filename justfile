@@ -136,7 +136,8 @@ external-check: beam-libs
     env -u ERL_LIBS -u ERL_FLAGS escript bench/beam/boundary.escript bin/aiv-beam
     {{ CARGO }} test -p aivlang --locked --test external -- --include-ignored
 
-# Set AIV_TEST_DATABASE_URL or let Docker allocate a disposable database.
+# Set AIV_TEST_DATABASE_URL or let Docker allocate a disposable database. The tests with two
+# databases come last, and they always take Docker.
 test: docs-check
     sh packages/postgres/test.sh
 

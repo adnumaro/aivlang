@@ -98,6 +98,15 @@ pub(crate) fn said(app: &Checked, function: &str, constructor: &str) -> Vec<Said
     reach.calls
 }
 
+/// The functions behind one page: those that get it, and everything that they use for it.
+#[cfg(feature = "server")]
+pub(crate) fn behind(app: &Checked, view: &str, page: &str) -> BTreeSet<String> {
+    let mut reach = Reach::new(app, page);
+    reach.enter(view, 0);
+    let seen = reach.seen.into_iter().map(|(name, _)| name);
+    seen.chain(reach.whole).collect()
+}
+
 /// What the view does for this constructor, the acts that it offers there, and whether it has a
 /// form of a session.
 pub(super) fn effects(

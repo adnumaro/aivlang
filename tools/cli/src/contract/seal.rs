@@ -12,7 +12,7 @@
 //!
 //! The digest covers the whole record and has no key. Alone it stops a change
 //! that nobody sealed and not a person or agent who may write both the contract
-//! and the seal. The signatures under it close that where `trust` checks them.
+//! and the seal. The signatures beside it close that where `trust` checks them.
 use super::{
     Basis, DIR, Forms, KIND, Lowered, Parts, Sheet,
     evidence::{self, Sample},
@@ -55,8 +55,6 @@ pub struct Seal {
     pub samples: BTreeMap<String, String>,
     /// The files of the program that was approved with it, by name.
     pub program: BTreeMap<String, String>,
-    /// Approvals of the digest and the program, by the name of the approver.
-    pub signatures: BTreeMap<String, String>,
 }
 
 /// A name, or two around one sign.
@@ -166,7 +164,6 @@ impl Seal {
                 .map(|sample| (sample.name.clone(), listed(sample)))
                 .collect(),
             program: BTreeMap::new(),
-            signatures: BTreeMap::new(),
         };
         seal.digest = seal.identity(destination);
         seal
@@ -214,10 +211,9 @@ impl Seal {
         let mut out = format!("digest {}\n\n{}", self.digest, self.body());
         // Only a signature makes a statement about the code. Without one the
         // author can change it freely, and the seal is about the contracts.
-        let signed = [("program", &self.program), ("signatures", &self.signatures)];
-        for (title, rows) in signed.into_iter().filter(|_| !self.signatures.is_empty()) {
-            write!(out, "\n{title}\n").unwrap();
-            for (name, value) in rows {
+        if !self.program.is_empty() {
+            out += "\nprogram\n";
+            for (name, value) in &self.program {
                 writeln!(out, "  {name} {value}").unwrap();
             }
         }
@@ -314,11 +310,9 @@ impl Seal {
             claims: part()?.into_iter().map(str::to_owned).collect(),
             samples: pairs(part()?)?.into_iter().collect(),
             program: BTreeMap::new(),
-            signatures: BTreeMap::new(),
         };
         if let Some(lines) = part() {
             seal.program = pairs(lines)?.into_iter().collect();
-            seal.signatures = pairs(part()?)?.into_iter().collect();
         }
         seal.digest = seal.identity(destination);
         (seal.text() == text && seal.plain(destination)).then_some(seal)
@@ -343,10 +337,6 @@ impl Seal {
             && self.project.iter().all(|(n, v)| granted(destination, n, v))
             && self.samples.iter().all(sample)
             && self.program.iter().all(|(n, v)| file(n) && hex(v, 64))
-            && self
-                .signatures
-                .iter()
-                .all(|(n, v)| identifier(n) && hex(v, 128))
     }
 
     /// Sealed samples that are gone or changed, and recordings that are newer
@@ -493,8 +483,7 @@ mod tests {
         assert!(forged("  port=8443\n", "  port=9000\n"));
         let more = "  queue/payment.on stage\n  queue/payment.Paid.send gateway.charge key key request adapter.pay\n";
         assert!(forged("  queue/payment.on stage\n", more));
-        let zero = "0".repeat(64);
-        let signed = format!("\nprogram\n  aiv.toml {zero}\n\nsignatures\n  alice {zero}{zero}\n");
+        let signed = format!("\nprogram\n  aiv.toml {}\n", "0".repeat(64));
         let last = SEAL.lines().last().unwrap();
         assert!(forged(last, &format!("{last}\n{}", signed.trim_end())));
         for (from, to) in [
@@ -540,8 +529,7 @@ mod tests {
         for (from, to) in [
             ("aiv.toml", "aiv.toml\u{b7}fine"),
             ("aiv.toml", "/etc/passwd"),
-            ("alice", "alice.and.bob"),
-            ("  alice 0", "  alice g"),
+            ("aiv.toml 0", "aiv.toml g"),
         ] {
             let odd = signed.replacen(from, to, 1);
             assert!(

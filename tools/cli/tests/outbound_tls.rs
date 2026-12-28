@@ -967,6 +967,17 @@ fn the_kit_records_a_provider_that_nobody_described() {
         said.contains("a trusted recorder records, with --key"),
         "{said}"
     );
+    // Another digit in the part of SLH-DSA leaves the public key as it is. The key cannot
+    // sign, and whoever holds it finds out before the request leaves.
+    let mut damaged = fs::read_to_string(&rita).unwrap();
+    let at = "aiv-key rita ".len() + 64;
+    let digit = if damaged[at..].starts_with('0') { "1" } else { "0" };
+    damaged.replace_range(at..=at, digit);
+    let other = file("damaged");
+    fs::copy(&rita, &other).unwrap();
+    fs::write(&other, damaged).unwrap();
+    let said = trusted(&provider, &[&again[..], &["--key", &other]].concat());
+    assert!(said.contains("U020 · Erlang/OTP could not sign with this key"), "{said}");
     assert_eq!(provider.report()["attempts good-4"], Value::Null);
     let one = [
         "contract",
@@ -1015,6 +1026,11 @@ fn the_kit_records_a_provider_that_nobody_described() {
     );
     let twin = root.join("samples/twin.toml");
     fs::copy(root.join("samples/gateway.toml"), &twin).unwrap();
+    let signature = |name: &str, sample: &str| root.join(format!("samples/{name}.{sample}.sig"));
+    for sample in ["charge.again", "search.one"] {
+        assert_eq!(fs::metadata(signature("gateway", sample)).unwrap().len(), 7_920);
+        fs::copy(signature("gateway", sample), signature("twin", sample)).unwrap();
+    }
     let said = trusted(
         &provider,
         &["contract", "seal", "twin", "--key", &file("alice")],
@@ -1024,6 +1040,9 @@ fn the_kit_records_a_provider_that_nobody_described() {
         "{said}"
     );
     fs::remove_file(twin).unwrap();
+    for sample in ["charge.again", "search.one"] {
+        fs::remove_file(signature("twin", sample)).unwrap();
+    }
     for file in ["twin.aivf", "twin.aivl"] {
         fs::remove_file(place(file)).unwrap();
     }
@@ -1050,7 +1069,7 @@ fn the_kit_records_a_provider_that_nobody_described() {
     // program does is the same, and evidence needs nobody.
     let said = record(&provider, &no);
     assert!(!said.contains("charge.refuse 402"), "{said}");
-    assert_eq!(samples().matches(" rita ").count(), 3);
+    assert_eq!(samples().matches(" rita\"").count(), 3);
     let said = trusted(&provider, &["check"]);
     assert!(
         said.contains("Approved · gateway · alice ") && !said.contains("Advisory"),

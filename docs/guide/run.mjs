@@ -7,6 +7,8 @@ import {fileURLToPath} from 'node:url';
 
 const home = fileURLToPath(new URL('../../', import.meta.url));
 const kit = join(home, 'bin/aivk');
+// A walk of the example keeps there what it has told, and a walk of its copy would not tell it again.
+rmSync(join(home, 'examples/shop/build/.told'), {force: true});
 /** A page with `@kit NAME` needs one of these besides, so its examples run only with --live. */
 export const kits = {javascript: join(home, 'bin/javascript/aivk'), native: join(home, 'bin/native/aivk'), packages: kit};
 const kinds = ['aiv', 'output', 'built', 'values', 'types', 'sh', 'toml', 'forms', 'input', 'run', 'live', 'site', 'json', 'text', 'css'];

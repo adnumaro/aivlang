@@ -134,6 +134,8 @@ function patch(page, same, form) {
     // such text keeps its hidden values and its address: they say which version the person started from.
     function keeps(node, name) {
         if (name === "open") return node instanceof HTMLDetailsElement || node instanceof HTMLDialogElement;
+        // A page with a refused form has no such attribute, and without it this one would close.
+        if (name === "popover") return matches(node, ":popover-open");
         if (name === "tabindex") return node === document.activeElement;
         if (name === "action") return drafts.has(node);
         if (name === "selected") return typed.has(node.closest("select"));
@@ -326,7 +328,9 @@ function show({ page, ok, same }, act) {
     const focused = document.activeElement, line = [];
     for (let node = focused; node; node = parent(node)) line.push(node);
     const { selectionStart: start = null, selectionEnd: end } = focused ?? {};
-    const box = act?.source && closest(act.source, "dialog, [popover]");
+    const boxes = []; // From the inside out, because a dialog can stand in a menu.
+    for (let node = act?.source; (node = node && closest(node, "dialog, [popover]")); node = parent(node))
+        boxes.push(node);
     patch(page, same, act?.form);
     // As in a browser without this script, what the page marks for the focus gets it, also in an
     // element that was there before. Not if the person has gone elsewhere since.
@@ -334,7 +338,7 @@ function show({ page, ok, same }, act) {
     sent.clear();
     remember();
     // What the person did from a dialog or a menu is done, unless the answer still has it open.
-    if (same && ok && box?.isConnected) {
+    if (same && ok) for (const box of boxes) {
         if (box.matches(":popover-open")) box.hidePopover();
         else if (box.open && box instanceof HTMLDialogElement && !opened.get(box)) box.close();
     }

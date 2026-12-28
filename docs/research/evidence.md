@@ -1080,7 +1080,7 @@ A median of 18 writes moves easily. Nobody repeated the run of 64.2 ms, so nobod
 
 **What the review found.** One reader who had not written the code reviewed the security of the change before publication and found two faults. An editor may remove only members. But when an editor removed a person who had no role on the record, and the owner made that person an editor at the same moment, the removal took the new role away. In 25 seconds an editor removed 28 roles that the owner had given. And a change could happen after the service had refused the request, because each wait inside the database had a limit of its own and the waits added up. One change was written 6.6 seconds after its request. Both are corrected, and `tools/cli/tests/people_postgres` has a test that repeats each. The faults were in the functions of the database and in the host of the service, which are written in SQL and Erlang, so the checks of Aiv, which read Aiv sources, did not see them. The same review led to four more changes: a list of the people of a record no longer reads all of them, a person can leave a record, `aivk people remove` fails if it removed nothing, and the service refuses a namespace whose row says another `share.by` or another limit of records than its forms. The review was one pass, and only the lead of the project has read the corrections.
 
-**Changing the key.** A service encrypts its records with a key that its operator keeps. A service with its people in the database also makes a seal with that key for each token and each role, and it ignores a row whose seal does not fit. A token is the secret that a person sends with each request. `aivk migrate` encrypts every version of every record again and seals every token, every role and every row of the history of the roles again. It is one transaction that holds every table of the namespace, so the service refuses every request until it ends. All of them go to the database up to a thousand rows at a time, and the records of a namespace that keeps its people in a file do too. A batch of records also ends at 4 MiB of encrypted versions. That number is the constant `AIV_CONVERT_BYTES` in the code, and no setting changes it. A service stores no version larger than about 1 MiB, so every version fits. The two bounds limit what the command holds at a time. Every version comes back from the database and is opened with the new key before the command ends.
+**Changing the key.** This is about 0.3.0-dev.39. Since then a service has [keys of its own](../guide/pages/storage-keys-and-audit.md#the-key), only `aivk migrate --leaked` converts the history, and nobody has measured that command. In 0.3.0-dev.39 a service encrypts its records with a key that its operator keeps. A service with its people in the database also makes a seal with that key for each token and each role, and it ignores a row whose seal does not fit. A token is the secret that a person sends with each request. `aivk migrate` encrypts every version of every record again and seals every token, every role and every row of the history of the roles again. It is one transaction that holds every table of the namespace, so the service refuses every request until it ends. All of them go to the database up to a thousand rows at a time, and the records of a namespace that keeps its people in a file do too. A batch of records also ends at 4 MiB of encrypted versions. That number is the constant `AIV_CONVERT_BYTES` in the code, and no setting changes it. A service stores no version larger than about 1 MiB, so every version fits. The two bounds limit what the command holds at a time. Every version comes back from the database and is opened with the new key before the command ends.
 
 The AI agent that leads the work of the project took every number of the table below that is not in a column of 0.3.0-dev.38 on 26 December 2026, one run for each line, with `bash bench/keys/run.sh`. It used the `tasks` example and PostgreSQL 19 in a container, on one computer with 10 processor cores. Each line is one run of `aivk migrate` and one transaction. Each record was small and had one version. A wait is one time that the command waits for an answer of the database, and a MB is 1,048,576 bytes. A namespace that keeps its people in the database had 686 more waits than one with the file, with 100,000 records and with a million. In these runs the largest process of the command used at most 184 MB, and 174 MB in a run with 300 records of a megabyte each.
 
@@ -1266,7 +1266,7 @@ A view that nests its elements closes all of them at the end of the row. In vers
 
 **What is known about the mistake.** Nobody has recorded one in a view. The two authors who wrote a site and a service from the guide made none, so the count below shows how often a mistake is possible and not how often it happens. The only recorded mistakes with brackets are older. In [three first drafts per language](benchmarks.md) all six fee programs in Aiv and Gleam failed because they grouped an expression with parentheses, which the language did not have then.
 
-**The count.** A row of a view is one with a call of `aiv/html`. The sources are the example projects, the `aiv` and `built` blocks of the guide and the programs in `bench`. The guide has a new section with five programs, so its second row leaves those out.
+**The count.** A row of a view is one with a call of `aiv/html`. The sources are the example projects, the `aiv` and `built` blocks of the guide and the programs in `bench`. The guide has a new section with five programs, so its second row leaves those out. The [cases of a page](#cases-of-a-page) came later and are not in this table. With them and with [menus and dialogs](#menus-and-dialogs) the examples have 123 such rows, and none ends in more than two either.
 
 | Rows of views | How many | End in 3 or more | End in 4 or more | Open 5 or more at once | At most open | All closers |
 |---|---|---|---|---|---|---|
@@ -1600,13 +1600,13 @@ The host sends the second and the third together. The same steps with `aivk dev`
 
 [`aivk judge`](../guide/pages/judging-a-page.md) works out from the value of a page which roles, names and order a screen reader gives, and refuses what is wrong with the repair. This section asks whether its tree is the one of a browser, which rules a page alone can decide, what the judge costs and what it costs to read. The author of the judge, an AI agent, made every measurement on 26 December 2026 with OTP 29.0.6 on an Apple computer with 10 cores. Four other agents built and tested on it, and `uptime` showed a load between 30 and 340.
 
-**Where the tree comes from.** The Kit reads the text that `html.render` writes. aiv/html writes each thing in one way, so reading it back takes about 60 lines of Rust, and whatever is written in another way stops the judge with `N105`. The judge and a browser therefore start from the same bytes. Three other ways were rejected. A second function beside `node` in the module would read the value again, and it would be compiled into every program with a page. The Erlang term of the value would make the Kit repeat what the renderer does with `main`, with several classes and with the last `id`. Judging what `main` prints needs the effects of the program, and it ends when the host renders the pages.
+**Where the tree comes from.** The module `aiv/html` reads the text that its `render` writes, or that a host has written with it. It writes each thing in one way, and whatever is written in another way stops the judge with `N105`. The judge and a browser therefore start from the same bytes. The judge, the walk, `--tree`, `html.heard` and the cases of a program all take the tree from this one reader. The programs of the judge and of the walk write each part with its role and its name, and Rust applies the rules to them. Until 0.3.0-dev.40 the reader was written in Rust, and no program could ask it. The packager leaves out the functions of the module that a program does not call, so a program that only renders does not carry the reader. Three other ways were rejected. A second function beside `node` that reads the value would have to repeat what the renderer writes for each control, and what a host adds would be missing. The Erlang term of the value would make the Kit repeat what the renderer does with `main`, with several classes and with the last `id`. Judging what `main` prints needs the effects of the program, and it ends when the host renders the pages.
 
 **Where a defect is.** In the build of the judge alone, the code generator puts the module and the offset of the call in front of each list of parts that aiv/html takes, as one more class. So every element knows the call that built it, and so does the page. So the judge must not judge another program than the one that ships. A test takes these classes out and compares the text with what the normal build writes: the four files of `examples/pages`, each with the address of the page in its head, and 150 random pages that have every element of the module between them. They are the same, byte for byte, and the normal text has no such class. A class does not get in the way of another rule: several classes in one list add up, and the marks exist only in a folder that the command deletes. Two attempts failed first. An equation that only the judge uses was missing from the program, because the compiler writes no code for what nobody uses. And a list that came as a parameter got no place until the generator followed the link to its type.
 
 **The pages of a site.** The judge asks for the same text that `aivk build` writes into a file, from the same two functions: the view of the project, and the one that puts the address into the head. It gets each page by its address, through the function with which a host will read a request. So a page with a state has the values at the start, although no file is written for it, and `--page` can ask for any other address. Rust reads one page after the other, and a large site is never in memory at once. A page whose view has an effect is not computed. In a service that reads its pages from a database that is most of them, and the first version of the judge only named them. So a site can have samples: every equation without parameters that gives an `Html`, and that neither the view nor the page for a wrong address uses, is judged as well. Then the function that builds the page is judged with the values that its author wrote, and not with real ones. The pages without a judge stand in one line for each reason, with the way out once, because a large service would otherwise read the same sentence for each page on every run. That line has 52 tokens for one page, and each further page adds its name.
 
-**The same tree.** `just judge-check` gives the pages of the example and random pages that the types accept to Chromium and compares the role and the name of each node with `Accessibility.getFullAXTree`. With headless Chromium 160.0.8195.19 and 3,000 random pages there were 55,032 nodes and no difference. The test in the repository runs 800 random pages.
+**The same tree.** `just judge-check` gives the pages of the example and random pages that the types accept to Chromium and compares the role and the name of each node with `Accessibility.getFullAXTree`. It also compares the lines that an author reads, with what a control holds and what is wrong with it. With headless Chromium 160.0.8195.19 and 3,000 random pages there were 64,302 nodes and 26,346 lines and no difference. `AIV_JUDGE_SEEDS=15 just judge-check` repeats that. Without the variable the test runs 800 random pages.
 
 | Run | Random pages | Pages with a difference | What we changed |
 |---|---|---|---|
@@ -1619,6 +1619,7 @@ The host sends the second and the third together. The same steps with `aivk dev`
 | 10 | 3,000 | 1 | An image with `alt=""` and a `lang` is a part of a name that says nothing |
 | 11 | 3,000 | 0 | |
 | 12 | 800 | 0 | The example is a site now, with four pages |
+| 13 | 3,000 | 0 | The reader is in `aiv/html`, and the lines are compared too |
 
 The second row is a defect that no test of ours looked for. A card that is a link around an `article` with a heading has no name in Chromium, although the heading is there to read. The judge refuses it and says to put the link into the heading.
 
@@ -1629,6 +1630,7 @@ These differences remain, and the test leaves them out of the comparison.
 | Chromium gives the bullets and numbers of a list as nodes | They come from the style, and the role already says that it is an item |
 | The marks around a `q` | The browser chooses them by the language |
 | Spaces inside a text | A browser takes them away at the edge of a line. In names they are compared |
+| The address of a link, the language, the size of a cell and the choice of a `select` | The lines have them, and Chromium has them in other places |
 | Wrappers such as `div` and `section`, and the groups of a table | They have no role that a screen reader says |
 | A paragraph or a `caption` without content | Chromium gives one only if it has a height |
 | A table without a `th` has the role `LayoutTable` | Chromium guesses that it is no table. The judge refuses such a table |
@@ -1666,7 +1668,7 @@ These differences remain, and the test leaves them out of the comparison.
 
 **Limits.** A judged view gets a second and the memory of a served one. Its program marks each part, which takes 1.6 times the memory for a table, so it has that much more. With one cell in a row, a page of 16,000 rows passed and one of 17,000 did not. A served page of 14,000 passed and one of 17,000 did not. Before, a view that never ended kept the judge busy for ever.
 
-**Time.** We measured this before there was a limit. The Kit read and judged a table of 20,000 rows with a link in each in 68 ms, and in 107 ms with its printed tree. That is 2.9 MB of HTML, and 5.8 MB with the places. 5,000 rows took 15 and 24 ms. `html.render` needs 73 ms for 20,000 such rows. Each number is the fastest of five runs, with a load of 9 on the 10 cores. A test requires that four times the rows take less than ten times as long. `aivk judge` also builds the program, and that is most of its time. A made project with 103 modules and 100 pages took 3.9 seconds of processor time, and `aivk build` 3.0. These are medians of three runs. On a site the judge takes less time than a build, because it writes no folder for each page and does not follow the links. These are one run each, with a load of 5, except for the example, which is the median of five.
+**Time.** We measured this paragraph and the table with the reader in Rust, before there was a limit. The Kit read and judged a table of 20,000 rows with a link in each in 68 ms, and in 107 ms with its printed tree. That is 2.9 MB of HTML, and 5.8 MB with the places. 5,000 rows took 15 and 24 ms. `html.render` needs 73 ms for 20,000 such rows. Each number is the fastest of five runs, with a load of 9 on the 10 cores. A test requires that four times the rows take less than ten times as long. `aivk judge` also builds the program, and that is most of its time. A made project with 103 modules and 100 pages took 3.9 seconds of processor time, and `aivk build` 3.0. These are medians of three runs. On a site the judge takes less time than a build, because it writes no folder for each page and does not follow the links. These are one run each, with a load of 5, except for the example, which is the median of five.
 
 | Site | Pages judged | `aivk judge` | `aivk build` |
 |---|---|---|---|
@@ -1680,15 +1682,96 @@ These differences remain, and the test leaves them out of the comparison.
 
 | Page | HTML | Tree | One defect in this page |
 |---|---|---|---|
-| Front page | 621 | 338 | 90, for a level of headings left out |
-| Article | 462 | 244 | 78, for a heading without text |
-| Wiki | 523 | 280 | 105, for a row with a cell too few |
+| Front page | 633 | 383 | 90, for a level of headings left out |
+| Article | 474 | 275 | 78, for a heading without text |
+| Wiki | 531 | 328 | 105, for a row with a cell too few |
 
-The answer for the four pages without a defect is `OK · 4 pages`, 6 tokens.
+Until 0.3.0-dev.40 a tree had its texts between quotes and several parts in one line, and these three had 338, 244 and 280 tokens. Now each part has a line of its own, so that an author can copy a line of the tree into a case. The answer for the pages of this example and its ten cases, all without a defect, has 10 tokens.
 
 **What the example pages had.** One defect. The page of the wiki had two `nav`, the menu of the site and its own contents, and `aiv/html` had no way to name them. That is why `nav` and `aside` take a name now.
 
 **Not tried.** Nobody compared the tree with Firefox, with Safari or with what a screen reader says. No fresh author has used the command, so we do not know how often a message leads to the right repair. The judge sees the data of its example, and other data can give a page with a defect.
+
+## Cases of a page
+
+The rules of the judge are the same for every page, so a view that throws its content away passes them. A [case](../guide/pages/cases-of-a-page.md) says what a person has to hear on one page. This section asks what a case costs, whether it outlives a rewritten view and which faults it notices. An AI agent built this on 27 December 2026. The same agent wrote the cases and the faults, so nobody independent has tried them.
+
+**The spelling.** Counted with `o200k_base`. The first case asks for a heading, a text, a control and a button. The second one asks whether two tasks in a list are done.
+
+| Spelling | First case | Second case |
+|---|---|---|
+| Lines of a role and a name, as built | 32 | 34 |
+| The same with quotes around the names | 35 | |
+| A constructor for each role | 36 | 49 |
+| One call for each part | 49 | |
+
+The constructors would also take about 40 names, such as `Form`, `Table` and `Article`, from the types of an application. With a line in a string the compiler does not know the roles. So the Kit checks each line that stands in the source, and a line that is built makes its case fail if no page could have it.
+
+**The same view in other words.** `examples/desk` has 18 cases. We wrote its two views again in three other ways: a table with the button before the form, cards with the form before them, and a list of terms. Each has other elements, another order and other names for its functions. The first 16 cases held each time, and nobody changed them. Two came with the [menu and the dialog](#menus-and-dialogs) of the example, which the three other ways then got too. The first draft of the third way had lost the word `done`, and a case found that before the test was finished.
+
+**What the rules let through.** Six planted faults passed the rules of the judge, and the cases named each.
+
+| Fault | Cases that fail |
+|---|---|
+| A sentence in the place of the list of tasks | 4 |
+| A layout that shows only the first of its parts | 8 |
+| No button for a member, who may use it | 1 |
+| Other words for a field that was refused | 1 |
+| The right words at another field | 1 |
+| A form for a task without its title | 1 |
+
+**The page after an act.** `html.after_refused` and `html.after_done` give the page that the host answers. A test compares the two for a form with every control, after four refusals, after an act that was done and after one without words.
+
+**Every line holds.** A test copies all lines of 150 random pages into a case of the same page. Each case holds. Another one has 53 lists of lines about a page with a list, a table, terms, cards and a sentence with a link, with what the Kit has to say about each. The first version read `text 4` in `4.50`, and the test has such numbers now.
+
+**Time.** The fastest of nine runs, with a load of 16 on the 10 cores.
+
+| Parts of the page | `html.render` | `html.heard` | A case with three lines |
+|---|---|---|---|
+| 2,500 | 0.9 ms | 8 ms | 8 ms |
+| 10,000 | 4 ms | 34 ms | 34 ms |
+| 40,000 | 17 ms | 173 ms | 197 ms |
+
+The program of the judge now has the reader, and compiling it took the judge 0.3 to 0.4 seconds more. Three changes took that back. The packager compiles the modules of the Kit at the same time, it compiles `aiv/html` once and no longer twice, and it leaves out the optimizer for a program that runs once. The last one halves the time to compile `aiv/html` and changes neither `render` nor `heard` on 10,000 parts. These are the medians of five runs that took turns, with a load of about 20, on the examples without their cases.
+
+| Command | 0.3.0-dev.41 | Now |
+|---|---|---|
+| `aivk judge examples/desk` | 1.11 s | 1.14 s |
+| `aivk walk examples/desk` | 2.60 s | 2.43 s |
+| `aivk judge examples/pages` | 1.07 s | 1.09 s |
+| `aivk walk examples/pages` | 1.36 s | 1.28 s |
+| `aivk check examples/desk` | 0.03 s | 0.04 s |
+
+**Where it stops.** A case calls the function that builds a page, and not the view that chooses it. It has the forms of everybody. It does not know which form a person had before them, so it does not see that a changed `id` loses what they typed. Nothing says that a page has no case, and nothing has shown yet that an author who has not seen the view writes good ones.
+
+## Menus and dialogs
+
+A [menu or a dialog](../guide/pages/menus-and-dialogs.md) opens in the browser, without a script and without an act. This section says what the Kit writes for it, what a browser does with that and where it stops. An AI agent built and checked this on 28 December 2026.
+
+**What a browser does.** The test takes the pages of `examples/desk` from its own views and opens them in Chromium 160. It presses Enter, Tab and Escape as a keyboard does.
+
+| Step | With the script of the Kit | Without it | Without `commandfor` |
+|---|---|---|---|
+| The menu opens, and Tab goes into it | yes | yes | yes |
+| The dialog in the menu opens, and the focus is on its first button | yes | yes | yes |
+| The page behind the dialog is blocked | yes | yes | no |
+| `html.close` and Escape close the dialog, and the menu stays open | yes | yes | yes |
+| The focus goes back to the button of the dialog | yes | yes | no |
+| Escape closes the menu, and the focus goes back to its button | yes | yes | yes |
+
+The last column stands for a browser before the versions in the guide. We took the attributes out of the page that such a browser does not know. No real one has opened it, and neither has Firefox or Safari.
+
+**While the page changes.** The same test opens the dialog of one task, and then a task of somebody else comes in front of it. The dialog stays open and still asks about the first task. After a refusal it stays open with the reason in it, and after the act it closes together with the menu. Without the script the page that comes back shows both open.
+
+**The name of a dialog.** The first try named the dialog by its button, with `aria-labelledby`. While a dialog is open, nothing outside it takes part, and Chromium then gives the dialog no name. So the Kit writes the words of the button into `aria-label`.
+
+**The `id`.** It has to be the same on the next page, or an open dialog closes. It has to be another one for each row, or a dialog that asks about one task stands open for its neighbour. A number in the order of the page fails when a row comes or goes. So the `id` has each act in the list with the values that its form fixes, and the address of each link, as `dialog::Finish:key=Boat:status=Done`. The first version took only the first act. A reader who looked for weak places in the Kit found that a button could then open the dialog of another task, if every dialog began with the same act. A test in the browser has that page now. A list without an act has a number made of its texts too. Two lists can get the same number, by chance or because somebody looks for such a text, and then a button opens the wrong text, and never another act or another link.
+
+**What a person hears.** The tree of the judge is still the one of Chromium. The full `just judge-check` compared 3,012 pages with 64,302 nodes and 26,346 lines and found no difference. The random pages have menus and dialogs in each other, in tables and beside text, and the comparison opens them all. It asked for one more rule: a button in a heading stands apart from the words beside it, as an image does. What a closed part holds is in no name around it, such as the name of a cell. Chromium reads a table with one cell as no table and its heading as a cell. The comparison lets that pass, and the judge refuses such a table because it has no data.
+
+**What it costs.** A page with 20,000 rows took 10 µs for each row with a dialog, and 3 µs for the same row with a `details`. The dialog takes 320 bytes more of HTML, and 29 more after `gzip`. With the two more cases and the menus of its rows, `aivk judge examples/desk` takes 1.03 seconds in place of 1.00, as the median of five runs that took turns with 0.3.0-dev.43.
+
+**Where it stops.** A menu has no movement with the arrow keys, and no menu opens by a right click or when the pointer is over something. Nothing closes a menu after a time. If the texts of a list without an act change while it is open, it closes. A case and the judge read what a closed part holds, so a case cannot say that something shows only after a press.
 
 ## Forms and acts
 
@@ -1788,7 +1871,7 @@ A service can keep [several kinds of record](../guide/pages/several-kinds.md) si
 
 **What the test with 2,000 orders found.** An earlier version had an index for each list, and the test still counted 164,388 rows for 40 lists with two orders each. The list was right. The next step looked for the best role on each record with one condition for all the records above it, and PostgreSQL answered that by reading every role that the person has. A small shop does not show it, and somebody with many orders would have waited longer for every page. Now each record is one lookup by its key, and the same requests read fewer than 1,500 rows. The connections of the requests also ask PostgreSQL to use an index where there is one, because it keeps the first plan that it makes, and in the first minute of a service every table is small.
 
-**What an own review found.** The agent read its own code once more after these tests passed, and found three faults that none of them showed. With `write.by=editor`, an editor who sent a whole record could replace a field that only the owner reads. A list of records that a person may not read was empty, and still said that there was a next page. So it told that there were more than 20. The list of the comments on a hidden post did the same. All three are corrected, and two tests repeat them. They were in the host, which is written in Erlang and SQL, so no check of Aiv reads them. [The record](escapes.md#four-in-several-kinds-of-record) says what could have found them.
+**What an own review found.** The agent read its own code once more after these tests passed, and found three faults that none of them showed. With `write.by=editor`, an editor who sent a whole record could replace a field that only the owner reads. A list of records that a person may not read was empty, and still said that there was a next page. So it told that there were more than 20. The list of the comments on a hidden post did the same. All three are corrected, and two tests repeat them. They were in the host, which is written in Erlang and SQL, so no check of Aiv reads them. With several databases, the address of one project in JSON refused everybody. Another agent found that, and the test for its repair found one more. [The record](escapes.md#six-in-several-kinds-of-record) says what could have found them.
 
 ### Which forms fit now
 
@@ -1882,6 +1965,45 @@ With `--limit 2` the service took 2.0 seconds too. So nearly all of the time goe
 The first version compared the names of the acts. So it named `Reopen` for an open task although `Finish` was offered, and no rule can tell two acts apart that change the same field. It took a button that drops a task for an offer to finish it. It also named two records that the owner could never see. Now an offer is what it would change, and the walk asks only about records that a page has shown to this person.
 
 A control with choices goes through the reader of the forms and the same function, once with each value of the type that it does not show. The other fields get the values of each record, because a rule can ask more of them than a plain value. If the service then takes nothing at all, the walk says that it does not know.
+
+### Two stores that differ in one field
+
+`aivk walk` also asks [who learns a field that they may not read](../guide/pages/walking-through-a-site.md#who-learns-a-field-that-they-may-not-read). It does one act of one person in several stores that are equal but for one field of one record, and compares what everybody gets.
+
+**The store and the rights are those of the service.** If the people of a service are in the database, the program of the walk calls `people_apply/4`, the function of the host for every request. Four of its helpers ask PostgreSQL and one seals the record. Each of the five has one more clause here with an answer from memory. In a service whose people stand in a file, it calls the functions for a write and a change, which stop where they would store the record. So the rule, the operations, the rights and the hidden fields are the ones that serve people. If the host stops for another reason than a rule or an operation that failed, the walk ends with an error. A first run without that took a missing field of a record for a refusal and called every program clean.
+
+**A check of the comparison.** Where the host stores a record, one private field is copied into another field: from the record that changes, from one that the act asks for, and from another one on the page. That is done for every act, source and target in turn. Somebody notices a copy if they can read it and may not read the source.
+
+| Program | Copies | That somebody can notice | Named with everybody who can |
+|---|---|---|---|
+| `examples/desk` | 96 | 34 | 34 |
+| `examples/blog` | 176 | 3 | 3 |
+| Tasks with 16 fields, every thirteenth of 1,728 copies | 132 | 51 | 51 |
+
+Where nobody could notice the copy, the walk said nothing. A comparison that names only the first reader fails this check, and so does one that tells people what they did with their own field.
+
+**The examples.** `desk`, `blog`, `wiki` and `tasks` give no line. `shop` gives one: the staff learns what was in a cart when it becomes an order. That is true, and it is what ordering means. `feed` gives one that is true and of no use to anybody: a feed that is idle always stands at `first`, because its rule says so.
+
+**A button in each row of a list.** `examples/desk` has a menu for each task of its list, and an open task can be finished there. The first version of the comparison took the first button of a list for the same one in every store. When a task is done its row has no button, so the first one belongs to the next task. The walk therefore said that members of other tasks learn the status of this one, and nothing of that was true. Now the button of a list is the one of the same record. A list of the first three open tasks, in which another one comes in when one is done, gives no line either. If the notes of the first task decide which of the other rows have a button, no row has moved, and the walk says who learns the notes. If a page has a single button and the program picks the record behind it, the walk still says so, because there no person has chosen a row.
+
+**The lines of the contracts stay the same.** A contract that changes by itself would be worse than none. So 30 programs, most of them with a leak that we had planted, went through `aivk walk --json` twelve times each. The load of the computer with ten cores was between 23 and 44, and up to 156 in an earlier round. All twelve answers of each program were the same, byte for byte, and so were the files. In a first round one of 29 programs had given two answers: of several examples that were as short as each other, a sentence took the first one that came. Then we changed the programs in ways that let nobody learn anything new: other words, more parts and another page, functions with other names, the fields of a type in another order, another number and another text in a rule. None of the 163 changes changed a line.
+
+**A program that grows.** One change did. We put a button that copies the notes into a program with one kind of record, on the pages of tasks with more than 80 hours, and it had a line. In a program with a hundred kinds the same button had none. The walk gave each person 1,000 pages in all, so it opened fewer of each kind. The limit now holds for each kind of page. In the large program the walk opens 4,604 pages as the owner, leaves none out, and the button has its line.
+
+**Time.** Nobody has measured it yet on a computer that does nothing else. Beside other work, with a load between 9 and 17 on ten cores, `aivk walk` took these seconds, each time the least and the most of three runs. The column in the middle has a Kit that made one page after the other:
+
+| Program | Pages | One by one | Side by side |
+|---|---|---|---|
+| `examples/desk` | 92 | 2.8 to 3.5 | 2.7 to 3.5 |
+| `examples/shop` | 405 | 3.7 to 4.0 | 3.7 to 3.9 |
+| A hundred kinds of record | 7,821 | 12.1 to 14.3 | 8.5 to 9.0 |
+| Twenty kinds with 28 fields each | 26,261 | 108 to 112 | 18 to 24 |
+
+For the last program a profile showed where 124 seconds went. The question what the service would do although no page offers it took 67 of them on one core, the pages took 39, and the search for records took 8 on one core. The comparison of the stores took 3 and used eight cores. Now the pages, the questions and the search go side by side too. The memory of that walk fell from 815 MB to between 413 and 471.
+
+For the 30 programs above, seven examples and the two large programs, both Kits gave the same answers and wrote the same files, byte for byte. Eight of them also did in six walks at once.
+
+**The minute.** Whoever signs a program or sends it out waits a minute at most for the look at it. A review of the program with twenty kinds took 42 seconds one by one, and 16 side by side. With eighty kinds of 28 fields each, 33,000 records and 105,000 pages it took 47 and 49 seconds. With a hundred and twenty kinds it took 72 and still came to its end, because the minute does not count the time to build the program. In an earlier measurement, with a load of 11, `aivk bundle` took 6.2 to 6.5 seconds for `examples/shop`, and 2.4 to 2.7 with a Kit that did not compare at all.
 
 **Where it stops.** The walk makes no record inside another one, so it says of such an act only that it did not ask. Two numbers together, or a number that a function computes, can hide a fault. Its texts have no meaning. A view that takes about a second can pass in one run and fail in the next one, so there the answer depends on the computer. No fresh author has used it.
 

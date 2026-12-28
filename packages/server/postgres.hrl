@@ -340,7 +340,7 @@ pg_transport(Host, Path) when is_list(Path), byte_size(Host) =< 253 ->
     Address = case Host of <<"localhost">> -> <<"127.0.0.1">>; _ -> Host end,
     [{hostname, Address},
      {ssl, [{verify, verify_peer}, {server_name_indication, binary_to_list(Host)},
-            {cacerts, Roots}, {versions, ['tlsv1.3', 'tlsv1.2']}, {log_level, none}]}].
+            {cacerts, Roots}, {log_level, none} | aiv_pg_key_exchange(os:getenv("AIV_PG_KEY_EXCHANGE"))]}].
 
 %% Never silently downgrade or discard URL parameters.
 pg_options(Env) ->
@@ -355,7 +355,7 @@ pg_options(Env) ->
     true = byte_size(User) > 0 andalso byte_size(Database) > 0,
     Password = case Rest of [] -> <<>>; [P] -> uri_string:percent_decode(P) end,
     pg_transport(Host, os:getenv("AIV_PG_CA_FILE")) ++
-    [{port, Port}, {database, uri_string:percent_decode(Database)},
+    [{variable, Env}, {port, Port}, {database, uri_string:percent_decode(Database)},
      {username, uri_string:percent_decode(User)}, {password, Password},
      {parameters, [{search_path, <<"pg_catalog,pg_temp">>},
                    {default_transaction_isolation, <<"read committed">>},

@@ -655,8 +655,15 @@ pub(crate) fn explain(
         }
         return error;
     }
-    if error.message.starts_with("Unknown module value")
-        && let Some((start, rest)) = error.message.split_once("The module `aiv/")
+    // What a module of the Kit keeps to itself is not there for an author.
+    let unknown = match error.message.starts_with("Unknown module value") {
+        true => error.message.split_once("The module `aiv/"),
+        false => {
+            let private = error.message.starts_with("Use of private value");
+            error.message.split_once("`aiv/").filter(|_| private)
+        }
+    };
+    if let Some((start, rest)) = unknown
         && let [name, _, value, ..] = rest.split('`').collect::<Vec<_>>()[..]
     {
         // The core names the nearest one before that.

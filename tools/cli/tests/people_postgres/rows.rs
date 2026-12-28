@@ -33,6 +33,8 @@ fn kinds(share: &str, owned: i32) -> Vec<KindRow> {
     vec![one(OWN, 0, share, owned), one(CHILD, OWN, share, 0), one(STARTED, 0, share, 0)]
 }
 
+/// The lock of a record is one of the whole database, and all tests share that. A test that
+/// keeps one while it waits for something else needs a record name that no other test has.
 fn hash(text: &str) -> Vec<u8> {
     Sha256::digest(text.as_bytes()).to_vec()
 }
@@ -1145,7 +1147,7 @@ fn a_change_stops_if_a_record_that_it_rests_on_has_changed() {
     let mut space = Space::new("owner", 9);
     space.add("alice", "alice");
     let mut service = space.service();
-    for record in ["cart", "tea", "milk"] {
+    for record in ["cart", "mint", "milk"] {
         assert!(service.create("alice", record));
     }
     let order = |given| New { kind: OWN, given, ..New::default() };
@@ -1156,15 +1158,15 @@ fn a_change_stops_if_a_record_that_it_rests_on_has_changed() {
     let given = vec![("milk", 1)];
     let write = Write { given, ..Write::new("alice", "cart", "old", 2) };
     assert_eq!(write.on(&mut service.db, &own), 2);
-    assert_eq!(service.make("alice", "order", &order(vec![("cart", 1), ("milk", 2), ("tea", 1)])), 1);
+    assert_eq!(service.make("alice", "order", &order(vec![("cart", 1), ("milk", 2), ("mint", 1)])), 1);
 
     // An order that waits for a price sees the new one.
     let answer = {
         let mut writer = space.service();
         let mut tx = writer.db.transaction().unwrap();
-        assert_eq!(Write::new("alice", "tea", "dearer", 2).on(&mut tx, &own), 1);
+        assert_eq!(Write::new("alice", "mint", "dearer", 2).on(&mut tx, &own), 1);
         thread::scope(|scope| {
-            let new = order(vec![("tea", 1)]);
+            let new = order(vec![("mint", 1)]);
             let service = &mut service;
             let order = scope.spawn(move || service.make("alice", "waits", &new));
             waiting(&mut space, 1);
@@ -1177,8 +1179,8 @@ fn a_change_stops_if_a_record_that_it_rests_on_has_changed() {
     space.add("bob", "bob");
     let mut first = space.service();
     let mut tx = first.db.transaction().unwrap();
-    assert_eq!(create(&mut tx, &own, "alice", "hers", &order(vec![("tea", 2)])), 1);
-    assert_eq!(space.service().make("bob", "his", &order(vec![("tea", 2)])), 1);
+    assert_eq!(create(&mut tx, &own, "alice", "hers", &order(vec![("mint", 2)])), 1);
+    assert_eq!(space.service().make("bob", "his", &order(vec![("mint", 2)])), 1);
     tx.commit().unwrap();
 }
 
@@ -1227,11 +1229,11 @@ fn a_creation_does_not_wait_for_another_one_in_the_same_record() {
     let child = |who, named| New { kind: CHILD, above: vec!["shop"], grant: Some(("shop", who)), named: Some(named), ..New::default() };
     let Service { mut db, own } = space.service();
     let mut open = db.transaction().unwrap();
-    assert_eq!(create(&mut open, &own, "alice", "tea", &child("alice", "tea")), 1);
+    assert_eq!(create(&mut open, &own, "alice", "oat", &child("alice", "oat")), 1);
     // The limit for a statement of this connection is far away, so it would show a wait.
     service.db.batch_execute("SET lock_timeout = '200ms'").unwrap();
-    assert_eq!(service.make("bob", "milk", &child("bob", "milk")), 1);
-    assert_eq!(service.make("alice", "juice", &child("alice", "juice")), 1);
+    assert_eq!(service.make("bob", "rye", &child("bob", "rye")), 1);
+    assert_eq!(service.make("alice", "corn", &child("alice", "corn")), 1);
     open.commit().unwrap();
 }
 

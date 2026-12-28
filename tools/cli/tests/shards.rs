@@ -14,7 +14,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use support::{Cluster, PROJECTS, Web, checked, flow, placement};
+use support::{Cluster, PROJECTS, Web, checked, everybody_reads, flow, placement};
 
 fn edit(id: &str, version: u64) -> Value {
     json!({"id":id,"version":version,"changes":[
@@ -53,6 +53,18 @@ fn snapshots(web: &Web, key: &str) -> impl Iterator<Item = Value> {
             .strip_prefix("data: ")
             .map(|data| serde_json::from_str(data).unwrap())
     })
+}
+
+#[test]
+#[ignore = "requires two disposable PostgreSQL servers and loopback sockets"]
+fn a_project_is_read_from_the_database_that_has_it() {
+    let cluster = Cluster::open(4, false);
+    let web = cluster.start_web();
+    // Nobody has written a title yet.
+    assert_eq!(web.call("GET", "/projects/a", Value::Null).0, 404);
+    assert_eq!(web.ask(None, "GET", "/projects/a", Value::Null).0, 403);
+    web.seed();
+    everybody_reads(&cluster, &web);
 }
 
 #[test]

@@ -41,7 +41,7 @@ fn entries(sheet: &Sheet, name: &str, value: &str) -> Option<BTreeMap<String, St
     let field = sheet.kind().about(name).filter(|field| field.lists())?;
     match value {
         "any" | OPEN => None,
-        "none" => Some(BTreeMap::new()),
+        "none" | NOTHING => Some(BTreeMap::new()),
         value => {
             let slot = Slot {
                 name: name.into(),
@@ -80,7 +80,11 @@ fn joined(sides: [&BTreeMap<String, String>; 3]) -> Option<String> {
 /// Settle one name, or leave it open and say why. Without a common beginning nobody
 /// said anything before.
 fn settle(new: &mut Sheet, clashes: &mut Vec<Clash>, sides: [Option<&Sheet>; 3], name: &str) {
-    let [was, own, other] = sides.map(|sheet| sheet.map_or(OPEN.into(), |sheet| said(sheet, name)));
+    // Only the Kit writes such a list, from what the program does. So nobody has to choose, and a
+    // side that does not have it says that nobody was in it.
+    let found = new.kind().is_place(name) && new.kind().about(name).is_some_and(|field| field.lists());
+    let blank = if found { NOTHING } else { OPEN };
+    let [was, own, other] = sides.map(|sheet| sheet.map_or(blank.into(), |sheet| said(sheet, name)));
     let of = |value: &str| entries(new, name, value);
     let value = either(&was, &own, &other).cloned().or_else(|| match (was.as_str(), own.as_str(), other.as_str()) {
         // A name that says nothing gives way to one that says something.
@@ -90,6 +94,7 @@ fn settle(new: &mut Sheet, clashes: &mut Vec<Clash>, sides: [Option<&Sheet>; 3],
     let taken = match value.as_deref() {
         None => false,
         Some(NOTHING) => true,
+        Some("none") if found => true,
         Some(OPEN) => new.leave(name),
         // Two entries can each be right and not fit into one list.
         Some(value) => new.set(name, value).is_ok(),
@@ -357,6 +362,38 @@ mod tests {
                 assert_eq!((new.get("about.whom"), new.get("phone.about"), clashes.len()), (Some("owner"), line, left));
             }
         }
+    }
+
+    /// Nobody decides who learns something. The Kit finds it again in the merged program, and until
+    /// then every reader stays whom one side has added.
+    #[test]
+    fn who_learns_something_waits_for_nobody() {
+        let form = |values: &[Option<(&str, &str)>]| {
+            let mut sheet = Sheet::new(&crate::form::LEARNS);
+            for (name, value) in values.iter().flatten() {
+                assert!(sheet.set(name, value).is_ok(), "{name}={value}");
+            }
+            sheet
+        };
+        let one = |who: Option<&'static str>| form(&[who.map(|who| ("notes.act.Change", who))]);
+        for (base, ours, theirs, both) in [
+            (Some("editors"), Some("editors, members"), None, Some("members")),
+            (Some("editors, members"), Some("editors"), Some("members"), None),
+            (Some("members (one yes or no)"), Some("members"), Some("members (one yes or no), everybody"), Some("everybody, members")),
+            (None, Some("editors"), Some("https://map.example"), Some("editors, https://map.example")),
+            (Some("editors"), None, None, None),
+        ] {
+            let [base, ours, theirs] = [base, ours, theirs].map(one);
+            for sides in [[&ours, &theirs], [&theirs, &ours]] {
+                let (new, clashes) = merge(Some(&base), sides[0], sides[1]);
+                assert_eq!((new.get("notes.act.Change"), clashes.len()), (both, 0));
+                assert!(new == one(both));
+            }
+        }
+        // Each branch has added the form, with a line of its own and one that both have.
+        let (ours, theirs) = (Some(("notes.task.main", "members")), Some(("title.page.One", "everybody")));
+        let (new, clashes) = merge(None, &form(&[ours, Some(("memo.act.Keep", "editors"))]), &form(&[theirs, Some(("memo.act.Keep", "members"))]));
+        assert!(clashes.is_empty() && new == form(&[ours, theirs, Some(("memo.act.Keep", "editors, members"))]));
     }
 
     #[test]
