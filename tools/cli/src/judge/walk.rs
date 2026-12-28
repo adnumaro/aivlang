@@ -1151,6 +1151,27 @@ fn gone<'a>(
     Ok(tours)
 }
 
+/// The pages of a service that a check has judged as each person gets them.
+pub(super) struct Judged {
+    pub pages: usize,
+    pub found: Vec<Defect>,
+    /// The kinds of pages of which nobody got one, or not all.
+    pub left: Vec<String>,
+}
+
+/// Walk through a service and say what the judge finds on its pages. It writes nothing.
+pub(super) fn judged(app: &Checked, functions: &Functions) -> Result<Judged, Diagnostic> {
+    let (mut program, _, plan) = started(app, functions, LIMIT, None)?;
+    let mut walk = Walk::default();
+    let tours = gone(&mut program, &mut walk, &plan, &people(app), &["empty", "full"])?;
+    // These two are about the way of a person and not about a page.
+    walk.found.retain(|one| !["dead-end", "hidden-choice"].contains(&one.rule));
+    let got = |name: &String| walk.kinds.contains(name) || walk.failed.contains(name);
+    let names = plan.site.pages.iter().map(|page| &page.name);
+    let left = names.filter(|name| !got(name) || walk.left.contains_key(*name)).cloned().collect();
+    Ok(Judged { pages: tours.iter().map(|tour| tour.count).sum(), found: walk.found, left })
+}
+
 /// Who learns a field that they may not read, after a walk through the pages. The same service runs
 /// in several stores, and says of which act none of them showed anything.
 fn learned(program: &mut Program, plan: &Plan) -> Result<twice::Told, Diagnostic> {

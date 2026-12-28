@@ -4,7 +4,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
-- `aivk check` judges the pages of a site. A finding of `aivk judge` fails the check, so nobody has to ask for the judge. A page that needs a request is counted and fails nothing. If nothing has changed since a check without findings, the pages are not judged again. `aivk check --json` has the report in `judged`. A check of a site now needs Erlang/OTP.
+- `aivk check` judges the pages of a site. A finding of `aivk judge` fails the check, so nobody has to ask for the judge. The pages of a service are judged as each person gets them, with the records of `aivk walk`. A page that nobody can judge is counted and fails nothing. If nothing has changed since a check without findings, the pages are not judged again. `aivk check --json` has the report in `judged`. A check of a site now needs Erlang/OTP.
 
 - `aivk bundle` and `aivk deploy` print what is wrong on the pages that they walk through, and an approval says how many findings there are. None of it stops them.
 

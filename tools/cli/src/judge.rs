@@ -256,6 +256,8 @@ struct Looked {
     forms: bool,
     /// The cases that nobody holds.
     unheld: Vec<(String, Message)>,
+    /// How many pages of a service each person got, if somebody has walked through it.
+    walked: Option<usize>,
 }
 
 impl Looked {
@@ -272,8 +274,12 @@ impl Looked {
             1 => " · 1 case".into(),
             cases => shown![" · ", cases, " cases"],
         };
-        let pages = if count == 1 { " page" } else { " pages" };
-        shown![count, pages, cases, left]
+        let pages = |count| if count == 1 { " page" } else { " pages" };
+        let walked = match self.walked {
+            None => "".into(),
+            Some(all) => shown![" · ", all, pages(all), " as each person gets them"],
+        };
+        shown![count, pages(count), cases, walked, left]
     }
 
     fn left(&self) -> Vec<serde_json::Value> {
@@ -344,7 +350,26 @@ fn look(app: &Checked, functions: &Functions, page: Option<&str>, tree: bool) ->
         None => unheld(functions, &names),
         Some(_) => Vec::new(),
     };
-    Ok(Looked { judged, names, found, trees, forms, unheld })
+    Ok(Looked { judged, names, found, trees, forms, unheld, walked: None })
+}
+
+/// The same with the pages of a service that need a request, as `aivk walk` gets them. What takes
+/// more than one page to find stays with that command.
+#[cfg(feature = "server")]
+fn walk_too(app: &Checked, functions: &Functions, looked: &mut Looked) -> Result<(), Diagnostic> {
+    let walk::Judged { pages, found, left } = walk::judged(app, functions)?;
+    for one in found {
+        let same = |old: &&mut Defect| old.rule == one.rule && old.place == one.place;
+        match looked.found.iter_mut().find(same) {
+            Some(old) => old.pages.extend(one.pages),
+            None => looked.found.push(one),
+        }
+    }
+    looked.found.sort_by(|a, b| a.place.cmp(&b.place));
+    looked.walked = Some(pages);
+    let why = "nobody comes to such a page, or not to all of them".to_owned();
+    looked.judged.left = Vec::from_iter((!left.is_empty()).then_some(pages::Left { pages: left, why }));
+    Ok(())
 }
 
 /// Print each finding and each of these, or leave that to a report. All of them come back for one.
@@ -415,8 +440,8 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
 const JUDGED: &str = ".judged";
 
 /// What the judged pages and the verdict on them are made of: the Kit, the contracts, the source
-/// and what the Kit reads in `static/`. A view that somebody can judge has no effect, so nothing
-/// else decides.
+/// and what the Kit reads in `static/`. A view that the judge calls has no effect, and the records
+/// and the clock of a walk are the same each time, so nothing else decides. Only a check trusts it.
 fn made_of(app: &Checked) -> String {
     let files = app.statics.as_ref().map(crate::pages::Files::read_from);
     json!([env!("AIV_KIT_SOURCES"), app.manifest_hash, app.files, files]).to_string()
@@ -431,8 +456,9 @@ pub(crate) struct Verdict {
     pub report: serde_json::Value,
 }
 
-/// Judge the pages of a site for `aivk check`, unless the last check has found the same pages
-/// right. A page that nobody can judge here fails nothing: the line counts it.
+/// Judge the pages of a site for `aivk check`, those of a service as each person gets them, unless
+/// the last check has found the same pages right. A page that nobody can judge here fails nothing:
+/// the line counts it.
 pub(crate) fn check(root: &Path, app: &Checked, json: bool) -> Result<Verdict, Diagnostic> {
     let made = Record::of(std::iter::once(made_of(app)));
     if Record::read(root, JUDGED).as_ref() == Some(&made) {
@@ -443,7 +469,12 @@ pub(crate) fn check(root: &Path, app: &Checked, json: bool) -> Result<Verdict, D
         });
     }
     let functions = functions(app);
-    let looked = look(app, &functions, None, false)?;
+    #[cfg_attr(not(feature = "server"), expect(unused_mut))]
+    let mut looked = look(app, &functions, None, false)?;
+    #[cfg(feature = "server")]
+    if app.service() {
+        walk_too(app, &functions, &mut looked)?;
+    }
     let findings = report(root, app, &functions, &looked, &looked.unheld, json)?;
     let good = findings.is_empty();
     if good {

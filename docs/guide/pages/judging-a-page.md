@@ -120,9 +120,9 @@ The page itself is still not judged with its real data, because the judge does n
 
 ## The check judges too
 
-In a project with a site `aivk check` judges the pages as `aivk judge` does, and a finding fails the check. It counts the pages that it cannot judge, and they fail nothing. If nothing has changed since a check without findings, it does not judge the pages again. `aivk build` does not run the judge.
+In a project with a site `aivk check` judges the pages as `aivk judge` does, and a finding fails the check. The pages of a service it judges as each person gets them, with the records of [`aivk walk`](walking-through-a-site.md). It counts the pages that it cannot judge, and they fail nothing. If nothing has changed since a check without findings, it does not judge the pages again. `aivk build` does not run the judge.
 
-The judge has no request, so it never sees the page of a real record. In a service [`aivk walk`](walking-through-a-site.md) goes through those pages.
+A link that leads nowhere for one person, or a field that somebody learns, takes more than one page to find. That stays with `aivk walk`.
 
 ## Pages without a site
 

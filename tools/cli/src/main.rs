@@ -1258,7 +1258,7 @@ fn execute(
             if let Some(judged) = judged {
                 show::say(judged.line);
                 if cfg!(feature = "server") && app.service() {
-                    show::say("aivk walk goes through all pages as each person gets them.".into());
+                    show::say("aivk walk also finds what takes more than one page, and who learns a field.".into());
                 }
             }
         }
