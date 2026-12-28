@@ -1,0 +1,101 @@
+tools/cli/tests/infra_maps.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 52
+tools/cli/tests/access_postgres/activations.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 38
+tools/cli/tests/bundle.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 17
+tools/cli/tests/people_postgres/keys.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 42,142,150,296,302
+tools/cli/tests/dispatch/followers/concurrent.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 76
+tools/cli/tests/infra_refresh.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 43
+tools/cli/tests/shards.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 235
+docs/guide/run.mjs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 267
+tools/cli/tests/infra_documents.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 31
+tools/cli/tests/starter.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 14-15
+docs/research/tour/setup.json
+  s_55ab8401dc7297::t_f48b436cd5b0ee 7,99
+tools/cli/tests/storage_policy.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 19,51,159
+tools/cli/tests/syntax.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 792
+tools/cli/tests/gleam.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 375,391
+tools/cli/tests/protocol.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 42
+tools/cli/tests/embedded_postgres.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 320,524
+tools/cli/tests/seal_lookup.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 112
+tools/cli/tests/native_host.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 43,46,74,81,297-298,477,618,626,630,633-634,688,936-938,965-966,968,1320-1321,1323
+tools/cli/tests/infra_storage.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 53
+tools/cli/tests/delivery_postgres.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 400,454,1332
+tools/cli/tests/collaboration.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 19
+tools/cli/tests/access_postgres/transport.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 195,383
+docs/research/tour/documents.json
+  s_55ab8401dc7297::t_f48b436cd5b0ee 7,105,202
+tools/cli/tests/access_postgres/pages.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 330
+tools/cli/tests/access_postgres/repartition.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 72-73,296
+tools/cli/tests/dispatch.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 93,123,242,537
+tools/cli/tests/people_postgres/activations.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 102
+tools/cli/tests/javascript.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 88,216
+tools/cli/tests/infra_reads.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 58
+tools/cli/tests/observer/mod.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 128
+tools/cli/tests/related.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 22
+tools/cli/tests/privacy.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 11,30
+tools/cli/tests/access_postgres.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 172,184
+tools/cli/tests/access_postgres/issuer.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 152
+docs/research/tour/postgres.json
+  s_55ab8401dc7297::t_f48b436cd5b0ee 7,120,197,278,381
+tools/cli/tests/delivery_postgres/served.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 816
+tools/cli/tests/people_postgres/kinds.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 120
+tools/cli/tests/privacy_postgres.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 154,372,402,411
+tools/cli/tests/shards/support.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 238
+tools/cli/tests/people_postgres/service.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 113
+docs/research/tour/server.json
+  s_55ab8401dc7297::t_f48b436cd5b0ee 121,179
+tools/cli/tests/history_import.rs
+  s_55ab8401dc7297::t_f48b436cd5b0ee 95,158
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fe6a38240957f3647382bf1953be418dc83b47c2",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
