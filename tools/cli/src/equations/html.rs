@@ -688,15 +688,17 @@ impl Module {
                     _ => {}
                 }
                 // Of the whole module the line of the element says it, except for these.
+                let boxed = |place: &Term| in_box(place) == Some(true);
                 let own = |place: &Term| {
-                    setting(place) && !matches!(place.name.as_str(), "InControl" | "NoContent")
+                    let control = matches!(place.name.as_str(), "InControl" | "NoContent");
+                    boxed(place) || setting(place) && !control
                 };
                 let stands = part.stands().filter(|stands| !stands.open());
                 if let Some(stands) = stands.filter(|stands| !whole || own(stands)) {
                     let holders = self
                         .content()
                         .filter(|part| part.takes().is_some_and(|takes| takes.fits(stands)));
-                    if holders.count() <= 4 {
+                    if boxed(stands) || holders.count() <= 4 {
                         add(goes, self.goes_in(stands), true, short);
                     }
                 }

@@ -2689,7 +2689,7 @@ fn words_of(part: Part, naming: Bool) -> String {
 
 /// What stands before the next part of a name: the texts in reverse, the run of the last part
 /// and whether it is an image that says nothing, and whether the last words are a label, such
-/// as the text of an image.
+/// as the text of an image or of a button.
 type Spoken {
   Spoken(out: List(String), last: Result(#(Int, Bool), Nil), label: Bool)
 }
@@ -2709,7 +2709,7 @@ fn gathered(part: Part, naming: Bool, before: Spoken) -> Spoken {
         _ if apart -> said_if(own_name(part))
         _ -> inside(part, naming, Spoken([], Error(Nil), False)).out
       }
-      joined(part, written, apart || role == "image", before)
+      joined(part, written, apart || role == "image" || role == "button", before)
     }
   }
 }

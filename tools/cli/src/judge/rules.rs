@@ -13,7 +13,7 @@ pub(crate) struct Finding<'a> {
     pub message: String,
 }
 
-/// The elements that hold what a person typed, opened or plays. aiv/html has `details` and the
+/// The elements that hold what a person typed, opened or plays. aiv/html has the first two and the
 /// last three, and each other one counts from the day on which it has a row in `Page::roles`.
 const STATE: &str = "details dialog video audio input select textarea";
 

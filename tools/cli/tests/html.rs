@@ -148,16 +148,19 @@ fn no_element_has_a_name() {
     let has = |name: &str| listed.iter().any(|own| own == name);
     assert!(has("img") && has("br"));
     // The one of a form writes its id, its method and its address. See tools/cli/tests/acts.rs.
-    for absent in ["name", "iframe", "object", "embed"] {
+    for absent in ["iframe", "object", "embed"] {
         assert!(!has(absent), "{absent}");
     }
+    // Only a details takes one, and a script of the page cannot find that by its name.
+    assert!(lesson().contains("\nhtml.name goes in html.details\n"), "{}", lesson());
     assert!(lesson().contains("\nhtml.class id lang go in the list of any element\n"), "{}", lesson());
     let odd = r#"x\" name=\"title"#;
     let all = format!("[html.class(\"{odd}\"), html.id(\"{odd}\"), html.lang(\"{odd}\")]");
     let image = format!("html.img(html.fragment(\"{odd}\"), Alt(\"{odd}\"), {all})");
     let link = format!("html.a(html.fragment(\"{odd}\"), {all})");
     let nav = format!("html.nav(\"{odd}\", {all})");
-    for (part, own) in [(image, vec!["img src", "alt"]), (link, vec!["a href"]), (nav, vec!["nav aria-label"])] {
+    let details = format!("html.details(html.summary(\"a\"), [html.name(\"{odd}\"), ..{all}])");
+    for (part, own) in [(image, vec!["img src", "alt"]), (link, vec!["a href"]), (nav, vec!["nav aria-label"]), (details, vec!["details name"])] {
         let text = rendered(&part, "");
         let tag = text.split(['<', '>']).nth(1).unwrap();
         // What stands outside the quotes.

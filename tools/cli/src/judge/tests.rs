@@ -931,9 +931,21 @@ fn chromium_gives_the_same_tree() {
             .collect();
         let mut said = Lines::default();
         their_lines(&by_id, &all[0], (0, false), &notes, &mut said);
+        // Chromium takes a table with one cell for a way to place things, and a heading in it for
+        // a cell. The judge refuses such a page, because it has no data.
+        let placing = all
+            .iter()
+            .any(|node| node["role"]["value"] == "LayoutTableCell");
+        let cells = |lines: Vec<String>| -> Vec<String> {
+            let cell = |line: String| match placing {
+                true => (line.replacen("rowheader", "cell", 1)).replacen("columnheader", "cell", 1),
+                false => line,
+            };
+            lines.into_iter().map(cell).collect()
+        };
         let both = [
-            (own.whole(), other.whole()),
-            (our_lines(page.lines).whole(), said.whole()),
+            (cells(own.whole()), cells(other.whole())),
+            (cells(our_lines(page.lines).whole()), cells(said.whole())),
         ];
         nodes += both[0].0.len();
         lines += both[1].0.len();
@@ -1213,6 +1225,10 @@ fn text(body: &str) -> String {
 fn words_of_two_parts_are_joined_as_in_a_browser() {
     let all = [
         ("<footer>N</footer>y", "N y"),
+        (
+            "<q>x</q><button type=\"button\" popovertarget=\"a\">y</button>z",
+            "“x” y z",
+        ),
         // The part between them has no words, and stands in the same run as the second.
         ("<footer>N</footer><em></em>y", "Ny"),
         ("<footer>N</footer> <em></em> y", "Ny"),
