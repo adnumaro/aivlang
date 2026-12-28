@@ -59,7 +59,7 @@ None of this says that a program does what you wanted. A rule can have the right
 - An act can change or publish the main record of a service, and create a record inside it. It cannot change a record inside another one, because no page can read one yet, nor an item of a [list inside a record](lists-and-documents.md). In a service with documents it cannot change the main record.
 - A day from a form reaches a page with a state, such as a search, and no record. A record keeps a day as text for now, as in `"2026-12-31"`.
 - The words of `html.done` are cut after 2,000 bytes. They wait one minute for the next page, and a browser without cookies never shows them.
-- Somebody who sends a form without having signed in, for example after 12 hours, loses what they typed. They sign in and come back to the page with an empty form.
+- Somebody who sends a form without having signed in, for example after their session has ended, loses what they typed. They sign in and come back to the page with an empty form.
 - A form that adds a record can be sent as long as the service keeps [its keys](storage-keys-and-audit.md#the-key), also days after its page came. It still adds the record once.
 - A form cannot take a file, a decimal number or a time. It cannot get another row without a new page.
 - Without a script, a browser shows its own error page if the answer to a form never arrives, and not the words of the program.
@@ -80,7 +80,7 @@ None of this says that a program does what you wanted. A rule can have the right
 - [A site](serving-a-site.md) speaks HTTP/1.1. It does not listen on port 80 for addresses that begin with `http://`, and browsers load at most six files at a time from it. A proxy in front of it can do both.
 - [A page of a service](pages-of-a-service.md) reads the main record alone. It cannot read the items of a list with documents of their own or the records of a family, and a service with several databases has no pages.
 - Each question of a view to the service is a transaction of its own, so two of them can see two moments. A page may ask 32 questions.
-- A session of a browser ends 12 hours after it began. No contract changes that time in this version.
+- A session of a browser [lasts 400 days at most](pages-of-a-service.md#signing-in-with-a-browser), and no form can say that one never ends: a person cannot end their other sessions yet, and nobody would ever delete the row of such a session.
 - A browser can keep a whole page in its memory for a step back. After somebody has signed out, the service asks the browser to drop such pages, and the script of a private page asks again when it comes out of that memory. Nobody has tried this memory in a real browser: the Chromium of the tests does not use it, and Firefox and Safari did not run.
 - Somebody who has not signed in can read [the public fields](pages-of-a-service.md#what-everybody-may-read) of a record whose address they have. A list of the public records exists only in a service with its [people in the database](several-kinds.md#what-a-view-reads). In one whose people stand in a file, a site for visitors can show a record, and cannot show which ones there are.
 - Chromium [fetches a page without effects](serving-a-site.md#pages-that-come-ahead) when the pointer rests on its link, and keeps it for about five minutes. So right after a new version starts, a person can open a page of the version before. Other browsers fetch it on the click. We measured this in Chromium 160 only.

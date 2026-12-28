@@ -235,6 +235,8 @@ pub struct Pages {
     pub failed: Option<String>,
     /// The page for somebody who has to sign in first.
     pub sign_in: Option<String>,
+    /// How long a browser stays signed in.
+    pub session_minutes: u32,
     #[serde(default)]
     pub page: BTreeMap<String, Address>,
 }

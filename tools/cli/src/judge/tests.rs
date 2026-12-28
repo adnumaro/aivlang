@@ -203,6 +203,7 @@ imports = ['aiv/html', 'asks', 'sitemap']
 [pages]
 module = 'sitemap'
 view = 'site.view'
+session_minutes = 720
 page.Home.path = '/'
 page.Tasks.path = '/tasks'
 page.Tasks.state = { words = '\"\"' }

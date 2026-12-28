@@ -34,7 +34,7 @@ aivk judge shop
 ```
 
 ```output
-pages/sitemap · 9 of 9 filled.
+pages/sitemap · 10 of 10 filled.
 Y003 · Two links say "More" and lead to "/towns/Lima/" and "/towns/Quito/". In a list of links nobody can tell them apart. Put in each text what the link is about, such as the name of the item.
   src/main.aivl:6:47 · main.item · /
   | item name = [html.text(name), html.text(" "), html.a(Town(name), "More")] 

@@ -324,6 +324,9 @@ pub struct Field {
     /// For whoever asks about this field, and an example of its value.
     pub details: &'static str,
     pub example: &'static str,
+    /// What a value says to whoever approves it, for a field whose start grants something too. A
+    /// review has it also as it starts.
+    pub says: Option<fn(&str) -> String>,
 }
 
 impl Field {
@@ -366,6 +369,11 @@ impl Field {
         self.example = example;
         self
     }
+
+    const fn saying(mut self, says: fn(&str) -> String) -> Self {
+        self.says = Some(says);
+        self
+    }
 }
 
 /// A field that grants or withholds authority. It always starts as a hole:
@@ -381,6 +389,7 @@ const fn sealed(name: &'static str, accepts: &'static str, rule: &'static str) -
         needs: "",
         details: "",
         example: "",
+        says: None,
     }
 }
 
@@ -401,6 +410,7 @@ const fn open(
         needs: "",
         details: "",
         example: "",
+        says: None,
     }
 }
 
@@ -458,6 +468,7 @@ const fn field(
         needs: "",
         details: "",
         example: "",
+        says: None,
     }
 }
 

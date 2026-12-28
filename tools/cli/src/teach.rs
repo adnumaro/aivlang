@@ -466,7 +466,7 @@ refused _ why _ = case why
   _ -> html.refused("That is not allowed.")
 say trouble page = case trouble has the words for Empty, NoNumber, NoDay, NoChoice, Stale (somebody changed the record), SentBefore (this form was sent before, with other values) and Unknown (no answer came).
 page is the one with the form, key a String, and why the text of the Reject of the rule or Error(Nil). html.go is for an act without does. done and say take no row _.
-html.sign_in("This key is not known.", signing) gives signing one field for html.password. html.sign_out("Sign out") is a button. Put both on every page: a visitor gets only the first, a person only the second, and no view asks. enter page = Html(...) in sign_in gets the page that somebody asked for. A form for a record needs a view that has read it, as Rename(key: found.key, ...), and no control for the key."#,
+html.sign_in("This key is not known.", signing) gives signing one field for html.password. html.sign_out("Sign out") is a button. Put both on every page: a visitor gets only the first, a person only the second, and no view asks. enter page = Html(...) in sign_in gets the page that somebody asked for. session_minutes beside it says how long they stay signed in, 720 at the start. A form for a record needs a view that has read it, as Rename(key: found.key, ...), and no control for the key."#,
     branch => "Use exhaustive case for patterns. One aligned pattern -> result per line. Move complex arms to helpers.",
     ;
     conditions {

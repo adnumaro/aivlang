@@ -35,14 +35,15 @@ impl Approval {
     /// A line for each form, because a form does something by being there: it opens an
     /// address, or it keeps everybody but the owner out. Then only what differs from the
     /// value that grants nothing. A new field of the Kit starts with that value, so it
-    /// takes no approval away.
+    /// takes no approval away. One that says what it grants has its line from the start, if
+    /// the program has people.
     fn of(forms: &Forms) -> Result<Self, Diagnostic> {
         let mut rows = Vec::new();
         for (whole, sheet) in forms.iter() {
             rows.push(whole.to_owned());
             for (name, field, value) in sheet.rows() {
                 let value = value.unwrap_or("?");
-                if field.sealed && value != field.start {
+                if field.sealed && (value != field.start || field.says.is_some() && forms.roles()) {
                     rows.push(format!("{whole} {name}={value}"));
                 }
             }
@@ -126,14 +127,19 @@ impl Approval {
             && self.signatures.iter().all(signed)
     }
 
-    /// The lines that one of the two has and the other has not.
+    /// The lines that one of the two has and the other has not, with what the Kit says about one.
     fn changes(&self, before: &Self) -> Vec<String> {
         let all = |of: &Self| of.rows.iter().chain(&of.types).cloned().collect::<BTreeSet<_>>();
         let (now, old) = (all(self), all(before));
         let mut lines: Vec<_> = old.difference(&now).map(|row| (row.clone(), '-')).collect();
         lines.extend(now.difference(&old).map(|row| (row.clone(), '+')));
         lines.sort();
-        lines.into_iter().map(|(row, sign)| format!("  {sign} {row}")).collect()
+        let said = |row: &str| {
+            let (whole, value) = row.split_once(' ')?;
+            let (name, value) = value.split_once('=')?;
+            Some(format!(" ({})", form::find(whole)?.0.about(name)?.says?(value)))
+        };
+        lines.into_iter().map(|(row, sign)| format!("  {sign} {row}{}", said(&row).unwrap_or_default())).collect()
     }
 
     /// The signatures of listed approvers that hold for these lines.

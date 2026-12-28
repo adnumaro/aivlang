@@ -78,7 +78,7 @@ aivk form access/task --project shop title=member
 ```output
 modules/sitemap · 5 of 5 filled.
 modules/site · 5 of 5 filled.
-pages/sitemap · 11 of 11 filled.
+pages/sitemap · 12 of 12 filled.
 OK · 4 modules · 12 functions · types, architecture, and effects
 The 3 pages are not judged yet. aivk judge looks at those that need no request, and aivk walk goes through all of them as each person does.
 access/task · 12 of 12 filled.
@@ -180,9 +180,15 @@ A page offers the two forms with [`html.sign_in` and `html.sign_out`](forms-and-
 
 The cookie holds a random number and nothing about the person. No script can read it, and a form on another website does not send it. The JSON routes never accept it. They need the token, as before.
 
-A session ends 12 hours after it began, however often the person comes back. It also ends when they sign out, when the operator takes the token away, and when the service gets [new keys after a leak](storage-keys-and-audit.md#after-a-leak-of-the-key). After that a step back in the browser asks the service again and shows the page in `sign_in`.
+`session_minutes` in the form of the pages says how long a session lasts. It starts with 720, so a person signs in again 12 hours after they did, however often they come back. The cookie ends at the same time.
 
-The sessions are rows of the database. If a service gets its first pages after it was deployed, run `aivk deploy` once more. It adds the table, and `aivk audit` says so if somebody forgot it. Each sign-in deletes up to 100 sessions that have ended, and nothing else does.
+A bank can say 15 there, with `aivk form pages/sitemap session_minutes=15`, and a tool for a workshop 43200, which is 30 days. The highest number is 576000, which is 400 days, because the [rules for cookies](https://datatracker.ietf.org/doc/html/draft-ietf-httpbis-rfc6265bis#section-5.5) ask browsers to keep none longer.
+
+The program that answers compares its own form with the time at which the person signed in. So a shorter time also ends the sessions that are older than it, each with its next request, and a longer one counts for new sessions. Nobody can prolong a session in the table, because the key of the service encrypts that time.
+
+A session also ends when the person signs out, when the operator takes the token away, and when the service gets [new keys after a leak](storage-keys-and-audit.md#after-a-leak-of-the-key). After that a step back in the browser asks the service again and shows the page in `sign_in`.
+
+The sessions are rows of the database. If a service gets its first pages after it was deployed, run `aivk deploy` once more. It adds the table, and `aivk audit` says so if somebody forgot it. Each sign-in deletes up to 100 sessions that have ended. Until then their rows stay.
 
 ## A page for visitors and for people
 

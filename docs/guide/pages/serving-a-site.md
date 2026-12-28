@@ -37,7 +37,7 @@ aivk form pages/sitemap --project shop view=main.view missing=main.lost failed=m
 ```
 
 ```output
-pages/sitemap · 11 of 11 filled.
+pages/sitemap · 12 of 12 filled.
 ```
 
 This command serves the site until you press Ctrl-C. It needs Erlang and nothing else, because a site has no database:
