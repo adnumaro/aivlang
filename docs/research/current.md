@@ -1,8 +1,8 @@
 # Aiv today
 
-**0.3.0-dev.46 · 28 December 2026**
+**0.3.0-dev.47 · 28 December 2026**
 
-**New in this build** · One service can keep [several kinds of record](../guide/pages/several-kinds.md), such as the products, the carts and the orders of a shop. A record names another one by a key with a type of its own. A role counts for a record and for everything in it. A record can have a name for its address, which no other one in the same record has. A page and the address in JSON show a record to the same people. The functions of the program build and change records from what the service has read. The [evidence](evidence.md#several-kinds-of-record) has the tests, the costs and which forms of an application fit. The research section of the site lists research only. What each version asked and measured is in the version notes, on a page of their own.
+**New in this build** · `aivk walk` says [who learns a field that they may not read](../guide/pages/walking-through-a-site.md#who-learns-a-field-that-they-may-not-read), and each way stands as a line in [`contracts/learns/`](../guide/pages/walking-through-a-site.md#it-stands-in-the-contracts) that an approval covers. The walk uses every core, and `--limit` counts the pages of each kind of record.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 
@@ -35,6 +35,8 @@ Aiv is an experimental language for software written by an agent from product re
 **The keys of a service** · A service has [random keys of its own](../guide/pages/storage-keys-and-audit.md#the-key). They lie in its database, encrypted with the key of the operator. Each value is encrypted with a key that only this value has, so no number of records is too much for one service. Another key of the operator touches one row, and no service stops. After a leak, `aivk migrate --leaked` gives every record other keys. A list of names no longer tells [who is behind `actor` and `author`](escapes.md#a-name-behind-a-digest).
 
 **A person and their name** · With the people in the database, a person is a random number, and one encrypted row has their name. So [a name can change](../guide/pages/access-and-roles.md#people-in-the-database), and [whoever gets a free one](escapes.md#a-name-that-somebody-else-gets) is somebody else. Each person also has a key of their own, which nothing uses yet.
+
+**Several kinds of record** · One service can keep [several kinds of record](../guide/pages/several-kinds.md), such as the products, the carts and the orders of a shop. A record names another one by a key with a type of its own. A role counts for a record and for everything in it. A record can have a name for its address, which no other one in the same record has. A page and the address in JSON show a record to the same people. The functions of the program build and change records from what the service has read. The [evidence](evidence.md#several-kinds-of-record) has the tests, the costs and which forms of an application fit.
 
 **Run a service on PostgreSQL**
 
