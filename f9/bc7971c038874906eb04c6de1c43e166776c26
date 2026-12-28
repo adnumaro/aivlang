@@ -1,0 +1,21 @@
+runtime/beam/walk.hrl
+  s_55ab8401dc7297::t_d42af72c357d70 345-348,526,532-542
+tools/cli/tests/twice.rs
+  s_55ab8401dc7297::t_e49eacd15a1eb9 143-164
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f9bc7971c038874906eb04c6de1c43e166776c26",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
