@@ -421,7 +421,7 @@ If a field such as `client` names somebody else from now on, what was about the 
 
 #### Another answer
 
-An answer can be wrong, and nobody notices before there are records. `aivk grants` then activates nothing. It says how many versions lie under the former answer. Make a backup and run two commands:
+An answer can be wrong, and nobody notices before there are records. If the forms give another one than the active ones, `aivk grants` activates nothing, also before the first record. It says how many versions lie under the former answer. Make a backup and run two commands:
 
 ```sh
 aivk migrate shop --postgres shop --about
