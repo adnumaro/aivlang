@@ -1,0 +1,56 @@
+packages/postgres/README.md
+  s_55ab8401dc7297::t_07ce9e92391602 3
+pages/README.md
+  s_55ab8401dc7297::t_07ce9e92391602 73
+Cargo.toml
+  s_55ab8401dc7297::t_07ce9e92391602 8
+docs/research/Aiv-tour.sha256
+  s_55ab8401dc7297::t_07ce9e92391602 1
+docs/research/current.md
+  s_55ab8401dc7297::t_07ce9e92391602 3,5
+CHANGELOG.md
+  s_55ab8401dc7297::t_07ce9e92391602 5-28
+docs/research/tour/native-evidence.json
+  s_55ab8401dc7297::t_07ce9e92391602 2
+docs/research/handoff.md
+  s_55ab8401dc7297::t_07ce9e92391602 28
+docs/research/tour/evidence.json
+  s_55ab8401dc7297::t_07ce9e92391602 2-3
+docs/research/README.md
+  s_55ab8401dc7297::t_07ce9e92391602 29
+pages/versions.json
+  s_55ab8401dc7297::t_07ce9e92391602 2
+docs/research/Aiv.sha256
+  s_55ab8401dc7297::t_07ce9e92391602 1
+pages/render.mjs
+  s_55ab8401dc7297::t_07ce9e92391602 5,7,169-170,174
+README.md
+  s_55ab8401dc7297::t_07ce9e92391602 5
+docs/research/status.md
+  s_55ab8401dc7297::t_07ce9e92391602 3,55
+  s_55ab8401dc7297::t_af2f000d0a12ed 59-62
+docs/guide/live.json
+  s_55ab8401dc7297::t_07ce9e92391602 2-19
+docs/research/tour/adapter-evidence.json
+  s_55ab8401dc7297::t_07ce9e92391602 2
+docs/research/roadmap.md
+  s_55ab8401dc7297::t_07ce9e92391602 3
+Cargo.lock
+  s_55ab8401dc7297::t_afd0a56543bd40 108,112,116,174,182,186,194,198,202,206,220,224,228,232,245
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5bdf2e2f5395684b2e76a5cbeb46a3dcfe017669",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
