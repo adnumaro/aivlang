@@ -70,7 +70,7 @@ aivk walk shop
 modules/sitemap · 5 of 5 filled.
 modules/asks · 5 of 5 filled.
 modules/site · 5 of 5 filled.
-pages/sitemap · 11 of 11 filled.
+pages/sitemap · 12 of 12 filled.
 acts/asks · 4 of 4 filled.
 Y008 · html.ul is empty, so nobody can tell whether there is nothing or something is missing. When the list has no items, write a sentence in its place, as html.p("No results").
   src/site.aivl:8:36 · site.tasks · /desk/

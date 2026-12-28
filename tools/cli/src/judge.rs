@@ -253,7 +253,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
         if let Some(missing) = judged.missing(at) {
             found.push(failed_case(&functions, name, &missing));
         }
-        for finding in rules::judge(&page) {
+        for finding in rules::judge(&page, app.pages.as_ref()) {
             let place = finding
                 .place
                 .map(|(module, offset)| (module.to_owned(), offset));
