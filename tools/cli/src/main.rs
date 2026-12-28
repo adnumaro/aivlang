@@ -479,7 +479,7 @@ enum Action {
         #[arg(default_value = ".")]
         path: PathBuf,
     },
-    /// Check types, architecture, and effects without running the program.
+    /// Check types, architecture, effects and the pages of a site. main does not run.
     Check {
         #[arg(default_value = ".")]
         path: PathBuf,

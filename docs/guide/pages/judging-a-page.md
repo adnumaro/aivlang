@@ -118,7 +118,11 @@ OK · 1 page
 
 The page itself is still not judged with its real data, because the judge does not ask [a site that runs](serving-a-site.md). With `--page` the command judges the page at one address, also if no file is written for it. The address can have a state, as in `--page '/tasks/?sort=price'`.
 
-`aivk build` does not run the judge, and `aivk check` only says how many pages nobody has judged. Nothing is printed or stored while the judge works.
+## The check judges too
+
+In a project with a site `aivk check` judges the pages as `aivk judge` does, and a finding fails the check. It counts the pages that it cannot judge, and they fail nothing. If nothing has changed since a check without findings, it does not judge the pages again. `aivk build` does not run the judge.
+
+The judge has no request, so it never sees the page of a real record. In a service [`aivk walk`](walking-through-a-site.md) goes through those pages.
 
 ## Pages without a site
 

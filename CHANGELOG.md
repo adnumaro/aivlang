@@ -2,6 +2,12 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+- `aivk check` judges the pages of a site. A finding of `aivk judge` fails the check, so nobody has to ask for the judge. A page that needs a request is counted and fails nothing. If nothing has changed since a check without findings, the pages are not judged again. `aivk check --json` has the report in `judged`. A check of a site now needs Erlang/OTP.
+
+- `aivk bundle` and `aivk deploy` print what is wrong on the pages that they walk through, and an approval says how many findings there are. None of it stops them.
+
 ## 0.3.0-dev.48
 
 - **A namespace that an earlier version deployed does not open any more, and no command brings its records over.** The service does not start, and `aivk audit` says `P404`. The notes below say how to begin again.

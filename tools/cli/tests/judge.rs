@@ -772,3 +772,69 @@ fn a_page_that_never_ends_is_a_finding() {
     let one = judge(root, &["--page", "/slow/"]);
     assert!(!one.status.success() && said(&one).contains("1 finding in 1 page"), "{one:?}");
 }
+
+/// A site whose front page has this in its main element, and a page that needs the clock.
+fn site(front: &str) -> TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    fs::create_dir(root.join("src")).unwrap();
+    fs::write(root.join("src/sitemap.aivl"), "Page = Home | Now\n").unwrap();
+    let view = format!("view page!Clock = case page\n  Home -> frame([{front}])\n  Now -> clock.now() |> told\ntold time = frame(html.h1(f\"$time:d\"))\nframe main = Html(lang: \"en\", title: \"T\", {OUTSIDE}, main)\n");
+    fs::write(root.join("src/main.aivl"), view).unwrap();
+    projects::modules(root, "entry='main'\n[modules.sitemap]\nexports=[]\n[modules.main]\nexports=['view']\nimports=['aiv/html','aiv/clock','sitemap']\ngrants=['Clock']\n");
+    projects::fill(root, "pages/sitemap", &["view=main.view", "Home.path=/", "Now.path=/now/"]);
+    dir
+}
+
+fn check(root: &Path, args: &[&str]) -> (bool, String, String) {
+    let out = Command::new(KIT).arg("check").arg(root).args(args).output().unwrap();
+    let text = |bytes| String::from_utf8(bytes).unwrap();
+    (out.status.success(), text(out.stdout), text(out.stderr))
+}
+
+/// The author asks for no judge. A page that needs a request is counted and fails nothing.
+#[test]
+fn a_check_judges_the_pages_of_a_site() {
+    let dir = site("html.p(\"a\")");
+    let root = dir.path();
+    let (ok, said, why) = check(root, &[]);
+    assert!(!ok && !said.contains("OK") && why.contains("Y002 · The page has no html.h1.") && why.contains("src/main.aivl:"), "{said}{why}");
+    assert!(why.ends_with("1 finding in 1 page · 1 not judged\n"), "{why}");
+    let (ok, said, _) = check(root, &["--json"]);
+    let info: Value = serde_json::from_str(&said).unwrap();
+    assert!(!ok && info["ok"] == false && info["judged"]["findings"][0]["code"] == "Y002", "{info:#}");
+    // What has a finding is judged again.
+    assert!(!check(root, &[]).0);
+
+    let dir = site("html.h1(\"A\")");
+    let root = dir.path();
+    let (ok, said, why) = check(root, &[]);
+    assert!(ok && said.starts_with("OK · 2 modules") && said.contains("\nJudged · 1 page · 1 not judged\n"), "{said}{why}");
+}
+
+/// Only what the pages are made of decides whether they are judged again.
+#[test]
+fn a_check_judges_again_what_has_changed() {
+    let dir = site("html.h1(\"A\")");
+    let root = dir.path();
+    const SAME: &str = "No page has changed since a check found nothing wrong on them.";
+    let says = |same: bool| {
+        let (ok, said, why) = check(root, &[]);
+        assert!(ok && said.contains(SAME) == same, "{said}{why}");
+    };
+    says(false);
+    says(true);
+    fs::create_dir(root.join("static")).unwrap();
+    fs::write(root.join("static/site.css"), ".a { color: red }").unwrap();
+    says(false);
+    fs::write(root.join("static/site.css"), ".b { color: red }").unwrap();
+    says(false);
+    projects::fill(root, "pages/sitemap", &["Now.path=/later/"]);
+    says(false);
+    says(true);
+    // A file that nobody can read as a record says nothing.
+    fs::write(root.join("build/.judged"), "0").unwrap();
+    says(false);
+    projects::edit(root, "src/main.aivl", "html.h1(\"A\")", "html.p(\"A\")");
+    assert!(!check(root, &[]).0);
+}
