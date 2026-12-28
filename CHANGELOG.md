@@ -2,7 +2,7 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.0-dev.45
 
 - A page has menus and dialogs that open without a script of the program. `html.popover` and `html.dialog` take a `summary` and a list, as `html.details` does. The `summary` is the button, and `html.close("Not yet")` in the list is a button that closes it. The Kit writes the `id` that ties them together, so a menu in each row of a list needs none in the source. Opening one is no act, so the type `Act`, its contract and the service stay as they are. The new [guide](docs/guide/pages/menus-and-dialogs.md) shows both and has the first version of each browser that knows them. `examples/desk` has a menu for each task and asks before it finishes one.
 
