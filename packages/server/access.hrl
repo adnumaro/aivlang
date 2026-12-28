@@ -129,12 +129,17 @@ gate_grant(Grant) ->
         || Group <- [Members,Editors,Reviews]],
     {Owner,Members,Editors}.
 
-gate_actor({_,Tokens,Records},Ns,Digest,Key) ->
+gate_actor(Directory,Ns,Digest,Key,{postgres,_,{_,Seal}}) ->
+    {Actor,Role,Grant} = gate_known(Directory,Digest,Key),
+    {gate_ref(Seal,Ns,Key,Actor),Role,Grant}.
+
+%% Who has a role on this record, before anybody asks a database.
+gate_known({_,Tokens,Records},Digest,Key) ->
     Actor = gate_lookup(Digest,Tokens),
     Grant = gate_lookup(Key,Records),
     Role = gate_role(Actor,Grant),
     gate_require(Role =/= denied),
-    {gate_ref(Ns,Key,Actor),Role,Grant}.
+    {Actor,Role,Grant}.
 
 %% Record reads and collection membership use exactly the same grants.
 gate_role(Actor,Grant) ->
@@ -151,11 +156,10 @@ gate_role(Actor,Grant) ->
 gate_request(Actor,Id) ->
     binary:encode_hex(crypto:hash(sha256,[<<"aiv/access/2/request">>,0,Actor,0,Id]),lowercase).
 
-%% Only open_frame may decode this storage representation. The wire parser
-%% and the vote continue to accept exactly the four application fields.
-gate_stored(Bytes) ->
-    #{<<"actor">> := Actor} = Stored = decode(Bytes),
-    hex(Actor),
+%% Only open_frame reads a stored command. The wire parser and the vote
+%% continue to accept exactly the four application fields.
+gate_stored(#{<<"actor">> := Actor} = Stored) ->
+    match = hex(Actor),
     %% Keep older frames readable. Only the protected publication path
     %% can attach this intent. Never accept it on the application wire.
     Command = case maps:take(<<"publication">>,Stored) of
@@ -165,12 +169,7 @@ gate_stored(Bytes) ->
             Rest
     end,
     {write,_} = validate_write(gate_unpatch(maps:remove(<<"actor">>,Command))),
-    {write,Stored}.
-
-gate_persist(Stored,Live) ->
-    Bytes = iolist_to_binary(json:encode(Stored)),
-    true = byte_size(Bytes) =< ?MAX_FRAME,
-    persist(Bytes,Stored,Live).
+    ok.
 
 gate_read(owner,Value) -> Value;
 gate_read(Role,Value) ->
@@ -202,13 +201,13 @@ gate_draft(#{<<"version">> := V},Previous) ->
 
 %% Ownership may have changed since this exact revision was written.
 %% Neither the live owner nor the original author supplies a review.
-gate_reviews(Grant,Ns,Key,V,Minimum,Author) ->
+gate_reviews(Seal,Grant,Ns,Key,V,Minimum,Author) ->
     #{<<"owner">> := Owner, <<"editors">> := Editors, <<"revision">> := Revision,
       <<"approvals">> := Reviews} = Grant,
     gate_require(Revision =:= V),
     Active = sets:intersection(sets:from_list(Reviews),sets:from_list(Editors)),
     Independent = sets:filter(fun(Person) ->
-        Person =/= Owner andalso gate_ref(Ns,Key,Person) =/= Author
+        Person =/= Owner andalso gate_ref(Seal,Ns,Key,Person) =/= Author
     end,Active),
     gate_require(sets:size(Independent) >= Minimum).
 
@@ -244,7 +243,7 @@ gate_publish({Publisher,editor,_}=Scope,Ns,Key,Id,V,Live) ->
             Next = Previous#{Field := <<"Published">>},
             Command = #{<<"id">> => Id, <<"key">> => Key, <<"version">> => V, <<"value">> => Next},
             ok = gate_vote(Command,Previous),
-            _ = gate_persist(Command#{<<"id">> := StoredId, <<"actor">> => Publisher, <<"publication">> => Field},Live),
+            _ = persist(Command#{<<"id">> := StoredId, <<"actor">> => Publisher, <<"publication">> => Field},Live),
             {receipt(Command),commit};
         _ -> throw(aiv_sent)
     end;
@@ -252,7 +251,7 @@ gate_publish(_,_,_,_,_,_) -> throw(aiv_denied).
 
 %% The value of a draft that this person may publish now. To store it, pg_prior has locked the
 %% request and the document before.
-gate_ready({Publisher,editor,Grant},Ns,Key,V,{postgres,Conn,Storage}) ->
+gate_ready({Publisher,editor,Grant},Ns,Key,V,{postgres,Conn,{_,Seal}=Storage}) ->
     {_,Field,Minimum,_} = gate_policy(),
     %% Open the author and the value from one authenticated version of the row.
     Draft = pg_current_command(Conn,Storage,Key),
@@ -261,7 +260,7 @@ gate_ready({Publisher,editor,Grant},Ns,Key,V,{postgres,Conn,Storage}) ->
     gate_require(maps:get(Field,Previous) =:= <<"Draft">>),
     #{<<"actor">> := Author} = Draft,
     gate_require(Publisher =/= Author),
-    ok = gate_reviews(Grant,Ns,Key,V,Minimum,Author),
+    ok = gate_reviews(Seal,Grant,Ns,Key,V,Minimum,Author),
     Previous;
 gate_ready(_,_,_,_,_) -> throw(aiv_denied).
 
@@ -315,7 +314,7 @@ gate_web_action({change,Key,Id,V,Fields}) ->
     0 = map_size(web_documents()),
     fun(Directory,Ns,Digest,Live) ->
         ?CHECK_ROOT(Key),
-        {Actor,Role,_} = gate_actor(Directory,Ns,Digest,Key),
+        {Actor,Role,_} = gate_actor(Directory,Ns,Digest,Key,Live),
         gate_change(Role,#{<<"id">> => Id,<<"key">> => Key,<<"version">> => V},Fields,
                     #{<<"actor">> => Actor,<<"id">> => ?ROOT_ID(Actor,Id)},Live)
     end;
@@ -326,13 +325,13 @@ gate_web_action({publish,Key,Id,V}) ->
 gate_web_action({may,{publish,Key,V}}) ->
     fun(Directory,Ns,Digest,Live) ->
         ?CHECK_ROOT(Key),
-        _ = gate_ready(gate_actor(Directory,Ns,Digest,Key),Ns,Key,V,Live),
+        _ = gate_ready(gate_actor(Directory,Ns,Digest,Key,Live),Ns,Key,V,Live),
         {#{},read}
     end;
 gate_web_action({may,{child,Key}}) ->
-    fun(Directory,Ns,Digest,_Live) ->
+    fun(Directory,_Ns,Digest,_Live) ->
         ?CHECK_ROOT(Key),
-        _ = gate_actor(Directory,Ns,Digest,Key),
+        _ = gate_known(Directory,Digest,Key),
         {#{},read}
     end;
 %% The same question from the address in JSON. There a token that nobody has is refused.
@@ -360,17 +359,17 @@ gate_web_action({shown,After,Limit}) ->
 gate_web_action({changes,Key,Id,_,_}=Intent) ->
     0 = map_size(web_documents()),
     fun(Directory,Ns,Digest,Live) ->
-        {Actor,Role,_} = gate_actor(Directory,Ns,Digest,Key),
+        {Actor,Role,_} = gate_actor(Directory,Ns,Digest,Key,Live),
         related_changes(Intent,Actor,Role,gate_request(Actor,Id),Live)
     end;
 gate_web_action({presence,Key,Name,Id,Action}) ->
     {Key,fun(Directory,Ns,Digest,Live) ->
-        {Actor,Role,_} = gate_actor(Directory,Ns,Digest,Key),
+        {Actor,Role,_} = gate_actor(Directory,Ns,Digest,Key,Live),
         live_action(Key,Name,Id,Action,Actor,Role,Live)
     end};
 gate_web_action({document,Key,Root,Operation}) ->
     {Key,fun(Directory,Ns,Digest,Live) ->
-        {Actor,Role,_} = gate_actor(Directory,Ns,Digest,Key),
+        {Actor,Role,_} = gate_actor(Directory,Ns,Digest,Key,Live),
         doc_action(Key,Root,Operation,Actor,Role,Live)
     end};
 gate_web_action(Bytes) ->
@@ -453,7 +452,7 @@ gate_record(Bytes) ->
 gate_command(Key,Parsed) ->
     fun(Directory,Ns,Digest,Live) ->
         ?CHECK_ROOT(Key),
-        {Actor,Role,_} = Scope = gate_actor(Directory,Ns,Digest,Key),
+        {Actor,Role,_} = Scope = gate_actor(Directory,Ns,Digest,Key,Live),
         case Parsed of
             {read,_} ->
                 {V,Stored} = row(Key,Live),
@@ -502,7 +501,7 @@ gate_commit(Command,Bound,Previous,Live) ->
     ?CHECK_CAPACITY(Command,Live),
     ok = gate_integrity(Command),
     ok = gate_vote(Command,Previous),
-    _ = gate_persist(Bound,Live),
+    _ = persist(Bound,Live),
     ok = gate_emit(Command,Previous,Live),
     {receipt(Command),commit}.
 

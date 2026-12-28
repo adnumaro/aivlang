@@ -922,10 +922,11 @@ fn whoever_loses_three_times_reads_what_is_there_now() {
 }
 
 /// An operation can store who acts. The same person has another reference in each record, and in
-/// one record whoever acts and whoever created it are the same one.
+/// one record whoever acts and whoever created it are the same one, also when every key is
+/// another one after a leak.
 #[test]
 fn a_person_has_another_reference_in_each_record() {
-    let site = shop(&["ana"], |root| {
+    let mut site = shop(&["ana"], |root| {
         for (file, from, to) in [
             ("domain", "stage Stage)", "stage Stage, by String)"),
             ("domain", "Acting(role Role)", "Acting(role Role)\nWho(actor String, author String)"),
@@ -940,8 +941,13 @@ fn a_person_has_another_reference_in_each_record() {
     let green = site.product("Green", 5);
     let cart = site.cart("ana", &[&green]);
     let orders = ["one", "two"].map(|id| site.done("ana", "POST", "/orders", json!({"id":id,"input":{"cart":cart}})));
-    let by = orders.each_ref().map(|order| site.read("ana", &format!("/orders/{order}")).unwrap()["by"].clone());
+    let named = |site: &Site| orders.each_ref().map(|order| site.read("ana", &format!("/orders/{order}")).unwrap()["by"].clone());
+    let by = named(&site);
     assert!(by[0] != by[1] && by.iter().all(|by| by.as_str().unwrap().len() == 64), "{by:?}");
+    let (mut migrate, _) = renew(&mut site.app);
+    site.app.ok(&mut migrate, None);
+    site.host = site.app.serve();
+    assert_eq!(named(&site), by);
     for order in &orders {
         let cancel = |name: &str| site.ask(name, "POST", &format!("/orders/{order}/cancel"), &json!({"id":"cancel","version":1})).0;
         assert_eq!([cancel("editor"), cancel("ana")], [403, 200]);

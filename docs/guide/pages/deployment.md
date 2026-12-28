@@ -34,7 +34,7 @@ None of them belongs in the project. The files can be read only by the user that
 ## In order
 
 1. Create the two logins in PostgreSQL, for deployment and for the service.
-2. Run `aivk deploy` with the deployment login. It creates the tables. All access is still closed.
+2. Run `aivk deploy` with the deployment login and the encryption key. It creates the tables and [the keys of the service](storage-keys-and-audit.md#the-key). All access is still closed.
 3. Write the directory of people and activate it with `aivk grants`. With the people in the database, run `aivk grants` without a file and add each person with `aivk people add`. Now the service can answer.
 4. Check with `aivk audit`, using the service login.
 5. Start the service.

@@ -15,8 +15,6 @@ use std::{
 use tempfile::{TempDir, tempdir};
 
 const KIT: &str = env!("CARGO_BIN_EXE_aivk");
-const AES: &str = "aes-256-gcm";
-const CHACHA: &str = "chacha20-poly1305";
 const KEY: &str = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
 const NEXT_KEY: &str = "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f";
 
@@ -50,10 +48,10 @@ fn command(program: &str) -> Command {
 }
 
 fn build(source: &str) -> TempDir {
-    build_for(source, Some(("local_app", AES)))
+    build_for(source, Some("local_app"))
 }
 
-fn build_for(source: &str, storage: Option<(&str, &str)>) -> TempDir {
+fn build_for(source: &str, role: Option<&str>) -> TempDir {
     let dir = tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
@@ -71,9 +69,9 @@ fn build_for(source: &str, storage: Option<(&str, &str)>) -> TempDir {
         voter = equations;
     }
     fs::write(root.join("src/main.aivl"), voter).unwrap();
-    if let Some((role, cipher)) = storage {
+    if let Some(role) = role {
         manifest.push_str(&format!(
-            "[encryption]\ncipher='{cipher}'\nkey_id='v1'\nkey_env='AIV_SECRET'\n[postgres]\nrole='{role}'\n"
+            "[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_SECRET'\n[postgres]\nrole='{role}'\n"
         ));
     }
     projects::modules(&root, &manifest);
@@ -484,11 +482,13 @@ fn postgres_dry_run_shows_the_append_only_policy_without_credentials() {
         "CURRENT_USER = SESSION_USER",
         "GRANT SELECT ON TABLE aiv_tx_preview.contract TO \"local_app\"",
         "GRANT INSERT ON TABLE aiv_tx_preview.ledger TO \"local_app\"",
-        "VALUES (true, $1, $2, $3, $4)",
+        "VALUES (true, $1, $2)",
+        "GRANT SELECT ON TABLE aiv_tx_preview.keys TO \"local_app\"",
+        "INSERT INTO aiv_tx_preview.keys (holder, mark, sealed) VALUES ($1, $2, $3)",
     ] {
         assert!(sql.contains(required), "missing {required} in {sql}");
     }
-    for forbidden in ["GRANT UPDATE", "GRANT DELETE", "GRANT ALL", "AIV_SECRET"] {
+    for forbidden in ["GRANT UPDATE", "GRANT DELETE", "GRANT ALL", "GRANT INSERT ON TABLE aiv_tx_preview.keys", "AIV_SECRET"] {
         assert!(!sql.contains(forbidden));
     }
 }
@@ -518,7 +518,7 @@ struct Database {
 }
 
 impl Database {
-    fn new(source: &str, cipher: &str) -> Self {
+    fn new(source: &str) -> Self {
         let url = test_database_url();
         let (scheme, address) = url.split_once("://").unwrap();
         let (_, endpoint) = address.split_once('@').unwrap();
@@ -541,7 +541,7 @@ impl Database {
         let ns = format!("t_{id}");
         let role = format!("app_{id}");
         let app_url = format!("{scheme}://{role}:{password}@{endpoint}");
-        let dir = build_for(source, Some((&role, cipher)));
+        let dir = build_for(source, Some(&role));
         assert!(
             admin
                 .query_one(
@@ -593,13 +593,12 @@ impl Database {
         cmd
     }
 
-    fn prepare_rotation(&self, next_cipher: &str) {
+    fn prepare_rotation(&self) {
         let manifest = self.dir.path().join("aiv.toml");
         let previous = self.dir.path().join("before.toml");
         fs::copy(&manifest, &previous).unwrap();
         let next = fs::read_to_string(&previous)
             .unwrap()
-            .replace(AES, next_cipher)
             .replace("'v1'", "'v2'")
             .replace("AIV_SECRET", "AIV_NEW_SECRET");
         fs::write(manifest, next).unwrap();
@@ -649,11 +648,12 @@ impl Database {
         }
     }
 
-    fn assert_refused(&self, cmd: &mut Command) {
+    fn assert_refused(&self, cmd: &mut Command) -> String {
         let out = cmd.output().unwrap();
         self.assert_redacted(&out);
         assert_eq!(out.status.code(), Some(74), "{out:?}");
         assert!(out.stdout.is_empty());
+        String::from_utf8(out.stderr).unwrap()
     }
 
     // Include tuple versions to catch an audit that rewrites rows in place.
@@ -661,12 +661,13 @@ impl Database {
         self.admin.query_one(
             "SELECT jsonb_build_object(
                 'contract', (SELECT jsonb_build_array(c.xmin, c) FROM contract c),
+                'keys', (SELECT jsonb_build_array(k.xmin, k) FROM keys k),
                 'ledger', (SELECT jsonb_agg(jsonb_build_array(l.xmin, l) ORDER BY revision) FROM ledger l),
                 'tables', (SELECT jsonb_agg(jsonb_build_array(oid, xmin, relacl, relrowsecurity,
                                relforcerowsecurity) ORDER BY oid) FROM pg_class
-                           WHERE oid IN ('contract'::regclass, 'ledger'::regclass)),
+                           WHERE oid IN ('contract'::regclass, 'keys'::regclass, 'ledger'::regclass)),
                 'policies', (SELECT jsonb_agg(jsonb_build_array(p.xmin, p) ORDER BY p.oid)
-                             FROM pg_policy p WHERE polrelid IN ('contract'::regclass, 'ledger'::regclass)))",
+                             FROM pg_policy p WHERE polrelid IN ('contract'::regclass, 'keys'::regclass, 'ledger'::regclass)))",
             &[],
         ).unwrap().get(0)
     }
@@ -743,7 +744,7 @@ fn wait_for(mut condition: impl FnMut() -> bool) {
 
 #[test]
 fn postgres_two_independent_hosts_serialize_and_recover_around_kills() {
-    let mut db = Database::new(VOTER, AES);
+    let mut db = Database::new(VOTER);
     let mut a = Host::postgres(&db, true);
     let mut b = Host::postgres(&db, true);
     let hosts = [&*a.address(), &*b.address()];
@@ -805,14 +806,14 @@ fn postgres_two_independent_hosts_serialize_and_recover_around_kills() {
     assert_eq!(app.ask(write("c", 2, 20)), receipt("c", 3));
     assert_eq!(app.ask(read())["version"], 3);
     drop(app);
-    let typed = build_for(TYPED_VOTER, Some((&db.role, AES)));
+    let typed = build_for(TYPED_VOTER, Some(&db.role));
     db.assert_refused(db.worker().current_dir(typed.path()));
     assert_eq!(db.count(), 3);
 }
 
 #[test]
 fn postgres_audit_detects_policy_and_grant_drift_without_repairing_it() {
-    let mut db = Database::new(TYPED_VOTER, AES);
+    let mut db = Database::new(TYPED_VOTER);
     let mut host = Host::postgres(&db, false);
     assert_eq!(host.ask(write("initial", 0, 7)), receipt("initial", 1));
     drop(host);
@@ -829,9 +830,12 @@ fn postgres_audit_detects_policy_and_grant_drift_without_repairing_it() {
         "UPDATE ledger SET revision=2",
         "DELETE FROM ledger",
         "TRUNCATE ledger",
-        "UPDATE contract SET key_id='changed'",
+        "UPDATE contract SET proof=shape",
         "INSERT INTO contract SELECT * FROM contract",
         "DELETE FROM contract",
+        "UPDATE keys SET sealed=mark",
+        "INSERT INTO keys SELECT * FROM keys",
+        "DELETE FROM keys",
         "ALTER TABLE ledger DISABLE ROW LEVEL SECURITY",
         "CREATE TABLE another_table (id bigint)",
     ] {
@@ -860,7 +864,7 @@ fn postgres_audit_detects_policy_and_grant_drift_without_repairing_it() {
     let denied = impersonator
         .execute(
             "INSERT INTO ledger VALUES ($1,$2,1,$3)",
-            &[&vec![1u8; 32], &vec![2u8; 32], &vec![3u8; 29]],
+            &[&vec![1u8; 32], &vec![2u8; 32], &vec![3u8; 212]],
         )
         .unwrap_err();
     assert_eq!(
@@ -892,6 +896,10 @@ fn postgres_audit_detects_policy_and_grant_drift_without_repairing_it() {
             "REVOKE UPDATE ON ledger FROM $role",
         ),
         (
+            "GRANT UPDATE ON keys TO $role",
+            "REVOKE UPDATE ON keys FROM $role",
+        ),
+        (
             "GRANT UPDATE (frame) ON ledger TO $role",
             "REVOKE UPDATE (frame) ON ledger FROM $role",
         ),
@@ -914,75 +922,114 @@ fn postgres_audit_detects_policy_and_grant_drift_without_repairing_it() {
 
 #[test]
 fn postgres_refuses_missing_invalid_or_wrong_keys_and_admin_login() {
-    let mut db = Database::new(TYPED_VOTER, AES);
+    let mut db = Database::new(TYPED_VOTER);
     let before = db.snapshot();
-    for cmd in [
-        db.worker().env_remove("AIV_SECRET"),
-        db.worker().env("AIV_SECRET", "not-a-key"),
-        db.worker().env("AIV_SECRET", NEXT_KEY),
-        db.worker().env("AIV_DATABASE_URL", test_database_url()),
+    let supply = "Supply 32 random bytes as 64 hexadecimal digits in AIV_SECRET.";
+    for (cmd, says) in [
+        (db.worker().env_remove("AIV_SECRET"), supply),
+        (db.worker().env("AIV_SECRET", "not-a-key"), supply),
+        (db.worker().env("AIV_SECRET", NEXT_KEY), "The key in AIV_SECRET is not the one that wraps the keys"),
+        (db.worker().env("AIV_DATABASE_URL", test_database_url()), "Aiv ledger unavailable."),
     ] {
-        db.assert_refused(cmd);
+        let said = db.assert_refused(cmd);
+        assert!(said.contains(says), "{said}");
         assert_eq!(db.snapshot(), before);
     }
     let mut host = Host::postgres(&db, false);
     assert_eq!(host.ask(write("initial", 0, 7)), receipt("initial", 1));
 }
 
+/// Only the row with the wrapped keys is another one. No record is touched, and a host that runs
+/// does not notice.
 #[test]
-fn postgres_same_cipher_rotation_requires_both_keys_and_retires_stale_reads() {
-    let mut db = Database::new(TYPED_VOTER, AES);
+fn postgres_another_root_key_touches_one_row_and_no_host_stops() {
+    let mut db = Database::new(TYPED_VOTER);
     let mut old = Host::postgres(&db, true);
     let address = old.address();
-    let missing = json!({"key":"absent"});
-    let empty = json!({"key":"absent","version":0,"value":{}});
-    let latest = json!({"key":"item","version":2,"value":{"amount":11}});
-    let request = |frame: &Value, status| {
-        serde_json::from_str::<Value>(&post(&address, frame, "", status)).unwrap()
-    };
-    assert_eq!(request(&write("a", 0, 7), 200), receipt("a", 1));
-    assert_eq!(request(&write("b", 1, 11), 200), receipt("b", 2));
-    assert_eq!(request(&missing, 200), empty);
+    let ask = |frame: &Value| serde_json::from_str::<Value>(&post(&address, frame, "", 200)).unwrap();
+    assert_eq!(ask(&write("a", 0, 7)), receipt("a", 1));
+    assert_eq!(ask(&write("b", 1, 11)), receipt("b", 2));
 
-    db.prepare_rotation(AES);
+    db.prepare_rotation();
     let before = db.snapshot();
-    let failed = db.migrate().env_remove("AIV_SECRET").output().unwrap();
-    db.assert_redacted(&failed);
-    assert!(!failed.status.success(), "{failed:?}");
-    assert_eq!(db.snapshot(), before);
-    assert_eq!(request(&read(), 200), latest);
+    let mut refused = |old: Option<&str>, new: &str, part: &str| {
+        let mut migrate = db.migrate();
+        match old {
+            Some(key) => migrate.env("AIV_SECRET", key),
+            None => migrate.env_remove("AIV_SECRET"),
+        };
+        let out = migrate.env("AIV_NEW_SECRET", new).output().unwrap();
+        db.assert_redacted(&out);
+        let said = String::from_utf8_lossy(&out.stderr);
+        assert!(!out.status.success() && said.contains("P405") && said.contains(part), "{said}");
+        assert_eq!(db.snapshot(), before);
+    };
+    refused(None, NEXT_KEY, "Supply both keys");
+    refused(Some(KEY), "short", "the new one in AIV_NEW_SECRET");
+    refused(Some(&NEXT_KEY.replace("20", "21")), NEXT_KEY, "The key in AIV_SECRET is not the one that wraps the keys");
+    refused(Some(KEY), KEY, "both variables have the same key");
 
     let success = db.migrate().output().unwrap();
     db.assert_redacted(&success);
     assert!(success.status.success(), "{success:?}");
     let report: Value = serde_json::from_slice(&success.stdout).unwrap();
-    assert_eq!(report["cipher"], AES);
-    assert_eq!(report["key_id"], "v2");
-    assert_eq!(report["rows"], 2);
-    assert_eq!(request(&missing, 503), json!({"error":"unavailable"}));
-    assert_eq!(request(&read(), 503), json!({"error":"unavailable"}));
-    drop(old);
+    assert_eq!((&report["key_id"], &report["rows"]), (&json!("v2"), &json!(0)));
+    assert!(report["note"].as_str().unwrap().contains("No record was touched"), "{report}");
+    let after = db.snapshot();
+    for part in ["contract", "ledger", "tables", "policies"] {
+        assert_eq!(after[part], before[part], "{part}");
+    }
+    assert_ne!(after["keys"], before["keys"]);
+    let again = db.migrate().output().unwrap();
+    assert!(String::from_utf8_lossy(&again.stderr).contains("already opens the namespace"), "{again:?}");
 
+    // Both hosts read what the other one writes, each with the root of its own start.
     let mut new = db.rotated_host();
-    assert_eq!(new.ask(missing), empty);
-    assert_eq!(new.ask(read()), latest);
     assert_eq!(new.ask(write("a", 0, 7)), receipt("a", 1));
-    assert_eq!(db.count(), 2);
+    assert_eq!(new.ask(write("c", 2, 12)), receipt("c", 3));
+    assert_eq!(ask(&read()), json!({"key":"item","version":3,"value":{"amount":12}}));
+    assert_eq!(ask(&write("d", 3, 13)), receipt("d", 4));
+    assert_eq!(new.ask(read()), json!({"key":"item","version":4,"value":{"amount":13}}));
+    assert_eq!(db.count(), 4);
 }
 
+/// Without this row nobody opens a record, and a changed one opens nothing.
 #[test]
-fn postgres_rotation_is_atomic_changes_cipher_and_retires_open_hosts() {
-    let mut db = Database::new(TYPED_VOTER, AES);
-    let mut old = Host::postgres(&db, false);
+fn postgres_the_row_of_the_keys_is_needed_and_opens_as_it_was_written() {
+    let mut db = Database::new(TYPED_VOTER);
+    let kept = "CREATE TEMP TABLE kept AS SELECT * FROM keys";
+    db.admin.batch_execute(kept).unwrap();
+    for (change, says) in [
+        ("DELETE FROM keys", "The keys of the service are gone"),
+        ("UPDATE keys SET sealed = set_byte(sealed, 40, get_byte(sealed, 40) # 1)", "key confirmation"),
+        ("UPDATE keys SET mark = set_byte(mark, 0, get_byte(mark, 0) # 1)", "The key in AIV_SECRET is not the one"),
+    ] {
+        db.admin.batch_execute(change).unwrap();
+        db.assert_refused(&mut db.worker());
+        let out = db.cli("audit").output().unwrap();
+        let said = String::from_utf8_lossy(&out.stderr);
+        assert!(!out.status.success() && said.contains(says), "{change}: {said}");
+        db.admin.batch_execute("DELETE FROM keys; INSERT INTO keys SELECT * FROM pg_temp.kept").unwrap();
+    }
+    db.audit(&["--deep"], true);
+}
+
+/// After a leak every value has another key, in one transaction, and a host with the old ones stops.
+#[test]
+fn postgres_a_change_after_a_leak_is_atomic_and_retires_open_hosts() {
+    let mut db = Database::new(TYPED_VOTER);
+    let mut old = Host::postgres(&db, true);
+    let address = old.address();
+    let ask = |frame: &Value, status| serde_json::from_str::<Value>(&post(&address, frame, "", status)).unwrap();
     let first = write("private_request", 0, 7);
     // Corrupt the first record after a full migration batch.
     let last = write("last", 16, 8);
-    assert_eq!(old.ask(first.clone()), receipt("private_request", 1));
+    assert_eq!(ask(&first, 200), receipt("private_request", 1));
     for version in 1..16 {
         let id = format!("request_{version}");
-        assert_eq!(old.ask(write(&id, version, 7)), receipt(&id, version + 1));
+        assert_eq!(ask(&write(&id, version, 7), 200), receipt(&id, version + 1));
     }
-    assert_eq!(old.ask(last.clone()), receipt("last", 17));
+    assert_eq!(ask(&last, 200), receipt("last", 17));
     let rows = |db: &mut Database| {
         db.admin
             .query(
@@ -999,7 +1046,7 @@ fn postgres_rotation_is_atomic_changes_cipher_and_retires_open_hosts() {
     assert_eq!(original[0][1], original[1][1]);
     assert_ne!(original[0][0], original[1][0]);
     for [id, key, frame] in &original {
-        assert_eq!((id.len(), key.len()), (32, 32));
+        assert_eq!((id.len(), key.len(), frame[0]), (32, 32, 1));
         assert!(!frame.windows(15).any(|w| w == b"private_request"));
         assert!(!frame.windows(6).any(|w| w == b"amount"));
     }
@@ -1007,38 +1054,36 @@ fn postgres_rotation_is_atomic_changes_cipher_and_retires_open_hosts() {
     db.toggle_frame(17);
     db.audit(&[], true);
     db.audit(&["--deep"], false);
-    db.prepare_rotation(CHACHA);
+    db.prepare_rotation();
     let damaged = db.snapshot();
-    let failed = db.migrate().output().unwrap();
+    let failed = db.migrate().arg("--leaked").output().unwrap();
     db.assert_redacted(&failed);
     assert!(!failed.status.success(), "{failed:?}");
     assert_eq!(db.snapshot(), damaged, "migration committed only a prefix");
     db.toggle_frame(17);
-    assert_eq!(old.ask(last.clone()), receipt("last", 17));
-    let success = db.migrate().output().unwrap();
+    assert_eq!(ask(&last, 200), receipt("last", 17));
+    let success = db.migrate().arg("--leaked").output().unwrap();
     db.assert_redacted(&success);
     assert!(success.status.success(), "{success:?}");
     let report: Value = serde_json::from_slice(&success.stdout).unwrap();
     assert_eq!(report["rows"], 17);
 
-    let contract = db
-        .admin
-        .query_one("SELECT cipher,key_id FROM contract", &[])
-        .unwrap();
-    assert_eq!(contract.get::<_, String>(0), CHACHA);
-    assert_eq!(contract.get::<_, String>(1), "v2");
+    let after = db.snapshot();
+    assert_ne!(after["contract"][1]["proof"], damaged["contract"][1]["proof"]);
+    assert_eq!(after["contract"][1]["shape"], damaged["contract"][1]["shape"]);
     let rotated = rows(&mut db);
     assert_eq!(rotated.len(), original.len());
     for (before, after) in original.iter().zip(rotated.iter()) {
         for (old, new) in before.iter().zip(after.iter()) {
             assert_ne!(old, new, "unchanged index or frame");
         }
+        assert_eq!(after[2][0], 2);
     }
     // A cold key would not encounter any old ciphertext during a lookup.
     // The host must still reject it before inserting under the retired key.
     let fresh = json!({"key":"fresh","id":"fresh","version":0,"value":{"amount":1}});
-    for input in [read(), first.clone(), fresh] {
-        assert_eq!(old.ask(input), json!({"error":"unavailable"}));
+    for input in [read(), json!({"key":"absent"}), first.clone(), fresh] {
+        assert_eq!(ask(&input, 503), json!({"error":"unavailable"}));
     }
     drop(old);
     assert_eq!(db.count(), 17);
@@ -1104,7 +1149,7 @@ fn unavailable_database_does_not_start_a_listener_or_echo_credentials() {
 
 #[test]
 fn postgres_failed_commit_returns_no_receipt_and_another_host_can_retry() {
-    let mut db = Database::new(TYPED_VOTER, AES);
+    let mut db = Database::new(TYPED_VOTER);
     let mut a = Host::postgres(&db, true);
     let mut b = Host::postgres(&db, true);
     let (first, second) = (a.address(), b.address());
@@ -1156,13 +1201,12 @@ fn postgres_failed_commit_returns_no_receipt_and_another_host_can_retry() {
         .unwrap();
     assert_eq!(row.get::<_, i64>(0), 1);
     let frame: Vec<u8> = row.get(1);
-    assert_eq!(frame.len(), proposal.to_string().len() + 28);
     assert!(!frame.windows(6).any(|w| w == b"amount"));
 }
 
 #[test]
 fn postgres_trace_only_reports_settled_outcomes_and_timings() {
-    let db = Database::new(TYPED_VOTER, AES);
+    let db = Database::new(TYPED_VOTER);
     let mut child = db
         .worker()
         .env("AIV_TRACE", "1")
@@ -1210,7 +1254,7 @@ fn postgres_migration_measurement() {
     const ROWS: u64 = 1024;
     const VALUE_BYTES: usize = 1024;
     let voter = TYPED_VOTER.replace("amount Int", "amount Int, pad String");
-    let mut db = Database::new(&voter, AES);
+    let mut db = Database::new(&voter);
     let mut old = Host::postgres(&db, true);
     let address = old.address();
     let sample = |version| {
@@ -1222,7 +1266,6 @@ fn postgres_migration_measurement() {
         assert_eq!(frame["value"].to_string().len(), VALUE_BYTES);
         (frame, receipt(&id, version + 1))
     };
-    // HTTP persists exactly the serialized JSON envelope, without a line ending.
     let mut plaintext = 0i64;
     for version in 0..ROWS {
         let (frame, expected) = sample(version);
@@ -1244,13 +1287,12 @@ fn postgres_migration_measurement() {
         [row.get::<_, i64>(1), row.get(2), row.get(3)]
     };
     let [frames, requests, entities] = sizes(&mut db);
-    assert_eq!(frames, plaintext + 28 * ROWS as i64);
     assert_eq!([requests, entities], [32 * ROWS as i64; 2]);
 
     // Each elapsed time includes CLI startup, compilation and verification.
-    // Seeding, storage accounting and receipt checks stay outside both timers.
-    db.prepare_rotation(CHACHA);
-    let measure = |command: &mut Command, count: &str| {
+    // Seeding, storage accounting and receipt checks stay outside the timers.
+    db.prepare_rotation();
+    let measure = |command: &mut Command, count: &str, rows: u64| {
         let start = Instant::now();
         let out = command.output().unwrap();
         let elapsed = start.elapsed().as_millis();
@@ -1258,20 +1300,20 @@ fn postgres_migration_measurement() {
         assert!(out.status.success(), "{out:?}");
         let report: Value = serde_json::from_slice(&out.stdout).unwrap();
         assert_eq!(report["ok"], true);
-        assert_eq!(report[count], ROWS);
-        assert_eq!(report["cipher"], CHACHA);
+        assert_eq!(report[count], rows);
         elapsed
     };
-    let migration = measure(&mut db.migrate(), "rows");
-    let deep = measure(
-        db.cli("audit")
-            .args(["--deep", "--json"])
-            .env_remove("AIV_SECRET")
-            .env("AIV_NEW_SECRET", NEXT_KEY),
-        "history_rows",
-    );
+    let planned = measure(&mut db.migrate(), "rows", 0);
+    // Back to the first variable, with a third key.
+    let third = KEY.chars().rev().collect::<String>();
+    let [previous, manifest] = ["before.toml", "aiv.toml"].map(|name| db.dir.path().join(name));
+    let texts = [&previous, &manifest].map(|path| fs::read_to_string(path).unwrap());
+    fs::write(&manifest, &texts[0]).unwrap();
+    fs::write(&previous, &texts[1]).unwrap();
+    let leaked = measure(db.migrate().arg("--leaked").env("AIV_SECRET", &third), "rows", ROWS);
+    let deep = measure(db.cli("audit").args(["--deep", "--json"]).env("AIV_SECRET", &third), "history_rows", ROWS);
     assert_eq!(sizes(&mut db), [frames, requests, entities]);
-    let mut new = db.rotated_host();
+    let mut new = Host::spawn(db.worker().env("AIV_SECRET", &third));
     for version in 0..ROWS {
         let (frame, expected) = sample(version);
         assert_eq!(new.ask(frame), expected);
@@ -1280,10 +1322,10 @@ fn postgres_migration_measurement() {
     println!(
         "{}",
         json!({
-            "from": AES, "to": CHACHA, "rows": ROWS, "value_bytes": VALUE_BYTES,
+            "rows": ROWS, "value_bytes": VALUE_BYTES,
             "plaintext_frame_bytes": plaintext, "frame_bytes": frames,
             "request_id_bytes": requests, "entity_key_bytes": entities,
-            "lookup_bytes": requests + entities, "migration_ms": migration,
+            "lookup_bytes": requests + entities, "planned_ms": planned, "leaked_ms": leaked,
             "deep_audit_ms": deep, "receipts_verified": ROWS
         })
     );
@@ -1292,9 +1334,7 @@ fn postgres_migration_measurement() {
 #[test]
 #[ignore = "timing only, requires AIV_TEST_DATABASE_URL and OTP"]
 fn postgres_http_measurement() {
-    let cipher = std::env::var("AIV_BENCH_CIPHER").unwrap_or_else(|_| AES.into());
-    assert!(matches!(cipher.as_str(), AES | CHACHA));
-    let mut db = Database::new(TYPED_VOTER, &cipher);
+    let mut db = Database::new(TYPED_VOTER);
     let mut host = Host::spawn(
         db.cli("serve")
             .env("ERL_FLAGS", "+S 2:2 +A 2")
@@ -1348,7 +1388,7 @@ fn postgres_http_measurement() {
             let quantile = |p: usize| times[(times.len() * p).div_ceil(100) - 1];
             println!(
                 "{}",
-                json!({"cipher":cipher, "clients":clients,"operation":kind,"requests":times.len(),"rps":(times.len() as f64/duration).round() as u64,"p50_us":quantile(50),"p95_us":quantile(95),"p99_us":quantile(99)})
+                json!({"clients":clients,"operation":kind,"requests":times.len(),"rps":(times.len() as f64/duration).round() as u64,"p50_us":quantile(50),"p95_us":quantile(95),"p99_us":quantile(99)})
             );
         }
     }

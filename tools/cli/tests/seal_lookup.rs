@@ -1,35 +1,17 @@
-//! Exercise the actual frame codec offline with synthetic random keys.
+//! What the service stores, offline and with random keys.
 mod projects;
 use std::process::Command;
 
+/// The published answers of the cipher, and every way in which a sealed value refuses to open.
 #[test]
-fn original_document_nonce_can_share_the_page_marker() {
+fn the_stored_format_holds() {
     let output = aivlang::beam_command("escript", &[])
-        .arg("tests/fixtures/document_frames.escript")
+        .arg("tests/fixtures/seal.escript")
         .env("ERL_FLAGS", "+S 1:1 +A 1")
         .output()
         .unwrap();
-    assert!(output.status.success());
-    assert!(output.stdout.is_empty() && output.stderr.is_empty());
-}
-
-#[test]
-fn request_scoped_indexes_preserve_frame_authentication_and_identity() {
-    let output = Command::new("sh")
-        .args(["../../bench/postgres/lookups.sh", "--check"])
-        .env_remove("ERL_LIBS")
-        .env("ERL_FLAGS", "+S 1:1 +A 1")
-        .output()
-        .unwrap();
-    assert!(output.status.success());
-    assert!(output.stderr.is_empty());
-    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    let arms = report["series"].as_array().unwrap();
-    assert_eq!(arms.len(), 2);
-    for (arm, cipher) in arms.iter().zip(["aes-256-gcm", "chacha20-poly1305"]) {
-        assert_eq!(arm["cipher"], cipher);
-        assert_eq!(arm["checked"], true);
-    }
+    let said = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success() && said.is_empty(), "{said}");
 }
 
 #[test]
@@ -45,27 +27,25 @@ fn local_provider_probe_uses_no_deployment_inputs() {
         )
         .unwrap();
     }
-    for cipher in ["aes-256-gcm", "chacha20-poly1305"] {
-        projects::modules(&dir, &include_str!("projects/booking.toml").replace("aes-256-gcm", cipher));
-        let out = Command::new(env!("CARGO_BIN_EXE_aivk"))
-            .args(["inspect", "--crypto"])
-            .arg(dir)
-            .env("AIV_SECRET", "probe-secret-canary")
-            .env("AIV_DATABASE_URL", "probe-db-canary")
-            .env("ERL_FLAGS", "invalid-probe-canary")
-            .output()
-            .unwrap();
-        assert!(out.status.success() && out.stderr.is_empty(), "{out:?}");
-        let raw = String::from_utf8(out.stdout).unwrap();
-        assert!(!raw.contains("canary") && !raw.contains("AIV_SECRET"));
-        let report: serde_json::Value = serde_json::from_str(&raw).unwrap();
-        assert_eq!(report["cipher"], cipher);
-        assert_eq!(report["round_trip"], true);
-        assert_eq!(report["rejected"].as_array().unwrap().len(), 3);
-        assert_eq!(report["scope"], "local_storage_codec");
-        assert!(!report["providers"].as_array().unwrap().is_empty());
-        assert!(!dir.join("build").exists());
-    }
+    projects::modules(&dir, include_str!("projects/booking.toml"));
+    let out = Command::new(env!("CARGO_BIN_EXE_aivk"))
+        .args(["inspect", "--crypto"])
+        .arg(dir)
+        .env("AIV_SECRET", "probe-secret-canary")
+        .env("AIV_DATABASE_URL", "probe-db-canary")
+        .env("ERL_FLAGS", "invalid-probe-canary")
+        .output()
+        .unwrap();
+    assert!(out.status.success() && out.stderr.is_empty(), "{out:?}");
+    let raw = String::from_utf8(out.stdout).unwrap();
+    assert!(!raw.contains("canary") && !raw.contains("AIV_SECRET"));
+    let report: serde_json::Value = serde_json::from_str(&raw).unwrap();
+    assert_eq!(report["cipher"], "xaes-256-gcm");
+    assert_eq!((&report["known_answers"], &report["round_trip"]), (&true.into(), &true.into()));
+    assert_eq!(report["rejected"].as_array().unwrap().len(), 4);
+    assert_eq!(report["scope"], "local_storage_codec");
+    assert!(!report["providers"].as_array().unwrap().is_empty());
+    assert!(!dir.join("build").exists());
     for (project, code) in [
         (dir, "P423"),
         (std::path::Path::new("../../examples/approval"), "P401"),

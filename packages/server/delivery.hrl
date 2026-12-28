@@ -57,9 +57,9 @@ delivery_stage(State,{_,_,Key,Epoch} = Selection,Pool,S,Next) ->
         #{rows := [Row]} = pg_query(Conn, <<
             "SELECT " ?AIV_COLUMNS " FROM ",Schema/binary,".ledger WHERE entity_key=$1 AND revision=$2"
         >>,[Source,Revision]),
-        {#{<<"value">> := #{?AIV_FIELD := Tag}} = Command,Bytes} = pg_original(Seal,Row),
-        {ok,Ticket} = selected(Selection,Command,Bytes),
-        {Ticket,{Source,Revision,delivery_count(Tag,Steps)},commit(Ns,Key,Bytes),Parent,Source,Revision}
+        {#{<<"value">> := #{?AIV_FIELD := Tag}} = Command,Texts} = pg_original(Seal,Row),
+        {ok,Ticket} = selected(Selection,Command,Texts),
+        {Ticket,{Source,Revision,delivery_count(Tag,Steps)},commit(Ns,Key,Texts),Parent,Source,Revision}
     end) || {Parent,{Source,Revision,Steps}} <- Next],
     walk(Pool,fun(Queue) ->
         lock(Queue,S),
@@ -516,9 +516,9 @@ delivery_compared(Kind,Key,Role,Outcome,Source,Known,Revision,Note,Ledger) ->
     Steps = delivery_follows(delivery_allows(Kind,Source),Revision-1,Note),
     case element(1,Outcome) =:= answered andalso delivery_settled(Shape,Value,#{},Role,Record,Outcome,Steps) of
         false -> {duplicate,Known,Made};
-        {ok,{_,#{<<"value">> := Kept},_}} -> {duplicate,Known,Made};
+        {ok,{_,#{<<"value">> := Kept}}} -> {duplicate,Known,Made};
         {ok,unchanged} when Kind =:= lookup -> {duplicate,Known,Made};
-        {ok,{_,#{<<"value">> := Next},_}} ->
+        {ok,{_,#{<<"value">> := Next}}} ->
             {Entry,Arguments} = delivery_vote(Key,decode_record(Shape,Next),Record),
             case delivery_apply(Entry,Arguments,fun delivery_verdict/1) of
                 {ok,commit} -> {disputed,Known,Made,[{true,delivery_record(Value,Next),none}]};
@@ -541,11 +541,11 @@ delivery_commit(Id,Key,Version,Value,Role,Outcome,Steps,Ledger) ->
     Record = decode_record(Shape,Value),
     Command = delivery_signed(#{<<"id">> => Id,<<"key">> => Key,<<"version">> => Version},Ledger),
     case delivery_settled(Shape,Value,Command,Role,Record,Outcome,Steps) of
-        {ok,{Asks,#{<<"value">> := Next} = Whole,Bytes}} ->
+        {ok,{Asks,#{<<"value">> := Next} = Whole}} ->
             {Entry,Arguments} = delivery_vote(Key,decode_record(Shape,Next),Record),
             case delivery_apply(Entry,Arguments,fun delivery_verdict/1) of
                 {ok,commit} ->
-                    _ = persist(Bytes,Whole,Ledger),
+                    _ = persist(Whole,Ledger),
                     {postgres,_,{_,Seal}} = Ledger,
                     [_,Source,Revision] = seal_metadata(Seal,Whole),
                     {committed,case Asks of
@@ -657,15 +657,13 @@ delivery_settled(Shape,Value,Command,Role,Record,Outcome,Steps) ->
         Other -> Other
     end.
 
-%% A conclusion is useful only if the ledger can keep it. Encode the command
-%% here, where a failure belongs to this delivery alone. A frame takes 40 bytes
-%% of its limit for itself, see seal_pack.
+%% A conclusion is useful only if the ledger can keep it. Look at the size of the
+%% command here, where a failure belongs to this delivery alone.
 delivery_next(Shape,Value,Command,Result,Steps) ->
     Whole = fun(Asks,Next) ->
         All = Command#{<<"value">> => Next},
-        Bytes = iolist_to_binary(json:encode(All)),
-        case byte_size(Bytes) =< ?MAX_FRAME - 40 of
-            true -> {Asks,All,Bytes};
+        case iolist_size(seal_texts(All)) =< ?MAX_FRAME of
+            true -> {Asks,All};
             false -> full
         end
     end,
@@ -798,11 +796,11 @@ delivery_stray(Pool,S,Source,Ticket,Answers) ->
 
 %% Seal once, so that a second try writes the same rows.
 delivery_write(Pool,SQL,Ticket,Answers,More) ->
-    Secret = persistent_term:get(delivery_answers),
+    Veil = persistent_term:get(delivery_answers),
     Rows = [{Result,
-             veiled(Secret,{answer,Ticket,Result},iolist_to_binary(json:encode(delivery_shown(Answer)))),Definite,
-             case Told of none -> nil; _ -> veiled(Secret,{outcome,Ticket,Result},term_to_binary(Told)) end}
-            || {Definite,_,Told} = Answer <- Answers, Result <- [delivery_result(Secret,Ticket,Answer)]],
+             veiled(Veil,{answer,Ticket,Result},json:encode(delivery_shown(Answer))),Definite,
+             case Told of none -> nil; _ -> veiled(Veil,{outcome,Ticket,Result},term_to_binary(Told)) end}
+            || {Definite,_,Told} = Answer <- Answers, Result <- [delivery_result(Veil,Ticket,Answer)]],
     {[element(1,Row) || Row <- Rows],
      fun() -> pg_query(Pool,SQL,[Ticket | [[element(I,Row) || Row <- Rows] || I <- [1,2,3,4]]] ++ More) end}.
 
@@ -811,11 +809,11 @@ delivery_write(Pool,SQL,Ticket,Answers,More) ->
 %% name of an answer is a keyed digest of that whole record, or of the status
 %% and the whole body. A reply that was cut off equals no other.
 delivery_result(_,_,{_,{reply,{_,cut}},_}) -> crypto:strong_rand_bytes(32);
-delivery_result(Secret,Ticket,{_,What,_}) ->
-    crypto:mac(hmac,sha256,Secret,[<<"aiv/result/1">>,0,Ticket |
+delivery_result(Veil,Ticket,{_,What,_}) ->
+    seal_index(Veil,<<"aiv/result/1">>,[Ticket |
         case What of
-            {record,Next,_} -> [<<"record">>,0,json:encode(Next)];
-            {reply,{Status,_,Hash,_}} -> [<<"reply">>,0,integer_to_binary(Status),0,Hash]
+            {record,Next,_} -> [<<"record">>,iolist_to_binary(json:encode(Next))];
+            {reply,{Status,_,Hash,_}} -> [<<"reply">>,integer_to_binary(Status),Hash]
         end]).
 
 %% A value of more than 256 bytes stays out, and its name says so.

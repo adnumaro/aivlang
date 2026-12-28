@@ -17,7 +17,7 @@ session_open(Digest, Owner) ->
     Secret = crypto:strong_rand_bytes(32),
     Id = crypto:hash(sha256, Secret),
     Ends = erlang:system_time(second) + list_to_integer(?SESSION_SECONDS),
-    Sealed = seal_original(Seal, session_aad(Seal, Id), <<Ends:64, Digest/binary>>),
+    Sealed = seal_row(Seal, <<"session">>, [Id], <<Ends:64, Digest/binary>>),
     _ = pg_cached(Pool, <<"aiv_session_open">>, <<
         "INSERT INTO ", Schema/binary, ".sessions (id, ends, sealed) "
         "VALUES ($1, pg_catalog.now() + interval '" ?SESSION_TIME "', $2)"
@@ -54,11 +54,9 @@ session_end(Text, Owner) ->
 session_id(Text) ->
     try match = hex(Text), crypto:hash(sha256, binary:decode_hex(Text)) catch error:_ -> none end.
 
-session_aad(#{context := Context}, Id) -> <<"aiv/session/1", 0, Context/binary, 0, Id/binary>>.
-
 %% A row under an earlier key belongs to nobody, so a change of the key ends every session.
-session_unseal(#{algorithm := Cipher, data := Key} = Seal, Id, <<Nonce:12/binary, Tag:16/binary, Body/binary>>) ->
-    case crypto:crypto_one_time_aead(Cipher, Key, Nonce, Body, session_aad(Seal, Id), Tag, false) of
+session_unseal(Seal, Id, Sealed) ->
+    case seal_row_open(Seal, <<"session">>, [Id], Sealed) of
         error -> nobody;
         <<Ends:64, Digest/binary>> ->
             case Ends > erlang:system_time(second) of true -> Digest; false -> nobody end

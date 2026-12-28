@@ -140,15 +140,13 @@ impl Args {
         let admin = format!(
             r#"{vote}
 rp_source() -> <<"{}">>.
-rp_storage() -> {{<<"{}">>, <<"{}">>, "{}", <<"{role}">>}}.
+rp_storage() -> {{"{}", <<"{role}">>}}.
 rp_shape() -> <<"{}">>.
 rp_contract() -> <<"{}">>.
 rp_policy() -> <<{}/utf8>>.
 rp_pin() -> <<"{old_pin}{new_pin}">>.
 {}"#,
             self.postgres,
-            source.cipher,
-            source.key_id,
             source.key_env,
             runtime::storage_shape(&old),
             runtime::contract_shape(&old),

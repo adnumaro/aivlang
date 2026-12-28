@@ -800,7 +800,7 @@ fn every_operator_command_accepts_a_served_queue() {
         .output()
         .unwrap();
     assert!(served.trial.quiet(out).status.success());
-    // A new storage key keeps the tickets, so nothing is sent again.
+    // Other storage keys keep the tickets, so nothing is sent again.
     let config = fs::read_to_string(served.app.join("aiv.toml")).unwrap();
     let previous = served.trial.dir.path().join("previous.toml");
     fs::write(&previous, config.swap("AIV_PAYMENTS_KEY", "AIV_OLD_KEY")).unwrap();
@@ -810,6 +810,7 @@ fn every_operator_command_accepts_a_served_queue() {
         served
             .trial
             .command("migrate", &served.app)
+            .arg("--leaked")
             .arg("--from")
             .arg(&previous)
             .env("AIV_OLD_KEY", old)

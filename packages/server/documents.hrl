@@ -94,7 +94,7 @@ doc_project(Bytes) ->
     end,
     Physical = doc_project_key(Key),
     {Key, fun(Directory, Ns, Digest, Live) ->
-        {Actor, Role, _} = gate_actor(Directory, Ns, Digest, Key),
+        {Actor, Role, _} = gate_actor(Directory, Ns, Digest, Key, Live),
         case Parsed of
             {read, _} ->
                 {V, State} = row(Physical, Live),
@@ -111,7 +111,7 @@ doc_project(Bytes) ->
                         ok = related_capacity(Value, web_collections()),
                         ok = gate_vote(Command#{<<"value">> := doc_context(Value)}, Previous),
                         ok = doc_creation_lock(Live),
-                        _ = gate_persist(Bound, Live),
+                        _ = persist(Bound, Live),
                         {receipt(Command), commit};
                     _ -> throw(aiv_denied)
                 end
@@ -202,7 +202,7 @@ doc_commit(Name, Id, Members, Ops, Previous,
     ok = gate_vote(Cmd#{<<"value">> => maps:merge(Context, Next)}, Prior),
     ok = doc_indexes(Key, {Name, Id}, Action, Old, Next, Storage, Live),
     Bound = Storage#{<<"value">> => Next},
-    _ = gate_persist(Bound, Live),
+    _ = persist(Bound, Live),
     case is_map_key(Name, web_rooms()) of
         true -> ok = live_commit(Bound, Old, Live);
         false -> ok
@@ -253,12 +253,12 @@ doc_list(Key, Name, Params, {postgres, Conn, {Schema, Seal}} = Live) ->
     Physical = doc_project_key(Key),
     Entity = seal_index(Seal, <<"entity">>, Physical),
     case pg_cached(Conn, <<"aiv_doc_project_revision">>, <<
-        "SELECT ", (web_page_columns())/binary, " FROM ", Schema/binary,
+        "SELECT ", (pg_page_columns())/binary, " FROM ", Schema/binary,
         ".ledger AS l WHERE l.entity_key=$1 ORDER BY l.revision DESC LIMIT 1"
     >>, [Entity]) of
         #{rows := []} -> {#{<<"error">> => <<"missing">>}, missing};
         #{rows := [Frame]} ->
-            1 = web_page_revision(Live, Physical, Frame),
+            1 = pg_page_revision(Seal, Physical, Frame),
             doc_page(Key, Name, Params, Live)
     end.
 
@@ -281,7 +281,7 @@ doc_page(Key, Name, Params, Live) ->
 %% disjoint request space and participate in audit, key rotation and rollback.
 doc_store(Physical, Version, Value, #{<<"id">> := Request, <<"actor">> := Actor}, Live) ->
     Id = doc_hash([<<"index-write">>, Request, Physical]),
-    _ = gate_persist(#{<<"key">> => Physical, <<"version">> => Version, <<"id">> => Id,
+    _ = persist(#{<<"key">> => Physical, <<"version">> => Version, <<"id">> => Id,
                        <<"actor">> => Actor, <<"value">> => Value}, Live),
     ok.
 

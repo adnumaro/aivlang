@@ -19,9 +19,14 @@ pub struct Plan<'a> {
     /// People sign in to the pages of this service with a browser.
     pub sessions: bool,
     pub shape: &'a str,
-    pub cipher: &'a str,
-    pub key_id: &'a str,
     pub proof: &'a str,
+}
+
+/// The keys of the service, wrapped with the root key. Only its host can open them. `mark` says
+/// which root it was.
+pub struct Wrapped {
+    pub mark: Vec<u8>,
+    pub sealed: Vec<u8>,
 }
 
 fn checked_schema(namespace: &str, role: &str) -> Result<String, String> {
@@ -63,8 +68,8 @@ impl Plan<'_> {
         checked_schema(self.namespace, self.role)
     }
 
-    fn contract(&self) -> [&(dyn postgres::types::ToSql + Sync); 4] {
-        [&self.shape, &self.cipher, &self.key_id, &self.proof]
+    fn contract(&self) -> [&(dyn postgres::types::ToSql + Sync); 2] {
+        [&self.shape, &self.proof]
     }
 }
 
@@ -78,18 +83,26 @@ const CONTRACT: &[Column] = &[
         "text",
         "((shape = 'raw'::text) OR (shape ~ '^[0-9a-f]{64}$'::text))",
     ),
-    (
-        "cipher",
-        "text",
-        "((cipher = 'aes-256-gcm'::text) OR (cipher = 'chacha20-poly1305'::text))",
-    ),
-    (
-        "key_id",
-        "text",
-        "(key_id ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$'::text)",
-    ),
     ("proof", "text", "(proof ~ '^[0-9a-f]{64}$'::text)"),
 ];
+/// The random keys that seal everything else, wrapped with the root key that the operator keeps.
+/// The service reads its row when it starts and never writes it. `holder` says whose keys they
+/// are: a byte for the sort of holder and 16 that say which one.
+const KEPT: &str = "keys";
+const KEY: &[Column] = &[
+    ("holder", "bytea", "(octet_length(holder) = 17)"),
+    ("mark", "bytea", "(octet_length(mark) = 8)"),
+    (
+        "sealed",
+        "bytea",
+        "((octet_length(sealed) >= 104) AND (octet_length(sealed) <= 1064))",
+    ),
+];
+/// The only holder so far.
+const SERVICE: &[u8] = &[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+/// The host seals what stands in these tables, and rounds every length up (packages/server/seal.hrl).
+/// A frame has a head and a part of 104 bytes at least. It has room for a command of 1 MiB, rounded
+/// up, and for more than one part.
 const LEDGER: &[Column] = &[
     ("request_id", "bytea", "(octet_length(request_id) = 32)"),
     ("entity_key", "bytea", "(octet_length(entity_key) = 32)"),
@@ -97,7 +110,7 @@ const LEDGER: &[Column] = &[
     (
         "frame",
         "bytea",
-        "((octet_length(frame) >= 29) AND (octet_length(frame) <= 1048604))",
+        "((octet_length(frame) >= 212) AND (octet_length(frame) <= 1310720))",
     ),
 ];
 const VISIBLE: Column = ("visible", "text", "(octet_length(visible) <= 1048576)");
@@ -115,7 +128,7 @@ const GRANTS: &[Column] = &[
 fn grants(guarded: bool) -> impl Iterator<Item = Column> {
     GRANTS.iter().copied().filter(move |_| guarded)
 }
-const TABLES: &[(&str, &[Column])] = &[("contract", CONTRACT), ("ledger", LEDGER)];
+const TABLES: &[(&str, &[Column])] = &[("contract", CONTRACT), (KEPT, KEY), ("ledger", LEDGER)];
 /// The browsers that have signed in. The service keeps the SHA-256 of what a cookie holds, and
 /// seals whose session it is. It can add and delete a row, and never change one.
 const SESSIONS: &str = "sessions";
@@ -125,7 +138,7 @@ const SESSION: &[Column] = &[
     (
         "sealed",
         "bytea",
-        "((octet_length(sealed) >= 29) AND (octet_length(sealed) <= 1024))",
+        "((octet_length(sealed) >= 105) AND (octet_length(sealed) <= 1065))",
     ),
 ];
 fn session_index(schema: &str) -> String {
@@ -161,10 +174,11 @@ fn keys(people: bool, sessions: bool) -> impl Iterator<Item = &'static Key> {
         .chain(sessions.then_some(OWN))
 }
 fn readable(table: &str) -> bool {
-    matches!(table, "contract" | "ledger" | SESSIONS) || people::READ.contains(&table)
+    matches!(table, "contract" | KEPT | "ledger" | SESSIONS) || people::READ.contains(&table)
 }
 const KEYS: &[Key] = &[
     ("contract", "contract_pkey", "PRIMARY KEY (singleton)"),
+    (KEPT, "keys_pkey", "PRIMARY KEY (holder)"),
     ("ledger", "ledger_pkey", "PRIMARY KEY (request_id)"),
     (
         "ledger",
@@ -243,7 +257,8 @@ fn create(schema: &str, role: &str, people: bool, table: &str, columns: &[Column
             format!(r#"GRANT SELECT ON TABLE {name} TO "{role}""#),
         ]);
     }
-    if people {
+    // No function of the service has a way to the keys.
+    if people && table != KEPT {
         let caller = people::caller(role);
         statements.push(format!("CREATE POLICY service_function ON {name} FOR ALL TO CURRENT_USER USING {caller} WITH CHECK {caller}"));
     }
@@ -270,8 +285,12 @@ fn insert(schema: &str, guarded: bool, people: bool) -> String {
         ("", "")
     };
     format!(
-        "INSERT INTO {schema}.contract (singleton, shape, cipher, key_id, proof{columns}) VALUES (true, $1, $2, $3, $4{values})"
+        "INSERT INTO {schema}.contract (singleton, shape, proof{columns}) VALUES (true, $1, $2{values})"
     )
+}
+
+fn hold(schema: &str) -> String {
+    format!("INSERT INTO {schema}.{KEPT} (holder, mark, sealed) VALUES ($1, $2, $3)")
 }
 
 /// Review text only. The key confirmation is always bound separately.
@@ -289,17 +308,20 @@ pub fn sql(plan: &Plan<'_>) -> Result<String, String> {
     )
     .join(";\n");
     let bind = insert(&schema, plan.guarded, plan.people);
+    let hold = hold(&schema);
     Ok(format!(
         "-- Review only. Deploy checks the live catalog before commit.\n\
          BEGIN;\n{setup};\n{create};\n\
-         -- Bound parameters are shape, cipher, key id and key confirmation.\n\
-         {bind};\nCOMMIT;\n"
+         -- Bound parameters are shape and key confirmation.\n\
+         {bind};\n\
+         -- Bound parameters are the service, the mark of the root key and the wrapped keys.\n\
+         {hold};\nCOMMIT;\n"
     ))
 }
 
 /// The legacy importer owns the transaction and locks. The Aiv driver prepares
-/// each statement separately, checks the penultimate result, then binds
-/// the same four contract parameters as a new deployment.
+/// each statement separately and checks the result of the last but two. Then it binds
+/// the contract and the wrapped keys as a new deployment does.
 pub fn import_sql(plan: &Plan<'_>) -> Result<Vec<String>, String> {
     let schema = plan.schema()?;
     let mut statements: Vec<_> = SETUP.iter().map(|s| s.to_string()).collect();
@@ -322,6 +344,7 @@ pub fn import_sql(plan: &Plan<'_>) -> Result<Vec<String>, String> {
         plan.sessions,
     )?);
     statements.push(insert(&schema, plan.guarded, plan.people));
+    statements.push(hold(&schema));
     Ok(statements)
 }
 
@@ -351,11 +374,8 @@ fn has_sessions(tx: &mut Transaction<'_>, schema: &str) -> Result<bool, String> 
     .map_err(failure)
 }
 
-fn findings(
-    tx: &mut Transaction<'_>,
-    plan: &Plan<'_>,
-    schema: &str,
-) -> Result<Vec<String>, String> {
+/// What the tables are, without a look at what is in them.
+fn drift(tx: &mut Transaction<'_>, plan: &Plan<'_>, schema: &str) -> Result<Vec<String>, String> {
     // The namespace keeps its sessions when a later version has no pages.
     let sessions = plan.guarded && has_sessions(tx, schema)?;
     if plan.sessions && !sessions {
@@ -371,14 +391,34 @@ fn findings(
         plan.people,
         sessions,
     );
-    let mut issues: Vec<String> = tx
-        .query(&query, &[])
-        .map_err(failure)?
-        .into_iter()
-        .map(|row| row.get(0))
-        .collect();
+    let rows = tx.query(&query, &[]).map_err(failure)?;
+    Ok(rows.into_iter().map(|row| row.get(0)).collect())
+}
+
+/// The keys of a namespace as they are stored, for its host to open. Nothing if there is no
+/// namespace or if its tables are not the ones of the Kit. What is wrong then, the next step says.
+pub fn wrapped(db: &mut Client, plan: &Plan<'_>) -> Result<Option<Wrapped>, String> {
+    let schema = plan.schema()?;
+    let mut tx = db.build_transaction().read_only(true).start().map_err(failure)?;
+    configure(&mut tx)?;
+    // A service that has got its first pages has no table for the sessions until it is deployed again.
+    if !drift(&mut tx, &Plan { sessions: false, ..*plan }, &schema)?.is_empty() {
+        return Ok(None);
+    }
+    let row = tx.query_opt(&format!("SELECT mark, sealed FROM {schema}.{KEPT} WHERE holder=$1"), &[&SERVICE]);
+    let row = row.map_err(failure)?;
+    tx.commit().map_err(failure)?;
+    Ok(row.map(|row| Wrapped { mark: row.get(0), sealed: row.get(1) }))
+}
+
+fn findings(
+    tx: &mut Transaction<'_>,
+    plan: &Plan<'_>,
+    schema: &str,
+) -> Result<Vec<String>, String> {
+    let mut issues = drift(tx, plan, schema)?;
     // A view, rule or a compromised policy must never be executed as the
-    // administrator. Only inspect the row after checking the entire catalog.
+    // administrator. Only inspect the rows after checking the entire catalog.
     if issues.is_empty() {
         let grants = if plan.guarded {
             " AND (grant_epoch > 0 OR grant_digest = '')"
@@ -386,14 +426,15 @@ fn findings(
             ""
         };
         let sql = format!(
-            "SELECT singleton AND shape=$1 AND cipher=$2 AND key_id=$3 AND proof=$4{grants} FROM {schema}.contract"
+            "SELECT singleton AND shape=$1 AND proof=$2{grants} FROM {schema}.contract"
         );
         let rows = tx.query(&sql, &plan.contract()).map_err(failure)?;
         if rows.len() != 1 || !rows[0].get::<_, bool>(0) {
-            issues.push(
-                "Missing or incompatible contract, shape, cipher, key id, key confirmation or grant epoch."
-                    .into(),
-            );
+            issues.push("Missing or incompatible contract, shape, key confirmation or grant epoch.".into());
+        }
+        let held = tx.query_opt(&format!("SELECT FROM {schema}.{KEPT} WHERE holder=$1"), &[&SERVICE]);
+        if held.map_err(failure)?.is_none() {
+            issues.push("The keys of the service are gone, and without them nobody opens a record. Take the table keys from a backup.".into());
         }
     }
     Ok(issues)
@@ -589,46 +630,6 @@ pub fn activate_directory(
     Ok(row.get(0))
 }
 
-// This changes only the SQL protocol binding. Existing sealed frames,
-// request indexes and dispatch identities deliberately keep their format.
-pub fn upgrade_access(db: &mut Client, plan: &Plan<'_>, old_shape: &str) -> Result<(), String> {
-    let schema = plan.schema()?;
-    let mut tx = lock_grants(db, plan, &schema)?;
-    tx.batch_execute(&format!(
-        "LOCK TABLE ONLY {schema}.ledger IN ACCESS EXCLUSIVE MODE"
-    ))
-    .map_err(failure)?;
-    let old = Plan {
-        guarded: false,
-        shape: old_shape,
-        ..*plan
-    };
-    if !findings(&mut tx, &old, &schema)?.is_empty() {
-        return Err("Expected the original guarded schema, role, shape and key binding.".into());
-    }
-    for (column, ty, check) in GRANTS {
-        let (collation, default) = if *ty == "text" {
-            (r#" COLLATE "C""#, "''")
-        } else {
-            ("", "0")
-        };
-        tx.batch_execute(&format!(
-            "ALTER TABLE ONLY {schema}.contract ADD COLUMN {column} {ty}{collation} NOT NULL DEFAULT {default} CHECK ({check});
-             ALTER TABLE ONLY {schema}.contract ALTER COLUMN {column} DROP DEFAULT"
-        )).map_err(failure)?;
-    }
-    tx.execute(
-        &format!("UPDATE ONLY {schema}.contract SET shape=$1 WHERE singleton"),
-        &[&plan.shape],
-    )
-    .map_err(failure)?;
-    let issues = findings(&mut tx, plan, &schema)?;
-    if !issues.is_empty() {
-        return Err(issues.join(" "));
-    }
-    tx.commit().map_err(failure)
-}
-
 fn legacy(tx: &mut Transaction<'_>, namespace: &str) -> Result<bool, String> {
     // Serialize with the dev.12 bootstrap as well as an explicit v1 import.
     tx.query_one("SELECT pg_advisory_xact_lock(1095325200, 0)", &[])
@@ -657,13 +658,15 @@ fn legacy(tx: &mut Transaction<'_>, namespace: &str) -> Result<bool, String> {
     Ok(false)
 }
 
-pub fn deploy(db: &mut Client, plan: &Plan<'_>) -> Result<(), String> {
-    deploy_with_issuer(db, plan, None)
+pub fn deploy(db: &mut Client, plan: &Plan<'_>, keys: Option<&Wrapped>) -> Result<(), String> {
+    deploy_with_issuer(db, plan, keys, None)
 }
 
+/// `keys` are new ones, for a namespace that is not there yet. One that is there keeps its own.
 pub fn deploy_with_issuer(
     db: &mut Client,
     plan: &Plan<'_>,
+    keys: Option<&Wrapped>,
     issuer: Option<&str>,
 ) -> Result<(), String> {
     let schema = plan.schema()?;
@@ -729,11 +732,9 @@ pub fn deploy_with_issuer(
             .join("; "),
         )
         .map_err(failure)?;
-        tx.execute(
-            &insert(&schema, plan.guarded, plan.people),
-            &plan.contract(),
-        )
-        .map_err(failure)?;
+        let keys = keys.ok_or("The namespace was removed while this command ran. Run it again.")?;
+        tx.execute(&insert(&schema, plan.guarded, plan.people), &plan.contract()).map_err(failure)?;
+        tx.execute(&hold(&schema), &[&SERVICE, &keys.mark, &keys.sealed]).map_err(failure)?;
         if let Some(role) = issuer {
             issuer::install(&mut tx, plan, role)?;
         } else if plan.guarded {

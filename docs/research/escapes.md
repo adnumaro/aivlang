@@ -26,6 +26,7 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Found in the review of that fix | 10, all fixed |
 | Found in the reviews of the Aiv UI library | 17. Fourteen are fixed or withdrawn with the rule that had them, and three are open |
 | Found by the tests with a database, after the functions for a list were merged | 2, [G1 and G2](#a-wrong-answer-on-one-target), both fixed |
+| Found while the seals of a service got their final format | 1, [M5](#a-name-behind-a-digest), fixed |
 
 ## What happened
 
@@ -916,6 +917,20 @@ These faults were in the host of the service, in Erlang and SQL. The checks of A
 The fourth one, M4, was in Aiv source, in the rules of two examples. `text.matches(next.slug, "[a-z0-9-]{1,80}")` was meant to say which texts can stand in an address. The function looks for its pattern anywhere in the text, so every text with one small letter passed, also `No good`. A test had sent that text and saw it refused, but for another reason: the name was the key of the record, and the host checks a key. When the name and the key became two things, the same test failed.
 
 Aiv could have said it. Without a `$` behind it, the count `{1,80}` limits nothing, because a pattern for `{1}` accepts the same texts. The Kit can find a count at the end of a pattern that changes no answer and ask whether `^` and `$` are missing. Nobody has built that.
+
+## A name behind a digest
+
+| Id | What was wrong | Why no test showed it |
+|---|---|---|
+| M5 | The references `actor` and `author` were a plain digest of the namespace, the kind and key of the record and the name of the person. Whoever read one and had a list of names found out whose it was | The tests asked whether one person has the same reference in one record and another one in the next record. Both were true |
+
+A program can store who acts, as in `Order(.., by: ctx.actor)`, and a form can show that field to the staff. We tried it with the shop of the [guide](../guide/pages/several-kinds.md), a customer called `ana` and twelve invented names. Whoever owned the shop read the reference in the order, computed one digest for each name and had the customer.
+
+The guide said that a reference is no name, and among the known limits that somebody with a list of names could find out whose it is. An author had to remember not to show the field. Neither the compiler nor the host looked at it.
+
+Now the reference comes from a key that only the service has, and the same twelve names lead to nobody. Two services with the same names have different references. The key stays the same for as long as the namespace lives, also after a leak, because with another one the author of an old record would count as somebody else and could approve their own work. The tests are `a_person_has_another_reference_in_each_record` and the [model of the publications](../../tools/cli/tests/fixtures/access_host.escript).
+
+**What Aiv could do.** The reference is a `String`, so a program can still show it, and a reader still learns which changes come from one person. With a type of its own, which can only be compared, the compiler could refuse to put it into a field that others read. Nobody has built that.
 
 ## Where the defects lived
 

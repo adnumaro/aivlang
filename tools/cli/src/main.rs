@@ -569,9 +569,6 @@ enum Action {
         /// Print parameterized SQL for review without connecting or reading keys.
         #[arg(long)]
         dry_run: bool,
-        /// Upgrade a stopped pre-epoch guarded ledger. Grants start disabled.
-        #[arg(long, conflicts_with = "dry_run")]
-        upgrade_access: bool,
     },
     /// List, add or remove the people of a namespace that keeps its people in the database.
     People {
@@ -627,17 +624,22 @@ enum Action {
         #[arg(long)]
         key: String,
     },
-    /// Re-encrypt a complete transaction history in a single maintenance transaction.
+    /// Give a namespace another root key, as when somebody who knew it leaves. It takes a moment,
+    /// touches no record, and a service that runs goes on.
     Migrate {
         #[command(flatten)]
         db: database::Target,
-        /// Original manifest. Both secret references must be available.
+        /// The aiv.toml from before, which names the variable of the old key. Both keys have to be there.
         #[arg(
             long,
             required_unless_present = "import_v1",
             conflicts_with = "import_v1"
         )]
         from: Option<PathBuf>,
+        /// The old key and a copy of the database may be in one hand, or somebody was inside the
+        /// service. Seal every record again with new keys. No request is answered meanwhile.
+        #[arg(long, requires = "from")]
+        leaked: bool,
         /// Import and retire the selected dev.12 plaintext ledger after stopping its processes.
         #[arg(long)]
         import_v1: bool,
@@ -1093,11 +1095,7 @@ fn execute(
         #[cfg(feature = "server")]
         Rebalance { db, watch_seconds } => db.rebalance(&app, *watch_seconds)?,
         #[cfg(feature = "server")]
-        Deploy {
-            db,
-            dry_run,
-            upgrade_access,
-        } => db.deploy(&app, *dry_run, *upgrade_access)?,
+        Deploy { db, dry_run } => db.deploy(&app, *dry_run)?,
         #[cfg(feature = "server")]
         People {
             change: PeopleChange::List { db },
@@ -1143,7 +1141,7 @@ fn execute(
             json,
         } => db.audit(&app, *deep, *active, *json)?,
         #[cfg(feature = "server")]
-        Migrate { db, from, .. } => db.migrate(&app, from.as_deref())?,
+        Migrate { db, from, leaked, .. } => db.migrate(&app, from.as_deref(), *leaked)?,
         Discover {
             operation,
             query,

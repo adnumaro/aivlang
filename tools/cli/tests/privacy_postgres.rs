@@ -395,16 +395,12 @@ fn protected_history_survives_rotation_with_the_same_owner_and_read_only_login()
     let previous = app.dir.path().join("previous.toml");
     let old = fs::read_to_string(&path).unwrap();
     fs::write(&previous, old.replace("AIV_SECRET", "AIV_PREVIOUS_SECRET")).unwrap();
-    fs::write(
-        &path,
-        old.replace("aes-256-gcm", "chacha20-poly1305")
-            .replace("v1", "v2"),
-    )
-    .unwrap();
+    fs::write(&path, old.replace("v1", "v2")).unwrap();
     let old_key = std::mem::replace(&mut app.key, random_hex());
     app.execute(app.pg("migrate").arg("--import-v1"), "", false);
     let migration = app.execute(
         app.pg("migrate")
+            .arg("--leaked")
             .arg("--from")
             .arg(&previous)
             .env("AIV_PREVIOUS_SECRET", &old_key),
@@ -413,7 +409,8 @@ fn protected_history_survives_rotation_with_the_same_owner_and_read_only_login()
     );
     let reply: Value = serde_json::from_slice(&migration.stdout).unwrap();
     assert_eq!(reply["rows"], 1);
-    assert_eq!(reply["cipher"], "chacha20-poly1305");
+    assert_eq!(reply["key_id"], "v2");
+    assert!(reply["note"].as_str().unwrap().starts_with("Every record has new keys"));
     assert!(!String::from_utf8_lossy(&migration.stdout).contains(&old_key));
     app.execute(app.pg("run").env("AIV_SECRET", old_key), "", false);
     app.provision(&first, 1);

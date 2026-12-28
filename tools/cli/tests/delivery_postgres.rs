@@ -1325,6 +1325,7 @@ fn a_delivery_that_nobody_can_name_stops_every_installation() {
     let old = std::mem::replace(&mut trial.key, random());
     let mut migrate = trial.command("migrate", &next);
     migrate
+        .arg("--leaked")
         .arg("--from")
         .arg(&previous)
         .env("AIV_OLD_KEY", old)
@@ -1725,7 +1726,7 @@ fn a_failure_inside_one_delivery_leaves_the_others_alone() {
     let mut trial = Trial::new();
     trial.commit(&[("p1", "lost-1"), ("p2", "lost-2")]);
     let large = trial.variant("large", one_large_conclusion);
-    let limit = "byte_size(Bytes) =< ?MAX_FRAME - 40";
+    let limit = "iolist_size(seal_texts(All)) =< ?MAX_FRAME";
     assert!(include_str!("../../../packages/server/delivery.hrl").contains(limit));
     let path = trial.changed_host("changed", &std::env::var("PATH").unwrap(), limit, "true");
     let pass = |trial: &Trial| {

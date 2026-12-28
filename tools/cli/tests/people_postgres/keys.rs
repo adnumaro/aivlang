@@ -1,5 +1,5 @@
-//! Another key or cipher for a namespace with its people in the database: what is
-//! sealed again, and what a service, a client and an old copy of a row get after it.
+//! Another key for a namespace with its people in the database: what is sealed again
+//! after a leak, and what a service, a client and an old copy of a row get after it.
 use super::rows::waiting;
 use super::service::{App, creation, done, hex, token};
 use crate::projects;
@@ -16,15 +16,21 @@ use std::{
 
 const NEXT: &str = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
 
-/// Give the project another key and cipher. The command still has to run.
+/// Give the project another root key and every row other keys. The command still has to run.
 pub(super) fn renew(app: &mut App) -> (Command, String) {
+    let (mut command, key) = another_root(app);
+    command.arg("--leaked");
+    (command, key)
+}
+
+/// Give the project another root key. The command still has to run.
+fn another_root(app: &mut App) -> (Command, String) {
     let root = app.project().to_owned();
     let previous = root.join("previous.toml");
     let config = fs::read_to_string(root.join("aiv.toml")).unwrap();
     let old = config.replace("AIV_TASKS_KEY", "AIV_OLD_TASKS_KEY");
     fs::write(&previous, old).unwrap();
     projects::edit(&root, "aiv.toml", "\"v1\"", "\"v2\"");
-    projects::edit(&root, "aiv.toml", "aes-256-gcm", "chacha20-poly1305");
     let key = std::mem::replace(&mut app.key, NEXT.into());
     let mut command = app.kit("migrate");
     command
@@ -139,8 +145,8 @@ fn another_key_keeps_tokens_roles_records_and_receipts() {
         None,
     );
     assert_eq!(
-        (&report["history_rows"], &report["cipher"]),
-        (&json!(3), &json!("chacha20-poly1305"))
+        (&report["history_rows"], &report["key_id"]),
+        (&json!(3), &json!("v2"))
     );
     let host = app.serve();
     assert_eq!(host.keys("alice"), [one.as_str(), &two]);
@@ -226,6 +232,50 @@ fn another_key_keeps_tokens_roles_records_and_receipts() {
     );
 }
 
+/// Somebody who knew the root leaves. The two services never stop, every token, role and place in
+/// a list stays as it is, and only the new root opens the namespace.
+#[test]
+fn another_root_leaves_everything_as_it_is() {
+    let mut app = App::new("owner", "5", &["alice", "bob"]);
+    let old = app.serve();
+    let (one, two) = (old.create("alice", "one"), old.create("alice", "two"));
+    for key in [&one, &two] {
+        old.share("alice", key, "bob", "editor");
+    }
+    assert_eq!(old.ask("alice", "PUT", &format!("/{one}"), &done("end", "one")).0, 200);
+    let next = old.get("bob", "?limit=1")["next"].as_str().unwrap().to_owned();
+    app.space.run("CREATE SCHEMA kept_$S");
+    let tables = ["contract", "ledger", "kinds", "records", "people", "tokens", "grants", "grant_history"];
+    for table in tables {
+        app.space.run(&format!("CREATE TABLE kept_$S.{table} AS SELECT ctid AS place, * FROM $S.{table}"));
+    }
+    let (mut migrate, key) = another_root(&mut app);
+    assert_eq!(app.ok(&mut migrate, None)["rows"], 0);
+    for table in tables {
+        let (now, kept) = (format!("$S.{table}"), format!("kept_$S.{table}"));
+        let same = format!("SELECT NOT EXISTS (SELECT ctid, * FROM {now} EXCEPT SELECT * FROM {kept}) AND (SELECT count(*) FROM {now}) = (SELECT count(*) FROM {kept})");
+        assert!(app.space.one::<bool>(&same), "{table}");
+    }
+    app.space.run("DROP SCHEMA kept_$S CASCADE");
+    // The service with the old root goes on, beside one that starts with the new one.
+    let new = app.serve();
+    for host in [&old, &new] {
+        assert_eq!(host.get("bob", &format!("?limit=1&after={next}"))["items"][0]["key"], *two);
+        assert_eq!(host.create("alice", "one"), one);
+    }
+    assert_eq!(new.ask("alice", "PUT", &format!("/{two}"), &done("end", "two")).0, 200);
+    assert_eq!(old.get("alice", &format!("/{two}"))["version"], 2);
+    old.share("alice", &two, "bob", "none");
+    new.denied("bob", "GET", &format!("/{two}"), &Value::Null);
+    app.ok(app.kit("audit").args(["--deep", "--active", "--json"]), None);
+    app.add("carol", "carol");
+    // The old root opens nothing any more.
+    for command in [&["audit"][..], &["people", "list"], &["migrate", "--from", "aiv.toml"]] {
+        let mut command = app.command(command);
+        app.refused(command.env("AIV_TASKS_KEY", &key), "P40", "");
+    }
+}
+
 #[test]
 fn a_request_during_the_change_is_refused_and_a_lost_change_leaves_the_old_key() {
     let mut app = App::new("owner", "5", &["alice", "bob"]);
@@ -263,12 +313,6 @@ fn a_request_during_the_change_is_refused_and_a_lost_change_leaves_the_old_key()
         }
         app.key = key;
         projects::edit(app.project(), "aiv.toml", "\"v2\"", "\"v1\"");
-        projects::edit(
-            app.project(),
-            "aiv.toml",
-            "chacha20-poly1305",
-            "aes-256-gcm",
-        );
         waiting(&mut app.space, 0);
         app.ok(app.kit("audit").args(["--deep", "--json"]), None);
         assert_eq!(old.get("bob", &format!("/{one}"))["version"], 1);
@@ -306,7 +350,7 @@ fn a_row_that_does_not_open_is_named_and_removed_and_then_the_key_changes() {
     let host = app.serve();
     let one = host.create("alice", "one");
     host.share("alice", &one, "bob", "member");
-    let junk = "decode(repeat('ab', 64), 'hex')";
+    let junk = "decode(repeat('ab', 212), 'hex')";
     let id = "decode(repeat('cd', 32), 'hex')";
     app.space.run(&format!(
         "INSERT INTO $S.tokens VALUES ({id}, {id}, {junk});
@@ -390,8 +434,7 @@ fn an_operator_lists_the_people() {
         json!({"person":"bob","records":0,"tokens":0})
     );
     app.key = "00".repeat(32);
-    let (ok, out, err) = app.told(&mut app.command(&["people", "list"]), None);
-    assert!(!ok && out.is_empty() && err.contains("P404"), "{err}");
+    app.refused(&mut app.command(&["people", "list"]), "P403", "The key in AIV_TASKS_KEY is not the one");
 }
 
 fn sized(id: &str, bytes: usize) -> Value {
@@ -502,11 +545,5 @@ fn a_record_that_comes_back_changed_stops_the_change() {
     assert!(!ok && err.contains("P405"), "{err}");
     app.key = key;
     projects::edit(app.project(), "aiv.toml", "\"v2\"", "\"v1\"");
-    projects::edit(
-        app.project(),
-        "aiv.toml",
-        "chacha20-poly1305",
-        "aes-256-gcm",
-    );
     app.ok(app.kit("audit").args(["--deep", "--json"]), None);
 }

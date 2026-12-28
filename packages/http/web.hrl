@@ -223,52 +223,11 @@ web_shown({_,Tokens,Records}, Digest, After, Limit, Live) ->
 web_page_keys(Keys, Limit, Live) ->
     web_page_keys(Keys, Limit, fun doc_project_key/1, Live).
 
--ifdef(AIV_DOCUMENTS).
-%% Only the document profile can omit the body. Projected services still
-%% compare every visible column with its authenticated source. Old document
-%% rows travel in full and must pass the original frame and identity checks.
-web_page_columns() ->
-    <<"l.request_id, l.entity_key, l.revision, pg_catalog.octet_length(l.frame), "
-      "CASE WHEN pg_catalog.substr(l.frame,1,8)='AIVDOC01'::bytea "
-      "THEN pg_catalog.substr(l.frame,1,68) ELSE l.frame END">>.
-
-web_page_revision({postgres, Conn, {Schema, Seal}}, Physical,
-                  [Request, Entity, Revision, Size, <<"AIVDOC01", _/binary>> = Header]) ->
-    68 = byte_size(Header),
-    Entity = seal_index(Seal, <<"entity">>, Physical),
-    AAD = seal_aad(Seal, 0, Request, Entity, Revision),
-    case seal_header(Seal, AAD, Size, Header) of
-        {indexed, _} -> Revision;
-        unverified ->
-            %% A legacy nonce may share the marker. Retrieve precisely
-            %% the cursor's immutable request, never a newer revision.
-            #{rows := [[Frame]]} = pg_cached(Conn, <<"aiv_legacy_header">>, <<
-                "SELECT frame FROM ", Schema/binary,
-                ".ledger WHERE request_id=$1 AND entity_key=$2 AND revision=$3"
-            >>, [Request, Entity, Revision]),
-            Size = byte_size(Frame),
-            Header = binary:part(Frame, 0, 68),
-            web_full_revision(Seal, Physical, [Request, Entity, Revision, Frame])
-    end;
-web_page_revision({postgres, _, {_, Seal}}, Physical, [Request, Entity, Revision, Size, Frame]) ->
-    Size = byte_size(Frame),
-    web_full_revision(Seal, Physical, [Request, Entity, Revision, Frame]).
--else.
-web_page_columns() -> <<"l.*">>.
-web_page_revision({postgres, _, {_, Seal}}, Physical, Frame) ->
-    web_full_revision(Seal, Physical, Frame).
--endif.
-
-web_full_revision(Seal, Physical, Frame) ->
-    {Command, _} = pg_auth_frame(Seal, Frame),
-    {Version, _} = pg_value(Physical, Command),
-    Version.
-
 web_page_keys(Keys, Limit, StorageKey, Live) -> web_page_keys(Keys, Limit, StorageKey, Live, keys).
 
 web_page_keys(Keys, Limit, StorageKey, {postgres,Conn,{Schema,Seal}} = Live, What) ->
     {Name, Columns} = case What of
-        keys -> {<<"aiv_page">>, web_page_columns()};
+        keys -> {<<"aiv_page">>, pg_page_columns()};
         values -> {<<"aiv_page_values">>, <<"l.*">>}
     end,
     Pairs = [{Key, StorageKey(Key)} || Key <- Keys],
@@ -306,7 +265,7 @@ web_fetch({postgres, Conn, {_, Seal}} = Live, Keys, Acc, What) ->
             Next = lists:foldl(fun([Pos|Frame], Items) ->
                 {Key, Physical} = element(Pos, Keys),
                 Item = case What of
-                    keys -> #{<<"version">> => web_page_revision(Live, Physical, Frame)};
+                    keys -> #{<<"version">> => pg_page_revision(Seal, Physical, Frame)};
                     values ->
                         {Command, _} = pg_auth_frame(Seal, Frame),
                         {Version, Value} = pg_value(Physical, Command),

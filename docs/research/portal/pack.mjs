@@ -218,16 +218,17 @@ const folders = new Set(paths.map(path => posix.dirname(path)));
 const sourceIds = new Set(paths.map(sourceId));
 if (sourceIds.size !== paths.length) throw Error('Duplicate source anchors');
 
-// A frozen chapter can still cite the withdrawn interface. Keep its references
+// A frozen chapter and the changelog can still cite a withdrawn file. Keep their references
 // on the last release that shipped those files, outside current navigation.
-const formerInterface = new Set([
-  'docs/research/ui.md', 'docs/research/savia.md', 'docs/research/ssr.md', 'packages/ui/src/ui.aivl'
+const withdrawn = new Set([
+  'docs/research/ui.md', 'docs/research/savia.md', 'docs/research/ssr.md', 'packages/ui/src/ui.aivl',
+  'tools/cli/tests/grant_upgrade.rs', 'tools/cli/tests/fixtures/document_frames.escript'
 ]);
 function link(href, origin) {
   if (/^https?:\/\//.test(href) || href.startsWith('#')) return href;
   const [file, fragment] = href.split('#');
   const path = file.startsWith('/') ? file.slice(1) : posix.join(posix.dirname(origin), file);
-  if (formerInterface.has(path) && /^# .+\n\n> \*\*Frozen at /.test(read(origin)))
+  if (withdrawn.has(path) && (origin === 'CHANGELOG.md' || /^# .+\n\n> \*\*Frozen at /.test(read(origin))))
     return 'https://github.com/adnumaro/aivlang/blob/f49f97c0d90e9cd02fc9ee21b28b78e095b9d0a9/' + path + (fragment ? '#' + fragment : '');
   if (path === docs + '/Aiv.html') return '#' + (fragment || 'current');
   if (path === docs + '/Aiv-tour.html') return '#' + (fragment || 'tour');

@@ -48,6 +48,8 @@ owned_hash(Label, Ns, Subject, Suffix) ->
     binary:encode_hex(crypto:hash(sha256,
         [<<"aiv/owned/v1/">>,Label,0,Ns,0,Subject,0,Suffix]), lowercase).
 
+owned_ref(Ns, Key, Subject, {postgres,_,{_,Seal}}) -> gate_ref(Seal, Ns, Key, Subject).
+
 owned_apply({collection,After,Limit}, {_,_,_,Keys}, Live) ->
     web_page_keys([K || K <- Keys, K > After], Limit, Live);
 owned_apply({shown,After,Limit}, {_,_,_,Keys}, Live) ->
@@ -62,18 +64,18 @@ owned_apply({read,Key}, {_,_,_,Keys}, Live) ->
     {#{<<"key">> => Key, <<"version">> => Version, <<"value">> => Value},read};
 owned_apply({changes,Key,Id,_,_}=Intent, {Ns,Subject,_,Keys}, Live) ->
     gate_require(lists:member(Key, Keys)),
-    related_changes(Intent, gate_ref(Ns, Key, Subject), owner,
+    related_changes(Intent, owned_ref(Ns, Key, Subject, Live), owner,
                     owned_hash(<<"request">>, Ns, Subject, Id), Live);
 owned_apply({change,Key,Id,V,Fields}, {Ns,Subject,_,Keys}, Live) ->
     gate_require(lists:member(Key, Keys)),
     gate_change(owner, #{<<"id">> => Id,<<"key">> => Key,<<"version">> => V}, Fields,
-                #{<<"actor">> => gate_ref(Ns, Key, Subject),
+                #{<<"actor">> => owned_ref(Ns, Key, Subject, Live),
                   <<"id">> => owned_hash(<<"request">>, Ns, Subject, Id)}, Live);
 owned_apply({write,#{<<"key">> := Key, <<"version">> := V, <<"id">> := Id} = Command},
             {Ns,Subject,_,Keys}, Live) ->
     gate_require(V > 0 andalso lists:member(Key, Keys)),
     Bound = Command#{<<"id">> := owned_hash(<<"request">>, Ns, Subject, Id),
-                      <<"actor">> => gate_ref(Ns, Key, Subject)},
+                      <<"actor">> => owned_ref(Ns, Key, Subject, Live)},
     gate_write(owner, Command, Bound, Live);
 owned_apply({create,Id,Value}, {Ns,Subject,Prefix,Keys}, Live) ->
     Request = owned_hash(<<"request">>, Ns, Subject, Id),
@@ -88,7 +90,7 @@ owned_apply({create,Id,Value}, {Ns,Subject,Prefix,Keys}, Live) ->
             Existing
     end,
     Command = #{<<"key">> => Key, <<"id">> => Id, <<"version">> => 0, <<"value">> => Value},
-    Bound = Command#{<<"id">> := Request, <<"actor">> => gate_ref(Ns, Key, Subject)},
+    Bound = Command#{<<"id">> := Request, <<"actor">> => owned_ref(Ns, Key, Subject, Live)},
     case Saved of
         none -> gate_commit(Command, Bound, #{}, Live);
         Bound -> {receipt(Command),replay};

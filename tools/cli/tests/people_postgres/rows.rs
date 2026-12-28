@@ -1,6 +1,6 @@
 //! The tables and functions without a service. The service login sends the
 //! statements, and the deployment login is no superuser, as in a deployment.
-use aiv_postgres::policy::{self, Forms, KindRow, Plan, Start, Token};
+use aiv_postgres::policy::{self, Forms, KindRow, Plan, Start, Token, Wrapped};
 use postgres::{Client, NoTls, error::SqlState};
 use sha2::{Digest, Sha256};
 use std::{
@@ -94,7 +94,7 @@ impl Space {
         let role = space.role();
         let plan = space.plan(&role, true);
         let mut db = space.deployer();
-        policy::deploy(&mut db, &plan).unwrap();
+        policy::deploy(&mut db, &plan, keys().as_ref()).unwrap();
         let forms = Forms { digest: FORMS, kinds: &kinds(share, owned) };
         assert_eq!(policy::activate_people(&mut db, &plan, 0, &forms, &[], nothing), Ok(1));
         space
@@ -114,8 +114,6 @@ impl Space {
             people,
             sessions: false,
             shape: SHAPE,
-            cipher: "aes-256-gcm",
-            key_id: "v1",
             proof: PROOF,
         }
     }
@@ -174,9 +172,14 @@ fn hash_twice(secret: &str) -> Vec<u8> {
     Sha256::digest(hash(secret)).to_vec()
 }
 
-/// The database cannot tell a seal from other bytes. It only compares them.
+/// The database cannot tell a seal from other bytes. It compares them, and asks for a size that a
+/// sealed value has.
 fn seal(text: &str) -> Vec<u8> {
-    hash(&format!("seal {text}"))
+    hash(&format!("seal {text}")).repeat(8)
+}
+
+fn keys() -> Option<Wrapped> {
+    Some(Wrapped { mark: vec![7; 8], sealed: seal("keys") })
 }
 
 struct Service {
@@ -409,6 +412,7 @@ fn the_service_login_changes_no_table_by_itself() {
     let rows = "decode(repeat('ab', 32), 'hex')";
     for table in [
         "contract",
+        "keys",
         "ledger",
         "kinds",
         "records",
@@ -420,6 +424,7 @@ fn the_service_login_changes_no_table_by_itself() {
         let name = format!("{}.{table}", service.own.schema);
         let column = match table {
             "contract" => "people = 'none'".to_owned(),
+            "keys" => "sealed = mark".to_owned(),
             "kinds" => "share = 'none'".to_owned(),
             "ledger" | "records" | "grants" => format!("entity_key = {rows}"),
             _ => format!("person = {rows}"),
@@ -682,8 +687,6 @@ fn a_revocation_waits_only_for_the_writer_with_that_grant() {
             people: true,
             sessions: false,
             shape: SHAPE,
-            cipher: "aes-256-gcm",
-            key_id: "v1",
             proof: PROOF,
         };
         policy::remove_tokens(&mut deployer, &plan, &hash("bob"), None)
@@ -723,8 +726,6 @@ fn a_change_of_the_forms_waits_for_the_writer_and_stops_the_next_one() {
             people: true,
             sessions: false,
             shape: SHAPE,
-            cipher: "aes-256-gcm",
-            key_id: "v1",
             proof: PROOF,
         };
         let forms = Forms { digest: OTHER, kinds: &kinds("owner", 5) };
@@ -824,21 +825,21 @@ fn a_person_has_several_tokens_and_loses_them_one_by_one() {
 fn a_namespace_has_one_mode_and_the_audit_sees_every_change() {
     let space = Space::empty();
     let role = space.role();
-    policy::deploy(&mut space.deployer(), &space.plan(&role, false)).unwrap();
-    let refused = policy::deploy(&mut space.deployer(), &space.plan(&role, true)).unwrap_err();
+    policy::deploy(&mut space.deployer(), &space.plan(&role, false), keys().as_ref()).unwrap();
+    let refused = policy::deploy(&mut space.deployer(), &space.plan(&role, true), None).unwrap_err();
     assert!(refused.contains("Choose a new namespace"), "{refused}");
     assert!(!space.issues().is_empty());
     drop(space);
 
     let mut space = Space::new("owner", 5);
     let role = space.role();
-    let refused = policy::deploy(&mut space.deployer(), &space.plan(&role, false)).unwrap_err();
+    let refused = policy::deploy(&mut space.deployer(), &space.plan(&role, false), None).unwrap_err();
     assert!(refused.contains("Choose a new namespace"), "{refused}");
     // The same deployment again only adds the months that are missing.
     space.run(
         "DO $$ BEGIN EXECUTE 'DROP TABLE $S.grant_history_' || to_char(now() AT TIME ZONE 'UTC', 'YYYY_MM'); END $$",
     );
-    policy::deploy(&mut space.deployer(), &space.plan(&role, true)).unwrap();
+    policy::deploy(&mut space.deployer(), &space.plan(&role, true), None).unwrap();
     assert_eq!(
         space.one::<i64>(
             "SELECT count(*) FROM pg_inherits WHERE inhparent = '$S.grant_history'::regclass"

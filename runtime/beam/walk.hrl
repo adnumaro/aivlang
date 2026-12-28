@@ -265,7 +265,7 @@ walk_built(Records, Person, Kind, Input) ->
     walk_run(Records, Person, Kind, <<"create">>, Role, <<"new">>, none, Input).
 
 walk_run(Records, Person, Kind, Name, Role, Key, Previous, Input) ->
-    [Me, Other] = [people_hash([Who]) || Who <- [<<"me">>, <<"other">>]],
+    [Me, Other] = [binary:encode_hex(crypto:hash(sha256, Who), lowercase) || Who <- [<<"me">>, <<"other">>]],
     Ctx = #{<<"role">> => people_word(Role), <<"actor">> => Me, <<"now">> => walk_time(), <<"created">> => walk_time(),
             <<"author">> => case Role of owner -> Me; _ -> Other end, <<"key">> => Key},
     Live = {walk, {Records, Person}},

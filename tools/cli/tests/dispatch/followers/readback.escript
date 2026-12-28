@@ -12,10 +12,11 @@ main([]) ->
         true = os:putenv("ERL_CRASH_DUMP_SECONDS", "0"),
         ok = logger:set_primary_config(level, none),
         ok = io:setopts(standard_io, [binary, {encoding, latin1}]),
-        #{<<"ns">> := Ns, <<"shape">> := Shape, <<"ledger">> := Rows,
+        #{<<"ns">> := Ns, <<"shape">> := Shape, <<"keys">> := Wrapped, <<"ledger">> := Rows,
           <<"readers">> := Readers, <<"requests">> := Requests} = decode(io:get_line(standard_io, "")),
-        Seal = seal_keys(<<"postgres", Ns/binary>>,
-                         {<<"aes-256-gcm">>, <<"v1">>, "AIV_SECRET", unused}, Shape),
+        Place = seal_scope([<<"postgres">>, Ns]),
+        Keys = seal_unwrap(seal_root("AIV_SECRET"), Place, Shape, [binary:decode_hex(Hex) || Hex <- Wrapped]),
+        Seal = seal_keys(Place, Shape, Keys),
         <<Key:32/binary>> = binary:decode_hex(list_to_binary(os:getenv("AIV_FOLLOWERS_KEY"))),
         true = os:unsetenv("AIV_SECRET"),
         true = os:unsetenv("AIV_FOLLOWERS_KEY"),
@@ -25,7 +26,7 @@ main([]) ->
         end,
         Events = lists:foldl(fun([I, K, V, F], Acc) ->
             Row = [binary:decode_hex(I), binary:decode_hex(K), V, binary:decode_hex(F)],
-            {Command, Bytes} = open_frame(Seal, 0, Row),
+            {Command, Texts} = open_frame(Seal, 0, Row),
             #{<<"key">> := Chapter, <<"id">> := Stored, <<"actor">> := Actor,
               <<"value">> := #{<<"status">> := Status}} = Command,
             %% The ledger has a digest of the editor and the ID that they chose.
@@ -33,7 +34,7 @@ main([]) ->
             Digest = crypto:hash(sha256, [<<"aiv/access/2/request">>, 0, Actor, 0, Chosen]),
             Request = case binary:encode_hex(Digest, lowercase) of Stored -> Chosen; _ -> Stored end,
             unique(Chapter, #{chapter => Ref(<<"chapter">>, Chapter),
-                              publication => Ref(<<"event">>, Bytes),
+                              publication => Ref(<<"event">>, Texts),
                               request => Request, revision => V, status => Status,
                               field => maps:get(<<"publication">>, Command, <<>>)}, Acc)
         end, #{}, Rows),
@@ -44,9 +45,9 @@ main([]) ->
         ok = file:write(standard_io, [json:encode(#{events => Events, readers => Recipients}), $\n])
     catch _:_ -> halt(74) end.
 
-%% The shape is supplied explicitly to seal_keys/3 by the test.
-aiv_shape() -> error(missing_shape).
-parse(Bytes) -> {write, decode(Bytes)}.
+%% The program has a type, so the head names the fields. The test says which shape binds the keys.
+aiv_shape() -> <<"typed">>.
+stored(#{<<"actor">> := _}) -> ok.
 
 decode(Bytes) ->
     {Value, _, Rest} = json:decode(Bytes, ok, #{

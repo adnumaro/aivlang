@@ -9,12 +9,8 @@
 -ifndef(AIV_DELIVERY).
 main(Args) -> dispatch_main(Args).
 
-%% Only authenticated transaction frames reach this parser. The write host
-%% already checked the complete record before committing it.
-parse(Bytes) ->
-    #{<<"value">> := Value} = Command = json:decode(Bytes),
-    true = is_map(Value),
-    {write,Command}.
+%% The write host has checked the complete record before it committed it.
+stored(_) -> ok.
 
 delivery_start() -> ok.
 -endif.
@@ -25,22 +21,27 @@ dispatch_main([Space, Selector, Destination | Args]) ->
     try
         Ns = pg_namespace(Space),
         Schema = <<"aiv_events_",Ns/binary>>,
-        {_, _, Env, Service} = aiv_storage(),
-        Seal = pg_keys(Ns, aiv_storage()),
+        {Env, Service} = aiv_storage(),
         <<Key:32/binary>> = binary:decode_hex(list_to_binary(os:getenv("AIV_DISPATCH_KEY"))),
-        true = Key =/= binary:decode_hex(list_to_binary(os:getenv(Env))),
+        true = Key =/= seal_root(Env),
         Names = [list_to_binary(Name) || Name <- [Selector,Destination]],
         {Choice,Proof} = selection(Ns,Key,Names),
-        true = os:unsetenv(Env),
         true = os:unsetenv("AIV_DISPATCH_KEY"),
         Former = [Old || Hex <- [os:getenv("AIV_DISPATCH_PREVIOUS_KEY")], Hex =/= false,
                          <<Old:32/binary>> <- [binary:decode_hex(list_to_binary(Hex))]],
         true = os:unsetenv("AIV_DISPATCH_PREVIOUS_KEY"),
         ok = delivery_start(),
+        %% Open the ledger with the login of this command, and then forget the root.
+        Unlock = fun(Pool) ->
+            {_,Own} = pg_unlock(Pool,Ns),
+            true = os:unsetenv(Env),
+            Own
+        end,
         Outcome = case Args of
             ["install", Role, History, Unread] ->
                 Admin = pg_connect("AIV_ADMIN_DATABASE_URL"),
                 true = os:unsetenv("AIV_ADMIN_DATABASE_URL"),
+                Seal = Unlock(Admin),
                 install(Admin,Ns,Seal,Schema,Service,list_to_binary(Role),Proof,{History,Unread},Names,Choice,[Key|Former]);
             _ ->
                 Source = pg_options("AIV_DATABASE_URL"),
@@ -50,6 +51,7 @@ dispatch_main([Space, Selector, Destination | Args]) ->
                 Writer = pg_connect("AIV_DISPATCH_DATABASE_URL"),
                 true = os:unsetenv("AIV_DATABASE_URL"),
                 true = os:unsetenv("AIV_DISPATCH_DATABASE_URL"),
+                Seal = Unlock(Reader),
                 Sender = proplists:get_value(username,Sink),
                 Epoch = check_queue(Writer,Schema,Service,Sender,Proof,Destination),
                 Selection = setelement(4,Choice,Epoch),
@@ -91,7 +93,7 @@ delivery_id(Ticket,Kind) ->
 %% A ticket names a request: this commit, by this call, for this tag. An
 %% operator closes a decision, and that has to outlive the calls and the tags of
 %% a project. So a commit also has a name that depends on nothing but the key.
-commit(Ns,Key,Bytes) -> crypto:mac(hmac,sha256,Key,[<<"aiv/commit/1">>,0,Ns,0,Bytes]).
+commit(Ns,Key,Texts) -> crypto:mac(hmac,sha256,Key,[<<"aiv/commit/1">>,0,Ns,0,Texts]).
 
 %% Says which key a queue has, whatever its project was.
 mark(Ns,Key) -> crypto:mac(hmac,sha256,Key,[<<"aiv/queue/1">>,0,Ns]).
@@ -117,7 +119,7 @@ author(Ns,Key) -> binary:encode_hex(crypto:hash(sha256,[<<"aiv/access/2/queue">>
 %% request, or the one that a closed delivery had when it was closed. The walk
 %% brings the revisions of a record in order.
 lineage(Ns,{Field,_,_,_} = Selection,Closed,Name,
-        #{<<"key">> := Record,<<"value">> := Value} = Command,Bytes) ->
+        #{<<"key">> := Record,<<"value">> := Value} = Command,Texts) ->
     Id = concludes(Ns,Command),
     {Known,Noted} = case get(aiv_lineage) of {Record,Before,Note} -> {Before,Note}; _ -> {#{},none} end,
     Tag = maps:get(Field,Value),
@@ -128,7 +130,7 @@ lineage(Ns,{Field,_,_,_} = Selection,Closed,Name,
         {_,_,{First,Tag}} -> {[],First,Noted};
         _ -> {[],none,none}
     end,
-    Mine = [Ticket || {ok,Ticket} <- [selected(Selection,Command,Bytes)]],
+    Mine = [Ticket || {ok,Ticket} <- [selected(Selection,Command,Texts)]],
     Root = case From of none -> hd(Mine ++ [none]); _ -> From end,
     put(aiv_lineage,{Record,maps:merge(Known,
         #{delivery_id(Ticket,Kind) => {Root,Kind} || Ticket <- Old ++ Mine,
@@ -171,21 +173,15 @@ waiting(S) ->
       "(w.definite AND EXISTS (SELECT FROM ",S/binary,".answers x WHERE x.ticket=w.ticket AND x.definite "
       "AND x.result<>w.result))))">>.
 
-%% The queue's tables hold no value in plain text. The key comes from the
+%% The queue's tables hold no value in plain text. The keys come from the
 %% dispatch key, so a new storage key does not make an answer unreadable.
-veil(Key) -> crypto:mac(hmac,sha256,Key,<<"aiv/answer/1">>).
+veil(Key) ->
+    [Seals,Index] = [seal_mac(Key,[<<"aiv/answer/1">>,Use]) || Use <- [<<"seal">>,<<"name">>]],
+    #{scope => <<"aiv/queue">>, number => 1, seals => #{1 => seal_key(Seals)}, index => Index}.
 
 %% A value opens only in the column and the row for which it was sealed.
-veiled(Secret,Place,Text) ->
-    Nonce = crypto:strong_rand_bytes(12),
-    {Body,Tag} = crypto:crypto_one_time_aead(aes_256_gcm,Secret,Nonce,Text,veil_place(Place),true),
-    <<Nonce/binary,Tag/binary,Body/binary>>.
-
-unveiled(Secret,Place,<<Nonce:12/binary,Tag:16/binary,Body/binary>>) ->
-    crypto:crypto_one_time_aead(aes_256_gcm,Secret,Nonce,Body,veil_place(Place),Tag,false).
-
-veil_place({Column,<<Ticket:32/binary>>,<<Result:32/binary>>}) ->
-    <<Ticket/binary,Result/binary,(atom_to_binary(Column))/binary>>.
+veiled(Veil,{Column,Ticket,Result},Text) -> seal_row(Veil,atom_to_binary(Column),[Ticket,Result],Text).
+unveiled(Veil,{Column,Ticket,Result},Sealed) -> seal_row_open(Veil,atom_to_binary(Column),[Ticket,Result],Sealed).
 
 %% A review has shown these answers. A person closes what they have seen, so
 %% an answer counts as shown only once its report is written.
@@ -482,12 +478,12 @@ survey(Conn,Ns,Ledger,Seal,{_,_,New,_} = Selection,Former,Rows) ->
     end,
     put(aiv_survey,{none,[],#{},[],#{}}),
     pg_cursor(Conn,Ledger),
-    _ = pg_walk(Conn,Seal,fun(_,#{<<"key">> := Record,<<"value">> := Value} = Command,Bytes) ->
+    _ = pg_walk(Conn,Seal,fun(_,#{<<"key">> := Record,<<"value">> := Value} = Command,Texts) ->
         {Last,Open,Found,Past,Read} = get(aiv_survey),
         Id = concludes(Ns,Command),
         [_|At] = seal_metadata(Seal,Command),
-        Name = case Key of foreign -> At; _ -> commit(Ns,Key,Bytes) end,
-        {Root,Mine} = lineage(Ns,Selection,Closed,Name,Command,Bytes),
+        Name = case Key of foreign -> At; _ -> commit(Ns,Key,Texts) end,
+        {Root,Mine} = lineage(Ns,Selection,Closed,Name,Command,Texts),
         {Before,{Rest,Over}} = case Last of
             {Record,Asked,Earlier,_} -> {Asked,{Open,Earlier ++ Past}};
             _ -> {[],End(Last,Open,Past)}
@@ -504,7 +500,7 @@ survey(Conn,Ns,Ledger,Seal,{_,_,New,_} = Selection,Former,Rows) ->
                 Lost = [delivery_id(Ticket,unknown) || Ticket <- Before, not is_map_key(Ticket,Tickets)],
                 case lists:member(Id,Lost) of true -> unknown; false -> settled end
         end,
-        Commit = commit(Ns,New,Bytes),
+        Commit = commit(Ns,New,Texts),
         put(aiv_survey,{{Record,case Mine of [] -> Before; _ -> Mine end,Mine,{State,[hd(Mine ++ [Commit]),Commit|At]}},Rest,
                         case Names of #{Name := _} -> Found#{Name => {Record,[Commit|At]}}; _ -> Found end,Over,
                         Ended}),
@@ -514,9 +510,9 @@ survey(Conn,Ns,Ledger,Seal,{_,_,New,_} = Selection,Former,Rows) ->
     {Rest,Over} = End(Last,Open,Past),
     {Rest,Found,Over,Read}.
 
-selected({Field,Routes,Key,_},#{<<"value">>:=Value},Bytes) ->
+selected({Field,Routes,Key,_},#{<<"value">>:=Value},Texts) ->
     case maps:find(maps:get(Field,Value),Routes) of
-        {ok,Scope} -> {ok,crypto:mac(hmac,sha256,Key,[Scope,<<"event">>,0,Bytes])};
+        {ok,Scope} -> {ok,crypto:mac(hmac,sha256,Key,[Scope,<<"event">>,0,Texts])};
         error -> false
     end.
 
@@ -662,12 +658,12 @@ reconcile(Reader,Ns,Seal,{Field,_,Key,Epoch} = Selection,Writer,S,Limit) ->
             Schema = pg_schema(Ns),
             pg_start(Conn,Ns,{Schema,Seal}),
             pg_cursor(Conn,Schema),
-            Count = pg_walk(Conn,Seal,fun(_,Command,Bytes) ->
+            Count = pg_walk(Conn,Seal,fun(_,Command,Texts) ->
                 {Commit,{Root,Mine}} = case Epoch of
-                    none -> {<<>>,{<<>>,[Ticket || {ok,Ticket} <- [selected(Selection,Command,Bytes)]]}};
+                    none -> {<<>>,{<<>>,[Ticket || {ok,Ticket} <- [selected(Selection,Command,Texts)]]}};
                     _ ->
-                        Name = commit(Ns,Key,Bytes),
-                        {Name,lineage(Ns,Selection,Closed,Name,Command,Bytes)}
+                        Name = commit(Ns,Key,Texts),
+                        {Name,lineage(Ns,Selection,Closed,Name,Command,Texts)}
                 end,
                 Place = fun() -> [_|At] = seal_metadata(Seal,Command), At end,
                 is_map_key(Commit,Late) andalso

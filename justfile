@@ -223,7 +223,7 @@ offline:
     for file in tools/cli/tests/*.rs; do
         name=$(basename "$file" .rs)
         case "$name" in
-            infra_*|outbound_tls|delivery_postgres|access_postgres|embedded_postgres|grant_upgrade|dispatch|entity_storage|native_host|people_postgres|privacy_postgres|history_import|shards|shard_load|shard_moves|rebalance|move_rooms|transfer|page_script|serve_site) continue ;;
+            infra_*|outbound_tls|delivery_postgres|access_postgres|embedded_postgres|dispatch|entity_storage|native_host|people_postgres|privacy_postgres|history_import|shards|shard_load|shard_moves|rebalance|move_rooms|transfer|page_script|serve_site) continue ;;
         esac
         set -- "$@" --test "$name"
     done
@@ -312,19 +312,11 @@ postgres-privacy-bench:
 postgres-restore: build
     bash bench/postgres/restore.sh
 
-# Compare one in-memory encode/decode cycle on identical frame bytes.
+# Seal and open one version of a record in memory, at three sizes. Needs only OTP.
 postgres-frame-bench:
     escript bench/postgres/frame.escript
 
-# Compare native OTP preparation costs and check existing frame compatibility.
-postgres-prepared-bench:
-    escript bench/postgres/prepared.escript
-
-# Charge index preparation to each encrypted request, excluding SQL and transport.
-postgres-lookup-bench:
-    sh bench/postgres/lookups.sh
-
-# Measure key migration and deep verification with the full CLI.
+# Measure both changes of the key and deep verification with the full CLI.
 postgres-migration-bench:
     {{ CARGO }} test --locked --test native_host postgres_migration_measurement -- --ignored --nocapture
 

@@ -12,9 +12,10 @@ use super::Column;
 pub(super) const CONTRACT: &[Column] = &[("people", "text", "(people = 'rows'::text)")];
 
 const ROLE: &str = "((role >= 1) AND (role <= 3))";
-const SEALED: &str = "((octet_length(sealed) >= 29) AND (octet_length(sealed) <= 1024))";
+/// A sealed value has 41 bytes more than its text, and a text has 64 at least.
+const SEALED: &str = "((octet_length(sealed) >= 105) AND (octet_length(sealed) <= 1065))";
 /// It holds the names of the records above, or everything that a type can say.
-const LARGE: &str = "((octet_length(sealed) >= 29) AND (octet_length(sealed) <= 65536))";
+const LARGE: &str = "((octet_length(sealed) >= 105) AND (octet_length(sealed) <= 65577))";
 const ENTITY: &str = "(octet_length(entity_key) = 32)";
 const PERSON: &str = "(octet_length(person) = 32)";
 const KIND: &str = "(kind <> 0)";

@@ -29,8 +29,9 @@ reviews(Row, Minimum) ->
     Votes = [P || {I,P} <- lists:enumerate(0,People), Row band (1 bsl I) =/= 0],
     Grant = #{<<"owner">> => <<"owner">>, <<"editors">> => Editors,
               <<"revision">> => 2 - (Row bsr 7), <<"approvals">> => Votes ++ Votes},
-    Author = aiv_entry:gate_ref(Ns,Key,<<"writer">>),
-    try aiv_entry:gate_reviews(Grant,Ns,Key,2,Minimum,Author) of
+    Seal = #{refers => <<"the key for the references to people">>},
+    Author = aiv_entry:gate_ref(Seal,Ns,Key,<<"writer">>),
+    try aiv_entry:gate_reviews(Seal,Grant,Ns,Key,2,Minimum,Author) of
         ok -> true
     catch throw:aiv_denied -> false end.
 
@@ -39,10 +40,8 @@ reviews(Row, Minimum) ->
 projection(Doc) ->
     Command = #{<<"key">> => <<"chapter">>, <<"id">> => <<"save">>,
                 <<"version">> => 0, <<"value">> => Doc},
-    Seal = #{context => <<"scope">>, algorithm => aes_256_gcm,
-             index => crypto:strong_rand_bytes(32), data => crypto:strong_rand_bytes(32)},
-    Bytes = iolist_to_binary(json:encode(Command)),
-    case aiv_entry:pg_parameters(Seal,Command,Bytes) of
+    Seal = aiv_entry:seal_keys(<<"scope">>, <<"shape">>, aiv_entry:seal_new()),
+    case aiv_entry:pg_parameters(Seal,Command,aiv_entry:seal_texts(Command)) of
         [_,_,1,_] -> #{};
         [_,_,1,_,Visible] -> json:decode(Visible)
     end.

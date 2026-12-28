@@ -310,7 +310,7 @@ pub(crate) fn storage_host(app: &Checked) -> Result<String, Diagnostic> {
         crate::web::sessions(app),
     )?;
     if rows {
-        policy.push_str(&format!("\npg_policy_query(Ns) -> pg_people_query(Ns).\npg_import_sql(_) -> error(no_import).\naiv_people_shape() -> <<\"{}\">>.\n", contract_shape(app)));
+        policy.push_str("\npg_policy_query(Ns) -> pg_people_query(Ns).\npg_import_sql(_) -> error(no_import).\n");
     }
     policy.push_str(&format!(
         "\naiv_contract_shape() -> <<\"{}\">>.\n",
@@ -328,9 +328,7 @@ pub(crate) fn storage_host(app: &Checked) -> Result<String, Diagnostic> {
         policy.push_str(&format!("\n-define(AIV_PROJECTED, [{keys}]).\n"));
     }
     Ok(format!(
-        "{policy}\naiv_storage() -> {{<<\"{}\">>,<<\"{}\">>,\"{}\",<<\"{role}\">>}}.\n{}\n{}\n{}\n{}\n{}\n{}",
-        seal.cipher,
-        seal.key_id,
+        "{policy}\naiv_storage() -> {{\"{}\",<<\"{role}\">>}}.\n{}\n{}\n{}\n{}\n{}\n{}",
         seal.key_env,
         aiv_postgres::CONNECT,
         aiv_postgres::QUERY,
@@ -523,7 +521,7 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                 "{modes}{maintenance}main([\"--postgres\" | Args]) -> ledger(postgres, Args);\n\
                  main([\"--verify\",Name]) -> seal_verify(Name);\n\
                  main([\"--key-check\",Name]) -> seal_check(Name);\n\
-                 main([\"--migrate\",Name,Cipher,Id,Env]) -> seal_migrate(Name,Cipher,Id,Env);\n\
+                 main([\"--migrate\",Name,Env,What]) -> seal_migrate(Name,Env,What);\n\
                  {fallback}{tail}\n{topology}{guarded}{asks}\n{pages}\n{}\n{}\n{access}\n{acts}\n{web}\n{storage}\n{routing}\n{admin}",
                 aiv_server::LEDGER,
                 aiv_http::LISTEN
