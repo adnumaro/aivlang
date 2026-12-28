@@ -41,7 +41,7 @@ async (ask) => {
   const told = (e, at) => {
     const [x, y, w, h] = box(target(e).getBoundingClientRect());
     const href = e.getAttribute("href");
-    return { at, words: words(e).slice(0, 8), kind: kind(e), x, y, w, h, href: href && short(href, 500), place: e.dataset.aivPlace };
+    return { at, words: words(e).slice(0, 8), kind: kind(e), x, y, w, h, href: href && short(href, 500), action: e.form?.getAttribute("action") ? short(e.form.getAttribute("action"), 500) : null, place: e.dataset.aivPlace };
   };
 
   if (ask.do === "controls") {

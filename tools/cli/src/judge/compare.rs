@@ -262,6 +262,8 @@ struct Control {
     words: Vec<String>,
     kind: String,
     href: Option<String>,
+    /// Where its form would go, if the script of the design did not stop it.
+    action: Option<String>,
     middle: [f64; 2],
     size: [f64; 2],
 }
@@ -303,6 +305,7 @@ impl Control {
                 .collect(),
             kind: value["kind"].as_str().unwrap_or_default().to_owned(),
             href: value["href"].as_str().map(str::to_owned),
+            action: value["action"].as_str().map(str::to_owned),
             middle: [
                 number("x") + number("w") / 2.0,
                 number("y") + number("h") / 2.0,
@@ -465,6 +468,7 @@ fn named(words: &str) -> Control {
         words: vec![words.to_owned()],
         kind: "button".into(),
         href: None,
+        action: None,
         middle: [-1.0, -1.0],
         size: [0.0, 0.0],
     }
@@ -480,6 +484,8 @@ struct Report {
     same: usize,
     /// The states that differ, with their pixels and the furthest of them.
     apart: Vec<Value>,
+    /// The addresses of the forms in the design.
+    forms: BTreeSet<String>,
     /// Controls that nobody could compare, by the reason.
     left: BTreeMap<&'static str, BTreeSet<String>>,
 }
@@ -527,6 +533,7 @@ impl Report {
                 self.add(code, rule, message.clone(), place.clone(), &state);
             }
         }
+        self.forms.extend(other.forms);
         self.apart.extend(other.apart);
         self.states += other.states;
         self.same += other.same;
@@ -1218,6 +1225,10 @@ impl Bench<'_> {
             );
         }
         let controls = Control::all(&desk.design)?;
+        let forms = controls
+            .iter()
+            .filter_map(|control| control.action.as_deref());
+        seen.report.forms.extend(forms.map(cut));
         seen.met = Arc::new(controls.iter().map(|control| control.key.clone()).collect());
         seen.controls = controls
             .into_iter()
@@ -1761,7 +1772,7 @@ fn finish(
         .filter(|board| !pairs.iter().any(|pair| pair.board.name == board.name))
         .map(|board| cut(&board.name))
         .collect();
-    let quoted = total + report.left.len() + refused.len() + unnamed.len() > 0;
+    let quoted = total + report.forms.len() + report.left.len() + refused.len() + unnamed.len() > 0;
     if quoted && !args.json {
         let say = if good { show::say } else { show::warn };
         say(WORDS.into());
@@ -1772,7 +1783,7 @@ fn finish(
     if args.json {
         show::json(
             &json!({"ok":good, "artboards":report.boards, "states":report.states, "same":report.same, "different":report.apart, "findings":findings,
-            "not_pressed":report.left, "without_a_page":unnamed, "refused":refused, "refused_more":more, "words":WORDS, "drawn_by":drawn.map(|sum| format!("{RUNTIME} {sum}"))}),
+            "not_pressed":report.left, "without_a_page":unnamed, "forms_to":report.forms, "refused":refused, "refused_more":more, "words":WORDS, "drawn_by":drawn.map(|sum| format!("{RUNTIME} {sum}"))}),
         );
         return Ok(good);
     }
@@ -1812,6 +1823,14 @@ fn finish(
             Shown::list(all, ", "),
             more,
             "."
+        ]);
+    }
+    if !report.forms.is_empty() {
+        let all = report.forms.iter().take(ADDRESSES);
+        say(shown![
+            "A form of the design would go to ",
+            Shown::list(all.map(|address| Foreign(address).into()), ", "),
+            ". It goes nowhere here."
         ]);
     }
     if !unnamed.is_empty() {

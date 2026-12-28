@@ -17,8 +17,10 @@ use std::{
 
 /// The address of a design. It ends on this machine and nobody looks it up.
 pub const DESIGN: &str = "http://design.localhost";
-/// What a page of a design may do. Nothing opens a window, a dialog or a download.
-const SANDBOX: &str = "sandbox allow-scripts allow-same-origin";
+/// What a page of a design may do. Nothing opens a window, a dialog or a download. Without the word
+/// for forms its script would never hear that somebody sends one, and the last part keeps a form
+/// that the script does not stop from taking the page away.
+const SANDBOX: &str = "sandbox allow-scripts allow-same-origin allow-forms; form-action 'none'";
 /// The files of the project's `static/`, for the fonts that a design could not load.
 pub const PROJECT: &str = "/aiv-project/";
 /// The runtime of the design tool, by the name that an artboard gives it.
@@ -94,8 +96,9 @@ impl Server {
             let bytes = fs::read(&file).ok()?;
             let kind = kind(&file, &bytes);
             // Everything else that a page can start ends here again. A worker could outlive it.
-            let head =
-                format!("Content-Type: {kind}\r\nContent-Security-Policy: worker-src 'none'; {SANDBOX}\r\n");
+            let head = format!(
+                "Content-Type: {kind}\r\nContent-Security-Policy: worker-src 'none'; {SANDBOX}\r\n"
+            );
             Some((head, bytes))
         })
     }

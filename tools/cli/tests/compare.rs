@@ -713,6 +713,49 @@ fn a_press_gives_a_design_no_rights() {
     );
 }
 
+/// The script of a design hears of a refused field and of a form that somebody sends. A form that it
+/// does not stop goes nowhere, and the page stays.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_form_of_a_design_reaches_its_script_and_nobody_else() {
+    let dir = plain();
+    let trap = trap();
+    let script = "const said = []; const form = host.querySelector('form');
+        const show = () => { host.querySelector('p').textContent = said.join(' '); };
+        form.addEventListener('invalid', () => { said.push('refused'); show(); form.a.required = false; }, true);
+        form.addEventListener('submit', () => { said.push('sent'); show(); });";
+    let body = format!(
+        "<h1>Boats</h1><p>Kept.</p><form action=\"http://127.0.0.1:{}/form\" method=\"post\"><input name=\"a\" required style=\"position:absolute;opacity:0\"><button style=\"position:absolute\">Send</button></form>",
+        trap.port
+    );
+    artifact(dir.path(), &[("Main", &body, script)]);
+    fs::write(dir.path().join("site/src/site.aivl"), format!("view page = case page\n  Home(..) -> sample\nsample = frame([html.h1(\"Boats\"), html.p(\"Kept.\"), send])\nsend = html.summary(\"Send\"), [html.p(\"x\")] |> html.popover\n{FRAME}")).unwrap();
+    fs::write(
+        dir.path().join("site/static/site.css"),
+        format!("{CSS}button {{ position: absolute }}"),
+    )
+    .unwrap();
+    let (report, _) = compared(dir.path(), &["Main=site.sample"]);
+    assert!(
+        messages(&report)
+            .join("\n")
+            .contains("The text \"refused\" at"),
+        "{report:#}"
+    );
+    let (report, _) = compared(dir.path(), &["Main > Send=site.sample"]);
+    let said = messages(&report).join("\n");
+    assert!(
+        said.contains("The text \"refused\" at") || said.contains("The text \"refused sent\" at"),
+        "{said}"
+    );
+    assert!(!said.contains("Y022"), "{said}");
+    assert_eq!(
+        report["forms_to"],
+        json!([format!("http://127.0.0.1:{}/form", trap.port)])
+    );
+    assert_eq!(trap.met.load(Ordering::Relaxed), 0);
+}
+
 /// No key of the project is in the process that runs a design, a file with a point is nobody's
 /// design, and a design that is one file has no neighbours.
 #[test]
