@@ -1,0 +1,21 @@
+docs/guide/live.json
+  s_02d958bd5f8824::t_d1fe32f5b6d1a5 18-19
+tools/cli/src/judge/compare/pixels.js
+  s_02d958bd5f8824::t_d1fe32f5b6d1a5 207,209-210
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f2e891de72e2271f1f01cca17a0879689db988b1",
+  "prompts": {},
+  "sessions": {
+    "s_02d958bd5f8824": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf503fc5-0eb0-4a0c-afc1-abed305a51d7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
