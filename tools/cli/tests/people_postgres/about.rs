@@ -114,6 +114,8 @@ fn an_erasure_takes_what_the_forms_name_and_nothing_else() {
     let mut left = whole.clone();
     left["address"] = GONE;
     assert_eq!(all.seen("bills"), Some(left.clone()));
+    // No version was written, so the number is the one of before.
+    assert_eq!(all.site.ask("editor", "GET", &all.path("bills"), &GONE).1["version"], 1);
     let (list, one) = page(&all, "editor");
     for text in [&list, &one] {
         assert!(text.contains("phone 222, address nothing, remark Pays late") && !text.contains("Street a"), "{text}");
@@ -240,6 +242,10 @@ fn another_owner_gets_the_values_and_older_versions_stay() {
     let note = "phone was about owner, and is about bob from version 2 on. The versions before it stay with owner.";
     assert_eq!(own("bob"), json!({"ok":true,"namespace":ns,"person":"bob","owns":"practice=main","new":false,"version":2,"note":note}));
     assert_eq!(all.parts("main"), ["1 nobody=name owner=phone", "2 bob=phone nobody=name"]);
+    // Nobody sees a change in that version, so everybody has the number of before, also the new owner.
+    for name in ["bob", "member"] {
+        assert_eq!(all.site.ask(name, "GET", "/practices/main", &GONE).1["version"], 1, "{name}");
+    }
     // Nothing was about anybody else, so there is nothing to say and no version more.
     assert_eq!(own("bob"), json!({"ok":true,"namespace":ns,"person":"bob","owns":"practice=main","new":false}));
     // What the bills say about the owner of the practice was about the former one. It stays theirs
@@ -438,6 +444,13 @@ fn a_part_that_does_not_open_names_its_version() {
     let (ok, _, err) = all.site.app.told(all.site.app.kit("audit").arg("--deep"), None);
     assert!(!ok && err.contains(&row.replace("\\\\", "\\")), "{err}");
     all.run(&turn);
+    // A list opens the first piece of each version, which has the number that it shows. If one does not
+    // open, the list has nothing in its place.
+    let first = turn.replace(last, "40");
+    all.run(&first);
+    all.site.denied("member", "GET", "/bills?within=main", GONE);
+    all.run(&first);
+    assert_eq!(all.keys("member", "/bills?within=main").len(), 2);
     assert_eq!(all.site.done("editor", "PUT", &bill, put), all.bill);
 }
 

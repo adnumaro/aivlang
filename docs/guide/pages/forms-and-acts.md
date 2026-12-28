@@ -238,7 +238,7 @@ How many records a person may have is a limit and no right. Whoever has reached 
 
 ## A form that is out of date
 
-A form for a record carries the version that the person saw. If somebody else changes the task in the meantime, the form comes back with the text of the person, over the task as it is now. We open the page in two windows. We send the form of the first one three times, the last time with another title, and then the form of the second one:
+A form for a record carries the version that the person saw. If somebody else changes something in the meantime that this person reads, the form comes back with the text of the person, over the task as it is now. We open the page in two windows. We send the form of the first one three times, the last time with another title, and then the form of the second one:
 
 ```live
 for window in one two; do
@@ -289,7 +289,7 @@ curl -b jar --config form -o /dev/null -w '%{http_code}' $site$(cat place)
 
 The first request asks for another status than the button. The same happens to the form of somebody else. If somebody loses the right between the page and the request, the page comes back with the status 403 and without the form, and the words of `refused` stand at its start. If the database does not answer, nobody knows whether the task has changed. Then the page has the words of `Unknown` and the status 503.
 
-An act that does something needs a person. Without one the service answers 401 with the page in `sign_in`, and [who signs in there](#signing-in) comes back to the page with the form.
+An act that does something needs a person. Without one the service answers 401 with the page in `sign_in`, and [who signs in there](#signing-in) comes back to the page with the form. Somebody who has signed in, and whose key was taken away since then, gets the same answer to every form.
 
 ## The controls
 

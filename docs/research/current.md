@@ -10,6 +10,8 @@ A service has [random keys of its own](../guide/pages/storage-keys-and-audit.md#
 
 With the people in the database, a person is a random number, and one encrypted row has their name. So [a name can change](../guide/pages/access-and-roles.md#people-in-the-database), and [whoever gets a free one](escapes.md#a-name-that-somebody-else-gets) is somebody else. What is about a person lies under a key of their own, and the forms say [whom each field is about](../guide/pages/access-and-roles.md#whom-a-record-is-about). Nothing erases anybody yet.
 
+The number of a version [counts what its reader could see](../guide/pages/access-and-roles.md#the-number-of-a-version). So nobody [learns from it](escapes.md#what-a-number-and-a-refusal-tell) that something hidden has changed, and a hidden change is in nobody's way.
+
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 
 **Start** · Run `just build`, `bin/aivk run examples/approval` and `bin/aivk advise examples/review --strict`. Read the [language tour](tour.md) or the [reference](reference.md). Before a change, read the [agent handoff](handoff.md). Use `just brief offline docs-check` with cached dependencies or `just test` with disposable PostgreSQL. The stable release is [0.2.0](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0).

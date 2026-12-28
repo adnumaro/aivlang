@@ -260,10 +260,10 @@ fn task_routes_filter_fields_check_typed_requests_and_preserve_receipts() {
     assert_eq!(audit["history_rows"], 2);
 }
 
-/// Editors approve and publish a version as they see it. If only something changes that the owner alone
-/// reads, their number and their approvals stay. A change that they see ends the approvals.
+/// An approval is for one version and no other. The owner changes a field that nobody else reads, and
+/// nothing goes out until editors have approved again. The number of a member has not moved.
 #[test]
-fn an_approval_is_for_the_version_that_editors_see() {
+fn an_approval_ends_with_every_change() {
     let mut f = Fixture::new();
     let (project, _) = f.generate(2);
     projects::fill(&project, "access/document", &["content=owner"]);
@@ -285,21 +285,25 @@ fn an_approval_is_for_the_version_that_editors_see() {
     let publish = |path: &str, number: i64, status: u16| {
         ask(&f.editor, "POST", &format!("{path}/publish"), json!({"id":"approve","version":number}), status)
     };
-    for path in ["/articles/a", "/articles/b"] {
-        assert_eq!((write(path, 0, "One", "First"), write(path, 1, "One", "Second")), (json!(1), json!(2)));
-        assert_eq!(numbers(path), [2, 1, 1]);
-    }
-    // The title of `b` is another one, and nobody has approved that.
-    assert_eq!((write("/articles/b", 2, "Two", "Second"), numbers("/articles/b")), (json!(3), [3, 2, 2]));
+    let path = "/articles/a";
+    assert_eq!((write(path, 0, "One", "First"), numbers(path)), (json!(1), [1, 1, 1]));
+    // Both have approved version 1. Now it is version 2 for whoever approves, and the title is the same.
+    assert_eq!((write(path, 1, "One", "Second"), numbers(path)), (json!(2), [2, 2, 1]));
     for number in [1, 2, 3] {
-        publish("/articles/b", number, 403);
+        publish(path, number, 403);
     }
-    publish("/articles/a", 2, 403);
-    let receipt = publish("/articles/a", 1, 200);
-    assert_eq!(receipt, json!({"commit":true,"id":"approve","key":"a","version":2}));
-    assert_eq!((publish("/articles/a", 1, 200), numbers("/articles/a")), (receipt, [3, 2, 2]));
-    publish("/articles/a", 3, 403);
-    assert_eq!(f.count(), 6);
+    // The same article once more is no change, so it ends nothing.
+    f.directory(&policy, 2, &["bob", "cam"], false);
+    f.activate(&project, 1);
+    assert_eq!((write(path, 2, "One", "Second"), numbers(path)), (json!(2), [2, 2, 1]));
+    publish(path, 1, 403);
+    let receipt = publish(path, 2, 200);
+    assert_eq!(receipt, json!({"commit":true,"id":"approve","key":"a","version":3}));
+    assert_eq!((publish(path, 2, 200), numbers(path)), (receipt, [3, 3, 2]));
+    // The same id with another number is another request, and that id has its receipt already.
+    publish(path, 1, 403);
+    publish(path, 3, 403);
+    assert_eq!(f.count(), 4);
 }
 
 #[test]

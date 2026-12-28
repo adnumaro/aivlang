@@ -8,7 +8,7 @@ Every version of a record is a row of its own. The service adds rows and never c
 
 The database does learn some things:
 
-- how many records and versions there are, about how large they are and when each one is used. The service makes every text a little longer before it encrypts it, by less than an eighth, so many texts have the same size
+- how many records and versions there are, about how large they are and when each one is used. A row has the number of its version, which counts all of them. Whoever asks the service gets [another number](access-and-roles.md#the-number-of-a-version). The service makes every text a little longer before it encrypts it, by less than an eighth, so many texts have the same size
 - how large the first of the [pieces](#the-key) of a version is. That tells about how long the key of the record is, how many fields it has and, with the people in the database, about how many people have a piece in it
 - which rows belong to the same record, without knowing which record it is
 - whether two copies of the database have the same [key](#the-key), and nothing about the key itself
@@ -59,7 +59,7 @@ In the row of a person, 4 stands beside the name. A program that finds a number 
 
 Each value is encrypted with a key of its own, which follows from the first one and from 24 random bytes that lie beside the value. The cipher is [XAES-256-GCM](https://c2sp.org/XAES-256-GCM). So one service can encrypt far more values than any database holds. A value also belongs to its place, which is the namespace, the table and the row. If somebody moves it to another place or changes one byte of it, it does not open.
 
-A version of a record is encrypted in pieces. The first one says who wrote the version and when, and has the names of its fields. The second one has the fields. With the people in the database it has only the fields about nobody, and there is one more piece for each person whom other fields are about, under the key of that person. The first piece says which fields are in which one, so the service asks only for the keys that an answer needs. The list of the documents in a project opens only the first piece of each, however large the documents are.
+A version of a record is encrypted in pieces. The first one says who wrote the version and when, and has the names of its fields and [the number that each reader gets](access-and-roles.md#the-number-of-a-version). The second one has the fields. With the people in the database it has only the fields about nobody, and there is one more piece for each person whom other fields are about, under the key of that person. The first piece says which fields are in which one, so the service asks only for the keys that an answer needs. The list of the documents in a project opens only the first piece of each, however large the documents are.
 
 With the people in the database, the first piece also has a digest of the request that wrote the version, so that the service knows the same request if it comes again. The digest is made with random bytes from every other piece. So only whoever opens all of them can test a guess about what the request said, and once one of these people is erased nobody can. Sometimes a request says more than the program stores. Then whoever sent it and everybody whom the record is about, before the change or after it, have a piece in the version, also without a field in it.
 
@@ -146,7 +146,7 @@ They can still take things away and bring old ones back:
 | put back an older row of `records` | what lies in a hidden record is visible to everybody again, such as the comments on a draft. The draft itself is not | the audit |
 | put back an older role or token | the person has it again | nobody |
 | put back the row of a session of a browser that has ended | the cookie of that session signs the person in again, until [its time](pages-of-a-service.md#signing-in-with-a-browser) is over | nobody |
-| change a piece of a version of a record | nobody who would read something in it gets the record, and nobody writes over it | the service, if somebody asks for something in it and it is not the first piece, and the audit |
+| change a piece of a version of a record | nobody who would read something in it gets the record, and nobody writes over it. If it is the first piece, a list with this record gives nothing either | the service, if somebody asks for something in it and it is not the first piece, and the audit |
 | remove the last versions of a record | the record says what it said before | nobody |
 | remove a role | the person loses it | nobody |
 | remove a row of `records` | nobody gets the record any more. What lies in it stays for people with a role | nobody |

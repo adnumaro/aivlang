@@ -98,6 +98,29 @@ fn a_version_has_a_count_for_each_reader() {
     holds(include_str!("../../../packages/server/gate.hrl"), &["gate_number", "gate_counted"], main);
 }
 
+/// Where editors approve what goes out, each change is one for them, also of a field that the owner
+/// alone reads. Members and everybody else keep their own count.
+#[test]
+fn each_change_counts_for_whoever_approves() {
+    let main = r#"
+    Value = #{<<"status">> => <<"Draft">>, <<"title">> => <<"One">>, <<"content">> => <<"First">>},
+    Counts = fun(Publishes, Next, Seen) ->
+        put(field, Publishes),
+        maps:get(<<"seen">>, gate_seen_by(#{<<"value">> => maps:merge(Value, Next)}, Value, Seen))
+    end,
+    Hidden = #{<<"content">> => <<"Second">>},
+    {[0, 1, 2, 2], [1, 1, 1, 2]} = {Counts(<<"status">>, Hidden, [0, 1, 1, 1]), Counts(<<>>, Hidden, [1, 1, 1, 1])},
+    [0, 1, 1, 1] = Counts(<<"status">>, #{}, [0, 1, 1, 1]),
+    [0, 2, 2, 2] = Counts(<<"status">>, #{<<"title">> => <<"Two">>}, [0, 1, 1, 1]),
+    %% The first version, and the one that goes out, which is the first one for everybody.
+    [0, 1, 1, 1] = Counts(<<"status">>, #{}, [0, 0, 0, 0]),
+    [1, 3, 4, 4] = Counts(<<"status">>, #{<<"status">> => <<"Published">>}, [0, 2, 3, 3]).
+gate_counting() -> true.
+gate_policy() -> {<<>>, get(field), 2, #{<<"status">> => member, <<"title">> => public, <<"content">> => owner}}."#;
+    let host = [include_str!("../../../packages/server/access.hrl"), include_str!("../../../packages/server/gate.hrl")].concat();
+    holds(&host, &["gate_seen_by", "gate_gives", "gate_shows", "gate_open", "gate_read", "gate_reads", "gate_counted"], main);
+}
+
 /// What the queue keeps beside the ledger, with the functions of its host: an answer opens in its
 /// own namespace alone, and a commit and a ticket have their names from the head of the version. So
 /// both stay when the fields are destroyed, and another version has others.

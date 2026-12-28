@@ -194,11 +194,15 @@ gate_counts(none) -> [0,0,0,0];
 gate_counts(#{<<"seen">> := Seen}) -> Seen;
 gate_counts(#{<<"version">> := V}) -> lists:duplicate(4,V+1).
 
-%% The next version with its counts, for the ledger.
+%% The next version with its counts, for the ledger. Where editors approve what goes out, each change
+%% counts for them as for the owner, also one of a field that they do not read. So an approval is for
+%% one version and no other.
 gate_seen_by(#{<<"value">> := Next}=Stored,Previous,Seen) ->
-    Before = case Seen of [_,_,_,0] -> fun(_) -> none end; _ -> fun(Role) -> gate_gives(Role,Previous) end end,
+    {_,Field,_,_} = gate_policy(),
+    Gives = fun(Value) -> fun(Role) -> gate_gives(case Role of editor when Field =/= <<>> -> owner; _ -> Role end,Value) end end,
+    Before = case Seen of [_,_,_,0] -> fun(_) -> none end; _ -> Gives(Previous) end,
     case gate_counting() of
-        true -> Stored#{<<"seen">> => gate_counted(Seen,Before,fun(Role) -> gate_gives(Role,Next) end)};
+        true -> Stored#{<<"seen">> => gate_counted(Seen,Before,Gives(Next))};
         false -> Stored
     end.
 
@@ -221,9 +225,10 @@ gate_open() ->
 gate_receipt(Role,#{<<"id">> := Id,<<"key">> := Key},Stored) ->
     #{<<"commit">> => true,<<"id">> => Id,<<"key">> => Key,<<"version">> => gate_number(Role,gate_counts(Stored))}.
 
-%% Whether a request with this number can have left this version. It is the number before it, or the
-%% same one if whoever sent it saw no change in it.
-gate_left(Role,Stored,Number) -> lists:member(gate_number(Role,gate_counts(Stored))-Number,[0,1]).
+%% Whether the owner can have sent this number with the request that left this version. It is the one
+%% before it, or the same one if they have stored the same value again.
+gate_left(#{<<"seen">> := [_,_,_,Owner]},Number) -> Owner =:= Number+1 orelse Owner =:= Number;
+gate_left(#{<<"version">> := V},Number) -> V =:= Number.
 
 gate_read(owner,Value) -> Value;
 gate_read(Role,Value) ->
@@ -292,7 +297,8 @@ gate_publish({Publisher,editor,_}=Scope,Ns,Key,Id,Number,Live) ->
     case prior(StoredId,Key,Live) of
         #{<<"key">> := Key, <<"actor">> := Publisher, <<"publication">> := Field,
           <<"value">> := #{Field := <<"Published">>}} = Saved ->
-            gate_again(gate_left(editor,Saved,Number)),
+            %% A publication is a change for each editor, so they sent the number before it.
+            gate_again(gate_number(editor,gate_counts(Saved)) =:= Number+1),
             {gate_receipt(editor,Sent,Saved),replay};
         none ->
             {V,Previous,Seen} = gate_ready(Scope,Ns,Key,Number,Live),
@@ -449,7 +455,7 @@ gate_change(Role,#{<<"key">> := Key,<<"version">> := Number}=Command,Fields,Mine
             ok = gate_draft(Next,Previous),
             gate_commit(Role,Next,maps:merge(Next,Mine),Last,Live);
         Saved ->
-            gate_again(gate_same(Saved,Key,Fields) andalso gate_left(Role,Saved,Number)),
+            gate_again(gate_same(Saved,Key,Fields) andalso gate_left(Saved,Number)),
             {gate_receipt(Role,Command,Saved),replay}
     end.
 
@@ -546,7 +552,7 @@ gate_write(Role,#{<<"key">> := Key,<<"version">> := Number}=Command,#{<<"id">> :
             ok = gate_draft(Command,Previous),
             gate_commit(Role,Command,Bound,Last,Live);
         Saved ->
-            gate_fresh(Said(Saved) =:= Said(Bound) andalso gate_left(Role,Saved,Number)),
+            gate_fresh(Said(Saved) =:= Said(Bound) andalso gate_left(Saved,Number)),
             {gate_receipt(Role,Command,Saved),replay}
     end.
 

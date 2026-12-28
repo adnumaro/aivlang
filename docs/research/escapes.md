@@ -947,6 +947,22 @@ Now a person is 16 random bytes. Every table has these and no name, not even an 
 
 **What is left.** A service whose people stand in a file has no such row. There the name is still all that says who somebody is, and the operator has to keep the rule.
 
+## What a number and a refusal tell
+
+| Id | What was wrong | Why no test showed it |
+|---|---|---|
+| M8 | A version had one number for everybody. Whoever read one field of a record saw that another one had changed, how often and when. For a public field that was everybody | The tests asked which fields somebody gets, and compared the number with the one that the table should have |
+| M9 | A person has a session and their key was taken away. To the form of somebody else the service answered that it was out of date, and not that they have to sign in. The log of the operator got one more line, with a status that no answer had | The tests sent such a cookie with a form of the person themselves |
+| M10 | An editor who does not read a field found its length to about a byte, by filling up the others to the limit of a record | The limit was tested with one reader, who sees everything |
+
+[Two services that differ in one datum](../../tools/cli/tests/people_postgres/two.rs) showed the first two. A patient who may read a field of their own record could tell each time that somebody had written a note about them. An editor who sent a change with the number from before was refused for the same reason. For the third one, 16 requests by hand were enough: the longest title that still fitted had 1,048,095 letters beside a short note and 1,048,032 beside a longer one.
+
+Every test had looked at the fields of an answer. The comparison was the first one to look at all of it.
+
+Now each version has a count for everybody without a role, for members, for editors and for the owner. It goes up by one with a change that this reader sees. Whoever changes a record is compared with their own count, so a hidden change is not in their way, and PostgreSQL goes on counting every row. The service looks at the person before it says anything about a form. What somebody does not read counts with its rounded size. The tests are `a_number_counts_what_its_reader_could_see`, `only_a_change_that_somebody_could_see_is_in_the_way`, `what_was_a_draft_begins_with_one_for_everybody` and `a_full_record_tells_only_roughly_how_much_is_hidden` in [numbers.rs](../../tools/cli/tests/people_postgres/numbers.rs), and `just two-check`, which now has none of these in its list of known differences.
+
+**What is left.** Where several people change lists inside one record, or documents, a version still has one number for everybody. Where editors approve a publication, every change counts for them, because an approval is for one version and no other. The length shows roughly, and how long an answer takes says something too. The guide says all of it in [the number of a version](../guide/pages/access-and-roles.md#the-number-of-a-version) and among the [known limits](../guide/pages/trust-and-known-limits.md).
+
 ## Where the defects lived
 
 All 17, and those found later in the Kit and in the queue, are in Rust or Erlang. None is in Aiv source. The first in Aiv source are [U1 to U8](#eight-in-the-aiv-ui-library), found in a library after this was written. The five branches added 6,924 lines of Rust and Erlang and 77 lines of Aiv, and reviewers were told to attack the commands, so this does not show that Aiv rows are safe. It does show where the unprotected code is.

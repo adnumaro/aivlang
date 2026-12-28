@@ -53,7 +53,7 @@ The reason of a `Reject` stays inside. The person who asks gets the same answer 
 
 ## Two people at once
 
-Each request says which version it has seen. If somebody else has stored a new one since then, the request is refused. Here the rule would accept the change, because the task goes from open to done. But the first request says version 0, as if there were no task yet:
+Each request says which version it has seen. If somebody else has stored a new one since then, the request is refused. A version in which only something changed that this person does not read [is none for them](access-and-roles.md#the-number-of-a-version). Here the rule would accept the change, because the task goes from open to done. But the first request says version 0, as if there were no task yet:
 
 ```live
 curl -q --config $owner -X PUT $url --data '{"id": "early", "version": 0, "value": {"title": "Build shelves", "status": "Done", "effort": 9, "notes": ""}}'

@@ -235,6 +235,25 @@ A change of a role counts from the next request.
 
 A role can also come from [the record around](several-kinds.md#a-role-counts-for-everything-inside), as the one of the staff of a shop on its products.
 
+## The number of a version
+
+Whoever reads a record gets a number with it, such as `"version":1`, and sends that number with a change. It counts what this person could see. Here the owner of a task changes the notes, which nobody else reads, and then the title:
+
+| What happens | The number of the owner | The number of a member |
+|---|---|---|
+| the task is new | 1 | 1 |
+| it gets other notes | 2 | 1 |
+| it gets another title | 3 | 2 |
+| somebody stores the same task again | 3 | 2 |
+
+So nobody learns from a number that something hidden has changed, or how often. A hidden change is no reason to refuse another one either. If the owner has changed the notes meanwhile, the service stores what an editor sends and leaves the notes as they are now.
+
+The service counts for everybody without a role, for members, for editors and for the owner. Where editors [approve a publication](#approving-a-publication), every change counts for them, also one of a field that they do not read, because an approval is for one version and no other. A draft that everybody can see from now on is version 1 for them, however often it changed before, and so is a comment that lies below it. How many versions there really are stands in the database, and no answer says it.
+
+If another form opens or closes a field, or a record around this one is published or hidden, somebody gets something else and keeps their number until the next change that they see. So a program that keeps copies has to read them again after that.
+
+Where a record has [lists that several people change](lists-and-documents.md), the number counts every version and is the same for everybody.
+
 ## Where people come from
 
 `aivk dev` invents its people. In a real service there are two places for them, a file or the database. The forms decide which one it is, and a service never uses both.
@@ -479,6 +498,8 @@ OK · 2 modules · 1 function · types, architecture, and effects
 ```
 
 The service adds the address `publish`. An editor can use it when two editors have approved exactly the current version. The author of that version and the owner do not count, and neither of them can publish it.
+
+`revision` below is [the number that editors get](#the-number-of-a-version) with the text. Every change ends the approvals, also one of a field that editors do not read.
 
 The service has no address for approving. The operator collects the approvals and writes them in the directory, next to the roles for that record. This is the part for one chapter, whose key is `intro`:
 
