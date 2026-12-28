@@ -472,9 +472,10 @@ pg_verify(Ns) ->
     {ok, Count} = pg_transaction(Pool, fun(Conn) ->
         {Schema, Seal} = Storage = pg_begin(Conn, Ns),
         Bad = people_verify(Conn, Storage),
-        N = people_records(Conn, Schema, [Seal], Bad, fun() ->
+        Batch = people_batch(Conn, Schema, Seal),
+        N = people_records(Conn, Schema, [Batch], Bad, fun() ->
             pg_cursor(Conn, Schema),
-            pg_walk(Conn, Seal, fun(_, _, _) -> ok end)
+            pg_walk(Conn, Batch, fun(_, _, _) -> ok end)
         end),
         pg_count(Conn, Schema, N)
     end, [{timeout, infinity}]),
@@ -616,6 +617,7 @@ pg_migrate(Ns, Operation) ->
         N = case Operation of
             {wrap, Former} -> pg_wrap(Conn, Ns, Schema, Former);
             {renew, Former} -> pg_count(Conn, Schema, pg_renew(Conn, Ns, Schema, Former));
+            answers -> people_answers(Conn, Ns, Schema);
             import -> pg_count(Conn, Schema, pg_import(Conn, Ns, Schema))
         end,
         %% What the service will do at its next start.
@@ -668,10 +670,12 @@ pg_renew(Conn, Ns, Schema, Former) ->
     pg_query(Conn, <<"SET LOCAL enable_hashjoin = off">>, []),
     pg_query(Conn, <<"SET LOCAL enable_mergejoin = off">>, []),
     Bad = people_rotate(Conn, Schema, Old, New) ++ activation_renew(Conn, Schema, Old, New),
-    N = people_records(Conn, Schema, [Old, New], Bad, fun() ->
+    [From, To] = Both = people_both(Conn, Schema, Old, New),
+    N = people_records(Conn, Schema, Both, Bad, fun() ->
         pg_sized_cursor(Conn, <<?AIV_COLUMNS>>, <<?AIV_SIZE>>, <<Schema/binary, ".ledger">>, []),
-        pg_convert(Conn, Schema, Old, New)
+        pg_convert(Conn, Schema, fun(Rows) -> {pg_seal(From, Rows), pg_seal(To, Rows), fun(_, Texts) -> seal_settled(Texts) end} end)
     end),
+    people_rename(Conn, Schema, New),
     #{num_rows := 1} = pg_query(Conn, <<
         "UPDATE ", Schema/binary, ".contract SET shape=$1, proof=$2 WHERE singleton"
     >>, pg_binding(New)),
@@ -701,7 +705,7 @@ pg_import(Conn, Ns, Schema) ->
     pg_sized_cursor(Conn, <<"request_id, entity_key, revision, frame, checksum">>,
                     <<"pg_catalog.octet_length(frame)">>,
                     <<"public.aiv_ledger_v1 WHERE namespace=$1">>, [Ns]),
-    N = pg_convert(Conn, Schema, legacy, New),
+    N = pg_convert(Conn, Schema, fun(_) -> {legacy, New, fun(_, Texts) -> Texts end} end),
     #{num_rows := N} = pg_query(Conn, <<
         "DELETE FROM public.aiv_ledger_v1 WHERE namespace=$1"
     >>, [Ns]),
@@ -764,24 +768,28 @@ pg_sized_cursor(Conn, Columns, Size, From, Params) ->
 %% gaps and compare each record that PostgreSQL returns with the original texts.
 -define(AIV_CONVERT_ROWS, 1000).
 -define(AIV_CONVERT_BYTES, 4194304).
-pg_convert(Conn, Schema, Old, New) ->
-    Count = pg_convert(Conn, Schema, Old, New, [], {none, 0, 0}),
+%% `With` says for the rows of a batch what opens them, what seals them again, and what becomes of the
+%% texts of each.
+pg_convert(Conn, Schema, With) ->
+    Count = pg_convert(Conn, Schema, With, [], {none, 0, 0}),
     pg_query(Conn, <<"CLOSE aiv_history">>, []),
     pg_query(Conn, <<"CLOSE aiv_sizes">>, []),
     Count.
 
-pg_convert(Conn, Schema, Old, New, [], {_, _, Count} = State) ->
+pg_convert(Conn, Schema, With, [], {_, _, Count} = State) ->
     case pg_forward(Conn, <<"aiv_sizes">>, ?AIV_CONVERT_ROWS) of
         [] -> [] = pg_forward(Conn, <<"aiv_history">>, 1), Count;
-        Rows -> pg_convert(Conn, Schema, Old, New, [Size || [Size] <- Rows], State)
+        Rows -> pg_convert(Conn, Schema, With, [Size || [Size] <- Rows], State)
     end;
-pg_convert(Conn, Schema, Old, New, Sizes, State) ->
+pg_convert(Conn, Schema, With, Sizes, State) ->
     {Many, Rest} = pg_fitting(Sizes, 0, 0),
     Rows = pg_forward(Conn, <<"aiv_history">>, Many),
     Many = length(Rows),
+    {Old, New, Change} = With(Rows),
     {Batch, Next} = lists:mapfoldl(fun([Id, Key, V | _] = Row, {LastKey, LastV, N}) ->
         V = case Key of LastKey -> LastV + 1; _ -> 1 end,
-        {Command, Texts} = pg_original(Old, Row),
+        {Command, Before} = pg_original(Old, Row),
+        Texts = Change(Command, Before),
         %% Keep the texts only. A decoded record can take many times their space.
         {{Id, seal_frame(New, 0, Command, Texts), Texts}, {Key, V, N + 1}}
     end, State, Rows),
@@ -790,7 +798,7 @@ pg_convert(Conn, Schema, Old, New, Sizes, State) ->
     lists:foreach(fun({_, [Request | _], Texts}) ->
         {_, Texts} = pg_auth_frame(New, maps:get(Request, ByRequest))
     end, Batch),
-    pg_convert(Conn, Schema, Old, New, Rest, Next).
+    pg_convert(Conn, Schema, With, Rest, Next).
 
 %% At least one row, because none is larger than a batch.
 pg_fitting([Size | Rest], Many, Bytes) when Many =:= 0; Bytes + Size =< ?AIV_CONVERT_BYTES ->
@@ -811,13 +819,18 @@ pg_walk(Conn, Old, Visit) ->
     pg_query(Conn, <<"CLOSE aiv_history">>, []),
     Count.
 
+%% The seal for some versions. With the people in the database it depends on whom they are about.
+pg_seal(Seal, Rows) when is_function(Seal) -> Seal(Rows);
+pg_seal(Seal, _) -> Seal.
+
 pg_batch(Conn, Old, Visit, {_, _, Count} = State) ->
     case pg_query(Conn, <<"FETCH FORWARD 16 FROM aiv_history">>, []) of
         #{rows := []} -> Count;
         #{rows := Rows} ->
+            Own = pg_seal(Old, Rows),
             Next = lists:foldl(fun([Id, Key, V | _] = Row, {LastKey, LastV, N}) ->
                 V = case Key of LastKey -> LastV + 1; _ -> 1 end,
-                {Command, Texts} = pg_original(Old, Row),
+                {Command, Texts} = pg_original(Own, Row),
                 ok = Visit(Id, Command, Texts),
                 {Key, V, N + 1}
             end, State, Rows),

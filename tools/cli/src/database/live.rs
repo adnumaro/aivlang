@@ -351,6 +351,18 @@ fn left_kinds(app: &Checked, program: &Path, plan: &Plan<'_>, leave: &[String]) 
         let many = many(records, "record");
         if own.get("lost").is_some() {
             let lost = some("lost");
+            let others = own["about"].as_array().into_iter().flatten().filter_map(|one| {
+                let one: Vec<_> = one.as_array()?.iter().filter_map(Value::as_str).collect();
+                let [field, was, now] = one[..] else { return None };
+                Some(format!("{field} was {was} and is {now}"))
+            });
+            let others: Vec<_> = others.collect();
+            if let (Some(versions @ 1..), false) = (own["versions"].as_i64(), others.is_empty()) {
+                return Err(Diagnostic::project("P460", format!(
+                    "Nothing was activated. The namespace has {} of the kind {name} under another answer to whom it is about: {}. An erasure would miss them, or take too much. Seal them again: aivk migrate PROJECT --postgres {} --about",
+                    self::many(versions, "version"), others.join(", "), plan.namespace
+                )));
+            }
             if records > 0 && !lost.is_empty() {
                 return Err(people_needed(format!(
                     "The namespace has {many} of the kind {name}, and its type can no longer say {}. A record that says it would not open. Put it back.",
@@ -431,6 +443,13 @@ fn about(program: &Path, seal: &Seal, args: &[&str], mode: HostInputs<'_>, own: 
     let bytes = host_input(program, seal, args, mode, Some(&input))?;
     let bad = || Diagnostic::project("P403", "The host did not seal the row of this person.");
     let told: Value = serde_json::from_slice(&bytes).map_err(|_| bad())?;
+    match (told["refused"].as_str(), told["row"].as_str()) {
+        (Some("lost"), Some(row)) => return Err(damaged(&[row], "P404", "Nothing was changed. This record is about somebody whose row does not open or is gone. Take it from a backup:")),
+        (Some("gone"), _) => {
+            return Err(Diagnostic::project("P461", "Nothing was changed. This record was about its former owner as a whole, and they are erased. So there is nothing to hand over. Start another one, with a key that nobody has used."));
+        }
+        _ => {}
+    }
     if let (true, Some(row)) = (told["refused"].is_string(), row) {
         return Err(Diagnostic::project("P404", format!(
             "Nothing was changed. Somebody has changed the table keys: the row that belongs to the name {} does not open, or it has another name in it.\n  | keys WHERE holder='\\x{}'\naivk audit --deep names every such row. Take it from a backup.",
@@ -507,6 +526,9 @@ fn started(db: &mut Client, plan: &Plan<'_>, (row, person): &(Value, Person)) ->
     let field = |name: &str| row[name].as_str().and_then(unhex).ok_or_else(bad);
     let (entity, record) = (field("entity")?, field("record")?);
     let (grant, history) = (field("grant")?, field("history")?);
+    let stands = row["stands"].as_array().into_iter().flatten().map(|one| unhex(one.as_str()?));
+    let stands = stands.collect::<Option<Vec<_>>>().and_then(|all| all.try_into().ok()).ok_or_else(bad)?;
+    let passed = row.get("frame").map(|_| Ok::<_, Diagnostic>([field("request")?, field("frame")?])).transpose()?;
     let start = db_policy::Start {
         entity: &entity,
         kind: row["kind"].as_i64().ok_or_else(bad)?,
@@ -516,6 +538,9 @@ fn started(db: &mut Client, plan: &Plan<'_>, (row, person): &(Value, Person)) ->
         history: &history,
         at: row["at"].as_i64().ok_or_else(bad)?,
         role: row["role"].as_i64().and_then(|role| role.try_into().ok()).ok_or_else(bad)?,
+        stands,
+        seen: row["seen"].as_i64(),
+        passed,
     };
     db_policy::own_record(db, plan, &start).map_err(|e| Diagnostic::project("P407", e))
 }
@@ -582,10 +607,10 @@ fn host_input(
         ["--key-check", _]
         | ["--people-check", _, ..]
         | ["--people-row", _, _]
-        | ["--people-name", _, _, _]
-        | ["--people-start", _, _, _, _, _] => (),
+        | ["--people-name", _, _, _] => (),
+        ["--people-start", _, _, _, _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
         ["--verify", _] => inputs.push("AIV_DATABASE_URL"),
-        ["--import-v1" | "--people-kinds", _] | ["--people-told" | "--activation", _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
+        ["--import-v1" | "--people-kinds" | "--people-answers", _] | ["--people-told" | "--activation", _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
         ["--migrate", _, previous, _] => inputs.extend(["AIV_ADMIN_DATABASE_URL", *previous]),
         _ => return Err(error()),
     }
@@ -1194,7 +1219,17 @@ impl Target {
             let args = ["--people-start", plan.namespace, person, kind, key, "3"];
             let start = about(program, contract(app)?.0, &args, mode(app), own, row.as_ref(), "")?;
             let new = started(db, plan, &start)?;
-            show::json(&json!({"ok":true,"namespace":plan.namespace,"person":person,"owns":format!("{kind}={key}"),"new":new}));
+            let mut report = json!({"ok":true,"namespace":plan.namespace,"person":person,"owns":format!("{kind}={key}"),"new":new});
+            let passed: Vec<_> = start.0["passed"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+            if let (Some(seen), false) = (start.0["seen"].as_i64(), passed.is_empty()) {
+                let former = start.0["former"].as_str().unwrap_or("somebody who has no name any more");
+                report["version"] = json!(seen + 1);
+                report["note"] = json!(format!(
+                    "{} was about {former}, and is about {person} from version {} on. The versions before it stay with {former}.",
+                    passed.join(", "), seen + 1
+                ));
+            }
+            show::json(&report);
             Ok(())
         })
     }
@@ -1222,7 +1257,7 @@ impl Target {
         let ask = |client: &mut Client, args: &[&str], more: &str| {
             let at = names.iter().position(|name| *name == args[2]).ok_or_else(unconfirmed_directory)?;
             let row = somebody(client, &plan, &own.names[at])?;
-            about(program, seal, args, HostInputs::Local(key.as_ref()), &own, row.as_ref(), more)
+            about(program, seal, args, HostInputs::Development(key, db.admin_url()), &own, row.as_ref(), more)
         };
         let again = |kinds: &[i64]| {
             let mode = HostInputs::Development(key, db.admin_url());
@@ -1630,6 +1665,27 @@ impl Target {
             }
         }
         Ok(())
+    }
+
+    /// Seal the versions again that lie under a former answer to whom they are about, and close the
+    /// service until somebody activates the forms with the new ones.
+    pub(crate) fn answers(&self, app: &Checked) -> Result<()> {
+        with_people(app)?;
+        self.execute(app, true, |program, plan, own, _| {
+            opened(own)?;
+            let out = host(app, program, contract(app)?.0, &["--people-answers", plan.namespace])?;
+            readable(&out, "P405", "Nothing was changed. These rows do not open:")?;
+            let told: Value = serde_json::from_slice(&out).unwrap_or_default();
+            if told["refused"] == "same_answers" {
+                return Err(Diagnostic::project("P462", "Nothing was changed. Every record of this namespace lies under the answers of these forms already. If they say something else than you mean, change about.whom or FIELD.about first."));
+            }
+            let (rows, epoch) = (count(&out)?, told["epoch"].as_i64().ok_or_else(|| invalid("The host did not say what it did. Run audit."))?);
+            show::json(&json!({
+                "ok":true, "namespace":plan.namespace, "rows":rows, "epoch":epoch, "enabled":false,
+                "note":format!("These versions are sealed for the people whom the forms name now. The service is closed until you activate the forms: aivk grants PROJECT --postgres {} --expect {epoch}. Start it again with the program of these forms. A request that somebody sent before and sends again is refused, and it has no second effect. Backups still have the versions as they were.", plan.namespace),
+            }));
+            Ok(())
+        })
     }
 
     pub fn migrate(&self, app: &Checked, from: Option<&Path>, leaked: bool) -> Result<()> {

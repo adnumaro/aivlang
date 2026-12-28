@@ -53,7 +53,7 @@ impl App {
         let app = Self::empty("tasks");
         let list = ["list=true", &format!("owned={owned}")];
         projects::fill(app.project(), "web/tasks", &list);
-        projects::fill(app.project(), "access/task", &[&format!("share.by={share}")]);
+        projects::fill(app.project(), "access/task", &[&format!("share.by={share}"), "about.whom=owner"]);
         app
     }
 
@@ -719,7 +719,7 @@ fn a_namespace_never_mixes_the_file_and_the_rows() {
     let file = App::placed("none", "none");
     file.ok(&mut file.kit("deploy"), None);
     file.refused(&mut file.command(&["people", "remove", "bob"]), "P430", "stand in the file of the operator");
-    projects::fill(file.project(), "access/task", &["share.by=owner"]);
+    projects::fill(file.project(), "access/task", &["share.by=owner", "about.whom=owner"]);
     file.refused(&mut file.kit("deploy"), "P407", "Choose a new namespace");
     file.refused(file.kit("grants").args(["--expect", "0"]), "P407", "Choose a new namespace");
 

@@ -157,6 +157,11 @@ walk_owns(Kind, Person) ->
 
 walk_full(Records, Person, Kind) -> length(walk_held(Records, Person, Kind)) >= walk_most(Kind).
 walk_text_key(Kind) -> maps:get(key, kind(Kind)).
+%% The fields that can go while their record stays, those about one person together.
+walk_going(Kind) ->
+    #{whom := Whom, about := About} = kind(Kind),
+    maps:values(maps:groups_from_list(fun({_, Whose}) -> Whose end, fun({Field, _}) -> Field end,
+        [One || {_, Whose} = One <- maps:to_list(About), Whose =/= nobody, Whose =/= Whom])).
 walk_clear(Kind, Value) -> people_shown(kind(Kind), Value).
 walk_within(Kind) -> case kind(Kind) of #{within := {Field, Above}} -> {Field, Above}; _ -> none end.
 
@@ -275,7 +280,7 @@ walk_run(Records, Person, Kind, Name, Role, Key, Previous, Input) ->
         {ok, Next}
     catch _:_ -> refused end.
 
-%% What people_load/3 has for a walker in place of the rows of the database.
+%% What people_load/4 has for a walker in place of the rows of the database.
 walk_load({Records, Person}, Wanted) ->
     {walk, #{Name => Record || {Kind, Key} = Name <- Wanted, Record <- walk_record(Records, Person, Kind, Key)}}.
 
@@ -316,6 +321,7 @@ walk_unheld(_, _) -> [].
 %% These people have every record that the walk found, also more than they may.
 walk_full(Records, _, _) -> case map_size(Records) =< walk_most(none) of true -> false; false -> unknown end.
 walk_text_key(_) -> none.
+walk_going(_) -> [].
 walk_clear(_, _) -> true.
 walk_within(_) -> none.
 
@@ -618,7 +624,7 @@ walk_kind_records(Kind) ->
             Goals = [Goal || Record <- [First, Full], Goal <- walk_goals(maps:keys(Record), Record, Fields)],
             walk_grow([First, Full], lists:uniq([{Full, Before}, {First, none}]), maps:from_keys(Goals, true), #{}, {Fields, Values, Few})
     end,
-    Records = walk_named(Kind, Found),
+    Records = walk_named(Kind, Found ++ walk_erased(Kind, Found)),
     put({walk_known, Kind}, walk_first(Kind, [{Key, Value} || {{_, Key}, {Value, mine}} <- Records])),
     Several = length(walk_kinds()) > 1,
     Of = case Several of true -> [Kind, $.]; false -> <<>> end,
@@ -627,6 +633,13 @@ walk_kind_records(Kind) ->
             || Found =/= [], walk_paged(Kind), length(Records) =< web_collection_default() + 1],
     Missing = [[<<"found no record with ">>, walk_of(Of, Text)] || Found =/= [], {Name, Shape} <- Fields, Text <- walk_missing(Shape, Name, Seen)],
     {Records, None ++ Missing ++ Page ++ walk_unheld(Kind, length(Records) - 1) ++ Cut}.
+
+%% When somebody is erased, what was about them goes, and nobody asks the rule. So for each of these
+%% people there is a record as it is after that, also if the rule accepts none like it.
+walk_erased(Kind, Found) ->
+    [{walk_call(Kind, <<"left", (integer_to_binary(At))/binary>>, maps:merge(Full, maps:from_keys(Fields, null))), none}
+     || {At, Fields} <- lists:enumerate(walk_going(Kind)),
+        Full <- lists:sublist([Record || {Record, _} <- Found, lists:any(fun(Field) -> map_get(Field, Record) =/= null end, Fields)], 1)].
 
 %% Whether somebody can have a second page of a list.
 walk_paged(Kind) -> walk_lists(Kind) andalso walk_most(Kind) > web_collection_default().

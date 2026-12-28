@@ -87,9 +87,9 @@ const CONTRACT: &[Column] = &[
 ];
 /// The random keys that seal everything else, wrapped with the root key that the operator keeps.
 /// The service reads its row when it starts and never writes it. `holder` says whose keys they
-/// are: a byte for the sort of holder and 16 that say which one. 1 is the service, and 2 a person,
-/// whose row has no mark, because a key of the service seals it. Every row has the same size, so
-/// none says how long a name is.
+/// are: a byte for the sort of holder and 16 that say which one. 1 is the service, 2 a person, and 3
+/// a record that stands for a person. Only the row of the service has a mark, because a key of the
+/// service seals the others. Every row has the same size, so none says how long a name is.
 const KEPT: &str = "keys";
 const KEY: &[Column] = &[
     ("holder", "bytea", "(octet_length(holder) = 17)"),
@@ -1054,7 +1054,7 @@ pub struct Named {
 
 fn arrive(tx: &mut Transaction<'_>, schema: &str, person: &Person) -> Result<(), String> {
     let Some(Named { sealed, name }) = &person.new else { return Ok(()) };
-    let sql = people::arrive(schema, ["$1::bytea", "$2::bytea", "$3::bytea"]);
+    let sql = people::arrive(schema, [&people::holder("$1::bytea"), "$2::bytea", "$3::bytea"]);
     match tx.execute(&sql, &[&person.number, sealed, name]).map_err(failure)? {
         1 => Ok(()),
         _ => Err("Somebody else has just added this person or changed the key, so nothing has changed here. Run the command again.".into()),
@@ -1073,6 +1073,14 @@ pub struct Start<'a> {
     pub at: i64,
     /// 3 for its owner. `aivk dev` also gives the lower roles.
     pub role: i16,
+    /// The row of `keys` of a record that stands for a person: its holder, the sealed keys and the
+    /// digest that finds it. All three are empty for another one.
+    pub stands: [Vec<u8>; 3],
+    /// The last version that the host has seen, or 0. Nothing if nobody has looked.
+    pub seen: Option<i64>,
+    /// One version more, in which what was about the former owner has the key of this one: its
+    /// request and the version itself.
+    pub passed: Option<[Vec<u8>; 2]>,
 }
 
 /// Give a record without a parent to a person, and make it if it is not there. It has no value
@@ -1108,6 +1116,23 @@ pub fn own_record(db: &mut Client, plan: &Plan<'_>, start: &Start<'_>) -> Result
     .map_err(failure)?;
     // After the roles, as in the function that shares. The other way round two could wait for each other.
     arrive(&mut tx, &schema, start.person)?;
+    let [holder, sealed, found] = &start.stands;
+    if !holder.is_empty() {
+        let sql = people::arrive(&schema, ["$1::bytea", "$2::bytea", "$3::bytea"]);
+        tx.execute(&sql, &[holder, sealed, found]).map_err(failure)?;
+    }
+    if let Some(seen) = start.seen {
+        // A change that somebody has just begun ends first.
+        tx.execute(&people::lock("$1::bytea"), &[&start.entity]).map_err(failure)?;
+        let last = format!("SELECT coalesce(max(revision), 0) FROM {schema}.ledger WHERE entity_key = $1");
+        if tx.query_one(&last, &[&start.entity]).map_err(failure)?.get::<_, i64>(0) != seen {
+            return Err("Somebody has changed this record at this moment, so nothing has changed here. Run the command again.".into());
+        }
+        if let Some([request, frame]) = &start.passed {
+            let sql = format!("INSERT INTO {schema}.ledger (request_id, entity_key, revision, frame) VALUES ($1, $2, $3, $4)");
+            tx.execute(&sql, &[request, &start.entity, &(seen + 1), frame]).map_err(failure)?;
+        }
+    }
     tx.execute(
         &format!(
             "INSERT INTO {schema}.grants (entity_key, person, kind, parent, role, seq, sealed)

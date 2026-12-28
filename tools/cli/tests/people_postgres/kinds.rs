@@ -9,15 +9,15 @@ use std::{collections::BTreeSet, path::Path, thread, time::{Duration, Instant}};
 
 const NONE: Value = Value::Null;
 
-struct Site {
-    app: App,
-    host: Host,
+pub(super) struct Site {
+    pub(super) app: App,
+    pub(super) host: Host,
 }
 
 impl Site {
     /// This example with a record `main` that the operator has started for `owner`, who has
     /// given it a value and lets these two in.
-    fn new(example: &str, first: Value, people: &[&str], change: impl FnOnce(&Path)) -> Self {
+    pub(super) fn new(example: &str, first: Value, people: &[&str], change: impl FnOnce(&Path)) -> Self {
         let kind = example;
         let all = [&["owner", "editor", "member"], people].concat();
         let app = App::of(example, &all, change);
@@ -39,26 +39,26 @@ impl Site {
         assert_eq!((code, &answer["role"]), (200, &json!(role)), "{answer}");
     }
 
-    fn ask(&self, name: &str, method: &str, path: &str, body: &Value) -> (u16, Value) {
+    pub(super) fn ask(&self, name: &str, method: &str, path: &str, body: &Value) -> (u16, Value) {
         self.host.to(name, method, path, body)
     }
 
     /// A change that the service makes, and the key of its record.
     #[track_caller]
-    fn done(&self, name: &str, method: &str, path: &str, body: Value) -> String {
+    pub(super) fn done(&self, name: &str, method: &str, path: &str, body: Value) -> String {
         let (code, answer) = self.ask(name, method, path, &body);
         assert_eq!(code, 200, "{name} {method} {path} {body} {answer}");
         answer["key"].as_str().unwrap().to_owned()
     }
 
     #[track_caller]
-    fn denied(&self, name: &str, method: &str, path: &str, body: Value) {
+    pub(super) fn denied(&self, name: &str, method: &str, path: &str, body: Value) {
         let answer = self.ask(name, method, path, &body);
         assert_eq!(answer, (403, json!({"error":"denied"})), "{name} {method} {path} {body}");
     }
 
     /// What a person reads of a record in JSON, if they get it.
-    fn read(&self, name: &str, path: &str) -> Option<Value> {
+    pub(super) fn read(&self, name: &str, path: &str) -> Option<Value> {
         let (code, answer) = self.ask(name, "GET", path, &NONE);
         match code {
             200 => Some(answer["value"].clone()),
@@ -77,7 +77,7 @@ impl Site {
     }
 
     #[track_caller]
-    fn page(&self, name: &str, path: &str) -> String {
+    pub(super) fn page(&self, name: &str, path: &str) -> String {
         let (code, main) = get(self.host.address(), name, path);
         assert_eq!(code, 200, "{name} {path} {main}");
         main
@@ -102,6 +102,25 @@ impl Site {
             303 => (code, header(&head, "Location").to_owned()),
             _ => (code, main),
         }
+    }
+}
+
+impl Site {
+    /// What `opened.escript` says of this namespace, with the functions of the service itself.
+    pub(super) fn opened(&self, what: &[&str]) -> String {
+        let build = self.app.project().join("build");
+        let mut kit = std::process::Command::new(env!("CARGO_BIN_EXE_aivk"));
+        kit.arg("build").arg(self.app.project()).env("ERL_FLAGS", "+S 1:1 +A 1 -env ERL_COMPILER_OPTIONS [debug_info]");
+        let built = kit.output().unwrap();
+        assert!(built.status.success(), "{built:?}");
+        let program = std::fs::read_dir(build).unwrap().map(|file| file.unwrap().path());
+        let program = program.into_iter().find(|path| path.extension().is_some_and(|end| end == "escript")).unwrap();
+        let mut open = aivlang::beam_command("escript", &["AIV_TASKS_KEY", "AIV_ADMIN_DATABASE_URL"]);
+        open.arg("tests/fixtures/opened.escript").arg(program).arg(&self.app.space.ns).args(what);
+        open.env("AIV_TASKS_KEY", &self.app.key).env("AIV_ADMIN_DATABASE_URL", self.app.space.url("deploy"));
+        let out = open.output().unwrap();
+        assert!(out.status.success(), "{what:?} {out:?}");
+        String::from_utf8(out.stdout).unwrap()
     }
 }
 
@@ -714,18 +733,7 @@ fn no_other_table_has_the_name_of_a_person_not_even_sealed() {
     let (code, _, main) = projects::ask(site.host.address(), "", "POST", "/aiv/session", kind, &form);
     assert_eq!(code, 303, "{main}");
 
-    let mut build = std::process::Command::new(env!("CARGO_BIN_EXE_aivk"));
-    build.arg("build").arg(site.app.project()).env("ERL_FLAGS", "+S 1:1 +A 1 -env ERL_COMPILER_OPTIONS [debug_info]");
-    let built = build.output().unwrap();
-    assert!(built.status.success(), "{built:?}");
-    let program = std::fs::read_dir(site.app.project().join("build")).unwrap().map(|file| file.unwrap().path());
-    let program = program.into_iter().find(|path| path.extension().is_some_and(|end| end == "escript")).unwrap();
-    let mut open = aivlang::beam_command("escript", &["AIV_TASKS_KEY", "AIV_ADMIN_DATABASE_URL"]);
-    open.arg("tests/fixtures/opened.escript").arg(program).arg(&site.app.space.ns);
-    open.env("AIV_TASKS_KEY", &site.app.key).env("AIV_ADMIN_DATABASE_URL", site.app.space.url("deploy"));
-    let out = open.output().unwrap();
-    assert!(out.status.success(), "{out:?}");
-    let texts = String::from_utf8(out.stdout).unwrap();
+    let texts = site.opened(&[]);
     let hex = |word: &str| word.bytes().map(|byte| format!("{byte:02x}")).collect::<String>();
     let tables = |word: &str| -> BTreeSet<String> {
         let found = |text: &str| text.contains(&hex(word)) || text.contains(&hex(&hex(word)));

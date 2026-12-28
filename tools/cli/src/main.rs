@@ -646,8 +646,8 @@ enum Action {
         /// The aiv.toml from before, which names the variable of the old key. Both keys have to be there.
         #[arg(
             long,
-            required_unless_present = "import_v1",
-            conflicts_with = "import_v1"
+            required_unless_present_any = ["import_v1", "about"],
+            conflicts_with_all = ["import_v1", "about"]
         )]
         from: Option<PathBuf>,
         /// One hand may have the old key and the row of the table keys from before, or somebody was
@@ -655,6 +655,11 @@ enum Action {
         /// meanwhile, and afterwards no older key opens the records.
         #[arg(long, requires = "from")]
         leaked: bool,
+        /// The forms give another answer to whom something is about, and there are records already. Seal
+        /// their versions again for those people. No request is answered meanwhile, and the service
+        /// is closed until aivk grants activates the forms.
+        #[arg(long, conflicts_with = "import_v1")]
+        about: bool,
         /// Import and retire the selected dev.12 plaintext ledger after stopping its processes.
         #[arg(long)]
         import_v1: bool,
@@ -1163,6 +1168,8 @@ fn execute(
             active,
             json,
         } => db.audit(&app, *deep, *active, *json)?,
+        #[cfg(feature = "server")]
+        Migrate { db, about: true, .. } => db.answers(&app)?,
         #[cfg(feature = "server")]
         Migrate { db, from, leaked, .. } => db.migrate(&app, from.as_deref(), *leaked)?,
         Discover {

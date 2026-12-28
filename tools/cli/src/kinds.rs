@@ -783,6 +783,13 @@ impl Kind {
         format!("{} {}", self.name, &runtime::shape_id(&self.baseline())[..32])
     }
 
+    /// A line for each field with whose it is. The database remembers them, because what it has lies
+    /// under the keys of these people.
+    #[cfg(feature = "server")]
+    pub(crate) fn answers(&self) -> Vec<String> {
+        self.whose.iter().map(|(field, whose)| format!("{field} {}", whose.word())).collect()
+    }
+
     /// Its report for `aivk inspect`.
     fn report(&self) -> Value {
         let mut own = json!({
@@ -901,6 +908,13 @@ fn dispatch(app: &Checked, kinds: &[Kind]) -> Result<String, Diagnostic> {
         let name = aiv_core::erlang::escape_erlang_existing_name(name);
         format!("'{}':'{name}'", crate::backend::beam_name(module))
     };
+    let holder = |whose: &Whose| match whose {
+        Whose::Nobody => "nobody".into(),
+        Whose::Owner => "owner".into(),
+        Whose::Itself => "itself".into(),
+        Whose::Above(up, _) => format!("{{above,{up}}}"),
+        Whose::Named(field, kind) => format!("{{named,{},{}}}", word(field), word(kind)),
+    };
     let names: Vec<_> = kinds.iter().map(|kind| word(&kind.name)).collect();
     let mut out = format!(
         "web_collection_default() -> {}.\nweb_collection_max() -> {}.\nkinds() -> [{}].\n",
@@ -927,7 +941,7 @@ fn dispatch(app: &Checked, kinds: &[Kind]) -> Result<String, Diagnostic> {
         let lines: Vec<_> = lines.into_iter().collect();
         writeln!(
             out,
-            "kind({}) -> #{{name => {0}, tag => {}, within => {}, least => {}, share => {}, owned => {}, list => {}, newest => {}, base => {}, key => {}, created => {}, operated => {}, reads => {}, says => {}, roles => {}, shown => {}, type => {}, shape => {}}};",
+            "kind({}) -> #{{name => {0}, tag => {}, within => {}, least => {}, share => {}, owned => {}, list => {}, newest => {}, base => {}, key => {}, created => {}, operated => {}, reads => {}, says => {}, roles => {}, shown => {}, whom => {}, about => {}, stands => {}, answers => {}, type => {}, shape => {}}};",
             word(&kind.name),
             word(&kind.tag()),
             kind.within.as_ref().map_or("none".into(), |(field, above)| format!("{{{},{}}}", word(field), word(above))),
@@ -944,6 +958,10 @@ fn dispatch(app: &Checked, kinds: &[Kind]) -> Result<String, Diagnostic> {
             pairs(when.collect()),
             pairs(roles.collect()),
             pairs(shown.collect()),
+            holder(&kind.whom),
+            pairs(kind.whose.iter().map(|(field, whose)| format!("{} => {}", word(field), holder(whose))).collect()),
+            kind.whose.values().any(|whose| *whose == Whose::Itself),
+            word(&kind.answers().join("\\n")),
             word(&lines.join("\\n")),
             kind.schema,
         )

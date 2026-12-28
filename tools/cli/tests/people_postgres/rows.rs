@@ -239,6 +239,10 @@ struct New {
     grant: Option<(&'static str, &'static str)>,
     named: Option<&'static str>,
     given: Vec<(&'static str, i64)>,
+    /// Who has to own which record, because their key seals what is about them.
+    owned: Vec<(&'static str, &'static str)>,
+    /// The row of `keys` of a record that stands for a person.
+    stands: [Vec<u8>; 3],
 }
 
 /// When a role changed, as the host says it: in microseconds since 2000, each later than the last.
@@ -249,6 +253,16 @@ fn at() -> i64 {
 
 fn given(all: &[(&str, i64)]) -> (Vec<Vec<u8>>, Vec<i64>) {
     all.iter().map(|(record, seen)| (hash(record), *seen)).unzip()
+}
+
+fn owners(all: &[(&str, &str)]) -> (Vec<Vec<u8>>, Vec<Vec<u8>>) {
+    all.iter().map(|(record, name)| (hash(record), number(name))).unzip()
+}
+
+/// The row of a record that stands for a person, with this byte for the sort of holder.
+fn standing(sort: u8, name: &str) -> [Vec<u8>; 3] {
+    let Named { sealed, name: found } = named(name);
+    [[&[sort][..], &number(name)].concat(), sealed, found]
 }
 
 fn create(
@@ -265,8 +279,10 @@ fn create(
         (hash(record), seal(&format!("{record} {name}")))
     });
     let (records, seen) = given(&new.given);
+    let (owned, owners) = owners(&new.owned);
+    let [holder, sealed_keys, found] = &new.stands;
     db.query_one(
-        &format!("SELECT {schema}.create_record($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)"),
+        &format!("SELECT {schema}.create_record($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26)"),
         &[
             &own.proof,
             &FORMS,
@@ -289,6 +305,11 @@ fn create(
             &seal(&format!("{record} {name}")),
             &seal("history"),
             &at(),
+            &owned,
+            &owners,
+            holder,
+            sealed_keys,
+            found,
         ],
     )
     .unwrap()
@@ -305,13 +326,14 @@ struct Write<'a> {
     revision: i64,
     named: Option<&'a str>,
     given: Vec<(&'a str, i64)>,
+    owned: Vec<(&'a str, &'a str)>,
     sealed: Vec<u8>,
 }
 
 impl<'a> Write<'a> {
     fn new(name: &'a str, record: &'a str, request: &'a str, revision: i64) -> Self {
         let sealed = seal(&format!("{record} {name}"));
-        Self { kind: OWN, name, record, on: record, request, revision, named: None, given: vec![], sealed }
+        Self { kind: OWN, name, record, on: record, request, revision, named: None, given: vec![], owned: vec![], sealed }
     }
 
     /// A record that lies in another one, with the role of the person there.
@@ -322,8 +344,9 @@ impl<'a> Write<'a> {
 
     fn on(&self, db: &mut impl postgres::GenericClient, own: &Program) -> i32 {
         let (records, seen) = given(&self.given);
+        let (owned, owners) = owners(&self.owned);
         db.query_one(
-            &format!("SELECT {}.write($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)", own.schema),
+            &format!("SELECT {}.write($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)", own.schema),
             &[
                 &own.proof,
                 &FORMS,
@@ -341,6 +364,8 @@ impl<'a> Write<'a> {
                 &self.named.map_or(Vec::new(), hash),
                 &records,
                 &seen,
+                &owned,
+                &owners,
             ],
         )
         .unwrap()
@@ -1041,7 +1066,7 @@ fn a_namespace_has_one_mode_and_the_audit_sees_every_change() {
         ),
         (
             "ALTER POLICY service_person ON $S.keys WITH CHECK (true)",
-            "ALTER POLICY service_person ON $S.keys WITH CHECK (SESSION_USER = '$R'::name AND substr(holder, 1, 1) = '\\x02'::bytea)",
+            "ALTER POLICY service_person ON $S.keys WITH CHECK (SESSION_USER = '$R'::name AND (substr(holder, 1, 1) = '\\x02'::bytea OR substr(holder, 1, 1) = '\\x03'::bytea))",
         ),
         (
             "DROP INDEX $S.keys_name",
@@ -1263,6 +1288,9 @@ fn an_operator_starts_a_record_and_gives_it_to_another_owner() {
             history: &seal("history"),
             at: 820_454_400_123_457,
             role: 3,
+            stands: Default::default(),
+            seen: None,
+            passed: None,
         };
         policy::own_record(&mut space.deployer(), &space.plan(&role, true), &start)
     };
@@ -1281,6 +1309,9 @@ fn an_operator_starts_a_record_and_gives_it_to_another_owner() {
             history: &seal("history"),
             at: at(),
             role: 3,
+            stands: Default::default(),
+            seen: None,
+            passed: None,
         };
         policy::own_record(&mut space.deployer(), &space.plan(&role, true), &start)
     };
@@ -1317,4 +1348,62 @@ fn a_kind_with_records_does_not_go_without_a_word() {
     assert_eq!(service.write("alice", "one", "late", 2), None);
     assert!(!service.create("alice", "two"));
     assert_eq!(space.one::<i64>("SELECT count(*) FROM $S.records"), 1);
+}
+
+/// What is about the owner of a record has the key of whoever owned it when the host looked. If that
+/// is somebody else by now, nothing is stored and the host looks again. A record that stands for a
+/// person brings one row of `keys` along, and no other sort of row.
+#[test]
+fn a_version_is_for_the_owner_of_now_and_a_record_can_stand_for_a_person() {
+    let mut space = Space::new("owner", 5);
+    for name in ["alice", "bob"] {
+        space.add(name, name);
+    }
+    let mut service = space.service();
+    let new = |owned, stands| New { kind: OWN, owned, stands, ..New::default() };
+    assert_eq!(service.make("alice", "one", &new(vec![], standing(3, "one"))), 1);
+    assert_eq!(space.one::<Vec<u8>>("SELECT holder FROM $S.keys WHERE substr(holder, 1, 1) = '\\x03'"), standing(3, "one")[0]);
+    let write = |request, revision, owned| Write { owned, ..Write::new("alice", "one", request, revision) };
+    assert_eq!(write("a", 2, vec![("one", "bob")]).on(&mut service.db, &service.own), 2);
+    assert_eq!(write("a", 2, vec![("two", "alice")]).on(&mut service.db, &service.own), 2);
+    assert_eq!(write("a", 2, vec![("one", "alice")]).on(&mut service.db, &service.own), 1);
+    assert_eq!(service.make("alice", "two", &new(vec![("one", "bob")], Default::default())), 2);
+    // The service cannot bring keys for itself, for a person or under another key number.
+    for (at, stands) in [standing(1, "x"), standing(4, "y"), { let mut own = standing(3, "z"); own[1][0] ^= 1; own }].into_iter().enumerate() {
+        let record = ["x", "y", "z"][at];
+        let own = new(vec![], stands);
+        let mut db = space.login("serve");
+        db.batch_execute("SET statement_timeout = '4s'").unwrap();
+        let program = service.own.clone();
+        assert!(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| create(&mut db, &program, "alice", record, &own))).is_err());
+    }
+    assert_eq!(space.one::<i64>("SELECT count(*) FROM $S.records"), 1);
+    assert_eq!(space.one::<i64>("SELECT count(*) FROM $S.keys"), 4);
+
+    // The operator gives a record to somebody else, with one version more. If a version has come in
+    // between, nothing changes.
+    let role = space.role();
+    let give = |seen: i64, request: &str| {
+        let start = Start {
+            entity: &hash("main"),
+            kind: STARTED,
+            record: &seal("record"),
+            person: &space.person("bob"),
+            grant: &seal("main bob"),
+            history: &seal("history"),
+            at: at(),
+            role: 3,
+            stands: standing(3, "main"),
+            seen: Some(seen),
+            passed: (seen > 0).then(|| [hash(request), seal("frame")]),
+        };
+        policy::own_record(&mut space.deployer(), &space.plan(&role, true), &start)
+    };
+    assert_eq!(give(0, ""), Ok(true));
+    assert_eq!(service.written(Write { kind: STARTED, ..Write::new("bob", "main", "first", 1) }), Some(1));
+    assert!(give(0, "").unwrap_err().contains("Somebody has changed this record at this moment"));
+    assert_eq!(give(1, "passed"), Ok(false));
+    assert_eq!(service.written(Write { kind: STARTED, ..Write::new("bob", "main", "next", 3) }), Some(3));
+    drop(service);
+    assert_eq!(space.one::<i64>("SELECT count(*) FROM $S.keys WHERE substr(holder, 1, 1) = '\\x03'"), 2);
 }

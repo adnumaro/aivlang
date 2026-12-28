@@ -499,7 +499,7 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
             let modes = if app.rows.is_some() {
                 let start = head.split_once("main(").expect("worker entry").0;
                 format!(
-                    "{start}{PAST}main([\"--people-check\",Name|People]) -> people_check(Name,People);\nmain([\"--people-kinds\",Name]) -> people_kinds(Name);\nmain([\"--people-row\",Name,Person]) -> people_row(Name,Person);\nmain([\"--people-name\",Name,Old,New]) -> people_renamed(Name,Old,New);\nmain([\"--people-start\",Name,Person,Kind,Key,Role]) -> people_start(Name,Person,Kind,Key,Role);\nmain([\"--people-list\",Name]) -> people_list(Name);\nmain([\"--people-told\",Name,Kinds]) -> people_corrected(Name,Kinds);\n"
+                    "{start}{PAST}main([\"--people-check\",Name|People]) -> people_check(Name,People);\nmain([\"--people-kinds\",Name]) -> people_kinds(Name);\nmain([\"--people-row\",Name,Person]) -> people_row(Name,Person);\nmain([\"--people-name\",Name,Old,New]) -> people_renamed(Name,Old,New);\nmain([\"--people-start\",Name,Person,Kind,Key,Role]) -> people_start(Name,Person,Kind,Key,Role);\nmain([\"--people-list\",Name]) -> people_list(Name);\nmain([\"--people-told\",Name,Kinds]) -> people_corrected(Name,Kinds);\nmain([\"--people-answers\",Name]) -> seal_answers(Name);\n"
                 )
             } else if app.gate.is_some() {
                 // A guarded program has neither a raw decision channel nor a file host.
@@ -625,7 +625,7 @@ pub(crate) fn walked(
             for (first, own) in [
                 ("page_service(Intent, Digest, Owner) ->", "page_service(Intent, Person, {walk, World}) -> walk_service(Intent, Person, World);"),
                 ("page_knows(none, _, Known, _) ->", "page_knows(_, {walk, _}, Known, _) -> Known;"),
-                ("people_load(_, _, Wanted) when", "people_load({walk, World}, _, Wanted) -> walk_load(World, Wanted);"),
+                ("people_load(_, _, Wanted, _) when", "people_load({walk, World}, _, Wanted, _) -> walk_load(World, Wanted);"),
             ] {
                 assert!(wrapper.contains(first) || app.rows.is_none(), "{first}");
                 wrapper = wrapper.replacen(first, &format!("{own}\n{first}"), 1);

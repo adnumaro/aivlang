@@ -34,6 +34,14 @@ seal_migrate(Name, Env, What) ->
         seal_rows(fun() -> pg_migrate(pg_namespace(Name), {Operation, seal_root(Env)}) end)
     end).
 
+%% Other answers about whom the records are.
+seal_answers(Name) ->
+    seal_admin(fun() ->
+        json:encode(try {Count, Epoch} = pg_migrate(pg_namespace(Name), answers), #{rows => Count, epoch => Epoch}
+                    catch throw:{aiv_unreadable, Rows} -> #{unreadable => lists:sublist(Rows, 100)};
+                          throw:{aiv_refused, Why} -> #{refused => Why} end)
+    end).
+
 seal_import(Name) ->
     seal_admin(fun() ->
         json:encode(#{rows => pg_migrate(pg_namespace(Name), import)})

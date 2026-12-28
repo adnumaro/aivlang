@@ -337,7 +337,7 @@ fn site(root: &Path, app: &project::Checked) -> Result<()> {
 fn stored(app: &project::Checked) -> Result<String> {
     let (seal, role) = database::contract(app)?;
     let shape = runtime::contract_shape(app);
-    let kinds: Vec<_> = app.rows.iter().flat_map(|_| &app.kinds).map(crate::kinds::Kind::tag).collect();
+    let kinds: Vec<_> = app.rows.iter().flat_map(|_| &app.kinds).map(|kind| (kind.tag(), kind.answers())).collect();
     Ok(json!([shape, role, seal.cipher, seal.key_id, seal.key_env, kinds, bases(app)]).to_string())
 }
 

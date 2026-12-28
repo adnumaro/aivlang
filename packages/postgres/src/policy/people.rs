@@ -14,9 +14,10 @@ const SERVICE: &str = "'\\x0100000000000000000000000000000000'::bytea";
 /// namespace without it reads its people from the file of the operator.
 pub(super) const CONTRACT: &[Column] = &[("people", "text", "(people = 'rows'::text)")];
 
-/// Each person has a row in `keys` beside the one of the service, and every other table has only
-/// their number, 16 random bytes. This is the keyed digest of their name, by which the service
-/// finds the row, or empty. No seal covers it.
+/// Each person has a row in `keys` beside the one of the service, and so has each record that stands
+/// for a person without an account. Every other table has only the number of a person, 16 random
+/// bytes, and none has the one of a record. This is the keyed digest of the name of either, by which
+/// the service finds the row, or empty. No seal covers it.
 pub(super) const NAME: Column = (
     "name",
     "bytea",
@@ -177,25 +178,24 @@ pub(super) fn caller(role: &str) -> String {
     format!("(SESSION_USER = '{role}'::name)")
 }
 
-/// What such a function can put into `keys`: a person, and no other sort of row. No policy lets
-/// one change or delete anything there.
+/// What such a function can put into `keys`: a person or a record that stands for one, and no other
+/// sort of row. No policy lets one change or delete anything there.
 pub(super) fn newcomer(role: &str) -> String {
-    format!("((SESSION_USER = '{role}'::name) AND (substr(holder, 1, 1) = '\\x02'::bytea))")
+    format!("((SESSION_USER = '{role}'::name) AND ((substr(holder, 1, 1) = '\\x02'::bytea) OR (substr(holder, 1, 1) = '\\x03'::bytea)))")
 }
 
 /// The row of a person in `keys`.
-fn holder(person: &str) -> String {
+pub(super) fn holder(person: &str) -> String {
     format!("'\\x02'::bytea || {person}")
 }
 
 /// Put somebody into `keys`, unless their name or their number is there by now. The host has
 /// sealed the row with a key of the service, and after a leak there is another one. Each row begins
 /// with the number of that key, so the one of the service has to have the same.
-pub(super) fn arrive(schema: &str, [person, sealed, name]: [&str; 3]) -> String {
+pub(super) fn arrive(schema: &str, [holder, sealed, name]: [&str; 3]) -> String {
     format!(
-        "INSERT INTO {schema}.{KEPT} (holder, mark, sealed, name) SELECT {}, ''::bytea, {sealed}, {name}
-    FROM {schema}.{KEPT} s WHERE s.holder = {SERVICE} AND substr(s.sealed, 1, 1) = substr({sealed}, 1, 1) ON CONFLICT DO NOTHING",
-        holder(person)
+        "INSERT INTO {schema}.{KEPT} (holder, mark, sealed, name) SELECT {holder}, ''::bytea, {sealed}, {name}
+    FROM {schema}.{KEPT} s WHERE s.holder = {SERVICE} AND substr(s.sealed, 1, 1) = substr({sealed}, 1, 1) ON CONFLICT DO NOTHING"
     )
 }
 
@@ -217,6 +217,11 @@ pub(super) const SETTINGS: [(&str, &str); 2] = [
 /// The class of the advisory locks for a record. The first four bytes of its keyed name are the
 /// number of one, so two records that share it wait for each other and nothing else happens.
 const LOCK: &str = "1095325202";
+
+/// The lock of one record for an operator, after the rows of its roles as in the functions below.
+pub(super) fn lock(entity: &str) -> String {
+    format!("SELECT pg_advisory_xact_lock({LOCK}, substr({entity}, 1, 4)::integer)")
+}
 
 /// Take the locks of the records that a change rests on, of the one that it changes and of its
 /// name, always
@@ -266,6 +271,11 @@ pub(super) fn functions(schema: &str) -> [Function; 3] {
         "EXISTS (SELECT FROM unnest(a_given, a_seen) AS x(e, v) WHERE x.v IS DISTINCT FROM {})",
         latest("x.e")
     );
+    // Whether a record has another owner by now than the one whose key seals what is about them.
+    let others = format!(
+        "EXISTS (SELECT FROM unnest(a_owned, a_owners) AS x(e, p) WHERE NOT EXISTS (
+      SELECT FROM {schema}.grants g WHERE g.entity_key = x.e AND g.person = x.p AND g.role = 3))"
+    );
     // The role here, or the one in a record above, where an owner counts as an editor.
     let role = format!(
         "SELECT CASE WHEN g.entity_key = a_entity THEN g.role ELSE least(g.role, 2) END INTO mine
@@ -279,7 +289,7 @@ pub(super) fn functions(schema: &str) -> [Function; 3] {
     [
         Function {
             name: "write",
-            arguments: "a_proof text, a_policy text, a_rules text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_grant bytea, a_grant_sealed bytea, a_request bytea, a_revision bigint, a_frame bytea, a_shown boolean, a_line bytea, a_name bytea, a_given bytea[], a_seen bigint[]",
+            arguments: "a_proof text, a_policy text, a_rules text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_grant bytea, a_grant_sealed bytea, a_request bytea, a_revision bigint, a_frame bytea, a_shown boolean, a_line bytea, a_name bytea, a_given bytea[], a_seen bigint[], a_owned bytea[], a_owners bytea[]",
             result: "integer",
             language: "plpgsql",
             body: format!(
@@ -291,7 +301,7 @@ BEGIN
   {role}
   IF (mine >= (SELECT c.lowest FROM {schema}.kinds c WHERE c.kind = own AND {rules})) IS NOT TRUE THEN RETURN 0; END IF;
   {}
-  IF {moved} OR a_revision <> 1 + coalesce({}, 0) THEN RETURN 2; END IF;
+  IF {moved} OR {others} OR a_revision <> 1 + coalesce({}, 0) THEN RETURN 2; END IF;
   IF EXISTS (SELECT FROM {schema}.records r WHERE r.name = a_name AND octet_length(r.name) = 32
       AND r.entity_key <> a_entity) THEN RETURN 3; END IF;
   INSERT INTO {schema}.ledger (request_id, entity_key, revision, frame)
@@ -312,7 +322,7 @@ END ",
         // is ever deleted or moved, so a record above needs no lock.
         Function {
             name: "create_record",
-            arguments: "a_proof text, a_policy text, a_rules text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_kind bigint, a_parent bytea, a_above bytea[], a_record bytea, a_shown boolean, a_name bytea, a_grant bytea, a_grant_sealed bytea, a_request bytea, a_frame bytea, a_given bytea[], a_seen bigint[], a_sealed bytea, a_history bytea, a_at bigint",
+            arguments: "a_proof text, a_policy text, a_rules text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_kind bigint, a_parent bytea, a_above bytea[], a_record bytea, a_shown boolean, a_name bytea, a_grant bytea, a_grant_sealed bytea, a_request bytea, a_frame bytea, a_given bytea[], a_seen bigint[], a_sealed bytea, a_history bytea, a_at bigint, a_owned bytea[], a_owners bytea[], a_holder bytea, a_keys bytea, a_found bytea",
             result: "integer",
             language: "plpgsql",
             body: format!(
@@ -334,7 +344,7 @@ BEGIN
     IF NOT FOUND THEN RETURN 0; END IF;
   END IF;
   {}
-  IF {moved} THEN RETURN 2; END IF;
+  IF {moved} OR {others} THEN RETURN 2; END IF;
   IF most > 0 THEN
     INSERT INTO {schema}.people (person, kind, owned) VALUES (p, a_kind, 0) ON CONFLICT DO NOTHING;
     SELECT o.owned INTO had FROM {schema}.people o WHERE o.person = p AND o.kind = a_kind FOR NO KEY UPDATE;
@@ -346,6 +356,10 @@ BEGIN
   INSERT INTO {schema}.ledger (request_id, entity_key, revision, frame)
     VALUES (a_request, a_entity, 1, a_frame) ON CONFLICT DO NOTHING;
   IF NOT FOUND THEN RETURN 3; END IF;
+  IF octet_length(a_holder) > 0 THEN
+    {};
+    IF NOT FOUND THEN RAISE unique_violation; END IF;
+  END IF;
   INSERT INTO {schema}.records (entity_key, kind, parent, above, seq, shown, name, sealed)
     VALUES (a_entity, a_kind, a_parent, a_above, nextval('{schema}.{SEQUENCE}'), a_shown, a_name, a_record);
   IF most > 0 THEN
@@ -358,7 +372,8 @@ BEGIN
   RETURN 1;
 END ",
                 known.replace("{}", "0"),
-                locks(&["a_name"])
+                locks(&["a_name"]),
+                arrive(schema, ["a_holder", "a_keys", "a_found"])
             ),
         },
         // Somebody gives only roles below their own, and changes only people below
@@ -416,7 +431,7 @@ BEGIN
   RETURN 1;
 END ",
                 known.replace("{}", "0"),
-                arrive(schema, ["a_person", "a_keys", "a_name"]),
+                arrive(schema, [&holder("a_person"), "a_keys", "a_name"]),
                 holder("a_person")
             ),
         },
