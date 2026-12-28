@@ -1,0 +1,27 @@
+docs/guide/guide.css
+  s_8709d565a2a7ad::t_21fb10fcba0270 91
+  s_8709d565a2a7ad::t_16a5d4ecbada57 89-90,92-94
+pages/site.css
+  s_8709d565a2a7ad::t_21fb10fcba0270 212
+  s_8709d565a2a7ad::t_16a5d4ecbada57 210-211,213
+docs/guide/build.mjs
+  s_8709d565a2a7ad::t_16a5d4ecbada57 189-190,194
+pages/browser-check.js
+  s_8709d565a2a7ad::t_16a5d4ecbada57 52-57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b2f6fdd6a5d26c7013efb010017300a97face41d",
+  "prompts": {},
+  "sessions": {
+    "s_8709d565a2a7ad": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b0853558-6b13-479a-a889-2a7e8426f531",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
