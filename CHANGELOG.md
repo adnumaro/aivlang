@@ -26,6 +26,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - `aivk judge` and `aivk walk` read all of these as Chromium does. They refuse an icon alone without words, and a label that leaves out a word that shows.
 
+- A button opens the menu or the dialog of its own row, also if two rows do the same and say something different. In 0.3.0-dev.45 the second button opened the first one then, and showed its text. The same happened to a record whose name is that of another one with the name of an act behind it, such as `Boat-change` beside `Boat`: its button opened nothing.
+
 - `H009` refuses a class whose stylesheet no page loads. Until now the rule could stand in any stylesheet of `static/`. A program that names no stylesheet in `head` is refused if it has a class. `aivk judge` and `aivk walk` ask the same for each page, so they find a class of one design on a page of another. A stylesheet counts with those that it imports.
 
 - `html.name("rent")` in the list of an `html.details` puts it into a group, and a browser keeps at most one of a group open.

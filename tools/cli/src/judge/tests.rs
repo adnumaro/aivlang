@@ -406,12 +406,63 @@ main(_) ->
     P = 'aiv@pages',
     Answer = fun(Offers, Refused) -> 'aiv@html':answer('aivapp@@site':view(home), Offers, fun(_, _, _) -> [] end, <<>>, Refused, <<>>) end,
     All = Answer(fun(_) -> true end, {error, nil}),
-    Id = <<"dialog::name:key=2-name">>,
+    Id = <<"dialog::name:key=2;-name">>,
     {_, _} = binary:match(All, <<"id=\"", Id/binary, "\"">>),
     Pairs = P:pairs(<<"Act=name+x&key=2&title=Boat">>),
     Refused = P:refused({{refused, <<"Not now.">>}, <<"name">>, Id, Pairs}, home),
     ok = file:write_file("answers", lists:join(1, [All, Answer(fun(_) -> false end, {error, nil}), Answer(fun(_) -> true end, {ok, Refused})])).
 "##;
+
+/// Two rows whose dialogs have one act in common and one of their own.
+const COMMON: &str = "view page = case page
+  Home -> Html(lang: \"en\", title: \"T\", head: [], before: [], main: [html.h1(\"A\"), row(1, \"Ana\"), row(2, \"Bea\")], after: [])
+row key Int name =
+  every = html.form(Name(key: 0, title: _), naming)
+  html.dialog(html.summary(\"About \" <> name), [html.close(\"No\"), every, html.p(name), html.form(Drop(key, why: _), dropping)])
+";
+
+/// The host takes out an act that this person may not do, and what is left says who it is about.
+#[test]
+fn two_dialogs_without_their_own_act_are_still_two() {
+    let (_, rest) = BOXES.split_once("dropping _ why").unwrap();
+    let sources = [
+        ("sitemap", "Page = Home\n".to_owned()),
+        (
+            "asks",
+            "Act = Drop(key Int, why String) | Name(key Int, title String)\n".to_owned(),
+        ),
+        ("site", format!("{COMMON}dropping _ why{rest}")),
+    ];
+    let sources = sources.map(|(name, text)| (name.to_owned(), text));
+    let config = ASKED.lines().filter(|line| !line.starts_with("page.Tasks"));
+    let config = config.collect::<Vec<_>>().join("\n");
+    let app = project::check_config(&config, &mut sources.into(), &Default::default()).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    runtime::compile(&app, dir.path()).unwrap();
+    let (start, _) = OFFERS.split_once("    All = Answer(").unwrap();
+    let ask = "    ok = file:write_file(\"answers\", Answer(fun({drop, _, _}) -> false; (_) -> true end, {error, nil})).\n";
+    std::fs::write(dir.path().join("asked.escript"), format!("{start}{ask}")).unwrap();
+    runtime::tool(&app, "escript", dir.path(), &["asked.escript".into()]).unwrap();
+    let text = std::fs::read_to_string(dir.path().join("answers")).unwrap();
+    assert!(
+        !text.contains("Drop it") && text.contains("<p>Bea</p>"),
+        "{text}"
+    );
+    let ids = text
+        .split("<dialog ")
+        .skip(1)
+        .map(|rest| rest.split_once(" id=\"").unwrap().1);
+    let ids: Vec<_> = ids.map(|rest| rest.split_once('"').unwrap().0).collect();
+    assert!(ids.len() == 2 && ids[0] != ids[1], "{ids:?}");
+    for id in ids {
+        assert!(id.starts_with("dialog::name:key=0;"), "{id}");
+        assert_eq!(
+            text.matches(&format!("commandfor=\"{id}\" command=\"show-modal\""))
+                .count(),
+            1
+        );
+    }
+}
 
 /// Nobody gets a menu or a dialog for what they may not ask, and a form that comes back shows
 /// with everything around it.
@@ -459,11 +510,16 @@ fn the_host_leaves_out_a_dialog_without_its_act_and_opens_the_one_that_was_refus
     assert!(!lines(0).contains("alert"));
 }
 
-/// Menus and dialogs in pairs. Those of a pair begin with the same and do not do the same, and
-/// the last two do.
+/// Menus and dialogs in pairs. Those of a pair begin with the same and differ somewhere, in what
+/// they do or in what they say, and the last two in nothing.
 const PAIRS: &str = "view page = case page
   Home -> Html(lang: \"en\", title: \"T\", head: [], before: [], main: [html.h1(\"A\"), ..pairs], after: [])
-pairs = [first(1), first(2), second(1), second(2), third(Small), third(Large), left, right, leads(\"#a\"), leads(\"#b\"), listed(\"#a\"), listed(\"#b\"), one, one]
+pairs = [first(1), first(2), second(1), second(2), third(Small), third(Large), left, right, leads(\"#a\"), leads(\"#b\"), listed(\"#a\"), listed(\"#b\"), about(\"Ana\"), about(\"Bea\"), begins(\"a\"), begins(\"b\"), chooses(\"Small\"), chooses(\"Little\"), boat(\"Boat\"), boat(\"Boat-pair\"), one, one]
+about name = sure([every, html.p(name)])
+begins title = sure([html.form(Name(key: 4, title), naming)])
+chooses word = sure([html.form(Set(key: 5, size: _), picking(word))])
+picking _ size word = [html.select(size, \"Size\", [html.option(Small, word), html.option(Large, \"Large\")], []), html.submit(\"Go\")]
+boat name = sure([html.form(Pair(one: name, two: _), leaving)])
 sure parts = html.dialog(html.summary(\"Sure?\"), [html.close(\"No\"), ..parts])
 every = html.form(Name(key: 0, title: _), naming)
 first key Int = sure([every, html.form(Name(key, title: _), naming)])
@@ -485,7 +541,7 @@ done act _ _ = case act
 ";
 
 /// A button opens the first part with the id that it names. So two of them share one only if
-/// they ask the same and lead to the same.
+/// they do the same and say the same.
 #[test]
 fn a_menu_has_the_id_of_all_that_it_does() {
     let (_, say) = BOXES.split_once("say trouble").unwrap();
@@ -505,14 +561,39 @@ fn a_menu_has_the_id_of_all_that_it_does() {
     let own = page.children(page.find("main").unwrap());
     let own = own.filter(|at| page.nodes[*at].opens());
     let ids: Vec<_> = own.map(|at| page.nodes[at].get("id").unwrap()).collect();
-    assert_eq!(ids.len(), 14, "{ids:?}");
-    for pair in ids[..12].chunks(2) {
+    assert_eq!(ids.len(), 22, "{ids:?}");
+    for pair in ids[..20].chunks(2) {
         assert_ne!(pair[0], pair[1]);
     }
-    assert_eq!(ids[12], ids[13]);
+    assert_eq!(ids[20], ids[21]);
     let known: std::collections::BTreeSet<_> = ids.iter().collect();
-    assert_eq!(known.len(), 13, "{ids:?}");
-    assert_eq!(ids[1], "dialog::name:key=0;name:key=2");
+    assert_eq!(known.len(), 21, "{ids:?}");
+    let number = |id: &str, start: &str| {
+        let rest = id.strip_prefix(start).unwrap_or_else(|| panic!("{id}"));
+        assert!(rest.bytes().all(|byte| byte.is_ascii_digit()), "{id}");
+    };
+    number(ids[1], "dialog::name:key=0;name:key=2;");
+    // A text or what a control begins with changes the number alone, and the forms have none. So
+    // the host finds a form again after somebody else has changed the record.
+    for at in [12, 14, 16] {
+        let bare = |id: &str| id.trim_end_matches(|c: char| c.is_ascii_digit()).to_owned();
+        assert_eq!(bare(ids[at]), bare(ids[at + 1]));
+    }
+    let forms = page.nodes.iter().filter(|node| node.tag == "form");
+    let forms: Vec<_> = forms.filter_map(|node| node.get("id")).collect();
+    assert_eq!(
+        forms
+            .iter()
+            .filter(|id| **id == "dialog::name:key=4;-name")
+            .count(),
+        2,
+        "{forms:?}"
+    );
+    // The form of one record has not the id of the dialog of another.
+    assert!(forms.contains(&"dialog::pair:one=Boat;-pair"), "{forms:?}");
+    number(ids[18], "dialog::pair:one=Boat;");
+    number(ids[19], "dialog::pair:one=Boat-pair;");
+    assert!(forms.iter().all(|form| !ids.contains(form)));
 }
 
 #[test]

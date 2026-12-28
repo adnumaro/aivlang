@@ -19,7 +19,7 @@ menu =
 ```
 
 ```output
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Boats</title></head><body><main><button type="button" popovertarget="popover::172791972091246;@https%3A%2F%2Fboats.example%2Flark">More about Lark</button><div popover="" role="group" aria-label="More about Lark" id="popover::172791972091246;@https%3A%2F%2Fboats.example%2Flark"><p>Built in 1962.</p><a href="https://boats.example/lark">Its history</a></div></main></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Boats</title></head><body><main><button type="button" popovertarget="popover::@https%3A%2F%2Fboats.example%2Flark;295716879887373">More about Lark</button><div popover="" role="group" aria-label="More about Lark" id="popover::@https%3A%2F%2Fboats.example%2Flark;295716879887373"><p>Built in 1962.</p><a href="https://boats.example/lark">Its history</a></div></main></body></html>
 ```
 
 The Kit writes the button, the name of the list for a screen reader, and an `id` that ties the two together. A second press, a press beside the menu or the Escape key closes it. If the focus was in the menu, it goes back to the button.
@@ -39,7 +39,7 @@ rent = html.summary("Rent Lark"), [html.p("Call us, and bring your licence."), h
 ```
 
 ```output
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Boats</title></head><body><main><button type="button" commandfor="dialog::54507389848461" command="show-modal" popovertarget="dialog::54507389848461">Rent Lark</button><dialog popover="" closedby="any" aria-label="Rent Lark" id="dialog::54507389848461"><p>Call us, and bring your licence.</p><button type="button" commandfor="dialog::54507389848461" command="close" popovertarget="dialog::54507389848461" popovertargetaction="hide">Close</button></dialog></main></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Boats</title></head><body><main><button type="button" commandfor="dialog::70429093577968" command="show-modal" popovertarget="dialog::70429093577968">Rent Lark</button><dialog popover="" closedby="any" aria-label="Rent Lark" id="dialog::70429093577968"><p>Call us, and bring your licence.</p><button type="button" commandfor="dialog::70429093577968" command="close" popovertarget="dialog::70429093577968" popovertargetaction="hide">Close</button></dialog></main></body></html>
 ```
 
 The Escape key closes a dialog too, and in most browsers a press outside it. A person with a phone may have neither, so `aivk judge` asks for an `html.close` in each dialog. The first button or link in the list gets the focus. If the dialog asks before something that nobody can undo, put `html.close` first. The guide on [forms and acts](forms-and-acts.md#asking-before-an-act) has such a dialog.
@@ -95,7 +95,7 @@ menu =
 ```
 
 ```output
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Boats</title><link rel="stylesheet" href="/site.css?v=f4a7b8aaa453"></head><body><main><button type="button" popovertarget="popover::556818284713618" class="dots">More about Lark</button><div popover="" role="group" aria-label="More about Lark" class="menu" id="popover::556818284713618"><p>Built in 1962.</p></div></main></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Boats</title><link rel="stylesheet" href="/site.css?v=f4a7b8aaa453"></head><body><main><button type="button" popovertarget="popover::89858995615862" class="dots">More about Lark</button><div popover="" role="group" aria-label="More about Lark" class="menu" id="popover::89858995615862"><p>Built in 1962.</p></div></main></body></html>
 ```
 
 Without a stylesheet a browser puts both in the middle of the window. A popover knows its button, so `position-area` places it beside the button and needs no name for it. `inset: auto` and `margin: 0` take away what the browser sets. `::backdrop` is the page behind an open dialog, and `:popover-open` and `dialog[open]` say that one is open. `html.popover` gives a `div` and `html.dialog` a `dialog`, right after their button.
@@ -104,7 +104,7 @@ Without a stylesheet a browser puts both in the middle of the window. A popover 
 
 The script of the Kit puts a new version of the page over the open one. What is open stays open, also if other rows come or go. After an act from a menu or a dialog it closes, with everything that it stands in. If the service refuses the act, it stays open with the reason in it.
 
-The Kit makes the `id` from what somebody can do in the list: each form with the values that it fixes, such as the key of a record, and where each link leads. So two buttons open the same one only if both do the same. Without a form the texts of the list count too. If one of these changes, an open one closes. An `html.id` in the list takes its place.
+The Kit makes the `id` from what somebody can do in the list: each form with the values that it fixes, such as the key of a record, and where each link leads. At its end stands a number made of all that the list says. So two buttons open the same one only if both lists do the same and say the same. If a text changes, an open one stays open with the new text and with what somebody typed. It closes if a form or a link changes. It also closes when its text changes and nothing else tells it from another one, because both do the same or have no form and no link. An `html.id` in the list takes the place of all this.
 
 ## Which browsers
 
