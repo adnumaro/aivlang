@@ -1320,9 +1320,9 @@ fn line_of(children: List(Node(Anywhere)), rest: List(String)) -> List(String) {
 }
 
 /// The id of a popover or a dialog, and the nearest one for the forms in it. Without one of
-/// its own it says what the first form in it asks, with the values that this fixes, such as the
-/// key of a record. If nothing in it asks, it comes from its words and addresses. So the page
-/// script never hands an open one to a neighbour.
+/// its own it says everything that somebody can do in it: what each form asks, with the values
+/// that it fixes, such as the key of a record, and where each link leads. So two of them have
+/// one id only if they do the same, and the page script never hands an open one to a neighbour.
 fn box_id(
   box: Box,
   button: List(Node(Anywhere)),
@@ -1332,11 +1332,12 @@ fn box_id(
   let #(_, own, _) = shared(children, "", "", "")
   case own {
     "" -> {
-      let own = case asked(children) {
-        Ok(#(name, values)) -> [quoted(name), ..each_quoted(values)]
-        // No name of an act is a number. This one can be the same for two texts that somebody
-        // looks for, and then a button opens the wrong text, and never the wrong act.
-        Error(_) -> [digits(sum(<<join(told_by(button, told_by(children, []))):utf8>>, 7))]
+      let leads = led(children, [])
+      let does = case asked(children, []) {
+        // This number can be the same for two texts that somebody looks for, and then a button
+        // opens the wrong text, and never another act or another address.
+        [] -> [digits(sum(<<join(told_by(button, told_by(children, []))):utf8>>, 7)), ..leads]
+        asks -> both(asks, leads)
       }
       let kind = case box {
         Popover -> "popover:"
@@ -1345,20 +1346,93 @@ fn box_id(
       case around {
         // In another one of these, what it holds is enough to tell it from the others.
         "" | "popover:" <> _ | "dialog:" <> _ -> {
-          let id = join([kind, ":", ..own])
+          let id = join([kind, ":", ..parted_by(does)])
           #(id, id)
         }
-        _ -> #(join([kind, quoted(around), ":", ..own]), around)
+        _ -> #(join([kind, quoted(around), ":", ..parted_by(does)]), around)
       }
     }
     _ -> #(own, own)
   }
 }
 
+/// `quoted` leaves none of the marks between the parts of an id in a text.
+fn parted_by(texts: List(String)) -> List(String) {
+  case texts {
+    [] | [_] -> texts
+    [text, ..rest] -> [text, ";", ..parted_by(rest)]
+  }
+}
+
+/// What each form in these parts asks, in their order.
+fn asked(children: List(Node(Anywhere)), rest: List(String)) -> List(String) {
+  case children {
+    [] -> rest
+    [child, ..more] -> {
+      let rest = asked(more, rest)
+      case child {
+        Element(_, own) | Labelled(_, _, own) | Box(_, _, own) -> asked(own, rest)
+        Form(Ask(_, name, entries), own) -> [ask(name, entries, own), ..rest]
+        Form(Search(path, _, entries), own) -> [ask(path, entries, own), ..rest]
+        Button(Ask(_, name, entries), _) -> [ask(name, entries, []), ..rest]
+        SignIn(_, _) -> ["sign-in", ..rest]
+        SignOut(_) -> ["sign-out", ..rest]
+        _ -> rest
+      }
+    }
+  }
+}
+
+/// The name of an act or the path of a page, with the values that this form fixes and those of
+/// its buttons. What a control begins with is no part of it: somebody else can change that
+/// while the form is open.
+fn ask(name: String, entries: List(Entry), children: List(Node(Anywhere))) -> String {
+  let values = both(fixed(entries, filled(children, [])), offers(children, entries, []))
+  join([quoted(name), ..each_quoted(values)])
+}
+
+fn offers(
+  children: List(Node(Anywhere)),
+  entries: List(Entry),
+  rest: List(#(String, String)),
+) -> List(#(String, String)) {
+  case children {
+    [] -> rest
+    [child, ..more] -> {
+      let rest = offers(more, entries, rest)
+      case child {
+        Element(_, own) | Labelled(_, _, own) | Box(_, _, own) -> offers(own, entries, rest)
+        Choose(name, value, _) ->
+          case entry(Within("", entries, Error(Nil), [], ""), name) {
+            Ok(entry) -> [#(name, said(entry.kind, value)), ..rest]
+            Error(_) -> rest
+          }
+        _ -> rest
+      }
+    }
+  }
+}
+
 fn each_quoted(values: List(#(String, String))) -> List(String) {
   case values {
     [] -> []
-    [#(_, text), ..rest] -> [":", quoted(text), ..each_quoted(rest)]
+    [#(name, text), ..rest] -> [":", quoted(name), "=", quoted(text), ..each_quoted(rest)]
+  }
+}
+
+/// Where each link in these parts leads.
+fn led(children: List(Node(Anywhere)), rest: List(String)) -> List(String) {
+  case children {
+    [] -> rest
+    [child, ..more] -> {
+      let rest = led(more, rest)
+      case child {
+        Element(_, own) | Labelled(_, _, own) | Box(_, _, own) | Form(_, own) -> led(own, rest)
+        SignIn(_, own) -> led(own, rest)
+        Anchor(Url(href), _) -> ["@" <> quoted(href), ..rest]
+        _ -> rest
+      }
+    }
   }
 }
 
@@ -1367,24 +1441,6 @@ fn sum(bytes: BitArray, so_far: Int) -> Int {
   case bytes {
     <<n, rest:bytes>> -> sum(rest, { so_far * 257 + n } % 562_949_953_421_231)
     _ -> so_far
-  }
-}
-
-/// What the first form in these parts asks, with the values that it fixes.
-fn asked(children: List(Node(Anywhere))) -> Result(Sender, Nil) {
-  case children {
-    [] -> Error(Nil)
-    [Form(Ask(_, name, entries), own), ..] | [Form(Search(_, name, entries), own), ..] ->
-      Ok(#(name, fixed(entries, filled(own, []))))
-    [Button(Ask(_, name, entries), _), ..] -> Ok(#(name, fixed(entries, [])))
-    [SignIn(_, _), ..] -> Ok(#("sign-in", []))
-    [SignOut(_), ..] -> Ok(#("sign-out", []))
-    [Element(_, own), ..rest] | [Labelled(_, _, own), ..rest] | [Box(_, _, own), ..rest] ->
-      case asked(own) {
-        Error(_) -> asked(rest)
-        found -> found
-      }
-    [_, ..rest] -> asked(rest)
   }
 }
 

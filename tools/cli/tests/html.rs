@@ -124,6 +124,18 @@ fn every_part_has_its_text() {
     }
 }
 
+/// Two rows whose menus begin with the same button. Each opens its own.
+#[test]
+fn a_button_opens_the_menu_of_its_own_row() {
+    let more = "row to = html.li(html.popover(html.summary(\"More about \" <> to), [html.sign_out(\"Sign out\"), html.a(html.fragment(to), \"Read it\")]))\n";
+    let text = rendered("html.ul([row(\"a\"), row(\"b\")])", more);
+    let ids: Vec<_> = text.split(" popovertarget=\"").skip(1).map(|rest| rest.split_once('"').unwrap().0).collect();
+    assert_eq!(ids, ["popover::sign-out;@%23a", "popover::sign-out;@%23b"]);
+    for id in ids {
+        assert_eq!(text.matches(&format!(" id=\"{id}\"")).count(), 1, "{text}");
+    }
+}
+
 /// The names of the functions of the module, from the checked program.
 fn listed() -> Vec<String> {
     let dir = project(&page("html.br", ""));

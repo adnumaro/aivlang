@@ -384,7 +384,7 @@ main(_) ->
     P = 'aiv@pages',
     Answer = fun(Offers, Refused) -> 'aiv@html':answer('aivapp@@site':view(home), Offers, fun(_, _, _) -> [] end, <<>>, Refused, <<>>) end,
     All = Answer(fun(_) -> true end, {error, nil}),
-    Id = <<"dialog::name:2-name">>,
+    Id = <<"dialog::name:key=2-name">>,
     {_, _} = binary:match(All, <<"id=\"", Id/binary, "\"">>),
     Pairs = P:pairs(<<"Act=name+x&key=2&title=Boat">>),
     Refused = P:refused({{refused, <<"Not now.">>}, <<"name">>, Id, Pairs}, home),
@@ -435,6 +435,62 @@ fn the_host_leaves_out_a_dialog_without_its_act_and_opens_the_one_that_was_refus
         "{after}"
     );
     assert!(!lines(0).contains("alert"));
+}
+
+/// Menus and dialogs in pairs. Those of a pair begin with the same and do not do the same, and
+/// the last two do.
+const PAIRS: &str = "view page = case page
+  Home -> Html(lang: \"en\", title: \"T\", head: [], before: [], main: [html.h1(\"A\"), ..pairs], after: [])
+pairs = [first(1), first(2), second(1), second(2), third(Small), third(Large), left, right, leads(\"#a\"), leads(\"#b\"), listed(\"#a\"), listed(\"#b\"), one, one]
+sure parts = html.dialog(html.summary(\"Sure?\"), [html.close(\"No\"), ..parts])
+every = html.form(Name(key: 0, title: _), naming)
+first key Int = sure([every, html.form(Name(key, title: _), naming)])
+second key Int = html.popover(html.summary(\"More\"), [every, sure([html.form(Name(key, title: _), naming)])])
+third size = sure([html.form(Set(key: 1, size: _), setting(size))])
+left = sure([html.form(Pair(one: \"a\", two: _), leaving)])
+right = sure([html.form(Pair(one: _, two: \"a\"), taking)])
+leads to = sure([every, html.p(html.a(html.fragment(to), \"Read\"))])
+listed to = html.popover(html.summary(\"More\"), html.a(html.fragment(to), \"Read\"))
+one = sure([html.form(Name(key: 3, title: \"b\"), naming)])
+naming _ title = [html.input(title, \"Title\", []), html.submit(\"Go\")]
+setting _ size to = [html.choose(size, to, \"Go\")]
+leaving _ two = [html.input(two, \"Two\", []), html.submit(\"Go\")]
+taking one _ = [html.input(one, \"One\", []), html.submit(\"Go\")]
+done act _ _ = case act
+  Name(..) -> html.go(Home)
+  Set(..) -> html.go(Home)
+  Pair(..) -> html.go(Home)
+";
+
+/// A button opens the first part with the id that it names. So two of them share one only if
+/// they ask the same and lead to the same.
+#[test]
+fn a_menu_has_the_id_of_all_that_it_does() {
+    let (_, say) = BOXES.split_once("say trouble").unwrap();
+    let sources = [
+        ("sitemap", "Page = Home\n".to_owned()),
+        ("asks", "Act = Name(key Int, title String) | Set(key Int, size Size) | Pair(one String, two String)\nSize = Small | Large\n".to_owned()),
+        ("site", format!("{PAIRS}say trouble{say}")),
+    ];
+    let sources = sources.map(|(name, text)| (name.to_owned(), text));
+    let config = ASKED.lines().filter(|line| !line.starts_with("page.Tasks"));
+    let config = config.collect::<Vec<_>>().join("\n");
+    let app = project::check_config(&config, &mut sources.into(), &Default::default()).unwrap();
+    let judged = judged::judged(&app, Some((app.pages.as_ref().unwrap(), None)), &[]).unwrap();
+    let tree = judged.tree(0);
+    let page = tree::read(&tree).unwrap();
+    // Those of the page itself, and none that stands in another one.
+    let own = page.children(page.find("main").unwrap());
+    let own = own.filter(|at| page.nodes[*at].opens());
+    let ids: Vec<_> = own.map(|at| page.nodes[at].get("id").unwrap()).collect();
+    assert_eq!(ids.len(), 14, "{ids:?}");
+    for pair in ids[..12].chunks(2) {
+        assert_ne!(pair[0], pair[1]);
+    }
+    assert_eq!(ids[12], ids[13]);
+    let known: std::collections::BTreeSet<_> = ids.iter().collect();
+    assert_eq!(known.len(), 13, "{ids:?}");
+    assert_eq!(ids[1], "dialog::name:key=0;name:key=2");
 }
 
 #[test]
