@@ -1,0 +1,29 @@
+packages/postgres/test.sh
+  s_55ab8401dc7297::t_1d9baadf3c0122 22-25,29,38-43,46,69-73
+  s_55ab8401dc7297::t_29e9844c2649ea 74-75
+docs/research/escapes.md
+  s_55ab8401dc7297::t_1d9baadf3c0122 913
+justfile
+  s_55ab8401dc7297::t_1d9baadf3c0122 280-286
+  s_55ab8401dc7297::t_c74310abd02927 279
+tools/cli/tests/people_postgres/two.rs
+  s_55ab8401dc7297::t_ab9bea5464c7d5 476
+tools/cli/tests/people_postgres/two/twin.rs
+  s_55ab8401dc7297::t_c0631e05c124ef 258-259
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b1a274cdec0ded2d7de0c317ff68dac5e320b952",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
