@@ -3,8 +3,7 @@
 # log and the memory of the command. Tokens, roles and their history are one run, and records are
 # others: with the people in the database, with the file, with the database a millisecond
 # away in each direction, and with records of a megabyte. The column "root" has the seconds of the
-# other change, before it, which gives the same keys to another root key and touches no record. With
-# the people in the database it wraps the row of each of them again.
+# other change, before it, which gives the same keys to another root key and touches no record.
 # It starts one disposable PostgreSQL 19 and removes it. Needs Docker, OTP, jq, openssl.
 # Usage: bash bench/keys/run.sh [GRANTS] [RECORDS] [PEOPLE]. AIVK names another Kit.
 set -euo pipefail

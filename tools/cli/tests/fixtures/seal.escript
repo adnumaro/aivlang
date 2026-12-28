@@ -56,25 +56,26 @@ random(Size) -> crypto:strong_rand_bytes(Size).
 keys() ->
     [Root, Next] = [random(32), random(32)],
     [Shop, Desk] = [seal_scope([<<"postgres">>, Name]) || Name <- [<<"shop">>, <<"desk">>]],
-    [{?SEALS, 1, Seals}, {?FINDS, 1, Finds}, {?REFERS, 1, Refers}] = Keys = seal_new(),
-    3 = length(lists:usort([Seals, Finds, Refers])),
-    [Mark, Sealed] = Row = seal_wrap(Root, Shop, <<"typed">>, Keys),
-    {8, 232} = {byte_size(Mark), byte_size(Sealed)},
+    [{?SEALS, 1, Seals}, {?FINDS, 1, Finds}, {?WRAPS, 1, Wraps}, {?REFERS, 1, Refers}] = Keys = seal_new(),
+    4 = length(lists:usort([Seals, Finds, Wraps, Refers])),
+    [Mark, <<1, _/binary>> = Sealed] = Row = seal_wrap(Root, Shop, <<"typed">>, Keys),
+    {8, 233} = {byte_size(Mark), byte_size(Sealed)},
     Keys = seal_unwrap(Root, Shop, <<"typed">>, Row),
     Keys = seal_unwrap(Next, Shop, <<"typed">>, seal_wrap(Next, Shop, <<"typed">>, Keys)),
     other_root = seal_unwrap(Next, Shop, <<"typed">>, Row),
     other_root = seal_unwrap(Root, Desk, <<"typed">>, Row),
-    closed = seal_unwrap(Root, Desk, <<"typed">>, [element(1, seal_wraps(Root, Desk, <<"typed">>)), Sealed]),
+    closed = seal_unwrap(Root, Desk, <<"typed">>, [seal_mark(Root, Desk), Sealed]),
     closed = seal_unwrap(Root, Shop, <<"other">>, Row),
+    closed = seal_unwrap(Root, Shop, <<"typed">>, [Mark, <<>>]),
     [begin
         <<Before:At/binary, Byte, After/binary>> = Sealed,
         closed = seal_unwrap(Root, Shop, <<"typed">>, [Mark, <<Before/binary, (Byte bxor 1), After/binary>>])
     end || At <- lists:seq(0, byte_size(Sealed) - 1)],
     %% After a leak only the key for the references to people stays. A value of before does not open
     %% any more, and a service with the old keys has another proof.
-    [{?SEALS, 2, NextSeals}, {?FINDS, 2, NextFinds}, {?REFERS, 1, Refers}] = Renewed = seal_renew(Keys),
-    [{?SEALS, 1, _}, {?FINDS, 1, _}, {?REFERS, 1, Refers}] = seal_renew([{?SEALS, 255, Seals}, {?FINDS, 255, Finds}, {?REFERS, 1, Refers}]),
-    5 = length(lists:usort([Seals, Finds, Refers, NextSeals, NextFinds])),
+    [{?SEALS, 2, NextSeals}, {?FINDS, 2, NextFinds}, {?WRAPS, 2, NextWraps}, {?REFERS, 1, Refers}] = Renewed = seal_renew(Keys),
+    [{?SEALS, 1, _}, {?FINDS, 1, _}, {?WRAPS, 1, _}, {?REFERS, 1, Refers}] = seal_renew([{?SEALS, 255, Seals}, {?FINDS, 255, Finds}, {?REFERS, 1, Refers}]),
+    7 = length(lists:usort([Seals, Finds, Wraps, Refers, NextSeals, NextFinds, NextWraps])),
     %% No key ever has the number 0, which in front of a value is free for another form.
     [] = [Last || Last <- lists:seq(0, 255), {_, 0, _} <- seal_renew([{?SEALS, Last, Seals}, {?REFERS, 1, Refers}])],
     [Before, After] = [seal_keys(Shop, <<"typed">>, Own) || Own <- [Keys, Renewed]],
@@ -85,35 +86,37 @@ keys() ->
 
 %% The row of a person opens for their number alone, and every name leaves the same size.
 person() ->
-    [Root, Next] = [random(32), random(32)],
     [Shop, Desk] = [seal_scope([<<"postgres">>, Name]) || Name <- [<<"shop">>, <<"desk">>]],
     Service = seal_new(),
-    Seal = seal_keys(Shop, <<"typed">>, Service),
-    [Here, There, Later] = [seal_wraps(Key, Scope, <<"typed">>) || {Key, Scope} <- [{Root, Shop}, {Root, Desk}, {Next, Shop}]],
+    #{people := Here} = Seal = seal_keys(Shop, <<"typed">>, Service),
     [Ana, Bob] = [seal_person(random(16)) || _ <- [1, 2]],
     Keys = seal_somebody(Seal, <<"ana">>),
     [{?SEALS, 1, <<_:32/binary>>}, {?REFERS, 1, <<Refers:16/binary>>}, {?NAMES, 1, <<"ana">>}] = Keys,
-    [Mark, Sealed] = Row = seal_wrap(Here, Ana, Keys),
-    Keys = seal_unwrap(Here, Ana, Row),
+    <<1, Sealed/binary>> = Row = seal_keep(Here, Ana, Keys),
+    Keys = seal_kept(Here, Ana, Row),
     #{name := <<"ana">>, refers := Refers} = seal_who(Keys),
-    %% Another person, the service, another namespace also under its own mark, and another root.
-    closed = seal_unwrap(Here, Bob, Row),
-    closed = seal_unwrap(Here, seal_service(), Row),
-    other_root = seal_unwrap(There, Ana, Row),
-    closed = seal_unwrap(There, Ana, [element(1, There), Sealed]),
-    other_root = seal_unwrap(Later, Ana, Row),
-    closed = seal_unwrap(Here, Ana, seal_wrap(Here, seal_service(), Service)),
-    [232] = lists:usort([byte_size(lists:last(seal_wrap(Here, Ana, seal_somebody(Seal, binary:copy(<<"n">>, Size))))) || Size <- [1, 3, 64, 127, 128]]),
-    8 = byte_size(Mark),
+    %% Another person, the service, no row at all, another namespace or program with the same keys,
+    %% the same key under another number, and the key that seals everything else.
+    closed = seal_kept(Here, Bob, Row),
+    closed = seal_kept(Here, seal_service(), Row),
+    closed = seal_kept(Here, Ana, nil),
+    [closed = seal_kept(maps:get(people, seal_keys(Scope, Shape, Service)), Ana, Row) || {Scope, Shape} <- [{Desk, <<"typed">>}, {Shop, <<"other">>}]],
+    #{seals := #{1 := Key}} = Here,
+    closed = seal_kept(Here, Ana, <<2, Sealed/binary>>),
+    closed = seal_kept(Here#{number := 2, seals := #{2 => Key}}, Ana, <<2, Sealed/binary>>),
+    closed = seal_kept(Seal, Ana, Row),
+    closed = seal_kept(Here, Ana, seal_keep(Seal#{scope := [Shop, <<"typed">>]}, Ana, Keys)),
+    [233] = lists:usort([byte_size(seal_keep(Here, Ana, seal_somebody(Seal, binary:copy(<<"n">>, Size)))) || Size <- [1, 3, 64, 127, 128]]),
     %% Two people called the same have nothing in common.
     [{_, _, One}, {_, _, Two} | _] = Keys,
     [{_, _, Three}, {_, _, Four} | _] = seal_somebody(Seal, <<"ana">>),
     4 = length(lists:usort([One, Two, Three, Four])),
-    %% Another name keeps the rest, and so does another root. A leak ends only the key for their data.
+    %% Another name keeps the rest. A leak ends only the key for their data, and the one of their row.
     [{?SEALS, 1, One}, {?REFERS, 1, Two}, {?NAMES, 1, <<"ana.gil">>}] = seal_called(Keys, <<"ana.gil">>),
-    Keys = seal_beside(Seal, Keys),
-    [{?SEALS, 2, Five}, {?REFERS, 1, Two}, {?NAMES, 1, <<"ana">>}] = seal_beside(seal_keys(Shop, <<"typed">>, seal_renew(Service)), Keys),
-    false = Five =:= One.
+    #{people := Later} = Renewed = seal_keys(Shop, <<"typed">>, seal_renew(Service)),
+    [{?SEALS, 2, Five}, {?REFERS, 1, Two}, {?NAMES, 1, <<"ana">>}] = seal_beside(Renewed, Keys),
+    false = Five =:= One,
+    closed = seal_kept(Later, Ana, Row).
 
 %% Whatever fails while it holds keys shows none of them, neither in its reason nor in its trace.
 silent() ->

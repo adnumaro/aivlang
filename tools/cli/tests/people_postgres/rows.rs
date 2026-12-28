@@ -42,9 +42,9 @@ fn number(name: &str) -> Vec<u8> {
     hash(name)[..16].to_vec()
 }
 
-/// What `keys` gets for somebody new.
+/// What `keys` gets for somebody new. The first byte is the number of the key, as in the row of the service.
 fn named(name: &str) -> Named {
-    Named { keys: Wrapped { mark: vec![7; 8], sealed: seal(&format!("keys {name}")) }, name: hash(&format!("name {name}")) }
+    Named { sealed: [&seal("keys")[..1], &seal(name)].concat(), name: hash(&format!("name {name}")) }
 }
 
 pub(super) struct Space {
@@ -373,12 +373,12 @@ impl Service {
     }
 
     /// The row that a service sends along: one for a name that `keys` does not have yet.
-    fn arrival(&mut self, person: &str) -> [Vec<u8>; 3] {
-        let Named { keys, name } = named(person);
+    fn arrival(&mut self, person: &str) -> [Vec<u8>; 2] {
+        let Named { sealed, name } = named(person);
         let there = format!("SELECT count(*) FROM {}.keys WHERE name = $1", self.own.schema);
         match self.db.query_one(&there, &[&name]).unwrap().get::<_, i64>(0) {
-            0 => [keys.mark, keys.sealed, name],
-            _ => [vec![], vec![], vec![]],
+            0 => [sealed, name],
+            _ => [vec![], vec![]],
         }
     }
 
@@ -392,10 +392,10 @@ impl Service {
         (person, number): (&str, &[u8]),
         role: i16,
         token: &[u8],
-        [mark, keys, digest]: &[Vec<u8>; 3],
+        [keys, digest]: &[Vec<u8>; 2],
     ) -> Result<i32, SqlState> {
         let sql = format!(
-            "SELECT {}.share($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)",
+            "SELECT {}.share($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)",
             self.own.schema
         );
         let on = if kind == CHILD { "shop" } else { record };
@@ -416,7 +416,6 @@ impl Service {
                     &seal(&format!("{record} {person}")),
                     &seal("history"),
                     &at(),
-                    mark,
                     keys,
                     digest,
                 ],
@@ -567,7 +566,7 @@ fn only_the_form_and_the_own_role_say_who_may_share() {
 }
 
 /// The service login has no right on `keys` but to read it. The function `share` puts somebody in,
-/// and only together with a role, under a name that nobody has, and wrapped as the service is.
+/// and only together with a role, under a name that nobody has, and with the key of today.
 #[test]
 fn only_a_role_brings_somebody_new_into_the_keys() {
     let mut space = Space::new("owner", 5);
@@ -579,10 +578,10 @@ fn only_a_role_brings_somebody_new_into_the_keys() {
     let there = "SELECT count(*) FROM $S.keys";
     assert_eq!(space.one::<i64>(there), 3);
     let token = hash("alice");
-    let row = |name: &str| { let Named { keys, name } = named(name); [keys.mark, keys.sealed, name] };
-    let none = || [vec![], vec![], vec![]];
+    let row = |name: &str| { let Named { sealed, name } = named(name); [sealed, name] };
+    let none = || [vec![], vec![]];
     let (carol, bob, dora) = (number("carol"), number("bob"), number("dora"));
-    let mut share = |who: &str, person: (&str, &[u8]), role, token: &[u8], row: &[Vec<u8>; 3]| service.share_row(OWN, who, "one", person, role, token, row);
+    let mut share = |who: &str, person: (&str, &[u8]), role, token: &[u8], row: &[Vec<u8>; 2]| service.share_row(OWN, who, "one", person, role, token, row);
     // Refused: no right to share, a role that nobody gives, a token that nobody has.
     assert_eq!(share("bob", ("carol", &carol), 1, &hash("bob"), &row("carol")), Ok(0));
     assert_eq!(share("alice", ("carol", &carol), 3, &token, &row("carol")), Ok(0));
@@ -592,12 +591,12 @@ fn only_a_role_brings_somebody_new_into_the_keys() {
     // Somebody has the name, or the number. Then the service has to look again.
     assert_eq!(share("alice", ("carol", &carol), 1, &token, &row("bob")), Ok(2));
     assert_eq!(share("alice", ("bob", &bob), 1, &token, &row("carol")), Ok(2));
-    // Another root has wrapped the table since the service started.
-    let [_, keys, digest] = row("carol");
-    assert_eq!(share("alice", ("carol", &carol), 1, &token, &[vec![8; 8], keys.clone(), digest.clone()]), Ok(2));
+    // The service has a key with another number by now.
+    let [keys, digest] = row("carol");
+    assert_eq!(share("alice", ("carol", &carol), 1, &token, &[[&[!keys[0]], &keys[1..]].concat(), digest]), Ok(2));
     // Nobody has this number, and no row comes along, or one without a name.
     assert_eq!(share("alice", ("carol", &carol), 1, &token, &none()), Ok(2));
-    assert_eq!(share("alice", ("carol", &carol), 1, &token, &[vec![7; 8], keys.clone(), vec![]]), Ok(2));
+    assert_eq!(share("alice", ("carol", &carol), 1, &token, &[keys, vec![]]), Ok(2));
     // The function makes the holder itself, so a longer number is no other sort of row.
     let long = [number("carol"), vec![0]].concat();
     assert_eq!(share("alice", ("carol", &long), 1, &token, &row("carol")), Err(SqlState::CHECK_VIOLATION));
@@ -617,11 +616,11 @@ fn only_a_role_brings_somebody_new_into_the_keys() {
     let mut first = space.service();
     let mut open = first.db.transaction().unwrap();
     let schema = service.own.schema.clone();
-    let [mark, keys, digest] = row("dora");
+    let [keys, digest] = row("dora");
     open.execute(
-        &format!("SELECT {schema}.share($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)"),
+        &format!("SELECT {schema}.share($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)"),
         &[&PROOF, &FORMS, &service.own.rules(OWN), &token, &seal("alice"), &hash("one"), &hash("one"), &seal("one alice"),
-          &dora, &1i16, &seal("one dora"), &seal("history"), &at(), &mark, &keys, &digest],
+          &dora, &1i16, &seal("one dora"), &seal("history"), &at(), &keys, &digest],
     )
     .unwrap();
     let second = thread::scope(|scope| {

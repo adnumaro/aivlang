@@ -43,15 +43,16 @@ Take another key for each installation. If a test installation has the same key 
 
 Your key encrypts no record. `aivk deploy` makes random keys for the service, encrypts them with yours and puts them into the table `keys`. The service reads that row when it starts and never writes it. With another key than yours the row does not open, and the service does not start. Without the row nobody opens a record either, so make sure that your backups have it.
 
-With [the people in the database](access-and-roles.md#people-in-the-database), each person has a row in `keys` too. It has their name, a key that nothing uses yet, and 16 random bytes that stand for the person wherever the service needs more than their number. Each request opens the row of whoever asks. Without it their token gives no right.
+With [the people in the database](access-and-roles.md#people-in-the-database), each person has a row in `keys` too. It has their name, a key that nothing uses yet, and 16 random bytes that stand for the person wherever the service needs more than their number. A key of the service encrypts these rows, and not yours. Each request opens the row of whoever asks. Without it their token gives no right.
 
-The row of the service has three keys:
+The row of the service has four keys:
 
 | Key | What it is for |
 |---|---|
 | the first | it encrypts every value |
 | the second | it makes the numbers by which the database finds a request, a record, a token and a name |
 | the third | it makes the references `actor` and `author`, which [stand for a person](several-kinds.md#an-operation-reads-other-records) in one record. With the people in the database they come from the 16 bytes of the person and this key, and otherwise from the name and this key |
+| the fourth | it encrypts the rows of people in `keys`, and nothing else |
 
 Each value is encrypted with a key of its own, which follows from the first one and from 24 random bytes that lie beside the value. The cipher is [XAES-256-GCM](https://c2sp.org/XAES-256-GCM). So one service can encrypt far more values than any database holds. A value also belongs to its place, which is the namespace, the table and the row. If somebody moves it to another place or changes one byte of it, it does not open.
 
@@ -67,15 +68,11 @@ The first reason is that somebody who knew the key leaves, or that you change it
 aivk migrate shop --postgres shop --from previous.toml
 ```
 
-It encrypts the table `keys` again, with your new key, and touches no record. So it takes the same time however many records there are.
+It encrypts one row again, with your new key: the one of the service in `keys`. It touches no record and no person, so it takes the same time however many there are, and a service that runs goes on. Give the service the new key before its next start, because the old one does not open the row any more.
 
-With the people in a file, the table has one row, and a service that runs goes on. Give it the new key before its next start, because the old one does not open the row any more.
+This is no help against somebody who has the old key and the row of the service from before. That one row is enough, and every copy of the database has it. The old key opens it, and the service still uses the keys that are in it, so both together open the records of today too.
 
-With the people in the database, the table has a row for each of them. A service that still runs has the old key, opens none of these rows and refuses everybody with a token. So plan a pause, and start it with the new key right after the command.
-
-This is no help against somebody who has the old key and the table `keys` from before. The row of the service is enough, and every copy of the database has it. The old key opens it, and the service still uses the keys that are in it, so both together open the records of today too.
-
-For the same reason they are your way back. If you lose the new key, take a backup from before the change, put its table into the place of `keys` and start the service with the old key. The people who came after that backup are not in it, and nobody can say any more who they were.
+For the same reason they are your way back. If you lose the new key, put the row of the service from a backup into `keys` again and start the service with the old key.
 
 ### After a leak of the key
 

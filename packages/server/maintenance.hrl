@@ -16,9 +16,8 @@ pg_given(Ns) ->
             {[Mark, Sealed], #{proof := Proof} = Seal} = pg_fresh(Ns),
             {#{proof => Proof, mark => binary:encode_hex(Mark), sealed => binary:encode_hex(Sealed)}, Seal};
         [_, _] = Row ->
-            Root = seal_root(Env),
-            case seal_unwrap(Root, Scope, aiv_shape(), [binary:decode_hex(Hex) || Hex <- Row]) of
-                [_ | _] = Keys -> #{proof := Proof} = Seal = pg_keys(Root, Scope, Keys), {#{proof => Proof}, Seal};
+            case seal_unwrap(seal_root(Env), Scope, aiv_shape(), [binary:decode_hex(Hex) || Hex <- Row]) of
+                [_ | _] = Keys -> #{proof := Proof} = Seal = seal_keys(Scope, aiv_shape(), Keys), {#{proof => Proof}, Seal};
                 Why -> {#{refused => Why}, none}
             end
     end.

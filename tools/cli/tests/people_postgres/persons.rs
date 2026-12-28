@@ -1,12 +1,13 @@
 //! A person is a random number with one row in `keys`: another name, a name that is free again,
 //! and what somebody who writes the tables gets from the rows of other people.
-use super::keys::{WAIT, another_root, between, renew};
+use super::keys::{WAIT, between, renew};
 use super::service::{App, creation, done, hex, token};
 use serde_json::{Value, json};
 use std::{fs, thread, time::Duration};
 
 const OWNER: &str = "(SELECT person FROM $S.grants WHERE role = 3)";
 const MEMBER: &str = "(SELECT person FROM $S.grants WHERE role < 3)";
+pub(super) const KEPT: [&str; 9] = ["contract", "keys", "ledger", "kinds", "records", "people", "tokens", "grants", "grant_history"];
 
 /// The rows that the audit names.
 fn named(app: &App) -> Vec<String> {
@@ -32,15 +33,15 @@ impl App {
     }
 
     /// Where a test keeps the tables as they are now.
-    fn keep(&mut self) {
+    pub(super) fn keep(&mut self) {
         self.space.run("CREATE SCHEMA kept_$S");
-        for table in ["contract", "keys", "ledger", "kinds", "records", "people", "tokens", "grants", "grant_history"] {
+        for table in KEPT {
             self.space.run(&format!("CREATE TABLE kept_$S.{table} AS SELECT ctid AS place, * FROM $S.{table}"));
         }
     }
 
     /// How many rows of a table are not what they were.
-    fn changed(&mut self, table: &str) -> i64 {
+    pub(super) fn changed(&mut self, table: &str) -> i64 {
         self.space.one(&format!("SELECT count(*) FROM (SELECT ctid, * FROM $S.{table} EXCEPT SELECT * FROM kept_$S.{table}) AS x"))
     }
 }
@@ -114,7 +115,7 @@ fn somebody_gets_another_name_and_keeps_everything() {
     // An older copy of her row gives her the name of that day, which is free again if the new alice
     // has gone on to another one. No seal says that a newer row was there.
     app.people(&["rename", "alice", "alice.new"], None).unwrap();
-    app.space.run("UPDATE $S.keys n SET mark = k.mark, sealed = k.sealed, name = k.name FROM first_$S.keys k WHERE k.holder = n.holder AND n.name <> k.name");
+    app.space.run("UPDATE $S.keys n SET sealed = k.sealed, name = k.name FROM first_$S.keys k WHERE k.holder = n.holder AND n.name <> k.name");
     assert!(host.get("alice", &format!("{path}/people")).to_string().contains("\"alice\"") && named(&app).is_empty());
     app.space.run("DROP SCHEMA kept_$S CASCADE; DROP SCHEMA first_$S CASCADE");
 }
@@ -244,26 +245,26 @@ fn a_row_of_a_person_opens_only_for_them() {
     app.keep();
     let bob = format!("holder = '\\x02' || {MEMBER}");
     let damage = [
-        ("the keys of alice", format!("UPDATE $S.keys b SET mark = a.mark, sealed = a.sealed FROM $S.keys a WHERE a.holder = '\\x02' || {OWNER} AND b.{bob}"), "changed_row"),
-        ("the keys of the service", format!("UPDATE $S.keys b SET sealed = a.sealed FROM $S.keys a WHERE a.holder = '\\x01' || decode(repeat('00', 16), 'hex') AND b.{bob}"), "changed_row"),
-        ("the bob of another service", format!("UPDATE $S.keys b SET mark = a.mark, sealed = a.sealed FROM {from}.keys a WHERE substr(a.holder, 1, 1) = '\\x02' AND b.{bob}"), "other_root"),
-        ("the same under the right mark", format!("UPDATE $S.keys b SET sealed = a.sealed FROM {from}.keys a WHERE substr(a.holder, 1, 1) = '\\x02' AND b.{bob}"), "changed_row"),
-        ("one byte", format!("UPDATE $S.keys SET sealed = set_byte(sealed, 40, get_byte(sealed, 40) # 1) WHERE {bob}"), "changed_row"),
+        ("the keys of alice", format!("UPDATE $S.keys b SET sealed = a.sealed FROM $S.keys a WHERE a.holder = '\\x02' || {OWNER} AND b.{bob}")),
+        ("the keys of the service", format!("UPDATE $S.keys b SET sealed = a.sealed FROM $S.keys a WHERE a.holder = '\\x01' || decode(repeat('00', 16), 'hex') AND b.{bob}")),
+        ("the bob of another service", format!("UPDATE $S.keys b SET sealed = a.sealed FROM {from}.keys a WHERE substr(a.holder, 1, 1) = '\\x02' AND b.{bob}")),
+        ("another number of the key", format!("UPDATE $S.keys SET sealed = set_byte(sealed, 0, 2) WHERE {bob}")),
+        ("one byte", format!("UPDATE $S.keys SET sealed = set_byte(sealed, 40, get_byte(sealed, 40) # 1) WHERE {bob}")),
     ];
-    for (what, change, event) in &damage {
+    for (what, change) in &damage {
         app.space.run(change);
         fs::write(&told, "").unwrap();
         host.denied("bob", "GET", &path, &Value::Null);
         host.denied("bob", "GET", "", &Value::Null);
         host.denied("bob", "POST", "", &creation("late"));
         let said = fs::read_to_string(&told).unwrap();
-        assert!(said.contains(&format!("\"event\":\"{event}\"")) && said.contains("keys WHERE holder='\\\\x02"), "{what} {said}");
+        assert!(said.contains("\"event\":\"changed_row\"") && said.contains("keys WHERE holder='\\\\x02"), "{what} {said}");
         // Alice is still alice, and her list leaves out whoever it cannot name.
         assert_eq!(host.get("alice", &format!("{path}/people"))["items"], json!([{"person":"alice","role":"owner"}]), "{what}");
         let rows = named(&app);
         assert!(rows.len() == 1 && rows[0].starts_with("keys WHERE holder='\\x02"), "{what} {rows:?}");
         assert!(app.list().contains(&json!({"person":null,"records":0,"tokens":1})), "{what}");
-        app.space.run("UPDATE $S.keys n SET mark = k.mark, sealed = k.sealed FROM kept_$S.keys k WHERE k.holder = n.holder");
+        app.space.run("UPDATE $S.keys n SET sealed = k.sealed FROM kept_$S.keys k WHERE k.holder = n.holder");
         assert_eq!(host.get("bob", &path)["version"], 1, "{what}");
     }
 
@@ -284,34 +285,6 @@ fn a_row_of_a_person_opens_only_for_them() {
         INSERT INTO $S.keys (holder, mark, sealed, name) SELECT holder, mark, sealed, name FROM kept_$S.keys o WHERE NOT EXISTS (SELECT FROM $S.keys k WHERE k.holder = o.holder)");
     assert_eq!(host.get("bob", &path)["version"], 1);
     app.space.run("DROP SCHEMA kept_$S CASCADE");
-}
-
-/// Another root wraps the row of each person again. A service that still has the old one opens
-/// none of them, and brings nobody in under a root that is gone.
-#[test]
-fn a_new_name_that_waits_for_another_root_is_not_lost_in_the_old_one() {
-    let mut app = App::new("owner", "5", &["alice"]);
-    let way = between(&app, "aiv_people_share");
-    app.through = Some(way.port);
-    let old = app.serve();
-    app.through = None;
-    let one = old.create("alice", "one");
-    let body = json!({"person":"carol","role":"member"});
-    thread::scope(|scope| {
-        let late = scope.spawn(|| old.denied("alice", "POST", &format!("/{one}/people"), &body));
-        way.stopped.recv_timeout(WAIT).unwrap();
-        let (mut migrate, _) = another_root(&mut app);
-        app.ok(&mut migrate, None);
-        way.go.send(true).unwrap();
-        late.join().unwrap();
-    });
-    assert_eq!(app.space.one::<i64>("SELECT count(*) FROM $S.keys"), 2);
-    assert_eq!(app.space.one::<i64>("SELECT count(DISTINCT mark) FROM $S.keys"), 1);
-    assert_eq!(app.space.one::<i64>("SELECT count(*) FROM $S.grants"), 1);
-    let new = app.serve();
-    new.share("alice", &one, "carol", "member");
-    assert_eq!(app.list().len(), 2);
-    assert!(named(&app).is_empty());
 }
 
 /// There are 2,000 other people. A request reads the row of whoever asks and of whoever it names,

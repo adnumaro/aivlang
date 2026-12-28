@@ -189,12 +189,12 @@ fn holder(person: &str) -> String {
 }
 
 /// Put somebody into `keys`, unless their name or their number is there by now. The host has
-/// wrapped the row, and another root can wrap the table since. So the row of the service has to
-/// have the same mark.
-pub(super) fn arrive(schema: &str, [person, mark, sealed, name]: [&str; 4]) -> String {
+/// sealed the row with a key of the service, and after a leak there is another one. Each row begins
+/// with the number of that key, so the one of the service has to have the same.
+pub(super) fn arrive(schema: &str, [person, sealed, name]: [&str; 3]) -> String {
     format!(
-        "INSERT INTO {schema}.{KEPT} (holder, mark, sealed, name) SELECT {}, {mark}, {sealed}, {name}
-    FROM {schema}.{KEPT} s WHERE s.holder = {SERVICE} AND s.mark = {mark} ON CONFLICT DO NOTHING",
+        "INSERT INTO {schema}.{KEPT} (holder, mark, sealed, name) SELECT {}, ''::bytea, {sealed}, {name}
+    FROM {schema}.{KEPT} s WHERE s.holder = {SERVICE} AND substr(s.sealed, 1, 1) = substr({sealed}, 1, 1) ON CONFLICT DO NOTHING",
         holder(person)
     )
 }
@@ -367,7 +367,7 @@ END ",
         // for whoever asked is the same.
         Function {
             name: "share",
-            arguments: "a_proof text, a_policy text, a_rules text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_grant bytea, a_grant_sealed bytea, a_person bytea, a_role smallint, a_sealed bytea, a_history bytea, a_at bigint, a_mark bytea, a_keys bytea, a_name bytea",
+            arguments: "a_proof text, a_policy text, a_rules text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_grant bytea, a_grant_sealed bytea, a_person bytea, a_role smallint, a_sealed bytea, a_history bytea, a_at bigint, a_keys bytea, a_name bytea",
             result: "integer",
             language: "plpgsql",
             body: format!(
@@ -416,7 +416,7 @@ BEGIN
   RETURN 1;
 END ",
                 known.replace("{}", "0"),
-                arrive(schema, ["a_person", "a_mark", "a_keys", "a_name"]),
+                arrive(schema, ["a_person", "a_keys", "a_name"]),
                 holder("a_person")
             ),
         },

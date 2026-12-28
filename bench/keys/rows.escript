@@ -17,8 +17,7 @@ main([Ns, Shape, Keys, Kind, Records, Grants, People, Bytes, Dir]) ->
     Notes = binary:copy(<<"n">>, list_to_integer(Bytes)),
     {Scope, Own} = {seal_scope([<<"postgres">>, list_to_binary(Ns)]), list_to_binary(Shape)},
     Wrapped = [binary:decode_hex(list_to_binary(Hex)) || Hex <- string:split(Keys, ":")],
-    Wraps = seal_wraps(seal_root("AIV_TASKS_KEY"), Scope, Own),
-    Seal = seal_keys(Scope, Own, seal_unwrap(Wraps, seal_service(), Wrapped)),
+    #{people := Wraps} = Seal = seal_keys(Scope, Own, seal_unwrap(seal_root("AIV_TASKS_KEY"), Scope, Own, Wrapped)),
     {Number, Tag} = case string:split(Kind, ":") of
         [_] -> {none, <<>>};
         [Text, "\\x" ++ Hex] ->
@@ -37,8 +36,7 @@ main([Ns, Shape, Keys, Kind, Records, Grants, People, Bytes, Dir]) ->
     end,
     Number =:= none orelse Rows("keys", P, fun(N) ->
         Holder = seal_person(person(N)),
-        [Mark, Sealed] = seal_wrap(Wraps, Holder, seal_somebody(Seal, name(N))),
-        line([x(Holder), x(Mark), x(Sealed), x(seal_index(Seal, <<"person">>, name(N)))])
+        line([x(Holder), x(<<>>), x(seal_keep(Wraps, Holder, seal_somebody(Seal, name(N)))), x(seal_index(Seal, <<"person">>, name(N)))])
     end),
     Rows("tokens", P, fun(N) ->
         Digest = hex(crypto:hash(sha256, integer_to_binary(N))),

@@ -36,15 +36,18 @@
 %% ---- the keys ----
 
 %% A namespace has random keys. They lie in its table `keys`, wrapped with the root key of the
-%% operator, and a change of the root wraps that table again and nothing else. Only a start of the
-%% service reads its own row, and the service never writes it. If the people are in the database,
-%% each of them has a row too.
+%% operator, and a change of the root wraps that row again and nothing else. Only a start of the
+%% service reads the row, and the service never writes it. If the people are in the database, each
+%% of them has a row too, and one of the keys of the service seals those.
 %%
-%%   keys      holder 17, mark 8, sealed
+%%   keys      holder 17, mark 8, row
 %%   text      for each key what it is for 1, its number 1, its size 2, the key
 %%
 %% The mark says which root wraps the row, so no root is ever tried. It follows from the root and
-%% tells nothing about it.
+%% tells nothing about it. A person has none.
+%%
+%% Every row begins with the number of the key for the rows of people. It seals theirs, and the one
+%% of the service has it inside. So PostgreSQL sees whether both still belong together.
 
 %% Whose keys a row has: a byte for the sort of holder and 16 that say which one.
 seal_service() -> <<1, 0:128>>.
@@ -53,11 +56,13 @@ seal_person(Person) -> <<2, Person:16/binary>>.
 %% What a key is for. The third one makes the reference to a person, and it never changes: not with
 %% another root, not after a leak. With another one the author of an old record would be nobody
 %% any more, and could count as their own reviewer. Only the row of a person has the fourth one,
-%% which is their name.
+%% which is their name. Only the service has the last one. It seals the rows of people in `keys` and
+%% nothing else, so a process of its own can have it some day, and the one with the pages need not.
 -define(SEALS, 1).
 -define(FINDS, 2).
 -define(REFERS, 3).
 -define(NAMES, 4).
+-define(WRAPS, 5).
 
 %% Every row of `keys` has this size before it is sealed, which leaves room for a name of 128
 %% letters. So no row tells how long a name is.
@@ -74,11 +79,12 @@ seal_root(Env) ->
 seal_scope(Place) -> seal_bound(Place).
 
 %% New keys, for a new namespace or after a leak. A value says by its number, from 1 to 255, which
-%% one seals it. No value keeps an old one, so the numbers can begin again.
+%% one seals it. No value keeps an old one, so the numbers can begin again. All of them have the
+%% same number.
 seal_new() -> seal_renew([{?SEALS, 0, <<>>}, {?REFERS, 1, crypto:strong_rand_bytes(32)}]).
 seal_renew(Keys) ->
     [Last] = [Number || {?SEALS, Number, _} <- Keys],
-    [{Use, Last rem 255 + 1, crypto:strong_rand_bytes(32)} || Use <- [?SEALS, ?FINDS]] ++ [Own || {?REFERS, _, _} = Own <- Keys].
+    [{Use, Last rem 255 + 1, crypto:strong_rand_bytes(32)} || Use <- [?SEALS, ?FINDS, ?WRAPS]] ++ [Own || {?REFERS, _, _} = Own <- Keys].
 
 %% What the row of a person holds. The person is 16 random bytes, their number, which every table
 %% has in clear, and this row is the one place with their name.
@@ -99,31 +105,40 @@ seal_who(Keys) ->
 %% The same person with another name.
 seal_called(Keys, Name) -> lists:keyreplace(?NAMES, 1, Keys, {?NAMES, 1, Name}).
 
-%% The same person beside these keys of the service. After a leak they get another key too, with the
-%% same number, so one number says which keys a version needs. With another root nothing changes.
-seal_beside(#{number := Now}, Keys) ->
-    [case Key of {?SEALS, Before, _} when Before =/= Now -> {?SEALS, Now, crypto:strong_rand_bytes(32)}; _ -> Key end || Key <- Keys].
+%% The same person after a leak. They get another key too, with the number of the service, so one
+%% number says which keys a version needs.
+seal_beside(#{number := Now}, Keys) -> lists:keyreplace(?SEALS, 1, Keys, {?SEALS, Now, crypto:strong_rand_bytes(32)}).
 
-%% What one root wraps the rows of a place with, and the mark that it leaves. The rows are bound to
-%% the shape of the program too, so no program with other records opens them.
-seal_wraps(Root, Scope, Shape) ->
-    <<Mark:8/binary, _/binary>> = seal_mac(Root, [<<"aiv/root/mark/1">>, Scope]),
-    {Mark, seal_key(seal_mac(Root, [<<"aiv/root/wrap/1">>, Scope])), [<<"keys">>, Scope, Shape]}.
-
-seal_wrap(Root, Scope, Shape, Keys) -> seal_wrap(seal_wraps(Root, Scope, Shape), seal_service(), Keys).
-seal_wrap({Mark, Key, Place}, Holder, Keys) ->
+%% A row of `keys`, with the key for the rows of people or with the root.
+seal_keep(Seal, Holder, Keys) ->
     Text = [<<Use, Number, (byte_size(Own)):16, Own/binary>> || {Use, Number, Own} <- Keys],
-    [Mark, seal_text(Key, seal_nonce(), Place ++ [Holder], seal_pad(Text, ?KEPT_TEXT))].
+    seal_row(Seal, <<"keys">>, [Holder], Text, ?KEPT_TEXT).
+
+seal_kept(Seal, Holder, Row) ->
+    case seal_row_open(Seal, <<"keys">>, [Holder], Row) of
+        error -> closed;
+        Text -> [{Use, Number, Own} || <<Use, Number, Size:16, Own:Size/binary>> <= Text]
+    end.
+
+%% The row of the service.
+seal_wrap(Root, Scope, Shape, Keys) ->
+    [Number] = [Own || {?WRAPS, Own, _} <- Keys],
+    [seal_mark(Root, Scope), seal_keep(seal_wrapping(Root, Scope, Shape, Number), seal_service(), Keys)].
 
 %% The keys, or why there are none. Another root wraps them, or the row is `closed`: it belongs to a
-%% program with other records or to another holder, or somebody has changed it.
-seal_unwrap(Root, Scope, Shape, Row) -> seal_unwrap(seal_wraps(Root, Scope, Shape), seal_service(), Row).
-seal_unwrap({Mark, Key, Place}, Holder, [Mark, Sealed]) ->
-    case seal_open(Key, Place ++ [Holder], Sealed) of
-        error -> closed;
-        Text -> [{Use, Number, Own} || <<Use, Number, Size:16, Own:Size/binary>> <= seal_unpad(Text)]
-    end;
-seal_unwrap(_, _, _) -> other_root.
+%% program with other records, or somebody has changed it.
+seal_unwrap(Root, Scope, Shape, [Mark, Row]) ->
+    case seal_mark(Root, Scope) =:= Mark andalso Row of
+        false -> other_root;
+        <<Number, _/binary>> -> seal_kept(seal_wrapping(Root, Scope, Shape, Number), seal_service(), Row);
+        _ -> closed
+    end.
+
+seal_wrapping(Root, Scope, Shape, Number) ->
+    seal_sort(?WRAPS, [Scope, Shape], [{?WRAPS, Number, seal_mac(Root, [<<"aiv/root/wrap/1">>, Scope])}]).
+seal_mark(Root, Scope) ->
+    <<Mark:8/binary, _/binary>> = seal_mac(Root, [<<"aiv/root/mark/1">>, Scope]),
+    Mark.
 
 %% The same for whoever cannot go on without them, and what the operator reads then.
 seal_opened(Root, Scope, Shape, Row) ->
@@ -140,16 +155,21 @@ seal_refusal(closed, _) -> "The keys of these records do not open for this progr
 
 seal_mac(Key, Parts) -> crypto:mac(hmac, sha256, Key, seal_bound(Parts)).
 
-%% The keys as the host uses them. The proof is public. PostgreSQL compares it for each request, so
-%% it follows from the key for the digests: a service with another one would find no row, and one
-%% that runs notices nothing when only the root changes.
+%% The keys of one sort, as the functions that seal take them.
+seal_sort(Use, Scope, Keys) ->
+    Seals = #{Number => seal_key(Key) || {Own, Number, Key} <- Keys, Own =:= Use},
+    #{scope => Scope, number => lists:max(maps:keys(Seals)), seals => Seals}.
+
+%% The keys as the host uses them. The rows of `keys` are bound to the shape of the program too, so
+%% no program with other records opens them. The proof is public. PostgreSQL compares it for each
+%% request, so it follows from the key for the digests: a service with another one would find no
+%% row, and one that runs notices nothing when only the root changes.
 seal_keys(Scope, Shape, Keys) ->
-    Seals = #{Number => seal_key(Key) || {?SEALS, Number, Key} <- Keys},
     {Index, Refers} = case [[Key || {Own, _, Key} <- Keys, Own =:= Use] || Use <- [?FINDS, ?REFERS]] of
         [[One], [Other]] -> {One, Other};
         _ -> error(seal)
     end,
-    #{scope => Scope, number => lists:max(maps:keys(Seals)), seals => Seals, index => Index, refers => Refers,
+    (seal_sort(?SEALS, Scope, Keys))#{people => seal_sort(?WRAPS, [Scope, Shape], Keys), index => Index, refers => Refers,
       proof => binary:encode_hex(seal_mac(Index, [<<"proof">>, Scope, Shape]), lowercase)}.
 
 %% ---- XAES-256-GCM ----
@@ -239,8 +259,9 @@ seal_metadata(_, _) -> error(seal).
 %% ---- a row of a small table, and what the browser keeps for the service ----
 
 %% `Kind` says what it is, and `Bound` to which row it belongs.
-seal_row(#{number := Number, seals := Keys} = Seal, Kind, Bound, Text) ->
-    Sealed = seal_text(maps:get(Number, Keys), seal_nonce(), seal_place(Seal, Kind, Number, Bound), seal_pad(Text)),
+seal_row(Seal, Kind, Bound, Text) -> seal_row(Seal, Kind, Bound, Text, 64).
+seal_row(#{number := Number, seals := Keys} = Seal, Kind, Bound, Text, Least) ->
+    Sealed = seal_text(maps:get(Number, Keys), seal_nonce(), seal_place(Seal, Kind, Number, Bound), seal_pad(Text, Least)),
     <<Number, Sealed/binary>>.
 
 seal_row_open(#{seals := Keys} = Seal, Kind, Bound, <<Number, Sealed/binary>>) when is_map_key(Number, Keys) ->

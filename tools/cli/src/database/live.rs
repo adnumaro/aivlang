@@ -426,7 +426,7 @@ fn somebody(db: &mut Client, plan: &Plan<'_>, name: &[u8]) -> Result<Option<Kept
 /// Ask the host about the person whom `args` names, and give it their row. It makes one if there is
 /// none. Then `more` is the rest of its input.
 fn about(program: &Path, seal: &Seal, args: &[&str], mode: HostInputs<'_>, own: &Confirmed, row: Option<&Kept>, more: &str) -> Result<(Value, Person)> {
-    let line = row.map(|row| format!("{} {} {}", hex(&row.holder), hex(&row.keys.mark), hex(&row.keys.sealed)));
+    let line = row.map(|row| format!("{} {}", hex(&row.holder), hex(&row.keys.sealed)));
     let input = format!("{}\n{}\n{more}", own.line, line.unwrap_or_default());
     let bytes = host_input(program, seal, args, mode, Some(&input))?;
     let bad = || Diagnostic::project("P403", "The host did not seal the row of this person.");
@@ -438,7 +438,7 @@ fn about(program: &Path, seal: &Seal, args: &[&str], mode: HostInputs<'_>, own: 
         )));
     }
     let field = |of: &Value, name: &str| unhex(of[name].as_str()?);
-    let named = |new: &Value| Some(Named { keys: Wrapped { mark: field(new, "mark")?, sealed: field(new, "sealed")? }, name: field(new, "name")? });
+    let named = |new: &Value| Some(Named { sealed: field(new, "sealed")?, name: field(new, "name")? });
     let new = told.get("new").map(|new| named(new).ok_or_else(bad)).transpose()?;
     let number = field(&told, "person").ok_or_else(bad)?;
     Ok((told, Person { number, new }))
@@ -1576,15 +1576,10 @@ impl Target {
         });
         // Say which of the two changes it was, and for whom it is enough.
         if old.is_some() {
-            // The rows of people are wrapped with the root too, and each request opens one.
-            let (runs, back) = match app.rows.is_some() {
-                true => ("A service that still runs has the old key and refuses everybody with a token, so start it again with the new one.", ", but not for people who come after this change"),
-                false => ("A service that runs goes on. Give it the new key at its next start.", ""),
-            };
             report["note"] = json!(if leaked {
-                "Every record has new keys, and so do the people and their roles. A service that still runs has the old ones and refuses every request, so start it again with the new key. Whatever somebody copied before stays readable for them. No older key opens the records of today, so keep a copy of the new one: without it they are lost. A role or a token that they made is still there, so replace the tokens and look at the roles.".to_owned()
+                "Every record has new keys, and so do the people and their roles. A service that still runs has the old ones and refuses every request, so start it again with the new key. Whatever somebody copied before stays readable for them. No older key opens the records of today, so keep a copy of the new one: without it they are lost. A role or a token that they made is still there, so replace the tokens and look at the roles."
             } else {
-                format!("The new key opens the namespace from now on. No record was touched. {runs} This is enough when somebody who knew the old key leaves. It is not if one hand may have the old key and the table keys from before, which is in every copy of the database: these two open the records of today as well. Then run the command again with another new key and --leaked. If you lose the new key, the same two are your way back{back}.")
+                "The new key opens the namespace from now on. No record was touched, and a service that runs goes on. Give it the new key at its next start. This is enough when somebody who knew the old key leaves. It is not if one hand may have the old key and the row of the table keys from before, which is in every copy of the database: these two open the records of today as well. Then run the command again with another new key and --leaked. If you lose the new key, the same two are your way back."
             });
         }
         show::json(&node_report(app, report)?);

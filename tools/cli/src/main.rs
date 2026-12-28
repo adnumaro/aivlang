@@ -632,9 +632,9 @@ enum Action {
         #[arg(long)]
         key: String,
     },
-    /// Give a namespace another root key, as when somebody who knew it leaves. It touches no record.
-    /// A service with its people in the database refuses them until it starts with the new key. The
-    /// old key still opens the records with the table keys from before, which is in every backup.
+    /// Give a namespace another root key, as when somebody who knew it leaves. It takes a moment,
+    /// touches no record, and a service that runs goes on. The old key still opens the records with
+    /// the row of the table keys from before, which is in every backup.
     Migrate {
         #[command(flatten)]
         db: database::Target,
@@ -645,8 +645,8 @@ enum Action {
             conflicts_with = "import_v1"
         )]
         from: Option<PathBuf>,
-        /// One hand may have the old key and the table keys from before, or somebody was inside the
-        /// service. Seal every record again with new keys. No request is answered
+        /// One hand may have the old key and the row of the table keys from before, or somebody was
+        /// inside the service. Seal every record again with new keys. No request is answered
         /// meanwhile, and afterwards no older key opens the records.
         #[arg(long, requires = "from")]
         leaked: bool,

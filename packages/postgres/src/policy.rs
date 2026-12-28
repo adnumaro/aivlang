@@ -87,16 +87,21 @@ const CONTRACT: &[Column] = &[
 ];
 /// The random keys that seal everything else, wrapped with the root key that the operator keeps.
 /// The service reads its row when it starts and never writes it. `holder` says whose keys they
-/// are: a byte for the sort of holder and 16 that say which one. 1 is the service, and 2 a person.
-/// Every row has the same size, so none says how long a name is.
+/// are: a byte for the sort of holder and 16 that say which one. 1 is the service, and 2 a person,
+/// whose row has no mark, because a key of the service seals it. Every row has the same size, so
+/// none says how long a name is.
 const KEPT: &str = "keys";
 const KEY: &[Column] = &[
     ("holder", "bytea", "(octet_length(holder) = 17)"),
-    ("mark", "bytea", "(octet_length(mark) = 8)"),
+    (
+        "mark",
+        "bytea",
+        "((octet_length(mark) = 0) OR (octet_length(mark) = 8))",
+    ),
     (
         "sealed",
         "bytea",
-        "((octet_length(sealed) >= 232) AND (octet_length(sealed) <= 1064))",
+        "((octet_length(sealed) >= 233) AND (octet_length(sealed) <= 1065))",
     ),
 ];
 /// The holder of the row that every namespace has.
@@ -997,16 +1002,16 @@ pub struct Person {
     pub new: Option<Named>,
 }
 
-/// The wrapped keys of a person, and the keyed digest of the name in them.
+/// The sealed keys of a person, and the keyed digest of the name in them.
 pub struct Named {
-    pub keys: Wrapped,
+    pub sealed: Vec<u8>,
     pub name: Vec<u8>,
 }
 
 fn arrive(tx: &mut Transaction<'_>, schema: &str, person: &Person) -> Result<(), String> {
-    let Some(Named { keys, name }) = &person.new else { return Ok(()) };
-    let sql = people::arrive(schema, ["$1::bytea", "$2::bytea", "$3::bytea", "$4::bytea"]);
-    match tx.execute(&sql, &[&person.number, &keys.mark, &keys.sealed, name]).map_err(failure)? {
+    let Some(Named { sealed, name }) = &person.new else { return Ok(()) };
+    let sql = people::arrive(schema, ["$1::bytea", "$2::bytea", "$3::bytea"]);
+    match tx.execute(&sql, &[&person.number, sealed, name]).map_err(failure)? {
         1 => Ok(()),
         _ => Err("Somebody else has just added this person or changed the key, so nothing has changed here. Run the command again.".into()),
     }
@@ -1153,10 +1158,10 @@ pub fn rename(db: &mut Client, plan: &Plan<'_>, old: &Kept, new: &Named) -> Resu
     let changed = tx
         .execute(
             &format!(
-                "UPDATE {schema}.{KEPT} k SET mark = $1, sealed = $2, name = $3 WHERE k.holder = $4 AND k.sealed = $5
-                   AND NOT EXISTS (SELECT FROM {schema}.{KEPT} o WHERE o.name = $3)"
+                "UPDATE {schema}.{KEPT} k SET sealed = $1, name = $2 WHERE k.holder = $3 AND k.sealed = $4
+                   AND NOT EXISTS (SELECT FROM {schema}.{KEPT} o WHERE o.name = $2)"
             ),
-            &[&new.keys.mark, &new.keys.sealed, &new.name, &old.holder, &old.keys.sealed],
+            &[&new.sealed, &new.name, &old.holder, &old.keys.sealed],
         )
         .map_err(failure)?;
     tx.commit().map_err(failure)?;
