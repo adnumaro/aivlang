@@ -1,0 +1,25 @@
+tools/cli/tests/people_postgres/two/diary.json
+  s_55ab8401dc7297::t_d186905b23548b 1-25
+tools/cli/tests/people_postgres/two/wiki.json
+  s_55ab8401dc7297::t_d186905b23548b 19
+tools/cli/tests/people_postgres/two.rs
+  s_55ab8401dc7297::t_d186905b23548b 10,306-309,490-493,495-502,505-514,875,880,892,894-907,909-910,916,919-921,933-935,938,943,948,953,961-962,966,976,981,986-992,995,998,1009-1066
+  s_55ab8401dc7297::t_c9bab964c9787b 314-316
+  s_55ab8401dc7297::t_eee1b63900c53f 944
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6d6db802e113fd30f072e69dc317f230550ed7d2",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
