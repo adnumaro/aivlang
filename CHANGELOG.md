@@ -12,7 +12,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - `aivk judge` and `aivk walk` read what a menu or a dialog holds, as if it were open, and so does a case: `button More about Boat`, `group More about Boat` and `dialog Finish this task`. They refuse a dialog without an `html.close`, an empty one, and two buttons with the same words that open different things. Links and buttons with the same words can stand in two menus.
 
-- A page can say what a design shows without words. The new [guide](docs/guide/pages/icons-and-states.md) has an example of each, and `examples/pages` uses them.
+- A page can say what a design shows without words. The new [guide](docs/guide/pages/icons-and-states.md) has an example of each, `examples/pages` uses them, and `aivk teach --design` says how to write them.
 
   - `html.svg(16, 16, Alt("Search"), [...])` draws an icon in the page itself, from `html.shape` with the path of a drawing tool, `html.circle`, `html.rect` and `html.g`. It holds no text, no address and no script, and takes its colors and lines from the stylesheet.
 
