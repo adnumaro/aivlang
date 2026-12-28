@@ -47,7 +47,7 @@ transfer_batches(Conn, Seal, {Prefix, Project} = Scope, Destination,
 %% INSERT RETURNING supplies this statement's new frames. A second branch
 %% reads only preexisting rows in the same PostgreSQL statement snapshot.
 %% Authenticate both and match the original texts of the command, with actor,
-%% patch and receipt. No application key or value is sent to PostgreSQL.
+%% request and receipt. No application key or value is sent to PostgreSQL.
 transfer_save(check, _) -> 0;
 transfer_save(_, []) -> 0;
 transfer_save({postgres, Conn, {Schema, Seal}}, Batch) ->

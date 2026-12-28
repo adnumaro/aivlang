@@ -168,7 +168,7 @@ gate_stored(#{<<"actor">> := Actor} = Stored) ->
             #{<<"value">> := #{Field := <<"Published">>}} = Rest,
             Rest
     end,
-    {write,_} = validate_write(gate_unpatch(maps:remove(<<"actor">>,Command))),
+    {write,_} = validate_write(gate_unasked(maps:remove(<<"actor">>,Command))),
     ok.
 
 gate_read(owner,Value) -> Value;
@@ -267,11 +267,11 @@ gate_ready(_,_,_,_,_) -> throw(aiv_denied).
 %% Select both the directory grammar and every operation from the same
 %% compiled mode. Only the HTTP router can supply a collection tuple.
 -ifdef(AIV_WEB).
-gate_unpatch(#{<<"patch">> := Hash} = Stored) ->
+gate_unasked(#{<<"asked">> := Hash} = Stored) ->
     true = map_size(web_collections()) > 0,
     hex(Hash),
-    maps:remove(<<"patch">>, Stored);
-gate_unpatch(Stored) -> Stored.
+    maps:remove(<<"asked">>, Stored);
+gate_unasked(Stored) -> Stored.
 
 gate_integrity(#{<<"value">> := Value}) -> related_validate(Value, web_collections()).
 gate_emit(Command, Previous, Live) -> live_commit(Command, Previous, Live).
@@ -432,7 +432,7 @@ gate_open() ->
     {_,_,_,Fields} = gate_policy(),
     lists:member(public,maps:values(Fields)).
 -else.
-gate_unpatch(Stored) -> Stored.
+gate_unasked(Stored) -> Stored.
 gate_integrity(_) -> ok.
 gate_emit(_,_,_) -> ok.
 gate_bindings(Map) -> gate_records(Map).

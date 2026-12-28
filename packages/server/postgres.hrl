@@ -489,7 +489,11 @@ pg_count(Conn, Schema, N) ->
 %% Acquire both classes in fixed order. Only a truncated keyed index is used
 %% for lock routing. A lock collision delays unrelated work. Lookups use all
 %% 32 bytes and compare the authenticated original identifiers as well.
-pg_prior(Conn, {Schema, Seal}, Id, Key) ->
+pg_prior(Conn, Storage, Id, Key) ->
+    case pg_receipt(Conn, Storage, Id, Key) of none -> none; {Command, _} -> Command end.
+
+%% The same with its texts, for a request whose version says what it asked for.
+pg_receipt(Conn, {Schema, Seal}, Id, Key) ->
     <<IdLock:32/signed, _/binary>> = Request = seal_index(Seal, <<"request">>, Id),
     <<KeyLock:32/signed, _/binary>> = seal_index(Seal, <<"entity">>, Key),
     %% The second lock consumes the row produced by the first. Keep the
@@ -499,12 +503,12 @@ pg_prior(Conn, {Schema, Seal}, Id, Key) ->
         "SELECT pg_catalog.pg_advisory_xact_lock(1095325201, $1), $2::integer AS key_lock) "
         "SELECT pg_catalog.pg_advisory_xact_lock(1095325202, key_lock) FROM request_lock"
     >>, [IdLock, KeyLock]),
-    case pg_load(Conn, Seal, <<"aiv_by_id">>, <<
+    case pg_cached(Conn, <<"aiv_by_id">>, <<
         "SELECT " ?AIV_COLUMNS " FROM ", Schema/binary,
         ".ledger WHERE request_id=$1"
     >>, [Request]) of
-        none -> none;
-        #{<<"id">> := Id} = Command -> Command
+        #{rows := []} -> none;
+        #{rows := [Row]} -> {#{<<"id">> := Id}, _} = pg_auth_frame(Seal, Row)
     end.
 
 -ifdef(AIV_WEB).

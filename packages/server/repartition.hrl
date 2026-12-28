@@ -160,7 +160,7 @@ rp_open(Seal, [_, Entity | _] = Row, Prior) ->
         none -> 0 = V, {#{}, <<>>};
         {Entity, Key, V, Prev, Hash} -> {Prev, Hash}
     end,
-    Command = maps:without([<<"actor">>, <<"patch">>], Stored),
+    Command = maps:without([<<"actor">>, <<"asked">>], Stored),
     ok = gate_integrity(Command),
     commit = vote(Command, Previous, fun(Input) -> typed_invoke(Input, aiv_schema(), fun rp_old_vote/3) end),
     {Entity, Key, V + 1, Value, crypto:hash(sha256, [Chain, Texts])}.

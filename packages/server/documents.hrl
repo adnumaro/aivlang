@@ -141,9 +141,11 @@ doc_action(Key, Name, Operation, Actor, Role, Live) ->
             Ops = related_ops(Changes, Role, Spec),
             Physical = doc_key(Key, Name, Id),
             StoredId = doc_hash([<<"request">>, Actor, Physical, Request]),
-            Patch = doc_hash([<<"batch">>, <<Base:64>>, term_to_binary(Changes, [deterministic])]),
-            case prior(StoredId, Physical, Live) of
-                #{<<"key">> := Physical, <<"actor">> := Actor, <<"patch">> := Patch} = Saved ->
+            Ask = {batch, Base, Changes},
+            {postgres, Conn, Ledger} = Live,
+            case pg_receipt(Conn, Ledger, StoredId, Physical) of
+                {#{<<"key">> := Physical, <<"actor">> := Actor, <<"asked">> := Asked} = Saved, [_, Part]} ->
+                    gate_require(Asked =:= seal_asked(Part, Ask)),
                     {receipt(Saved#{<<"key">> := Key, <<"id">> := Request}), replay};
                 none ->
                     {V, Previous} = row(Physical, Live),
@@ -152,7 +154,7 @@ doc_action(Key, Name, Operation, Actor, Role, Live) ->
                         ok ->
                             Cmd = #{<<"key">> => Key, <<"version">> => V, <<"id">> => Request},
                             Storage = Cmd#{<<"key">> := Physical, <<"id">> := StoredId,
-                                           <<"actor">> => Actor, <<"patch">> => Patch},
+                                           <<"actor">> => Actor, <<"asked">> => Ask},
                             doc_commit(Name, Id, Members, Ops, Previous, Cmd, Storage, Live)
                     end;
                 _ -> throw(aiv_denied)
@@ -224,7 +226,7 @@ doc_validate(Id, Members, Value) ->
     end, Members),
     related_local_links(Value, Local).
 
-%% The main request and document are locked by prior/3. Only a change to
+%% The main request and document are locked by pg_receipt. Only a change to
 %% membership or an external link needs secondary locks. Acquire *all*
 %% secondary locks in sorted order before consulting a target or its index.
 %% A concurrent delete takes the same lock as its incoming link writers.
