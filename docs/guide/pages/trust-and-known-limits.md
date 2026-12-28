@@ -139,6 +139,9 @@ None of this says that a program does what you wanted. A rule can have the right
 - The review of a contract shortens a long answer. It says how many values the program does not read, and does not show them. It also cuts long values and long lists that the program reads, and marks each cut. `aivk contract show` prints the whole answer.
 - Restoring an old version of a project together with its signature is accepted. An approval has no end date.
 - After `aivk form --merge` has joined two approvals, an operator reviews and signs the forms of the whole project again. There is no signature for a single form.
+- An approval and a recording have [two signatures by two algorithms](contracts.md#signing), so it is not enough to break one of them. But both parts of a private key lie in one file, and whoever reads that file can approve.
+- Where a trust file is set, the Kit needs an Erlang/OTP with OpenSSL 3.5 or newer. With an older one it answers `U020` with the version that it found, and approves nothing.
+- The signature of a recording has the name of the recording in the name of its file. If you rename the recording in `samples/gateway.toml`, rename the file too.
 - The Kit cannot tell an author from an approver who works under the same account of the computer.
 
 ### Other targets

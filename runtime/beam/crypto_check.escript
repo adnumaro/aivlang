@@ -30,8 +30,12 @@ main([Cipher]) ->
         ok = reject(Other, Saved),
         Providers = [Lib || {_,_,Lib} <- crypto:info_lib()],
         true = Providers =/= [],
+        Known = crypto:supports(public_keys),
         io:put_chars([json:encode(#{otp => list_to_binary(erlang:system_info(otp_release)),
               providers => Providers, cipher => list_to_binary(Cipher),
+              %% Whether this OTP can check an approval, which has a signature of each.
+              signatures => #{'Ed25519' => lists:member(eddsa, Known),
+                              'SLH-DSA-SHA2-128s' => lists:member(slh_dsa_sha2_128s, Known)},
               round_trip => true, rejected => [changed_tag,changed_revision,wrong_scope]}), $\n])
     catch _:_ -> halt(74) end.
 

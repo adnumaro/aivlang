@@ -79,7 +79,7 @@ pub fn record(
                 .map(|c| (c.file, problem("U006", c.line, &c.name, c.why)))
                 .collect();
             if found.is_empty() {
-                doubt(trust.as_ref(), name, &seal, &basis.samples, None)?
+                doubt(trust.as_ref(), name, &parts, &seal, &basis.samples, None)?
             } else {
                 Err(refusal(found))
             }
@@ -90,11 +90,12 @@ pub fn record(
     if may == May::Nothing {
         approval?;
     }
-    // Find a key that does not count before anything is sent.
+    // Find a key that does not count before anything is sent. Only a signature shows that
+    // nobody damaged it.
     let signer = match (key, &trust) {
         (Some(file), Some(trust)) => {
             let key = Key::read(root, file)?;
-            trust.sign(Role::Recorder, &key, "aiv/probe/v1")?;
+            trust.sign(Role::Recorder, &key, "aiv/probe/v1", &[])?;
             Some((trust, key))
         }
         (None, None) => None,
@@ -238,9 +239,10 @@ pub fn record(
         let time = result["at"].as_str().unwrap_or("");
         let mark = evidence::mark(&at, time, call, &read[call][sample]);
         entry.origin = format!("recorded {at} {time} {mark}");
+        let mut signature = None;
         if let Some((trust, key)) = &signer {
-            let signature = trust.sign(Role::Recorder, key, &trust.recording(name, &mark))?;
-            entry.origin += &format!(" {} {signature}", key.name);
+            signature = Some(trust.sign(Role::Recorder, key, &trust.recording(name, &mark), &[])?);
+            entry.origin += &format!(" {}", key.name);
         }
         let held = hold(root)?;
         let mut text = text(root, &file)?.unwrap_or_default();
@@ -253,6 +255,9 @@ pub fn record(
             text.push_str(if text.ends_with('\n') { "\n" } else { "\n\n" });
         }
         text += &written(&entry)?;
+        if let Some(signature) = signature {
+            held.put(&trust::sig(&file, &title), signature)?;
+        }
         held.put(&file, text)
     };
     keep().map_err(|why| {
