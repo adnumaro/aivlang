@@ -23,7 +23,7 @@ With [the people in the database](access-and-roles.md#people-in-the-database), t
 | `kinds` | how many kinds of record there are, which kind lies in which other one, the values of `write.by` and `share.by`, how many records each person may have, whether it has a `public.when` or a `name.field` and when one of them changed, and about how long the description of the type is |
 | `records` | of which kind each record is, in which records it lies, in what order all of them were created, and whether everybody may see it now. If the kind has a `name.field`, which records have a name, and that a record has again a name that it or another one in the same place had before |
 | `people` | how many records of each kind a person owns |
-| `keys` | how many people the service knows, and how many records [stand for a person](access-and-roles.md#whom-a-record-is-about). Two copies also show who got another name in between, and that somebody has a name that another person had before |
+| `keys` | how many people the service knows, and how many records [stand for a person](access-and-roles.md#whom-a-record-is-about). Two copies also show whose row is another one in between. It got another name, or somebody was closed, taken back or [erased](erasing-a-person.md), and the table does not say which. They show too that somebody has a name that another person had before |
 | `tokens` | which tokens belong to the same person |
 | `grants` | who has which role on which record, and in what order they got it |
 | `grant_history` | each change of a role: when, by the clock of the service, on which record, for whom, to which role and by whom |
@@ -55,7 +55,7 @@ The row of the service has four keys. Beside each one stands a number that says 
 | 3 | it makes the references `actor` and `author`, which [stand for a person](several-kinds.md#an-operation-reads-other-records) in one record. With the people in the database they come from the 16 bytes of the person and this key, and otherwise from the name and this key |
 | 5 | it encrypts the rows of people in `keys`, and nothing else |
 
-In the row of a person, 4 stands beside the name. A program that finds a number there that it does not know takes nothing from the row, because a later version can mean something by it that changes the rest.
+In the row of a person, 4 stands beside the name. If the person is [closed](erasing-a-person.md#the-days-to-think-again), 7 stands beside the time until which that can be undone. In the row of somebody who is erased, 6 stands beside the day of that, and the row has no key and no name any more. A program that finds a number there that it does not know takes nothing from the row, because a later version can mean something by it that changes the rest.
 
 Each value is encrypted with a key of its own, which follows from the first one and from 24 random bytes that lie beside the value. The cipher is [XAES-256-GCM](https://c2sp.org/XAES-256-GCM). So one service can encrypt far more values than any database holds. A value also belongs to its place, which is the namespace, the table and the row. If somebody moves it to another place or changes one byte of it, it does not open.
 
@@ -94,6 +94,8 @@ Everything changes together or nothing does. If the command is stopped before it
 
 The old key and an older row of `keys` open none of these records any more. So there is no way back either: if you lose the new key, the records are lost.
 
+At the end the command lets PostgreSQL write the table `keys` anew, because its file still has the old row of the service, and that one opens every version from before. The files of the other tables keep old versions until PostgreSQL writes their pages again, and the log of PostgreSQL for as long as you keep it. So a copy of the files from before the change opens with the old key, like any backup.
+
 With both ways, keep the old key for as long as you keep a backup from before the change, because only the old key opens it.
 
 ## Different logins
@@ -103,7 +105,7 @@ Two logins of the database keep two kinds of work apart:
 - The **deployment** login creates the tables and activates the roles. It is for a person, and only for that moment.
 - The **service** login can add rows and read them. It cannot change a row, delete one or change the rules of the tables. In the table with [the sessions of browsers](pages-of-a-service.md#signing-in-with-a-browser) it can delete a row, to end a session. It has no access to the table `activations`.
 
-With the people in the database, the service login cannot even add a version of a record by itself. It reads the tables and calls three functions that `aivk deploy` installs: one writes a version, one creates a record and one shares it. Each function checks the token and the role in the same step in which it writes. The first two also check that whoever owned a record when the service took their key still owns it. The one that shares also adds a row to `keys` if nobody has the name yet, and only together with the role. The one that creates adds the row of a record that stands for a person, and only together with the record. No function changes or deletes a row there.
+With the people in the database, the service login cannot even add a version of a record by itself. It reads the tables and calls three functions that `aivk deploy` installs: one writes a version, one creates a record and one shares it. Each function checks the token and the role in the same step in which it writes. The first two also check that whoever owned a record when the service took their key still owns it, and that everybody with a piece in the version still has the row in `keys` that the service has read. So nothing goes under the key of somebody who was [erased](erasing-a-person.md) in the meantime. The one that shares also adds a row to `keys` if nobody has the name yet, and only together with the role. The one that creates adds the row of a record that stands for a person, and only together with the record. No function changes or deletes a row there.
 
 ```sh
 aivk deploy shop --postgres shop
@@ -124,6 +126,8 @@ aivk audit shop --postgres shop --deep
 
 The service itself refuses to work if the tables do not have the rules that it expects.
 
+With the people in the database it also says how many of them are [closed or erased](erasing-a-person.md), and `--erased` compares the list of everybody who is erased with the tables.
+
 An audit looks at one moment. It does not repeat the decisions, so it cannot tell whether a rule was right.
 
 ### Somebody who writes the tables
@@ -143,6 +147,7 @@ They can still take things away and bring old ones back:
 | do the same with two records that stand for a person | what is there still says whose it is. A new record about one of them is refused | the service, if somebody creates one, and the audit |
 | take that digest away | the person goes on. A role for their name goes to somebody new with the same name | the audit |
 | put back the row of a person from before they got another name | they have the old name again | nobody |
+| put back the row of a person from before they were closed or erased | they are back, and so is what they had in the versions that are still as they were then | the audit, if it gets [the list](erasing-a-person.md#after-a-restore) |
 | put back an older row of `records` | what lies in a hidden record is visible to everybody again, such as the comments on a draft. The draft itself is not | the audit |
 | put back an older role or token | the person has it again | nobody |
 | put back the row of a session of a browser that has ended | the cookie of that session signs the person in again, until [its time](pages-of-a-service.md#signing-in-with-a-browser) is over | nobody |

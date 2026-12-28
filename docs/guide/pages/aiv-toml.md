@@ -29,7 +29,7 @@ A000 · aiv.toml · It has no start. It holds entry, [encryption] and [postgres]
 | `encryption` | the cipher, a name for the key, and the variable that holds it. The key itself never goes into the file |
 | `postgres` | the role of the database that the service uses |
 
-Only a service on PostgreSQL needs the last two. `postgres` can also name [several servers](deployment.md), with `shards` and `rebalance`.
+Only a service on PostgreSQL needs the last two. `postgres` can also name [several servers](deployment.md), with `shards` and `rebalance`, and say in `backup_days` for how many days [your backups](erasing-a-person.md#backups) live.
 
 A transaction needs `encryption` and `postgres`, and Aiv refuses a project that leaves them out:
 
@@ -69,6 +69,7 @@ The file of a form holds the names of its fields and their values. If a later ve
 | [`outbound/NAME`](contracts.md) | a service outside the program, with its address and its calls |
 | [`pages/MODULE`](a-site.md#the-address-of-each-page) | the address of each page of a site in `path`, and the fields after the `?` in `state`. `view` names the function that gives the pages, `write` the values of the pages that become files, `missing` the page for a wrong address, `failed` the one for a view that stops and `sign_in` the one for somebody who has to sign in. `session_minutes` says how long a browser [stays signed in](pages-of-a-service.md#signing-in-with-a-browser) to a service |
 | [`acts/MODULE`](forms-and-acts.md#what-each-act-does) | what the service does for each act of a form, in `does`, and the functions `done`, `refused` and `say` with what a person reads |
+| [`people/service`](erasing-a-person.md#the-days-to-think-again) | for how many days somebody can come back after an operator has closed them, in `erase_days`. A service with its people in the database can have one such form. Without it there are 7 days |
 | [`queue/RECORD`](delivery-and-recovery.md) | which call a record asks for in each state |
 | `visible/TABLE` | the columns of a table that SQL can show |
 | `transitions/MODULE` | the balances of a function that moves amounts between them. Its other numbers and its inputs are types in a file beside the form. The command `aivc` compiles such a function to a native program. The repository has one in `examples/transfer` |

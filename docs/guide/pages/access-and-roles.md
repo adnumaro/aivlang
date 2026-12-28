@@ -250,7 +250,7 @@ So nobody learns from a number that something hidden has changed, or how often. 
 
 The service counts for everybody without a role, for members, for editors and for the owner. Where editors [approve a publication](#approving-a-publication), every change counts for them, also one of a field that they do not read, because an approval is for one version and no other. A draft that everybody can see from now on is version 1 for them, however often it changed before, and so is a comment that lies below it. How many versions there really are stands in the database, and no answer says it.
 
-If another form opens or closes a field, or a record around this one is published or hidden, somebody gets something else and keeps their number until the next change that they see. So a program that keeps copies has to read them again after that.
+If another form opens or closes a field, or a record around this one is published or hidden, somebody gets something else and keeps their number until the next change that they see. So a program that keeps copies has to read them again after that. The same holds after somebody is [erased](erasing-a-person.md). While they are only closed, whoever would read a field about them gets a number that is larger by 1,000,000,000 with the record.
 
 Where a record has [lists that several people change](lists-and-documents.md), the number counts every version and is the same for everybody.
 
@@ -301,6 +301,8 @@ aivk people rename bob bob.gil shop --postgres shop
 Only the name changes. The records, the roles and the tokens stay theirs, they are still the author of what they wrote, and a request that they repeat is still the same request. If the new name is taken, the command says so and changes nothing. Whoever is added as `bob` after that is somebody else and has nothing of the first one.
 
 `aivk people add` with a name that is there gives that person one token more. It also says how many records, roles and tokens they have already, so you notice if you mean somebody else.
+
+Nothing of a person goes with their tokens. [Erasing a person](erasing-a-person.md) takes what is about them.
 
 The database learns more here: which rows belong to the same person, with which role, and when a role changed. It also sees how many kinds of record there are, which records are of one kind or lie in the same one, and which of them everybody may see. The names of people, kinds and records are encrypted, and the name of a person stands in one row alone. Each row that gives a right also has a seal, made with the key of the service. The service ignores a row whose seal does not fit, for example one that somebody copied to another record. `aivk audit --deep` finds such a row.
 
@@ -434,7 +436,7 @@ Whoever [signs the forms](#signing-the-rules) reads these lines, with every fiel
 
 An answer has to lead to somebody. Nobody owns a record that the staff creates in another one, so `owner` is refused there with `U046`. `above` skips a record around it that nobody owns, and takes the next one. The Kit guesses nothing from the name of a field, such as `email`.
 
-What is about somebody lies under [a key of their own](storage-keys-and-audit.md#the-key), in every version of a record. No command erases a person yet. A service whose people stand in a file has no such line in its forms, and no way to erase anybody.
+What is about somebody lies under [a key of their own](storage-keys-and-audit.md#the-key), in every version of a record. The guide on [erasing a person](erasing-a-person.md) shows what happens when that key goes. A service whose people stand in a file has no such line in its forms, and no way to erase anybody.
 
 If a field such as `client` names somebody else from now on, what was about the former client does not stay with the new one. It is `Error(Nil)`, unless the request gives another value. A record that is about a client as a whole never gets another client.
 
