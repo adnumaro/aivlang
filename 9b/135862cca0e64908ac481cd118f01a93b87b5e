@@ -1,0 +1,44 @@
+tools/cli/src/judge/compare/pixels.js
+  s_02d958bd5f8824::t_65d9e0cd6d554c 3,99-115,119-129,167,170,173,177-180
+  s_02d958bd5f8824::t_88d80e11543dcf 39-48,59,61
+CHANGELOG.md
+  s_02d958bd5f8824::t_b2abceff32b6d8 17-30
+docs/research/roadmap.md
+  s_02d958bd5f8824::t_ae78dd7d1701c7 38
+tools/cli/src/judge/compare.rs
+  s_02d958bd5f8824::t_2c757b2d432389 662,665-668,671,673,677-678,1278,1313
+  s_02d958bd5f8824::t_88d80e11543dcf 31-33,1220-1223,1231-1233,1441
+  s_02d958bd5f8824::t_65d9e0cd6d554c 651-661,663-664,669-670,672,674-676,679-686,1317
+  s_02d958bd5f8824::t_5921d9c96d3bd4 426-427,475,604,1272,1274-1277,1288,1290-1291,1294-1312,1314-1316,1318-1319,1684
+tools/cli/src/judge/compare/page.js
+  s_02d958bd5f8824::t_65d9e0cd6d554c 125,143,145,152-159
+docs/guide/pages/comparing-with-a-design.md
+  s_02d958bd5f8824::t_700962a0e3a087 9-20,38
+  s_02d958bd5f8824::t_2c757b2d432389 162
+  s_02d958bd5f8824::t_c64250e7ce08a2 73
+docs/research/current.md
+  s_02d958bd5f8824::t_ae78dd7d1701c7 31-32
+tools/cli/tests/compare.rs
+  s_02d958bd5f8824::t_2c757b2d432389 517-529,531-551,553-565
+  s_02d958bd5f8824::t_c551b67d495571 530,552
+docs/research/status.md
+  s_02d958bd5f8824::t_ae78dd7d1701c7 31-32
+docs/guide/pages/trust-and-known-limits.md
+  s_02d958bd5f8824::t_ae78dd7d1701c7 53-54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9b135862cca0e64908ac481cd118f01a93b87b5e",
+  "prompts": {},
+  "sessions": {
+    "s_02d958bd5f8824": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf503fc5-0eb0-4a0c-afc1-abed305a51d7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
