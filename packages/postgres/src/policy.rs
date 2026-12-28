@@ -101,7 +101,7 @@ const KEY: &[Column] = &[
     (
         "sealed",
         "bytea",
-        "((octet_length(sealed) >= 233) AND (octet_length(sealed) <= 1065))",
+        "((octet_length(sealed) >= 297) AND (octet_length(sealed) <= 1065))",
     ),
 ];
 /// The holder of the row that every namespace has.

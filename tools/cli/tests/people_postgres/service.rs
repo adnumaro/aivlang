@@ -670,6 +670,13 @@ fn a_person_can_own_more_records_than_the_file_allows() {
     let host = app.serve();
     host.create("alice", "more");
     assert_eq!(app.space.one::<i32>("SELECT owned FROM $S.people"), 66);
+    // No seal covers that count. Whoever writes the table takes all room from Alice or gives her more,
+    // and the audit does not notice.
+    app.space.run("UPDATE $S.people SET owned = 1000000");
+    host.denied("alice", "POST", "", &creation("none"));
+    app.space.run("UPDATE $S.people SET owned = 0");
+    host.create("alice", "room");
+    app.ok(app.kit("audit").args(["--deep", "--json"]), None);
 }
 
 #[test]

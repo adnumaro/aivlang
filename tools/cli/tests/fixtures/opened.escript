@@ -32,7 +32,7 @@ main(["erase" | Whom], Ns, Schema, Pool) ->
         #{rows := [[Holder]]} = aiv_entry:pg_query(Conn, <<"SELECT holder FROM ", Schema/binary, ".keys WHERE name=$1">>, [Index]),
         #{num_rows := Done} = aiv_entry:pg_query(Conn, <<"UPDATE ", Schema/binary, ".keys SET sealed=$2, name=$3 WHERE holder=$1">>,
             [Holder | aiv_entry:people_held(Seal, Holder, [{6, 1, <<>>} | Kept])]),
-        233 = byte_size(aiv_entry:seal_keep(Own, Holder, [{6, 1, <<>>} | Kept])),
+        297 = byte_size(aiv_entry:seal_keep(Own, Holder, [{6, 1, <<>>} | Kept])),
         Done
     end, [{timeout, infinity}]);
 main(["parts"], Ns, Schema, Pool) ->

@@ -9,7 +9,7 @@ Every version of a record is a row of its own. The service adds rows and never c
 The database does learn some things:
 
 - how many records and versions there are, about how large they are and when each one is used. The service makes every text a little longer before it encrypts it, by less than an eighth, so many texts have the same size
-- how large the first of the [pieces](#the-key) of a version is. That tells about how long the key of the record is, how many fields it has and, with the people in the database, about how many people it is about
+- how large the first of the [pieces](#the-key) of a version is. That tells about how long the key of the record is, how many fields it has and, with the people in the database, about how many people have a piece in it
 - which rows belong to the same record, without knowing which record it is
 - whether two copies of the database have the same [key](#the-key), and nothing about the key itself
 - how many times the service has got [new keys after a leak](#after-a-leak-of-the-key)
@@ -46,18 +46,22 @@ Your key encrypts no record. `aivk deploy` makes random keys for the service, en
 
 With [the people in the database](access-and-roles.md#people-in-the-database), each person has a row in `keys` too. It has their name, a key that encrypts what is [about them](access-and-roles.md#whom-a-record-is-about), and 16 random bytes that stand for the person wherever the service needs more than their number. A record that stands for a person without an account has such a row as well, with a key and without a name. A key of the service encrypts these rows, and not yours. Each request opens the row of whoever asks. Without it their token gives no right.
 
-The row of the service has four keys:
+The row of the service has four keys. Beside each one stands a number that says what it is for:
 
-| Key | What it is for |
+| Number | What the key is for |
 |---|---|
-| the first | it encrypts every value, except what is about a person |
-| the second | it makes the numbers by which the database finds a request, a record, a token and a name |
-| the third | it makes the references `actor` and `author`, which [stand for a person](several-kinds.md#an-operation-reads-other-records) in one record. With the people in the database they come from the 16 bytes of the person and this key, and otherwise from the name and this key |
-| the fourth | it encrypts the rows of people in `keys`, and nothing else |
+| 1 | it encrypts every value, except what is about a person |
+| 2 | it makes the numbers by which the database finds a request, a record, a token and a name |
+| 3 | it makes the references `actor` and `author`, which [stand for a person](several-kinds.md#an-operation-reads-other-records) in one record. With the people in the database they come from the 16 bytes of the person and this key, and otherwise from the name and this key |
+| 5 | it encrypts the rows of people in `keys`, and nothing else |
+
+In the row of a person, 4 stands beside the name. A program that finds a number there that it does not know takes nothing from the row, because a later version can mean something by it that changes the rest.
 
 Each value is encrypted with a key of its own, which follows from the first one and from 24 random bytes that lie beside the value. The cipher is [XAES-256-GCM](https://c2sp.org/XAES-256-GCM). So one service can encrypt far more values than any database holds. A value also belongs to its place, which is the namespace, the table and the row. If somebody moves it to another place or changes one byte of it, it does not open.
 
 A version of a record is encrypted in pieces. The first one says who wrote the version and when, and has the names of its fields. The second one has the fields. With the people in the database it has only the fields about nobody, and there is one more piece for each person whom other fields are about, under the key of that person. The first piece says which fields are in which one, so the service asks only for the keys that an answer needs. The list of the documents in a project opens only the first piece of each, however large the documents are.
+
+With the people in the database, the first piece also has a digest of the request that wrote the version, so that the service knows the same request if it comes again. The digest is made with random bytes from every other piece. So only whoever opens all of them can test a guess about what the request said, and once one of these people is erased nobody can. Sometimes a request says more than the program stores. Then whoever sent it and everybody whom the record is about, before the change or after it, have a piece in the version, also without a field in it.
 
 ### Another key
 
@@ -142,10 +146,12 @@ They can still take things away and bring old ones back:
 | put back an older row of `records` | what lies in a hidden record is visible to everybody again, such as the comments on a draft. The draft itself is not | the audit |
 | put back an older role or token | the person has it again | nobody |
 | put back the row of a session of a browser that has ended | the cookie of that session signs the person in again, until [its time](pages-of-a-service.md#signing-in-with-a-browser) is over | nobody |
+| change a piece of a version of a record | nobody who would read something in it gets the record, and nobody writes over it | the service, if somebody asks for something in it and it is not the first piece, and the audit |
 | remove the last versions of a record | the record says what it said before | nobody |
 | remove a role | the person loses it | nobody |
 | remove a row of `records` | nobody gets the record any more. What lies in it stays for people with a role | nobody |
 | change `seq` | a list has another order | nobody |
+| change the number in `people` | the person can create more records than the limit, or none any more. [New keys after a leak](#after-a-leak-of-the-key) count them again | nobody |
 | put a version that the service had encrypted and the database had refused in the place of the one that it stored | the record says what that request wanted. A log with the parameters of the statements has such versions | nobody |
 | change the time of a row in `grant_history`, or anything else in it | the row does not open any more. The service never reads this table | `aivk migrate --leaked`, which stops and names the row |
 | remove a row of `grant_history`, or put it there twice | the history says less or the same again | nobody |

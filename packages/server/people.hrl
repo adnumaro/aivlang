@@ -70,11 +70,17 @@ record_grows(Kind, Role) ->
     Most > 0 orelse min(people_height(Role), 2) >= Least.
 
 %% Only open_frame reads a stored command. No client sends these fields.
-gate_stored(#{<<"actor">> := Actor, <<"kind">> := Tag, <<"made">> := [Author, Created], <<"asked">> := Asked} = Stored) ->
+gate_stored(Stored) ->
+    #{<<"actor">> := Actor, <<"kind">> := Tag, <<"made">> := [Author, Created], <<"asked">> := Asked} = people_headed(maps:remove(<<"value">>, Stored)),
     [match = hex(Value) || Value <- [Actor, Author, Asked]],
     true = is_binary(Tag) andalso is_integer(Created),
-    {write, _} = validate_write(maps:without([<<"actor">>, <<"kind">>, <<"made">>, <<"asked">>], Stored)),
+    {write, _} = validate_write(maps:with([<<"id">>, <<"key">>, <<"version">>, <<"value">>], Stored)),
     ok.
+
+%% What the head of a version says, with exactly these names. One name more comes from a later program
+%% and can change what the others mean, so nobody gets anything of that version here.
+people_headed(#{<<"actor">> := _, <<"asked">> := _, <<"id">> := _, <<"key">> := _, <<"kind">> := _, <<"made">> := _, <<"version">> := _} = Head)
+        when map_size(Head) =:= 7 -> Head.
 
 pg_requests({aiv_pg, First, _}, _) ->
     true = unlink(First),
@@ -315,9 +321,10 @@ people_who(#{people := Own}, Person, Row) ->
     case seal_kept(Own, seal_person(Person), Row) of
         closed -> closed;
         Keys ->
-            case seal_opens(Keys) of
-                erased -> erased;
-                Opens -> (seal_who(Keys))#{person => Person, held => Keys, opens => Opens}
+            case {seal_opens(Keys), seal_who(Keys)} of
+                {erased, _} -> erased;
+                {_, closed} -> closed;
+                {Opens, Who} -> Who#{person => Person, held => Keys, opens => Opens}
             end
     end.
 
@@ -569,7 +576,7 @@ people_record(Seal, Self, #{name := Kind, tag := Tag, reads := Most} = K,
 people_head(_, _, _, [nil, nil, nil, nil]) -> {0, none, []};
 people_head(Seal, #{tag := Tag}, Key, [Request, Entity, Revision, Frame]) ->
     {Parts, About} = open_head(Seal, 0, [Request, Entity, Revision, byte_size(Frame), Frame]),
-    #{<<"kind">> := Tag, <<"key">> := Key, <<"version">> := V, <<"made">> := Made} = Command = json:decode(About),
+    #{<<"kind">> := Tag, <<"key">> := Key, <<"version">> := V, <<"made">> := Made} = Command = people_headed(json:decode(About)),
     [Request, Entity, Revision] = seal_metadata(Seal, Command),
     {V + 1, Made, Parts}.
 
@@ -604,11 +611,16 @@ people_filled(#{holders := All} = Seal, #{kind := Kind, frame := Frame, parts :=
     case lists:all(fun(Holder) -> is_map_key(Holder, All) end, Needed) andalso not Gone() of
         false -> [];
         true ->
-            Value = open_value(open_parts(Seal, 0, Frame, Parts, fun(_, Names) -> people_any(Names, Fields) end)),
             %% A field that no part names came after this version, and it can be missing.
             Named = lists:append([Names || {_, Names, _} <- Parts]),
             Later = #{Field => null || {Field, {nullable, _}} <- Typed, not lists:member(Field, Named)},
-            [Record#{value => maps:merge(Later, Value), holders => maps:with(Needed, All)}]
+            try open_value(open_parts(Seal, 0, Frame, Parts, fun(_, Names) -> people_any(Names, Fields) end)) of
+                Value -> [Record#{value => maps:merge(Later, Value), holders => maps:with(Needed, All)}]
+            catch error:_ ->
+                %% The keys are there and a part does not open with them, so the version is damaged.
+                request_event(#{event => changed_row, row => people_where(<<"ledger">>, Frame)}),
+                []
+            end
     end.
 
 %% The seal with the keys of these holders. Whoever is erased has `erased` in the place of a key, and
@@ -954,7 +966,7 @@ people_changes(#{name := Kind, operated := Operated} = K, Key, Id, V, Ask, Ns, D
             Bound = Command#{<<"id">> := Request, <<"value">> => Next, <<"actor">> => Actor, <<"kind">> => maps:get(tag, K),
                              <<"made">> => First, <<"asked">> => Ask},
             Known = maps:merge(people_same(K, Record, Next), case Role of owner -> #{owner => people_me(Self)}; _ -> #{} end),
-            {Keyed, Values, Owned, Owners} = people_laid(Live, Self, K, Record#{whole => people_name(K, Key)}, Known, Next, Input =/= none orelse Next =/= Asked),
+            {Keyed, Values, Owned, Owners} = people_laid(Live, Self, K, Record#{whole => people_name(K, Key)}, Known, Next, Ask),
             [Index, Entity, Revision, Frame] = seal_frame(Keyed, 0, Bound, seal_texts(Bound, Values)),
             {Rest, Seen} = people_rests(maps:remove({Kind, Key}, Given)),
             #{above := Above, names := Names, shown := Before} = Record,
@@ -999,18 +1011,25 @@ people_former(#{about := About}, Old, Next) ->
 %% fields of each part by their holders, and who has to own which record for it to be right when
 %% PostgreSQL stores it. `Known` has whoever is known without a question.
 %%
-%% If a request types something and the program does not store all of it, no part says about whom that
-%% was. Then whoever sent it has an empty part, so that the digest of the request needs their salt.
-people_laid({postgres, Pool, {Schema, Seal}}, #{person := Person, opens := Opens}, #{about := About}, Record, Known, Next, Typed) ->
-    Mine = seal_person(Person),
+%% If the request says something that the version does not store, nothing tells about whom that was.
+%% So whoever sent it and everybody whom the record is about, before the change or after it, has a
+%% part then, also an empty one. The digest of the request needs the salt of each, and nobody can
+%% test a guess about it any more once one of them is erased.
+people_laid({postgres, Pool, {Schema, Seal}}, Self, #{about := About}, Record, Known, Next, Ask) ->
     Wishes = #{Whose => people_wish(Whose, Record, Next) || Whose <- maps:values(About), Whose =/= nobody, not is_map_key(Whose, Known)},
     Found = people_wished(fun(Name, Sql, Params) -> people_query(Pool, Name, Sql, Params) end, Schema, Seal, lists:usort(maps:values(Wishes))),
     All = maps:merge(Known, #{Whose => map_get(Wish, Found) || Whose := Wish <- Wishes}),
     Values = people_parts(fun(Field) -> case map_get(Field, About) of nobody -> nobody; Whose -> map_get(Whose, All) end end, Next),
+    Keys = maps:merge(maps:get(holders, Record, #{}), maps:from_list([people_me(Self) | [Holder || _ := {_, _} = Holder <- All]])),
+    Empty = #{[Holder] => #{} || people_unstored(Ask, Next), Holder := {_, _} <- Keys},
     Owns = [{Entity, Owner} || {owner, Entity} := {<<2, Owner:16/binary>>, _} <- Found],
-    {Seal#{holders => maps:from_list([{Mine, Opens} | [Holder || _ := {_, _} = Holder <- All]])},
-     lists:sort(maps:to_list(case Typed andalso not is_map_key([Mine], Values) of true -> Values#{[Mine] => #{}}; false -> Values end)),
-     [Entity || {Entity, _} <- Owns], [Owner || {_, Owner} <- Owns]}.
+    {Seal#{holders => Keys}, lists:sort(maps:to_list(maps:merge(Empty, Values))), [Entity || {Entity, _} <- Owns], [Owner || {_, Owner} <- Owns]}.
+
+%% Whether a request says something that this version does not store. Nobody can say what the program
+%% does with the input of an operation.
+people_unstored({operation, _, Input}, _) -> Input =/= none;
+people_unstored({input, Input}, _) -> Input =/= none;
+people_unstored({_, Said}, Next) -> maps:with(maps:keys(Said), Next) =/= Said.
 
 %% While a record names the same person, the last version says who that is. So nobody looks for a
 %% row, and it still holds after the record of that person got another type and was left behind.
@@ -1264,7 +1283,7 @@ people_made(#{tag := Tag, within := Within, owned := Most} = K, Id, Ask, Ns, #{r
                      <<"made">> => [Actor, Time], <<"asked">> => Ask},
     {Number, Name, Entity} = {people_number(Seal, Tag), people_name(K, Key), people_entity(Seal, K, Key)},
     {Known, Row} = people_standing(Seal, K, Name),
-    {Keyed, Values, Owned, Owners} = people_laid(Live, Self, K, #{above => Above}, Known#{owner => people_me(Self)}, Value, element(1, Ask) =:= input andalso Ask =/= {input, none}),
+    {Keyed, Values, Owned, Owners} = people_laid(Live, Self, K, #{above => Above}, Known#{owner => people_me(Self)}, Value, Ask),
     [Index, Entity, 1, Frame] = seal_frame(Keyed, 0, Bound, seal_texts(Bound, Values)),
     {Rest, Seen} = people_rests(Given),
     {Shown, Label} = {people_shown(K, Value), people_label(Seal, K, Parent, Value)},

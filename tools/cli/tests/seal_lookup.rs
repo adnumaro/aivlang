@@ -50,6 +50,23 @@ fn the_key_of_a_record_in_a_batch_stays_the_same() {
     holds(include_str!("../../../packages/server/records.hrl"), &["rec_key"], main);
 }
 
+/// A head says exactly what this host knows. One with a name more comes from a later program, and what
+/// that means can change the rest.
+#[test]
+fn a_head_with_another_name_opens_for_nobody() {
+    let main = r#"
+    Seal = seal_keys(<<"shop">>, <<"typed">>, seal_new()),
+    Head = #{<<"id">> => <<"one">>, <<"key">> => <<"k">>, <<"version">> => 0, <<"kind">> => <<"bill 1">>, <<"made">> => [<<"ana">>, 1],
+             <<"actor">> => <<"ana">>, <<"asked">> => {write, #{}}, <<"value">> => #{<<"total">> => 1}},
+    Reads = fun(Command) ->
+        try people_head(Seal, #{tag => <<"bill 1">>}, <<"k">>, seal_frame(Seal, 0, Command)) of {1, _, [_]} -> reads catch error:_ -> refused end
+    end,
+    reads = Reads(Head),
+    [refused, refused, refused] = [Reads(One) || One <- [Head#{<<"closed">> => true}, maps:remove(<<"actor">>, Head), maps:remove(<<"actor">>, Head#{<<"closed">> => true})]].
+"#;
+    holds(include_str!("../../../packages/server/people.hrl"), &["people_head", "people_headed"], main);
+}
+
 /// What the queue keeps beside the ledger, with the functions of its host: an answer opens in its
 /// own namespace alone, and a commit and a ticket have their names from the head of the version. So
 /// both stay when the fields are destroyed, and another version has others.

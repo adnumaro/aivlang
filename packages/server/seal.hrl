@@ -16,9 +16,14 @@
 %% A list of two holders is free for a datum about two people, and refused so far.
 %%
 %% `asked` in a head says what the request held, so that a repeated one is known. It is
-%% HMAC-SHA-256 of seal_form(Request), and the key is the salts of all parts in their order, one
-%% after the other. So only whoever opens every part can test a guess, and once the fields of one
-%% part are destroyed nobody can.
+%% HMAC-SHA-256 of seal_bound(seal_form(Request)), and the key is the salts of all parts in their
+%% order, one after the other. So only whoever opens every part can test a guess, and once the
+%% fields of one part are destroyed nobody can. If a version does not store all that its request
+%% said, whoever sent it and everybody whom the record is about, before the change or after it, has
+%% a part there, also without a field.
+%%
+%% A program refuses what it does not know: a use in a row of `keys`, a name in a head, and anything
+%% more about a part. A later one can mean something by it that changes the rest.
 %%
 %% A text is rounded up before it is sealed, so its size says little.
 %%
@@ -67,6 +72,9 @@ seal_standing() -> <<3, (crypto:strong_rand_bytes(16))/binary>>.
 %% seals the rows of people in `keys` and nothing else, so a process of its own can have it some day,
 %% and the one with the pages need not. The last one is no key. It says that whoever has this row is
 %% erased, whatever else is in it. Then nobody opens anything of theirs.
+%%
+%% A row with any other use is closed for this program. The uses from 128 on are free for what a
+%% program that does not know them may pass over.
 -define(SEALS, 1).
 -define(FINDS, 2).
 -define(REFERS, 3).
@@ -74,9 +82,9 @@ seal_standing() -> <<3, (crypto:strong_rand_bytes(16))/binary>>.
 -define(WRAPS, 5).
 -define(ERASED, 6).
 
-%% Every row of `keys` has this size before it is sealed, which leaves room for a name of 128
-%% letters. So no row tells how long a name is.
--define(KEPT_TEXT, 192).
+%% Every row of `keys` has this size before it is sealed, so none tells how long a name is. The
+%% longest one has 128 letters and leaves 64 bytes, enough for a day, a state and a second key.
+-define(KEPT_TEXT, 256).
 
 %% The one place that reads the root key. The approved policy names the environment variable,
 %% never the secret. No default, password or fallback.
@@ -108,9 +116,12 @@ seal_renew(Keys) ->
 seal_somebody(#{number := Number}, Name) ->
     [{?SEALS, Number, crypto:strong_rand_bytes(32)}, {?REFERS, 1, crypto:strong_rand_bytes(16)}, {?NAMES, 1, Name}].
 
+%% The person of a row, or `closed` if it does not say who that is.
 seal_who(Keys) ->
-    #{?REFERS := Refers, ?NAMES := Name} = #{Use => Key || {Use, _, Key} <- Keys},
-    #{refers => Refers, name => Name}.
+    case #{Use => Key || {Use, _, Key} <- Keys} of
+        #{?REFERS := Refers, ?NAMES := Name} -> #{refers => Refers, name => Name};
+        _ -> closed
+    end.
 
 %% The same for a record that stands for a person. It refers to nobody, and NAMES has the SHA-256 of
 %% its whole name, because that can be longer than a row.
@@ -143,8 +154,13 @@ seal_keep(Seal, Holder, Keys) ->
 seal_kept(Seal, Holder, Row) ->
     case seal_row_open(Seal, <<"keys">>, [Holder], Row) of
         error -> closed;
-        Text -> [{Use, Number, Own} || <<Use, Number, Size:16, Own:Size/binary>> <= Text]
+        Text -> seal_uses(Text)
     end.
+
+seal_uses(<<>>) -> [];
+seal_uses(<<Use, Number, Size:16, Own:Size/binary, Rest/binary>>) when Use >= ?SEALS, Use =< ?ERASED; Use >= 128 ->
+    case seal_uses(Rest) of closed -> closed; Keys -> [{Use, Number, Own} | Keys] end;
+seal_uses(_) -> closed.
 
 %% The row of the service.
 seal_wrap(Root, Scope, Shape, Keys) ->
@@ -186,8 +202,10 @@ seal_sort(Use, Scope, Keys) ->
     Seals = #{Number => seal_key(Key) || {Own, Number, Key} <- Keys, Own =:= Use},
     #{scope => Scope, number => lists:max(maps:keys(Seals)), seals => Seals}.
 
-%% The keys as the host uses them. The rows of `keys` are bound to the shape of the program too, so
-%% no program with other records opens them. The proof is public. PostgreSQL compares it for each
+%% The keys as the host uses them. The rows of `keys` are bound to the shape of the program too. All
+%% services with their people in the database have the same one, because their kinds can change. Any
+%% other one follows from the type of the record, and no program with another type opens these rows.
+%% The proof is public. PostgreSQL compares it for each
 %% request, so it follows from the key for the digests: a service with another one would find no
 %% row, and one that runs notices nothing when only the root changes.
 seal_keys(Scope, Shape, Keys) ->
@@ -396,25 +414,32 @@ open_head(#{seals := Keys} = Seal, Position, [Request, Entity, Revision, Whole, 
         when is_map_key(Number, Keys) ->
     Text = seal_unpad(seal_open(maps:get(Number, Keys), seal_head(Seal, Number, Position, [Request, Entity, Revision], Size), Head)),
     <<Length:32, Lies:Length/binary, About/binary>> = Text,
-    Parts = [{[binary:decode_hex(Holder) || Holder <- Holders], Names, Rest} || [Rest, Holders, Names] <- json:decode(Lies)],
+    %% An entry with anything else in it ends this.
+    Parts = [{[binary:decode_hex(Holder) || Holder <- Holders], Names, Rest} || [Rest, Holders, Names] <:- json:decode(Lies)],
     ok = seal_laid(Parts),
     Whole = 4 + Size + lists:sum([Rest || {_, _, Rest} <- Parts]),
     {Parts, About};
 open_head(_, _, _) -> error(seal).
 
 %% The parts of a version for which `Wanted` says yes, each as its text. `Parts` is what the head
-%% says. Only what is wanted needs a key. A part of somebody who is erased is `erased`.
+%% says. Only what is wanted needs a key. A part of somebody who is erased is `erased`, and one that
+%% does not open is damage.
 open_parts(Seal, Position, [Request, Entity, Revision, <<Number, Size:24, Nonce:24/binary, _/binary>> = Frame], Parts, Wanted) ->
     Open = fun(Holders, Names, Part) ->
         case seal_holds(Seal, Number, Holders) of
             erased -> erased;
-            Key -> seal_unpad(seal_open(Key, seal_part(Seal, Number, Position, [Request, Entity, Revision], Nonce, Holders, Names), Part))
+            Key ->
+                case seal_open(Key, seal_part(Seal, Number, Position, [Request, Entity, Revision], Nonce, Holders, Names), Part) of
+                    error -> error(seal);
+                    Text -> seal_unpad(Text)
+                end
         end
     end,
     {Opened, _} = lists:mapfoldl(fun({Holders, Names, Own}, At) ->
         {[{Holders, Names, Open(Holders, Names, binary:part(Frame, At, Own))} || Wanted(Holders, Names)], At + Own}
     end, 4 + Size, Parts),
-    lists:append(Opened).
+    lists:append(Opened);
+open_parts(_, _, _, _, _) -> error(seal).
 
 %% The fields in these parts. What was about somebody who is erased is there and says nothing.
 open_value(Parts) ->

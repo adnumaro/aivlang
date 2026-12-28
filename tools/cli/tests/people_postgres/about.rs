@@ -373,13 +373,72 @@ fn another_client_gets_nothing_of_the_former_one() {
     assert_eq!(put("new", 3, &all.b, json!("Street d")), json!("Street d"));
     let parts = all.parts(&all.bill);
     let of: Vec<_> = parts.iter().map(|line| line.split(' ').nth(1).unwrap()).collect();
-    assert_eq!(of, ["client/A=address", "client/B=address", "client/A=address", "client/B=address"]);
+    // The first request sent the address of A again. The version does not store it, and has a part for A.
+    assert_eq!(of, ["client/A=address", "client/A=", "client/A=address", "client/B=address"]);
     // A note is about its client as a whole, so it never gets another one.
     let note = json!({"id":"note2","version":1,"value":{"client":all.b,"text":"Allergic"}});
     all.site.denied("editor", "PUT", &all.path("notes"), note);
     // The same request again has the same answer, and nothing happens twice.
     assert_eq!(put("new", 3, &all.b, json!("Street d")), json!("Street d"));
     assert_eq!(all.parts(&all.bill).len(), 4);
+}
+
+/// A bill gets another client, and the form sends the old address again. The version does not store it,
+/// but it has a digest of the request. Once the former client is erased, nobody tests a guess with that,
+/// not even with the keys of everybody else. The same holds for a former owner of the practice.
+#[test]
+fn nobody_tests_what_was_typed_about_a_former_client() {
+    let all = practice(&["bob"]);
+    all.site.app.ok(&mut all.site.app.command(&["people", "own", "bob", "practice=main"]), None);
+    let send = |address: &str| {
+        let value = json!({"practice":"main","client":all.b,"total":5,"phone":"222","address":address,"remark":"Pays late"});
+        all.site.ask("editor", "PUT", &all.path("bills"), &json!({"id":"move","version":1,"value":value})).0
+    };
+    assert_eq!(send("Street a"), 200);
+    let parts = all.parts(&all.bill)[1].clone();
+    assert_eq!(all.seen("bills").unwrap()["address"], GONE);
+    // With every key the service knows the request again, and a guess that is wrong.
+    assert_eq!((send("Street a"), send("Street b")), (200, 403));
+    all.site.opened(&["erase", "client", &all.a]);
+    assert_eq!((send("Street a"), send("Street b")), (403, 403));
+    assert_eq!(parts, "2 bob=remark client/A= client/B=address editor=phone nobody=client,practice,total owner=");
+}
+
+/// A part of a version that does not open is damage. Nobody who would read something in it gets the
+/// record, nobody writes over it, and the operator reads which version it is. The rest goes on.
+#[test]
+fn a_part_that_does_not_open_names_its_version() {
+    let mut all = practice(&[]);
+    let told = all.site.app.project().join("told.txt");
+    all.site.app.told = Some(told.clone());
+    all.site.host = all.site.app.serve();
+    // The versions of the practice and of its two clients come before the one of the bill. The last part
+    // of a bill is the one about its client, with the address.
+    let own: String = all.site.app.space.one("SELECT encode(request_id, 'hex') FROM $S.ledger ORDER BY ctid OFFSET 3 LIMIT 1");
+    let last = "octet_length(frame) - 1";
+    let turn = format!("UPDATE $S.ledger SET frame = set_byte(frame, {last}, get_byte(frame, {last}) # 1) WHERE request_id = '\\x{own}'");
+    let count = "SELECT count(*) FROM $S.ledger";
+    let before: i64 = all.site.app.space.one(count);
+    all.run(&turn);
+    fs::write(&told, "").unwrap();
+    let (bill, row) = (all.path("bills"), format!("ledger WHERE request_id='\\\\x{own}'"));
+    for name in ["member", "editor", "owner"] {
+        assert_eq!(all.site.read(name, &bill), None, "{name}");
+        let said = fs::read_to_string(&told).unwrap();
+        assert!(said.contains("\"event\":\"changed_row\"") && said.contains(&row), "{name} {said}");
+        fs::write(&told, "").unwrap();
+    }
+    let put = json!({"id":"over","version":1,"value":{"practice":"main","client":all.a,"total":7,"phone":"222","address":"Street a","remark":"Pays late"}});
+    all.site.denied("editor", "PUT", &bill, put.clone());
+    assert_eq!(all.site.app.space.one::<i64>(count), before);
+    // A page with all bills shows the other one, and a list of the keys needs nothing of that part.
+    let list = all.site.page("editor", "/");
+    assert!(list.contains("address Street b") && !list.contains("Street a"), "{list}");
+    assert_eq!(all.keys("editor", "/bills?within=main").len(), 2);
+    let (ok, _, err) = all.site.app.told(all.site.app.kit("audit").arg("--deep"), None);
+    assert!(!ok && err.contains(&row.replace("\\\\", "\\")), "{err}");
+    all.run(&turn);
+    assert_eq!(all.site.done("editor", "PUT", &bill, put), all.bill);
 }
 
 /// Somebody types something into an operation, and the program keeps it nowhere. The version has a

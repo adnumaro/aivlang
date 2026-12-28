@@ -60,7 +60,7 @@ keys() ->
     [{?SEALS, 1, Seals}, {?FINDS, 1, Finds}, {?WRAPS, 1, Wraps}, {?REFERS, 1, Refers}] = Keys = seal_new(),
     4 = length(lists:usort([Seals, Finds, Wraps, Refers])),
     [Mark, <<1, _/binary>> = Sealed] = Row = seal_wrap(Root, Shop, <<"typed">>, Keys),
-    {8, 233} = {byte_size(Mark), byte_size(Sealed)},
+    {8, 297} = {byte_size(Mark), byte_size(Sealed)},
     Keys = seal_unwrap(Root, Shop, <<"typed">>, Row),
     Keys = seal_unwrap(Next, Shop, <<"typed">>, seal_wrap(Next, Shop, <<"typed">>, Keys)),
     other_root = seal_unwrap(Next, Shop, <<"typed">>, Row),
@@ -107,7 +107,16 @@ person() ->
     closed = seal_kept(Here#{number := 2, seals := #{2 => Key}}, Ana, <<2, Sealed/binary>>),
     closed = seal_kept(Seal, Ana, Row),
     closed = seal_kept(Here, Ana, seal_keep(Seal#{scope := [Shop, <<"typed">>]}, Ana, Keys)),
-    [233] = lists:usort([byte_size(seal_keep(Here, Ana, seal_somebody(Seal, binary:copy(<<"n">>, Size)))) || Size <- [1, 3, 64, 127, 128]]),
+    Longest = seal_somebody(Seal, binary:copy(<<"n">>, 128)),
+    %% The longest name still leaves room for a day, a state and a second key.
+    [297] = lists:usort([byte_size(seal_keep(Here, Ana, Own)) || Own <- [Longest ++ [{7, 1, <<0:64>>}, {8, 1, <<1>>}, {?SEALS, 2, random(32)}]
+        | [seal_somebody(Seal, binary:copy(<<"n">>, Size)) || Size <- [1, 3, 64, 127, 128]]]]),
+    %% A row says something that this program does not know, such as that somebody is closed. Then it
+    %% takes nothing from it. What a row says from 128 on it may pass over.
+    [closed = seal_kept(Here, Ana, seal_keep(Here, Ana, Keys ++ [{Use, 1, <<"until some day">>}])) || Use <- [0, 7, 127]],
+    [More = seal_kept(Here, Ana, seal_keep(Here, Ana, More)) || Use <- [128, 255], More <- [Keys ++ [{Use, 1, <<"a note">>}]]],
+    %% Nobody is somebody without the 16 bytes, and the failure shows no key.
+    [closed = seal_who(lists:keydelete(Use, 1, Keys)) || Use <- [?REFERS, ?NAMES]],
     %% Two people called the same have nothing in common.
     [{_, _, One}, {_, _, Two} | _] = Keys,
     [{_, _, Three}, {_, _, Four} | _] = seal_somebody(Seal, <<"ana">>),
@@ -130,11 +139,15 @@ silent() ->
     Of = fun(Holder) -> Seal#{holders => #{Holder => {1, seal_key(Own)}}} end,
     Value = maps:get(<<"value">>, command(<<"one">>, 0)),
     Hers = fun(At) -> seal_frame(Of(At), 0, command(<<"one">>, 0), seal_texts(command(<<"one">>, 0), [{[Ana], Value}])) end,
-    About = Hers(Ana),
+    [_, _, _, Whole] = About = Hers(Ana),
+    {Parts, _} = open_head(Seal, 0, [I, K, V, byte_size(Whole), Whole]),
+    Zeros = <<(binary:part(Whole, 0, byte_size(Whole) - 100))/binary, 0:800>>,
+    Part = fun(Bytes) -> open_parts(Of(Ana), 0, [I, K, V, Bytes], Parts, fun(_, _) -> true end) end,
     Tries = [fun() -> open_frame(Seal, 0, [I, K, V, Bytes]) end || Bytes <- [Cut, <<7, Rest/binary>>, <<0, Rest/binary>>, <<Frame/binary, 0:(?MAX_SEALED * 8)>>]]
         ++ [fun() -> open_head(Seal, 0, [I, K, V, byte_size(Frame), Bytes]) end || Bytes <- [Cut, <<7, Rest/binary>>]]
         ++ [fun() -> seal_frame(Seal, 0, One, [<<>>, <<>>]) end || One <- [#{}, #{<<"value">> => #{}}]]
         ++ [fun() -> seal_keys(<<"shop">>, <<"typed">>, Keys ++ [{?FINDS, 2, random(32)}]) end, fun() -> Hers(Bob) end]
+        ++ [fun() -> Part(Bytes) end || Bytes <- [Zeros, binary:part(Whole, 0, 20), binary:part(Whole, 0, byte_size(Whole) - 1), <<>>]]
         ++ [fun() -> open_frame(Other, 0, About) end || Other <- [Seal, Of(Bob), (Of(Ana))#{holders := #{Ana => {2, seal_key(Own)}}}, (Of(Ana))#{holders := #{Ana => {1, seal_key(random(32))}}}]],
     [begin
         Shown = try Try() of _ -> opened catch _:Reason:Stack -> term_to_binary({Reason, Stack}) end,
@@ -229,6 +242,8 @@ parts() ->
         {[<<"address">>, <<"phone">>, <<"total">>], fun(Size, Names) -> [[Size, [], Names]] end},
         {[<<"address">>, <<"total">>], fun(Size, Names) -> [[Size, [<<"01">>], Names]] end},
         {[<<"address">>, <<"total">>], fun(Size, Names) -> [[Size, [], Names], [0, [], []]] end},
+        {[<<"address">>, <<"total">>], fun(Size, Names) -> [[Size, [], Names, <<"more">>]] end},
+        {[<<"address">>, <<"total">>], fun(Size, Names) -> [[Size, [], Names], [0, [<<"01">>], [], <<"more">>]] end},
         {[<<"address">>, <<"total">>], fun(_, _) -> [] end}]],
     {Command, _} = open_frame(Seal, 0, forged(Seal, Command, [<<"address">>, <<"total">>], fun(Size, Names) -> [[Size, [], Names]] end)).
 
@@ -260,7 +275,7 @@ holders() ->
     %% The digest of the request needs the salt of every part.
     Asked = seal_asked(Laid, Ask),
     [false = Asked =:= seal_asked(lists:delete(Part, Laid), Ask) || Part <- Laid],
-    %% What a head says can have one more entry some day. It comes out as it is, also after another seal.
+    %% The seal passes on whatever a head says. Which names it can have is for the host.
     Longer = Command#{<<"later">> => [1, 2]},
     {#{<<"later">> := [1, 2]}, Kept} = open_frame(Ours, 0, seal_frame(Ours, 0, Longer, seal_texts(Longer, Values))),
     {#{<<"later">> := [1, 2]}, Kept} = open_frame(Ours, 0, seal_frame(Ours, 0, Longer, Kept)),
