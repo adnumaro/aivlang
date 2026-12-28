@@ -75,7 +75,7 @@ With the people in the database, the table has a row for each of them. A service
 
 This is no help against somebody who has the old key and the table `keys` from before. The row of the service is enough, and every copy of the database has it. The old key opens it, and the service still uses the keys that are in it, so both together open the records of today too.
 
-For the same reason they are your way back. If you lose the new key, put the table from a backup into the place of `keys` and start the service with the old key. The people who came after the change are not in it, and nobody can say any more who they were.
+For the same reason they are your way back. If you lose the new key, take a backup from before the change, put its table into the place of `keys` and start the service with the old key. The people who came after that backup are not in it, and nobody can say any more who they were.
 
 ### After a leak of the key
 
@@ -86,7 +86,7 @@ aivk migrate shop --postgres shop --from previous.toml --leaked
 aivk audit shop --postgres shop --deep
 ```
 
-It makes new random keys and writes the whole history again, in one step, so plan a pause. With [the people in the database](access-and-roles.md#people-in-the-database), it also encrypts every kind, the place of every record, every person, every token, every role and the history of the roles again. Only the third key stays, because with another one the author of an old record would be somebody else. The number and the 16 bytes of a person stay for the same reason.
+It makes new random keys and writes the whole history again, in one step, so plan a pause. With [the people in the database](access-and-roles.md#people-in-the-database), it also encrypts every kind, the place of every record, every person, every token, every role and the history of the roles again. Only the third key stays, because with another one the author of an old record would be somebody else. The 16 bytes of a person stay for the same reason. Their number stays too, because the history of the roles knows them by it.
 
 Everything changes together or nothing does. If the command is stopped before its end, the old key still works: run the command again, or put the old `aiv.toml` back. While the command runs, the service keeps running and refuses every request. Afterwards a service that still runs with the old keys goes on refusing them, so start it again with your new one. With the people in the database, the roles stay active and nobody has to run `aivk grants` again. The guide on access says [what else to do](access-and-roles.md#after-a-leak) about tokens and roles.
 

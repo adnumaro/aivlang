@@ -4,15 +4,16 @@
 # others: with the people in the database, with the file, with the database a millisecond
 # away in each direction, and with records of a megabyte. The column "root" has the seconds of the
 # other change, before it, which gives the same keys to another root key and touches no record. With
-# the people in the database it wraps the rows of 10,000 of them again.
+# the people in the database it wraps the row of each of them again.
 # It starts one disposable PostgreSQL 19 and removes it. Needs Docker, OTP, jq, openssl.
-# Usage: bash bench/keys/run.sh [GRANTS] [RECORDS]. AIVK names another Kit.
+# Usage: bash bench/keys/run.sh [GRANTS] [RECORDS] [PEOPLE]. AIVK names another Kit.
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")/../.."
 kit=${AIVK:-$PWD/bin/aivk}
 grants=${1:-1000000}
 records=${2:-100000}
+persons=${3:-10000}
 unset AIV_TEST_DATABASE_URL AIV_DATABASE_URL AIV_ADMIN_DATABASE_URL AIV_IDENTITY_FILE AIV_TRACE
 run=$(mktemp -d)
 run=$(cd "$run" && pwd -P)
@@ -64,7 +65,7 @@ measure() {
         shape=$("$kit" inspect "$app" --json | jq -r .transaction.namespace_shape)
     fi
     keys=$(sql -c "SELECT encode(mark, 'hex') || ':' || encode(sealed, 'hex') FROM aiv_tx_$ns.keys")
-    escript bench/keys/rows.escript "$ns" "$shape" "$keys" "$kind" "$r" "$g" 10000 "$bytes" "$run/data" >/dev/null
+    escript bench/keys/rows.escript "$ns" "$shape" "$keys" "$kind" "$r" "$g" "$persons" "$bytes" "$run/data" >/dev/null
     for table in $tables; do
         sql -c "COPY aiv_tx_$ns.$table FROM STDIN" < "$run/data/$table"
         rm "$run/data/$table"
@@ -103,7 +104,7 @@ measure() {
     printf '%-8s %9s %9s %9s %9s %9s %9s %9s %9s %9s\n' "$ns" "$g" "$r" "$root" "$took" "$waits" \
         "$((before / 1048576))" "$(($(size "$ns") / 1048576))" "$((($(wal) - log) / 1048576))" "$memory"
     "$kit" audit "$app" --postgres "$ns" --deep --json | jq -e --argjson r "$r" '.history_rows == $r' >/dev/null
-    if [ "$people" = rows ]; then "$kit" people list "$app" --postgres "$ns" | jq -es 'length == 10000 and all(.person != null and .tokens == 1)' >/dev/null; fi
+    if [ "$people" = rows ]; then "$kit" people list "$app" --postgres "$ns" | jq -es --argjson p "$persons" 'length == $p and all(.person != null and .tokens == 1)' >/dev/null; fi
 }
 
 echo "run         grants   records      root   seconds     waits tables MB  after MB    WAL MB memory MB"
