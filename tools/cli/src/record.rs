@@ -2,6 +2,8 @@
 //! so that the Kit can ask about an edit that adds an effect to a function or a reader to a
 //! page. It holds digests and grants nothing. Without it, or with one that the Kit cannot
 //! use, there is no question and no error.
+//!
+//! `aivk walk` keeps a file of the same form with what it has told, and tells it again without it.
 use crate::{effects, pages, project::Checked};
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeSet, fs, io::Write, path::Path};
@@ -14,7 +16,10 @@ pub(crate) struct Question {
     pub report: serde_json::Value,
 }
 
-const FILE: &str = ".checked";
+/// What the last check saw, and what the last walk told.
+pub(crate) const CHECKED: &str = ".checked";
+#[cfg(feature = "server")]
+pub(crate) const TOLD: &str = ".told";
 type Entry = [u8; 32];
 
 /// One digest for each function, page and readable field, and one for each of them with one of
@@ -46,9 +51,21 @@ impl Record {
         Self(each.chain(readers).collect())
     }
 
+    /// These sentences.
+    #[cfg(feature = "server")]
+    pub(crate) fn of(told: impl Iterator<Item = String>) -> Self {
+        Self(told.map(|text| entry(&text, None)).collect())
+    }
+
+    /// Whether this sentence was told.
+    #[cfg(feature = "server")]
+    pub(crate) fn told(&self, text: &str) -> bool {
+        self.0.contains(&entry(text, None))
+    }
+
     /// Nothing if the file is missing or if its first digest is not the one of the rest.
-    pub(crate) fn read(root: &Path) -> Option<Self> {
-        let path = root.join("build").join(FILE);
+    pub(crate) fn read(root: &Path, file: &str) -> Option<Self> {
+        let path = root.join("build").join(file);
         if !path.symlink_metadata().ok()?.is_file() {
             return None;
         }
@@ -62,9 +79,9 @@ impl Record {
     }
 
     /// Two commands can run at once, so the file appears whole or not at all.
-    pub(crate) fn write(&self, root: &Path) {
+    pub(crate) fn write(&self, root: &Path, name: &str) {
         // A command that changes nothing leaves the file alone, for a tool that watches the folder.
-        if Self::read(root).as_ref() == Some(self) {
+        if Self::read(root, name).as_ref() == Some(self) {
             return;
         }
         let build = root.join("build");
@@ -77,7 +94,7 @@ impl Record {
             let mut file = tempfile::NamedTempFile::new_in(&build)?;
             file.write_all(&Sha256::digest(&rest))?;
             file.write_all(&rest)?;
-            file.persist(build.join(FILE))?;
+            file.persist(build.join(name))?;
             Ok(())
         };
         // The next check has no question then, which stops nobody.
@@ -96,7 +113,7 @@ impl Record {
             });
             gained.chain(pages::opened(app, &old)).collect()
         };
-        (Self::read(root).map_or_else(Vec::new, ask), Self::new(app))
+        (Self::read(root, CHECKED).map_or_else(Vec::new, ask), Self::new(app))
     }
 
     /// Whether the page or the field was there with this reader.

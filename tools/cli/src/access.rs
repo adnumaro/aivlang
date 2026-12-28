@@ -172,6 +172,9 @@ impl Gate {
 
     pub fn report(&self) -> Value {
         let mut report = json!({"policy":self.digest,"vote":if self.unary {"predicate"}else{"decision"},"read":self.roles,"sql_plaintext":self.exposed,"write":"owner","publish":self.policy.publish,"minimum":self.policy.minimum,"identity":"operator_directory","delivery":"filtered","writer":"sealed_per_revision","receipts":"same_actor","request_ids":"per_actor_and_record"});
+        if !self.policy.learns.is_empty() {
+            report["learns"] = json!(self.policy.learns);
+        }
         if self.owned.is_some() {
             report["identity"] = json!("operator_owners");
             report["delivery"] = json!("owner_only");

@@ -3,7 +3,7 @@
 
 //! The files of the contracts of a project. A form that this Kit did not write, a
 //! link and a file that nobody expects are refused here, for every command.
-use super::{DIR, KINDS, Kind, argument, file, quote};
+use super::{DIR, KINDS, Kind, LEARNS, argument, file, quote};
 use crate::Diagnostic;
 use std::{
     fs,
@@ -38,7 +38,8 @@ pub fn open(root: &Path, file: &str) -> Result<Option<Vec<u8>>, Diagnostic> {
 /// The size of a file that a contract can have, in MiB. A recording is at most one,
 /// and a file has many.
 pub fn most(file: &str) -> u64 {
-    if file.starts_with("samples/") { 64 } else { 1 }
+    let replies = file.starts_with("samples/") && !file.ends_with(SIG);
+    if replies { 64 } else { 1 }
 }
 
 pub fn regular(path: &Path, file: &str) -> Result<Option<Vec<u8>>, Diagnostic> {
@@ -91,6 +92,17 @@ fn entries(root: &Path, folder: &str) -> Result<Vec<(String, bool)>, Diagnostic>
     Ok(found)
 }
 
+/// What somebody approved ends in seal, and each signature of it in HOLDER.sig.
+const SEAL: &str = "seal";
+pub const SIG: &str = "sig";
+
+/// Whether a file with this end is a signature, as alice.sig.
+fn signature(end: &str) -> bool {
+    let word = |c: u8| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_';
+    let by = end.strip_suffix(SIG).and_then(|by| by.strip_suffix('.'));
+    by.is_some_and(|by| !by.is_empty() && by.bytes().all(word))
+}
+
 fn misplaced(folder: &str, file: &str) -> Diagnostic {
     let word = |c: u8| c.is_ascii_alphanumeric() || b"._-/".contains(&c);
     let at = match file.len() <= 72 && file.bytes().all(word) {
@@ -102,11 +114,17 @@ fn misplaced(folder: &str, file: &str) -> Diagnostic {
     let why = match KINDS.iter().find(|kind| kind.folder == own) {
         None => {
             let folders: Vec<_> = KINDS.iter().map(|kind| kind.folder).collect();
-            format!("{DIR}/ holds {APPROVED} and the folders {}.", folders.join(", "))
+            format!(
+                "{DIR}/ holds {APPROVED}, project.HOLDER.{SIG} and the folders {}.",
+                folders.join(", ")
+            )
         }
         Some(kind) => {
             let files = [&[file::AIVF], kind.beside].concat();
-            let files: Vec<_> = files.iter().map(|end| format!("NAME.{end}")).collect();
+            let mut files: Vec<_> = files.iter().map(|end| format!("NAME.{end}")).collect();
+            if kind.beside.contains(&SEAL) {
+                files.push(format!("NAME.HOLDER.{SIG}"));
+            }
             format!(
                 "{DIR}/{own}/ holds {}, where NAME {}. aivk form {own}/NAME writes the first.",
                 files.join(", "),
@@ -124,7 +142,8 @@ fn misplaced(folder: &str, file: &str) -> Diagnostic {
 fn folders(root: &Path) -> Result<Vec<&'static Kind>, Diagnostic> {
     let mut found = Vec::new();
     for (name, folder) in entries(root, DIR)? {
-        if !folder && name == APPROVED {
+        let own = || name.strip_prefix("project.").is_some_and(signature);
+        if !folder && (name == APPROVED || own()) {
             continue;
         }
         let kind = KINDS.iter().find(|kind| folder && kind.folder == name);
@@ -148,7 +167,10 @@ pub fn names(root: &Path, kind: &Kind) -> Result<Vec<(String, String)>, Diagnost
                 walk(root, kind, &format!("{folder}/{file}"), &next, found)?;
                 continue;
             }
-            let known = |end: &str| end == file::AIVF || kind.beside.contains(&end);
+            let sealed = kind.beside.contains(&SEAL);
+            let known = |end: &str| {
+                end == file::AIVF || kind.beside.contains(&end) || sealed && signature(end)
+            };
             match file.split_once('.') {
                 Some((own, end)) if !inner && known(end) => {
                     let name = format!("{before}{own}");
@@ -232,11 +254,12 @@ fn approved(root: &Path, kind: &Kind, whole: &str) -> String {
 
 /// The file has no value that the Kit believes. `given` has those of a seal.
 pub fn damaged(kind: &Kind, name: &str, given: &str) -> Diagnostic {
-    let whole = format!("{}/{name}", kind.folder);
+    let again = match *kind == LEARNS {
+        true => ", and aivk walk writes it again.".into(),
+        false => format!(" and fill it again with aivk form {}/{name}{given}", kind.folder),
+    };
     refuse(
         &kind.place(name, file::AIVF),
-        &format!(
-            "This is no form that this Kit writes. Take it back from git, or remove it and fill it again with aivk form {whole}{given}"
-        ),
+        &format!("This is no form that this Kit writes. Take it back from git, or remove it{again}"),
     )
 }

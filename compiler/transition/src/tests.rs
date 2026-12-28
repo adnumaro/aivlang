@@ -245,3 +245,24 @@ fn no_module_of_a_project_has_a_name_of_the_kit() {
         assert!(manifest(&config(name)).is_ok(), "{name}");
     }
 }
+
+/// The header of a page takes what the form lists, so a site has one spelling and nothing that
+/// says more than its name and its port.
+#[test]
+fn a_site_with_images_is_one_origin() {
+    let judge = |text: &str| form::PAGES.judge("img", text).ok();
+    for text in ["none", "https://pictures.example", "https://a-1.pictures.example:8443", "https://localhost:1"] {
+        assert_eq!(judge(text).as_deref(), Some(text));
+    }
+    let two = judge("https://b.example,https://a.example");
+    assert_eq!(two.as_deref(), Some("https://a.example, https://b.example"));
+    for text in [
+        "https://", "https:", "pictures.example", "http://a.example", "//a.example", "HTTPS://a.example", "https://A.example",
+        "https://a.example/", "https://a.example/b", "https://a.example?b", "https://*", "https://*.example", "https://a.example:*",
+        "https://a.example:443", "https://a.example:0", "https://a.example:08443", "https://a.example:65536", "https://a.example:",
+        "https://192.0.2.7", "https://[::1]", "https://a@b.example", "https://b\u{fc}cher.example", "https://a.example; script-src *",
+        "https://a.example https://b.example", "https://a.example, https://a.example", "'self'", "data:", "any",
+    ] {
+        assert_eq!(judge(text), None, "{text}");
+    }
+}

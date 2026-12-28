@@ -11,7 +11,7 @@ use super::{
     Contracts, FORM, Fault, Held, KIND, OUTBOUND, Parts, Problem, Sheet, TYPES, complete, evidence,
     evidence::Survey,
     file, files, fill,
-    form::{self, ACCESS, Kind, WHOM, argument, lower::Forms},
+    form::{self, ACCESS, Kind, LEARNS, WHOM, argument, lower::Forms},
     hold, judge, place, problem, regular, report, say, say_lines,
     seal::Seal,
     types::{self, Decl, Item},
@@ -273,6 +273,9 @@ fn other(
     let (own, part) = whole.split_once('.').map_or((whole, None), |(own, part)| (own, Some(part)));
     let (_, name) = form::find(own).expect("a name that was judged");
     let at = kind.place(name, FORM);
+    if *kind == LEARNS && (remove || !given.is_empty()) {
+        return Err(wrong(format!("Nobody fills {own}. aivk walk writes it from what the program does, and aivk form {own} shows it.")));
+    }
     let writes = remove || given.iter().any(|text| text.contains('='));
     let held = writes.then(|| hold(root)).transpose()?;
     let before = form::store::sheet(root, kind, name)?;
@@ -365,6 +368,9 @@ fn other(
     }
     let mine = |name: &str| part.is_none_or(|part| kind.owner(name) == part);
     list(&sheet, mine, &BTreeMap::new(), &BTreeMap::new());
+    if *kind == LEARNS {
+        say(format!("{own} says who learns a field of {name} that they may not read, and aivk walk writes it. If it has no line, that proves nothing."));
+    }
     if *kind == ACCESS {
         match fields {
             Some(fields) => {

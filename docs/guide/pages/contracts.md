@@ -19,6 +19,7 @@ So the description lives in files of its own, in the folder `contracts`. Another
 | At which address is each page of a site? | [the form of the pages](a-site.md#the-address-of-each-page), in `contracts/pages` |
 | What does an act of a person do in the service? | [the form of the acts](forms-and-acts.md#what-each-act-does), in `contracts/acts` |
 | Who can read and write the records of our own service? | [its forms](access-and-roles.md), such as those in `contracts/access` |
+| Who learns a field that these forms keep from them? | [lines that the Kit writes](walking-through-a-site.md#it-stands-in-the-contracts), in `contracts/learns` |
 | Who has which role? | [the directory of the operator, or the database](access-and-roles.md#where-people-come-from) |
 
 ## Filling in the form
@@ -120,7 +121,7 @@ OK · 1 module · 1 function · types, architecture, and effects · no recorded 
 
 The project is correct. The Kit adds two remarks. *Claimed* lists what we say about the service and no stored answer shows. *Advisory* says that the author has finished, and that the next step belongs to somebody else.
 
-The *operator* is the person who runs the program and holds its credential. They can record real answers of the service with `aivk contract record`. Then `check` compares them with the types, and the list of claims gets shorter.
+The *operator* is the person who runs the program and holds its credential. They can record real answers of the service with `aivk contract record`. Then `check` compares them with the types, and the list of claims gets shorter. Where somebody has named [the keys that count](#signing), a recording needs a signature too. It lies beside the answers, in a file such as `samples/gateway.charge.paid.sig`.
 
 ## An answer written by hand
 
@@ -186,13 +187,15 @@ Created alice.key · Only its holder may read it.
 Public half, for the trust file of an operator: alice …
 ```
 
-The operator writes down which keys count, and how many signatures are needed. One person can be operator and approver, and the messages of the Kit call both the operator. `PUBLIC` stands for the key that the command printed:
+The operator writes down which keys count, and how many approvals are needed. One person can be operator and approver, and the messages of the Kit call both the operator. `PUBLIC` stands for the key that the command printed:
 
 ```text trust.txt
 project shop
 approver alice PUBLIC
 approvals 1
 ```
+
+A key is two keys in one word, and a signature is two signatures: one of Ed25519 and one of SLH-DSA-SHA2-128s. A large quantum computer could forge the first. The second is [a standard](https://csrc.nist.gov/pubs/fips/205/final) that was chosen for that case. An approval counts only if both are good, so whoever can forge one of them cannot approve anything. The second needs an Erlang/OTP with OpenSSL 3.5 or newer.
 
 The signature covers the program too, so its files should be final by now. `aivk build` refuses a program that nobody has signed for, but first it writes [its corrections](repairing-a-project.md#what-the-kit-corrects-itself) into the files. Ours needs none:
 
@@ -265,6 +268,31 @@ contracts/project.seal · Nobody has approved the forms of this project. …
 OK · 1 module · 1 function · …
 ```
 
+The *seal* is text. It lists what the approver signed, so a pull request shows each change. The signature is a file of its own beside it, with the name of the approver:
+
+```run
+ls shop/contracts/outbound
+```
+
+```output
+gateway.aivf
+gateway.aivl
+gateway.alice.sig
+gateway.seal
+```
+
+A signature has 7,920 bytes that say nothing to a reader, and a comparison in git has one line about them. Put the seal and the signature into the repository together. If the signature is missing, the approval does not count:
+
+```run
+mv shop/contracts/outbound/gateway.alice.sig .
+AIV_TRUST_FILE=$PWD/trust.txt aivk build shop
+mv gateway.alice.sig shop/contracts/outbound
+```
+
+```output
+U011 · contracts/outbound/gateway.seal · 0 of 1 approvals. No signature lies beside it, as contracts/outbound/gateway.NAME.sig. An operator reviews the program and signs with aivk contract seal gateway --key FILE.
+```
+
 The other forms of a project have [one signature together](access-and-roles.md#signing-the-rules). Here that is only the form of `main`. The same command without the name of a service shows what it grants:
 
 ```run
@@ -332,7 +360,7 @@ Different fields merge. A list merges entry by entry: what one branch added is i
 
 In a list such as `approve project.approve, edit project.edit`, the first word names the entry. If one branch takes `approve` out and the other gives it another function, somebody has to decide that too.
 
-If each branch had its own approval, no signature fits the merged project. `aivk form --merge` then writes the seal of the merged forms without a signature and says which command an operator uses to review and sign it. The program does not build where keys are trusted until then.
+If each branch had its own approval, no signature fits the merged project. `aivk form --merge` then writes the seal of the merged forms, removes the old signatures and says which command an operator uses to review and sign it. The program does not build where keys are trusted until then. If two approvers signed the same project in two branches, git keeps both files and there is nothing to do.
 
 A clone can also let git call the Kit by itself. That takes one line in the file `.gitattributes` of the project, `*.aivf diff=aiv merge=aiv`, and two commands in each clone:
 

@@ -7,7 +7,7 @@
 //! Only the Kit makes a recording. A sample that somebody wrote is a claim
 //! itself: `samples` still decodes it, and here it proves nothing.
 use super::{
-    FORM, Lowered, Problem, Row, TYPES, place, problem, quote, refusal,
+    FORM, Lowered, Parts, Problem, Row, TYPES, place, problem, quote, refusal,
     types::{self, Decl},
 };
 use crate::{Diagnostic, infra::identifier, runtime::shape_id};
@@ -35,9 +35,10 @@ pub struct Sample {
     pub recorded: bool,
     /// Comments and spacing in the file do not count.
     pub digest: String,
-    /// The mark that the Kit gave a recording, and who signed it.
+    /// The mark that the Kit gave a recording, and who signed it. The signature lies in a
+    /// file of its own and is empty without one.
     pub mark: String,
-    pub signed: Option<(String, String)>,
+    pub signed: Option<(String, Vec<u8>)>,
     /// The Kit recorded it at the place that the contract names.
     pub proves: bool,
     pub call: String,
@@ -70,9 +71,9 @@ pub fn here(d: &Destination) -> String {
 }
 
 /// The samples of a destination, from the text of their file.
-pub fn samples(name: &str, text: Option<&str>, d: &Destination) -> Result<Vec<Sample>, Diagnostic> {
+pub fn samples(name: &str, parts: &Parts, d: &Destination) -> Result<Vec<Sample>, Diagnostic> {
     let file = format!("samples/{name}.toml");
-    let Some(text) = text else {
+    let Some(text) = &parts.samples else {
         return Ok(Vec::new());
     };
     // A review shows whatever stands there. What is no sample at all is refused with
@@ -109,7 +110,7 @@ pub fn samples(name: &str, text: Option<&str>, d: &Destination) -> Result<Vec<Sa
                 ["written"] | [""] => (false, false),
                 ["recorded", at, time, seen, ref by @ ..]
                     if seen == mark(at, time, &call, &value)
-                        && matches!(by.len(), 0 | 2)
+                        && by.len() < 2
                         && by.first().is_none_or(|by| identifier(by))
                         && at_place(at)
                         && time.len() <= 32
@@ -118,10 +119,8 @@ pub fn samples(name: &str, text: Option<&str>, d: &Destination) -> Result<Vec<Sa
                             .all(|b| b.is_ascii_digit() || b"-:.TZ".contains(&b)) =>
                 {
                     given = seen.into();
-                    signed = by
-                        .first()
-                        .zip(by.last())
-                        .map(|(n, s)| (n.to_string(), s.to_string()));
+                    let signature = || parts.recorded.get(&name).cloned().unwrap_or_default();
+                    signed = by.first().map(|by| (by.to_string(), signature()));
                     (true, at == here)
                 }
                 _ => {
@@ -899,7 +898,7 @@ pub fn elsewhere(samples: &[Sample]) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::contract::{May, Parts, complete, given};
+    use crate::contract::{May, complete, given};
     use std::fs;
 
     const REPLY: &str = r#"{"batch":"b","parts":{"-1":{"label":"Nut"},"9":{"label":"Bolt","size":4,"facts":[

@@ -2,7 +2,7 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.0-dev.46
 
 - One service keeps several kinds of record, such as products, carts and orders. Each kind has a form in `contracts/access/`, its type and its rule, which is `main` in the module with its name. Until now a second form there was refused. The [guide](docs/guide/pages/several-kinds.md) builds a shop, and `examples/shop`, `examples/blog` and `examples/wiki` are whole services with pages.
 
@@ -47,6 +47,88 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - `aivk serve` refuses a file of people for a service that keeps them in the database.
 
 - A parameter with the name of a kind and the type of its key, as in `other line Line product product.Key`, gets the right message if the module does not import the store: `A002` with the command that adds it.
+
+- The research section of the site lists research only: one page for each finished process, in the manner of a paper. Today that is Branching Stories. The 135 questions that the versions answered are now the version notes, on a page of their own with the same text, topics and dates. The home page and the changelog of the documentation link to it. An old link to one of them on `research.html` or on the home page forwards to the same note.
+
+- In the documentation, a line that a message quotes from a source stays on one line at any width, with the `^` under it. A long one scrolls sideways. Before, a long quoted line wrapped on a narrow screen, and its mark no longer stood under the place.
+
+## 0.3.0-dev.45
+
+- A page has menus and dialogs that open without a script of the program. `html.popover` and `html.dialog` take a `summary` and a list, as `html.details` does. The `summary` is the button, and `html.close("Not yet")` in the list is a button that closes it. The Kit writes the `id` that ties them together, so a menu in each row of a list needs none in the source. Opening one is no act, so the type `Act`, its contract and the service stay as they are. The new [guide](docs/guide/pages/menus-and-dialogs.md) shows both and has the first version of each browser that knows them. `examples/desk` has a menu for each task and asks before it finishes one.
+
+  - What is open stays open when the page changes, also if other rows come or go, and it closes after an act from it. A form that comes back refused shows with the menu and the dialog around it, also in a browser that does not run the script of the Kit. The same holds for a `details` now.
+
+  - A person who may not do an act gets no dialog that only asks it, and no menu without anything else to press.
+
+  - `aivk judge` and `aivk walk` read what a menu or a dialog holds, as if it were open, and so does a case: `button More about Boat`, `group More about Boat` and `dialog Finish this task`. They refuse a dialog without an `html.close`, an empty one, and two buttons with the same words that open different things. Links and buttons with the same words can stand in two menus.
+
+- `html.name("rent")` in the list of an `html.details` puts it into a group, and a browser keeps at most one of a group open.
+
+- A message about a part in the wrong place reads a row such as `[...] |> html.section` from its last stage. Before, it could blame the first value of another row that was right.
+
+- A line such as `text Lima` of a case finds a text also if a link goes on from it without a space. Before, `aivk judge --tree` printed such a line, and the case with it failed.
+
+## 0.3.0-dev.44
+
+An approval of a contract now has two signatures by two algorithms, and the Kit says when PostgreSQL agreed to a key exchange that a quantum computer could undo later. Both prepare for the day on which somebody has such a computer.
+
+- An approval of a contract has two signatures, one of Ed25519 and one of SLH-DSA-SHA2-128s, and so has a recording that somebody signs. It counts only if both are good. A large quantum computer could forge the first. The second is [a standard](https://csrc.nist.gov/pubs/fips/205/final) that was chosen for that case. So whoever can forge one of the two still cannot approve anything.
+
+- A signature is a file of its own beside what it signs, as `contracts/project.alice.sig`, `contracts/outbound/gateway.alice.sig` or `samples/gateway.charge.paid.sig`. It has 7,920 bytes, and a comparison in git has one line about it. Put it into the repository together with the seal or the recording, because without it the approval does not count. The seal stays text and no longer holds a signature.
+
+- Two people can approve the same contracts in two branches, and git merges both approvals without a conflict.
+
+- `U011` and `U023` name the file that is missing, or which of the two signatures is not good. `U020` names an Erlang/OTP that cannot make the second one. No code is new.
+
+- To sign, and to check an approval, you need an Erlang/OTP with OpenSSL 3.5 or newer. The tests of this repository need it too. Where no trust file is set, nothing changes. `aivk inspect --crypto` says in `signatures` whether yours can do both.
+
+- Signatures of an earlier Kit do not count any more. A project in which nobody has signed anything has nothing to do. In any other one:
+
+  1. Each approver and each recorder makes a new key with `aivk contract key NAME --key FILE`. The operator writes the new public keys into the trust file. One with an earlier key is refused with `U020`.
+  2. An approver reviews and signs again, with `aivk contract seal --key FILE` for the forms and `aivk contract seal SERVICE --key FILE` for each outside service.
+  3. `aivk check` refuses a signed recording of an earlier Kit with `U009`. Record that answer again with `aivk contract record` and `--key`. Where no trust file is set, it is enough to take the last two words out of its `origin`, the name and the signature.
+
+- If a command of the operator gets a classical key exchange with PostgreSQL, it says in one line what a recording could give away later and which setting changes it.
+
+- `aivk audit` names the key exchange of its connection.
+
+- With `AIV_PG_KEY_EXCHANGE=hybrid` a service and the Kit accept only the hybrid key exchange `X25519MLKEM768`. If the server does not have it, a service does not start and a command ends with `P440`. Both say the repair.
+
+- The guide says how to give PostgreSQL a hybrid key exchange, and how the storage key may travel.
+
+## 0.3.0-dev.43
+
+- A program can say what a page has to contain. A case is an equation without parameters, as `finish = html.expect(site.one(boat), ["heading 1 Boat", "button Finish this task"])`, and `aivk judge` holds every case and applies its rules to the page of each. The new [guide](docs/guide/pages/cases-of-a-page.md) shows how to write one, `aivk teach --cases` is the lesson, and `examples/desk` and `examples/pages` have cases.
+
+  - Each line has a role and a name, as a screen reader announces them. One more space puts a line inside the one above. `text` finds whole words in any part, `item` a part of a list or a table with these words, and `no` says that nobody hears the line. The lines of one part are heard in their order, and a line with `no` holds for the whole part.
+
+  - `html.after_done` and `html.after_refused` give the page that a person gets after an act, with the words of `done` or `refused` and with what somebody typed.
+
+  - A case that does not hold is a finding with the new code `Y019`. It names the line and what a person hears in its place. Aiv refuses a line of the source that no page could have, such as `no buton Save`, and a line that the program builds makes its case fail then.
+
+- `html.heard(page)` gives what a person hears on a page as text. The module `aiv/html` reads the tree of a page itself now, and `aivk judge` and `aivk walk` take it from there. It is still [the tree of Chromium](docs/research/evidence.md#what-a-person-gets-from-a-page).
+
+- `aivk judge --tree` prints the lines that a case can have: one part in each line, without quotes, as `button Add` and not `button "Add"`. What a part is stands in a line inside it, such as `required`, `to /desk/` or `value 3`. The value of a control and the role `status` are new there. The field `trees` of `--json` has the same text, without a line break at the end.
+
+- `aivk build` and `aivk bundle` leave out a module that exports nothing and is not the entry. No other module could use it, and now the cases of a program are not in what runs.
+
+- A program with pages is packed faster, because the Kit compiles its own modules at the same time and `aiv/html` only once. `aivk check` of a program with pages takes 0.01 seconds longer.
+
+- The [roadmap](docs/research/roadmap.md#next-development-builds) says what the stable 0.3.0 waits for: security by default, a base on which the design of an application is written in Aiv, and then a complete audit of the language.
+
+## 0.3.0-dev.42
+
+A page shows only the images of its own site, unless the contract of the pages lists another one. So a program can no longer send a field, in the address of an image, to a site that the contract does not list. A listed site still learns whatever the program writes into the address. In 0.3.0-dev.40 and 0.3.0-dev.41 a program could send it to any site: a browser asks for an image as soon as somebody opens the page, and the other site got the address with everything that the program had written into it. A study of the security of Aiv found this on 27 December 2026, and a second leak through a stylesheet. AI agents wrote the repair. The agent that leads the security work read the whole change. It opened a page with such an image in a browser, with a second server as the other site. Built with 0.3.0-dev.40, the page sent the field to that server. Built with the repair, it sent nothing. Nobody outside the project has reviewed this version.
+
+- A page shows the images and icons of its own site, and of another site only if the contract of the pages lists it in `img`, as in `aivk form pages/sitemap img+=https://pictures.example`. The policy that the host sends with each page tells the browser so. It holds for an address that comes from data too.
+
+- `aivk check` refuses an image of another site in the source with `H008` and names both repairs: the file in `static/`, or the command that lists the site. `aivk judge` and `aivk walk` name an image of another site whose address comes from data. `aivk build` refuses one in a page that it writes as a file, because a host of files sends no policy.
+
+- A stylesheet names only files of `static/`: no other site, no `data:`, and nothing that the Kit cannot tell. A rule such as `input[value^="B"] { background: url("https://other.example/B.png") }` told another site how the text of a field begins. The Kit now reads a stylesheet as the tokens of CSS. Until now it looked for the letters `url(` and missed other spellings.
+
+- The host sends `X-DNS-Prefetch-Control`, which asks a browser not to look up the names of the sites in the links of a page before somebody presses one. Nobody has tried in a browser whether it obeys.
+
+- A project whose source holds the address of an image of another site no longer passes `aivk check`. Put the file in `static/`, or list the site in the contract, which takes `https://` addresses only. A stylesheet that takes a font or an image from another site is refused: put the file in `static/`.
 
 ## 0.3.0-dev.41
 

@@ -176,8 +176,21 @@ fn local_provider_probe_uses_no_deployment_inputs() {
     assert_eq!((&report["known_answers"], &report["round_trip"]), (&true.into(), &true.into()));
     assert_eq!(report["rejected"].as_array().unwrap().len(), 4);
     assert_eq!(report["scope"], "local_storage_codec");
+    assert_eq!(report["signatures"], serde_json::json!({"Ed25519": true, "SLH-DSA-SHA2-128s": true}));
     assert!(!report["providers"].as_array().unwrap().is_empty());
     assert!(!dir.join("build").exists());
+    // An OTP that cannot check an approval is named, and the storage of records works there.
+    #[cfg(unix)]
+    {
+        let keys = tempfile::tempdir().unwrap();
+        let mut command = Command::new(env!("CARGO_BIN_EXE_aivk"));
+        command.args(["inspect", "--crypto"]).arg(dir);
+        let out = command.env("PATH", projects::older_otp(keys.path())).output().unwrap();
+        assert!(out.status.success(), "{out:?}");
+        let report: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(report["signatures"], serde_json::json!({"Ed25519": true, "SLH-DSA-SHA2-128s": false}));
+        assert!(report["otp"].is_string() && report["round_trip"] == true, "{report}");
+    }
     for (project, code) in [
         (dir, "P423"),
         (std::path::Path::new("../../examples/approval"), "P401"),

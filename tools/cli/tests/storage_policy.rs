@@ -37,6 +37,7 @@ fn transaction_encryption_is_mandatory_and_configuration_is_closed() {
             text.replace("aes-256-gcm", "aes-128-gcm"),
             text.replace("AIV_SECRET", "AIV_ADMIN_DATABASE_URL"),
             text.replace("AIV_SECRET", "AIV_PG_CA_FILE"),
+            text.replace("AIV_SECRET", "AIV_PG_KEY_EXCHANGE"),
             text.replace("AIV_SECRET", "HOME"),
             text.replace("AIV_SECRET", "not an environment reference"),
             text.replace("v1", "invalid:key"),

@@ -13,7 +13,7 @@ type Result<T> = std::result::Result<T, Diagnostic>;
 #[cfg(feature = "server")]
 mod live;
 #[cfg(feature = "server")]
-pub(crate) use live::{People, STARTED, policy_template, probe_cipher, token_fingerprint};
+pub(crate) use live::{People, STARTED, policy_template, probe_cipher, stopped, token_fingerprint};
 
 pub(crate) enum Storage {
     Transaction(Seal, String, bool),
@@ -113,6 +113,7 @@ pub(crate) fn storage(
                     "AIV_ADMIN_DATABASE_URL"
                         | "AIV_DATABASE_URL"
                         | "AIV_PG_CA_FILE"
+                        | "AIV_PG_KEY_EXCHANGE"
                         | "AIV_TEST_RECORD_TIME"
                         | "AIV_TEST_DATABASE_URL"
                         | "AIV_TRACE"

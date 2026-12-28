@@ -53,6 +53,8 @@ pub const FAILURE: &str = include_str!("../failure.hrl");
 pub const JUDGE: &str = include_str!("../judge.hrl");
 /// Gives the pages of a site one by one, with records that the rule of its service accepts.
 pub const WALK: &str = include_str!("../walk.hrl");
+/// Says who learns a field that they may not read, in the program of the walk.
+pub const TWICE: &str = include_str!("../twice.hrl");
 
 /// Build a plain JSON worker without any storage or listener code.
 pub fn worker(entry: &str) -> String {

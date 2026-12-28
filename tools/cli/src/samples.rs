@@ -107,7 +107,8 @@ pub fn inputs(root: &Path) -> Result<Inputs, Diagnostic> {
     entries.sort_by_key(|entry| entry.file_name());
     for entry in entries {
         let name = entry.file_name().to_string_lossy().into_owned();
-        if name == ".DS_Store" {
+        // A signature of a recording, which `contract` reads with the file of the samples.
+        if name == ".DS_Store" || name.ends_with(".sig") {
             continue;
         }
         if entry.path().is_dir() {

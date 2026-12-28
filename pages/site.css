@@ -64,6 +64,10 @@ h1 em { color: var(--green); letter-spacing: -.055em }
 .latest, .archive { border-block: 1px solid var(--line); background: #f5f7f2; padding-block: 45px 56px }
 .intro { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 25px }
 .intro a { font-size: 14px }
+.intro .links { display: flex; flex-wrap: wrap; gap: 0 26px }
+.about { max-width: 74ch; margin-bottom: 28px; color: #3e554f }
+.about p + p { margin-top: 12px }
+.about a { text-decoration: underline }
 .feature {
   position: relative; display: flex; align-items: center; gap: clamp(25px, 3.2vw, 56px);
   background: #e6f1e8; border: 1px solid #bed7c8; border-radius: 12px;
@@ -203,9 +207,10 @@ footer a { font-size: 14px }
 .example .string { color: #dded9e } .example .value { color: #d0baff } .example .keyword { color: #ffa98a } .example .call { color: #89e6d5 }
 .result { background: #1c3e3a; padding: 12px 22px 14px }
 .result pre { padding: 0; overflow-x: auto }
-/* A message quotes a line of the program and puts a ^ below it. Long text wraps, but never before
-   the 43 characters of the longest quoted line. pages/browser-check.js looks for a longer one. */
-.result code { display: block; width: max-content; max-width: max(100%, 43ch) }
+/* A message quotes a line of the program and puts a ^ below it. The quote never wraps, so that the ^
+   stays under its place, and scrolls if it is too long. pages/browser-check.js looks at each one. */
+.result code { display: block }
+.quote { white-space: pre }
 .result > span { display: block; font: 600 11px/1.6 var(--mono); letter-spacing: .085em; text-transform: uppercase; color: #ffb79c }
 .start { padding-block: 46px }
 .start .release { grid-template-columns: repeat(3, 1fr); row-gap: 28px }
