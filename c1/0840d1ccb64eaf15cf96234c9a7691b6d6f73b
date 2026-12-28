@@ -1,0 +1,57 @@
+bench/keys/rows.escript
+  s_55ab8401dc7297::t_28555459bcbd46 20,39
+bench/keys/run.sh
+  s_55ab8401dc7297::t_4903a03e150a40 6
+docs/guide/pages/storage-keys-and-audit.md
+  s_55ab8401dc7297::t_31caa2edcc02e3 46,48,55,71,73,75
+docs/guide/pages/trust-and-known-limits.md
+  s_55ab8401dc7297::t_82c2e0236b526f 109-110
+docs/research/current.md
+  s_55ab8401dc7297::t_85ec59a6f31067 9
+docs/research/status.md
+  s_55ab8401dc7297::t_4d95500e44883d 89
+packages/postgres/src/policy.rs
+  s_55ab8401dc7297::t_29b91a983a1e4f 90-92,96-100,104,1005,1007,1012-1014,1161-1162,1164
+packages/postgres/src/policy/people.rs
+  s_55ab8401dc7297::t_d53b852b7a4690 192-194,196-197,370,419
+packages/server/maintenance.hrl
+  s_55ab8401dc7297::t_1f27c8cbb33bfb 19-20
+packages/server/people.hrl
+  s_55ab8401dc7297::t_11558cc7200a44 209,217-218,228-230,233-236,243,246-249,255,258,260-261,370,403,411,424,605,615,1031,1201,1215-1216,1290,1361,1363,1370-1371
+packages/server/postgres.hrl
+  s_55ab8401dc7297::t_5dbdd5e1106723 69-70,628-629,632,663-664,666-669,729
+packages/server/seal.hrl
+  s_55ab8401dc7297::t_19f20de30a4024 39-41,43,47-50,59-60,65,82-83,87,108-110,112-113,115,117-118,120-141,158-166,172,262-264
+tools/cli/src/database/live.rs
+  s_55ab8401dc7297::t_df2d4ba8e7654e 429,441,1580,1582
+tools/cli/src/main.rs
+  s_55ab8401dc7297::t_605081cd7ea0a8 635-637,648-649
+tools/cli/src/teach.rs
+  s_55ab8401dc7297::t_09623b32cac8c0 230
+tools/cli/tests/fixtures/seal.escript
+  s_55ab8401dc7297::t_7fa638f2b92d59 59-62,67,69,76-78,91,95-96,98-109,114,116-119
+tools/cli/tests/people_postgres/keys.rs
+  s_55ab8401dc7297::t_4d40cb5db542af 3,254-255,266,269-270,272-274,276-289,298,300,302
+tools/cli/tests/people_postgres/kinds.rs
+  s_55ab8401dc7297::t_e69a33d8567c99 740
+tools/cli/tests/people_postgres/persons.rs
+  s_55ab8401dc7297::t_f4e4d364145732 3,10,36,38,44,118,248-252,254,261,267
+tools/cli/tests/people_postgres/rows.rs
+  s_55ab8401dc7297::t_b8710920d182f3 45,47,376-377,380-381,395,398,569,581-582,584,594-596,599,619,621,623
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c10840d1ccb64eaf15cf96234c9a7691b6d6f73b",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
