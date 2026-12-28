@@ -7,6 +7,7 @@
 //! difference, and where somebody sees it. `then` comes after that everywhere, and `asks` are the
 //! changes that everybody tries. A step has the person, the method, the address, the body, a name
 //! for the key of the new record, and how often it happens, with {n} for the number of the time.
+//! With `acting` the service `tasks` has the pages of the other tests.
 mod twin;
 
 use serde_json::{Value, json};
@@ -544,6 +545,13 @@ fn diary() {
 #[ignore = "just two-check runs it"]
 fn feed() {
     compared("feed", "feed", plan("feed"));
+}
+
+/// Its people stand in such a file too, and its pages are open to everybody.
+#[test]
+#[ignore = "just two-check runs it"]
+fn office() {
+    compared("office", "tasks", plan("office"));
 }
 
 /// The same for programs that are no examples: AIV_TEST_PLAN names a file with what happens in

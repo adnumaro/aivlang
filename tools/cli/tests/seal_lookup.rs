@@ -57,14 +57,45 @@ fn a_head_with_another_name_opens_for_nobody() {
     let main = r#"
     Seal = seal_keys(<<"shop">>, <<"typed">>, seal_new()),
     Head = #{<<"id">> => <<"one">>, <<"key">> => <<"k">>, <<"version">> => 0, <<"kind">> => <<"bill 1">>, <<"made">> => [<<"ana">>, 1],
-             <<"actor">> => <<"ana">>, <<"asked">> => {write, #{}}, <<"value">> => #{<<"total">> => 1}},
+             <<"actor">> => <<"ana">>, <<"asked">> => {write, #{}}, <<"seen">> => [0, 1, 1, 1], <<"value">> => #{<<"total">> => 1}},
     Reads = fun(Command) ->
-        try people_head(Seal, #{tag => <<"bill 1">>}, <<"k">>, seal_frame(Seal, 0, Command)) of {1, _, [_]} -> reads catch error:_ -> refused end
+        try people_head(Seal, #{tag => <<"bill 1">>}, <<"k">>, seal_frame(Seal, 0, Command)) of {1, _, [0, 1, 1, 1], [_]} -> reads catch error:_ -> refused end
     end,
     reads = Reads(Head),
-    [refused, refused, refused] = [Reads(One) || One <- [Head#{<<"closed">> => true}, maps:remove(<<"actor">>, Head), maps:remove(<<"actor">>, Head#{<<"closed">> => true})]].
+    [refused, refused, refused, refused] = [Reads(One) || One <- [Head#{<<"closed">> => true}, maps:remove(<<"actor">>, Head),
+        maps:remove(<<"actor">>, Head#{<<"closed">> => true}), Head#{<<"seen">> := [0, 1, 1, 1, 1]}]].
 "#;
     holds(include_str!("../../../packages/server/people.hrl"), &["people_head", "people_headed"], main);
+}
+
+/// Each reader has a count of their own. It goes up by one with a change that they see, and whoever gets
+/// a record that has no count for them begins with one.
+#[test]
+fn a_version_has_a_count_for_each_reader() {
+    let main = r#"
+    %% What everybody, members, editors and the owner get of a version, by the values of four fields.
+    Gives = fun(none) -> fun(_) -> none end;
+               ([Shown | Fields]) -> fun(denied) when not Shown -> none;
+                                        (Role) -> lists:sublist(Fields, case Role of denied -> 1; member -> 2; editor -> 3; owner -> 4 end) end end,
+    Step = fun(Next, {Before, Seen}) -> {Next, gate_counted(Seen, Gives(Before), Gives(Next))} end,
+    Counts = fun(Versions) -> element(2, lists:foldl(Step, {none, [0, 0, 0, 0]}, Versions)) end,
+    First = [true, a, a, a, a],
+    [1, 1, 1, 1] = Counts([First]),
+    [1, 1, 1, 1] = Counts([First, First]),
+    [1, 1, 1, 3] = Counts([First, [true, a, a, a, b], [true, a, a, a, a]]),
+    [1, 1, 2, 3] = Counts([First, [true, a, a, a, b], [true, a, a, b, b]]),
+    [2, 3, 3, 4] = Counts([First, [true, a, a, a, b], [true, a, b, a, b], [true, b, b, a, b]]),
+    %% Five changes of a draft are none for everybody. Then it is there, and goes, and comes back.
+    Draft = [[false, N, a, a, a] || N <- lists:seq(1, 6)],
+    [0, 6, 6, 6] = Counts(Draft),
+    [1, 6, 6, 6] = Counts(Draft ++ [[true, 6, a, a, a]]),
+    [3, 7, 7, 7] = Counts(Draft ++ [[true, 6, a, a, a], [false, 6, a, a, a], [false, 7, a, a, a], [true, 7, a, a, a]]),
+    %% The number is one at least for whoever gets the record, and nobody has one without a version.
+    [0, 0, 0, 0] = [gate_number(Role, [0, 0, 0, 0]) || Role <- [denied, member, editor, owner]],
+    [1, 6, 7, 8] = [gate_number(Role, [0, 6, 7, 8]) || Role <- [denied, member, editor, owner]],
+    %% Since another form everybody reads it. The next change is their second version.
+    [2, 7, 7, 7] = gate_counted([0, 6, 6, 6], Gives([true, 6, a, a, a]), Gives([true, 7, a, a, a]))."#;
+    holds(include_str!("../../../packages/server/gate.hrl"), &["gate_number", "gate_counted"], main);
 }
 
 /// What the queue keeps beside the ledger, with the functions of its host: an answer opens in its

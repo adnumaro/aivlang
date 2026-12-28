@@ -64,6 +64,50 @@ fn kept(head: &str) -> String {
     format!("Cookie: {set}\r\n")
 }
 
+/// The number of a task counts what its reader could see. The notes are for the owner alone, so a
+/// member hears of no change: not from the record, not from a list and not from a page.
+#[test]
+fn a_member_has_a_number_of_their_own() {
+    let mut shop = Shop::new();
+    let (url, owner, member) = (&shop.host.address, shop.f.owner.as_str(), shop.f.member.as_str());
+    let numbers = || [owner, member].map(|token| {
+        let one = request(url, token, "GET", TASK, "", 200)["version"].as_i64().unwrap();
+        assert_eq!(request(url, token, "GET", "/tasks", "", 200)["items"][0]["version"], one);
+        one
+    });
+    assert_eq!(numbers(), [1, 1]);
+    let (_, head, before) = shop.get(member, ONE, "");
+    let tag = format!("If-None-Match: {}\r\n", header(&head, "ETag"));
+    // Two notes, each one sent twice. The form carries the number of the owner.
+    for (number, notes) in [(1, "one"), (2, "two")] {
+        let body = shop.form(owner, ONE, "note", &[("notes", notes)]);
+        assert!(body.contains(&format!("Version={number}&")), "{body}");
+        for _ in 0..2 {
+            assert_eq!(shop.send(owner, ONE, &body).0, 303);
+        }
+    }
+    assert_eq!(numbers(), [3, 1]);
+    assert_eq!((shop.get(member, ONE, &tag).0, shop.get(member, ONE, "").2), (304, before));
+
+    let put = |body: &str, status: u16| request(url, owner, "PUT", TASK, body, status);
+    let door = task(3, "Door");
+    let first = put(&door, 200);
+    assert_eq!((&first["version"], numbers()), (&json!(4), [4, 2]));
+    // The same value once more is a version in the table and a change for nobody.
+    let same = task(4, "Door");
+    assert_eq!((&put(&same, 200)["version"], numbers()), (&json!(4), [4, 2]));
+    let next = put(&task(4, "Gate").replace("json4", "next"), 200);
+    assert_eq!((&next["version"], numbers()), (&json!(5), [5, 3]));
+    // A request that comes again has its first answer. With another value or another number it is none.
+    assert_eq!((put(&door, 200), &put(&same, 200)["version"]), (first, &json!(4)));
+    put(&door.replace("Door", "Wall"), 403);
+    put(&door.replace("\"version\":3", "\"version\":1"), 403);
+    put(&task(4, "Late").replace("json4", "late"), 403);
+    assert_eq!(numbers(), [5, 3]);
+    let rows = format!("SELECT count(*) FROM aiv_tx_{}.ledger", shop.f.ns);
+    assert_eq!(shop.f.admin.query_one(&rows, &[]).unwrap().get::<_, i64>(0), 6);
+}
+
 #[test]
 fn a_form_changes_the_record_and_says_so_once() {
     let shop = Shop::new();

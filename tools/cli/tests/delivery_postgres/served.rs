@@ -185,6 +185,9 @@ fn a_web_service_commits_a_decision_and_the_queue_delivers_it() {
     let mut served = Served::new();
     let (code, _) = served.put("p1", 0, payment("Draft", "good-1"));
     assert_eq!(code, 200);
+    // The same draft once more is a row in the table and a change for nobody.
+    let (code, receipt) = served.put("p1", 1, payment("Draft", "good-1"));
+    assert_eq!((code, &receipt["version"]), (200, &json!(1)));
     // A draft is not a decision.
     assert_eq!(counts(&served.pass()), BTreeMap::new());
     let (code, _) = served.put("p1", 1, payment("Pending", "good-1"));
@@ -204,7 +207,8 @@ fn a_web_service_commits_a_decision_and_the_queue_delivers_it() {
     );
     let (code, seen) = served.call(&served.member, "GET", "/payments/p1", "");
     value.as_object_mut().unwrap().remove("reference");
-    assert_eq!((code, &seen["value"]), (200, &value));
+    // What the queue has written counts for both of them, as the change of a person does.
+    assert_eq!((code, seen), (200, json!({"key":"p1","version":3,"value":value})));
     assert_eq!(served.trial.seen()["attempts good-1"], 1);
     assert_eq!(counts(&served.pass()), BTreeMap::from([("sent", 1)]));
 }

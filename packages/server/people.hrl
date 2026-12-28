@@ -23,8 +23,6 @@
 %% PostgreSQL ends each statement.
 -define(PEOPLE_LIMIT, 1500).
 -define(PEOPLE_REQUEST, 5000).
-%% The counts of a record without a version (gate_number).
--define(UNSEEN, [0, 0, 0, 0]).
 
 %% Refuse a file, so that nobody believes that it says who may do what.
 gate_start({postgres, _, {<<"aiv_tx_", Ns/binary>>, _}} = Db) ->
@@ -579,7 +577,7 @@ people_record(Seal, Self, #{name := Kind, tag := Tag, reads := Most} = K,
         invalid -> {[], Known}
     end.
 
-people_head(_, _, _, [nil, nil, nil, nil]) -> {0, none, ?UNSEEN, []};
+people_head(_, _, _, [nil, nil, nil, nil]) -> {0, none, [0, 0, 0, 0], []};
 people_head(Seal, #{tag := Tag}, Key, [Request, Entity, Revision, Frame]) ->
     {Parts, About} = open_head(Seal, 0, [Request, Entity, Revision, byte_size(Frame), Frame]),
     #{<<"kind">> := Tag, <<"key">> := Key, <<"version">> := V, <<"made">> := Made, <<"seen">> := Seen} = Command = people_headed(json:decode(About)),
@@ -1306,7 +1304,7 @@ people_made(#{tag := Tag, within := Within, owned := Most} = K, Id, Ask, Ns, #{r
     end,
     New = #{kind => maps:get(name, K), clear => Clear, version => 1, value => Value},
     Bound = Command#{<<"id">> := Request, <<"value">> => Value, <<"actor">> => Actor, <<"kind">> => Tag,
-                     <<"made">> => [Actor, Time], <<"asked">> => Ask, <<"seen">> => people_counted(New#{version := 0, seen => ?UNSEEN}, New)},
+                     <<"made">> => [Actor, Time], <<"asked">> => Ask, <<"seen">> => people_counted(New#{version := 0, seen => [0, 0, 0, 0]}, New)},
     {Number, Name, Entity} = {people_number(Seal, Tag), people_name(K, Key), people_entity(Seal, K, Key)},
     {Known, Row} = people_standing(Seal, K, Name),
     {Keyed, Values, Owned, Owners} = people_laid(Live, Self, K, #{above => Above}, Known#{owner => people_me(Self)}, Value, Ask),

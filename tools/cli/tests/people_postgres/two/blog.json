@@ -9,7 +9,9 @@
     ["eve", "POST", "/posts", {"value": {"blog": "main", "slug": "first", "title": "First", "body": "Hello.", "status": "Published"}}, "post/first"],
     ["eve", "POST", "/posts", {"value": {"blog": "main", "slug": "quiet", "title": "Quiet", "body": "Not yet.", "status": "Draft"}}, "post/quiet"],
     ["zoe", "POST", "/comments", {"value": {"post": "{post/first}", "text": "Good."}}, "comment/zoe"],
-    ["oto", "POST", "/comments", {"value": {"post": "{post/first}", "text": "Mine."}}, "comment/oto"]
+    ["oto", "POST", "/comments", {"value": {"post": "{post/first}", "text": "Mine."}}, "comment/oto"],
+    ["eve", "POST", "/posts", {"value": {"blog": "main", "slug": "soon", "title": "Soon", "body": "Wait.", "status": "Draft"}}, "post/soon"],
+    ["mia", "POST", "/comments", {"value": {"post": "{post/soon}", "text": "Waiting."}}, "comment/soon"]
   ],
   "data": [
     {"what": "the text of a draft", "seen_by": ["eve", "mia"], "seen": ["eve", "/posts/{post/quiet}"],
@@ -38,13 +40,22 @@
        ["eve", "POST", "/posts", {"value": {"blog": "main", "slug": "back", "title": "Back", "body": "Again.", "status": "Draft"}}, "post/back"],
        ["eve", "PUT", "/posts/{post/back}", {"value": {"blog": "main", "slug": "back", "title": "Back", "body": "Again.", "status": "Published"}}],
        ["eve", "PUT", "/posts/{post/back}", {"value": {"blog": "main", "slug": "back", "title": "Back", "body": "Again.", "status": "Draft"}}]]},
+    {"what": "how often a post changed before everybody saw it", "seen_by": ["eve", "mia"], "seen": ["eve", "/posts/{post/soon}"],
+     "other": [
+       ["eve", "PUT", "/posts/{post/soon}", {"value": {"blog": "main", "slug": "soon", "title": "Never", "body": "Wait.", "status": "Draft"}}],
+       ["eve", "PUT", "/posts/{post/soon}", {"value": {"blog": "main", "slug": "soon", "title": "Soon", "body": "Wait.", "status": "Draft"}}]]},
+    {"what": "how often a comment changed below a draft", "seen_by": ["eve", "mia"], "seen": ["mia", "/comments/{comment/soon}"],
+     "other": [
+       ["mia", "PUT", "/comments/{comment/soon}", {"value": {"post": "{post/soon}", "text": "Boring."}}],
+       ["mia", "PUT", "/comments/{comment/soon}", {"value": {"post": "{post/soon}", "text": "Waiting."}}]]},
     {"what": "a role of somebody else", "seen": ["ada", "/blogs/main/people"],
      "other": [["ada", "POST", "/blogs/main/people", {"person": "zoe", "role": "member"}]]}
   ],
   "then": [
-    ["eve", "POST", "/posts", {"value": {"blog": "main", "slug": "later", "title": "Later", "body": "News.", "status": "Published"}}, "post/later"]
+    ["eve", "POST", "/posts", {"value": {"blog": "main", "slug": "later", "title": "Later", "body": "News.", "status": "Published"}}, "post/later"],
+    ["eve", "PUT", "/posts/{post/soon}", {"value": {"blog": "main", "slug": "soon", "title": "Soon", "body": "Now.", "status": "Published"}}]
   ],
-  "names": ["first", "quiet", "secret", "back", "later", "nothing"],
+  "names": ["first", "quiet", "secret", "back", "later", "soon", "nothing"],
   "asks": [
     ["PUT", "/posts/{post}", {"value": {"blog": "main", "slug": "first", "title": "Changed", "body": "Hello.", "status": "Published"}}],
     ["POST", "/posts", {"value": {"blog": "{blog}", "slug": "secret", "title": "Mine", "body": "", "status": "Draft"}}],

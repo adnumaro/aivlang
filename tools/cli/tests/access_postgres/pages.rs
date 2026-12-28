@@ -447,7 +447,10 @@ fn a_draft_is_not_public() {
     f.directory(&policy, 1, &["cam"], false);
     f.activate(&project, 1);
     request(url, &f.editor, "POST", "/tasks/a/publish", r#"{"id":"out","version":1}"#, 200);
-    assert_eq!(page(url, "", "/desk/a/", "").2, "<h1>Paint &lt;it&gt;</h1><p>Version 2, notes hidden</p>");
+    // For a visitor this is the first version, whatever happened to the draft. A member has seen both.
+    for (token, version) in [("", 1), (f.member.as_str(), 2)] {
+        assert!(page(url, token, "/desk/a/", "").2.starts_with(&format!("<h1>Paint &lt;it&gt;</h1><p>Version {version}, notes hidden</p>")));
+    }
     assert_eq!(request(url, "", "GET", TASK, "", 200)["value"], json!({"title":"Paint <it>"}));
 }
 

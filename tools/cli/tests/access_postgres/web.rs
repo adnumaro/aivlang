@@ -260,6 +260,48 @@ fn task_routes_filter_fields_check_typed_requests_and_preserve_receipts() {
     assert_eq!(audit["history_rows"], 2);
 }
 
+/// Editors approve and publish a version as they see it. If only something changes that the owner alone
+/// reads, their number and their approvals stay. A change that they see ends the approvals.
+#[test]
+fn an_approval_is_for_the_version_that_editors_see() {
+    let mut f = Fixture::new();
+    let (project, _) = f.generate(2);
+    projects::fill(&project, "access/document", &["content=owner"]);
+    projects::fill(&project, "web/articles", &["list=true"]);
+    let policy = output(Command::new(KIT).arg("inspect").arg(&project).arg("--json"), true);
+    output(&mut f.cli(&project, "deploy"), true);
+    f.directory(&policy, 1, &["bob", "cam"], false);
+    f.activate(&project, 0);
+    let host = f.start(&project);
+    let ask = |token: &str, method: &str, path: &str, body: Value, status: u16| {
+        let body = if body.is_null() { String::new() } else { body.to_string() };
+        request(&host.address, token, method, path, &body, status)
+    };
+    let write = |path: &str, number: i64, title: &str, content: &str| {
+        let body = json!({"id":format!("w{number}"),"version":number,"value":{"status":"Draft","title":title,"content":content}});
+        ask(&f.owner, "PUT", path, body, 200)["version"].clone()
+    };
+    let numbers = |path: &str| [&f.owner, &f.editor, &f.member].map(|token| ask(token, "GET", path, Value::Null, 200)["version"].as_i64().unwrap());
+    let publish = |path: &str, number: i64, status: u16| {
+        ask(&f.editor, "POST", &format!("{path}/publish"), json!({"id":"approve","version":number}), status)
+    };
+    for path in ["/articles/a", "/articles/b"] {
+        assert_eq!((write(path, 0, "One", "First"), write(path, 1, "One", "Second")), (json!(1), json!(2)));
+        assert_eq!(numbers(path), [2, 1, 1]);
+    }
+    // The title of `b` is another one, and nobody has approved that.
+    assert_eq!((write("/articles/b", 2, "Two", "Second"), numbers("/articles/b")), (json!(3), [3, 2, 2]));
+    for number in [1, 2, 3] {
+        publish("/articles/b", number, 403);
+    }
+    publish("/articles/a", 2, 403);
+    let receipt = publish("/articles/a", 1, 200);
+    assert_eq!(receipt, json!({"commit":true,"id":"approve","key":"a","version":2}));
+    assert_eq!((publish("/articles/a", 1, 200), numbers("/articles/a")), (receipt, [3, 2, 2]));
+    publish("/articles/a", 3, 403);
+    assert_eq!(f.count(), 6);
+}
+
 #[test]
 fn article_publish_is_a_status_only_operation_bound_to_current_access() {
     const ARTICLE: &str = "/articles/a";

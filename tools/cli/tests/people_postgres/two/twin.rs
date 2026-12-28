@@ -280,6 +280,10 @@ impl World {
         let mut app = App::on(Space::at(&format!("{}/{base}", url.rsplit_once('/').unwrap().0)), source);
         // PostgreSQL copies no database to which somebody is connected.
         app.space.admin = admin;
+        // The pages of the tests with people in a file.
+        if plan["acting"] == true {
+            projects::acting(app.project());
+        }
         for form in plan["forms"].as_array().into_iter().flatten() {
             let words: Vec<_> = form.as_array().unwrap().iter().map(|word| word.as_str().unwrap()).collect();
             projects::fill(app.project(), words[0], &words[1..]);
