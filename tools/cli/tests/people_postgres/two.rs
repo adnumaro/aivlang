@@ -292,7 +292,7 @@ impl Trial {
                 for (person, role) in [("pia", "member"), ("pia", "none"), ("pia", "editor"), ("zoe", "member")] {
                     self.json(who, &format!("POST {base}/{key}/people"), 1, &json!({"person":person,"role":role}));
                 }
-                self.list(who, &format!("{base}/{key}/people?limit=1"), false);
+                self.json(who, &format!("GET {base}/{key}/people"), 1, &Value::Null);
             }
         }
         for ask in self.world.plan["asks"].as_array().unwrap().clone() {

@@ -109,6 +109,11 @@ impl Twin {
     /// An answer without what is random in it. All the rest has to be the same everywhere.
     pub(super) fn plain(&mut self, answer: &str) -> String {
         let (head, body) = answer.split_once("\r\n\r\n").unwrap_or((answer, ""));
+        // People stand in the order of their numbers, which are random in each database.
+        let mut all = content(answer);
+        let people = all.get_mut("items").and_then(Value::as_array_mut).filter(|all| all.iter().any(|one| one.get("person").is_some()));
+        let sorted = people.map(|all| all.sort_by_key(|one| one["person"].to_string())).map(|()| all.to_string());
+        let body = sorted.as_deref().unwrap_or(body);
         // Random text has another size when it is packed. The same page came unpacked before, and with
         // its text there.
         let packed = head.contains("Content-Encoding: gzip");
