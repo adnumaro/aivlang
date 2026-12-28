@@ -238,6 +238,29 @@ fn a_button_with_an_icon_is_told_by_its_label() {
     }
 }
 
+/// The value of a choice comes from the notes, for a field that is always there and for one that can
+/// be missing.
+#[test]
+fn a_choice_that_carries_the_field_is_told() {
+    let form = |asks: &str| format!("html.div([html.id(\"marks\"), html.form({asks}, choosing(urgent(found.value.notes)))])");
+    let more = |urgent: &str, other: &str, row: &str| format!("urgent notes = case notes\n  Ok(\"urgent\") -> {urgent}\n  _ -> {other}\nchoosing {row}, \"Take it\")]");
+    let wanted = |into: &str| [format!("Y041 · {NOTES}the button \"Take it\" writes it into {into}.")];
+    let dir = with_part(&form("Change(key: found.key, title: found.value.title, effort: _)"), &more("1", "8", "_ _ effort hours = [html.choose(effort, hours"));
+    assert_eq!(told(dir.path()), wanted("effort"));
+
+    let dir = with_part(&form("Keep(key: found.key, mark: _)"), &more("Done", "Open", "_ mark status = [html.choose(mark, Open, \"Mark it open\"), html.choose(mark, Done, \"Mark it done\"), html.choose(mark, status"));
+    let root = dir.path();
+    edit(root, "src/domain.aivl", "notes String)", "notes String, mark Result(Status, Nil))");
+    edit(root, "src/asks.aivl", "notes Result(String, Nil))", "notes Result(String, Nil), mark Result(Status, Nil))");
+    edit(root, "src/asks.aivl", "Finish(key task.Key, status Status)", "Finish(key task.Key, status Status) | Keep(key task.Key, mark Result(Status, Nil))");
+    edit(root, SITE, "notes: _), adding)", "notes: _, mark: Error(Nil)), adding)");
+    edit(root, SITE, "adding title effort _ notes = [", "adding title effort _ notes _ = [");
+    edit(root, SITE, "  Finish(..) -> html.done(page, \"Finished.\")", "  Finish(..) -> html.done(page, \"Finished.\")\n  Keep(..) -> html.done(page, \"Kept.\")");
+    fill(root, "acts/asks", &["Keep.does=task.change"]);
+    fill(root, "access/task", &["mark=member"]);
+    assert_eq!(told(root), wanted("mark"));
+}
+
 /// The walk compares two pages of each shape, and the first tasks are all short ones. A form is in
 /// each page, so only its button tells the pages apart on which somebody can send it.
 #[test]
