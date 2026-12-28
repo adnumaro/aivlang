@@ -108,6 +108,18 @@ fn a_page_that_hands_a_field_on_is_told_with_everybody_who_learns_it() {
     assert_eq!(found, wanted);
 }
 
+/// A part of a page that the comparison does not know can hold an address too.
+#[test]
+fn an_address_in_a_part_that_nobody_knows_is_a_link() {
+    let dir = desk();
+    let root = dir.path();
+    edit(root, SITE, NOTED, "[noted(found.value.notes), looked(found.value.notes), ..open(found)]");
+    add(root, SITE, &format!("{TOLD}\nlooked notes = case html.url(\"https://look.example/p?n=\" <> told(notes))\n  Ok(address) -> html.p(html.a(address, \"Look it up\"))\n  Error(Nil) -> html.p(\"no address\")\n"));
+    let tools = faulty(&root.join("tools"), &[("twice_nodes({anchor, ", "twice_nodes({unknown, ")], "");
+    let report = report(root, Some(&tools));
+    assert_eq!(sentences(&report), ["Y041 · \"https://look.example\" learns notes of a task, which only its owner may read: the page One puts it into a link to that site."]);
+}
+
 /// Pages that are made side by side leave behind what they would have left one after the other. If
 /// each of them has stopped there, all of them come again one by one, and the walk says the same.
 #[test]

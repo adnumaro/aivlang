@@ -152,6 +152,9 @@ twice_nodes({anchor, {url, Url}, Inside}, At) -> Place = twice_place(Inside, At)
 twice_nodes({image, {url, Url}, _, Inside}, At) -> twice_site(picture, Url, twice_place(Inside, At));
 twice_nodes({icon, {url, Url}}, At) -> twice_site(icon, Url, At);
 twice_nodes({preview, {url, Url}, _}, At) -> twice_site(preview, Url, At);
+%% No style sheet of another site ever comes, and an address in any other part counts as a link.
+twice_nodes({stylesheet, _}, _) -> [];
+twice_nodes({url, Url}, At) -> twice_site(link, Url, At);
 twice_nodes(Node, At) when is_tuple(Node) -> twice_nodes([Own || Own <- tuple_to_list(Node), is_list(Own) orelse is_tuple(Own)], twice_place(lists:append([Own || Own <- tuple_to_list(Node), is_list(Own)]), At));
 twice_nodes(_, _) -> [].
 
