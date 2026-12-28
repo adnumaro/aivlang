@@ -111,3 +111,5 @@ if [ "$mode" = observe ]; then
     exit
 fi
 "${CARGO:-cargo}" test --workspace --locked --no-fail-fast
+# The tests with two databases are ignored above, because the script starts both itself.
+for what in check moves; do sh packages/postgres/shards.sh "$what"; done
