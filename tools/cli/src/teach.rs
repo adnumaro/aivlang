@@ -231,7 +231,7 @@ For each operation with both identities, include one action allowed for one acto
     call => "add(2,3)",
     pipe => "main!Print = [1,2],0 |> sum label print\nWhole result. One |> for 2+ stages. First takes all inputs. Later f or round(2) takes prior value first, then literals or variables. print and constructors with one field are stages too.",
     starter => "aivk new app --web\naivk prepare app\naivk dev app\nFresh local PostgreSQL via Docker. Read url, owner and member from stdout. Stop resets data.",
-    bundle => "aivk bundle app --out dist\ndist/app.escript --check\nUse a new directory. Ship app.escript to compatible OTP. Supply secrets only at runtime. The operator sets AIV_PRIVATE_TERMS.",
+    bundle => "aivk bundle app --out dist\ndist/app.escript --check\nUse a new directory. Ship app.escript to compatible OTP. Supply secrets only at runtime. The operator sets AIV_PRIVATE_TERMS. If it says that contracts/learns/ has changed, keep that file with the project and run aivk grants.",
     collection => "aivk form web/pages list=true\nGET /pages?limit=20&after=KEY. Existing readable keys and versions only. Follow next until null. Requires new grant approval. Lists: --related. Rooms: --collaborate. Independent revisions: --documents.",
     related => r#"aivk form web/projects list=true
 aivk form collections/plans limit=64
@@ -985,7 +985,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "A recording has something else there. Run aivk contract fill NAME: it takes a value that sits under another key. If the type is wrong, correct it in NAME.aivl. If the place is wrong, give it with aivk form outbound/NAME TYPE.FIELD=PLACE. Declare only what the program reads."
         }
         "U006" => {
-            "A form, a type or a claim is not as an operator approved it. Restore each named value, or drop the claim. contracts/project.seal has a line for each value of the forms, and contracts/outbound/NAME.seal those of an outside service. If you need the change, stop and ask. The approval is not yours to give."
+            "A form, a type or a claim is not as an operator approved it. Restore each named value, or drop the claim. contracts/project.seal has a line for each value of the forms, and contracts/outbound/NAME.seal those of an outside service. A line of learns/ comes from what the program does: change the program and run aivk walk, and do not remove the file. If you need the change, stop and ask. The approval is not yours to give."
         }
         "U007" => {
             "Restore the sealed sample as it was. A new recording needs no approval, so it can stand beside it. To remove one, stop and ask."
@@ -1310,6 +1310,15 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "Y020" => {
             "The service reads each record that an operation asks for, and stops at 100. aivk walk gave the rule a record that names more, and the rule took it. Say in main how many a list may have, as list.length(next.lines) <= 90. The words for the refusal too_many are for a list that a person sends."
+        }
+        "Y040" => {
+            "A browser asks for the pictures and the icon of a page by itself, and the contract lists this site in img. So the site gets the field as soon as somebody opens the page. A map of an address means that. Then do nothing: the program is accepted, and the walk writes it into contracts/learns/ for whoever signs the contracts or runs aivk grants. If it is not meant, take the field out of the address, or put the file into static/."
+        }
+        "Y041" => {
+            "aivk walk did the same twice, with another value in one field, and somebody who may not read it got another answer. The message says who and by what. A program can mean that, as a shop whose staff reads a cart once it is ordered. Then do nothing: whoever signs the contracts or runs aivk grants decides about its line in contracts/learns/. Otherwise leave the field out of what the act stores or says, or decide by a field that they may read. Do not open the form of access."
+        }
+        "Y042" => {
+            "The form of access keeps this field from these people, and the service gave it to them or let them replace it. A program cannot do that, so the Kit is at fault. Report it with the message and do not serve this program."
         }
         "Y017" => {
             "A person who comes to this page can only go back. Lead them on: put a link to another page into the part that all pages share, or into the row of this page, as html.a(Home, \"All towns\"). A link to the page itself leads nowhere."

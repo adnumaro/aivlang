@@ -909,7 +909,7 @@ One agent wrote [several kinds of record](evidence.md#several-kinds-of-record) i
 
 M1 broke a rule that the [lists inside a record](../guide/pages/lists-and-documents.md) already had: whoever writes something reads it. It stood in the check of one form and in no other place.
 
-**What Aiv could do.** M2 and M3 are one question: does the answer to a person depend on something that they may not read? A test can ask it without knowing any fault. It sends the same request to two services that differ only in what this person may not read, and both answers have to be the same. The Kit knows who reads each field, so it could build both services itself. `aivk walk` has the records for it, but it divides the lists itself, so today it would not have found these two. Nobody has built that comparison. For M1 it would take the two services after the same write.
+**What Aiv could do.** M2 and M3 are one question: does the answer to a person depend on something that they may not read? A test can ask it without knowing any fault. It sends the same request to two services that differ only in what this person may not read, and both answers have to be the same. The Kit knows who reads each field, so it can build both services itself. `aivk walk` [does that now](#a-field-that-a-program-hands-on) in memory. With the old text of M1 in the host it says that editors replace the notes. It does not find M2 and M3, because they are in SQL and the walk divides the lists itself. Those need two services on two databases, and nobody has built that.
 
 These faults were in the host of the service, in Erlang and SQL. The checks of Aiv read Aiv, so none of them could see it.
 
@@ -1063,3 +1063,30 @@ A study of the security of Aiv asked on 27 December 2026 what a program that nob
 **The test.** `just page-check` opens a page of a real site, with a second listener as the other site. With the Kit of `bed84f5d`, which still calls itself 0.3.0-dev.40, the image and the rule of a stylesheet reach it, and now neither does. The Kit refuses such a rule in a file, so the test puts it into the open page. The refusal has its own test in `tools/cli/tests/pages.rs`. The image of a listed site is shown.
 
 **What is still open.** A site in the list learns whatever stands in the address of an image, and the contract cannot say which fields may stand there. A link takes its address along when somebody presses it. Some browsers look up the name of the site in a link before somebody presses it, and a program can write data into that name. The host asks them not to, with `X-DNS-Prefetch-Control`, and nobody has tried in a browser whether they obey.
+
+## A field that a program hands on
+
+The same study asked what a program can tell people about a field that the form of access keeps from them. The service gives the field to nobody who may not read it. But a program works with whole records, and what it does with them reaches others. We planted 15 such programs into an example. `aivk walk` of 0.3.0-dev.41 accepted all of them and named nothing.
+
+| Id | What was accepted | Pattern | State |
+|---|---|---|---|
+| L1 | A button, an operation or a chain of two acts that copies a private field into one that others read | No question asked | A line of the contracts, not stopped |
+| L2 | A rule or an operation that decides by a private field, or says it in the words of its refusal | No question asked | A line of the contracts, not stopped |
+| L3 | A button that is there for some values of the field, or that changes one record or another by it | No question asked | A line of the contracts, not stopped |
+| L4 | A link, a preview or a picture whose address of another site holds the field | No question asked | A line of the contracts. The picture is stopped, unless the contract lists its site ([B1](#two-leaks-from-a-page)) |
+
+**What the program did.** Nothing that a type or an effect forbids. The owner of a task presses `Mark as seen`, and the act writes the notes into the title. The page of the owner may show the notes, and the title is for members, so each half is right.
+
+**Who learned what.** Whoever reads the field in which the value arrives. Whoever sees that a record changed, because a rule that asks for one word in the notes tells everybody whether it is there. And whoever asks, because they read why the answer is no. The people are easy to overlook: the first version of this check named only the reader with the fewest rights.
+
+**Why nothing stopped it.** The form of access is about what the service gives, and it says nothing about what a program does with a field. No check asked. A person who signs the forms could not see it either, because the program is not in the review.
+
+**What names it now.** When `aivk walk` has gone through the pages, it does the same acts in stores that differ in one field, and compares what everybody gets. One line says who learns the field, by what, and with which two values it showed. This is a help and no wall. A shop hands the lines of a cart to its staff on purpose, and nothing in a run tells that from a leak. So the program stays accepted.
+
+**Only the author heard it.** An approval covers the forms and nothing of the source. So a program could change after somebody had signed, give the notes to more people, and only the agent that wrote it read about that. In a trial one author of five wrote the opposite of what its program did. Now the Kit writes each way as a line of `contracts/learns/`, in the walk, before a review and before `aivk bundle` and `aivk deploy`. The seal covers that file, and so does what `aivk grants` activates. A program that tells somebody more therefore needs what `notes=member` in the form of access needs.
+
+**One line hid another one.** In the prototype a rule refused with `waits for` and the notes. The line about these words took the place of the one about the refusal itself, so nobody read that members learn it too. Now a line gives way only to another one that names all of its readers and tells them as much.
+
+**The test.** `tools/cli/tests/twice.rs` plants each kind of leak and wants its sentence, and wants no line for honest programs that look the same. `tools/cli/tests/twice_sweep.rs` checks the comparison itself. It copies every private field into every other field where the host stores a record, in three programs. Whoever can notice a copy has to stand in a line, and where nobody can there is none. Two faults put into the comparison make this check fail. In `tools/cli/tests/project_seal.rs` an old signature stops to count when a page starts to send a field to a map, and in `tools/cli/tests/people_postgres/service.rs` a service refuses every request until somebody has activated its forms again.
+
+**What is still open.** No line proves nothing. `aivk serve` starts a program from its source and does not look at it. A decision by a text that stands nowhere in the source goes by, and one by two hidden fields together. The guide has [the whole list](../guide/pages/walking-through-a-site.md#what-it-does-not-reach).

@@ -120,6 +120,43 @@ pub static ACCESS: Kind = Kind {
     ..PLAIN
 };
 
+/// A field with what hands it on: an operation or a rule by its function, a page or an act. The
+/// rule of a record Page is page.main, and the name of a page begins with a capital letter.
+fn way(name: &str) -> bool {
+    let own = |by: &str| callee(by) || by.strip_prefix("page.").or(by.strip_prefix("act.")).is_some_and(nominal);
+    name.split_once('.').is_some_and(|(field, by)| own_name(field) && own(by))
+}
+
+/// How much somebody learns if it is not the value.
+pub const BIT: &str = " (one yes or no)";
+
+/// Somebody who learns a field, in the words of `aivk walk`. No other text is one, so no line of
+/// this form can hold a sentence.
+fn learner(text: &str) -> bool {
+    let who = text.strip_suffix(BIT).unwrap_or(text);
+    let of = ["members", "editors", "the owner"].iter().find_map(|role| who.strip_prefix(role));
+    let record = |of: &str| of.is_empty() || [" of the ", " of another "].iter().any(|word| of.strip_prefix(word).is_some_and(own_name));
+    matches!(who, "everybody" | "everybody who has signed in" | "another site" | "several sites")
+        || of.is_some_and(record)
+        || origin(&who.replacen("http://", "https://", 1))
+}
+
+/// Who learns a field that the form of access keeps from them. Nobody decides that here: the
+/// program does it, and the Kit writes down what it has seen. So a change of the program that
+/// tells somebody more is a change of a contract.
+pub static LEARNS: Kind = Kind {
+    folder: "learns",
+    about: "who learns a field that they may not read, because the program tells them. Only the Kit writes it",
+    places: &[
+        field("who", "reader, ..", "", Take::Each(learner), "aivk walk writes it.").told(
+            "Who learns the field in front, by the page, the act, the operation or the rule behind it. The form of access does not let them read it.",
+            "editors, members",
+        ),
+    ],
+    placed: |name| way(name).then_some(0),
+    ..PLAIN
+};
+
 /// The address of a kind of record, which is the name of the form.
 pub static WEB: Kind = Kind {
     folder: "web",

@@ -4,7 +4,7 @@
 
 %% The program of the judge or of the walk runs once, and what the optimizer needs is more than
 %% it gives back there.
-main(["once"]) -> main([], [no_ssa_opt]);
+main(["once" | Holder]) -> main(Holder, [no_ssa_opt]);
 %% The argument says how the program meets a secret while it runs.
 main(Holder) -> main(Holder, []).
 

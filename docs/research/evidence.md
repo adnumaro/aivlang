@@ -1999,6 +1999,45 @@ The first version compared the names of the acts. So it named `Reopen` for an op
 
 A control with choices goes through the reader of the forms and the same function, once with each value of the type that it does not show. The other fields get the values of each record, because a rule can ask more of them than a plain value. If the service then takes nothing at all, the walk says that it does not know.
 
+### Two stores that differ in one field
+
+`aivk walk` also asks [who learns a field that they may not read](../guide/pages/walking-through-a-site.md#who-learns-a-field-that-they-may-not-read). It does one act of one person in several stores that are equal but for one field of one record, and compares what everybody gets.
+
+**The store and the rights are those of the service.** If the people of a service are in the database, the program of the walk calls `people_apply/4`, the function of the host for every request. Four of its helpers ask PostgreSQL and one seals the record. Each of the five has one more clause here with an answer from memory. In a service whose people stand in a file, it calls the functions for a write and a change, which stop where they would store the record. So the rule, the operations, the rights and the hidden fields are the ones that serve people. If the host stops for another reason than a rule or an operation that failed, the walk ends with an error. A first run without that took a missing field of a record for a refusal and called every program clean.
+
+**A check of the comparison.** Where the host stores a record, one private field is copied into another field: from the record that changes, from one that the act asks for, and from another one on the page. That is done for every act, source and target in turn. Somebody notices a copy if they can read it and may not read the source.
+
+| Program | Copies | That somebody can notice | Named with everybody who can |
+|---|---|---|---|
+| `examples/desk` | 96 | 34 | 34 |
+| `examples/blog` | 176 | 3 | 3 |
+| Tasks with 16 fields, every thirteenth of 1,728 copies | 132 | 51 | 51 |
+
+Where nobody could notice the copy, the walk said nothing. A comparison that names only the first reader fails this check, and so does one that tells people what they did with their own field.
+
+**The examples.** `desk`, `blog`, `wiki` and `tasks` give no line. `shop` gives one: the staff learns what was in a cart when it becomes an order. That is true, and it is what ordering means. `feed` gives one that is true and of no use to anybody: a feed that is idle always stands at `first`, because its rule says so.
+
+**A button in each row of a list.** `examples/desk` has a menu for each task of its list, and an open task can be finished there. The first version of the comparison took the first button of a list for the same one in every store. When a task is done its row has no button, so the first one belongs to the next task. The walk therefore said that members of other tasks learn the status of this one, and nothing of that was true. Now the button of a list is the one of the same record. A list of the first three open tasks, in which another one comes in when one is done, gives no line either. If the notes of the first task decide which of the other rows have a button, no row has moved, and the walk says who learns the notes. If a page has a single button and the program picks the record behind it, the walk still says so, because there no person has chosen a row.
+
+**The lines of the contracts stay the same.** A contract that changes by itself would be worse than none. So 30 programs, most of them with a leak that we had planted, went through `aivk walk --json` twelve times each. The load of the computer with ten cores was between 23 and 44, and up to 156 in an earlier round. All twelve answers of each program were the same, byte for byte, and so were the files. In a first round one of 29 programs had given two answers: of several examples that were as short as each other, a sentence took the first one that came. Then we changed the programs in ways that let nobody learn anything new: other words, more parts and another page, functions with other names, the fields of a type in another order, another number and another text in a rule. None of the 163 changes changed a line.
+
+**A program that grows.** One change did. We put a button that copies the notes into a program with one kind of record, on the pages of tasks with more than 80 hours, and it had a line. In a program with a hundred kinds the same button had none. The walk gave each person 1,000 pages in all, so it opened fewer of each kind. The limit now holds for each kind of page. In the large program the walk opens 4,604 pages as the owner, leaves none out, and the button has its line.
+
+**Time.** Nobody has measured it yet on a computer that does nothing else. Beside other work, with a load between 9 and 17 on ten cores, `aivk walk` took these seconds, each time the least and the most of three runs. The column in the middle has a Kit that made one page after the other:
+
+| Program | Pages | One by one | Side by side |
+|---|---|---|---|
+| `examples/desk` | 92 | 2.8 to 3.5 | 2.7 to 3.5 |
+| `examples/shop` | 405 | 3.7 to 4.0 | 3.7 to 3.9 |
+| A hundred kinds of record | 7,821 | 12.1 to 14.3 | 8.5 to 9.0 |
+| Twenty kinds with 28 fields each | 26,261 | 108 to 112 | 18 to 24 |
+
+For the last program a profile showed where 124 seconds went. The question what the service would do although no page offers it took 67 of them on one core, the pages took 39, and the search for records took 8 on one core. The comparison of the stores took 3 and used eight cores. Now the pages, the questions and the search go side by side too. The memory of that walk fell from 815 MB to between 413 and 471.
+
+For the 30 programs above, seven examples and the two large programs, both Kits gave the same answers and wrote the same files, byte for byte. Eight of them also did in six walks at once.
+
+**The minute.** Whoever signs a program or sends it out waits a minute at most for the look at it. A review of the program with twenty kinds took 42 seconds one by one, and 16 side by side. With eighty kinds of 28 fields each, 33,000 records and 105,000 pages it took 47 and 49 seconds. With a hundred and twenty kinds it took 72 and still came to its end, because the minute does not count the time to build the program. In an earlier measurement, with a load of 11, `aivk bundle` took 6.2 to 6.5 seconds for `examples/shop`, and 2.4 to 2.7 with a Kit that did not compare at all.
+
 **Where it stops.** The walk makes no record inside another one, so it says of such an act only that it did not ask. Two numbers together, or a number that a function computes, can hide a fault. Its texts have no meaning. A view that takes about a second can pass in one run and fail in the next one, so there the answer depends on the computer. No fresh author has used it.
 
 ## Public evidence and its limits
