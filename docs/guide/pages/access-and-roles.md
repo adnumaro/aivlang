@@ -225,7 +225,7 @@ An owner gives the roles `editor` and `member`. With `share.by=editor`, editors 
 
 The answer is the same for a name that the service does not know. So an owner cannot find out who uses the service, and also does not notice a wrong name. A role can come first: the person has it as soon as somebody adds them.
 
-Sharing has no limit of its own. Whoever may share can add any number of names, and each change adds a row to the history in the database.
+Sharing has no limit of its own. Whoever may share can add any number of names. Each change adds a row to the history in the database, and each name that nobody had adds a person, who stays on the list of the operator.
 
 A change of a role counts from the next request.
 
@@ -240,6 +240,8 @@ A role can also come from [the record around](several-kinds.md#a-role-counts-for
 An operator keeps a private file, the *directory*. It links the fingerprint of each token to a person, and each person to their roles.
 
 The database holds the fingerprint of that file. If the file and the database do not agree, every request is refused. So a change of roles takes two steps: the operator puts the new file in place, and activates it with `aivk grants`. The same command can switch off all access at once. `aivk teach --grants` explains the steps.
+
+Here a person is their name, and nothing else stands for them. So never give a used name to somebody else: the service would take them for the author of what the first person wrote.
 
 ### People in the database
 
@@ -256,7 +258,7 @@ aivk grants shop --postgres shop --expect 0
 
 `aivk grants` reads no file here. It activates the forms of the project, so a person still confirms each change of who can see what. With `--disable` it closes the service.
 
-A person is a name and one or more tokens. The operator adds a token with its SHA-256, which the command reads from its input:
+A person has a name and one or more tokens. The operator adds a token with its SHA-256, which the command reads from its input:
 
 ```sh
 printf %s "$TOKEN" | shasum -a 256 | aivk people add bob shop --postgres shop
@@ -265,11 +267,19 @@ aivk people remove bob shop --postgres shop
 aivk people list shop --postgres shop
 ```
 
-To change a token, add the new one and then remove the old one. The last command removes every token of the person. If there was nothing to remove, for example after a wrong name, `aivk people remove` fails. `aivk people list` prints a line for each person who has a token, a role or records of their own, with the number of tokens and of records. A token is 64 hexadecimal digits, and the service stops accepting it as soon as the command ends.
+To change a token, add the new one and then remove the old one. The last command removes every token of the person. If there was nothing to remove, for example after a wrong name, `aivk people remove` fails. `aivk people list` prints a line for each person, with the number of tokens and of records. A token is 64 hexadecimal digits, and the service stops accepting it as soon as the command ends.
 
-A name is permanent. The records and the roles of a person stay when their tokens go. Whoever is added later under the same name has all of them, so never give a used name to somebody else.
+The records and the roles of a person stay when their tokens go, and so does their name. To give it to somebody else, first give the person another one:
 
-The database learns more here: which rows belong to the same person, with which role, and when a role changed. It also sees how many kinds of record there are, which records are of one kind or lie in the same one, and which of them everybody may see. The names of people, kinds and records are encrypted. Each row that gives a right also has a seal, made with the key of the service. The service ignores a row whose seal does not fit, for example one that somebody copied to another record. `aivk audit --deep` finds such a row.
+```sh
+aivk people rename bob bob.gil shop --postgres shop
+```
+
+Only the name changes. The records, the roles and the tokens stay theirs, they are still the author of what they wrote, and a request that they repeat is still the same request. If the new name is taken, the command says so and changes nothing. Whoever is added as `bob` after that is somebody else and has nothing of the first one.
+
+`aivk people add` with a name that is there gives that person one token more. It also says how many records, roles and tokens they have already, so you notice if you mean somebody else.
+
+The database learns more here: which rows belong to the same person, with which role, and when a role changed. It also sees how many kinds of record there are, which records are of one kind or lie in the same one, and which of them everybody may see. The names of people, kinds and records are encrypted, and the name of a person stands in one row alone. Each row that gives a right also has a seal, made with the key of the service. The service ignores a row whose seal does not fit, for example one that somebody copied to another record. `aivk audit --deep` finds such a row.
 
 A token or a role with a seal that does not fit gives no right, so removing its row takes nothing from anybody. `aivk audit --deep` and `aivk migrate --leaked` name each such row, up to a hundred at a time, as the condition that finds it, such as `tokens WHERE token='\x3f…'`. To remove one in the namespace `shop`, put `DELETE FROM aiv_tx_shop.` before that line and run the statement with the deployment login. The audit runs with the service login, which cannot read the history of the roles, so only `aivk migrate --leaked` names rows of `grant_history`. A line that starts with `ledger` is different: it is a version of a record. If it was a real one, removing it loses that version, so look for it in a backup first.
 
@@ -289,7 +299,7 @@ PostgreSQL ends each statement of a request after 1.5 seconds, and the service s
 If somebody could have the key and a copy of the tables, or only of the table `keys`:
 
 1. Take a new key and run `aivk migrate` with `--leaked`. Without that option the service keeps [the keys that encrypt the records](storage-keys-and-audit.md#the-key), and the old key opens them with the copy.
-2. Read `aivk people list`. Take away the tokens of every name that you do not know, with `aivk people remove`. A name that has records stays on the list, with no token.
+2. Read `aivk people list`. Take away the tokens of every name that you do not know, with `aivk people remove`. The name stays on the list, with no token.
 3. Replace every token of the people that you know. `aivk people remove` with only a name takes away all tokens of a person, also one that somebody else added. Then add a new one.
 4. Only then start the service again with the new key. A token that somebody else added works until step 3 takes it away.
 

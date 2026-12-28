@@ -3,7 +3,8 @@
 # log and the memory of the command. Tokens, roles and their history are one run, and records are
 # others: with the people in the database, with the file, with the database a millisecond
 # away in each direction, and with records of a megabyte. The column "root" has the seconds of the
-# other change, before it, which gives the same keys to another root key and touches no record.
+# other change, before it, which gives the same keys to another root key and touches no record. With
+# the people in the database it wraps the rows of 10,000 of them again.
 # It starts one disposable PostgreSQL 19 and removes it. Needs Docker, OTP, jq, openssl.
 # Usage: bash bench/keys/run.sh [GRANTS] [RECORDS]. AIVK names another Kit.
 set -euo pipefail
@@ -52,7 +53,7 @@ measure() {
     sed "s/aiv_tasks/aiv_$ns/" examples/tasks/aiv.toml > "$app/aiv.toml"
     local tables=ledger kind=none
     if [ "$people" = rows ]; then
-        tables='tokens records grants grant_history ledger'
+        tables='keys tokens records grants grant_history ledger'
         "$kit" form web/tasks list=true owned=1000000 --project "$app" >/dev/null
         "$kit" deploy "$app" --postgres "$ns" >/dev/null
         "$kit" grants "$app" --postgres "$ns" --expect 0 >/dev/null

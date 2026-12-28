@@ -715,7 +715,7 @@ fn no_other_table_has_the_name_of_a_person_not_even_sealed() {
     assert_eq!(code, 303, "{main}");
 
     let mut build = std::process::Command::new(env!("CARGO_BIN_EXE_aivk"));
-    build.arg("build").arg(site.app.project()).env("AIV_PRIVATE_TERMS", "none").env("ERL_FLAGS", "+S 1:1 +A 1 -env ERL_COMPILER_OPTIONS [debug_info]");
+    build.arg("build").arg(site.app.project()).env("ERL_FLAGS", "+S 1:1 +A 1 -env ERL_COMPILER_OPTIONS [debug_info]");
     let built = build.output().unwrap();
     assert!(built.status.success(), "{built:?}");
     let program = std::fs::read_dir(site.app.project().join("build")).unwrap().map(|file| file.unwrap().path());
@@ -735,6 +735,9 @@ fn no_other_table_has_the_name_of_a_person_not_even_sealed() {
         let expected: &[&str] = if person == "editor.of.nothing" { &[] } else { &["keys"] };
         assert_eq!(tables(person), expected.iter().map(|table| (*table).to_owned()).collect(), "{person}");
     }
+    let sizes = "SELECT array_agg(DISTINCT octet_length(sealed)) FROM $S.keys";
+    let mut site = site;
+    assert_eq!(site.app.space.one::<Vec<i32>>(sizes), [232]);
     // The look is a real one: the words of the records are there, each in its own tables.
     assert_eq!(tables("Nice"), BTreeSet::from(["ledger".to_owned()]));
     assert_eq!(tables("theirs"), ["records", "grants", "grant_history", "ledger"].map(str::to_owned).into());

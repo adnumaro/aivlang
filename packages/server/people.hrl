@@ -360,10 +360,17 @@ people_height(owner) -> 3.
 
 %% One row even for an unknown token, so that a missing contract is a failure and
 %% never looks like an empty answer.
+-define(PEOPLE_HOLDER, "'\\x02'::bytea || person AS holder").
 people_from(Schema) ->
-    <<" FROM ", Schema/binary, ".contract AS k LEFT JOIN ", Schema/binary,
-      ".tokens AS t ON t.token=pg_catalog.sha256($1) LEFT JOIN ", Schema/binary,
-      ".keys AS who ON who.holder='\\x02'::bytea || t.person">>.
+    <<" FROM ", Schema/binary, ".contract AS k LEFT JOIN LATERAL (SELECT person, sealed, ", ?PEOPLE_HOLDER, " FROM ", Schema/binary,
+      ".tokens WHERE token=pg_catalog.sha256($1) LIMIT 1) AS t ON true", (people_row_of(Schema, <<"t">>, <<"who">>))/binary>>.
+
+%% The row in `keys` of a person whom a subquery with a limit has found, and there the column that
+%% finds it. With `||` in the condition itself PostgreSQL would read all of `keys` each time: under
+%% row security only an operator that cannot leak a value reaches the index, and this one could.
+people_row_of(Schema, From, As) ->
+    <<" LEFT JOIN LATERAL (SELECT mark, sealed FROM ", Schema/binary, ".keys WHERE holder=", From/binary,
+      ".holder LIMIT 1) AS ", As/binary, " ON true">>.
 
 %% The best role of this person on the record of `r` or on one above it. An owner above is an
 %% editor here, and the host works that out again from the row.
@@ -598,9 +605,9 @@ people_apply({people, Kind, Key, After, Limit}, _, Digest, {postgres, _, {Schema
     Place = [people_number(Seal, Tag), people_parent(Above)],
     {Known, From} = people_after(Seal, [<<"people">>, Entity], After, <<0:128>>),
     {_, Rows} = people_select(Live, Digest, <<"aiv_people_of">>, <<", m.person, m.role, m.sealed, w.mark, w.sealed">>,
-        <<" LEFT JOIN LATERAL (SELECT person, role, sealed FROM ", Schema/binary, ".grants "
-          "WHERE entity_key=$2 AND person>$3 ORDER BY person LIMIT $4) AS m ON true LEFT JOIN ", Schema/binary,
-          ".keys AS w ON w.holder='\\x02'::bytea || m.person ORDER BY m.person">>,
+        <<" LEFT JOIN LATERAL (SELECT person, role, sealed, ", ?PEOPLE_HOLDER, " FROM ", Schema/binary, ".grants "
+          "WHERE entity_key=$2 AND person>$3 ORDER BY person LIMIT $4) AS m ON true",
+          (people_row_of(Schema, <<"m">>, <<"w">>))/binary, " ORDER BY m.person">>,
         [Entity, From, Limit + 1]),
     people_position_known(Known),
     {Page, Next} = people_page(Rows, Limit, fun([Person | _]) -> people_position(Seal, [<<"people">>, Entity], Person) end),
@@ -1079,7 +1086,7 @@ people_page(Rows, _, _) -> {Rows, null}.
 -define(PEOPLE_NAMED, 100).
 people_verify(Conn, {Schema, Seal}) ->
     lists:append([people_unread(Conn, Schema, Table, Seal) || Table <- [<<"kinds">>, <<"records">>, <<"keys">>, <<"tokens">>, <<"grants">>]])
-        ++ people_nobodies(Conn, Schema)
+        ++ people_nobodies(Conn, Schema, Seal)
         ++ people_said(Conn, Schema, Seal, all, fun({[Entity | _] = Row, Is, Wanted, _}, Bad) ->
             %% A row that does not open is named already.
             Bad ++ [<<(people_where(<<"records">>, [Entity]))/binary, " · Its name or whether everybody may see it is not what its last version says."/utf8>>
@@ -1137,14 +1144,14 @@ people_unread(Conn, Schema, Table, Seal) ->
     people_walk(Conn, 1000, people_rows(Schema, Table, Table),
         fun(Rows, Bad) -> Bad ++ [people_where(Table, Row) || Row <- Rows, people_open(Table, Seal, Row) =:= invalid] end, []).
 
-%% Tokens and roles of a number that has no row in `keys`. They open, and nobody can say whose
-%% they are, so they give no right.
-people_nobodies(Conn, Schema) ->
+%% Tokens and roles that open, of a number that has no row in `keys`. Nobody can say whose they
+%% are, so they give no right.
+people_nobodies(Conn, Schema, Seal) ->
     lists:append([people_walk(Conn, 1000, <<
         (people_columns(Table))/binary, " FROM ", Schema/binary, ".", Table/binary, " AS g WHERE NOT EXISTS (SELECT FROM ", Schema/binary,
         ".keys AS k WHERE k.holder='\\x02'::bytea || g.person)"
     >>, fun(Rows, Bad) ->
-        Bad ++ [<<(people_where(Table, Row))/binary, " · Nobody has this person's number. Their row in keys is gone."/utf8>> || Row <- Rows]
+        Bad ++ [<<(people_where(Table, Row))/binary, " · The row of this person in keys is gone."/utf8>> || Row <- Rows, people_open(Table, Seal, Row) =/= invalid]
     end, []) || Table <- [<<"tokens">>, <<"grants">>]]).
 
 %% Only a record that does not open stops the walk over the records. Name it then.
@@ -1193,7 +1200,6 @@ people_fetch(Conn, Fetch, Visit, Acc) ->
 
 people_columns(<<"kinds">>) -> <<"kind, parent, sealed">>;
 people_columns(<<"records">>) -> <<"entity_key, kind, parent, above, shown, sealed">>;
-%% A digest in the wrong row is damage too, so the name inside has to make it again.
 people_columns(<<"keys">>) -> <<"holder, mark, sealed, name">>;
 people_columns(<<"tokens">>) -> <<"token, person, sealed">>;
 people_columns(<<"grants">>) -> <<"entity_key, person, role, kind, parent, sealed">>;
@@ -1207,6 +1213,7 @@ people_rows(Schema, Kind, Table) ->
 people_open(<<"kinds">>, Seal, [Number, _, Sealed]) ->
     people_unseal(Seal, <<"kind">>, [<<Number:64>>], Sealed);
 people_open(<<"records">>, Seal, Row) -> people_line(Seal, Row);
+%% A digest in the wrong row is damage too, so the name inside has to make the same one.
 people_open(<<"keys">>, Seal, [<<2, Person:16/binary>>, Mark, Sealed, Index]) ->
     case people_who(Seal, Person, [Mark, Sealed]) of
         #{name := Name, held := Keys} -> case people_index(Seal, Name) of Index -> Keys; _ -> invalid end;
@@ -1254,7 +1261,7 @@ people_rotate(Conn, Schema, Old, New) ->
         [{<<"records">>, <<"records">>}, {<<"keys">>, <<"keys">>}, {<<"tokens">>, <<"tokens">>}, {<<"grants">>, <<"grants">>}
          | [{<<"grant_history">>, Part} || [Part] <- Parts]]]),
     pg_query(Conn, <<"DELETE FROM ", Schema/binary, ".people">>, []),
-    %% A row of a person holds an index and a count, and no name.
+    %% A row of a person holds their number and a count, and no name.
     pg_query(Conn, <<
         "INSERT INTO ", Schema/binary, ".people (person, kind, owned) SELECT person, kind, pg_catalog.count(*)::integer FROM ",
         Schema/binary, ".grants WHERE role=3 GROUP BY person, kind"
@@ -1359,22 +1366,16 @@ people_list(Name) ->
             pg_audit(Conn, Ns),
             {_, Seal} = pg_storage(Conn, Ns),
             _ = pg_contract(Conn, Schema, Seal, <<"repeatable read">>),
-            people_list(Conn, Schema, Seal, <<2>>)
+            %% The subquery makes the number, for the same reason as in people_row_of/3.
+            people_walk(Conn, 500, <<
+                "k.holder, k.mark, k.sealed, (SELECT pg_catalog.count(*) FROM ", Schema/binary, ".grants AS o WHERE o.person=k.person AND o.role=3), "
+                "(SELECT pg_catalog.count(*) FROM ", Schema/binary, ".tokens AS c WHERE c.person=k.person) "
+                "FROM (SELECT holder, mark, sealed, pg_catalog.substr(holder, 2) AS person FROM ", Schema/binary, ".keys OFFSET 0) AS k "
+                "WHERE k.holder<>'\\x01", (binary:encode_hex(<<0:128>>))/binary, "'::bytea"
+            >>, fun(Rows, ok) -> file:write(standard_io, [people_told(Seal, Row) || Row <- Rows]) end, ok)
         end, [{timeout, infinity}]),
         <<>>
     end).
-
-people_list(Conn, Schema, Seal, After) ->
-    #{rows := Rows} = pg_query(Conn, <<
-        "SELECT k.holder, k.mark, k.sealed, (SELECT pg_catalog.count(*) FROM ", Schema/binary, ".grants AS o "
-        "WHERE o.person=pg_catalog.substr(k.holder, 2) AND o.role=3), (SELECT pg_catalog.count(*) FROM ", Schema/binary, ".tokens AS c "
-        "WHERE c.person=pg_catalog.substr(k.holder, 2)) FROM ", Schema/binary, ".keys AS k WHERE k.holder>$1 ORDER BY k.holder LIMIT 500"
-    >>, [After]),
-    ok = file:write(standard_io, [people_told(Seal, Row) || Row <- Rows]),
-    case Rows of
-        [] -> ok;
-        _ -> people_list(Conn, Schema, Seal, hd(lists:last(Rows)))
-    end.
 
 people_told(Seal, [<<_, Person/binary>>, Mark, Sealed, Owned, Tokens]) ->
     Name = case people_who(Seal, Person, [Mark, Sealed]) of #{name := Own} -> Own; _ -> null end,

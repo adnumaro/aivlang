@@ -17,7 +17,8 @@ main([Ns, Shape, Keys, Kind, Records, Grants, People, Bytes, Dir]) ->
     Notes = binary:copy(<<"n">>, list_to_integer(Bytes)),
     {Scope, Own} = {seal_scope([<<"postgres">>, list_to_binary(Ns)]), list_to_binary(Shape)},
     Wrapped = [binary:decode_hex(list_to_binary(Hex)) || Hex <- string:split(Keys, ":")],
-    Seal = seal_keys(Scope, Own, seal_unwrap(seal_root("AIV_TASKS_KEY"), Scope, Own, Wrapped)),
+    Wraps = seal_wraps(seal_root("AIV_TASKS_KEY"), Scope, Own),
+    Seal = seal_keys(Scope, Own, seal_unwrap(Wraps, seal_service(), Wrapped)),
     {Number, Tag} = case string:split(Kind, ":") of
         [_] -> {none, <<>>};
         [Text, "\\x" ++ Hex] ->
@@ -34,36 +35,39 @@ main([Ns, Shape, Keys, Kind, Records, Grants, People, Bytes, Dir]) ->
         lists:foreach(fun(N) -> ok = file:write(File, Make(N)) end, lists:seq(0, Count - 1)),
         ok = file:close(File)
     end,
+    Number =:= none orelse Rows("keys", P, fun(N) ->
+        Holder = seal_person(person(N)),
+        [Mark, Sealed] = seal_wrap(Wraps, Holder, seal_somebody(Seal, name(N))),
+        line([x(Holder), x(Mark), x(Sealed), x(seal_index(Seal, <<"person">>, name(N)))])
+    end),
     Rows("tokens", P, fun(N) ->
         Digest = hex(crypto:hash(sha256, integer_to_binary(N))),
         Token = crypto:hash(sha256, seal_index(Seal, <<"token">>, Digest)),
-        Person = person(Seal, N),
-        line([x(Token), x(Person), x(sealed(Seal, <<"token">>, [Token, Person], Digest, name(N)))])
+        Person = person(N),
+        line([x(Token), x(Person), x(seal_row(Seal, <<"token">>, [Token, Person], Digest))])
     end),
     %% Ten people on each record, and the first one owns it.
     Grant = fun(N, Kind, More) ->
         {Record, Place} = {N div 10, N rem 10},
         Role = case Place of 0 -> 3; _ -> 1 end,
         {Who, Owner} = {(Record * 7 + Place) rem P, (Record * 7) rem P},
-        {Entity, Person} = {seal_index(Seal, <<"entity">>, Whole(Record)), person(Seal, Who)},
-        More(Entity, Person, Role, Kind, Whole(Record), name(Who), Owner)
+        More(seal_index(Seal, <<"entity">>, Whole(Record)), person(Who), Role, Kind, Whole(Record), person(Owner))
     end,
     Number =:= none orelse Rows("records", max(R, G div 10), fun(N) ->
         Entity = seal_index(Seal, <<"entity">>, Whole(N)),
         line([x(Entity), integer_to_binary(Number), x(<<>>), <<"{}">>, integer_to_binary(N + 1), <<"t">>, x(<<>>),
               x(sealed(Seal, <<"record">>, [Entity, <<Number:64>>, <<1>>, <<>>, []], Whole(N), <<>>))])
     end),
-    Rows("grants", G, fun(N) -> Grant(N, <<"grant">>, fun(Entity, Person, Role, Kind, Key, Name, _) ->
+    Rows("grants", G, fun(N) -> Grant(N, <<"grant">>, fun(Entity, Person, Role, Kind, Key, _) ->
         line([x(Entity), x(Person), integer_to_binary(Number), x(<<>>), integer_to_binary(Role), integer_to_binary(N + 1),
-              x(sealed(Seal, Kind, [Entity, Person, <<Role:64>>, <<Number:64>>, <<>>], Key, Name))])
+              x(seal_row(Seal, Kind, [Entity, Person, <<Role:64>>, <<Number:64>>, <<>>], Key))])
     end) end),
     %% PostgreSQL keeps a time as microseconds since 2000, and so does the seal of a change.
     Time = erlang:system_time(microsecond),
     [Now, At] = [calendar:system_time_to_rfc3339(Time, [{unit, microsecond}, {offset, "Z"}]), <<(Time - 946684800000000):64>>],
-    Rows("grant_history", G, fun(N) -> Grant(N, <<"history">>, fun(Entity, Person, Role, Kind, Key, Name, Owner) ->
-        Actor = person(Seal, Owner),
+    Rows("grant_history", G, fun(N) -> Grant(N, <<"history">>, fun(Entity, Person, Role, Kind, Key, Actor) ->
         line([Now, x(Entity), x(Person), integer_to_binary(Role), x(Actor),
-              x(sealed(Seal, Kind, [At, Entity, Person, <<Role:64>>, Actor], Key, <<Name/binary, 0, (name(Owner))/binary>>))])
+              x(seal_row(Seal, Kind, [At, Entity, Person, <<Role:64>>, Actor], Key))])
     end) end),
     Rows("ledger", R, fun(N) ->
         Actor = hex(crypto:hash(sha256, name(N))),
@@ -77,7 +81,8 @@ main([Ns, Shape, Keys, Kind, Records, Grants, People, Bytes, Dir]) ->
 
 name(N) -> <<"person-", (integer_to_binary(N))/binary>>.
 key(N) -> <<Key:32/binary, _/binary>> = hex(crypto:hash(sha256, <<N:64>>)), Key.
-person(Seal, N) -> seal_index(Seal, <<"person">>, name(N)).
+%% A service takes 16 random bytes. These are the same in each table.
+person(N) -> <<Person:16/binary, _/binary>> = crypto:hash(sha256, name(N)), Person.
 hex(Bytes) -> binary:encode_hex(Bytes, lowercase).
 x(Bytes) -> [<<"\\\\x">>, hex(Bytes)].
 line(Fields) -> [lists:join($\t, Fields), $\n].

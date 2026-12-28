@@ -3,7 +3,7 @@
 use super::keys::{WAIT, another_root, between, renew};
 use super::service::{App, creation, done, hex, token};
 use serde_json::{Value, json};
-use std::{fs, thread};
+use std::{fs, thread, time::Duration};
 
 const OWNER: &str = "(SELECT person FROM $S.grants WHERE role = 3)";
 const MEMBER: &str = "(SELECT person FROM $S.grants WHERE role < 3)";
@@ -55,6 +55,7 @@ fn somebody_gets_another_name_and_keeps_everything() {
     host.share("alice", &one, "bob", "member");
     assert_eq!(host.ask("alice", "PUT", &path, &done("end", "one")).0, 200);
     app.keep();
+    app.space.run("CREATE SCHEMA first_$S; CREATE TABLE first_$S.keys AS SELECT * FROM $S.keys");
     let renamed = app.people(&["rename", "alice", "alice.gil"], None).unwrap();
     assert_eq!(renamed, json!({"ok":true,"namespace":app.space.ns,"person":"alice.gil","before":"alice"}));
     for table in ["contract", "ledger", "kinds", "records", "people", "tokens", "grants", "grant_history"] {
@@ -110,7 +111,12 @@ fn somebody_gets_another_name_and_keeps_everything() {
         assert!(note.contains(part), "{note}");
     }
     assert!(named(&app).is_empty());
-    app.space.run("DROP SCHEMA kept_$S CASCADE");
+    // An older copy of her row gives her the name of that day, which is free again if the new alice
+    // has gone on to another one. No seal says that a newer row was there.
+    app.people(&["rename", "alice", "alice.new"], None).unwrap();
+    app.space.run("UPDATE $S.keys n SET mark = k.mark, sealed = k.sealed, name = k.name FROM first_$S.keys k WHERE k.holder = n.holder AND n.name <> k.name");
+    assert!(host.get("alice", &format!("{path}/people")).to_string().contains("\"alice\"") && named(&app).is_empty());
+    app.space.run("DROP SCHEMA kept_$S CASCADE; DROP SCHEMA first_$S CASCADE");
 }
 
 /// Whoever shares hears the same about a name that nobody has, and only a role makes it somebody.
@@ -209,6 +215,15 @@ fn two_exchanged_digests_make_nobody_somebody_else() {
     assert!(named(&app).is_empty());
     host.share("alice", &one, "bob", "editor");
     assert!(host.get("alice", &format!("/{one}/people")).to_string().contains(r#"{"person":"bob","role":"editor"}"#));
+
+    // Without a digest nobody finds him by his name, and a role for it goes to somebody new. He is
+    // still who he was, and the audit names his row.
+    app.space.run(&format!("UPDATE $S.keys SET name = '' WHERE holder = '\\x02' || {MEMBER}"));
+    let two = host.create("alice", "two");
+    host.share("alice", &two, "bob", "member");
+    assert_eq!(host.keys("bob"), [one.as_str()]);
+    let rows = named(&app);
+    assert!(rows.len() == 1 && rows[0].starts_with("keys WHERE holder='\\x02"), "{rows:?}");
     app.space.run("DROP SCHEMA kept_$S CASCADE");
 }
 
@@ -258,7 +273,7 @@ fn a_row_of_a_person_opens_only_for_them() {
     let rows = named(&app);
     assert_eq!(rows.len(), 2, "{rows:?}");
     for (row, table) in rows.iter().zip(["tokens WHERE token=", "grants WHERE entity_key="]) {
-        assert!(row.starts_with(table) && row.contains("Their row in keys is gone"), "{row}");
+        assert!(row.starts_with(table) && row.contains("The row of this person in keys is gone"), "{row}");
     }
     // Somebody new called bob has none of it.
     let digest = hex(token("newcomer").as_bytes());
@@ -297,4 +312,40 @@ fn a_new_name_that_waits_for_another_root_is_not_lost_in_the_old_one() {
     new.share("alice", &one, "carol", "member");
     assert_eq!(app.list().len(), 2);
     assert!(named(&app).is_empty());
+}
+
+/// There are 2,000 other people. A request reads the row of whoever asks and of whoever it names,
+/// and no other one. In a plain join PostgreSQL reads all of them each time, whatever index is there.
+#[test]
+fn a_request_passes_no_row_of_other_people() {
+    let mut app = App::new("owner", "5", &["alice", "bob"]);
+    app.space.run(
+        "INSERT INTO $S.keys (holder, mark, sealed, name) SELECT '\\x02' || substr(sha256(n::text::bytea), 1, 16), k.mark, k.sealed, sha256(('name ' || n)::bytea)
+         FROM (SELECT * FROM $S.keys LIMIT 1) k, generate_series(1, 2000) n;
+         ANALYZE $S.keys",
+    );
+    let host = app.serve();
+    let one = host.create("alice", "one");
+    let read = |app: &mut App| {
+        app.space.one::<i64>(
+            "SELECT (SELECT coalesce(seq_tup_read, 0) FROM pg_stat_user_tables WHERE schemaname = '$S' AND relname = 'keys')
+                + (SELECT sum(idx_tup_read) FROM pg_stat_user_indexes WHERE schemaname = '$S' AND relname = 'keys')::bigint",
+        )
+    };
+    // PostgreSQL adds up what each connection has read, about once a second.
+    let settled = |app: &mut App| {
+        thread::sleep(Duration::from_millis(1200));
+        host.get("alice", "");
+        thread::sleep(Duration::from_millis(200));
+        read(app)
+    };
+    let before = settled(&mut app);
+    for _ in 0..10 {
+        host.get("alice", &format!("/{one}"));
+        host.share("alice", &one, "bob", "member");
+        host.get("alice", &format!("/{one}/people"));
+        host.share("alice", &one, "bob", "none");
+    }
+    let all = settled(&mut app) - before;
+    assert!((40..500).contains(&all), "{all}");
 }

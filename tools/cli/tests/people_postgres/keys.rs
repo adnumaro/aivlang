@@ -189,6 +189,9 @@ fn another_key_keeps_tokens_roles_records_and_receipts() {
             .0,
         200
     );
+    // Everybody has the number that they had, and another key beside it.
+    let same = "SELECT NOT EXISTS (SELECT holder FROM $S.keys EXCEPT SELECT holder FROM kept_$S.keys) AND NOT EXISTS (SELECT sealed FROM $S.keys INTERSECT SELECT sealed FROM kept_$S.keys)";
+    assert!(app.space.one::<bool>(same));
     // The count is the number of records again, so the limit holds.
     assert_eq!(app.space.one::<i32>("SELECT max(owned) FROM $S.people"), 2);
     for id in ["three", "four", "five"] {
@@ -375,10 +378,11 @@ fn a_row_that_does_not_open_is_named_and_removed_and_then_the_key_changes() {
     host.share("alice", &one, "bob", "member");
     let junk = "decode(repeat('ab', 212), 'hex')";
     let id = "decode(repeat('cd', 32), 'hex')";
+    let person = "decode(repeat('cd', 16), 'hex')";
     app.space.run(&format!(
-        "INSERT INTO $S.tokens VALUES ({id}, {id}, {junk});
-         INSERT INTO $S.grants VALUES ({id}, {id}, (SELECT min(kind) FROM $S.kinds), '', 3, 1000, {junk});
-         INSERT INTO $S.grant_history VALUES (now(), {id}, {id}, 1, {id}, {junk});
+        "INSERT INTO $S.tokens VALUES ({id}, {person}, {junk});
+         INSERT INTO $S.grants VALUES ({id}, {person}, (SELECT min(kind) FROM $S.kinds), '', 3, 1000, {junk});
+         INSERT INTO $S.grant_history VALUES (now(), {id}, {person}, 1, {person}, {junk});
          UPDATE $S.grant_history SET at = at - interval '1 second' WHERE role = 1 AND sealed <> {junk};
          INSERT INTO $S.ledger VALUES ({id}, {id}, 1, {junk})"
     ));
