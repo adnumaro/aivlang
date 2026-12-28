@@ -292,8 +292,8 @@ erase_end(Name, Mode) ->
     erase_told(fun() ->
         Given = erase_given(#{}),
         Ns = pg_namespace(Name),
-        {Seal, Now} = pg_migrate(Ns, fun(Conn, _, Schema) -> erase_keys(Conn, Ns, Schema, Mode, Given) end),
-        maps:merge(Now, erase_rest(Ns, pg_schema(Ns), Seal))
+        Now = pg_migrate(Ns, fun(Conn, _, Schema) -> erase_keys(Conn, Ns, Schema, Mode, Given) end),
+        maps:merge(Now, erase_rest(Ns, pg_schema(Ns)))
     end).
 
 erase_given(All) ->
@@ -322,8 +322,8 @@ erase_keys(Conn, Ns, Schema, Mode, Given) ->
         catch error:_ -> throw({aiv_refused, busy}) end,
         erase_store(Conn, Schema, Seal, Gone)
     end,
-    {Seal, #{erased => length(Gone), missing => map_size(Given) - length(Rows),
-             lost => [people_where(<<"keys">>, [Holder]) || {Holder, _, closed} <- Opened]}}.
+    #{erased => length(Gone), missing => map_size(Given) - length(Rows),
+      lost => [people_where(<<"keys">>, [Holder]) || {Holder, _, closed} <- Opened]}.
 
 erase_rows(Conn, Schema, Holders) ->
     Ask = fun(Some) -> #{rows := Rows} = pg_query(Conn, <<
@@ -331,25 +331,28 @@ erase_rows(Conn, Schema, Holders) ->
     lists:append([Ask(Some) || Some <- erase_split(Holders)]).
 
 %% Everything else of whoever is erased. Nobody can open it any more, so nobody notices a difference
-%% between before this and after it, and it can run again from its beginning.
-erase_rest(Ns, Schema, Seal) ->
+%% between before this and after it, and it can run again from its beginning. The namespace can get other
+%% keys between two steps, so each one takes those of its moment.
+erase_rest(Ns, Schema) ->
     Pool = pg_connect("AIV_ADMIN_DATABASE_URL"),
-    {ok, All} = pg_transaction(Pool, fun(Conn) -> erase_all(Conn, Schema, Seal) end, [{timeout, infinity}]),
-    case [Holder || Holder := 1 <- All] of
-        [] -> #{versions => 0, unread => [], left => 0, waited => 0};
-        Left ->
-            #{versions := Versions, unread := Unread, still := Still} = erase_versions(Pool, Schema, Seal, All),
-            pg_migrate(Ns, fun(Conn, _, _) ->
-                erase_opened(Conn, Ns),
-                erase_tables(Conn, Schema, Seal, erase_persons(Left))
-            end),
+    {ok, Walked} = pg_transaction(Pool, fun(Conn) ->
+        %% One snapshot has the keys and the versions that they open.
+        pg_query(Conn, <<"SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY">>, []),
+        {_, Seal} = pg_storage(Conn, Ns),
+        All = erase_all(Conn, Schema, Seal),
+        case [Holder || Holder := 1 <- All] of [] -> none; Left -> {Left, erase_versions(Conn, Pool, Schema, Seal, All)} end
+    end, [{timeout, infinity}]),
+    case Walked of
+        none -> #{versions => 0, unread => [], left => 0, waited => 0};
+        {Left, #{versions := Versions, unread := Unread, still := Still}} ->
+            pg_migrate(Ns, fun(Conn, _, _) -> erase_tables(Conn, Schema, erase_opened(Conn, Ns), erase_persons(Left)) end),
             %% Before the row says that nothing is left, or a command that stops here would never do it.
             Waited = pg_compact(Pool, Schema),
             Done = [Holder || Holder <- Left, not is_map_key(Holder, Still), is_integer(Waited)],
             pg_migrate(Ns, fun(Conn, _, _) ->
-                #{people := Own} = Now = erase_opened(Conn, Ns),
-                erase_store(Conn, Schema, Now, [{Holder, Row, seal_erased(Holder, Keys, 2, At)} || [Holder, Row] <- erase_rows(Conn, Schema, Done),
-                                                Keys <- [seal_kept(Own, Holder, Row)], Keys =/= closed, {erased, 1, At} <- [seal_state(Keys)]])
+                #{people := Own} = Seal = erase_opened(Conn, Ns),
+                erase_store(Conn, Schema, Seal, [{Holder, Row, seal_erased(Holder, Keys, 2, At)} || [Holder, Row] <- erase_rows(Conn, Schema, Done),
+                                                 Keys <- [seal_kept(Own, Holder, Row)], Keys =/= closed, {erased, 1, At} <- [seal_state(Keys)]])
             end),
             #{versions => Versions, unread => Unread, left => length(Left) - length(Done), waited => Waited}
     end.
@@ -363,22 +366,17 @@ erase_all(Conn, Schema, #{people := Own}) ->
 
 %% One walk for everybody. A version that does not open is named and stops nothing. If its head says that
 %% it has something of somebody who is erased, that one is in `still`, and the next run tries again.
-erase_versions(Pool, Schema, Seal, All) ->
-    Start = #{versions => 0, unread => [], still => #{}, batch => [], bytes => 0},
-    {ok, Walked} = pg_transaction(Pool, fun(Conn) ->
-        pg_query(Conn, <<"SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY">>, []),
-        erase_heads(Conn, Schema, Seal, fun
-            ([Request | _], closed, State) -> erase_unread(State, Request);
-            ([Request, _, _, Size, _], {Parts, _}, #{batch := Batch, bytes := Bytes} = State) ->
-                case [Holder || {[Holder], _, _} <- Parts, is_map_key(Holder, All)] of
-                    [] -> State;
-                    _ when length(Batch) >= ?ERASE_ROWS; Bytes + Size > ?ERASE_BYTES ->
-                        (erase_batch(Pool, Schema, Seal, All, State))#{batch := [Request], bytes := Size};
-                    _ -> State#{batch := [Request | Batch], bytes := Bytes + Size}
-                end
-        end, Start)
-    end, [{timeout, infinity}]),
-    erase_batch(Pool, Schema, Seal, All, Walked).
+erase_versions(Conn, Pool, Schema, Seal, All) ->
+    erase_batch(Pool, Schema, Seal, All, erase_heads(Conn, Schema, Seal, fun
+        ([Request | _], closed, State) -> erase_unread(State, Request);
+        ([Request, _, _, Size, _], {Parts, _}, #{batch := Batch, bytes := Bytes} = State) ->
+            case [Holder || {[Holder], _, _} <- Parts, is_map_key(Holder, All)] of
+                [] -> State;
+                _ when length(Batch) >= ?ERASE_ROWS; Bytes + Size > ?ERASE_BYTES ->
+                    (erase_batch(Pool, Schema, Seal, All, State))#{batch := [Request], bytes := Size};
+                _ -> State#{batch := [Request | Batch], bytes := Bytes + Size}
+            end
+    end, #{versions => 0, unread => [], still => #{}, batch => [], bytes => 0})).
 
 erase_unread(#{unread := Unread} = State, Request) when length(Unread) < ?PEOPLE_NAMED ->
     State#{unread := Unread ++ [people_where(<<"ledger">>, [Request])]};

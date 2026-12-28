@@ -4,7 +4,7 @@ Somebody asks you to forget them. In this guide we erase a person from a service
 
 It works in a service with [its people in the database](access-and-roles.md#people-in-the-database). A service whose people stand in a file erases nobody.
 
-> This page says what the commands do with the data of a service. It does not say that this is enough for a law. Ask somebody who knows the law that holds for you before real people use the service.
+This page says what the commands do with the data of a service. **It does not say that this is enough for a law.** Ask somebody who knows the law that holds for you before real people use the service.
 
 ## What it takes
 
@@ -95,15 +95,7 @@ The files of the database keep old rows until PostgreSQL writes their pages agai
 
 ## Backups
 
-A backup from before the erasure has the row with the key, and your key opens it. So the last copy of what was about somebody is gone when the last backup from before is gone. Say in `aiv.toml` how long yours live, and the command prints that day:
-
-```toml
-[postgres]
-role = "aiv_shop"
-backup_days = 30
-```
-
-Aiv deletes no backup.
+A backup from before the erasure has the row with the key, and your key opens it. So the last copy of what was about somebody is gone when the last backup from before is gone. Say in `aiv.toml` how long yours live, as `backup_days = 30` under `[postgres]`, and the command prints that day. Aiv deletes no backup.
 
 Somebody with such a row and your key reads the name of the person. They open what was about them in the backup. With the 16 bytes in the row they also find out which versions of today that person has written, in records of others too, because these versions stay.
 
