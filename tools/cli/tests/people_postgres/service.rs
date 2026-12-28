@@ -322,6 +322,29 @@ fn a_service_with_people_in_the_database_has_a_certificate() {
     assert_eq!(ask(NOBODY), json!({"error":"denied"}));
 }
 
+/// Somebody changes the rule so that it decides by the notes, which only the owner of a task reads.
+/// No author has touched a form, and the service waits as after `notes=member`.
+#[test]
+fn a_program_that_tells_somebody_more_waits_for_an_activation() {
+    let app = App::new("owner", "2", &["alice"]);
+    let host = app.serve();
+    let path = format!("/{}", host.create("alice", "one"));
+    drop(host);
+    projects::edit(app.project(), "src/task.aivl", "next == Task(..old, status: Done)", "old.notes == \"paid\"");
+    let line = "learns/task notes.task.main=editors (one yes or no), members (one yes or no)";
+    let (ok, out, err) = app.told(&mut app.kit("deploy"), None);
+    assert!(ok && err.contains(&format!("runs aivk grants decides about it.\n  + {line}\n")), "{err}");
+    assert_eq!(serde_json::from_str::<Value>(&out).unwrap()["ok"], true);
+    let host = app.serve();
+    host.denied("alice", "GET", &path, &Value::Null);
+    // Whoever activates the forms reads it once more, because the database has no text of them.
+    let (ok, out, err) = app.told(&mut app.kit("grants"), None);
+    assert!(ok && out.contains(&format!("{line}\nNothing has changed yet. ")), "{out}{err}");
+    host.denied("alice", "GET", &path, &Value::Null);
+    app.activate(1);
+    assert_eq!(host.get("alice", &path)["version"], 1);
+}
+
 #[test]
 fn a_person_creates_reads_writes_and_shares_a_record() {
     let app = App::new("owner", "5", &["alice", "bob"]);

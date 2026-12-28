@@ -78,7 +78,7 @@ aivk form access/task --project shop title=member
 ```output
 modules/sitemap · 5 of 5 filled.
 modules/site · 5 of 5 filled.
-pages/sitemap · 11 of 11 filled.
+pages/sitemap · 12 of 12 filled.
 OK · 4 modules · 12 functions · types, architecture, and effects
 The 3 pages are not judged yet. aivk judge looks at those that need no request, and aivk walk goes through all of them as each person does.
 access/task · 12 of 12 filled.

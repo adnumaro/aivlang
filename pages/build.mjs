@@ -100,8 +100,8 @@ assert(example?.includes('E201'), 'The home page explains the refused program of
 site.set('.nojekyll', '')
 site.set('site.css', read(join(root, 'site.css')))
 site.set('archive.js', read(join(root, 'archive.js')))
-for (const page of ['home', 'research']) {
-  site.set(page === 'home' ? 'index.html' : 'research.html', render(page, { versions, topics, entries, pilot: !preview, example }))
+for (const [name, page] of [['index.html', 'home'], ['research.html', 'research'], ['version-notes.html', 'notes']]) {
+  site.set(name, render(page, { versions, topics, entries, pilot: !preview, example }))
 }
 site.set('SHA256SUMS', [...site.keys()].sort().map(file => digest(site.get(file)) + '  ' + file + '\n').join(''))
 
@@ -135,15 +135,18 @@ for (const [base, html] of inputs) {
     assert(targets.get(base + '.html').has(id), 'Missing original ' + base + ' anchor: ' + id)
   }
 }
-for (const id of ids) assert(targets.get('research.html').has('study-' + id), 'Missing study: ' + id)
-assert(![...targets.get('index.html')].some(id => /^(?:study-|v-\d)/.test(id)), 'Keep the archive on research.html')
+for (const id of ids) assert(targets.get('version-notes.html').has('study-' + id), 'Missing version note: ' + id)
+for (const name of ['index.html', 'research.html']) {
+  assert(![...targets.get(name)].some(id => /^(?:study-|v-\d)/.test(id)), 'Keep the version notes on version-notes.html, not on ' + name)
+}
+assert(preview || targets.get('research.html').has(pilot), 'Missing research page: ' + pilot)
 let links = 0
 for (const file of targets.keys()) {
   for (const [, type, , url] of site.get(file).matchAll(/\s(href|src)=(["'])(.*?)\2/gi)) {
     if (url === 'data:,') continue
     if (/^https?:\/\//i.test(url)) {
       assert(type === 'href' && new URL(url).hostname, 'Unexpected external asset in ' + file)
-      if (file === 'index.html' || file === 'research.html' || file.startsWith(pilot + '/')) {
+      if (['index.html', 'research.html', 'version-notes.html'].includes(file) || file.startsWith(pilot + '/')) {
         assert(url === 'https://github.com/adnumaro/aivlang', 'Unexpected external link in ' + file)
       }
       continue
@@ -194,5 +197,5 @@ if (!args.has('--check')) {
 }
 verifyDirectory(target, '', true)
 console.log((preview ? 'PREVIEW WITHOUT PILOT' : 'Pages') + ' · ' + target)
-console.log((entries.length + Number(!preview)) + ' research records · ' + order.length + ' versions · ' + links + ' local links · ' + site.size + ' verified files')
+console.log(entries.length + ' version notes · ' + Number(!preview) + ' research pages · ' + order.length + ' versions · ' + links + ' local links · ' + site.size + ' verified files')
 console.log('SHA256SUMS  ' + digest(site.get('SHA256SUMS')))

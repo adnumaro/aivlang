@@ -5,7 +5,7 @@
 //! checker for a contract, and no person writes the tables. A service outside the
 //! program needs its types and its recordings too, and `aivk` lowers it.
 use super::{
-    ACCESS, ACTS, COLLECTIONS, KINDS, Kind, MODULES, OUTBOUND, PAGES, Problem, QUERIES, QUEUE, RECORDS,
+    ACCESS, ACTS, COLLECTIONS, KINDS, Kind, LEARNS, MODULES, OUTBOUND, PAGES, Problem, QUERIES, QUEUE, RECORDS,
     TRANSITIONS, VISIBLE, WEB,
     file::{AIVF, Sheet},
     problem, split, store,
@@ -166,7 +166,7 @@ impl Forms {
         if self.in_rows() {
             tables.insert("kinds".into(), self.kinds(&mut refuse).into());
         } else if let Some((name, sheet)) = self.of(ACCESS.folder).next() {
-            tables.insert("access".into(), access(name, sheet).into());
+            tables.insert("access".into(), self.access(name, sheet).into());
         }
         let services = self.of(WEB.folder).count();
         if self.in_rows() {
@@ -284,6 +284,18 @@ impl Forms {
         }
     }
 
+    /// Who may read each field of the record, and who learns one all the same.
+    fn access(&self, name: &str, sheet: &Sheet) -> Table {
+        let mut all = access(name, sheet);
+        let learns = self.0.get(&format!("{}/{name}", LEARNS.folder));
+        let row = |(way, who): (&String, &Option<String>)| Some((way.clone(), who.clone()?.into()));
+        let learns: Table = learns.iter().flat_map(|sheet| sheet.places()).filter_map(row).collect();
+        if !learns.is_empty() {
+            all.insert("learns".into(), learns.into());
+        }
+        all
+    }
+
     /// The form of a kind of which a program has one.
     fn only(
         &self,
@@ -371,7 +383,7 @@ impl Forms {
                 }
             }
             let mut own = table([
-                ("access", access(name, sheet).into()),
+                ("access", self.access(name, sheet).into()),
                 ("write", text(sheet, "write.by").into()),
                 ("when", list(sheet, "public.when").iter().filter_map(|one| one.split_once('.')).map(|(field, state)| (field.to_owned(), state.into())).collect::<Table>().into()),
             ]);
@@ -805,6 +817,7 @@ fn pages(name: &str, sheet: &Sheet) -> Table {
     let mut all = table([
         ("module", name.into()),
         ("view", text(sheet, "view").into()),
+        ("img", list(sheet, "img").into()),
         ("page", Value::Table(sheet.parts().iter().map(page).collect())),
     ]);
     given(&mut all, sheet, &["write", "missing", "failed", "sign_in"]);

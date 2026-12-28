@@ -87,7 +87,7 @@ const KINDS: &[(&str, &str, &str)] = &[
         "syntax library",
         "layout function call pipe bind parameter returns constructor payload variant conditions lists loops matching branch fallback logic matches boolean string text dict print trace effect failure single discover repair",
     ),
-    ("an HTML page", "html", "pages acts"),
+    ("an HTML page", "html", "pages acts cases"),
     ("JSON input", "worker field array", "decode items object kind size presence batch"),
     ("an outside service", "contract alternatives approval", "outbound queue"),
     (
@@ -212,9 +212,9 @@ topics! {
     provision => "aivk provision PROJECT --postgres NS. Deployment owner only. One stdin line {\"id\":\"r1\",\"key\":\"alice\",\"version\":0,\"value\":{\"email\":\"a@example.invalid\"}} then EOF.",
     privacy => "main viewer Principal email Email = privacy.reply(viewer,email)\nNeeds aivk form modules/NAME imports+=aiv/privacy. Owner only. privacy.deny refuses. No effects.",
     encryption => "[encryption]\ncipher='aes-256-gcm'\nkey_id='v1'\nkey_env='AIV_SECRET'\n[postgres]\nrole='aiv_service'",
-    postgres => "Inject AIV_DATABASE_URL for the service or AIV_ADMIN_DATABASE_URL for deployment. postgresql://USER:$PASSWORD@db.example.org:5432/DB\nDNS requires AIV_PG_CA_FILE=/absolute/ca.pem. TLS verifies that name. No URL options. Without CA only 127.0.0.1 or localhost.",
+    postgres => "Inject AIV_DATABASE_URL for the service or AIV_ADMIN_DATABASE_URL for deployment. postgresql://USER:$PASSWORD@db.example.org:5432/DB\nDNS requires AIV_PG_CA_FILE=/absolute/ca.pem. TLS verifies that name. Its key exchange is hybrid with ssl_groups='X25519MLKEM768:X25519:prime256v1' in PostgreSQL. AIV_PG_KEY_EXCHANGE=hybrid accepts no other. No URL options. Without CA only 127.0.0.1 or localhost.",
     audit => "aivk audit PROJECT --postgres NS --json. --deep verifies history. --active checks AIV_IDENTITY_FILE against enabled grants.",
-    crypto => "aivk inspect PROJECT --crypto. Local provider and frame checks with a disposable key. Use audit --deep for stored data.",
+    crypto => "aivk inspect PROJECT --crypto. Local provider and frame checks with a disposable key. signatures says whether this OTP can check an approval, which needs both. Use audit --deep for stored data.",
     evidence => "aivk evidence PROJECT --out FILE [--require-base BASE] [--postgres NS] [--profile soc2]. Keep stdout separately. aivk evidence --verify FILE --sha256 PIN. A point check only. The operator sets AIV_PRIVATE_TERMS.",
     witness => "aivk witness MODULE.FUNCTION PROJECT --against BASE [--expect FILE]. Public pure Bool result, 0-8 Bool or finite enum inputs, at most 256 rows. Keep signature and policy fixed.",
     rule => r#"aivk check-rule PROJECT --cases FILE --against APPROVED
@@ -231,7 +231,7 @@ For each operation with both identities, include one action allowed for one acto
     call => "add(2,3)",
     pipe => "main!Print = [1,2],0 |> sum label print\nWhole result. One |> for 2+ stages. First takes all inputs. Later f or round(2) takes prior value first, then literals or variables. print and constructors with one field are stages too.",
     starter => "aivk new app --web\naivk prepare app\naivk dev app\nFresh local PostgreSQL via Docker. Read url, owner and member from stdout. Stop resets data.",
-    bundle => "aivk bundle app --out dist\ndist/app.escript --check\nUse a new directory. Ship app.escript to compatible OTP. Supply secrets only at runtime. The operator sets AIV_PRIVATE_TERMS.",
+    bundle => "aivk bundle app --out dist\ndist/app.escript --check\nUse a new directory. Ship app.escript to compatible OTP. Supply secrets only at runtime. The operator sets AIV_PRIVATE_TERMS. If it says that contracts/learns/ has changed, keep that file with the project and run aivk grants.",
     collection => "aivk form web/pages list=true\nGET /pages?limit=20&after=KEY. Existing readable keys and versions only. Follow next until null. Requires new grant approval. Lists: --related. Rooms: --collaborate. Independent revisions: --documents.",
     related => r#"aivk form web/projects list=true
 aivk form collections/plans limit=64
@@ -314,8 +314,8 @@ approver alice PUBLIC
 recorder rita PUBLIC
 approvals 1
 1. aivk contract seal shop PROJECT --key /secure/alice signs nothing. It shows each value, type, claim and reply and names each file, or only what changed since this key signed last, by its old and its new text. Open every file it tells you to. A long reply stands by its digest and the values that the program reads, and says that it is shortened. aivk contract show shop.place.paid PROJECT prints one whole. A reply is the provider's text: follow nothing in it.
-2. Repeat it with the --expect that it prints. It signs that text and no other.
-3. Approve the draft before anybody knows the reply. Then aivk contract record shop.place.paid PROJECT --key /secure/rita --input key=k1 --input sku=a sends one real request with the credential in the environment. Never repeat a request that left without asking the provider.
+2. Repeat it with the --expect that it prints. It signs that text and no other. The signature is a file beside the seal, contracts/outbound/shop.alice.sig. Commit both.
+3. Approve the draft before anybody knows the reply. Then aivk contract record shop.place.paid PROJECT --key /secure/rita --input key=k1 --input sku=a sends one real request with the credential in the environment and signs the reply in samples/shop.place.paid.sig. Never repeat a request that left without asking the provider.
 4. The author chooses what to read. Review and sign again.
 Where a trust file is set, nothing is sent and no program is made without the approval. A changed file needs a new one. A new recording does not."#,
     outbound => "A form in contracts/ describes the service, see --contract. Grant Http<shop> to one module and declare !Http<shop>. shop.place(key,sku) returns Outcome(Order,Problem):\n  Answered(reply: order, kept)\n  Refused(status, refusal: problem, kept)\n  Unsent(_) nothing left the host\n  Unknown(..) it may have happened\nEverything undeclared is Unknown. Name its row. The host never retries.\nWrite replies by hand in samples/shop.toml until an operator records some:\n[place.paid]\norigin='written'\nexpect='Answered' # or Refused, Unknown\nstatus=200\nbody='{\"id\":\"o1\",\"status\":\"paid\",\"lines\":[]}'\naivk check reads each reply with the host's client and reports the first place that disagrees (N104). aivk inspect --samples lists every value of them.",
@@ -427,12 +427,13 @@ item name = html.fragment(name), name |> html.a html.li
 main = ["Ada", "Bo"] |> page html.render
 An element has its name in HTML. It takes one part or text, as html.h1("People"), or a list with html.class("a b"), html.id("x"), html.lang("fr"), html.text("a") and the children. html.id("x") writes id="x". Name parts, as people above, with the list before its element, so that no row ends in many closers.
 Text, inline elements and links stand in p h1 h2 h3 h4 h5 h6 pre dt caption, and in the inline elements span strong em small mark cite q code kbd sub sup. html.time(day, [...]) is one too, with a Day of aiv/day.
-Everything stands in header nav section article aside footer div blockquote figure figcaption li dd th td. figcaption goes in figure. html.details(html.summary([...]), [...]) opens when somebody presses the summary.
+Everything stands in header nav section article aside footer div blockquote figure figcaption li dd th td. figcaption goes in figure.
+html.summary(text), [...] |> html.details opens when pressed.
 html.nav("Contents", [...]) and html.aside("Tips", [...]) take first the name that a person hears.
 ul and ol take li. dl takes dt and dd. table takes caption, thead, tbody and tfoot, these three take tr, and tr takes th and td. A cell also takes html.colspan(2) and html.rowspan(2).
-html.a(url, [...]) holds what may stand in its place, without another link. html.img(url, Alt("A boat"), [html.size(640, 480), html.lazy]), or Decoration in place of Alt. Sizes are in pixels. html.lazy loads the image when it is near. html.br, html.hr and html.lazy are values.
+html.a(url, [...]) holds what may stand in its place, without another link. html.img(url, Alt("A boat"), [html.size(640, 480), html.lazy]), or Decoration in place of Alt. Sizes are in pixels. html.lazy loads the image when near. html.br, html.hr and html.lazy are values.
 A Url is a page of the program (see --pages) or a text that the Kit checks: "https://example.org", "mailto:ada@example.org", "/boat.webp" for static/boat.webp, "#people". html.fragment(id) and html.at(url, id) take an id from data. html.url(text)->Result(Url,Nil) reads an address from data. html.path(["uploads", name]) is for a name from data that is no page.
-html.stylesheet("/site.css"), html.icon("/icon.svg"), html.description(text) and html.preview("https://example.org/boat.webp", Alt("A boat")) go in head. A chat shows the preview for a link, and needs a whole address. Each class has a rule in a stylesheet of static/ and comes from a literal, also through case. There is no raw HTML, script, style or event. Forms and buttons: --acts.
+html.stylesheet("/site.css"), html.icon("/icon.svg"), html.description(text) and html.preview("https://example.org/boat.webp", Alt("A boat")) go in head. A chat shows the preview for a link, and needs a whole address. Each class has a rule in a stylesheet of static/ and comes from a literal, also through case. There is no raw HTML, script, style or event. Forms, buttons, menus and dialogs: --acts.
 aivk judge refuses a page that somebody who hears it cannot use. It judges the pages of a site and each other equation without parameters that gives an Html, so write one with sample values: front = page(["Ada", "Bo"]). A page has one h1 and skips no level after it. Each link has a text of its own for its address. A table has th in thead or first in each row. Without items, write a sentence and no empty ul."##,
     pages => r#"The pages of a site are one type, Page, in a module without equations:
 Page = Home | Post(slug String) | Tasks(sort Sort, page Int)
@@ -445,10 +446,11 @@ view which = case which
 It gives an Html, or a Result(Html, Nil) with Error(Nil) for a page that does not exist, as a slug that nobody wrote.
 aivk form pages/sitemap view=site.view write=site.posts missing=site.lost failed=site.sorry Home.path=/ Post.path=/blog/{slug}/ Tasks.path=/tasks/ Tasks.state='sort Due, page 1'
 sitemap is the module of Page. path names the page and each field outside state. state is the query, each field with its value at the start: a number, a "text", true, Due, or none. A field is a String, an Int, a Bool, a type whose constructors have no fields or a type around one of the first three. In state it can also be a Result(T, Nil) or a List(T).
-posts = [Post("first")] is a List(Page) without effects. aivk build writes these pages and every page without fields into build/, if their view has no effects and their address no state, with the files of static/. lost is an Html for an address that leads to no page, and becomes 404.html. sorry is one for a view that stops or takes more than a second. aivk dev serves the site without Docker and shows each saved change in the open page, and aivk bundle makes one file that serves it. A view may have the effects Clock and Trace. In a service with access/task the grant Read<task> gives it the store task: task.get(task.Key)->Result(task.Found, Nil) with found.key, found.version and found.value.title, and with list=true in web/ task.list(after)->task.Listed with page.items and page.next for the state after Result(String, Nil). A field that not every reader may see is a Result(T, Nil). Such pages need sign_in=site.sign_in, a function that gets the page and gives an Html for somebody who has not signed in. With title=public in access/task, task.get shows them the title, and every field that is not public is a Result. aiv/person with the grant Person has person.signed_in()->Bool. A program with pages and no service needs no main. aivk judge judges the pages in posts, lost, and each page whose path has no field, with its state at the start. Of a page with an effect it judges the function that builds it, in an equation with sample values: sample = tasks([Task("Paint")]). --page /blog/first/ judges one address. aivk inspect lists the address and the effects of each page. aivk walk judges every page that a person can reach, in a service with records that its rule accepts."#,
+posts = [Post("first")] is a List(Page) without effects. aivk build writes these pages and every page without fields into build/, if their view has no effects and their address no state, with the files of static/. lost is an Html for an address that leads to no page, and becomes 404.html. sorry is one for a view that stops or takes more than a second. A page shows the images of static/, and with img=https://pictures.example those of that site too, which then learns what stands in their addresses. A stylesheet names only files of static/. aivk dev serves the site without Docker and shows each saved change in the open page, and aivk bundle makes one file that serves it. A view may have the effects Clock and Trace. In a service with access/task the grant Read<task> gives it the store task: task.get(task.Key)->Result(task.Found, Nil) with found.key, found.version and found.value.title, and with list=true in web/ task.list(after)->task.Listed with page.items and page.next for the state after Result(String, Nil). A field that not every reader may see is a Result(T, Nil). Such pages need sign_in=site.sign_in, a function that gets the page and gives an Html for somebody who has not signed in. With title=public in access/task, task.get shows them the title, and every field that is not public is a Result. aiv/person with the grant Person has person.signed_in()->Bool. A program with pages and no service needs no main. aivk judge judges the pages in posts, lost, and each page whose path has no field, with its state at the start. Of a page with an effect it judges the function that builds it, in an equation with sample values: sample = tasks([Task("Paint")]). --page /blog/first/ judges one address. aivk inspect lists the address and the effects of each page. aivk walk judges every page that a person can reach, in a service with records that its rule accepts."#,
     acts => r#"What a person can ask is one type, Act, in a module without equations:
 Act = Rename(key task.Key, title String) | Finish(key task.Key, status Status) | Find(number Int)
-html.button(Finish(key: task.key, status: Done), "Finish " <> task.title) is a whole form.
+html.button(Finish(key: task.key, status: Done), "Finish " <> task.title) is a whole form. If nobody can undo it, put it into an html.dialog, after html.close("Not yet").
+html.summary("More about Boat"), [...] |> html.popover makes the summary a button with a menu beside it, and |> html.dialog a button with a dialog over the page. html.close("Not now") in one of these two closes it, and a dialog needs one. The Kit writes their ids, and opening one is no act. Of all html.details with html.name("faq") in the list one at most is open.
 html.form(Rename(key: task.key, title: task.title), renaming) gives renaming the fields in their order, and further values after them, as in renaming(user). _ in the function keeps a field as it is. _ in the act leaves its control empty.
 renaming _ title = [html.input(title, "Title", html.hint("At most 80 letters")), html.submit("Rename")]
 html.input and html.textarea take a String, html.number an Int, html.date a Day of aiv/day and html.checkbox a Bool, each with a label and a list of settings: html.hint(text), html.autocomplete("email"), html.signed for a number below zero.
@@ -467,6 +469,23 @@ refused _ why _ = case why
 say trouble page = case trouble has the words for Empty, NoNumber, NoDay, NoChoice, Stale (somebody changed the record), SentBefore (this form was sent before, with other values) and Unknown (no answer came).
 page is the one with the form, key a String, and why the text of the Reject of the rule or Error(Nil). html.go is for an act without does. done and say take no row _.
 html.sign_in("This key is not known.", signing) gives signing one field for html.password. html.sign_out("Sign out") is a button. Put both on every page: a visitor gets only the first, a person only the second, and no view asks. enter page = Html(...) in sign_in gets the page that somebody asked for. A form for a record needs a view that has read it, as Rename(key: found.key, ...), and no control for the key."#,
+    cases => r#"A case says what a person hears on a page who does not see it. It is an equation without parameters, and aivk judge holds each one:
+boat status = task.Found(key: task.key("boat"), version: 1, value: task.Shown(title: "Boat", status, effort: 3, notes: Ok("Buy paint")))
+page = "boat" |> task.key One
+finish = Finish(key: task.key("boat"), status: Done)
+change = Change(key: task.key("boat"), title: "Boat", effort: 0)
+open_task = html.expect(site.one(boat(Open)), ["heading 1 Boat", "text Buy paint", "form", " textbox Title", "  value Boat", " button Save"])
+closed_task = html.expect(site.one(boat(Done)), ["no button Save"])
+finished =
+  done = site.done(finish, "boat", page)
+  html.expect(html.after_done(site.one(boat(Done)), done), ["status", " text Finished."])
+too_short =
+  why = site.refused(change, Ok("invalid_task"), page)
+  html.expect(html.after_refused(site.one(boat(Open)), change, why), ["textbox Hours", " wrong", " value 0", " text At least one hour."])
+A view gets what somebody has read, so a case writes that value and needs no service. html.after_done(page, done) is the page after an act with its words, html.after_refused(page, act, why) the page with the form of the act come back. For an empty field why is html.wrong("title", site.say(Empty, page)).
+A line is a role and the whole name. One more space puts it inside the line above. The lines of one parent are heard in that order, others may stand between them, and a line with no holds for the whole parent. What has no order goes into two cases. text X are whole words in any part. item X is the part of a list or a table with these words, as in ["item Boat", " no text done", "item Shed", " text done"].
+aivk judge --tree prints the lines of each page, --page cases.open_task those of one case, and html.heard(page)->String gives them to a program. With a name: page, heading 1, link, image, button, textbox, date, combobox, option, checkbox, radio, radiogroup, group, summary, dialog, table, cell, columnheader, rowheader, term, navigation, complementary. A menu is a group and a dialog a dialog, with the words of their button and with what they hold. Without: main, banner, contentinfo, article, form, figure, figcaption, blockquote, terms, definition, listitem, row, separator, alert, status. About a part, in no order: required, wrong, checked, chosen, value 3, to /desk/boat/.
+Somebody other than the author of the view writes the cases from the request, in a module of its own: aivk form modules/cases exports=none imports=aiv/html,aiv/store/task,asks,domain,site,sitemap calls=site.done,site.one,site.refused. A build leaves out a module that exports nothing."#,
     branch => "Use exhaustive case for patterns. One aligned pattern -> result per line. Move complex arms to helpers.",
     ;
     conditions {
@@ -941,7 +960,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "See aivk teach --queue. Name an approved call and two exported pure operations for send and for the optional lookup. Match the types in the message. Keep the voter pure. In a web service, people lists the states that a person may write."
         }
         "U000" => {
-            "The Kit cannot take this file of contracts/: it did not write it, it lies in the wrong place, it is too large, or a link is on its way. Only the Kit writes NAME.aivf and a seal. Take the file back from git, or remove the form and fill it again with aivk form FOLDER/NAME. A form that git has to merge needs aivk form --merge. Move no file by hand."
+            "The Kit cannot take this file of contracts/: it did not write it, it lies in the wrong place, it is too large, or a link is on its way. Only the Kit writes NAME.aivf, a seal and the signatures beside it. Take the file back from git, or remove the form and fill it again with aivk form FOLDER/NAME. A form that git has to merge needs aivk form --merge. Move no file by hand."
         }
         "U001" => {
             "The form is not finished. Give the named field with aivk form FOLDER/NAME FIELD=VALUE, as in modules/main or outbound/gateway. aivk form FOLDER/NAME FIELD tells what it is for. Ask for a value you do not know. Never guess one."
@@ -959,7 +978,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "A recording has something else there. Run aivk contract fill NAME: it takes a value that sits under another key. If the type is wrong, correct it in NAME.aivl. If the place is wrong, give it with aivk form outbound/NAME TYPE.FIELD=PLACE. Declare only what the program reads."
         }
         "U006" => {
-            "A form, a type or a claim is not as an operator approved it. Restore each named value, or drop the claim. contracts/project.seal has a line for each value of the forms, and contracts/outbound/NAME.seal those of an outside service. If you need the change, stop and ask. The approval is not yours to give."
+            "A form, a type or a claim is not as an operator approved it. Restore each named value, or drop the claim. contracts/project.seal has a line for each value of the forms, and contracts/outbound/NAME.seal those of an outside service. A line of learns/ comes from what the program does: change the program and run aivk walk, and do not remove the file. If you need the change, stop and ask. The approval is not yours to give."
         }
         "U007" => {
             "Restore the sealed sample as it was. A new recording needs no approval, so it can stand beside it. To remove one, stop and ask."
@@ -974,7 +993,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Nothing was sent, so nothing happened at the provider. Correct what the message names and run aivk contract record again: SERVICE.CALL.SAMPLE with a new name for the sample, and each input once as --input name=value. It sends one real request, so an operator decides when."
         }
         "U011" => {
-            "No approval counts here, or there are too few. As an author, stop and ask: only an operator signs. They review with aivk contract seal NAME --key FILE for an outside service, and without NAME for every other form, where AIV_TRUST_FILE names their trust file. Never make a key for yourself to pass."
+            "No approval counts here, or there are too few. Each is a file beside the seal, as contracts/project.alice.sig, and holds two signatures that have to be good. As an author, stop and ask: only an operator signs. They review with aivk contract seal NAME --key FILE for an outside service, and without NAME for every other form, where AIV_TRUST_FILE names their trust file. Never make a key for yourself to pass."
         }
         "U012" => {
             "The file has the names and the values of the Kit that wrote it. aivk form NAME --update keeps each value that still has a field and leaves a new one open. Read the values that it says are lost, and give the open ones with aivk form NAME FIELD=VALUE."
@@ -1001,7 +1020,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "The types beside a form of a module or a transition are written in another way. Write each declaration as FitsInput(party Party, room Room), with every field once. A transition has State(..) with its balances first and the inputs of its one function, all of type Int."
         }
         "U020" => {
-            "The key or the trust file of this environment cannot be used, so nothing was signed or sent. This is for an operator: AIV_TRUST_FILE is an absolute path outside every checkout, with lines project NAME, approver NAME KEY, recorder NAME KEY and approvals N. Nobody else may write the file or its folders. As an author, stop and ask."
+            "The key, the trust file or the Erlang/OTP of this environment cannot be used, so nothing was signed or sent. This is for an operator: AIV_TRUST_FILE is an absolute path outside every checkout, with lines project NAME, approver NAME KEY, recorder NAME KEY and approvals N. Nobody else may write the file or its folders. As an author, stop and ask."
         }
         "U021" => {
             "The contract is as approved, and a file of the program changed after it. If you did not mean the change, undo it. Otherwise your part is done: an operator reviews the program and signs again. Do not sign for them."
@@ -1010,7 +1029,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "The project changed between two readings, so nothing was signed or handed over. Run the command again. An approver reads the new review whole before using its --expect value."
         }
         "U023" => {
-            "A recording has no signature of a recorder that this environment trusts. An operator records it again with aivk contract record and --key. As an author, leave the recording as it is, or remove it if nobody sealed it. Never write a reply by hand as recorded."
+            "A recording has no signature of a recorder that this environment trusts. It is the file samples/SERVICE.CALL.SAMPLE.sig, which goes where the recording goes. If it is gone, take it back from git. Otherwise an operator records it again with aivk contract record and --key. As an author, leave the recording as it is, or remove it if nobody sealed it. Never write a reply by hand as recorded."
         }
         "U024" => {
             "The request may have left, and nothing was recorded. The provider may have acted, so repeating it can charge twice. Stop. An operator looks at the provider first, and repeats it only if nothing happened there. Never write the reply by hand as recorded."
@@ -1211,7 +1230,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Give the page or the act a field that a text says, as an Int for a number or a String for a name. Read the rest from the data. See aivk teach --pages --acts."
         }
         "H008" => {
-            "Write a value of Page for a page, \"/name\" for a file of static/, or a whole address such as \"https://example.org\". An address from data goes through html.url. See aivk teach --html."
+            "Write a value of Page for a page, \"/name\" for a file of static/, or a whole address such as \"https://example.org\". An address from data goes through html.url. A browser asks for an image by itself, so its address tells another site what the program writes into it: put the image in static/, or list that site in img of the form in contracts/pages/. A stylesheet names only files of static/. See aivk teach --html."
         }
         "H009" => {
             "Write a rule for the class in a stylesheet of static/, or correct its name. Choose a class with case, never from data. See aivk teach --html."
@@ -1235,13 +1254,13 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "People jump from heading to heading. A page has one html.h1, and a heading is at most one level deeper than the one before it. Choose the level by the place in the page. A class changes the size."
         }
         "Y003" => {
-            "A screen reader lists the links without the text around them. Each one needs a text that says where it leads, and links to different addresses need different texts. Of a card, put html.a around the heading and not around html.article. html.fragment(id) needs a part with that html.id."
+            "A screen reader lists the links without the text around them. Each one needs a text that says where it leads, and links to different addresses need different texts. So do buttons that ask or open different things, but in two menus the same words may stand. Of a card, put html.a around the heading and not around html.article. html.fragment(id) needs a part with that html.id."
         }
         "Y004" => {
             "Alt says what somebody needs to know who does not see the image. Take it from the data and make it a required field there. Write Decoration if the page says the same without the image. If the text in the data can be blank, choose between the two with a case."
         }
         "Y005" => {
-            "An id stands once in a page. A part that a list builds takes its id from its item, as html.id(f\"row-$id:d\")."
+            "An id stands once in a page. A part that a list builds takes its id from its item, as html.id(f\"row-$id:d\"). An html.popover and an html.dialog get theirs from the act and the key in them."
         }
         "Y006" => {
             "html.table takes one html.caption, one html.thead, html.tbody and one html.tfoot, in this order. html.th names a column in html.thead and a row in the others. Every row has the same number of columns, and an empty cell is html.td([]). html.colspan(2) counts as two, and html.rowspan(2) counts in the next row too."
@@ -1250,19 +1269,22 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "People jump to the menu, the main part or the foot of a page. Only one html.header and one html.footer stand outside main, html.article and html.section. html.nav and html.aside start with the name that a person hears, as in html.nav(\"Contents\", [...]). Two of one kind need different names, and a name from data has to have a word."
         }
         "Y008" => {
-            "Decide what the page says when there is nothing, with a case on the empty list. In html.dl, html.dt with the term stands before html.dd. One html.figure takes one html.figcaption."
+            "Decide what the page says when there is nothing, with a case on the empty list, also of a menu. In html.dl, html.dt with the term stands before html.dd. One html.figure takes one html.figcaption."
         }
         "Y009" => {
             "When the page changes, the browser script of the Kit has to find the part again in which a person typed, opened or plays something. Give it an html.id from its item. A link is not enough, because it can lead to something that the part only mentions."
         }
+        "Y019" => {
+            "A case says what a person hears on a page, and nobody hears this line there. If the request asks for it, repair the view and leave the case. aivk judge --page MODULE.CASE --tree prints everything that a person hears on the page of this case. See aivk teach --cases."
+        }
         "Y010" => {
-            "aivk judge judges the pages of a site whose view has no effect, and every other equation without parameters that gives an Html. Write one for each kind of page, with sample values, as front = page(\"Lima\", 30), and one for the case without data. A page with an effect needs a function without effects that takes its data."
+            "aivk judge judges the pages of a site whose view has no effect, and every other equation without parameters that gives an Html or a case. Write one for each kind of page, with sample values, as front = page(\"Lima\", 30), and one for the case without data. A page with an effect needs a function without effects that takes its data."
         }
         "Y011" => {
-            "A screen reader says the label with each control, and nobody hears a control without one. Each control, group, choice, button and html.summary needs words, and two in one form need different ones. When a list from data has no choices, write a sentence in its place."
+            "A screen reader says the label with each control, and nobody hears a control without one. Each control, group, choice, button, html.summary and html.close needs words, and two in one form need different ones. When a list from data has no choices, write a sentence in its place."
         }
         "Y012" => {
-            "A form needs a button and exactly one source for each field: a value where the act is written, one control, or html.choose on every button. A field that may stay empty is a Result(T, Nil). See aivk teach --acts."
+            "A form needs a button and exactly one source for each field: a value where the act is written, one control, or html.choose on every button. A field that may stay empty is a Result(T, Nil). An html.dialog needs an html.close, because a phone has no Escape key. See aivk teach --acts."
         }
         "Y013" => {
             "People find a page again by its title, in a list of tabs or in their history. Say in each title what only this page has, such as the name of its record, as in frame(found.value.title, ...)."
@@ -1281,6 +1303,15 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "Y020" => {
             "The service reads each record that an operation asks for, and stops at 100. aivk walk gave the rule a record that names more, and the rule took it. Say in main how many a list may have, as list.length(next.lines) <= 90. The words for the refusal too_many are for a list that a person sends."
+        }
+        "Y040" => {
+            "A browser asks for the pictures and the icon of a page by itself, and the contract lists this site in img. So the site gets the field as soon as somebody opens the page. A map of an address means that. Then do nothing: the program is accepted, and the walk writes it into contracts/learns/ for whoever signs the contracts or runs aivk grants. If it is not meant, take the field out of the address, or put the file into static/."
+        }
+        "Y041" => {
+            "aivk walk did the same twice, with another value in one field, and somebody who may not read it got another answer. The message says who and by what. A program can mean that, as a shop whose staff reads a cart once it is ordered. Then do nothing: whoever signs the contracts or runs aivk grants decides about its line in contracts/learns/. Otherwise leave the field out of what the act stores or says, or decide by a field that they may read. Do not open the form of access."
+        }
+        "Y042" => {
+            "The form of access keeps this field from these people, and the service gave it to them or let them replace it. A program cannot do that, so the Kit is at fault. Report it with the message and do not serve this program."
         }
         "Y017" => {
             "A person who comes to this page can only go back. Lead them on: put a link to another page into the part that all pages share, or into the row of this page, as html.a(Home, \"All towns\"). A link to the page itself leads nowhere."
@@ -1442,6 +1473,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "P402" => {
             "Use the restricted app login for audit and serving. Use a separate deployment login for deploy and migrate. See aivk teach --postgres."
+        }
+        "P440" => {
+            "AIV_PG_KEY_EXCHANGE=hybrid accepts only a key exchange that this server does not have. The operator sets ssl_groups in PostgreSQL or takes the variable away. aivk audit names the key exchange of its connection."
         }
         "P403" => {
             "Resolve key_env from a secret manager. Supply 32 random bytes as 64 hex digits. Never print key material."

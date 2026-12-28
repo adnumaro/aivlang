@@ -225,6 +225,44 @@ const DEFECTS: &[(&str, &str, &[&str])] = &[
         &["This html.summary has no text, so nobody hears what it opens. Put html.text into it."],
     ),
     (
+        "Y011 empty-summary",
+        r#"html.h1("A"), html.popover(html.summary(html.strong([])), html.p("B"))"#,
+        &["This html.summary has no text, so nobody hears what it opens. Put html.text into it."],
+    ),
+    (
+        "Y011 empty-close",
+        r#"html.h1("A"), html.popover(html.summary("B"), html.close(html.strong([])))"#,
+        &["This html.close has no text, so nobody hears what it does. Put html.text into it."],
+    ),
+    (
+        "Y003 same-button-text",
+        r#"html.h1("A"), html.popover(html.summary("More"), html.p("B")), html.popover(html.summary("More"), html.p("C"))"#,
+        &[
+            "Two buttons say \"More\" and open different things. In a list of buttons nobody can tell them apart. Put in each text what it is about, such as the name of the item.",
+        ],
+    ),
+    (
+        "Y005 same-box",
+        r#"html.h1("A"), html.popover(html.summary("More"), html.p("B")), html.popover(html.summary("More"), html.p("B"))"#,
+        &[
+            "Two html.popover of this page hold the same, so the button of the second one opens the first. Write it once, or put an html.id in the list of each.",
+        ],
+    ),
+    (
+        "Y008 empty-box",
+        r#"html.h1("A"), html.popover(html.summary("B"), [])"#,
+        &[
+            "This html.popover is empty, so its button opens nothing. Put into its list what it shows, or leave it out when there is nothing.",
+        ],
+    ),
+    (
+        "Y012 no-close",
+        r#"html.h1("A"), html.dialog(html.summary("B"), [html.p("C"), html.popover(html.summary("D"), html.close("E"))])"#,
+        &[
+            "This html.dialog has no html.close, so somebody without a keyboard may not get out of it. Put html.close(\"...\") in its list.",
+        ],
+    ),
+    (
         "Y001 language",
         r#"html.h1([html.lang("english"), "A"])"#,
         &[
@@ -282,7 +320,7 @@ fn each_defect_is_refused_with_its_repair() {
 #[test]
 fn what_a_person_can_use_is_accepted() {
     let mut source = String::from(
-        "main!Print = \"\" |> print\nrow id = [html.id(id), html.a(\"https://ana.example\", \"Ana\")] |> html.li\nplain text = html.li([text])\nto name = html.li(html.a(html.path([\"people\", name]), [name]))\n",
+        "main!Print = \"\" |> print\nmenu name = html.summary(\"More about \" <> name), html.a(html.path([\"people\", name]), \"Open\") |> html.popover\nrow id = [html.id(id), html.a(\"https://ana.example\", \"Ana\")] |> html.li\nplain text = html.li([text])\nto name = html.li(html.a(html.path([\"people\", name]), [name]))\n",
     );
     let clean = [
         // A card whose link holds a heading, and two links with one text and one address.
@@ -295,6 +333,8 @@ fn what_a_person_can_use_is_accepted() {
         // Cells over several columns and rows, and one that goes past the end of its group.
         r#"html.table([html.thead([html.tr([html.th([html.rowspan(2), "B"]), html.th([html.colspan(2), "C"])]), html.tr([html.th("D"), html.th("E")])]), html.tbody([html.tr([html.th("F"), html.td([html.colspan(2), html.rowspan(9), "1"])]), html.tr(html.th("G"))]), html.tbody(html.tr([html.th("H"), html.td("2"), html.td("3")]))])"#,
         r#"html.details(html.summary("B"), [html.id("b"), html.p("C")]), html.details(html.summary("D"), [html.id("d"), html.a("https://e.example", "E")])"#,
+        // Nobody meets the links of two popovers in one list, and a row with one needs no id.
+        r#"html.ul([html.li(menu("b")), html.li(menu("c"))]), html.dialog(html.summary("D"), [html.close("No"), html.p("E")])"#,
         // Only one of these holds a link, or their ids or their links tell them apart.
         r#"html.ul([plain("b"), plain("c")]), html.ul([row("d"), row("e")]), html.ol([to("f"), to("g")])"#,
     ];
@@ -309,7 +349,7 @@ fn what_a_person_can_use_is_accepted() {
     let out = judge(dir.path(), &[]);
     assert_eq!(
         (out.status.code(), &*String::from_utf8_lossy(&out.stdout)),
-        (Some(0), "OK · 9 pages\n")
+        (Some(0), "OK · 10 pages\n")
     );
 }
 
@@ -396,32 +436,48 @@ fn the_tree_says_what_a_person_gets() {
     ));
     projects::fill(dir.path(), "modules/main", &["imports+=aiv/day"]);
     let out = judge(dir.path(), &["--tree"]);
-    let tree = "page \"Fares\" en
+    let tree = "page Fares
+ language en
  main
-  heading 1 \"Fares\"
-  \"From Lima.\" link \"The rules\" https://rules.example \".\"
-  - \"Cash\"
-  - heading 2 \"Card\"
-    \"Say \\\"yes\\\"\"
-  table \"Prices\"
-   columns \"To\" | \"Euros\"
-   row link \"Quito\" https://quito.example | \"30\"
-  link \"Help Ask us\" https://help.example
-   heading 2 \"Help\"
-   \"Ask us\"
-  image \"A map\"
+  heading 1 Fares
+  text From Lima.
+  link The rules
+   to https://rules.example
+  text .
+  listitem
+   text Cash
+  listitem
+   heading 2 Card
+   text Say \"yes\"
+  table Prices
+   row
+    columnheader To
+    columnheader Euros
+   row
+    rowheader Quito
+     link Quito
+      to https://quito.example
+    cell 30
+  link Help Ask us
+   to https://help.example
+   heading 2 Help
+  image A map
   group
-   summary \"Who pays?\"
-   \"You, until Monday.\"
+   summary Who pays?
+   text You, until Monday.
   table
-   row \"Bus\" over 2 rows | \"\" over 3 columns
-  \"End\"
+   row
+    rowheader Bus
+     rows 2
+    cell
+     columns 3
+  text End
   separator
- contentinfo \"2026\"
-";
+ contentinfo
+  text 2026";
     assert_eq!(
         String::from_utf8(out.stdout).unwrap(),
-        format!("{tree}OK · 1 page\n")
+        format!("{tree}\nOK · 1 page\n")
     );
     assert_eq!(report(dir.path(), &["--tree"])["trees"]["main.page"], tree);
 }
@@ -471,6 +527,7 @@ fn site(form: &[&str]) -> TempDir {
         "Tasks.state=sort Due, page 1",
         "Town.path=/towns/{name}/",
         "Member.path=/teams/{team}/",
+        "img=https://x.example",
     ];
     built(types, SITE, &[&paths, form].concat())
 }
@@ -514,7 +571,7 @@ fn a_page_with_an_effect_is_judged_by_its_sample() {
     let sample = report(dir.path(), &["--tree"]);
     assert_eq!(
         sample["trees"]["site.sample"],
-        "page \"Now\" en\n main\n  heading 1 \"7\"\n"
+        "page Now\n language en\n main\n  heading 1 7"
     );
     let one = report(dir.path(), &["--page", "site.sample"]);
     assert_eq!(one["pages"], serde_json::json!(["site.sample"]));
@@ -557,8 +614,38 @@ Member · Not judged, because the address has a field, and site.towns has no val
             "404.html"
         ])
     );
-    let tree = "page \"São Paulo\" en /towns/S%C3%A3o%20Paulo/\n main\n  heading 1 \"São Paulo\"\n  image \"São Paulo\"\n";
+    let tree = "page São Paulo\n language en\n address /towns/S%C3%A3o%20Paulo/\n main\n  heading 1 São Paulo\n  image São Paulo";
     assert_eq!(all["trees"]["/towns/S%C3%A3o%20Paulo/"], tree);
+}
+
+/// The source does not have the address of such an image, and the finished page does. No browser
+/// shows it, because the host allows it none of that site.
+#[test]
+fn an_image_from_data_needs_a_site_that_the_contract_lists() {
+    let source = r#"view which = case which
+  Town(name) -> Html(lang: "en", title: name, head: icon(name), before: [], main: [html.h1(name), photo(name)], after: [])
+photo name = case html.url("https://x.example/a.png?name=" <> name)
+  Ok(address) -> html.img(address, Alt(name), [])
+  Error(Nil) -> html.p("No image")
+icon name = case html.url("https://y.example/" <> name)
+  Ok(address) -> html.icon(address)
+  Error(Nil) -> html.description(name)
+towns = [Town("Lima"), Town("Quito")]
+lost = photo("Lima")
+"#;
+    let form = ["view=site.view", "write=site.towns", "Town.path=/towns/{name}/"];
+    let dir = built("Page = Town(name String)\n", source, &form);
+    let text = said(&judge(dir.path(), &[]));
+    for (address, site, place) in [
+        ("x.example/a.png?name=Lima", "x.example", "4:18 · site.photo"),
+        ("y.example/Lima", "y.example", "2:17 · site.view"),
+    ] {
+        let says = format!("H008 · \"https://{address}\" is an image of another site, and a page shows only those of the sites that its contract lists. Put the file in static/ and write its address there, or list that site: aivk form pages/sitemap img+=https://{site}\n  src/site.aivl:{place} · /towns/Lima/ and 1 more\n");
+        assert!(text.contains(&says), "{text}");
+    }
+    projects::fill(dir.path(), "pages/sitemap", &["img=https://x.example, https://y.example"]);
+    let out = judge(dir.path(), &[]);
+    assert_eq!(String::from_utf8(out.stdout).unwrap(), "OK · 2 pages\n");
 }
 
 #[test]
@@ -575,7 +662,7 @@ fn one_address_is_judged_also_without_a_file() {
     );
     assert_eq!(
         tree["trees"]["/tasks/?sort=price&page=2"],
-        "page \"Tasks, page 2\" en /tasks/?sort=price&page=2\n main\n  heading 1 \"Tasks, page 2\"\n  heading 3 \"By price\"\n"
+        "page Tasks, page 2\n language en\n address /tasks/?sort=price&page=2\n main\n  heading 1 Tasks, page 2\n  heading 3 By price"
     );
     for (address, why) in [
         (
@@ -592,7 +679,7 @@ fn one_address_is_judged_also_without_a_file() {
         ),
         (
             "prices",
-            "prices is no equation without parameters and effects that gives an Html, and an address of this site starts with /. aivk judge without --page finds all of them.",
+            "prices is no equation without parameters and effects that gives an Html or a case, and an address of this site starts with /. aivk judge without --page finds all of them.",
         ),
     ] {
         let text = said(&judge(dir.path(), &["--page", address]));
@@ -651,6 +738,9 @@ fn the_answers_are_short() {
     ] {
         let dir = projects::example("pages");
         projects::edit(dir.path(), &format!("src/{file}.aivl"), from, to);
+        // The cases of the example notice some of these too.
+        fs::remove_file(dir.path().join("src/cases.aivl")).unwrap();
+        fs::remove_file(dir.path().join("contracts/modules/cases.aivf")).unwrap();
         let text = said(&judge(dir.path(), &[]));
         println!("{file} o200k_base {}\n{text}", count(&text));
         assert!(

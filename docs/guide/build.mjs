@@ -28,7 +28,8 @@ function changelog() {
   const entries = read('CHANGELOG.md').split(/^(?=## )/m).filter(entry => entry.startsWith(`## ${series}.`));
   assert(entries.length, 'CHANGELOG.md has no entry for ' + series);
   return `# Changelog for Aiv ${series}\n\nWhat changed in each version of Aiv ${series}, starting with the latest. ` +
-    `Earlier versions are in the [complete changelog](${files}CHANGELOG.md).\n\n` +
+    `Earlier versions are in the [complete changelog](${files}CHANGELOG.md). ` +
+    'What we asked and measured for a version is in the [version notes](../version-notes.html).\n\n' +
     entries.join('').replace(/^## (\S+)$/gm, (line, name) => dates[name] ? `${line} (${dates[name]})` : line)
       .replace(/\]\((?!https?:)/g, '](' + files);
 }
@@ -185,10 +186,12 @@ function highlight(code) {
   return html + escape(code.slice(start));
 }
 const pre = html => `<pre tabindex="0"><code>${html}</code></pre>`;
+// A message quotes a line of the program and puts a ^ below it. Both stay together on a narrow screen.
+const quote = html => html.replace(/^ *\|.*\n *\| *\^.*$/gm, '<span class="quote">$&</span>');
 const caption = text => `<div class="file">${escape(text)}</div>`;
 function example(blocks, i) {
   const {kind, name, code} = blocks[i];
-  const result = (label, text) => `<div class="result ${label === 'Refused' ? 'refused' : ''}"><span>${label}</span>${text === undefined ? '' : pre(escape(text))}</div>`;
+  const result = (label, text) => `<div class="result ${label === 'Refused' ? 'refused' : ''}"><span>${label}</span>${text === undefined ? '' : pre(quote(escape(text)))}</div>`;
   if (kind === 'checks') return `<p class="checks">Checks in the repository for this page: ${code.split(', ').map(name => `<code>${escape(name)}</code>`).join(', ')}</p>`;
   if (kind === 'plain') return `<p>${escape(code)}</p>`;
   if (kind === 'signature') return `<div class="signature">${pre(highlight(code))}</div>`;
@@ -209,7 +212,7 @@ function example(blocks, i) {
 
 for (const page of written) {
   const {body} = renderCurrent(page.text, href => {
-    if (/^https:\/\//.test(href) || href === '../research.html') return href;
+    if (/^https:\/\//.test(href) || href === '../version-notes.html') return href;
     const [found, id, anchor] = href.match(/^([a-z0-9-]*)(?:\.md)?(?:#(.+))?$/) ?? [];
     if (!found) problems.push(`${page.id} links to ${href}, which is no page. Use PAGE.md or an https address`);
     page.links = [...page.links ?? [], [id || page.id, anchor, href]];

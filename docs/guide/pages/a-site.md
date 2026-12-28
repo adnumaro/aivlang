@@ -49,7 +49,7 @@ aivk form pages/sitemap --project shop view=main.view write=main.towns missing=m
 ```
 
 ```output
-pages/sitemap · 9 of 9 filled.
+pages/sitemap · 10 of 10 filled.
 Written, and aivk check refuses it:
 H006 · contracts/pages/sitemap.aivf · Prices has no address yet. Give one, as aivk form pages/sitemap Prices.path=/prices/.
 ```
@@ -62,7 +62,7 @@ aivk build shop
 ```
 
 ```output
-pages/sitemap · 11 of 11 filled.
+pages/sitemap · 12 of 12 filled.
 Built · shop/build/main · 4 pages · 404.html · 1 other file
 ```
 
@@ -75,6 +75,7 @@ Built · shop/build/main · 4 pages · 404.html · 1 other file
 | `missing` | the page for a wrong address |
 | `failed` | the page for [a view that fails](serving-a-site.md#when-a-view-fails) |
 | `sign_in` | the page on which a person [signs in](forms-and-acts.md#signing-in) |
+| `img` | the other sites whose [images](serving-a-site.md#images-of-another-site) a page can show |
 | `PAGE.path` | the address of a page |
 | `PAGE.state` | the fields of a page that [stand after the `?`](#the-state-of-a-page) |
 
@@ -127,7 +128,7 @@ H008 · "/style.css" is no page and no file of this program. Put the file at sta
   |                                         ^
 ```
 
-In the page, the address of the stylesheet had `?v=` and twelve characters after it. They come from the content of the file. So a server can tell the browser to keep the file for ever: if the file changes, its address changes too. Aiv also checks that the addresses in a stylesheet lead to a file, and leaves them as they are.
+In the page, the address of the stylesheet had `?v=` and twelve characters after it. They come from the content of the file. So a server can tell the browser to keep the file for ever: if the file changes, its address changes too. The addresses in a stylesheet stay as they are. Each of them has to lead to a file of the folder `static`, and Aiv refuses any other, [also one of another site](serving-a-site.md#images-of-another-site).
 
 Write the value of a page or the address of a file wherever you can, because Aiv checks both. You need `html.path` only for something in the site that is no page and whose name comes from data, such as a picture that a visitor uploaded: `html.path(["uploads", name])`.
 
@@ -163,7 +164,7 @@ grep -o '<main>.*</main>' shop/build/main/index.html
 ```output
 pages/sitemap.Town · removed.
 pages/sitemap.Prices · removed.
-pages/sitemap · 9 of 9 filled.
+pages/sitemap · 10 of 10 filled.
 Built · shop/build/main · 1 page · 404.html · 1 other file
 Trips · No file, because its address has a state, and a host of files does not read one.
 <main><a href="/trips/?sort=price">The cheapest trips</a></main>
@@ -213,7 +214,7 @@ grep -o '<form.*</form>' shop/build/main/index.html
 ```
 
 ```output
-pages/sitemap · 9 of 9 filled.
+pages/sitemap · 10 of 10 filled.
 Built · shop/build/main · 1 page · 404.html · 1 other file
 Trips · No file, because its address has a state, and a host of files does not read one.
 <form action="/trips/" id="trips"><input type="hidden" name="sort" value="price" autocomplete="off"><div><label for="trips-words">Search</label><input type="text" id="trips-words" name="words" value=""></div><button>Search</button></form>
@@ -251,7 +252,7 @@ aivk build shop
 
 ```output
 pages/sitemap.Trips · removed.
-pages/sitemap · 9 of 9 filled.
+pages/sitemap · 10 of 10 filled.
 H010 · main.towns holds the page "/towns/Atlantis/", and main.view gives an Error for it. Take the page out of main.towns, or give it a view.
 ```
 

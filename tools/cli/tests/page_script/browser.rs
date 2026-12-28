@@ -306,6 +306,7 @@ impl Tab<'_> {
         let code = match key {
             "Enter" => 13,
             "Tab" => 9,
+            "Escape" => 27,
             _ => panic!("Unknown key"),
         };
         for kind in ["keyDown", "keyUp"] {

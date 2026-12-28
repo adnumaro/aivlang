@@ -73,6 +73,10 @@ pub struct Access {
     pub share: Option<String>,
     #[serde(default)]
     pub read: BTreeMap<String, String>,
+    /// Who learns a field that this policy keeps from them, under the field and what hands it on.
+    /// The Kit finds that out, and an operator activates it with the rest.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub learns: BTreeMap<String, String>,
 }
 
 /// One kind of record of a service whose people are in the database.
@@ -235,6 +239,9 @@ pub struct Pages {
     pub failed: Option<String>,
     /// The page for somebody who has to sign in first.
     pub sign_in: Option<String>,
+    /// The other sites whose images a page can show, each as `form::origin` takes it.
+    #[serde(default)]
+    pub img: Vec<String>,
     #[serde(default)]
     pub page: BTreeMap<String, Address>,
 }

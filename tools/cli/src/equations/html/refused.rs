@@ -187,6 +187,24 @@ impl Reader<'_> {
         seen: &mut BTreeSet<String>,
     ) -> Option<Culprit> {
         use Token::*;
+        if let Some((pipe, last)) = self.chain(&own) {
+            // The part of a row is what its last stage gives, and not its first value.
+            return match &self.tokens[pipe + 1..own.end] {
+                [
+                    before @ ..,
+                    (_, Name { name: module }, _),
+                    (_, Dot, _),
+                    (_, Name { name }, _),
+                ] if module == "html" => {
+                    let last = match before {
+                        [] => last,
+                        _ => own.start..own.end - 3,
+                    };
+                    self.element(name, Some(last), place, seen)
+                }
+                _ => None,
+            };
+        }
         match &self.tokens[own.clone()] {
             [(_, LeftSquare, _), .., (_, RightSquare, _)] => {
                 let elements = self.elements(own)?;
@@ -201,28 +219,8 @@ impl Reader<'_> {
                 (_, Name { name }, _),
                 rest @ ..,
             ] if module == "html" => {
-                let part = self.module.part(name)?;
-                let stands = part.stands().filter(|stands| !stands.open())?;
-                if !stands.fits(place) {
-                    return Some(Culprit {
-                        holder: None,
-                        around: None,
-                        place: place.clone(),
-                        child: format!("html.{name}"),
-                        by: None,
-                        gives: stands.clone(),
-                    });
-                }
-                let last = arguments(self.tokens, own.start + 3)
-                    .filter(|_| !rest.is_empty())?
-                    .pop()?;
-                let inner = part.takes()?.filled(stands, place);
-                let mut found = self.find(last, &inner, seen)?;
-                if found.holder.is_none() {
-                    found.holder = Some(format!("html.{name}"));
-                    found.around = Some(place.clone());
-                }
-                Some(found)
+                let all = arguments(self.tokens, own.start + 3).filter(|_| !rest.is_empty());
+                self.element(name, all.and_then(|mut all| all.pop()), place, seen)
             }
             [(_, Name { .. }, _), (_, LeftParen, _), ..]
                 if let Some(one) = loops::elements(self.tokens, own.start) =>
@@ -244,6 +242,52 @@ impl Reader<'_> {
             }
             _ => None,
         }
+    }
+
+    /// The first part of an element that its place does not take, or the element itself.
+    /// `last` is the value that holds its parts.
+    fn element(
+        &self,
+        name: &str,
+        last: Option<Range<usize>>,
+        place: &Term,
+        seen: &mut BTreeSet<String>,
+    ) -> Option<Culprit> {
+        let part = self.module.part(name)?;
+        let stands = part.stands().filter(|stands| !stands.open())?;
+        if !stands.fits(place) {
+            return Some(Culprit {
+                holder: None,
+                around: None,
+                place: place.clone(),
+                child: format!("html.{name}"),
+                by: None,
+                gives: stands.clone(),
+            });
+        }
+        let inner = part.takes()?.filled(stands, place);
+        let mut found = self.find(last?, &inner, seen)?;
+        if found.holder.is_none() {
+            found.holder = Some(format!("html.{name}"));
+            found.around = Some(place.clone());
+        }
+        Some(found)
+    }
+
+    /// The `|>` of a chain and the last value before it.
+    fn chain(&self, own: &Range<usize>) -> Option<(usize, Range<usize>)> {
+        use Token::*;
+        let (mut depth, mut start) = (0i32, own.start);
+        for i in own.clone() {
+            match self.tokens[i].1 {
+                LeftParen | LeftSquare | LeftBrace | LtLt => depth += 1,
+                RightParen | RightSquare | RightBrace | GtGt => depth -= 1,
+                Comma if depth == 0 => start = i + 1,
+                Pipe if depth == 0 => return (start < i).then_some((i, start..i)),
+                _ => {}
+            }
+        }
+        None
     }
 
     /// Whether an expression is a part already, as far as the source shows.
@@ -499,10 +543,10 @@ pub(in crate::equations) fn explain(
                 None => plainly(given),
             };
             let wanted = plainly(wanted);
-            let whole = page
-                .parts
-                .iter()
-                .filter(|part| part.gives == wants && !part.inputs.is_empty());
+            // What a person hears is a text too, and nobody means it here.
+            let whole = page.parts.iter().filter(|part| {
+                part.gives == wants && !part.inputs.is_empty() && part.name != "heard"
+            });
             let whole =
                 whole.map(|part| format!(" {} gives {name}, for a whole page.", part.call()));
             let whole: Vec<_> = whole.filter(|_| gives.place().is_some()).collect();

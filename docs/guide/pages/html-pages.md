@@ -95,6 +95,8 @@ more = "https://example.org/towns/lima", "More about Lima" |> html.a html.p
 
 If the image is there only to look nice, write `Decoration` in place of `Alt`. An image without either of them does not compile, and neither does `Alt("")`.
 
+This program prints its page. In [a site](a-site.md) a page shows the images of the folder `static`, and those of another site only if [the contract lists that site](serving-a-site.md#images-of-another-site).
+
 A `nav` and an `aside` take a name before the list, as in `html.nav("Contents", [...])`. The page does not show it. A screen reader says it, so a person can tell the menu of the site from the contents of an article.
 
 ## A name for each part
@@ -222,9 +224,9 @@ T001 · html.ul cannot hold html.p. Put html.p in html.li.
 These rules hold however deep an element is:
 
 - `p`, the headings and `pre` take text and inline elements.
-- A link takes what the place around it takes, but nothing else that can be pressed: no other link, no form, no button and no `details`.
+- A link takes what the place around it takes, but nothing else that can be pressed: no other link, no form, no button, and nothing that opens, such as a `details`.
 - `ul` and `ol` take `li`, and `dl` takes `dt` and `dd`.
-- `figcaption` goes in `figure` only, and `summary` in `details` only.
+- `figcaption` goes in `figure` only. `summary` goes in `details`, and in the [`popover` and the `dialog`](menus-and-dialogs.md) that a button opens.
 - `table` takes `caption`, `thead`, `tbody` and `tfoot`. The last three take `tr`, and `tr` takes `th` and `td`.
 
 A name for a part is good for one kind of place. Here `town` stands in a paragraph and in a `div`:
@@ -302,4 +304,4 @@ link label to = case html.url(to)
 
 For an `id` from data there is `html.fragment(id)`, and for the name of a file that somebody uploaded `html.path(["uploads", name])`. Both take any string.
 
-The page on [aiv/html](aiv-html.md) describes every element. What a page cannot say yet is in [What you trust and known limits](trust-and-known-limits.md#pages). In the next guide we put several pages together into [a site](a-site.md), with links between them.
+The page on [aiv/html](aiv-html.md) describes every element. What a page cannot say yet is in [What you trust and known limits](trust-and-known-limits.md#pages). In the next guide a page gets [menus and dialogs](menus-and-dialogs.md).

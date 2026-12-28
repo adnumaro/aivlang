@@ -146,6 +146,7 @@ impl PartialEq for Kind {
 pub static KINDS: &[&Kind] = &[
     &MODULES,
     &ACCESS,
+    &LEARNS,
     &WEB,
     &QUERIES,
     &COLLECTIONS,

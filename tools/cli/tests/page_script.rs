@@ -5,6 +5,14 @@
 mod browser;
 #[path = "page_script/measure.rs"]
 mod measure;
+#[cfg(feature = "server")]
+#[path = "page_script/overlays.rs"]
+mod overlays;
+#[cfg(feature = "server")]
+#[path = "page_script/other_site.rs"]
+mod other_site;
+#[cfg(feature = "server")]
+mod projects;
 
 use browser::{Browser, Gate, Request, Site, Tab, html, lost, reply, see};
 use serde_json::{Value, json};

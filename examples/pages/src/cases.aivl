@@ -1,0 +1,17 @@
+shown page = case main.view(page)
+  Ok(html) -> html
+  Error(Nil) -> main.missing
+found = "berth" |> Search shown
+nothing = "submarine" |> Search shown
+towers = "lighthouses" |> Topic shown
+
+every_page_leads_to_the_others = html.expect(towers, ["banner", " navigation Main", "  link Pricing", "  link Blog", "  link Wiki", "  link Search"])
+front_page_has_the_price_of_each_plan = html.expect(shown(Home), ["text Day", "text €0", "text Season", "text €49"])
+search_keeps_the_words = html.expect(found, ["form", " textbox Words", "  value berth", "  text Leave it empty to see everything.", " button Search"])
+search_shows_what_has_the_words = html.expect(found, ["item How we count berths", " link How we count berths", "  to /blog/how-we-count-berths/"])
+search_leaves_out_the_rest = html.expect(found, ["no text Lighthouses"])
+search_says_that_nothing_has_the_words = html.expect(nothing, ["text Nothing here has these words.", "no item How we count berths"])
+article_has_its_author = html.expect(shown(Article("how-we-count-berths")), ["heading 1 How we count berths", "text Ola Brandt"])
+article_tells_what_a_picture_shows = html.expect(shown(Article("how-we-count-berths")), ["image Bookings by hour, with a peak at \"noon\""])
+each_tower_has_its_length = html.expect(towers, ["item Hercules", " text 110", " text 23 nautical miles", "item Kõpu", " text 1531", " text 26 nautical miles"])
+an_unknown_article_leads_to_the_start = html.expect(shown(Article("no-such-article")), ["heading 1 There is no page here", "link Go to the start", " to /"])

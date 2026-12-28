@@ -176,11 +176,10 @@ impl Fixture {
             String::from_utf8_lossy(&out.stderr)
         );
         if success || is_evidence {
-            assert!(
-                out.stderr.is_empty(),
-                "{}",
-                String::from_utf8_lossy(&out.stderr)
-            );
+            let said = String::from_utf8_lossy(&out.stderr);
+            // The comparison needs an address of the service, and this program has none.
+            let mut others = said.lines().filter(|line| !line.starts_with("Nobody has looked at all of what this program tells"));
+            assert_eq!(others.next(), None, "{said}");
         } else {
             assert!(out.stdout.is_empty());
         }
