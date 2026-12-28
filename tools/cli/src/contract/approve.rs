@@ -197,7 +197,11 @@ fn guards(forms: &Forms) -> bool {
 fn looked(root: &Path) -> Option<String> {
     let app = crate::project::load(root).and_then(|mut sources| crate::project::check(root, &mut sources));
     #[cfg(feature = "server")]
-    let lines = app.map(|app| crate::judge::walk::kept(root, app).1);
+    let lines = app.map(|app| {
+        let (_, lines, findings) = crate::judge::walk::kept(root, app);
+        findings.line().into_iter().for_each(show::warn);
+        lines
+    });
     #[cfg(not(feature = "server"))]
     let lines = app.and_then(|_| Err::<Vec<String>, _>(crate::server_required()));
     // The text of a refusal can quote a source file. The code is enough here.

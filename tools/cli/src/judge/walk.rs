@@ -1168,15 +1168,17 @@ const MOST: u64 = 60;
 
 /// Keep in the contracts who learns what in a program that goes out or that somebody signs. The
 /// lines say what came or went there, or why nobody has looked at all of the program and the
-/// contracts stay as they are. None of this stops the command.
-pub(crate) fn kept(root: &Path, app: Checked) -> (Checked, Vec<String>) {
+/// contracts stay as they are. The findings are those of the pages that this walk has seen. None
+/// of this stops the command.
+pub(crate) fn kept(root: &Path, app: Checked) -> (Checked, Vec<String>, Findings) {
     let bare = app.pages.is_none();
     let app = sited(app);
     let began = std::time::Instant::now();
-    let looked = || {
+    let mut walk = Walk::default();
+    let mut looked = || {
         let functions = functions(&app);
         let (mut program, _, plan) = started(&app, &functions, LIMIT, Some(MOST))?;
-        gone(&mut program, &mut Walk::default(), &plan, &people(&app), &["full"])?;
+        gone(&mut program, &mut walk, &plan, &people(&app), &["full"])?;
         let told = learned(&mut program, &plan)?;
         told.whole.then(|| learns(root, &told.learned)).transpose()
     };
@@ -1186,7 +1188,26 @@ pub(crate) fn kept(root: &Path, app: Checked) -> (Checked, Vec<String>) {
         Ok(None) => vec![unseen("something had no time left or was at fault. See aivk walk")],
         Err(why) => vec![unseen(&format!("it ended with {}. See aivk walk", why.code))],
     };
-    (Checked { pages: app.pages.filter(|_| !bare), ..app }, lines)
+    walk.found.sort_by(|a, b| a.place.cmp(&b.place));
+    (Checked { pages: app.pages.filter(|_| !bare), ..app }, lines, Findings(walk.found))
+}
+
+/// What is wrong on the pages of a program that goes out or that somebody signs.
+pub(crate) struct Findings(Vec<Defect>);
+
+impl Findings {
+    /// One line with the codes. Whoever signs reads nothing here that the source has written,
+    /// because an author could write what looks like a line of the review.
+    pub(crate) fn line(&self) -> Option<Shown> {
+        let codes: BTreeSet<_> = self.0.iter().map(|one| one.code).collect();
+        let what = match self.0.len() {
+            0 => return None,
+            1 => " finding",
+            _ => " findings",
+        };
+        let codes = Shown::list(codes.into_iter().map(Into::into), ", ");
+        Some(shown![self.0.len(), what, " on the pages of this program · ", codes, " · They stop nothing here. aivk walk shows them."])
+    }
 }
 
 /// The same for a program that goes out, which is another one if its contracts are others then.
@@ -1194,7 +1215,9 @@ pub(crate) fn out(root: &Path, app: Checked, sources: &mut BTreeMap<String, Stri
     if !app.guarded() {
         return Ok(app);
     }
-    let (app, lines) = kept(root, app);
+    let (app, lines, findings) = kept(root, app);
+    tell(root, &app, &functions(&app), &findings.0, false)?;
+    findings.line().into_iter().for_each(show::warn);
     lines.iter().for_each(|line| show::warn((&Message::from(line.clone())).into()));
     if lines.len() < 2 {
         return Ok(app);
