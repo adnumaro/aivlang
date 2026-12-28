@@ -64,6 +64,10 @@ h1 em { color: var(--green); letter-spacing: -.055em }
 .latest, .archive { border-block: 1px solid var(--line); background: #f5f7f2; padding-block: 45px 56px }
 .intro { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 25px }
 .intro a { font-size: 14px }
+.intro .links { display: flex; flex-wrap: wrap; gap: 0 26px }
+.about { max-width: 74ch; margin-bottom: 28px; color: #3e554f }
+.about p + p { margin-top: 12px }
+.about a { text-decoration: underline }
 .feature {
   position: relative; display: flex; align-items: center; gap: clamp(25px, 3.2vw, 56px);
   background: #e6f1e8; border: 1px solid #bed7c8; border-radius: 12px;

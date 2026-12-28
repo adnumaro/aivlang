@@ -2,6 +2,10 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
+## Unreleased
+
+- The research section of the site lists research only: one page for each finished process, in the manner of a paper. Today that is Branching Stories. The 135 questions that the versions answered are now the version notes, on a page of their own with the same text, topics and dates. The home page and the changelog of the documentation link to it. An old link to one of them on `research.html` or on the home page forwards to the same note.
+
 ## 0.3.0-dev.44
 
 An approval of a contract now has two signatures by two algorithms, and the Kit says when PostgreSQL agreed to a key exchange that a quantum computer could undo later. Both prepare for the day on which somebody has such a computer.

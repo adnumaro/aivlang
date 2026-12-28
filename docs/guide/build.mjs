@@ -28,7 +28,8 @@ function changelog() {
   const entries = read('CHANGELOG.md').split(/^(?=## )/m).filter(entry => entry.startsWith(`## ${series}.`));
   assert(entries.length, 'CHANGELOG.md has no entry for ' + series);
   return `# Changelog for Aiv ${series}\n\nWhat changed in each version of Aiv ${series}, starting with the latest. ` +
-    `Earlier versions are in the [complete changelog](${files}CHANGELOG.md).\n\n` +
+    `Earlier versions are in the [complete changelog](${files}CHANGELOG.md). ` +
+    'What we asked and measured for a version is in the [version notes](../version-notes.html).\n\n' +
     entries.join('').replace(/^## (\S+)$/gm, (line, name) => dates[name] ? `${line} (${dates[name]})` : line)
       .replace(/\]\((?!https?:)/g, '](' + files);
 }
@@ -209,7 +210,7 @@ function example(blocks, i) {
 
 for (const page of written) {
   const {body} = renderCurrent(page.text, href => {
-    if (/^https:\/\//.test(href) || href === '../research.html') return href;
+    if (/^https:\/\//.test(href) || href === '../version-notes.html') return href;
     const [found, id, anchor] = href.match(/^([a-z0-9-]*)(?:\.md)?(?:#(.+))?$/) ?? [];
     if (!found) problems.push(`${page.id} links to ${href}, which is no page. Use PAGE.md or an https address`);
     page.links = [...page.links ?? [], [id || page.id, anchor, href]];

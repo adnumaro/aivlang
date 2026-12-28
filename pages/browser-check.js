@@ -65,7 +65,7 @@ async page => {
   }
   await resize(390)
   const latest = await page.locator('.latest .release-id h3').textContent()
-  verify(!await page.locator('.study, .version').count(), 'Historical archive leaked onto home')
+  verify(!await page.locator('.study, .version').count(), 'Version notes leaked onto home')
   verify((await page.locator('.example .result').textContent()).includes('E201'), 'Missing refused program on home')
   await page.locator('.latest a[href="docs/changelog.html"]').click()
   await landed('main h1')
@@ -139,10 +139,15 @@ async page => {
 
   await visit(RESEARCH)
   await checkHeader(RESEARCH)
+  verify(await page.locator('#branching-stories').isVisible() && !await page.locator('.study, .version').count(), 'The research page lists something else')
+  await visit(HOME)
+  await page.locator('.latest a[href="version-notes.html"]').click()
+  await page.waitForURL(home + 'version-notes.html')
+  await checkHeader()
   const count = await page.locator('#count').textContent()
   const records = await page.locator('.study').count()
   const versions = await page.locator('.version').count()
-  verify(count === (records + 1) + ' records · ' + versions + ' versions', 'Check the featured study count')
+  verify(count === records + ' notes · ' + versions + ' versions', 'Check the number of version notes')
   const firstBar = page.locator('.pagination').first()
   const secondBar = page.locator('.pagination').last()
   const firstRecord = page.locator('.study').first()
@@ -154,12 +159,12 @@ async page => {
   await secondBar.locator('.previous').click()
   verify(await firstRecord.isVisible(), 'Previous page did not return to the start')
   const last = await firstBar.locator('option').count()
-  const ids = await page.locator('#branching-stories, .study').evaluateAll(nodes => nodes.map(n => n.id))
+  const ids = await page.locator('.study').evaluateAll(nodes => nodes.map(n => n.id))
   const seen = []
   for (let i = 1; i <= last; i++) {
     await firstBar.locator('select').selectOption(String(i))
-    const rows = await page.locator('#branching-stories:visible, .study:visible').evaluateAll(nodes => nodes.map(n => n.id))
-    verify(rows.length > 0 && rows.length <= 13, 'Unexpected number of records on page ' + i)
+    const rows = await page.locator('.study:visible').evaluateAll(nodes => nodes.map(n => n.id))
+    verify(rows.length > 0 && rows.length <= 13, 'Unexpected number of notes on page ' + i)
     seen.push(...rows)
   }
   verify(seen.length === ids.length && seen.every((id, i) => ids[i] === id), 'Missing, repeated or reordered study')
@@ -178,14 +183,16 @@ async page => {
   await page.keyboard.press('Enter')
   await study.getByRole('link', {name:'Permalink'}).click()
   await page.reload()
-  verify(await study.locator('.expanded').isVisible(), 'Permalink did not reopen the record')
+  verify(await study.locator('.expanded').isVisible(), 'Permalink did not reopen the note')
   await study.getByRole('link', {name:'View evidence'}).click()
   await landed('#advice-keep-a-quorum-change-in-scope')
 
-  // Bookmarks saved before research moved to its own page, including a late record.
-  for (const id of ['research','method','v-0-1-0','study-pilot-closure','branching-stories']) {
-    await page.goto(home + 'index.html#' + id, {waitUntil:'commit'})
-    await page.waitForURL(home + 'research.html#' + id)
+  // Bookmarks from when the version notes were on the home page and on research.html, including a late note.
+  const notes = ['method','v-0-1-0','study-pilot-closure'].flatMap(id =>
+    ['index.html', 'research.html'].map(from => [from, id, 'version-notes.html']))
+  for (const [from, id, to] of [...notes, ...['research','branching-stories'].map(id => ['index.html', id, 'research.html'])]) {
+    await page.goto(home + from + '#' + id, {waitUntil:'commit'})
+    await page.waitForURL(home + to + '#' + id)
     await landed('#' + id)
     if (id.startsWith('study-')) verify(await page.locator('#' + id + ' .expanded').isVisible(), 'Old study is closed')
   }
@@ -201,9 +208,9 @@ async page => {
   const context = await page.context().browser().newContext({javaScriptEnabled:false})
   try {
     const plain = await context.newPage()
-    await plain.goto(home + 'research.html')
+    await plain.goto(home + 'version-notes.html')
     verify(await plain.locator('#count').textContent() === count && await plain.locator('form').isHidden() &&
-      await plain.locator('.study:visible').count() === records, 'Missing records in the script-free archive')
+      await plain.locator('.study:visible').count() === records, 'Missing notes on the script-free page')
     await plain.locator('.study summary').last().click()
     verify(await plain.locator('.expanded').last().isVisible(), 'Closed details without JavaScript')
   } finally {
