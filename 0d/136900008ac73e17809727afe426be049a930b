@@ -1,0 +1,23 @@
+tools/cli/tests/delivery.rs
+  s_55ab8401dc7297::t_ad235544023c65 626
+tools/cli/tests/people_postgres/about.rs
+  s_55ab8401dc7297::t_ad235544023c65 281
+tools/cli/tests/starter.rs
+  s_55ab8401dc7297::t_616f7467c34b7f 67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0d136900008ac73e17809727afe426be049a930b",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
