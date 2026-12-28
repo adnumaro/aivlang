@@ -1,0 +1,21 @@
+tools/cli/tests/people_postgres/about.rs
+  s_55ab8401dc7297::t_3314cf39191470 278-283,476-477,488-490
+packages/server/people.hrl
+  s_55ab8401dc7297::t_3314cf39191470 231,603-610,617
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b23db726a409b98209f1f8b93a2b2fd11b415149",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
