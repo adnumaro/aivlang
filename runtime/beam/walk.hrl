@@ -13,7 +13,7 @@
 walk(Most) ->
     [spawn(fun() -> timer:sleep(1000 * list_to_integer(Own)), halt(75, [{flush, false}]) end) || Own <- Most],
     %% A rule that fills the memory ends the walk and not the computer. No process of it may have more
-    %% than 1 GB, and a program with a hundred kinds of record needs 272 MB in all.
+    %% than 1 GB, and a program with a hundred kinds of record needs 195 MB in all.
     Heap = #{size => 1 bsl 27, kill => true, error_logger => false},
     _ = {process_flag(max_heap_size, Heap), erlang:system_flag(max_heap_size, Heap)},
     ok = io:setopts(standard_io, [binary, {encoding, latin1}]),
