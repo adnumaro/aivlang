@@ -54,7 +54,7 @@ The menu has two tabs. **Pages** holds the guides, in the order in which we sugg
 
 Under each program you see what it really prints. We ran them all with Aiv {{version}}. When Aiv refuses a program, you see the first lines of its message.
 
-These pages say what Aiv does. How we found out, with every trial and its failures, is in the [research archive](../research.html).
+These pages say what Aiv does. How we found out, with every trial and its failures, is in the [version notes](../version-notes.html).
 
 ## Installation
 

@@ -1,8 +1,10 @@
 'use strict'
 
-// The first publication hosted the full archive on the home page.
-function forwardArchiveLink() {
-  if (/^#(?:research|method|branching-stories|v-[\d-]+(?:dev-\d+)?|study-[a-z0-9-]+)$/.test(location.hash)) {
+// The version notes were on the home page first, and then on research.html.
+function forwardOldLink() {
+  if (/^#(?:method|page-\d+(?:\?.*)?|v-[\d-]+(?:dev-\d+)?|study-[a-z0-9-]+)$/.test(location.hash)) {
+    location.replace('version-notes.html' + location.hash)
+  } else if (document.body.dataset.page === 'home' && /^#(?:research|branching-stories)$/.test(location.hash)) {
     location.replace('research.html' + location.hash)
   }
 }
@@ -18,8 +20,8 @@ function archive() {
   const groups = [...document.querySelectorAll('.version')]
   const lower = text => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   const quantity = (n, term) => n + ' ' + term + (n === 1 ? '' : 's')
-  const rows = [...document.querySelectorAll('#branching-stories, .study')].map(el => {
-    const group = el.closest('.version') || el
+  const rows = [...document.querySelectorAll('.study')].map(el => {
+    const group = el.closest('.version')
     const { date, version } = group.dataset
     const text = lower([date, version, el.dataset.topic, el.textContent, el.id.replaceAll('-', ' ')].join(' '))
     return { el, date, version, group, text }
@@ -41,7 +43,7 @@ function archive() {
     for (const row of rows) row.el.hidden = !shown.has(row)
     for (const group of groups) group.hidden = !visibleGroups.has(group)
     const versions = new Set(matches.map(row => row.version)).size
-    byId('count').textContent = quantity(matches.length, 'record') + ' · ' + quantity(versions, 'version')
+    byId('count').textContent = quantity(matches.length, 'note') + ' · ' + quantity(versions, 'version')
     byId('range').textContent = pages ? '. Page ' + current + ' of ' + pages + '.' : ''
     byId('empty').hidden = matches.length > 0
     clear.hidden = !filters.some(input => input.value)
@@ -92,7 +94,7 @@ function archive() {
       target.scrollIntoView()
       return
     }
-    if (!id || id === 'research') {
+    if (!id || id === 'notes') {
       form.reset()
       draw(1)
     }
@@ -120,9 +122,9 @@ function archive() {
   window.addEventListener('hashchange', route)
 }
 
-if (document.body.dataset.page === 'home') {
-  forwardArchiveLink()
-  window.addEventListener('hashchange', forwardArchiveLink)
-} else {
+if (document.body.dataset.page === 'notes') {
   archive()
+} else {
+  forwardOldLink()
+  window.addEventListener('hashchange', forwardOldLink)
 }

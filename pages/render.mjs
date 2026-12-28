@@ -58,7 +58,7 @@ function study({id, title, version, topic, method, result, limit, source}) {
     <dl><dt>Method</dt><dd>${escape(method)}</dd><dt>Limits</dt><dd>${escape(limit)}</dd></dl>
     <div class="actions">
       <a href="${page}#${source}">View evidence ${out}</a>
-      <a href="Aiv.html#changelog-${edition(version).slice(2)}">${version} notes ${out}</a>
+      <a href="Aiv.html#changelog-${edition(version).slice(2)}">${version} changelog ${out}</a>
       <a href="#study-${id}">${link} Permalink</a>
     </div>
   </div>
@@ -66,14 +66,14 @@ function study({id, title, version, topic, method, result, limit, source}) {
 }
 
 function feature(id) {
-  return `<article id="${id}" class="feature" data-topic="Authoring" data-version="0.3.0-dev.2" data-date="2026-12-20">
+  return `<article id="${id}" class="feature">
   <svg width="112" height="98" viewBox="0 0 112 98" fill="none" stroke="#146858" stroke-width="2" aria-hidden="true">
     <path d="M11 49H24Q34 49 34 39V26Q34 16 44 16H100 M24 49H60Q70 49 70 60V72Q70 82 80 82H100 M60 49H100 M24 49Q34 49 34 59V72Q34 82 44 82H51"/>
     <g fill="#f3faf5"><circle cx="11" cy="49" r="5"/><circle cx="51" cy="16" r="5"/><circle cx="100" cy="16" r="5"/><circle cx="51" cy="49" r="5"/><circle cx="51" cy="82" r="5"/><circle cx="100" cy="82" r="5"/></g>
     <circle cx="100" cy="49" r="6" fill="#b44922" stroke="none"/>
   </svg>
   <div>
-    <div class="meta"><strong>Featured study</strong><time datetime="2026-12-20">20 Dec 2026</time><span>0.3.0-dev.2</span><span>Edition 4</span></div>
+    <div class="meta"><strong>Study</strong><time datetime="2026-12-20">20 Dec 2026</time><span>0.3.0-dev.2</span><span>Edition 4</span></div>
     <h3><a href="./branching-stories/index.html">Branching Stories · Authoring pilot ${arrow}</a></h3>
     <p>36 isolated builds across six stacks used the same English brief for sheets, branching flows and private media. 14 builds stopped on their own and handed off their work, and 22 reached the input limit. Authoring costs were recorded.</p>
     <p class="interim"><strong>Interim update · <time datetime="2026-12-21">21 Dec 2026</time></strong> Functional review is paused. Product quality remains open.</p>
@@ -154,7 +154,10 @@ function home(version, date, pilot, example) {
   <div class="wrap">
     <div class="intro">
       <h2 id="latest-title">What’s new in Aiv</h2>
-      <a href="docs/changelog.html">Changelog ${arrow}</a>
+      <div class="links">
+        <a href="docs/changelog.html">Changelog ${arrow}</a>
+        <a href="version-notes.html">Version notes ${arrow}</a>
+      </div>
     </div>
     <div class="release">
       <div class="release-id">
@@ -176,7 +179,7 @@ function home(version, date, pilot, example) {
 <section class="wrap home-research" id="research" aria-labelledby="featured-title">
   <div class="intro">
     <h2 id="featured-title">Research</h2>
-    <a href="research.html">Browse the research archive ${arrow}</a>
+    <a href="research.html">About the research ${arrow}</a>
   </div>
   ${pilot ? feature('featured-study') : ''}
 </section>`
@@ -190,46 +193,59 @@ function pagination(label) {
   </nav>`
 }
 
-function research({ versions, topics, entries, pilot }) {
-  // A version has a section only when it has a record.
+function research({ pilot }) {
+  return `<section class="archive" id="research" aria-labelledby="research-title">
+<div class="wrap">
+  <div class="intro"><h1 id="research-title">Research</h1></div>
+  <div class="about">
+    <p>A research page tells one process of research, development and innovation in the manner of a paper. It states the models, the prompts or requirements and the decisions of the author, the references, the method, the results and what failed. A process gets its page once its decisions are finished, accepted and part of a version of Aiv.</p>
+    ${pilot ? '<p>Branching Stories is older than this rule. It is an interim report, and it does not name its models.</p>' : ''}
+    <p>The questions that each version answered are in the <a href="version-notes.html">version notes</a>.</p>
+  </div>
+  ${pilot ? feature('branching-stories') : ''}
+</div>
+</section>`
+}
+
+function notes({ versions, topics, entries }) {
+  // A version has a section only when it has a note.
   const order = Object.keys(versions).filter(version => entries.some(item => item.version === version))
   const dates = [...new Set(order.map(version => versions[version]))]
-  return `<section class="archive" id="research" aria-labelledby="archive-title">
+  return `<section class="archive" id="notes" aria-labelledby="notes-title">
 <div class="wrap">
   <div class="intro">
-    <h1 id="archive-title">Research archive</h1>
+    <h1 id="notes-title">Version notes</h1>
     <a href="#method">${info} How to read the results</a>
   </div>
-  <form role="search" aria-label="Filter research" hidden autocomplete="off">
-    <label class="search">${search}<span class="sr">Search research</span><input id="query" type="search" placeholder="Search research…" maxlength="120"></label>
+  <form role="search" aria-label="Filter version notes" hidden autocomplete="off">
+    <label class="search">${search}<span class="sr">Search version notes</span><input id="query" type="search" placeholder="Search version notes…" maxlength="120"></label>
     <label><span class="sr">Date</span><select id="date"><option value="">All dates</option>${options(dates,day)}</select></label>
     <label><span class="sr">Version</span><select id="version"><option value="">All versions</option>${options(order)}</select></label>
     <label><span class="sr">Topic</span><select id="topic"><option value="">All topics</option>${options(topics)}</select></label>
   </form>
   <div class="results-bar" id="results" tabindex="-1">
     <div class="status">
-      <span role="status"><span id="count">${entries.length + Number(pilot)} records · ${order.length} versions</span><span class="sr" id="range"></span></span>
+      <span role="status"><span id="count">${entries.length} notes · ${order.length} versions</span><span class="sr" id="range"></span></span>
       <button hidden id="clear" type="button">Clear filters</button>
     </div>
-    ${pagination('Research pages')}
+    ${pagination('Pages of notes')}
   </div>
-  <p id="empty" hidden>No matching studies. Try a different term or clear the filters.</p>
-  ${pilot ? feature('branching-stories') : ''}
+  <p id="empty" hidden>No matching notes. Try a different term or clear the filters.</p>
   ${order.map(v => section(v, versions[v], entries.filter(item => item.version === v))).join('\n')}
-  ${pagination('Research pages at end of results')}
+  ${pagination('Pages of notes at end of results')}
 </div>
 </section>
 <section id="method" class="wrap">
   <h2>How to read the results</h2>
   <div>
     <h3>Dates and scope</h3>
-    <p>Dates identify version snapshots. A study may have run on another day. Each record describes a trial with an author, a comparison with a measured difference, or a probe of what the compiler and the Kit catch and miss. A version without such a study has no section. A single run can support several records. Counts across releases can overlap.</p>
-    <h3>Words in the records</h3>
+    <p>Dates identify version snapshots. A trial may have run on another day. Each note answers a question about the product with a trial with an author, a comparison with a measured difference, or a probe of what the compiler and the Kit catch and miss. A version without one has no section. A single run can support several notes. Counts across releases can overlap.</p>
+    <h3>Words in the notes</h3>
     <p>An author is the AI agent that writes or changes a program in a trial. The Kit is <code>aivk</code>, the command-line tool of Aiv. A lesson is the text that teaches an author one part of the language. An edition was a numbered version of the syntax, and Aiv now has a single syntax. A code such as P007 or T001 identifies one diagnostic of the compiler or the Kit.</p>
     <h3>What was measured</h3>
-    <p>Open a record for its method, limits and original evidence. A replay checks a saved answer, including any failed attempts. It adds no new author submission. Source tokens, repair effort and full session costs measure different things. A general cost advantage remains unproven.</p>
+    <p>Open a note for its method, limits and original evidence. A replay checks a saved answer, including any failed attempts. It adds no new author submission. Source tokens, repair effort and full session costs measure different things. A general cost advantage remains unproven.</p>
     <h3>Reproducing a result</h3>
-    <p>Follow the version notes and use the matching compiler, inputs and test conditions. Commands through 0.2.0-dev.11 are historical. The book and tour here come from the ${Object.keys(versions)[0]} development snapshot. Tagged release assets may differ.</p>
+    <p>Follow the changelog of the version and use the matching compiler, inputs and test conditions. Commands through 0.2.0-dev.11 are historical. The book and tour here come from the ${Object.keys(versions)[0]} development snapshot. Tagged release assets may differ.</p>
     <div class="actions">
       <a href="Aiv.html#principles">Design principles ${out}</a>
       <a href="Aiv.html#evidence">Evidence ${out}</a>
@@ -242,14 +258,30 @@ function research({ versions, topics, entries, pilot }) {
 
 export function render(page, data) {
   const version = Object.keys(data.versions)[0]
-  const isHome = page === 'home'
+  const { title, description, body } = {
+    home: {
+      title: 'Aiv · A language for coding agents',
+      description: 'Explore Aiv, an experimental language for coding agents. Read the documentation, the latest changes and the research behind them.',
+      body: () => home(version, data.versions[version], data.pilot, data.example)
+    },
+    research: {
+      title: 'Research · Aiv',
+      description: 'Read the research behind Aiv, with the method, the results and the limits of each study.',
+      body: () => research(data)
+    },
+    notes: {
+      title: 'Version notes · Aiv',
+      description: 'Search the version notes of Aiv by date, version and topic. Each one answers a question about the product, with its method and limits.',
+      body: () => notes(data)
+    }
+  }[page]
   return `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="${isHome ? 'Explore Aiv, an experimental language for coding agents. Read the documentation, the latest changes and the research behind them.' : 'Search Aiv research by date, version and topic. Explore the methods, results and limits of each study.'}">
-  <title>${isHome ? 'Aiv · A language for coding agents' : 'Research archive · Aiv'}</title>
+  <meta name="description" content="${description}">
+  <title>${title}</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="site.css">
   ${siteStyles()}
@@ -259,7 +291,7 @@ export function render(page, data) {
 <a class="skip" href="#main">Skip to content</a>
 ${siteHeader(page)}
 <main id="main">
-${isHome ? home(version, data.versions[version], data.pilot, data.example) : research(data)}
+${body()}
 </main>
 <footer><div class="wrap">
   <a href="index.html" class="brand" aria-label="Aiv home">Aiv</a>
