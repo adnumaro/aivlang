@@ -1,0 +1,67 @@
+docs/guide/pages/access-and-roles.md
+  s_55ab8401dc7297::t_402cc347d8303a 419,424,443
+docs/guide/pages/contracts.md
+  s_55ab8401dc7297::t_a9c04d7d7490be 22
+docs/guide/pages/deployment.md
+  s_55ab8401dc7297::t_c89abf3ba3cba7 77-78
+docs/guide/pages/trust-and-known-limits.md
+  s_55ab8401dc7297::t_14921905bd8e33 74-76
+docs/guide/pages/walking-through-a-site.md
+  s_55ab8401dc7297::t_4322efd13642ae 161,185,210-230,267
+docs/research/current.md
+  s_55ab8401dc7297::t_9cfd8b79ac3c54 11
+docs/research/escapes.md
+  s_55ab8401dc7297::t_c670fec7e6aa1e 1062-1065,1073-1075,1079,1081
+docs/research/evidence.md
+  s_55ab8401dc7297::t_94a1e89293b343 1958-1959
+docs/research/status.md
+  s_55ab8401dc7297::t_4db5b25f0fede4 31
+runtime/beam/twice.hrl
+  s_55ab8401dc7297::t_f34348e9b2e4b9 33-34,121-122,125-129,661-662,667-681
+runtime/beam/walk.hrl
+  s_55ab8401dc7297::t_dd563204bebb6e 12-18,104-112
+tools/cli/src/contract.rs
+  s_55ab8401dc7297::t_f8adf8fdf966de 11-12,43-44
+tools/cli/src/contract/approve.rs
+  s_55ab8401dc7297::t_f4db43a17a6c60 5-6,14,28,39-41,44,132,194-196,220-228,230,232-241,245,249-258,269,305,312-314
+tools/cli/src/contract/learns.rs
+  s_55ab8401dc7297::t_f4b95289205a6f 1-51
+tools/cli/src/database/live.rs
+  s_55ab8401dc7297::t_e596c1d08cf0b8 1096-1100
+tools/cli/src/judge/twice.rs
+  s_55ab8401dc7297::t_e9cc4bad7d573a 8,138-151,156,161,174,178-184,193-195
+tools/cli/src/judge/walk.rs
+  s_55ab8401dc7297::t_41a8153cc07a71 13,15,204-205,209,1030,1037,1130,1140-1177,1183,1336,1338-1345,1376,1410
+tools/cli/src/main.rs
+  s_55ab8401dc7297::t_6067bb9648a100 557,667,1020-1026
+tools/cli/src/runtime.rs
+  s_55ab8401dc7297::t_b260a5b485ba21 650
+tools/cli/src/teach.rs
+  s_55ab8401dc7297::t_f9bfbd0be73eff 234,979,1306,1309
+tools/cli/tests/leaks/mod.rs
+  s_55ab8401dc7297::t_79a2a12c46aa9f 26-44
+tools/cli/tests/leaks/sweep.hrl
+  s_55ab8401dc7297::t_64bd8e865d53c0 45
+tools/cli/tests/people_postgres/service.rs
+  s_55ab8401dc7297::t_cd89ca600d7414 325-347
+tools/cli/tests/project_seal.rs
+  s_55ab8401dc7297::t_dbfd0a247771ab 229,571-572,574,576-577,579-586,588-601,603-654
+tools/cli/tests/twice.rs
+  s_55ab8401dc7297::t_4d807054c74a88 50-51,277,293-365
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cdc11210152bf48a8d9faa2be54d05e0eaa5e521",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
