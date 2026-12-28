@@ -1,0 +1,145 @@
+docs/research/Aiv-tour.sha256
+  s_b3b767128d707b::t_7bfa3921b8c956 1
+packages/postgres/connect.hrl
+  s_b3b767128d707b::t_7bfa3921b8c956 60-67,74-91
+  s_b3b767128d707b::t_d2d06cef3c3cb7 92
+compiler/transition/src/form/store.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 41-42,95-105,117-120,124-127,145-146,170-173
+README.md
+  s_b3b767128d707b::t_7bfa3921b8c956 5,39,115
+tools/cli/src/database/live.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 49,54-55,120-121,136-157,159-163,171-180,183-188,198-201,206,210,398,607-622,688,691,757,864-865,867,900,1047,1071,1104-1108,1116,1122,1141,1169,1185-1187,1206-1208,1223,1234,1277-1280
+tools/cli/src/dispatch/followers.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 167
+tools/cli/tests/contract_review.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 888-892,894,1206,1241-1243
+tools/cli/src/contract/store.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 8,22,25,30-47,59-60,73,88,92
+tools/cli/tests/project_seal.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 141,143,147-149,151-154,218,343-346,430-431,486-489,500,576-788
+docs/guide/pages/access-and-roles.md
+  s_b3b767128d707b::t_7bfa3921b8c956 420
+tools/cli/tests/projects/mod.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 74-117
+tools/cli/tests/storage_policy.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 40
+pages/versions.json
+  s_b3b767128d707b::t_7bfa3921b8c956 2
+tools/cli/src/contract/seal.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 15,214-216,486,532
+tools/cli/src/samples.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 110-111
+tools/cli/src/teach.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 215,217,317-318,931,964,991,1000,1433-1434
+  s_b3b767128d707b::t_2ebe030aa321b6 1435
+docs/guide/pages/aivk-commands.md
+  s_b3b767128d707b::t_7bfa3921b8c956 29
+docs/research/Aiv.sha256
+  s_b3b767128d707b::t_7bfa3921b8c956 1
+Cargo.toml
+  s_b3b767128d707b::t_7bfa3921b8c956 8
+docs/research/handoff.md
+  s_b3b767128d707b::t_7bfa3921b8c956 28
+runtime/beam/sign.escript
+  s_b3b767128d707b::t_7bfa3921b8c956 4,6-9,14-19,28-44,47-73
+tools/cli/src/runtime.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 36,40-41,43-44,909-912
+docs/guide/live.json
+  s_b3b767128d707b::t_7bfa3921b8c956 2-18
+docs/research/current.md
+  s_b3b767128d707b::t_7bfa3921b8c956 3,5,29
+  s_b3b767128d707b::t_fbbae9632d72e9 30
+tools/cli/tests/observer/policy.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 30,89
+docs/guide/pages/contracts.md
+  s_b3b767128d707b::t_7bfa3921b8c956 123,189,197-198,270-294,362
+tools/cli/src/contract.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 49,236-250,254,260,262,309,311,604-611,709,1024,1036,1038-1039,1042,1061-1062,1069-1070,1073-1076,1079-1093,1297,1318-1319,1322,1336-1337,1339-1343,1377-1382,2025-2046
+  s_b3b767128d707b::t_a4b77f1b351829 2047
+tools/cli/tests/seal_lookup.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 66,70-80
+  s_b3b767128d707b::t_8a2afc8e630810 81
+tools/cli/src/dispatch.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 261
+tools/cli/tests/embedded_postgres.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 5,8-9,11,13,18-22,95-197,285-414,416-451,453,456-549
+docs/research/roadmap.md
+  s_b3b767128d707b::t_7bfa3921b8c956 3,98
+runtime/beam/crypto_check.escript
+  s_b3b767128d707b::t_7bfa3921b8c956 33,36-38
+tools/cli/src/contract/evidence.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 10,38-39,41,74,76,113,122-123,901
+tools/cli/src/contract/merge.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 8-9,193-213,225-226,241-248,301,305,307-313,316,321-325,335
+tools/cli/src/contract/approve.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 8-9,11,17,21,66,78,164-165,168,192,196,219-220,222-226,250-254
+pages/README.md
+  s_b3b767128d707b::t_7bfa3921b8c956 69
+docs/research/tour.md
+  s_b3b767128d707b::t_7bfa3921b8c956 3
+tools/cli/src/contract/trust.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 6-11,14,28-30,74-103,217-222,225,232,283-292,294,298-310,314-315,317,319,321-363,380,456-466
+docs/guide/pages/storage-keys-and-audit.md
+  s_b3b767128d707b::t_7bfa3921b8c956 38-51,78
+  s_b3b767128d707b::t_a455414380f368 79
+docs/research/README.md
+  s_b3b767128d707b::t_7bfa3921b8c956 29
+pages/render.mjs
+  s_b3b767128d707b::t_7bfa3921b8c956 5,7,166-167,171
+tools/cli/tests/outbound_tls.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 970-980,1029-1033,1043-1045,1072
+docs/guide/pages/trust-and-known-limits.md
+  s_b3b767128d707b::t_7bfa3921b8c956 130-132,147-149
+packages/server/postgres.hrl
+  s_b3b767128d707b::t_7bfa3921b8c956 307,322
+docs/research/status.md
+  s_b3b767128d707b::t_7bfa3921b8c956 3,39,41
+docs/research/tour/adapter-evidence.json
+  s_b3b767128d707b::t_7bfa3921b8c956 2
+packages/postgres/src/endpoint.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 4,8-11,13,16-99,116-117,120,128-137,141-148,151,173-175,177,190,201-204,206-207,243-258
+packages/postgres/README.md
+  s_b3b767128d707b::t_7bfa3921b8c956 3,27-38,71-73
+compiler/transition/src/show.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 771-774
+docs/guide/pages/deployment.md
+  s_b3b767128d707b::t_7bfa3921b8c956 31,72-90,161
+docs/research/tour/evidence.json
+  s_b3b767128d707b::t_7bfa3921b8c956 2-3
+packages/postgres/src/bin/aiv-issuer/main.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 16-22
+tools/cli/src/repartition.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 179
+tools/cli/tests/contracts.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 23,124,1468-1469,1487,2789,2938,2945,2948-2949,2951,3638-3666,3668-3679,3865-3869
+tools/cli/src/database.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 16,116
+docs/research/tour/native-evidence.json
+  s_b3b767128d707b::t_7bfa3921b8c956 2
+packages/postgres/remote.sh
+  s_b3b767128d707b::t_7bfa3921b8c956 12,121-127,142,270
+tools/cli/src/contract/record.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 82,93-94,98,242,244-245,258-260
+tools/cli/src/contract/judge.rs
+  s_b3b767128d707b::t_7bfa3921b8c956 93
+CHANGELOG.md
+  s_b3b767128d707b::t_cb90ce1c51f06a 21-48
+Cargo.lock
+  s_b3b767128d707b::t_9a768c0989f756 108,112,116,174,182,186,194,198,202,206,220,224,228,232,245
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c2b6866ffe2d3e1c8d0ad6cd9921bb375712d2f5",
+  "prompts": {},
+  "sessions": {
+    "s_b3b767128d707b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cc6256af-2401-4ce2-862d-1054b594f798",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
