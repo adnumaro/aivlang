@@ -194,7 +194,7 @@ A link on another website leads to a page as usual. Nothing else of another webs
 
 ## Images of another site
 
-A browser asks for the images of a page as soon as somebody opens it. If an image is on another site, that site gets its address, with everything that the program has written into it. In [a service](pages-of-a-service.md) this can be a field that only the person who opened the page may read.
+A browser asks for the images of a page as soon as somebody opens it. If an image is on another site, that site gets the address of the image, with everything that the program has written into it. In [a service](pages-of-a-service.md) this can be a field that only the person who opened the page may read.
 
 So a page shows only the images of its own site, unless the contract lists another one. If the address stands in the program, Aiv refuses it before the program runs:
 
@@ -229,11 +229,11 @@ curl -o /dev/null -w '%header{content-security-policy}' $url/towns/Lima/ | grep 
 img-src 'self' https://pictures.example
 ```
 
-Each site stands there with `https://` and its name, and with its port if that is not 443. A path, a `*` and `http://` are refused.
+In `img` each site stands with `https://` and its name, and with its port if that is not 443. A path, a `*` and `http://` are refused.
 
-An address can also come from data, through [`html.url`](aiv-html.md#url). `aivk check` cannot see it, and the policy stops it all the same: the browser does not ask for the image. [`aivk judge`](judging-a-page.md) and [`aivk walk`](walking-through-a-site.md) name such an image in the pages that they compute. `aivk build` refuses it in a page that it writes as a file, because the host of the files does not send this policy.
+An address can also come from data, through [`html.url`](aiv-html.md#url). `aivk check` cannot see it. If the contract does not list the site, the policy stops it all the same: the browser does not ask for the image. [`aivk judge`](judging-a-page.md) and [`aivk walk`](walking-through-a-site.md) name such an image in the pages that they compute. `aivk build` refuses it in a page that it writes as a file, because the host of the files does not send this policy.
 
-A stylesheet can name only files of `static`, also if the contract lists a site. The rule below asks for its image only if the text of a field begins with a B, so it would tell the other site something about that text:
+A stylesheet can name only files of `static`, even if the contract lists a site. The rule below asks for its image only if the text of a field begins with a B, so it would tell the other site something about that text:
 
 ```css
 .menu { list-style: none }
