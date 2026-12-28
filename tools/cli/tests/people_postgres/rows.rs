@@ -739,9 +739,10 @@ fn a_write_needs_the_next_number_and_a_new_request() {
     assert!(service.create("alice", "one"));
     assert!(service.share("alice", "one", "carol", 1));
     assert_eq!(service.write("alice", "one", "r2", 2), Some(2));
-    assert_eq!(service.write("alice", "one", "r2", 3), None);
-    assert_eq!(service.write("alice", "one", "r9", 9), None);
-    assert_eq!(service.write("alice", "one", "again", 2), None);
+    // The service hears of a request that is there already, and of a number that somebody else has taken.
+    for (request, revision, answer) in [("r2", 3, 3), ("r9", 9, 2), ("again", 2, 2)] {
+        assert_eq!(Write::new("alice", "one", request, revision).on(&mut service.db, &service.own), answer, "{request}");
+    }
     assert_eq!(service.write("carol", "one", "r3", 3), None);
     assert_eq!(service.write("nobody", "one", "r3", 3), None);
     assert_eq!(service.write("alice", "other", "r3", 1), None);

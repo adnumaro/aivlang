@@ -196,8 +196,9 @@ impl Gate {
             .collect::<Vec<_>>()
             .join(",");
         format!(
-            "gate_policy() -> {{<<\"{}\">>, <<\"{field}\">>, {minimum}, #{{{rules}}}}}.\n",
-            self.digest
+            "gate_policy() -> {{<<\"{}\">>, <<\"{field}\">>, {minimum}, #{{{rules}}}}}.\ngate_counting() -> {}.\n",
+            self.digest,
+            self.related.is_none()
         )
     }
 }

@@ -720,7 +720,8 @@ page_record(Intent, Digest, Owner, None, Typed) ->
         throw:aiv_position -> {invalid, {ok, None}};
         _:_ -> {unavailable, {failed, unavailable, <<>>}}
     end,
-    request_trace(transaction, outcome, Outcome, case Answer of {ok, _} -> 200; _ -> 503 end, Start),
+    %% Somebody without a token any more is a visitor, whose own question comes next.
+    Answer =:= nobody orelse request_trace(transaction, outcome, Outcome, case Answer of {ok, _} -> 200; _ -> 503 end, Start),
     Answer.
 
 %% Everything that a page asks of the service, with the rights of this person.

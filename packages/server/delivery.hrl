@@ -545,7 +545,7 @@ delivery_commit(Id,Key,Version,Value,Role,Outcome,Steps,Ledger) ->
             {Entry,Arguments} = delivery_vote(Key,decode_record(Shape,Next),Record),
             case delivery_apply(Entry,Arguments,fun delivery_verdict/1) of
                 {ok,commit} ->
-                    _ = persist(Whole,Ledger),
+                    _ = persist(delivery_counted(Whole,Value,Ledger),Ledger),
                     {postgres,_,{_,Seal}} = Ledger,
                     [_,Source,Revision] = seal_metadata(Seal,Whole),
                     {committed,case Asks of
@@ -658,11 +658,13 @@ delivery_settled(Shape,Value,Command,Role,Record,Outcome,Steps) ->
     end.
 
 %% A conclusion is useful only if the ledger can keep it. Look at the size of the
-%% command here, where a failure belongs to this delivery alone.
+%% command here, where a failure belongs to this delivery alone. The counts of the
+%% readers come to it later, and they are never longer than this.
+-define(DELIVERY_COUNTS,96).
 delivery_next(Shape,Value,Command,Result,Steps) ->
     Whole = fun(Asks,Next) ->
         All = Command#{<<"value">> => Next},
-        case iolist_size(seal_texts(All)) =< ?MAX_FRAME of
+        case iolist_size(seal_texts(All)) =< ?MAX_FRAME-?DELIVERY_COUNTS of
             true -> {Asks,All};
             false -> full
         end
@@ -704,6 +706,11 @@ delivery_known(Id,Key,Ledger) ->
 delivery_signed(#{<<"key">> := Key} = Command,{postgres,_,{<<"aiv_tx_",Ns/binary>>,_}}) ->
     Command#{<<"actor">> => author(Ns,Key)}.
 
+%% What the queue writes counts for whoever sees something of it, as the change of a person does.
+delivery_counted(#{<<"key">> := Key} = Whole,Value,Ledger) ->
+    {_,Value,Seen} = gate_row(Key,Ledger),
+    gate_seen_by(Whole,Value,Seen).
+
 delivery_enabled(Conn,Schema) ->
     #{rows := [[true]]} = pg_query(Conn, <<
         "SELECT grant_epoch>0 AND grant_digest<>'' FROM ",Schema/binary,".contract WHERE singleton"
@@ -711,6 +718,7 @@ delivery_enabled(Conn,Schema) ->
     ok.
 -else.
 delivery_signed(Command,_) -> Command.
+delivery_counted(Whole,_,_) -> Whole.
 delivery_enabled(_,_) -> ok.
 -endif.
 

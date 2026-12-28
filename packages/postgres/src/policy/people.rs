@@ -306,7 +306,7 @@ BEGIN
       AND r.entity_key <> a_entity) THEN RETURN 3; END IF;
   INSERT INTO {schema}.ledger (request_id, entity_key, revision, frame)
     VALUES (a_request, a_entity, a_revision, a_frame) ON CONFLICT DO NOTHING;
-  IF NOT FOUND THEN RETURN 2; END IF;
+  IF NOT FOUND THEN RETURN 3; END IF;
   UPDATE {schema}.records SET name = a_name WHERE entity_key = a_entity AND name <> a_name;
   IF octet_length(a_line) > 0 THEN
     UPDATE {schema}.records SET shown = a_shown, sealed = a_line WHERE entity_key = a_entity;

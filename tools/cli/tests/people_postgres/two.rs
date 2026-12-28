@@ -25,28 +25,10 @@ const MISSING: &str = "00000000000000000000000000000000";
 /// The differences that the host has today: the datum, the plan in which each one shows, and what
 /// differs. Whoever closes one takes its line away.
 type Known = (&'static str, &'static str, fn(&[String; 2]) -> bool);
-const KNOWN: [Known; 4] = [
-    // Every change counts, so whoever reads one field of a record sees that another one changed, and
-    // an editor with the number from before is refused.
-    ("one more change of a field that only", "desk", |answers| same(answers, "\"version\":", &[',', '}']) || answers.each_ref().map(|one| status(one)) == [200, 403]),
-    // Whoever still has the cookie of a session learns that somebody took its token away. To a form
-    // on a page for everybody the answer is that it is out of date, and not that they have to sign in.
-    ("whether a token was good once", "shop", |answers| [[401, 409], [401, 404]].contains(&answers.each_ref().map(|one| status(one)))),
-    // The answer is the same, and the log of the operator has one more line.
-    ("whether a token was good once", "desk", |answers| same(answers, "\n{\"event\":\"transaction\"", &['\n'])),
+const KNOWN: [Known; 1] = [
     // The guide says so (trust-and-known-limits.md): two records in the same one have two names.
     ("a name that is taken or free", "diary", |answers| answers.each_ref().map(|one| status(one)) == [200, 403]),
 ];
-
-/// Whether two answers differ only in what stands between these words and the end of it.
-fn same(answers: &[String; 2], words: &str, end: &[char]) -> bool {
-    let [one, other] = answers.each_ref().map(|text| {
-        let mut parts = text.split(words);
-        let first = parts.next().unwrap().to_owned();
-        parts.fold(first, |done, part| done + part.find(end).map_or("", |at| &part[at..]))
-    });
-    one == other
-}
 
 /// One difference: the datum, who asked for what, and the two answers.
 struct Found {

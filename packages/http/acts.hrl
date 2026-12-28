@@ -116,13 +116,13 @@ page_do(Act, {Own, Form, Texts}, Show, Page, Headers, Origin, Owner) ->
         {{_, Does, Fields}, _} ->
             Words = fun(Why) -> {act, Why, Act, Own, Form, Texts} end,
             Start = erlang:monotonic_time(microsecond),
-            {Outcome, Answer} = try
+            {Outcome, Told} = try
                 {Version, Once} = page_offered(Person, Own, Texts, Owner),
                 {#{<<"key">> := Key}, Done} = page_service(page_intent(Does, Act, Fields, Version, Once), Person, Owner),
                 true = Done =:= commit orelse Done =:= replay,
                 {Done, fun() -> page_done(Act, Key, Page, Headers, Origin, Owner, Person) end}
             catch
-                throw:aiv_denied -> {denied, page_knows(Person, Owner, {403, Words({error, nil})}, nobody)};
+                throw:aiv_denied -> {denied, {403, Words({error, nil})}};
                 throw:aiv_rejected -> {reject, {422, Words({error, nil})}};
                 throw:{aiv_rejected, Why} -> {reject, {422, Words({ok, Why})}};
                 throw:{aiv_many, Event} ->
@@ -133,12 +133,15 @@ page_do(Act, {Own, Form, Texts}, Show, Page, Headers, Origin, Owner) ->
                 %% The answer of the database is lost, and the act may be done.
                 _:_ -> {unavailable, {503, {unknown, Own, Form, Texts}}}
             end,
-            Code = case Answer of {Number, _} -> Number; nobody -> 401; {failed, _, _} -> 503; _ -> 303 end,
-            request_trace(transaction, outcome, Outcome, Code, Start),
+            %% The form can be out of date or of somebody else before the service hears who asks. So whoever
+            %% has a session and no token any more hears first that they have to sign in, as a visitor does.
+            Answer = case Told of {Refused, _} when Refused < 500 -> page_knows(Person, Owner, Told, nobody); _ -> Told end,
+            Code = case Answer of {Number, _} -> Number; {failed, _, _} -> 503; _ -> 303 end,
+            Answer =:= nobody orelse request_trace(transaction, outcome, Outcome, Code, Start),
             case Answer of
                 nobody -> page_closed(Headers, Origin, Owner, Page, {error, nil});
                 {failed, _, _} -> Show(503, {unknown, Own, Form, Texts});
-                {Status, Told} -> Show(Status, Told);
+                {Status, Refusal} -> Show(Status, Refusal);
                 _ -> Answer()
             end
     end.
