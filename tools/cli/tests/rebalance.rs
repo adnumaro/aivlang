@@ -12,7 +12,7 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use support::{Cluster, PROJECTS, Web, checked, flow};
+use support::{Cluster, PROJECTS, Web, checked, everybody_reads, flow};
 
 const CHANGES: &str = "/projects/a/flows/main/changes";
 fn edit(id: &str, version: u64) -> Value {
@@ -86,6 +86,22 @@ fn interrupt(cluster: &Cluster, slot: usize) {
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("Rebalance incomplete"));
     hold.commit().unwrap();
+}
+
+#[test]
+#[ignore = "requires two disposable PostgreSQL servers"]
+fn everybody_reads_a_project_before_and_after_it_moves() {
+    let cluster = Cluster::open(PROJECTS.len(), true);
+    let first = cluster.start_web();
+    assert_eq!(first.call("GET", "/projects/a", Value::Null).0, 404);
+    assert_eq!(first.ask(None, "GET", "/projects/a", Value::Null).0, 403);
+    first.seed();
+    everybody_reads(&cluster, &first);
+    let report = checked(&mut cluster.command("rebalance"));
+    assert_eq!(report["counts"], json!({"east":4,"west":4}));
+    // This host still asks the old database first, and a new one knows nothing.
+    everybody_reads(&cluster, &first);
+    everybody_reads(&cluster, &cluster.start_web());
 }
 
 #[test]

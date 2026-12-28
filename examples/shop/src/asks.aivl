@@ -1,0 +1,1 @@
+Act = Start(shop shop.Key) | Pick(key cart.Key, product product.Key, count Int) | Drop(key cart.Key, product product.Key) | Buy(cart cart.Key) | Send(key order.Key) | Cancel(key order.Key) | Stock(shop shop.Key, name String, price Int, cost Int, sale Sale) | Reprice(key product.Key, price Int, sale Sale) | Rename(key shop.Key, name String, open Bool)

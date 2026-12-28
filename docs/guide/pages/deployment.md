@@ -100,8 +100,6 @@ If the shape of the records changes, the new version needs tables of its own. Th
 A service with [documents](lists-and-documents.md#documents-with-a-version-of-their-own) can divide its records, such as the boards of this example, among 2 to 8 PostgreSQL servers. Each board lives in one of them. `aiv.toml` names them, because that is a setting and no contract:
 
 ```toml
-entry = "board"
-
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"
@@ -135,8 +133,8 @@ cd ..
 ```
 
 ```output
-access/board · 6 of 6 filled.
-web/boards · 2 of 2 filled.
+access/board · 10 of 10 filled.
+web/boards · 6 of 6 filled.
 collections/columns · 6 of 6 filled.
 ```
 

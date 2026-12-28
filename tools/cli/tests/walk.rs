@@ -166,8 +166,8 @@ fn a_page_that_asks_too_often_is_a_finding() {
     let dir = service();
     let root = &dir.path().join("shop");
     let view = TASKS
-        .replace("_ -> html.ul(map(items, row))", "_ -> html.ul([..map(items, asked), ..map(items, row), ..map(items, asked)])")
-        .replace("row found task.Found", "asked found task.Found!Read<task> = case task.get(found.key)\n  Ok(own) -> html.li(\"Again \" <> own.value.title)\n  Error(Nil) -> html.li(\"Gone\")\nrow found task.Found");
+        .replace("_ -> html.ul(map(items, row))", "_ -> html.ul([..map(items, asked), ..map(items, row), ..map(items, again)])")
+        .replace("row found task.Found", "asked found task.Found!Read<task> = counted(task.list(Ok(found.value.title)), \"First \" <> found.value.title)\nagain found task.Found!Read<task> = counted(task.list(Ok(\"x\" <> found.value.title)), \"Then \" <> found.value.title)\ncounted page task.Listed name = case page.items\n  [] -> html.li(name)\n  [_, ..] -> html.li(\"More than \" <> name)\nrow found task.Found");
     fs::write(root.join("src/site.aivl"), view).unwrap();
     let report = walked(root, &[]);
     let found = findings(&report);
@@ -383,6 +383,45 @@ fn the_host_says_who_gets_a_form_in_the_walk_too() {
     assert!(found.len() == 1 && found.iter().all(|(code, says)| code == "Y018" && says.contains(" for a record that /desk/r0") && says.contains("offers the owner Change ")), "{report:#}");
 }
 
+/// A record comes after the one in which it lies, and everybody walks who has other rights than
+/// the one before.
+#[test]
+fn a_service_with_several_kinds_of_record_is_walked_through() {
+    let all = ["editor", "member", "newcomer", "nobody", "owner", "person"];
+    for (example, people) in [("shop", &all[..]), ("blog", &all), ("wiki", &all[..5])] {
+        let report = walked(projects::example(example).path(), &[]);
+        assert_eq!((&report["ok"], &report["findings"]), (&json!(true), &json!([])), "{example} {report:#}");
+        let own: Vec<_> = report["people"].as_object().unwrap().keys().map(String::as_str).collect();
+        assert_eq!(own, people, "{example}");
+    }
+    let walk = |edits: &[(&str, &str)]| {
+        let dir = projects::example("shop");
+        for (from, to) in edits {
+            projects::edit(dir.path(), "src/site.aivl", from, to);
+        }
+        findings(&walked(dir.path(), &[]))
+    };
+    // Only somebody without a cart sees this, while the shop has products.
+    let found = walk(&[("[] -> html.button(Start(place), \"Open a cart\")", "[] -> html.ul([])")]);
+    assert!(found.iter().any(|(code, _)| code == "Y008"), "{found:?}");
+    // An order that the staff cannot send from its page, and the operation would.
+    let send = "html.button(Send(found.key), \"Mark as sent\")";
+    let sending = "sending key total =\n  total > 5 -> html.p(\"Too much to send.\")\n  _ -> html.button(Send(key), \"Mark as sent\")\nbought line Bought =";
+    let found = walk(&[(send, "sending(found.key, found.value.total)"), ("bought line Bought =", sending)]);
+    assert!(found.len() == 1 && found[0].0 == "Y018" && found[0].1.starts_with("No page offers an editor Send"), "{found:?}");
+}
+
+/// The service gives an operation at most 100 records. An order gets the cart, the shop and each
+/// product of the cart, so a cart with 99 lines can never be ordered.
+#[test]
+fn a_rule_that_accepts_more_records_than_an_operation_gets_is_a_finding() {
+    let dir = projects::example("shop");
+    let root = dir.path();
+    assert!(findings(&changed(root, &[("src/cart.aivl", "<= 50", "<= 98")], &[])).is_empty());
+    let report = changed(root, &[("src/cart.aivl", "<= 50", "<= 99")], &[]);
+    finds(&report, "Y020", &["order.create gets each product that a cart names", "a cart with 99 in lines", "list.length(next.lines) <= 98"]);
+}
+
 /// Write these files anew with each pair replaced, and walk.
 fn changed(root: &Path, edits: &[(&str, &str, &str)], more: &[&str]) -> Value {
     let mut old = Vec::new();
@@ -419,7 +458,7 @@ fn a_page_that_nobody_gets_is_never_shown() {
     let dir = service();
     let root = &dir.path().join("shop");
     let new = [("src/site.aivl", "after |> task.list desk Ok", "after |> task.list listed"), ("src/site.aivl", "desk page task.Listed =", "listed page task.Listed = case page.items\n  [] -> Error(Nil)\n  _ -> page |> desk Ok\ndesk page task.Listed =")];
-    finds(&changed(root, &new, &[]), "Y014", &["/ leads to /desk/, and a member gets no page there, as long as there is no record, because"]);
+    finds(&changed(root, &new, &[]), "Y014", &["/ leads to /desk/, and a member gets no page there, as long as nobody has added a record, because"]);
 }
 
 /// Nobody types a word when a form goes out as it stands.

@@ -85,6 +85,9 @@ judge-check:
     {{ CARGO }} test --release --locked --offline -p aivlang --bin aivk judge:: -- --ignored --nocapture
     {{ CARGO }} run --release --locked --offline --quiet -p aivlang --bin aivk -- walk examples/pages
     {{ CARGO }} run --release --locked --offline --quiet -p aivlang --bin aivk -- walk examples/desk
+    {{ CARGO }} run --release --locked --offline --quiet -p aivlang --bin aivk -- walk examples/shop
+    {{ CARGO }} run --release --locked --offline --quiet -p aivlang --bin aivk -- walk examples/blog
+    {{ CARGO }} run --release --locked --offline --quiet -p aivlang --bin aivk -- walk examples/wiki
 
 # Check distribution boundaries without sockets or downloads.
 workspace-check: build console-kit

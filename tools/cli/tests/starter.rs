@@ -65,7 +65,7 @@ fn count_the_request_separately_from_the_generated_program() {
         let generated = encoder.encode_ordinary(&source).len();
         let annotated = encoder.encode_ordinary(&explicit).len();
         println!("{name} new={generate} dev={start} explicit={annotated} generated={generated}");
-        assert_eq!((generate, start, annotated, generated), (8, 6, 237, 231));
+        assert_eq!((generate, start, annotated, generated), (8, 6, 232, 226));
     }
 }
 
@@ -77,9 +77,9 @@ fn web_starter_is_a_checked_two_module_application() {
     let app = dir.path().join(name);
     let manifest = fs::read_to_string(app.join("aiv.toml")).unwrap();
     let config = manifest.parse::<toml::Table>().unwrap();
-    assert_eq!(config["entry"].as_str(), Some("task"));
-    // Who sees what is a contract, and the starter fills its forms.
-    for key in ["access", "web"] {
+    // Who sees what is a contract, and the starter fills its forms. The rule is main of the
+    // module with the name of the record, so nothing says where the service starts.
+    for key in ["entry", "access", "web"] {
         assert!(!config.contains_key(key), "{key}");
     }
     assert_eq!(

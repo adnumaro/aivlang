@@ -158,19 +158,34 @@ impl Forms {
                 open: false,
             });
         };
-        if let Some((name, sheet)) = self.only(&ACCESS, &mut refuse) {
+        // The rule of a record is main of the module with its name.
+        for (name, _) in self.of(ACCESS.folder).filter(|(name, _)| crate::lexer::reserved(name)) {
+            let why = format!("{name} is a word of the language, so no module can have this name, and the rule of a record is main of the module with its name. Call the record something else, as with a second word.");
+            refuse(&ACCESS, name, problem("U015", 0, "", why));
+        }
+        if self.in_rows() {
+            tables.insert("kinds".into(), self.kinds(&mut refuse).into());
+        } else if let Some((name, sheet)) = self.of(ACCESS.folder).next() {
             tables.insert("access".into(), access(name, sheet).into());
         }
-        if let Some((name, sheet)) = self.only(&WEB, &mut refuse) {
-            if !self.roles() {
-                let why = "A web service needs the roles of its record. Fill them with aivk form access/RECORD, as access/page for a record Page.";
-                refuse(&WEB, name, problem("U015", 0, "", why));
+        let services = self.of(WEB.folder).count();
+        if self.in_rows() {
+            // Each address stands with its kind.
+        } else if let Some((name, sheet)) = self.of(WEB.folder).next() {
+            let kind = self.of(ACCESS.folder).next();
+            match kind {
+                None => {
+                    let why = "A web service needs the roles of its record. Fill them with aivk form access/RECORD, as access/page for a record Page.";
+                    refuse(&WEB, name, problem("U015", 0, "", why));
+                }
+                Some((own, _)) => self.about(own, name, sheet, &mut refuse),
             }
             if self.of(RECORDS.folder).nth(1).is_some() {
                 self.only(&RECORDS, &mut refuse);
             }
             tables.insert("web".into(), self.web(name, sheet).into());
-        } else {
+        }
+        if services == 0 {
             for kind in [&QUERIES, &COLLECTIONS, &RECORDS] {
                 for (own, _) in self.of(kind.folder) {
                     let why = "It belongs to a web service, and the project has none. Fill one with aivk form web/NAME list=false.";
@@ -286,6 +301,149 @@ impl Forms {
             refuse(kind, name, problem("U017", 0, "", why));
         }
         Some(first)
+    }
+
+    /// Whether the service keeps its people, their roles and its kinds of record as rows of the
+    /// database. One kind whose people stand in a file of the operator has less, and the two
+    /// never mix in one service.
+    fn in_rows(&self) -> bool {
+        // Whether one of these fields has another value than the one it starts with.
+        let given = |sheet: &Sheet, names: &[&str]| {
+            let kind = sheet.kind();
+            let start = |name: &str| kind.fields.iter().find(|field| field.name == name).map(|field| field.start);
+            names.iter().any(|name| sheet.get(name).is_some() && sheet.get(name) != start(name))
+        };
+        let own = ["within.field", "name.field", "write.by", "public.when", "share.by"];
+        // People own what a list or an operation of the service adds to a record also in a file.
+        let file = [&COLLECTIONS, &RECORDS].iter().any(|kind| self.of(kind.folder).next().is_some());
+        let most = |sheet: &Sheet| sheet.get("owned").and_then(|most| most.parse::<u32>().ok());
+        let many = |sheet: &Sheet| most(sheet).is_some_and(|most| !file || most > 64);
+        let asked = |(_, sheet): (_, &Sheet)| {
+            many(sheet) || given(sheet, &["create", "update", "first"])
+        };
+        self.of(ACCESS.folder).nth(1).is_some()
+            || self.of(ACCESS.folder).any(|(_, sheet)| given(sheet, &own))
+            || self.roles() && self.of(WEB.folder).any(asked)
+    }
+
+    /// Say it if a form names another kind than the one that a service has.
+    fn about(
+        &self,
+        own: &str,
+        name: &str,
+        sheet: &Sheet,
+        refuse: &mut impl FnMut(&Kind, &str, Problem),
+    ) {
+        let mut one = |kind: &Kind, name: &str, sheet: &Sheet| {
+            if let Some(record) = sheet.get("record").filter(|record| ![own, "none"].contains(record)) {
+                let why = format!("There is no form access/{record}. The service has access/{own}.");
+                refuse(kind, name, problem("U015", 0, "record", why));
+            }
+        };
+        one(&WEB, name, sheet);
+        self.of(QUERIES.folder).for_each(|(name, sheet)| one(&QUERIES, name, sheet));
+    }
+
+    /// Every kind of record with who may do what, and its address if it has one.
+    fn kinds(&self, refuse: &mut impl FnMut(&Kind, &str, Problem)) -> Table {
+        let names: Vec<_> = self.of(ACCESS.folder).map(|(name, _)| name).collect();
+        let only = names.first().filter(|_| names.len() == 1).copied();
+        // What a service has only while its people stand in a file.
+        let apart = [
+            (&COLLECTIONS, "lists that people edit item by item"),
+            (&RECORDS, "records whose operations stand in contracts/records/"),
+            (&QUEUE, "queue"),
+        ];
+        for (kind, what) in apart {
+            for (name, _) in self.of(kind.folder) {
+                let why = format!("A service whose people are in the database has no {what} yet. Its forms ask for that with several records in contracts/access/, share.by, within.field, name.field, write.by, public.when, owned, create, update or first. Take this form away, or those.");
+                refuse(kind, name, problem("U017", 0, "", why));
+            }
+        }
+        let mut all = Table::new();
+        for (name, sheet) in self.of(ACCESS.folder) {
+            for (field, why) in [
+                ("publish.field", "A service whose people are in the database has no approvals yet. Write none, and public.when for a draft that visitors do not see."),
+                ("sql.plaintext", "A service whose people are in the database has no columns for reports yet. Write none."),
+            ] {
+                if sheet.get(field).is_some_and(|value| value != "none") {
+                    refuse(&ACCESS, name, problem("U017", 0, field, why));
+                }
+            }
+            let mut own = table([
+                ("access", access(name, sheet).into()),
+                ("write", text(sheet, "write.by").into()),
+                ("when", list(sheet, "public.when").iter().filter_map(|one| one.split_once('.')).map(|(field, state)| (field.to_owned(), state.into())).collect::<Table>().into()),
+            ]);
+            for (key, name) in [("within", "within.field"), ("named", "name.field")] {
+                if let Some(field) = sheet.get(name).filter(|field| *field != "none") {
+                    own.insert(key.into(), field.into());
+                }
+            }
+            all.insert(name.to_owned(), own.into());
+        }
+        // The kind that a form is about. It says it, or there is only one.
+        let mut about = |kind: &Kind, name: &str, sheet: &Sheet| {
+            let said = sheet.get("record").filter(|record| *record != "none").or(only);
+            let why = match said {
+                Some(record) if names.contains(&record) => return Some(record.to_owned()),
+                Some(record) => format!("There is no form access/{record}. There is {}.", names.join(", ")),
+                None if names.is_empty() => "It needs the roles of its record. Fill them with aivk form access/RECORD, as access/page for a record Page.".into(),
+                None => format!(
+                    "Name the record that it is about, as aivk form {}/{name} record={}. There is {}.",
+                    kind.folder, names[0], names.join(", ")
+                ),
+            };
+            refuse(kind, name, problem("U015", 0, "record", why));
+            None
+        };
+        let mut twice: Vec<(&Kind, &str, String)> = Vec::new();
+        for (name, sheet) in self.of(WEB.folder) {
+            let Some(record) = about(&WEB, name, sheet) else { continue };
+            let mut own = table([
+                ("form", format!("web/{name}").into()),
+                ("base", format!("/{name}").into()),
+                ("list", is(sheet, "list").into()),
+                ("newest", (sheet.get("first") == Some("newest")).into()),
+                ("update", pairs(sheet, "update", |name| name.into()).into()),
+            ]);
+            given(&mut own, sheet, &["create"]);
+            if sheet.get("owned") != Some("none") {
+                own.insert("owned".into(), number(sheet, "owned"));
+            }
+            let kind = all[&record].as_table_mut().expect("a table of a kind");
+            match kind.get("web").and_then(|web| web.get("form")) {
+                Some(first) => twice.push((&WEB, name, format!(
+                    "{record} has the address of {} already. One kind has one.",
+                    first.as_str().unwrap_or_default()
+                ))),
+                None => drop(kind.insert("web".into(), own.into())),
+            }
+        }
+        for (name, sheet) in self.of(QUERIES.folder) {
+            let Some(record) = about(&QUERIES, name, sheet) else { continue };
+            let web = all[&record].as_table_mut().and_then(|kind| kind.get_mut("web"));
+            let Some(web) = web.and_then(Value::as_table_mut) else {
+                twice.push((&QUERIES, name, format!("{record} has no address, so nobody could ask this. Give it one with aivk form web/{record}s record={record}.")));
+                continue;
+            };
+            for (table, value) in [
+                ("post", Value::from(text(sheet, "operation"))),
+                ("reads", list(sheet, "reads").into()),
+            ] {
+                let own = web.entry(table).or_insert_with(|| Table::new().into());
+                own.as_table_mut().expect("a table of queries").insert(name.to_owned(), value);
+            }
+        }
+        if self.of(WEB.folder).next().is_none() {
+            let own = names[0];
+            let why = format!("No record of this service has an address. Give one to a record that people list, create or change, as aivk form web/{own}s record={own} list=true.");
+            twice.push((&ACCESS, own, why));
+        }
+        for (kind, name, why) in twice {
+            refuse(kind, name, problem("U017", 0, "", why));
+        }
+        all
     }
 
     /// A web service with everything that it offers.

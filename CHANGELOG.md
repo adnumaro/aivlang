@@ -4,7 +4,53 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 ## Unreleased
 
+- One service keeps several kinds of record, such as products, carts and orders. Each kind has a form in `contracts/access/`, its type and its rule, which is `main` in the module with its name. Until now a second form there was refused. The [guide](docs/guide/pages/several-kinds.md) builds a shop, and `examples/shop`, `examples/blog` and `examples/wiki` are whole services with pages.
+
+  - A record names another one by its key: `Order(shop shop.Key, lines List(Bought))`. A key of another kind does not compile there. A key that somebody sends has to belong to a record that they may read, and the answer is the same for a missing record and a forbidden one.
+
+  - `within.field=shop` in the form of access puts a record into the one that its field `shop` names. A role counts for a record and for everything in it, where an owner counts as an editor. `write.by=editor` lets editors change a record, so several people edit one page of a wiki. `public.when=status.Published` hides a draft and all that lies in it from everybody without a role.
+
+  - The form in `contracts/web/` names its kind with `record`, so an address can have another name than the kind. `create` and `update` name functions of the program that build or change a record from an input, the old record and the records that these name. The service fills them, so an order takes the prices from the products and not from the browser. If one of those records changes before the result is stored, the function runs again, up to three times. After that the person gets the record as it is now, with their own text still in the form. `first=newest` turns a list around.
+
+  - `name.field=slug` in the form of access makes the text of a field the name of a record, which no other one in the same record has. `post.named(blog, "first")` finds it, so a post has the address `/post/first/`. The name can change, and two blogs can use the same one.
+
+  - A view reads every kind that its form grants, with `get`, `many`, `list`, `mine` and `public`. In a kind that lies in another one, `list` and `public` take the key of the record around first. If a view asks for a record that another one names, the service fetches all that this one names together, so a page with 40 lines of a cart asks two questions.
+
+  - An act names its kind and its operation, as `Buy.does=order.create`. A button has all its values, so the service runs its operation first and leaves the button out if that refuses. A form in which the person still has to write something is always there for whoever has the rights, and the words of the refusal say why.
+
+  - `aivk walk` goes through such a service too, also as somebody who has just signed in and as somebody who has only records of their own. It asks operations as well, with the records that they need. The new code `Y020` names a rule that accepts a record with more keys than the 100 records that the service gives to one operation. A person who gets there reads the words for `too_many`, and the operator a line with the operation and the limit.
+
+  - `aivk people own ana shop=main` starts a record that nobody can create in the service, or gives it to somebody else. `aivk grants` refuses a kind whose type has changed while it has records, and says how many. `--leave KIND` gives them up. Another state, another order of the fields and a new field of the type `Result(T, Nil)` are no such change.
+
+- The forms decide where the people of a service are. With `owned`, `share.by`, `write.by=editor`, `public.when`, an operation or several kinds of record they are in the database, and otherwise in the file of the operator. The option `--people-in-database` of `aivk deploy` is gone. A service with `owned` and its people in a file needs a new namespace, and so does one with its people in the database, because the tables are other ones. `owned` with lists inside a record stays in the file.
+
+- The rule of a record is `main` in the module with the name of its form in `contracts/access/`. So `aiv.toml` of a service with roles has no `entry` any more, and the Kit refuses one with `A000`. If the module of the rule had another name, rename it, as `src/review.aivl` of `examples/review`, which is `src/document.aivl` now. `aivk derive` writes this name too. A record cannot have a word of the language as its name, such as `Case`, because no module can.
+
+- A page and the address in JSON agree on who reads a record. A person without a role on it gets its public fields from both, and nobody needs a token for them. Before, the address in JSON refused both. That holds for every service. In a service with its people in the database, `?within=main&public=true` lists in JSON what everybody may see.
+
+- Nobody can give a person a role with which they would read nothing of the record.
+
+- After a change of `public.when` or `name.field`, `aivk grants` works out for each record that is there who may see it and what its name is. If two records would get the same name, it stops and names one of them.
+
+- In a service with its people in the database, the seal of a row covers every column by which PostgreSQL chooses records: the kind and the place of a record and of a role, and whether everybody may see a record. If somebody changes one of them in the tables, the service gives nothing for that row. The name of a record has no seal, and the service compares it with the record before it relies on it. `aivk audit --deep` names each changed row. The guide lists [what somebody who writes the tables can still do](docs/guide/pages/storage-keys-and-audit.md#somebody-who-writes-the-tables).
+
+- `aivk grants` without `--expect` changes nothing. It says how many records of each kind would become visible to everybody or stop being it, and which number `--expect` takes.
+
+- The key of a record that somebody creates is 32 hexadecimal digits in a service with its people in the database. Before, it was the name of the person as a digest and a number, so two keys of one person had the same start.
+
+- Whoever has reached the limit of `owned` gets the reason `full` in `refused`, and the page answers with the status 422 and no longer 403.
+
+- `aivk people list` also names people who have only a role.
+
+- `aivk check-rule` takes cases for an operation of a form in `contracts/web/`, with the other records that it gets. It also works again for a project with pages, where it stopped with `K006`.
+
+- `aivk serve` refuses a file of people for a service that keeps them in the database.
+
+- A parameter with the name of a kind and the type of its key, as in `other line Line product product.Key`, gets the right message if the module does not import the store: `A002` with the command that adds it.
+
 - The research section of the site lists research only: one page for each finished process, in the manner of a paper. Today that is Branching Stories. The 135 questions that the versions answered are now the version notes, on a page of their own with the same text, topics and dates. The home page and the changelog of the documentation link to it. An old link to one of them on `research.html` or on the home page forwards to the same note.
+
+- In the documentation, a line that a message quotes from a source stays on one line at any width, with the `^` under it. A long one scrolls sideways. Before, a long quoted line wrapped on a narrow screen, and its mark no longer stood under the place.
 
 ## 0.3.0-dev.45
 

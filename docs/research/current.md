@@ -4,7 +4,7 @@
 
 **New in this build** · A page has [menus and dialogs](../guide/pages/menus-and-dialogs.md) that open without a script, an `id` in the source or an act. `aivk judge`, `aivk walk` and a case read what a menu or a dialog holds as if it were open.
 
-**Unreleased work** · The research section of the site lists research only. What each version asked and measured is in the version notes, on a page of their own.
+**Unreleased work** · One service can keep [several kinds of record](../guide/pages/several-kinds.md), such as the products, the carts and the orders of a shop. A record names another one by a key with a type of its own. A role counts for a record and for everything in it. A record can have a name for its address, which no other one in the same record has. A page and the address in JSON show a record to the same people. The functions of the program build and change records from what the service has read. The [evidence](evidence.md#several-kinds-of-record) has the tests, the costs and which forms of an application fit. The research section of the site lists research only. What each version asked and measured is in the version notes, on a page of their own.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 

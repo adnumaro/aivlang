@@ -69,8 +69,8 @@ fn the_complete_contract_is_required_even_with_a_matching_policy_digest() {
         ("/access/sql_plaintext", json!(["status", "title"])),
         ("/storage/sql_plaintext", json!(["status", "title"])),
         ("/transaction/namespace_shape", json!("other")),
-        ("/effects/review.main", json!(["External"])),
-        ("/modules/review/grants", json!(["External"])),
+        ("/effects/document.main", json!(["External"])),
+        ("/modules/document/grants", json!(["External"])),
     ] {
         let mut candidate = approved();
         *candidate.pointer_mut(path).unwrap() = replacement;

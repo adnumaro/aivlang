@@ -1,6 +1,6 @@
 {
   "version": "0.3.0-dev.45",
-  "fingerprint": "28b1ff5ded9087ed26ca3f1bb57749a3bd6333b1829f9eeab6b09d343a13cdba",
+  "fingerprint": "6f9cd9cd6ce99bf0777ce9727d39af9b72b7a31264e359bf019575acff27b828",
   "reference": {
     "api": {
       "available": {
@@ -2962,7 +2962,7 @@
       "diagnostic": {
         "code": "T001",
         "column": 3,
-        "file": "src/main.aivl",
+        "file": "src/page.aivl",
         "line": 3,
         "message": "Expected Result(a, String) and found Decision.",
         "ok": false
@@ -2972,7 +2972,7 @@
       "diagnostic": {
         "code": "T001",
         "column": 3,
-        "file": "src/main.aivl",
+        "file": "src/page.aivl",
         "line": 3,
         "message": "Expected fn(String) -> Decision and found Decision.",
         "ok": false
@@ -2996,7 +2996,7 @@
       "diagnostic": {
         "code": "T001",
         "column": 8,
-        "file": "src/main.aivl",
+        "file": "src/page.aivl",
         "line": 3,
         "message": "Type mismatch\nThis value is being called as a function but its type is:\n\n    Decision",
         "ok": false
@@ -3016,7 +3016,7 @@
         "column": null,
         "file": null,
         "line": null,
-        "message": "queries/fits reads seats, and the type of the first parameter of main.fits has note, seats. Give both the same fields.",
+        "message": "queries/fits reads seats, and the type of the first parameter of room.fits has note, seats. Give both the same fields.",
         "ok": false
       }
     },
@@ -3024,7 +3024,7 @@
       "diagnostic": {
         "code": "H005",
         "column": 6,
-        "file": "src/main.aivl",
+        "file": "src/room.aivl",
         "line": 5,
         "message": "Name a fresh domain record on the first query parameter. Keep its fields in the form of the query.",
         "ok": false
@@ -3083,7 +3083,7 @@
       "diagnostic": {
         "ok": false,
         "code": "U002",
-        "message": "contracts/web/pages.aivf · port · There is no such field. The fields are list, owned."
+        "message": "contracts/web/pages.aivf · port · There is no such field. The fields are record, list, first, owned, create, update."
       }
     },
     "data-key/0": {
@@ -3103,7 +3103,7 @@
         "column": null,
         "file": null,
         "line": null,
-        "message": "Invalid aiv.toml near byte 16. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role, with shards and rebalance for several servers. Never paste key material.",
+        "message": "Invalid aiv.toml near byte 0. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role, with shards and rebalance for several servers. Never paste key material.",
         "ok": false
       }
     },
@@ -3118,7 +3118,7 @@
       "diagnostic": {
         "code": "D004",
         "column": 1,
-        "file": "src/main.aivl",
+        "file": "src/page.aivl",
         "hint": "Use a closed record. See aivk teach --error D004.",
         "line": 1,
         "message": "Typed transaction · Expected main(String, T, Result(T, Nil)) with the same nominal T.\nTo derive the key and previous value types, annotate only the second parameter of main.",
@@ -3152,7 +3152,7 @@
       "diagnostic": {
         "code": "T001",
         "column": 24,
-        "file": "src/main.aivl",
+        "file": "src/page.aivl",
         "line": 4,
         "message": "Expected Transaction(a) and found Page.",
         "ok": false
@@ -3162,9 +3162,9 @@
       "diagnostic": {
         "code": "L002",
         "column": 16,
-        "file": "src/main.aivl",
+        "file": "src/page.aivl",
         "line": 4,
-        "message": "main.main · Sequence protocol steps in bindings, case subjects or direct expressions.",
+        "message": "page.main · Sequence protocol steps in bindings, case subjects or direct expressions.",
         "ok": false
       }
     },
@@ -3194,7 +3194,7 @@
       "diagnostic": {
         "ok": false,
         "code": "U002",
-        "message": "contracts/web/meters.aivf · base · There is no such field. The fields are list, owned."
+        "message": "contracts/web/meters.aivf · base · There is no such field. The fields are record, list, first, owned, create, update."
       }
     },
     "postgres-role/0": {
@@ -3203,7 +3203,7 @@
         "column": null,
         "file": null,
         "line": null,
-        "message": "Invalid aiv.toml near byte 103. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role, with shards and rebalance for several servers. Never paste key material.",
+        "message": "Invalid aiv.toml near byte 87. Check the manifest fields. Use [encryption] cipher, key_id, key_env and [postgres] role, with shards and rebalance for several servers. Never paste key material.",
         "ok": false
       }
     },
@@ -3236,7 +3236,7 @@
       "diagnostic": {
         "code": "T001",
         "column": 22,
-        "file": "src/main.aivl",
+        "file": "src/meter.aivl",
         "line": 4,
         "message": "Unknown record field\nThis field does not exist\nThe value being accessed has this type:\n\n    Result(Meter, Nil)\n\nIt does not have any fields.",
         "ok": false
@@ -3366,7 +3366,7 @@
       "diagnostic": {
         "code": "T001",
         "column": 9,
-        "file": "src/main.aivl",
+        "file": "src/trip.aivl",
         "line": 4,
         "message": "Unknown record field\nDid you mean `kg`?\nThe value being accessed has this type:\n\n    Request\n\nIt has these accessible fields:\n\n    .kg",
         "ok": false
@@ -3385,7 +3385,7 @@
       "diagnostic": {
         "code": "T001",
         "column": 3,
-        "file": "src/main.aivl",
+        "file": "src/trip.aivl",
         "line": 6,
         "message": "Expected Result(a, Nil) and found Load.",
         "ok": false
@@ -3438,7 +3438,7 @@
       "diagnostic": {
         "code": "T001",
         "column": 9,
-        "file": "src/main.aivl",
+        "file": "src/board.aivl",
         "line": 8,
         "message": "Unknown record field\nDid you mean `title`?\nThe value being accessed has this type:\n\n    Title\n\nIt has these accessible fields:\n\n    .title",
         "ok": false
@@ -3481,7 +3481,7 @@
       "diagnostic": {
         "code": "P009",
         "column": 17,
-        "file": "src/main.aivl",
+        "file": "src/board.aivl",
         "hint": "See aivk teach --error P009. aivk discover MODULE.FUNCTION --name Name prints the fields.",
         "line": 11,
         "message": "Write each field of Task(title String, rank Int) by name. Missing rank. Only a pattern can end with .. to skip fields.",
@@ -3612,7 +3612,7 @@
       "diagnostic": {
         "code": "T001",
         "column": 16,
-        "file": "src/main.aivl",
+        "file": "src/event.aivl",
         "line": 3,
         "message": "Expected Int and found Talk.",
         "ok": false
@@ -3710,7 +3710,7 @@
       "diagnostic": {
         "code": "T001",
         "column": 56,
-        "file": "src/main.aivl",
+        "file": "src/event.aivl",
         "line": 5,
         "message": "Incorrect arity\nExpected 2 arguments, got 1",
         "ok": false
@@ -3799,7 +3799,7 @@
       "diagnostic": {
         "code": "T001",
         "column": 18,
-        "file": "src/main.aivl",
+        "file": "src/event.aivl",
         "line": 3,
         "message": "Unknown record field\nThis field does not exist\nThe value being accessed has this type:\n\n    List(Track)\n\nIt does not have any fields.",
         "ok": false

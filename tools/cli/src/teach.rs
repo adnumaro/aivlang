@@ -93,7 +93,7 @@ const KINDS: &[(&str, &str, &str)] = &[
     (
         "a web service",
         "service access encryption starter",
-        "web transaction vote collection related documents collaborate document identity privacy protocol transfer bundle",
+        "kinds web transaction vote collection related documents collaborate document identity privacy protocol transfer bundle",
     ),
     (
         "records with roles",
@@ -187,7 +187,7 @@ ratio a b =
 aivk skeleton MODULE drafts equations
 aivk judge and aivk walk judge pages
 aivk teach MODULE.FUNCTION prepares one function, aivk teach --error CODE explains a message
-Lessons by kind of program. Ask for all before the dot at once, as in aivk teach --syntax --library:
+Lessons by kind of program. Ask for all before the dot at once, as aivk teach --syntax --library:
 "#;
 
 pub(crate) const SYNTAX: &str = "One call is f(x). If the first argument of a call is a call too, write a chain: x,y |> first second(2) print, never print(second(first(x,y),2)). A constructor with one field is a stage like any other, as in id |> find Ok. Write a type or constructor without its module unless two modules declare it. Declare a record as Order(id String, amount Int) and alternatives as Stage = Paid | Held(String). A module without equations shares them. Beside equations, only that module builds one or looks inside, and others hold it and pass it on. Build two or more fields by name, as in Order(id, amount: total). A declaration without parameters is a value, used by name. With effects it keeps (). print(text) prints a String and gives it back. trace(value) gives the value back and logs its place, never the value. s = \"Aiv\" |> print binds and prints. Fail with Error(\"code\") or Error(reason). A type follows its name after a space, also on an equation parameter, as in size n Int = n. Write it only where the equation needs it, as to read a field. The record NAMEInput in contracts/ is the operator's.\nIn a pipe, name,n |> f\"$0 ($1:d)\" builds a String. Stages can follow, as in name,n |> f\"$0 ($1:d)\" print. Number inputs and tuple elements from zero. Use $1.1 for String and $1.1:d for Int. Reference every input. Each runs once in order. Any f string takes $name for a String, $name:d for an Int and $$ for a dollar, as in print(f\"total $n:d\").\n";
@@ -219,13 +219,13 @@ topics! {
     witness => "aivk witness MODULE.FUNCTION PROJECT --against BASE [--expect FILE]. Public pure Bool result, 0-8 Bool or finite enum inputs, at most 256 rows. Keep signature and policy fixed.",
     rule => r#"aivk check-rule PROJECT --cases FILE --against APPROVED
 [{"operation":"project.edit","cases":[{"name":"another editor","actor":"bo","author":"ana","given":{"context":{"now":1},"parent":{"open":true},"old":{"title":"A"},"input":{"title":"B"}},"expect":null}]}]
-Someone other than the rule's author writes FILE from the request. expect is the stored value or null for a refusal. On create omit author and old. For a Bool function add "actor":"who.name","author":"expense.author" beside operation, use its parameter names in given and expect true or false.
+Someone other than the rule's author writes FILE from the request. expect is the stored value or null for a refusal. On create omit author and old. For an operation of a form in contracts/web/ given has each parameter by its name, and a Dict as an object with the keys. For a Bool function add "actor":"who.name","author":"expense.author" beside operation, use its parameter names in given and expect true or false.
 For each operation with both identities, include one action allowed for one actor and refused for another, one of them its author. The Kit removes and inverts each actor comparison and fails if no case notices. Every record operation that receives an identity needs cases. APPROVED is a separate copy. A changed setting or a deleted actor comparison fails, except a new operation with cases. Every other difference from APPROVED needs a case that the approved rule and the new one decide differently."#,
     decide => "aivk decide POLICY.toml or aivk decide MODULE.FUNCTION --from BASE --expect REVIEW.json. Keep --invariants FILE fixed. --brief counts only. Controller retains full preview. --revision PIN --output NEW or --revision PIN --verify TREE.",
     policy => "operation='visible'\ninputs=['role:Role','paused:Bool']\nallow=[{role='Editor',paused=false}]\ndefault=false\n[types]\nRole=['Guest','Editor']",
     invariants => "Separate TOML for decide --invariants FILE. Omitted inputs match all.\nmust_deny=[{paused=true}]\nmust_allow=[{role='Editor',paused=false}]",
     expect => r#"Reviewer JSON for witness --expect FILE. {"baseline_base":"TICKET_BASE","operation":"main.allow","parameters":["owner","member"],"allow":[[false,true]],"deny":[]}. Every listed row must flip in that direction. All others must stay unchanged."#,
-    people => "Operator only, for a web service with owned. aivk deploy PROJECT --postgres NS --people-in-database, then aivk grants PROJECT --postgres NS --expect 0 without a file.\nprintf %s \"$TOKEN\" | shasum -a 256 | aivk people add bob PROJECT --postgres NS\naivk people remove bob PROJECT --postgres NS. With --one-token it reads the SHA-256 of that token. It fails if there was nothing to remove. aivk people list PROJECT --postgres NS prints name, tokens and records.\nA name is permanent. With share.by, GET /base/{key}/people lists who has a record and POST {\"person\":\"bob\",\"role\":\"editor\"} shares it. Roles: editor, member, none.",
+    people => "Operator only, for a service whose people are in the database, as each one with owned. aivk deploy PROJECT --postgres NS, then aivk grants PROJECT --postgres NS --expect 0 without a file.\nprintf %s \"$TOKEN\" | shasum -a 256 | aivk people add bob PROJECT --postgres NS\naivk people remove bob PROJECT --postgres NS. With --one-token it reads the SHA-256 of that token. It fails if there was nothing to remove. aivk people list PROJECT --postgres NS prints name, tokens and records.\naivk people own ana shop=main PROJECT --postgres NS starts a record that nobody can create in the service, and its owner stores the first value with version 0. For one that is there it gives the record to ana. aivk grants --leave KIND gives up the records of a kind whose type has changed.\nA name is permanent. With share.by, GET /base/{key}/people lists who has a record and POST {\"person\":\"bob\",\"role\":\"editor\"} shares it. Roles: editor, member, none.",
     grants => "Operator only. Read grants.epoch from audit. Set AIV_IDENTITY_FILE to the reviewed 0600 file. aivk grants PROJECT --postgres NS --expect N. Add --disable to deny all.",
     migrate => "Back up first. Stop writers. Supply old and new keys. aivk migrate PROJECT --postgres NS --from OLD.toml. Audit --deep before restart.",
     call => "add(2,3)",
@@ -321,9 +321,8 @@ Where a trust file is set, nothing is sent and no program is made without the ap
     outbound => "A form in contracts/ describes the service, see --contract. Grant Http<shop> to one module and declare !Http<shop>. shop.place(key,sku) returns Outcome(Order,Problem):\n  Answered(reply: order, kept)\n  Refused(status, refusal: problem, kept)\n  Unsent(_) nothing left the host\n  Unknown(..) it may have happened\nEverything undeclared is Unknown. Name its row. The host never retries.\nWrite replies by hand in samples/shop.toml until an operator records some:\n[place.paid]\norigin='written'\nexpect='Answered' # or Refused, Unknown\nstatus=200\nbody='{\"id\":\"o1\",\"status\":\"paid\",\"lines\":[]}'\naivk check reads each reply with the host's client and reports the first place that disagrees (N104). aivk inspect --samples lists every value of them.",
     queue => "The form queue/RECORD, for the record of main. With --contract and --encryption:\naivk form queue/order on=stage deadline_seconds=86400 Pending.send=shop.place Pending.key=key Pending.request=order.place Pending.settle=order.placed\nA lookup is optional and uses GET: Pending.lookup=shop.search Pending.lookup_key=delivery Pending.lookup_request=order.search Pending.lookup_settle=order.found\nAnother state of the same field can ask for another call: Paid.send=.. aivk form queue/order Pending.key tells about one field.\nrequest: (String,T)->PlaceInput. settle: (T,Outcome(Order,Problem))->T. Both pure. T is the record of main. key names the String input where the host writes the delivery's own key.\nIn a web service people=Draft,Pending lists the states that a person may write, with the one that asks for the call. Only the queue writes any other. Omit publish.field and owned, and the forms of collections and records.\naivk dispatch PROJECT --postgres NS --install ROLE once, then without --install for each pass. An unknown delivery is never sent again. The lookup settles it, or it is escalated after the deadline. Each pass lists what a person has to look at, answers first, and more counts the rest. --cancel TICKET closes an entry. settle must leave the state that asked, or ask for the next call after Answered or Refused. sequence=5 on the approved call lets one decision lead to it five times. Then settle gets Unsent(Exhausted). If the record would pass 1 MiB it gets Unknown(cause: RecordFull, ..) and the record as it was. Only the current revision is sent.\nA new selector, call, dispatch key or record type needs --install again. It replaces the queue, or names the open deliveries and what closes them (Q504). --include-history also sends what waits. What was sent or closed stays closed. A new dispatch key needs the former one as AIV_DISPATCH_PREVIOUS_KEY. If that is lost, --unread-to-review sends nothing of the past and leaves each unread delivery in the review.",
     web => "aivk form web/tasks list=false # serves /tasks\naivk form queries/estimate operation=task.estimate reads=effort,status\nPure (view,request)->reply or Result(reply,reason). The Kit makes the type of the view from reads. Public records. Needs a form in contracts/access/, see --access.\naivk inspect --web",
-    service => r#"aiv.toml (+ --encryption)
-entry='item'
-Then the forms:
+    service => r#"aiv.toml has --encryption and no entry
+The forms:
 aivk form modules/item exports=main,add imports=aiv/tx,domain
 aivk form modules/domain exports=none
 aivk form access/item n=member # Approved fields. Any other is the owner's. The owner writes.
@@ -342,6 +341,38 @@ main key next Item prior =
 add view View body View =
   body.n < 0 -> Error(Issue("n"))
   _ -> Ok(View(view.n + body.n))"#,
+    kinds => r#"One service keeps several kinds of record. Each has its type in domain, its rule in main of the module with its name and a form in access. A field with the key of another record has the type KIND.Key.
+aivk form modules/domain exports=none imports=aiv/store/product,aiv/store/shop
+aivk form modules/shop exports=main imports=domain
+aivk form modules/product exports=main imports=domain
+aivk form modules/order exports=main,place,settle imports=domain
+aivk form access/shop name=public share.by=owner
+aivk form access/product shop=public name=public price=public within.field=shop write.by=editor
+aivk form access/order shop=editor product=editor count=editor total=editor paid=editor within.field=shop write.by=editor
+aivk form web/shops record=shop
+aivk form web/products record=product list=true
+aivk form web/orders record=order list=true owned=1000 create=order.place update='settle order.settle'
+src/domain.aivl
+Shop(name String)
+Product(shop shop.Key, name String, price Int)
+Order(shop shop.Key, product product.Key, count Int, total Int, paid Bool)
+Place(product product.Key, count Int)
+Role = Owner | Editor | Member
+Acting(role Role)
+src/shop.aivl
+main next Shop = next.name != ""
+src/product.aivl
+main next Product = next.price > 0
+src/order.aivl
+main next Order = next.count > 0
+place input Place product Product = Order(shop: product.shop, product: input.product, count: input.count, total: product.price * input.count, paid: False)
+settle ctx Acting old Order =
+  ctx.role == Editor && !old.paid -> Ok(Order(..old, paid: True))
+  _ -> Error("not_now")
+A role counts for its record and for all that lies in it by within.field, where an owner counts as an editor. A person has the highest one. write.by=editor lets editors change the record. owned=1000 lets each person create that many of their own. Without it whoever writes in the record around creates one. The first shop comes from the operator, with aivk people own ana shop=main, and a source names it shop.key("main").
+public.when=status.Published hides a record from everybody without a role until it has this value. name.field=slug gives a record a name that no other one in the same record has. A view finds it with post.named(blog, "first"), and a taken one is refused with Ok("taken"). The rule limits it with ^ and $, as text.matches(next.slug, "^[a-z0-9-]+$"). first=newest turns a list around.
+An operation takes what it names: a context with some of role, actor, author, key, now and created, the input, the old record, a record whose key stands in a field with the name of the parameter, and products Dict(product.Key, Product) with every key before it. It gives the record or a Result of it with Nil or a String. actor and author are references that differ in each record, so compare them only inside one. If something that it was given changes before the record is stored, it runs again. It gets at most 100 records, so the rule limits a list of keys.
+A view reads product.get(key), product.many(keys), product.list(shop, after) with what this person has a role on, product.public(shop, after) with what everybody may see, and order.mine(after). Without within.field, list and public take after alone. An act names its kind: Buy.does=order.create Settle.does=order.settle."#,
     print => r#"show name!Print = print(f"Hello $name!")
 count n!Print = print(f"$n:d items")"#,
     trace => "run x!Trace = trace(x)",
@@ -1028,7 +1059,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Run aivk prepare PROJECT --plan. Check the trusted Kit directory and required build tools. Repair an invalid installation separately before retrying."
         }
         "A000" => {
-            "aiv.toml holds entry, [encryption] and [postgres], and nothing else. Write entry = \"main\" for a program that starts in src/main.aivl. Put each text in quotes. A contract is a form in contracts/, and aivk form lists and fills them. See aivk teach --service --encryption for a service."
+            "aiv.toml holds entry, [encryption] and [postgres], and nothing else. Write entry = \"main\" for a program that starts in src/main.aivl. A service with a form in contracts/access/ has none. Put each text in quotes. A contract is a form in contracts/, and aivk form lists and fills them. See aivk teach --service --encryption for a service."
         }
         "A001" | "A004" | "A005" => {
             "Check the names of the sources and their forms in contracts/modules/. Aiv uses .aivl and checked Gleam uses .gleam."
@@ -1270,6 +1301,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "Y018" => {
             "The view leaves something out that the service still does for this person, who can send it without the page. Put the condition into the rule in main, or into the form of access, and keep it in the view too. If the service may do it, offer it on the page."
         }
+        "Y020" => {
+            "The service reads each record that an operation asks for, and stops at 100. aivk walk gave the rule a record that names more, and the rule took it. Say in main how many a list may have, as list.length(next.lines) <= 90. The words for the refusal too_many are for a list that a person sends."
+        }
         "Y017" => {
             "A person who comes to this page can only go back. Lead them on: put a link to another page into the part that all pages share, or into the row of this page, as html.a(Home, \"All towns\"). A link to the page itself leads nowhere."
         }
@@ -1392,7 +1426,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Check both layouts, votes, disabled grant epochs and keys. Rollback requires the exact original copy. Audit both namespaces before retrying. See aivk teach --repartition."
         }
         "P430" => {
-            "The people of a service are in one place, the file of the operator or the database. Only a new namespace deployed with --people-in-database can share records or give a person more than 64. See aivk teach --people."
+            "The people of a service are in one place, the file of the operator or the database, and the forms say in which. Several kinds of record, owned, share.by, within.field, write.by and public.when need the database. See aivk teach --people."
         }
         "P428" => {
             "Remove each private term at the named place, or rename the file. The number is a line of the operator's list. Never change the list to pass, and never publish what the search refused."
@@ -1503,6 +1537,9 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "E208" => {
             "An edit gave a private function an effect that its header does not name. The message shows the calls that lead to the effect, and the other functions that now have it. Is the effect intended in all of them? If it is, do nothing: aivk build writes it in the headers. You can also write it there yourself. If not, remove the first of these calls, in which the private function gets the effect. The program is accepted. The Kit asks once, and never about a new function or in aivk single."
+        }
+        "H014" => {
+            "Each kind of record has a form in contracts/access/ and its rule in main of the module with its name. within.field names a field with the key of the record around it. An operation in contracts/web/ takes the context, the input, the old record and the records whose keys these have, and gives the record or a Result. Whoever nobody can let in, nobody can create: a kind has owned, within.field or an owner whom the operator names. See aivk teach --kinds."
         }
         "H013" => {
             "An edit lets more people see a page or a field of it. The message says what changed and who saw it at the last check. Is that intended? If it is, do nothing. If not, undo the edit, or run the command at the end of the message. The program is accepted. The Kit asks once, and never about a new page or a new field."

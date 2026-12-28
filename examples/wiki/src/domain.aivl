@@ -1,0 +1,2 @@
+Wiki(name String)
+Article(wiki wiki.Key, name String, text String, see List(article.Key))

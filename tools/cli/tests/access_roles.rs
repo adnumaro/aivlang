@@ -122,7 +122,7 @@ fn a_ticket_follows_the_policy_and_not_the_way_to_it() {
     projects::fill(root, "access/task", &["title=member"]);
     assert_eq!(ticket(), first);
     projects::fill(root, "access/task", &["sql.plaintext=notes"]);
-    assert!(kit(root, &["check"], false).starts_with("H001"));
+    assert!(kit(root, &["check"], false).starts_with("U017"));
 }
 
 /// The command of the lesson says the policy of the example with a publication.

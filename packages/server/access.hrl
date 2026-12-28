@@ -14,17 +14,15 @@
 -define(ROOT_ID(Actor,Id), gate_request(Actor,Id)).
 -endif.
 
+%% Only a service with several kinds of record gives an operation other records.
+gate_told(_) -> ok.
+
 gate_source() ->
     Path = os:getenv("AIV_IDENTITY_FILE"),
     true = os:unsetenv("AIV_IDENTITY_FILE"),
     absolute = filename:pathtype(Path),
     {Path, effective_uid()}.
 
-%% The people of this namespace are rows. Refuse a file, so that nobody believes
-%% that it says who may do what.
-gate_start({postgres,_,{<<"aiv_tx_",Ns/binary>>,#{people := true}}}=Db) ->
-    false = os:getenv("AIV_IDENTITY_FILE"),
-    {people,Ns,Db};
 gate_start({postgres,_,{<<"aiv_tx_",Ns/binary>>,_}}=Db) -> gate_start(Ns,Db);
 gate_start({shards,Ns,_}=Db) -> gate_start(Ns,Db).
 
@@ -131,25 +129,6 @@ gate_grant(Grant) ->
         || Group <- [Members,Editors,Reviews]],
     {Owner,Members,Editors}.
 
-%% Only an explicit policy decision may produce a denial in private traces.
-%% Runtime failures still receive the same opaque response on the wire.
-gate_require(true) -> ok;
-gate_require(false) -> throw(aiv_denied).
-
-%% Somebody else was faster.
-gate_fresh(true) -> ok;
-gate_fresh(false) -> throw(aiv_changed).
-
-%% The same request was done before, with these values or with others.
-gate_again(true) -> ok;
-gate_again(false) -> throw(aiv_sent).
-
-gate_lookup(Key,Map) ->
-    case maps:find(Key,Map) of
-        {ok,Value} -> Value;
-        error -> throw(aiv_denied)
-    end.
-
 gate_actor({_,Tokens,Records},Ns,Digest,Key) ->
     Actor = gate_lookup(Digest,Tokens),
     Grant = gate_lookup(Key,Records),
@@ -166,12 +145,6 @@ gate_role(Actor,Grant) ->
         {_,_,true} -> member;
         _ -> denied
     end.
-
-%% The directory supplies a stable, non-reassignable local subject. Scope
-%% references to one document. Keep them inside the authenticated frame,
-%% independent of the current credential, encryption key and review policy.
-gate_ref(Ns,Key,Actor) ->
-    binary:encode_hex(crypto:hash(sha256,[<<"aiv/access/2/actor">>,0,Ns,0,Key,0,Actor]),lowercase).
 
 %% People choose their request IDs without knowing those of anybody else. An
 %% actor belongs to one record, so an ID only has to be new for that person there.
@@ -239,13 +212,7 @@ gate_reviews(Grant,Ns,Key,V,Minimum,Author) ->
     end,Active),
     gate_require(sets:size(Independent) >= Minimum).
 
-gate_vote(Command,Previous) ->
-    case vote(Command,Previous) of
-        commit -> ok;
-        invalid_record -> throw(aiv_invalid);
-        {reject,Why} -> throw({aiv_rejected,Why});
-        failed -> error(vote_failed)
-    end.
+gate_vote(Command,Previous) -> gate_voted(vote(Command,Previous)).
 
 %% Publication is a typed intent. The caller never resubmits hidden fields.
 gate_parse(Bytes) when byte_size(Bytes) =< ?MAX_FRAME ->
@@ -298,16 +265,6 @@ gate_ready({Publisher,editor,Grant},Ns,Key,V,{postgres,Conn,Storage}) ->
     Previous;
 gate_ready(_,_,_,_,_) -> throw(aiv_denied).
 
-gate_packet({http,<<"Bearer ",Token/binary>>,Bytes}) -> {Token,Bytes};
-gate_packet(<<Token:64/binary," ",Bytes/binary>>) -> {Token,Bytes}.
-
-gate_input(Input) ->
-    try
-        {Token,Payload} = gate_packet(Input),
-        hex(Token),
-        {Token,?ACTION(Payload)}
-    catch error:_ -> throw(aiv_invalid) end.
-
 %% Select both the directory grammar and every operation from the same
 %% compiled mode. Only the HTTP router can supply a collection tuple.
 -ifdef(AIV_WEB).
@@ -325,6 +282,21 @@ gate_bindings(Map) ->
         0 -> gate_records(Map);
         _ -> owned_directory(Map)
     end.
+
+%% What a page asks for. It names the kind of the record, and here is only one.
+record_action({get,_,[Key]}) -> gate_action({seen,Key});
+record_action({list,_,none,After,Limit}) -> gate_action({shown,After,Limit});
+record_action({change,_,Key,Id,V,Fields}) -> gate_action({change,Key,Id,V,Fields});
+record_action({publish,_,Key,Id,V}) -> gate_action({publish,Key,Id,V});
+record_action({create,_,Id,{value,Value}}) -> gate_action({create,Id,Value});
+record_action({may,{create,_,none}}) -> gate_action({may,create});
+record_action({may,What}) -> gate_action({may,What});
+record_action({record_op,_,_} = Operation) -> ?ACTION(Operation).
+
+record_writes(_,Role) -> Role =:= owner.
+record_changes(_,_,_) -> true.
+record_grows(_,_) -> false.
+record_owns(_) -> false.
 
 gate_action(Payload) ->
     case web_owned() of
@@ -363,6 +335,13 @@ gate_web_action({may,{child,Key}}) ->
         _ = gate_actor(Directory,Ns,Digest,Key),
         {#{},read}
     end;
+%% The same question from the address in JSON. There a token that nobody has is refused.
+gate_web_action({view,Key}) ->
+    Seen = gate_web_action({seen,Key}),
+    {Key,fun({_,Tokens,_}=Directory,Ns,Digest,Live) ->
+        gate_require(Digest =:= none orelse is_map_key(Digest,Tokens)),
+        gate_viewed(Seen(Directory,Ns,Digest,Live))
+    end};
 gate_web_action({seen,Key}) ->
     fun({_,Tokens,Records},_Ns,Digest,Live) ->
         ?CHECK_ROOT(Key),
@@ -441,6 +420,14 @@ gate_shown(Role,#{<<"value">> := Value}=Item) ->
     Item#{<<"value">> := gate_read(Reader,Value),<<"role">> => Role,
           <<"open">> => Field =:= <<>> orelse maps:get(Field,Value,none) =:= <<"Draft">>}.
 
+%% Whoever has no role hears nothing of a record without a value.
+gate_viewed({#{<<"role">> := Role,<<"version">> := Version}=Item,read}) ->
+    gate_require(Role =/= denied orelse Version > 0),
+    {maps:without([<<"role">>,<<"open">>],Item),read}.
+
+gate_visits({view,_}) -> gate_open();
+gate_visits(_) -> false.
+
 %% Whether somebody who has not signed in reads a part of a record.
 gate_open() ->
     {_,_,_,Fields} = gate_policy(),
@@ -451,6 +438,7 @@ gate_integrity(_) -> ok.
 gate_emit(_,_,_) -> ok.
 gate_bindings(Map) -> gate_records(Map).
 gate_action(Bytes) -> gate_record(Bytes).
+gate_visits(_) -> false.
 -endif.
 
 gate_record(Bytes) ->
@@ -518,25 +506,6 @@ gate_commit(Command,Bound,Previous,Live) ->
     ok = gate_emit(Command,Previous,Live),
     {receipt(Command),commit}.
 
-gate_transact(Input, State) ->
-    try
-        {Token,Action} = gate_input(Input),
-        Digest = binary:encode_hex(crypto:hash(sha256,Token),lowercase),
-        {Result,Outcome} = gate_authorized(Digest, Action, State),
-        Status = case Outcome of conflict -> 409; capacity -> 503; missing -> 404; _ -> 200 end,
-        {Status,Result,State,Outcome}
-    catch
-        throw:aiv_invalid -> gate_refusal(State,invalid);
-        %% The caller may see the list. Only its place in it is unknown.
-        throw:aiv_position -> {400,#{<<"error">> => <<"position">>},State,invalid};
-        throw:Why when Why =:= aiv_denied; Why =:= aiv_changed; Why =:= aiv_sent -> gate_refusal(State,denied);
-        %% The words of the rule are for the program and not for whoever asks.
-        throw:Why when Why =:= aiv_rejected; element(1,Why) =:= aiv_rejected -> gate_refusal(State,reject);
-        throw:aiv_stale_directory -> gate_refusal(State,stale_directory);
-        _:_ -> gate_refusal(State,unavailable)
-    end.
-
-gate_authorized(Digest, Action, {people,Ns,Db}) -> Action(people,Ns,Digest,people_timed(Db));
 gate_authorized(Digest, Intent, {guarded,Source,Ns,Db}) ->
     Directory = gate_directory(Source,Ns),
     gate_route(Intent,{Source,Ns,Digest,Directory},Db).
@@ -604,5 +573,3 @@ gate_probe(Conn,S,Ns,Id,Serial,Hash) ->
     ok = gen_tcp:send(S,<<1>>),
     {ok,<<1>>} = gen_tcp:recv(S,1,300),
     ok.
-
-gate_refusal(State,Outcome) -> {403,#{<<"error">> => <<"denied">>},State,Outcome}.

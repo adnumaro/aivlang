@@ -212,32 +212,34 @@ fn the_grants_of_a_module_are_the_ones_that_the_field_names() {
     }
 }
 
-/// A record can be a `Case` and a field a `test`. Only the name of a service and of a
-/// transition becomes part of a language that keeps these words.
+/// A type can be a `Case` and a field a `test`. Only the name of a service, of a transition and
+/// of a record with a rule, which is the name of its module, cannot be one of these words.
 #[test]
 fn a_program_with_words_of_another_language_as_names_has_its_forms() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     fs::create_dir(root.join("src")).unwrap();
     let config = fs::read_to_string("../../examples/tasks/aiv.toml").unwrap();
-    let config = config.replacen("entry = \"task\"", "entry = \"desk\"", 1);
     fs::write(root.join("aiv.toml"), config).unwrap();
-    let domain = "Case(title String, implement Int, test String, macro List(Row))\nRow(id String, else String)\nBrief(implement Int)\nAsk(echo Int)\nReply(delegate Int)\n";
+    let domain = "Ticket(title String, implement Int, test String, macro List(Row))\nCase(opened Int)\nRow(id String, else String)\nBrief(implement Int)\nAsk(echo Int)\nReply(delegate Int)\n";
     fs::write(root.join("src/domain.aivl"), domain).unwrap();
-    let desk = "main next Case = next.title != \"\" && next.test != \"\"\n\nauto view Brief request Ask = Reply(delegate: request.echo + view.implement)\n";
-    fs::write(root.join("src/desk.aivl"), desk).unwrap();
+    let rule = "main next Ticket = next.title != \"\" && next.test != \"\"\n\nauto view Brief request Ask = Reply(delegate: request.echo + view.implement)\n";
+    fs::write(root.join("src/ticket.aivl"), rule).unwrap();
     for (form, values) in [
         ("modules/domain", &["exports=none"][..]),
-        ("modules/desk", &["exports=auto,main", "imports=aiv/tx,domain", "auto.goal=Answer"]),
-        ("access/case", &["test=member", "implement=member", "macro=member"]),
+        ("modules/ticket", &["exports=auto,main", "imports=aiv/tx,domain", "auto.goal=Answer"]),
+        ("access/ticket", &["test=member", "implement=member", "macro=member"]),
         ("web/import", &["list=true"]),
         ("collections/macro", &["limit=8", "write=editor"]),
-        ("queries/derive", &["operation=desk.auto", "reads=implement"]),
+        ("queries/derive", &["operation=ticket.auto", "reads=implement"]),
     ] {
         projects::fill(root, form, values);
     }
     let (good, told, refused) = kit(root, &["check"]);
     assert!(good, "{told}{refused}");
+    projects::fill(root, "access/case", &["opened=member"]);
+    let (good, _, refused) = kit(root, &["check"]);
+    assert!(!good && refused.contains("contracts/access/case.aivf") && refused.contains("no module can have this name"), "{refused}");
     for form in ["outbound/case", "transitions/test"] {
         let (good, _, refused) = kit(root, &["form", form, "host=localhost"]);
         assert!(!good && refused.starts_with("U013 · "), "{refused}");

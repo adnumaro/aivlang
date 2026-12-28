@@ -12,7 +12,7 @@ aivk form web/tasks --project shop list=true
 ```
 
 ```output
-web/tasks · 2 of 2 filled.
+web/tasks · 6 of 6 filled.
 ```
 
 ```text shop/src/sitemap.aivl
@@ -82,9 +82,9 @@ The walk divides a list into pages itself. Which record and which field a person
 
 The walk starts at every page whose address has no field, at those that the contract names in `write`, and at the page of each record. From there it follows each link, also to a page in another state. It sends each [search](a-site.md#a-search) as it stands, once for each other choice in it, once with a word that a record has and once with a word that nothing has.
 
-It goes once for somebody who has not signed in, and once for each role of [the form of access](access-and-roles.md). People send each other links, so every address that one of them comes to is tried for the others too.
+It goes once for somebody who has not signed in, and once for each role of [the form of access](access-and-roles.md). In a service with [several kinds of record](several-kinds.md) it also goes for somebody who has just signed in and has nothing yet, and for somebody who has only records of their own. People send each other links, so every address that one of them comes to is tried for the others too.
 
-It first visits a service without any record. Nobody had thought of that here, and the list is empty. We write a sentence for this case:
+It first visits a service to which nobody has added a record. Nobody had thought of that here, and the list is empty. We write a sentence for this case:
 
 ```run
 sed 's/^tasks page.*/tasks page task.Listed = "Tasks", [rows(page.items), more(page.next)] |> frame/' shop/src/site.aivl > site.txt
@@ -103,6 +103,8 @@ The walk divides a list into pages itself. Which record and which field a person
 Nobody writes them. The Kit starts from a plain task and changes one field after the other. It tries each alternative of a type, a value and none, a list with nothing in it, a very long word and a text with `<` in it. It also tries each number that stands in the rule or in the view, with the one before and the one after it. If the program asks for the time, that is one of these numbers. The [rule of the service](transactions-and-votes.md) then decides. Only what it accepts is a record, as a new one or as a change of another one. So the walk never shows a finished task that nobody could finish.
 
 The Kit goes on until nothing new comes up: no value of a field, no two alternatives of two fields together, and no alternative together with a number. If an alternative is still missing then, it changes up to three fields at once to find it.
+
+With several kinds, a record comes after the one in which it lies. Most of them lie in the record that an operator starts or in one that everybody may see, and one lies in a record of somebody else. In a list nobody has more records of their own than the service lets them create. If the walk found more different ones than all these people together may have, it says so in the line `Not shown`.
 
 The view asks for these records as it asks in the service. Which record a person gets, which of its fields and which forms comes from the same functions that serve them. There is one exception, and the last line says it: the walk itself divides a list into pages. No database runs and no address is opened. A clock stands still, so the same program gives the same answer.
 
@@ -146,7 +148,7 @@ The same holds for a control with choices. If a `select` shows three of the four
 
 A walk that knows that it left something out never ends with `OK`. The line `Not shown` says what that was.
 
-**A limit.** Each person gets at most 1,000 pages, and as many again in the service without any record. The kinds of pages take turns, so a calendar without an end does not use up the pages of the others:
+**A limit.** Each person gets at most 1,000 pages, and as many again in the service to which nobody has added one. The kinds of pages take turns, so a calendar without an end does not use up the pages of the others:
 
 ```run
 aivk walk shop --limit 12
@@ -182,7 +184,7 @@ With `--json`, the field `complete` says whether everything was shown. The comma
 
 ## What it finds
 
-The walk has every rule of [`aivk judge`](judging-a-page.md#what-it-refuses), and seven that need more than one page or a person:
+The walk has every rule of [`aivk judge`](judging-a-page.md#what-it-refuses), and eight that need more than one page or a person:
 
 | Code | What is wrong |
 |---|---|
@@ -193,6 +195,7 @@ The walk has every rule of [`aivk judge`](judging-a-page.md#what-it-refuses), an
 | [`Y016`](diagnostics.md#y016) | An act that does something in the service and that no page offers to anybody |
 | [`Y017`](diagnostics.md#y017) | A page without a link to another page of the site, a form or a button for this person. The button to sign out is none |
 | [`Y018`](diagnostics.md#y018) | An act or a choice that the view leaves out and the service accepts from this person |
+| [`Y020`](diagnostics.md#y020) | A record that the rule accepts and that names more records than an operation of the service can get |
 
 ## What it does not reach
 

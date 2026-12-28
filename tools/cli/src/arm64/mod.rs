@@ -77,7 +77,7 @@ fn runtime() -> Result<Checked> {
         "mem".into(),
         policies,
         &mut sources,
-        Profile::Aiv(Default::default(), None, None, &Default::default(), None, None, None),
+        Profile::Aiv(Default::default(), None, None, &Default::default(), &Default::default(), None, None, None),
         true,
         aiv_core::build::Target::Erlang,
     )
@@ -106,8 +106,8 @@ pub(super) fn build(root: &Path, app: &Checked) -> Result<PathBuf> {
     if !app.canonical
         || app.mode != Entry::Console
         || !app.transitions.is_empty()
-        || app.gate.is_some()
-        || app.web.is_some()
+        || app.guarded()
+        || app.service()
         || !app.external.is_empty()
     {
         return Err(Diagnostic::project(

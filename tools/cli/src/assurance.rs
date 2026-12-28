@@ -149,7 +149,7 @@ fn storage(app: &project::Checked, bundle: &infra::Bundle) -> Value {
         }),
         Some(database::Storage::Transaction(seal, _, read_only)) => json!({
             "status":"declared", "mode":"sealed", "cipher":seal.cipher,
-            "read_only":read_only, "guarded":app.gate.is_some(),
+            "read_only":read_only, "guarded":app.guarded(),
             "plaintext_fields":app.gate.as_ref().map_or(0, |g| g.exposed.len())
         }),
     }
@@ -207,10 +207,12 @@ fn observe(args: &Args, root: &Path, report: &mut Value) -> Result<(), Diagnosti
         controls["external"] = external(&app.external);
     }
     controls["storage"] = storage(&app, bundle);
-    if let Some(web) = &app.web {
+    if app.service() {
+        let one = app.web.iter().filter_map(|web| web.report["queries"].as_object()).map(|own| own.len());
+        let kinds = app.kinds.iter().filter_map(|kind| kind.served.as_ref()).map(|web| web.post.len());
         controls["compiler"]["web"] = json!({
             "guarded": true,
-            "queries":web.report["queries"].as_object().unwrap().len(),
+            "queries":one.chain(kinds).sum::<usize>(),
             "contract_sha256":crate::runtime::shape_id(&crate::web::document(&app)?.to_string())
         });
     }
@@ -231,7 +233,7 @@ fn observe(args: &Args, root: &Path, report: &mut Value) -> Result<(), Diagnosti
             path: root.into(),
             postgres: namespace.clone(),
         };
-        let guarded = app.gate.is_some();
+        let guarded = app.guarded();
         controls["postgres"] = if !app.shards().is_empty() {
             match target.observe_cluster(&app, true, true) {
                 Ok(report) => {

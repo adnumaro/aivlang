@@ -405,7 +405,7 @@ fn run_cases() {
     let mut f = Fixture::with_review_role(true);
     let project = f.root.path().join("candidate");
     let project = project.as_path();
-    let program = f.root.path().join("review.escript");
+    let program = f.root.path().join("document.escript");
     let reference = Path::new("../../examples/review");
     let package = if let Some(run) = &run {
         let (kit, ns, bytes) = run.prepare(project);
@@ -432,10 +432,10 @@ fn run_cases() {
                 .output()
                 .unwrap();
             assert!(built.status.success(), "build failed");
-            fs::read(project.join("build/review.escript")).unwrap()
+            fs::read(project.join("build/document.escript")).unwrap()
         } else {
             assert!(!case_sha.is_empty());
-            let bytes = fs::read(reference.join("build/review.escript")).unwrap();
+            let bytes = fs::read(reference.join("build/document.escript")).unwrap();
             assert_eq!(fingerprint(&bytes), program_sha, "wrong service package");
             bytes
         }

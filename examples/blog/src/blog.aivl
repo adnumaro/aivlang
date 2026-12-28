@@ -1,0 +1,1 @@
+main next Blog = next.name != ""

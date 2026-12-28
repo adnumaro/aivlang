@@ -121,6 +121,25 @@ fn lessons_and_discovery_use_the_checked_program() {
     projects::command(&service, "aivk form pages/sitemap view=site.view One.path=/desk/{key}/ Numbered.path=/number/{number}/");
     projects::command(&service, line("aivk form"));
     assert!(kit(&service, &["check"]).starts_with("OK · 5 modules"));
+    // The lesson on several kinds is a whole service with its commands and its sources.
+    let kinds = kit(root, &["teach", "--kinds"]);
+    kit(root, &["new", "several", "--web"]);
+    let several = root.join("several");
+    for folder in ["src", "contracts"] {
+        fs::remove_dir_all(several.join(folder)).unwrap();
+        fs::create_dir(several.join(folder)).unwrap();
+    }
+    let config = fs::read_to_string(several.join("aiv.toml")).unwrap();
+    fs::write(several.join("aiv.toml"), config.replacen("entry = \"task\"", "entry = \"shop\"", 1)).unwrap();
+    for part in kinds.split("\nsrc/").skip(1) {
+        let (file, text) = part.split_once('\n').unwrap();
+        let text = text.split("\nA role counts").next().unwrap();
+        fs::write(several.join("src").join(file), format!("{text}\n")).unwrap();
+    }
+    for line in kinds.lines().filter(|line| line.starts_with("aivk form")) {
+        projects::command(&several, line);
+    }
+    assert!(kit(&several, &["check"]).starts_with("OK · 4 modules"));
     // The cases of this lesson hold for the service of the repository, beside its own.
     let cases = kit(root, &["teach", "--cases"]);
     let (_, taught) = cases.split_once("holds each one:\n").unwrap();

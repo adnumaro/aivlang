@@ -8,10 +8,8 @@
 -include("../../../../packages/http/listen.hrl").
 -include("../../../../packages/server/identity.hrl").
 -include("../../../../packages/server/access.hrl").
+-include("../../../../packages/server/gate.hrl").
 -include("../../../../packages/server/seal.hrl").
-
-%% This host has no database, so no request of a namespace with its people in rows.
-people_timed(Db) -> Db.
 
 main([Path,"kept"]) -> kept(Path);
 main([Path]) ->

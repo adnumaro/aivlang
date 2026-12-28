@@ -17,16 +17,16 @@
     "write": "owner",
     "writer": "sealed_per_revision"
   },
-  "effects": {"review.main": []},
-  "entry": "review",
+  "effects": {"document.main": []},
+  "entry": "document",
   "modules": {
-    "domain": {"calls": [], "exports": [], "grants": [], "imports": []},
-    "review": {
+    "document": {
       "calls": [],
       "exports": ["main"],
       "grants": [],
       "imports": ["aiv/protocol", "domain"]
-    }
+    },
+    "domain": {"calls": [], "exports": [], "grants": [], "imports": []}
   },
   "ok": true,
   "storage": {

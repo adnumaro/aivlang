@@ -15,9 +15,9 @@ fn private_history_survives_route_and_key_rotation_but_rejects_reinterpretation(
     let mut directory = owned::directory(&f, &policy);
     f.replace_directory(&directory);
     f.activate(&project, 0);
-    let body = json!({"id":"example","value":{"title":"First","status":"Open","effort":9,"notes":PRIVATE}}).to_string();
+    let body = json!({"id":"example","value":related::seed()}).to_string();
     let mut original = f.start_with_trace(&project, true);
-    let create = |token| request(&original.address, token, "POST", "/tasks", &body, 200);
+    let create = |token| request(&original.address, token, "POST", "/projects", &body, 200);
     // Both owners may create concurrently with the same request ID, even
     // when the application values are identical.
     let owner = f.owner.as_str();
@@ -33,12 +33,12 @@ fn private_history_survives_route_and_key_rotation_but_rejects_reinterpretation(
         &original.address,
         &f.editor,
         "GET",
-        &format!("/tasks/{key}"),
+        &format!("/projects/{key}"),
         "",
         403,
     );
-    let form = project.join("contracts/web/tasks.aivf");
-    let quota = |value: &str| projects::fill(&project, "web/tasks", &[value]);
+    let form = project.join("contracts/web/projects.aivf");
+    let quota = |value: &str| projects::fill(&project, "web/projects", &[value]);
 
     // Try to assign the known private key to a different subject using
     // an otherwise valid per-record directory for the same application.
@@ -62,7 +62,7 @@ fn private_history_survives_route_and_key_rotation_but_rejects_reinterpretation(
     // A route change can be approved in place. The previous host will
     // lose access even if it is later handed its old local directory.
     fs::remove_file(form).unwrap();
-    projects::fill(&project, "web/private_tasks", &["list=true", "owned=2"]);
+    projects::fill(&project, "web/private_projects", &["list=true", "owned=2"]);
     let renamed = inspect(&project);
     directory["policy"] = renamed["access"]["policy"].clone();
     f.replace_directory(&directory);
@@ -70,7 +70,7 @@ fn private_history_survives_route_and_key_rotation_but_rejects_reinterpretation(
     let mut stale = directory.clone();
     stale["policy"] = policy["access"]["policy"].clone();
     f.replace_directory(&stale);
-    request(&original.address, &f.owner, "POST", "/tasks", &body, 403);
+    request(&original.address, &f.owner, "POST", "/projects", &body, 403);
     let mut trace = original.child.stderr.take().unwrap();
     drop(original);
     let mut bytes = vec![];
@@ -103,14 +103,14 @@ fn private_history_survives_route_and_key_rotation_but_rejects_reinterpretation(
             &rotated.address,
             &f.owner,
             "POST",
-            "/private_tasks",
+            "/private_projects",
             &body,
             200
         ),
         receipt
     );
     assert_eq!(
-        request(&rotated.address, &f.owner, "GET", "/private_tasks", "", 200),
+        request(&rotated.address, &f.owner, "GET", "/private_projects", "", 200),
         json!({"items":[{"key":key,"version":1}],"next":null})
     );
     assert_eq!(
@@ -118,7 +118,7 @@ fn private_history_survives_route_and_key_rotation_but_rejects_reinterpretation(
             &rotated.address,
             &f.editor,
             "POST",
-            "/private_tasks",
+            "/private_projects",
             &body,
             200
         ),
@@ -128,7 +128,7 @@ fn private_history_survives_route_and_key_rotation_but_rejects_reinterpretation(
         &rotated.address,
         &f.editor,
         "GET",
-        &format!("/private_tasks/{key}"),
+        &format!("/private_projects/{key}"),
         "",
         403,
     );

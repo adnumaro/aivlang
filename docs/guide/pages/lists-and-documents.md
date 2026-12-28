@@ -7,8 +7,6 @@ In this guide a project holds several lists whose items refer to each other, suc
 A board has columns, and each card is in one of them. The types are ordinary lists, and every item has an `id`:
 
 ```toml
-entry = "board"
-
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"
@@ -45,8 +43,8 @@ cd ..
 ```
 
 ```output
-access/board · 7 of 7 filled.
-web/boards · 2 of 2 filled.
+access/board · 11 of 11 filled.
+web/boards · 6 of 6 filled.
 collections/columns · 6 of 6 filled.
 collections/cards · 6 of 6 filled.
 ```
@@ -100,8 +98,6 @@ The whole board is one record with one version. It is simple, and every change s
 `document=true` gives each item of a list a version of its own. Here each column becomes a document, together with its cards. We also say with `rooms=true` that people work on them together. The rest of the project is as before:
 
 ```toml
-entry = "board"
-
 [encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"
@@ -136,8 +132,8 @@ cd ..
 ```
 
 ```output
-access/board · 7 of 7 filled.
-web/boards · 2 of 2 filled.
+access/board · 11 of 11 filled.
+web/boards · 6 of 6 filled.
 collections/columns · 6 of 6 filled.
 collections/cards · 6 of 6 filled.
 ```

@@ -47,7 +47,7 @@ pub(crate) fn validate(app: &Checked, policy: &str) -> Result<Vec<Value>, Diagno
     {
         if app.mode != Entry::Console
             || !app.canonical
-            || app.gate.is_some()
+            || app.guarded()
             || !ADAPTERS.iter().any(|a| a.module == name)
         {
             return Err(Diagnostic::project(

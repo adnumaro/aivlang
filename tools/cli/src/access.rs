@@ -1,6 +1,6 @@
 //! Derive a field filter and a separately bound storage format. The voter
 //! never receives credentials, the identity directory or the disclosure map.
-use crate::{Diagnostic, project::Checked, resources::Record, runtime};
+use crate::{Diagnostic, project::Checked, resources, runtime};
 use aiv_transition::{Access, Web, form::text_of};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -140,7 +140,8 @@ pub(crate) fn check(
         ]);
     }
     let digest = runtime::shape_id(&terms.to_string());
-    let shown = Record::new(&policy, web).shown(roles.keys());
+    let store = resources::records(Some(&policy), web, &BTreeMap::new());
+    let shown = store.iter().flat_map(|store| store.shown(roles.keys())).collect();
     Ok(Gate {
         policy,
         digest,
@@ -155,6 +156,11 @@ pub(crate) fn check(
 }
 
 impl Gate {
+    /// Whether somebody without a role reads a part of a record.
+    pub(crate) fn can_open(&self) -> bool {
+        self.roles.values().any(|label| label == "public")
+    }
+
     pub(crate) fn can_read(&self, role: &str, field: &str) -> bool {
         self.roles.get(field).is_some_and(|label| match label.as_str() {
             "public" => true,
@@ -164,27 +170,11 @@ impl Gate {
         })
     }
 
-    /// Whether somebody who has not signed in reads a part of a record.
-    pub(crate) fn open(&self) -> bool {
-        self.shown.iter().any(|(field, _)| self.can_read("public", field))
-    }
-
-    /// The fields that a page gets, each with who reads it.
-    pub(crate) fn readers(&self) -> BTreeMap<&str, &str> {
-        let reader = |(field, _): &'_ (String, bool)| self.roles.get_key_value(field);
-        let named = self.shown.iter().filter_map(reader);
-        named.map(|(field, role)| (field.as_str(), role.as_str())).collect()
-    }
-
     pub fn report(&self) -> Value {
         let mut report = json!({"policy":self.digest,"vote":if self.unary {"predicate"}else{"decision"},"read":self.roles,"sql_plaintext":self.exposed,"write":"owner","publish":self.policy.publish,"minimum":self.policy.minimum,"identity":"operator_directory","delivery":"filtered","writer":"sealed_per_revision","receipts":"same_actor","request_ids":"per_actor_and_record"});
         if self.owned.is_some() {
             report["identity"] = json!("operator_owners");
             report["delivery"] = json!("owner_only");
-            if let Some(role) = &self.policy.share {
-                report["delivery"] = json!("filtered");
-                report["share"] = json!(role);
-            }
             report["request_ids"] = json!("per_owner");
         }
         if self.related.is_some() {

@@ -246,6 +246,10 @@ fn roles_that_somebody_took_away_wait_for_an_approval() {
     desk.sign("alice");
     desk.good(&["build"]);
     fs::remove_dir_all(desk.root().join("contracts/access")).unwrap();
+    // Without roles the project has to say where it starts.
+    desk.refused(&["build"], "aiv.toml names no entry");
+    let config = fs::read_to_string(desk.root().join("aiv.toml")).unwrap();
+    fs::write(desk.root().join("aiv.toml"), format!("entry = \"task\"\n{config}")).unwrap();
     desk.refused(&["build"], "\n  - access/task\n");
 }
 

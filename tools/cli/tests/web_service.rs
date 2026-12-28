@@ -90,37 +90,28 @@ fn a_list_of_the_records_is_an_explicit_grant() {
 }
 
 #[test]
-fn owned_mode_and_quota_bind_storage_separately_from_routes() {
+fn owned_mode_and_quota_bind_the_forms_separately_from_the_types() {
     let (report, _) = inspect(&["list=true", "owned=2"]);
-    assert_eq!(report["access"]["identity"], "operator_owners");
-    assert_eq!(report["access"]["delivery"], "owner_only");
-    assert_eq!(report["web"]["get"], "owner");
-    assert_eq!(report["web"]["put"], "owner_update");
-    assert_eq!(
-        report["web"]["owned"],
-        json!({"method":"POST","path":"/tasks","quota":2,"key":"host","request_ids":"per_owner"})
-    );
+    let records = &report["records"];
+    assert_eq!((&records["identity"], &records["request_ids"]), (&json!("database"), &json!("per_person_and_record")));
+    let task = &records["kinds"][0];
+    assert_eq!((&task["owned"], &task["write"], &task["address"]), (&json!(2), &json!("owner"), &json!("/tasks")));
     let (ordinary, doc) = inspect(&["list=true"]);
-    assert!(ordinary["web"].get("owned").is_none());
+    assert_eq!(ordinary["records"], Value::Null);
     assert!(doc["paths"]["/tasks"].get("post").is_none());
-    assert_eq!(report["web"]["queries"], ordinary["web"]["queries"]);
-    for other in [
-        ordinary,
-        inspect(&["list=true", "owned=1"]).0,
-        inspect(&["list=true", "owned=64"]).0,
-    ] {
-        assert_ne!(other["access"]["policy"], report["access"]["policy"]);
-        assert_ne!(
-            other["transaction"]["namespace_shape"],
-            report["transaction"]["namespace_shape"]
-        );
+    assert_ne!(ordinary["transaction"]["namespace_shape"], report["transaction"]["namespace_shape"]);
+    // What a person may do is in the forms, which an operator activates. The namespace stays.
+    for other in ["owned=1", "owned=100000"] {
+        let (other, _) = inspect(&["list=true", other]);
+        assert_ne!(other["records"]["policy"], records["policy"]);
+        assert_eq!(other["transaction"], report["transaction"]);
     }
     // The form has the name of the address.
     let dir = projects::example("tasks");
     fs::remove_file(dir.path().join("contracts/web/tasks.aivf")).unwrap();
     projects::fill(dir.path(), "web/private_tasks", &["list=true", "owned=2"]);
     let (renamed, _) = reports(dir.path());
-    assert_ne!(renamed["access"]["policy"], report["access"]["policy"]);
+    assert_eq!(renamed["records"]["kinds"][0]["address"], "/private_tasks");
     assert_eq!(renamed["transaction"], report["transaction"]);
 }
 
@@ -156,7 +147,7 @@ fn owned_openapi_has_host_assigned_keys_and_exact_creation_receipts() {
     assert_eq!(receipt["properties"]["commit"]["const"], true);
     assert_eq!(receipt["properties"]["version"]["const"], 1);
     let key = &receipt["properties"]["key"];
-    assert_eq!(key["pattern"], "^[0-9a-f]{64}[.](01|02)$");
+    assert_eq!(key["pattern"], "^[0-9a-f]{32}$");
     for op in [&record["get"], put, query] {
         assert_eq!(op["parameters"][0]["schema"], *key);
         assert_eq!(response(op)["properties"]["key"], *key);
@@ -187,11 +178,11 @@ fn refused(root: &Path, code: &str, hint: &str) {
 fn owned_rejects_publication_and_plaintext_projections() {
     let dir = tasks(&["list=true", "owned=2"]);
     projects::fill(dir.path(), "access/task", &["sql.plaintext=notes"]);
-    refused(dir.path(), "H001", "owned");
+    refused(dir.path(), "U017", "sql.plaintext");
     let dir = projects::example("review");
     projects::fill(dir.path(), "access/document", &["sql.plaintext=none"]);
     projects::fill(dir.path(), "web/docs", &["list=true", "owned=2"]);
-    refused(dir.path(), "H001", "owned");
+    refused(dir.path(), "U017", "publish.field");
 }
 
 #[test]

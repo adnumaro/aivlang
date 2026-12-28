@@ -133,11 +133,12 @@ pub(super) fn obeyed(
     app: &project::Checked,
     totals: &mut [usize; 3],
 ) {
-    // A type that says nothing, on every parameter without one.
+    // A type that says nothing, on every parameter without one. Whoever writes the key of a
+    // record imports its store, and a module that only passes keys on does not.
     let (added, n) = spoiled(sources, app, |old, ty| {
         let open = ty.split(|c: char| !c.is_alphanumeric());
         let open = open.into_iter().any(|word| word.len() == 1);
-        (old.is_none() && !open).then(|| format!(" {ty}"))
+        (old.is_none() && !open && !ty.contains(".Key")).then(|| format!(" {ty}"))
     });
     let (after, left, rounds) = follow(config, beside, added);
     assert_eq!(rounds, 0, "a refusal for an annotation");

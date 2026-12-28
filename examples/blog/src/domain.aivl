@@ -1,0 +1,4 @@
+Status = Draft | Published
+Blog(name String)
+Post(blog blog.Key, slug String, title String, body String, status Status)
+Comment(post post.Key, text String)

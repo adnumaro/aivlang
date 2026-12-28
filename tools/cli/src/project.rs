@@ -98,6 +98,10 @@ pub struct Checked {
     pub vote_shape: Option<String>,
     pub gate: Option<crate::access::Gate>,
     pub web: Option<crate::web::Service>,
+    /// Each kind of record of a service with roles. In a service whose people are in the
+    /// database `gate` and `web` have nothing, and `rows` has what the kinds have together.
+    pub(crate) kinds: Vec<crate::kinds::Kind>,
+    pub(crate) rows: Option<crate::kinds::Rows>,
     pub(crate) pages: Option<crate::pages::Site>,
     pub(crate) acts: Option<crate::acts::Acts>,
     /// The files that a page can name, and each address of the source that names one, with
@@ -140,6 +144,16 @@ impl Checked {
         self.web.as_ref().map_or(&[], |web| &web.shards)
     }
 
+    /// Whether people reach records of the program with a role.
+    pub(crate) fn guarded(&self) -> bool {
+        !self.kinds.is_empty()
+    }
+
+    /// Whether the program answers requests for its records.
+    pub(crate) fn service(&self) -> bool {
+        self.web.is_some() || self.rows.is_some()
+    }
+
     pub fn movable(&self) -> bool {
         self.web.as_ref().is_some_and(|web| web.rebalance)
     }
@@ -155,6 +169,7 @@ pub enum Profile<'a> {
         crate::inputs::Contracts,
         Option<&'a aiv_transition::Access>,
         Option<&'a aiv_transition::Web>,
+        &'a BTreeMap<String, aiv_transition::KindForms>,
         &'a crate::outbound::Destinations,
         Option<&'a aiv_transition::Delivery>,
         Option<&'a aiv_transition::Pages>,
@@ -165,6 +180,7 @@ pub enum Profile<'a> {
 
 pub const FLOW: &str = aiv_standard::FLOW;
 pub const DICT: &str = aiv_collections::DICT;
+pub(crate) const DICT_MODULE: &str = "aiv/dict";
 
 /// Every module of Aiv that an application can import by a fixed name, with its source.
 pub(crate) fn library() -> impl Iterator<Item = (&'static str, &'static str)> {
@@ -1556,6 +1572,7 @@ fn check_once(
         dispatch,
         access,
         web,
+        kinds,
         pages,
         acts,
         entry,
@@ -1599,17 +1616,12 @@ fn check_once(
             }
             app.web = Some(crate::web::check(app, web, rule)?);
         }
-        if let Some(gate) = &app.gate
-            && gate.policy.share.is_some()
-            && !crate::web::people(app)
-        {
-            return Err(Diagnostic::project(
-                "P430",
-                format!(
-                    "contracts/{}.aivf · share.by goes with a web service in which people create their own records, as aivk form web/tasks list=true owned=100. It cannot have a collection, a queue or records with operations of their own.",
-                    gate.policy.form
-                ),
-            ));
+        match kinds.is_empty() {
+            true => app.kinds.extend(crate::kinds::of_file(app)),
+            false => {
+                let paged = pages.is_some();
+                (app.kinds, app.rows) = crate::kinds::check(app, &kinds, paged).map(|(all, rows)| (all, Some(rows)))?;
+            }
         }
         app.manifest_hash = runtime::shape_id(config);
         app.external = crate::external::validate(
@@ -1638,6 +1650,7 @@ fn check_once(
         crate::inputs::parse(inputs, &modules, sources)?,
         access.as_ref(),
         web.as_ref(),
+        &kinds,
         &outbound,
         dispatch.as_ref(),
         pages.as_ref(),
@@ -1704,6 +1717,35 @@ fn deciding(
     let own = sources.iter().filter(|(name, _)| kept.contains(name.as_str()));
     let own = own.map(|(name, text)| (name.clone(), text.clone())).collect();
     ("aiv/records/v1 with pages", forms.to_string(), own)
+}
+
+/// The store of a kind of record needs the types of its fields. A module that has them, or that
+/// one of those needs, gets the type of a key from the module that has nothing else.
+fn key_modules(records: &[resources::Record], parsed: &mut BTreeMap<String, UntypedModule>) {
+    use aiv_core::ast::Definition;
+    let stores: BTreeSet<_> = records.iter().map(|record| format!("{}{}", resources::PREFIX, record.name)).collect();
+    let mut open: Vec<_> = stores.iter().cloned().collect();
+    let mut below = BTreeSet::new();
+    while let Some(name) = open.pop() {
+        let Some(ast) = parsed.get(&name) else { continue };
+        let needs = ast.dependencies(Target::Erlang).into_iter().map(|(name, _)| name.to_string());
+        for need in needs.filter(|need| !need.starts_with("aiv/")) {
+            if below.insert(need.clone()) {
+                open.push(need);
+            }
+        }
+    }
+    for name in below {
+        let Some(ast) = parsed.get_mut(&name) else { continue };
+        for item in &mut ast.definitions {
+            if let Definition::Import(import) = &mut item.definition
+                && stores.contains(import.module.as_str())
+                && let Some(kind) = import.module.strip_prefix(resources::PREFIX)
+            {
+                import.module = format!("{}{kind}", resources::KEYS).into();
+            }
+        }
+    }
 }
 
 fn source_of(module: &str) -> serde_json::Value {
@@ -1794,7 +1836,8 @@ fn infer_modules(
         Profile::Aiv(_, access, ..) => access,
         Profile::Gleam(_) => None,
     };
-    let guarded = access.is_some();
+    let no_kinds = BTreeMap::new();
+    let mut kinds = &no_kinds;
     let mut web = None;
     let mut inputs = crate::inputs::Contracts::new();
     let none = crate::outbound::Destinations::new();
@@ -1803,14 +1846,16 @@ fn infer_modules(
     let (mut paged, mut asked) = (None, None);
     match profile {
         Profile::Gleam(sidecar) => contracts = sidecar,
-        Profile::Aiv(contracts, _, config, approved, queued, pages, acts) => {
-            (paged, asked) = (pages, acts);
+        Profile::Aiv(contracts, _, config, own, approved, queued, pages, acts) => {
+            (paged, asked, kinds) = (pages, acts, own);
             inputs = contracts;
             web = config;
             destinations = approved;
             dispatch = queued;
         }
     }
+    let guarded = access.is_some() || !kinds.is_empty();
+    let records = resources::records(access, web, kinds);
     if let Some(name) = policies.keys().find(|name| name.starts_with("aiv/")) {
         return Err(Diagnostic::project(
             "A005",
@@ -1821,9 +1866,10 @@ fn infer_modules(
     let mut stores = resources::expand(&mut policies)?;
     let mut names = Index::default();
     if !is_gleam {
-        let record = access.map(|access| resources::Record::new(access, web));
-        names = Index::build(sources, &policies, destinations, record.as_ref())?;
-        for (module, function, selection) in web.iter().flat_map(|web| web.routes()) {
+        names = Index::build(sources, &policies, destinations, &records)?;
+        let own = kinds.values().filter_map(|kind| kind.web.as_ref());
+        let routes = web.iter().flat_map(|web| web.routes()).chain(own.flat_map(|web| web.routes()));
+        for (module, function, selection) in routes {
             if let Some(source) = sources.get(module) {
                 names.view(module, source, function, selection, inputs.get(module))?;
             }
@@ -1954,6 +2000,12 @@ fn infer_modules(
         parsed.insert(name.clone(), backend::parse(&name, &source)?);
         sources.insert(name, source);
     }
+    // Only whoever imports a store can name the key of its records.
+    let named = |path: &str| path.strip_prefix(resources::KEYS).is_some_and(|kind| stores.iter().any(|store| store == kind));
+    for (name, source) in names.keys().filter(|(path, _)| named(path)) {
+        parsed.insert(name.clone(), backend::parse(name, source)?);
+        sources.insert(name.clone(), source.clone());
+    }
     for client in &clients {
         let name = format!("{}{client}", crate::outbound::PREFIX);
         let source = crate::outbound::source(client, &destinations[client]);
@@ -1961,7 +2013,11 @@ fn infer_modules(
         sources.insert(name, source);
     }
     if !policies.contains_key(&entry) {
+        let form = if kinds.is_empty() { access.is_some() } else { true };
         let why = match valid_name(&entry) {
+            true if form => format!(
+                "The form contracts/access/{entry}.aivf has its rule in main of src/{entry}.{EXT}, which does not exist or has no form."
+            ),
             true => format!(
                 "The program starts in {entry}, and src/{entry}.{EXT} does not exist or has no form."
             ),
@@ -2043,6 +2099,12 @@ fn infer_modules(
     if let Some(config) = web.filter(|w| !w.reads.is_empty()) {
         crate::web::project(&entry, &mut parsed, &config.routes())?;
     }
+    for (name, kind) in kinds {
+        if let Some(config) = kind.web.as_ref().filter(|web| !web.reads.is_empty()) {
+            crate::web::project(name, &mut parsed, &config.routes())?;
+        }
+    }
+    key_modules(&records, &mut parsed);
     let order = order(&parsed, target)?;
     let bare = names.bare(&parsed, &policies);
     let vote = !is_gleam
@@ -2051,12 +2113,16 @@ fn infer_modules(
             .get(&format!("{entry}.main"))
             .is_some_and(BTreeSet::is_empty);
     // The host gives the key and the stored value their types.
-    let mut given = match (parsed.get(&entry), sources.get(&entry)) {
-        (Some(ast), Some(source)) if vote => {
-            annotations::needless(&entry, source, ast, &crate::inputs::given(ast, source))
+    let pure = |name: &str| contracts.get(&format!("{name}.main")).is_some_and(BTreeSet::is_empty);
+    // Each kind of record has a rule of its own.
+    let others: BTreeSet<_> = kinds.keys().map(String::as_str).filter(|name| **name != *entry && pure(name)).collect();
+    let rules = || std::iter::once(entry.as_str()).filter(|_| vote).chain(others.iter().copied());
+    let mut given = Vec::new();
+    for name in rules() {
+        if let (Some(ast), Some(source)) = (parsed.get(name), sources.get(name)) {
+            given.extend(annotations::needless(name, source, ast, &crate::inputs::given(ast, source)));
         }
-        _ => vec![],
-    };
+    }
     for (function, takes) in crate::pages::given(paged, asked) {
         let home = paged.map_or("", |spec| spec.module.as_str());
         let (module, name) = function.split_once('.').expect("a judged name");
@@ -2073,6 +2139,9 @@ fn infer_modules(
     } else {
         None
     };
+    for name in others.iter().copied() {
+        parsed.get_mut(name).and_then(crate::inputs::bind_vote);
+    }
     let explain_vote = |mut error: Diagnostic| {
         if let Some(span) = mixed
             && (error.code == "D004" || (error.module == entry && span.contains(error.offset)))
@@ -2137,8 +2206,9 @@ fn infer_modules(
         },
     )
     .map_err(explain_vote)?;
-    let known: BTreeSet<_> = needless.iter().map(|n| n.cut.start).collect();
-    let known = |n: &Needless| n.cut.module == entry && known.contains(&n.cut.start);
+    let known: BTreeSet<_> = needless.iter().map(|n| (n.cut.module.clone(), n.cut.start)).collect();
+    let ruled: BTreeSet<_> = rules().map(str::to_owned).collect();
+    let known = |n: &Needless| ruled.contains(&n.cut.module) && known.contains(&(n.cut.module.clone(), n.cut.start));
     needless.extend(given.into_iter().filter(|n| !known(n)));
     // The author did not write the annotations of a generated body.
     needless.retain(|n| !policies.get(&n.cut.module).is_some_and(|p| p.generated));
@@ -2278,6 +2348,8 @@ fn infer_modules(
         vote_shape,
         gate: None,
         web: None,
+        kinds: Vec::new(),
+        rows: None,
         pages: None,
         acts: None,
         statics: None,
