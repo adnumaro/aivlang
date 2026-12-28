@@ -1,6 +1,6 @@
 //! The tables and functions without a service. The service login sends the
 //! statements, and the deployment login is no superuser, as in a deployment.
-use aiv_postgres::policy::{self, Forms, KindRow, Plan, Start, Token, Wrapped};
+use aiv_postgres::policy::{self, Before, Forms, KindRow, Named, Person, Plan, Start, Token, Wrapped};
 use postgres::{Client, NoTls, error::SqlState};
 use sha2::{Digest, Sha256};
 use std::{
@@ -35,6 +35,16 @@ fn kinds(share: &str, owned: i32) -> Vec<KindRow> {
 
 fn hash(text: &str) -> Vec<u8> {
     Sha256::digest(text.as_bytes()).to_vec()
+}
+
+/// The number of a person. A service takes 16 random bytes.
+fn number(name: &str) -> Vec<u8> {
+    hash(name)[..16].to_vec()
+}
+
+/// What `keys` gets for somebody new.
+fn named(name: &str) -> Named {
+    Named { keys: Wrapped { mark: vec![7; 8], sealed: seal(&format!("keys {name}")) }, name: hash(&format!("name {name}")) }
 }
 
 pub(super) struct Space {
@@ -140,17 +150,22 @@ impl Space {
         Service { db, own: Program { schema, proof: PROOF, share: self.share, owned: self.owned, lowest: 2 } }
     }
 
+    /// Somebody by their name, with a row for `keys` if they are not there.
+    fn person(&self, name: &str) -> Person {
+        let role = self.role();
+        let there = policy::person(&mut self.deployer(), &self.plan(&role, true), &named(name).name).unwrap();
+        Person { number: number(name), new: there.is_none().then(|| named(name)) }
+    }
+
     fn add(&self, name: &str, secret: &str) {
         let role = self.role();
         let row = Token {
             token: &hash_twice(secret),
-            person: &hash(name),
+            person: &self.person(name),
             sealed: &seal(secret),
         };
-        assert_eq!(
-            policy::add_token(&mut self.deployer(), &self.plan(&role, true), &row),
-            Ok(true)
-        );
+        let added = policy::add_token(&mut self.deployer(), &self.plan(&role, true), &row);
+        assert!(added.unwrap().is_some());
     }
 
     fn issues(&self) -> Vec<String> {
@@ -353,8 +368,34 @@ impl Service {
         role: i16,
         token: &[u8],
     ) -> bool {
+        let row = self.arrival(person);
+        self.share_row(kind, name, record, (person, &number(person)), role, token, &row) == Ok(1)
+    }
+
+    /// The row that a service sends along: one for a name that `keys` does not have yet.
+    fn arrival(&mut self, person: &str) -> [Vec<u8>; 3] {
+        let Named { keys, name } = named(person);
+        let there = format!("SELECT count(*) FROM {}.keys WHERE name = $1", self.own.schema);
+        match self.db.query_one(&there, &[&name]).unwrap().get::<_, i64>(0) {
+            0 => [keys.mark, keys.sealed, name],
+            _ => [vec![], vec![], vec![]],
+        }
+    }
+
+    /// The same with any number and any row. An error is the one of PostgreSQL.
+    #[allow(clippy::too_many_arguments)]
+    fn share_row(
+        &mut self,
+        kind: i64,
+        name: &str,
+        record: &str,
+        (person, number): (&str, &[u8]),
+        role: i16,
+        token: &[u8],
+        [mark, keys, digest]: &[Vec<u8>; 3],
+    ) -> Result<i32, SqlState> {
         let sql = format!(
-            "SELECT {}.share($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
+            "SELECT {}.share($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)",
             self.own.schema
         );
         let on = if kind == CHILD { "shop" } else { record };
@@ -370,15 +411,18 @@ impl Service {
                     &hash(record),
                     &hash(on),
                     &seal(&format!("{on} {name}")),
-                    &hash(person),
+                    &number,
                     &role,
                     &seal(&format!("{record} {person}")),
                     &seal("history"),
                     &at(),
+                    mark,
+                    keys,
+                    digest,
                 ],
             )
-            .unwrap()
-            .get(0)
+            .map(|row| row.get(0))
+            .map_err(|error| error.code().unwrap().clone())
     }
 
     fn write(&mut self, name: &str, record: &str, request: &str, revision: i64) -> Option<i64> {
@@ -522,6 +566,75 @@ fn only_the_form_and_the_own_role_say_who_may_share() {
     assert!(!service.share("alice", "one", "dora", 1));
 }
 
+/// The service login has no right on `keys` but to read it. The function `share` puts somebody in,
+/// and only together with a role, under a name that nobody has, and wrapped as the service is.
+#[test]
+fn only_a_role_brings_somebody_new_into_the_keys() {
+    let mut space = Space::new("owner", 5);
+    for name in ["alice", "bob"] {
+        space.add(name, name);
+    }
+    let mut service = space.service();
+    assert!(service.create("alice", "one"));
+    let there = "SELECT count(*) FROM $S.keys";
+    assert_eq!(space.one::<i64>(there), 3);
+    let token = hash("alice");
+    let row = |name: &str| { let Named { keys, name } = named(name); [keys.mark, keys.sealed, name] };
+    let none = || [vec![], vec![], vec![]];
+    let (carol, bob, dora) = (number("carol"), number("bob"), number("dora"));
+    let mut share = |who: &str, person: (&str, &[u8]), role, token: &[u8], row: &[Vec<u8>; 3]| service.share_row(OWN, who, "one", person, role, token, row);
+    // Refused: no right to share, a role that nobody gives, a token that nobody has.
+    assert_eq!(share("bob", ("carol", &carol), 1, &hash("bob"), &row("carol")), Ok(0));
+    assert_eq!(share("alice", ("carol", &carol), 3, &token, &row("carol")), Ok(0));
+    assert_eq!(share("alice", ("carol", &carol), 1, &hash("nobody"), &row("carol")), Ok(0));
+    // Nothing to take away is no refusal, and no role either.
+    assert_eq!(share("alice", ("carol", &carol), 0, &token, &row("carol")), Ok(1));
+    // Somebody has the name, or the number. Then the service has to look again.
+    assert_eq!(share("alice", ("carol", &carol), 1, &token, &row("bob")), Ok(2));
+    assert_eq!(share("alice", ("bob", &bob), 1, &token, &row("carol")), Ok(2));
+    // Another root has wrapped the table since the service started.
+    let [_, keys, digest] = row("carol");
+    assert_eq!(share("alice", ("carol", &carol), 1, &token, &[vec![8; 8], keys.clone(), digest.clone()]), Ok(2));
+    // Nobody has this number, and no row comes along, or one without a name.
+    assert_eq!(share("alice", ("carol", &carol), 1, &token, &none()), Ok(2));
+    assert_eq!(share("alice", ("carol", &carol), 1, &token, &[vec![7; 8], keys.clone(), vec![]]), Ok(2));
+    // The function makes the holder itself, so a longer number is no other sort of row.
+    let long = [number("carol"), vec![0]].concat();
+    assert_eq!(share("alice", ("carol", &long), 1, &token, &row("carol")), Err(SqlState::CHECK_VIOLATION));
+    assert_eq!((space.one::<i64>(there), space.one::<i64>("SELECT count(*) FROM $S.grants")), (3, 1));
+
+    // With the role the row is there, once, and the next role needs none.
+    assert_eq!(share("alice", ("carol", &carol), 1, &token, &row("carol")), Ok(1));
+    assert_eq!(share("alice", ("carol", &carol), 2, &token, &none()), Ok(1));
+    assert_eq!(share("alice", ("carol", &carol), 0, &token, &none()), Ok(1));
+    let new = "SELECT substr(holder, 1, 1) = '\\x02' AND octet_length(holder) = 17 FROM $S.keys WHERE name NOT IN (SELECT name FROM $S.keys ORDER BY ctid LIMIT 3)";
+    assert!(space.one::<bool>(new));
+    // Whoever is gone from `keys` gets no role any more.
+    space.run("DELETE FROM $S.keys WHERE holder = '\\x02' || (SELECT person FROM $S.tokens ORDER BY ctid DESC LIMIT 1)");
+    assert_eq!(share("alice", ("bob", &bob), 1, &token, &none()), Ok(2));
+
+    // Two people bring the same new name at once. One of them has to look again.
+    let mut first = space.service();
+    let mut open = first.db.transaction().unwrap();
+    let schema = service.own.schema.clone();
+    let [mark, keys, digest] = row("dora");
+    open.execute(
+        &format!("SELECT {schema}.share($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)"),
+        &[&PROOF, &FORMS, &service.own.rules(OWN), &token, &seal("alice"), &hash("one"), &hash("one"), &seal("one alice"),
+          &dora, &1i16, &seal("one dora"), &seal("history"), &at(), &mark, &keys, &digest],
+    )
+    .unwrap();
+    let second = thread::scope(|scope| {
+        let other = scope.spawn(|| service.share_row(OWN, "alice", "one", ("dora", &number("another dora")), 1, &token, &row("dora")));
+        waiting(&mut space, 1);
+        open.commit().unwrap();
+        other.join().unwrap()
+    });
+    assert_eq!(second, Ok(2));
+    assert_eq!(space.one::<i64>("SELECT count(*) FROM $S.grants WHERE role = 1"), 1);
+    assert_eq!(space.issues(), Vec::<String>::new());
+}
+
 #[test]
 fn whoever_does_not_own_a_record_can_leave_it() {
     let mut space = Space::new("owner", 5);
@@ -571,7 +684,7 @@ fn an_editor_removes_no_grant_that_an_owner_has_just_given() {
             owner
                 .execute(
                     &format!("INSERT INTO {schema}.grants VALUES ($1, $2, {OWN}, '', $3, 100, $4)"),
-                    &[&hash("one"), &hash("carol"), &role, &seal("one carol")],
+                    &[&hash("one"), &number("carol"), &role, &seal("one carol")],
                 )
                 .unwrap();
             owner.commit().unwrap();
@@ -700,7 +813,7 @@ fn a_revocation_waits_only_for_the_writer_with_that_grant() {
             shape: SHAPE,
             proof: PROOF,
         };
-        policy::remove_tokens(&mut deployer, &plan, &hash("bob"), None)
+        policy::remove_tokens(&mut deployer, &plan, &number("bob"), None)
     });
     assert_eq!(removed, Ok(1));
     assert_eq!(service.write("bob", "one", "gone", 5), None);
@@ -805,24 +918,29 @@ fn a_person_has_several_tokens_and_loses_them_one_by_one() {
     let mut service = space.service();
     assert!(service.create("alice", "one"));
     let role = space.role();
-    // Nobody else gets a token that somebody has.
+    // Nobody else gets a token that somebody has, and nobody comes in without one.
     let taken = Token {
         token: &hash_twice("second"),
-        person: &hash("bob"),
+        person: &space.person("bob"),
         sealed: &seal("bob"),
     };
+    assert_eq!(policy::add_token(&mut space.deployer(), &space.plan(&role, true), &taken), Ok(None));
+    assert_eq!(space.one::<i64>("SELECT count(*) FROM $S.keys"), 2);
+    // Whoever is there gets one more, and the operator hears what they have already.
+    let third = Token { token: &hash_twice("third"), person: &space.person("alice"), sealed: &seal("third") };
     assert_eq!(
-        policy::add_token(&mut space.deployer(), &space.plan(&role, true), &taken),
-        Ok(false)
+        policy::add_token(&mut space.deployer(), &space.plan(&role, true), &third),
+        Ok(Some(Before { tokens: 2, records: 1, roles: 0 }))
     );
     let remove = |token: Option<&[u8]>| {
         policy::remove_tokens(
             &mut space.deployer(),
             &space.plan(&role, true),
-            &hash("alice"),
+            &number("alice"),
             token,
         )
     };
+    assert_eq!(remove(Some(&hash_twice("third"))), Ok(1));
     assert_eq!(remove(Some(&hash_twice("second"))), Ok(1));
     assert!(service.create("alice", "two"));
     assert_eq!(remove(None), Ok(1));
@@ -913,6 +1031,18 @@ fn a_namespace_has_one_mode_and_the_audit_sees_every_change() {
         (
             "CREATE POLICY more ON $S.grants FOR SELECT TO $R USING (true)",
             "DROP POLICY more ON $S.grants",
+        ),
+        (
+            "GRANT INSERT ON $S.keys TO $R",
+            "REVOKE INSERT ON $S.keys FROM $R",
+        ),
+        (
+            "ALTER POLICY service_person ON $S.keys WITH CHECK (true)",
+            "ALTER POLICY service_person ON $S.keys WITH CHECK (SESSION_USER = '$R'::name AND substr(holder, 1, 1) = '\\x02'::bytea)",
+        ),
+        (
+            "DROP INDEX $S.keys_name",
+            "SET ROLE $D; CREATE UNIQUE INDEX keys_name ON $S.keys (name) WHERE octet_length(name) = 32; RESET ROLE",
         ),
     ] {
         let named = |sql: &str| sql.replace("$R", &role).replace("$D", &deploy);
@@ -1125,7 +1255,7 @@ fn an_operator_starts_a_record_and_gives_it_to_another_owner() {
             entity: &hash("main"),
             kind,
             record: &seal("record"),
-            person: &hash(name),
+            person: &space.person(name),
             grant: &seal(&format!("main {name}")),
             history: &seal("history"),
             at: 820_454_400_123_457,
@@ -1143,7 +1273,7 @@ fn an_operator_starts_a_record_and_gives_it_to_another_owner() {
             entity: &hash("main"),
             kind: STARTED,
             record: &seal("record"),
-            person: &hash(name),
+            person: &space.person(name),
             grant: &seal(&format!("main {name}")),
             history: &seal("history"),
             at: at(),

@@ -14,8 +14,6 @@ use std::{
     time::Duration,
 };
 
-const NEXT: &str = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
-
 /// Give the project another root key and every row other keys. The command still has to run.
 pub(super) fn renew(app: &mut App) -> (Command, String) {
     let (mut command, key) = another_root(app);
@@ -24,14 +22,18 @@ pub(super) fn renew(app: &mut App) -> (Command, String) {
 }
 
 /// Give the project another root key. The command still has to run.
-fn another_root(app: &mut App) -> (Command, String) {
+pub(super) fn another_root(app: &mut App) -> (Command, String) {
     let root = app.project().to_owned();
     let previous = root.join("previous.toml");
     let config = fs::read_to_string(root.join("aiv.toml")).unwrap();
     let old = config.replace("AIV_TASKS_KEY", "AIV_OLD_TASKS_KEY");
     fs::write(&previous, old).unwrap();
-    projects::edit(&root, "aiv.toml", "\"v1\"", "\"v2\"");
-    let key = std::mem::replace(&mut app.key, NEXT.into());
+    if config.contains("\"v1\"") {
+        projects::edit(&root, "aiv.toml", "\"v1\"", "\"v2\"");
+    }
+    // The other way round it is another key, and twice the first one again.
+    let next = app.key.chars().rev().collect();
+    let key = std::mem::replace(&mut app.key, next);
     let mut command = app.kit("migrate");
     command
         .arg("--from")
@@ -140,8 +142,8 @@ fn another_key_keeps_tokens_roles_records_and_receipts() {
     assert!(!ok);
     drop(old);
 
-    // The old key and the row of the keys from before open nothing of today.
-    let swap = "WITH k AS (SELECT * FROM kept_$S.keys) UPDATE $S.keys n SET mark = k.mark, sealed = k.sealed FROM k";
+    // The old key and the table of the keys from before open nothing of today.
+    let swap = "WITH k AS (SELECT * FROM kept_$S.keys) UPDATE $S.keys n SET mark = k.mark, sealed = k.sealed FROM k WHERE k.holder = n.holder";
     app.space.run("CREATE TABLE kept_$S.now AS SELECT * FROM $S.keys");
     app.space.run(swap);
     app.refused(app.kit("audit").env("AIV_TASKS_KEY", &key), "P404", "");
@@ -245,8 +247,8 @@ fn another_key_keeps_tokens_roles_records_and_receipts() {
     );
 }
 
-/// Somebody who knew the root leaves. The two services never stop, every token, role and place in
-/// a list stays as it is, and only the new root opens the namespace.
+/// Somebody who knew the root leaves. Every token, role and place in a list stays as it is, and only
+/// the new root opens the namespace. A service that still has the old one answers nobody.
 #[test]
 fn another_root_leaves_everything_as_it_is() {
     let mut app = App::new("owner", "5", &["alice", "bob"]);
@@ -270,15 +272,16 @@ fn another_root_leaves_everything_as_it_is() {
         let same = format!("SELECT NOT EXISTS (SELECT ctid, * FROM {now} EXCEPT SELECT * FROM {kept}) AND (SELECT count(*) FROM {now}) = (SELECT count(*) FROM {kept})");
         assert!(app.space.one::<bool>(&same), "{table}");
     }
-    // The service with the old root goes on, beside one that starts with the new one.
+    assert_eq!(app.space.one::<i64>("SELECT count(DISTINCT mark) FROM $S.keys"), 1);
+    // The service with the old root opens the row of nobody and stores nothing. One that starts with
+    // the new root goes on where that one stopped.
     let new = app.serve();
-    for host in [&old, &new] {
-        assert_eq!(host.get("bob", &format!("?limit=1&after={next}"))["items"][0]["key"], *two);
-        assert_eq!(host.create("alice", "one"), one);
-    }
-    assert_eq!(new.ask("alice", "PUT", &format!("/{two}"), &done("end", "two")).0, 200);
-    assert_eq!(old.get("alice", &format!("/{two}"))["version"], 2);
-    old.share("alice", &two, "bob", "none");
+    old.denied("bob", "GET", &format!("?limit=1&after={next}"), &Value::Null);
+    old.denied("alice", "PUT", &format!("/{two}"), &done("end", "two"));
+    assert_eq!(new.get("bob", &format!("?limit=1&after={next}"))["items"][0]["key"], *two);
+    assert_eq!(new.create("alice", "one"), one);
+    assert_eq!(new.ask("alice", "PUT", &format!("/{two}"), &done("end", "two")).1["version"], 2);
+    new.share("alice", &two, "bob", "none");
     new.denied("bob", "GET", &format!("/{two}"), &Value::Null);
     app.ok(app.kit("audit").args(["--deep", "--active", "--json"]), None);
     app.add("carol", "carol");
@@ -287,11 +290,13 @@ fn another_root_leaves_everything_as_it_is() {
         let mut command = app.command(command);
         app.refused(command.env("AIV_TASKS_KEY", &key), "P40", "");
     }
-    // Only the one row of the keys from before brings it back. That is the way out if the new key is
+    // Only the table of the keys from before brings it back. That is the way out if the new key is
     // lost, and also what somebody who writes the tables does. So the refusal of the new key warns.
-    app.space.run("UPDATE $S.keys n SET mark = k.mark, sealed = k.sealed FROM kept_$S.keys k; DROP SCHEMA kept_$S CASCADE");
+    // Whoever came after the change is not in it.
+    app.space.run("UPDATE $S.keys n SET mark = k.mark, sealed = k.sealed FROM kept_$S.keys k WHERE k.holder = n.holder; DROP SCHEMA kept_$S CASCADE");
     app.refused(&mut app.kit("audit"), "P40", "somebody has put older tables in the place of yours");
-    app.ok(app.kit("audit").args(["--deep", "--active", "--json"]).env("AIV_TASKS_KEY", &key), None);
+    app.ok(app.kit("audit").args(["--active", "--json"]).env("AIV_TASKS_KEY", &key), None);
+    app.refused(app.kit("audit").arg("--deep").env("AIV_TASKS_KEY", &key), "P404", "keys WHERE holder='\\x02");
 }
 
 #[test]

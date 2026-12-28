@@ -695,7 +695,7 @@ fn an_operator_changes_the_tokens_of_a_person() {
     let all = &mut app.command(&["people", "remove", "alice"]);
     assert_eq!(app.ok(all, None)["removed"], 1);
     host.denied("second", "GET", "", &Value::Null);
-    // The name is permanent, so the records are there again.
+    // The person is still there without a token, and so are the records.
     app.add("alice", "third");
     assert_eq!(host.keys("third"), [key.as_str()]);
     // Nothing to remove is a failure, so that nobody believes that a token is gone.

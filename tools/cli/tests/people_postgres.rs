@@ -9,6 +9,7 @@ mod people_postgres {
     mod keys;
     mod kinds;
     mod pages;
+    mod persons;
     mod rows;
     mod service;
 }
