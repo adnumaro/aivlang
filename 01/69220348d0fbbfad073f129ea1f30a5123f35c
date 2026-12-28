@@ -1,0 +1,25 @@
+tools/cli/tests/observer/target.rs
+  s_55ab8401dc7297::t_d951d6813232cf 101-104
+  s_55ab8401dc7297::t_05fecd04c1b2ba 21-22,47,133-136,143,184
+tools/cli/tests/observer/mod.rs
+  s_55ab8401dc7297::t_05fecd04c1b2ba 189,322-323,330
+  s_55ab8401dc7297::t_d951d6813232cf 607
+bench/observer/indices.escript
+  s_55ab8401dc7297::t_c469247ce12b6d 12,15,20-22,26-43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0169220348d0fbbfad073f129ea1f30a5123f35c",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
