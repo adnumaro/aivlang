@@ -1,0 +1,53 @@
+tools/cli/tests/privacy_postgres.rs
+  s_55ab8401dc7297::t_3a9729432db5d1 413
+packages/server/postgres.hrl
+  s_55ab8401dc7297::t_40ceb638486775 18-23,31-40
+  s_55ab8401dc7297::t_e8b368a5dea523 826-827
+packages/server/documents.hrl
+  s_55ab8401dc7297::t_40ceb638486775 256,261
+packages/server/people.hrl
+  s_55ab8401dc7297::t_20e7ecd6c16ed4 198,882
+packages/server/delivery.hrl
+  s_55ab8401dc7297::t_20e7ecd6c16ed4 815-816
+bench/keys/run.sh
+  s_55ab8401dc7297::t_45970d0d5d7e81 5-6,77,80-84,94,102,108
+  s_55ab8401dc7297::t_91e0b7bfb838a0 2-3,45,65-66
+docs/guide/pages/access-and-roles.md
+  s_55ab8401dc7297::t_9b8281d06af0ba 274,278,289,291
+tools/cli/src/database/live.rs
+  s_55ab8401dc7297::t_3a9729432db5d1 1507,1510-1517,1519
+packages/server/seal.hrl
+  s_55ab8401dc7297::t_20e7ecd6c16ed4 140-141,158,186
+packages/http/web.hrl
+  s_55ab8401dc7297::t_40ceb638486775 230,268
+docs/guide/pages/storage-keys-and-audit.md
+  s_55ab8401dc7297::t_9b8281d06af0ba 11,13,37-53,55,59-70,74-76,78
+docs/guide/pages/pages-of-a-service.md
+  s_55ab8401dc7297::t_9b8281d06af0ba 183
+tools/cli/tests/native_host.rs
+  s_55ab8401dc7297::t_3a9729432db5d1 974
+packages/server/collaboration.hrl
+  s_55ab8401dc7297::t_20e7ecd6c16ed4 54
+bench/keys/rows.escript
+  s_55ab8401dc7297::t_91e0b7bfb838a0 4,10-14,16,18-20,24-27,54,58,63,71,82-83
+packages/server/move.hrl
+  s_55ab8401dc7297::t_20e7ecd6c16ed4 8
+packages/postgres/src/policy.rs
+  s_55ab8401dc7297::t_f00e4dd8e4cead 404-405
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9c5930af602d4edf85560326c53182f8c9cfcd24",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
