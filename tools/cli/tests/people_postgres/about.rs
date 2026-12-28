@@ -151,6 +151,12 @@ fn an_erasure_takes_what_the_forms_name_and_nothing_else() {
     assert_eq!((&bill["remark"], &bill["phone"], &bill["total"]), (&GONE, &json!("222"), &json!(6)));
     assert!(all.seen("diaries").is_some() && all.seen("opinions").is_some());
     all.run("DROP TABLE $S_kept");
+    // A rule that demands the remark refuses this bill from now on, whatever else changes in it.
+    let rule = "main next Bill = next.total > 0 && given(next.remark)\ngiven remark = case remark\n  Ok(_) -> True\n  Error(Nil) -> False\n";
+    fs::write(all.site.app.project().join("src/bill.aivl"), rule).unwrap();
+    all.site.host = all.site.app.serve();
+    let (code, answer) = all.site.ask("editor", "PUT", &all.path("bills"), &json!({"id":"never","version":2,"value":bill}));
+    assert!(code >= 400 && all.parts(&all.bill).len() == 2, "{code} {answer}");
 }
 
 /// A row that is only missing is damage and no erasure. The record is not shown, nothing goes over it,

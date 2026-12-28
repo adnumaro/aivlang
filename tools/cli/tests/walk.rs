@@ -402,7 +402,7 @@ fn a_page_that_breaks_after_an_erasure_is_a_finding() {
     let empty = |report: &Value| findings(report).iter().filter(|(code, why)| code == "Y003" && why.contains("has no text")).count();
     assert_eq!(empty(&walked(dir.path(), &[])), 0);
     // The link has only the address now.
-    let edits = [("site", "told(found.value) |> html.a", "said(found.value.address) |> html.a"), ("site", "Error(Nil) -> \"nothing\"", "Error(Nil) -> \"\"")];
+    let edits = [("src/site.aivl", "told(found.value) |> html.a", "said(found.value.address) |> html.a"), ("src/site.aivl", "Error(Nil) -> \"nothing\"", "Error(Nil) -> \"\"")];
     assert_eq!(empty(&changed(dir.path(), &edits, &[])), 1);
     // Without anybody whom the address is about it stays, and the rule is right.
     projects::fill(dir.path(), "access/bill", &["address.about=nobody"]);

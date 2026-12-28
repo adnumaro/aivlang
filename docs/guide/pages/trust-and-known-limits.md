@@ -128,6 +128,7 @@ None of this says that a program does what you wanted. A rule can have the right
 - No command erases a person yet. What the forms say about [whom a record is about](access-and-roles.md#whom-a-record-is-about) decides under whose key it lies.
 - The forms name fields, and nobody checks whether an answer is true. What an operation copies from one record into another is about the person of the new field, and so is what somebody writes there about anybody else.
 - A field that is about somebody can go while its record stays only if its type is `Result(T, Nil)`. That type makes [another kind](several-kinds.md#when-a-type-changes), and no command moves the records of the old one. So a field without it cannot get such an answer once there are records.
+- If the [rule](several-kinds.md#a-kind-has-a-rule-and-a-form) of a kind demands a field that can go, nobody can change a record after that field went, because the service asks the rule about each change. So let the rule accept `Error(Nil)` there. No command says so.
 - `aivk audit` [compares the database with the project](storage-keys-and-audit.md#checking) at one moment. It does not check again whether each stored change was right.
 - Events that a service writes for its operator can be lost. They are not a record of who read what.
 
