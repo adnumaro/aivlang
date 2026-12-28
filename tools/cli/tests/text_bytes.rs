@@ -306,7 +306,9 @@ main([]) ->
             exit({answer, re:run(Many(<<"a">>, 60000), P, Limits)}) end),
         receive {'DOWN', Ref, _, _, {answer, Answer}} -> Answer; {'DOWN', Ref, _, _, _} -> ended end
     end,
-    More = fun(Limits) -> [case L of {match_limit_recursion, N} -> {match_limit_recursion, N + N div 100 + 9};
+    %% Since OTP 29.2 a level takes 24 bytes less, which is up to a sixth. The limit stays what it was,
+    %% so that a pattern has the same answer everywhere. A quarter more is too much for each OTP 29.
+    More = fun(Limits) -> [case L of {match_limit_recursion, N} -> {match_limit_recursion, N + N div 4};
         _ -> L end || L <- Limits] end,
     [begin
         Regex = iolist_to_binary([Start, Many(<<"|()">>, Groups - G)]),
