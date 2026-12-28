@@ -1,0 +1,21 @@
+docs/guide/pages/trust-and-known-limits.md
+  s_55ab8401dc7297::t_f0fd47abba596e 129
+docs/research/evidence.md
+  s_55ab8401dc7297::t_12d7756b5883d3 1083
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4a7a7301e0da52d813ef292e7aa1576249c04b7b",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
