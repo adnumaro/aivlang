@@ -1,0 +1,33 @@
+tools/cli/src/cache.rs
+  s_1efe148ed4d180::t_79c10daa9b1972 1-51
+tools/cli/src/judge.rs
+  s_1efe148ed4d180::t_79c10daa9b1972 3,356,440,443-444,450-451,456-481,483-488,499-500,502,504-508
+tools/cli/src/record.rs
+  s_1efe148ed4d180::t_79c10daa9b1972 55
+tools/cli/src/main.rs
+  s_1efe148ed4d180::t_79c10daa9b1972 10,1229,1260,1262
+tools/cli/src/judge/walk.rs
+  s_1efe148ed4d180::t_79c10daa9b1972 1162-1167,1169,1171-1175,1182-1204,1294,1299
+CHANGELOG.md
+  s_1efe148ed4d180::t_c2416aea6d2610 7
+docs/guide/pages/judging-a-page.md
+  s_1efe148ed4d180::t_b5d81d77f74941 123,125-127
+tools/cli/tests/judge.rs
+  s_1efe148ed4d180::t_1f0e5d8771da55 789-792,797,800,803-808,813-814,817-818,821-822,825-828,830-840,842-846,848-859,861
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c251903869aadc3800884535b688ee1390b2df3a",
+  "prompts": {},
+  "sessions": {
+    "s_1efe148ed4d180": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c733ff32-02cd-4ec7-ad12-05370bd3f0fe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
