@@ -1,0 +1,115 @@
+compiler/transition/src/form.rs
+  s_55ab8401dc7297::t_65ce19b4abb81c 327-329,372-376,392,413,471
+compiler/transition/src/form/kinds.rs
+  s_55ab8401dc7297::t_0dd19cd2edeafc 5-6,552-560,622-633
+compiler/transition/src/form/lower.rs
+  s_55ab8401dc7297::t_1e0d3e89194697 808
+compiler/transition/src/manifest.rs
+  s_55ab8401dc7297::t_7eabc2c8fd3183 238-239
+docs/guide/modules/aiv-person.md
+  s_55ab8401dc7297::t_9692e73541ebc5 34
+docs/guide/pages/a-site.md
+  s_55ab8401dc7297::t_769a6f0af8d403 52,65,69,71,78,167,217,255
+docs/guide/pages/access-and-roles.md
+  s_55ab8401dc7297::t_b3bac6b6d89121 330-345,425
+docs/guide/pages/aiv-toml.md
+  s_55ab8401dc7297::t_8211e53b1ff96e 70
+docs/guide/pages/forms-and-acts.md
+  s_55ab8401dc7297::t_c01e1d79e81638 100
+docs/guide/pages/judging-a-page.md
+  s_55ab8401dc7297::t_af27dfb0611570 37
+docs/guide/pages/pages-of-a-service.md
+  s_55ab8401dc7297::t_a97726b1f8e2b6 81,183,185-191
+docs/guide/pages/serving-a-site.md
+  s_55ab8401dc7297::t_67b2e744ff7235 40
+docs/guide/pages/storage-keys-and-audit.md
+  s_55ab8401dc7297::t_1fbeab4d7ed69f 16,87,100,142,150,154
+docs/guide/pages/trust-and-known-limits.md
+  s_55ab8401dc7297::t_a068c6645a3196 62,83,109
+docs/guide/pages/walking-through-a-site.md
+  s_55ab8401dc7297::t_d6534cafddd5bb 73
+docs/research/current.md
+  s_55ab8401dc7297::t_05dc024e58b3e7 27
+docs/research/tour/native-evidence.json
+  s_55ab8401dc7297::t_c3167a26d55190 3
+packages/http/pages.hrl
+  s_55ab8401dc7297::t_463096ad0b92b2 12,568
+packages/postgres/src/policy.rs
+  s_55ab8401dc7297::t_b819a5767444f8 56,153-165,171,175,177,192-193,197,203-207,244,267,296-297,403,407,415-427,429,437,465,638-651,662,697,779-784,927,937,940,948,954,986
+packages/postgres/src/policy/catalog.rs
+  s_55ab8401dc7297::t_9793743149bb4d 26,32,45,63
+packages/server/maintenance.hrl
+  s_55ab8401dc7297::t_b37ea0bd8b3ccb 57-173
+packages/server/people.hrl
+  s_55ab8401dc7297::t_6304cdb8d98285 1376-1377
+packages/server/postgres.hrl
+  s_55ab8401dc7297::t_7b59da25209b74 670
+packages/server/records.hrl
+  s_55ab8401dc7297::t_7c780027dbf5d1 296,317
+packages/server/repartition.hrl
+  s_55ab8401dc7297::t_68a015d410f09c 59,65,109-110,115
+packages/server/session.hrl
+  s_55ab8401dc7297::t_44478c50007273 2-8,19,22,31-32,39-43,65-66
+tools/cli/src/contract.rs
+  s_55ab8401dc7297::t_fa9b5973fb68bb 41-42,723-724,794-797
+tools/cli/src/contract/approve.rs
+  s_55ab8401dc7297::t_c1591e0a4f19d9 38-39,46,130,137-142,213-226
+tools/cli/src/database/live.rs
+  s_55ab8401dc7297::t_a6a57a6bc62958 447-503,541-546,588,706-709,719,912,1076-1145,1147-1148,1150-1160,1162-1168,1170,1231,1343-1345,1351-1352,1356-1357,1372-1373,1380
+tools/cli/src/judge/tests.rs
+  s_55ab8401dc7297::t_5ae9c275df9512 206
+tools/cli/src/main.rs
+  s_55ab8401dc7297::t_d84315e85ba562 601-604,1019,1065,1153-1157
+tools/cli/src/pages.rs
+  s_55ab8401dc7297::t_50018553994c47 356-358,780-781
+tools/cli/src/pages/host.rs
+  s_55ab8401dc7297::t_3d7daf276e4960 200,207-208
+tools/cli/src/pages/tests.rs
+  s_55ab8401dc7297::t_9bd0ea9742a9b5 13,141
+tools/cli/src/runtime.rs
+  s_55ab8401dc7297::t_1d98dbbfa4d166 498,502,513
+tools/cli/src/teach.rs
+  s_55ab8401dc7297::t_cd6c14e87dad45 229,469
+tools/cli/tests/access_postgres/activations.rs
+  s_55ab8401dc7297::t_1455e7799fa1c6 1-46
+tools/cli/tests/access_postgres/pages.rs
+  s_55ab8401dc7297::t_9ab51c20655ad9 183-188,302-389
+tools/cli/tests/access_postgres/records.rs
+  s_55ab8401dc7297::t_b29f1315fd2aad 120-131
+tools/cli/tests/access_postgres/repartition.rs
+  s_55ab8401dc7297::t_8da749307de0f3 243-248
+tools/cli/tests/access_postgres/web.rs
+  s_55ab8401dc7297::t_ad40a61cf37d3d 4-5
+tools/cli/tests/fixtures/opened.escript
+  s_55ab8401dc7297::t_31df1525d37139 32,34
+tools/cli/tests/form_files.rs
+  s_55ab8401dc7297::t_f53d0548360224 220,222
+tools/cli/tests/people_postgres.rs
+  s_55ab8401dc7297::t_b16c250e436f19 9
+tools/cli/tests/people_postgres/activations.rs
+  s_55ab8401dc7297::t_b2045d5f887cf4 1-132
+tools/cli/tests/people_postgres/kinds.rs
+  s_55ab8401dc7297::t_903a23eab1045b 683,745-746
+tools/cli/tests/people_postgres/persons.rs
+  s_55ab8401dc7297::t_41784c4aeaf913 10
+tools/cli/tests/people_postgres/rows.rs
+  s_55ab8401dc7297::t_dd32cf2da10539 3,110,197-200,553,567,859,1306,1313
+tools/cli/tests/project_seal.rs
+  s_55ab8401dc7297::t_64b298732b28a4 133-160
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c0fdecfa57b924b05365eaf66390e02eff14a1a8",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
