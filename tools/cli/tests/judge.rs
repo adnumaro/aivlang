@@ -225,6 +225,44 @@ const DEFECTS: &[(&str, &str, &[&str])] = &[
         &["This html.summary has no text, so nobody hears what it opens. Put html.text into it."],
     ),
     (
+        "Y011 empty-summary",
+        r#"html.h1("A"), html.popover(html.summary(html.strong([])), html.p("B"))"#,
+        &["This html.summary has no text, so nobody hears what it opens. Put html.text into it."],
+    ),
+    (
+        "Y011 empty-close",
+        r#"html.h1("A"), html.popover(html.summary("B"), html.close(html.strong([])))"#,
+        &["This html.close has no text, so nobody hears what it does. Put html.text into it."],
+    ),
+    (
+        "Y003 same-button-text",
+        r#"html.h1("A"), html.popover(html.summary("More"), html.p("B")), html.popover(html.summary("More"), html.p("C"))"#,
+        &[
+            "Two buttons say \"More\" and open different things. In a list of buttons nobody can tell them apart. Put in each text what it is about, such as the name of the item.",
+        ],
+    ),
+    (
+        "Y005 same-box",
+        r#"html.h1("A"), html.popover(html.summary("More"), html.p("B")), html.popover(html.summary("More"), html.p("B"))"#,
+        &[
+            "Two html.popover of this page hold the same, so the button of the second one opens the first. Write it once, or put an html.id in the list of each.",
+        ],
+    ),
+    (
+        "Y008 empty-box",
+        r#"html.h1("A"), html.popover(html.summary("B"), [])"#,
+        &[
+            "This html.popover is empty, so its button opens nothing. Put into its list what it shows, or leave it out when there is nothing.",
+        ],
+    ),
+    (
+        "Y012 no-close",
+        r#"html.h1("A"), html.dialog(html.summary("B"), [html.p("C"), html.popover(html.summary("D"), html.close("E"))])"#,
+        &[
+            "This html.dialog has no html.close, so somebody without a keyboard may not get out of it. Put html.close(\"...\") in its list.",
+        ],
+    ),
+    (
         "Y001 language",
         r#"html.h1([html.lang("english"), "A"])"#,
         &[
@@ -282,7 +320,7 @@ fn each_defect_is_refused_with_its_repair() {
 #[test]
 fn what_a_person_can_use_is_accepted() {
     let mut source = String::from(
-        "main!Print = \"\" |> print\nrow id = [html.id(id), html.a(\"https://ana.example\", \"Ana\")] |> html.li\nplain text = html.li([text])\nto name = html.li(html.a(html.path([\"people\", name]), [name]))\n",
+        "main!Print = \"\" |> print\nmenu name = html.summary(\"More about \" <> name), html.a(html.path([\"people\", name]), \"Open\") |> html.popover\nrow id = [html.id(id), html.a(\"https://ana.example\", \"Ana\")] |> html.li\nplain text = html.li([text])\nto name = html.li(html.a(html.path([\"people\", name]), [name]))\n",
     );
     let clean = [
         // A card whose link holds a heading, and two links with one text and one address.
@@ -295,6 +333,8 @@ fn what_a_person_can_use_is_accepted() {
         // Cells over several columns and rows, and one that goes past the end of its group.
         r#"html.table([html.thead([html.tr([html.th([html.rowspan(2), "B"]), html.th([html.colspan(2), "C"])]), html.tr([html.th("D"), html.th("E")])]), html.tbody([html.tr([html.th("F"), html.td([html.colspan(2), html.rowspan(9), "1"])]), html.tr(html.th("G"))]), html.tbody(html.tr([html.th("H"), html.td("2"), html.td("3")]))])"#,
         r#"html.details(html.summary("B"), [html.id("b"), html.p("C")]), html.details(html.summary("D"), [html.id("d"), html.a("https://e.example", "E")])"#,
+        // Nobody meets the links of two popovers in one list, and a row with one needs no id.
+        r#"html.ul([html.li(menu("b")), html.li(menu("c"))]), html.dialog(html.summary("D"), [html.close("No"), html.p("E")])"#,
         // Only one of these holds a link, or their ids or their links tell them apart.
         r#"html.ul([plain("b"), plain("c")]), html.ul([row("d"), row("e")]), html.ol([to("f"), to("g")])"#,
     ];
@@ -309,7 +349,7 @@ fn what_a_person_can_use_is_accepted() {
     let out = judge(dir.path(), &[]);
     assert_eq!(
         (out.status.code(), &*String::from_utf8_lossy(&out.stdout)),
-        (Some(0), "OK · 9 pages\n")
+        (Some(0), "OK · 10 pages\n")
     );
 }
 

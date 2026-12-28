@@ -447,6 +447,55 @@ OK · 1 page
 
 The page has these rows for `task.list`, and `sample` has two tasks that we wrote. A [case](cases-of-a-page.md) says in the same way what the page has to have, also after an act.
 
+## Asking before an act
+
+Nobody can change a finished task, so a press by mistake costs something. We put the button into a [dialog](menus-and-dialogs.md#a-dialog), with a way out before it:
+
+```text shop/src/rows.aivl
+row found task.Found =
+  title = found.value.title
+  finish = html.button(Finish(key: found.key, status: Done), "Finish it")
+  ask = html.summary("Finish " <> title), [html.p("After that nobody can change it."), html.close("Not yet"), finish] |> html.dialog
+  [html.text(title), ask] |> html.li
+sample =
+  rows = [row(task("a", "Shelves")), row(task("b", "Boat"))] |> html.ul
+  Html(lang: "en", title: "Tasks", head: [], before: [], main: [html.h1("Tasks"), rows], after: [])
+task key title = task.Found(key: task.key(key), version: 1, value: task.Shown(title, status: Open, effort: 1, notes: ""))
+```
+
+```run
+aivk judge shop --page rows.sample --tree
+```
+
+```output
+page Tasks
+ language en
+ main
+  heading 1 Tasks
+  listitem
+   text Shelves
+   button Finish Shelves
+   dialog Finish Shelves
+    text After that nobody can change it.
+    button Not yet
+    form
+     button Finish it
+  listitem
+   text Boat
+   button Finish Boat
+   dialog Finish Boat
+    text After that nobody can change it.
+    button Not yet
+    form
+     button Finish it
+Nobody asks for a page here, so it has the forms of everybody. aivk walk judges it as each person gets it.
+OK · 1 page
+```
+
+Opening the dialog is no act, so `Act` stays as it was and the service hears nothing until somebody presses "Finish it". Then the dialog closes. If the service refuses the act, the dialog stays open with the reason in it, also in a browser that does not run the script of the Kit. A person who may not finish a task gets neither the button nor the dialog.
+
+The Kit knows each dialog by the act in it and the key of the task, so the rows need no `html.id`. The same holds for an `html.form` in a dialog or a menu.
+
 ## Signing in
 
 Two forms go to the service itself. `html.sign_in` takes the words for a key that nobody has, and a function that gets one field. Only `html.password` takes that field, so no act can carry a key. `html.sign_out` is a button. The service [keeps the person signed in](pages-of-a-service.md#signing-in-with-a-browser) and leads them to the page that they asked for. After a key that nobody has the form comes back with its words and an empty field.

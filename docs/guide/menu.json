@@ -18,6 +18,7 @@
       ["effects", "Effects"],
       ["modules-and-permissions", "Modules and permissions"],
       ["html-pages", "HTML pages"],
+      ["menus-and-dialogs", "Menus and dialogs"],
       ["a-site", "A site"],
       ["serving-a-site", "Serving a site"],
       ["judging-a-page", "Judging a page"],

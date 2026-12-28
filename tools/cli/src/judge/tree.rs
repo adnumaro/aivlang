@@ -32,10 +32,15 @@ pub(crate) struct Node<'a> {
     pub place: Option<(&'a str, u32)>,
 }
 
-impl Node<'_> {
-    pub fn get(&self, name: &str) -> Option<&str> {
+impl<'a> Node<'a> {
+    pub fn get(&self, name: &str) -> Option<&'a str> {
         let found = self.attributes.iter().find(|(key, _)| *key == name);
         found.map(|(_, value)| *value)
+    }
+
+    /// Whether it is a popover or a dialog. Nobody meets what it holds before opening it.
+    pub fn opens(&self) -> bool {
+        self.role == "dialog" || self.tag == "div" && self.role == "group"
     }
 }
 
@@ -138,6 +143,15 @@ impl<'a> Page<'a> {
     #[cfg(test)]
     pub fn hidden(&self, at: usize) -> bool {
         self.nodes[at].get("hidden").is_some()
+    }
+
+    /// The nearest popover or dialog around a part, or the page.
+    pub fn around(&self, at: usize) -> usize {
+        let mut around = self.nodes[at].parent;
+        while around > 0 && !self.nodes[around].opens() {
+            around = self.nodes[around].parent;
+        }
+        around
     }
 
     /// The parts of this form, in the order of the page.
