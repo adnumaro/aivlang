@@ -486,8 +486,18 @@ fn new_keys_after_a_leak_keep_every_part_with_its_person() {
     let own = &mut all.site.app.command(&["people", "own", "bob", "practice=main"]);
     all.site.app.ok(own, None);
     all.site.opened(&["erase", "client", &all.b]);
-    let went = format!("/clients/{}", all.b);
-    assert_eq!(all.site.read("editor", &went), None);
+    // The record of that client is not there, so nobody gets a number for it. Nobody writes over it with
+    // any number, and the request that made it does not make it again.
+    let went = |all: &Practice| {
+        let (path, value) = (format!("/clients/{}", all.b), json!({"practice":"main","name":"Client b"}));
+        assert_eq!(all.site.read("editor", &path), None);
+        assert_eq!(all.keys("editor", "/clients?within=main"), [all.a.as_str()]);
+        for number in 0..3 {
+            all.site.denied("editor", "PUT", &path, json!({"id":format!("back{number}"),"version":number,"value":value}));
+        }
+        all.site.denied("editor", "POST", "/clients", json!({"id":"b","value":value}));
+    };
+    went(&all);
     let kinds = ["clients", "bills", "notes", "diaries", "opinions"];
     let before = (kinds.map(|kind| all.seen(kind)), all.site.opened(&["parts"]));
     let sealed = "SELECT count(*) FROM $S.keys k JOIN $S_kept o USING (holder) WHERE k.sealed = o.sealed OR k.name = o.name";
@@ -498,9 +508,7 @@ fn new_keys_after_a_leak_keep_every_part_with_its_person() {
     assert_eq!(all.site.app.space.one::<i64>(sealed), 0);
     all.run("DROP TABLE $S_kept");
     assert_eq!(kinds.map(|kind| all.seen(kind)), before.0);
-    // The record of that client is still not there, and no list has its key.
-    assert_eq!(all.site.read("editor", &went), None);
-    assert_eq!(all.keys("editor", "/clients?within=main"), [all.a.as_str()]);
+    went(&all);
     // The bill for the client who is erased has no part for them now, and every other version is as it was.
     assert_eq!(all.parts(&all.other), ["1 editor=phone nobody=address,client,practice,total owner=remark"]);
     let rest = |text: &str| text.lines().filter(|line| !line.contains(&all.other) && !line.contains(&all.b)).map(str::to_owned).collect::<Vec<_>>();
