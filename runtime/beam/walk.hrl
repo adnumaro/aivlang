@@ -19,6 +19,7 @@ walk() ->
     Written = [begin {url, Address} = 'aiv@pages':address(Page), Address end || Page <- walk_written()],
     walk_tell(written, walk_word(Records), <<>>, lists:join($\n, Written)),
     walk_tell(many, <<>>, <<>>, lists:join($\n, walk_many(Records))),
+    walk_tell(stuck, <<>>, <<>>, lists:join($\n, case get(walk_stuck) of undefined -> []; Stuck -> Stuck end)),
     walk_next(Worlds).
 
 walk_next(Worlds) ->
@@ -214,7 +215,7 @@ walk_record(Records, Person, Kind, Key) ->
             Own = walk_role(K, Whose, Person),
             Best = case people_height(Own) >= people_height(Upper) of true -> Own; false -> Upper end,
             [#{kind => Kind, key => Key, entity => people_name(K, Key), above => Above, names => Names, version => 1, seen => [1, 1, 1, 1],
-               value => Value, made => none, clear => Clear, role => Best, grant => none}];
+               value => Value, parts => [], made => none, clear => Clear, role => Best, grant => none}];
         _ -> []
     end.
 
@@ -624,6 +625,7 @@ walk_kind_records(Kind) ->
             Goals = [Goal || Record <- [First, Full], Goal <- walk_goals(maps:keys(Record), Record, Fields)],
             walk_grow([First, Full], lists:uniq([{Full, Before}, {First, none}]), maps:from_keys(Goals, true), #{}, {Fields, Values, Few})
     end,
+    put(walk_stuck, walk_list(walk_stuck) ++ walk_stuck(Kind, Found)),
     Records = walk_named(Kind, Found ++ walk_erased(Kind, Found)),
     put({walk_known, Kind}, walk_first(Kind, [{Key, Value} || {{_, Key}, {Value, mine}} <- Records])),
     Several = length(walk_kinds()) > 1,
@@ -640,6 +642,19 @@ walk_erased(Kind, Found) ->
     [{walk_call(Kind, <<"left", (integer_to_binary(At))/binary>>, maps:merge(Full, maps:from_keys(Fields, null))), none}
      || {At, Fields} <- lists:enumerate(walk_going(Kind)),
         Full <- lists:sublist([Record || {Record, _} <- Found, lists:any(fun(Field) -> map_get(Field, Record) =/= null end, Fields)], 1)].
+
+%% The fields without which nobody can change a record any more: the rule took a change of it before they
+%% went, and takes none after that. One record says it for all.
+walk_stuck(Kind, Found) ->
+    {record, _, _, Shapes} = own_shape(Kind),
+    lists:append([begin
+        Others = [{Name, walk_values(Shape)} || {Name, Shape} <- Shapes, not lists:member(Name, Fields)],
+        Changes = fun(Record) -> lists:any(fun({Name, All}) ->
+            lists:any(fun(Value) -> Value =/= map_get(Name, Record) andalso walk_accepts(Kind, Record#{Name := Value}, Record) end, All)
+        end, Others) end,
+        Stuck = [Full || {Full, _} <- Found, Left <- [maps:merge(Full, maps:from_keys(Fields, null))], Left =/= Full, Changes(Full), not Changes(Left)],
+        [[Kind, $\t, lists:join(<<" and ">>, Fields), $\t, walk_said(Kind, Full)] || Full <- lists:sublist(Stuck, 1)]
+    end || Fields <- walk_going(Kind)]).
 
 %% Whether somebody can have a second page of a list.
 walk_paged(Kind) -> walk_lists(Kind) andalso walk_most(Kind) > web_collection_default().

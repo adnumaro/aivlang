@@ -1022,6 +1022,13 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
     }
     let written = program.answer()?;
     let many = program.answer()?;
+    let stuck = program.answer()?;
+    // Nothing is wrong with a page here, and nobody would notice it before somebody is erased.
+    let stuck: Vec<_> = stuck.text.lines().map(|line| {
+        let [kind, fields, state] = line.split('\t').collect::<Vec<_>>()[..] else { return line.to_owned() };
+        let with = if state.is_empty() { String::new() } else { format!(", as of one with {state}") };
+        format!("The rule of {kind} refuses each change of a record whose {fields} went with somebody{with}. Let it accept Error(Nil) there.")
+    }).collect();
     let mut starts: Vec<_> = site
         .pages
         .iter()
@@ -1255,7 +1262,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
         show::json(&json!({
             "ok":good, "complete":complete, "pages":pages, "kinds":kinds, "people":people,
             "records":known,
-            "findings":findings, "not_shown":left,
+            "findings":findings, "not_shown":left, "after_erasure":stuck,
         }));
         return Ok(good);
     }
@@ -1279,6 +1286,9 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
     say(Shown::list(line.into_iter(), " · "));
     if !complete {
         say(shown!["Not shown · ", Shown::list(out.into_iter(), " · ")]);
+    }
+    for text in &stuck {
+        say(shown!["After an erasure · ", Name(text)]);
     }
     if app.kinds.iter().any(|kind| !kind.lists.is_empty()) {
         say("The walk divides a list into pages itself. Which record and which field a person gets comes from the service.".into());
