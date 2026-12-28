@@ -288,15 +288,16 @@ impl World {
             let words: Vec<_> = form.as_array().unwrap().iter().map(|word| word.as_str().unwrap()).collect();
             projects::fill(app.project(), words[0], &words[1..]);
         }
-        let out = Command::new(env!("CARGO_BIN_EXE_aivk")).args(["inspect", "--json"]).arg(app.project()).output().unwrap();
-        assert!(out.status.success(), "{out:?}");
-        let about = serde_json::from_slice(&out.stdout).unwrap();
-        let mut world = Self { app, plan, about, folder: tempdir().unwrap(), names: BTreeMap::new(), dbs: vec![base.clone()], files: BTreeMap::new() };
+        let mut world = Self { app, plan, about: Value::Null, folder: tempdir().unwrap(), names: BTreeMap::new(), dbs: vec![base.clone()], files: BTreeMap::new() };
         // Only what gives rows counts. Without the extension this is a setting that nobody reads.
         let quiet = format!("ALTER ROLE {} SET pg_stat_statements.track_utility = off", world.app.space.role());
         world.app.space.admin.batch_execute(&quiet).unwrap();
         let deploy = &mut world.kit(&base, &["deploy"]);
         world.app.ok(deploy, None);
+        // A deployment writes into the forms who learns a field, and then they have another digest.
+        let out = Command::new(env!("CARGO_BIN_EXE_aivk")).args(["inspect", "--json"]).arg(world.app.project()).output().unwrap();
+        assert!(out.status.success(), "{out:?}");
+        world.about = serde_json::from_slice(&out.stdout).unwrap();
         if let Some(records) = world.plan.get("records") {
             let tokens: BTreeMap<_, _> = PEOPLE.iter().map(|name| (hex(token(name).as_bytes()), *name)).collect();
             let file = json!({"namespace":world.app.space.ns,"policy":world.about["access"]["policy"],"tokens":tokens,"records":records});
