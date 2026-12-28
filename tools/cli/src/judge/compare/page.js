@@ -80,6 +80,21 @@ async (ask) => {
     return Boolean(root?.firstElementChild) && !document.querySelector(".sc-placeholder");
   }
 
+  // One sentence, also if the tool has put each value of it into an element of its own. Letters at
+  // such a seam stand a part of a pixel elsewhere, which no author means. Nothing is pressed after
+  // this.
+  if (ask.do === "join") {
+    for (const e of document.querySelectorAll(".sc-interp")) if (!e.children.length) e.replaceWith(...e.childNodes);
+    document.body.normalize();
+    return true;
+  }
+
+  // Brings a place of the page into the window and says where it is there.
+  if (ask.do === "place") {
+    scrollTo({ top: Math.max(0, ask.y - innerHeight / 2), left: 0, behavior: "instant" });
+    return [ask.x - scrollX, ask.y - scrollY];
+  }
+
   // Ready for its picture: at the top, without a caret or a ring around what was pressed last.
   if (ask.do === "calm") {
     if (!ask.focus) document.activeElement?.blur?.();

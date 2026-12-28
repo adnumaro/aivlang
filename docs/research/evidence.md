@@ -1887,6 +1887,33 @@ A control with choices goes through the reader of the forms and the same functio
 
 **Where it stops.** The walk makes no record inside another one, so it says of such an act only that it did not ask. Two numbers together, or a number that a function computes, can hide a fault. Its texts have no meaning. A view that takes about a second can pass in one run and fail in the next one, so there the answer depends on the computer. No fresh author has used it.
 
+## A design beside its page
+
+[`aivk compare`](../guide/pages/comparing-with-a-design.md) says whether a page in Aiv looks like the design that somebody drew for it. This section asks what counts as the same, whether the messages help an author who sees no picture, and whether the script of a design stays where it belongs. The author of the command, an AI agent, made the measurements on 28 December 2026 with Chromium 160 on an Apple computer with 10 cores.
+
+**Which runtime draws a design artifact.** An artboard is markup with holes that a script fills, and 16 of 21 artboards of four designs have some. The runtime that does it is a file of the artifact, `artifact-type/dc-runtime.js`. Saved as `support.js` beside the artboards it draws them without a network. So the Kit has no reader for that format, and cannot read it wrongly.
+
+**What counts as the same.** Two agents had written a delivery desk and a week board in Aiv by hand, each after the design of another agent. The comparison pressed the controls of both designs.
+
+| | Pictures that differ | The largest difference of a color, of 255 |
+|---|---|---|
+| Delivery desk, 541 pictures, before anything was allowed | 12, all after typing into the search | 255 |
+| Week board, the first 72 pictures, before anything was allowed | 72 | 6 |
+
+The week board has its icons in files, and the design has them in the page. All pixels that differed lay on icons. So a color may be off by 8 inside an image or a drawing, and nowhere else. The 72 pictures are the same then.
+
+In the design of the delivery desk the list changes while somebody types, and in Aiv after a press on Enter. That is a difference, and the command says so. On the week board it found that the keyboard draws its ring one pixel further out, because a link in Aiv stands where the design has a button. It also found 27 buttons that the application had never connected.
+
+**A picture from another program.** The same page drawn with twice the pixels, by the same Chromium with another switch, differed in 1,398 to 1,587 pixels for each line of text. The edges of the letters are others. So in a picture from a file a pixel counts only if its color lies outside those of its neighbors, up to one pixel of the page. Without this rule no picture of a design tool could ever be the same.
+
+**The messages.** The first version blamed what stood near a difference, and gave 915 findings for the week board. Most of them were the ring of the keyboard. A finding for the mouse or the keyboard now compares what each side changes, and a wide box is blamed only if a fair part of it differs. The same run then gave 64.
+
+**The border around a design.** The [tests](../../tools/cli/tests/compare.rs) try 14 ways to reach a service of the same computer, and the ways out over UDP, out of the folder, into storage and into a download. For each of ten measures we took it away in a copy and ran its test, and each test failed. Before that the tests had found two holes in the first version: what a design had stored was there when it was opened again, and a switch of Chromium against permissions did nothing.
+
+**Time.** 200 states of the week board and 481 pictures of its controls under the mouse and the keyboard took 86 seconds, five states at a time. The delivery desk took 62.
+
+**Where it stops.** One Chromium drew everything. An animation, the focus after a press and the keys are not compared. A control is pressed where it first appears, and not again in every other state. No design of a person was compared, and no picture that a person has exported.
+
 ## Public evidence and its limits
 
 | Claim | Reproducible evidence | Boundary |

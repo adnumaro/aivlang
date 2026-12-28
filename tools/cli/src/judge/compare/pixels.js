@@ -35,6 +35,7 @@ async ({ design, page, soft, wanted, given, before, from = [0, 0], scale = 1, ne
     return far;
   };
   const CELL = 8;
+  const SPOT = 32;
   const across = Math.ceil(width / CELL);
   // A drawing in a file has slightly other edges than the same one in the page. So a pixel inside
   // an image may be a little off, and any other has to be the same.
@@ -92,7 +93,11 @@ async ({ design, page, soft, wanted, given, before, from = [0, 0], scale = 1, ne
     const box = [region.x0, region.y0, region.x1 - region.x0 + 1, region.y1 - region.y0 + 1].map((n, i) => (n * CELL) / scale + (from[i] ?? 0));
     regions.push({ box, pixels: region.pixels, most: region.most });
   }
-  regions.sort((one, two) => two.pixels - one.pixels);
+  // The corner of a round box has other edges if its parts are cut and not round themselves.
+  // Nobody sees such a spot.
+  const faint = (region) => region.pixels <= SPOT && region.most <= SPOT;
+  for (const region of regions.filter(faint)) pixels -= region.pixels;
+  regions.splice(0, regions.length, ...regions.filter((region) => !faint(region)).sort((one, two) => two.pixels - one.pixels));
   const answer = { pixels, most, sizes: [[a.width, a.height], [b.width, b.height]], regions: regions.slice(0, 5), more: Math.max(0, regions.length - 5), found: [] };
   if (!pixels || !given) return answer;
 

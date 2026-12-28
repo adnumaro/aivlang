@@ -1002,16 +1002,16 @@ impl Bench<'_> {
     }
 
     /// Goes to a state on both sides. The answer is the picture of each, and `None` if there is
-    /// nothing to compare, which the report then says.
+    /// nothing to compare, which the report then says. The last value is whether the page has the
+    /// controls that were pressed.
     fn reach<'a>(
         &'a self,
         desk: &mut Desk<'a>,
         pair: &Pair,
         scene: &Scene,
         visit: &Visit,
-        state: &str,
         report: &mut Report,
-    ) -> Result<Option<[Shot; 2]>, Failure> {
+    ) -> Result<Option<([Shot; 2], bool)>, Failure> {
         if dev::stopped() {
             return Err(Failure::Refused("somebody stopped the command".into()));
         }
@@ -1039,7 +1039,9 @@ impl Bench<'_> {
                 settled(&desk.design, width, height, None, Duration::ZERO)?;
             }
         }
-        let shot = settled(&desk.design, width, height, None, Duration::from_millis(60))?;
+        settled(&desk.design, width, height, None, Duration::from_millis(60))?;
+        ask(&desk.design, json!({"do":"join"}))?;
+        let shot = shoot(&desk.design, width, height)?;
         if !path.is_empty() && shot.picture == before[0] {
             report.leave("because they change nothing in the design", last);
             return Ok(None);
@@ -1056,21 +1058,21 @@ impl Bench<'_> {
             }
             settled(page, width, height, None, Duration::from_millis(100))?;
         }
+        let mut exact = true;
         for (at, step) in path.iter().enumerate() {
             if press(page, step)?.is_none() {
-                report.add(
-                    "Y021",
-                    "no-control",
-                    shown![
-                        "The design has a ",
-                        step.told(),
-                        ", and the page has nothing to press with these words or at this place."
-                    ]
-                    .into(),
-                    None,
-                    state,
-                );
-                return Ok(None);
+                // Something at this place may do the same without being a control, as the page
+                // behind a menu does.
+                exact = false;
+                let [x, y] = step.middle;
+                let at = ask(page, json!({"do":"place", "x":x, "y":y}))?;
+                for kind in ["mouseMoved", "mousePressed", "mouseReleased"] {
+                    page.mouse(
+                        kind,
+                        at[0].as_f64().unwrap_or_default(),
+                        at[1].as_f64().unwrap_or_default(),
+                    )?;
+                }
             }
             if at + 1 < path.len() {
                 settled(page, width, height, None, Duration::from_millis(100))?;
@@ -1081,7 +1083,7 @@ impl Bench<'_> {
             report.leave("because they lead to another page. Name the page after it, as 'Main > Save'=site.saved", last);
             return Ok(None);
         }
-        Ok(Some([shot, own]))
+        Ok(Some(([shot, own], exact)))
     }
 
     /// One state on both sides, and what somebody can press in it.
@@ -1095,11 +1097,35 @@ impl Bench<'_> {
     ) -> Result<Seen, Failure> {
         let mut seen = Seen::default();
         let state = visit.state(name);
-        let Some([shot, own]) = self.reach(desk, pair, scene, visit, &state, &mut seen.report)?
+        let Some(([shot, own], exact)) = self.reach(desk, pair, scene, visit, &mut seen.report)?
         else {
             return Ok(seen);
         };
         seen.report.states += 1;
+        if let Some(step) = visit.path.last().filter(|_| !exact) {
+            let mut quiet = Report::default();
+            if !self.judge(
+                &desk.judge,
+                [&desk.design, &desk.page],
+                [&shot, &own],
+                &mut quiet,
+                &state,
+            )? {
+                seen.report.add(
+                    "Y021",
+                    "no-control",
+                    shown![
+                        "The design has a ",
+                        step.told(),
+                        ", and the page has nothing to press with these words or at this place."
+                    ]
+                    .into(),
+                    None,
+                    &state,
+                );
+                return Ok(seen);
+            }
+        }
         if let Some(step) = visit
             .path
             .last()
@@ -1176,7 +1202,7 @@ impl Bench<'_> {
         let mut report = Report::default();
         let state = visit.state(name);
         if self
-            .reach(desk, pair, scene, visit, &state, &mut Report::default())?
+            .reach(desk, pair, scene, visit, &mut Report::default())?
             .is_none()
         {
             return Ok(report);

@@ -611,6 +611,33 @@ fn a_menu_of_the_kit_opens_like_the_one_of_the_design() {
     same(&report);
 }
 
+/// The runtime of a design artifact puts each value of a sentence into an element of its own, and
+/// an artboard closes its menu with a button behind it. Neither is a difference.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn what_only_the_design_tool_needs_is_no_difference() {
+    let css = ".menu { margin: 0; inset: auto; top: 100px; left: 40px; border: 0; padding: 8px }\n";
+    let dir = folder(
+        "view page = case page\n  Home(..) -> sample\nsample = frame([html.h1(\"Boats\"), html.p(\"Take the Lark off, Tamsin.\"), menu])\nmenu = html.summary(\"More\"), [html.class(\"menu\"), html.p(\"Built in 1962.\")] |> html.popover\n",
+        css,
+    );
+    let body = "<main><h1>Boats</h1><p>Take the <span class=\"sc-interp\">Lark</span> off, <span class=\"sc-interp\">Tamsin</span>.</p><button>More</button></main>";
+    let script = "const more = host.querySelector('button');
+        more.onclick = () => {
+          const back = Object.assign(document.createElement('button'), { style: 'position:fixed;inset:0;border:0;background:transparent;z-index:1' });
+          back.setAttribute('aria-label', 'Close the menu');
+          const menu = Object.assign(document.createElement('div'), { innerHTML: '<p>Built in 1962.</p>', style: 'position:fixed;top:100px;left:40px;padding:8px;background:#ffffff;z-index:2' });
+          back.onclick = () => { back.remove(); menu.remove(); };
+          host.append(back, menu);
+        };";
+    artifact(dir.path(), &[("Main", body, script)]);
+    let (report, _) = compared(dir.path(), &["Main=site.sample"]);
+    same(&report);
+    // The page, the menu open and closed again, and the mouse and the keyboard on the button that
+    // both have.
+    assert_eq!(report["states"], 5, "{report:#}");
+}
+
 /// A picture of any tool, also one with twice the pixels.
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]
@@ -689,6 +716,43 @@ fn a_font_that_nobody_has_is_a_finding() {
         report["refused"]
             .to_string()
             .contains("fonts.googleapis.com/css2?family=Boat+Sans")
+    );
+}
+
+/// With the files in the project both sides are drawn with them.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn the_design_gets_the_font_files_of_the_project() {
+    let fonts = [
+        "/System/Library/Fonts/Supplemental/Georgia.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",
+    ];
+    let Some(font) = fonts.iter().find(|font| Path::new(font).is_file()) else {
+        panic!("Name a serif font of this machine here");
+    };
+    let own = "@font-face { font-family: \"Boat Serif\"; src: url(\"/boat.ttf\"); font-weight: 400 700 }\nh1 { font-family: \"Boat Serif\", Helvetica }\n";
+    let dir = folder(
+        "view page = case page\n  Home(..) -> sample\nsample = frame([html.h1(\"Boats\"), html.p(\"Kept.\")])\n",
+        own,
+    );
+    fs::copy(font, dir.path().join("site/static/boat.ttf")).unwrap();
+    let page = html(
+        "h1 { font-family: \"Boat Serif\", Helvetica }",
+        "<main><h1>Boats</h1><p>Kept.</p></main>",
+    );
+    let link = |weights: &str| {
+        page.replace("</head>", &format!("<link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Boat+Serif:wght@{weights}\"></head>"))
+    };
+    fs::write(dir.path().join("design/Main.html"), link("400;700")).unwrap();
+    same(&compared(dir.path(), &["Main=site.sample"]).0);
+    fs::write(dir.path().join("design/Main.html"), link("400;900")).unwrap();
+    let said = messages(&compared(dir.path(), &["Main=site.sample"]).0);
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].starts_with(
+            "Y023 The design uses the font \"Boat Serif\" with the weights 900, and no file has it."
+        ),
+        "{said:?}"
     );
 }
 
