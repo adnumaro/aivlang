@@ -1,0 +1,32 @@
+tools/cli/src/judge/walk.rs
+  s_55ab8401dc7297::t_2b4969aae3ccb5 1025-1031,1265,1290-1291
+  s_55ab8401dc7297::t_efa6b1ecec9888 1292
+runtime/beam/walk.hrl
+  s_55ab8401dc7297::t_2b4969aae3ccb5 628,646-657
+  s_55ab8401dc7297::t_65989c76378749 22
+  s_55ab8401dc7297::t_83174c659e1a6c 218
+  s_55ab8401dc7297::t_0d842627e28bfa 658
+docs/guide/pages/trust-and-known-limits.md
+  s_55ab8401dc7297::t_2b4969aae3ccb5 136
+tools/cli/tests/walk.rs
+  s_55ab8401dc7297::t_2b4969aae3ccb5 412-428,438-439
+  s_55ab8401dc7297::t_182a12c921e246 429-437
+docs/guide/pages/walking-through-a-site.md
+  s_55ab8401dc7297::t_65989c76378749 109-110
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "afaa0b1fa63e474953e20400a864d4801dbc37ef",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
