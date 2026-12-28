@@ -1,8 +1,8 @@
 # Aiv today
 
-**0.3.0-dev.43 · 28 December 2026**
+**0.3.0-dev.44 · 28 December 2026**
 
-**New in this build** · A program says what a page has to contain in [cases](../guide/pages/cases-of-a-page.md), in the words that a person hears, and `aivk judge` holds them. The tree of `aivk judge --tree`, the function `html.heard` and the lines of a case have one notation. [The roadmap](roadmap.md#next-development-builds) now says what the stable 0.3.0 waits for.
+**New in this build** · An approval and a signed recording have [two signatures](../guide/pages/contracts.md#signing), one of Ed25519 and one of SLH-DSA-SHA2-128s, and count only if both are good. A command of the operator [says when PostgreSQL agreed to a classical key exchange](../guide/pages/deployment.md), which a quantum computer could undo later, and with `AIV_PG_KEY_EXCHANGE=hybrid` a service and the Kit accept only the hybrid one.
 
 **Unreleased work** · One service can keep [several kinds of record](../guide/pages/several-kinds.md), such as the products, the carts and the orders of a shop. A record names another one by a key with a type of its own. A role counts for a record and for everything in it. A record can have a name for its address, which no other one in the same record has. A page and the address in JSON show a record to the same people. The functions of the program build and change records from what the service has read. The [evidence](evidence.md#several-kinds-of-record) has the tests, the costs and which forms of an application fit.
 
@@ -25,6 +25,8 @@ Aiv is an experimental language for software written by an agent from product re
 **How a view is written** · A view of a page [names its parts](../guide/pages/html-pages.md#a-name-for-each-part) and has one chain or one call in each row, as in `[title, tasks] |> html.section`. One part, or one text, stands without a list, as in `html.h2("A new task")`. `aivk build` writes both forms, gives a nested part a row and a name, and says once for each kind what it rewrote, with an example from the source. No row of the examples [ends in more than two closing brackets](evidence.md#the-closers-of-a-view), and before one ended in eight. If a closing bracket is missing or wrong, in any equation, the Kit corrects it when only one place is right. Otherwise the message says what is open and shows the row for each place.
 
 **What a page may load** · A page shows [only the images of its own site](../guide/pages/serving-a-site.md#images-of-another-site), and those of another site only if the contract of the pages lists it. `aivk check` refuses an image of another site in the source and names both repairs, the file in `static` or the site in the contract, and the policy that the host sends stops one whose address comes from data. A stylesheet names only files of `static`. [The record of both leaks](escapes.md#two-leaks-from-a-page) says who learned what and why nothing stopped it.
+
+**What a page has to contain** · A program says what a page has to contain in [cases](../guide/pages/cases-of-a-page.md), in the words that a person hears, and `aivk judge` holds them. The tree of `aivk judge --tree`, the function `html.heard` and the lines of a case have one notation.
 
 **Run a service on PostgreSQL**
 

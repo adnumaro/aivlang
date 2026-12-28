@@ -33,15 +33,15 @@ pub(crate) fn kit_bin() -> std::io::Result<PathBuf> {
 
 /// Service and maintenance workers use the same embedded PostgreSQL client.
 pub(crate) fn service_command(inputs: &[&str]) -> std::process::Command {
-    let mut cmd = aivlang::beam_command("escript", inputs);
-    cmd.env_remove("ERL_LIBS").env_remove("ERL_FLAGS");
+    let mut inputs = inputs.to_vec();
     if inputs.iter().any(|name| {
         matches!(*name, "AIV_DATABASE_URL" | "AIV_ADMIN_DATABASE_URL")
             || name.starts_with("AIV_DATABASE_URL_")
-    }) && let Some(file) = std::env::var_os("AIV_PG_CA_FILE")
-    {
-        cmd.env("AIV_PG_CA_FILE", file);
+    }) {
+        inputs.extend(["AIV_PG_CA_FILE", "AIV_PG_KEY_EXCHANGE"]);
     }
+    let mut cmd = aivlang::beam_command("escript", &inputs);
+    cmd.env_remove("ERL_LIBS").env_remove("ERL_FLAGS");
     cmd
 }
 
@@ -912,6 +912,10 @@ pub fn run(app: &Checked, namespace: Option<&str>, provision: bool) -> Result<()
     }
     let status = command.status()?;
     if (protected || guarded) && !status.success() {
+        // The program has said what is wrong with the key exchange of its database.
+        if status.code() == Some(78) {
+            std::process::exit(78);
+        }
         let message = if provision {
             "Provisioning did not confirm a commit. Check the owner connection, key, revision and input. Retry the same envelope."
         } else {

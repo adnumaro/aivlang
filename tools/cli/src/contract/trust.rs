@@ -3,8 +3,15 @@
 //! keys that count come from the environment of whoever runs a command, never
 //! from the project. The Kit sees a name and a key. It does not matter whether
 //! a person or another agent holds it, as long as the author cannot reach it.
+//!
+//! A signature is two, one of Ed25519 and one of SLH-DSA-SHA2-128s, and it counts
+//! if both hold. A large quantum computer breaks the first alone. A key has two
+//! parts in the same way. Nobody reads the 7,920 bytes of a signature, so they lie
+//! in a file of their own beside what is signed, and git says one line about them.
+use super::seal::hex;
 use crate::{Diagnostic, MANIFEST, infra::identifier};
 use aiv_transition::{
+    form::store::{SIG, open, own},
     show::{self, Message, Name},
     shown,
 };
@@ -18,6 +25,9 @@ use std::{
 };
 
 pub const FILE: &str = "AIV_TRUST_FILE";
+/// The digits of a public and of a private key, each with its two parts.
+const PUBLIC: usize = 128;
+const PRIVATE: usize = 192;
 const SIGNER: &str = include_str!("../../../../runtime/beam/sign.escript");
 
 /// The trust file or a key of this environment cannot be used.
@@ -61,8 +71,36 @@ pub struct Key {
     private: String,
 }
 
-fn hex(text: &str) -> bool {
-    text.len() == 64 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+/// Signatures by the name in their file: an approver, or the recording that is signed.
+pub type Signatures = BTreeMap<String, Vec<u8>>;
+
+/// The file of a signature beside what it signs: contracts/project.alice.sig is the one of
+/// alice under contracts/project.seal, and samples/shop.move.paid.sig the one of a recording.
+pub fn sig(file: &str, name: &str) -> String {
+    let stem = file.rsplit_once('.').map_or(file, |(stem, _)| stem);
+    format!("{stem}.{name}.{SIG}")
+}
+
+/// Every signature beside a file of the project.
+pub fn signatures(root: &Path, file: &str) -> Result<Signatures, Diagnostic> {
+    let (folder, _) = file.rsplit_once('/').unwrap_or_default();
+    let (stem, _) = file.rsplit_once('.').unwrap_or_default();
+    let path = own(root, folder)?;
+    let mut found = Signatures::new();
+    if !path.is_dir() {
+        return Ok(found);
+    }
+    for entry in fs::read_dir(path)? {
+        let entry = format!("{folder}/{}", entry?.file_name().to_string_lossy());
+        let name = entry.strip_prefix(stem).and_then(|rest| rest.strip_prefix('.'));
+        let name = name.and_then(|rest| rest.strip_suffix(SIG)?.strip_suffix('.'));
+        if let Some(name) = name
+            && let Some(bytes) = open(root, &entry)?
+        {
+            found.insert(name.into(), bytes);
+        }
+    }
+    Ok(found)
 }
 
 /// The widest folder around a project that says it belongs together: the
@@ -176,19 +214,22 @@ impl Trust {
                     trust.approvals = count.parse().unwrap_or(0);
                     trust.approvals > 0
                 }
-                ["approver", name, key] if identifier(name) && hex(key) => {
-                    // One key under two names would be two approvals of one.
-                    !trust.approvers.values().any(|other| other == key)
+                ["approver", name, key] if identifier(name) && hex(key, PUBLIC) => {
+                    // One key under two names would be two approvals of one. Half a
+                    // key has no other holder either.
+                    let half = PUBLIC / 2;
+                    let shared = |other: &String| other[..half] == key[..half] || other[half..] == key[half..];
+                    !trust.approvers.values().any(shared)
                         && trust.approvers.insert(name.into(), key.into()).is_none()
                 }
-                ["recorder", name, key] if identifier(name) && hex(key) => {
+                ["recorder", name, key] if identifier(name) && hex(key, PUBLIC) => {
                     trust.recorders.insert(name.into(), key.into()).is_none()
                 }
                 _ => false,
             };
             if !fresh {
                 return Err(wrong(format!(
-                    "The trust file is not usable · line {} · Write project NAME once, approver NAME KEY and recorder NAME KEY for each key, and approvals N when one is not enough. Use each name and each approver's key once.",
+                    "The trust file is not usable · line {} · Write project NAME once, approver NAME KEY and recorder NAME KEY for each key, and approvals N when one is not enough. KEY is the last word that aivk contract key prints. Use each name and each approver's key once.",
                     i + 1
                 )));
             }
@@ -239,50 +280,87 @@ impl Trust {
         format!("aiv/contracts-approval/v1 {} {seal}", self.project)
     }
 
-    /// Sign with a key that this environment lists for the role, so a wrong key
-    /// is found by its holder and not by a deployment.
-    pub fn sign(&self, role: Role, key: &Key, message: &str) -> Result<String, Diagnostic> {
-        let done = run(json!({"task":"sign","private":key.private,"message":message}))?;
-        let (Some(public), Some(signature)) = (done["public"].as_str(), done["signature"].as_str())
-        else {
-            return Err(wrong("The key did not sign."));
-        };
-        if self.keys(role).get(&key.name).map(String::as_str) != Some(public) {
-            return Err(wrong(
-                "The trust of this environment does not list this key for this role under its name.",
-            ));
-        }
-        Ok(signature.into())
+    /// Whether this environment lists the key for the role, so a wrong key is found by
+    /// its holder and not by a deployment.
+    pub fn admit(&self, role: Role, key: &Key) -> Result<(), Diagnostic> {
+        self.listed(role, key, &run(json!({"task":"public","private":key.private}))?)
     }
 
-    /// Which signatures a listed key of the role made, in the given order.
+    fn listed(&self, role: Role, key: &Key, done: &Value) -> Result<(), Diagnostic> {
+        match self.keys(role).get(&key.name) {
+            Some(public) if done["public"] == **public => Ok(()),
+            _ => Err(wrong(
+                "The trust of this environment does not list this key for this role under its name.",
+            )),
+        }
+    }
+
+    /// Sign with a key that this environment lists for the role. If `old` is the signature of
+    /// this text by this key, it stays, and git has nothing to compare.
+    pub fn sign(&self, role: Role, key: &Key, message: &str, old: &[u8]) -> Result<Vec<u8>, Diagnostic> {
+        let done = run(json!({"task":"sign","private":key.private,"message":message,"old":digits(old)}))?;
+        self.listed(role, key, &done)?;
+        let hex = done["signature"].as_str().unwrap_or_default().as_bytes();
+        let byte = |two: &[u8]| u8::from_str_radix(std::str::from_utf8(two).ok()?, 16).ok();
+        let signature: Option<Vec<u8>> = hex.chunks(2).map(byte).collect();
+        let whole = signature.filter(|signature| !signature.is_empty());
+        whole.ok_or_else(|| wrong("The key did not sign."))
+    }
+
+    /// What holds of each signature by a listed key of the role, in the given order.
     pub fn verify(
         &self,
         role: Role,
-        signed: &[(String, String, String)],
-    ) -> Result<Vec<bool>, Diagnostic> {
+        signed: &[(&str, &str, &[u8])],
+    ) -> Result<Vec<Held>, Diagnostic> {
         let keys = self.keys(role);
-        let known: Vec<_> = signed
-            .iter()
-            .filter(|(n, ..)| keys.contains_key(n))
-            .collect();
+        let known: Vec<_> = signed.iter().filter(|(name, ..)| keys.contains_key(*name)).collect();
         if known.is_empty() {
-            return Ok(vec![false; signed.len()]);
+            return Ok(vec![Held::default(); signed.len()]);
         }
-        let items: Vec<_> = known
-            .iter()
-            .map(|(n, m, s)| json!([keys[n], m, s]))
-            .collect();
-        let answer = run(json!({"task":"verify","items":items}))?;
-        let mut good = answer
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|yes| yes == true);
-        Ok(signed
-            .iter()
-            .map(|(name, ..)| keys.contains_key(name) && good.next() == Some(true))
-            .collect())
+        let items = known.iter().map(|(name, text, by)| json!([keys[*name], text, digits(by)]));
+        let answer = run(json!({"task":"verify","items":items.collect::<Vec<_>>()}))?;
+        let answer = serde_json::from_value::<Vec<Held>>(answer).unwrap_or_default();
+        let mut answer = answer.into_iter();
+        let one = |(name, ..): &(&str, _, _)| keys.contains_key(*name).then(|| answer.next()).flatten();
+        Ok(signed.iter().map(one).map(Option::unwrap_or_default).collect())
+    }
+
+    /// The listed approvers who signed this text, each with its key. Then what a reader has to
+    /// know if they are too few: somebody has half a signature, or nobody has a file beside
+    /// the seal, which happens when it did not go where the seal went.
+    pub fn approvers(&self, seal: &str, text: &str, by: &Signatures) -> Result<(Vec<String>, String), Diagnostic> {
+        let signed: Vec<_> = by.iter().map(|(name, by)| (name.as_str(), text, &by[..])).collect();
+        let (mut whole, mut lacks) = (Vec::new(), String::new());
+        for ((name, ..), held) in signed.iter().zip(self.verify(Role::Approver, &signed)?) {
+            if held == BOTH {
+                whole.push(self.approver(name));
+            } else if let Some(half) = half(held) {
+                lacks += &format!("The one of {name} does not count: {half} ");
+            }
+        }
+        if by.is_empty() {
+            lacks = format!("No signature lies beside it, as {}. ", sig(seal, "NAME"));
+        }
+        Ok((whole, lacks))
+    }
+}
+
+fn digits(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Whether the signature of Ed25519 holds, and the one of SLH-DSA-SHA2-128s.
+pub type Held = [bool; 2];
+pub const BOTH: Held = [true, true];
+
+/// What to say of half a signature. Nobody makes one by mistake: the file is damaged, or
+/// somebody has a key of one algorithm that is not theirs.
+pub fn half(held: Held) -> Option<&'static str> {
+    match held {
+        [true, false] => Some("the Ed25519 signature is good and the SLH-DSA-SHA2-128s one is not."),
+        [false, true] => Some("the SLH-DSA-SHA2-128s signature is good and the Ed25519 one is not."),
+        _ => None,
     }
 }
 
@@ -299,7 +377,7 @@ impl Key {
     pub fn read(root: &Path, file: &Path) -> Result<Self, Diagnostic> {
         let text = fs::read_to_string(outside(root, file, 0o077)?)?;
         match text.trim_end().split(' ').collect::<Vec<_>>()[..] {
-            ["aiv-key", name, private] if identifier(name) && hex(private) => Ok(Self {
+            ["aiv-key", name, private] if identifier(name) && hex(private, PRIVATE) => Ok(Self {
                 name: name.into(),
                 private: private.into(),
             }),
@@ -375,8 +453,15 @@ fn run(request: Value) -> Result<Value, Diagnostic> {
         .expect("a pipe")
         .write_all(request.to_string().as_bytes())?;
     let out = child.wait_with_output()?;
-    serde_json::from_slice(&out.stdout)
-        .ok()
-        .filter(|_| out.status.success())
-        .ok_or_else(|| wrong("Erlang/OTP could not use Ed25519."))
+    let answer = serde_json::from_slice::<Value>(&out.stdout).ok();
+    let answer = answer.filter(|_| out.status.success());
+    let answer = answer.ok_or_else(|| {
+        wrong("Erlang/OTP could not sign with this key or check a signature. A damaged key file is one reason.")
+    })?;
+    match answer["without"].as_str() {
+        None => Ok(answer),
+        Some(otp) => Err(wrong(format!(
+            "{otp} cannot check an approval or a recording. Each has a signature of Ed25519 and one of SLH-DSA-SHA2-128s. Install Erlang/OTP 28.4 or newer with OpenSSL 3.5 or newer."
+        ))),
+    }
 }

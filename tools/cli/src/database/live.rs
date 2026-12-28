@@ -46,11 +46,13 @@ pub(crate) fn probe_cipher(app: &Checked) -> Result<()> {
             .as_array()
             .is_some_and(|libs| !libs.is_empty() && libs.iter().all(Value::is_string))
         || !result["otp"].is_string()
+        || !result["signatures"].is_object()
     {
         return Err(fail());
     }
     show::json(&json!({"ok":true,"scope":"local_storage_codec","cipher":seal.cipher,
-        "providers":result["providers"],"otp":result["otp"],"round_trip":true,"rejected":result["rejected"],
+        "providers":result["providers"],"otp":result["otp"],"signatures":result["signatures"],
+        "round_trip":true,"rejected":result["rejected"],
         "unverified":["deployment_key","database","service_process"]}));
     Ok(())
 }
@@ -115,6 +117,8 @@ pub(crate) fn policy_template(
 /// Expose only the verified count and grant status outside the database check.
 pub(crate) struct Observation {
     pub history_rows: Option<u64>,
+    /// Of the connection that looked, as X25519MLKEM768.
+    pub key_exchange: &'static str,
     /// They are rows of the namespace.
     pub people: bool,
     pub split_fenced: bool,
@@ -129,7 +133,34 @@ fn url_name(admin: bool) -> &'static str {
     }
 }
 
+/// A server without the hybrid key exchange on which the operator insists, or another value in the
+/// variable that says so.
+fn exchange(why: &'static str) -> Diagnostic {
+    Diagnostic::project("P440", why)
+}
+
+/// Why a worker of the Kit failed. Its client of PostgreSQL has a status of its own for a key
+/// exchange, and everything else that it knows stays with it.
+pub(crate) fn stopped(
+    status: std::process::ExitStatus,
+    other: impl FnOnce() -> Diagnostic,
+) -> Diagnostic {
+    match status.code() {
+        Some(78) => exchange(
+            endpoint::Trust::from_env()
+                .err()
+                .unwrap_or(endpoint::DISAGREED),
+        ),
+        _ => other(),
+    }
+}
+
 fn connect(admin: bool, role: &str) -> Result<Client> {
+    Ok(connected(admin, role)?.0)
+}
+
+/// The connection and its key exchange.
+fn connected(admin: bool, role: &str) -> Result<(Client, &'static str)> {
     connect_url(
         admin,
         role,
@@ -137,12 +168,24 @@ fn connect(admin: bool, role: &str) -> Result<Client> {
     )
 }
 
-fn connect_url(admin: bool, role: &str, url: &str) -> Result<Client> {
-    let ca = std::env::var_os("AIV_PG_CA_FILE");
-    connect_with_roots(admin, role, url, ca.as_deref().map(Path::new))
+/// A classical key exchange is no fault, so a command goes on and says once what it means.
+static TOLD: std::sync::Once = std::sync::Once::new();
+
+fn connect_url(admin: bool, role: &str, url: &str) -> Result<(Client, &'static str)> {
+    let trust = endpoint::Trust::from_env().map_err(exchange)?;
+    let (client, agreed) = connect_with_roots(admin, role, url, trust.as_ref())?;
+    if agreed == "classical" {
+        TOLD.call_once(|| show::warn(endpoint::CLASSICAL.into()));
+    }
+    Ok((client, agreed))
 }
 
-fn connect_with_roots(admin: bool, role: &str, url: &str, ca: Option<&Path>) -> Result<Client> {
+fn connect_with_roots(
+    admin: bool,
+    role: &str,
+    url: &str,
+    trust: Option<&endpoint::Trust>,
+) -> Result<(Client, &'static str)> {
     let var = url_name(admin);
     let bad = || {
         Diagnostic::project(
@@ -152,21 +195,19 @@ fn connect_with_roots(admin: bool, role: &str, url: &str, ca: Option<&Path>) -> 
             ),
         )
     };
-    let (config, tls) = endpoint::parse(url, role, admin, ca).ok_or_else(bad)?;
-    let mut client = match tls {
-        Some(connector) => config.connect(connector),
-        None => config.connect(postgres::NoTls),
-    }
-    .map_err(|_| bad())?;
+    let endpoint = endpoint::parse(url, role, admin, trust).ok_or_else(bad)?;
+    let (mut client, agreed) = endpoint
+        .connect()
+        .map_err(|why| why.map_or_else(bad, exchange))?;
     let row = client
         .query_one("SELECT current_user::text, session_user::text", &[])
         .map_err(|_| bad())?;
     if row.get::<_, &str>(0) != row.get::<_, &str>(1)
-        || Some(row.get::<_, &str>(0)) != config.get_user()
+        || Some(row.get::<_, &str>(0)) != endpoint.config.get_user()
     {
         return Err(bad());
     }
-    Ok(client)
+    Ok((client, agreed))
 }
 
 // No secret value is passed in argv, compiled artifacts, diagnostics or JSON.
@@ -504,7 +545,7 @@ fn host_input(
         })
         .map_err(|_| error())?;
     if !output.status.success() {
-        return Err(error());
+        return Err(stopped(output.status, error));
     }
     Ok(output.stdout)
 }
@@ -713,12 +754,23 @@ impl Target {
                 let report: Value = serde_json::from_slice(&result.stdout)
                     .map_err(|_| invalid("No confirmed placement report. Rerun rebalance."))?;
                 show::json(&report);
-            } else if interval.is_some() {
-                show::warn("Rebalance incomplete. Retrying after the watch interval.".into());
             } else {
-                return Err(invalid(
-                    "Rebalance incomplete. Check all primaries, active grants and history. Rerun to resume.",
-                ));
+                let why = stopped(result.status, || {
+                    invalid(
+                        "Rebalance incomplete. Check all primaries, active grants and history. Rerun to resume.",
+                    )
+                });
+                // Another round changes nothing about the key exchange of a server, and the worker
+                // has said which one it is.
+                if why.code == "P440" {
+                    let said = String::from_utf8_lossy(&result.stderr);
+                    let last = said.lines().last().unwrap_or_default().to_owned();
+                    return Err(Diagnostic::project("P440", last));
+                }
+                if interval.is_none() {
+                    return Err(why);
+                }
+                show::warn("Rebalance incomplete. Retrying after the watch interval.".into());
             }
             match interval {
                 // A watch that nobody can follow ends after the round that it finished.
@@ -784,10 +836,10 @@ impl Target {
         )?)?;
         let shape = runtime::contract_shape(app);
         let plan = self.plan(app, &shape, check_proof(&proof)?)?;
-        let mut client = connect_with_roots(true, role, db.admin_url(), None)?;
+        let mut client = connect_with_roots(true, role, db.admin_url(), None)?.0;
         db_policy::deploy(&mut client, &plan).map_err(|e| Diagnostic::project("P407", e))?;
         db_policy::activate(&mut client, &plan, epoch, &digest).map_err(|_| unconfirmed_directory())?;
-        let mut service = connect_with_roots(false, role, db.service_url(), None)?;
+        let mut service = connect_with_roots(false, role, db.service_url(), None)?.0;
         let audit = db_policy::audit_state(&mut service, &plan).map_err(invalid)?;
         reject(audit.issues)?;
         if !audit.grants.is_some_and(|grant| grant.matches(&digest)) {
@@ -939,9 +991,10 @@ impl Target {
                     return Ok(());
                 }
             }
-            match child.wait()?.success() {
+            let status = child.wait()?;
+            match status.success() {
                 true => Ok(()),
-                false => Err(failed()),
+                false => Err(stopped(status, failed)),
             }
         })
     }
@@ -988,7 +1041,7 @@ impl Target {
         let own = confirmed(app, &ask(&["--people-check", &self.postgres], None)?)?;
         let shape = runtime::contract_shape(app);
         let plan = self.plan(app, &shape, &own.proof)?;
-        let mut client = connect_with_roots(true, role, db.admin_url(), None)?;
+        let mut client = connect_with_roots(true, role, db.admin_url(), None)?.0;
         let failed = |e| Diagnostic::project("P407", e);
         db_policy::deploy(&mut client, &plan).map_err(failed)?;
         let again = |kinds: &[i64]| {
@@ -1178,7 +1231,7 @@ impl Target {
         let people = app.rows.is_some();
         self.execute_with(app, |program, plan, own| {
             let seal = contract(app)?.0;
-            let mut db = connect(false, plan.role)?;
+            let (mut db, key_exchange) = connected(false, plan.role)?;
             // Without a file, the forms of the project are what an operator activates.
             let approved = || match people {
                 true => Ok(app.rows.as_ref().map_or(String::new(), |rows| rows.digest.clone())),
@@ -1199,6 +1252,7 @@ impl Target {
             Ok(Observation {
                 people,
                 history_rows,
+                key_exchange,
                 split_fenced: grants.as_ref().is_some_and(|state| state.split_fenced),
                 grants: grants.map(|state| (state.epoch, state.enabled())),
             })
@@ -1231,9 +1285,11 @@ impl Target {
             let var = runtime::primary_url_name(id);
             let url = std::env::var(&var)
                 .map_err(|_| invalid(format!("Set {var} for the cluster audit.")))?;
-            let mut db = connect_url(false, role, &url).map_err(|_| {
-                Diagnostic::project("P402", format!("Check {var} and its service login."))
-            })?;
+            let (mut db, key_exchange) =
+                connect_url(false, role, &url).map_err(|why| match why.code.as_str() {
+                    "P440" => Diagnostic::project("P440", format!("{var}: {}", why.message)),
+                    _ => Diagnostic::project("P402", format!("Check {var} and its service login.")),
+                })?;
             let proof = host_with(
                 &program,
                 seal,
@@ -1241,13 +1297,13 @@ impl Target {
                 HostInputs::Cluster(id, &url),
             )?;
             let grants = catalog(&mut db, check_proof(&proof)?)?;
-            nodes.push((id, url, db, proof, grants));
+            nodes.push((id, url, db, proof, grants, key_exchange));
         }
         let directory = || directory_fingerprint(&program, seal, ns);
         let digest = active.then(directory).transpose()?;
         let mut total = 0u64;
         let mut primaries = BTreeMap::new();
-        for (id, url, _, _, grants) in &nodes {
+        for (id, url, _, _, grants, key_exchange) in &nodes {
             if digest.as_ref().is_some_and(|d| !grants.matches(d)) {
                 return Err(unconfirmed_directory());
             }
@@ -1266,7 +1322,7 @@ impl Target {
             } else {
                 None
             };
-            primaries.insert((*id).clone(), json!({"history_rows":rows,"grants":{"epoch":grants.epoch,"enabled":grants.enabled()}}));
+            primaries.insert((*id).clone(), json!({"history_rows":rows,"key_exchange":key_exchange,"grants":{"epoch":grants.epoch,"enabled":grants.enabled()}}));
         }
         let ownership = if owners {
             let urls = runtime::database_inputs(app);
@@ -1294,7 +1350,7 @@ impl Target {
         {
             return Err(unconfirmed_directory());
         }
-        for (_, _, mut db, proof, grants) in nodes {
+        for (_, _, mut db, proof, grants, _) in nodes {
             if catalog(&mut db, check_proof(&proof)?)? != grants {
                 return Err(unconfirmed_directory());
             }
@@ -1310,6 +1366,9 @@ impl Target {
     }
 
     pub fn audit(&self, app: &Checked, deep: bool, active: bool, machine: bool) -> Result<()> {
+        if machine {
+            TOLD.call_once(|| ()); // The report has a field for it.
+        }
         if !app.shards().is_empty() && std::env::var_os("AIV_SHARD").is_none() {
             let mut report = self.observe_cluster(app, deep, active)?;
             if machine {
@@ -1328,7 +1387,9 @@ impl Target {
                         " · enabled ",
                         Shown::json(&node["grants"]["enabled"]),
                         " · verified frames ",
-                        node["history_rows"].as_u64().map_or("unchecked".into(), Shown::from)
+                        node["history_rows"].as_u64().map_or("unchecked".into(), Shown::from),
+                        " · key exchange ",
+                        Name(node["key_exchange"].as_str().unwrap_or_default())
                     ]);
                 }
                 if active {
@@ -1343,6 +1404,7 @@ impl Target {
         let Observation {
             people,
             history_rows,
+            key_exchange,
             split_fenced,
             grants,
         } = self.observe(app, deep, active)?;
@@ -1353,6 +1415,7 @@ impl Target {
                 "ok": true, "namespace": self.postgres, "role": role,
                 "cipher": seal.cipher, "key_id": seal.key_id, "issues": [],
                 "history_rows": history_rows, "scope":"transaction ledger", "storage":storage,
+                "key_exchange": key_exchange,
             });
             if let Some((epoch, enabled)) = grants {
                 report["grants"] = json!({"epoch":epoch,"enabled":enabled});
@@ -1395,6 +1458,10 @@ impl Target {
             };
             show::say(shown!["SQL plaintext fields (contract) · ", Name(&names)]);
             show::say(shown!["Visible ledger metadata · ", Name(&LEDGER_METADATA.join(", "))]);
+            show::say(shown![
+                "Key exchange of this connection · ",
+                Name(key_exchange)
+            ]);
             if let Some((epoch, enabled)) = grants {
                 show::say(shown!["Identity grants · epoch ", epoch, " · enabled ", enabled]);
             }

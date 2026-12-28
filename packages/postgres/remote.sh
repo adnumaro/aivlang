@@ -9,7 +9,7 @@ case "$(docker context inspect --format '{{.Endpoints.docker.Host}}')" in
 esac
 case "${DOCKER_HOST:-}" in ''|unix://*) ;; *) fail 'Use a local Docker socket.' ;; esac
 export AIV_PRIVATE_TERMS=none
-unset AIV_TEST_DATABASE_URL AIV_DATABASE_URL AIV_ADMIN_DATABASE_URL AIV_PG_CA_FILE AIV_SHARD AIV_TRACE
+unset AIV_TEST_DATABASE_URL AIV_DATABASE_URL AIV_ADMIN_DATABASE_URL AIV_PG_CA_FILE AIV_PG_KEY_EXCHANGE AIV_SHARD AIV_TRACE
 unset ERL_LIBS ERL_AFLAGS ERL_ZFLAGS
 export ERL_FLAGS="+S 1:1 +A 1" COPYFILE_DISABLE=1
 kit=${AIVK:-bin/aivk}
@@ -118,6 +118,13 @@ if ! printf "CREATE ROLE aiv_tasks LOGIN NOINHERIT PASSWORD '%s';\n" "$service" 
     fail 'Could not create the disposable database login.'
 fi
 export AIV_ADMIN_DATABASE_URL="postgresql://aiv:$admin@$host"
+# PostgreSQL offers no hybrid key exchange by itself. The setting stays with its data.
+export AIV_PG_KEY_EXCHANGE=hybrid
+if "$kit" deploy "$work/project" --postgres tasks > "$work/admin.log" 2>&1; then
+    fail 'Kit accepted a classical key exchange.'
+fi
+grep -q P440 "$work/admin.log" || fail 'Expected a refusal of the key exchange.'
+sql -c "ALTER SYSTEM SET ssl_groups = 'X25519MLKEM768:X25519:prime256v1'" -c 'SELECT pg_reload_conf()' >/dev/null
 if AIV_PG_CA_FILE="$work/app.ca" "$kit" deploy "$work/project" --postgres tasks > "$work/admin.log" 2>&1; then
     fail 'Kit accepted an untrusted database issuer.'
 fi
@@ -132,7 +139,7 @@ for n in 1 2 3; do
         --entrypoint sh "$otp" -ec '
         cd /tmp
         until test -f ready; do sleep 0.1; done
-        export AIV_TASKS_KEY=$(cat storage) AIV_IDENTITY_FILE=/tmp/directory AIV_PG_CA_FILE=/tmp/db.ca
+        export AIV_TASKS_KEY=$(cat storage) AIV_IDENTITY_FILE=/tmp/directory AIV_PG_CA_FILE=/tmp/db.ca AIV_PG_KEY_EXCHANGE=hybrid
         export AIV_DATABASE_URL="postgresql://aiv_tasks:$(cat service-password)@db.test:5432/tasks"
         exec escript service/app.escript --postgres tasks --port 8443 --https /tmp/https
     ')
@@ -260,5 +267,5 @@ routed "$((before + 6))"
 [ "$(sql -c 'SELECT count(*) FROM aiv_tx_tasks.ledger')" = 2 ]
 AIV_DATABASE_URL="postgresql://aiv_tasks:$service@$host" \
     "$kit" audit "$work/project" --postgres tasks --active --deep --json | \
-    jq -e '.ok and .history_rows==2' >/dev/null
+    jq -e '.ok and .history_rows==2 and .key_exchange=="X25519MLKEM768"' >/dev/null
 echo 'New PostgreSQL IP, same data. Three running services recovered without restart. Two revisions and the original receipt verified.'
