@@ -352,7 +352,8 @@ impl Trial {
             fs::write(root.join(file), changed).unwrap();
         }
         // An edit sees a form as the Kit lists it, and the Kit fills it again.
-        for form in projects::forms(&root) {
+        // Nobody fills learns/, which the Kit writes from the program, so it stays as it was copied.
+        for form in projects::forms(&root).into_iter().filter(|form| !form.starts_with("learns/")) {
             let text = own(projects::listing(&root, &form));
             let changed = edit(text.clone());
             edited |= changed != text;

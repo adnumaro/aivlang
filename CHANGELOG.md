@@ -16,11 +16,27 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - `aivk check` refuses a path of `html.shape` with a character that no path has, and points at it. A browser would leave out the rest of the drawing without a word. A path from data with such a character draws nothing.
 
-  - `aivk judge` and `aivk walk` read all of these as Chromium does. They refuse an icon alone without words, and a label that leaves out a word that shows. Where the walk compares who learns a field, a button that is out of use counts as none, each `html.choose` is a button with one value, and a button has the words of its `html.label`.
+  - `aivk judge` and `aivk walk` read all of these as Chromium does. They refuse an icon alone without words, and a label that leaves out a word that shows.
 
 - A button opens the menu or the dialog of its own row, also if two rows do the same and say something different. In 0.3.0-dev.45 the second button opened the first one then, and showed its text. The same happened to a record whose name is that of another one with the name of an act behind it, such as `Boat-change` beside `Boat`: its button opened nothing.
 
 - `H009` refuses a class whose stylesheet no page loads. Until now the rule could stand in any stylesheet of `static/`. A program that names no stylesheet in `head` is refused if it has a class. `aivk judge` and `aivk walk` ask the same for each page, so they find a class of one design on a page of another. A stylesheet counts with those that it imports.
+
+- Where `aivk walk` compares who learns a field, it looks into the button of an act too. It reports a picture or an icon of another site there, which 0.3.0-dev.47 passed over. A button that is out of use counts as none, each `html.choose` is a button with one value, and the walk names a button by its `html.label`.
+
+## 0.3.0-dev.47
+
+- `aivk walk` says who learns a field that the form of access keeps from them. A button can copy the field into another one, a rule or an operation can decide by it, and a page can put it into an address of another site. The walk does the same acts in stores that differ in one field of one record. If somebody who may not read the field gets something else, the walk names them, what hands it on, and two values with what each of them gave. The code is `Y040` if a browser asks the other site by itself, and `Y041` otherwise. Both are information, and the program stays accepted, because a shop whose staff reads a cart after the order means it.
+
+- What the walk finds stands in the contracts. `contracts/learns/KIND` has a line for each way, such as `notes.act.Change=editors, members`. Only the Kit writes it, and `aivk form learns/KIND` shows it. The review of `aivk contract seal --key` has these lines among the others, and the approval covers them. So a program that tells somebody more needs a new approval, and every other change of the source needs none, as before.
+
+- `aivk bundle` and `aivk deploy` look at the program too, and so does the review, for a minute at most. If a line changes, they write it and say so, and the service waits for `aivk grants`. Without `--expect`, `aivk grants` prints each of these lines. If the minute is not enough, the command says that nobody has looked at all of the program, and goes on.
+
+- `aivk walk` uses every core, and `--limit` counts the pages of each kind of record and no longer all of them together. So a program with many kinds is walked through as a small one is. `--json` has the lines of `contracts/learns/` that came or went in `changed`. The walk ends if one of its processes needs more than 1 GB.
+
+- `aivk walk` goes through a service without pages too, by its requests in JSON. Before, it ended there with `Y010`.
+
+- The new code `Y042` says that the service itself gave somebody a field that it keeps from them. No program can cause that.
 
 ## 0.3.0-dev.46
 
