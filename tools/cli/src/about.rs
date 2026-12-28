@@ -213,9 +213,10 @@ pub(crate) fn is_line(text: &str) -> bool {
     known && parts.len() <= 2 && parts.into_iter().all(name)
 }
 
-/// The fields of a record in their order. A module that holds only types declares it.
+/// The fields of a record in their order. A module that holds only types declares it. Whatever else
+/// is wrong in src/ is for a check to say.
 pub(crate) fn recorded(root: &Path, name: &str) -> Option<Vec<(String, Field)>> {
-    let sources = crate::project::load(root).ok()?;
+    let sources = crate::project::readable(root);
     let types = sources.iter().filter_map(|(module, text)| crate::equations::data(module, text).ok());
     let all: Vec<_> = types.flat_map(|module| module.definitions).collect();
     all.iter().find_map(|item| match &item.definition {
