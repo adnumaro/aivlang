@@ -1,0 +1,27 @@
+docs/guide/pages/walking-through-a-site.md
+  s_55ab8401dc7297::t_c0bcbbed4465d3 235,242-243
+docs/research/evidence.md
+  s_55ab8401dc7297::t_2beea35df48035 1958-1960
+tools/cli/src/judge/walk.rs
+  s_55ab8401dc7297::t_fd985981b77590 34-35,44,662-663,680,725,729,731,1115
+tools/cli/tests/dispatch.rs
+  s_55ab8401dc7297::t_8b436247f61c0b 179-182
+tools/cli/tests/walk.rs
+  s_55ab8401dc7297::t_fb6d21100a83e4 186
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d644f5274268c6d9679e3db766e6214e1868fb74",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
