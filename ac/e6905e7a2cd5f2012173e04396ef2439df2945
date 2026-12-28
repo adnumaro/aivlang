@@ -1,0 +1,27 @@
+tools/cli/src/judge/compare/browser.rs
+  s_02d958bd5f8824::t_2240fbcd1226d6 74-75,240-244,388-391,427
+tools/cli/src/judge/compare.rs
+  s_02d958bd5f8824::t_2240fbcd1226d6 660-668,704,737-743,861
+tools/cli/tests/compare.rs
+  s_02d958bd5f8824::t_2240fbcd1226d6 685-749
+docs/guide/pages/comparing-with-a-design.md
+  s_02d958bd5f8824::t_2240fbcd1226d6 188-189
+tools/cli/src/judge/compare/page.js
+  s_02d958bd5f8824::t_2240fbcd1226d6 162
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ace6905e7a2cd5f2012173e04396ef2439df2945",
+  "prompts": {},
+  "sessions": {
+    "s_02d958bd5f8824": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf503fc5-0eb0-4a0c-afc1-abed305a51d7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
