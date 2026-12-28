@@ -266,7 +266,7 @@ The rule can also be right, and ask for more than three changes at once. The wal
 
 **An act.** The walk names an act if it has never seen the service store what the act changes, because then it does not know who else could ask for it. It also has no [record inside another one](forms-and-acts.md), so it cannot ask about an act on one. If something else was left out, an act that no page offered to anybody stands here too. Otherwise that is a finding.
 
-**A loop that does not end.** An operation gets a second, as in the service. If it has not come to its end three times in a row, the walk does not ask for it again, and this line says that it does not know who learns a field there. The rule has no such limit here. If a rule never ends, the walk does not end either.
+**A loop that does not end.** A rule and an operation get a second, as in the service. If one has not come to its end three times in a row, the walk does not ask for it again and names it with `Y015`. This line then says that nobody knows who learns a field there.
 
 With `--json`, the field `complete` says whether everything was shown, and `changed` has the lines of `contracts/learns/` that came or went. The command fails if there is a finding, as `aivk judge` does.
 
@@ -279,7 +279,7 @@ The walk has every rule of [`aivk judge`](judging-a-page.md#what-it-refuses), an
 | [`Y003`](diagnostics.md#y003) | A link to a part of another page that does not have it |
 | [`Y013`](diagnostics.md#y013) | One title for two kinds of pages, or for every page of a kind |
 | [`Y014`](diagnostics.md#y014) | A link to a page that this person does not get |
-| [`Y015`](diagnostics.md#y015) | A view that stops for a record that the service accepts, takes more than a second or asks the service more than 32 times |
+| [`Y015`](diagnostics.md#y015) | A view that stops for a record that the service accepts, takes more than a second or asks the service more than 32 times. A rule or an operation that does not come to its end in a second |
 | [`Y016`](diagnostics.md#y016) | An act that does something in the service and that no page offers to anybody |
 | [`Y017`](diagnostics.md#y017) | A page without a link to another page of the site, a form or a button for this person. The button to sign out is none |
 | [`Y018`](diagnostics.md#y018) | An act or a choice that the view leaves out and the service accepts from this person |

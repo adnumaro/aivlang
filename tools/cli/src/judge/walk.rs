@@ -1172,6 +1172,7 @@ pub(super) fn judged(app: &Checked, functions: &Functions) -> Result<Judged, Dia
     let worlds = ["empty", "full"];
     let tours = gone(&mut program, &mut walk, &plan, &people(app), &worlds)?;
     ended(&tours, &mut walk, &worlds);
+    endless(&mut program, &mut walk, &plan)?;
     walk.found.retain(|one| !UNSURE.contains(&one.rule));
     let got = |name: &String| walk.kinds.contains(name) || walk.failed.contains(name);
     let names = plan.site.pages.iter().map(|page| &page.name);
@@ -1190,6 +1191,21 @@ fn too_many(walk: &mut Walk, plan: &Plan, many: &Answer) {
         );
         walk.say("Y020", "too-many-records", line.to_owned(), place, "", message);
     }
+}
+
+/// The rules and the operations that did not come to their end. The walk has asked none of them
+/// again, so it does not know what the service would do there.
+fn endless(program: &mut Program, walk: &mut Walk, plan: &Plan) -> Result<(), Diagnostic> {
+    let told = program.page("full", "-", "!endless")?;
+    for (name, why) in told.text.lines().filter_map(|line| line.split_once('\t')) {
+        let what = match why {
+            "time" => "did not come to its end in a second, three times in a row",
+            _ => "needs more memory than the service gives it",
+        };
+        let message = format!("{name} {what}. The service stops it then and refuses what somebody has asked for. Let each call of a function to itself come nearer to its last row.");
+        walk.say("Y015", "endless-function", name.to_owned(), plan.places.get(name).cloned(), "", message);
+    }
+    Ok(())
 }
 
 /// What shows only after everybody has gone everywhere. A link that leads nowhere with records and
@@ -1230,6 +1246,7 @@ pub(crate) fn kept(root: &Path, app: Checked) -> (Checked, Vec<String>, Findings
         let functions = functions(&app);
         let (mut program, _, plan) = started(&app, &functions, LIMIT, Some(MOST))?;
         gone(&mut program, &mut walk, &plan, &people(&app), &["full"])?;
+        endless(&mut program, &mut walk, &plan)?;
         let told = learned(&mut program, &plan)?;
         walk.found.extend(told.found.into_iter().filter(|one| twice::fails(one.code)));
         told.whole.then(|| learns(root, &told.learned)).transpose()
@@ -1438,6 +1455,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
             message,
         );
     }
+    endless(&mut program, &mut walk, &plan)?;
     let mut told = Vec::new();
     let mut changed = Vec::new();
     if service {

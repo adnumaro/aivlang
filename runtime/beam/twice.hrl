@@ -209,12 +209,14 @@ twice_text(Nodes) -> iolist_to_binary([Text || {text, Text} <- twice_flat(Nodes)
 %% The answer of the service, and what stands in the store afterwards. A rule or an operation that has
 %% stopped each time may never end, and every store would wait for it again. So nobody asks it any more.
 twice_send(World, Person, #{kind := Kind, does := Does} = Form, Typed) ->
-    Ran = case persistent_term:get({twice_never, Kind, Does}, false) of
-        true -> {refused, 503, {error, nil}};
-        false -> twice_sure(fun() -> twice_sent(World, Person, Form, Typed) end)
-    end,
-    walk_stopped(Ran) andalso persistent_term:put({twice_never, Kind, Does}, true),
-    Ran.
+    case persistent_term:get({twice_never, Kind, Does}, false) of
+        false ->
+            Ran = twice_sure(fun() -> twice_sent(World, Person, Form, Typed) end),
+            walk_stopped(Ran) andalso persistent_term:put({twice_never, Kind, Does}, true),
+            Ran;
+        %% The walk of the pages can know it already, with the reason (walk_never in walk.hrl).
+        _ -> {refused, 503, {error, nil}}
+    end.
 twice_sent(World, Person, #{given := Own, intent := Intent}, Typed) ->
     [put(Name, Value) || {Name, Value} <- [{twice_loaded, []}, {twice_stored, none}]],
     try twice_apply(World, Person, Intent(maps:merge(Own, Typed))) of

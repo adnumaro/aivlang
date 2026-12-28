@@ -177,6 +177,26 @@ fn an_operation_that_never_ends_does_not_hold_the_walk() {
     assert!(report["not_shown"][0].as_str().unwrap().starts_with("who learns a field where something had no time left"), "{report}");
 }
 
+/// The same for the rule, which the walk asks for every record that it makes. Whoever checks the
+/// program hears which function it is.
+#[test]
+fn a_rule_that_never_ends_does_not_hold_a_check() {
+    let dir = desk();
+    let root = dir.path();
+    edit(root, "src/task.aivl", "next.effort <= 0", "until(next.effort) <= 0");
+    add(root, "src/task.aivl", "\nuntil n Int =\n  n <= 1 -> n\n  _ -> until(n + 1)\n");
+    let start = std::time::Instant::now();
+    let out = Command::new(KIT).args(["check", "--json"]).current_dir(root).output().unwrap();
+    assert!(start.elapsed().as_secs() < 60, "{:?}", start.elapsed());
+    let info: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let findings = info["judged"]["findings"].as_array().unwrap();
+    let named = |one: &&serde_json::Value| one["message"].as_str().unwrap().starts_with("task.main did not come to its end in a second, three times in a row.");
+    assert!(!out.status.success() && findings.iter().filter(named).count() == 1, "{info:#}");
+    // Who learns a field stays as the contracts have it, because nobody knows.
+    let report = report(root, None);
+    assert!(sentences(&report).iter().any(|one| one.starts_with("Y015 · task.main did not")) && report["changed"] == json!([]), "{report}");
+}
+
 /// A menu and a dialog open without an act, so what somebody presses is the button in them, and
 /// the line has its words and not those of the button that opens them.
 #[test]

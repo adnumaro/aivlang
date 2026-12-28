@@ -6,6 +6,9 @@
 %% The search for records ends by itself. If it has found this many, the walk says that it
 %% stopped there.
 -define(WALK_RECORDS, 900).
+%% What a rule and an operation have in the service, in milliseconds and in words.
+-define(WALK_TIME, 1000).
+-define(WALK_HEAP, 4000000).
 %% The pages of one shape that the comparison of two stores tries for each person.
 -define(TWICE_PAGES, 2).
 
@@ -87,6 +90,7 @@ walk_page(<<"404.html">> = Own, Records, Person) -> walk_alone(Own, fun own_miss
 %% The host makes this one before anybody asks, so nobody gets a form there.
 walk_page(<<"failed">> = Own, Records, Person) -> walk_alone(Own, fun own_failed/0, {fun(_) -> false end, fun(_, _, _) -> [] end, {error, nil}, <<>>}, Records, Person);
 walk_page(<<"!acts">>, Records, Person) -> {page, <<>>, <<>>, walk_unoffered(Records, Person)};
+walk_page(<<"!endless">>, _, _) -> {page, <<>>, <<>>, walk_endless()};
 walk_page(<<"!twice">>, Records, _) -> {page, <<>>, <<>>, twice(Records)};
 walk_page(<<"!", Choice/binary>>, Records, Person) -> {walk_choice(Choice, Records, Person), <<>>, <<>>, <<>>};
 walk_page(Address, Records, Person) ->
@@ -155,6 +159,7 @@ walk_word(_) -> <<>>.
 walk_unoffered(_, _) -> <<>>.
 walk_choice(_, _, _) -> none.
 walk_many(_) -> [].
+walk_endless() -> <<>>.
 -else.
 %% Records says for the kind and the key of each one the value and whose it is. What a person
 %% gets of a record, which fields and which forms is up to the host: a page asks as it asks in
@@ -334,6 +339,12 @@ walk_built(Records, Person, Kind, Input) ->
     walk_run(Records, Person, Kind, <<"create">>, Role, <<"new">>, none, Input).
 
 walk_run(Records, Person, Kind, Name, Role, Key, Previous, Input) ->
+    case persistent_term:get({twice_never, Kind, Name}, false) of
+        false -> walk_run(Records, Person, Kind, Name, Role, Key, Previous, Input, 3);
+        _ -> put(walk_halted, [{Kind, Key} | walk_list(walk_halted)]), refused
+    end.
+walk_run(Records, Person, Kind, Name, Role, Key, Previous, Input, Left) ->
+    Start = erlang:monotonic_time(millisecond),
     [Me, Other] = [binary:encode_hex(crypto:hash(sha256, Who), lowercase) || Who <- [<<"me">>, <<"other">>]],
     Ctx = #{<<"role">> => people_word(Role), <<"actor">> => Me, <<"now">> => walk_time(), <<"created">> => walk_time(),
             <<"author">> => case Role of owner -> Me; _ -> Other end, <<"key">> => Key},
@@ -343,7 +354,12 @@ walk_run(Records, Person, Kind, Name, Role, Key, Previous, Input) ->
         ok = people_refers(kind(Kind), case Previous of none -> #{}; _ -> Previous end, Next, #{}, <<"walk">>, Live),
         {ok, Next}
     catch
-        error:operation_failed -> put(walk_halted, [{Kind, Key} | walk_list(walk_halted)]), refused;
+        error:operation_failed ->
+            %% The host has given it its second (people_alone in people.hrl).
+            case erlang:monotonic_time(millisecond) - Start >= ?WALK_TIME of
+                true when Left > 1 -> walk_run(Records, Person, Kind, Name, Role, Key, Previous, Input, Left - 1);
+                Late -> Late andalso walk_never(Kind, Name, time), put(walk_halted, [{Kind, Key} | walk_list(walk_halted)]), refused
+            end;
         _:_ -> refused
     end.
 
@@ -771,8 +787,39 @@ walk_accepts(Kind, Next, Prior) ->
     Shape = own_shape(Kind),
     try
         ok = walk_whole(Kind, Next),
-        commit =:= walk_vote(Kind, <<"r01">>, decode_record(Shape, Next), case Prior of none -> {error, nil}; _ -> {ok, decode_record(Shape, Prior)} end)
+        Before = case Prior of none -> {error, nil}; _ -> {ok, decode_record(Shape, Prior)} end,
+        walk_limited(Kind, <<"main">>, fun() -> commit =:= walk_vote(Kind, <<"r01">>, decode_record(Shape, Next), Before) end, 3)
     catch _:_ -> false end.
+
+%% The rule has the limits of the service here too (people_alone in people.hrl), so it cannot hold the
+%% walk. A busy computer can stop one that takes no time, and then it runs again. After the third time
+%% nobody asks it any more, and every record that it would have to accept is refused.
+walk_limited(_, _, _, 0) -> false;
+walk_limited(Kind, Name, Run, Left) ->
+    persistent_term:get({twice_never, Kind, Name}, false) =:= false andalso begin
+        {Pid, Ref} = spawn_opt(fun() -> exit({done, try Run() catch _:_ -> false end}) end,
+                               [monitor, {max_heap_size, #{size => ?WALK_HEAP, kill => true, error_logger => false}}]),
+        receive
+            {'DOWN', Ref, process, Pid, {done, Result}} -> Result;
+            {'DOWN', Ref, process, Pid, _} -> walk_never(Kind, Name, memory), false
+        after ?WALK_TIME ->
+            exit(Pid, kill),
+            receive {'DOWN', Ref, process, Pid, _} -> ok end,
+            Left =:= 1 andalso walk_never(Kind, Name, time),
+            walk_limited(Kind, Name, Run, Left - 1)
+        end
+    end.
+
+%% Nobody knows what the program does where this function did not come to its end. So the comparison
+%% of the stores is not whole either.
+walk_never(Kind, Name, Why) ->
+    persistent_term:put({twice_never, Kind, Name}, Why),
+    persistent_term:put(walk_stopped, true).
+
+%% The functions of the source that did not come to their end, each with the reason.
+walk_endless() ->
+    lists:join($\n, lists:usort([iolist_to_binary([twice_function(Kind, Name), $\t, atom_to_binary(Why)])
+                                 || {{twice_never, Kind, Name}, Why} <- persistent_term:get(), Why =/= true])).
 
 walk_try(Next, Prior) ->
     case walk_accepts(Next, none) of
