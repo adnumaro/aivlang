@@ -1,0 +1,243 @@
+tools/cli/src/contract/trust.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 6-11,14,28-30,74-103,217-222,225,232,283-292,294,298-310,314-315,317,319,321-363,380,456-466
+tools/cli/src/equations/names/tests.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 52,59-62
+tools/cli/src/database/live.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 49,54-55,120-121,136-157,159-163,171-180,183-188,198-201,206,210,548,758-773,839,842,994-995,997,1044,1239,1260,1293-1297,1305,1311,1330,1358,1374-1376,1395-1397,1412,1423,1466-1469
+tools/cli/src/teach.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 215,217,317-318,430-431,434,436,452-453,487,963,996,1023,1032,1257,1263,1272,1284,1287,1477-1478
+  s_55ab8401dc7297::t_21d76845bfe907 1479
+tools/cli/src/equations/rows.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 413-414,417-421,423,425
+packages/postgres/src/endpoint.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 4,8-11,13,16-99,116-117,120,128-137,141-148,151,173-175,177,190,201-204,206-207,243-258
+docs/research/tour/adapter-evidence.json
+  s_55ab8401dc7297::t_77b7aacda3fc93 2
+runtime/beam/sign.escript
+  s_55ab8401dc7297::t_77b7aacda3fc93 4,6-9,14-19,28-44,47-73
+tools/cli/src/repartition.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 179
+tools/cli/tests/embedded_postgres.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 5,8-9,11,13,18-22,95-197,285-414,416-451,453,456-549
+bench/escapes/README.md
+  s_55ab8401dc7297::t_77b7aacda3fc93 53-54
+tools/cli/tests/lessons.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 151-152
+docs/research/tour/native-evidence.json
+  s_55ab8401dc7297::t_77b7aacda3fc93 2
+tools/cli/tests/page_script/browser.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 309
+tools/cli/tests/project_seal.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 142,144,148-150,152-155,219,348-351,435-436,491-494,505,668-879
+  s_55ab8401dc7297::t_9fdab1cbb4a947 667
+docs/research/handoff.md
+  s_55ab8401dc7297::t_77b7aacda3fc93 28
+packages/http/page.mjs
+  s_55ab8401dc7297::t_77b7aacda3fc93 137-138,331-333,341
+docs/research/Aiv.sha256
+  s_55ab8401dc7297::t_77b7aacda3fc93 1
+docs/guide/pages/walking-through-a-site.md
+  s_55ab8401dc7297::t_87651abc1bd6d0 171,320
+tools/cli/src/contract/approve.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 9-10,12,18,22,68,80,169-170,173,232,236,256-257,259-263,291-295
+runtime/beam/twice.hrl
+  s_55ab8401dc7297::t_d42af72c357d70 122-123,125-147,428
+tools/cli/tests/walk.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 366-367,373,382-383
+tools/cli/src/judge/tree.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 35-36,40-44,148-155
+  s_55ab8401dc7297::t_400b4ddf524a39 156
+examples/desk/src/site.aivl
+  s_55ab8401dc7297::t_77b7aacda3fc93 18-29,49
+docs/research/current.md
+  s_55ab8401dc7297::t_77b7aacda3fc93 3,5,27-33
+  s_55ab8401dc7297::t_3b805ea98251b6 34
+packages/postgres/connect.hrl
+  s_55ab8401dc7297::t_77b7aacda3fc93 60-67,74-91
+  s_55ab8401dc7297::t_e13bf65d248ec7 92
+docs/research/Aiv-tour.sha256
+  s_55ab8401dc7297::t_77b7aacda3fc93 1
+packages/server/access.hrl
+  s_55ab8401dc7297::t_77b7aacda3fc93 341,344
+tools/cli/src/contract/merge.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 8-9,193-213,225-226,241-248,301,305,307-313,316,321-325,335
+tools/cli/src/contract/judge.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 93
+docs/research/roadmap.md
+  s_55ab8401dc7297::t_77b7aacda3fc93 3,15,107-108,227
+pages/versions.json
+  s_55ab8401dc7297::t_77b7aacda3fc93 2-5
+tools/cli/src/equations/html/refused.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 190-207,222-223,247-291
+  s_55ab8401dc7297::t_cf09c72e815a1d 292
+docs/guide/pages/aivk-commands.md
+  s_55ab8401dc7297::t_77b7aacda3fc93 29
+docs/guide/pages/storage-keys-and-audit.md
+  s_55ab8401dc7297::t_77b7aacda3fc93 52-65,92
+  s_55ab8401dc7297::t_257edabc9317fd 93
+tools/cli/tests/projects/mod.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 74-117
+tools/cli/src/dispatch/followers.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 167
+pages/render.mjs
+  s_55ab8401dc7297::t_77b7aacda3fc93 5,7,166-167,171
+tools/cli/src/kinds.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 5-6
+tools/cli/tests/shards/support.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 131,134,137,140,143-148,174-176,321-325,335-336,339,371-387
+  s_55ab8401dc7297::t_c82056d0aa7639 388-389
+tools/cli/tests/twice.rs
+  s_55ab8401dc7297::t_66673dedc3c786 298-305
+  s_55ab8401dc7297::t_e49eacd15a1eb9 36,132-134,143-157
+  s_55ab8401dc7297::t_70e7133e4cbe24 158-159,306-308
+docs/research/tour.md
+  s_55ab8401dc7297::t_77b7aacda3fc93 3
+tools/cli/tests/rebalance.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 15,91-104
+  s_55ab8401dc7297::t_a8c3b0f8a6e5c5 105-106
+tools/cli/src/contract/store.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 8,22,25,30-47,59-60,73,88,92
+docs/guide/pages/forms-and-acts.md
+  s_55ab8401dc7297::t_77b7aacda3fc93 450-498
+docs/research/tour/evidence.json
+  s_55ab8401dc7297::t_77b7aacda3fc93 2-3
+tools/cli/src/judge/rules.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 6,16,96-102,212-213,241-243,257,282-284,314-373,375-393,528-537,566
+tools/cli/src/judge/tests.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 11,196,200,205-207,353-495,806,955-958,963,990-1001,1003-1004,1108-1114,1122-1127,1284-1287
+tools/cli/tests/storage_policy.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 40
+docs/guide/pages/menus-and-dialogs.md
+  s_55ab8401dc7297::t_77b7aacda3fc93 1-125
+docs/research/escapes.md
+  s_55ab8401dc7297::t_10a3abbfe6f0a7 1065
+  s_55ab8401dc7297::t_77b7aacda3fc93 900,920-930,1059,1063
+docs/guide/pages/access-and-roles.md
+  s_55ab8401dc7297::t_77b7aacda3fc93 426
+tools/cli/tests/judge.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 227-264,323,336-337,352
+tools/cli/tests/outbound_tls.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 970-980,1029-1033,1043-1045,1072
+tools/cli/tests/leaks/mod.rs
+  s_55ab8401dc7297::t_e49eacd15a1eb9 65-66,71
+Cargo.toml
+  s_55ab8401dc7297::t_77b7aacda3fc93 8
+CHANGELOG.md
+  s_55ab8401dc7297::t_77b7aacda3fc93 51-96,113-127
+  s_55ab8401dc7297::t_168789d086a8eb 128
+docs/guide/pages/serving-a-site.md
+  s_55ab8401dc7297::t_77b7aacda3fc93 197,232,234,236
+runtime/beam/crypto_check.escript
+  s_55ab8401dc7297::t_77b7aacda3fc93 33,36-38
+packages/postgres/README.md
+  s_55ab8401dc7297::t_77b7aacda3fc93 3,27-38,71-73
+docs/guide/pages/cases-of-a-page.md
+  s_55ab8401dc7297::t_77b7aacda3fc93 65-66,118,126
+docs/research/README.md
+  s_55ab8401dc7297::t_77b7aacda3fc93 29
+tools/cli/tests/shards.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 17,58-67
+  s_55ab8401dc7297::t_76a67f1816bf4c 68-69
+packages/core/html.gleam
+  s_55ab8401dc7297::t_77b7aacda3fc93 43-44,71-79,105-110,133,148-151,166-171,255-257,296,394-395,399-432,660-661,668,674,682,690,698,706,714,722,731,740,749,757,764-765,771,1019,1108-1116,1172-1178,1215-1221,1256-1488,1660-1661,1786-1793,1798-1808,1815,1864,1881-1882,1891,2347-2351,2515,2583-2585,2622,2748,2768,2800,2807-2811,3153-3154,3309-3310,3318-3325,3350-3351,3384-3412,3495
+tools/cli/tests/syntax.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 904
+tools/cli/tests/contracts.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 23,124,1468-1469,1487,2789,2938,2945,2948-2949,2951,3638-3666,3668-3679,3865-3869
+tools/cli/tests/html.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 72-74,127-138,163,166-167,174-175,404-409,737,748,761,764-766
+docs/guide/menu.json
+  s_55ab8401dc7297::t_77b7aacda3fc93 21
+compiler/transition/src/form/store.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 41-42,95-105,117-120,124-127,145-146,170-173
+tools/cli/src/contract.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 53,240-254,258,264,266,313,315,615-622,720,1035,1047,1049-1050,1053,1072-1073,1080-1081,1084-1087,1090-1104,1308,1329-1330,1333,1347-1348,1350-1354,1388-1393,2036-2057
+  s_55ab8401dc7297::t_84e66e1ddffa1d 2058
+docs/guide/pages/contracts.md
+  s_55ab8401dc7297::t_77b7aacda3fc93 124,190,198-199,271-295,363
+compiler/transition/src/show.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 771-774
+packages/postgres/src/bin/aiv-issuer/main.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 16-22
+docs/guide/pages/html-pages.md
+  s_55ab8401dc7297::t_77b7aacda3fc93 227,229,307
+tools/cli/tests/pages.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 811-829
+docs/research/evidence.md
+  s_55ab8401dc7297::t_77b7aacda3fc93 1269,1609,1710,1716,1735,1737,1739-1742,1747-1775,1874
+  s_55ab8401dc7297::t_87651abc1bd6d0 1987-1988
+  s_55ab8401dc7297::t_7bbe523422b454 1979,1981
+packages/server/postgres.hrl
+  s_55ab8401dc7297::t_77b7aacda3fc93 307,322
+tools/cli/tests/contract_review.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 888-892,894,1206,1241-1243
+docs/guide/pages/deployment.md
+  s_55ab8401dc7297::t_77b7aacda3fc93 31,72-90,161
+examples/desk/src/cases.aivl
+  s_55ab8401dc7297::t_77b7aacda3fc93 13-14,24-25
+tools/cli/tests/observer/policy.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 30,89
+tools/cli/src/contract/evidence.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 10,38-39,41,74,76,113,122-123,901
+tools/cli/src/contract/seal.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 15,214-216,486,532
+tools/cli/tests/seal_lookup.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 66,70-80
+  s_55ab8401dc7297::t_aeb8302b57652f 81
+tools/cli/src/equations/html.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 384-388,418,420-427,537,540-542,557-561,574-580,602-604,610-612,691,693-694,701,734-735,742-743,763-766,796-802
+tools/cli/src/database.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 16,116
+docs/research/status.md
+  s_55ab8401dc7297::t_77b7aacda3fc93 3,9,27,39-42,49,51
+packages/postgres/remote.sh
+  s_55ab8401dc7297::t_77b7aacda3fc93 12,121-127,142,270
+README.md
+  s_55ab8401dc7297::t_77b7aacda3fc93 5,39,115
+tools/cli/src/contract/record.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 82,93-94,98,242,244-245,258-260
+tools/cli/src/samples.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 110-111
+docs/guide/pages/judging-a-page.md
+  s_55ab8401dc7297::t_77b7aacda3fc93 209,211,214,218
+tools/cli/tests/page_script/overlays.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 1-301
+tools/cli/tests/page_script.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 9-11
+tools/cli/src/runtime.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 36,40-41,43-44,929-932
+tools/cli/src/dispatch.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 261
+tools/cli/tests/page_cases.rs
+  s_55ab8401dc7297::t_77b7aacda3fc93 360,363-374,391,409-416,433,448-456,468,484-490,525,608
+pages/README.md
+  s_55ab8401dc7297::t_77b7aacda3fc93 69
+docs/guide/live.json
+  s_55ab8401dc7297::t_77b7aacda3fc93 2-18
+docs/guide/pages/trust-and-known-limits.md
+  s_55ab8401dc7297::t_77b7aacda3fc93 50-53,96-97,137-139,154-156
+docs/guide/modules/aiv-html.md
+  s_55ab8401dc7297::t_77b7aacda3fc93 21,156,262-269,298,306-320,517-526,573-586,721
+packages/server/shards.hrl
+  s_55ab8401dc7297::t_77b7aacda3fc93 52,54-57
+Cargo.lock
+  s_55ab8401dc7297::t_1088430740ccb6 108,112,116,174,182,186,194,198,202,206,220,224,228,232,245
+tools/cli/tests/twice_sweep.rs
+  s_55ab8401dc7297::t_93ea85ef441a57 38,48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cd42a0d3c8fd05cc4aa587bd2880124f0f10aee2",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
