@@ -31,7 +31,7 @@ aivk check shop
 ```output
 modules/sitemap · 5 of 5 filled.
 modules/site · 5 of 5 filled.
-pages/sitemap · 7 of 7 filled.
+pages/sitemap · 8 of 8 filled.
 OK · 4 modules · 5 functions · types, architecture, and effects
 The page is not judged yet. aivk judge looks at those that need no request, and aivk walk goes through all of them as each person does.
 ```

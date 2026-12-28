@@ -487,6 +487,7 @@ fn site(form: &[&str]) -> TempDir {
         "Tasks.state=sort Due, page 1",
         "Town.path=/towns/{name}/",
         "Member.path=/teams/{team}/",
+        "img=https://x.example",
     ];
     built(types, SITE, &[&paths, form].concat())
 }
@@ -575,6 +576,36 @@ Member · Not judged, because the address has a field, and site.towns has no val
     );
     let tree = "page São Paulo\n language en\n address /towns/S%C3%A3o%20Paulo/\n main\n  heading 1 São Paulo\n  image São Paulo";
     assert_eq!(all["trees"]["/towns/S%C3%A3o%20Paulo/"], tree);
+}
+
+/// The source does not have the address of such an image, and the finished page does. No browser
+/// shows it, because the host allows it none of that site.
+#[test]
+fn an_image_from_data_needs_a_site_that_the_contract_lists() {
+    let source = r#"view which = case which
+  Town(name) -> Html(lang: "en", title: name, head: icon(name), before: [], main: [html.h1(name), photo(name)], after: [])
+photo name = case html.url("https://x.example/a.png?name=" <> name)
+  Ok(address) -> html.img(address, Alt(name), [])
+  Error(Nil) -> html.p("No image")
+icon name = case html.url("https://y.example/" <> name)
+  Ok(address) -> html.icon(address)
+  Error(Nil) -> html.description(name)
+towns = [Town("Lima"), Town("Quito")]
+lost = photo("Lima")
+"#;
+    let form = ["view=site.view", "write=site.towns", "Town.path=/towns/{name}/"];
+    let dir = built("Page = Town(name String)\n", source, &form);
+    let text = said(&judge(dir.path(), &[]));
+    for (address, site, place) in [
+        ("x.example/a.png?name=Lima", "x.example", "4:18 · site.photo"),
+        ("y.example/Lima", "y.example", "2:17 · site.view"),
+    ] {
+        let says = format!("H008 · \"https://{address}\" is an image of another site, and a page shows only those of the sites that its contract lists. Put the file in static/ and write its address there, or list that site: aivk form pages/sitemap img+=https://{site}\n  src/site.aivl:{place} · /towns/Lima/ and 1 more\n");
+        assert!(text.contains(&says), "{text}");
+    }
+    projects::fill(dir.path(), "pages/sitemap", &["img=https://x.example, https://y.example"]);
+    let out = judge(dir.path(), &[]);
+    assert_eq!(String::from_utf8(out.stdout).unwrap(), "OK · 2 pages\n");
 }
 
 #[test]

@@ -34,7 +34,7 @@ aivk judge shop
 ```
 
 ```output
-pages/sitemap · 9 of 9 filled.
+pages/sitemap · 10 of 10 filled.
 Y003 · Two links say "More" and lead to "/towns/Lima/" and "/towns/Quito/". In a list of links nobody can tell them apart. Put in each text what the link is about, such as the name of the item.
   src/main.aivl:6:47 · main.item · /
   | item name = [html.text(name), html.text(" "), html.a(Town(name), "More")] 
@@ -217,6 +217,7 @@ No browser runs for this. The module aiv/html reads the HTML that it writes and 
 | [`Y011`](diagnostics.md#y011) | A control, a group, a button, a choice or a `summary` without words, two with the same words in one form, nothing to choose from, or a purpose that no browser knows |
 | [`Y012`](diagnostics.md#y012) | A form without a button, with two controls for one field, or with a field that nothing fills |
 | [`Y015`](diagnostics.md#y015) | A view that takes more than a second or too much memory |
+| [`H008`](diagnostics.md#h008) | An image or an icon whose address comes from data and leads to a site that [the contract does not list](serving-a-site.md#images-of-another-site) |
 
 [`aivk walk`](walking-through-a-site.md#what-it-finds) has more rules, which need several pages. [`Y019`](diagnostics.md#y019) is for a case that does not hold.
 

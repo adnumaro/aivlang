@@ -97,7 +97,7 @@ aivk form acts/asks --project shop done=site.done refused=site.refused say=site.
 modules/asks · 5 of 5 filled.
 modules/sitemap · 5 of 5 filled.
 modules/site · 5 of 5 filled.
-pages/sitemap · 9 of 9 filled.
+pages/sitemap · 10 of 10 filled.
 acts/asks · 5 of 5 filled.
 Written, and aivk check refuses it:
 H012 · site.done says that Add changed something, and nothing says what it does. Its fields fit task.create: aivk form acts/asks Add.does=task.create. If Add changes nothing, write html.go(...) without words.

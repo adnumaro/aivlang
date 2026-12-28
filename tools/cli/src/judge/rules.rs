@@ -2,6 +2,7 @@
 //! certain from the page alone and names its repair in the words of aiv/html. What a style
 //! can change, such as contrast or whether a part shows, is not here.
 use super::tree::{DEPTH, Node, Page, collapsed, quoted};
+use crate::pages::Site;
 use std::collections::{HashMap, HashSet};
 
 pub(crate) struct Finding<'a> {
@@ -72,7 +73,8 @@ pub(crate) fn decoded(text: &str) -> String {
     String::from_utf8(out).unwrap_or_else(|_| text.to_owned())
 }
 
-pub(crate) fn judge<'a>(page: &Page<'a>) -> Vec<Finding<'a>> {
+/// `site` is the one of the page, whose contract lists the other sites with images for it.
+pub(crate) fn judge<'a>(page: &Page<'a>, site: Option<&Site>) -> Vec<Finding<'a>> {
     let mut judge = Judge {
         page,
         found: Vec::new(),
@@ -86,6 +88,7 @@ pub(crate) fn judge<'a>(page: &Page<'a>) -> Vec<Finding<'a>> {
         judge.parts();
         judge.landmarks();
         judge.kept(STATE);
+        judge.images(site);
     }
     judge.found
 }
@@ -470,6 +473,23 @@ impl<'a> Judge<'_, 'a> {
                     self.say("Y011", "empty-summary", at, "This html.summary has no text, so nobody hears what it opens. Put html.text into it.".into());
                 }
                 _ => {}
+            }
+        }
+    }
+
+    /// An image that no browser shows, because the host allows it none of that site. Only here an
+    /// address from data has its text.
+    fn images(&mut self, site: Option<&Site>) {
+        let main = self.page.find("main").unwrap_or_default();
+        for at in self.each("img link") {
+            let node = &self.page.nodes[at];
+            // What is in the head has no place of its own.
+            let (at, address) = match node.get("rel") {
+                Some("icon") => (main, node.get("href")),
+                _ => (at, node.get("src")),
+            };
+            if let Some(why) = site.zip(address).and_then(|(site, to)| site.unlisted(to)) {
+                self.say("H008", "other-site", at, why);
             }
         }
     }

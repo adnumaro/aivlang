@@ -735,7 +735,7 @@ impl<'a> Tour<'a> {
             "closed" if !answer.text.is_empty() => {
                 self.count += usize::from(!walk.judged.contains(&answer.text));
                 walk.kinds.insert(answer.kind.clone());
-                let page = read(walk, &answer)?;
+                let page = read(walk, plan.site, &answer)?;
                 walk.dead_end(plan, &page, &answer, self.person);
             }
             _ => {}
@@ -750,7 +750,7 @@ impl<'a> Tour<'a> {
         plan: &Plan,
         answer: &Answer,
     ) -> Result<(), Diagnostic> {
-        let page = read(walk, answer)?;
+        let page = read(walk, plan.site, answer)?;
         walk.dead_end(plan, &page, answer, self.person);
         let get = |node: &tree::Node, name: &str| node.get(name).map(str::to_owned);
         for node in &page.nodes {
@@ -889,10 +889,10 @@ impl<'a> Tour<'a> {
 }
 
 /// The page in the text of an answer, with what is wrong in it.
-fn read<'a>(walk: &mut Walk, answer: &'a Answer) -> Result<Page<'a>, Diagnostic> {
+fn read<'a>(walk: &mut Walk, site: &Site, answer: &'a Answer) -> Result<Page<'a>, Diagnostic> {
     let page = tree::read(&answer.text).ok_or_else(|| super::unread(&answer.address))?;
     if walk.judged.insert(answer.text.clone()) {
-        for finding in rules::judge(&page) {
+        for finding in rules::judge(&page, Some(site)) {
             let place = finding
                 .place
                 .map(|(module, offset)| (module.to_owned(), offset));
@@ -1021,7 +1021,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
             if answer.what == "page" {
                 tour.count += 1;
                 walk.kinds.insert(answer.kind.clone());
-                let page = read(&mut walk, &answer)?;
+                let page = read(&mut walk, site, &answer)?;
                 walk.dead_end(&plan, &page, &answer, tour.person);
             }
         }

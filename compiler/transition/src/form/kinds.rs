@@ -455,6 +455,15 @@ fn start(text: &str) -> bool {
     text == NONE || nominal(text) || literal(text)
 }
 
+/// Another site as a browser and a header write it: https:// and a name, and a port that is not
+/// the usual one.
+pub fn origin(text: &str) -> bool {
+    let own = text.strip_prefix("https://").unwrap_or_default();
+    let (host, port) = own.split_once(':').unwrap_or((own, "1"));
+    let port = port.parse::<u16>().is_ok_and(|n| ![0, 443].contains(&n) && n.to_string() == port);
+    dns_name(host) && port
+}
+
 /// The pages of a program, for the module whose type `Page` lists them.
 pub static PAGES: Kind = Kind {
     folder: "pages",
@@ -515,6 +524,17 @@ pub static PAGES: Kind = Kind {
         .told(
             "What somebody sees who has not signed in and asks for a page with a record of the service. It gets the page that they asked for. Only such a page needs it.",
             "site.sign_in",
+        ),
+        field(
+            "img",
+            "https://site, .. | none",
+            NONE,
+            Take::Each(origin),
+            "Write https:// and the name of the site in lowercase, with its port if that is not 443. A path, a * and http:// are not accepted.",
+        )
+        .told(
+            "The other sites whose images a page can show, with html.img or html.icon. As soon as somebody opens the page, each of these sites can learn whatever the program writes into the address of an image, also what only that person may read. With none, a page shows the images of its own site alone.",
+            "https://pictures.example",
         ),
     ],
     part: Part {

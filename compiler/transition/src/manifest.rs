@@ -181,6 +181,9 @@ pub struct Pages {
     pub failed: Option<String>,
     /// The page for somebody who has to sign in first.
     pub sign_in: Option<String>,
+    /// The other sites whose images a page can show, each as `form::origin` takes it.
+    #[serde(default)]
+    pub img: Vec<String>,
     #[serde(default)]
     pub page: BTreeMap<String, Address>,
 }
