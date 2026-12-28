@@ -721,7 +721,7 @@ fn ask(root: &Path, app: &project::Checked) -> bool {
     }
     let asked = notices.is_empty() || show::intact();
     if asked {
-        record.write(root);
+        record.write(root, record::CHECKED);
     }
     asked
 }
@@ -1203,7 +1203,7 @@ fn execute(
             }
             show::json(&info);
             if notices.is_empty() || show::intact() {
-                record.write(root);
+                record.write(root, record::CHECKED);
             }
         }
         Check { .. } => {
@@ -1270,6 +1270,12 @@ fn execute(
         }
         #[cfg(feature = "server")]
         Walk(args) => {
+            // A service without pages answers in JSON, and there somebody learns things too.
+            let bare = app.pages.is_none() && app.service() && app.shards().is_empty();
+            let app = match bare {
+                true => project::Checked { pages: Some(pages::Site::none()), ..app },
+                false => app,
+            };
             if !judge::walk::run(root, &app, args)? {
                 std::process::exit(1);
             }

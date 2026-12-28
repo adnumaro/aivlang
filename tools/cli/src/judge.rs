@@ -23,6 +23,8 @@ mod tests;
 mod tree;
 pub(crate) use tree::quoted;
 #[cfg(feature = "server")]
+mod twice;
+#[cfg(feature = "server")]
 pub(crate) mod walk;
 
 #[derive(clap::Args)]

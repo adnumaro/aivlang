@@ -66,7 +66,7 @@ pub(crate) struct Operation {
     pub(crate) input: Option<Ty>,
     /// The parameters in their order.
     given: Vec<Given>,
-    context: Vec<String>,
+    pub(crate) context: Vec<String>,
     /// Whether it never refuses and gives the record alone.
     sure: bool,
 }

@@ -4,6 +4,7 @@
 use super::{
     Defect, Functions, functions, rules, tell,
     tree::{self, Page, quoted},
+    twice,
 };
 use crate::{
     Diagnostic,
@@ -11,6 +12,7 @@ use crate::{
     backend,
     pages::{Site, binary, word},
     project::Checked,
+    record::{self, Record},
     runtime,
 };
 use aiv_core::ast::{
@@ -157,11 +159,15 @@ fn given(app: &Checked, functions: &Functions, site: &Site) -> String {
     // A service whose people stand in a file has no list of its kinds.
     let only = match (&app.rows, &app.kinds[..]) {
         (None, [kind]) => format!("walk_only() -> {}.\n", binary(&kind.name)),
-        (Some(_), _) => format!("walk_people() -> [{}].\nwalk_loads() -> [{}].\n", people(app).join(","), loads(app)),
+        (Some(_), _) => format!("walk_loads() -> [{}].\n", loads(app)),
         _ => String::new(),
     };
+    let twice = match app.service() {
+        true => format!("walk_people() -> [{}].\n{}", people(app).join(","), twice::given(app, functions, site, NOW)),
+        false => String::new(),
+    };
     format!(
-        "{only}walk_words() -> [{}].\nwalk_numbers() -> [{}].\nwalk_written() -> {written}.\nwalk_tags() -> [{}].\n",
+        "{only}{twice}walk_words() -> [{}].\nwalk_numbers() -> [{}].\nwalk_written() -> {written}.\nwalk_tags() -> [{}].\n",
         texts.join(","),
         numbers.join(","),
         app.acts.as_ref().map_or_else(String::new, Acts::tags)
@@ -248,7 +254,7 @@ impl Drop for Program {
 }
 
 /// A place in the source, as a finding has it.
-type Place = Option<(String, u32)>;
+pub(super) type Place = Option<(String, u32)>;
 
 fn placed(page: &Page, mut at: usize) -> Place {
     while page.nodes[at].place.is_none() && at > 0 {
@@ -1243,6 +1249,22 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
             message,
         );
     }
+    // The same service in several stores, for whoever learns a field that they may not read.
+    let mut asked = Vec::new();
+    if service {
+        let told = program.page("full", "-", "!twice")?;
+        // A part of a page says where it stands, and a rule or an operation has its name.
+        let place = |own: &str| match own.rsplit_once(':') {
+            Some((module, offset)) => Some((module.to_owned(), offset.parse().ok()?)),
+            None => plan.places.get(own).or(plan.places.get(&site.view)).cloned(),
+        };
+        let (found, never) = twice::told(&told.text, place);
+        let (asks, fails): (Vec<_>, _) = found.into_iter().partition(|one| twice::asks(one.code));
+        asked = asks;
+        walk.found.extend(fails);
+        let never = never.iter().map(|name| format!("a change by {name} that the service stores"));
+        walk.unasked.extend(never);
+    }
     let unasked = std::mem::take(&mut walk.unasked);
     out.extend(unasked.iter().map(|text| Name(text).into()));
     let complete = out.is_empty();
@@ -1250,17 +1272,37 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
     walk.found.sort_by(|a, b| a.place.cmp(&b.place));
     let findings = tell(root, app, &functions, &walk.found, args.json)?;
     let good = findings.is_empty();
+    // A question comes once, and again if somebody else learns the field, or by another way.
+    let known_before = Record::read(root, record::ASKED);
+    let question = |one: &Defect| one.message.lines().next().unwrap_or_default().to_owned();
+    let before = |one: &Defect| known_before.as_ref().is_some_and(|old| old.asked(&question(one)));
+    let asking: Vec<_> = asked.iter().map(question).collect();
+    let asking = Record::of(asking.iter().map(String::as_str));
+    let old = asked.iter().filter(|one| before(one)).count();
     let pages: usize = counts.iter().map(|(_, count)| count).sum();
     let kinds = walk.kinds.len();
     if args.json {
         let people: BTreeMap<_, _> = counts.iter().copied().collect();
         let left: Vec<_> = out.iter().map(|text| Message::from(text.clone())).collect();
+        let asked_before: Vec<_> = asked.iter().map(before).collect();
+        let mut questions = tell(root, app, &functions, &asked, true)?;
+        for (question, before) in questions.iter_mut().zip(asked_before) {
+            question["asked_before"] = json!(before);
+        }
         show::json(&json!({
             "ok":good, "complete":complete, "pages":pages, "kinds":kinds, "people":people,
             "records":known,
-            "findings":findings, "not_shown":left,
+            "findings":findings, "questions":questions, "not_shown":left,
         }));
+        if show::intact() {
+            asking.write(root, record::ASKED);
+        }
         return Ok(good);
+    }
+    asked.retain(|one| !before(one));
+    tell(root, app, &functions, &asked, false)?;
+    if show::intact() {
+        asking.write(root, record::ASKED);
     }
     let many = |n: usize, one: &'static str| shown![n, " ", one, if n == 1 { "" } else { "s" }];
     let start = match (findings.len(), complete) {
@@ -1268,13 +1310,11 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
         (0, false) => "No finding in ".into(),
         (n, _) => shown![many(n, "finding"), " in "],
     };
-    let mut line = vec![shown![
-        start,
-        many(pages, "page"),
-        " of ",
-        many(kinds, "kind")
-    ]];
-    if service {
+    let mut line = match site.pages.is_empty() {
+        true => vec![shown![start, many(known, "record")]],
+        false => vec![shown![start, many(pages, "page"), " of ", many(kinds, "kind")]],
+    };
+    if service && !site.pages.is_empty() {
         line.extend(counts.iter().map(|(who, count)| shown![*who, " ", *count]));
         line.push(many(known, "record"));
     }
@@ -1282,6 +1322,9 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
     say(Shown::list(line.into_iter(), " · "));
     if !complete {
         say(shown!["Not shown · ", Shown::list(out.into_iter(), " · ")]);
+    }
+    if old > 0 {
+        say(shown!["Asked before · ", many(old, "thing"), " that somebody learns · aivk walk --json has all of them"]);
     }
     if app.kinds.iter().any(|kind| !kind.lists.is_empty()) {
         say("The walk divides a list into pages itself. Which record and which field a person gets comes from the service.".into());

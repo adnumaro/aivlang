@@ -622,16 +622,22 @@ pub(crate) fn walked(
             let mut wrapper = service_wrapper(app, &backend::beam_name(&app.entry), "")?;
             // Everything that a page asks of the service goes through one function, and an
             // operation of the program gets its records from another one. Everybody who walks
-            // is known.
+            // is known. Whoever asks for a change gets as far as PostgreSQL, which has another
+            // answer in each place (twice.hrl).
             for (first, own) in [
                 ("page_service(Intent, Digest, Owner) ->", "page_service(Intent, Person, {walk, World}) -> walk_service(Intent, Person, World);"),
                 ("page_knows(none, _, Known, _) ->", "page_knows(_, {walk, _}, Known, _) -> Known;"),
-                ("people_load(_, _, Wanted) when", "people_load({walk, World}, _, Wanted) -> walk_load(World, Wanted);"),
+                ("people_load(_, _, Wanted) when", "people_load({walk, World}, _, Wanted) -> walk_load(World, Wanted);\npeople_load({postgres, {twice, World, Person}, _}, _, Wanted) -> twice_load(World, Person, Wanted);"),
+                ("people_receipt({postgres, _, {_, Seal}} = Live, Request) ->", "people_receipt({postgres, {twice, _, _}, _}, _) -> none;"),
+                ("people_taken({postgres, Pool, {Schema, Seal}}, K, Label) ->", "people_taken({postgres, {twice, _, _}, _}, _, _) -> throw({aiv_rejected, <<\"taken\">>});"),
+                ("people_frame(Seal, Bound) ->", "people_frame(#{twice := true}, Bound) -> twice_frame(Bound);"),
+                ("people_call({postgres, Pool, {Schema, #{proof := Proof} = Seal}},", "people_call({postgres, {twice, World, _}, _}, _, K, _, _) -> twice_store(World, K);"),
             ] {
                 assert!(wrapper.contains(first) || app.rows.is_none(), "{first}");
                 wrapper = wrapper.replacen(first, &format!("{own}\n{first}"), 1);
             }
-            wrapper
+            // The clock of the program stands still too (`assemble`).
+            wrapper.replace("erlang:system_time(second)", "1767225600")
         }
         false => site_wrapper(app),
     };
@@ -642,7 +648,13 @@ pub(crate) fn walked(
     assert!(wrapper.contains(heap), "the memory of a view");
     let wrapper = wrapper.replacen(heap, "-define(VIEW_HEAP, 6400000).", 1);
     let wrapper = wrapper.replacen(last, &format!("main([\"--walk\"]) -> walk();\n{last}"), 1);
-    let wrapper = [&wrapper, own, aiv_runtime::WALK].join("\n");
+    let wrapper = [&wrapper, own, aiv_runtime::WALK, aiv_runtime::TWICE].join("\n");
+    if !app.builtins.contains_key(crate::equations::html::MODULE) {
+        // A service without pages. Nobody asks for one, and the packager wants to see both.
+        let html = "-module('aiv@html').\n-export([read/1,render/1,answer/6]).\nread(_) -> {error,nil}.\nrender(_) -> <<>>.\nanswer(_,_,_,_,_,_) -> <<>>.\n";
+        fs::write(temp.path().join("aiv@html.erl"), html)?;
+        fs::write(temp.path().join("aiv@pages.erl"), crate::pages::source(app)?)?;
+    }
     let program = assemble(app, temp.path(), "", &wrapper, Some(&BTreeMap::new()), false)?;
     let mut command = aivlang::beam_command("escript", &[]);
     command.env_remove("ERL_LIBS").current_dir(temp.path());

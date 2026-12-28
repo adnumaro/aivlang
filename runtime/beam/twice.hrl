@@ -9,7 +9,8 @@
 %% host's own functions. Only those that ask PostgreSQL have another answer here, which
 %% runtime::walked puts before them. The Kit adds twice_literals/1, the texts and the numbers that
 %% the functions behind a page or a kind compare, twice_runs/0, the rule and the operations of each
-%% kind with the function in the source, and twice_acts/0, the name of each act there.
+%% kind with the function in the source, and twice_acts/0, the name of each act there
+%% (tools/cli/src/judge/twice.rs).
 -ifndef(AIV_WEB).
 twice(_) -> <<>>.
 -else.
@@ -27,7 +28,8 @@ twice(World) ->
     Units = [{page, Person, Page} || {{walk_shape, Person, _}, Pages} <- lists:sort(get()), Page <- Pages]
         ++ [{json, Person, Kind} || Person <- walk_people(), Person =/= nobody, Kind <- walk_kinds()],
     {Flows, Runs} = twice_merge(twice_parallel(fun(Unit) -> twice_unit(World, Unit) end, Units, Known)),
-    Never = lists:uniq([case twice_acts() of #{Act := Name} -> Name; _ -> twice_function(Kind, Act) end || {{stored, Kind, Act}, 0} <- lists:sort(maps:to_list(Runs))]),
+    %% A rule that refuses every change of a record can mean it.
+    Never = lists:uniq([case twice_acts() of #{Act := Name} -> Name; _ -> twice_function(Kind, Act) end || {{stored, Kind, Act}, 0} <- lists:sort(maps:to_list(Runs)), Act =/= <<"main">>]),
     [[json:encode(Line), $\n] || Line <- [twice_line(Way, Runs) || Way <- twice_ways(World, Flows)] ++ [Never]].
 
 %% As many at a time as this machine has cores.
@@ -59,7 +61,8 @@ twice_unit(World, {json, Person, Kind}) ->
 twice_each(World, Person, Names, What, Do, From) ->
     Still = fun(Page) -> Page end,
     #{read := Read, forms := Forms} = First = Do(World, Still),
-    Words = twice_literals([What | [{kind, Kind} || #{kind := Kind} <- Forms]]),
+    {Texts, Numbers} = lists:unzip([twice_literals(Of) || Of <- [What | [{kind, Kind} || #{kind := Kind} <- Forms]]]),
+    Words = {lists:usort(lists:append(Texts)), lists:usort(lists:append(Numbers))},
     {Loaded, Near} = lists:unzip([twice_nearest(World, Person, Form, Words) || Form <- Forms]),
     twice_merge([twice_sources(Store, Person, twice_some(Names ++ Read ++ lists:append(Loaded)), Words, Page, Do, From)
                  || {Store, Page} <- [{World, First} | [{Store, Do(Store, Still)} || Store <- lists:uniq(lists:append(Near))]]]).
@@ -394,7 +397,7 @@ twice_compare(Stores, Person, {Kind, _} = Name, Fields, Values, Typing, First, D
     end end end,
     Pages = [First | [Do(Store, Moves(Store)) || Store <- Others]],
     Knows = lists:any(fun(Store) -> lists:any(fun(Field) -> twice_reads(Store, Person, Name, Field) end, Fields) end, Stores),
-    Source = #{name => Name, field => hd(Fields), fields => Fields, values => Values, person => Person, from => From, typed => #{}, to => none},
+    Source = #{name => Name, field => hd(Fields), fields => Fields, values => Values, from => From, typed => #{}, to => none, run => make_ref()},
     Blind = twice_blind(Stores, Person, Name, Fields),
     Unread = twice_only(Blind, Pages),
     Page = [{page, Source#{by => page, who => Person, what => differs, values => twice_only(Blind, Values), seen => Seen}}
@@ -476,7 +479,7 @@ twice_act(Stores, Person, Knows, Blind, #{name := Name, fields := Fields, values
     Done = [case Own of none -> none; _ -> twice_send(Store, Person, Own, Typed) end || {Store, Own} <- lists:zip(Stores, Forms)],
     After = [case One of {stored, Which, Next} -> Store#{Which => {Next, mine}}; _ -> Store end || {Store, One} <- lists:zip(Stores, Done)],
     Written = lists:usort([Which || {stored, Which, _} <- Done]),
-    Flow = Source#{by => Asked, typed => Typed},
+    Flow = Source#{by => Asked, typed => Typed, run => make_ref()},
     Same = not twice_differ([map_get(about, Own) || Own <- Forms, Own =/= none]),
     Answers = [Flow#{who => Person, what => answer, values => twice_only(Blind, Values), seen => Seen}
                || lists:member(true, Blind), Seen <- [[case Own of none -> none; _ -> twice_said(Store, Person, From, Own, One) end || {Store, Own, One} <- twice_only(Blind, lists:zip3(After, Forms, Done))]],
@@ -638,8 +641,7 @@ twice_line({{_, Kind, How, To, By, Readers, May, Bit}, Ways}, Runs) ->
     {Example, With} = twice_example(Flows, How, By),
     %% Several people learn from one pair of runs, which counts once.
     Pairs = lists:sum(maps:values(maps:map(fun(_, All) -> lists:max(All) end, maps:groups_from_list(fun({Run, _}) -> Run end, fun({_, N}) -> N end,
-        [{{Own, Field, From, twice_spot(Flow), Person, Typed}, length([x || One <- tl(Seen), How =:= replaces orelse One =/= hd(Seen)])}
-         || #{name := Own, field := Field, from := From, person := Person, typed := Typed, seen := Seen} = Flow <- Flows])))),
+        [{{Run, twice_spot(Flow)}, length([x || One <- tl(Seen), How =:= replaces orelse One =/= hd(Seen)])} || #{run := Run, seen := Seen} = Flow <- Flows])))),
     Tried = lists:sum([maps:get({Kind, Field, Spot}, Runs, 0) || {Field, Spot} <- lists:usort([{Field, twice_spot(Flow)} || #{field := Field} = Flow <- Flows])]),
     #{rule => Rule, holds => iolist_to_binary(Holds),
       pages => lists:usort([begin {url, Address} = 'aiv@pages':address(Own), Address end || #{from := {page, _, Own}} <- Flows]),
