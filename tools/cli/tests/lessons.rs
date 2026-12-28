@@ -129,7 +129,7 @@ fn lessons_and_discovery_use_the_checked_program() {
     fs::write(desk.path().join("src/taught.aivl"), taught).unwrap();
     let form = cases.split_once("aivk form modules/cases ").unwrap().1.split_once(". A build").unwrap().0;
     projects::command(desk.path(), &format!("aivk form modules/taught {form}"));
-    assert!(kit(desk.path(), &["judge"]).contains(" · 20 cases · "));
+    assert!(kit(desk.path(), &["judge"]).contains(" · 22 cases · "));
     // They stand as the Kit writes them.
     assert!(!kit(desk.path(), &["build"]).contains("Corrected"));
     // Every function of the module is in one of the three lessons.
