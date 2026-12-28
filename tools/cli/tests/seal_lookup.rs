@@ -14,6 +14,48 @@ fn the_stored_format_holds() {
     assert!(output.status.success() && said.is_empty(), "{said}");
 }
 
+/// What the queue keeps beside the ledger, with the functions of its host: an answer opens in its
+/// own namespace alone, and a commit and a ticket have their names from the head of the version. So
+/// both stay when the fields are destroyed, and another version has others.
+#[test]
+fn the_queue_names_a_version_by_its_head_and_binds_an_answer_to_its_namespace() {
+    let host = include_str!("../../../runtime/beam/dispatch.escript");
+    let parts = ["commit", "veil", "veiled", "selected"].map(|name| {
+        let (_, rest) = host.split_once(&format!("\n{name}(")).unwrap();
+        format!("{name}({}\n", rest.split_once("\n\n").unwrap().0)
+    });
+    let script = r#"#!/usr/bin/env escript
+-mode(compile).
+-compile(nowarn_unused_function).
+-define(MAX_FRAME, 1048576).
+-include("ROOT/../../packages/server/seal.hrl").
+aiv_shape() -> <<"typed">>.
+stored(_) -> ok.
+QUEUE
+main([]) ->
+    Key = crypto:strong_rand_bytes(32),
+    Place = {answer, <<1:256>>, <<2:256>>},
+    Sealed = veiled(veil(<<"shop">>, Key), Place, <<"text">>),
+    <<"text">> = unveiled(veil(<<"shop">>, Key), Place, Sealed),
+    error = unveiled(veil(<<"desk">>, Key), Place, Sealed),
+    Command = #{<<"id">> => <<"one">>, <<"key">> => <<"k">>, <<"version">> => 0, <<"value">> => #{<<"status">> => <<"Approved">>}},
+    Names = fun(Texts) ->
+        {ok, Ticket} = selected({<<"status">>, #{<<"Approved">> => [<<"call">>]}, Key, none}, Command, Texts),
+        [commit(<<"shop">>, Key, Texts), Ticket]
+    end,
+    [[Head, Part], [Next, _]] = [seal_texts(Command#{<<"version">> := V}) || V <- [0, 1]],
+    [Commit, Ticket] = Names([Head, Part]),
+    [Commit, Ticket] = Names([Head, <<0:(bit_size(Part))>>]),
+    [] = [Commit, Ticket] -- ([Commit, Ticket] -- Names([Next, Part])).
+"#;
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("queue.escript");
+    std::fs::write(&file, script.replace("ROOT", env!("CARGO_MANIFEST_DIR")).replace("QUEUE", &parts.concat())).unwrap();
+    let output = aivlang::beam_command("escript", &[]).arg(&file).output().unwrap();
+    let said = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success() && said.is_empty(), "{said}");
+}
+
 #[test]
 #[cfg(feature = "server")]
 fn local_provider_probe_uses_no_deployment_inputs() {

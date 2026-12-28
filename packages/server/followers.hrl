@@ -157,7 +157,7 @@ history(Conn,Ledger,Seal,Field,Mac) ->
     Events = ets:new(publications,[private,ordered_set]),
     Prior = ets:new(previous,[private]),
     pg_cursor(Conn,Ledger),
-    N = pg_walk(Conn,Seal,fun(_,Command,Texts) ->
+    N = pg_walk(Conn,Seal,fun(_,Command,[Head,_]) ->
         #{<<"key">>:=K,<<"version">>:=V,<<"value">>:=Value,<<"actor">>:=Actor} = Command,
         C = Mac(<<"chapter">>,K),
         false = ets:member(Events,C),
@@ -169,7 +169,7 @@ history(Conn,Ledger,Seal,Field,Mac) ->
                 [{draft,K,V,Author,Previous}] = ets:take(Prior,draft),
                 true = Actor =/= Author,
                 Value = Previous#{Field := <<"Published">>},
-                E = Mac(<<"event">>,Texts),
+                E = Mac(<<"event">>,Head),
                 true = ets:insert_new(Events,{C,E,V+1}),
                 ok;
             {<<"Draft">>,error} ->

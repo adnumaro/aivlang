@@ -55,12 +55,15 @@ main([Ns, Shape, Keys, Kind, Records, Grants, People, Bytes, Dir]) ->
     end),
     Rows("grants", G, fun(N) -> Grant(N, <<"grant">>, fun(Entity, Person, Role, Kind, Key, Name, _) ->
         line([x(Entity), x(Person), integer_to_binary(Number), x(<<>>), integer_to_binary(Role), integer_to_binary(N + 1),
-              x(sealed(Seal, Kind, [Entity, Person, <<Role>>, <<Number:64>>, <<>>], Key, Name))])
+              x(sealed(Seal, Kind, [Entity, Person, <<Role:64>>, <<Number:64>>, <<>>], Key, Name))])
     end) end),
+    %% PostgreSQL keeps a time as microseconds since 2000, and so does the seal of a change.
+    Time = erlang:system_time(microsecond),
+    [Now, At] = [calendar:system_time_to_rfc3339(Time, [{unit, microsecond}, {offset, "Z"}]), <<(Time - 946684800000000):64>>],
     Rows("grant_history", G, fun(N) -> Grant(N, <<"history">>, fun(Entity, Person, Role, Kind, Key, Name, Owner) ->
         Actor = person(Seal, Owner),
-        line([<<"now">>, x(Entity), x(Person), integer_to_binary(Role), x(Actor),
-              x(sealed(Seal, Kind, [Entity, Person, <<Role>>, Actor], Key, <<Name/binary, 0, (name(Owner))/binary>>))])
+        line([Now, x(Entity), x(Person), integer_to_binary(Role), x(Actor),
+              x(sealed(Seal, Kind, [At, Entity, Person, <<Role:64>>, Actor], Key, <<Name/binary, 0, (name(Owner))/binary>>))])
     end) end),
     Rows("ledger", R, fun(N) ->
         Actor = hex(crypto:hash(sha256, name(N))),

@@ -27,8 +27,8 @@ delivery(State,Selection,Pool,S,Workers,Limit,Open) ->
     %% Fail the pass before it claims work for a service that may not commit.
     ok = delivery_transaction(State,fun(_) -> ok end),
     {_,_,Dispatch,_} = Selection,
-    persistent_term:put(delivery_answers,veil(Dispatch)),
     <<"aiv_events_",Ns/binary>> = S,
+    persistent_term:put(delivery_answers,veil(Ns,Dispatch)),
     persistent_term:put(delivery_mark,mark(Ns,Dispatch)),
     Sources = maps:from_list([{Ticket,{Source,Revision,binary_to_term(Steps)}}
                               || [Ticket,Source,Revision,Steps] <- Open]),

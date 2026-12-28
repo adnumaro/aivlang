@@ -115,6 +115,7 @@ fn another_key_keeps_tokens_roles_records_and_receipts() {
     // Somebody keeps a copy of the rows, and sets back the count of Alice.
     app.space.run(
         "CREATE SCHEMA kept_$S;
+         CREATE TABLE kept_$S.keys AS SELECT * FROM $S.keys;
          CREATE TABLE kept_$S.tokens AS SELECT * FROM $S.tokens;
          CREATE TABLE kept_$S.grants AS SELECT * FROM $S.grants;
          UPDATE $S.people SET owned = 0",
@@ -138,6 +139,13 @@ fn another_key_keeps_tokens_roles_records_and_receipts() {
     let (ok, _, _) = app.told(add.env("AIV_TASKS_KEY", &key), Some(&digest));
     assert!(!ok);
     drop(old);
+
+    // The old key and the row of the keys from before open nothing of today.
+    let swap = "WITH k AS (SELECT * FROM kept_$S.keys) UPDATE $S.keys n SET mark = k.mark, sealed = k.sealed FROM k";
+    app.space.run("CREATE TABLE kept_$S.now AS SELECT * FROM $S.keys");
+    app.space.run(swap);
+    app.refused(app.kit("audit").env("AIV_TASKS_KEY", &key), "P404", "");
+    app.space.run(&swap.replace(".keys)", ".now)"));
 
     // Nobody has to activate the forms again.
     let report = app.ok(
@@ -169,6 +177,11 @@ fn another_key_keeps_tokens_roles_records_and_receipts() {
     assert_eq!(host.create("alice", "one"), one);
     let again = host.ask("alice", "PUT", &path, &done("end", "one"));
     assert_eq!((again.0, &again.1["version"]), (200, &json!(2)));
+    // The same id with another content is no repetition.
+    host.denied("alice", "PUT", &path, &done("end", "other"));
+    let mut other = creation("one");
+    other["value"]["notes"] = json!("Other");
+    host.denied("alice", "POST", "", &other);
     assert_eq!(
         host.ask("alice", "PUT", &format!("/{two}"), &done("end", "two"))
             .0,
@@ -245,6 +258,7 @@ fn another_root_leaves_everything_as_it_is() {
     assert_eq!(old.ask("alice", "PUT", &format!("/{one}"), &done("end", "one")).0, 200);
     let next = old.get("bob", "?limit=1")["next"].as_str().unwrap().to_owned();
     app.space.run("CREATE SCHEMA kept_$S");
+    app.space.run("CREATE TABLE kept_$S.keys AS SELECT * FROM $S.keys");
     let tables = ["contract", "ledger", "kinds", "records", "people", "tokens", "grants", "grant_history"];
     for table in tables {
         app.space.run(&format!("CREATE TABLE kept_$S.{table} AS SELECT ctid AS place, * FROM $S.{table}"));
@@ -256,7 +270,6 @@ fn another_root_leaves_everything_as_it_is() {
         let same = format!("SELECT NOT EXISTS (SELECT ctid, * FROM {now} EXCEPT SELECT * FROM {kept}) AND (SELECT count(*) FROM {now}) = (SELECT count(*) FROM {kept})");
         assert!(app.space.one::<bool>(&same), "{table}");
     }
-    app.space.run("DROP SCHEMA kept_$S CASCADE");
     // The service with the old root goes on, beside one that starts with the new one.
     let new = app.serve();
     for host in [&old, &new] {
@@ -274,6 +287,11 @@ fn another_root_leaves_everything_as_it_is() {
         let mut command = app.command(command);
         app.refused(command.env("AIV_TASKS_KEY", &key), "P40", "");
     }
+    // Only the one row of the keys from before brings it back. That is the way out if the new key is
+    // lost, and also what somebody who writes the tables does. So the refusal of the new key warns.
+    app.space.run("UPDATE $S.keys n SET mark = k.mark, sealed = k.sealed FROM kept_$S.keys k; DROP SCHEMA kept_$S CASCADE");
+    app.refused(&mut app.kit("audit"), "P40", "somebody has put older tables in the place of yours");
+    app.ok(app.kit("audit").args(["--deep", "--active", "--json"]).env("AIV_TASKS_KEY", &key), None);
 }
 
 #[test]
@@ -356,6 +374,7 @@ fn a_row_that_does_not_open_is_named_and_removed_and_then_the_key_changes() {
         "INSERT INTO $S.tokens VALUES ({id}, {id}, {junk});
          INSERT INTO $S.grants VALUES ({id}, {id}, (SELECT min(kind) FROM $S.kinds), '', 3, 1000, {junk});
          INSERT INTO $S.grant_history VALUES (now(), {id}, {id}, 1, {id}, {junk});
+         UPDATE $S.grant_history SET at = at - interval '1 second' WHERE role = 1 AND sealed <> {junk};
          INSERT INTO $S.ledger VALUES ({id}, {id}, 1, {junk})"
     ));
     let named = |err: &str| -> Vec<String> {
@@ -386,14 +405,18 @@ fn a_row_that_does_not_open_is_named_and_removed_and_then_the_key_changes() {
     let rows = named(&err);
     assert_eq!(
         tables(&rows),
-        ["tokens", "grants", "grant_history", "ledger"],
+        ["tokens", "grants", "grant_history", "grant_history", "ledger"],
         "{err}"
     );
+    // One of them is the change that gave Bob his role, which somebody has moved by a second.
+    app.space.run("UPDATE $S.grant_history SET at = at + interval '1 second' WHERE role = 1 AND octet_length(sealed) <> 212");
     assert_eq!(host.get("bob", &format!("/{one}"))["version"], 1);
     for row in rows {
         app.space.run(&format!("DELETE FROM $S.{row}"));
     }
     assert_eq!(app.space.one::<i64>("SELECT count(*) FROM $S.grants"), 2);
+    // Nothing says that the same change is there twice.
+    app.space.run("INSERT INTO $S.grant_history SELECT * FROM $S.grant_history WHERE role = 1");
     assert_eq!(app.ok(&mut migrate, None)["rows"], 1);
     drop(host);
     assert_eq!(app.serve().get("bob", &format!("/{one}"))["version"], 1);

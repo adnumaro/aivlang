@@ -974,6 +974,8 @@ pub struct Start<'a> {
     pub person: &'a [u8],
     pub grant: &'a [u8],
     pub history: &'a [u8],
+    /// When, as the host has sealed it.
+    pub at: i64,
     /// 3 for its owner. `aivk dev` also gives the lower roles.
     pub role: i16,
 }
@@ -1020,10 +1022,11 @@ pub fn own_record(db: &mut Client, plan: &Plan<'_>, start: &Start<'_>) -> Result
     .map_err(failure)?;
     tx.execute(
         &format!(
-            "INSERT INTO {schema}.{} (at, entity_key, person, role, actor, sealed) VALUES (now(), $1, $2, $4, $2, $3)",
-            people::HISTORY
+            "INSERT INTO {schema}.{} (at, entity_key, person, role, actor, sealed) VALUES ({}, $1, $2, $4, $2, $3)",
+            people::HISTORY,
+            people::moment("$5::bigint")
         ),
-        &[&start.entity, &start.person, &start.history, &start.role],
+        &[&start.entity, &start.person, &start.history, &start.role, &start.at],
     )
     .map_err(failure)?;
     tx.commit().map_err(failure)?;

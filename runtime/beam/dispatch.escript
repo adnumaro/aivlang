@@ -93,7 +93,9 @@ delivery_id(Ticket,Kind) ->
 %% A ticket names a request: this commit, by this call, for this tag. An
 %% operator closes a decision, and that has to outlive the calls and the tags of
 %% a project. So a commit also has a name that depends on nothing but the key.
-commit(Ns,Key,Texts) -> crypto:mac(hmac,sha256,Key,[<<"aiv/commit/1">>,0,Ns,0,Texts]).
+%% Both come from the head of the version alone. It is another one for each
+%% version, and it stays as it is when the fields are destroyed.
+commit(Ns,Key,[Head,_]) -> crypto:mac(hmac,sha256,Key,[<<"aiv/commit/1">>,0,Ns,0,Head]).
 
 %% Says which key a queue has, whatever its project was.
 mark(Ns,Key) -> crypto:mac(hmac,sha256,Key,[<<"aiv/queue/1">>,0,Ns]).
@@ -175,11 +177,11 @@ waiting(S) ->
 
 %% The queue's tables hold no value in plain text. The keys come from the
 %% dispatch key, so a new storage key does not make an answer unreadable.
-veil(Key) ->
+veil(Ns,Key) ->
     [Seals,Index] = [seal_mac(Key,[<<"aiv/answer/1">>,Use]) || Use <- [<<"seal">>,<<"name">>]],
-    #{scope => <<"aiv/queue">>, number => 1, seals => #{1 => seal_key(Seals)}, index => Index}.
+    #{scope => seal_scope([<<"queue">>,Ns]), number => 1, seals => #{1 => seal_key(Seals)}, index => Index}.
 
-%% A value opens only in the column and the row for which it was sealed.
+%% A value opens only in the namespace, the column and the row for which it was sealed.
 veiled(Veil,{Column,Ticket,Result},Text) -> seal_row(Veil,atom_to_binary(Column),[Ticket,Result],Text).
 unveiled(Veil,{Column,Ticket,Result},Sealed) -> seal_row_open(Veil,atom_to_binary(Column),[Ticket,Result],Sealed).
 
@@ -339,9 +341,9 @@ replace(Conn,Ns,Ledger,Seal,S,Binding,{History,Unread},Selection,Keys) ->
     Moved = fun([Ticket,Result,Answer|Marks] = Row) ->
         case Former of
             {Old,_,_} when is_binary(Old), Old =/= New ->
-                case unveiled(veil(Old),{answer,Ticket,Result},Answer) of
+                case unveiled(veil(Ns,Old),{answer,Ticket,Result},Answer) of
                     error -> Row;
-                    Text -> [Ticket,Result,veiled(veil(New),{answer,Ticket,Result},Text)|Marks]
+                    Text -> [Ticket,Result,veiled(veil(Ns,New),{answer,Ticket,Result},Text)|Marks]
                 end;
             _ -> Row
         end
@@ -510,9 +512,9 @@ survey(Conn,Ns,Ledger,Seal,{_,_,New,_} = Selection,Former,Rows) ->
     {Rest,Over} = End(Last,Open,Past),
     {Rest,Found,Over,Read}.
 
-selected({Field,Routes,Key,_},#{<<"value">>:=Value},Texts) ->
+selected({Field,Routes,Key,_},#{<<"value">>:=Value},[Head,_]) ->
     case maps:find(maps:get(Field,Value),Routes) of
-        {ok,Scope} -> {ok,crypto:mac(hmac,sha256,Key,[Scope,<<"event">>,0,Texts])};
+        {ok,Scope} -> {ok,crypto:mac(hmac,sha256,Key,[Scope,<<"event">>,0,Head])};
         error -> false
     end.
 

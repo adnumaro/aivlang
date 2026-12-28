@@ -105,7 +105,8 @@ pub(super) const TABLES: &[(&str, &[Column])] = &[
             ("sealed", "bytea", SEALED),
         ],
     ),
-    // Every change, a month to a partition. Role 0 is a revocation.
+    // Every change, a month to a partition. Role 0 is a revocation. The host gives the time, and the
+    // seal covers it with everything else in the row.
     (
         HISTORY,
         &[
@@ -129,6 +130,12 @@ pub(super) const KEYS: &[(&str, &str, &str)] = &[
 /// What the service login reads besides the contract and the ledger.
 pub(super) const READ: &[&str] = &["kinds", "records", "tokens", "grants"];
 pub(super) const SEQUENCE: &str = "grant_seq";
+
+/// The time of a change of a role, from the number that the host has sealed: microseconds since
+/// 2000, which is how PostgreSQL keeps a time.
+pub(super) fn moment(at: &str) -> String {
+    format!("timestamptz '2000-01-01 00:00:00+00' + {at} * interval '1 microsecond'")
+}
 
 pub(super) fn indexes(schema: &str) -> [String; 7] {
     [
@@ -233,6 +240,7 @@ pub(super) fn functions(schema: &str) -> [Function; 3] {
     let line = format!(
         "SELECT r.kind, r.above INTO own, line FROM {schema}.records r WHERE r.entity_key = a_entity;"
     );
+    let at = moment("a_at");
     [
         Function {
             name: "write",
@@ -269,7 +277,7 @@ END ",
         // is ever deleted or moved, so a record above needs no lock.
         Function {
             name: "create_record",
-            arguments: "a_proof text, a_policy text, a_rules text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_kind bigint, a_parent bytea, a_above bytea[], a_record bytea, a_shown boolean, a_name bytea, a_grant bytea, a_grant_sealed bytea, a_request bytea, a_frame bytea, a_given bytea[], a_seen bigint[], a_sealed bytea, a_history bytea",
+            arguments: "a_proof text, a_policy text, a_rules text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_kind bigint, a_parent bytea, a_above bytea[], a_record bytea, a_shown boolean, a_name bytea, a_grant bytea, a_grant_sealed bytea, a_request bytea, a_frame bytea, a_given bytea[], a_seen bigint[], a_sealed bytea, a_history bytea, a_at bigint",
             result: "integer",
             language: "plpgsql",
             body: format!(
@@ -310,7 +318,7 @@ BEGIN
     INSERT INTO {schema}.grants (entity_key, person, kind, parent, role, seq, sealed)
       VALUES (a_entity, p, a_kind, a_parent, 3, nextval('{schema}.{SEQUENCE}'), a_sealed);
     INSERT INTO {schema}.{HISTORY} (at, entity_key, person, role, actor, sealed)
-      VALUES (now(), a_entity, p, 3, p, a_history);
+      VALUES ({at}, a_entity, p, 3, p, a_history);
   END IF;
   RETURN 1;
 END ",
@@ -323,7 +331,7 @@ END ",
         // whether the service knows the other person.
         Function {
             name: "share",
-            arguments: "a_proof text, a_policy text, a_rules text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_grant bytea, a_grant_sealed bytea, a_person bytea, a_role smallint, a_sealed bytea, a_history bytea",
+            arguments: "a_proof text, a_policy text, a_rules text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_grant bytea, a_grant_sealed bytea, a_person bytea, a_role smallint, a_sealed bytea, a_history bytea, a_at bigint",
             result: "boolean",
             language: "plpgsql",
             body: format!(
@@ -363,7 +371,7 @@ BEGIN
     END IF;
   END IF;
   INSERT INTO {schema}.{HISTORY} (at, entity_key, person, role, actor, sealed)
-    VALUES (now(), a_entity, a_person, a_role, p, a_history);
+    VALUES ({at}, a_entity, a_person, a_role, p, a_history);
   RETURN true;
 END ",
                 known.replace("{}", "false")

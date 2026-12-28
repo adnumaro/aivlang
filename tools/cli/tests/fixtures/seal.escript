@@ -15,7 +15,9 @@ main([]) ->
     accumulated(),
     derived(),
     keys(),
+    silent(),
     versions(),
+    guesses(),
     parts(),
     heads(),
     names(),
@@ -23,6 +25,7 @@ main([]) ->
     sizes(),
     rows(),
     readings(),
+    forms(),
     same().
 
 %% https://c2sp.org/XAES-256-GCM, the accumulated answer of 10,000 rounds.
@@ -71,11 +74,28 @@ keys() ->
     [{?SEALS, 2, NextSeals}, {?FINDS, 2, NextFinds}, {?REFERS, 1, Refers}] = Renewed = seal_renew(Keys),
     [{?SEALS, 1, _}, {?FINDS, 1, _}, {?REFERS, 1, Refers}] = seal_renew([{?SEALS, 255, Seals}, {?FINDS, 255, Finds}, {?REFERS, 1, Refers}]),
     5 = length(lists:usort([Seals, Finds, Refers, NextSeals, NextFinds])),
+    %% No key ever has the number 0, which in front of a value is free for another form.
+    [] = [Last || Last <- lists:seq(0, 255), {_, 0, _} <- seal_renew([{?SEALS, Last, Seals}, {?REFERS, 1, Refers}])],
     [Before, After] = [seal_keys(Shop, <<"typed">>, Own) || Own <- [Keys, Renewed]],
     false = maps:get(proof, Before) =:= maps:get(proof, After),
     refused(After, seal_frame(Before, 0, command(<<"one">>, 0))),
     refused(Before, seal_frame(After, 0, command(<<"one">>, 0))),
     {1, 2, Refers, Refers} = {maps:get(number, Before), maps:get(number, After), maps:get(refers, Before), maps:get(refers, After)}.
+
+%% Whatever fails while it holds keys shows none of them, neither in its reason nor in its trace.
+silent() ->
+    Keys = seal_new(),
+    Seal = seal_keys(<<"shop">>, <<"typed">>, Keys),
+    [I, K, V, <<_, Rest/binary>> = Frame] = seal_frame(Seal, 0, command(<<"one">>, 0)),
+    Cut = binary:part(Frame, 0, 60),
+    Tries = [fun() -> open_frame(Seal, 0, [I, K, V, Bytes]) end || Bytes <- [Cut, <<7, Rest/binary>>, <<0, Rest/binary>>, <<Frame/binary, 0:(?MAX_SEALED * 8)>>]]
+        ++ [fun() -> open_head(Seal, 0, [I, K, V, byte_size(Frame), Bytes]) end || Bytes <- [Cut, <<7, Rest/binary>>]]
+        ++ [fun() -> seal_frame(Seal, 0, One, [<<>>, <<>>]) end || One <- [#{}, #{<<"value">> => #{}}]]
+        ++ [fun() -> seal_keys(<<"shop">>, <<"typed">>, Keys ++ [{?FINDS, 2, random(32)}]) end],
+    [begin
+        Shown = try Try() of _ -> opened catch _:Reason:Stack -> term_to_binary({Reason, Stack}) end,
+        [nomatch = binary:match(Shown, Key) || {_, _, Key} <- Keys]
+    end || Try <- Tries].
 
 %% A namespace with the keys of two generations.
 space(Name) ->
@@ -94,8 +114,9 @@ versions() ->
     Seal = space(<<"shop">>),
     Command = command(<<"one">>, 0),
     [Request, Entity, 1, Frame] = Row = seal_frame(Seal, 0, Command),
-    {Command, Texts} = open_frame(Seal, 0, Row),
-    Texts = seal_texts(Command),
+    {Command, [About, <<Salt:16/binary, Fields/binary>>] = Texts} = open_frame(Seal, 0, Row),
+    [About, <<Fresh:16/binary, Fields/binary>>] = seal_texts(Command),
+    false = Salt =:= Fresh,
     [Other, Another, 2, _] = seal_frame(Seal, 0, command(<<"two">>, 1)),
     %% The same key in a record of another kind is another record.
     [_, Kind, 1, _] = seal_frame(Seal, 0, Command#{<<"kind">> := <<"client">>}),
@@ -107,8 +128,9 @@ versions() ->
     %% Another namespace has other keys, and a namespace whose key was replaced has no first one.
     refused((space(<<"shop">>))#{index := maps:get(index, Seal)}, Row),
     <<2, Rest/binary>> = Frame,
-    refused(Seal, [Request, Entity, 1, <<1, Rest/binary>>]),
-    [_, _, _, <<1, _/binary>> = First] = Old = seal_frame(Seal#{number := 1}, 0, Command),
+    [refused(Seal, [Request, Entity, 1, <<Number, Rest/binary>>]) || Number <- [0, 1, 3]],
+    %% Whoever seals a version again passes on its texts, and with them the salt.
+    [_, _, _, <<1, _/binary>> = First] = Old = seal_frame(Seal#{number := 1}, 0, Command, Texts),
     {Command, Texts} = open_frame(Seal, 0, Old),
     refused(Seal#{seals := maps:remove(1, maps:get(seals, Seal))}, Old),
     %% A value has a key of its own, which opens no other value under the same key.
@@ -122,6 +144,23 @@ versions() ->
     {<<1, Size:24>>, Whole} = {binary:part(First, 0, 4), byte_size(First)},
     Whole = byte_size(Second),
     false = binary:part(First, 4, 24) =:= binary:part(Second, 4, 24).
+
+%% Once the fields of a version are destroyed, not even the keys of the service test a guess about
+%% what its request held.
+guesses() ->
+    Seal = space(<<"shop">>),
+    Ask = fun(Phone) -> {write, #{<<"phone">> => Phone, <<"total">> => 10}} end,
+    Right = Ask(<<"600000123">>),
+    [I, K, V, <<_, Size:24, Head:Size/binary, Part/binary>> = Frame] = Row = seal_frame(Seal, 0, (command(<<"one">>, 0))#{<<"asked">> => Right}),
+    {#{<<"asked">> := Asked}, [About, Fields]} = open_frame(Seal, 0, Row),
+    {true, false} = {Asked =:= seal_asked(Fields, Right), Asked =:= seal_asked(Fields, Ask(<<"600000124">>))},
+    Left = <<2, Size:24, Head/binary, 0:(bit_size(Part))>>,
+    refused(Seal, [I, K, V, Left]),
+    {_, About} = open_head(Seal, 0, [I, K, V, byte_size(Frame), Left]),
+    #{<<"asked">> := Asked} = json:decode(About),
+    #{index := Index} = Seal,
+    Plain = [binary:encode_hex(crypto:hash(sha256, Bytes), lowercase) || Bytes <- [term_to_binary(Right, [deterministic]), seal_bound(seal_form(Right))]],
+    false = lists:member(Asked, Plain ++ [seal_asked(Salt, Right) || Salt <- [<<0:128>>, Head, Index]]).
 
 %% A part belongs to its head. The parts of two seals of the same row do not open in each other's
 %% place, although the row, the key, the fields and the sizes are the same.
@@ -226,14 +265,27 @@ rows() ->
     error = seal_row_open(Seal, <<"grant">>, [<<"person">>, <<"record">>], Row),
     error = seal_row_open(Seal#{scope := <<"other">>}, <<"grant">>, [<<"record">>, <<"person">>], Row),
     <<2, Rest/binary>> = Row,
-    [error = seal_row_open(Seal, <<"grant">>, [<<"record">>, <<"person">>], Bad) || Bad <- [<<1, Rest/binary>>, <<3, Rest/binary>>, <<2>>, <<>>, binary:part(Row, 0, 104)]].
+    [error = seal_row_open(Seal, <<"grant">>, [<<"record">>, <<"person">>], Bad) || Bad <- [<<0, Rest/binary>>, <<1, Rest/binary>>, <<3, Rest/binary>>, <<2>>, <<>>, binary:part(Row, 0, 104)]].
 
 %% Two different lists never give the same bytes, although joined they would.
 readings() ->
     Lists = [[<<"a">>, <<>>, [<<"b">>]], [<<"a">>, <<"b">>, []], [<<"ab">>, <<>>, []], [<<"a">>, <<>>, <<"b">>], [<<"a">>, [<<>>, <<"b">>]],
              [<<>>], [[]], [], <<>>, [<<"a", 0>>, <<"b">>], [<<"a">>, <<0, "b">>], [[<<"a">>], <<"b">>], [<<"a">>, [<<"b">>]]],
-    Bytes = [iolist_to_binary(seal_bound(List)) || List <- Lists],
-    true = length(lists:usort(Bytes)) =:= length(Lists).
+    Bytes = [seal_bound(List) || List <- Lists],
+    true = length(lists:usort(Bytes)) =:= length(Lists),
+    <<$l, 2:64, $b, 1:64, "a", $l, 0:64>> = seal_bound([<<"a">>, []]),
+    %% A number that needs more than one byte is no other one.
+    [_, _, <<257:64>>, <<"b">>] = seal_place(#{scope => <<"shop">>}, <<"a">>, 257, [<<"b">>]).
+
+%% The form of a request and the digest of one stand in every store, so these two values never
+%% change. They were computed apart from this code.
+forms() ->
+    Ask = {operation, <<"pay">>, #{<<"b">> => [1, -2.5, <<"1">>, true, null], <<"a">> => #{}, <<"c">> => []}},
+    <<"f76fb263be6de6bf72b4add4f3ee494abb95116bfe8971b72465b3f92209ae5e">> = binary:encode_hex(crypto:hash(sha256, seal_bound(seal_form(Ask))), lowercase),
+    <<"ffa0d82896faa0dc58e4f5543868d6483a779aa7c95f8e8caff08d538ac0d299">> = seal_asked(<<0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, "fields">>, Ask),
+    Values = [1, 1.0, <<"1">>, <<"i1">>, true, <<"true">>, null, none, [], [[]], #{}, [1, 2], [2, 1], [[1], 2], {1, 2}, [<<"a">>, 1], #{<<"a">> => 1},
+              #{<<"a">> => <<"1">>}, #{<<"a">> => 1, <<"b">> => 2}, #{<<"a">> => 2, <<"b">> => 1}, 0.0, -0.0, 1 bsl 64, 0],
+    true = length(lists:usort([seal_bound(seal_form(Value)) || Value <- Values])) =:= length(Values).
 
 %% One place has one text in an address, and another place, list or row has another one.
 same() ->

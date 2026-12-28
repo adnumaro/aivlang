@@ -296,7 +296,7 @@ fn confirm(app: &Checked, program: &Path, ns: &str, row: Option<Wrapped>, mode: 
 
 fn other_root(variable: &str, ns: &str) -> String {
     format!(
-        "The key in {variable} is not the one that wraps the keys of the namespace {ns}. Give the one with which it was deployed or last migrated."
+        "The key in {variable} is not the one that wraps the keys of the namespace {ns}. Give the one with which it was deployed or last migrated. If that is this one, somebody has put older tables in the place of yours. Give no older key then, because after a leak it is the leaked one."
     )
 }
 
@@ -429,6 +429,7 @@ fn started(db: &mut Client, plan: &Plan<'_>, bytes: &[u8]) -> Result<bool> {
         person: &person,
         grant: &grant,
         history: &history,
+        at: row["at"].as_i64().ok_or_else(bad)?,
         role: row["role"].as_i64().and_then(|role| role.try_into().ok()).ok_or_else(bad)?,
     };
     db_policy::own_record(db, plan, &start).map_err(|e| Diagnostic::project("P407", e))
@@ -1517,9 +1518,9 @@ impl Target {
         // Say which of the two changes it was, and for whom it is enough.
         if old.is_some() {
             report["note"] = json!(if leaked {
-                "Every record has new keys, and so do the people and their roles. A service that still runs has the old ones and refuses every request, so start it again with the new key. Whatever somebody copied before stays readable for them. A role or a token that they made is still there, so replace the tokens and look at the roles."
+                "Every record has new keys, and so do the people and their roles. A service that still runs has the old ones and refuses every request, so start it again with the new key. Whatever somebody copied before stays readable for them. No older key opens the records of today, so keep a copy of the new one: without it they are lost. A role or a token that they made is still there, so replace the tokens and look at the roles."
             } else {
-                "The new key opens the namespace from now on. No record was touched, and a service that runs goes on. Give it the new key at its next start. This is enough when somebody who knew the old key leaves. It is not if the old key and a copy of the database may be in one hand: then run the command again with another new key and --leaked."
+                "The new key opens the namespace from now on. No record was touched, and a service that runs goes on. Give it the new key at its next start. This is enough when somebody who knew the old key leaves. It is not if one hand may have the old key and the row of the table keys from before, which is in every copy of the database: these two open the records of today as well. Then run the command again with another new key and --leaked. If you lose the new key, the same two are your way back."
             });
         }
         show::json(&node_report(app, report)?);

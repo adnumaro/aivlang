@@ -286,9 +286,9 @@ PostgreSQL ends each statement of a request after 1.5 seconds, and the service s
 
 #### After a leak
 
-If somebody could have the key and a copy of the tables:
+If somebody could have the key and a copy of the tables, or only of the table `keys`:
 
-1. Take a new key and run `aivk migrate` with `--leaked`. Without that option the service keeps [the keys that encrypt the records](storage-keys-and-audit.md#the-key), and the old key opens them in the copy.
+1. Take a new key and run `aivk migrate` with `--leaked`. Without that option the service keeps [the keys that encrypt the records](storage-keys-and-audit.md#the-key), and the old key opens them with the copy.
 2. Read `aivk people list`. Take away the tokens of every name that you do not know, with `aivk people remove`. A name that has records stays on the list, with no token.
 3. Replace every token of the people that you know. `aivk people remove` with only a name takes away all tokens of a person, also one that somebody else added. Then add a new one.
 4. Only then start the service again with the new key. A token that somebody else added works until step 3 takes it away.

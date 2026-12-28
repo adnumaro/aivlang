@@ -105,7 +105,7 @@ None of this says that a program does what you wanted. A rule can have the right
 - With the file, a new person needs a new file and `aivk grants`. So does a new record, unless people create their own. Between replacing the file and activating it, the service refuses every request.
 - The forms decide [where the people of a service are](access-and-roles.md#people-in-the-database). Services with a publication, collections, a queue, several databases or records under a project use the file. A namespace cannot change from one to the other. To move a service to the database, deploy a new namespace. No command moves the records of one namespace to another.
 - After a leak of the key, only [`aivk migrate` with `--leaked`](storage-keys-and-audit.md#after-a-leak-of-the-key) gives the service other keys. It seals the tokens and the roles again as they are. So a role that somebody made with the leaked key stays, and no command finds it. The owner of a record sees it in the list of the people of the record and can take it away. A token that somebody added with the leaked key stays too, until the operator replaces the tokens of that person.
-- `aivk audit --deep` does not open the history of the roles, because the login that it uses cannot read that table. A row of the history that does not open shows only when `aivk migrate --leaked` stops and names it.
+- `aivk audit --deep` does not open the history of the roles, because the login that it uses cannot read that table. A row of the history that does not open, also because somebody has changed its time, shows only when `aivk migrate --leaked` stops and names it.
 - With the people in the database: somebody who can change the tables and has an old copy of a row can put back a token or a role that was removed, and remove rows. `aivk audit --deep` does not notice either. The page about storage has [the whole list](storage-keys-and-audit.md#somebody-who-writes-the-tables). [New keys after a leak](storage-keys-and-audit.md#after-a-leak-of-the-key) end that only for the copies made before them. They can also set back the count of the records that a person owns, and that person can then create more than the limit.
 - Sharing has no limit of its own. Whoever may share a record can add any number of names, and each change adds a row to the history in the database.
 - The name of a person is permanent. Whoever is added later under a used name has its records and roles.
@@ -121,8 +121,8 @@ None of this says that a program does what you wanted. A rule can have the right
 ### Data and keys
 
 - The database sees more than the encrypted record: about how large it is, its version, when it is used and the columns that you ask for.
-- Keys arrive in environment variables. There is no connection with a service that keeps keys.
-- Your key opens the row with the keys of the service, and that row opens everything else. So whoever has your key and a copy of the database reads every record of that copy, and those of a later copy too, until `aivk migrate --leaked` gives the service other keys.
+- Keys arrive in environment variables. There is no connection with a service that keeps keys. The service takes your key out of its environment as soon as it has read it. On macOS we have seen that other programs of the same account still read it there as long as the service runs. So give the service an account of its own.
+- Your key opens the row with the keys of the service, and that row opens everything else. So whoever has your key and that one row reads every record of the database, also in a later copy, until `aivk migrate --leaked` gives the service other keys.
 - `aivk audit` [compares the database with the project](storage-keys-and-audit.md#checking) at one moment. It does not check again whether each stored change was right.
 - Events that a service writes for its operator can be lost. They are not a record of who read what.
 

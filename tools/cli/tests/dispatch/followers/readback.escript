@@ -26,7 +26,7 @@ main([]) ->
         end,
         Events = lists:foldl(fun([I, K, V, F], Acc) ->
             Row = [binary:decode_hex(I), binary:decode_hex(K), V, binary:decode_hex(F)],
-            {Command, Texts} = open_frame(Seal, 0, Row),
+            {Command, [Head, _]} = open_frame(Seal, 0, Row),
             #{<<"key">> := Chapter, <<"id">> := Stored, <<"actor">> := Actor,
               <<"value">> := #{<<"status">> := Status}} = Command,
             %% The ledger has a digest of the editor and the ID that they chose.
@@ -34,7 +34,7 @@ main([]) ->
             Digest = crypto:hash(sha256, [<<"aiv/access/2/request">>, 0, Actor, 0, Chosen]),
             Request = case binary:encode_hex(Digest, lowercase) of Stored -> Chosen; _ -> Stored end,
             unique(Chapter, #{chapter => Ref(<<"chapter">>, Chapter),
-                              publication => Ref(<<"event">>, Texts),
+                              publication => Ref(<<"event">>, Head),
                               request => Request, revision => V, status => Status,
                               field => maps:get(<<"publication">>, Command, <<>>)}, Acc)
         end, #{}, Rows),

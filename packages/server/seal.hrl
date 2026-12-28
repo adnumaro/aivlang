@@ -3,13 +3,24 @@
 %%   sealed    nonce 24, text, tag 16. XAES-256-GCM (https://c2sp.org/XAES-256-GCM)
 %%   row       number of the key 1, sealed
 %%   version   number of the key 1, size of the head 3, head, part. Both of these are sealed
+%%   part      salt 16, fields
+%%
+%% No key has the number 0. So a value that begins with 0 is free for another form.
 %%
 %% The head of a version says who wrote it and when, and for each part its size, its holders and
 %% the names of its fields. No field of the program is in it, so a list opens the head alone. The
 %% fields stand in a part. One without holders is about nobody, and the key of the service opens
 %% it. So far each version has this one part, and anything else is refused.
 %%
+%% `asked` in a head says what the request held, so that a repeated one is known. It is
+%% HMAC-SHA-256 of seal_form(Request), and the key is the salts of all parts in their order, one
+%% after the other. So only whoever opens every part can test a guess, and once the fields of one
+%% part are destroyed nobody can.
+%%
 %% A text is rounded up before it is sealed, so its size says little.
+%%
+%% The functions here hold keys, and a failure shows the arguments of a function in its trace. So
+%% whatever does not open ends with `error`, or with an exception that carries nothing.
 
 %% One sealed version. It has room for a command of 1 MiB, rounded up, and for more than one part.
 %% The table and the client of PostgreSQL have the same limit.
@@ -53,7 +64,7 @@ seal_root(Env) ->
     catch error:_ -> throw({aiv_refused, no_root}) end.
 
 %% Where values belong: a namespace, one of its primaries or a directory of files.
-seal_scope(Place) -> iolist_to_binary(seal_bound(Place)).
+seal_scope(Place) -> seal_bound(Place).
 
 %% New keys, for a new namespace or after a leak. A value says by its number, from 1 to 255, which
 %% one seals it. No value keeps an old one, so the numbers can begin again.
@@ -85,7 +96,8 @@ seal_opened(Root, Scope, Shape, Row) ->
 
 seal_refusal(no_root, Env) -> ["Supply 32 random bytes as 64 hexadecimal digits in ", Env, "."];
 seal_refusal(other_root, Env) ->
-    ["The key in ", Env, " is not the one that wraps the keys of these records. Give the one with which they were deployed or last migrated."];
+    ["The key in ", Env, " is not the one that wraps the keys of these records. Give the one with which they were deployed or last migrated. "
+     "If that is this one, somebody has put older tables in the place of yours. Give no older key then, because after a leak it is the leaked one."];
 seal_refusal(closed, _) -> "The keys of these records do not open for this program. Run aivk audit, which says why.".
 
 seal_wrapped(Scope, Shape) -> [<<"keys">>, Scope, Shape, seal_service()].
@@ -101,7 +113,10 @@ seal_mac(Key, Parts) -> crypto:mac(hmac, sha256, Key, seal_bound(Parts)).
 %% that runs notices nothing when only the root changes.
 seal_keys(Scope, Shape, Keys) ->
     Seals = #{Number => seal_key(Key) || {?SEALS, Number, Key} <- Keys},
-    [[Index], [Refers]] = [[Key || {Own, _, Key} <- Keys, Own =:= Use] || Use <- [?FINDS, ?REFERS]],
+    {Index, Refers} = case [[Key || {Own, _, Key} <- Keys, Own =:= Use] || Use <- [?FINDS, ?REFERS]] of
+        [[One], [Other]] -> {One, Other};
+        _ -> error(seal)
+    end,
     #{scope => Scope, number => lists:max(maps:keys(Seals)), seals => Seals, index => Index, refers => Refers,
       proof => binary:encode_hex(seal_mac(Index, [<<"proof">>, Scope, Shape]), lowercase)}.
 
@@ -150,9 +165,22 @@ seal_open(Key, Bound, Sealed) -> open_gcm(Key, seal_bound(Bound), Sealed).
 seal_nonce() -> crypto:strong_rand_bytes(24).
 
 %% What a seal is bound to, and what a keyed digest is made of, has one reading. Everything says
-%% whether it is bytes or a list, and how many it has.
-seal_bound(Bytes) when is_binary(Bytes) -> [<<$b, (byte_size(Bytes)):32>>, Bytes];
-seal_bound(List) -> [<<$l, (length(List)):32>> | [seal_bound(One) || One <- List]].
+%% whether it is bytes or a list, and how many it has. Every number in it has 64 bits, these too:
+%% with fewer a large one would read as a small one.
+seal_bound(What) -> seal_bound(What, <<>>).
+seal_bound(Bytes, Done) when is_binary(Bytes) -> <<Done/binary, $b, (byte_size(Bytes)):64, Bytes/binary>>;
+seal_bound(List, Done) -> lists:foldl(fun seal_bound/2, <<Done/binary, $l, (length(List)):64>>, List).
+
+%% A request, or another value of JSON, for a digest that is stored. It has this form for ever: no
+%% release of OTP changes it, and the words that the host adds, such as `write`, keep their names.
+%% A letter says what each value is, and the names of a map are in the order of their bytes.
+seal_form(Text) when is_binary(Text) -> <<$t, Text/binary>>;
+seal_form(Word) when is_atom(Word) -> <<$w, (atom_to_binary(Word))/binary>>;
+seal_form(Number) when is_integer(Number) -> <<$i, (integer_to_binary(Number))/binary>>;
+seal_form(Number) when is_float(Number) -> <<$f, Number:64/float>>;
+seal_form(List) when is_list(List) -> [<<$l>> | [seal_form(One) || One <- List]];
+seal_form(Tuple) when is_tuple(Tuple) -> [<<$u>> | [seal_form(One) || One <- tuple_to_list(Tuple)]];
+seal_form(Map) -> [<<$m>> | lists:append([[Name, seal_form(One)] || {Name, One} <- lists:sort(maps:to_list(Map))])].
 
 %% A size says at most the first four bits of a length. That costs less than an eighth, and 64
 %% bytes at least.
@@ -172,7 +200,8 @@ seal_index(#{index := Index}, Kind, Value) -> seal_mac(Index, [Kind, Value]).
 seal_metadata(Seal, #{<<"id">> := Id, <<"key">> := Key, <<"version">> := V} = Command) ->
     %% In a service with kinds of record two kinds can have the same key.
     Name = case Command of #{<<"kind">> := Tag} -> <<Tag/binary, 0, Key/binary>>; _ -> Key end,
-    [seal_index(Seal, <<"request">>, Id), seal_index(Seal, <<"entity">>, Name), V + 1].
+    [seal_index(Seal, <<"request">>, Id), seal_index(Seal, <<"entity">>, Name), V + 1];
+seal_metadata(_, _) -> error(seal).
 
 %% ---- a row of a small table, and what the browser keeps for the service ----
 
@@ -188,7 +217,7 @@ seal_row_open(#{seals := Keys} = Seal, Kind, Bound, <<Number, Sealed/binary>>) w
     end;
 seal_row_open(_, _, _, _) -> error.
 
-seal_place(#{scope := Scope}, Kind, Number, Bound) -> [Kind, Scope, <<Number>> | Bound].
+seal_place(#{scope := Scope}, Kind, Number, Bound) -> [Kind, Scope, <<Number:64>> | Bound].
 
 %% The same text always gives the same seal, for a link in a page. The nonce is a keyed digest of
 %% every byte that is sealed or bound, so two texts share one as seldom as two random ones do. The
@@ -204,12 +233,21 @@ seal_same_open(_, _, _, _) -> error.
 
 %% ---- one version of a record ----
 
-%% What the ledger keeps of a command: what the host says about it, and the fields of the program.
-%% The queue and the followers know a commit by these bytes. So whoever seals a version again
-%% passes them on as they are, and never writes them anew.
+%% What the ledger keeps of a command: what the host says about it, and the part with the fields of
+%% the program. A command has its request itself in `asked`, and its version only the digest. The
+%% salt belongs to that, and the queue and the followers know a commit by the first text. So
+%% whoever seals a version again passes both on as they are, and never writes them anew.
 seal_texts(Command) ->
     {Value, About} = maps:take(<<"value">>, Command),
-    [iolist_to_binary(json:encode(About)), iolist_to_binary(json:encode(Value))].
+    Part = iolist_to_binary([crypto:strong_rand_bytes(16), json:encode(Value)]),
+    Told = case About of
+        #{<<"asked">> := Request} -> About#{<<"asked">> := seal_asked(Part, Request)};
+        _ -> About
+    end,
+    [iolist_to_binary(json:encode(Told)), Part].
+
+seal_asked(<<Salt:16/binary, _/binary>>, Request) ->
+    binary:encode_hex(seal_mac(Salt, seal_form(Request)), lowercase).
 
 %% The names of the fields in the head. A program without a type has none to name, and its value
 %% can have any number of them.
@@ -227,10 +265,11 @@ seal_frame(#{number := Number, seals := Keys} = Seal, Position, #{<<"value">> :=
     Text = seal_pad([<<(byte_size(Parts)):32>>, Parts, About]),
     Size = iolist_size(Text) + 40,
     Head = seal_text(Key, Nonce, seal_head(Seal, Number, Position, Row, Size), Text),
-    [Request, Entity, Revision, <<Number, Size:24, Head/binary, Part/binary>>].
+    [Request, Entity, Revision, <<Number, Size:24, Head/binary, Part/binary>>];
+seal_frame(_, _, _, _) -> error(seal).
 
 seal_head(Seal, Number, Position, Row, Size) ->
-    seal_place(Seal, <<"head">>, Number, [<<Size:24>> | seal_version(Position, Row)]).
+    seal_place(Seal, <<"head">>, Number, [<<Size:64>> | seal_version(Position, Row)]).
 
 %% A part belongs to one head, and to the fields that this head names.
 seal_part(Seal, Number, Position, Row, Nonce, Names) ->
@@ -243,22 +282,25 @@ seal_version(Position, [Request, Entity, Revision])
 
 %% The head alone. `Whole` is the size of the version, and `Start` its first bytes with the whole
 %% head in them.
-open_head(#{seals := Keys} = Seal, Position, [Request, Entity, Revision, Whole, <<Number, Size:24, Head:Size/binary, _/binary>>]) ->
+open_head(#{seals := Keys} = Seal, Position, [Request, Entity, Revision, Whole, <<Number, Size:24, Head:Size/binary, _/binary>>])
+        when is_map_key(Number, Keys) ->
     Text = seal_unpad(seal_open(maps:get(Number, Keys), seal_head(Seal, Number, Position, [Request, Entity, Revision], Size), Head)),
     <<Length:32, Parts:Length/binary, About/binary>> = Text,
     [[Rest, [], Names]] = json:decode(Parts),
     Whole = 4 + Size + Rest,
-    {Names, About}.
+    {Names, About};
+open_head(_, _, _) -> error(seal).
 
 open_frame(#{seals := Keys} = Seal, Position, [Request, Entity, Revision, Frame]) when byte_size(Frame) =< ?MAX_SEALED ->
     Row = [Request, Entity, Revision],
     {Names, About} = open_head(Seal, Position, Row ++ [byte_size(Frame), Frame]),
     <<Number, Size:24, Head:Size/binary, Part/binary>> = Frame,
     Bound = seal_part(Seal, Number, Position, Row, binary:part(Head, 0, 24), Names),
-    Fields = seal_unpad(seal_open(maps:get(Number, Keys), Bound, Part)),
-    Value = json:decode(Fields),
+    <<_:16/binary, Json/binary>> = Fields = seal_unpad(seal_open(maps:get(Number, Keys), Bound, Part)),
+    Value = json:decode(Json),
     Names = seal_names(Value),
     Command = (json:decode(About))#{<<"value">> => Value},
     ok = ?STORED(Command),
     Row = seal_metadata(Seal, Command),
-    {Command, [About, Fields]}.
+    {Command, [About, Fields]};
+open_frame(_, _, _) -> error(seal).

@@ -4,6 +4,7 @@ use aiv_postgres::policy::{self, Forms, KindRow, Plan, Start, Token, Wrapped};
 use postgres::{Client, NoTls, error::SqlState};
 use sha2::{Digest, Sha256};
 use std::{
+    sync::atomic::{AtomicI64, Ordering},
     thread,
     time::{Duration, Instant},
 };
@@ -221,6 +222,12 @@ struct New {
     given: Vec<(&'static str, i64)>,
 }
 
+/// When a role changed, as the host says it: in microseconds since 2000, each later than the last.
+fn at() -> i64 {
+    static NEXT: AtomicI64 = AtomicI64::new(0);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
 fn given(all: &[(&str, i64)]) -> (Vec<Vec<u8>>, Vec<i64>) {
     all.iter().map(|(record, seen)| (hash(record), *seen)).unzip()
 }
@@ -240,7 +247,7 @@ fn create(
     });
     let (records, seen) = given(&new.given);
     db.query_one(
-        &format!("SELECT {schema}.create_record($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)"),
+        &format!("SELECT {schema}.create_record($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)"),
         &[
             &own.proof,
             &FORMS,
@@ -262,6 +269,7 @@ fn create(
             &seen,
             &seal(&format!("{record} {name}")),
             &seal("history"),
+            &at(),
         ],
     )
     .unwrap()
@@ -346,7 +354,7 @@ impl Service {
         token: &[u8],
     ) -> bool {
         let sql = format!(
-            "SELECT {}.share($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",
+            "SELECT {}.share($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
             self.own.schema
         );
         let on = if kind == CHILD { "shop" } else { record };
@@ -366,6 +374,7 @@ impl Service {
                     &role,
                     &seal(&format!("{record} {person}")),
                     &seal("history"),
+                    &at(),
                 ],
             )
             .unwrap()
@@ -486,6 +495,8 @@ fn only_the_form_and_the_own_role_say_who_may_share() {
     let history: String =
         space.one("SELECT string_agg(role::text, ',' ORDER BY at) FROM $S.grant_history");
     assert_eq!(history, "3,2,1,1,0");
+    // It has the times of the host. These are from before its months, so none gets lost there.
+    assert_eq!(space.one::<i64>("SELECT count(*) FROM $S.grant_history_default WHERE at < '2000-01-02'"), 5);
     let state: String = space.one("SELECT string_agg(role::text, ',' ORDER BY seq) FROM $S.grants");
     assert_eq!(state, "3,1,1");
 
@@ -1104,7 +1115,7 @@ fn two_records_never_have_the_same_name() {
 
 #[test]
 fn an_operator_starts_a_record_and_gives_it_to_another_owner() {
-    let space = Space::new("owner", 5);
+    let mut space = Space::new("owner", 5);
     for name in ["alice", "bob"] {
         space.add(name, name);
     }
@@ -1117,6 +1128,7 @@ fn an_operator_starts_a_record_and_gives_it_to_another_owner() {
             person: &hash(name),
             grant: &seal(&format!("main {name}")),
             history: &seal("history"),
+            at: 820_454_400_123_457,
             role: 3,
         };
         policy::own_record(&mut space.deployer(), &space.plan(&role, true), &start)
@@ -1134,6 +1146,7 @@ fn an_operator_starts_a_record_and_gives_it_to_another_owner() {
             person: &hash(name),
             grant: &seal(&format!("main {name}")),
             history: &seal("history"),
+            at: at(),
             role: 3,
         };
         policy::own_record(&mut space.deployer(), &space.plan(&role, true), &start)
@@ -1141,6 +1154,9 @@ fn an_operator_starts_a_record_and_gives_it_to_another_owner() {
     assert_eq!(own("bob"), Ok(false));
     assert_eq!(service.written(Write { kind: STARTED, ..Write::new("alice", "main", "late", 2) }), None);
     assert_eq!(service.written(Write { kind: STARTED, ..Write::new("bob", "main", "second", 2) }), Some(2));
+    // The history has the time that the host has sealed, to the microsecond.
+    let last = "SELECT to_char(max(at) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.US') FROM $S.grant_history";
+    assert_eq!(space.one::<String>(last), "2025-12-31 00:00:00.123457");
 }
 
 /// A kind that has records stays until an operator gives it up, and then nobody reaches them.

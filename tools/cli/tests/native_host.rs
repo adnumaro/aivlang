@@ -303,6 +303,13 @@ fn file_ledger_rejects_missing_or_incorrect_keys_and_altered_frames() {
         assert!(!String::from_utf8_lossy(&out.stderr).contains(NEXT_KEY));
         assert_eq!(fs::read(&file).unwrap(), bytes);
     }
+    // The port in the lease keeps a second host of this computer out. With another one, as after a
+    // move to a computer where it is taken, every record is still there.
+    let lease = dir.path().join("store/lease");
+    let mut own = fs::read(&lease).unwrap();
+    let free = std::net::UdpSocket::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    own[4..6].copy_from_slice(&free.to_be_bytes());
+    fs::write(lease, own).unwrap();
     let mut host = Host::start(&dir, &[]);
     assert_eq!(host.ask(input), receipt("private_id", 1));
     drop(host);

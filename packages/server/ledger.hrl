@@ -108,7 +108,7 @@ acquire(Dir) ->
             {ok, Socket} = gen_udp:open(0, Options),
             {ok, Port} = inet:port(Socket),
             Name = crypto:strong_rand_bytes(16),
-            {Root, Scope, Keys} = {file_root(), file_scope(Port, Name), seal_new()},
+            {Root, Scope, Keys} = {file_root(), file_scope(Name), seal_new()},
             [Mark, Sealed] = seal_wrap(Root, Scope, aiv_shape(), Keys),
             publish(Dir, "lease", <<"AIV3", Port:16, Name/binary, Mark/binary, Sealed/binary>>),
             {Socket, seal_keys(Scope, aiv_shape(), Keys)};
@@ -116,7 +116,7 @@ acquire(Dir) ->
             %% The keys of the directory lie in its lease, as those of a namespace in a table.
             <<"AIV3", Port:16, Name:16/binary, Mark:8/binary, Sealed/binary>> =
                 read_regular(filename:join(Dir, "lease"), 1024),
-            {Root, Scope} = {file_root(), file_scope(Port, Name)},
+            {Root, Scope} = {file_root(), file_scope(Name)},
             Keys = seal_opened(Root, Scope, aiv_shape(), [Mark, Sealed]),
             true = Port > 0,
             {ok, Socket} = gen_udp:open(Port, Options),
@@ -124,7 +124,8 @@ acquire(Dir) ->
     end.
 
 file_root() -> {Env, _} = aiv_storage(), seal_root(Env).
-file_scope(Port, Name) -> seal_scope([<<"files">>, <<Port:16>>, Name]).
+%% The port is only the lease of this computer, so no value is bound to it.
+file_scope(Name) -> seal_scope([<<"files">>, Name]).
 
 entries(Dir) ->
     {ok, Names} = file:list_dir(Dir),
