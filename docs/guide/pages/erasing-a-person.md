@@ -70,7 +70,7 @@ It does this for everybody whose days are over, in this order:
 
 If somebody stops the command, run it again. It goes on where the tables say, and nobody notices a difference meanwhile, because nobody opens what is left.
 
-The service goes on meanwhile. Every request waits while PostgreSQL writes `keys` anew, and the command prints for how long that was. In the same run it was 45 milliseconds with 20,000 people and 170 with 100,000. With a million versions the whole command took about 20 seconds, and 51 for somebody who was in 100,000 of them. No request failed, and the longest one took 0.17 seconds.
+The service goes on meanwhile. Every request waits while PostgreSQL writes `keys` anew, and the command prints for how long that was. On the same computer it was 45 milliseconds with 20,000 people and 170 with 100,000. With a million versions the whole command took about 20 seconds, and 51 for somebody who was in 100,000 of them. No request failed in these runs, and the longest one took 0.17 seconds.
 
 A backup that runs at the same moment is in the way of the second step, and any transaction that began before the erasure is in the way of the last one. PostgreSQL keeps the old row for it. Then the command says what is left, and the next run goes on.
 
