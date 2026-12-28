@@ -1,0 +1,23 @@
+docs/guide/pages/erasing-a-person.md
+  s_55ab8401dc7297::t_c9696dbcf879a8 7,98
+packages/server/erase.hrl
+  s_55ab8401dc7297::t_6070fa3332e974 295-296,325-326,334-336,338-348,353-355,369-379
+docs/guide/pages/storage-keys-and-audit.md
+  s_55ab8401dc7297::t_5e88d34e0212c9 97
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2b6e5f1939612bb498f8382991dfc2ad98f6f738",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
