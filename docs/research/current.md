@@ -1,8 +1,8 @@
 # Aiv today
 
-**0.3.0-dev.44 · 28 December 2026**
+**0.3.0-dev.45 · 28 December 2026**
 
-**New in this build** · An approval and a signed recording have [two signatures](../guide/pages/contracts.md#signing), one of Ed25519 and one of SLH-DSA-SHA2-128s, and count only if both are good. A command of the operator [says when PostgreSQL agreed to a classical key exchange](../guide/pages/deployment.md), which a quantum computer could undo later, and with `AIV_PG_KEY_EXCHANGE=hybrid` a service and the Kit accept only the hybrid one.
+**New in this build** · A page has [menus and dialogs](../guide/pages/menus-and-dialogs.md) that open without a script, an `id` in the source or an act. `aivk judge`, `aivk walk` and a case read what a menu or a dialog holds as if it were open.
 
 **Unreleased work** · The research section of the site lists research only. What each version asked and measured is in the version notes, on a page of their own.
 
@@ -27,6 +27,8 @@ Aiv is an experimental language for software written by an agent from product re
 **What a page may load** · A page shows [only the images of its own site](../guide/pages/serving-a-site.md#images-of-another-site), and those of another site only if the contract of the pages lists it. `aivk check` refuses an image of another site in the source and names both repairs, the file in `static` or the site in the contract, and the policy that the host sends stops one whose address comes from data. A stylesheet names only files of `static`. [The record of both leaks](escapes.md#two-leaks-from-a-page) says who learned what and why nothing stopped it.
 
 **What a page has to contain** · A program says what a page has to contain in [cases](../guide/pages/cases-of-a-page.md), in the words that a person hears, and `aivk judge` holds them. The tree of `aivk judge --tree`, the function `html.heard` and the lines of a case have one notation.
+
+**Signatures and the key exchange** · An approval and a signed recording have [two signatures](../guide/pages/contracts.md#signing), one of Ed25519 and one of SLH-DSA-SHA2-128s, and count only if both are good. A command of the operator [says when PostgreSQL agreed to a classical key exchange](../guide/pages/deployment.md), which a quantum computer could undo later, and with `AIV_PG_KEY_EXCHANGE=hybrid` a service and the Kit accept only the hybrid one.
 
 **Run a service on PostgreSQL**
 

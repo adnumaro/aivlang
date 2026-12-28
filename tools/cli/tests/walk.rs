@@ -363,14 +363,14 @@ fn the_host_says_who_gets_a_form_in_the_walk_too() {
     let found = findings(&report);
     assert!(found.len() == 1 && found[0].0 == "Y017" && found[0].1.contains("for a member, who can only go back"), "{report:#}");
     // The owner gets them, and with a link for the other two nothing is left to say.
-    let open = "[change, html.button(Finish(";
-    write(&[(nav, "before: []"), (done, "Done -> [html.p(html.a(Home, \"The start\"))]"), (open, "[html.p(html.a(Home, \"The start\")), change, html.button(Finish(")]);
+    let open = "[change, finishing(";
+    write(&[(nav, "before: []"), (done, "Done -> [html.p(html.a(Home, \"The start\"))]"), (open, "[html.p(html.a(Home, \"The start\")), change, finishing(")]);
     let report = walked(root, &[]);
     assert_eq!((&report["ok"], &report["complete"]), (&json!(true), &json!(true)), "{report:#}");
 
     // A visitor can go on where the form to sign in stands, and a person cannot where only the
     // button to sign out does.
-    write(&[(nav, "before: []"), ("\"A desk with tasks\", tasks |> frame Ok", "\"A desk with tasks\", html.p(\"Welcome\") |> frame Ok"), (done, "Done -> [html.p(html.a(Home, \"The start\"))]"), (open, "[html.p(html.a(Home, \"The start\")), change, html.button(Finish(")]);
+    write(&[(nav, "before: []"), ("\"A desk with tasks\", tasks |> frame Ok", "\"A desk with tasks\", html.p(\"Welcome\") |> frame Ok"), (done, "Done -> [html.p(html.a(Home, \"The start\"))]"), (open, "[html.p(html.a(Home, \"The start\")), change, finishing(")]);
     let report = walked(root, &[]);
     let found = findings(&report);
     assert!(found.len() == 1 && found[0].0 == "Y017" && found[0].1.starts_with("/ has no link") && found[0].1.contains("for a member, who can only go back"), "{report:#}");
@@ -379,7 +379,8 @@ fn the_host_says_who_gets_a_form_in_the_walk_too() {
     write(&[("case found.value.status\n  Open ->\n", "case found.value.status\n  Open if found.value.effort > 5 -> [html.p(\"This one takes too long.\")]\n  Open ->\n")]);
     let report = walked(root, &[]);
     let found = findings(&report);
-    assert!(found.len() == 2 && found.iter().all(|(code, says)| code == "Y018" && says.contains(" for a record that /desk/r0") && says.contains("offers the owner ")), "{report:#}");
+    // The menu of the list still has the other act.
+    assert!(found.len() == 1 && found.iter().all(|(code, says)| code == "Y018" && says.contains(" for a record that /desk/r0") && says.contains("offers the owner Change ")), "{report:#}");
 }
 
 /// Write these files anew with each pair replaced, and walk.

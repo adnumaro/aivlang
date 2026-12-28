@@ -6,6 +6,22 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - The research section of the site lists research only: one page for each finished process, in the manner of a paper. Today that is Branching Stories. The 135 questions that the versions answered are now the version notes, on a page of their own with the same text, topics and dates. The home page and the changelog of the documentation link to it. An old link to one of them on `research.html` or on the home page forwards to the same note.
 
+## 0.3.0-dev.45
+
+- A page has menus and dialogs that open without a script of the program. `html.popover` and `html.dialog` take a `summary` and a list, as `html.details` does. The `summary` is the button, and `html.close("Not yet")` in the list is a button that closes it. The Kit writes the `id` that ties them together, so a menu in each row of a list needs none in the source. Opening one is no act, so the type `Act`, its contract and the service stay as they are. The new [guide](docs/guide/pages/menus-and-dialogs.md) shows both and has the first version of each browser that knows them. `examples/desk` has a menu for each task and asks before it finishes one.
+
+  - What is open stays open when the page changes, also if other rows come or go, and it closes after an act from it. A form that comes back refused shows with the menu and the dialog around it, also in a browser that does not run the script of the Kit. The same holds for a `details` now.
+
+  - A person who may not do an act gets no dialog that only asks it, and no menu without anything else to press.
+
+  - `aivk judge` and `aivk walk` read what a menu or a dialog holds, as if it were open, and so does a case: `button More about Boat`, `group More about Boat` and `dialog Finish this task`. They refuse a dialog without an `html.close`, an empty one, and two buttons with the same words that open different things. Links and buttons with the same words can stand in two menus.
+
+- `html.name("rent")` in the list of an `html.details` puts it into a group, and a browser keeps at most one of a group open.
+
+- A message about a part in the wrong place reads a row such as `[...] |> html.section` from its last stage. Before, it could blame the first value of another row that was right.
+
+- A line such as `text Lima` of a case finds a text also if a link goes on from it without a space. Before, `aivk judge --tree` printed such a line, and the case with it failed.
+
 ## 0.3.0-dev.44
 
 An approval of a contract now has two signatures by two algorithms, and the Kit says when PostgreSQL agreed to a key exchange that a quantum computer could undo later. Both prepare for the day on which somebody has such a computer.

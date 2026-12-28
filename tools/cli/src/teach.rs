@@ -396,12 +396,13 @@ item name = html.fragment(name), name |> html.a html.li
 main = ["Ada", "Bo"] |> page html.render
 An element has its name in HTML. It takes one part or text, as html.h1("People"), or a list with html.class("a b"), html.id("x"), html.lang("fr"), html.text("a") and the children. html.id("x") writes id="x". Name parts, as people above, with the list before its element, so that no row ends in many closers.
 Text, inline elements and links stand in p h1 h2 h3 h4 h5 h6 pre dt caption, and in the inline elements span strong em small mark cite q code kbd sub sup. html.time(day, [...]) is one too, with a Day of aiv/day.
-Everything stands in header nav section article aside footer div blockquote figure figcaption li dd th td. figcaption goes in figure. html.details(html.summary([...]), [...]) opens when somebody presses the summary.
+Everything stands in header nav section article aside footer div blockquote figure figcaption li dd th td. figcaption goes in figure.
+html.summary(text), [...] |> html.details opens when pressed.
 html.nav("Contents", [...]) and html.aside("Tips", [...]) take first the name that a person hears.
 ul and ol take li. dl takes dt and dd. table takes caption, thead, tbody and tfoot, these three take tr, and tr takes th and td. A cell also takes html.colspan(2) and html.rowspan(2).
-html.a(url, [...]) holds what may stand in its place, without another link. html.img(url, Alt("A boat"), [html.size(640, 480), html.lazy]), or Decoration in place of Alt. Sizes are in pixels. html.lazy loads the image when it is near. html.br, html.hr and html.lazy are values.
+html.a(url, [...]) holds what may stand in its place, without another link. html.img(url, Alt("A boat"), [html.size(640, 480), html.lazy]), or Decoration in place of Alt. Sizes are in pixels. html.lazy loads the image when near. html.br, html.hr and html.lazy are values.
 A Url is a page of the program (see --pages) or a text that the Kit checks: "https://example.org", "mailto:ada@example.org", "/boat.webp" for static/boat.webp, "#people". html.fragment(id) and html.at(url, id) take an id from data. html.url(text)->Result(Url,Nil) reads an address from data. html.path(["uploads", name]) is for a name from data that is no page.
-html.stylesheet("/site.css"), html.icon("/icon.svg"), html.description(text) and html.preview("https://example.org/boat.webp", Alt("A boat")) go in head. A chat shows the preview for a link, and needs a whole address. Each class has a rule in a stylesheet of static/ and comes from a literal, also through case. There is no raw HTML, script, style or event. Forms and buttons: --acts.
+html.stylesheet("/site.css"), html.icon("/icon.svg"), html.description(text) and html.preview("https://example.org/boat.webp", Alt("A boat")) go in head. A chat shows the preview for a link, and needs a whole address. Each class has a rule in a stylesheet of static/ and comes from a literal, also through case. There is no raw HTML, script, style or event. Forms, buttons, menus and dialogs: --acts.
 aivk judge refuses a page that somebody who hears it cannot use. It judges the pages of a site and each other equation without parameters that gives an Html, so write one with sample values: front = page(["Ada", "Bo"]). A page has one h1 and skips no level after it. Each link has a text of its own for its address. A table has th in thead or first in each row. Without items, write a sentence and no empty ul."##,
     pages => r#"The pages of a site are one type, Page, in a module without equations:
 Page = Home | Post(slug String) | Tasks(sort Sort, page Int)
@@ -417,7 +418,8 @@ sitemap is the module of Page. path names the page and each field outside state.
 posts = [Post("first")] is a List(Page) without effects. aivk build writes these pages and every page without fields into build/, if their view has no effects and their address no state, with the files of static/. lost is an Html for an address that leads to no page, and becomes 404.html. sorry is one for a view that stops or takes more than a second. A page shows the images of static/, and with img=https://pictures.example those of that site too, which then learns what stands in their addresses. A stylesheet names only files of static/. aivk dev serves the site without Docker and shows each saved change in the open page, and aivk bundle makes one file that serves it. A view may have the effects Clock and Trace. In a service with access/task the grant Read<task> gives it the store task: task.get(task.Key)->Result(task.Found, Nil) with found.key, found.version and found.value.title, and with list=true in web/ task.list(after)->task.Listed with page.items and page.next for the state after Result(String, Nil). A field that not every reader may see is a Result(T, Nil). Such pages need sign_in=site.sign_in, a function that gets the page and gives an Html for somebody who has not signed in. With title=public in access/task, task.get shows them the title, and every field that is not public is a Result. aiv/person with the grant Person has person.signed_in()->Bool. A program with pages and no service needs no main. aivk judge judges the pages in posts, lost, and each page whose path has no field, with its state at the start. Of a page with an effect it judges the function that builds it, in an equation with sample values: sample = tasks([Task("Paint")]). --page /blog/first/ judges one address. aivk inspect lists the address and the effects of each page. aivk walk judges every page that a person can reach, in a service with records that its rule accepts."#,
     acts => r#"What a person can ask is one type, Act, in a module without equations:
 Act = Rename(key task.Key, title String) | Finish(key task.Key, status Status) | Find(number Int)
-html.button(Finish(key: task.key, status: Done), "Finish " <> task.title) is a whole form.
+html.button(Finish(key: task.key, status: Done), "Finish " <> task.title) is a whole form. If nobody can undo it, put it into an html.dialog, after html.close("Not yet").
+html.summary("More about Boat"), [...] |> html.popover makes the summary a button with a menu beside it, and |> html.dialog a button with a dialog over the page. html.close("Not now") in one of these two closes it, and a dialog needs one. The Kit writes their ids, and opening one is no act. Of all html.details with html.name("faq") in the list one at most is open.
 html.form(Rename(key: task.key, title: task.title), renaming) gives renaming the fields in their order, and further values after them, as in renaming(user). _ in the function keeps a field as it is. _ in the act leaves its control empty.
 renaming _ title = [html.input(title, "Title", html.hint("At most 80 letters")), html.submit("Rename")]
 html.input and html.textarea take a String, html.number an Int, html.date a Day of aiv/day and html.checkbox a Bool, each with a label and a list of settings: html.hint(text), html.autocomplete("email"), html.signed for a number below zero.
@@ -451,7 +453,7 @@ too_short =
   html.expect(html.after_refused(site.one(boat(Open)), change, why), ["textbox Hours", " wrong", " value 0", " text At least one hour."])
 A view gets what somebody has read, so a case writes that value and needs no service. html.after_done(page, done) is the page after an act with its words, html.after_refused(page, act, why) the page with the form of the act come back. For an empty field why is html.wrong("title", site.say(Empty, page)).
 A line is a role and the whole name. One more space puts it inside the line above. The lines of one parent are heard in that order, others may stand between them, and a line with no holds for the whole parent. What has no order goes into two cases. text X are whole words in any part. item X is the part of a list or a table with these words, as in ["item Boat", " no text done", "item Shed", " text done"].
-aivk judge --tree prints the lines of each page, --page cases.open_task those of one case, and html.heard(page)->String gives them to a program. With a name: page, heading 1, link, image, button, textbox, date, combobox, option, checkbox, radio, radiogroup, group, summary, table, cell, columnheader, rowheader, term, navigation, complementary. Without: main, banner, contentinfo, article, form, figure, figcaption, blockquote, terms, definition, listitem, row, separator, alert, status. About a part, in no order: required, wrong, checked, chosen, value 3, to /desk/boat/.
+aivk judge --tree prints the lines of each page, --page cases.open_task those of one case, and html.heard(page)->String gives them to a program. With a name: page, heading 1, link, image, button, textbox, date, combobox, option, checkbox, radio, radiogroup, group, summary, dialog, table, cell, columnheader, rowheader, term, navigation, complementary. A menu is a group and a dialog a dialog, with the words of their button and with what they hold. Without: main, banner, contentinfo, article, form, figure, figcaption, blockquote, terms, definition, listitem, row, separator, alert, status. About a part, in no order: required, wrong, checked, chosen, value 3, to /desk/boat/.
 Somebody other than the author of the view writes the cases from the request, in a module of its own: aivk form modules/cases exports=none imports=aiv/html,aiv/store/task,asks,domain,site,sitemap calls=site.done,site.one,site.refused. A build leaves out a module that exports nothing."#,
     branch => "Use exhaustive case for patterns. One aligned pattern -> result per line. Move complex arms to helpers.",
     ;
@@ -1221,13 +1223,13 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "People jump from heading to heading. A page has one html.h1, and a heading is at most one level deeper than the one before it. Choose the level by the place in the page. A class changes the size."
         }
         "Y003" => {
-            "A screen reader lists the links without the text around them. Each one needs a text that says where it leads, and links to different addresses need different texts. Of a card, put html.a around the heading and not around html.article. html.fragment(id) needs a part with that html.id."
+            "A screen reader lists the links without the text around them. Each one needs a text that says where it leads, and links to different addresses need different texts. So do buttons that ask or open different things, but in two menus the same words may stand. Of a card, put html.a around the heading and not around html.article. html.fragment(id) needs a part with that html.id."
         }
         "Y004" => {
             "Alt says what somebody needs to know who does not see the image. Take it from the data and make it a required field there. Write Decoration if the page says the same without the image. If the text in the data can be blank, choose between the two with a case."
         }
         "Y005" => {
-            "An id stands once in a page. A part that a list builds takes its id from its item, as html.id(f\"row-$id:d\")."
+            "An id stands once in a page. A part that a list builds takes its id from its item, as html.id(f\"row-$id:d\"). An html.popover and an html.dialog get theirs from the act and the key in them."
         }
         "Y006" => {
             "html.table takes one html.caption, one html.thead, html.tbody and one html.tfoot, in this order. html.th names a column in html.thead and a row in the others. Every row has the same number of columns, and an empty cell is html.td([]). html.colspan(2) counts as two, and html.rowspan(2) counts in the next row too."
@@ -1236,7 +1238,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "People jump to the menu, the main part or the foot of a page. Only one html.header and one html.footer stand outside main, html.article and html.section. html.nav and html.aside start with the name that a person hears, as in html.nav(\"Contents\", [...]). Two of one kind need different names, and a name from data has to have a word."
         }
         "Y008" => {
-            "Decide what the page says when there is nothing, with a case on the empty list. In html.dl, html.dt with the term stands before html.dd. One html.figure takes one html.figcaption."
+            "Decide what the page says when there is nothing, with a case on the empty list, also of a menu. In html.dl, html.dt with the term stands before html.dd. One html.figure takes one html.figcaption."
         }
         "Y009" => {
             "When the page changes, the browser script of the Kit has to find the part again in which a person typed, opened or plays something. Give it an html.id from its item. A link is not enough, because it can lead to something that the part only mentions."
@@ -1248,10 +1250,10 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "aivk judge judges the pages of a site whose view has no effect, and every other equation without parameters that gives an Html or a case. Write one for each kind of page, with sample values, as front = page(\"Lima\", 30), and one for the case without data. A page with an effect needs a function without effects that takes its data."
         }
         "Y011" => {
-            "A screen reader says the label with each control, and nobody hears a control without one. Each control, group, choice, button and html.summary needs words, and two in one form need different ones. When a list from data has no choices, write a sentence in its place."
+            "A screen reader says the label with each control, and nobody hears a control without one. Each control, group, choice, button, html.summary and html.close needs words, and two in one form need different ones. When a list from data has no choices, write a sentence in its place."
         }
         "Y012" => {
-            "A form needs a button and exactly one source for each field: a value where the act is written, one control, or html.choose on every button. A field that may stay empty is a Result(T, Nil). See aivk teach --acts."
+            "A form needs a button and exactly one source for each field: a value where the act is written, one control, or html.choose on every button. A field that may stay empty is a Result(T, Nil). An html.dialog needs an html.close, because a phone has no Escape key. See aivk teach --acts."
         }
         "Y013" => {
             "People find a page again by its title, in a list of tabs or in their history. Say in each title what only this page has, such as the name of its record, as in frame(found.value.title, ...)."

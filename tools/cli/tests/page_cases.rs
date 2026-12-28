@@ -357,10 +357,21 @@ fresh = html.form(Add(title: _, effort: 1, status: Open, notes: _), adding)
 table all = case all
   [] -> "You have no tasks yet." |> html.em html.p
   _ -> [heads, html.tbody(map(all, line))] |> html.table
-heads = [html.th("Task"), html.th("State")] |> html.tr html.thead
+heads = [html.th("Task"), html.th("State"), html.th("More")] |> html.tr html.thead
 line own task.Found =
   th = One(own.key), own.value.title |> html.a html.th
-  [th, html.td(state(own.value.status))] |> html.tr
+  [th, html.td(state(own.value.status)), html.td(menu(own))] |> html.tr
+menu own task.Found =
+  close = html.close("Shut")
+  more = case own.value.status
+    Open -> [html.ul([html.li(html.a(One(own.key), "Change it")), html.li(asking(own))]), close]
+    Done -> [html.p(html.a(One(own.key), "Read it"))]
+  html.popover(html.summary([html.text("More "), html.span("about " <> own.value.title)]), more)
+asking own task.Found =
+  finish = html.button(Finish(key: own.key, status: Done), "Finish it")
+  footer = [html.close("Not yet"), finish] |> html.footer
+  text = [html.text("After that "), html.strong("nobody can change " <> own.value.title), html.text(".")] |> html.p
+  html.summary("Finish this task"), [text, footer] |> html.dialog
 state now = case now
   Open -> "to do"
   Done -> "done"
@@ -377,7 +388,7 @@ remarks notes = case notes
   Ok(text) -> html.pre(text)
   Error(Nil) -> [html.text("Only the owner reads "), html.strong("the notes"), html.text(".")] |> html.p
 acting own task.Found = case own.value.status
-  Open -> [html.button(Finish(key: own.key, status: Done), "Finish this task"), html.form(Change(key: own.key, title: own.value.title, effort: own.value.effort), changing)]
+  Open -> [asking(own), html.form(Change(key: own.key, title: own.value.title, effort: own.value.effort), changing)]
   Done ->
     p = [html.strong("This task is done"), html.text(", so nobody can change it.")] |> html.p
     [p]
@@ -395,7 +406,14 @@ cards page task.Listed = case page.items, page.next
   items, Error(Nil) -> map(items, card)
 card it task.Found =
   h2 = One(it.key), it.value.title |> html.a html.h2
-  [h2, ..mark(it.value.status)] |> html.article
+  [h2, ..mark(it.value.status), menu(it)] |> html.article
+menu it task.Found = html.popover(html.summary("More about " <> it.value.title), more(it))
+more it task.Found = case it.value.status
+  Open -> [html.p(html.a(One(it.key), "Change it")), sure(it)]
+  Done -> [html.p(html.a(One(it.key), "Read it"))]
+sure it task.Found =
+  finish = Finish(key: it.key, status: Done), [html.strong("Finish"), html.text(" it")] |> html.button
+  html.summary([html.strong("Finish"), html.text(" this task")]), [html.h2("Sure?"), html.p("Then nobody can change " <> it.value.title), html.close("Not yet"), finish] |> html.dialog
 mark status = case status
   Open -> []
   Done ->
@@ -411,9 +429,8 @@ told notes = case notes
 steps it task.Found = case it.value.status
   Done -> [html.p("This task is done, so nobody can change it.")]
   Open ->
-    button = Finish(key: it.key, status: Done), [html.strong("Finish"), html.text(" this task")] |> html.button
     details = html.details(html.summary("Change it"), html.form(Change(key: it.key, title: it.value.title, effort: it.value.effort), changing))
-    [details, button]
+    [details, sure(it)]
 "#,
     r#"desk page task.Listed =
   parts = page.next, [terms(page.items), html.form(Add(title: _, effort: 1, status: Open, notes: _), adding)] |> both
@@ -428,7 +445,15 @@ terms tasks = case tasks
   _ -> tasks |> pairs html.dl
 pairs tasks = case tasks
   [] -> []
-  [each, ..rest] -> [name(each), html.dd(stage(each.value.status)), ..pairs(rest)]
+  [each, ..rest] -> [name(each), html.dd(stage(each.value.status)), html.dd(menu(each)), ..pairs(rest)]
+menu each task.Found =
+  more = case each.value.status
+    Open -> [html.a(One(each.key), "Change it"), last(each)]
+    Done -> [html.a(One(each.key), "Read it")]
+  html.popover(html.summary("More about " <> each.value.title), more)
+last each task.Found =
+  finish = html.button(Finish(key: each.key, status: Done), "Finish it")
+  html.summary("Finish this task"), [html.p("After that nobody can change " <> each.value.title), html.close("Not yet"), finish] |> html.dialog
 name each task.Found = One(each.key), each.value.title |> html.a html.dt
 stage status = case status
   Open -> "Still open"
@@ -440,7 +465,7 @@ words notes = case notes
   Ok(text) -> text
   Error(Nil) -> "Only the owner reads the notes."
 rest each task.Found = case each.value.status
-  Open -> [html.form(Change(key: each.key, title: each.value.title, effort: each.value.effort), changing), html.hr, html.button(Finish(key: each.key, status: Done), "Finish this task")]
+  Open -> [html.form(Change(key: each.key, title: each.value.title, effort: each.value.effort), changing), html.hr, last(each)]
   Done -> [html.p("This task is done, so nobody can change it.")]
 "#,
 ];
@@ -456,8 +481,13 @@ const FAULTS: &[(Change, &[&str], &str)] = &[
             "  _ -> items |> map(row) html.ul",
             "  _ -> html.p(\"Here are your tasks.\")",
         )],
-        &["last_page_leads_nowhere", "list_names_each_task"],
-        "Nobody hears \"item Boat\" inside \"page Your tasks\", and nothing like it.",
+        &[
+            "done_task_can_only_be_read",
+            "last_page_leads_nowhere",
+            "list_names_each_task",
+            "open_task_has_a_menu",
+        ],
+        "Nobody hears \"item Boat\", and nothing like it.",
     ),
     (
         &[
@@ -492,7 +522,7 @@ const FAULTS: &[(Change, &[&str], &str)] = &[
             ),
         ],
         &["member_finishes_a_task"],
-        "Nobody hears \"button Finish this task\". What a person hears there:\nbutton Sign in\nbutton Sign out",
+        "Nobody hears \"dialog Finish this task\", and nothing like it.",
     ),
     // The wrong words, and the right ones at another field, after a refusal.
     (
@@ -575,7 +605,7 @@ fn cases_outlive_a_rewritten_view() {
         );
         let text = String::from_utf8(out.stdout).unwrap();
         assert!(
-            text.ends_with("OK · 7 pages · 16 cases · 2 not judged\n"),
+            text.ends_with("OK · 7 pages · 18 cases · 2 not judged\n"),
             "{text}"
         );
     }

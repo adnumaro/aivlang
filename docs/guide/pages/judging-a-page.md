@@ -206,16 +206,16 @@ No browser runs for this. The module aiv/html reads the HTML that it writes and 
 |---|---|
 | [`Y001`](diagnostics.md#y001) | A blank title, a language that does not exist, or more than 512 elements inside each other |
 | [`Y002`](diagnostics.md#y002) | No `h1` or a second one, a heading without text, or one that skips a level |
-| [`Y003`](diagnostics.md#y003) | A link without a name, one text for two addresses or for two buttons that ask different things, or a link to an `id` that is not in the page |
+| [`Y003`](diagnostics.md#y003) | A link without a name, one text for two addresses or for two buttons that ask or open different things, or a link to an `id` that is not in the page |
 | [`Y004`](diagnostics.md#y004) | An `Alt` whose text from data is blank |
-| [`Y005`](diagnostics.md#y005) | The same `id` on two parts, or two forms that nothing tells apart |
+| [`Y005`](diagnostics.md#y005) | The same `id` on two parts, or two forms, menus or dialogs that nothing tells apart |
 | [`Y006`](diagnostics.md#y006) | A table without rows or without `th`, rows with different numbers of columns, a `th` without text or in the wrong group, or parts of a table in another order |
 | [`Y007`](diagnostics.md#y007) | A `nav` or an `aside` whose name from data is blank, two of them with the same name, or a second `header` or `footer` of the whole page |
-| [`Y008`](diagnostics.md#y008) | An empty list, a `dt` without a `dd`, or two `figcaption` in one `figure` |
+| [`Y008`](diagnostics.md#y008) | An empty list, menu or dialog, a `dt` without a `dd`, or two `figcaption` in one `figure` |
 | [`Y009`](diagnostics.md#y009) | An item of a list that holds what somebody typed or opened, and has no `id` |
 | [`Y010`](diagnostics.md#y010) | A page that nothing judged |
 | [`Y011`](diagnostics.md#y011) | A control, a group, a button, a choice or a `summary` without words, two with the same words in one form, nothing to choose from, or a purpose that no browser knows |
-| [`Y012`](diagnostics.md#y012) | A form without a button, with two controls for one field, or with a field that nothing fills |
+| [`Y012`](diagnostics.md#y012) | A form without a button, with two controls for one field, or with a field that nothing fills, or a dialog without an `html.close` |
 | [`Y015`](diagnostics.md#y015) | A view that takes more than a second or too much memory |
 | [`H008`](diagnostics.md#h008) | An image or an icon whose address comes from data and leads to a site that [the contract does not list](serving-a-site.md#images-of-another-site) |
 
