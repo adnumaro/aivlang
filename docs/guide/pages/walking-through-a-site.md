@@ -264,6 +264,8 @@ The rule can also be right, and ask for more than three changes at once. The wal
 
 **An act.** The walk names an act if it has never seen the service store what the act changes, because then it does not know who else could ask for it. It also has no [record inside another one](forms-and-acts.md), so it cannot ask about an act on one. If something else was left out, an act that no page offered to anybody stands here too. Otherwise that is a finding.
 
+**A loop that does not end.** An operation gets a second, as in the service. If it has not come to its end three times in a row, the walk does not ask for it again, and this line says that it does not know who learns a field there. The rule has no such limit here. If a rule never ends, the walk does not end either.
+
 With `--json`, the field `complete` says whether everything was shown, and `changed` has the lines of `contracts/learns/` that came or went. The command fails if there is a finding, as `aivk judge` does.
 
 ## What it finds

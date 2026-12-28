@@ -162,6 +162,21 @@ fn an_operation_that_stops_beside_others_runs_again_alone() {
     assert!(found.len() == 1 && found[0].starts_with("Y018 · No page offers ") && found[0].contains(" Seen with effort "), "{found:?}");
 }
 
+/// A loop that never comes to its end stops after a second. The comparison does not wait for it in
+/// each of its stores, so the walk ends, names the page and says what it has not seen.
+#[test]
+fn an_operation_that_never_ends_does_not_hold_the_walk() {
+    let dir = desk();
+    let root = dir.path();
+    operated(root, "Task(..old, effort: until(old.effort))");
+    add(root, "src/task.aivl", "\nuntil n Int =\n  n <= 8 -> n\n  _ -> until(n + 1)\n");
+    let start = std::time::Instant::now();
+    let report = report(root, None);
+    assert!(start.elapsed().as_secs() < 100, "{:?}", start.elapsed());
+    assert!(sentences(&report)[0].starts_with("Y015 · The view takes more than a second for /desk/r0"), "{report}");
+    assert!(report["not_shown"][0].as_str().unwrap().starts_with("who learns a field where something had no time left"), "{report}");
+}
+
 /// A menu and a dialog open without an act, so what somebody presses is the button in them, and
 /// the line has its words and not those of the button that opens them.
 #[test]
