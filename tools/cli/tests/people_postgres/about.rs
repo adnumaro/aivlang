@@ -309,6 +309,9 @@ fn another_answer_takes_the_same_command_before_the_first_record() {
     let grants = |expect: &str| site.app.told(site.app.kit("grants").args(["--expect", expect]), None);
     let (ok, _, err) = grants("1");
     assert!(!ok && err.starts_with("P460 · ") && err.contains("practice was owner and is itself, text was owner and is itself. 0 versions of it lie"), "{err}");
+    // It changes no key of the service, so nobody can ask for both and believe that it did.
+    let (ok, _, err) = site.app.told(site.app.kit("migrate").args(["--about", "--leaked"]), None);
+    assert!(!ok && err.contains("'--about' cannot be used with '--leaked'"), "{err}");
     let done = site.app.ok(site.app.kit("migrate").arg("--about"), None);
     assert_eq!((&done["rows"], &done["epoch"]), (&json!(0), &json!(2)));
     let (ok, _, err) = grants("2");

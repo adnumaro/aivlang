@@ -658,7 +658,7 @@ enum Action {
         /// The forms give another answer to whom something is about, and there are records already. Seal
         /// their versions again for those people. No request is answered meanwhile, and the service
         /// is closed until aivk grants activates the forms.
-        #[arg(long, conflicts_with = "import_v1")]
+        #[arg(long, conflicts_with_all = ["import_v1", "leaked"])]
         about: bool,
         /// Import and retire the selected dev.12 plaintext ledger after stopping its processes.
         #[arg(long)]
