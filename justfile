@@ -276,6 +276,14 @@ moves-check:
 standby-check: build
     sh packages/postgres/standby.sh
 
+# Ask services whose databases differ in one datum the same questions, and compare every answer. AIV_TEST_PLAN and AIV_TEST_PROGRAMS add programs.
+two-check:
+    sh packages/postgres/two.sh
+
+# Time some of these requests in both services. Needs a quiet machine.
+two-bench:
+    sh packages/postgres/two.sh times
+
 # Alternate one and two PostgreSQL primaries on the same machine.
 shards-bench:
     sh packages/postgres/shards.sh load

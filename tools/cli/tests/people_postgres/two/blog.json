@@ -1,0 +1,54 @@
+{
+  "starts": [["ada", "blog=main"], ["oto", "blog=other"]],
+  "fill": [
+    ["ada", "PUT", "/blogs/main", {"value": {"name": "News"}}],
+    ["ada", "POST", "/blogs/main/people", {"person": "eve", "role": "editor"}],
+    ["ada", "POST", "/blogs/main/people", {"person": "mia", "role": "member"}],
+    ["oto", "PUT", "/blogs/other", {"value": {"name": "Letters"}}],
+    ["eve", "POST", "/posts", {"value": {"blog": "main", "slug": "old-{n}", "title": "Old {n}", "body": "Then.", "status": "Published"}}, null, 22],
+    ["eve", "POST", "/posts", {"value": {"blog": "main", "slug": "first", "title": "First", "body": "Hello.", "status": "Published"}}, "post/first"],
+    ["eve", "POST", "/posts", {"value": {"blog": "main", "slug": "quiet", "title": "Quiet", "body": "Not yet.", "status": "Draft"}}, "post/quiet"],
+    ["zoe", "POST", "/comments", {"value": {"post": "{post/first}", "text": "Good."}}, "comment/zoe"],
+    ["oto", "POST", "/comments", {"value": {"post": "{post/first}", "text": "Mine."}}, "comment/oto"]
+  ],
+  "data": [
+    {"what": "the text of a draft", "seen_by": ["eve", "mia"], "seen": ["eve", "/posts/{post/quiet}"],
+     "one": [["eve", "PUT", "/posts/{post/quiet}", {"value": {"blog": "main", "slug": "quiet", "title": "Quiet", "body": "Soon.", "status": "Draft"}}]],
+     "other": [["eve", "PUT", "/posts/{post/quiet}", {"value": {"blog": "main", "slug": "quiet", "title": "We close in March", "body": "Nobody outside may hear of this before the first of February.", "status": "Draft"}}]]},
+    {"what": "a draft that is there or not", "seen_by": ["eve", "mia"], "seen": ["eve", "/posts/{post/secret}"],
+     "other": [["eve", "POST", "/posts", {"value": {"blog": "main", "slug": "secret", "title": "Secret", "body": "It is here.", "status": "Draft"}}, "post/secret"]]},
+    {"what": "how many drafts lie between two posts", "seen_by": ["eve", "mia"], "seen": ["eve", "/posts?within=main"],
+     "one": [["eve", "POST", "/posts", {"value": {"blog": "main", "slug": "one", "title": "One", "body": "", "status": "Draft"}}, "post/one"]],
+     "other": [
+       ["eve", "POST", "/posts", {"value": {"blog": "main", "slug": "one", "title": "One", "body": "", "status": "Draft"}}, "post/one"],
+       ["eve", "POST", "/posts", {"value": {"blog": "main", "slug": "two", "title": "Two", "body": "", "status": "Draft"}}, "post/two"],
+       ["eve", "POST", "/posts", {"value": {"blog": "main", "slug": "three", "title": "Three", "body": "", "status": "Draft"}}, "post/three"]]},
+    {"what": "how many comments a draft has", "seen_by": ["eve", "mia"], "seen": ["eve", "/comments?within={post/quiet}"],
+     "one": [["mia", "POST", "/comments", {"value": {"post": "{post/quiet}", "text": "A."}}, "comment/a"]],
+     "other": [
+       ["mia", "POST", "/comments", {"value": {"post": "{post/quiet}", "text": "A."}}, "comment/a"],
+       ["mia", "POST", "/comments", {"value": {"post": "{post/quiet}", "text": "B."}}, "comment/b"],
+       ["mia", "POST", "/comments", {"value": {"post": "{post/quiet}", "text": "C."}}, "comment/c"]]},
+    {"what": "whether a draft was public once", "seen_by": ["eve", "mia"],
+     "one": [
+       ["eve", "POST", "/posts", {"value": {"blog": "main", "slug": "back", "title": "Back", "body": "Again.", "status": "Draft"}}, "post/back"],
+       ["eve", "PUT", "/posts/{post/back}", {"value": {"blog": "main", "slug": "back", "title": "Back", "body": "Again.", "status": "Draft"}}],
+       ["eve", "PUT", "/posts/{post/back}", {"value": {"blog": "main", "slug": "back", "title": "Back", "body": "Again.", "status": "Draft"}}]],
+     "other": [
+       ["eve", "POST", "/posts", {"value": {"blog": "main", "slug": "back", "title": "Back", "body": "Again.", "status": "Draft"}}, "post/back"],
+       ["eve", "PUT", "/posts/{post/back}", {"value": {"blog": "main", "slug": "back", "title": "Back", "body": "Again.", "status": "Published"}}],
+       ["eve", "PUT", "/posts/{post/back}", {"value": {"blog": "main", "slug": "back", "title": "Back", "body": "Again.", "status": "Draft"}}]]},
+    {"what": "a role of somebody else", "seen": ["ada", "/blogs/main/people"],
+     "other": [["ada", "POST", "/blogs/main/people", {"person": "zoe", "role": "member"}]]}
+  ],
+  "then": [
+    ["eve", "POST", "/posts", {"value": {"blog": "main", "slug": "later", "title": "Later", "body": "News.", "status": "Published"}}, "post/later"]
+  ],
+  "names": ["first", "quiet", "secret", "back", "later", "nothing"],
+  "asks": [
+    ["PUT", "/posts/{post}", {"value": {"blog": "main", "slug": "first", "title": "Changed", "body": "Hello.", "status": "Published"}}],
+    ["POST", "/posts", {"value": {"blog": "{blog}", "slug": "secret", "title": "Mine", "body": "", "status": "Draft"}}],
+    ["POST", "/comments", {"value": {"post": "{post}", "text": "A comment."}}],
+    ["PUT", "/comments/{comment}", {"value": {"post": "{post/first}", "text": "Another text."}}]
+  ]
+}

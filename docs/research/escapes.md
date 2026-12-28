@@ -911,7 +911,7 @@ One agent wrote [several kinds of record](evidence.md#several-kinds-of-record) i
 
 M1 broke a rule that the [lists inside a record](../guide/pages/lists-and-documents.md) already had: whoever writes something reads it. It stood in the check of one form and in no other place.
 
-**What Aiv could do.** M2 and M3 are one question: does the answer to a person depend on something that they may not read? A test can ask it without knowing any fault. It sends the same request to two services that differ only in what this person may not read, and both answers have to be the same. The Kit knows who reads each field, so it could build both services itself. `aivk walk` has the records for it, but it divides the lists itself, so today it would not have found these two. Nobody has built that comparison. For M1 it would take the two services after the same write.
+**What Aiv could do.** M2 and M3 are one question: does the answer to a person depend on something that they may not read? A test can ask it without knowing any fault. It sends the same request to two services that differ only in what this person may not read, and both answers have to be the same. The Kit knows who reads each field, so it could build both services itself. `aivk walk` has the records for it, but it divides the lists itself, so today it would not have found these two. `just two-check` is that comparison, with a dozen services at a time, and [its test](../../tools/cli/tests/people_postgres/two.rs) builds M2 into the host and finds it. For M1 it would take the two services after the same write.
 
 These faults were in the host of the service, in Erlang and SQL. The checks of Aiv read Aiv, so none of them could see it.
 

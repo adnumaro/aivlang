@@ -1,0 +1,49 @@
+{
+  "starts": [["ada", "wiki=main"], ["oto", "wiki=other"], ["zoe", "wiki=third"]],
+  "fill": [
+    ["ada", "PUT", "/wikis/main", {"value": {"name": "Birds"}}],
+    ["ada", "POST", "/wikis/main/people", {"person": "eve", "role": "editor"}],
+    ["ada", "POST", "/wikis/main/people", {"person": "mia", "role": "member"}],
+    ["oto", "PUT", "/wikis/other", {"value": {"name": "Trees"}}],
+    ["zoe", "PUT", "/wikis/third", {"value": {"name": "Money"}}],
+    ["eve", "POST", "/articles", {"value": {"wiki": "main", "name": "home", "text": "All birds.", "see": []}}, "article/home"],
+    ["oto", "POST", "/articles", {"value": {"wiki": "other", "name": "oak", "text": "It grows.", "see": []}}, "article/oak"],
+    ["zoe", "POST", "/articles", {"value": {"wiki": "third", "name": "salary", "text": "To be written.", "see": []}}, "article/salary"]
+  ],
+  "data": [
+    {"what": "the text of a record of others", "seen": ["zoe", "/articles/{article/salary}"],
+     "one": [["zoe", "PUT", "/articles/{article/salary}", {"value": {"wiki": "third", "name": "salary", "text": "Little.", "see": []}}]],
+     "other": [["zoe", "PUT", "/articles/{article/salary}", {"value": {"wiki": "third", "name": "salary", "text": "The one who asks gets half of what the others get, and nobody has told them.", "see": []}}]]},
+    {"what": "a record that is there or not", "seen": ["zoe", "/articles/{article/secret}"],
+     "other": [["zoe", "POST", "/articles", {"value": {"wiki": "third", "name": "secret", "text": "It is here.", "see": []}}, "article/secret"]]},
+    {"what": "a name in the wiki of others", "seen": ["zoe", "/articles/{article/named}"],
+     "one": [["zoe", "POST", "/articles", {"value": {"wiki": "third", "name": "plain", "text": "Something.", "see": []}}, "article/named"]],
+     "other": [["zoe", "POST", "/articles", {"value": {"wiki": "third", "name": "taken", "text": "Something.", "see": []}}, "article/named"]]},
+    {"what": "how many records lie between two others", "seen": ["zoe", "/articles?within=third"],
+     "one": [["zoe", "POST", "/articles", {"value": {"wiki": "third", "name": "first", "text": "One.", "see": []}}, "article/first"]],
+     "other": [
+       ["zoe", "POST", "/articles", {"value": {"wiki": "third", "name": "first", "text": "One.", "see": []}}, "article/first"],
+       ["zoe", "POST", "/articles", {"value": {"wiki": "third", "name": "second", "text": "Two.", "see": []}}, "article/second"],
+       ["zoe", "POST", "/articles", {"value": {"wiki": "third", "name": "another", "text": "Three.", "see": []}}, "article/another"]]},
+    {"what": "a role of somebody else", "seen": ["ada", "/wikis/main/people"],
+     "other": [["ada", "POST", "/wikis/main/people", {"person": "zoe", "role": "member"}]]},
+    {"what": "an old version",
+     "one": [
+       ["eve", "POST", "/articles", {"value": {"wiki": "main", "name": "owl", "text": "Awake at night", "see": []}}, "article/owl"],
+       ["eve", "PUT", "/articles/{article/owl}", {"value": {"wiki": "main", "name": "owl", "text": "It hunts.", "see": []}}]],
+     "other": [
+       ["eve", "POST", "/articles", {"value": {"wiki": "main", "name": "owl", "text": "This text named somebody, so it went away again after an hour.", "see": ["{article/home}"]}}, "article/owl"],
+       ["eve", "PUT", "/articles/{article/owl}", {"value": {"wiki": "main", "name": "owl", "text": "It hunts.", "see": []}}]]}
+  ],
+  "then": [
+    ["eve", "POST", "/articles", {"value": {"wiki": "main", "name": "wren", "text": "It sings.", "see": ["{article/home}"]}}, "article/wren"]
+  ],
+  "names": ["home", "owl", "secret", "taken", "salary", "nothing"],
+  "asks": [
+    ["PUT", "/wikis/{wiki}", {"value": {"name": "Another name"}}],
+    ["PUT", "/articles/{article}", {"value": {"wiki": "main", "name": "home", "text": "Changed.", "see": []}}],
+    ["PUT", "/articles/{article/wren}", {"value": {"wiki": "main", "name": "wren", "text": "Linked.", "see": ["{article}"]}}],
+    ["POST", "/articles", {"value": {"wiki": "{wiki}", "name": "taken", "text": "Mine.", "see": []}}],
+    ["POST", "/articles", {"value": {"wiki": "{wiki}", "name": "free", "text": "Mine.", "see": ["{article}"]}}]
+  ]
+}
