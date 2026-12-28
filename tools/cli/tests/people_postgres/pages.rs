@@ -94,6 +94,14 @@ fn a_form_adds_a_record_once() {
         });
         assert!(visitor.0 == 401 && visitor == former, "{former:?}");
     }
+    // No page says that the session was a real one either, also not one that asks the service nothing.
+    for path in ["/", "/desk/", "/desk/a%20b/", "/nowhere/"] {
+        let [visitor, former] = ["", session.as_str()].map(|cookie| {
+            let (code, head, main) = page(url, "", path, cookie);
+            (code, header(&head, "Cache-Control").to_owned(), header(&head, "Content-Security-Policy").to_owned(), main)
+        });
+        assert_eq!(visitor, former, "{path}");
+    }
 }
 
 /// Everybody reads what is public in a record of one person, and nobody else its notes.

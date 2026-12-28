@@ -401,16 +401,15 @@ gate_web_action({may,{child,Key}}) ->
         _ = gate_known(Directory,Digest,Key),
         {#{},read}
     end;
-%% The same question from the address in JSON. There a token that nobody has is refused.
+%% The same question from the address in JSON.
 gate_web_action({view,Key}) ->
     Seen = gate_web_action({seen,Key}),
-    {Key,fun({_,Tokens,_}=Directory,Ns,Digest,Live) ->
-        gate_require(Digest =:= none orelse is_map_key(Digest,Tokens)),
-        gate_viewed(Seen(Directory,Ns,Digest,Live))
-    end};
+    {Key,fun(Directory,Ns,Digest,Live) -> gate_viewed(Seen(Directory,Ns,Digest,Live)) end};
+%% A token that nobody has is refused, so whoever kept one hears what a visitor hears.
 gate_web_action({seen,Key}) ->
     fun({_,Tokens,Records},_Ns,Digest,Live) ->
         ?CHECK_ROOT(Key),
+        gate_require(Digest =:= none orelse is_map_key(Digest,Tokens)),
         %% Only the file of the operator says which records there are.
         Grant = gate_lookup(Key,Records),
         Role = case Tokens of

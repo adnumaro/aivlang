@@ -11,16 +11,14 @@ owned_directory(#{<<"tokens">> := Tokens, <<"owners">> := Owners}) ->
 %% Pipe commands and keyed PUTs always go through the update-only path.
 owned_action({seen,Key}, Quota) ->
     fun({_,Tokens,{owners,Set}}, Ns, Digest, Live) ->
+        gate_require(Digest =:= none orelse is_map_key(Digest,Tokens)),
         Subject = maps:get(Digest, Tokens, none),
         Own = sets:is_element(Subject, Set) andalso lists:member(Key, element(4, owned_scope(Ns, Subject, Quota))),
         gate_seen(Key, case Own of true -> owner; false -> denied end, fun() -> gate_row(Key, Live) end)
     end;
 owned_action({view,Key}, Quota) ->
     Seen = owned_action({seen,Key}, Quota),
-    fun({_,Tokens,_}=Directory, Ns, Digest, Live) ->
-        gate_require(Digest =:= none orelse is_map_key(Digest,Tokens)),
-        gate_viewed(Seen(Directory, Ns, Digest, Live))
-    end;
+    fun(Directory, Ns, Digest, Live) -> gate_viewed(Seen(Directory, Ns, Digest, Live)) end;
 owned_action(Payload, Quota) ->
     Intent = case Payload of
         {create,_,_} -> Payload;

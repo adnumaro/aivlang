@@ -163,6 +163,14 @@ fn a_visitor_reads_what_is_public() {
             assert_eq!(page(url, other, path, &tag).0, 200, "{path}");
         }
     }
+    // A token that nobody has is one of a visitor, whatever a page asks of the service.
+    for path in ["/", "/desk/a/", "/desk/ungranted/", "/desk/a%20b/", "/desk/", "/nowhere/"] {
+        let [visitor, former] = ["", &secret()].map(|token| {
+            let (code, head, main) = page(url, token, path, "");
+            (code, header(&head, "Cache-Control").to_owned(), header(&head, "Content-Security-Policy").to_owned(), main)
+        });
+        assert_eq!(visitor, former, "{path}");
+    }
     // The route in JSON says the same as the page. A token that nobody has is no visitor there.
     for token in ["", stranger] {
         assert_eq!(request(url, token, "GET", TASK, "", 200), json!({"key":"a","version":1,"value":{"title":"Paint <it>"}}));

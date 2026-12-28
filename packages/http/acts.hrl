@@ -310,7 +310,6 @@ page_mine(Doing, Act) ->
 
 page_noted(Kind, #{<<"key">> := Key, <<"version">> := Version, <<"role">> := Role, <<"open">> := Open} = Raw) ->
     Read = get(page_read),
-    Role =:= denied orelse put(page_known, true),
     is_map_key({Kind, Key}, Read) orelse begin
         put(page_read, Read#{{Kind, Key} => #{version => Version, role => Role, open => Open, key => Key,
                                               whole => maps:get(<<"whole">>, Raw, none)}}),

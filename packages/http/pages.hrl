@@ -198,7 +198,6 @@ page_found({ok, Page}, Path, Headers, Origin, Owner) ->
 %% Show is plain, or {Status, Refused} for the page that answers a form (page_refusal/2).
 page_shown(Page, Address, Headers, Origin, Owner, Show) ->
     {Name, Kind, Personal, State, _} = own_page(page_tag_of(Page)),
-    put(page_asked, false),
     Who = case Personal orelse Show =/= plain of true -> page_person(Headers, Origin, Owner); false -> none end,
     Said = case Show =:= plain andalso is_binary(Who) of
         true -> page_said(Headers, Origin, Owner, Who, Address);
@@ -213,21 +212,28 @@ page_shown(Page, Address, Headers, Origin, Owner, Show) ->
         nobody -> nobody;
         {failed, _, _} -> Who;
         %% The script asks again when a browser takes this page out of its memory.
-        _ -> Give(private, true, page_reader(Who, Owner), Who)
+        _ -> page_proved(Who, Owner, Give(private, true, page_reader(Who, Owner), Who))
     end,
-    Open = case get(page_asked) of
-        _ when Mine =:= nobody, Kind =/= closed -> Give({visitor, Kind}, State, page_visitor(Owner), nobody);
-        %% The view asked the service nothing, which then never saw this token.
-        false when Kind =:= closed, Mine =/= nobody -> page_knows(Who, Owner, Mine, nobody);
+    Open = case Mine of
+        nobody when Kind =/= closed -> Give({visitor, Kind}, State, page_visitor(Owner), nobody);
         _ -> Mine
     end,
     case {Open, Show} of
         {nobody, _} -> page_closed(Headers, Origin, Owner, Page, {error, nil});
-        {lost, _} -> page_lost(Headers, Origin, Owner, Who);
+        {lost, _} -> page_lost(Headers, Origin, Owner, case Mine of nobody -> nobody; _ -> Who end);
         %% Nobody knows whether the act is done, and the page that would say so cannot be made.
         {{failed, Why, Place}, {503, _}} -> page_unknown(Page, Why, Place, Headers, Origin);
         {{failed, Why, Place}, _} -> page_failed(Name, Why, Place, Headers, Origin);
         _ -> Open
+    end.
+
+%% A page that somebody gets, if their token is still there. The view can have asked the service
+%% nothing, which then never saw it. Whoever keeps the cookie of a session whose token is gone gets
+%% what a visitor gets, or the page would say that the session was a real one.
+page_proved(Who, Owner, Made) ->
+    case Made =:= nobody orelse get(page_known) of
+        true -> Made;
+        false -> page_knows(Who, Owner, Made, nobody)
     end.
 
 page_tag_of(Value) when is_atom(Value) -> Value;
@@ -308,12 +314,13 @@ page_cache(Rule, Tag) ->
 page_lost(Headers, Origin, Owner, Who) ->
     %% Without an answer about the person this is the page of a visitor.
     Person = case Who of _ when is_binary(Who) -> Who; _ -> nobody end,
-    Ran = page_run(fun() ->
+    Made = page_run(fun() ->
         case own_missing() of
             none -> none;
             {ok, Html} -> {ok, 'aiv@pages':shown(Html, none, {fun page_offers/1, fun page_adds/3, {error, nil}, <<>>})}
         end
     end, case Person of nobody -> page_visitor(Owner); _ -> page_reader(Person, Owner) end, page_offer(Person, Owner, none)),
+    Ran = case Made of {ok, _} when Person =/= nobody -> page_proved(Person, Owner, Made); _ -> Made end,
     Kind = case Person of nobody -> {visitor, lost}; _ -> private end,
     case Ran of
         {ok, Text} -> page_whole(404, page_alone(Kind), Text, false, Headers, Origin);
@@ -379,7 +386,6 @@ page_wait(Pid, Ref, Reader, Offer, Time) ->
                 Other -> Stop(Other)
             end;
         {aiv_asked, Pid, Tag, Question} ->
-            put(page_asked, true),
             Left = Rest(),
             case try Reader(Question) catch throw:page_asks -> {failed, asks, <<>>} end of
                 {ok, Answer} ->
@@ -702,7 +708,6 @@ page_list(What, Kind, Above, After, Digest, Owner) ->
     From = case After of {ok, Text} -> Text; _ -> <<>> end,
     case page_record({What, Kind, Place, From, web_collection_default()}, Digest, Owner, unknown,
                      fun(#{<<"items">> := Items, <<"next">> := Next}) ->
-                         Digest =:= none orelse put(page_known, true),
                          All = [Found || Item <- Items, {ok, Found} <- [page_read(Kind, Item)]],
                          {listed, All, case Next of null -> {error, nil}; _ -> {ok, Next} end}
                      end) of
@@ -717,6 +722,8 @@ page_record(Intent, Digest, Owner, None, Typed) ->
     Start = erlang:monotonic_time(microsecond),
     {Outcome, Answer} = try
         {Result, read} = page_service(Intent, Digest, Owner),
+        %% The service refuses a token that nobody has.
+        Digest =:= none orelse put(page_known, true),
         {read, {ok, Typed(Result)}}
     catch
         throw:aiv_denied -> {denied, page_knows(Digest, Owner, {ok, None}, nobody)};
