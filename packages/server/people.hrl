@@ -7,6 +7,11 @@
 %% digest of its type, so a kind with another type has other names for its records.
 %% A person has the highest of their role on the record and those on the records above it, where
 %% an owner counts as an editor.
+%%
+%% A person is a random number. Every table has that number, and only their row in `keys` has their
+%% name (seal.hrl). So another name changes one row, and a name that is free again leads to nothing
+%% of whoever had it. PostgreSQL finds the row of a name by a keyed digest. No seal covers that
+%% column, so whoever looks for a name compares the one inside.
 -ifdef(AIV_KINDS).
 -define(ACTION(Payload), people_action(Payload)).
 
@@ -85,11 +90,13 @@ people_query({{aiv_pg, Pool, _}, Deadline}, Name, Sql, Params) ->
     true = Left > ?PEOPLE_LIMIT,
     pg_cached({aiv_pg, Pool, Left}, Name, Sql, Params).
 
-%% The confirmation of the key, and the row of each kind for the operator to activate.
-people_check(Name) ->
+%% The confirmation of the key, and the row of each kind for the operator to activate. The Kit looks
+%% for the people whom the operator names by the digests that it gets here.
+people_check(Name, People) ->
     seal_admin(fun() ->
         {Told, Seal} = pg_given(pg_namespace(Name)),
-        json:encode(Told#{kinds => [people_kind(Seal, kind(Own)) || Seal =/= none, Own <- kinds()]})
+        json:encode(Told#{kinds => [people_kind(Seal, kind(Own)) || Seal =/= none, Own <- kinds()],
+                          names => [binary:encode_hex(people_index(Seal, list_to_binary(One))) || Seal =/= none, One <- People]})
     end).
 
 people_kind(Seal, #{name := Name, tag := Tag, type := Type, reads := Most, least := Least, share := Share, owned := Owned} = K) ->
@@ -145,46 +152,117 @@ people_differs(Seal, Own, [Number, Sealed, Records]) ->
         _ -> #{kind => Number, name => Name, records => Records}
     end.
 
-%% The operator writes this row with the deployment login. The fingerprint of
-%% the token arrives in the input, never as an argument.
+%% The operator writes these rows with the deployment login: a token, a record with its owner, and
+%% before them the person, if nobody has the name yet. The fingerprint of a token arrives in the
+%% input, never as an argument.
 people_row(Name, Person) ->
-    seal_admin(fun() ->
-        {#{proof := <<_/binary>>}, Seal} = pg_given(pg_namespace(Name)),
-        Subject = list_to_binary(Person),
-        match = identifier(Subject),
+    people_with(Name, fun(Seal) ->
+        {Number, Told} = people_meant(Seal, Person),
         {ok, Line} = file:read_line(standard_io),
         Digest = string:trim(Line),
         match = hex(Digest),
         Token = crypto:hash(sha256, people_token(Seal, Digest)),
-        Index = people_index(Seal, Subject),
-        Sealed = people_seal(Seal, <<"token">>, [Token, Index], Digest, Subject),
-        json:encode(#{token => binary:encode_hex(Token), person => binary:encode_hex(Index),
-                      sealed => binary:encode_hex(Sealed)})
+        Told#{token => binary:encode_hex(Token), sealed => binary:encode_hex(people_token_seal(Seal, Token, Number, Digest))}
     end).
 
 %% A record that the operator starts, for the person who owns it, or in development for others.
 people_start(Name, Person, Kind, Key, Number) ->
-    seal_admin(fun() ->
-        Role = list_to_integer(Number),
-        {#{proof := <<_/binary>>}, Seal} = pg_given(pg_namespace(Name)),
-        [Subject, Own, Text] = [list_to_binary(One) || One <- [Person, Kind, Key]],
-        [match = Judge(One) || {Judge, One} <- [{fun identifier/1, Subject}, {fun web_key/1, Text}]],
+    people_with(Name, fun(Seal) ->
+        {Who, Told} = people_meant(Seal, Person),
+        [Own, Text] = [list_to_binary(One) || One <- [Kind, Key]],
+        match = web_key(Text),
         #{within := none, tag := Tag} = K = kind(Own),
-        Index = people_index(Seal, Subject),
-        Entity = people_entity(Seal, K, Text),
-        Whole = people_name(K, Text),
-        Hex = fun binary:encode_hex/1,
-        [History, At] = people_change(Seal, Whole, Entity, #{name => <<>>, person => Index}, Subject, Index, Role),
-        json:encode(#{
-            entity => Hex(Entity), kind => people_number(Seal, Tag), person => Hex(Index),
+        {Entity, Whole, Role, Hex} = {people_entity(Seal, K, Text), people_name(K, Text), list_to_integer(Number), fun binary:encode_hex/1},
+        [History, At] = people_change(Seal, Whole, Entity, Who, Who, Role),
+        Told#{
+            entity => Hex(Entity), kind => people_number(Seal, Tag),
             record => Hex(people_line_seal(Seal, Entity, people_number(Seal, Tag), <<>>, [], false, Whole, [])),
-            grant => Hex(people_role_seal(Seal, [Entity, Index, Role, people_number(Seal, Tag), <<>>], Whole, Subject)), role => Role,
+            grant => Hex(people_role_seal(Seal, [Entity, Who, Role, people_number(Seal, Tag), <<>>], Whole)), role => Role,
             history => Hex(History), at => At
-        })
+        }
     end).
 
-people_index(Seal, Person) -> seal_index(Seal, <<"person">>, Person).
+%% The row of somebody who gets another name. Nothing else of them changes.
+people_renamed(Name, Old, Next) ->
+    people_with(Name, fun(Seal) ->
+        New = list_to_binary(Next),
+        match = identifier(New),
+        {Person, #{held := Keys}} = people_meant(Seal, Old),
+        people_row_told(Person, people_held(Seal, Person, seal_called(Keys, New)))
+    end).
+
+%% With the keys of the namespace in the first line of the input.
+people_with(Name, Fun) ->
+    seal_admin(fun() ->
+        {#{proof := <<_/binary>>}, Seal} = pg_given(pg_namespace(Name)),
+        json:encode(try maps:remove(held, Fun(Seal)) catch throw:{aiv_refused, Why} -> #{refused => Why} end)
+    end).
+
+%% Whom the operator means. The next line of the input has the row that the Kit has found by the
+%% digest of the name, or nothing if nobody has it. Then this makes somebody who has.
+people_meant(Seal, Text) ->
+    Name = list_to_binary(Text),
+    match = identifier(Name),
+    {ok, Line} = file:read_line(standard_io),
+    case [binary:decode_hex(Hex) || Hex <- string:lexemes(string:trim(Line), " ")] of
+        [] -> {Person, Row} = people_new(Seal, Name), {Person, people_row_told(Person, Row)};
+        [<<2, Person:16/binary>> | Row] ->
+            case people_who(Seal, Person, Row) of
+                #{name := Name, held := Keys} -> {Person, #{person => binary:encode_hex(Person), held => Keys}};
+                _ -> throw({aiv_refused, closed})
+            end
+    end.
+
+people_row_told(Person, Row) ->
+    [Mark, Sealed, Index] = [binary:encode_hex(One) || One <- Row],
+    #{person => binary:encode_hex(Person), new => #{mark => Mark, sealed => Sealed, name => Index}}.
+
+people_index(Seal, Name) -> seal_index(Seal, <<"person">>, Name).
 people_token(Seal, Digest) -> seal_index(Seal, <<"token">>, Digest).
+
+%% Somebody who is not there yet, and the row of `keys` that puts them there.
+people_new(Seal, Name) ->
+    Person = crypto:strong_rand_bytes(16),
+    {Person, people_held(Seal, Person, seal_somebody(Seal, Name))}.
+
+%% `mark`, `sealed` and `name` of a row.
+people_held(#{wraps := Wraps} = Seal, Person, Keys) ->
+    seal_wrap(Wraps, seal_person(Person), Keys) ++ [people_index(Seal, maps:get(name, seal_who(Keys)))].
+
+%% Who has this number. Without a row nobody has, and neither if somebody has changed it.
+people_who(_, _, [nil, nil]) -> closed;
+people_who(#{wraps := Wraps}, Person, Row) ->
+    case seal_unwrap(Wraps, seal_person(Person), Row) of
+        [_ | _] = Keys -> (seal_who(Keys))#{person => Person, held => Keys};
+        Why -> Why
+    end.
+
+%% The same for a request. The operator learns which row it is, and nobody else that there is one.
+people_somebody(Seal, Person, Row) ->
+    case people_who(Seal, Person, Row) of
+        #{} = Who -> maps:remove(held, Who);
+        Why -> people_damaged(case Why of closed -> changed_row; _ -> Why end, <<"keys">>, [seal_person(Person)])
+    end.
+
+%% Another root wraps the row, or it does not say what it should. Either way it is damage and no
+%% refusal: this gives nothing to anybody.
+people_damaged(Event, Table, Row) ->
+    request_event(#{event => Event, row => people_where(Table, Row)}),
+    error(Event).
+
+%% The number of whoever has this name, and what the database needs to put them there if nobody
+%% has it.
+people_called({postgres, Pool, {Schema, Seal}}, Name) ->
+    case people_query(Pool, <<"aiv_people_called">>, <<
+        "SELECT holder, mark, sealed FROM ", Schema/binary, ".keys WHERE name=$1 AND pg_catalog.octet_length(name)=32"
+    >>, [people_index(Seal, Name)]) of
+        #{rows := []} -> people_new(Seal, Name);
+        #{rows := [[<<2, Person:16/binary>> = Holder | Row]]} ->
+            case people_somebody(Seal, Person, Row) of
+                #{name := Name} -> {Person, [<<>>, <<>>, <<>>]};
+                _ -> people_damaged(changed_row, <<"keys">>, [Holder])
+            end
+    end.
 
 %% The whole name of a record: its kind with its type, and its key.
 people_name(#{tag := Tag}, Key) -> <<Tag/binary, 0, Key/binary>>.
@@ -232,10 +310,14 @@ people_line_bound(Entity, Number, Parent, Above, Shown) ->
     [Entity, <<Number:64>>, case Shown of true -> <<1>>; false -> <<0>> end, Parent, Above].
 
 %% A role: on which record, of whom and which one, and of which kind that record is and where it
-%% lies, because the lists of a person go by these two.
-people_role_seal(Seal, Row, Whole, Subject) -> people_seal(Seal, <<"grant">>, people_role_bound(Row), Whole, Subject).
-people_role_open(Seal, Row, Sealed) -> people_unseal(Seal, <<"grant">>, people_role_bound(Row), Sealed).
+%% lies, because the lists of a person go by these two. Inside is the whole name of the record.
+people_role_seal(Seal, Row, Whole) -> seal_row(Seal, <<"grant">>, people_role_bound(Row), Whole).
+people_role_open(Seal, Row, Sealed) -> seal_row_open(Seal, <<"grant">>, people_role_bound(Row), Sealed).
 people_role_bound([Entity, Person, Role, Number, Parent]) -> [Entity, Person, <<Role:64>>, <<Number:64>>, Parent].
+
+%% A token: of whom. Inside is the digest of the token, from which another key makes another row.
+people_token_seal(Seal, Token, Person, Digest) -> seal_row(Seal, <<"token">>, [Token, Person], Digest).
+people_token_open(Seal, Token, Person, Sealed) -> seal_row_open(Seal, <<"token">>, [Token, Person], Sealed).
 
 %% The record in which one lies.
 people_parent([]) -> <<>>;
@@ -280,7 +362,8 @@ people_height(owner) -> 3.
 %% never looks like an empty answer.
 people_from(Schema) ->
     <<" FROM ", Schema/binary, ".contract AS k LEFT JOIN ", Schema/binary,
-      ".tokens AS t ON t.token=pg_catalog.sha256($1)">>.
+      ".tokens AS t ON t.token=pg_catalog.sha256($1) LEFT JOIN ", Schema/binary,
+      ".keys AS who ON who.holder='\\x02'::bytea || t.person">>.
 
 %% The best role of this person on the record of `r` or on one above it. An owner above is an
 %% editor here, and the host works that out again from the row.
@@ -308,26 +391,23 @@ people_whole(Schema) ->
 
 %% No row of a token has the digest of no bytes, so nobody is there without one.
 people_select(Live, none, Name, Fields, Joins, Params) ->
-    {_, _, Rows} = people_ask(Live, <<>>, Name, Fields, Joins, Params),
+    {_, Rows} = people_ask(Live, <<>>, Name, Fields, Joins, Params),
     {nobody, Rows};
 people_select({postgres, _, {_, Seal}} = Live, Digest, Name, Fields, Joins, Params) ->
     Token = people_token(Seal, Digest),
-    {Person, Sealed, Rows} = people_ask(Live, Token, Name, Fields, Joins, Params),
+    {[Person, Sealed | Row], Rows} = people_ask(Live, Token, Name, Fields, Joins, Params),
     gate_require(Person =/= nil),
-    Stored = crypto:hash(sha256, Token),
-    case people_unseal(Seal, <<"token">>, [Stored, Person], Sealed) of
-        {Digest, Subject} -> {#{name => Subject, person => Person, sealed => Sealed, token => Token}, Rows};
-        _ -> throw(aiv_denied)
-    end.
+    gate_require(people_token_open(Seal, crypto:hash(sha256, Token), Person, Sealed) =:= Digest),
+    {(people_somebody(Seal, Person, Row))#{sealed => Sealed, token => Token}, Rows}.
 
 people_ask({postgres, Pool, {Schema, Seal}}, Token, Name, Fields, Joins, Params) ->
     #{rows := [First | _] = Rows} = people_query(Pool, Name, <<
         "SELECT ", (pg_contract_fields())/binary,
-        ", pg_catalog.current_setting('statement_timeout'), grant_epoch, grant_digest, people, t.person, t.sealed",
+        ", pg_catalog.current_setting('statement_timeout'), grant_epoch, grant_digest, people, t.person, t.sealed, who.mark, who.sealed",
         Fields/binary, (people_from(Schema))/binary, Joins/binary
     >>, [Token | Params]),
     {_, Role} = aiv_storage(),
-    {Role, [Timeout, Epoch, Active, <<"rows">>, Person, Sealed | _]} =
+    {Role, [Timeout, Epoch, Active, <<"rows">> | Asks]} =
         pg_check_binding(Seal, <<"read committed">>, First),
     Timeout = <<(integer_to_binary(?PEOPLE_LIMIT))/binary, "ms">>,
     Policy = gate_digest(),
@@ -336,7 +416,7 @@ people_ask({postgres, Pool, {Schema, Seal}}, Token, Name, Fields, Joins, Params)
         Policy when Epoch > 0 -> ok;
         _ -> throw(aiv_stale_directory)
     end,
-    {Person, Sealed, [lists:nthtail(12, Row) || Row <- Rows]}.
+    {lists:sublist(Asks, 4), [lists:nthtail(14, Row) || Row <- Rows]}.
 
 %% The records with these names, as far as they are there, in one statement: the value, the role
 %% of this person and what a change needs.
@@ -395,10 +475,10 @@ people_clear(_, _, _, _, Known) -> {false, Known}.
 people_right(_, nobody, _, _, _) -> {denied, none};
 people_right(_, _, _, _, [nil | _]) -> {denied, none};
 %% The role can be one on a record above. Then the kind and the place are those of that record.
-people_right(Seal, #{name := Subject, person := Person}, Entity, Above, [Upper, Number, Of, Place, Sealed]) ->
+people_right(Seal, #{person := Person}, Entity, Above, [Upper, Number, Of, Place, Sealed]) ->
     Here = Upper =:= Entity,
     case (Here orelse lists:member(Upper, Above)) andalso people_role_open(Seal, [Upper, Person, Number, Of, Place], Sealed) of
-        {Whole, Subject} ->
+        <<Whole/binary>> ->
             case seal_index(Seal, <<"entity">>, Whole) of
                 Upper when Here -> {people_role(Number), {Upper, Sealed}};
                 Upper -> {people_role(min(Number, 2)), {Upper, Sealed}};
@@ -512,29 +592,32 @@ people_apply({operation, Kind, Name, Key, Id, V, Input}, Ns, Digest, Live) ->
     people_changes(kind(Kind), Key, Id, V, {operation, Name, Input}, Ns, Digest, Live, ?PEOPLE_TRIES);
 people_apply({people, Kind, Key, After, Limit}, _, Digest, {postgres, _, {Schema, Seal}} = Live) ->
     {_, Found} = people_load(Live, Digest, [{Kind, Key}]),
-    #{role := Role, entity := Entity, above := Above} = people_held(Found, {Kind, Key}),
+    #{role := Role, entity := Entity, above := Above} = people_role_on(Found, {Kind, Key}),
     #{tag := Tag} = K = kind(Kind),
     gate_require(people_shares(K, Role)),
     Place = [people_number(Seal, Tag), people_parent(Above)],
-    {Known, From} = people_after(Seal, [<<"people">>, Entity], After, <<0:256>>),
-    {_, Rows} = people_select(Live, Digest, <<"aiv_people_of">>, <<", m.person, m.role, m.sealed">>,
+    {Known, From} = people_after(Seal, [<<"people">>, Entity], After, <<0:128>>),
+    {_, Rows} = people_select(Live, Digest, <<"aiv_people_of">>, <<", m.person, m.role, m.sealed, w.mark, w.sealed">>,
         <<" LEFT JOIN LATERAL (SELECT person, role, sealed FROM ", Schema/binary, ".grants "
-          "WHERE entity_key=$2 AND person>$3 ORDER BY person LIMIT $4) AS m ON true ORDER BY m.person">>,
+          "WHERE entity_key=$2 AND person>$3 ORDER BY person LIMIT $4) AS m ON true LEFT JOIN ", Schema/binary,
+          ".keys AS w ON w.holder='\\x02'::bytea || m.person ORDER BY m.person">>,
         [Entity, From, Limit + 1]),
     people_position_known(Known),
     {Page, Next} = people_page(Rows, Limit, fun([Person | _]) -> people_position(Seal, [<<"people">>, Entity], Person) end),
-    Items = lists:flatmap(fun([Person, Own, Row]) ->
-        case people_role_open(Seal, [Entity, Person, Own | Place], Row) of
-            {_, Subject} -> [#{<<"person">> => Subject, <<"role">> => atom_to_binary(people_role(Own))}];
-            _ -> []
-        end
-    end, Page),
+    Items = lists:append([case {people_role_open(Seal, [Entity, Person, Own | Place], Row), people_who(Seal, Person, Held)} of
+        {<<_/binary>>, #{name := Name}} -> [#{<<"person">> => Name, <<"role">> => atom_to_binary(people_role(Own))}];
+        _ -> []
+    end || [Person, Own, Row | Held] <- Page]),
     {#{<<"items">> => Items, <<"next">> => Next}, read};
-people_apply({share, Kind, Key, Subject, Given}, _, Digest, {postgres, _, {_, Seal}} = Live) ->
-    #{tag := Tag} = K = kind(Kind),
-    {Self, Found} = people_load(Live, Digest, [{Kind, Key}]),
-    #{entity := Entity, above := Above, grant := {Upper, Grant}} = people_held(Found, {Kind, Key}),
-    Person = people_index(Seal, Subject),
+people_apply({share, Kind, Key, Name, Given}, _, Digest, Live) ->
+    people_share(kind(Kind), Key, Name, Given, Digest, Live, ?PEOPLE_TRIES);
+people_apply(_, _, _, _) -> throw(aiv_invalid).
+
+%% A name that nobody has yet gets the role like any other one, and whoever shares hears nothing
+%% about it. So the row of somebody new goes along, and the function puts it in only with a role.
+people_share(#{name := Kind, tag := Tag, reads := Most} = K, Key, Name, Given, Digest, {postgres, _, {_, Seal}} = Live, Tries) ->
+    {#{person := Self} = Asks, Found} = people_load(Live, Digest, [{Kind, Key}]),
+    #{entity := Entity, above := Above, grant := {Upper, Grant}} = people_role_on(Found, {Kind, Key}),
     Role = case Given of
         <<"none">> -> 0;
         <<"member">> -> 1;
@@ -542,17 +625,22 @@ people_apply({share, Kind, Key, Subject, Given}, _, Digest, {postgres, _, {_, Se
         _ -> throw(aiv_invalid)
     end,
     %% A role with which the person reads nothing would only be a gap in their list.
-    gate_require(Role =:= 0 orelse Role >= people_height(maps:get(reads, K))),
+    gate_require(Role =:= 0 orelse Role >= people_height(Most)),
+    {Person, Row} = people_called(Live, Name),
     Whole = people_name(K, Key),
     %% The function checks the rule. Its refusal tells nothing about the person.
-    gate_require(people_call(Live, Self, K, <<"share">>, [Entity, Upper, Grant, Person, Role,
-         people_role_seal(Seal, [Entity, Person, Role, people_number(Seal, Tag), people_parent(Above)], Whole, Subject)
-         | people_change(Seal, Whole, Entity, Self, Subject, Person, Role)])),
-    {#{<<"key">> => Key, <<"person">> => Subject, <<"role">> => Given}, commit};
-people_apply(_, _, _, _) -> throw(aiv_invalid).
+    case people_call(Live, Asks, K, <<"share">>, [Entity, Upper, Grant, Person, Role,
+             people_role_seal(Seal, [Entity, Person, Role, people_number(Seal, Tag), people_parent(Above)], Whole)
+             | people_change(Seal, Whole, Entity, Self, Person, Role)] ++ Row) of
+        1 -> {#{<<"key">> => Key, <<"person">> => Name, <<"role">> => Given}, commit};
+        0 -> throw(aiv_denied);
+        %% Somebody else has just brought the same name.
+        2 when Tries > 1 -> people_share(K, Key, Name, Given, Digest, Live, Tries - 1);
+        2 -> throw(aiv_changed)
+    end.
 
 %% The record for somebody with a role in it, also before it has a value.
-people_held(Found, Name) ->
+people_role_on(Found, Name) ->
     case Found of
         #{Name := #{role := Role} = Record} when Role =/= denied -> Record;
         _ -> throw(aiv_denied)
@@ -641,7 +729,7 @@ people_again(#{<<"asked">> := Before}, [_, Part], Ask) -> gate_again(Before =:= 
 
 %% A person in one record, and no name. In another record the same person is another one. Two
 %% kinds can have a record with the same key, so the kind counts too.
-people_ref(Seal, Ns, #{name := Kind}, Key, Subject) -> gate_ref(Seal, Ns, [Kind, Key], Subject).
+people_ref(Seal, Ns, #{name := Kind}, Key, #{refers := Refers}) -> gate_ref(Seal, Ns, [Kind, Key], Refers).
 
 %% Change one record: look at it, find out what it becomes, and store that if everything that
 %% it rests on is still as it was. No lock waits for code of the program. If something has
@@ -655,11 +743,10 @@ people_changes(#{name := Kind, operated := Operated} = K, Key, Id, V, Ask, Ns, D
     end,
     Input = case Ask of {operation, _, Sent} -> Sent; _ -> none end,
     {Self, Found} = people_load(Live, Digest, lists:usort([{Kind, Key} | people_named(Ask, Kind)])),
-    #{name := Subject} = Self,
     #{version := Now, value := Old, role := Role, made := Made, entity := Entity, grant := {Upper, Grant}} = Record =
-        people_held(Found, {Kind, Key}),
+        people_role_on(Found, {Kind, Key}),
     gate_require(people_writes(Record)),
-    Request = gate_named(Seal, [<<"change">>, people_name(K, Key), Subject, <<V:64>>, Id]),
+    Request = gate_named(Seal, [<<"change">>, people_name(K, Key), maps:get(refers, Self), <<V:64>>, Id]),
     Command = #{<<"id">> => Id, <<"key">> => Key, <<"version">> => V},
     case V =:= Now of
         %% Somebody else has changed it, or this request has.
@@ -669,7 +756,7 @@ people_changes(#{name := Kind, operated := Operated} = K, Key, Id, V, Ask, Ns, D
             people_again(Then, Texts, Ask),
             {receipt(Command), replay};
         true ->
-            Actor = people_ref(Seal, Ns, K, Key, Subject),
+            Actor = people_ref(Seal, Ns, K, Key, Self),
             Time = erlang:system_time(second),
             First = [Author, Created] = case Made of none -> [Actor, Time]; _ -> Made end,
             {Next, Given} = case Ask of
@@ -858,8 +945,8 @@ people_alone(Fun) ->
 people_create(#{owned := 0, within := none}, _, _, _, _, _, _) -> throw(aiv_denied);
 people_create(#{name := Kind, created := Built} = K, Id, Ask, Ns, Digest, {postgres, _, {_, Seal}} = Live, Tries) ->
     Built =:= (element(1, Ask) =:= input) orelse throw(aiv_invalid),
-    {#{name := Subject} = Self, Found} = people_load(Live, Digest, lists:usort(people_named(Ask, Kind))),
-    Request = gate_named(Seal, [<<"create">>, maps:get(tag, K), Subject, Id]),
+    {#{refers := Refers} = Self, Found} = people_load(Live, Digest, lists:usort(people_named(Ask, Kind))),
+    Request = gate_named(Seal, [<<"create">>, maps:get(tag, K), Refers, Id]),
     Again = fun(Refusal) ->
         case people_receipt(Live, Request) of
             {#{<<"key">> := Key} = Then, Texts} ->
@@ -877,11 +964,11 @@ people_create(#{name := Kind, created := Built} = K, Id, Ask, Ns, Digest, {postg
         {0, _} -> Again(aiv_denied)
     catch throw:Refusal -> Again(Refusal) end.
 
-people_made(#{tag := Tag, within := Within, owned := Most} = K, Id, Ask, Ns, #{name := Subject, person := Person} = Self,
+people_made(#{tag := Tag, within := Within, owned := Most} = K, Id, Ask, Ns, #{refers := Refers, person := Person} = Self,
             Found, Request, Digest, {postgres, _, {_, Seal}} = Live) ->
-    <<Made:16/binary, _/binary>> = seal_index(Seal, <<"made">>, [Tag, Subject, Id]),
+    <<Made:16/binary, _/binary>> = seal_index(Seal, <<"made">>, [Tag, Refers, Id]),
     Key = binary:encode_hex(Made, lowercase),
-    Actor = people_ref(Seal, Ns, K, Key, Subject),
+    Actor = people_ref(Seal, Ns, K, Key, Self),
     Time = erlang:system_time(second),
     {Value, Given} = case Ask of
         {value, Own} -> {Own, #{}};
@@ -912,8 +999,8 @@ people_made(#{tag := Tag, within := Within, owned := Most} = K, Id, Ask, Ns, #{n
     Done = people_call(Live, Self, K, <<"create_record">>,
         [Entity, Number, Parent, Above, people_line_seal(Seal, Entity, Number, Parent, Above, Shown, Name, Names),
          Shown, Label, Upper, Grant, Index, Frame, Rest, Seen,
-         people_role_seal(Seal, [Entity, Person, 3, Number, Parent], Name, Subject)
-         | people_change(Seal, Name, Entity, Self, Subject, Person, 3)]),
+         people_role_seal(Seal, [Entity, Person, 3, Number, Parent], Name)
+         | people_change(Seal, Name, Entity, Person, Person, 3)]),
     {Done, case Done of 3 -> Label; _ -> Command end}.
 
 %% PostgreSQL has refused a name because another record has it. That column stands outside every
@@ -936,9 +1023,7 @@ people_taken({postgres, Pool, {Schema, Seal}}, K, Label) ->
     end,
     case [Entity || [Entity | _] = Row <- Rows, not Holds(Row)] of
         [] -> throw({aiv_rejected, <<"taken">>});
-        [Entity | _] ->
-            request_event(#{event => changed_row, row => people_where(<<"records">>, [Entity])}),
-            error(changed_row)
+        [Entity | _] -> people_damaged(changed_row, <<"records">>, [Entity])
     end.
 
 %% One version of a record, and what a request has left, each with its texts. Without a row there
@@ -965,10 +1050,9 @@ people_shares(#{share := Least}, Role) -> people_height(Role) >= people_height(L
 
 %% A change of a role, and when it was. PostgreSQL stores that time and no other one. It is the one
 %% of this computer, in microseconds since 2000, because PostgreSQL keeps a time so.
-people_change(Seal, Whole, Entity, #{name := Actor, person := Index}, Subject, Person, Role) ->
+people_change(Seal, Whole, Entity, Actor, Person, Role) ->
     At = erlang:system_time(microsecond) - 946684800000000,
-    [people_seal(Seal, <<"history">>, people_change_bound(<<At:64>>, Entity, Person, Role, Index), Whole,
-                 <<Subject/binary, 0, Actor/binary>>), At].
+    [seal_row(Seal, <<"history">>, people_change_bound(<<At:64>>, Entity, Person, Role, Actor), Whole), At].
 
 people_change_bound(At, Entity, Person, Role, Actor) -> [At, Entity, Person, <<Role:64>>, Actor].
 
@@ -994,7 +1078,8 @@ people_page(Rows, _, _) -> {Rows, null}.
 %% give no right. The service login cannot read the history of the grants.
 -define(PEOPLE_NAMED, 100).
 people_verify(Conn, {Schema, Seal}) ->
-    lists:append([people_unread(Conn, Schema, Table, Seal) || Table <- [<<"kinds">>, <<"records">>, <<"tokens">>, <<"grants">>]])
+    lists:append([people_unread(Conn, Schema, Table, Seal) || Table <- [<<"kinds">>, <<"records">>, <<"keys">>, <<"tokens">>, <<"grants">>]])
+        ++ people_nobodies(Conn, Schema)
         ++ people_said(Conn, Schema, Seal, all, fun({[Entity | _] = Row, Is, Wanted, _}, Bad) ->
             %% A row that does not open is named already.
             Bad ++ [<<(people_where(<<"records">>, [Entity]))/binary, " · Its name or whether everybody may see it is not what its last version says."/utf8>>
@@ -1049,8 +1134,18 @@ people_corrected(Name, Numbers) ->
     end).
 
 people_unread(Conn, Schema, Table, Seal) ->
-    people_walk(Conn, 1000, <<(people_columns(Table))/binary, " FROM ", Schema/binary, ".", Table/binary>>,
+    people_walk(Conn, 1000, people_rows(Schema, Table, Table),
         fun(Rows, Bad) -> Bad ++ [people_where(Table, Row) || Row <- Rows, people_open(Table, Seal, Row) =:= invalid] end, []).
+
+%% Tokens and roles of a number that has no row in `keys`. They open, and nobody can say whose
+%% they are, so they give no right.
+people_nobodies(Conn, Schema) ->
+    lists:append([people_walk(Conn, 1000, <<
+        (people_columns(Table))/binary, " FROM ", Schema/binary, ".", Table/binary, " AS g WHERE NOT EXISTS (SELECT FROM ", Schema/binary,
+        ".keys AS k WHERE k.holder='\\x02'::bytea || g.person)"
+    >>, fun(Rows, Bad) ->
+        Bad ++ [<<(people_where(Table, Row))/binary, " · Nobody has this person's number. Their row in keys is gone."/utf8>> || Row <- Rows]
+    end, []) || Table <- [<<"tokens">>, <<"grants">>]]).
 
 %% Only a record that does not open stops the walk over the records. Name it then.
 people_unread_records(Conn, Schema, Seals) ->
@@ -1098,23 +1193,39 @@ people_fetch(Conn, Fetch, Visit, Acc) ->
 
 people_columns(<<"kinds">>) -> <<"kind, parent, sealed">>;
 people_columns(<<"records">>) -> <<"entity_key, kind, parent, above, shown, sealed">>;
+%% A digest in the wrong row is damage too, so the name inside has to make it again.
+people_columns(<<"keys">>) -> <<"holder, mark, sealed, name">>;
 people_columns(<<"tokens">>) -> <<"token, person, sealed">>;
 people_columns(<<"grants">>) -> <<"entity_key, person, role, kind, parent, sealed">>;
 people_columns(<<"grant_history">>) -> <<"at::text, entity_key, person, role, actor, pg_catalog.timestamptz_send(at), sealed">>.
 
+%% The row of the service is opened by whoever reads the others.
+people_rows(Schema, Kind, Table) ->
+    <<(people_columns(Kind))/binary, " FROM ", Schema/binary, ".", Table/binary,
+      (case Kind of <<"keys">> -> <<" WHERE pg_catalog.substr(holder, 1, 1) <> '\\x01'::bytea">>; _ -> <<>> end)/binary>>.
+
 people_open(<<"kinds">>, Seal, [Number, _, Sealed]) ->
     people_unseal(Seal, <<"kind">>, [<<Number:64>>], Sealed);
 people_open(<<"records">>, Seal, Row) -> people_line(Seal, Row);
-people_open(<<"tokens">>, Seal, [Token, Person, Sealed]) ->
-    people_unseal(Seal, <<"token">>, [Token, Person], Sealed);
-people_open(<<"grants">>, Seal, Row) -> people_role_open(Seal, lists:droplast(Row), lists:last(Row));
+people_open(<<"keys">>, Seal, [<<2, Person:16/binary>>, Mark, Sealed, Index]) ->
+    case people_who(Seal, Person, [Mark, Sealed]) of
+        #{name := Name, held := Keys} -> case people_index(Seal, Name) of Index -> Keys; _ -> invalid end;
+        _ -> invalid
+    end;
+people_open(<<"keys">>, _, _) -> invalid;
+people_open(<<"tokens">>, Seal, [Token, Person, Sealed]) -> people_text(people_token_open(Seal, Token, Person, Sealed));
+people_open(<<"grants">>, Seal, Row) -> people_text(people_role_open(Seal, lists:droplast(Row), lists:last(Row)));
 people_open(<<"grant_history">>, Seal, [_, Entity, Person, Role, Actor, At, Sealed]) ->
-    people_unseal(Seal, <<"history">>, people_change_bound(At, Entity, Person, Role, Actor), Sealed).
+    people_text(seal_row_open(Seal, <<"history">>, people_change_bound(At, Entity, Person, Role, Actor), Sealed)).
+
+people_text(error) -> invalid;
+people_text(Text) -> Text.
 
 people_where(Table, Row) ->
     Names = case Table of
         <<"kinds">> -> [<<"kind">>];
         <<"records">> -> [<<"entity_key">>];
+        <<"keys">> -> [<<"holder">>];
         <<"tokens">> -> [<<"token">>];
         <<"grants">> -> [<<"entity_key">>, <<"person">>];
         <<"grant_history">> -> [<<"at">>, <<"entity_key">>, <<"person">>];
@@ -1140,7 +1251,7 @@ people_rotate(Conn, Schema, Old, New) ->
     >>, [Schema]),
     Kinds = people_rekind(Conn, Schema, Old, New),
     Bad = lists:append([people_reseal(Conn, Schema, Kind, Table, Old, New) || {Kind, Table} <-
-        [{<<"records">>, <<"records">>}, {<<"tokens">>, <<"tokens">>}, {<<"grants">>, <<"grants">>}
+        [{<<"records">>, <<"records">>}, {<<"keys">>, <<"keys">>}, {<<"tokens">>, <<"tokens">>}, {<<"grants">>, <<"grants">>}
          | [{<<"grant_history">>, Part} || [Part] <- Parts]]]),
     pg_query(Conn, <<"DELETE FROM ", Schema/binary, ".people">>, []),
     %% A row of a person holds an index and a count, and no name.
@@ -1149,6 +1260,14 @@ people_rotate(Conn, Schema, Old, New) ->
         Schema/binary, ".grants WHERE role=3 GROUP BY person, kind"
     >>, []),
     Kinds ++ Bad.
+
+%% Another root wraps the row of each person again, and touches nothing else. Somebody new cannot
+%% come in between: the caller holds the table, and requests go on reading it.
+people_rewrap(Conn, Schema, Old, New) ->
+    case people_reseal(Conn, Schema, <<"keys">>, <<"keys">>, Old, New) of
+        [] -> ok;
+        Bad -> throw({aiv_unreadable, Bad})
+    end.
 
 %% A service has few kinds, and the number of each comes from the key too.
 people_rekind(Conn, Schema, Old, New) ->
@@ -1171,28 +1290,27 @@ people_reseal(Conn, Schema, Kind, Table, Old, New) ->
     %% The old values that find a row, and the new ones. A partition of the history has
     %% no key, and no policy that would keep PostgreSQL from going straight to a place.
     {Place, Find, Set, Count} = case Kind of
-        <<"tokens">> -> {fun([Token | _]) -> [Token] end, <<"t.token=x.a">>,
-                         <<"token=x.b, person=x.c, sealed=x.d">>, 4};
+        <<"keys">> -> {fun([Holder | _]) -> [Holder] end, <<"t.holder=x.a">>, <<"mark=x.b, sealed=x.c, name=x.d">>, 4};
+        <<"tokens">> -> {fun([Token | _]) -> [Token] end, <<"t.token=x.a">>, <<"token=x.b, sealed=x.c">>, 3};
         %% The names above one after the other, because an array cannot hold arrays of any length.
         <<"records">> -> {fun([Entity | _]) -> [Entity] end, <<"t.entity_key=x.a">>,
                           <<"entity_key=x.b, kind=x.f, parent=x.c, above=ARRAY(SELECT substr(x.d,i*32+1,32) "
                             "FROM generate_series(0,octet_length(x.d)/32-1) AS i ORDER BY i), sealed=x.e, name=''">>, 6};
         <<"grants">> -> {fun([Entity, Person | _]) -> [Entity, Person] end,
                          <<"t.entity_key=x.a AND t.person=x.b">>,
-                         <<"entity_key=x.c, person=x.d, sealed=x.e, parent=x.g, kind=x.f">>, 7};
-        <<"grant_history">> -> {none, <<"t.ctid=x.a::tid">>,
-                                <<"entity_key=x.b, person=x.c, sealed=x.d, actor=x.e">>, 5}
+                         <<"entity_key=x.c, parent=x.d, sealed=x.e, kind=x.f">>, 6};
+        <<"grant_history">> -> {none, <<"t.ctid=x.a::tid">>, <<"entity_key=x.b, sealed=x.c">>, 3}
     end,
-    Letters = lists:sublist([<<"a">>, <<"b">>, <<"c">>, <<"d">>, <<"e">>, <<"f">>, <<"g">>], Count),
+    Letters = lists:sublist([<<"a">>, <<"b">>, <<"c">>, <<"d">>, <<"e">>, <<"f">>], Count),
     Types = [case {Place, N} of {none, 1} -> <<"text">>; {_, 6} -> <<"bigint">>; _ -> <<"bytea">> end || N <- lists:seq(1, Count)],
     Arrays = [[<<"unnest($">>, integer_to_binary(N), <<"::">>, Type, <<"[])">>] || {N, Type} <- lists:enumerate(Types)],
     Update = iolist_to_binary([<<"UPDATE ">>, Schema, $., Table, <<" AS t SET ">>, Set, <<" FROM ROWS FROM (">>,
         lists:join($,, Arrays), <<") AS x(">>, lists:join($,, Letters), <<") WHERE ">>, Find]),
-    From = <<"ctid::text, ", (people_columns(Kind))/binary, " FROM ", Schema/binary, ".", Table/binary>>,
+    From = <<"ctid::text, ", (people_rows(Schema, Kind, Table))/binary>>,
     people_walk(Conn, 1000, From, fun(Rows, Bad) ->
         {Good, Unread} = lists:partition(fun({_, _, Open}) -> Open =/= invalid end,
             [{At, Row, people_open(Kind, Old, Row)} || [At | Row] <- Rows]),
-        Places = case Kind of <<"grants">> -> people_places(Conn, Schema, New, [Whole || {_, _, {Whole, _}} <- Good]); _ -> #{} end,
+        Places = case Kind of <<"grants">> -> people_places(Conn, Schema, New, [Whole || {_, _, Whole} <- Good]); _ -> #{} end,
         Next = [case Place of none -> [At]; _ -> Place(Row) end ++ people_renew(Kind, New, Row, Open, Places)
                 || {At, Row, Open} <- Good],
         Size = length(Next),
@@ -1212,26 +1330,25 @@ people_renew(<<"records">>, New, [_, _, _, _, Shown, _], {Whole, Names}, _) ->
     [Entity | Above] = [seal_index(New, <<"entity">>, Name) || Name <- [Whole | Names]],
     {Parent, Number} = {people_parent(Above), people_kind_of(New, Whole)},
     [Entity, Parent, iolist_to_binary(Above), people_line_seal(New, Entity, Number, Parent, Above, Shown, Whole, Names), Number];
-people_renew(<<"tokens">>, New, _, {Digest, Subject}, _) ->
+people_renew(<<"keys">>, New, [<<2, Person:16/binary>> | _], Keys, _) ->
+    people_held(New, Person, seal_beside(New, Keys));
+people_renew(<<"tokens">>, New, [_, Person, _], Digest, _) ->
     Token = crypto:hash(sha256, people_token(New, Digest)),
-    Person = people_index(New, Subject),
-    [Token, Person, people_seal(New, <<"token">>, [Token, Person], Digest, Subject)];
-people_renew(<<"grants">>, New, [_, _, Role | _], {Whole, Subject}, Places) ->
+    [Token, people_token_seal(New, Token, Person, Digest)];
+people_renew(<<"grants">>, New, [_, Person, Role | _], Whole, Places) ->
     Entity = seal_index(New, <<"entity">>, Whole),
-    {Person, Number, Parent} = {people_index(New, Subject), people_kind_of(New, Whole), maps:get(Entity, Places, <<>>)},
-    [Entity, Person, people_role_seal(New, [Entity, Person, Role, Number, Parent], Whole, Subject), Number, Parent];
-people_renew(<<"grant_history">>, New, [_, _, _, Role, _, At, _], {Whole, Names}, _) ->
-    [Subject, Actor] = binary:split(Names, <<0>>),
+    {Number, Parent} = {people_kind_of(New, Whole), maps:get(Entity, Places, <<>>)},
+    [Entity, Parent, people_role_seal(New, [Entity, Person, Role, Number, Parent], Whole), Number];
+people_renew(<<"grant_history">>, New, [_, _, Person, Role, Actor, At, _], Whole, _) ->
     Entity = seal_index(New, <<"entity">>, Whole),
-    [Person, Index] = [people_index(New, Name) || Name <- [Subject, Actor]],
-    [Entity, Person, people_seal(New, <<"history">>, people_change_bound(At, Entity, Person, Role, Index), Whole, Names), Index].
+    [Entity, seal_row(New, <<"history">>, people_change_bound(At, Entity, Person, Role, Actor), Whole)].
 
 people_kind_of(Seal, Whole) ->
     [Tag, _] = binary:split(Whole, <<0>>),
     people_number(Seal, Tag).
 
-%% One line for each person who has a token or records. The name comes from a token
-%% or from a grant, because the row of a person has none.
+%% One line for each person whom the service knows, also without a token or a role. A row that does
+%% not open has no name.
 people_list(Name) ->
     seal_admin(fun() ->
         Ns = pg_namespace(Name),
@@ -1242,22 +1359,16 @@ people_list(Name) ->
             pg_audit(Conn, Ns),
             {_, Seal} = pg_storage(Conn, Ns),
             _ = pg_contract(Conn, Schema, Seal, <<"repeatable read">>),
-            people_list(Conn, Schema, Seal, <<0:256>>)
+            people_list(Conn, Schema, Seal, <<2>>)
         end, [{timeout, infinity}]),
         <<>>
     end).
 
 people_list(Conn, Schema, Seal, After) ->
     #{rows := Rows} = pg_query(Conn, <<
-        "SELECT p.person, (SELECT pg_catalog.count(*) FROM ", Schema/binary, ".grants AS o "
-        "WHERE o.person=p.person AND o.role=3), (SELECT pg_catalog.count(*) FROM ", Schema/binary, ".tokens AS c "
-        "WHERE c.person=p.person), t.token, t.sealed, g.entity_key, g.role, g.kind, g.parent, g.sealed "
-        "FROM (SELECT person FROM (SELECT person FROM ", Schema/binary, ".tokens UNION SELECT person FROM ",
-        Schema/binary, ".grants) AS a WHERE person>$1 ORDER BY person LIMIT 500) AS p "
-        "LEFT JOIN LATERAL (SELECT token, sealed FROM ", Schema/binary, ".tokens "
-        "WHERE person=p.person LIMIT 1) AS t ON true "
-        "LEFT JOIN LATERAL (SELECT entity_key, role, kind, parent, sealed FROM ", Schema/binary, ".grants "
-        "WHERE person=p.person ORDER BY seq LIMIT 1) AS g ON true ORDER BY p.person"
+        "SELECT k.holder, k.mark, k.sealed, (SELECT pg_catalog.count(*) FROM ", Schema/binary, ".grants AS o "
+        "WHERE o.person=pg_catalog.substr(k.holder, 2) AND o.role=3), (SELECT pg_catalog.count(*) FROM ", Schema/binary, ".tokens AS c "
+        "WHERE c.person=pg_catalog.substr(k.holder, 2)) FROM ", Schema/binary, ".keys AS k WHERE k.holder>$1 ORDER BY k.holder LIMIT 500"
     >>, [After]),
     ok = file:write(standard_io, [people_told(Seal, Row) || Row <- Rows]),
     case Rows of
@@ -1265,16 +1376,19 @@ people_list(Conn, Schema, Seal, After) ->
         _ -> people_list(Conn, Schema, Seal, hd(lists:last(Rows)))
     end.
 
-people_told(Seal, [Person, Owned, Tokens, Token, Sealed, Entity, Role, Number, Parent, Grant]) ->
-    Found = [Subject || {_, Subject} <- [
-        Token =/= nil andalso people_unseal(Seal, <<"token">>, [Token, Person], Sealed),
-        Entity =/= nil andalso people_role_open(Seal, [Entity, Person, Role, Number, Parent], Grant)]],
-    Subject = case Found of [First | _] -> First; [] -> null end,
-    [encode_reply(#{<<"person">> => Subject, <<"tokens">> => Tokens, <<"records">> => Owned}), $\n].
+people_told(Seal, [<<_, Person/binary>>, Mark, Sealed, Owned, Tokens]) ->
+    Name = case people_who(Seal, Person, [Mark, Sealed]) of #{name := Own} -> Own; _ -> null end,
+    [encode_reply(#{<<"person">> => Name, <<"tokens">> => Tokens, <<"records">> => Owned}), $\n].
+
+%% Each request opens the row of whoever asks, so the keys of the service have the wrapping of the
+%% root beside them. The root itself is not in there.
+people_wraps(Seal, Root, Scope) -> Seal#{wraps => seal_wraps(Root, Scope, aiv_shape())}.
 -else.
 pg_requests(Pool, _) -> Pool.
 people_verify(_, _) -> [].
 people_records(_, _, _, [], Walk) -> Walk().
 people_tables(_) -> [].
 people_rotate(_, _, _, _) -> [].
+people_rewrap(_, _, _, _) -> ok.
+people_wraps(Seal, _, _) -> Seal.
 -endif.

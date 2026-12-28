@@ -5,11 +5,23 @@
 //!
 //! PostgreSQL cannot open a seal. So the service opens a row first and names the
 //! exact sealed bytes, and a function accepts no other row.
-use super::Column;
+use super::{Column, KEPT};
+
+/// The row of the service in `keys`.
+const SERVICE: &str = "'\\x0100000000000000000000000000000000'::bytea";
 
 /// The column `people` is the one place that says which mode a namespace uses. A
 /// namespace without it reads its people from the file of the operator.
 pub(super) const CONTRACT: &[Column] = &[("people", "text", "(people = 'rows'::text)")];
+
+/// Each person has a row in `keys` beside the one of the service, and every other table has only
+/// their number, 16 random bytes. This is the keyed digest of their name, by which the service
+/// finds the row, or empty. No seal covers it.
+pub(super) const NAME: Column = (
+    "name",
+    "bytea",
+    "((octet_length(name) = 0) OR (octet_length(name) = 32))",
+);
 
 const ROLE: &str = "((role >= 1) AND (role <= 3))";
 /// A sealed value has 41 bytes more than its text, and a text has 64 at least.
@@ -17,7 +29,7 @@ const SEALED: &str = "((octet_length(sealed) >= 105) AND (octet_length(sealed) <
 /// It holds the names of the records above, or everything that a type can say.
 const LARGE: &str = "((octet_length(sealed) >= 105) AND (octet_length(sealed) <= 65577))";
 const ENTITY: &str = "(octet_length(entity_key) = 32)";
-const PERSON: &str = "(octet_length(person) = 32)";
+const PERSON: &str = "(octet_length(person) = 16)";
 const KIND: &str = "(kind <> 0)";
 
 pub(super) const TABLES: &[(&str, &[Column])] = &[
@@ -114,7 +126,7 @@ pub(super) const TABLES: &[(&str, &[Column])] = &[
             ("entity_key", "bytea", ENTITY),
             ("person", "bytea", PERSON),
             ("role", "smallint", "((role >= 0) AND (role <= 3))"),
-            ("actor", "bytea", "(octet_length(actor) = 32)"),
+            ("actor", "bytea", "(octet_length(actor) = 16)"),
             ("sealed", "bytea", SEALED),
         ],
     ),
@@ -137,8 +149,9 @@ pub(super) fn moment(at: &str) -> String {
     format!("timestamptz '2000-01-01 00:00:00+00' + {at} * interval '1 microsecond'")
 }
 
-pub(super) fn indexes(schema: &str) -> [String; 7] {
+pub(super) fn indexes(schema: &str) -> [String; 8] {
     [
+        format!("CREATE UNIQUE INDEX keys_name ON {schema}.{KEPT} USING btree (name) WHERE (octet_length(name) = 32)"),
         format!("CREATE INDEX tokens_person ON {schema}.tokens USING btree (person)"),
         // What a person has a role on in one record, and what they own everywhere.
         format!("CREATE UNIQUE INDEX grants_list ON {schema}.grants USING btree (person, kind, parent, seq)"),
@@ -162,6 +175,28 @@ pub(super) fn indexes(schema: &str) -> [String; 7] {
 /// Only a function that the service login called may use this policy.
 pub(super) fn caller(role: &str) -> String {
     format!("(SESSION_USER = '{role}'::name)")
+}
+
+/// What such a function can put into `keys`: a person, and no other sort of row. No policy lets
+/// one change or delete anything there.
+pub(super) fn newcomer(role: &str) -> String {
+    format!("((SESSION_USER = '{role}'::name) AND (substr(holder, 1, 1) = '\\x02'::bytea))")
+}
+
+/// The row of a person in `keys`.
+fn holder(person: &str) -> String {
+    format!("'\\x02'::bytea || {person}")
+}
+
+/// Put somebody into `keys`, unless their name or their number is there by now. The host has
+/// wrapped the row, and another root can wrap the table since. So the row of the service has to
+/// have the same mark.
+pub(super) fn arrive(schema: &str, [person, mark, sealed, name]: [&str; 4]) -> String {
+    format!(
+        "INSERT INTO {schema}.{KEPT} (holder, mark, sealed, name) SELECT {}, {mark}, {sealed}, {name}
+    FROM {schema}.{KEPT} s WHERE s.holder = {SERVICE} AND s.mark = {mark} ON CONFLICT DO NOTHING",
+        holder(person)
+    )
 }
 
 pub(super) struct Function {
@@ -202,8 +237,8 @@ fn locks(own: &[&str]) -> String {
     )
 }
 
-/// The answers of `write` and `create_record`: 0 refused, 1 done, 2 something has changed since
-/// the service read it, 3 the name or the request is there already, 4 the person has enough.
+/// The answers: 0 refused, 1 done, 2 something has changed since the service read it, 3 the name
+/// or the request is there already, 4 the person has enough.
 pub(super) fn functions(schema: &str) -> [Function; 3] {
     // The connection sets these settings. A commit is as durable as they say when
     // the statement ends, so a function can only refuse other ones.
@@ -327,12 +362,13 @@ END ",
             ),
         },
         // Somebody gives only roles below their own, and changes only people below
-        // them. Whoever does not own the record can leave it. The function never says
-        // whether the service knows the other person.
+        // them. Whoever does not own the record can leave it. If nobody has the name
+        // yet, the row of a new person comes along and goes in with the role. The answer
+        // for whoever asked is the same.
         Function {
             name: "share",
-            arguments: "a_proof text, a_policy text, a_rules text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_grant bytea, a_grant_sealed bytea, a_person bytea, a_role smallint, a_sealed bytea, a_history bytea, a_at bigint",
-            result: "boolean",
+            arguments: "a_proof text, a_policy text, a_rules text, a_token bytea, a_token_sealed bytea, a_entity bytea, a_grant bytea, a_grant_sealed bytea, a_person bytea, a_role smallint, a_sealed bytea, a_history bytea, a_at bigint, a_mark bytea, a_keys bytea, a_name bytea",
+            result: "integer",
             language: "plpgsql",
             body: format!(
                 "
@@ -340,41 +376,48 @@ DECLARE p bytea; own bigint; line bytea[]; mine integer; had integer;
 BEGIN
   {}
   {line}
-  IF NOT FOUND THEN RETURN false; END IF;
+  IF NOT FOUND THEN RETURN 0; END IF;
   IF a_person = p THEN
-    IF a_role <> 0 THEN RETURN false; END IF;
+    IF a_role <> 0 THEN RETURN 0; END IF;
     DELETE FROM {schema}.grants g WHERE g.person = p AND g.entity_key = a_entity
       AND g.sealed = a_grant_sealed AND g.role < 3;
-    IF NOT FOUND THEN RETURN false; END IF;
+    IF NOT FOUND THEN RETURN 0; END IF;
   ELSE
     {role}
     IF (mine >= (SELECT CASE c.share WHEN 'owner' THEN 3 WHEN 'editor' THEN 2 ELSE 4 END
         FROM {schema}.kinds c WHERE c.kind = own AND {rules})) IS NOT TRUE
-      OR a_role < 0 OR a_role >= mine THEN RETURN false; END IF;
+      OR a_role < 0 OR a_role >= mine THEN RETURN 0; END IF;
     SELECT g.role INTO had FROM {schema}.grants g
       WHERE g.entity_key = a_entity AND g.person = a_person FOR UPDATE;
-    IF had >= mine THEN RETURN false; END IF;
+    IF had >= mine THEN RETURN 0; END IF;
     IF a_role = 0 THEN
       DELETE FROM {schema}.grants g
         WHERE g.entity_key = a_entity AND g.person = a_person AND g.role < mine;
       IF NOT FOUND THEN
-        RETURN NOT EXISTS (SELECT FROM {schema}.grants g
-          WHERE g.entity_key = a_entity AND g.person = a_person);
+        RETURN (NOT EXISTS (SELECT FROM {schema}.grants g
+          WHERE g.entity_key = a_entity AND g.person = a_person))::integer;
       END IF;
     ELSE
+      IF octet_length(a_name) = 32 AND had IS NULL THEN
+        {};
+        IF NOT FOUND THEN RETURN 2; END IF;
+      ELSIF NOT EXISTS (SELECT FROM {schema}.{KEPT} k WHERE k.holder = {}) THEN RETURN 2;
+      END IF;
       INSERT INTO {schema}.grants AS g (entity_key, person, kind, parent, role, seq, sealed)
         VALUES (a_entity, a_person, own, coalesce(line[cardinality(line)], ''::bytea), a_role, nextval('{schema}.{SEQUENCE}'), a_sealed)
         ON CONFLICT (entity_key, person) DO UPDATE SET role = EXCLUDED.role, kind = EXCLUDED.kind, parent = EXCLUDED.parent, sealed = EXCLUDED.sealed
           WHERE g.role < mine;
-      IF NOT FOUND THEN RETURN false; END IF;
-      IF had = a_role THEN RETURN true; END IF;
+      IF NOT FOUND THEN RETURN 0; END IF;
+      IF had = a_role THEN RETURN 1; END IF;
     END IF;
   END IF;
   INSERT INTO {schema}.{HISTORY} (at, entity_key, person, role, actor, sealed)
     VALUES ({at}, a_entity, a_person, a_role, p, a_history);
-  RETURN true;
+  RETURN 1;
 END ",
-                known.replace("{}", "false")
+                known.replace("{}", "0"),
+                arrive(schema, ["a_person", "a_mark", "a_keys", "a_name"]),
+                holder("a_person")
             ),
         },
     ]

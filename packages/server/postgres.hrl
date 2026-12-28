@@ -66,8 +66,11 @@ pg_open(Name) ->
 pg_storage(Conn, Ns) -> pg_storage(Conn, Ns, pg_scope(Ns)).
 pg_storage(Conn, Ns, Scope) ->
     {Env, _} = aiv_storage(),
-    Keys = seal_opened(seal_root(Env), Scope, aiv_shape(), pg_wrapped(Conn, pg_schema(Ns))),
-    {pg_schema(Ns), seal_keys(Scope, aiv_shape(), Keys)}.
+    Root = seal_root(Env),
+    {pg_schema(Ns), pg_keys(Root, Scope, seal_opened(Root, Scope, aiv_shape(), pg_wrapped(Conn, pg_schema(Ns))))}.
+
+%% The keys of the service as the host uses them.
+pg_keys(Root, Scope, Keys) -> people_wraps(seal_keys(Scope, aiv_shape(), Keys), Root, Scope).
 
 pg_wrapped(Conn, Schema) ->
     #{rows := [Row]} = pg_query(Conn, <<
@@ -625,11 +628,17 @@ pg_migrate(Ns, Operation) ->
     end, [{timeout, infinity}]),
     Count.
 
-%% Another root wraps the same keys. Only a start of the service reads this row, so one that runs
-%% notices nothing, and no record is read or written.
+%% Another root wraps the same keys, and no record is read or written. Only a start of the service
+%% reads its own row, so one without rows of people notices nothing.
 pg_wrap(Conn, Ns, Schema, Former) ->
     pg_audit(Conn, Ns),
-    pg_hold(Conn, Ns, Schema, pg_former(Conn, Ns, Schema, Former)),
+    pg_query(Conn, <<"LOCK TABLE ", Schema/binary, ".keys IN SHARE ROW EXCLUSIVE MODE">>, []),
+    pg_batches(Conn),
+    Keys = pg_former(Conn, Ns, Schema, Former),
+    {Env, _} = aiv_storage(),
+    [Old, New] = [pg_keys(Root, pg_scope(Ns), Keys) || Root <- [Former, seal_root(Env)]],
+    ok = people_rewrap(Conn, Schema, Old, New),
+    pg_hold(Conn, Ns, Schema, Keys),
     0.
 
 %% The keys, opened with the root of before. If the new one opens them too, both are the same or
@@ -660,13 +669,10 @@ pg_renew(Conn, Ns, Schema, Former) ->
     >>, []),
     pg_audit(Conn, Ns),
     Keys = pg_former(Conn, Ns, Schema, Former),
-    Next = seal_renew(Keys),
-    [Old, New] = [seal_keys(pg_scope(Ns), aiv_shape(), Own) || Own <- [Keys, Next]],
+    {{Env, _}, Next} = {aiv_storage(), seal_renew(Keys)},
+    [Old, New] = [pg_keys(Root, pg_scope(Ns), Own) || {Root, Own} <- [{Former, Keys}, {seal_root(Env), Next}]],
     pg_contract(Conn, Schema, Old, <<"read committed">>),
-    %% Each batch finds its rows by an index or by their place. Another join would read
-    %% the whole table for every batch. What follows the batches joins nothing.
-    pg_query(Conn, <<"SET LOCAL enable_hashjoin = off">>, []),
-    pg_query(Conn, <<"SET LOCAL enable_mergejoin = off">>, []),
+    pg_batches(Conn),
     Bad = people_rotate(Conn, Schema, Old, New),
     N = people_records(Conn, Schema, [Old, New], Bad, fun() ->
         pg_sized_cursor(Conn, <<?AIV_COLUMNS>>, <<?AIV_SIZE>>, <<Schema/binary, ".ledger">>, []),
@@ -677,6 +683,12 @@ pg_renew(Conn, Ns, Schema, Former) ->
     >>, pg_binding(New)),
     pg_hold(Conn, Ns, Schema, Next),
     N.
+
+%% Each batch finds its rows by an index or by their place. Another join would read
+%% the whole table for every batch. What follows the batches joins nothing.
+pg_batches(Conn) ->
+    pg_query(Conn, <<"SET LOCAL enable_hashjoin = off">>, []),
+    pg_query(Conn, <<"SET LOCAL enable_mergejoin = off">>, []).
 
 pg_cursor(Conn, Schema) ->
     pg_query(Conn, <<
@@ -726,7 +738,8 @@ pg_create(Conn, Ns) ->
 
 pg_fresh(Ns) ->
     {{Env, _}, Scope, Keys} = {aiv_storage(), pg_scope(Ns), seal_new()},
-    {seal_wrap(seal_root(Env), Scope, aiv_shape(), Keys), seal_keys(Scope, aiv_shape(), Keys)}.
+    Root = seal_root(Env),
+    {seal_wrap(Root, Scope, aiv_shape(), Keys), pg_keys(Root, Scope, Keys)}.
 
 %% Refuse legacy relations that can silently filter history or run user
 %% triggers on the administrative connection. The dev.12 foreign key uses

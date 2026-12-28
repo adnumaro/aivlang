@@ -20,11 +20,12 @@ gate_lookup(Key,Map) ->
     end.
 
 %% A person in one record, for the program: the same one each time there, and another one in any
-%% other record. Whoever sees it finds no name without the key. That key never changes, so the
-%% author of an old version is still the same one after another root and after a leak.
+%% other record. Whoever sees it finds nobody without the key. That key never changes, so the
+%% author of an old version is still the same one after another root and after a leak. `Person` is
+%% the name in the file of the operator, or 16 random bytes that a row of the database keeps.
 gate_ref(Seal,Ns,Record,Person) -> gate_named(Seal,[<<"actor">>,Ns,Record,Person]).
 
-%% What is made from the name of a person comes from this key.
+%% What refers to a person comes from this key.
 gate_named(#{refers := Key},Parts) -> binary:encode_hex(seal_mac(Key,Parts),lowercase).
 
 gate_voted(Outcome) ->

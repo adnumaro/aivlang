@@ -1,7 +1,7 @@
 //! One read-only query shared by deployment, live audit and v1 import.
 //! Return only fixed findings. Database object names and definitions may
 //! themselves contain untrusted or private data.
-use super::{OWNER, people, service, session_index};
+use super::{KEPT, OWNER, people, service, session_index};
 
 /// Match both directions, including duplicate rows. Casting names to text
 /// avoids truncating definitions to PostgreSQL's identifier length.
@@ -59,7 +59,7 @@ pub(super) fn issues(
         all.join(", ")
     };
     let all_tables = named(tables.iter().map(|(name, _)| *name).collect());
-    let called_tables = named(tables.iter().map(|(name, _)| *name).filter(|name| *name != super::KEPT).collect());
+    let called_tables = named(tables.iter().map(|(name, _)| *name).filter(|name| *name != KEPT).collect());
     let read_tables = named(
         tables
             .iter()
@@ -100,8 +100,13 @@ pub(super) fn issues(
                 "
                  UNION ALL
                  SELECT t, 'service_function', '*', ARRAY[n.nspowner], $call${0}$call$, $call${0}$call$, true
-                 FROM ns n, (VALUES {called_tables}) tables(t)",
-                people::caller(role)
+                 FROM ns n, (VALUES {called_tables}) tables(t)
+                 UNION ALL
+                 SELECT '{KEPT}', 'service_function', 'r', ARRAY[n.nspowner], $call${0}$call$, NULL, true FROM ns n
+                 UNION ALL
+                 SELECT '{KEPT}', 'service_person', 'a', ARRAY[n.nspowner], NULL, $call${1}$call$, true FROM ns n",
+                people::caller(role),
+                people::newcomer(role)
             ),
         )
     } else if read_only {

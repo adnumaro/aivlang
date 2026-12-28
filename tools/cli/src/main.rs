@@ -224,8 +224,16 @@ enum BuildTarget {
 enum PeopleChange {
     /// Read the SHA-256 of a token from the input and give that token to the person.
     Add {
-        /// A name is permanent. Whoever gets it again has its grants.
+        /// Somebody who has this name already gets one token more, and the report says so.
         name: String,
+        #[command(flatten)]
+        db: database::Target,
+    },
+    /// Give somebody another name. Their tokens, records and grants stay theirs, and whoever gets
+    /// the old name later has none of them.
+    Rename {
+        old: String,
+        new: String,
         #[command(flatten)]
         db: database::Target,
     },
@@ -248,7 +256,7 @@ enum PeopleChange {
         #[command(flatten)]
         db: database::Target,
     },
-    /// Print a line for each person with a token or records: the name, the tokens and the records.
+    /// Print a line for each person: the name, the tokens and the records.
     List {
         #[command(flatten)]
         db: database::Target,
@@ -258,7 +266,7 @@ enum PeopleChange {
 impl PeopleChange {
     fn db(&self) -> &database::Target {
         match self {
-            Self::Add { db, .. } | Self::Remove { db, .. } | Self::Own { db, .. } | Self::List { db } => db,
+            Self::Add { db, .. } | Self::Rename { db, .. } | Self::Remove { db, .. } | Self::Own { db, .. } | Self::List { db } => db,
         }
     }
 }
@@ -570,7 +578,7 @@ enum Action {
         #[arg(long)]
         dry_run: bool,
     },
-    /// List, add or remove the people of a namespace that keeps its people in the database.
+    /// List, add, rename or remove the people of a namespace that keeps its people in the database.
     People {
         #[command(subcommand)]
         change: PeopleChange,
@@ -1104,6 +1112,10 @@ fn execute(
         } => db.list_people(&app)?,
         #[cfg(feature = "server")]
         People {
+            change: PeopleChange::Rename { old, new, db },
+        } => db.rename(&app, old, new)?,
+        #[cfg(feature = "server")]
+        People {
             change: PeopleChange::Own { name, record, db },
         } => {
             let Some((kind, key)) = record.split_once('=') else {
@@ -1114,7 +1126,7 @@ fn execute(
         #[cfg(feature = "server")]
         People { change } => {
             let own = match change {
-                PeopleChange::List { .. } | PeopleChange::Own { .. } => unreachable!("above"),
+                PeopleChange::List { .. } | PeopleChange::Own { .. } | PeopleChange::Rename { .. } => unreachable!("above"),
                 PeopleChange::Add { name, .. } => {
                     database::People::Add(name, database::token_fingerprint()?)
                 }
