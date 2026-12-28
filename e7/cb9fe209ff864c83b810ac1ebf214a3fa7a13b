@@ -1,0 +1,31 @@
+tools/cli/tests/people_postgres/two/shop.json
+  s_55ab8401dc7297::t_c7324806691b79 1-60
+tools/cli/tests/people_postgres/two/desk.json
+  s_55ab8401dc7297::t_c7324806691b79 12-16
+tools/cli/tests/people_postgres/two/feed.json
+  s_55ab8401dc7297::t_c7324806691b79 1-29
+tools/cli/tests/people_postgres/two/wiki.json
+  s_55ab8401dc7297::t_c7324806691b79 1-49
+tools/cli/tests/people_postgres/two.rs
+  s_55ab8401dc7297::t_bc765312a80a36 374,434-436,482-487,489-490,651-654,672,675,868-873,893-894,896-897,899-901,911-921,923-949
+  s_55ab8401dc7297::t_c7324806691b79 315-318,507-508,601-603,867,956-969
+  s_55ab8401dc7297::t_c0bc271b7298cd 609,626,734-735,792,876,880-881,883,888-891,950,970-982
+  s_55ab8401dc7297::t_6bc953cebded55 13,488,509-512,551-554,586-594,607-608,610-625,877-879,882,892,895,898,922
+  s_55ab8401dc7297::t_ec77bf61e865d8 627,951
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e7cb9fe209ff864c83b810ac1ebf214a3fa7a13b",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
