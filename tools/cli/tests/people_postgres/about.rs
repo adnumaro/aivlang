@@ -206,15 +206,17 @@ fn a_row_that_is_only_missing_stops_everything_about_it() {
             assert_eq!(all.site.app.space.one::<i64>(count), before, "{what}");
         }
     }
-    // Only the member and this client have a row now. What the member reads needs no other one, and a
-    // list of keys not even the one of the client. The host would name a row that it misses.
+    // Only the member and this client have a row now. What the member reads of this bill needs no other one,
+    // and the host would name a row that it misses. The other bill is about a client without a row, so it is
+    // not there, and no list has it.
     let client = "name = (SELECT name FROM $S.keys WHERE substr(holder, 1, 1) = '\\x03' ORDER BY ctid LIMIT 1)";
     all.run(&format!("CREATE TABLE $S_kept AS SELECT * FROM $S.keys; DELETE FROM $S.keys WHERE substr(holder, 1, 1) <> '\\x01' AND NOT {client}
         AND holder NOT IN (SELECT '\\x02' || person FROM $S.grants WHERE role = 1)"));
     fs::write(&told, "").unwrap();
     assert_eq!(all.site.read("member", &bill), Some(json!({"practice":"main","client":all.a,"total":5,"address":"Street a"})));
-    assert_eq!(all.keys("member", "/bills?within=main").len(), 2);
     assert_eq!(fs::read_to_string(&told).unwrap().matches("changed_row").count(), 0);
+    assert_eq!(all.site.read("member", &format!("/bills/{}", all.other)), None);
+    assert_eq!(all.keys("member", "/bills?within=main"), [all.bill.as_str()]);
     all.run("DELETE FROM $S.keys; INSERT INTO $S.keys SELECT * FROM $S_kept; DROP TABLE $S_kept");
     // Somebody has taken the owner of the practice out of the table. Nobody can say about whom the
     // remark would be, so nobody stores one.
@@ -307,9 +309,10 @@ fn a_name_stays_taken_after_its_page_went_with_somebody() {
     let (code, main) = write(&site, "start");
     assert!(code == 422 && main.contains("Another page has this word."), "{code} {main}");
     assert!(!fs::read_to_string(&told).unwrap().contains("changed_row"));
-    // The audit names what is left of the name in the table.
-    let (ok, _, err) = site.app.told(site.app.kit("audit").arg("--deep"), None);
-    assert!(!ok && err.contains("records WHERE entity_key='\\x"), "{err}");
+    // The table still has the name, until the command that erases has ended. That is no damage, and the audit
+    // says that something is left to do.
+    let audit = site.app.ok(site.app.kit("audit").args(["--deep", "--json"]), None);
+    assert_eq!(audit["erasures"]["unfinished"], 1, "{audit}");
 }
 
 /// No record of the kind is there yet. Somebody could store the first one while the operator
