@@ -1,0 +1,23 @@
+docs/guide/pages/storage-keys-and-audit.md
+  s_55ab8401dc7297::t_9c537db3f86161 70
+tools/cli/tests/people_postgres/activations.rs
+  s_55ab8401dc7297::t_e0441cba99b742 81
+docs/research/tour/evidence.json
+  s_55ab8401dc7297::t_2c80e29584ed3a 3,3091,3095,3105,3205
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "268207ceb90be7cb1f817dd42d0525abbaa19022",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
