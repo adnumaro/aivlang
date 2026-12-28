@@ -5,8 +5,8 @@
 //!     git config merge.aiv.driver "aivk form --merge %O %A %B"
 use super::{
     Basis, FORM, Fault, KIND, SEAL, Seal, Sheet, approve, file,
-    form::{DIR, argument, find, merge as merging},
-    hold, named, problem, report, say,
+    form::{DIR, argument, find, merge as merging, store::SIG},
+    hold, named, own, problem, report, say,
 };
 use crate::Diagnostic;
 use std::{
@@ -190,6 +190,27 @@ fn service(file: &str) -> Option<Option<&str>> {
     (*kind == KIND).then_some(Some(name))
 }
 
+/// The seal that a signature lies beside.
+fn under(file: &str) -> Option<String> {
+    let (stem, _) = file.strip_suffix(SIG)?.strip_suffix('.')?.rsplit_once('.')?;
+    Some(format!("{stem}.{SEAL}"))
+}
+
+/// Take away what git left of a signature that both branches wrote. It is the one of HEAD,
+/// under the seal of HEAD. One that somebody made since then stays.
+fn outdated(root: &Path, seal: &str, file: &str, ours: &str) -> Result<bool, Diagnostic> {
+    let lies = own(root, file)?;
+    if !lies.is_file() || git(root, &["hash-object", "--", file])?.trim_ascii() != ours.as_bytes() {
+        return Ok(false);
+    }
+    let before = git(root, &["show", &format!("HEAD:./{seal}")]).ok();
+    if before == super::open(root, seal)? {
+        return Ok(false);
+    }
+    fs::remove_file(lies)?;
+    Ok(true)
+}
+
 /// Settle what waits in the index of git, whoever left it there.
 pub fn merge(root: &Path, files: &[PathBuf]) -> Result<(), Diagnostic> {
     if !files.is_empty() {
@@ -201,6 +222,8 @@ pub fn merge(root: &Path, files: &[PathBuf]) -> Result<(), Diagnostic> {
     let mut waiting = BTreeMap::<String, [Option<Vec<u8>>; 3]>::new();
     let mut marks = BTreeMap::<String, String>::new();
     let mut seals = BTreeSet::<String>::new();
+    // The signatures that both branches wrote, each with its seal and the hash in HEAD.
+    let mut signed = BTreeMap::<String, (String, String)>::new();
     for entry in listed.split(|b| *b == 0).filter(|entry| !entry.is_empty()) {
         // MODE HASH STAGE<tab>FILE
         let entry = String::from_utf8_lossy(entry);
@@ -213,6 +236,14 @@ pub fn merge(root: &Path, files: &[PathBuf]) -> Result<(), Diagnostic> {
         };
         if service(file).is_some() {
             seals.insert(file.to_owned());
+            continue;
+        }
+        if let Some(seal) = under(file).filter(|seal| service(seal).is_some()) {
+            seals.insert(seal.clone());
+            let own = signed.entry(file.to_owned()).or_insert((seal, String::new()));
+            if stage == "2" {
+                own.1 = hash.to_owned();
+            }
             continue;
         }
         let own = file.strip_prefix(&format!("{DIR}/"));
@@ -267,18 +298,31 @@ pub fn merge(root: &Path, files: &[PathBuf]) -> Result<(), Diagnostic> {
     }
     // A seal is of the forms as they are after all of them were merged.
     let (mut signs, mut unread) = (Vec::new(), None);
+    let mut settled = BTreeSet::new();
     for file in &seals {
         match sealed(root, service(file).expect("just asked")) {
             Ok(text) => {
+                let mut again = text.is_some();
                 if let Some(text) = text {
-                    held.put(file, text)?;
+                    settled.extend(held.seal(file, &text)?);
+                }
+                for (own, (_, ours)) in signed.iter().filter(|(_, (seal, _))| seal == file) {
+                    again |= outdated(root, file, own, ours)?;
+                    settled.insert(own.clone());
+                }
+                if again {
                     signs.push(service(file).flatten());
                 }
-                done.push(file.as_str());
+                settled.insert(file.clone());
             }
             Err(why) => unread = Some(why),
         }
     }
+    // `git add` refuses a file that is gone and that git never had.
+    let known = git(root, &["ls-files", "-z", "--", DIR])?;
+    let known: BTreeSet<_> = known.split(|b| *b == 0).collect();
+    settled.retain(|file| root.join(file).exists() || known.contains(file.as_bytes()));
+    done.extend(settled.iter().map(String::as_str));
     if waiting.is_empty() && seals.is_empty() {
         say("No form waits for a merge.");
     }
@@ -288,7 +332,7 @@ pub fn merge(root: &Path, files: &[PathBuf]) -> Result<(), Diagnostic> {
             None => (approve::FILE.into(), String::new()),
         };
         say(format!(
-            "{file} · Each branch had its own approval, and neither is of the merged forms. An operator reviews and signs again with aivk contract seal{name} --key FILE."
+            "{file} · Each branch had its own approval, and neither is of the merged project. An operator reviews and signs again with aivk contract seal{name} --key FILE."
         ));
     }
     if !done.is_empty() {

@@ -417,7 +417,7 @@ The review has 11 lines above this one. If you see fewer, your view is cut: writ
 Nothing is signed. To approve exactly this, add --expect …
 ```
 
-Alice repeats the command with the option from the last line. `DIGEST` stands for its value. The lines and her signature go into `contracts/project.seal`, which is text and belongs in the repository:
+Alice repeats the command with the option from the last line. `DIGEST` stands for its value. The lines go into `contracts/project.seal`, which is text, and [her signature](contracts.md#signing) into `contracts/project.alice.sig`. Both files belong in the repository:
 
 ```run
 AIV_TRUST_FILE=$PWD/trust.txt aivk contract seal shop --key alice.key --expect DIGEST

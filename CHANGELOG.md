@@ -18,6 +18,34 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - A line such as `text Lima` of a case finds a text also if a link goes on from it without a space. Before, `aivk judge --tree` printed such a line, and the case with it failed.
 
+## 0.3.0-dev.44
+
+An approval of a contract now has two signatures by two algorithms, and the Kit says when PostgreSQL agreed to a key exchange that a quantum computer could undo later. Both prepare for the day on which somebody has such a computer.
+
+- An approval of a contract has two signatures, one of Ed25519 and one of SLH-DSA-SHA2-128s, and so has a recording that somebody signs. It counts only if both are good. A large quantum computer could forge the first. The second is [a standard](https://csrc.nist.gov/pubs/fips/205/final) that was chosen for that case. So whoever can forge one of the two still cannot approve anything.
+
+- A signature is a file of its own beside what it signs, as `contracts/project.alice.sig`, `contracts/outbound/gateway.alice.sig` or `samples/gateway.charge.paid.sig`. It has 7,920 bytes, and a comparison in git has one line about it. Put it into the repository together with the seal or the recording, because without it the approval does not count. The seal stays text and no longer holds a signature.
+
+- Two people can approve the same contracts in two branches, and git merges both approvals without a conflict.
+
+- `U011` and `U023` name the file that is missing, or which of the two signatures is not good. `U020` names an Erlang/OTP that cannot make the second one. No code is new.
+
+- To sign, and to check an approval, you need an Erlang/OTP with OpenSSL 3.5 or newer. The tests of this repository need it too. Where no trust file is set, nothing changes. `aivk inspect --crypto` says in `signatures` whether yours can do both.
+
+- Signatures of an earlier Kit do not count any more. A project in which nobody has signed anything has nothing to do. In any other one:
+
+  1. Each approver and each recorder makes a new key with `aivk contract key NAME --key FILE`. The operator writes the new public keys into the trust file. One with an earlier key is refused with `U020`.
+  2. An approver reviews and signs again, with `aivk contract seal --key FILE` for the forms and `aivk contract seal SERVICE --key FILE` for each outside service.
+  3. `aivk check` refuses a signed recording of an earlier Kit with `U009`. Record that answer again with `aivk contract record` and `--key`. Where no trust file is set, it is enough to take the last two words out of its `origin`, the name and the signature.
+
+- If a command of the operator gets a classical key exchange with PostgreSQL, it says in one line what a recording could give away later and which setting changes it.
+
+- `aivk audit` names the key exchange of its connection.
+
+- With `AIV_PG_KEY_EXCHANGE=hybrid` a service and the Kit accept only the hybrid key exchange `X25519MLKEM768`. If the server does not have it, a service does not start and a command ends with `P440`. Both say the repair.
+
+- The guide says how to give PostgreSQL a hybrid key exchange, and how the storage key may travel.
+
 ## 0.3.0-dev.43
 
 - A program can say what a page has to contain. A case is an equation without parameters, as `finish = html.expect(site.one(boat), ["heading 1 Boat", "button Finish this task"])`, and `aivk judge` holds every case and applies its rules to the page of each. The new [guide](docs/guide/pages/cases-of-a-page.md) shows how to write one, `aivk teach --cases` is the lesson, and `examples/desk` and `examples/pages` have cases.
