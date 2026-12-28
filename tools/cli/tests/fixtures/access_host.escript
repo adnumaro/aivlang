@@ -18,7 +18,7 @@ main([Path]) ->
     Source = {Path,Uid},
     People = [<<"a">>,<<"b">>,<<"c">>,<<"d">>,<<"e">>],
     Tokens = maps:from_list([{token(P),P} || P <- People]),
-    Keys = {key(<<"aes-256-gcm">>),key(<<"chacha20-poly1305">>)},
+    Keys = {keys(),keys()},
     Drafts = [draft(P,Keys) || P <- People],
     Rows = [group(Source,People,Tokens,Owner,Mask,Drafts,Keys)
             || Owner <- People, Mask <- lists:seq(0,31)],
@@ -72,7 +72,7 @@ group({File,_}=Source,People,Tokens,Owner,Mask,Drafts,Keys) ->
                   <<"tokens">>=>Tokens,<<"records">>=>#{<<"doc">>=>Grant}},
     ok = file:write_file(File,json:encode(Directory)),
     Snapshot = gate_directory(Source,<<"example">>),
-    Scopes = [gate_actor(Snapshot,<<"example">>,token(P),<<"doc">>) || P <- People],
+    Scopes = [gate_actor(Snapshot,<<"example">>,token(P),<<"doc">>,{postgres,unused,Keys}) || P <- People],
     [begin
         %% Try the same receipt from a second genuinely authorized editor.
         Other = hd([S || {Id,editor,_}=S <- Scopes, Id =/= Actor]),
@@ -83,14 +83,18 @@ draft(Writer,Keys) ->
     Input = #{<<"id">>=><<"save">>,<<"key">>=><<"doc">>,<<"version">>=>0,
               <<"value">>=>#{<<"status">>=><<"Draft">>,<<"title">>=><<"sample">>}},
     {write,Input} = gate_parse(iolist_to_binary(json:encode(Input))),
-    Stored = Input#{<<"actor">>=>gate_ref(<<"example">>,<<"doc">>,Writer)},
+    {Another,Seal} = Keys,
+    Actor = gate_ref(Seal,<<"example">>,<<"doc">>,Writer),
+    %% A service with the same names and other keys has other references.
+    false = Actor =:= gate_ref(Another,<<"example">>,<<"doc">>,Writer),
+    Stored = Input#{<<"actor">>=>Actor},
     Bytes = iolist_to_binary(json:encode(Stored)),
     invalid = try gate_parse(Bytes) catch error:{badmatch,Stored} -> invalid end,
-    gate_persist(Stored,{postgres,unused,Keys}),
+    persist(Stored,{postgres,unused,Keys}),
     Stored = erase(inserted),
     Saved = {postgres,#{receipt=>Stored},Keys},
     replay = check(Stored,Saved),
-    conflict = check(Stored#{<<"actor">>:=gate_ref(<<"example">>,<<"doc">>,<<"other">>)},Saved),
+    conflict = check(Stored#{<<"actor">>:=gate_ref(Seal,<<"example">>,<<"doc">>,<<"other">>)},Saved),
     Stored.
 
 publish_case(Scope,Other,Draft,Keys) ->
@@ -130,11 +134,11 @@ attempt(Scope,Live,Revision) ->
         throw:Why when Why =:= aiv_denied; Why =:= aiv_sent; Why =:= aiv_changed -> denied
     end.
 
-%% Each insert is opened, resealed and opened again with a different key
-%% and algorithm. The process dictionary is only a single-write spy.
-pg_insert(_, {Old,New}, Command, Bytes) ->
-    {Command,Bytes} = open_frame(Old,0,seal_frame(Old,0,Command,Bytes)),
-    {Reopened,Bytes} = open_frame(New,0,seal_frame(New,0,Command,Bytes)),
+%% Each insert is opened, sealed and opened again with other keys. The process
+%% dictionary is only a single-write spy.
+pg_insert(_, {Old,New}, Command) ->
+    {Command,Texts} = open_frame(Old,0,seal_frame(Old,0,Command)),
+    {Reopened,Texts} = open_frame(New,0,seal_frame(New,0,Command,Texts)),
     Command = Reopened,
     undefined = put(inserted,Reopened).
 
@@ -154,11 +158,7 @@ gate_policy() ->
     {<<"sample">>,<<"status">>,2,#{}}.
 token(P) -> binary:encode_hex(crypto:hash(sha256,P),lowercase).
 aiv_shape() -> <<"offline-access-v2">>.
-key(Cipher) ->
-    Env = "AIV_OFFLINE_DISPOSABLE",
-    true = os:putenv(Env,binary_to_list(binary:encode_hex(crypto:strong_rand_bytes(32)))),
-    try seal_keys(<<"example">>,{Cipher,<<"sample">>,Env,unused})
-    after true = os:unsetenv(Env) end.
+keys() -> seal_keys(seal_scope([<<"example">>]),aiv_shape(),seal_new()).
 
 field(K,V,Acc) -> false = maps:is_key(K,Acc), Acc#{K=>V}.
 %% The local-directory profile must never consult the online issuer.

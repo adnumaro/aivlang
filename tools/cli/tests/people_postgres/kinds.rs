@@ -564,6 +564,13 @@ fn a_changed_column_that_chooses_rows_gives_nothing_and_is_named() {
     assert!(site.named().is_empty());
     assert_eq!(site.seen(&path("comments", &public)), [true; 4]);
     site.app.space.run("DROP TABLE public.kept_r_$S; DROP TABLE public.kept_g_$S");
+
+    // `grants.role` of a member, with a number whose last byte is their own role. Without the check
+    // of the column PostgreSQL takes it, and it counts as a high one. It opens nothing.
+    site.app.space.run("ALTER TABLE $S.grants DROP CONSTRAINT grants_role_check; UPDATE $S.grants SET role = 257 WHERE role = 1");
+    let edit = json!({"id":"high","version":1,"value":{"blog":"main","slug":"draft","title":"Mine","body":"Hello","status":"Draft"}});
+    assert_eq!(site.ask("member", "PUT", &path("posts", &draft), &edit).0, 403);
+    assert_eq!(site.seen(&path("posts", &draft)), [false, false, false, true]);
 }
 
 /// What the guide says about somebody who writes the tables and has no key: what they can still
@@ -922,10 +929,11 @@ fn whoever_loses_three_times_reads_what_is_there_now() {
 }
 
 /// An operation can store who acts. The same person has another reference in each record, and in
-/// one record whoever acts and whoever created it are the same one.
+/// one record whoever acts and whoever created it are the same one, also when every key is
+/// another one after a leak.
 #[test]
 fn a_person_has_another_reference_in_each_record() {
-    let site = shop(&["ana"], |root| {
+    let mut site = shop(&["ana"], |root| {
         for (file, from, to) in [
             ("domain", "stage Stage)", "stage Stage, by String)"),
             ("domain", "Acting(role Role)", "Acting(role Role)\nWho(actor String, author String)"),
@@ -940,8 +948,18 @@ fn a_person_has_another_reference_in_each_record() {
     let green = site.product("Green", 5);
     let cart = site.cart("ana", &[&green]);
     let orders = ["one", "two"].map(|id| site.done("ana", "POST", "/orders", json!({"id":id,"input":{"cart":cart}})));
-    let by = orders.each_ref().map(|order| site.read("ana", &format!("/orders/{order}")).unwrap()["by"].clone());
+    let named = |site: &Site| orders.each_ref().map(|order| site.read("ana", &format!("/orders/{order}")).unwrap()["by"].clone());
+    let by = named(&site);
     assert!(by[0] != by[1] && by.iter().all(|by| by.as_str().unwrap().len() == 64), "{by:?}");
+    let (mut migrate, _) = renew(&mut site.app);
+    site.app.ok(&mut migrate, None);
+    site.host = site.app.serve();
+    assert_eq!(named(&site), by);
+    // The same request is still one, and the same id with another content is refused.
+    let put = |count: i32| site.ask("ana", "POST", &format!("/carts/{cart}/put"), &json!({"id":"put0","version":1,"input":{"product":green,"count":count}}));
+    assert_eq!((put(2).0, put(3).0), (200, 403));
+    let order = |cart: &str| site.ask("ana", "POST", "/orders", &json!({"id":"one","input":{"cart":cart}}));
+    assert_eq!((order(&cart).1["key"].as_str(), order(&orders[0]).0), (Some(orders[0].as_str()), 403));
     for order in &orders {
         let cancel = |name: &str| site.ask(name, "POST", &format!("/orders/{order}/cancel"), &json!({"id":"cancel","version":1})).0;
         assert_eq!([cancel("editor"), cancel("ana")], [403, 200]);

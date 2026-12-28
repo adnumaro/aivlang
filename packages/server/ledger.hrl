@@ -46,10 +46,15 @@ host(Backend, Location, Mode) ->
                 try run_host(Mode, recover(Location, Seal))
                 after gen_udp:close(Lease) end
         end
-    catch _:_ ->
-        %% Never continue with potentially stale memory after an I/O failure.
-        io:format(standard_error, "Aiv ledger unavailable. Check ownership, integrity and storage.~n", []),
-        halt(74)
+    catch
+        throw:{aiv_refused, Why} ->
+            {Env, _} = aiv_storage(),
+            io:format(standard_error, "Aiv ledger closed. ~s~n", [seal_refusal(Why, Env)]),
+            halt(74);
+        _:_ ->
+            %% Never continue with potentially stale memory after an I/O failure.
+            io:format(standard_error, "Aiv ledger unavailable. Check ownership, integrity and storage.~n", []),
+            halt(74)
     end.
 
 -ifdef(AIV_PAGES).
@@ -61,9 +66,9 @@ host(Backend, Location, Mode) ->
 run_host(Mode, State) ->
     ok = ?START_PAGES(Mode),
     ok = web_start(Mode, State),
-    %% Only derived keys are needed after opening storage. This limits
-    %% further inheritance and does not guarantee erasure from OS memory.
-    {_, _, Env, _} = aiv_storage(),
+    %% The root is not needed after opening storage. This limits further
+    %% inheritance and does not guarantee erasure from OS memory.
+    {Env, _} = aiv_storage(),
     true = os:unsetenv(Env),
     ok = ledger_clear_database(),
     Ready = ?INIT_GUARD(State),
@@ -102,19 +107,25 @@ acquire(Dir) ->
         [] ->
             {ok, Socket} = gen_udp:open(0, Options),
             {ok, Port} = inet:port(Socket),
-            Scope = <<"files", Port:16, (crypto:strong_rand_bytes(16))/binary>>,
-            #{proof := Proof} = Seal = seal_keys(Scope, aiv_storage()),
-            publish(Dir, "lease", <<"AIV2", Scope/binary, Proof/binary>>),
-            {Socket, Seal};
+            Name = crypto:strong_rand_bytes(16),
+            {Root, Scope, Keys} = {file_root(), file_scope(Name), seal_new()},
+            [Mark, Sealed] = seal_wrap(Root, Scope, aiv_shape(), Keys),
+            publish(Dir, "lease", <<"AIV3", Port:16, Name/binary, Mark/binary, Sealed/binary>>),
+            {Socket, seal_keys(Scope, aiv_shape(), Keys)};
         _ ->
-            <<"AIV2", Scope:23/binary, Proof:64/binary>> =
-                read_regular(filename:join(Dir, "lease"), 91),
-            <<"files", Port:16, _:16/binary>> = Scope,
-            #{proof := Proof} = Seal = seal_keys(Scope, aiv_storage()),
+            %% The keys of the directory lie in its lease, as those of a namespace in a table.
+            <<"AIV3", Port:16, Name:16/binary, Mark:8/binary, Sealed/binary>> =
+                read_regular(filename:join(Dir, "lease"), 1024),
+            {Root, Scope} = {file_root(), file_scope(Name)},
+            Keys = seal_opened(Root, Scope, aiv_shape(), [Mark, Sealed]),
             true = Port > 0,
             {ok, Socket} = gen_udp:open(Port, Options),
-            {Socket, Seal}
+            {Socket, seal_keys(Scope, aiv_shape(), Keys)}
     end.
+
+file_root() -> {Env, _} = aiv_storage(), seal_root(Env).
+%% The port is only the lease of this computer, so no value is bound to it.
+file_scope(Name) -> seal_scope([<<"files">>, Name]).
 
 entries(Dir) ->
     {ok, Names} = file:list_dir(Dir),
@@ -147,7 +158,7 @@ record_name(N) -> integer_to_list(N) ++ ".commit".
 %% committed facts, never re-run a possibly changed policy during recovery.
 load(#ledger{dir = Dir, seal = Seal}, N) ->
     <<Request:32/binary, Entity:32/binary, Revision:64, Frame/binary>> =
-        read_regular(filename:join(Dir, record_name(N)), ?MAX_FRAME + 100),
+        read_regular(filename:join(Dir, record_name(N)), 2 * ?MAX_FRAME),
     {Command, _} = open_frame(Seal, N, [Request, Entity, Revision, Frame]),
     Command.
 
@@ -184,6 +195,8 @@ parse(_) -> invalid.
 validate_write(#{<<"id">> := Id, <<"key">> := K, <<"version">> := V, <<"value">> := Value} = Input)
         when map_size(Input) =:= 4, is_map(Value), is_integer(V), V >= 0, V < 9223372036854775807 ->
     identifier(Id), identifier(K), {write, Input}.
+
+stored(Command) -> {write, _} = validate_write(Command), ok.
 
 row(Key, #ledger{rows = Rows}) -> maps:get(Key, Rows, {0, #{}});
 row(Key, {postgres, Conn, Storage}) -> pg_row(Conn, Storage, Key).
@@ -225,13 +238,13 @@ encode_reply(Reply) ->
 -define(TRACK_REVISION(Command), ok).
 -endif.
 
-persist(Bytes, Command, #ledger{dir = Dir, ids = Ids, seal = Seal} = State) ->
+persist(Command, #ledger{dir = Dir, ids = Ids, seal = Seal} = State) ->
     N = map_size(Ids) + 1,
-    [Request, Entity, Revision, Frame] = seal_frame(Seal, N, Command, Bytes),
+    [Request, Entity, Revision, Frame] = seal_frame(Seal, N, Command),
     publish(Dir, record_name(N), [Request, Entity, <<Revision:64>>, Frame]),
     install(Command, State);
-persist(Bytes, Command, {postgres, Conn, Storage} = State) ->
-    pg_insert(Conn, Storage, Command, Bytes),
+persist(Command, {postgres, Conn, Storage} = State) ->
+    pg_insert(Conn, Storage, Command),
     ?TRACK_REVISION(Command),
     State.
 
@@ -251,17 +264,17 @@ transact(Bytes, {postgres, Pool, Storage} = State) ->
                 %% Invalid requests retain the same availability and policy checks as writes.
                 {ok, {Code, Reply, _, Outcome}} = pg_transaction(Pool, fun(Conn) ->
                     pg_authorize(Conn, Storage),
-                    decide(Bytes, Parsed, {postgres, Conn, Storage})
+                    decide(Parsed, {postgres, Conn, Storage})
                 end, [{timeout, 5000}]),
                 {Code, Reply, State, Outcome}
         end
     catch _:_ -> {503, #{<<"error">> => <<"unavailable">>}, State, unavailable} end;
-transact(Bytes, State) -> decide(Bytes, parse(Bytes), State).
+transact(Bytes, State) -> decide(parse(Bytes), State).
 
 read_reply(Key, {V, Value}, State) ->
     {200, #{<<"key">> => Key, <<"version">> => V, <<"value">> => Value}, State, read}.
 
-decide(Bytes, Parsed, State) ->
+decide(Parsed, State) ->
     case Parsed of
         invalid -> {400, #{<<"error">> => <<"invalid">>}, State, invalid};
         {read, Key} -> read_reply(Key, row(Key, State), State);
@@ -273,7 +286,7 @@ decide(Bytes, Parsed, State) ->
                 {new, Previous} ->
                     case vote(Command, Previous) of
                         commit ->
-                            {200, receipt(Command), persist(Bytes, Command, State), commit};
+                            {200, receipt(Command), persist(Command, State), commit};
                         {reject, Reason} -> {200, #{<<"reject">> => Reason}, State, reject};
                         failed -> {503, #{<<"error">> => <<"unavailable">>}, State, unavailable}
                     end

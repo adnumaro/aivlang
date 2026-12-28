@@ -31,20 +31,17 @@ rp_run(Conn, Mode, Old, New, A, B) ->
     end, lists:sort([Old, New])),
     From = pg_schema(Old),
     Into = pg_schema(New),
+    %% Each side has its own keys. The root of either can be another one.
     Source = rp_stage(source, fun() ->
         rp_lock(Conn, From),
-        S = seal_keys(<<"postgres", Old/binary>>, rp_storage(), rp_shape()),
-        rp_check(Conn, From, rp_policy(), S, rp_contract(), rp_storage(), A, Mode =:= rollback),
-        S
+        rp_check(Conn, From, rp_policy(), rp_scope(Old), rp_shape(), rp_contract(), rp_storage(), A, Mode =:= rollback)
     end),
     Target = rp_stage(target, fun() ->
-        T = pg_keys(New, aiv_storage()),
         case Mode of
-            split -> 0 = B, rp_create(Conn, New, T);
+            split -> 0 = B, rp_create(Conn, New);
             rollback -> rp_lock(Conn, Into)
         end,
-        rp_check(Conn, Into, pg_policy_query(New), T, aiv_contract_shape(), aiv_storage(), B, false),
-        T
+        rp_check(Conn, Into, pg_policy_query(New), pg_scope(New), aiv_shape(), aiv_contract_shape(), aiv_storage(), B, false)
     end),
     CopyEpoch = case Mode of split -> A + 1; rollback -> A end,
     Scope = doc_hash([<<"repartition/v1">>, Old, New, <<CopyEpoch:64>>, rp_pin()]),
@@ -71,19 +68,22 @@ rp_run(Conn, Mode, Old, New, A, B) ->
                              ".contract DROP CONSTRAINT aiv_split_fence">>, []),
             Next
     end,
-    rp_check(Conn, From, rp_policy(), Source, rp_contract(), rp_storage(), NextA, Mode =:= split),
-    rp_check(Conn, Into, pg_policy_query(New), Target, aiv_contract_shape(), aiv_storage(),
+    rp_check(Conn, From, rp_policy(), rp_scope(Old), rp_shape(), rp_contract(), rp_storage(), NextA, Mode =:= split),
+    rp_check(Conn, Into, pg_policy_query(New), pg_scope(New), aiv_shape(), aiv_contract_shape(), aiv_storage(),
              NextB, Mode =:= rollback),
     #{ok => true, action => Mode, projects => Projects, document_count => Documents,
       links => Links, receipts => retained_in_aggregate,
       aggregate => #{namespace => Old, epoch => NextA, enabled => false, rows => Rows},
       documents => #{namespace => New, epoch => NextB, enabled => false, rows => Frames}}.
 
+rp_scope(Ns) -> seal_scope([<<"postgres">>, Ns]).
+
 rp_lock(Conn, Schema) ->
     pg_query(Conn, <<"LOCK TABLE ONLY ", Schema/binary, ".contract, ONLY ",
                      Schema/binary, ".ledger IN ACCESS EXCLUSIVE MODE">>, []).
 
-rp_check(Conn, Schema, Policy, Seal, Shape, {_, _, _, Role}, Epoch, Frozen) ->
+%% The keys of this side, once everything about it is what this command expects.
+rp_check(Conn, Schema, Policy, Scope, Own, Shape, {Env, Role}, Epoch, Frozen) ->
     %% Inspect the live catalog before executing any query on the tables.
     #{rows := [[true]]} = pg_query(Conn, Policy, []),
     %% Policy verifies the complete CHECK definition. Also require the
@@ -93,13 +93,14 @@ rp_check(Conn, Schema, Policy, Seal, Shape, {_, _, _, Role}, Epoch, Frozen) ->
         "WHERE conrelid='", Schema/binary, ".contract'::regclass "
         "AND conname='aiv_split_fence')"
     >>, []),
-    #{cipher := Cipher, key_id := Id, proof := Proof} = Seal,
-    #{rows := [[Admin, Admin, <<"read committed">>, <<"on">>, Shape, Cipher,
-                Id, Proof, Epoch, <<>>]]} = pg_query(Conn, <<
+    Keys = seal_opened(seal_root(Env), Scope, Own, pg_wrapped(Conn, Schema)),
+    #{proof := Proof} = Seal = seal_keys(Scope, Own, Keys),
+    #{rows := [[Admin, Admin, <<"read committed">>, <<"on">>, Shape, Proof, Epoch, <<>>]]} = pg_query(Conn, <<
         "SELECT ", (pg_contract_fields())/binary, ", grant_epoch, grant_digest FROM ",
         Schema/binary, ".contract WHERE singleton"
     >>, []),
-    true = Admin =/= Role.
+    true = Admin =/= Role,
+    Seal.
 
 rp_freeze(Conn, Schema) ->
     pg_query(Conn, <<"ALTER TABLE ONLY ", Schema/binary,
@@ -112,7 +113,7 @@ rp_advance(Conn, Schema, Epoch) ->
     >>, [Epoch]),
     Next.
 
-rp_create(Conn, Ns, Seal) ->
+rp_create(Conn, Ns) ->
     %% Serialize with the legacy importer. Never shadow an older namespace.
     pg_query(Conn, <<"SELECT pg_catalog.pg_advisory_xact_lock(1095325200, 0)">>, []),
     case pg_query(Conn, <<
@@ -130,10 +131,7 @@ rp_create(Conn, Ns, Seal) ->
                 "OR EXISTS(SELECT FROM public.aiv_ledger_v1 WHERE namespace=$1)"
             >>, [Ns])
     end,
-    [Insert, Audit | Ddl] = lists:reverse(pg_import_sql(Ns)),
-    lists:foreach(fun(Sql) -> pg_query(Conn, Sql, []) end, lists:reverse(Ddl)),
-    #{rows := [[true]]} = pg_query(Conn, Audit, []),
-    #{num_rows := 1} = pg_query(Conn, Insert, pg_binding(Seal)).
+    pg_create(Conn, Ns).
 
 %% Authenticate in keyed entity order. Keep one previous aggregate and a
 %% bounded cursor batch. Re-run the original vote with its exact prior value.
@@ -155,17 +153,17 @@ rp_walk(Conn, Seal, Copy, {Pending, Counts} = State) ->
     end.
 
 rp_open(Seal, [_, Entity | _] = Row, Prior) ->
-    {Stored, Bytes} = pg_auth_frame(Seal, Row),
+    {Stored, Texts} = pg_auth_frame(Seal, Row),
     #{<<"key">> := Key, <<"version">> := V, <<"value">> := Value} = Stored,
     match = web_key(Key),
     {Previous, Chain} = case Prior of
         none -> 0 = V, {#{}, <<>>};
         {Entity, Key, V, Prev, Hash} -> {Prev, Hash}
     end,
-    Command = maps:without([<<"actor">>, <<"patch">>], Stored),
+    Command = maps:without([<<"actor">>, <<"asked">>], Stored),
     ok = gate_integrity(Command),
     commit = vote(Command, Previous, fun(Input) -> typed_invoke(Input, aiv_schema(), fun rp_old_vote/3) end),
-    {Entity, Key, V + 1, Value, crypto:hash(sha256, [Chain, Bytes])}.
+    {Entity, Key, V + 1, Value, crypto:hash(sha256, [Chain, Texts])}.
 
 rp_finish(none, Counts, _) -> Counts;
 rp_finish({_, Key, Versions, Value, Chain}, {N, P, D, L, F}, {_, _, _, Scope} = Copy) ->
@@ -236,10 +234,7 @@ rp_save(Physical, Value, Actor, {Mode, Conn, Storage, _}) ->
     Command = #{<<"key">> => Physical, <<"version">> => 0, <<"value">> => Value,
                 <<"actor">> => Actor, <<"id">> => doc_hash([<<"repartition/row">>, Actor, Physical])},
     case Mode of
-        split ->
-            Bytes = iolist_to_binary(json:encode(Command)),
-            true = byte_size(Bytes) =< ?MAX_FRAME,
-            ok = pg_insert(Conn, Storage, Command, Bytes);
+        split -> ok = pg_insert(Conn, Storage, Command);
         rollback -> ok
     end,
     Command = pg_current_command(Conn, Storage, Physical),

@@ -527,15 +527,11 @@ fn rotate(f: &mut Fixture) {
     let previous = f.project.path().join("previous.toml");
     let old = fs::read_to_string(&manifest).unwrap();
     fs::write(&previous, old.replace("AIV_SECRET", "AIV_PREVIOUS_SECRET")).unwrap();
-    fs::write(
-        &manifest,
-        old.replace("aes-256-gcm", "chacha20-poly1305")
-            .replace("v1", "v2"),
-    )
-    .unwrap();
+    fs::write(&manifest, old.replace("v1", "v2")).unwrap();
     let old_key = std::mem::replace(&mut f.key, random());
     let mut migrate = f.cmd("migrate");
     migrate
+        .arg("--leaked")
         .arg("--from")
         .arg(&previous)
         .env("AIV_PREVIOUS_SECRET", &old_key);

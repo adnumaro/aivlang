@@ -130,7 +130,7 @@ The service fills each parameter by what it is:
 
 The person has to be able to read each of these records. If one is missing or is not for them, the request is refused, and the answer is the same for both.
 
-`actor` is a reference to whoever acts, and `author` one to whoever created the record. They are no names, and the same person has another one in each record. So `ctx.actor == ctx.author` asks whether they are the same person, and an operation can compare `actor` with a reference that it stored in this record before. One that comes from another record is never equal, and nothing says so. To know who somebody is in the record around this one, ask for `role`, because a role there counts here too. [Whoever sees a reference](trust-and-known-limits.md#services) can find out whose it is.
+`actor` is a reference to whoever acts, and `author` one to whoever created the record. They are no names, and the same person has another one in each record. So `ctx.actor == ctx.author` asks whether they are the same person, and an operation can compare `actor` with a reference that it stored in this record before. One that comes from another record is never equal, and nothing says so. To know who somebody is in the record around this one, ask for `role`, because a role there counts here too. Nobody finds out from a reference whose it is, but it does tell [which changes come from the same person](trust-and-known-limits.md#services).
 
 The function gives the new record, or a `Result` with it. The rule of the kind looks at the result as at every other change.
 

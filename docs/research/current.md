@@ -32,6 +32,8 @@ Aiv is an experimental language for software written by an agent from product re
 
 **Signatures and the key exchange** · An approval and a signed recording have [two signatures](../guide/pages/contracts.md#signing), one of Ed25519 and one of SLH-DSA-SHA2-128s, and count only if both are good. A command of the operator [says when PostgreSQL agreed to a classical key exchange](../guide/pages/deployment.md), which a quantum computer could undo later, and with `AIV_PG_KEY_EXCHANGE=hybrid` a service and the Kit accept only the hybrid one.
 
+**The keys of a service** · A service has [random keys of its own](../guide/pages/storage-keys-and-audit.md#the-key). They lie in its database, encrypted with the key of the operator. Each value is encrypted with a key that only this value has, so no number of records is too much for one service. Another key of the operator touches one row, and no service stops. After a leak, `aivk migrate --leaked` gives every record other keys. A list of names no longer tells [who is behind `actor` and `author`](escapes.md#a-name-behind-a-digest).
+
 **Several kinds of record** · One service can keep [several kinds of record](../guide/pages/several-kinds.md), such as the products, the carts and the orders of a shop. A record names another one by a key with a type of its own. A role counts for a record and for everything in it. A record can have a name for its address, which no other one in the same record has. A page and the address in JSON show a record to the same people. The functions of the program build and change records from what the service has read. The [evidence](evidence.md#several-kinds-of-record) has the tests, the costs and which forms of an application fit.
 
 **Run a service on PostgreSQL**

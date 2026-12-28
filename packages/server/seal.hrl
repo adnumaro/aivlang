@@ -1,109 +1,306 @@
-%% Only the trusted host sees key material. The approved storage policy names
-%% the environment variable, never the secret. No default, password or fallback.
-seal_keys(Scope, Policy) -> seal_keys(Scope, Policy, aiv_shape()).
+%% How the service seals what it stores. Only the trusted host sees key material.
+%%
+%%   sealed    nonce 24, text, tag 16. XAES-256-GCM (https://c2sp.org/XAES-256-GCM)
+%%   row       number of the key 1, sealed
+%%   version   number of the key 1, size of the head 3, head, part. Both of these are sealed
+%%   part      salt 16, fields
+%%
+%% No key has the number 0. So a value that begins with 0 is free for another form.
+%%
+%% The head of a version says who wrote it and when, and for each part its size, its holders and
+%% the names of its fields. No field of the program is in it, so a list opens the head alone. The
+%% fields stand in a part. One without holders is about nobody, and the key of the service opens
+%% it. So far each version has this one part, and anything else is refused.
+%%
+%% `asked` in a head says what the request held, so that a repeated one is known. It is
+%% HMAC-SHA-256 of seal_form(Request), and the key is the salts of all parts in their order, one
+%% after the other. So only whoever opens every part can test a guess, and once the fields of one
+%% part are destroyed nobody can.
+%%
+%% A text is rounded up before it is sealed, so its size says little.
+%%
+%% The functions here hold keys, and a failure shows the arguments of a function in its trace. So
+%% whatever does not open ends with `error`, or with an exception that carries nothing.
 
-seal_keys(Scope, {Cipher, KeyId, Env, _Role}, Shape) ->
-    Algorithm = case Cipher of
-        <<"aes-256-gcm">> -> aes_256_gcm;
-        <<"chacha20-poly1305">> -> chacha20_poly1305
+%% One sealed version. It has room for a command of 1 MiB, rounded up, and for more than one part.
+%% The table and the client of PostgreSQL have the same limit.
+-define(MAX_SEALED, 1310720).
+
+%% What a stored command has to be. The host that keeps grants looks for more.
+-ifdef(AIV_GATED).
+-define(STORED(Command), gate_stored(Command)).
+-else.
+-define(STORED(Command), stored(Command)).
+-endif.
+
+%% ---- the keys ----
+
+%% A namespace has random keys. They lie in its table `keys`, wrapped with the root key of the
+%% operator, and a change of the root wraps that row again and nothing else. Only a start of the
+%% service reads the row, and the service never writes it.
+%%
+%%   keys      holder 17, mark 8, sealed
+%%   text      for each key what it is for 1, its number 1, its size 2, the key
+%%
+%% The mark says which root wraps the row, so no root is ever tried. It follows from the root and
+%% tells nothing about it.
+
+%% Whose keys a row has: a byte for the sort of holder and 16 that say which one. The service is
+%% the only holder so far.
+seal_service() -> <<1, 0:128>>.
+
+%% What a key is for. The last one makes the reference to a person, and it never changes: not with
+%% another root, not after a leak. With another one the author of an old record would be nobody
+%% any more, and could count as their own reviewer.
+-define(SEALS, 1).
+-define(FINDS, 2).
+-define(REFERS, 3).
+
+%% The one place that reads the root key. The approved policy names the environment variable,
+%% never the secret. No default, password or fallback.
+seal_root(Env) ->
+    ok = seal_known(),
+    try <<_:32/binary>> = binary:decode_hex(list_to_binary(os:getenv(Env)))
+    catch error:_ -> throw({aiv_refused, no_root}) end.
+
+%% Where values belong: a namespace, one of its primaries or a directory of files.
+seal_scope(Place) -> seal_bound(Place).
+
+%% New keys, for a new namespace or after a leak. A value says by its number, from 1 to 255, which
+%% one seals it. No value keeps an old one, so the numbers can begin again.
+seal_new() -> seal_renew([{?SEALS, 0, <<>>}, {?REFERS, 1, crypto:strong_rand_bytes(32)}]).
+seal_renew(Keys) ->
+    [Last] = [Number || {?SEALS, Number, _} <- Keys],
+    [{Use, Last rem 255 + 1, crypto:strong_rand_bytes(32)} || Use <- [?SEALS, ?FINDS]] ++ [Own || {?REFERS, _, _} = Own <- Keys].
+
+%% The row is bound to the shape of the program too, so no program with other records opens it.
+seal_wrap(Root, Scope, Shape, Keys) ->
+    Text = [<<Use, Number, (byte_size(Key)):16, Key/binary>> || {Use, Number, Key} <- Keys],
+    [seal_mark(Root, Scope), seal_text(seal_wrapping(Root, Scope), seal_nonce(), seal_wrapped(Scope, Shape), seal_pad(Text))].
+
+%% The keys, or why there are none. Another root wraps them, or the row is `closed`: it belongs to a
+%% program with other records, or somebody has changed it.
+seal_unwrap(Root, Scope, Shape, [Mark, Sealed]) ->
+    case seal_mark(Root, Scope) =:= Mark andalso seal_open(seal_wrapping(Root, Scope), seal_wrapped(Scope, Shape), Sealed) of
+        false -> other_root;
+        error -> closed;
+        Text -> [{Use, Number, Key} || <<Use, Number, Size:16, Key:Size/binary>> <= seal_unpad(Text)]
+    end.
+
+%% The same for whoever cannot go on without them, and what the operator reads then.
+seal_opened(Root, Scope, Shape, Row) ->
+    case seal_unwrap(Root, Scope, Shape, Row) of
+        [_ | _] = Keys -> Keys;
+        Why -> throw({aiv_refused, Why})
+    end.
+
+seal_refusal(no_root, Env) -> ["Supply 32 random bytes as 64 hexadecimal digits in ", Env, "."];
+seal_refusal(other_root, Env) ->
+    ["The key in ", Env, " is not the one that wraps the keys of these records. Give the one with which they were deployed or last migrated. "
+     "If that is this one, somebody has put older tables in the place of yours. Give no older key then, because after a leak it is the leaked one."];
+seal_refusal(closed, _) -> "The keys of these records do not open for this program. Run aivk audit, which says why.".
+
+seal_wrapped(Scope, Shape) -> [<<"keys">>, Scope, Shape, seal_service()].
+seal_wrapping(Root, Scope) -> seal_key(seal_mac(Root, [<<"aiv/root/wrap/1">>, Scope])).
+seal_mark(Root, Scope) ->
+    <<Mark:8/binary, _/binary>> = seal_mac(Root, [<<"aiv/root/mark/1">>, Scope]),
+    Mark.
+
+seal_mac(Key, Parts) -> crypto:mac(hmac, sha256, Key, seal_bound(Parts)).
+
+%% The keys as the host uses them. The proof is public. PostgreSQL compares it for each request, so
+%% it follows from the key for the digests: a service with another one would find no row, and one
+%% that runs notices nothing when only the root changes.
+seal_keys(Scope, Shape, Keys) ->
+    Seals = #{Number => seal_key(Key) || {?SEALS, Number, Key} <- Keys},
+    {Index, Refers} = case [[Key || {Own, _, Key} <- Keys, Own =:= Use] || Use <- [?FINDS, ?REFERS]] of
+        [[One], [Other]] -> {One, Other};
+        _ -> error(seal)
     end,
-    true = lists:member(Algorithm, crypto:supports(ciphers)),
-    <<Encoded:64/binary>> = list_to_binary(os:getenv(Env)),
-    <<Root:32/binary>> = binary:decode_hex(Encoded),
-    match = re:run(KeyId, <<"\\A[A-Za-z0-9][A-Za-z0-9._-]{0,62}\\z">>, [{capture, none}]),
-    %% Scope is length-prefixed because a file lease contains random bytes.
-    %% The remaining fields exclude NUL.
-    Context = <<"AIV2", (byte_size(Scope)):16, Scope/binary, Shape/binary,
-                0, Cipher/binary, 0, KeyId/binary>>,
-    %% RFC 5869 §2.3, §3.3. The root must be 32 random bytes. Each purpose
-    %% needs one SHA-256 block of HKDF-Expand. Only the proof is published.
-    Expand = fun(Label) -> crypto:mac(hmac, sha256, Root, [Label, 0, Context, 1]) end,
-    Keys = seal_profile(Expand),
-    Keys#{algorithm => Algorithm, cipher => Cipher, key_id => KeyId, context => Context,
-      data => Expand(<<"frame">>), index => Expand(<<"lookup">>),
-      proof => binary:encode_hex(Expand(<<"proof">>), lowercase)}.
+    #{scope => Scope, number => lists:max(maps:keys(Seals)), seals => Seals, index => Index, refers => Refers,
+      proof => binary:encode_hex(seal_mac(Index, [<<"proof">>, Scope, Shape]), lowercase)}.
 
-seal_index(#{index := Index}, Kind, Value) ->
-    crypto:mac(hmac, sha256, Index, [Kind, 0, Value]).
+%% ---- XAES-256-GCM ----
+
+%% The two answers that the page of the cipher publishes. Each program looks at them once, before
+%% it seals or opens anything, so another library that computes something else stops it.
+seal_known() ->
+    Nonce = <<"ABCDEFGHIJKLMNOPQRSTUVWX">>,
+    [begin
+        Key = seal_key(binary:copy(<<Byte>>, 32)),
+        Sealed = <<Nonce/binary, (binary:decode_hex(Answer))/binary>>,
+        Sealed = seal_gcm(Key, Nonce, Bound, <<"XAES-256-GCM">>),
+        <<"XAES-256-GCM">> = open_gcm(Key, Bound, Sealed)
+    end || {Byte, Bound, Answer} <- [
+        {1, <<>>, <<"ce546ef63c9cc60765923609b33a9a1974e96e52daf2fcf7075e2271">>},
+        {3, <<"c2sp.org/XAES-256-GCM">>, <<"986ec1832593df5443a179437fd083bf3fdb41abd740a21f71eb769d">>}]],
+    ok.
+
+%% A key with what XAES adds to the two blocks from which each value gets a key of its own: the
+%% subkey of CMAC, made once. It is a value and no state of a cipher, so processes can share it.
+seal_key(Key) ->
+    <<L:128>> = crypto:crypto_one_time(aes_256_ecb, Key, <<0:128>>, true),
+    <<K1:128>> = <<((L bsl 1) bxor ((L bsr 127) * 16#87)):128>>,
+    {Key, (K1 bsl 128) bor K1}.
+
+seal_derive({Key, K1}, <<Context:12/binary, Nonce:12/binary>>) ->
+    <<Blocks:256>> = <<1:16, $X, 0, Context/binary, 2:16, $X, 0, Context/binary>>,
+    {crypto:crypto_one_time(aes_256_ecb, Key, <<(Blocks bxor K1):256>>, true), Nonce}.
+
+seal_gcm(Key, Nonce, Bound, Text) ->
+    {Own, Iv} = seal_derive(Key, Nonce),
+    {Body, Tag} = crypto:crypto_one_time_aead(aes_256_gcm, Own, Iv, Text, Bound, 16, true),
+    <<Nonce/binary, Body/binary, Tag/binary>>.
+
+open_gcm(Key, Bound, <<Nonce:24/binary, Rest/binary>>) when byte_size(Rest) >= 16 ->
+    Size = byte_size(Rest) - 16,
+    <<Body:Size/binary, Tag:16/binary>> = Rest,
+    {Own, Iv} = seal_derive(Key, Nonce),
+    crypto:crypto_one_time_aead(aes_256_gcm, Own, Iv, Body, Bound, Tag, false);
+open_gcm(_, _, _) -> error.
+
+seal_text(Key, Nonce, Bound, Text) -> seal_gcm(Key, Nonce, seal_bound(Bound), Text).
+seal_open(Key, Bound, Sealed) -> open_gcm(Key, seal_bound(Bound), Sealed).
+
+seal_nonce() -> crypto:strong_rand_bytes(24).
+
+%% What a seal is bound to, and what a keyed digest is made of, has one reading. Everything says
+%% whether it is bytes or a list, and how many it has. Every number in it has 64 bits, these too:
+%% with fewer a large one would read as a small one.
+seal_bound(What) -> seal_bound(What, <<>>).
+seal_bound(Bytes, Done) when is_binary(Bytes) -> <<Done/binary, $b, (byte_size(Bytes)):64, Bytes/binary>>;
+seal_bound(List, Done) -> lists:foldl(fun seal_bound/2, <<Done/binary, $l, (length(List)):64>>, List).
+
+%% A request, or another value of JSON, for a digest that is stored. It has this form for ever: no
+%% release of OTP changes it, and the words that the host adds, such as `write`, keep their names.
+%% A letter says what each value is, and the names of a map are in the order of their bytes.
+seal_form(Text) when is_binary(Text) -> <<$t, Text/binary>>;
+seal_form(Word) when is_atom(Word) -> <<$w, (atom_to_binary(Word))/binary>>;
+seal_form(Number) when is_integer(Number) -> <<$i, (integer_to_binary(Number))/binary>>;
+seal_form(Number) when is_float(Number) -> <<$f, Number:64/float>>;
+seal_form(List) when is_list(List) -> [<<$l>> | [seal_form(One) || One <- List]];
+seal_form(Tuple) when is_tuple(Tuple) -> [<<$u>> | [seal_form(One) || One <- tuple_to_list(Tuple)]];
+seal_form(Map) -> [<<$m>> | lists:append([[Name, seal_form(One)] || {Name, One} <- lists:sort(maps:to_list(Map))])].
+
+%% A size says at most the first four bits of a length. That costs less than an eighth, and 64
+%% bytes at least.
+seal_pad(Text) ->
+    Size = iolist_size(Text) + 4,
+    [<<(Size - 4):32>>, Text, <<0:((seal_rounded(Size) - Size) * 8)>>].
+seal_unpad(<<Size:32, Text:Size/binary, _/binary>>) -> Text.
+seal_rounded(Size) when Size =< 64 -> 64;
+seal_rounded(Size) ->
+    Unit = 1 bsl (length(integer_to_list(Size - 1, 2)) - 4),
+    (Size + Unit - 1) div Unit * Unit.
+
+%% ---- the digests by which PostgreSQL finds a row ----
+
+seal_index(#{index := Index}, Kind, Value) -> seal_mac(Index, [Kind, Value]).
 
 seal_metadata(Seal, #{<<"id">> := Id, <<"key">> := Key, <<"version">> := V} = Command) ->
     %% In a service with kinds of record two kinds can have the same key.
     Name = case Command of #{<<"kind">> := Tag} -> <<Tag/binary, 0, Key/binary>>; _ -> Key end,
-    [seal_index(Seal, <<"request">>, Id), seal_index(Seal, <<"entity">>, Name), V + 1].
+    [seal_index(Seal, <<"request">>, Id), seal_index(Seal, <<"entity">>, Name), V + 1];
+seal_metadata(_, _) -> error(seal).
 
-seal_aad(#{context := Context}, Position, Request, Entity, Revision)
+%% ---- a row of a small table, and what the browser keeps for the service ----
+
+%% `Kind` says what it is, and `Bound` to which row it belongs.
+seal_row(#{number := Number, seals := Keys} = Seal, Kind, Bound, Text) ->
+    Sealed = seal_text(maps:get(Number, Keys), seal_nonce(), seal_place(Seal, Kind, Number, Bound), seal_pad(Text)),
+    <<Number, Sealed/binary>>.
+
+seal_row_open(#{seals := Keys} = Seal, Kind, Bound, <<Number, Sealed/binary>>) when is_map_key(Number, Keys) ->
+    case seal_open(maps:get(Number, Keys), seal_place(Seal, Kind, Number, Bound), Sealed) of
+        error -> error;
+        Text -> seal_unpad(Text)
+    end;
+seal_row_open(_, _, _, _) -> error.
+
+seal_place(#{scope := Scope}, Kind, Number, Bound) -> [Kind, Scope, <<Number:64>> | Bound].
+
+%% The same text always gives the same seal, for a link in a page. The nonce is a keyed digest of
+%% every byte that is sealed or bound, so two texts share one as seldom as two random ones do. The
+%% length is not rounded: it is the same for all.
+seal_same(#{number := Number, seals := Keys} = Seal, Kind, Bound, Text) ->
+    Place = seal_place(Seal, Kind, Number, Bound),
+    <<Nonce:24/binary, _/binary>> = seal_index(Seal, <<"same">>, [Place, Text]),
+    <<Number, (seal_text(maps:get(Number, Keys), Nonce, Place, Text))/binary>>.
+
+seal_same_open(#{seals := Keys} = Seal, Kind, Bound, <<Number, Sealed/binary>>) when is_map_key(Number, Keys) ->
+    seal_open(maps:get(Number, Keys), seal_place(Seal, Kind, Number, Bound), Sealed);
+seal_same_open(_, _, _, _) -> error.
+
+%% ---- one version of a record ----
+
+%% What the ledger keeps of a command: what the host says about it, and the part with the fields of
+%% the program. A command has its request itself in `asked`, and its version only the digest. The
+%% salt belongs to that, and the queue and the followers know a commit by the first text. So
+%% whoever seals a version again passes both on as they are, and never writes them anew.
+seal_texts(Command) ->
+    {Value, About} = maps:take(<<"value">>, Command),
+    Part = iolist_to_binary([crypto:strong_rand_bytes(16), json:encode(Value)]),
+    Told = case About of
+        #{<<"asked">> := Request} -> About#{<<"asked">> := seal_asked(Part, Request)};
+        _ -> About
+    end,
+    [iolist_to_binary(json:encode(Told)), Part].
+
+seal_asked(<<Salt:16/binary, _/binary>>, Request) ->
+    binary:encode_hex(seal_mac(Salt, seal_form(Request)), lowercase).
+
+%% The names of the fields in the head. A program without a type has none to name, and its value
+%% can have any number of them.
+seal_names(Value) ->
+    case aiv_shape() of <<"raw">> -> []; _ -> lists:sort(maps:keys(Value)) end.
+
+seal_frame(Seal, Position, Command) -> seal_frame(Seal, Position, Command, seal_texts(Command)).
+
+seal_frame(#{number := Number, seals := Keys} = Seal, Position, #{<<"value">> := Value} = Command, [About, Fields]) ->
+    true = byte_size(About) + byte_size(Fields) =< ?MAX_FRAME,
+    [Request, Entity, Revision] = Row = seal_metadata(Seal, Command),
+    {Key, Names, Nonce} = {maps:get(Number, Keys), seal_names(Value), seal_nonce()},
+    Part = seal_text(Key, seal_nonce(), seal_part(Seal, Number, Position, Row, Nonce, Names), seal_pad(Fields)),
+    Parts = iolist_to_binary(json:encode([[byte_size(Part), [], Names]])),
+    Text = seal_pad([<<(byte_size(Parts)):32>>, Parts, About]),
+    Size = iolist_size(Text) + 40,
+    Head = seal_text(Key, Nonce, seal_head(Seal, Number, Position, Row, Size), Text),
+    [Request, Entity, Revision, <<Number, Size:24, Head/binary, Part/binary>>];
+seal_frame(_, _, _, _) -> error(seal).
+
+seal_head(Seal, Number, Position, Row, Size) ->
+    seal_place(Seal, <<"head">>, Number, [<<Size:64>> | seal_version(Position, Row)]).
+
+%% A part belongs to one head, and to the fields that this head names.
+seal_part(Seal, Number, Position, Row, Nonce, Names) ->
+    seal_place(Seal, <<"part">>, Number, [Nonce, [], Names | seal_version(Position, Row)]).
+
+seal_version(Position, [Request, Entity, Revision])
         when byte_size(Request) =:= 32, byte_size(Entity) =:= 32,
              Revision > 0, Revision =< 9223372036854775807 ->
-    <<Context/binary, 0, Position:64, Request/binary, Entity/binary, Revision:64>>.
+    [<<Position:64>>, Request, Entity, <<Revision:64>>].
 
-seal_frame(Seal, Position, Command, Bytes) ->
-    [Request, Entity, Revision] = seal_metadata(Seal, Command),
-    AAD = seal_aad(Seal, Position, Request, Entity, Revision),
-    [Request, Entity, Revision, seal_pack(Seal, AAD, Bytes)].
+%% The head alone. `Whole` is the size of the version, and `Start` its first bytes with the whole
+%% head in them.
+open_head(#{seals := Keys} = Seal, Position, [Request, Entity, Revision, Whole, <<Number, Size:24, Head:Size/binary, _/binary>>])
+        when is_map_key(Number, Keys) ->
+    Text = seal_unpad(seal_open(maps:get(Number, Keys), seal_head(Seal, Number, Position, [Request, Entity, Revision], Size), Head)),
+    <<Length:32, Parts:Length/binary, About/binary>> = Text,
+    [[Rest, [], Names]] = json:decode(Parts),
+    Whole = 4 + Size + Rest,
+    {Names, About};
+open_head(_, _, _) -> error(seal).
 
-%% Keep the 12-byte nonce and complete 16-byte tag separate from the
-%% ciphertext until the final encoding, so both formats copy the body once.
-seal_encrypt(#{algorithm := Cipher, data := Key}, AAD, Bytes) ->
-    Nonce = crypto:strong_rand_bytes(12),
-    {Body, Tag} = crypto:crypto_one_time_aead(Cipher, Key, Nonce, Bytes, AAD, 16, true),
-    {<<Nonce/binary, Tag/binary>>, Body}.
-
-seal_original(Seal, AAD, Bytes) ->
-    {NonceTag, Body} = seal_encrypt(Seal, AAD, Bytes),
-    <<NonceTag/binary, Body/binary>>.
-
--ifdef(AIV_DOCUMENTS).
-%% The page proof authenticates the existing keyed indexes and revision
-%% independently of the payload. Bind the format to the AEAD too, so that
-%% stripping the proof cannot turn a new frame into a valid legacy one.
-seal_profile(Expand) -> #{revision => Expand(<<"document-revision-v1">>)}.
-
-seal_revision_mac(#{revision := Key}, AAD, Size, NonceTag)
-        when Size > 68, Size =< ?MAX_FRAME + 28, byte_size(NonceTag) =:= 28 ->
-    crypto:mac(hmac, sha256, Key, [AAD, <<Size:32>>, NonceTag]).
-
-%% Keep the entire 1 MiB command budget and the existing SQL constraints.
-%% Only the last 40 bytes of that budget require the original encoding.
-seal_pack(Seal, AAD, Bytes) when byte_size(Bytes) =< ?MAX_FRAME - 40 ->
-    Bound = <<AAD/binary, "AIVDOC01">>,
-    {NonceTag, Body} = seal_encrypt(Seal, Bound, Bytes),
-    Proof = seal_revision_mac(Seal, Bound, byte_size(Body) + 68, NonceTag),
-    <<"AIVDOC01", Proof/binary, NonceTag/binary, Body/binary>>;
-seal_pack(Seal, AAD, Bytes) -> seal_original(Seal, AAD, Bytes).
-
-%% A legacy random nonce can also begin with the marker. In that case
-%% only a full legacy AEAD check can establish a valid revision.
-seal_header(Seal, AAD, Size, <<"AIVDOC01", Proof:32/binary, NonceTag:28/binary, _/binary>>) ->
-    Bound = <<AAD/binary, "AIVDOC01">>,
-    case crypto:hash_equals(Proof, seal_revision_mac(Seal, Bound, Size, NonceTag)) of
-        true -> {indexed, Bound};
-        false -> unverified
-    end.
-
-seal_unpack(Seal, AAD, <<"AIVDOC01", _:32/binary, Encrypted/binary>> = Frame) ->
-    case seal_header(Seal, AAD, byte_size(Frame), Frame) of
-        {indexed, Bound} -> {Bound, Encrypted};
-        unverified -> {AAD, Frame}
-    end;
-seal_unpack(_, AAD, Frame) -> {AAD, Frame}.
--else.
-seal_profile(_) -> #{}.
-seal_pack(Seal, AAD, Bytes) -> seal_original(Seal, AAD, Bytes).
-seal_unpack(_, AAD, Frame) -> {AAD, Frame}.
--endif.
-
--ifdef(AIV_GATED).
--define(PARSE_STORED(Bytes), gate_stored(Bytes)).
--else.
--define(PARSE_STORED(Bytes), parse(Bytes)).
--endif.
-
-open_frame(#{algorithm := Cipher, data := Key} = Seal, Position, [Request, Entity, Revision, Frame])
-        when byte_size(Frame) > 28, byte_size(Frame) =< ?MAX_FRAME + 28 ->
-    Base = seal_aad(Seal, Position, Request, Entity, Revision),
-    {AAD, <<Nonce:12/binary, Tag:16/binary, Body/binary>>} = seal_unpack(Seal, Base, Frame),
-    Bytes = crypto:crypto_one_time_aead(Cipher, Key, Nonce, Body, AAD, Tag, false),
-    true = is_binary(Bytes),
-    {write, Command} = ?PARSE_STORED(Bytes),
-    [Request, Entity, Revision] = seal_metadata(Seal, Command),
-    {Command, Bytes}.
+open_frame(#{seals := Keys} = Seal, Position, [Request, Entity, Revision, Frame]) when byte_size(Frame) =< ?MAX_SEALED ->
+    Row = [Request, Entity, Revision],
+    {Names, About} = open_head(Seal, Position, Row ++ [byte_size(Frame), Frame]),
+    <<Number, Size:24, Head:Size/binary, Part/binary>> = Frame,
+    Bound = seal_part(Seal, Number, Position, Row, binary:part(Head, 0, 24), Names),
+    <<_:16/binary, Json/binary>> = Fields = seal_unpad(seal_open(maps:get(Number, Keys), Bound, Part)),
+    Value = json:decode(Json),
+    Names = seal_names(Value),
+    Command = (json:decode(About))#{<<"value">> => Value},
+    ok = ?STORED(Command),
+    Row = seal_metadata(Seal, Command),
+    {Command, [About, Fields]};
+open_frame(_, _, _) -> error(seal).

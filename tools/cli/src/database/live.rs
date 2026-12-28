@@ -3,7 +3,7 @@ use aiv_transition::show::{self, Message, Name, Shown};
 use aiv_transition::shown;
 use super::*;
 use crate::{
-    db_policy::{self, KindRow, Plan},
+    db_policy::{self, KindRow, Plan, Wrapped},
     runtime,
 };
 use aiv_postgres::endpoint;
@@ -13,11 +13,11 @@ use std::{fs, path::Path, process::Stdio, time::Duration};
 /// Run only the trusted codec under the local provider. Application source,
 /// environment key references and credentials never enter the probe.
 pub(crate) fn probe_cipher(app: &Checked) -> Result<()> {
-    let (seal, _) = contract(app)?;
+    contract(app)?;
     let fail = || {
         Diagnostic::project(
             "P423",
-            "Could not confirm the configured cipher with the local OTP storage codec.",
+            "Could not confirm the cipher with the local OTP storage codec.",
         )
     };
     let stage = tempfile::tempdir()?;
@@ -32,16 +32,15 @@ pub(crate) fn probe_cipher(app: &Checked) -> Result<()> {
         .env_remove("ERL_LIBS")
         .env("ERL_FLAGS", "+S 1:1 +A 1")
         .arg("probe.escript")
-        .arg(&seal.cipher)
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .output()
         .map_err(|_| fail())?;
     let result: Value = serde_json::from_slice(&output.stdout).map_err(|_| fail())?;
     if !output.status.success()
-        || result["cipher"] != seal.cipher
+        || result["known_answers"] != true
         || result["round_trip"] != true
-        || result["rejected"] != json!(["changed_tag", "changed_revision", "wrong_scope"])
+        || result["rejected"] != json!(["changed_tag", "changed_revision", "wrong_scope", "wrong_key"])
         || !result["providers"]
             .as_array()
             .is_some_and(|libs| !libs.is_empty() && libs.iter().all(Value::is_string))
@@ -50,7 +49,7 @@ pub(crate) fn probe_cipher(app: &Checked) -> Result<()> {
     {
         return Err(fail());
     }
-    show::json(&json!({"ok":true,"scope":"local_storage_codec","cipher":seal.cipher,
+    show::json(&json!({"ok":true,"scope":"local_storage_codec","cipher":result["cipher"],"known_answers":true,
         "providers":result["providers"],"otp":result["otp"],"signatures":result["signatures"],
         "round_trip":true,"rejected":result["rejected"],
         "unverified":["deployment_key","database","service_process"]}));
@@ -88,8 +87,6 @@ pub(crate) fn policy_template(
         sessions,
         role,
         shape: "",
-        cipher: "",
-        key_id: "",
         proof: "",
     };
     // An import of old history has no people in the database.
@@ -221,13 +218,15 @@ enum HostInputs<'a> {
     Cluster(&'a str, &'a str),
 }
 
+fn mode(app: &Checked) -> HostInputs<'static> {
+    match app.shards().is_empty() {
+        true => HostInputs::Operator,
+        false => HostInputs::SelectedPrimary,
+    }
+}
+
 fn host(app: &Checked, program: &Path, seal: &Seal, args: &[&str]) -> Result<Vec<u8>> {
-    let mode = if app.shards().is_empty() {
-        HostInputs::Operator
-    } else {
-        HostInputs::SelectedPrimary
-    };
-    host_with(program, seal, args, mode)
+    host_with(program, seal, args, mode(app))
 }
 
 fn host_with(program: &Path, seal: &Seal, args: &[&str], mode: HostInputs<'_>) -> Result<Vec<u8>> {
@@ -281,23 +280,43 @@ fn with_people(app: &Checked) -> Result<()> {
     }
 }
 
-/// What the host says about the key and about each kind of record, before anything connects.
+/// What the host says about the keys of a namespace and about each kind of record.
 #[derive(Default)]
 struct Confirmed {
     proof: String,
+    /// The wrapped keys in the line that the host reads.
+    line: String,
+    /// New keys, if there is no namespace yet.
+    keys: Option<Wrapped>,
     kinds: Vec<KindRow>,
     /// The kinds of which everybody reads a part, with their names.
     open: Vec<(i64, String)>,
 }
 
-fn confirmed(app: &Checked, bytes: &[u8]) -> Result<Confirmed> {
-    if app.rows.is_none() {
-        let proof = check_proof(bytes)?.to_owned();
-        return Ok(Confirmed { proof, ..Confirmed::default() });
-    }
+/// Open the keys of a namespace, or make new ones if it has none. The host has the root key and
+/// no way to the database, and here it is the other way round.
+fn confirm(app: &Checked, program: &Path, ns: &str, row: Option<Wrapped>, mode: HostInputs<'_>) -> Result<Confirmed> {
+    let hex = |bytes: &[u8]| bytes.iter().map(|byte| format!("{byte:02x}")).collect::<String>();
+    let line = |row: &Wrapped| format!("{} {}", hex(&row.mark), hex(&row.sealed));
+    let stored = row.as_ref().map(line).unwrap_or_default();
+    let seal = contract(app)?.0;
+    let check = if app.rows.is_some() { "--people-check" } else { "--key-check" };
+    let bytes = host_input(program, seal, &[check, ns], mode, Some(&stored))?;
     let bad = || Diagnostic::project("P403", "The host did not confirm the key.");
-    let all: Value = serde_json::from_slice(bytes).map_err(|_| bad())?;
+    let all: Value = serde_json::from_slice(&bytes).map_err(|_| bad())?;
+    match all["refused"].as_str() {
+        Some("other_root") => return Err(Diagnostic::project("P403", other_root(&seal.key_env, ns))),
+        // Without a confirmation the next step finds a contract that does not fit, and says so.
+        Some(_) => return Ok(Confirmed::default()),
+        None => {}
+    }
     let proof = check_proof(all["proof"].as_str().ok_or_else(bad)?.as_bytes())?.to_owned();
+    let field = |name: &str| all[name].as_str().map(|text| unhex(text).ok_or_else(bad)).transpose();
+    let keys = match (field("mark")?, field("sealed")?) {
+        (Some(mark), Some(sealed)) => Some(Wrapped { mark, sealed }),
+        _ => None,
+    };
+    let line = keys.as_ref().map_or(stored, line);
     let kind = |row: &Value| {
         Some(KindRow {
             kind: row["kind"].as_i64()?,
@@ -309,11 +328,28 @@ fn confirmed(app: &Checked, bytes: &[u8]) -> Result<Confirmed> {
             sealed: unhex(row["sealed"].as_str()?)?,
         })
     };
-    let kinds = all["kinds"].as_array().ok_or_else(bad)?.iter().map(kind);
+    let kinds = all["kinds"].as_array().into_iter().flatten().map(kind);
     let kinds = kinds.collect::<Option<_>>().ok_or_else(bad)?;
     let open = all["kinds"].as_array().into_iter().flatten().filter(|row| row["open"] == true);
     let open = open.filter_map(|row| Some((row["kind"].as_i64()?, row["name"].as_str()?.to_owned()))).collect();
-    Ok(Confirmed { proof, kinds, open })
+    Ok(Confirmed { proof, line, keys, kinds, open })
+}
+
+fn other_root(variable: &str, ns: &str) -> String {
+    format!(
+        "The key in {variable} is not the one that wraps the keys of the namespace {ns}. Give the one with which it was deployed or last migrated. If that is this one, somebody has put older tables in the place of yours. Give no older key then, because after a leak it is the leaked one."
+    )
+}
+
+/// Only the keys of the namespace seal and open the rows of its people.
+fn opened(own: &Confirmed) -> Result<()> {
+    match own.proof.is_empty() {
+        true => Err(Diagnostic::project(
+            "P404",
+            "The keys of this namespace do not open for this program. Run audit, which says why.",
+        )),
+        false => Ok(()),
+    }
 }
 
 fn unhex(text: &str) -> Option<Vec<u8>> {
@@ -411,17 +447,13 @@ fn person_row(
     program: &Path,
     seal: &Seal,
     plan: &Plan<'_>,
+    own: &Confirmed,
     person: &str,
     digest: &str,
 ) -> Result<[Vec<u8>; 3]> {
     let args = ["--people-row", plan.namespace, person];
-    sealed_row(&host_input(
-        program,
-        seal,
-        &args,
-        HostInputs::Operator,
-        Some(digest),
-    )?)
+    let input = format!("{}\n{digest}", own.line);
+    sealed_row(&host_input(program, seal, &args, HostInputs::Operator, Some(&input))?)
 }
 
 /// Write a record that the host has sealed for its owner. The answer says whether it is new.
@@ -438,6 +470,7 @@ fn started(db: &mut Client, plan: &Plan<'_>, bytes: &[u8]) -> Result<bool> {
         person: &person,
         grant: &grant,
         history: &history,
+        at: row["at"].as_i64().ok_or_else(bad)?,
         role: row["role"].as_i64().and_then(|role| role.try_into().ok()).ok_or_else(bad)?,
     };
     db_policy::own_record(db, plan, &start).map_err(|e| Diagnostic::project("P407", e))
@@ -503,7 +536,7 @@ fn host_input(
         | ["--people-start", _, _, _, _, _] => (),
         ["--verify", _] => inputs.push("AIV_DATABASE_URL"),
         ["--import-v1" | "--people-kinds", _] | ["--people-told", _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
-        ["--migrate", _, _, _, previous] => inputs.extend(["AIV_ADMIN_DATABASE_URL", *previous]),
+        ["--migrate", _, previous, _] => inputs.extend(["AIV_ADMIN_DATABASE_URL", *previous]),
         _ => return Err(error()),
     }
     let mut cmd = if let HostInputs::Local(value) = mode {
@@ -822,12 +855,6 @@ impl Target {
         epoch: i64,
     ) -> Result<()> {
         let (seal, role) = contract(app)?;
-        let proof = host_with(
-            program,
-            seal,
-            &["--key-check", &self.postgres],
-            HostInputs::Local(key.as_ref()),
-        )?;
         let digest = check_fingerprint(host_with(
             program,
             seal,
@@ -835,9 +862,10 @@ impl Target {
             HostInputs::Local(identity.as_os_str()),
         )?)?;
         let shape = runtime::contract_shape(app);
-        let plan = self.plan(app, &shape, check_proof(&proof)?)?;
         let mut client = connect_with_roots(true, role, db.admin_url(), None)?.0;
-        db_policy::deploy(&mut client, &plan).map_err(|e| Diagnostic::project("P407", e))?;
+        let own = self.keys(app, program, &shape, &mut client, HostInputs::Local(key.as_ref()))?;
+        let plan = self.plan(app, &shape, &own.proof)?;
+        db_policy::deploy(&mut client, &plan, own.keys.as_ref()).map_err(|e| Diagnostic::project("P407", e))?;
         db_policy::activate(&mut client, &plan, epoch, &digest).map_err(|_| unconfirmed_directory())?;
         let mut service = connect_with_roots(false, role, db.service_url(), None)?.0;
         let audit = db_policy::audit_state(&mut service, &plan).map_err(invalid)?;
@@ -854,7 +882,7 @@ impl Target {
         shape: &'a str,
         proof: &'a str,
     ) -> Result<Plan<'a>> {
-        let (seal, role) = contract(app)?;
+        let role = contract(app)?.1;
         if !name(&self.postgres) {
             return Err(invalid(
                 "Use a lowercase PostgreSQL namespace matching [a-z][a-z0-9_]{0,40}.",
@@ -869,34 +897,45 @@ impl Target {
             sessions: crate::web::sessions(app),
             role,
             shape,
-            cipher: &seal.cipher,
-            key_id: &seal.key_id,
             proof,
         })
+    }
+
+    /// The keys that the namespace has now, or new ones.
+    fn keys(&self, app: &Checked, program: &Path, shape: &str, db: &mut Client, mode: HostInputs<'_>) -> Result<Confirmed> {
+        let row = db_policy::wrapped(db, &self.plan(app, shape, "")?).map_err(|e| Diagnostic::project("P404", e))?;
+        confirm(app, program, &self.postgres, row, mode)
     }
 
     fn execute<T>(
         &self,
         app: &Checked,
-        run: impl FnOnce(&Path, &Plan<'_>) -> Result<T>,
+        admin: bool,
+        run: impl FnOnce(&Path, &Plan<'_>, &Confirmed, &mut Client) -> Result<T>,
     ) -> Result<T> {
-        self.execute_with(app, |program, plan, _| run(program, plan))
+        self.execute_with(app, admin, |program, plan, own, db, _| run(program, plan, own, db))
     }
 
+    /// With a connection of the deployment login or of the service, and its key exchange.
     fn execute_with<T>(
         &self,
         app: &Checked,
-        run: impl FnOnce(&Path, &Plan<'_>, &Confirmed) -> Result<T>,
+        admin: bool,
+        run: impl FnOnce(&Path, &Plan<'_>, &Confirmed, &mut Client, &'static str) -> Result<T>,
     ) -> Result<T> {
         selected_primary(app)?;
         let shape = runtime::contract_shape(app);
-        let check = if app.rows.is_some() { "--people-check" } else { "--key-check" };
         self.plan(app, &shape, "")?;
         let temp = tempfile::tempdir()?;
         let program = runtime::compile(app, temp.path())?;
-        let bytes = host(app, &program, contract(app)?.0, &[check, &self.postgres])?;
-        let own = confirmed(app, &bytes)?;
-        run(&program, &self.plan(app, &shape, &own.proof)?, &own)
+        let mut db = connected(admin, contract(app)?.1);
+        // Without a database the host still says whether it has a key at all.
+        let own = match &mut db {
+            Ok((db, _)) => self.keys(app, &program, &shape, db, mode(app))?,
+            Err(_) => confirm(app, &program, &self.postgres, None, mode(app))?,
+        };
+        let (mut db, key_exchange) = db?;
+        run(&program, &self.plan(app, &shape, &own.proof)?, &own, &mut db, key_exchange)
     }
 
     /// Add a token of a person, or remove one or all of them. The host seals the row,
@@ -914,16 +953,16 @@ impl Target {
             ));
         }
         with_people(app)?;
-        self.execute(app, |program, plan| {
+        self.execute(app, true, |program, plan, own, db| {
+            opened(own)?;
             let seal = contract(app)?.0;
-            let mut db = connect(true, plan.role)?;
             let (row, digest) = match change {
                 People::RemoveAll(_) => (
-                    person_row(program, seal, plan, person, &"0".repeat(64))?,
+                    person_row(program, seal, plan, own, person, &"0".repeat(64))?,
                     None,
                 ),
                 People::Add(_, digest) | People::Remove(_, digest) => (
-                    person_row(program, seal, plan, person, digest)?,
+                    person_row(program, seal, plan, own, person, digest)?,
                     Some(digest),
                 ),
             };
@@ -936,7 +975,7 @@ impl Target {
                     person: index,
                     sealed,
                 };
-                if !db_policy::add_token(&mut db, plan, &token).map_err(failed)? {
+                if !db_policy::add_token(db, plan, &token).map_err(failed)? {
                     return Err(people_needed(
                         "Another person has this token. Give each person tokens of their own.",
                     ));
@@ -945,7 +984,7 @@ impl Target {
             } else {
                 let token = digest.map(|_| token.as_slice());
                 let removed =
-                    db_policy::remove_tokens(&mut db, plan, index, token).map_err(failed)?;
+                    db_policy::remove_tokens(db, plan, index, token).map_err(failed)?;
                 if removed == 0 {
                     return Err(people_needed(match change {
                         People::RemoveAll(_) => {
@@ -964,7 +1003,8 @@ impl Target {
     /// A line for each person who has a token or records.
     pub(crate) fn list_people(&self, app: &Checked) -> Result<()> {
         with_people(app)?;
-        self.execute(app, |program, plan| {
+        self.execute(app, true, |program, plan, own, _| {
+            opened(own)?;
             let failed = || {
                 Diagnostic::project(
                     "P404",
@@ -1014,10 +1054,11 @@ impl Target {
             }
             _ => {}
         }
-        self.execute(app, |program, plan| {
-            let bytes = host(app, program, contract(app)?.0, &["--people-start", plan.namespace, person, kind, key, "3"])?;
-            let mut db = connect(true, plan.role)?;
-            let new = started(&mut db, plan, &bytes)?;
+        self.execute(app, true, |program, plan, own, db| {
+            opened(own)?;
+            let args = ["--people-start", plan.namespace, person, kind, key, "3"];
+            let bytes = host_input(program, contract(app)?.0, &args, mode(app), Some(&own.line))?;
+            let new = started(db, plan, &bytes)?;
             show::json(&json!({"ok":true,"namespace":plan.namespace,"person":person,"owns":format!("{kind}={key}"),"new":new}));
             Ok(())
         })
@@ -1035,22 +1076,22 @@ impl Target {
         epoch: i64,
     ) -> Result<()> {
         let (seal, role) = contract(app)?;
-        let ask = |args: &[&str], input: Option<&str>| {
-            host_input(program, seal, args, HostInputs::Local(key.as_ref()), input)
-        };
-        let own = confirmed(app, &ask(&["--people-check", &self.postgres], None)?)?;
         let shape = runtime::contract_shape(app);
-        let plan = self.plan(app, &shape, &own.proof)?;
         let mut client = connect_with_roots(true, role, db.admin_url(), None)?.0;
+        let own = self.keys(app, program, &shape, &mut client, HostInputs::Local(key.as_ref()))?;
+        let plan = self.plan(app, &shape, &own.proof)?;
         let failed = |e| Diagnostic::project("P407", e);
-        db_policy::deploy(&mut client, &plan).map_err(failed)?;
+        db_policy::deploy(&mut client, &plan, own.keys.as_ref()).map_err(failed)?;
+        let ask = |args: &[&str], input: &str| {
+            host_input(program, seal, args, HostInputs::Local(key.as_ref()), Some(&format!("{}\n{input}", own.line)))
+        };
         let again = |kinds: &[i64]| {
             let mode = HostInputs::Development(key, db.admin_url());
             told(host_input(program, seal, &["--people-told", &self.postgres, &numbers(kinds)], mode, None))
         };
         db_policy::activate_people(&mut client, &plan, epoch, &activation(app, &own)?, &[], again).map_err(unchanged)?;
         for (person, digest) in people {
-            let row = ask(&["--people-row", &self.postgres, person], Some(digest))?;
+            let row = ask(&["--people-row", &self.postgres, person], digest)?;
             let [token, person, sealed] = &sealed_row(&row)?;
             let row = db_policy::Token {
                 token,
@@ -1062,14 +1103,14 @@ impl Target {
         let first = app.kinds.iter().filter(|kind| epoch == 0 && kind.within.is_none() && kind.owned().is_none());
         for kind in first {
             for (person, role) in [("owner", "3"), ("editor", "2"), ("member", "1")] {
-                let row = ask(&["--people-start", &self.postgres, person, &kind.name, STARTED, role], None)?;
+                let row = ask(&["--people-start", &self.postgres, person, &kind.name, STARTED, role], "")?;
                 started(&mut client, &plan, &row)?;
             }
         }
         Ok(())
     }
 
-    pub fn deploy(&self, app: &Checked, dry: bool, upgrade: bool) -> Result<()> {
+    pub fn deploy(&self, app: &Checked, dry: bool) -> Result<()> {
         let issuer = std::env::var_os("AIV_ISSUER_ROLE");
         let issuer = issuer
             .as_deref()
@@ -1077,7 +1118,6 @@ impl Target {
             .transpose()?;
         if issuer.is_some()
             && (dry
-                || upgrade
                 || !app.shards().is_empty()
                 || !app
                     .gate
@@ -1088,27 +1128,18 @@ impl Target {
                 "An online issuer requires deployment of a fresh single-primary publication namespace.",
             ));
         }
-        if upgrade && app.gate.is_none() {
-            return Err(invalid(
-                "--upgrade-access requires an existing ledger with roles.",
-            ));
-        }
         if dry {
             show::page(&db_policy::sql(&self.plan(app, "", "")?).map_err(invalid)?);
             return Ok(());
         }
         let people = app.rows.is_some();
-        self.execute(app, |_, plan| {
-            let mut db = connect(true, plan.role)?;
-            if upgrade {
-                db_policy::upgrade_access(&mut db, plan, &runtime::storage_shape(app))
-            } else {
-                db_policy::deploy_with_issuer(&mut db, plan, issuer)
-            }
-            .map_err(|e| Diagnostic::project("P407", e))?;
+        let seal = contract(app)?.0;
+        self.execute(app, true, |_, plan, own, db| {
+            db_policy::deploy_with_issuer(db, plan, own.keys.as_ref(), issuer)
+                .map_err(|e| Diagnostic::project("P407", e))?;
             let mut report = json!({
                 "ok": true, "namespace": plan.namespace, "role": plan.role,
-                "cipher": plan.cipher, "key_id": plan.key_id,
+                "cipher": seal.cipher, "key_id": seal.key_id,
             });
             if people {
                 report["people"] = json!("database");
@@ -1166,23 +1197,21 @@ impl Target {
         if !leave.is_empty() && (disable || !people) {
             return Err(Diagnostic::project("P421", "--leave gives up a kind of record of a service whose people are in the database, while its forms are activated."));
         }
-        self.execute_with(app, |program, plan, own| {
+        self.execute(app, true, |program, plan, own, db| {
             let Some(expect) = expect else {
-                let mut db = connect(true, plan.role)?;
                 if people {
                     left_kinds(app, program, plan, leave)?;
                 }
-                return self.foresee(app, program, plan, own, &mut db);
+                return self.foresee(app, program, plan, own, db);
             };
             if people && !disable {
-                let mut db = connect(true, plan.role)?;
-                if !db_policy::namespace_people(&mut db, &self.postgres).map_err(invalid)? {
+                if !db_policy::namespace_people(db, &self.postgres).map_err(invalid)? {
                     return Err(Diagnostic::project("P407", db_policy::elsewhere(true)));
                 }
                 let left = left_kinds(app, program, plan, leave)?;
                 let seal = contract(app)?.0;
                 let again = |kinds: &[i64]| told(host(app, program, seal, &["--people-told", plan.namespace, &numbers(kinds)]));
-                let epoch = db_policy::activate_people(&mut db, plan, expect, &activation(app, own)?, &left, again)
+                let epoch = db_policy::activate_people(db, plan, expect, &activation(app, own)?, &left, again)
                     .map_err(unchanged)?;
                 show::json(&json!({"ok":true,"namespace":plan.namespace,"epoch":epoch,"enabled":true}));
                 return Ok(());
@@ -1207,9 +1236,8 @@ impl Target {
             } else {
                 directory_binding(program, contract(app)?.0, plan.namespace)?
             };
-            let mut db = connect(true, plan.role)?;
             let epoch = db_policy::activate_directory(
-                &mut db,
+                db,
                 plan,
                 expect,
                 &digest,
@@ -1234,16 +1262,15 @@ impl Target {
             return Err(unconfirmed_directory());
         }
         let people = app.rows.is_some();
-        self.execute_with(app, |program, plan, own| {
+        self.execute_with(app, false, |program, plan, own, db, key_exchange| {
             let seal = contract(app)?.0;
-            let (mut db, key_exchange) = connected(false, plan.role)?;
             // Without a file, the forms of the project are what an operator activates.
             let approved = || match people {
                 true => Ok(app.rows.as_ref().map_or(String::new(), |rows| rows.digest.clone())),
                 false => directory_fingerprint(program, seal, plan.namespace),
             };
             let (grants, history_rows) = audit_samples(
-                || audit_catalog(app, &mut db, plan, own),
+                || audit_catalog(app, db, plan, own),
                 active.then_some(approved),
                 || {
                     deep.then(|| {
@@ -1295,13 +1322,8 @@ impl Target {
                     "P440" => Diagnostic::project("P440", format!("{var}: {}", why.message)),
                     _ => Diagnostic::project("P402", format!("Check {var} and its service login.")),
                 })?;
-            let proof = host_with(
-                &program,
-                seal,
-                &["--key-check", ns],
-                HostInputs::Cluster(id, &url),
-            )?;
-            let grants = catalog(&mut db, check_proof(&proof)?)?;
+            let proof = self.keys(app, &program, &shape, &mut db, HostInputs::Cluster(id, &url))?.proof;
+            let grants = catalog(&mut db, &proof)?;
             nodes.push((id, url, db, proof, grants, key_exchange));
         }
         let directory = || directory_fingerprint(&program, seal, ns);
@@ -1356,7 +1378,7 @@ impl Target {
             return Err(unconfirmed_directory());
         }
         for (_, _, mut db, proof, grants, _) in nodes {
-            if catalog(&mut db, check_proof(&proof)?)? != grants {
+            if catalog(&mut db, &proof)? != grants {
                 return Err(unconfirmed_directory());
             }
         }
@@ -1488,7 +1510,7 @@ impl Target {
         Ok(())
     }
 
-    pub fn migrate(&self, app: &Checked, from: Option<&Path>) -> Result<()> {
+    pub fn migrate(&self, app: &Checked, from: Option<&Path>, leaked: bool) -> Result<()> {
         let (new, role) = contract(app)?;
         if (app.mode == Entry::Private || !app.kinds.is_empty()) && from.is_none() {
             return Err(invalid("Protected histories have no plaintext v1 format."));
@@ -1513,41 +1535,78 @@ impl Target {
             };
             if login != role || m.entry != app.entry {
                 return Err(invalid(
-                    "Keep the entry and service role unchanged during rotation.",
+                    "Keep the entry and service role unchanged while the key changes.",
                 ));
             }
-            if new.key_id == prior.key_id && new.cipher == prior.cipher {
-                return Err(invalid(
-                    "Select a different cipher or a new key_id for rotation.",
-                ));
+            if new.key_env == prior.key_env {
+                return Err(invalid(format!(
+                    "Both files name the variable {}, and this command needs both keys. Name another variable for the new key.",
+                    new.key_env
+                )));
             }
             Some(prior)
         } else {
             None
         };
-        self.execute(app, |program, plan| {
-            let mut db = connect(true, plan.role)?;
-            let out = if let Some(ref prior) = old {
-                host(app, program, new, &[
-                    "--migrate", plan.namespace, &prior.cipher, &prior.key_id, &prior.key_env,
-                ])?
-            } else {
-                host(app, program, new, &["--import-v1", plan.namespace])?
-            };
-            readable(&out, "P405", "Nothing was changed. These rows do not open with the old key:")?;
-            let rows = count(&out)?;
-            let issues = db_policy::audit(&mut db, plan).map_err(|_| {
-                Diagnostic::project("P406", "Commit confirmed. Post-migration catalog verification failed. Run audit before serving.")
-            })?;
-            if !issues.is_empty() {
-                return Err(Diagnostic::project("P406","Commit confirmed. Catalog drift detected. Run audit before serving."));
+        selected_primary(app)?;
+        let shape = runtime::contract_shape(app);
+        self.plan(app, &shape, "")?;
+        let temp = tempfile::tempdir()?;
+        let program = runtime::compile(app, temp.path())?;
+        let mut db = connect(true, role)?;
+        let out = match &old {
+            Some(prior) => {
+                let what = if leaked { "renew" } else { "wrap" };
+                host(app, &program, new, &["--migrate", &self.postgres, &prior.key_env, what])?
             }
-            show::json(&node_report(app, json!({
-                "ok": true, "namespace": plan.namespace, "cipher": plan.cipher,
-                "key_id": plan.key_id, "rows": rows,
-            }))?);
-            Ok(())
-        })
+            None => host(app, &program, new, &["--import-v1", &self.postgres])?,
+        };
+        let refused = |why: String| Err(Diagnostic::project("P405", format!("Nothing was changed. {why}")));
+        let told: Value = serde_json::from_slice(&out).unwrap_or_default();
+        match (told["refused"].as_str(), &old) {
+            (Some("same_root"), _) => {
+                return refused(format!(
+                    "The key in {} already opens the namespace {}. Either this change is done, or both variables have the same key.",
+                    new.key_env, self.postgres
+                ));
+            }
+            (Some("other_root"), Some(prior)) => return refused(other_root(&prior.key_env, &self.postgres)),
+            (Some("no_root"), Some(prior)) => {
+                return refused(format!(
+                    "Supply both keys, each as 64 hexadecimal digits: the old one in {} and the new one in {}.",
+                    prior.key_env, new.key_env
+                ));
+            }
+            (Some(_), _) => return refused("The keys of the namespace do not open for this program. Run audit, which says why.".into()),
+            (None, _) => {}
+        }
+        readable(&out, "P405", "Nothing was changed. These rows do not open with the old key:")?;
+        let rows = count(&out)?;
+        // Look at it as the next start of the service will.
+        let confirmed = self.keys(app, &program, &shape, &mut db, mode(app));
+        let issues = confirmed.and_then(|own| {
+            db_policy::audit(&mut db, &self.plan(app, &shape, &own.proof)?).map_err(invalid)
+        });
+        let issues = issues.map_err(|_| {
+            Diagnostic::project("P406", "Commit confirmed. Post-migration catalog verification failed. Run audit before serving.")
+        })?;
+        if !issues.is_empty() {
+            return Err(Diagnostic::project("P406","Commit confirmed. Catalog drift detected. Run audit before serving."));
+        }
+        let mut report = json!({
+            "ok": true, "namespace": self.postgres, "cipher": new.cipher,
+            "key_id": new.key_id, "rows": rows,
+        });
+        // Say which of the two changes it was, and for whom it is enough.
+        if old.is_some() {
+            report["note"] = json!(if leaked {
+                "Every record has new keys, and so do the people and their roles. A service that still runs has the old ones and refuses every request, so start it again with the new key. Whatever somebody copied before stays readable for them. No older key opens the records of today, so keep a copy of the new one: without it they are lost. A role or a token that they made is still there, so replace the tokens and look at the roles."
+            } else {
+                "The new key opens the namespace from now on. No record was touched, and a service that runs goes on. Give it the new key at its next start. This is enough when somebody who knew the old key leaves. It is not if one hand may have the old key and the row of the table keys from before, which is in every copy of the database: these two open the records of today as well. Then run the command again with another new key and --leaked. If you lose the new key, the same two are your way back."
+            });
+        }
+        show::json(&node_report(app, report)?);
+        Ok(())
     }
 }
 

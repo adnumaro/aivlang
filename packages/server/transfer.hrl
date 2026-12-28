@@ -46,12 +46,12 @@ transfer_batches(Conn, Seal, {Prefix, Project} = Scope, Destination,
 
 %% INSERT RETURNING supplies this statement's new frames. A second branch
 %% reads only preexisting rows in the same PostgreSQL statement snapshot.
-%% Authenticate both and match the original command bytes, including actor,
-%% patch and receipt. No application key or value is sent to PostgreSQL.
+%% Authenticate both and match the original texts of the command, with actor,
+%% request and receipt. No application key or value is sent to PostgreSQL.
 transfer_save(check, _) -> 0;
 transfer_save(_, []) -> 0;
 transfer_save({postgres, Conn, {Schema, Seal}}, Batch) ->
-    Frames = [pg_parameters(Seal, Command, Bytes) || {Command, Bytes} <- Batch],
+    Frames = [pg_parameters(Seal, Command, Texts) || {Command, Texts} <- Batch],
     Columns = [[lists:nth(I, Frame) || Frame <- Frames] || I <- lists:seq(1, 4)],
     #{rows := Saved} = pg_cached(Conn, <<"aiv_transfer">>, <<
         "WITH added AS (INSERT INTO ", Schema/binary, ".ledger(" ?AIV_COLUMNS ") "

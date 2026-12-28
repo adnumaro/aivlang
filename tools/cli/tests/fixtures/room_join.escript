@@ -114,6 +114,9 @@ request_trace(_, _, _, _, _) -> ok.
 web_rooms() -> error(unexpected).
 web_key(_) -> error(unexpected).
 seal_index(_, _, _) -> error(unexpected).
+seal_key(_) -> error(unexpected).
+seal_row(_, _, _, _) -> error(unexpected).
+seal_row_open(_, _, _, _) -> error(unexpected).
 pg_cached(_, _, _, _) -> error(unexpected).
 pg_options(_) -> error(unexpected).
 row(_, _) -> error(unexpected).

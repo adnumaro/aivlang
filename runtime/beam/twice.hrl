@@ -243,11 +243,18 @@ twice_said(_, _, _, _, _) -> done.
 
 twice_reads(World, Right, Name, Field) -> case twice_item(World, Right, Name) of #{Field := _} -> true; _ -> false end.
 
+%% A record as it is before it is sealed. Every host has the function that asks this, and only one with
+%% kinds of record gets here.
+twice_frame(#{<<"kind">> := Tag, <<"key">> := Key, <<"version">> := V} = Bound) ->
+    put(twice_bound, Bound),
+    [<<>>, <<Tag/binary, 0, Key/binary>>, V + 1, <<>>].
+
 -ifdef(AIV_KINDS).
 twice_height(Kind, Field) -> #{roles := #{Field := Role}} = kind(Kind), people_height(Role).
 
 twice_apply(World, Person, Intent) ->
-    Seal = #{twice => true, algorithm => aes_256_gcm, data => <<0:256>>, index => <<0:256>>, context => <<>>, proof => <<>>},
+    %% The same keys each time, because the program can store a reference that comes from them.
+    Seal = (seal_keys(<<>>, <<>>, [{Use, 1, <<0:256>>} || Use <- [?SEALS, ?FINDS, ?REFERS]]))#{twice => true},
     {_, commit} = people_apply(Intent, <<"walk">>, <<"walk">>, {postgres, {twice, World, Person}, {<<>>, Seal}}),
     commit.
 
@@ -258,9 +265,6 @@ twice_load(World, Person, Wanted) ->
     {#{name => <<"walk">>, person => <<1:256>>, sealed => <<>>, token => <<>>},
      #{Name => Record#{grant := {<<>>, <<>>}, shown => people_shown(kind(Kind), map_get(value, Record))}
        || {Kind, Key} = Name <- Wanted, Record <- walk_record(World, Person, Kind, Key)}}.
-twice_frame(#{<<"kind">> := Tag, <<"key">> := Key, <<"version">> := V} = Bound) ->
-    put(twice_bound, Bound),
-    [<<>>, <<Tag/binary, 0, Key/binary>>, V + 1, <<>>].
 twice_store(World, #{name := Kind} = K) ->
     #{<<"key">> := Key, <<"value">> := Next} = get(twice_bound),
     case walk_nameless(World, K, Key, Next) of

@@ -273,11 +273,11 @@ A name is permanent. The records and the roles of a person stay when their token
 
 The database learns more here: which rows belong to the same person, with which role, and when a role changed. It also sees how many kinds of record there are, which records are of one kind or lie in the same one, and which of them everybody may see. The names of people, kinds and records are encrypted. Each row that gives a right also has a seal, made with the key of the service. The service ignores a row whose seal does not fit, for example one that somebody copied to another record. `aivk audit --deep` finds such a row.
 
-A token or a role with a seal that does not fit gives no right, so removing its row takes nothing from anybody. `aivk audit --deep` and `aivk migrate` name each such row, up to a hundred at a time, as the condition that finds it, such as `tokens WHERE token='\x3f…'`. To remove one in the namespace `shop`, put `DELETE FROM aiv_tx_shop.` before that line and run the statement with the deployment login. The audit runs with the service login, which cannot read the history of the roles, so only `aivk migrate` names rows of `grant_history`. A line that starts with `ledger` is different: it is a version of a record. If it was a real one, removing it loses that version, so look for it in a backup first.
+A token or a role with a seal that does not fit gives no right, so removing its row takes nothing from anybody. `aivk audit --deep` and `aivk migrate --leaked` name each such row, up to a hundred at a time, as the condition that finds it, such as `tokens WHERE token='\x3f…'`. To remove one in the namespace `shop`, put `DELETE FROM aiv_tx_shop.` before that line and run the statement with the deployment login. The audit runs with the service login, which cannot read the history of the roles, so only `aivk migrate --leaked` names rows of `grant_history`. A line that starts with `ledger` is different: it is a version of a record. If it was a real one, removing it loses that version, so look for it in a backup first.
 
 A seal does not say when it was made. Somebody who can change the tables and has an old copy of a row can put it back: a token that the operator removed, or a role that the owner took away. The seal fits, so the revocation is undone, and `aivk audit --deep` still passes. They can also set back the count of the records that a person owns, and the person can then create more. They cannot change `share.by`, `write.by` or `owned` that way. The service compares them with its own forms at each write and refuses it if they differ, and `aivk audit` reports it. The page about storage lists [what else they can do](storage-keys-and-audit.md#somebody-who-writes-the-tables) and who notices it.
 
-[Another key](storage-keys-and-audit.md#the-key) ends that for the copies made before it: the service no longer accepts them. A row that somebody put back before the change is sealed again like every other one. Whoever has the old key can still read what was copied before the change.
+[New keys after a leak](storage-keys-and-audit.md#after-a-leak-of-the-key) end that for the copies made before them: the service no longer accepts them. A row that somebody put back before the change is sealed again like every other one. Whoever has the old key can still read what was copied before the change.
 
 Two more things are the operator's to protect:
 
@@ -288,9 +288,9 @@ PostgreSQL ends each statement of a request after 1.5 seconds, and the service s
 
 #### After a leak
 
-If somebody could have the key or a copy of the tables:
+If somebody could have the key and a copy of the tables, or only of the table `keys`:
 
-1. Change the key with `aivk migrate`. After a leak of the key, take a new value for it, because another `key_id` alone does not help.
+1. Take a new key and run `aivk migrate` with `--leaked`. Without that option the service keeps [the keys that encrypt the records](storage-keys-and-audit.md#the-key), and the old key opens them with the copy.
 2. Read `aivk people list`. Take away the tokens of every name that you do not know, with `aivk people remove`. A name that has records stays on the list, with no token.
 3. Replace every token of the people that you know. `aivk people remove` with only a name takes away all tokens of a person, also one that somebody else added. Then add a new one.
 4. Only then start the service again with the new key. A token that somebody else added works until step 3 takes it away.

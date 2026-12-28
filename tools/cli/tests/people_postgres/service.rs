@@ -494,7 +494,7 @@ fn a_list_goes_on_after_a_revocation_and_its_position_tells_nothing() {
     };
     assert_eq!(own(&page), keys[..2]);
     let next = page["next"].as_str().unwrap();
-    assert!(next.len() == 74 && !keys.iter().any(|key| next == key));
+    assert!(next.len() == 67 && !keys.iter().any(|key| next == key));
     // The same place has the same words, so a browser can keep a page with a link to it.
     assert_eq!(host.get("bob", "?limit=2")["next"], next);
     assert_ne!(host.get("alice", "?limit=2")["next"], next);
@@ -507,7 +507,7 @@ fn a_list_goes_on_after_a_revocation_and_its_position_tells_nothing() {
         (own(&page), &page["next"]),
         (keys[4..].to_vec(), &Value::Null)
     );
-    let broken = next.replace(&next[..1], if next.starts_with('0') { "1" } else { "0" });
+    let broken = format!("{}{}", &next[..66], if next.ends_with('A') { "E" } else { "A" });
     // Somebody with the list learns that the position is unknown, and nobody else does.
     for after in [&keys[0], "abc", &broken] {
         let path = format!("?after={after}");
@@ -537,7 +537,7 @@ fn a_row_with_a_foreign_seal_is_no_row() {
     for sealed in [
         "(SELECT sealed FROM $S.grants WHERE entity_key = r.entity_key AND role = 3)",
         "(SELECT sealed FROM $S.grants WHERE person = e.person AND role = 3)",
-        "decode(repeat('ab', 64), 'hex')",
+        "decode('01' || repeat('ab', 127), 'hex')",
     ] {
         app.space.run(&format!(
             "WITH e AS (SELECT person FROM $S.grants WHERE role = 1),

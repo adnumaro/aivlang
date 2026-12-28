@@ -1,28 +1,28 @@
 -ifdef(AIV_SHARDS).
 %% The sorted set of stable IDs and routing version are in aiv_shape().
-%% Include this primary's identity in key derivation as well. Swapping two
-%% URLs, aliasing primaries or opening a shard as a standalone service fails
-%% the normal storage proof. A frame cannot be copied to another primary.
-shard_keys(Ns, Policy, Id) ->
+%% Each primary has keys of its own, bound to its identity as well. Swapping two
+%% URLs, aliasing primaries or opening a shard as a standalone service opens no
+%% keys. A frame cannot be copied to another primary.
+shard_scope(Ns, Id) ->
     true = lists:member(Id, ?AIV_SHARDS),
-    seal_keys(<<"postgres/shards/v1", 0, Ns/binary, 0, Id/binary>>, Policy).
+    seal_scope([<<"postgres">>, Ns, Id]).
 
 shard_env(Id) -> "AIV_DATABASE_URL_" ++ string:uppercase(binary_to_list(Id)).
 
+%% A project moves with its history, and with the references to people in it. So
+%% all primaries take the key for the references from the first one.
 shard_open(Ns) ->
-    Nodes = maps:from_list([{Id, shard_connect(Ns, Id)} || Id <- ?AIV_SHARDS]),
+    [{_, {postgres, _, {_, #{refers := Refers}}}} | _] = Open = [{Id, shard_connect(Ns, Id)} || Id <- ?AIV_SHARDS],
     ok = shard_hints(),
-    {shards, Ns, Nodes}.
+    {shards, Ns, #{Id => {postgres, Pool, {Schema, Seal#{refers := Refers}}} || {Id, {postgres, Pool, {Schema, Seal}}} <- Open}}.
 
 shard_connect(Ns, Id) ->
     Env = shard_env(Id),
-    Seal = shard_keys(Ns, aiv_storage(), Id),
-    Storage = {pg_schema(Ns), Seal#{shard_env => Env}},
     Pool = pg_connect(Env, true),
-    {ok, ok} = pg_transaction(Pool, fun(Conn) ->
-        pg_start(Conn, Ns, Storage)
+    {ok, {Schema, Seal}} = pg_transaction(Pool, fun(Conn) ->
+        pg_begin(Conn, Ns, shard_scope(Ns, Id))
     end, [{timeout, 5000}]),
-    {postgres, Pool, Storage}.
+    {postgres, Pool, {Schema, Seal#{shard_env => Env}}}.
 
 %% Rendezvous hashing over the complete contract. Availability, credentials,
 %% grants and encryption key rotation cannot change the winning primary.
@@ -54,7 +54,7 @@ gate_route({Key, Action}, {_, Ns, Digest, {_, _, Records} = Directory} = Context
     %% Nobody makes the host look for a project that the file does not name. Where everybody may
     %% read a part of one, the action itself says who gets what.
     _ = gate_lookup(Key, Records),
-    _ = gate_open() orelse gate_actor(Directory, Ns, Digest, Key),
+    _ = gate_open() orelse gate_known(Directory, Digest, Key),
     Visit = fun(Id, Minimum) ->
         shard_attempt(Key, Id, Minimum, Action, Context, maps:get(Id, Nodes))
     end,

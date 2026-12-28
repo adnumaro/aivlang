@@ -742,7 +742,7 @@ fn authenticated_pipe_checks_root_references_and_rejects_batch_and_storage_field
     broken["value"]["layers"] = json!([{"id":"ground","scene":"missing"}]);
     let mut batch = graph();
     batch["key"] = json!("a");
-    let forged = json!({"key":"a","id":"replace","version":1,"value":seed(),"patch":secret()});
+    let forged = json!({"key":"a","id":"replace","version":1,"value":seed(),"asked":secret()});
     for command in [broken, start, batch, forged, json!({"key":"a"})] {
         writeln!(input, "{} {command}", f.owner).unwrap();
     }

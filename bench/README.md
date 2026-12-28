@@ -62,24 +62,13 @@ Run `cargo test --locked --test visibility_tokens -- --nocapture` for the spelli
 
 For a protected read use the same local setup as below and run `just postgres-privacy-bench`. One process alternates a self read with a valid second user's denied request, checking each response. This includes the pipe, identity file and host. Only self reads reach PostgreSQL. There is no HTTP transport in this measurement.
 
-## Reproduce the encrypted storage trial
+## Time the encrypted storage
 
-Use a fresh loopback PostgreSQL 19 cluster with no application data. Supply its bootstrap URL in `AIV_TEST_DATABASE_URL`. The tests create restricted logins and isolated schemas. The old service creates public tables. Only the historical dev.12 service needs its matching external driver. Prepare that checkout and load its driver environment before running the comparison. Keep the benchmark process isolated from other workloads.
+`just postgres-frame-bench` needs only OTP. It [seals and opens one version](postgres/frame.escript) in memory with the functions of the service, at three sizes, beside a check value that hides nothing. Take the median of the six rounds for each arm.
 
-```sh
-base=$(mktemp -d)
-git archive 5f25510 | tar -xf - -C "$base"
-# Prepare the historical checkout as described in its README before continuing.
-out=$(mktemp -d)
-sh bench/postgres/compare.sh "$base" "$out/combined"
-node bench/postgres/record.mjs "$out/combined" combined
-just postgres-frame-bench
-just postgres-migration-bench
-```
+`just postgres-migration-bench` times [both changes of the key](../docs/guide/pages/storage-keys-and-audit.md#another-key) and a deep audit with the whole command, for 1,024 versions of one record. Supply the address of a fresh loopback PostgreSQL 19 cluster without application data in `AIV_TEST_DATABASE_URL`. The test creates restricted logins and schemas of its own. Keep other work off the computer meanwhile.
 
-The [runner](postgres/compare.sh) exercises all six permutations of dev.12, AES and ChaCha. Each arm checks its replies and the final row count. The [recorder](postgres/record.mjs) validates the cells before computing the median across all six rounds. Inspect [the full series](postgres/combined.json) and [three final migration runs and the earlier series](postgres/migration.json). Run the migration measurement three times to reproduce that sample. The [frame measurement](postgres/frame.escript) needs only OTP and compares an in-memory round trip using the production frame functions. Take the median of the middle two sorted times for each arm across the six [recorded orders](postgres/frame.json). Timings include CLI startup and verification.
-
-To reproduce the earlier multi-query read design, apply `git apply -p0 bench/postgres/separate.patch` in a disposable copy of this revision. Repeat with a fresh result directory and use `separate` as the recorder label. The [earlier series](postgres/separate.json) included background work. Treat comparisons across series as exploratory. Each series has its own plaintext control.
+The trials that compared dev.12 with two ciphers belong to an earlier seal. Their [runner](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.41/bench/postgres/compare.sh), [recorder](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.41/bench/postgres/record.mjs) and the test that they started are in v0.3.0-dev.41, with the [instructions](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.41/bench/README.md#reproduce-the-encrypted-storage-trial). Here are their results: [all six orders](postgres/combined.json), [an earlier series](postgres/separate.json) with [another way to read](postgres/separate.patch), [the round trip in memory](postgres/frame.json) and [three changes of the key](postgres/migration.json). The [experiments of dev.20](postgres/dev20.md) did not change the seal either.
 
 Use `just records-contention` to compare weighted creates sharing one project with the same clients writing to eight projects. Set `AIV_TEST_RECORD_KIT` to an absolute path for each trusted release. Run the same command with each executable in both orders. See the [procedure](../docs/research/evidence.md#project-contention) and [measured windows](postgres/dev33.json). The first release comparison ran during other local tests and its shared-project result changed direction after those tests ended.
 

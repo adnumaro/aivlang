@@ -229,6 +229,7 @@ fn topology_is_bound_on_each_primary_and_independent_of_manifest_order_or_key_ro
         let rotated = checked(
             cluster
                 .node("migrate", db)
+                .arg("--leaked")
                 .arg("--from")
                 .arg(&old)
                 .env("AIV_OLD_KEY", &key),

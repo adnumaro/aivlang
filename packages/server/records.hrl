@@ -77,21 +77,21 @@ rec_edit(#{<<"version">> := V,<<"key">> := Key,<<"input">> := In}=Item)
 rec_input({record_op,Project,Intent}) ->
     fun(Directory,Ns,Digest,Live) ->
         rec_root(Project),
-        {Actor,Role,_} = gate_actor(Directory,Ns,Digest,Project),
+        {Actor,Role,_} = gate_actor(Directory,Ns,Digest,Project,Live),
         gate_require(Role =:= owner orelse Role =:= rec_role()),
         rec_execute(Project,Actor,Intent,Live)
     end;
 rec_input(Input) -> gate_action(Input).
 
 %% This prefix is reserved in this profile, including the authenticated pipe.
-%% PostgreSQL sees only the ledger's keyed indexes and sealed frames.
+%% PostgreSQL sees only the ledger's keyed indexes and sealed frames. Every
+%% stored record is found by its key, so nothing about this ever changes.
 rec_key(Parts) ->
-    Bytes = term_to_binary({records_v1,Parts}, [deterministic]),
-    Hash = binary:encode_hex(crypto:hash(sha256,Bytes),lowercase),
+    Hash = binary:encode_hex(crypto:hash(sha256,seal_bound(seal_form(Parts))),lowercase),
     <<"r:", Hash/binary>>.
 
 rec_store(Key,Id,V,Value,Actor,Live) ->
-    gate_persist(#{<<"id">> => Id, <<"key">> => Key, <<"actor">> => Actor,
+    persist(#{<<"id">> => Id, <<"key">> => Key, <<"actor">> => Actor,
                    <<"version">> => V, <<"value">> => Value},Live).
 
 %% Bind additions to the entire namespace at the same commit as the grants.
@@ -296,7 +296,6 @@ rec_activate(Name,Epoch) ->
         {Digest,_,Records} = gate_directory(gate_source(),Ns),
         gate_validate(Records),
         Schema = pg_schema(Ns),
-        Seal = pg_keys(Ns,aiv_storage()),
         Pool = pg_connect("AIV_ADMIN_DATABASE_URL"),
         {ok,Next} = pg_transaction(Pool,fun(Conn) ->
             pg_query(Conn,<<"SET TRANSACTION ISOLATION LEVEL READ COMMITTED">>,[]),
@@ -304,8 +303,9 @@ rec_activate(Name,Epoch) ->
             pg_query(Conn,<<"SELECT pg_catalog.pg_advisory_xact_lock(1095325200, pg_catalog.hashtext($1))">>,[Ns]),
             pg_query(Conn,<<"LOCK TABLE ONLY ",Schema/binary,".contract IN ACCESS EXCLUSIVE MODE">>,[]),
             pg_audit(Conn,Ns),
+            {_,Seal} = pg_storage(Conn,Ns),
             Admin = pg_contract(Conn,Schema,Seal,<<"read committed">>),
-            {_,_,_,Service} = aiv_storage(),
+            {_,Service} = aiv_storage(),
             true = Admin =/= Service,
             %% The shape check and any new sealed descriptor roll back along
             %% with this update if a prior field has changed or disappeared.

@@ -51,7 +51,7 @@ live_root(#{grant_epoch := Epoch} = Seal, Key) ->
 -endif.
 
 live_room(Seal, Root, Name, Id) ->
-    seal_index(Seal, <<"live/room">>, <<Root/binary, Name/binary, 0, Id/binary>>).
+    seal_index(Seal, <<"live/room">>, [Root, Name, Id]).
 
 live_action(Key, Name, Id, Action, Actor, Role, {postgres, Conn, {_, Seal}} = Live) ->
     gate_require(is_map_key(Name, web_rooms())),
@@ -111,20 +111,19 @@ live_invalidate(Conn, Seal, Root, V, Rooms) ->
     ok = live_publish(Conn, Seal, <<0, V:64, Root/binary, (iolist_to_binary(Batch))/binary>>),
     case Rest of [] -> ok; _ -> live_invalidate(Conn, Seal, Root, V, Rest) end.
 
-%% PostgreSQL notifications are visible to other database users. Use a
-%% separate key and authenticated envelope, even for an invalidation.
+%% PostgreSQL notifications are visible to other database users. So they are sealed too, with a
+%% key of their own, even for an invalidation. The broker has this key and no other one.
+live_transport(#{scope := Scope} = Seal) ->
+    #{scope => Scope, number => 1, seals => #{1 => seal_key(seal_index(Seal, <<"live/transport/v1">>, <<>>))}}.
+
 live_channel(Seal) ->
     Hash = binary:encode_hex(seal_index(Seal, <<"live/channel">>, <<>>), lowercase),
     <<"aiv_", (binary:part(Hash, 0, 48))/binary>>.
 
-live_publish(Conn, #{algorithm := Algorithm} = Seal, Event) ->
+live_publish(Conn, Seal, Event) ->
     Channel = live_channel(Seal),
-    Key = seal_index(Seal, <<"live/transport/v1">>, <<>>),
-    Nonce = crypto:strong_rand_bytes(12),
     Time = erlang:system_time(microsecond),
-    {Cipher, Tag} = crypto:crypto_one_time_aead(Algorithm, Key, Nonce,
-        <<Time:64, Event/binary>>, Channel, 16, true),
-    Payload = base64:encode(<<Nonce/binary, Tag/binary, Cipher/binary>>),
+    Payload = base64:encode(seal_row(live_transport(Seal), <<"live">>, [Channel], <<Time:64, Event/binary>>)),
     _ = pg_cached(Conn, <<"aiv_notify">>, <<"SELECT pg_catalog.pg_notify($1,$2)">>, [Channel, Payload]),
     ok.
 
@@ -141,9 +140,7 @@ live_start(Sources) ->
     case map_size(web_rooms()) of
         0 -> ok;
         _ ->
-            Listeners = [{Env, {maps:get(algorithm, Seal),
-                                seal_index(Seal, <<"live/transport/v1">>, <<>>),
-                                live_channel(Seal)}} || {Env, Seal} <- Sources],
+            Listeners = [{Env, {live_transport(Seal), live_channel(Seal)}} || {Env, Seal} <- Sources],
             Parent = self(),
             Pid = spawn_link(fun() ->
                 process_flag(sensitive, true),
@@ -161,7 +158,7 @@ live_start(Sources) ->
 
 %% Only the listener reads the login and trust roots. Reuse that configuration
 %% across reconnects. Announce the service only after LISTEN has committed.
-live_listen({Env, {_, _, Channel} = Transport}) ->
+live_listen({Env, {_, Channel} = Transport}) ->
     Broker = self(),
     Ref = make_ref(),
     Pid = spawn_link(fun() ->
@@ -329,9 +326,8 @@ live_wake(_, {Relay, Root, Since, Count, ready}) ->
     {Relay, Root, Since, Count, pending};
 live_wake(_, Entry) -> Entry.
 
-live_deliver({Algorithm, Key, Channel}, Payload, Rooms) ->
-    <<Nonce:12/binary, Tag:16/binary, Cipher/binary>> = base64:decode(Payload),
-    <<Time:64, Event/binary>> = crypto:crypto_one_time_aead(Algorithm, Key, Nonce, Cipher, Channel, Tag, false),
+live_deliver({Transport, Channel}, Payload, Rooms) ->
+    <<Time:64, Event/binary>> = seal_row_open(Transport, <<"live">>, [Channel], base64:decode(Payload)),
     Now = erlang:system_time(microsecond),
     true = Time > Now - web_lease_us() andalso Time =< Now + 1000000,
     case Event of

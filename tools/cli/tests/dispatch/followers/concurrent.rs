@@ -66,7 +66,9 @@ fn references(fx: &Followers) -> Value {
         .into_iter()
         .map(|label| (label.to_owned(), json!(fx.identity(label))))
         .collect::<serde_json::Map<_, _>>();
-    let input = json!({"ns":f.ns,"shape":info["transaction"]["namespace_shape"],"ledger":ledger,"readers":readers,
+    let keys = format!("SELECT jsonb_build_array(encode(mark,'hex'),encode(sealed,'hex')) FROM aiv_tx_{}.keys", f.ns);
+    let keys: Value = f.owner().query_one(&keys, &[]).unwrap().get(0);
+    let input = json!({"ns":f.ns,"shape":info["transaction"]["namespace_shape"],"keys":keys,"ledger":ledger,"readers":readers,
         "requests":{"k":"r2","east":"issue-east","west":"issue-west"}});
     let mut host = aivlang::beam_command("escript", &[]);
     host.arg("tests/dispatch/followers/readback.escript")

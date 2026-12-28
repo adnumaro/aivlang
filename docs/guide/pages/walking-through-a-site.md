@@ -321,6 +321,7 @@ A task of 31 hours has an empty list on its page. The number 62 stands in the so
 - How long an answer takes, how long it is, and whether a record exists.
 - The buttons of the other rows, if a record comes into a list or leaves it because of the field. The rows then move, and a person picks one by what it says, so the walk looks only at the button of the record itself.
 - What somebody writes into an [outside service](delivery-and-recovery.md), a publication, a document or a list inside a record. Of a long list of records only the first two and the last one change.
+- Anything in a service with [several databases](deployment.md#several-databases). The walk does not look into one, and `aivk deploy` says so.
 - What PostgreSQL does. The walk divides lists into pages itself.
 
 For a [publication](access-and-roles.md) the walk asks for the role and the rule, and not whether enough people have agreed. For a page with such a fault write [an equation with sample values](judging-a-page.md#which-pages-it-judges).

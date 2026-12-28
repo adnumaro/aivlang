@@ -180,7 +180,7 @@ A page offers the two forms with [`html.sign_in` and `html.sign_out`](forms-and-
 
 The cookie holds a random number and nothing about the person. No script can read it, and a form on another website does not send it. The JSON routes never accept it. They need the token, as before.
 
-A session ends 12 hours after it began, however often the person comes back. It also ends when they sign out, when the operator takes the token away, and when [the key](storage-keys-and-audit.md#the-key) changes. After that a step back in the browser asks the service again and shows the page in `sign_in`.
+A session ends 12 hours after it began, however often the person comes back. It also ends when they sign out, when the operator takes the token away, and when the service gets [new keys after a leak](storage-keys-and-audit.md#after-a-leak-of-the-key). After that a step back in the browser asks the service again and shows the page in `sign_in`.
 
 The sessions are rows of the database. If a service gets its first pages after it was deployed, run `aivk deploy` once more. It adds the table, and `aivk audit` says so if somebody forgot it. Each sign-in deletes up to 100 sessions that have ended, and nothing else does.
 

@@ -45,7 +45,7 @@ In 0.2.0-dev.13, the [first encrypted implementation](../../bench/postgres/separ
 
 ### In-memory storage cost
 
-The [frame test](../../bench/postgres/frame.escript) calls the same [seal and open functions](../../packages/server/seal.hrl) as the service. It compares one encode and decode cycle, including random nonce generation, keyed indexes, metadata checks, identical JSON decoding and exact payload verification. The reference uses the prior CRC check, which offers no confidentiality. The trial excludes ingress validation, SQL, network and key setup. Six [balanced orders](../../bench/postgres/frame.json) ran on one scheduler with a repeated synthetic payload. Each cell gives the median of the six mean times in microseconds.
+The [frame test](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.41/bench/postgres/frame.escript) calls the same [seal and open functions](https://github.com/adnumaro/aivlang/blob/v0.3.0-dev.41/packages/server/seal.hrl) as the service. It compares one encode and decode cycle, including random nonce generation, keyed indexes, metadata checks, identical JSON decoding and exact payload verification. The reference uses the prior CRC check, which offers no confidentiality. The trial excludes ingress validation, SQL, network and key setup. Six [balanced orders](../../bench/postgres/frame.json) ran on one scheduler with a repeated synthetic payload. Each cell gives the median of the six mean times in microseconds.
 
 | Frame | CRC | AES | ChaCha |
 |---|---|---|---|

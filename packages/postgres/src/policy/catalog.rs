@@ -59,6 +59,7 @@ pub(super) fn issues(
         all.join(", ")
     };
     let all_tables = named(tables.iter().map(|(name, _)| *name).collect());
+    let called_tables = named(tables.iter().map(|(name, _)| *name).filter(|name| *name != super::KEPT).collect());
     let read_tables = named(
         tables
             .iter()
@@ -99,7 +100,7 @@ pub(super) fn issues(
                 "
                  UNION ALL
                  SELECT t, 'service_function', '*', ARRAY[n.nspowner], $call${0}$call$, $call${0}$call$, true
-                 FROM ns n, (VALUES {all_tables}) tables(t)",
+                 FROM ns n, (VALUES {called_tables}) tables(t)",
                 people::caller(role)
             ),
         )
@@ -169,7 +170,7 @@ pub(super) fn issues(
              UNION ALL
              SELECT g.object, n.nspowner, a.oid, g.priv, false
              FROM ns n, app a, (VALUES ('schema','USAGE'), ('ledger','SELECT'),
-                                    {append_grant}{session_grants}('contract','SELECT')) g(object,priv)"
+                                    {append_grant}{session_grants}('keys','SELECT'), ('contract','SELECT')) g(object,priv)"
             ),
         ),
         compare(

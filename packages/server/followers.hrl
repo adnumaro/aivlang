@@ -12,11 +12,9 @@ main([Name,Selector,Action|Args]) ->
         Ns = pg_namespace(Name),
         [Field,<<"Published">>] = binary:split(list_to_binary(Selector),<<"=">>),
         S = <<"aiv_followers_",Ns/binary>>,
-        {_,_,Env,Service} = aiv_storage(),
-        Seal = pg_keys(Ns,aiv_storage()),
+        {Env,Service} = aiv_storage(),
         <<Key:32/binary>> = binary:decode_hex(list_to_binary(os:getenv("AIV_FOLLOWERS_KEY"))),
-        true = Key =/= binary:decode_hex(list_to_binary(os:getenv(Env))),
-        true = os:unsetenv(Env),
+        true = Key =/= seal_root(Env),
         true = os:unsetenv("AIV_FOLLOWERS_KEY"),
         Scope = [<<"aiv/followers/1">>,0,Ns,0,aiv_shape(),0,Field,0,<<"Published">>,0],
         Mac = fun(Label,Data) -> crypto:mac(hmac,sha256,Key,[Scope,Label,0,Data]) end,
@@ -24,8 +22,8 @@ main([Name,Selector,Action|Args]) ->
         Request = request(Action,Args,Mac),
         Report = case Action of
             A when A =:= "status"; A =:= "deliver"; A =:= "receipt" ->
-                dispatch(Ns,S,Service,Seal,Field,Mac,Binding,Request);
-            _ -> manage(Ns,S,Service,Seal,Field,Mac,Binding,Request)
+                dispatch(Ns,S,Service,Field,Mac,Binding,Request);
+            _ -> manage(Ns,S,Service,Field,Mac,Binding,Request)
         end,
         ok = file:write(standard_io,[json:encode(Report#{ok=>true}),$\n])
     catch _:_ -> halt(74) end.
@@ -43,10 +41,11 @@ request(Action,[],Mac) ->
         "unfollow" -> {unfollow,Chapter,Pair}
     end.
 
-dispatch(Ns,S,Service,Seal,Field,Mac,Binding,Request) ->
+dispatch(Ns,S,Service,Field,Mac,Binding,Request) ->
     load_policy(),
     true = endpoint("AIV_DATABASE_URL") =:= endpoint("AIV_FOLLOWERS_DATABASE_URL"),
     Reader = connect("AIV_DATABASE_URL"),
+    {_,Seal} = unlock(Reader,Ns),
     Receiver = connect("AIV_FOLLOWERS_DATABASE_URL"),
     {Result,New} = tx(Receiver,fun(Conn) ->
         %% Serialize scans before opening a ledger snapshot. Another
@@ -66,8 +65,9 @@ dispatch(Ns,S,Service,Seal,Field,Mac,Binding,Request) ->
     end,New),
     Result.
 
-manage(Ns,S,Service,Seal,Field,Mac,Binding,Request) ->
+manage(Ns,S,Service,Field,Mac,Binding,Request) ->
     Admin = connect("AIV_ADMIN_DATABASE_URL"),
+    {_,Seal} = unlock(Admin,Ns),
     tx(Admin,fun(Conn) ->
         Ledger = pg_schema(Ns),
         pg_query(Conn,<<"LOCK TABLE ",Ledger/binary,".contract IN ACCESS SHARE MODE">>,[]),
@@ -107,14 +107,17 @@ connect(Env) ->
     true = os:unsetenv(Env),
     Pool.
 
+unlock(Pool,Ns) ->
+    Storage = pg_unlock(Pool,Ns),
+    {Env,_} = aiv_storage(),
+    true = os:unsetenv(Env),
+    Storage.
+
 tx(Pool,Fun) ->
     {ok,Result} = pg_transaction(Pool,Fun,[{timeout,60000}]),
     Result.
 
-parse(Bytes) ->
-    #{<<"value">> := Value,<<"actor">> := _} = Command = json:decode(Bytes),
-    true = is_map(Value),
-    {write,Command}.
+stored(#{<<"actor">> := _}) -> ok.
 
 subscribe(Conn,S,Ledger,Seal,{Action,Chapter,{C,P}}) ->
     %% One namespace barrier avoids retaining a lock per published chapter.
@@ -154,7 +157,7 @@ history(Conn,Ledger,Seal,Field,Mac) ->
     Events = ets:new(publications,[private,ordered_set]),
     Prior = ets:new(previous,[private]),
     pg_cursor(Conn,Ledger),
-    N = pg_walk(Conn,Seal,fun(_,Command,Bytes) ->
+    N = pg_walk(Conn,Seal,fun(_,Command,[Head,_]) ->
         #{<<"key">>:=K,<<"version">>:=V,<<"value">>:=Value,<<"actor">>:=Actor} = Command,
         C = Mac(<<"chapter">>,K),
         false = ets:member(Events,C),
@@ -166,7 +169,7 @@ history(Conn,Ledger,Seal,Field,Mac) ->
                 [{draft,K,V,Author,Previous}] = ets:take(Prior,draft),
                 true = Actor =/= Author,
                 Value = Previous#{Field := <<"Published">>},
-                E = Mac(<<"event">>,Bytes),
+                E = Mac(<<"event">>,Head),
                 true = ets:insert_new(Events,{C,E,V+1}),
                 ok;
             {<<"Draft">>,error} ->

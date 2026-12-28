@@ -356,20 +356,17 @@ page_saying(Headers, Origin, Owner, Person, Where, Words) ->
     {_, {_, Seal}} = session_store(Owner),
     Ends = erlang:system_time(second) + ?SAID_SECONDS,
     Bytes = <<Ends:64, (crypto:hash(sha256, [Person, 0, Where]))/binary, Short/binary>>,
-    Sealed = seal_original(Seal, page_said_aad(Seal), Bytes),
+    Sealed = seal_row(Seal, <<"said">>, [], Bytes),
     page_set_cookie(said, Headers, Origin, base64:encode(Sealed, #{mode => urlsafe, padding => false}), integer_to_binary(?SAID_SECONDS)).
 
 page_said(Headers, Origin, Owner, Person, Address) ->
     try
         <<_, _/binary>> = Given = page_cookie(said, Headers, Origin),
-        <<Nonce:12/binary, Tag:16/binary, Body/binary>> = base64:decode(Given, #{mode => urlsafe, padding => false}),
-        {_, {_, #{algorithm := Cipher, data := Key} = Seal}} = session_store(Owner),
+        {_, {_, Seal}} = session_store(Owner),
         <<Ends:64, For:32/binary, Words/binary>> =
-            crypto:crypto_one_time_aead(Cipher, Key, Nonce, Body, page_said_aad(Seal), Tag, false),
+            seal_row_open(Seal, <<"said">>, [], base64:decode(Given, #{mode => urlsafe, padding => false})),
         For = crypto:hash(sha256, [Person, 0, Address]),
         true = Ends > erlang:system_time(second),
         Words
     catch error:_ -> <<>> end.
-
-page_said_aad(#{context := Context}) -> <<"aiv/said/1", 0, Context/binary>>.
 -endif.
