@@ -14,25 +14,48 @@ fn the_stored_format_holds() {
     assert!(output.status.success() && said.is_empty(), "{said}");
 }
 
-/// What the queue keeps beside the ledger, with the functions of its host: an answer opens in its
-/// own namespace alone, and a commit and a ticket have their names from the head of the version. So
-/// both stay when the fields are destroyed, and another version has others.
-#[test]
-fn the_queue_names_a_version_by_its_head_and_binds_an_answer_to_its_namespace() {
-    let host = include_str!("../../../runtime/beam/dispatch.escript");
-    let parts = ["commit", "veil", "veiled", "selected"].map(|name| {
-        let (_, rest) = host.split_once(&format!("\n{name}(")).unwrap();
-        format!("{name}({}\n", rest.split_once("\n\n").unwrap().0)
-    });
-    let script = r#"#!/usr/bin/env escript
+/// Run these functions of a host with the seal, in a program that ends with an error if a line of
+/// `main` does not hold.
+fn holds(host: &str, functions: &[&str], main: &str) {
+    let mut script = String::from(
+        r#"#!/usr/bin/env escript
 -mode(compile).
 -compile(nowarn_unused_function).
 -define(MAX_FRAME, 1048576).
 -include("ROOT/../../packages/server/seal.hrl").
 aiv_shape() -> <<"typed">>.
 stored(_) -> ok.
-QUEUE
-main([]) ->
+"#,
+    );
+    script = script.replace("ROOT", env!("CARGO_MANIFEST_DIR"));
+    for name in functions {
+        let (_, rest) = host.split_once(&format!("\n{name}(")).unwrap();
+        script += &format!("{name}({}\n", rest.split_once("\n\n").unwrap().0);
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("host.escript");
+    std::fs::write(&file, format!("{script}main([]) ->\n{main}")).unwrap();
+    let output = aivlang::beam_command("escript", &[]).arg(&file).output().unwrap();
+    let said = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success() && said.is_empty(), "{said}");
+}
+
+/// The key of a record in a batch stands in every store, so this value never changes. It was
+/// computed apart from this code.
+#[test]
+fn the_key_of_a_record_in_a_batch_stays_the_same() {
+    let main = r#"
+    <<"r:9029b6f77faffe8b23f160a53bbe82383dbe544671fe6946282ddd78475a5246">> = rec_key({child, <<"demo">>, <<"7">>}),
+    <<"r:f42033caddb6a563b60f0cd29201c8a2f3b4b7188929012cce0e4164c89e4ddf">> = rec_key(schema)."#;
+    holds(include_str!("../../../packages/server/records.hrl"), &["rec_key"], main);
+}
+
+/// What the queue keeps beside the ledger, with the functions of its host: an answer opens in its
+/// own namespace alone, and a commit and a ticket have their names from the head of the version. So
+/// both stay when the fields are destroyed, and another version has others.
+#[test]
+fn the_queue_names_a_version_by_its_head_and_binds_an_answer_to_its_namespace() {
+    let main = r#"
     Key = crypto:strong_rand_bytes(32),
     Place = {answer, <<1:256>>, <<2:256>>},
     Sealed = veiled(veil(<<"shop">>, Key), Place, <<"text">>),
@@ -48,12 +71,8 @@ main([]) ->
     [Commit, Ticket] = Names([Head, <<0:(bit_size(Part))>>]),
     [] = [Commit, Ticket] -- ([Commit, Ticket] -- Names([Next, Part])).
 "#;
-    let dir = tempfile::tempdir().unwrap();
-    let file = dir.path().join("queue.escript");
-    std::fs::write(&file, script.replace("ROOT", env!("CARGO_MANIFEST_DIR")).replace("QUEUE", &parts.concat())).unwrap();
-    let output = aivlang::beam_command("escript", &[]).arg(&file).output().unwrap();
-    let said = String::from_utf8_lossy(&output.stdout);
-    assert!(output.status.success() && said.is_empty(), "{said}");
+    let host = include_str!("../../../runtime/beam/dispatch.escript");
+    holds(host, &["commit", "veil", "veiled", "selected"], main);
 }
 
 #[test]

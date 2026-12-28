@@ -84,10 +84,10 @@ rec_input({record_op,Project,Intent}) ->
 rec_input(Input) -> gate_action(Input).
 
 %% This prefix is reserved in this profile, including the authenticated pipe.
-%% PostgreSQL sees only the ledger's keyed indexes and sealed frames.
+%% PostgreSQL sees only the ledger's keyed indexes and sealed frames. Every
+%% stored record is found by its key, so nothing about this ever changes.
 rec_key(Parts) ->
-    Bytes = term_to_binary({records_v1,Parts}, [deterministic]),
-    Hash = binary:encode_hex(crypto:hash(sha256,Bytes),lowercase),
+    Hash = binary:encode_hex(crypto:hash(sha256,seal_bound(seal_form(Parts))),lowercase),
     <<"r:", Hash/binary>>.
 
 rec_store(Key,Id,V,Value,Actor,Live) ->
