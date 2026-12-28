@@ -1,0 +1,39 @@
+CHANGELOG.md
+  s_8709d565a2a7ad::t_2b715d61817d06 5-8
+docs/research/current.md
+  s_8709d565a2a7ad::t_2b715d61817d06 7-8
+pages/site.css
+  s_8709d565a2a7ad::t_16bd3265c02a11 67-70
+docs/guide/build.mjs
+  s_8709d565a2a7ad::t_16bd3265c02a11 31-32,213
+pages/archive.js
+  s_8709d565a2a7ad::t_16bd3265c02a11 3-7,23-24,46,97,125,127-129
+pages/build.mjs
+  s_8709d565a2a7ad::t_16bd3265c02a11 103-104,138-142,149,200
+pages/render.mjs
+  s_8709d565a2a7ad::t_16bd3265c02a11 61,69,76,157-160,182,196-211,214,217,220-221,228,231,233,235,242-243,246,248,261-277,283-284,294
+pages/README.md
+  s_8709d565a2a7ad::t_2b715d61817d06 3,20,24,34,44,46,48-52,67,69,73-76,100
+docs/guide/pages/introduction.md
+  s_8709d565a2a7ad::t_16bd3265c02a11 57
+pages/browser-check.js
+  s_8709d565a2a7ad::t_2b715d61817d06 68,142-146,150,162,166-167,186,190-195,211,213
+docs/guide/pages/what-counts-as-an-assumption.md
+  s_8709d565a2a7ad::t_16bd3265c02a11 66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9b13810f7188fe4bc37eee572a6fbf67d9407f79",
+  "prompts": {},
+  "sessions": {
+    "s_8709d565a2a7ad": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b0853558-6b13-479a-a889-2a7e8426f531",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
