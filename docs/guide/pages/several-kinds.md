@@ -214,7 +214,7 @@ aivk context site shop --types | grep 'store/product\.[a-z]\|store/order\.[a-z]'
 
 A page of the cart asks `product.get` for each line. That is one question to the database and not one for each line: the service has read the cart, so it knows which products it names, and it fetches all of them with the first one.
 
-On one computer that also had the database, a read of a product took about 2 ms, a change 7 ms, an order with five products 9 to 10 ms and a list of 20 products 4 to 5 ms. A read and a list are one question to the database, a change is two, and the order is three. Nobody has measured a large shop or many people at once.
+On one computer that also had the database, a read of a product took about 2 ms, a change 7 ms, an order with five products 9 to 10 ms and a list of 20 products 4 to 5 ms. A read and a list are one question to the database, a change is two, and the order is three. If a record has something [about somebody else](access-and-roles.md#whom-a-record-is-about) than whoever asks, their keys take one question more. Nobody has measured a large shop or many people at once.
 
 ## Acts name their kind
 

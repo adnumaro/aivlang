@@ -163,7 +163,7 @@ fn a_row_that_is_only_missing_stops_everything_about_it() {
     all.site.app.told = Some(told.clone());
     all.site.host = all.site.app.serve();
     let body = |id: &str| json!({"id":id,"version":1,"value":{"practice":"main","client":all.a,"total":7,"phone":"222","address":"Street a","remark":"Pays late"}});
-    let (put, again) = (body("put"), body("again"));
+    let (put, again, late) = (body("put"), body("again"), body("late"));
     let rows = [
         ("the row of the client", format!("name = (SELECT name FROM $S.keys WHERE substr(holder, 1, 1) = '\\x03' ORDER BY ctid LIMIT 1)"), "x03"),
         ("the row of whoever owns the practice", "holder = '\\x02' || (SELECT person FROM $S.grants g JOIN $S.records r USING (entity_key) WHERE g.role = 3 AND r.parent = '')".into(), "x02"),
@@ -192,6 +192,22 @@ fn a_row_that_is_only_missing_stops_everything_about_it() {
             assert_eq!(all.site.app.space.one::<i64>(count), before, "{what}");
         }
     }
+    // Only the member and this client have a row now. What the member reads needs no other one, and a
+    // list of keys not even the one of the client. The host would name a row that it misses.
+    let client = "name = (SELECT name FROM $S.keys WHERE substr(holder, 1, 1) = '\\x03' ORDER BY ctid LIMIT 1)";
+    all.run(&format!("CREATE TABLE $S_kept AS SELECT * FROM $S.keys; DELETE FROM $S.keys WHERE substr(holder, 1, 1) <> '\\x01' AND NOT {client}
+        AND holder NOT IN (SELECT '\\x02' || person FROM $S.grants WHERE role = 1)"));
+    fs::write(&told, "").unwrap();
+    assert_eq!(all.site.read("member", &bill), Some(json!({"practice":"main","client":all.a,"total":5,"address":"Street a"})));
+    assert_eq!(all.keys("member", "/bills?within=main").len(), 2);
+    assert_eq!(fs::read_to_string(&told).unwrap().matches("changed_row").count(), 0);
+    all.run("DELETE FROM $S.keys; INSERT INTO $S.keys SELECT * FROM $S_kept; DROP TABLE $S_kept");
+    // Somebody has taken the owner of the practice out of the table. Nobody can say about whom the
+    // remark would be, so nobody stores one.
+    all.run("CREATE TABLE $S_kept AS SELECT * FROM $S.grants WHERE role = 3 AND parent = ''; DELETE FROM $S.grants WHERE role = 3 AND parent = ''");
+    all.site.denied("editor", "PUT", &bill, late);
+    all.run("INSERT INTO $S.grants SELECT * FROM $S_kept; DROP TABLE $S_kept");
+    assert_eq!(all.site.app.space.one::<i64>(count), before);
     // Two clients whose digests somebody has exchanged. A new note is about neither of them, and what
     // was there still says whose it is.
     let swap = "UPDATE $S.keys k SET name = o.name FROM $S.keys o WHERE substr(k.holder, 1, 1) = '\\x03' AND substr(o.holder, 1, 1) = '\\x03' AND k.holder <> o.holder";
@@ -255,6 +271,29 @@ fn a_record_that_went_with_somebody_is_not_handed_over() {
     assert_eq!(site.app.space.one::<i64>(state), 11);
 }
 
+/// A name in an address stays taken while the table has it, also after the page went with somebody.
+/// Whoever wants it hears that, and the operator hears of no damage.
+#[test]
+fn a_name_stays_taken_after_its_page_went_with_somebody() {
+    let mut site = Site::new("wiki", json!({"name":"Notes"}), &["bob"], |root| projects::fill(root, "access/article", &["about.whom=above"]));
+    let told = site.app.project().join("told.txt");
+    site.app.told = Some(told.clone());
+    site.host = site.app.serve();
+    let write = |site: &Site, page: &str| site.act("editor", "/", "write", &[("name", page), ("text", "Hello")]);
+    assert_eq!(write(&site, "start"), (303, "/wiki/start/".into()));
+    site.opened(&["erase", "owner"]);
+    // A new page is about whoever owns the wiki, so somebody has to own it.
+    assert_eq!(write(&site, "other").0, 403);
+    site.app.ok(&mut site.app.command(&["people", "own", "bob", "wiki=main"]), None);
+    assert_eq!(write(&site, "other"), (303, "/wiki/other/".into()));
+    let (code, main) = write(&site, "start");
+    assert!(code == 422 && main.contains("Another page has this word."), "{code} {main}");
+    assert!(!fs::read_to_string(&told).unwrap().contains("changed_row"));
+    // The audit names what is left of the name in the table.
+    let (ok, _, err) = site.app.told(site.app.kit("audit").arg("--deep"), None);
+    assert!(!ok && err.contains("records WHERE entity_key='\\x"), "{err}");
+}
+
 /// No record of the kind is there yet. Somebody could store the first one while the operator
 /// activates another answer, so that takes the same command, which closes the service.
 #[test]
@@ -296,6 +335,8 @@ fn other_keys_between_two_questions_are_no_damage() {
     all.site.app.told = Some(told.clone());
     let (host, way) = all.site.held("aiv_people_keys");
     let bill = all.path("bills");
+    // Whoever reads what is about themselves needs no second question, so nothing stops here.
+    assert_eq!(host.to("editor", "GET", &all.path("diaries"), &GONE).0, 200);
     thread::scope(|scope| {
         let asked = scope.spawn(|| host.to("editor", "GET", &bill, &GONE));
         way.stopped.recv_timeout(WAIT).unwrap();
@@ -385,12 +426,15 @@ fn an_answer_that_changes_seals_the_versions_again() {
     let mut all = practice(&["bob"]);
     let own = &mut all.site.app.command(&["people", "own", "bob", "practice=main"]);
     all.site.app.ok(own, None);
+    // The first version of the bill is from the time of the former owner of the practice.
+    let value = json!({"practice":"main","client":all.a,"total":8,"phone":"222","address":"Street a","remark":"Pays late"});
+    all.site.done("editor", "PUT", &all.path("bills"), json!({"id":"second","version":1,"value":value}));
     let kinds = ["clients", "bills", "notes", "diaries", "opinions"];
     let before = kinds.map(|kind| all.seen(kind));
     let root = all.site.app.project().to_owned();
-    // The remark is about whoever owns the bill, the address is about nobody, a diary stands for a
-    // person of its own, and the opinions stay.
-    projects::fill(&root, "access/bill", &["remark.about=owner", "address.about=nobody"]);
+    // The address is about whoever owns the practice, a diary stands for a person of its own, and the
+    // opinions stay.
+    projects::fill(&root, "access/bill", &["address.about=above"]);
     projects::fill(&root, "access/diary", &["about.whom=itself"]);
     projects::fill(&root, "access/opinion", &["about.whom=nobody"]);
     let state = "SELECT string_agg(md5(frame::text || revision), '' ORDER BY request_id) || (SELECT grant_epoch || grant_digest FROM $S.contract) FROM $S.ledger";
@@ -405,7 +449,7 @@ fn an_answer_that_changes_seals_the_versions_again() {
     assert_eq!(kinds.map(|kind| all.seen(kind)), before, "the service goes on");
 
     let done = all.site.app.ok(all.site.app.kit("migrate").arg("--about"), None);
-    assert_eq!((&done["rows"], &done["epoch"], &done["enabled"]), (&json!(4), &json!(2), &json!(false)));
+    assert_eq!((&done["rows"], &done["epoch"], &done["enabled"]), (&json!(5), &json!(2), &json!(false)));
     // Nobody gets anything until the operator has activated the forms, and the old program never again.
     all.site.denied("editor", "GET", &all.path("bills"), GONE);
     let (ok, out, err) = grants(&all, "2");
@@ -413,7 +457,9 @@ fn an_answer_that_changes_seals_the_versions_again() {
     all.site.denied("editor", "GET", &all.path("bills"), GONE);
     all.site.host = all.site.app.serve();
     assert_eq!(kinds.map(|kind| all.seen(kind)), before);
-    assert_eq!(all.parts(&all.bill), ["1 editor=phone,remark nobody=address,client,practice,total"]);
+    // In each version the remark says who owned the practice then.
+    let rest = "editor=phone nobody=client,practice,total";
+    assert_eq!(all.parts(&all.bill), [format!("1 {rest} owner=address,remark"), format!("2 bob=address,remark {rest}")]);
     let diary = format!("diary/{}", all.diary);
     assert_eq!(all.parts(&all.diary), [format!("1 {diary}=practice,text")]);
     assert_eq!(all.parts(&all.opinion), ["1 nobody=diary,text"]);
@@ -430,18 +476,24 @@ fn an_answer_that_changes_seals_the_versions_again() {
     all.site.opened(&["erase", "diary", &all.diary]);
     assert_eq!((all.seen("diaries"), all.seen("opinions").is_some()), (None, true));
 
-    // Back to the first answers. In the first version somebody else owned the practice, and a name of
-    // theirs says so: what gets this answer again goes to them there, and to bob in the second one.
+    // Now nothing in a version says who owned the practice, so an answer that comes back means whoever
+    // owns it today.
+    let about = |all: &Practice| all.site.app.told(all.site.app.kit("migrate").arg("--about"), None);
+    let two = |own: &str| ["1", "2"].map(|version| format!("{version} {own}"));
+    projects::fill(&root, "access/bill", &["address.about=nobody", "remark.about=owner"]);
+    let (ok, out, err) = about(&all);
+    assert!(ok, "{out} {err}");
+    assert_eq!(all.parts(&all.bill), two("editor=phone,remark nobody=address,client,practice,total"));
     projects::fill(&root, "access/bill", &["remark.about=above"]);
     // If somebody has taken the owner out of the table, that is no erasure, and nothing goes.
     let frames = "SELECT string_agg(md5(frame), '' ORDER BY request_id) FROM $S.ledger";
     let was: String = all.site.app.space.one(frames);
     all.run("CREATE TABLE $S_kept AS SELECT * FROM $S.grants WHERE role = 3 AND parent = ''; DELETE FROM $S.grants WHERE role = 3 AND parent = ''");
-    let (ok, _, err) = all.site.app.told(all.site.app.kit("migrate").arg("--about"), None);
+    let (ok, _, err) = about(&all);
     assert!(!ok && err.starts_with("P405 · Nothing was changed.") && err.contains("grants WHERE entity_key='\\x") && err.contains("AND role=3"), "{err}");
     assert_eq!(all.site.app.space.one::<String>(frames), was);
     all.run("INSERT INTO $S.grants SELECT * FROM $S_kept; DROP TABLE $S_kept");
-    let (ok, out, err) = all.site.app.told(all.site.app.kit("migrate").arg("--about"), None);
+    let (ok, out, err) = about(&all);
     assert!(ok, "{out} {err}");
-    assert_eq!(all.parts(&all.bill), ["1 bob=remark editor=phone nobody=address,client,practice,total"]);
+    assert_eq!(all.parts(&all.bill), two("bob=remark editor=phone nobody=address,client,practice,total"));
 }

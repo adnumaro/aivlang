@@ -1300,7 +1300,12 @@ people_taken({postgres, Pool, {Schema, Seal}}, K, Label) ->
     end,
     Keyed = people_frames(fun(Name, Sql, Params) -> people_query(Pool, Name, Sql, Params) end, Schema, Seal, [Frame || [_, _ | Frame] <- Rows]),
     Holds = fun([_, Parent | Frame]) ->
-        try {#{<<"value">> := Value}, _} = pg_auth_frame(Keyed, Frame), people_label(Seal, K, Parent, Value) =:= Label
+        try
+            {#{<<"value">> := Value}, [_ | Parts]} = pg_auth_frame(Keyed, Frame),
+            %% If the name went with somebody, no value says it any more. It is taken as long as the
+            %% column has it, and that is no damage.
+            people_label(Seal, K, Parent, Value) =:= Label
+                orelse lists:any(fun({_, Names, erased}) -> lists:member(maps:get(key, K), Names); (_) -> false end, Parts)
         catch _:_ -> false end
     end,
     case [Entity || [Entity | _] = Row <- Rows, not Holds(Row)] of

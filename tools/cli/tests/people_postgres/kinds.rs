@@ -92,7 +92,7 @@ impl Site {
     /// Fill in the form for this act on a page and send it: the status, and the next address or
     /// the page that says why not.
     #[track_caller]
-    fn act(&self, name: &str, path: &str, act: &str, typed: &[(&str, &str)]) -> (u16, String) {
+    pub(super) fn act(&self, name: &str, path: &str, act: &str, typed: &[(&str, &str)]) -> (u16, String) {
         self.send(name, path, &sending(&self.page(name, path), act, typed))
     }
 
