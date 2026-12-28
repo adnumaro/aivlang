@@ -2,7 +2,7 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.0-dev.43
 
 - A program can say what a page has to contain. A case is an equation without parameters, as `finish = html.expect(site.one(boat), ["heading 1 Boat", "button Finish this task"])`, and `aivk judge` holds every case and applies its rules to the page of each. The new [guide](docs/guide/pages/cases-of-a-page.md) shows how to write one, `aivk teach --cases` is the lesson, and `examples/desk` and `examples/pages` have cases.
 
@@ -19,6 +19,8 @@ This is the canonical version history for the language, compiler, Kit and runtim
 - `aivk build` and `aivk bundle` leave out a module that exports nothing and is not the entry. No other module could use it, and now the cases of a program are not in what runs.
 
 - A program with pages is packed faster, because the Kit compiles its own modules at the same time and `aiv/html` only once. `aivk check` of a program with pages takes 0.01 seconds longer.
+
+- The [roadmap](docs/research/roadmap.md#next-development-builds) says what the stable 0.3.0 waits for: security by default, a base on which the design of an application is written in Aiv, and then a complete audit of the language.
 
 ## 0.3.0-dev.42
 
