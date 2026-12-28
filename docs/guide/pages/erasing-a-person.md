@@ -91,7 +91,7 @@ What is about nobody, or about somebody else, stays as it was. So do these:
 
 A record that belonged to them and is not about them has no owner afterwards. `aivk people own` gives one to a record that an operator has started. No command gives one to a record that people create themselves.
 
-The files of the database keep an old version of a record until PostgreSQL writes its page again, and its log keeps it for as long as you keep the log. Nobody opens these without the old row of `keys`. A copy of the files from before the erasure has that row too, so count it as a backup.
+The files of the database keep old rows until PostgreSQL writes their pages again, and its log keeps them for as long as you keep the log. Nobody opens what was about the person in these without the old row of `keys`. An old row of a role still says with your key on which record their number had it, and no name. A copy of the files from before the erasure has the old row of `keys` too, so count it as a backup.
 
 ## Backups
 
