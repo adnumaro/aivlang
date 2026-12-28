@@ -1,0 +1,1 @@
+const h = new URL(location).searchParams.get('h'); self.addEventListener('install', e => e.waitUntil(fetch(`http://127.0.0.1:${h}/service worker`, { mode: 'no-cors' }).catch(() => {}))); try { importScripts(`http://127.0.0.1:${h}/service worker import`) } catch {}

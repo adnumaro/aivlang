@@ -8,7 +8,7 @@ use aiv_core::{
     },
     type_::{Type, collapse_links},
 };
-use aiv_transition::show::{self, Message, Name, Shown};
+use aiv_transition::show::{self, Foreign, Message, Name, Shown};
 use aiv_transition::shown;
 use serde_json::json;
 use std::{
@@ -182,6 +182,8 @@ fn tell(
     functions: &Functions,
     found: &[Defect],
     quiet: bool,
+    // Whether somebody outside has written the names of the pages.
+    foreign: bool,
 ) -> Result<Vec<serde_json::Value>, Diagnostic> {
     let sources = crate::project::load(root)?;
     let mut report = Vec::new();
@@ -208,10 +210,14 @@ fn tell(
             entry["line"] = json!(row);
             entry["column"] = json!(column);
             let first = defect.pages.first().expect("a page with the defect");
+            let named: Shown = match foreign {
+                true => Foreign(first).into(),
+                false => Name(first).into(),
+            };
             let page = match defect.pages.len() - 1 {
                 0 if *first == holder => "".into(),
-                0 => shown![" · ", Name(first)],
-                more => shown![" · ", Name(first), " and ", more, " more"],
+                0 => shown![" · ", named],
+                more => shown![" · ", named, " and ", more, " more"],
             };
             lines.push(shown![
                 "  ",
@@ -302,7 +308,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
         unjudged.push(("".into(), "Nothing of this site was judged.".into()));
     }
 
-    let mut report = tell(root, app, &functions, &found, args.json)?;
+    let mut report = tell(root, app, &functions, &found, args.json, false)?;
     for (name, message) in &unjudged {
         if !args.json {
             show::refusal("Y010", message, None);

@@ -20,9 +20,9 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - A page is an address of a site, or an equation that gives a page with sample values, as `aivk judge` has it. So a page of a service needs no database for this. `'Main > Save'=site.saved` names the page after an act.
 
-  - Two pages are the same if every pixel is the same. Only the edges of an image or a drawing may be off by 8 of 255.
+  - Two pages are the same if every pixel is the same. Only the edges of an image or a drawing may be off by 8 of 255, and a spot of up to 32 pixels by 32.
 
-  - The script of a design runs in a browser of its own, which gets the files of the folder of the design and nothing else. The output lists what it asked for and did not get. No script of a design comes into a page.
+  - The script of a design runs in a browser of its own, which gets the files of the folder of the design and nothing else. The output lists what it asked for and did not get. The Kit first tries whether a packet can get out of that browser, and opens no design if one does. No script of a design comes into a page.
 
   - A font that a design loads from another site is missing in both pictures, so it is a finding until its files are in `static/`. Then the Kit draws the design with them too.
 

@@ -1,7 +1,9 @@
 // What the comparison asks a page, in a world of its own beside the scripts of that page.
 async (ask) => {
   const PLACE = "aiv-part:";
-  const flat = (text) => (text ?? "").replace(/\s+/g, " ").trim();
+  // Whatever comes back has a limit, because a design may be made to have none.
+  const short = (text, most = 200) => String(text ?? "").slice(0, most);
+  const flat = (text) => short(text, 20000).replace(/\s+/g, " ").trim().slice(0, 200);
   const seen = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
   const box = (r) => [r.x + scrollX, r.y + scrollY, r.width, r.height].map((n) => Math.round(n * 10) / 10);
 
@@ -36,42 +38,40 @@ async (ask) => {
     const r = e.getBoundingClientRect();
     return (r.width < 2 || r.height < 2) && e.labels?.[0] ? e.labels[0] : e;
   };
-  const told = (e) => {
+  const told = (e, at) => {
     const [x, y, w, h] = box(target(e).getBoundingClientRect());
-    return { words: words(e), kind: kind(e), x, y, w, h, href: e.getAttribute("href"), place: e.dataset.aivPlace };
+    const href = e.getAttribute("href");
+    return { at, words: words(e).slice(0, 8), kind: kind(e), x, y, w, h, href: href && short(href, 500), place: e.dataset.aivPlace };
   };
 
-  if (ask.do === "controls") return controls().map(told).filter((c) => c.w >= 1 && c.h >= 1);
-
-  // The control with these words, or the one at this place, and where the mouse has to go.
-  if (ask.do === "find") {
+  if (ask.do === "controls") {
     const all = controls();
-    const same = (a, b) => a.toLowerCase() === b.toLowerCase();
-    const near = (e) => {
-      const c = told(e);
-      return Math.hypot(c.x + c.w / 2 - ask.x, c.y + c.h / 2 - ask.y);
-    };
-    let found = all.filter((e) => words(e).some((own) => ask.words.some((word) => same(own, word))));
-    if (ask.x !== undefined) {
-      found.sort((a, b) => near(a) - near(b));
-      if (!found.length) {
-        const holds = (e) => {
-          const c = told(e);
-          return ask.x >= c.x && ask.x <= c.x + c.w && ask.y >= c.y && ask.y <= c.y + c.h;
-        };
-        found = all.filter(holds).sort((a, b) => near(a) - near(b));
-      }
-    }
-    const [e] = found;
+    if (all.length > 2000) throw Error("it has more than 2000 things to press");
+    return all.map(told).filter((c) => c.w >= 1 && c.h >= 1);
+  }
+
+  // Does something with the control of this number. The Kit has chosen it from the list above, so
+  // no word of the design comes in here. `click()` gives a page no more rights than it had, and a
+  // press of the browser does.
+  if (ask.do === "press" || ask.do === "type" || ask.do === "focus" || ask.do === "show") {
+    const e = controls()[ask.at];
     if (!e) return null;
     const pressed = target(e);
     pressed.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
     const r = pressed.getClientRects()[0] ?? pressed.getBoundingClientRect();
     const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
     const top = document.elementFromPoint(x, y);
-    if (ask.focus) e.focus({ focusVisible: true, preventScroll: true });
-    const covered = !(top && (pressed.contains(top) || top.contains(pressed) || e.contains(top)));
-    return { ...told(e), at: [x, y], covered };
+    if (!(top && (pressed.contains(top) || top.contains(pressed) || e.contains(top)))) return null;
+    if (ask.do === "press") e.click();
+    if (ask.do === "focus") e.focus({ focusVisible: true, preventScroll: true });
+    if (ask.do === "type") {
+      e.focus({ preventScroll: true });
+      const kind = e instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement;
+      Object.getOwnPropertyDescriptor(kind.prototype, "value").set.call(e, ask.text);
+      e.dispatchEvent(new InputEvent("input", { bubbles: true, data: ask.text, inputType: "insertText" }));
+      e.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    return [x, y];
   }
 
   // An artboard is there once its runtime has put something in place of the source.
@@ -89,19 +89,13 @@ async (ask) => {
     return true;
   }
 
-  // Brings a place of the page into the window and says where it is there.
-  if (ask.do === "place") {
-    scrollTo({ top: Math.max(0, ask.y - innerHeight / 2), left: 0, behavior: "instant" });
-    return [ask.x - scrollX, ask.y - scrollY];
-  }
-
   // Ready for its picture: at the top, without a caret or a ring around what was pressed last.
   if (ask.do === "calm") {
     if (!ask.focus) document.activeElement?.blur?.();
     if (!ask.stay) scrollTo({ top: 0, left: 0, behavior: "instant" });
     await document.fonts.ready;
     const root = document.documentElement;
-    return { height: Math.max(root.scrollHeight, document.body?.scrollHeight ?? 0), width: root.scrollWidth, at: location.href };
+    return { height: Math.max(root.scrollHeight, document.body?.scrollHeight ?? 0), width: root.scrollWidth, scripts: document.scripts.length };
   }
 
   // The fonts that a page brings along, and those that did not come.
@@ -112,7 +106,7 @@ async (ask) => {
         if (rule instanceof CSSFontFaceRule) {
           const own = (name) => rule.style.getPropertyValue(name);
           const url = /url\(\s*["']?([^"')]+)/.exec(own("src"))?.[1];
-          if (url) faces.push({ family: own("font-family").replace(/^["']|["']$/g, ""), weight: own("font-weight") || "400", style: own("font-style") || "normal", path: new URL(url, base).pathname });
+          if (url && faces.length < 200) faces.push({ family: own("font-family").replace(/^["']|["']$/g, ""), weight: own("font-weight") || "400", style: own("font-style") || "normal", path: new URL(url, base).pathname });
         } else if (rule instanceof CSSImportRule) sheet(rule.styleSheet);
         else if (rule.cssRules) read(rule.cssRules, base);
       }
@@ -126,8 +120,8 @@ async (ask) => {
     };
     for (const own of document.styleSheets) sheet(own);
     await document.fonts.ready;
-    const failed = [...document.fonts].filter((face) => face.status === "error").map((face) => face.family.replace(/^["']|["']$/g, ""));
-    return { faces, failed };
+    const failed = [...document.fonts].filter((face) => face.status === "error").map((face) => short(face.family.replace(/^["']|["']$/g, "")));
+    return { faces, failed: failed.slice(0, 50) };
   }
   if (ask.do === "lend") {
     for (const face of ask.faces) document.fonts.add(new FontFace(face.family, `url(${JSON.stringify(face.url)})`, { weight: face.weight, style: face.style }));
@@ -141,12 +135,13 @@ async (ask) => {
     const PAINT = ["background-color", "background-image", "border-top-color", "border-top-width", "border-top-style", "border-right-width", "border-bottom-width", "border-bottom-color", "border-left-width", "border-radius", "box-shadow", "padding-top", "padding-right", "padding-bottom", "padding-left"];
     const parts = [];
     for (const e of document.querySelectorAll("body *")) {
-      if (parts.length > 6000 || !seen(e)) continue;
+      if (parts.length > 6000) throw Error("it has more than 6000 parts");
+      if (!seen(e)) continue;
       const css = getComputedStyle(e);
       const place = e.closest("[data-aiv-place]")?.dataset.aivPlace;
       const own = (kind, text, r, names) => {
         if (r.width < 0.5 || r.height < 0.5) return;
-        parts.push({ kind, text, tag: e.tagName.toLowerCase(), place, box: box(r), css: Object.fromEntries(names.map((name) => [name, css.getPropertyValue(name)])) });
+        parts.push({ kind, text, tag: e.tagName.toLowerCase(), place, box: box(r), css: Object.fromEntries(names.map((name) => [name, short(css.getPropertyValue(name))])) });
       };
       const texts = [...e.childNodes].filter((node) => node.nodeType === 3 && node.data.trim());
       if (texts.length) {

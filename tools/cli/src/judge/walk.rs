@@ -1193,7 +1193,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
     let complete = out.is_empty();
 
     walk.found.sort_by(|a, b| a.place.cmp(&b.place));
-    let findings = tell(root, app, &functions, &walk.found, args.json)?;
+    let findings = tell(root, app, &functions, &walk.found, args.json, false)?;
     let good = findings.is_empty();
     let pages: usize = counts.iter().map(|(_, count)| count).sum();
     let kinds = walk.kinds.len();

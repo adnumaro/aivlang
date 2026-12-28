@@ -17,6 +17,8 @@ use std::{
 
 /// The address of a design. It ends on this machine and nobody looks it up.
 pub const DESIGN: &str = "http://design.localhost";
+/// What a page of a design may do. Nothing opens a window, a dialog or a download.
+const SANDBOX: &str = "sandbox allow-scripts allow-same-origin";
 /// The files of the project's `static/`, for the fonts that a design could not load.
 pub const PROJECT: &str = "/aiv-project/";
 /// The runtime of the design tool, by the name that an artboard gives it.
@@ -67,14 +69,21 @@ impl Server {
     }
 
     /// The proxy of the browser that draws a design.
-    pub fn design(folder: &Path, project: Option<PathBuf>) -> std::io::Result<Self> {
+    pub fn design(
+        folder: &Path,
+        only: Option<&str>,
+        project: Option<PathBuf>,
+    ) -> std::io::Result<Self> {
         let folder = folder.canonicalize()?;
+        let only = only.map(str::to_owned);
         Self::start(move |method, target| {
             let path = target.strip_prefix(DESIGN).filter(|_| method == "GET")?;
             let path = path.split(['?', '#']).next().unwrap_or_default();
             let found = match (path.strip_prefix(PROJECT), &project) {
                 (Some(own), Some(project)) => within(project, own),
-                _ => within(&folder, path.trim_start_matches('/')),
+                // A design that is one file brings nothing of its neighbours along.
+                _ => within(&folder, path.trim_start_matches('/'))
+                    .filter(|file| only.as_ref().is_none_or(|own| *file == folder.join(own))),
             };
             // An artboard in a folder of its own asks for the runtime beside it.
             let shared = || {
@@ -86,7 +95,7 @@ impl Server {
             let kind = kind(&file, &bytes);
             // Everything else that a page can start ends here again. A worker could outlive it.
             let head =
-                format!("Content-Type: {kind}\r\nContent-Security-Policy: worker-src 'none'\r\n");
+                format!("Content-Type: {kind}\r\nContent-Security-Policy: worker-src 'none'; {SANDBOX}\r\n");
             Some((head, bytes))
         })
     }
@@ -113,7 +122,16 @@ impl Server {
     }
 }
 
-/// The file of this address, if it lies in the folder, also after its links are followed.
+/// The addresses that somebody reads, and what they keep of each. A design can ask without an end.
+pub const KEPT: usize = 1000;
+pub fn keep(list: &mut BTreeSet<String>, address: &str) {
+    if list.len() < KEPT {
+        list.insert(address.chars().take(500).collect());
+    }
+}
+
+/// The file of this address, if it lies in the folder, also after its links are followed. A name
+/// with a point at its start is nobody's design.
 fn within(folder: &Path, address: &str) -> Option<PathBuf> {
     let mut bytes = Vec::new();
     let mut rest = address.bytes();
@@ -129,7 +147,9 @@ fn within(folder: &Path, address: &str) -> Option<PathBuf> {
     let folder = folder.canonicalize().ok()?;
     let file = folder.join(String::from_utf8(bytes).ok()?);
     let file = file.canonicalize().ok()?;
-    (file.starts_with(&folder) && file.is_file()).then_some(file)
+    let inner = file.strip_prefix(&folder).ok()?;
+    let hidden = |part: &std::ffi::OsStr| part.as_encoded_bytes().starts_with(b".");
+    (file.is_file() && !inner.iter().any(hidden)).then_some(file)
 }
 
 /// An upload of a design artifact has a number for a name, so its first bytes say what it is.
@@ -192,7 +212,7 @@ fn serve(stream: TcpStream, answer: &Answer, refused: &Mutex<BTreeSet<String>>) 
                     "GET" => target.to_owned(),
                     _ => format!("{method} {target}"),
                 };
-                refused.lock().expect("the list").insert(target);
+                keep(&mut refused.lock().expect("the list"), &target);
             }
             output.write_all(
                 b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",

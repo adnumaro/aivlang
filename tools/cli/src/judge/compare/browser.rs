@@ -1,11 +1,14 @@
 //! A Chromium that draws pages for one run. The one for a design runs the script of a
 //! stranger: its own process and profile, no permission, no download, and one way out, which
 //! is the server of the design's folder.
+use super::server::keep;
 use crate::{Diagnostic, dev};
+use aiv_transition::show::Message;
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
     io::{BufRead, BufReader, Write},
+    net::UdpSocket,
     path::PathBuf,
     process::{Child, ChildStdin, Command, Stdio},
     sync::{
@@ -41,6 +44,22 @@ impl Failure {
 /// Nothing moves, and the caret does not blink. An animation shows its end.
 const STILL: &str = "(() => { const s = new CSSStyleSheet(); s.replaceSync('*,*::before,*::after,::backdrop{animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important;caret-color:transparent!important;scroll-behavior:auto!important}'); document.adoptedStyleSheets = [...document.adoptedStyleSheets, s]; })()";
 
+/// The switch for WebRTC has had two names, and each Chromium knows one of them.
+pub(super) const UDP: [&str; 2] = [
+    "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+    "--webrtc-ip-handling-policy=disable_non_proxied_udp",
+];
+/// Asks a STUN server of the Kit for its address, and ends when Chromium has tried all it may.
+const KNOCK: &str = "async (port) => {
+  const c = new RTCPeerConnection({ iceServers: [{ urls: `stun:127.0.0.1:${port}` }] });
+  c.createDataChannel('x');
+  const over = new Promise((done) => { c.onicegatheringstatechange = () => c.iceGatheringState === 'complete' && done(); setTimeout(done, 1500); });
+  await c.setLocalDescription(await c.createOffer());
+  await over;
+  c.close();
+  return true;
+}";
+
 const PATIENCE: Duration = Duration::from_secs(10);
 
 /// What a page asked for, and what became of its context, as Chromium says it.
@@ -48,8 +67,10 @@ const PATIENCE: Duration = Duration::from_secs(10);
 struct Heard {
     /// The addresses that a page asked for.
     asked: BTreeSet<String>,
-    /// The tabs whose document asked for another one.
-    left: BTreeSet<String>,
+    /// The first frame of each tab.
+    frames: BTreeMap<String, String>,
+    /// How many documents each tab has asked for since it was opened. A redirect is none.
+    left: BTreeMap<String, usize>,
     /// The last error that a script of each tab gave.
     said: BTreeMap<String, String>,
     /// How often each tab has loaded a document.
@@ -83,21 +104,60 @@ impl Browser {
         chromium::chromium().map_err(|why| Diagnostic::project("Y022", why))
     }
 
-    /// `proxy` is the port of the server that everything of a design goes to.
-    pub fn start(proxy: Option<u16>) -> Result<Self, Diagnostic> {
+    /// The browser for a design. `proxy` is the port of the server that everything goes to.
+    pub fn design(proxy: u16) -> Result<Self, Diagnostic> {
+        let browser = Self::start(Some(proxy), &UDP)?;
+        match browser.closed() {
+            Ok(true) => Ok(browser),
+            Ok(false) => Err(Diagnostic::project(
+                "Y022",
+                "The Chromium on this machine lets a packet out past the Kit, so the script of the design does not run and nothing was compared. Update it, or name another one with AIV_CHROMIUM.",
+            )),
+            Err(failure) => Err(Diagnostic::project(
+                "Y022",
+                Message::from(format!(
+                    "The Chromium on this machine could not be tried before the design: {}.",
+                    failure.why()
+                )),
+            )),
+        }
+    }
+
+    /// The browser for the pages of the application.
+    pub fn page() -> Result<Self, Diagnostic> {
+        Self::start(None, &[])
+    }
+
+    /// One packet over WebRTC to a socket of the Kit, from an empty page. It is the one thing that
+    /// does not go through a proxy, and a switch that Chromium does not know says nothing.
+    pub(super) fn closed(&self) -> Result<bool, Failure> {
+        let socket =
+            UdpSocket::bind("127.0.0.1:0").map_err(|why| Failure::Refused(why.to_string()))?;
+        let port = socket
+            .local_addr()
+            .map_err(|why| Failure::Refused(why.to_string()))?
+            .port();
+        let _ = socket.set_read_timeout(Some(Duration::from_millis(100)));
+        let tab = self.tab()?;
+        let sent = tab.ask(KNOCK, json!(port))?;
+        if sent != true {
+            return Err(Failure::Refused("WebRTC did not answer".into()));
+        }
+        Ok(socket.recv_from(&mut [0; 64]).is_err())
+    }
+
+    pub(super) fn start(proxy: Option<u16>, switches: &[&str]) -> Result<Self, Diagnostic> {
         let bin = Self::installed()?;
         let profile = tempfile::Builder::new().prefix("aiv-compare-").tempdir()?;
-        let mut command = Command::new("sh");
+        let mut command = Command::new("/bin/sh");
         // Chromium reads its orders on descriptor 3 and answers on 4. A port would be open to
         // the page that it draws.
         command
             .current_dir(profile.path())
+            // No key and no token of the project is in this process.
             .env_clear()
-            .envs(
-                ["HOME", "PATH", "TMPDIR", "LANG"]
-                    .iter()
-                    .filter_map(|name| std::env::var_os(name).map(|value| (name, value))),
-            )
+            .env("HOME", profile.path())
+            .env("TMPDIR", profile.path())
             .args([
                 "-c",
                 r#"exec "$@" 3<&0 4>&1 </dev/null >/dev/null"#,
@@ -118,9 +178,10 @@ impl Browser {
                 "--hide-scrollbars",
                 "--force-color-profile=srgb",
                 "--disable-lcd-text",
-                "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+                "--block-new-web-contents",
                 "--remote-debugging-pipe",
             ])
+            .args(switches)
             .arg(format!("--user-data-dir={}", profile.path().display()));
         match proxy {
             // Without the second word, Chromium asks this machine without the proxy.
@@ -159,17 +220,24 @@ impl Browser {
                 let mut notes = notes.lock().expect("the notes");
                 match reply["method"].as_str().unwrap_or_default() {
                     "Network.requestWillBeSent" => {
-                        let url = params["request"]["url"].as_str();
-                        notes.asked.extend(url.map(str::to_owned));
-                        if params["type"] == "Document" {
-                            let tab = reply["sessionId"].as_str().unwrap_or_default();
-                            notes.left.insert(tab.to_owned());
+                        let url = params["request"]["url"].as_str().unwrap_or_default();
+                        keep(&mut notes.asked, url);
+                        // The frame of a tab itself has the name of its target.
+                        let tab = reply["sessionId"].as_str().unwrap_or_default();
+                        let own = notes
+                            .frames
+                            .get(tab)
+                            .is_some_and(|own| params["frameId"] == **own);
+                        if params["type"] == "Document"
+                            && own
+                            && params.get("redirectResponse").is_none()
+                        {
+                            *notes.left.entry(tab.to_owned()).or_default() += 1;
                         }
                     }
                     "Network.webSocketCreated" => {
-                        notes
-                            .asked
-                            .extend(params["url"].as_str().map(str::to_owned));
+                        let url = params["url"].as_str().unwrap_or_default();
+                        keep(&mut notes.asked, url);
                     }
                     "Runtime.exceptionThrown" => {
                         let details = &params["exceptionDetails"];
@@ -261,6 +329,11 @@ impl Browser {
         let target = self.call("", "Target.createTarget", target)?;
         let attach = json!({"targetId":target["targetId"], "flatten":true});
         let session = self.call("", "Target.attachToTarget", attach)?;
+        let frame = target["targetId"].as_str().unwrap_or_default();
+        let id = session["sessionId"].as_str().unwrap_or_default();
+        let mut heard = self.heard.lock().expect("the notes");
+        heard.frames.insert(id.to_owned(), frame.to_owned());
+        drop(heard);
         let tab = Tab {
             browser: self,
             id: session["sessionId"].as_str().unwrap_or_default().to_owned(),
@@ -303,14 +376,15 @@ impl Tab<'_> {
         Ok(())
     }
 
-    /// Whether the document was asked to go somewhere since it was opened.
+    /// Whether the page has gone to another document since it was opened.
     pub fn sent(&self) -> bool {
         self.browser
             .heard
             .lock()
             .expect("the notes")
             .left
-            .contains(&self.id)
+            .get(&self.id)
+            .is_some_and(|count| *count > 1)
     }
 
     pub fn still(&self) -> Result<(), Failure> {
@@ -343,6 +417,10 @@ impl Tab<'_> {
             heard.loads.get(&self.id).copied().unwrap_or_default()
         };
         let before = loads();
+        // The one that follows is the first, and a page that asks for another one has left.
+        let mut heard = self.browser.heard.lock().expect("the notes");
+        heard.left.remove(&self.id);
+        drop(heard);
         let said = self.call("Page.navigate", json!({"url":address}))?;
         if let Some(why) = said["errorText"].as_str().filter(|why| !why.is_empty()) {
             return Err(Failure::Refused(why.to_owned()));
@@ -354,12 +432,6 @@ impl Tab<'_> {
             }
             thread::sleep(Duration::from_millis(5));
         }
-        self.browser
-            .heard
-            .lock()
-            .expect("the notes")
-            .left
-            .remove(&self.id);
         Ok(())
     }
 
@@ -382,12 +454,10 @@ impl Tab<'_> {
         Ok(shot["data"].as_str().unwrap_or_default().to_owned())
     }
 
-    pub fn mouse(&self, kind: &str, x: f64, y: f64) -> Result<(), Failure> {
-        let mut event = json!({"type":kind, "x":x, "y":y});
-        if kind != "mouseMoved" {
-            event["button"] = json!("left");
-            event["clickCount"] = json!(1);
-        }
+    /// Moves the mouse. Nothing here presses it: a press of the browser gives a page more rights
+    /// than `click()` does.
+    pub fn mouse(&self, x: f64, y: f64) -> Result<(), Failure> {
+        let event = json!({"type":"mouseMoved", "x":x, "y":y});
         self.call("Input.dispatchMouseEvent", event)?;
         Ok(())
     }

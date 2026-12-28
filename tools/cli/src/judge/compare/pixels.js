@@ -1,6 +1,6 @@
 // Counts the pixels that differ between two pictures and says which parts are at fault. It runs
 // in an empty tab of the browser that draws the application, so no design has a hand in it.
-async ({ design, page, soft, wanted, given, before, from = [0, 0], scale = 1, near = 0 }) => {
+async ({ design, page, seams, rest, soft, wanted, given, before, from = [0, 0], scale = 1, near = 0 }) => {
   const read = async (text) => {
     const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
     const image = await createImageBitmap(new Blob([bytes]), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
@@ -14,6 +14,15 @@ async ({ design, page, soft, wanted, given, before, from = [0, 0], scale = 1, ne
     return { width, height };
   }
   const [a, b] = [await read(design), await read(page)];
+  // The same design with its sentences in pieces, as its tool draws them. Either is right.
+  const pieces = seams && (await read(seams));
+  // Both sides without the mouse and the keyboard. What differs there already is no news.
+  const still = rest && [await read(rest[0]), await read(rest[1])];
+  const off = (one, two, x, y) => {
+    if (x >= one.width || x >= two.width || y >= one.height || y >= two.height) return 255;
+    const [i, j] = [(y * one.width + x) * 4, (y * two.width + x) * 4];
+    return Math.max(Math.abs(one.data[i] - two.data[j]), Math.abs(one.data[i + 1] - two.data[j + 1]), Math.abs(one.data[i + 2] - two.data[j + 2]));
+  };
   const [width, height] = [Math.max(a.width, b.width), Math.max(a.height, b.height)];
   // How far a pixel is from what stands at its place in the other picture. A picture that another
   // program made has other edges on its letters, so with `near` a pixel only has to lie between
@@ -53,12 +62,10 @@ async ({ design, page, soft, wanted, given, before, from = [0, 0], scale = 1, ne
   let most = 0;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      let apart = 255;
-      if (x < a.width && x < b.width && y < a.height && y < b.height) {
-        const [i, j] = [(y * a.width + x) * 4, (y * b.width + x) * 4];
-        apart = Math.max(Math.abs(a.data[i] - b.data[j]), Math.abs(a.data[i + 1] - b.data[j + 1]), Math.abs(a.data[i + 2] - b.data[j + 2]));
-        if (near && apart) apart = Math.max(distance(a, b, x, y), distance(b, a, x, y));
-      }
+      let apart = off(a, b, x, y);
+      if (near && apart && x < a.width && x < b.width && y < a.height && y < b.height) apart = Math.max(distance(a, b, x, y), distance(b, a, x, y));
+      if (apart && pieces) apart = Math.min(apart, off(pieces, b, x, y));
+      if (apart && still && off(still[0], still[1], x, y)) continue;
       if (apart <= slack[y * width + x]) continue;
       pixels++;
       most = Math.max(most, apart);
@@ -104,12 +111,21 @@ async ({ design, page, soft, wanted, given, before, from = [0, 0], scale = 1, ne
   // What the mouse or the keyboard changes on each side. Only that can be the difference, because
   // without them both sides were the same.
   if (before) {
+    const named = (parts) => {
+      const met = new Map();
+      return parts.map((part) => {
+        const name = `${part.kind} ${part.tag} ${part.text}`;
+        met.set(name, (met.get(name) ?? 0) + 1);
+        return [`${name} ${met.get(name)}`, part];
+      });
+    };
     const changes = (old, now) => {
       const all = new Set();
-      now.forEach((part, at) => {
-        const was = part.kind === "ring" ? {} : (old[at]?.css ?? {});
-        for (const [name, value] of Object.entries(part.css)) if (was[name] !== value) all.add(`${name} ${value}`);
-      });
+      const was = new Map(named(old));
+      for (const [name, part] of named(now)) {
+        const css = was.get(name)?.css ?? (part.kind === "ring" ? {} : part.css);
+        for (const [key, value] of Object.entries(part.css)) if (css[key] !== value) all.add(`${key} ${value}`);
+      }
       return all;
     };
     const [there, here] = [changes(before[0], wanted), changes(before[1], given)];

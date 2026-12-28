@@ -1,4 +1,9 @@
-use super::{base64, cut, families};
+use super::{
+    base64,
+    browser::{Browser, UDP},
+    cut, families,
+    server::{KEPT, keep},
+};
 use std::collections::BTreeSet;
 
 #[test]
@@ -35,4 +40,27 @@ fn bytes_and_long_texts() {
     }
     assert_eq!(cut(&"é".repeat(81)), "é".repeat(80) + "…");
     assert_eq!(cut("Lark"), "Lark");
+}
+
+/// The check before a design runs finds the hole that it looks for, whichever of its two names
+/// the switch has here.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_chromium_that_lets_a_packet_out_is_found() {
+    let closed = |switches: &[&str]| {
+        let browser = Browser::start(None, switches).unwrap_or_else(|_| panic!("no Chromium"));
+        browser.closed().unwrap_or_else(|why| panic!("{why:?}"))
+    };
+    assert!(!closed(&[]), "Without the switch a packet arrives");
+    assert!(closed(&UDP));
+}
+
+#[test]
+fn a_design_cannot_fill_the_memory_with_addresses() {
+    let mut list = BTreeSet::new();
+    for at in 0..KEPT + 10 {
+        keep(&mut list, &format!("{at}{}", "x".repeat(1000)));
+    }
+    assert_eq!(list.len(), KEPT);
+    assert!(list.iter().all(|one| one.len() == 500));
 }
