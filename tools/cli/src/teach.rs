@@ -394,7 +394,7 @@ page names =
   Html(lang: "en", title: "People", head: [], before: [], main: [html.h1("People"), people], after: [])
 item name = html.fragment(name), name |> html.a html.li
 main = ["Ada", "Bo"] |> page html.render
-An element has its name in HTML. It takes one part or text, as html.h1("People"), or a list with html.class("a b"), html.id("x"), html.lang("fr"), html.text("a") and the children. html.id("x") writes id="x". Name parts, as people above, with the list before its element.
+An element has its name in HTML. It takes one part or text, as html.h1("People"), or a list with html.class("a b"), html.id("x"), html.lang("fr"), html.text("a") and the children. html.id("x") writes id="x". Name parts, as people above, with the list before its element, so that no row ends in many closers.
 Text, inline elements and links stand in p h1 h2 h3 h4 h5 h6 pre dt caption, and in the inline elements span strong em small mark cite q code kbd sub sup. html.time(day, [...]) is one too, with a Day of aiv/day.
 Everything stands in header nav section article aside footer div blockquote figure figcaption li dd th td. figcaption goes in figure.
 html.summary("More"), [...] |> html.details shows its list once somebody presses the summary.
