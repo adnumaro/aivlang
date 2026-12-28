@@ -367,12 +367,52 @@ fn every_class_stands_in_a_stylesheet() {
     let data = wrong("box([\"a\"])", "box all = case all\n  [] -> html.br\n  [one, ..] -> html.p(html.class(\"tone-\" <> one))\n");
     assert_eq!(data, "H009 · This class comes from data in box, so nobody can tell whether a stylesheet has it. Choose it with case and write a text in each row, as in case language, \"sql\" -> \"language-sql\" and _ -> \"language\".");
     let dir = site("html.p(html.class(\"lead\"))", "");
-    fs::write(dir.path().join("static/other.css"), "").unwrap();
     fs::write(dir.path().join("static/site.css"), "").unwrap();
-    assert!(refused(&["check"], dir.path()).contains("because no stylesheet in static/ has a rule for it."));
+    assert!(refused(&["check"], dir.path()).contains(none));
+    // Only a stylesheet that a page loads counts, and what that one imports.
+    fs::write(dir.path().join("static/images/other.css"), ".lead {}").unwrap();
+    let says = "because no page loads static/images/other.css, which has a rule for it. Put html.stylesheet(\"/images/other.css\") into head of Html, or take the class out.";
+    assert!(refused(&["check"], dir.path()).contains(says));
+    for import in ["@import \"images/other.css\";", "@import url(/images/third.css) layer(a);"] {
+        fs::write(dir.path().join("static/images/third.css"), "@import 'other.css' print;").unwrap();
+        fs::write(dir.path().join("static/site.css"), import).unwrap();
+        accepted(&["check"], dir.path());
+    }
     fs::remove_dir_all(dir.path().join("static")).unwrap();
     projects::edit(dir.path(), "src/site.aivl", "html.stylesheet(\"/site.css\")", "[]");
     assert!(refused(&["check"], dir.path()).contains("because there is no stylesheet in static/. Write one, as static/site.css with a rule for the class, or take the class out."));
+}
+
+/// The class of one library on a page that loads the other one. `check` sees that some page
+/// loads it, and the judge sees which.
+#[test]
+fn a_page_has_the_rules_for_its_own_classes() {
+    let more = "plain = Html(lang: \"en\", title: \"Plain\", head: html.stylesheet(\"/plain.css\"), before: [], main: [html.h1(\"Plain\"), html.p([html.class(\"wide\"), html.data(\"part\", 3), html.text(\"a\")])], after: [])\n";
+    let dir = site("html.h1(\"Home\"), html.p([html.class(\"lead\"), html.data(\"part\", 3), html.text(\"a\")])", more);
+    let write = |name: &str, text: &str| fs::write(dir.path().join("static").join(name), text).unwrap();
+    write("plain.css", ".wide { width: calc(attr(data-part type(<number>), 0) * 1%) }");
+    accepted(&["check"], dir.path());
+    let says = |page: &str| refused(&["judge", "--page", page], dir.path());
+    let home = says("/");
+    assert!(home.starts_with("H009 · The value \"part\" does nothing, because this page does not load static/plain.css, which has a rule that reads it. Put html.stylesheet(\"/plain.css\") into head of Html, or take the value out."), "{home}");
+    assert_eq!(home.matches("H009").count(), 1, "{home}");
+    write("site.css", ".lead, .wide { color: red } [data-part='3'] { color: blue }");
+    accepted(&["judge", "--page", "site.plain"], dir.path());
+    write("plain.css", "[data-part] { color: red }");
+    let plain = says("site.plain");
+    assert!(plain.starts_with("H009 · The class \"wide\" does nothing, because this page does not load static/site.css, which has a rule for it."), "{plain}");
+}
+
+/// The name of a value is a part of an attribute, so it stands in the source and is plain.
+#[test]
+fn every_value_is_read_by_a_stylesheet() {
+    let value = |name: &str| wrong(&format!("html.p(html.data({name}, \"1\"))"), "");
+    assert_eq!(value("\"part\""), "H009 · The value \"part\" does nothing, because static/site.css has no rule that reads it. Write one with attr(data-part) or [data-part] in a rule, or take the value out.");
+    for bad in ["\"Part\"", "\"a b\"", "\"\"", "\"x=\\\"\""] {
+        assert!(value(bad).ends_with("is no name for a value. A name has lowercase letters, digits and -, as in html.data(\"part\", share)."), "{bad}");
+    }
+    let data = wrong("box([\"a\"])", "box all = case all\n  [] -> html.br\n  [one, ..] -> html.p(html.data(one, \"1\"))\n");
+    assert!(data.starts_with("H009 · The name of this value comes from data in box, so nobody can tell whether a stylesheet reads it."), "{data}");
 }
 
 /// The contract and the type say the same pages and fields.

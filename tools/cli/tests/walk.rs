@@ -381,6 +381,12 @@ fn the_host_says_who_gets_a_form_in_the_walk_too() {
     let found = findings(&report);
     // The menu of the list still has the other act.
     assert!(found.len() == 1 && found.iter().all(|(code, says)| code == "Y018" && says.contains(" for a record that /desk/r0") && says.contains("offers the owner Change ")), "{report:#}");
+
+    // A button that nobody can press offers nothing.
+    write(&[("\"Finish it\")", "[html.disabled(True), html.text(\"Finish it\")])")]);
+    let report = walked(root, &[]);
+    let found = findings(&report);
+    assert!(found.len() == 1 && found[0].0 == "Y016" && found[0].1.starts_with("No page offers Finish to anybody"), "{report:#}");
 }
 
 /// Write these files anew with each pair replaced, and walk.

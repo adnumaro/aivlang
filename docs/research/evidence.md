@@ -1773,6 +1773,35 @@ The last column stands for a browser before the versions in the guide. We took t
 
 **Where it stops.** A menu has no movement with the arrow keys, and no menu opens by a right click or when the pointer is over something. Nothing closes a menu after a time. If the texts of a list without an act change while it is open, it closes. A case and the judge read what a closed part holds, so a case cannot say that something shows only after a press.
 
+## The words of a design
+
+Two studies of designs came to the same result on 28 December 2026: a design of one application leaves Aiv because `aiv/html` lacks elements and attributes, and not because of its style. This section says which words came in, how often the designs use them and what stays out. An AI agent chose and built them on the same day.
+
+**The count.** One study had four designs, drawn by agents from two or three sentences each: a delivery desk, a week board, a restaurant and a website. They have 23 files, and none of them is a design of a real client. A script counts each attribute and element that `aiv/html` could not write. The other study compared the 66 components of a library and the 30 patterns of a guide, so it has names and no number of uses.
+
+| Word | Uses in the four designs | Designs | Other study |
+|---|---|---|---|
+| `html.svg` | 83 drawings | 4 | named |
+| `html.label` | 47 `aria-label` on links and buttons | 4 | |
+| `html.pressed` | 30 `aria-pressed`, 6 switches | 4 | a component |
+| `html.output` | 15 `aria-live`, 12 `role="status"`, 6 `output` | 4 | |
+| `html.disabled` | 18 on buttons | 4 | named |
+| `html.placeholder` | 18 | 4 | |
+| `html.group` | 16 | 3 | |
+| `html.current` | 8 | 3 | |
+| `html.data` | 5 of 75 looks need a number | 2 | named |
+| `html.progress` | none; bars drawn by hand | 0 | a component |
+
+The drawings have 183 paths, 162 circles, 67 groups, 40 rectangles and 14 ellipses. 57 of 83 use the color of the text alone. An ellipse is a path here.
+
+**What stays out.** 33 texts carry `aria-hidden`. 20 of them are empty or stand in a button or a link whose label replaces them. The other 13 are texts such as initials beside a name, and a person hears those too. A word for it would also hide a price from somebody who cannot see it, and no check could tell. `rows`, `b`, `col` and `dir` are a matter of the stylesheet. `title`, `inputmode`, `maxlength`, `min`, `max`, `step` and `download` are in one design each. No design has `picture`, `video`, `meter` or `target`.
+
+**What a person hears.** The random pages of `just judge-check` have every new word but those that need a form, and a page with forms has those. The full run compared PAGES. Four rules of Chromium came out of it: the name of a link takes the number of an amount in it, a label takes the place of the words in it also for the name of what is around, `html.output` is in no name, and a footer in an `html.group` belongs to the page. In one case the Kit differs on purpose. Chromium drops a space that stands alone between two elements if one of them has a drawing or an amount and no text, so it says "AB" for two icons. The Kit keeps the space.
+
+**H009.** Both studies found that a class passed if any stylesheet of `static/` had it, also one that the page does not load. A design that takes the place of another could so lose its look without a message. The check of the program now counts the stylesheets that the program names, and the judge counts those of each page.
+
+**Where it stops.** Nobody has written a whole design again with these words. The parts of a field still have one order, a radio button holds only text, and what waits for a decision about these is not here. A rule with a number from `html.data` needs a browser of 2026, and an older one leaves the rule out.
+
 ## Forms and acts
 
 [A form](../guide/pages/forms-and-acts.md) is built from an act, a value of a closed type, and the Kit reads a submission back into one. This section asks what the spelling costs, whether the reader gives back what a form holds, what a browser makes of the page and which mistakes a program can still have. The author of the forms, an AI agent, made every measurement on 27 December 2026 with OTP 29.0.6 on an Apple computer with 10 cores. The author of the host, another AI agent, made those about sending one, on the same day and computer. No fresh author has written a form.

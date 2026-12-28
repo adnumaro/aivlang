@@ -24,6 +24,111 @@ pub struct Files {
     styles: BTreeMap<String, String>,
 }
 
+/// The classes and the values that a stylesheet has a rule for.
+#[derive(Clone, Default)]
+pub(crate) struct Look {
+    pub(crate) classes: BTreeSet<String>,
+    pub(crate) data: BTreeSet<String>,
+}
+
+/// That of each stylesheet, by the name of its file.
+#[derive(Clone, Default)]
+pub(crate) struct Looks(pub(crate) BTreeMap<String, Look>);
+
+impl Looks {
+    /// The stylesheet that this address of a page names.
+    pub(crate) fn named(&self, address: &str) -> Option<&str> {
+        let name = decoded(plain(address).strip_prefix('/')?)?;
+        self.0.get_key_value(&name).map(|(name, _)| name.as_str())
+    }
+
+    /// Why a class or a value does nothing with only these stylesheets, if that is so.
+    /// `page` says whether they are those of one page, or all that the program names.
+    pub(crate) fn missing(
+        &self,
+        word: &Word,
+        loaded: &BTreeSet<&str>,
+        page: bool,
+    ) -> Option<String> {
+        let has = |look: &Look| match word {
+            Word::Class(name) => look.classes.contains(*name),
+            Word::Data(name) => look.data.contains(*name),
+        };
+        if loaded.iter().any(|name| self.0.get(*name).is_some_and(has)) {
+            return None;
+        }
+        let (what, no, write, out) = match word {
+            Word::Class(name) => (
+                format!("The class {}", quote(name)),
+                "a rule for it",
+                "with a rule for the class".to_owned(),
+                "class",
+            ),
+            Word::Data(name) => (
+                format!("The value {}", quote(name)),
+                "a rule that reads it",
+                format!("with attr(data-{name}) or [data-{name}] in a rule"),
+                "value",
+            ),
+        };
+        let file = |name: &str| format!("{DIR}/{name}");
+        let other = self
+            .0
+            .iter()
+            .find(|(_, look)| has(look))
+            .map(|(name, _)| name.as_str());
+        let sheets: Vec<_> = match loaded.is_empty() {
+            true => self.0.keys().map(String::as_str).collect(),
+            false => loaded.iter().copied().collect(),
+        };
+        let more = match word {
+            Word::Class(_) => String::new(),
+            Word::Data(_) => format!(" {write}"),
+        };
+        let why = match (other, &sheets[..]) {
+            (Some(other), _) => {
+                let who = if page {
+                    "this page does not load"
+                } else {
+                    "no page loads"
+                };
+                format!(
+                    "{who} {}, which has {no}. Put html.stylesheet(\"/{other}\") into head of Html",
+                    file(other)
+                )
+            }
+            (None, []) => {
+                format!("there is no stylesheet in {DIR}/. Write one, as {DIR}/site.css {write}")
+            }
+            (None, [only]) => {
+                format!(
+                    "{} has no {}. Write one{more}",
+                    file(only),
+                    &no["a ".len()..]
+                )
+            }
+            (None, [first, ..]) => format!(
+                "no stylesheet in {DIR}/ has {no}. Write one{more}, as in {}",
+                file(first)
+            ),
+        };
+        Some(format!(
+            "{what} does nothing, because {why}, or take the {out} out."
+        ))
+    }
+}
+
+/// What a page writes for its stylesheets.
+pub(crate) enum Word<'a> {
+    Class(&'a str),
+    Data(&'a str),
+}
+
+/// An address without its version and without a place in the file.
+fn plain(address: &str) -> &str {
+    address.split(['?', '#']).next().unwrap_or_default()
+}
+
 impl Files {
     pub fn read(root: &Path) -> Result<Self, Diagnostic> {
         let dir = root.join(DIR);
@@ -94,16 +199,25 @@ impl Files {
         Ok(format!("/{}?v={digest}{id}", encoded(name)))
     }
 
-    pub(crate) fn styles(&self) -> impl Iterator<Item = &str> {
-        self.styles.keys().map(String::as_str)
-    }
-
-    /// Every class that a rule of a stylesheet names.
-    pub(crate) fn classes(&self) -> BTreeSet<String> {
-        self.styles
-            .values()
-            .flat_map(|text| Sheet::read(text).classes)
-            .collect()
+    /// What each stylesheet has a rule for, with those that it imports.
+    pub(crate) fn looks(&self) -> Looks {
+        let read = |(name, text): (&String, &String)| (name.clone(), Sheet::read(text));
+        let sheets: BTreeMap<_, _> = self.styles.iter().map(read).collect();
+        let whole = |name: &String| {
+            let (mut look, mut open) = (Look::default(), vec![name.clone()]);
+            let mut seen = BTreeSet::new();
+            while let Some(name) = open.pop() {
+                let Some(sheet) = sheets.get(&name).filter(|_| seen.insert(name.clone())) else {
+                    continue;
+                };
+                look.classes.extend(sheet.classes.iter().cloned());
+                look.data.extend(sheet.data.iter().cloned());
+                let imports = sheet.imports.iter();
+                open.extend(imports.filter_map(|address| self.find(&name, plain(address))));
+            }
+            (name.clone(), look)
+        };
+        Looks(sheets.keys().map(whole).collect())
     }
 
     /// The first address of a stylesheet that is no file of this folder. A rule can ask for
@@ -152,10 +266,9 @@ impl Files {
 
     /// Whether an address of this stylesheet names a file of the folder.
     fn own(&self, sheet: &str, address: &str) -> bool {
-        let plain = address.split(['?', '#']).next().unwrap_or_default();
         !outside(address)
             && self
-                .find(sheet, plain)
+                .find(sheet, plain(address))
                 .is_some_and(|own| self.names.contains(&own))
     }
 
@@ -211,6 +324,9 @@ fn decoded(text: &str) -> Option<String> {
 #[derive(Default)]
 struct Sheet {
     classes: BTreeSet<String>,
+    /// The names of the values that it reads or looks for, without `data-`.
+    data: BTreeSet<String>,
+    imports: Vec<String>,
     /// Each address that a browser can load, or why nobody can tell what it is, with its place.
     addresses: Vec<(usize, Result<String, Shown>)>,
 }
@@ -248,7 +364,10 @@ impl Sheet {
                     let found = match &*rule {
                         // It gives a language its name, and nothing loads that.
                         "namespace" => None,
-                        "import" => Some(Ok(own)),
+                        "import" => {
+                            sheet.imports.push(own.clone());
+                            Some(Ok(own))
+                        }
                         "charset" if !own.eq_ignore_ascii_case("utf-8") => Some(Err("The Kit reads a stylesheet as UTF-8, and a browser would read this one in another way. Write @charset \"utf-8\"; or take the line out.".into())),
                         _ if LOAD.contains(&around) => Some(Ok(own)),
                         _ if around.is_empty() || TEXT.split(' ').any(|own| own == around) => None,
@@ -299,6 +418,9 @@ impl Sheet {
                         continue;
                     };
                     if !text[end..].starts_with('(') {
+                        // In brackets it is an attribute, for attr() or for a selector.
+                        let value = word.strip_prefix("data-").filter(|_| !inside.is_empty());
+                        sheet.data.extend(value.map(str::to_owned));
                         at = end;
                         continue;
                     }
@@ -309,6 +431,9 @@ impl Sheet {
                         let (own, end) = run(text, first, |c| c == ')');
                         if rule != "namespace" {
                             let own = own.trim_ascii_end().to_owned();
+                            if rule == "import" {
+                                sheet.imports.push(own.clone());
+                            }
                             sheet.addresses.push((at, Ok(own)));
                         }
                         at = (end + 1).min(text.len());

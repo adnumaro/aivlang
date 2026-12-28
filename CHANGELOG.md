@@ -12,6 +12,20 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
   - `aivk judge` and `aivk walk` read what a menu or a dialog holds, as if it were open, and so does a case: `button More about Boat`, `group More about Boat` and `dialog Finish this task`. They refuse a dialog without an `html.close`, an empty one, and two buttons with the same words that open different things. Links and buttons with the same words can stand in two menus.
 
+- A page can say what a design shows without words. The new [guide](docs/guide/pages/icons-and-states.md) has an example of each, and `examples/pages` uses them.
+
+  - `html.svg(16, 16, Alt("Search"), [...])` draws an icon in the page itself, from `html.shape` with the path of a drawing tool, `html.circle`, `html.rect` and `html.g`. It holds no text, no address and no script, and takes its colors and lines from the stylesheet.
+
+  - `html.label("Rename Boat")` gives a link or a button other words for a person who hears the page. `html.current(on)` marks the chosen link of several, and `html.pressed(on)` and `html.disabled(full)` say the state of a button. The page has nothing of the act of a button that is out of use.
+
+  - `html.group("Days", [...])` names parts that belong together. `html.output` is a text that a screen reader says when it changes. `html.progress("Berths taken", 62, 100)` is an amount. `html.placeholder` is an example in an empty field.
+
+  - `html.data("part", taken)` gives a stylesheet a value, which a rule reads with `attr(data-part type(<number>), 0)` or finds with `[data-part]`.
+
+  - `aivk judge` and `aivk walk` read all of these as Chromium does. They refuse an icon alone without words, and a label that leaves out a word that shows.
+
+- `H009` refuses a class whose stylesheet no page loads. Until now the rule could stand in any stylesheet of `static/`. A program that names no stylesheet in `head` is refused if it has a class. `aivk judge` and `aivk walk` ask the same for each page, so they find a class of one design on a page of another. A stylesheet counts with those that it imports.
+
 - `html.name("rent")` in the list of an `html.details` puts it into a group, and a browser keeps at most one of a group open.
 
 - A message about a part in the wrong place reads a row such as `[...] |> html.section` from its last stage. Before, it could blame the first value of another row that was right.

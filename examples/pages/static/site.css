@@ -14,3 +14,8 @@ nav ul { display: flex; gap: 1.5rem; padding: 0; list-style: none }
 .language-sql, .language-text { display: block; overflow-x: auto; padding: 1rem; background: #eef3f8 }
 form { display: grid; gap: .75rem; justify-items: start }
 form label { display: block; font-weight: 700 }
+.icon { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round }
+.tonight progress { width: 100% }
+.bar { display: block; height: .5rem; border-radius: .25rem; background: #17324d; width: calc(attr(data-part type(<number>), 0) * 1%) }
+section[role=group] a { margin-right: 1rem }
+a[aria-current] { font-weight: 700 }

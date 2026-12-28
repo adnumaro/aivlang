@@ -160,12 +160,13 @@ fn literal(text: &str) -> String {
 fn parts(random: &mut Random, place: &str, depth: usize) -> String {
     let mut list = Vec::new();
     while random.below(4) == 0 {
-        let name = random.pick(&["class", "id", "lang"]);
+        let name = random.pick(&["class", "id", "lang", "data"]);
         let value = match name {
             "lang" => random.pick(&["en", "es"]),
             _ => random.pick(WORDS),
         };
-        list.push(format!("html.{name}({})", literal(value)));
+        let first = if name == "data" { "\"part\", " } else { "" };
+        list.push(format!("html.{name}({first}{})", literal(value)));
     }
     let mut fits = if place == "NoContent" {
         vec![]
@@ -213,7 +214,28 @@ fn parts(random: &mut Random, place: &str, depth: usize) -> String {
                 };
                 format!("html.img({to}, {alt}, {inner})")
             }
-            (name @ ("nav" | "aside"), Some(inner)) => {
+            ("label", _) => format!("html.label(same({}))", literal(random.pick(WORDS))),
+            (name @ ("current" | "pressed" | "disabled"), _) => {
+                format!("html.{name}({})", random.pick(&["True", "False"]))
+            }
+            ("svg", Some(inner)) => {
+                // Chromium hears a gap where a drawing has no words, and the judge refuses that.
+                let words = random.pick(WORDS);
+                let alt = match words.trim() {
+                    "" => "Decoration".to_owned(),
+                    _ => format!("Alt({})", literal(words)),
+                };
+                format!("html.svg(16, 9, {alt}, {inner})")
+            }
+            ("shape", _) => "html.shape(\"M1 1h4\")".into(),
+            ("circle", _) => "html.circle(1, 2.5, 3)".into(),
+            ("rect", _) => "html.rect(1, 2, 0.5, 4)".into(),
+            ("progress", _) => format!(
+                "html.progress(same({}), {}, 4)",
+                literal(random.pick(WORDS)),
+                random.below(6)
+            ),
+            (name @ ("nav" | "aside" | "group"), Some(inner)) => {
                 format!(
                     "html.{name}(same({}), {inner})",
                     literal(random.pick(WORDS))
@@ -273,9 +295,9 @@ Size = Small | Large
 const ASKING: &str = "view page = case page
   Home -> frame(html.form(Book(name: _, note: _, size: _, cabin: Small, seats: 2, on: _, insured: True, tags: [Large], then: _), booking))
   Tasks(words) -> frame(html.form(Tasks(words), searching))
-booking name note size cabin seats on insured tags then = [html.h2(\"Book\"), html.input(name, \"Name\", [html.hint(\"As in your passport\"), html.autocomplete(\"name\")]), html.textarea(note, \"Note\", []), html.radios(size, \"Size\", sizes, html.hint(\"Pick one\")), html.select(cabin, \"Cabin\", sizes, []), html.number(seats, \"Seats\", html.signed), html.date(on, \"Day\", []), html.checkbox(insured, \"With insurance\", html.hint(\"Free\")), html.checkboxes(tags, \"Tags\", sizes, []), html.p([html.text(\"Now \"), html.a(Home, \"leave\")]), html.choose(then, Small, [html.text(\"Book \"), html.strong(\"now\")]), html.choose(then, Large, \"Book later\")]
+booking name note size cabin seats on insured tags then = [html.h2(\"Book\"), html.input(name, \"Name\", [html.hint(\"As in your passport\"), html.placeholder(\"Ada Lovelace\"), html.autocomplete(\"name\")]), html.textarea(note, \"Note\", html.placeholder(\"A window seat\")), html.radios(size, \"Size\", sizes, html.hint(\"Pick one\")), html.select(cabin, \"Cabin\", sizes, []), html.number(seats, \"Seats\", html.signed), html.date(on, \"Day\", []), html.checkbox(insured, \"With insurance\", html.hint(\"Free\")), html.checkboxes(tags, \"Tags\", sizes, []), html.p([html.text(\"Now \"), html.a(Home, \"leave\")]), html.choose(then, Small, [html.text(\"Book \"), html.strong(\"now\")]), html.choose(then, Large, \"Book later\")]
 sizes = [html.option(Small, \"Small\"), html.option(Large, \"Large & wide\")]
-searching words = [html.input(words, \"Search\", []), html.submit(\"Go\")]
+searching words = [html.input(words, \"Search\", []), html.submit([html.pressed(True), html.label(\"Go and look\"), html.text(\"Go\")]), html.submit([html.pressed(False), html.disabled(True), html.text(\"Later\")])]
 done _ _ _ = html.go(Home)
 say trouble _ = case trouble
   Empty -> \"Fill this in.\"
@@ -558,7 +580,7 @@ fn a_form_says_its_labels_its_choices_and_what_is_wrong() {
     let trees = trees(&forms());
     for text in &trees {
         let page = tree::read(text).unwrap();
-        let found: Vec<_> = rules::judge(&page, None)
+        let found: Vec<_> = rules::judge(&page, None, None)
             .into_iter()
             .map(|one| one.message)
             .collect();
@@ -822,6 +844,8 @@ fn their_lines(
             ("required", "required"),
             ("invalid", "wrong"),
             ("checked", "checked"),
+            ("pressed", "pressed"),
+            ("disabled", "disabled"),
         ] {
             if is(at, name) {
                 out.node(depth + 1, word, "");
@@ -858,8 +882,8 @@ fn our_lines(page: &str) -> Lines {
         above.truncate(depth);
         match role {
             "text" => out.text(depth - 1, name),
-            "to" | "language" | "address" | "columns" | "rows" | "chosen" => {}
-            "value" if above.last() == Some(&"date") => {}
+            "to" | "language" | "address" | "columns" | "rows" | "chosen" | "current" => {}
+            "value" if matches!(above.last(), Some(&"date" | &"progressbar")) => {}
             "heading" => {
                 let (level, name) = name.split_once(' ').unwrap_or((name, ""));
                 out.node(depth - 1, &format!("heading {level}"), name);
@@ -936,10 +960,26 @@ fn chromium_gives_the_same_tree() {
         let placing = all
             .iter()
             .any(|node| node["role"]["value"] == "LayoutTableCell");
+        // And it drops a space that stands alone between two elements, if one of them has a
+        // drawing or an amount and no text. The name of the part around them keeps ours.
+        let gap = |text: &str| !text.is_empty() && text.trim().is_empty();
+        let mut between = html.split('>').filter_map(|text| text.split_once('<'));
+        let gaps = (html.contains("<svg") || html.contains("<progress"))
+            && between.any(|(text, _)| gap(&text.replace("&#13;", " ")));
         let cells = |lines: Vec<String>| -> Vec<String> {
-            let cell = |line: String| match placing {
-                true => (line.replacen("rowheader", "cell", 1)).replacen("columnheader", "cell", 1),
-                false => line,
+            let cell = |line: String| {
+                let line = match placing {
+                    true => {
+                        line.replacen("rowheader", "cell", 1)
+                            .replacen("columnheader", "cell", 1)
+                    }
+                    false => line,
+                };
+                let text = line.trim_start();
+                match gaps {
+                    true => line[..line.len() - text.len()].to_owned() + &text.replace(' ', ""),
+                    false => line,
+                }
             };
             lines.into_iter().map(cell).collect()
         };
@@ -993,6 +1033,9 @@ fn printed(app: &project::Checked) -> String {
     String::from_utf8(out.stdout).unwrap()
 }
 
+/// A text, and what takes no list.
+const NO_LIST: [&str; 7] = ["", "br", "hr", "progress", "path", "circle", "rect"];
+
 /// The judged program is the shipped one. Without its marks each page is, byte for byte, what
 /// the program writes, and the program has no mark. The random pages have every element.
 #[test]
@@ -1004,8 +1047,7 @@ fn the_judge_reads_the_page_that_the_program_writes() {
         assert_eq!(unmarked(&text), written);
         let page = tree::read(&parts).unwrap();
         // Every element that takes a list says where it was built.
-        let placed =
-            |node: &tree::Node| node.place.is_some() || ["", "br", "hr"].contains(&node.tag);
+        let placed = |node: &tree::Node| node.place.is_some() || NO_LIST.contains(&node.tag);
         let body = page.find("body").unwrap();
         assert!(page.nodes[body..].iter().all(placed), "{text}");
         seen.extend(page.nodes.iter().map(|node| node.tag.to_owned()));
@@ -1056,6 +1098,7 @@ fn the_judge_reads_the_page_that_the_program_writes() {
         "InRows(Around(WithLinks(NoBox), NoForm))",
         "InRow(Around(WithLinks(NoBox), NoForm))",
         "Inside(FlowContent, NoCaption, Around(WithLinks(InBox), NoForm))",
+        "InDrawing",
         "InDetails",
     ];
     for (name, _) in every
@@ -1066,6 +1109,8 @@ fn the_judge_reads_the_page_that_the_program_writes() {
         let tag = match name {
             "popover" => "div",
             "close" => "button",
+            "group" => "section",
+            "shape" => "path",
             name => name,
         };
         assert!(seen.contains(tag), "{name}");
@@ -1160,7 +1205,7 @@ nest n =
 fn a_chain_that_a_browser_cuts_is_refused() {
     let texts = trees(&pages(DEEP, &["fits".into(), "cut".into()]));
     let said = |text| {
-        rules::judge(&tree::read(text).unwrap(), None)
+        rules::judge(&tree::read(text).unwrap(), None, None)
             .into_iter()
             .map(|one| one.message)
             .collect::<Vec<_>>()
@@ -1193,7 +1238,7 @@ rows n =
         let once = |_| {
             let start = std::time::Instant::now();
             let page = tree::read(&trees[at]).unwrap();
-            assert!(rules::judge(&page, None).is_empty());
+            assert!(rules::judge(&page, None, None).is_empty());
             start.elapsed().as_secs_f64()
         };
         let judged = (0..5).map(once).reduce(f64::min).unwrap();

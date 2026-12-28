@@ -4,7 +4,7 @@
 
 **New in this build** · A program says what a page has to contain in [cases](../guide/pages/cases-of-a-page.md), in the words that a person hears, and `aivk judge` holds them. The tree of `aivk judge --tree`, the function `html.heard` and the lines of a case have one notation. [The roadmap](roadmap.md#next-development-builds) now says what the stable 0.3.0 waits for.
 
-**Unreleased work** · A page has [menus and dialogs](../guide/pages/menus-and-dialogs.md) that open without a script, an `id` in the source or an act.
+**Unreleased work** · A page has [menus and dialogs](../guide/pages/menus-and-dialogs.md) that open without a script, an `id` in the source or an act. It also has [icons, states and values](../guide/pages/icons-and-states.md): inline drawings, words for a sign, a button that is on or out of use, an amount, and a value that a stylesheet reads. `H009` counts only the stylesheets that a page loads.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 

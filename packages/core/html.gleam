@@ -107,6 +107,32 @@ pub opaque type InGroup {
   InGroup
 }
 
+/// The list of a link or a button. Only there another name takes the place of what shows, and
+/// `mark` is one of the next three: what else can be said there.
+pub opaque type WithName(mark) {
+  WithName
+}
+
+/// A link can be the chosen one of several.
+pub opaque type InLink {
+  InLink
+}
+
+/// A button can be on, off or out of use.
+pub opaque type InPress {
+  InPress
+}
+
+/// One that only opens or closes something, or ends the session.
+pub opaque type InOpener {
+  InOpener
+}
+
+/// The shapes of a drawing.
+pub opaque type InDrawing {
+  InDrawing
+}
+
 /// The part of a details that always shows, and the button of a popover or a dialog.
 pub opaque type InDetails {
   InDetails
@@ -129,6 +155,10 @@ pub opaque type Node(place) {
   Class(String)
   Id(String)
   Lang(String)
+  /// A value for the stylesheet: its name and its text.
+  Data(String, String)
+  /// What a person hears for a link or a button in place of what shows.
+  Label(String)
   /// What one element has and others have not, such as the size of an image: its name, and
   /// the attributes as they stand in the tag.
   Own(String, String)
@@ -137,6 +167,10 @@ pub opaque type Node(place) {
   Labelled(String, String, List(Node(Anywhere)))
   Anchor(Url, List(Node(Anywhere)))
   Image(Url, Alt, List(Node(Anywhere)))
+  /// The width and the height of its grid, its words and its shapes.
+  Drawing(Int, Int, Alt, List(Node(Anywhere)))
+  /// The whole text of a shape, or of an amount.
+  Drawn(String)
   Void(String)
   Form(Target, List(Node(Anywhere)))
   /// A whole form that only a button shows.
@@ -155,6 +189,7 @@ pub opaque type Node(place) {
   /// settings.
   Control(Control, String, String, List(Choice(Raw)), List(Node(Anywhere)))
   Hint(String)
+  Placeholder(String)
   Autocomplete(String)
   Signed
   /// What the host says about an act, and whether it is an alert or a status.
@@ -290,9 +325,43 @@ pub fn lang(tag: String) -> Node(place) {
   Lang(tag)
 }
 
+/// A stylesheet reads it with attr(data-part) or finds it with [data-part]. The Kit takes only
+/// a name that stands in the source.
+pub fn data(name: String, value: String) -> Node(place) {
+  Data(name, value)
+}
+
+/// The words for a link or a button that shows a sign, or fewer words than a person needs who
+/// hears it by itself.
+pub fn label(words: String) -> Node(Inside(kind, WithName(mark), around)) {
+  Label(words)
+}
+
+/// Whether this link is the chosen one of several.
+pub fn current(on: Bool) -> Node(Inside(kind, WithName(InLink), around)) {
+  Own("current", held(on, " aria-current=\"true\"", ""))
+}
+
+/// Whether what this button turns on is on.
+pub fn pressed(on: Bool) -> Node(Inside(kind, WithName(InPress), around)) {
+  Own("pressed", held(on, " aria-pressed=\"true\"", " aria-pressed=\"false\""))
+}
+
+/// Whether nobody can press this button now.
+pub fn disabled(off: Bool) -> Node(Inside(kind, WithName(InPress), around)) {
+  Own("disabled", held(off, " disabled=\"\"", ""))
+}
+
+fn held(holds: Bool, yes: String, no: String) -> String {
+  case holds {
+    True -> yes
+    False -> no
+  }
+}
+
 pub fn a(
   href: Url,
-  children: List(Node(Inside(kind, NoCaption, Around(NoLinks, form)))),
+  children: List(Node(Inside(kind, WithName(InLink), Around(NoLinks, form)))),
 ) -> Node(Inside(kind, caption, Around(WithLinks(box), form))) {
   Anchor(href, placed(children))
 }
@@ -303,6 +372,72 @@ pub fn img(
   attributes: List(Node(NoContent)),
 ) -> Node(Inside(kind, caption, around)) {
   Image(src, alt, placed(attributes))
+}
+
+/// A drawing in the page itself, on a grid that begins at 0 and 0. Its color and its lines
+/// come from the stylesheet. Nothing in it has an address or a text.
+pub fn svg(
+  width: Int,
+  height: Int,
+  alt: Alt,
+  shapes: List(Node(InDrawing)),
+) -> Node(Inside(kind, caption, around)) {
+  Drawing(width, height, alt, placed(shapes))
+}
+
+/// A path, in the notation of SVG.
+pub fn shape(d: String) -> Node(InDrawing) {
+  Drawn(join(["<path", ..attribute("d", d, ["></path>"])]))
+}
+
+pub fn circle(x: Float, y: Float, radius: Float) -> Node(InDrawing) {
+  let rest = measure("cx", x, measure("cy", y, measure("r", radius, ["></circle>"])))
+  Drawn(join(["<circle", ..rest]))
+}
+
+pub fn rect(x: Float, y: Float, width: Float, height: Float) -> Node(InDrawing) {
+  let rest = measure("width", width, measure("height", height, ["></rect>"]))
+  Drawn(join(["<rect", ..measure("x", x, measure("y", y, rest))]))
+}
+
+/// Shapes with one look.
+pub fn g(shapes: List(Node(InDrawing))) -> Node(InDrawing) {
+  Element("g", placed(shapes))
+}
+
+fn measure(name: String, number: Float, rest: List(String)) -> List(String) {
+  let whole = trunc(number)
+  let text = case float(whole) == number {
+    True -> digits(whole)
+    False -> decimals(number, [Short])
+  }
+  [" ", name, "=\"", text, "\"", ..rest]
+}
+
+/// So much of a whole.
+pub fn progress(about: String, value: Int, max: Int) -> Node(Inside(kind, caption, around)) {
+  let max = at_least(max, 1)
+  let value = case value > max {
+    True -> max
+    False -> at_least(value, 0)
+  }
+  let rest = [counted("value", value), counted("max", max), "></progress>"]
+  Drawn(join(["<progress", ..words("aria-label", about, rest)]))
+}
+
+fn at_least(number: Int, least: Int) -> Int {
+  case number < least {
+    True -> least
+    False -> number
+  }
+}
+
+/// A text that a person hears when it changes, also while they are somewhere else. In a line,
+/// a heading or a link it would be a part of other words.
+pub fn output(
+  children: List(Node(Inside(PhrasingContent, NoCaption, around))),
+) -> Node(Inside(FlowContent, caption, around)) {
+  Element("output", placed(children))
 }
 
 /// The width and the height. One without the other keeps no place free.
@@ -355,6 +490,14 @@ pub fn aside(
   children: List(Node(Inside(FlowContent, NoCaption, around))),
 ) -> Node(Inside(FlowContent, caption, around)) {
   Labelled("aside", label, placed(children))
+}
+
+/// Parts that belong together, with the name that a person hears for them.
+pub fn group(
+  label: String,
+  children: List(Node(Inside(FlowContent, NoCaption, around))),
+) -> Node(Inside(FlowContent, caption, around)) {
+  Labelled("group", label, placed(children))
 }
 
 pub fn footer(
@@ -418,7 +561,7 @@ pub fn dialog(
 }
 
 pub fn close(
-  children: List(Node(Inside(PhrasingContent, NoCaption, Around(InButton, form)))),
+  children: List(Node(Inside(PhrasingContent, WithName(InOpener), Around(InButton, form)))),
 ) -> Node(Inside(kind, caption, Around(WithLinks(InBox), form))) {
   Close(placed(children))
 }
@@ -431,7 +574,7 @@ fn listed_in(summary: Node(InDetails)) -> List(Node(Anywhere)) {
 }
 
 pub fn summary(
-  children: List(Node(Inside(PhrasingContent, NoCaption, Around(InSummary, form)))),
+  children: List(Node(Inside(PhrasingContent, WithName(InOpener), Around(InSummary, form)))),
 ) -> Node(InDetails) {
   Element("summary", placed(children))
 }
@@ -664,13 +807,13 @@ pub fn form(
 
 pub fn button(
   asks: Asked,
-  children: List(Node(Inside(PhrasingContent, NoCaption, Around(InButton, NoForm)))),
+  children: List(Node(Inside(PhrasingContent, WithName(InPress), Around(InButton, NoForm)))),
 ) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), NoForm))) {
   Button(same(asks), placed(children))
 }
 
 pub fn submit(
-  children: List(Node(Inside(PhrasingContent, NoCaption, Around(InButton, InForm)))),
+  children: List(Node(Inside(PhrasingContent, WithName(InPress), Around(InButton, InForm)))),
 ) -> Node(Inside(kind, caption, Around(WithLinks(box), InForm))) {
   Submit(placed(children))
 }
@@ -678,7 +821,7 @@ pub fn submit(
 pub fn choose(
   field: Field(value),
   value: value,
-  children: List(Node(Inside(PhrasingContent, NoCaption, Around(InButton, InForm)))),
+  children: List(Node(Inside(PhrasingContent, WithName(InPress), Around(InButton, InForm)))),
 ) -> Node(Inside(kind, caption, Around(WithLinks(box), InForm))) {
   Choose(same(field), same(value), placed(children))
 }
@@ -767,7 +910,7 @@ pub fn sign_in(
 }
 
 pub fn sign_out(
-  children: List(Node(Inside(PhrasingContent, NoCaption, Around(InButton, NoForm)))),
+  children: List(Node(Inside(PhrasingContent, WithName(InOpener), Around(InButton, NoForm)))),
 ) -> Node(Inside(FlowContent, caption, Around(WithLinks(box), NoForm))) {
   SignOut(placed(children))
 }
@@ -778,6 +921,11 @@ pub fn option(value: value, text: String) -> Choice(value) {
 
 pub fn hint(text: String) -> Node(InControl) {
   Hint(text)
+}
+
+/// An example in a field that is empty. It is no label, and it goes once somebody types.
+pub fn placeholder(text: String) -> Node(InControl) {
+  Placeholder(text)
 }
 
 pub fn autocomplete(purpose: String) -> Node(InControl) {
@@ -1147,34 +1295,39 @@ fn node(node: Node(Anywhere), context: Context, rest: List(String)) -> List(Stri
     Text(text) -> [escaped(text), ..rest]
     // A parser drops one line break after this tag.
     Element("pre", children) -> {
-      let own = shared(children, "", "", "")
+      let own = shared(children, "", "", "", [])
       let inside = nodes(children, within(context, own), ["</pre>", ..rest])
       ["<pre", ..attributes(own, ["\n", ..inside])]
     }
     // Without it a browser guesses from the cells around, and it can be wrong.
     Element("th", children) -> {
-      let own = shared(children, "", "", "")
+      let own = shared(children, "", "", "", [])
       let inside = nodes(children, within(context, own), ["</th>", ..rest])
       let rest = attribute("scope", context.scope, attributes(own, inside))
       ["<th", ..special(children, "colspan", special(children, "rowspan", rest))]
     }
     Element("td", children) -> {
-      let own = shared(children, "", "", "")
+      let own = shared(children, "", "", "", [])
       let inside = nodes(children, within(context, own), ["</td>", ..rest])
       let rest = attributes(own, inside)
       ["<td", ..special(children, "colspan", special(children, "rowspan", rest))]
     }
     Element("time", children) -> {
-      let own = shared(children, "", "", "")
+      let own = shared(children, "", "", "", [])
       let inside = nodes(children, within(context, own), ["</time>", ..rest])
       ["<time", ..special(children, "time", attributes(own, inside))]
     }
     Element("details", children) -> {
-      let own = shared(children, "", "", "")
+      let own = shared(children, "", "", "", [])
       let context = within(context, own)
       let inside = attributes(own, nodes(children, context, ["</details>", ..rest]))
       let inside = flag("open=\"\"", comes_back(children, context), inside)
       ["<details", ..special(children, "name", inside)]
+    }
+    Element("summary", children) -> {
+      let own = shared(children, "", "", "", [])
+      let inside = nodes(children, within(context, own), ["</summary>", ..rest])
+      ["<summary", ..said_as(children, attributes(own, inside))]
     }
     Element(tag, children) -> {
       let context = case tag {
@@ -1184,18 +1337,24 @@ fn node(node: Node(Anywhere), context: Context, rest: List(String)) -> List(Stri
       }
       tagged(tag, children, context, rest)
     }
+    Labelled("group", label, children) -> {
+      let own = shared(children, "", "", "", [])
+      let inside = nodes(children, within(context, own), ["</section>", ..rest])
+      ["<section role=\"group\"", ..words("aria-label", label, attributes(own, inside))]
+    }
     Labelled(tag, label, children) -> {
-      let own = shared(children, "", "", "")
+      let own = shared(children, "", "", "", [])
       let inside = nodes(children, within(context, own), ["</", tag, ">", ..rest])
       ["<", tag, ..words("aria-label", label, attributes(own, inside))]
     }
     Anchor(Url(href), children) -> {
-      let own = shared(children, "", "", "")
+      let own = shared(children, "", "", "", [])
       let inside = nodes(children, within(context, own), ["</a>", ..rest])
-      ["<a", ..attribute("href", href, attributes(own, inside))]
+      let rest = special(children, "current", attributes(own, inside))
+      ["<a", ..attribute("href", href, words("aria-label", label_of(children, ""), rest))]
     }
     Image(Url(src), alt, children) -> {
-      let rest = attributes(shared(children, "", "", ""), rest)
+      let rest = attributes(shared(children, "", "", "", []), rest)
       let rest = special(children, "size", special(children, "lazy", rest))
       let rest = case alt {
         Alt(text) -> words("alt", text, rest)
@@ -1203,30 +1362,48 @@ fn node(node: Node(Anywhere), context: Context, rest: List(String)) -> List(Stri
       }
       ["<img", ..attribute("src", src, rest)]
     }
+    Drawing(width, height, alt, shapes) -> {
+      let inside = nodes(shapes, context, ["</svg>", ..rest])
+      let rest = attributes(shared(shapes, "", "", "", []), inside)
+      let rest = case alt {
+        Alt(text) -> [" role=\"img\"", ..words("aria-label", text, rest)]
+        Decoration -> [" aria-hidden=\"true\"", ..rest]
+      }
+      let #(width, height) = #(digits(width), digits(height))
+      let grid = [" viewBox=\"0 0 ", width, " ", height, "\"", ..rest]
+      ["<svg width=\"", width, "\" height=\"", height, "\"", ..grid]
+    }
+    Drawn(text) -> [text, ..rest]
     Void(tag) -> ["<", tag, ">", ..rest]
     Form(asks, children) -> form_of(asks, children, True, context, rest)
-    Button(asks, children) -> form_of(asks, [Submit(children)], False, context, rest)
+    // Nobody can ask the act now, so nothing of it is in the page.
+    Button(asks, children) ->
+      case off(children) {
+        True -> ["<form method=\"post\">", ..button_of(children, context, ["</form>", ..rest])]
+        False -> form_of(asks, [Submit(children)], False, context, rest)
+      }
     SignIn(text, children) -> sign(text, children, context, rest)
     SignOut(children) -> [
       "<form method=\"post\" action=\"/aiv/session/end\">",
-      ..tagged("button", children, context, ["</form>", ..rest])
+      ..button_of(children, context, ["</form>", ..rest])
     ]
-    Submit(children) -> tagged("button", children, context, rest)
+    Submit(children) -> button_of(children, context, rest)
     Box(box, button, children) -> box_of(box, button, children, context, rest)
     Close(children) ->
       case context.box {
-        Ok(#(box, id)) -> pressed(children, ties(box, id, True, _), context, rest)
+        Ok(#(box, id)) -> opener(children, ties(box, id, True, _), context, rest)
         // The compiler lets it stand nowhere else.
         Error(_) -> rest
       }
     Choose(name, value, children) -> {
-      let own = shared(children, "", "", "")
+      let own = shared(children, "", "", "", [])
       let inside = nodes(children, context, ["</button>", ..rest])
       let text = case entry(context.form, name) {
         Ok(entry) -> said(entry.kind, value)
         Error(_) -> ""
       }
-      ["<button", ..attribute("name", name, valued(text, attributes(own, inside)))]
+      let rest = said_as(children, attributes(own, inside))
+      ["<button", ..attribute("name", name, valued(text, rest))]
     }
     Control(control, name, label, choices, settings) ->
       case context.form, entry(context.form, name) {
@@ -1237,9 +1414,37 @@ fn node(node: Node(Anywhere), context: Context, rest: List(String)) -> List(Stri
         _, _ -> rest
       }
     Said(role, text) -> told(role, text, rest)
-    Class(_) | Id(_) | Lang(_) | Own(_, _) -> rest
-    Hint(_) | Autocomplete(_) | Signed | Refill(_) -> rest
+    Class(_) | Id(_) | Lang(_) | Data(_, _) | Label(_) | Own(_, _) -> rest
+    Hint(_) | Placeholder(_) | Autocomplete(_) | Signed | Refill(_) -> rest
   }
+}
+
+fn button_of(
+  children: List(Node(Anywhere)),
+  context: Context,
+  rest: List(String),
+) -> List(String) {
+  let own = shared(children, "", "", "", [])
+  let inside = nodes(children, within(context, own), ["</button>", ..rest])
+  ["<button", ..said_as(children, attributes(own, inside))]
+}
+
+/// What a button says of itself beside what shows.
+fn said_as(children: List(Node(Anywhere)), rest: List(String)) -> List(String) {
+  let rest = special(children, "pressed", special(children, "disabled", rest))
+  words("aria-label", label_of(children, ""), rest)
+}
+
+fn label_of(children: List(Node(Anywhere)), label: String) -> String {
+  case children {
+    [] -> label
+    [Label(label), ..rest] -> label_of(rest, label)
+    [_, ..rest] -> label_of(rest, label)
+  }
+}
+
+fn off(children: List(Node(Anywhere))) -> Bool {
+  last(children, "disabled", "") != ""
 }
 
 fn tagged(
@@ -1248,20 +1453,21 @@ fn tagged(
   context: Context,
   rest: List(String),
 ) -> List(String) {
-  let own = shared(children, "", "", "")
+  let own = shared(children, "", "", "", [])
   let inside = nodes(children, within(context, own), ["</", tag, ">", ..rest])
   ["<", tag, ..attributes(own, inside)]
 }
 
 /// A button that sends nothing, also in a form.
-fn pressed(
+fn opener(
   children: List(Node(Anywhere)),
   ties: fn(List(String)) -> List(String),
   context: Context,
   rest: List(String),
 ) -> List(String) {
   let inside = nodes(children, context, ["</button>", ..rest])
-  ["<button type=\"button\"", ..ties(attributes(shared(children, "", "", ""), inside))]
+  let rest = said_as(children, attributes(shared(children, "", "", "", []), inside))
+  ["<button type=\"button\"", ..ties(rest)]
 }
 
 /// What ties a button to a popover or a dialog. A browser that does not know `commandfor` goes
@@ -1288,7 +1494,7 @@ fn box_of(
   rest: List(String),
 ) -> List(String) {
   let #(id, nearest) = box_id(box, button, children, context.id)
-  let #(class, _, lang) = shared(children, "", "", "")
+  let #(class, _, lang, data) = shared(children, "", "", "", [])
   let inner = Context(..context, id: nearest, box: Ok(#(box, id)))
   let #(start, end) = case box, comes_back(children, inner) {
     Popover, False -> #("<div popover=\"\" role=\"group\"", "</div>")
@@ -1297,9 +1503,13 @@ fn box_of(
     Dialog, False -> #("<dialog popover=\"\" closedby=\"any\"", "</dialog>")
     Dialog, True -> #("<dialog open=\"\" popover=\"\" closedby=\"any\"", "</dialog>")
   }
-  let inside = attributes(#(class, id, lang), nodes(children, inner, [end, ..rest]))
-  let own = [start, ..words("aria-label", collapsed(join(line_of(button, []))), inside)]
-  pressed(button, ties(box, id, False, _), context, own)
+  let inside = attributes(#(class, id, lang, data), nodes(children, inner, [end, ..rest]))
+  let name = case label_of(button, "") {
+    "" -> collapsed(join(line_of(button, [])))
+    label -> label
+  }
+  let own = [start, ..words("aria-label", name, inside)]
+  opener(button, ties(box, id, False, _), context, own)
 }
 
 /// The words of a button in one line.
@@ -1310,7 +1520,7 @@ fn line_of(children: List(Node(Anywhere)), rest: List(String)) -> List(String) {
       let rest = line_of(more, rest)
       case child {
         Text(text) -> [text, ..rest]
-        Image(_, Alt(text), _) -> [" ", text, " ", ..rest]
+        Image(_, Alt(text), _) | Drawing(_, _, Alt(text), _) -> [" ", text, " ", ..rest]
         Void(_) -> [" ", ..rest]
         Element(_, own) -> line_of(own, rest)
         _ -> rest
@@ -1329,7 +1539,7 @@ fn box_id(
   children: List(Node(Anywhere)),
   around: String,
 ) -> #(String, String) {
-  let #(_, own, _) = shared(children, "", "", "")
+  let #(_, own, _, _) = shared(children, "", "", "", [])
   case own {
     "" -> {
       let own = case asked(children) {
@@ -1430,10 +1640,10 @@ fn comes_back(children: List(Node(Anywhere)), context: Context) -> Bool {
   }
 }
 
-fn within(context: Context, own: #(String, String, String)) -> Context {
+fn within(context: Context, own: Look) -> Context {
   case own {
-    #(_, "", _) -> context
-    #(_, id, _) -> Context(..context, id:)
+    #(_, "", _, _) -> context
+    #(_, id, _, _) -> Context(..context, id:)
   }
 }
 
@@ -1446,11 +1656,11 @@ fn form_of(
   context: Context,
   rest: List(String),
 ) -> List(String) {
-  let #(class, _, lang) = shared(children, "", "", "")
+  let #(class, _, lang, data) = shared(children, "", "", "", [])
   let #(id, fixed) = identity(asks, children, context.id)
   let own = case named {
-    True -> #(class, id, lang)
-    False -> #(class, "", lang)
+    True -> #(class, id, lang, data)
+    False -> #(class, "", lang, data)
   }
   let inside = fn(form, start) {
     let content = nodes(children, Context(..context, form:), ["</form>", ..rest])
@@ -1497,7 +1707,7 @@ fn sign(
   context: Context,
   rest: List(String),
 ) -> List(String) {
-  let #(class, own, lang) = shared(children, "", "", "")
+  let #(class, own, lang, data) = shared(children, "", "", "", [])
   let id = case own {
     "" -> "sign-in"
     _ -> own
@@ -1510,7 +1720,7 @@ fn sign(
   let form = Within(id, [entry], Error(Nil), [], "")
   let content = nodes(children, Context(..context, form:), ["</form>", ..rest])
   let values = context.host.adds(same(SignInForm), [], [])
-  let start = attributes(#(class, id, lang), alert(whole, hiddens(values, content)))
+  let start = attributes(#(class, id, lang, data), alert(whole, hiddens(values, content)))
   ["<form method=\"post\" action=\"/aiv/session\"", ..start]
 }
 
@@ -1552,7 +1762,7 @@ fn identity(
   children: List(Node(Anywhere)),
   around: String,
 ) -> #(String, List(#(String, String))) {
-  let #(_, own, _) = shared(children, "", "", "")
+  let #(_, own, _, _) = shared(children, "", "", "", [])
   let #(name, entries) = case asks {
     Ask(_, name, entries) | Search(_, name, entries) -> #(name, entries)
   }
@@ -1818,9 +2028,9 @@ fn senders(
       let rest = senders(more, around, act, rest)
       case child {
         Element(_, inside) | Labelled(_, _, inside) ->
-          case shared(inside, "", "", "") {
-            #(_, "", _) -> senders(inside, around, act, rest)
-            #(_, id, _) -> senders(inside, id, act, rest)
+          case shared(inside, "", "", "", []) {
+            #(_, "", _, _) -> senders(inside, around, act, rest)
+            #(_, id, _, _) -> senders(inside, id, act, rest)
           }
         Box(box, button, inside) ->
           senders(inside, box_id(box, button, inside, around).1, act, rest)
@@ -1828,10 +2038,11 @@ fn senders(
           identity(asks, inside, around),
           ..rest
         ]
-        Button(Ask(_, name, _) as asks, _) if name == act -> [
-          identity(asks, [], around),
-          ..rest
-        ]
+        Button(Ask(_, name, _) as asks, children) if name == act ->
+          case off(children) {
+            True -> rest
+            False -> [identity(asks, [], around), ..rest]
+          }
         SignIn(_, _) if act == "" -> [#("", []), ..rest]
         _ -> rest
       }
@@ -1839,17 +2050,22 @@ fn senders(
   }
 }
 
-/// The settings of a control: its hint, its purpose, and whether a number can be negative.
-fn settings(all: List(Node(Anywhere)), own: #(String, String, Bool)) -> #(String, String, Bool) {
-  let #(hint, purpose, signed) = own
+/// The settings of a control: its hint, its example, its purpose, and whether a number can be
+/// negative.
+fn settings(all: List(Node(Anywhere)), own: Settings) -> Settings {
+  let #(hint, example, purpose, signed) = own
   case all {
     [] -> own
-    [Hint(hint), ..rest] -> settings(rest, #(hint, purpose, signed))
-    [Autocomplete(purpose), ..rest] -> settings(rest, #(hint, purpose, signed))
-    [Signed, ..rest] -> settings(rest, #(hint, purpose, True))
+    [Hint(hint), ..rest] -> settings(rest, #(hint, example, purpose, signed))
+    [Placeholder(example), ..rest] -> settings(rest, #(hint, example, purpose, signed))
+    [Autocomplete(purpose), ..rest] -> settings(rest, #(hint, example, purpose, signed))
+    [Signed, ..rest] -> settings(rest, #(hint, example, purpose, True))
     [_, ..rest] -> settings(rest, own)
   }
 }
+
+type Settings =
+  #(String, String, String, Bool)
 
 /// A control with its label, its hint and what is wrong with it. A stylesheet finds each by
 /// its element: label or legend, small and strong.
@@ -1865,8 +2081,8 @@ fn shown(
   let #(id, typed, wrong, focus) = form
   let Entry(name:, kind:, needed:, given:, ..) = entry
   let id = id <> "-" <> name
-  let own = shared(all, "", "", "")
-  let #(hint, purpose, signed) = settings(all, #("", "", False))
+  let own = shared(all, "", "", "", [])
+  let #(hint, example, purpose, signed) = settings(all, #("", "", "", False))
   let fault = case control {
     Select -> chosen(wrong, name)
     _ -> about(wrong, name)
@@ -1899,7 +2115,7 @@ fn shown(
     ["<label for=\"", escaped(id), "\">", escaped(label), "</label>", ..rest]
   }
   let line = fn(kind, keyboard, rest) {
-    let end = attribute("inputmode", keyboard, [">", ..rest])
+    let end = attribute("inputmode", keyboard, words("placeholder", example, [">", ..rest]))
     let end = valued(only(given), attribute("autocomplete", purpose, end))
     ["<input type=\"", kind, "\"", ..named(end)]
   }
@@ -1920,7 +2136,7 @@ fn shown(
     Area -> {
       // A parser drops one line break after this tag.
       let end = [">\n", escaped(only(given)), "</textarea>", ..done]
-      let end = attribute("autocomplete", purpose, end)
+      let end = attribute("autocomplete", purpose, words("placeholder", example, end))
       wrapped(labelled(notes(["<textarea", ..named(end)])))
     }
     Tick -> {
@@ -1949,7 +2165,7 @@ fn shown(
       let start = ["<legend>", escaped(label), "</legend>", ..notes(inputs)]
       // The script tells two groups apart by it.
       let own = case own {
-        #(class, "", lang) -> #(class, id, lang)
+        #(class, "", lang, data) -> #(class, id, lang, data)
         _ -> own
       }
       let role = case control {
@@ -2060,9 +2276,46 @@ fn flag(attribute: String, holds: Bool, rest: List(String)) -> List(String) {
   }
 }
 
-fn attributes(own: #(String, String, String), rest: List(String)) -> List(String) {
-  let #(class, id, lang) = own
-  attribute("class", class, attribute("id", id, attribute("lang", lang, [">", ..rest])))
+/// The class, the id, the language and the values for the stylesheet.
+type Look =
+  #(String, String, String, List(#(String, String)))
+
+fn attributes(own: Look, rest: List(String)) -> List(String) {
+  let #(class, id, lang, data) = own
+  let rest = valued_as(data, [">", ..rest])
+  attribute("class", class, attribute("id", id, attribute("lang", lang, rest)))
+}
+
+fn valued_as(data: List(#(String, String)), rest: List(String)) -> List(String) {
+  case data {
+    [] -> rest
+    [#(name, text), ..more] -> [
+      " data-",
+      name,
+      "=\"",
+      escaped(text),
+      "\"",
+      ..valued_as(more, rest)
+    ]
+  }
+}
+
+/// These values without the one with this name.
+fn without(data: List(#(String, String)), name: String) -> List(#(String, String)) {
+  case data {
+    [] -> []
+    [#(own, _), ..rest] if own == name -> without(rest, name)
+    [one, ..rest] -> [one, ..without(rest, name)]
+  }
+}
+
+/// Whether this is a name for a value. The Kit has said so for each one in the source.
+fn names_value(name: BitArray) -> Bool {
+  case name {
+    <<n, rest:bytes>> if n >= 97 && n <= 122 || n >= 48 && n <= 57 || n == 45 ->
+      rest == <<>> || names_value(rest)
+    _ -> False
+  }
 }
 
 fn attribute(name: String, value: String, rest: List(String)) -> List(String) {
@@ -2089,21 +2342,27 @@ fn blank(text: String) -> Bool {
   }
 }
 
-// Classes add up. Of several ids or languages the last one counts.
+// Classes add up. Of several ids, languages or values with one name the last one counts.
 fn shared(
   children: List(Node(Anywhere)),
   class: String,
   id: String,
   lang: String,
-) -> #(String, String, String) {
+  data: List(#(String, String)),
+) -> Look {
   case children {
-    [] -> #(class, id, lang)
-    [Class(""), ..rest] -> shared(rest, class, id, lang)
-    [Class(more), ..rest] if class != "" -> shared(rest, class <> " " <> more, id, lang)
-    [Class(class), ..rest] -> shared(rest, class, id, lang)
-    [Id(id), ..rest] -> shared(rest, class, id, lang)
-    [Lang(lang), ..rest] -> shared(rest, class, id, lang)
-    [_, ..rest] -> shared(rest, class, id, lang)
+    [] -> #(class, id, lang, data)
+    [Class(""), ..rest] -> shared(rest, class, id, lang, data)
+    [Class(more), ..rest] if class != "" -> shared(rest, class <> " " <> more, id, lang, data)
+    [Class(class), ..rest] -> shared(rest, class, id, lang, data)
+    [Id(id), ..rest] -> shared(rest, class, id, lang, data)
+    [Lang(lang), ..rest] -> shared(rest, class, id, lang, data)
+    [Data(name, value), ..rest] ->
+      case names_value(<<name:utf8>>) {
+        True -> shared(rest, class, id, lang, [#(name, value), ..without(data, name)])
+        False -> shared(rest, class, id, lang, data)
+      }
+    [_, ..rest] -> shared(rest, class, id, lang, data)
   }
 }
 
@@ -2195,6 +2454,22 @@ type Dated {
 
 @external(erlang, "erlang", "integer_to_binary")
 fn digits(number: Int) -> String
+
+@external(erlang, "binary", "last")
+fn final(text: String) -> Int
+
+@external(erlang, "erlang", "trunc")
+fn trunc(number: Float) -> Int
+
+@external(erlang, "erlang", "float")
+fn float(number: Int) -> Float
+
+type Decimals {
+  Short
+}
+
+@external(erlang, "erlang", "float_to_binary")
+fn decimals(number: Float, how: List(Decimals)) -> String
 
 // The text that says a value of a field.
 @external(erlang, "aiv@pages", "said")
@@ -2344,10 +2619,19 @@ fn worded(
       }
       let own = Part("", text, [], run, "text", "", [], [])
       let around = Part(..around, children: [own, ..around.children])
-      grown(rest, [Open(..parent, part: around), ..more], run, shown || text != "")
+      // Of two spaces in a row a browser keeps the first, whatever stands between them.
+      let shown = case text {
+        "" -> shown
+        _ -> kept || !gap(final(text))
+      }
+      grown(rest, [Open(..parent, part: around), ..more], run, shown)
     }
     _, _, _ -> Error(Nil)
   }
+}
+
+fn gap(byte: Int) -> Bool {
+  byte == 32 || byte == 10 || byte == 9 || byte == 13 || byte == 12
 }
 
 /// Whether nothing more shows in this run of text. Only a text asks, and it looks no further
@@ -2390,7 +2674,9 @@ fn started_as(text: String, parent: Open, run: Int) -> Result(Open, Nil) {
         Error(_) -> Error(Nil)
         Ok(role) -> {
           let section = case tag {
-            "article" | "aside" | "nav" | "section" -> True
+            // html.group is none, because its role says so.
+            "article" | "aside" | "nav" -> True
+            "section" -> role == ""
             _ -> False
           }
           let kept = case tag {
@@ -2478,7 +2764,7 @@ fn broken(tag: String) -> Bool {
 /// What shows in a line of text and is none.
 fn control(tag: String) -> Bool {
   case tag {
-    "img" | "q" | "input" | "select" | "textarea" -> True
+    "img" | "svg" | "progress" | "q" | "input" | "select" | "textarea" -> True
     _ -> False
   }
 }
@@ -2525,8 +2811,15 @@ fn role(part: Part, around: Open) -> Result(String, Nil) {
         _ -> Error(Nil)
       }
     "dialog" -> Ok("dialog")
-    // A popover says that it is a group.
-    "div" -> Ok(got(part, "role"))
+    // A popover says that it is a group, and html.group too.
+    "div" | "section" -> Ok(got(part, "role"))
+    "svg" ->
+      case got(part, "role") {
+        "img" -> Ok("image")
+        _ -> Ok("")
+      }
+    "progress" -> Ok("progressbar")
+    "output" -> Ok("status")
     "blockquote" -> Ok("blockquote")
     "details" -> Ok("group")
     "summary" -> Ok("summary")
@@ -2563,7 +2856,8 @@ fn role(part: Part, around: Open) -> Result(String, Nil) {
     "sub" -> Ok("subscript")
     "sup" -> Ok("superscript")
     "time" -> Ok("time")
-    "section" | "thead" | "tbody" | "tfoot" | "pre" | "span" | "small" -> Ok("")
+    "path" | "circle" | "rect" | "g" -> Ok("")
+    "thead" | "tbody" | "tfoot" | "pre" | "span" | "small" -> Ok("")
     "cite" | "q" | "kbd" | "label" | "legend" -> Ok("")
     _ -> Error(Nil)
   }
@@ -2672,7 +2966,7 @@ fn says_itself(role: String) -> Bool {
 fn said_in_first(parts: List(Part), tag: String) -> String {
   case parts {
     [] -> ""
-    [part, ..] if part.tag == tag -> said_in(part)
+    [part, ..] if part.tag == tag -> words_of(part, True)
     [_, ..rest] -> said_in_first(rest, tag)
   }
 }
@@ -2688,8 +2982,8 @@ fn words_of(part: Part, naming: Bool) -> String {
 }
 
 /// What stands before the next part of a name: the texts in reverse, the run of the last part
-/// and whether it is an image that says nothing, and whether the last words are a label, such
-/// as the text of an image or of a button.
+/// and whether it is a button or an image that says nothing, and whether the last words are a
+/// label, such as the text of an image.
 type Spoken {
   Spoken(out: List(String), last: Result(#(Int, Bool), Nil), label: Bool)
 }
@@ -2698,18 +2992,32 @@ type Spoken {
 fn gathered(part: Part, naming: Bool, before: Spoken) -> Spoken {
   let own = marked(part, "lang") || marked(part, "id") && part.tag != "img"
   case part.role {
+    // A drawing that says nothing is not there at all.
+    "" if part.tag == "svg" -> before
     // Nobody notices this part, so what is in it stands beside it.
     "" if !own -> inside(part, naming, before)
     role -> {
       let apart = naming && set_apart(role)
+      let named = naming && marked(part, "aria-label")
       let written = case role {
         "text" -> said_if(part.text)
         "break" -> ["\n"]
+        "image" if part.tag == "svg" -> said_if(got(part, "aria-label"))
         "image" -> said_if(got(part, "alt"))
-        _ if apart -> said_if(own_name(part))
+        // A name around it takes the number.
+        "progressbar" -> said_if(got(part, "value"))
+        _ if apart || named -> said_if(own_name(part))
         _ -> inside(part, naming, Spoken([], Error(Nil), False)).out
       }
-      joined(part, written, apart || role == "image" || role == "button", before)
+      case role {
+        // It stands apart from what is right beside it, also if that has no words.
+        "button" | "status" -> {
+          let after = joined(part, written, True, before)
+          Spoken(..after, last: Ok(#(part.run, True)), label: False)
+        }
+        "image" | "progressbar" -> joined(part, written, True, before)
+        _ -> joined(part, written, apart || named, before)
+      }
     }
   }
 }
@@ -2719,7 +3027,7 @@ fn gathered(part: Part, naming: Bool, before: Spoken) -> Spoken {
 fn set_apart(role: String) -> Bool {
   case role {
     "article" | "banner" | "blockquote" | "complementary" -> True
-    "figure" | "navigation" | "sectionheader" | "table" -> True
+    "figure" | "navigation" | "sectionheader" | "table" | "status" -> True
     _ -> False
   }
 }
@@ -2767,7 +3075,7 @@ fn joined(part: Part, written: List(String), label: Bool, before: Spoken) -> Spo
     Error(_) -> False
   }
   case written {
-    [] -> Spoken(..before, last: Ok(#(part.run, part.tag == "img")))
+    [] -> Spoken(..before, last: Ok(#(part.run, part.tag == "img" || part.tag == "svg")))
     _ if apart && before.out != [] ->
       Spoken(both(written, [" ", ..before.out]), Ok(#(part.run, False)), label)
     _ -> Spoken(both(written, before.out), Ok(#(part.run, False)), label)
@@ -2864,10 +3172,11 @@ fn heard_part(part: Part, noted: List(String), before: Hearing) -> Hearing {
   case part.tag, part.role {
     _, "text" -> more_text(part.text, part.run, before)
     "br", _ -> more_text("\n", part.run, before)
-    "img", "image" ->
+    "img", "image" | "svg", "image" ->
       added(Heard("image", part.name, " " <> part.name <> " ", part.run, []), before)
+    "progress", role -> added(Heard(role, part.name, part.name, 0, states(part)), before)
     // The group has said its legend and the table its caption.
-    "img", _ | "input", "" | "legend", _ | "caption", _ | "head", _ -> before
+    "img", _ | "svg", _ | "input", "" | "legend", _ | "caption", _ | "head", _ -> before
     // A control says its label and its notes itself.
     "label", _ -> each_heard(ticks(part.children, []), [], before)
     "small", _ | "strong", _ ->
@@ -2876,7 +3185,10 @@ fn heard_part(part: Part, noted: List(String), before: Hearing) -> Hearing {
         False -> goes_on(part, before)
       }
     "q", _ -> more_text("”", part.run, goes_on(part, more_text("“", part.run, before)))
-    "a", _ -> added(itself("link", part, [state("to", got(part, "href"))]), before)
+    "a", _ -> {
+      let about = [state("to", got(part, "href")), ..states(part)]
+      added(itself("link", part, about), before)
+    }
     "td", role | "th", role -> {
       let rows = spans(part, "rowspan", "rows", [])
       added(itself(role, part, spans(part, "colspan", "columns", rows)), before)
@@ -2900,11 +3212,21 @@ fn heard_part(part: Part, noted: List(String), before: Hearing) -> Hearing {
 
 /// A part with a role and everything in it.
 fn itself(role: String, part: Part, about: List(Heard)) -> Heard {
-  let words = case says_itself(part.role) {
-    True -> ""
-    False -> part.name
+  case says_itself(part.role), marked(part, "aria-label") {
+    True, False -> Heard(role, part.name, "", 0, both(about, heard_in(part)))
+    // Its name takes the place of the words in it.
+    True, True -> Heard(role, part.name, part.name, 0, both(about, unsaid(heard_in(part))))
+    _, _ -> Heard(role, part.name, part.name, 0, both(about, heard_in(part)))
   }
-  Heard(role, part.name, words, 0, both(about, heard_in(part)))
+}
+
+/// These without their words.
+fn unsaid(all: List(Heard)) -> List(Heard) {
+  case all {
+    [] -> []
+    [Heard(role: "text", ..), ..rest] -> unsaid(rest)
+    [one, ..rest] -> [Heard(..one, words: "", inside: unsaid(one.inside)), ..unsaid(rest)]
+  }
 }
 
 fn heard_in(part: Part) -> List(Heard) {
@@ -2970,12 +3292,16 @@ fn states(part: Part) -> List(Heard) {
   let held = case part.tag, part.role {
     "textarea", _ -> collapsed(join(held_text(part.children)))
     "input", "textbox" | "input", "date" -> collapsed(got(part, "value"))
+    "progress", _ -> got(part, "value") <> " of " <> got(part, "max")
     _, _ -> ""
   }
   let rest = case held {
     "" -> notes(part.notes)
     _ -> [Heard("value", held, held, 0, []), ..notes(part.notes)]
   }
+  let rest = stated("disabled", marked(part, "disabled"), rest)
+  let rest = stated("pressed", got(part, "aria-pressed") == "true", rest)
+  let rest = stated("current", marked(part, "aria-current"), rest)
   let rest = stated("chosen", marked(part, "selected"), rest)
   let rest = stated("checked", marked(part, "checked"), rest)
   let rest = stated("wrong", marked(part, "aria-invalid"), rest)
@@ -3063,7 +3389,7 @@ fn listed(parts: List(Part), rest: List(String)) -> List(String) {
       }
       let words = case part.tag {
         "" -> part.text
-        "title" | "a" | "summary" | "figcaption" | "dt" | "dd" | "li" | "td" | "h2" ->
+        "title" | "a" | "button" | "summary" | "figcaption" | "dt" | "dd" | "li" | "td" | "h2" ->
           said_in(part)
         _ -> ""
       }
@@ -3094,14 +3420,14 @@ fn all_of(texts: List(String)) -> String {
 const with_name = [
   "page", "navigation", "complementary", "link", "image", "button", "textbox", "date",
   "combobox", "option", "checkbox", "radio", "radiogroup", "group", "summary", "table", "cell",
-  "columnheader", "rowheader", "term", "dialog", "to", "value", "language", "address", "columns",
+  "columnheader", "rowheader", "term", "dialog", "progressbar", "to", "value", "language", "address", "columns",
   "rows", "text", "item",
 ]
 
 const without_name = [
   "main", "banner", "contentinfo", "article", "form", "figure", "figcaption", "blockquote",
   "terms", "definition", "listitem", "row", "separator", "alert", "status", "required", "wrong",
-  "checked", "chosen",
+  "checked", "chosen", "current", "pressed", "disabled",
 ]
 
 /// A line of a case with those inside it. `line` is how the author wrote it.
@@ -3319,6 +3645,7 @@ fn holding(
 fn is_about(role: String) -> Bool {
   case role {
     "required" | "wrong" | "checked" | "chosen" | "to" | "value" -> True
+    "current" | "pressed" | "disabled" -> True
     "language" | "address" | "columns" | "rows" -> True
     _ -> False
   }

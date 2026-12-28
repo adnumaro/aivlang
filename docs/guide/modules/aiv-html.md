@@ -18,7 +18,7 @@ today = [html.id("today"), html.text("Fish & "), html.strong("chips")] |> html.p
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Menu</title></head><body><main><p id="today">Fish &amp; <strong>chips</strong></p></main></body></html>
 ```
 
-An element has the name that it has in HTML and takes its parts in one list. The children stand in that list, and so do the attributes `class`, `id` and `lang`. A single part, or a single string, stands without the list, as in `html.h1("Menu")`. The same holds wherever a function of the program or a field of `Html` takes a list of parts. `nav` and `aside` take a name before the list, `details`, `popover` and `dialog` a `summary`, and `time` a day. `br` and `hr` take no list, so they have no attributes.
+An element has the name that it has in HTML and takes its parts in one list. The children stand in that list, and so do the attributes `class`, `id` and `lang`, and [`data`](#data). A single part, or a single string, stands without the list, as in `html.h1("Menu")`. The same holds wherever a function of the program or a field of `Html` takes a list of parts. `nav` and `aside` take a name before the list, `details`, `popover` and `dialog` a `summary`, and `time` a day. `br` and `hr` take no list, so they have no attributes.
 
 What people ask from a page has a guide of its own, [Forms and acts](forms-and-acts.md). The end of this page has a form with [each control](#controls). In the signatures below, `Page` and `Act` are the types of your program with those names, and `ActOrPage` stands for both.
 
@@ -37,12 +37,12 @@ aivk form modules/show exports=head,part,pictures,takes imports=aiv/html,aiv/jso
 ```
 
 ```css
-.lead, .wide { margin: 0 }
+.lead, .wide, [data-part] { margin: 0 }
 ```
 
 ```aiv show
 head page = page |> html.render after("</title>") before("</head>")
-part one = Html(lang: "en", title: "", head: [], before: [], main: [one], after: []) |> html.render after("<main>") before("</main>")
+part one = Html(lang: "en", title: "", head: html.stylesheet("/site.css"), before: [], main: [one], after: []) |> html.render after("<main>") before("</main>")
 after text mark = case json.split(text, mark)
   [_, rest] -> rest
   _ -> text
@@ -237,6 +237,10 @@ A button of a form that fills a field with a value, for a form with several butt
 
 `html.choose(view, Map, "Show a map")` takes the field, the value and what the button shows. It has no settings.
 
+### circle
+
+A circle in a [drawing](#svg), as in `html.circle(8.0, 8.0, 6.5)`: how far its middle is from the left and from the top, and its radius.
+
 ### cite
 
 A `cite`, the title of a work.
@@ -276,6 +280,22 @@ It stands in the list of a `th` or a `td`, and it goes nowhere else. A number be
 ```values
 show.part(html.table(html.tbody(html.tr(html.td([html.colspan(2), html.text("Closed")]))))) == "<table><tbody><tr><td colspan=\"2\">Closed</td></tr></tbody></table>"
 ```
+
+### current
+
+Whether a link is the chosen one of several, as in `html.current(sort == Due)`. It goes in the list of an [`a`](#a) only.
+
+With `False` it writes nothing. A person who hears the page gets the word "current" with the link.
+
+### data
+
+A value that a stylesheet reads. It goes in the list of any element.
+
+```values
+show.part(html.p([html.data("part", "62"), html.text("62 of 100")])) == "<p data-part=\"62\">62 of 100</p>"
+```
+
+The rule reads it with `attr(data-part type(<number>), 0)` or finds it with `[data-part]`. The name has lowercase letters, digits and `-`, and it stands in the source. Aiv refuses a name that no stylesheet of the page reads. See [Icons, states and values](icons-and-states.md#a-value-for-the-stylesheet).
 
 ### date
 
@@ -318,6 +338,12 @@ show.part(html.dialog(html.summary("Rules"), [html.id("rules"), html.close("Clos
 ```
 
 Without an `html.id` the Kit writes one. See [Menus and dialogs](menus-and-dialogs.md).
+
+### disabled
+
+Whether nobody can press a button now, as in `html.disabled(full)`. It goes in the list of [`button`](#button), [`submit`](#submit) and [`choose`](#choose).
+
+With `False` it writes nothing. A `button` that is out of use keeps its words and loses its act, so nobody can send it.
 
 ### div
 
@@ -383,9 +409,23 @@ The address of the element with this id in the same page.
 show.part(html.a(html.fragment("the end"), [])) == "<a href=\"#the%20end\"></a>"
 ```
 
+### g
+
+Several shapes of a [drawing](#svg) with one class.
+
+It takes `shape`, `circle`, `rect` and `g`.
+
 ### go
 
 The page after an act that changed nothing.
+
+### group
+
+Parts that belong together, with a name that a person hears, as in `html.group("Days", [...])`.
+
+The name stands before the list, as in `nav`. The page does not show it. It is a `section` with the role of a group.
+
+It takes text and any element that is no part of a list, a table or a figure.
 
 ### h1
 
@@ -486,6 +526,12 @@ A `kbd`, for keys that somebody presses.
 
 It takes text, inline elements and links.
 
+### label
+
+The words for a link or a button that shows only an icon, a sign or too few words, as in `html.label("Rename Boat")`. It goes in the list of `a`, `button`, `submit`, `choose`, `close`, `summary` and `sign_out`.
+
+A person hears it in place of what shows. So [`aivk judge`](judging-a-page.md) refuses a label without the words that show. A control has its label as a value of its own.
+
 ### lang
 
 Says that the text of this element is in another language than the page.
@@ -550,6 +596,12 @@ An `ol`, a list with an order. It takes `li`.
 
 One value of a `select`, of `radios` or of `checkboxes`, with its words, as in `html.option(Small, "Small")`.
 
+### output
+
+A text that a screen reader says when it is another one on the next page, such as the number of results.
+
+It takes text and inline elements. It goes where a `div` goes, and not in a line, a heading, a link or a button.
+
 ### p
 
 A `p`, a paragraph.
@@ -569,6 +621,12 @@ Each string is one part of the address and stays in its folder, whatever charact
 ```values
 show.pictures(["a/b?.png", ".."]) == ["<a href=\"/uploads/a%2Fb%3F.png\"></a>", "<a href=\"/uploads/~..\"></a>"]
 ```
+
+### placeholder
+
+An example that an empty field shows, as in `html.input(words, "Words", html.placeholder("Lights on the coast"))`. It goes in the settings of `input`, `textarea` and `number`.
+
+It goes away as soon as somebody types, so what they need to know stands in the label or in a [`hint`](#hint).
 
 ### popover
 
@@ -593,6 +651,12 @@ It takes text, inline elements and links. A browser drops a line break right aft
 ```values
 show.part(html.pre("a\n  b")) == "<pre>\na\n  b</pre>"
 ```
+
+### pressed
+
+Whether what a button turns on is on, as in `html.pressed(works)`. It goes in the list of [`button`](#button), [`submit`](#submit) and [`choose`](#choose).
+
+Without it nothing says that a button has two states. With `False` a person hears that it is off. For a choice among links there is [`current`](#current).
 
 ### preview
 
@@ -620,6 +684,16 @@ H008 · Another website reads the image of html.preview, and it takes only a who
 
 Aiv does not know whether an image is at the whole address. If the address comes from data and is not whole, `render` leaves the preview out.
 
+### progress
+
+So much of a whole, as in `html.progress("Berths taken", 62, 100)`: the name that a person hears, the amount and the whole.
+
+```values
+show.part(html.progress("Berths taken", 62, 100)) == "<progress aria-label=\"Berths taken\" value=\"62\" max=\"100\"></progress>"
+```
+
+An amount above the whole counts as the whole, and one below zero as zero. The page shows a bar and no words. It takes no list, so a class goes on the element around it.
+
 ### q
 
 A `q`, a short quote. The browser adds the quotation marks.
@@ -629,6 +703,10 @@ It takes text, inline elements and links.
 ### radios
 
 Several values of which a person chooses one, all of them on the screen. The choices stand before the settings, as in `html.radios(sort, "Sort by", [html.option(Date, "Day")], [])`.
+
+### rect
+
+A rectangle in a [drawing](#svg), as in `html.rect(1.0, 2.5, 3.0, 4.0)`: how far it is from the left and from the top, its width and its height. A stylesheet makes its corners round with `rx`.
 
 ### refused
 
@@ -657,6 +735,10 @@ It takes text and any element that is no part of a list, a table or a figure.
 Several values of which a person chooses one, in a list that opens. The choices stand before the settings, as in `html.select(cabin, "Cabin", [html.option(Small, "Small")], [])`.
 
 If the value at the start is none of them, nothing is chosen. The choices from data do not limit what somebody can send, so the rule of the service has to decide.
+
+### shape
+
+A path in a [drawing](#svg), in [the notation of SVG](https://developer.mozilla.org/en-US/docs/Web/SVG/Reference/Attribute/d), as in `html.shape("M3 9h12")`.
 
 ### sign_in
 
@@ -727,6 +809,18 @@ A person presses it to open the rest, so it takes text and inline elements, and 
 A `sup`, for text above the line.
 
 It takes text, inline elements and links.
+
+### svg
+
+A drawing in the page itself, such as an icon.
+
+The values are the width and the height of its grid, an [`Alt`](#alt-type) and its shapes. It has the same size on the page until a stylesheet gives it another one.
+
+```values
+show.part(html.svg(18, 18, Decoration, html.shape("M3 9h12"))) == "<svg width=\"18\" height=\"18\" viewBox=\"0 0 18 18\" aria-hidden=\"true\"><path d=\"M3 9h12\"></path></svg>"
+```
+
+It takes `shape`, `circle`, `rect` and `g`. Its colors and lines come from the stylesheet. It holds no text, no address and no script. See [Icons, states and values](icons-and-states.md).
 
 ### table
 

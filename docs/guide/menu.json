@@ -19,6 +19,7 @@
       ["modules-and-permissions", "Modules and permissions"],
       ["html-pages", "HTML pages"],
       ["menus-and-dialogs", "Menus and dialogs"],
+      ["icons-and-states", "Icons, states and values"],
       ["a-site", "A site"],
       ["serving-a-site", "Serving a site"],
       ["judging-a-page", "Judging a page"],

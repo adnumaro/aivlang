@@ -225,6 +225,41 @@ const DEFECTS: &[(&str, &str, &[&str])] = &[
         &["This html.summary has no text, so nobody hears what it opens. Put html.text into it."],
     ),
     (
+        "Y011 other-words",
+        r#"html.h1("A"), html.popover(html.summary([html.label("Delete all"), html.text("Keep all")]), html.p("B"))"#,
+        &[
+            "This button shows \"Keep all\" and a person who hears it gets \"Delete all\". Put every word that it shows into html.label, and add what is missing, as in html.label(\"Rename Boat\") for \"Rename\".",
+        ],
+    ),
+    (
+        "Y011 empty-label",
+        r#"html.h1("A"), html.progress(same(" "), 1, 2)"#,
+        &[
+            "This html.progress has no words, so nobody knows what it is so much of. Give it a name, as in html.progress(\"Berths taken\", 62, 100).",
+        ],
+    ),
+    (
+        "Y004 blank-alt",
+        r#"html.h1("A"), html.svg(1, 1, Alt(same(" ")), html.shape("M1 1"))"#,
+        &[
+            "The Alt of this html.svg is blank. Say what the drawing shows, or write Decoration if it adds nothing.",
+        ],
+    ),
+    (
+        "Y007 blank-name",
+        r#"html.h1("A"), html.group(same(" "), html.p("B"))"#,
+        &[
+            "The name of this html.group is blank, so nobody hears what belongs together. Give it a name, as in html.group(\"Days\", [...]).",
+        ],
+    ),
+    (
+        "Y003 empty-link",
+        r#"html.h1("A"), html.a("https://b.example", html.svg(1, 1, Decoration, html.shape("M1 1")))"#,
+        &[
+            "The link to \"https://b.example\" has no text, so a screen reader reads its address. Put html.text in html.a, or an html.img whose Alt says where it leads.",
+        ],
+    ),
+    (
         "Y011 empty-summary",
         r#"html.h1("A"), html.popover(html.summary(html.strong([])), html.p("B"))"#,
         &["This html.summary has no text, so nobody hears what it opens. Put html.text into it."],
@@ -333,6 +368,8 @@ fn what_a_person_can_use_is_accepted() {
         // Cells over several columns and rows, and one that goes past the end of its group.
         r#"html.table([html.thead([html.tr([html.th([html.rowspan(2), "B"]), html.th([html.colspan(2), "C"])]), html.tr([html.th("D"), html.th("E")])]), html.tbody([html.tr([html.th("F"), html.td([html.colspan(2), html.rowspan(9), "1"])]), html.tr(html.th("G"))]), html.tbody(html.tr([html.th("H"), html.td("2"), html.td("3")]))])"#,
         r#"html.details(html.summary("B"), [html.id("b"), html.p("C")]), html.details(html.summary("D"), [html.id("d"), html.a("https://e.example", "E")])"#,
+        // A sign with words for it, a short text with the whole one, and an icon with either.
+        r#"html.a("https://b.example", [html.label("Monday 5 January"), html.text("Mon 5")]), html.a("https://c.example", html.svg(1, 1, Alt("Find"), html.shape("M1 1"))), html.popover(html.summary([html.label("One more"), html.text("+")]), html.p("B")), html.popover(html.summary([html.label("One less"), html.svg(1, 1, Decoration, html.shape("M1 1"))]), html.p("C"))"#,
         // Nobody meets the links of two popovers in one list, and a row with one needs no id.
         r#"html.ul([html.li(menu("b")), html.li(menu("c"))]), html.dialog(html.summary("D"), [html.close("No"), html.p("E")])"#,
         // Only one of these holds a link, or their ids or their links tell them apart.
@@ -349,7 +386,7 @@ fn what_a_person_can_use_is_accepted() {
     let out = judge(dir.path(), &[]);
     assert_eq!(
         (out.status.code(), &*String::from_utf8_lossy(&out.stdout)),
-        (Some(0), "OK · 10 pages\n")
+        (Some(0), "OK · 11 pages\n")
     );
 }
 

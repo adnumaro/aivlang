@@ -2,7 +2,7 @@
 //! leads nowhere or an element without its style, so each of them has to be known before the
 //! program runs. A text comes from a literal, through names, parameters, `case` and `<>`.
 use super::{
-    DIR, Files, HTML, MODULE, Segment, Site, binary, named, reach::function, split,
+    DIR, Files, Looks, Word, HTML, MODULE, Segment, Site, binary, named, reach::function, split,
 };
 use crate::{
     Diagnostic, effects::{function_name, is_constructor}, equations::words::respelled, loops, project::Checked,
@@ -676,18 +676,22 @@ fn address<'a>(text: &'a str, files: &Files) -> Result<Option<(&'a str, &'a str)
     Err(format!("{} is no address. {how}", shown(text)))
 }
 
-/// Every class that the source writes stands in a rule of a stylesheet.
+/// Every class that the source writes stands in a rule of a stylesheet that a page loads, and
+/// such a stylesheet reads every value. The judge looks at each page by itself.
 pub(crate) fn classes(app: &Checked, files: &Files) -> Result<(), Diagnostic> {
     if !uses_html(app) {
         return Ok(());
     }
     let flow = Flow::new(app);
-    let calls = flow.calls(&format!("{HTML}.class"));
+    let calls = |name: &str| flow.calls(&format!("{HTML}.{name}")).iter();
+    let values = calls("data").map(|call| (call, true));
+    let calls: Vec<_> = calls("class").map(|call| (call, false)).chain(values).collect();
     if calls.is_empty() {
         return Ok(());
     }
-    let known = files.classes();
-    for call in calls {
+    let looks = files.looks();
+    let loaded = loaded(&flow, &looks);
+    for (call, value) in calls {
         let texts = match flow.texts(
             call.module,
             call.owner,
@@ -695,6 +699,17 @@ pub(crate) fn classes(app: &Checked, files: &Files) -> Result<(), Diagnostic> {
             &mut BTreeSet::new(),
         ) {
             Ok(texts) => texts,
+            Err(data) if value => {
+                return Err(Diagnostic::at(
+                    "H009",
+                    call.module,
+                    call.at.start,
+                    format!(
+                        "The name of this value comes from data in {}, so nobody can tell whether a stylesheet reads it. Write the name as a text, as in html.data(\"part\", share). The value itself can come from data.",
+                        place(app, &data, call.module)
+                    ),
+                ));
+            }
             Err(data) => {
                 return Err(Diagnostic::at(
                     "H009",
@@ -708,29 +723,41 @@ pub(crate) fn classes(app: &Checked, files: &Files) -> Result<(), Diagnostic> {
             }
         };
         for text in texts {
-            let mut names = text.text.split_ascii_whitespace();
-            let Some(missing) = names.find(|class| !known.contains(*class)) else {
-                continue;
+            let good = |name: &str| {
+                let own = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
+                !name.is_empty() && name.chars().all(own)
             };
-            let (module, at) = text.place(missing.as_ptr() as usize - text.text.as_ptr() as usize);
-            let sheets: Vec<_> = files.styles().map(|name| format!("{DIR}/{name}")).collect();
-            let class = aiv_transition::form::quote(missing).to_string();
-            let why = match &sheets[..] {
-                [] => format!(
-                    "there is no stylesheet in {DIR}/. Write one, as {DIR}/site.css with a rule for the class"
-                ),
-                [only] => format!("{only} has no rule for it. Write one"),
-                [first, ..] => {
-                    format!("no stylesheet in {DIR}/ has a rule for it. Write one, as in {first}")
+            if value && !good(&text.text) {
+                let (module, at) = text.place(0);
+                let why = format!(
+                    "{} is no name for a value. A name has lowercase letters, digits and -, as in html.data(\"part\", share).",
+                    aiv_transition::form::quote(&text.text)
+                );
+                return Err(Diagnostic::at("H009", module, at, why));
+            }
+            for name in text.text.split_ascii_whitespace() {
+                let word = if value { Word::Data(name) } else { Word::Class(name) };
+                if let Some(why) = looks.missing(&word, &loaded, false) {
+                    let at = name.as_ptr() as usize - text.text.as_ptr() as usize;
+                    let (module, at) = text.place(at);
+                    return Err(Diagnostic::at("H009", module, at, why));
                 }
-            };
-            return Err(Diagnostic::at(
-                "H009",
-                module,
-                at,
-                format!("The class {class} does nothing, because {why}, or take the class out."),
-            ));
+            }
         }
     }
     Ok(())
+}
+
+/// The stylesheets that the program names for a page. If the address of one comes from data, it
+/// can be any.
+fn loaded<'a>(flow: &Flow, looks: &'a Looks) -> BTreeSet<&'a str> {
+    let mut found = BTreeSet::new();
+    for call in flow.calls(&format!("{HTML}.stylesheet")) {
+        let Ok(texts) = flow.texts(call.module, call.owner, call.arguments[0], &mut BTreeSet::new())
+        else {
+            return looks.0.keys().map(String::as_str).collect();
+        };
+        found.extend(texts.iter().filter_map(|text| looks.named(&text.text)));
+    }
+    found
 }

@@ -122,4 +122,4 @@ An older browser that knows menus opens a dialog like one: over the page, but th
 
 A person who hears the page gets the button, and after a press the menu or the dialog with its name. A menu here is a group of links and buttons that the Tab key goes through. It has no movement with the arrow keys.
 
-In the next guide we link [several pages](a-site.md) to a site.
+In the next guide a page gets [icons, states and values](icons-and-states.md).
