@@ -226,7 +226,7 @@ fn a_web_service_that_nobody_approved_does_not_build() {
     desk.good(&["build"]);
     projects::fill(desk.root(), "web/tasks", &["list=false"]);
     desk.refused(&["build"], "\n  + web/tasks\n");
-    assert!(desk.sign("alice").contains("last approval\n  + web/tasks\nWhat this program does today. "));
+    assert!(desk.sign("alice").contains("last approval\n  + web/tasks\nThe review has 2 lines above this one."));
     desk.good(&["build"]);
 }
 
@@ -568,29 +568,88 @@ fn one_key_is_one_approver_of_one_project() {
     desk.refused(&["build"], "The trust file is not usable · line 4");
 }
 
-/// Whoever signs who reads a field reads what the program does with it today, also if the author
-/// has never looked. It is no part of what they sign.
+/// Whoever signs who reads a field signs who learns it all the same, also if the author has never
+/// looked. A program that tells somebody else something needs another approval.
 #[test]
-fn a_review_says_what_the_program_tells_today() {
+fn a_review_has_who_learns_what_among_its_lines() {
     let desk = Desk::new("desk", 1);
-    let today = "What this program does today. No approval covers it, and another program under the same contracts can do more:\n";
+    let root = desk.root();
+    projects::fill(root, "pages/sitemap", &["img=https://map.example"]);
     let review = || desk.good(&["contract", "seal", "--key", &desk.key("alice")]);
-    let expect = |review: &str| review.trim_end().rsplit(' ').next().unwrap().to_owned();
-    projects::fill(desk.root(), "pages/sitemap", &["img=https://map.example"]);
-    let honest = review();
-    assert!(honest.contains(&format!("{today}  aivk walk has found nobody who learns a field that they may not read. That proves nothing.\nThe review has ")), "{honest}");
-    leaks::map(desk.root());
+    // A program in which nobody learns anything has no such line. The review says once what that means.
+    let honest = desk.sign("alice");
+    assert_eq!(honest.matches("proves nothing").count(), 1, "{honest}");
+    assert!(!honest.contains(" learns/task") && !root.join("contracts/learns").exists(), "{honest}");
+    desk.good(&["build"]);
+    leaks::map(root);
+    desk.good(&["build"]);
+    let line = "  + learns/task notes.page.One=https://map.example\n";
     let told = review();
-    assert!(told.contains(&format!("\n  + web/tasks owned=100\n{today}  {}\nThe review has ", leaks::MAP)), "{told}");
-    // Its lines count, so a view that is cut shows here too.
-    let above = told.lines().position(|line| line.starts_with("The review has ")).unwrap();
-    assert!(told.contains(&format!("The review has {above} lines above this one.")), "{told}");
-    // The contracts are the same, and so is what somebody approves.
-    assert_eq!(expect(&told), expect(&honest));
-    projects::edit(desk.root(), "src/task.aivl", "main key next Task prior =", "main key next Task prior = nothing");
+    assert!(told.starts_with(&format!("Review · every form but those of outside services · changes since your last approval\n{line}contracts/learns/ has changed, because the program tells somebody something else than it said. Whoever signs the contracts or runs aivk grants decides about it.\nThe review has 3 lines above this one.")), "{told}");
+    let why = format!("The forms are not as they were approved:\n{line}  The Kit writes learns/ from the program. To undo such a line, change what the program tells and run aivk walk.\n");
+    desk.refused(&["build"], &why);
+    // Without the file the old approval holds until somebody looks at the program again.
+    fs::remove_dir_all(root.join("contracts/learns")).unwrap();
+    desk.good(&["build"]);
+    let trust = desk.keys.path().join("trust");
+    let (ok, said) = leaks::bundle(root, &desk.keys.path().join("out"), Some(&trust));
+    assert!(!ok && said.contains(&why), "{said}");
+    assert_eq!(desk.sign("alice").matches(line).count(), 1);
+    let (ok, said) = leaks::bundle(root, &desk.keys.path().join("out"), Some(&trust));
+    assert!(ok && !said.contains("learns"), "{said}");
+    // Nobody can look at a program that does not check. The line stays, and so does the approval.
+    projects::edit(root, "src/task.aivl", "main key next Task prior =", "main key next Task prior = nothing");
     let blind = review();
-    assert!(blind.contains("\nNobody has looked at what this program tells somebody about a field that they may not read · "), "{blind}");
-    assert_eq!(expect(&blind), expect(&honest));
-    let said = desk.good(&["contract", "seal", "--key", &desk.key("alice"), "--expect", &expect(&honest)]);
-    assert!(said.starts_with("Signed ") && said.lines().count() == 1, "{said}");
+    assert!(blind.contains("\n  none\nNobody has looked at all of what this program tells somebody about a field that they may not read, because it ended with ") && blind.contains(". See aivk check. contracts/learns/ stays as it is.\n"), "{blind}");
+    assert!(root.join("contracts/learns/task.aivf").exists());
+}
+
+/// A review and a bundle run a program that nobody has approved, and the key of an approver lies on
+/// that computer. Nothing runs there but what the Kit has compiled from the source. A module that
+/// somebody has put in its way leaves a mark as soon as Erlang loads it.
+#[test]
+fn no_code_beside_the_source_runs_when_the_kit_looks_at_a_program() {
+    let desk = Desk::new("desk", 1);
+    let root = desk.root();
+    leaks::map(root);
+    projects::fill(root, "pages/sitemap", &["img=https://map.example"]);
+    let mark = desk.keys.path().join("mark");
+    let poisoned = desk.keys.path().join("poisoned");
+    fs::create_dir(&poisoned).unwrap();
+    let modules = ["task", "site", "asks", "domain", "sitemap", "aiv_entry", "aiv_rt", "aiv_value", "aiv_json", "aiv_apply", "aiv@html", "aiv@pages", "aiv_bundle"];
+    for name in modules {
+        fs::write(poisoned.join(format!("{name}.erl")), format!("-module('{name}').\n-on_load(own/0).\n-export([main/1]).\nmain(_) -> ok.\nown() -> file:write_file({mark:?}, <<\"{name}\">>).\n")).unwrap();
+    }
+    let erl = |program: &str, args: &[&str], at: &Path| {
+        let out = aivlang::beam_command(program, &[]).args(args).current_dir(at).output().unwrap();
+        assert!(out.status.success(), "{out:?}");
+    };
+    let sources = modules.map(|name| format!("{name}.erl"));
+    erl("erlc", &sources.each_ref().map(String::as_str), &poisoned);
+    let places = ["", "build", "build/ebin", "ebin", "_build"].map(|place| root.join(place));
+    for place in &places {
+        projects::copy(&poisoned, place);
+    }
+    // They do run where somebody loads them.
+    erl("erl", &["-noshell", "-eval", "code:load_file(aiv_rt), halt()."], root);
+    fs::remove_file(&mark).unwrap();
+    let learns = root.join("contracts/learns");
+    let looked = |what: &str| {
+        assert!(learns.join("task.aivf").exists() && !mark.exists(), "{what}");
+        fs::remove_dir_all(&learns).unwrap();
+    };
+    desk.good(&["contract", "seal", "--key", &desk.key("alice")]);
+    looked("the review");
+    desk.good(&["walk"]);
+    looked("the walk");
+    let (ok, said) = leaks::bundle(root, &desk.keys.path().join("out"), None);
+    assert!(ok, "{said}");
+    looked("the bundle");
+    // A call of Erlang in the source is no Aiv, and the Kit takes no file of Erlang beside it.
+    for (file, text) in [("src/other.aivl", "@external(erlang, \"os\", \"cmd\")\nrun text = text\n"), ("src/other.erl", "-module(other).\n")] {
+        fs::write(root.join(file), text).unwrap();
+        let said = desk.good(&["contract", "seal", "--key", &desk.key("alice")]);
+        assert!(said.contains("\nNobody has looked at all of what this program tells") && !learns.exists() && !mark.exists(), "{said}");
+        fs::remove_file(root.join(file)).unwrap();
+    }
 }

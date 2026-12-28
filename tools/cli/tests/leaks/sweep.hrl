@@ -42,7 +42,7 @@ twice_sweep(World) ->
     Never = [Text(<<"MISSED">>, Plan, Missed) || {Plan, Notice, Named} <- Noticed, not lists:member(none, Named), Missed <- [Notice -- Named], Missed =/= []]
         ++ [Text(<<"FALSE">>, Plan, Named) || {Plan, [], [_ | _] = Named} <- Told]
         ++ [iolist_to_binary(io_lib:format("~b of ~b copies tried, ~b that somebody can notice", [length(Told), length(Plans), length(Noticed)]))],
-    [json:encode(Never), $\n].
+    [json:encode(#{never => Never, whole => true}), $\n].
 
 twice_spoil(World, Person, #{act := Act, kind := Kind} = Form, {Own, _} = Name, Next) ->
     case persistent_term:get(twice_plan) of

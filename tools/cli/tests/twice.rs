@@ -47,6 +47,8 @@ fn the_examples_tell_what_they_are_meant_to() {
         let dir = projects::example(name);
         let report = report(dir.path(), None);
         assert_eq!((sentences(&report), &report["ok"]), (wanted.iter().map(|text| text.to_string()).collect(), &json!(true)), "{name}");
+        // Their contracts say it already.
+        assert_eq!(report["changed"], json!([]), "{name}");
     }
 }
 
@@ -272,7 +274,7 @@ fn a_notice_comes_once_and_again_for_somebody_else() {
     assert_eq!(rows[..4], [
         "Y041 · Members and editors of a task learn notes, which only its owner may read: the button \"Mark as seen\" writes it into title.",
         "  With notes \"Word 1\": title \"Word 1\". With \"word\": title \"word\"",
-        "  Is this intended? If it is, do nothing. If not, leave notes out of what the button \"Mark as seen\" writes. Whoever signs the contracts reads this too.",
+        "  Is this intended? If it is, do nothing. If not, leave notes out of what the button \"Mark as seen\" writes. Whoever signs the contracts hears of it too.",
         "  21 of 21 pairs of runs showed it · the value",
     ], "{asked}");
     assert!(rows[4].starts_with("  src/site.aivl:") && rows[4].contains(" · site.open · /desk/r001/ and "), "{asked}");
@@ -286,6 +288,79 @@ fn a_notice_comes_once_and_again_for_somebody_else() {
     assert!(asked.starts_with("Y041 · Members of a task learn notes, which only its editors and owner may read: "), "{asked}");
     fs::remove_file(root.join("build/.told")).unwrap();
     assert_eq!(walk().0, asked);
+}
+
+/// A button that hands a field on is a change of who reads it, as `notes=member` is. So it stands in
+/// the contracts as soon as the program goes out, and the service waits for `aivk grants`.
+#[test]
+fn what_others_learn_stands_in_the_contracts() {
+    let dir = desk();
+    let root = dir.path();
+    let file = root.join("contracts/learns/task.aivf");
+    let line = "learns/task notes.act.Change=editors, members";
+    let (first, out) = (activated(root), root.join("out"));
+    let bundled = |place: &str| {
+        let (ok, said) = bundle(root, &out.join(place), None);
+        assert!(ok, "{said}");
+        said
+    };
+    let kit = |args: &[&str]| assert!(Command::new(KIT).args(args).current_dir(root).output().unwrap().status.success(), "{args:?}");
+    assert!(!bundled("before").contains("learns") && !file.parent().unwrap().exists());
+    button(root, "Change(key: found.key, title: told(found.value.notes), effort: found.value.effort)", "Mark as seen");
+    add(root, SITE, TOLD);
+    // Nobody has looked yet, so an author goes on.
+    kit(&["check"]);
+    kit(&["build"]);
+    assert!(!file.exists() && activated(root) == first);
+    let said = bundled("told");
+    assert!(said.contains(&format!("contracts/learns/ has changed, because the program tells somebody something else than it said. Whoever signs the contracts or runs aivk grants decides about it.\n  + {line}\n")), "{said}");
+    let (told, form) = (activated(root), fs::read(&file).unwrap());
+    assert_ne!(told, first);
+    // Who learns what stays the same with other words, another place and another page.
+    edit(root, SITE, "\"Mark as seen\"", "\"I have read it\"");
+    edit(root, SITE, "[noted(found.value.notes), ", "[html.p(\"Read this first.\"), noted(found.value.notes), ");
+    add(root, SITE, "\nnothing_new = \"later\"\n");
+    assert!(!bundled("same").contains("learns"));
+    assert_eq!(report(root, None)["changed"], json!([]));
+    assert!(activated(root) == told && fs::read(&file).unwrap() == form);
+    // A walk that sees fewer pages says nothing about the contracts.
+    kit(&["walk", "--limit", "1"]);
+    assert!(file.exists());
+    // The program no longer tells it, and the walk writes that too.
+    edit(root, SITE, "title: told(found.value.notes)", "title: found.value.title");
+    assert_eq!(report(root, None)["changed"], json!([format!("- {line}")]));
+    assert!(!file.exists() && activated(root) == first);
+}
+
+/// Two branches that each tell somebody something else. The form of both is the one that the Kit
+/// finds in the merged program.
+#[test]
+fn two_branches_that_tell_something_merge_without_a_question() {
+    let dir = desk();
+    let root = dir.path();
+    let git = |args: &[&str]| {
+        let out = Command::new("git").args(["-c", "user.name=a", "-c", "user.email=a@example.test", "-c", "commit.gpgsign=false"]).args(args).current_dir(root).output().unwrap();
+        (out.status.success(), String::from_utf8([out.stdout, out.stderr].concat()).unwrap())
+    };
+    let commit = || assert!(git(&["add", "-A"]).0 && git(&["commit", "-qm", "x"]).0);
+    fs::write(root.join(".gitignore"), "/build/\n").unwrap();
+    assert!(git(&["init", "-qb", "main", "."]).0);
+    commit();
+    assert!(git(&["checkout", "-qb", "other"]).0);
+    edit(root, "src/task.aivl", "Ok(old) -> old.status == Open", "Ok(old) -> old.status == Open && old.notes == \"paid\"");
+    assert_eq!(report(root, None)["changed"], json!(["+ learns/task notes.task.main=editors (one yes or no), members (one yes or no)"]));
+    commit();
+    assert!(git(&["checkout", "-q", "main"]).0);
+    fill(root, "pages/sitemap", &["img=https://map.example"]);
+    map(root);
+    assert_eq!(report(root, None)["changed"], json!(["+ learns/task notes.page.One=https://map.example"]));
+    commit();
+    // Both added the file, which git cannot merge by itself.
+    assert!(!git(&["merge", "-q", "--no-edit", "other"]).0);
+    projects::command(root, "aivk form --merge");
+    commit();
+    let merged = report(root, None);
+    assert_eq!((&merged["changed"], sentences(&merged).len()), (&json!([]), 2));
 }
 
 /// Another site gets the address of a map, and may, because the contract lists it. Without that no

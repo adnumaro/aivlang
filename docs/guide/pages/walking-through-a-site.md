@@ -158,7 +158,7 @@ aivk walk other
 ```output
 Y041 · Members and editors of a task learn notes, which only its owner may read: it decides whether the rule of task refuses.
   With notes "paid": stored. With "Desk": refused
-  Is this intended? If it is, do nothing. If not, decide by something that they may read. Whoever signs the contracts reads this too.
+  Is this intended? If it is, do nothing. If not, decide by something that they may read. Whoever signs the contracts hears of it too.
   19 of 445 pairs of runs showed it · one yes or no · with the button "Finish"
   src/task.aivl:1:1 · task.main · /desk/r001/ and 1 more
   | main key next Task prior =
@@ -182,13 +182,11 @@ aivk walk order
 ```output
 Y041 · Editors and the owner of the shop learn lines of a cart, which only its owner may read: order.place writes it into lines and total of an order.
   With lines [(count: 1, product: "r001")]: total 1. With [(count: 1, product: "r002")]: total 2
-  Is this intended? If it is, do nothing. If not, leave lines out of what order.place writes. Whoever signs the contracts reads this too.
+  Is this intended? If it is, do nothing. If not, leave lines out of what order.place writes. Whoever signs the contracts hears of it too.
 ...
 ```
 
 That is what ordering means. The Kit cannot tell it from a leak, and it does not decide for the program. It says it once and keeps that in `build/.told`. Later walks only count what they told before, and with `--json` the field `notices` has all of it. A sentence comes again if somebody else learns the field, or learns it in another way.
-
-The person who [signs the contracts](access-and-roles.md#signing-the-rules) reads the same sentences in the review, also if the author has never run a walk.
 
 If another site learns a field without a click, the code is [`Y040`](diagnostics.md#y040). A browser asks by itself for the pictures of a page. So a map of an address gives that address to the site of the map, if [the contract lists that site](serving-a-site.md#images-of-another-site). Everything else that somebody learns has the code [`Y041`](diagnostics.md#y041), also a link that carries the field and works only when somebody follows it.
 
@@ -208,6 +206,27 @@ OK · 0 pages · 13 records
 ```
 
 This is a help and no protection. The service does what the program says, whatever the walk tells about it. And [no line proves nothing](#what-it-does-not-reach).
+
+### It stands in the contracts
+
+In Aiv a form says who reads a field, and a person confirms each change of it. A program that hands a field on does the same by another way. So the walk also writes a form, with a line for each way:
+
+```run
+aivk form learns/task --project other
+```
+
+```output
+notes.task.main=editors (one yes or no), members (one yes or no)
+learns/task says who learns a field of task that they may not read, and aivk walk writes it. If it has no line, that proves nothing.
+```
+
+The line has the field, what hands it on and who learns it. That is `page.One` for a page, `act.Change` for an act that a form or a button asks for, and the name of the function for an operation or a rule, as `order.place` and `task.main`. Who learns it has a role, is everybody, or is another site by its address. Nobody fills this form. If the program tells nobody anything, there is none.
+
+Another text on a button, another place in the source or another example changes no line. If somebody else learns the field, if they learn the value and no longer one yes or no, or if something else hands it on, a line changes. The program still passes `aivk check`, `aivk build` and `aivk walk`. But whoever [signs the forms](access-and-roles.md#signing-the-rules) signs this one too, and a service [waits for `aivk grants`](deployment.md#changing-the-program) after a change of it.
+
+An author can forget the walk. So the Kit looks at the program again before the review of `aivk contract seal --key`, before `aivk bundle` and before `aivk deploy`. If a line changes there, the command says so. It takes a minute at most for this. If the program needs more, the form stays as it is, and the command says that nobody has looked at all of it. A walk with [`--limit`](#what-it-could-not-show) does not write the form.
+
+A later version of the Kit can see more than this one. Then a line can come up although the program is the same, and a service needs `aivk grants` after the next `aivk bundle`.
 
 ## What it could not show
 
@@ -245,7 +264,7 @@ The rule can also be right, and ask for more than three changes at once. The wal
 
 **An act.** The walk names an act if it has never seen the service store what the act changes, because then it does not know who else could ask for it. It also has no [record inside another one](forms-and-acts.md), so it cannot ask about an act on one. If something else was left out, an act that no page offered to anybody stands here too. Otherwise that is a finding.
 
-With `--json`, the field `complete` says whether everything was shown. The command fails if there is a finding, as `aivk judge` does.
+With `--json`, the field `complete` says whether everything was shown, and `changed` has the lines of `contracts/learns/` that came or went. The command fails if there is a finding, as `aivk judge` does.
 
 ## What it finds
 

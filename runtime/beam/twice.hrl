@@ -30,7 +30,8 @@ twice(World) ->
     {Flows, Runs} = twice_merge(twice_parallel(fun(Unit) -> twice_unit(World, Unit) end, Units, Known)),
     %% A rule that refuses every change of a record can mean it.
     Never = lists:uniq([case twice_acts() of #{Act := Name} -> Name; _ -> twice_function(Kind, Act) end || {{stored, Kind, Act}, 0} <- lists:sort(maps:to_list(Runs)), Act =/= <<"main">>]),
-    [[json:encode(Line), $\n] || Line <- [twice_line(Way, Runs) || Way <- twice_ways(World, Flows)] ++ [Never]].
+    Lines = [twice_line(Way, Runs) || Way <- twice_ways(World, Flows)],
+    [[json:encode(Line), $\n] || Line <- Lines ++ [#{never => Never, whole => not persistent_term:get(walk_stopped, false)}]].
 
 %% As many at a time as this machine has cores.
 twice_parallel(Do, Items, Known) ->
@@ -117,13 +118,15 @@ twice_open(World, Person, Page) ->
     end.
 
 %% A busy computer can stop a view or an operation that takes no time, and then two stores would
-%% differ for nothing. So whatever stopped runs again, and the last answer counts.
+%% differ for nothing. So whatever stopped runs again, and the last answer counts. If that one has
+%% stopped too, nobody has seen all of the program, and the walk says so.
 twice_sure(Run) -> twice_sure(Run, 3).
 twice_sure(Run, Left) ->
-    case Run() of
-        {failed, Why, _} when Why =:= time, Left > 1; Why =:= memory, Left > 1 -> twice_sure(Run, Left - 1);
-        {refused, 503, _} when Left > 1 -> twice_sure(Run, Left - 1);
-        Ran -> Ran
+    Ran = Run(),
+    case walk_stopped(Ran) of
+        true when Left > 1 -> twice_sure(Run, Left - 1);
+        true -> persistent_term:put(walk_stopped, true), Ran;
+        false -> Ran
     end.
 
 %% The first, the second and so on from one place in the source, as the rows of a list.
@@ -655,13 +658,27 @@ twice_line({{_, Kind, How, To, By, Readers, May, Bit}, Ways}, Runs) ->
     Pairs = lists:sum(maps:values(maps:map(fun(_, All) -> lists:max(All) end, maps:groups_from_list(fun({Run, _}) -> Run end, fun({_, N}) -> N end,
         [{{Run, twice_spot(Flow)}, length([x || One <- tl(Seen), How =:= replaces orelse One =/= hd(Seen)])} || #{run := Run, seen := Seen} = Flow <- Flows])))),
     Tried = lists:sum([maps:get({Kind, Field, Spot}, Runs, 0) || {Field, Spot} <- lists:usort([{Field, twice_spot(Flow)} || #{field := Field} = Flow <- Flows])]),
-    #{rule => Rule,
+    Much = case Bit andalso How =/= replaces andalso lists:any(fun(#{values := Values}) -> length(Values) > 2 end, Flows) of true -> <<"one yes or no">>; false -> <<"the value">> end,
+    #{rule => Rule, much => Much, kind => Kind, fields => Fields, by => twice_doer(By), who => twice_learners(Readers),
       pages => lists:usort([begin {url, Address} = 'aiv@pages':address(Own), Address end || #{from := {page, _, Own}} <- Flows]),
       place => case By of {deed, Of2, Does} -> twice_function(Of2, Does); _ -> element(tuple_size(By), By) end,
       says => twice_parts([Who, case How of replaces -> [" replace", S]; _ -> [" learn", S] end, " ", twice_and(Fields), Of, ", which ", twice_only_may(May), Until, ": ", Says, "."]),
       example => twice_parts(Example), edit => twice_parts(Edit),
-      count => twice_parts([integer_to_binary(Pairs), " of ", integer_to_binary(Tried), " pairs of runs showed it · ",
-          case Bit andalso How =/= replaces andalso lists:any(fun(#{values := Values}) -> length(Values) > 2 end, Flows) of true -> "one yes or no"; false -> "the value" end, With])}.
+      count => twice_parts([integer_to_binary(Pairs), " of ", integer_to_binary(Tried), " pairs of runs showed it · ", Much, With])}.
+
+%% Who learns it and what hands it on, as a contract has them (contracts/learns/). It holds no
+%% address that a value can change, and whoever has a role is among everybody.
+twice_learners([{site, Host}]) -> [Host];
+twice_learners([{site, _} | _]) -> [<<"several sites">>];
+twice_learners(Readers) ->
+    case {lists:member(none, Readers), lists:member(signed_in, Readers)} of
+        {true, _} -> [<<"everybody">>];
+        {_, true} -> [<<"everybody who has signed in">>];
+        _ -> [iolist_to_binary([twice_role(Role), case Where of same -> []; {the, Of} -> [" of the ", Of]; {another, Of} -> [" of another ", Of] end]) || {Where, Role} <- Readers]
+    end.
+twice_doer({page, Page, _}) -> <<"page.", Page/binary>>;
+twice_doer({form, _, _, Act, _, _}) -> <<"act.", (map_get(Act, twice_acts()))/binary>>;
+twice_doer({deed, Kind, Run}) -> twice_function(Kind, Run).
 
 %% Where a flow was tried, as the runs are counted.
 twice_spot(#{by := #{place := Place, nth := Nth}}) -> {act, Place, Nth};

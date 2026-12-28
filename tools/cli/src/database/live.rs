@@ -1093,6 +1093,11 @@ impl Target {
                 show::say("Nobody without a role sees another record than before.".into());
             }
         }
+        // The database keeps no text of the forms before, so these are all that there are.
+        let learns = app.kinds.iter().flat_map(|kind| kind.learns.iter().map(move |(way, who)| (kind, way, who)));
+        for (kind, way, who) in learns {
+            show::say(shown!["Somebody learns a field that they may not read · ", Name(&format!("learns/{} {way}={who}", kind.name))]);
+        }
         show::say(shown!["Nothing has changed yet. To activate these forms: aivk grants PROJECT --postgres ", Name(plan.namespace), " --expect ", grants.epoch]);
         Ok(())
     }

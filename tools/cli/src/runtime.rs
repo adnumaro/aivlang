@@ -647,7 +647,7 @@ pub(crate) fn walked(
     let heap = "-define(VIEW_HEAP, 4000000).";
     assert!(wrapper.contains(heap), "the memory of a view");
     let wrapper = wrapper.replacen(heap, "-define(VIEW_HEAP, 6400000).", 1);
-    let wrapper = wrapper.replacen(last, &format!("main([\"--walk\"]) -> walk();\n{last}"), 1);
+    let wrapper = wrapper.replacen(last, &format!("main([\"--walk\" | Most]) -> walk(Most);\n{last}"), 1);
     let wrapper = [&wrapper, own, aiv_runtime::WALK, aiv_runtime::TWICE].join("\n");
     if !app.builtins.contains_key(crate::equations::html::MODULE) {
         // A service without pages. Nobody asks for one, and the packager wants to see both.

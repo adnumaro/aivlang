@@ -8,6 +8,8 @@ mod approve;
 mod evidence;
 mod fill;
 mod judge;
+#[cfg(feature = "server")]
+mod learns;
 mod merge;
 mod record;
 mod reply;
@@ -38,6 +40,8 @@ use review::Said;
 use seal::{Row, Seal};
 use serde_json::json;
 use sha2::{Digest, Sha256};
+#[cfg(feature = "server")]
+pub use {approve::unseen, learns::{Learned, learns}};
 pub use merge::merge;
 pub use sheet::{beside, overview, sheet, shown, update, usage};
 use std::{

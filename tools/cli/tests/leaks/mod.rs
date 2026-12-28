@@ -23,6 +23,25 @@ pub fn report(root: &Path, tools: Option<&Path>) -> Value {
     serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"))
 }
 
+/// Pack a program as an operator does who has nothing private, with these keys if there are some.
+pub fn bundle(root: &Path, out: &Path, trust: Option<&Path>) -> (bool, String) {
+    let mut kit = aivlang::beam_command(KIT, &[]);
+    kit.arg("bundle").arg(root).arg("--out").arg(out).env("AIV_PRIVATE_TERMS", "none");
+    if let Some(trust) = trust {
+        kit.env("AIV_TRUST_FILE", trust);
+    }
+    let out = kit.output().unwrap();
+    (out.status.success(), String::from_utf8([out.stdout, out.stderr].concat()).unwrap())
+}
+
+/// The digest of the forms that a service waits for until somebody runs `aivk grants`.
+#[track_caller]
+pub fn activated(root: &Path) -> String {
+    let out = Command::new(KIT).args(["inspect", "--json"]).arg(root).output().unwrap();
+    let all: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|_| panic!("{out:?}"));
+    all["records"]["policy"].as_str().unwrap().to_owned()
+}
+
 /// The code and the sentence of each finding and each notice.
 pub fn sentences(report: &Value) -> Vec<String> {
     let all = ["findings", "notices"].iter().flat_map(|part| report[part].as_array().unwrap());

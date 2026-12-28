@@ -74,6 +74,8 @@ The connection to a database on another machine has to be encrypted as well, and
 
 If only the functions change, replace the file and start the new version. When a form changes that says who can read or do something, the operator has to run `aivk grants` again for the new version. Until then the new service refuses every request. That is on purpose: a person confirms each change of who can see what.
 
+The same holds if the program itself starts to [tell somebody a field](walking-through-a-site.md#it-stands-in-the-contracts) that they may not read. `aivk bundle` and `aivk deploy` look for that. If they find something new, they write it into `contracts/learns/` and say so. Keep these files with the project, because `aivk grants` activates the forms as they lie there. Without `--expect` it prints every line of them and changes nothing.
+
 If the shape of the records changes, the new version needs tables of its own. There is no general way to change stored records while the service runs.
 
 ## Several databases

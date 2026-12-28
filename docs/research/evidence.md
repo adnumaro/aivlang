@@ -1955,6 +1955,8 @@ Where nobody could notice the copy, the walk said nothing. A comparison that nam
 
 **The examples.** `desk`, `blog`, `wiki` and `tasks` give no line. `shop` gives one: the staff learns what was in a cart when it becomes an order. That is true, and it is what ordering means. `feed` gives one that is true and of no use to anybody: a feed that is idle always stands at `first`, because its rule says so.
 
+**The lines of the contracts stay the same.** A contract that changes by itself would be worse than none. So 30 programs, most of them with a leak that we had planted, went through `aivk walk --json` twelve times each. Eight walks ran at once, and the load of the computer with ten cores was between 18 and 42. All twelve answers of each program were the same, byte for byte. In a first round one of 29 programs had given two: of several examples that were as short as each other, a sentence took the first one that came. Then we changed the programs in ways that let nobody learn anything new: other words, more parts and another page, functions with other names, the fields of a type in another order, another number and another text in a rule. None of the 163 changes changed a line.
+
 **Time.** Nobody has measured it yet on a computer that does nothing else.
 
 **Where it stops.** The walk makes no record inside another one, so it says of such an act only that it did not ask. Two numbers together, or a number that a function computes, can hide a fault. Its texts have no meaning. A view that takes about a second can pass in one run and fail in the next one, so there the answer depends on the computer. No fresh author has used it.

@@ -5,6 +5,7 @@
 use super::{Defect, Functions, reached, walk::Place};
 use crate::{
     acts::Acts,
+    contract::Learned,
     effects::{function_name, is_constructor},
     equations::{forms, html},
     pages::{MODULE, Site, behind, binary, word},
@@ -134,18 +135,30 @@ pub(super) fn given(app: &Checked, functions: &Functions, site: &Site, now: i64)
     )
 }
 
-/// What the program has found: each way that a field goes, and the operations and acts of which the
-/// service stored nothing in any store. `place` finds the place in the source.
-pub(super) fn told(text: &str, place: impl Fn(&str) -> Place) -> (Vec<Defect>, Vec<String>) {
+/// What the program has found.
+pub(super) struct Told {
+    /// Each way that a field goes.
+    pub found: Vec<Defect>,
+    /// The same for the contracts, without what changes although nobody learns anything new.
+    pub learned: Learned,
+    /// The operations and acts of which the service stored nothing in any store.
+    pub never: Vec<String>,
+    /// Whether every run came to its end. Otherwise nobody knows what the others would have told.
+    pub whole: bool,
+}
+
+/// `place` finds the place in the source.
+pub(super) fn told(text: &str, place: impl Fn(&str) -> Place) -> Told {
     let mut lines: Vec<Value> = text
         .lines()
         .map(|line| serde_json::from_str(line).expect("a line of the comparison"))
         .collect();
-    let never = lines.pop().unwrap_or_default();
+    let last = lines.pop().unwrap_or_default();
     let names = |all: &Value| -> Vec<String> {
         let all = all.as_array().into_iter().flatten();
         all.filter_map(|one| one.as_str().map(str::to_owned)).collect()
     };
+    let mut learned = Learned::new();
     let one = |line: &Value| {
         let (code, rule) = match line["rule"].as_str().unwrap_or_default() {
             "site" => (SITE, "field-to-a-site"),
@@ -158,10 +171,17 @@ pub(super) fn told(text: &str, place: impl Fn(&str) -> Place) -> (Vec<Defect>, V
             false => shown![
                 "Is this intended? If it is, do nothing. If not, ",
                 edit,
-                ". Whoever signs the contracts reads this too."
+                ". Whoever signs the contracts hears of it too."
             ],
         };
         let [says, example, count] = ["says", "example", "count"].map(|part| Shown::parts(&line[part]));
+        let [kind, by, much] = ["kind", "by", "much"].map(|part| line[part].as_str().unwrap_or_default());
+        for field in names(&line["fields"]).iter().filter(|_| !fails(code)) {
+            let way = learned.entry(kind.to_owned()).or_default().entry(format!("{field}.{by}")).or_default();
+            for who in names(&line["who"]) {
+                *way.entry(who).or_default() |= much == "the value";
+            }
+        }
         Defect {
             code,
             rule,
@@ -170,5 +190,7 @@ pub(super) fn told(text: &str, place: impl Fn(&str) -> Place) -> (Vec<Defect>, V
             pages: names(&line["pages"]).into_iter().collect(),
         }
     };
-    (lines.iter().map(one).collect(), names(&never))
+    let found: Vec<_> = lines.iter().map(one).collect();
+    let whole = last["whole"] == true && !found.iter().any(|one| fails(one.code));
+    Told { found, learned, never: names(&last["never"]), whole }
 }

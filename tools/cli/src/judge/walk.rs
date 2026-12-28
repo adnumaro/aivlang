@@ -10,8 +10,9 @@ use crate::{
     Diagnostic,
     acts::Acts,
     backend,
+    contract::{learns, unseen},
     pages::{Site, binary, word},
-    project::Checked,
+    project::{self, Checked},
     record::{self, Record},
     runtime,
 };
@@ -200,10 +201,12 @@ struct Answer {
 }
 
 impl Program {
-    fn start(app: &Checked, own: &str) -> Result<Program, Diagnostic> {
+    /// `most` ends it after so many seconds.
+    fn start(app: &Checked, own: &str, most: Option<u64>) -> Result<Program, Diagnostic> {
         let (dir, mut command) = runtime::walked(app, own)?;
         let said = fs::File::create(dir.path().join("said"))?;
         command
+            .args(most.map(|most| most.to_string()))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(said);
@@ -1024,14 +1027,14 @@ pub(crate) fn sited(app: Checked) -> Checked {
 }
 
 /// The program with its records, what it says about them, and where every walk of it starts.
-fn started<'a>(app: &'a Checked, functions: &Functions, limit: usize) -> Result<(Program, [Answer; 2], Plan<'a>), Diagnostic> {
+fn started<'a>(app: &'a Checked, functions: &Functions, limit: usize, most: Option<u64>) -> Result<(Program, [Answer; 2], Plan<'a>), Diagnostic> {
     let Some(site) = &app.pages else {
         return Err(Diagnostic::project(
             "Y010",
             "This project has no site, so there is no page to walk to. aivk judge judges the equations that give an Html. A site has a form in contracts/pages/.",
         ));
     };
-    let mut program = Program::start(app, &given(app, functions, site))?;
+    let mut program = Program::start(app, &given(app, functions, site), most)?;
     let records = program.answer()?;
     let keys = program.answer()?;
     let mut known_keys = BTreeMap::<&str, Vec<&str>>::new();
@@ -1124,7 +1127,7 @@ fn gone<'a>(
 
 /// Who learns a field that they may not read, after a walk through the pages. The same service runs
 /// in several stores, and says of which act none of them showed anything.
-fn learned(program: &mut Program, plan: &Plan) -> Result<(Vec<Defect>, Vec<String>), Diagnostic> {
+fn learned(program: &mut Program, plan: &Plan) -> Result<twice::Told, Diagnostic> {
     let told = program.page("full", "-", "!twice")?;
     // A part of a page says where it stands, and a rule or an operation has its name.
     let place = |own: &str| match own.rsplit_once(':') {
@@ -1134,20 +1137,50 @@ fn learned(program: &mut Program, plan: &Plan) -> Result<(Vec<Defect>, Vec<Strin
     Ok(twice::told(&told.text, place))
 }
 
-/// The sentences alone, for whoever signs the contracts of this program.
-pub(crate) fn sentences(app: Checked) -> Result<Vec<String>, Diagnostic> {
-    let app = &sited(app);
-    let functions = functions(app);
-    let (mut program, _, plan) = started(app, &functions, LIMIT)?;
-    gone(&mut program, &mut Walk::default(), &plan, &people(app), &["full"])?;
-    let (found, _) = learned(&mut program, &plan)?;
-    Ok(found.iter().map(Defect::sentence).collect())
+/// How many seconds whoever signs a program or sends it out waits for the comparison.
+const MOST: u64 = 60;
+
+/// Keep in the contracts who learns what in a program that goes out or that somebody signs. The
+/// lines say what came or went there, or why nobody has looked at all of the program and the
+/// contracts stay as they are. None of this stops the command.
+pub(crate) fn kept(root: &Path, app: Checked) -> (Checked, Vec<String>) {
+    let bare = app.pages.is_none();
+    let app = sited(app);
+    let began = std::time::Instant::now();
+    let looked = || {
+        let functions = functions(&app);
+        let (mut program, _, plan) = started(&app, &functions, LIMIT, Some(MOST))?;
+        gone(&mut program, &mut Walk::default(), &plan, &people(&app), &["full"])?;
+        let told = learned(&mut program, &plan)?;
+        told.whole.then(|| learns(root, &told.learned)).transpose()
+    };
+    let lines = match looked() {
+        Ok(Some(lines)) => lines,
+        _ if began.elapsed().as_secs() >= MOST => vec![unseen("that takes more than a minute. aivk walk takes all the time that it needs")],
+        Ok(None) => vec![unseen("something had no time left or was at fault. See aivk walk")],
+        Err(why) => vec![unseen(&format!("it ended with {}. See aivk walk", why.code))],
+    };
+    (Checked { pages: app.pages.filter(|_| !bare), ..app }, lines)
+}
+
+/// The same for a program that goes out, which is another one if its contracts are others then.
+pub(crate) fn out(root: &Path, app: Checked, sources: &mut BTreeMap<String, String>) -> Result<Checked, Diagnostic> {
+    if !app.guarded() {
+        return Ok(app);
+    }
+    let (app, lines) = kept(root, app);
+    lines.iter().for_each(|line| show::warn((&Message::from(line.clone())).into()));
+    if lines.len() < 2 {
+        return Ok(app);
+    }
+    *sources = project::load(root)?;
+    project::check(root, sources)
 }
 
 /// Walk through the pages of a project. The answer says whether all of them are right.
 pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagnostic> {
     let functions = functions(app);
-    let (mut program, [records, many], plan) = started(app, &functions, args.limit)?;
+    let (mut program, [records, many], plan) = started(app, &functions, args.limit, None)?;
     let site = plan.site;
     let mut missing: Vec<_> = records.text.lines().map(str::to_owned).collect();
     let service = app.service();
@@ -1300,8 +1333,16 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
         );
     }
     let mut told = Vec::new();
+    let mut changed = Vec::new();
     if service {
-        let (found, never) = learned(&mut program, &plan)?;
+        let twice::Told { found, learned, never, whole } = learned(&mut program, &plan)?;
+        // A walk with another limit sees other pages. The contracts say what every command sees.
+        match (whole && args.limit == LIMIT).then(|| learns(root, &learned)) {
+            Some(Ok(lines)) => changed = lines,
+            Some(Err(why)) => out.push(shown!["a change of contracts/learns/, which nobody could write · ", Name(&why.code)]),
+            None if !whole => out.push("who learns a field where something had no time left or was at fault, so contracts/learns/ stays as it is".into()),
+            None => {}
+        }
         let (fails, others): (Vec<_>, _) = found.into_iter().partition(|one| twice::fails(one.code));
         told = others;
         walk.found.extend(fails);
@@ -1332,6 +1373,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
             "ok":good, "complete":complete, "pages":pages, "kinds":kinds, "people":people,
             "records":known,
             "findings":findings, "notices":notices, "not_shown":left,
+            "changed":changed.iter().skip(1).map(|line| line.trim_start()).collect::<Vec<_>>(),
         }));
         if show::intact() {
             now.write(root, record::TOLD);
@@ -1365,6 +1407,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
     if old > 0 {
         say(shown!["Told before · ", many(old, "thing"), " that somebody learns · aivk walk --json has all of them"]);
     }
+    changed.iter().for_each(|line| say((&Message::from(line.clone())).into()));
     if !site.pages.is_empty() && app.kinds.iter().any(|kind| !kind.lists.is_empty()) {
         say("The walk divides a list into pages itself. Which record and which field a person gets comes from the service.".into());
     }
