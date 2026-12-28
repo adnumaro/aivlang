@@ -1159,17 +1159,47 @@ pub(super) struct Judged {
     pub left: Vec<String>,
 }
 
-/// Walk through a service and say what the judge finds on its pages. It writes nothing.
+/// What a check leaves to `aivk walk`, because other records than those of the walk could show that
+/// there is nothing wrong: the two about titles depend on the texts of the records.
+const UNSURE: [&str; 2] = ["same-title", "one-title"];
+
+/// Walk through a service and say what is wrong on its pages and between them. It has no limit of
+/// time, so every check of a program sees the same pages, and it writes nothing.
 pub(super) fn judged(app: &Checked, functions: &Functions) -> Result<Judged, Diagnostic> {
-    let (mut program, _, plan) = started(app, functions, LIMIT, None)?;
+    let (mut program, [_, many], plan) = started(app, functions, LIMIT, None)?;
     let mut walk = Walk::default();
-    let tours = gone(&mut program, &mut walk, &plan, &people(app), &["empty", "full"])?;
-    // These two are about the way of a person and not about a page.
-    walk.found.retain(|one| !["dead-end", "hidden-choice"].contains(&one.rule));
+    too_many(&mut walk, &plan, &many);
+    let worlds = ["empty", "full"];
+    let tours = gone(&mut program, &mut walk, &plan, &people(app), &worlds)?;
+    ended(&tours, &mut walk, &worlds);
+    walk.found.retain(|one| !UNSURE.contains(&one.rule));
     let got = |name: &String| walk.kinds.contains(name) || walk.failed.contains(name);
     let names = plan.site.pages.iter().map(|page| &page.name);
     let left = names.filter(|name| !got(name) || walk.left.contains_key(*name)).cloned().collect();
     Ok(Judged { pages: tours.iter().map(|tour| tour.count).sum(), found: walk.found, left })
+}
+
+/// A record that names more records than the service gives one operation.
+fn too_many(walk: &mut Walk, plan: &Plan, many: &Answer) {
+    for line in many.text.lines() {
+        let [kind, name, of, field, wanted, limit, most] = line.split('\t').collect::<Vec<_>>()[..] else { continue };
+        let place = plan.places.get(&format!("{of}.main")).cloned();
+        let message = format!(
+            "{kind}.{name} gets each {wanted} that a {of} names, and the service gives one operation at most {limit} records in all. The rule accepts a {of} with {} in {field}, and the service refuses {kind}.{name} for it each time. Let the rule refuse it before, as list.length(next.{field}) <= {most}.",
+            most.parse::<usize>().unwrap_or_default() + 1
+        );
+        walk.say("Y020", "too-many-records", line.to_owned(), place, "", message);
+    }
+}
+
+/// What shows only after everybody has gone everywhere. A link that leads nowhere with records and
+/// without any is one finding, and not one of the world without.
+fn ended(tours: &[Tour], walk: &mut Walk, worlds: &[&str]) {
+    for world in worlds.iter().rev() {
+        for tour in tours.iter().filter(|tour| tour.world == *world) {
+            tour.end(walk);
+        }
+    }
 }
 
 /// Who learns a field that they may not read, after a walk through the pages. The same service runs
@@ -1261,26 +1291,12 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
         &["full"]
     };
     let mut walk = Walk::default();
-    for line in many.text.lines() {
-        let [kind, name, of, field, wanted, limit, most] = line.split('\t').collect::<Vec<_>>()[..] else { continue };
-        let place = plan.places.get(&format!("{of}.main")).cloned();
-        let message = format!(
-            "{kind}.{name} gets each {wanted} that a {of} names, and the service gives one operation at most {limit} records in all. The rule accepts a {of} with {} in {field}, and the service refuses {kind}.{name} for it each time. Let the rule refuse it before, as list.length(next.{field}) <= {most}.",
-            most.parse::<usize>().unwrap_or_default() + 1
-        );
-        walk.say("Y020", "too-many-records", line.to_owned(), place, "", message);
-    }
+    too_many(&mut walk, &plan, &many);
     let tours = gone(&mut program, &mut walk, &plan, &people(app), worlds)?;
     // What the service would do for somebody whom no page offers it.
     let mut open = Vec::<(&str, String)>::new();
     let mut counts = Vec::<(&str, usize)>::new();
-    // A link that leads nowhere with records and without any is one finding, and not one of the
-    // world without.
-    for world in worlds.iter().rev() {
-        for tour in tours.iter().filter(|tour| tour.world == *world) {
-            tour.end(&mut walk);
-        }
-    }
+    ended(&tours, &mut walk, worlds);
     for tour in &tours {
         if tour.world == "full" && tour.person != "nobody" && !tour.cut {
             let told = program.page("full", tour.person, "!acts")?;

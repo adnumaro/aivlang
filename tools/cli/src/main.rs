@@ -7,6 +7,7 @@ mod assurance;
 mod backend;
 #[cfg(feature = "server")]
 mod bundle;
+mod cache;
 mod case_layout;
 mod check_rule;
 mod compose;
@@ -1225,7 +1226,7 @@ fn execute(
             let judged = app.pages.is_some().then(|| judge::check(root, &app, false)).transpose()?;
             if let Some(judged) = judged.as_ref().filter(|judged| !judged.good) {
                 // As with `judge`, the findings are already out.
-                show::warn(judged.line.clone());
+                judged.lines.iter().cloned().for_each(show::warn);
                 std::process::exit(1);
             }
             let modules = if n == 1 { "module" } else { "modules" };
@@ -1256,9 +1257,9 @@ fn execute(
             }
             show::say(Shown::join(line));
             if let Some(judged) = judged {
-                show::say(judged.line);
+                judged.lines.into_iter().for_each(show::say);
                 if cfg!(feature = "server") && app.service() {
-                    show::say("aivk walk also finds what takes more than one page, and who learns a field.".into());
+                    show::say("aivk walk also says who learns a field that they may not read.".into());
                 }
             }
         }

@@ -1,6 +1,6 @@
 //! The judge of a page. It works out from the page what a person with a screen reader or a
 //! keyboard gets, and refuses what is wrong with the repair. No browser runs.
-use crate::{Diagnostic, describe, equations::html, project::Checked, record::Record};
+use crate::{Diagnostic, cache, describe, equations::html, project::Checked, runtime::shape_id};
 use aiv_core::{
     ast::{
         TypedExpr, TypedFunction,
@@ -353,8 +353,7 @@ fn look(app: &Checked, functions: &Functions, page: Option<&str>, tree: bool) ->
     Ok(Looked { judged, names, found, trees, forms, unheld, walked: None })
 }
 
-/// The same with the pages of a service that need a request, as `aivk walk` gets them. What takes
-/// more than one page to find stays with that command.
+/// The same with the pages of a service that need a request, as `aivk walk` gets them.
 #[cfg(feature = "server")]
 fn walk_too(app: &Checked, functions: &Functions, looked: &mut Looked) -> Result<(), Diagnostic> {
     let walk::Judged { pages, found, left } = walk::judged(app, functions)?;
@@ -436,37 +435,57 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
     Ok(good)
 }
 
-/// The record in `build/` of the pages that the last check found right.
-const JUDGED: &str = ".judged";
-
 /// What the judged pages and the verdict on them are made of: the Kit, the contracts, the source
 /// and what the Kit reads in `static/`. A view that the judge calls has no effect, and the records
-/// and the clock of a walk are the same each time, so nothing else decides. Only a check trusts it.
+/// and the clock of a walk are the same each time, so nothing else decides.
 fn made_of(app: &Checked) -> String {
     let files = app.statics.as_ref().map(crate::pages::Files::read_from);
-    json!([env!("AIV_KIT_SOURCES"), app.manifest_hash, app.files, files]).to_string()
+    let all = json!(["judged/v1", env!("AIV_KIT_SOURCES"), app.manifest_hash, app.files, files]);
+    shape_id(&all.to_string())
 }
 
 /// What `aivk check` says about the pages of a site.
 pub(crate) struct Verdict {
     pub good: bool,
-    /// The last line, for a person.
-    pub line: Shown,
+    /// For a person.
+    pub lines: Vec<Shown>,
     /// For a program.
     pub report: serde_json::Value,
 }
 
-/// Judge the pages of a site for `aivk check`, those of a service as each person gets them, unless
-/// the last check has found the same pages right. A page that nobody can judge here fails nothing:
-/// the line counts it.
+/// The pages of a report without a finding, for a person: how many there are, and each one that
+/// nobody has judged.
+fn told(report: &serde_json::Value) -> Option<Vec<Shown>> {
+    let many = |n: u64| shown![n as usize, if n == 1 { " page" } else { " pages" }];
+    let cases = report["cases"].as_u64()?;
+    let mut line = vec![shown!["Judged · ", many((report["pages"].as_array()?.len() as u64).checked_sub(cases)?)]];
+    match cases {
+        0 => {}
+        1 => line.push("1 case".into()),
+        n => line.push(shown![n as usize, " cases"]),
+    }
+    if let Some(all) = report["walked"].as_u64() {
+        line.push(shown![many(all), " as each person gets them"]);
+    }
+    let mut lines = vec![Shown::list(line, " · ")];
+    for left in report["not_judged"].as_array()? {
+        let pages: Option<Vec<_>> = left["pages"].as_array()?.iter().map(|page| Some(Name(page.as_str()?).into())).collect();
+        let why = Message::from(left["why"].as_str()?.to_owned());
+        lines.push(shown![Shown::list(pages?, ", "), " · Not judged, because ", &why, "."]);
+    }
+    Some(lines)
+}
+
+/// Judge the pages of a site for `aivk check`, those of a service as each person gets them. A page
+/// that nobody can judge here fails nothing, and a line names it. Pages without a finding give the
+/// same answer the next time without any work, and only a check trusts that.
 pub(crate) fn check(root: &Path, app: &Checked, json: bool) -> Result<Verdict, Diagnostic> {
-    let made = Record::of(std::iter::once(made_of(app)));
-    if Record::read(root, JUDGED).as_ref() == Some(&made) {
-        return Ok(Verdict {
-            good: true,
-            line: "No page has changed since a check found nothing wrong on them.".into(),
-            report: json!({"ok":true, "unchanged":true}),
-        });
+    let made = made_of(app);
+    let before = cache::read(&made).and_then(|text| serde_json::from_str(&text).ok());
+    if let Some(report) = before
+        && let Some(lines) = told(&report)
+    {
+        return Ok(Verdict { good: true, lines, report });
     }
     let functions = functions(app);
     #[cfg_attr(not(feature = "server"), expect(unused_mut))]
@@ -477,17 +496,16 @@ pub(crate) fn check(root: &Path, app: &Checked, json: bool) -> Result<Verdict, D
     }
     let findings = report(root, app, &functions, &looked, &looked.unheld, json)?;
     let good = findings.is_empty();
+    let failed = looked.failed(findings.len());
+    let report = json!({"ok":good, "pages":looked.names, "cases":looked.judged.cases(), "walked":looked.walked, "findings":findings, "not_judged":looked.left()});
     if good {
-        made.write(root, JUDGED);
+        cache::write(&made, &report.to_string());
     }
-    Ok(Verdict {
-        good,
-        line: match good {
-            true => shown!["Judged · ", looked.counts()],
-            false => looked.failed(findings.len()),
-        },
-        report: json!({"ok":good, "pages":looked.names, "findings":findings, "not_judged":looked.left()}),
-    })
+    let lines = match good {
+        true => told(&report).expect("a report of the judge"),
+        false => vec![failed],
+    };
+    Ok(Verdict { good, lines, report })
 }
 
 /// A case that does not hold, at the line that a person does not hear.

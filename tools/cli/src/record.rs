@@ -4,8 +4,6 @@
 //! use, there is no question and no error.
 //!
 //! `aivk walk` keeps a file of the same form with what it has told, and tells it again without it.
-//! `aivk check` keeps one with the digest of the pages that it found right, and judges them again
-//! without it.
 use crate::{effects, pages, project::Checked};
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeSet, fs, io::Write, path::Path};
@@ -54,6 +52,7 @@ impl Record {
     }
 
     /// These sentences.
+    #[cfg(feature = "server")]
     pub(crate) fn of(told: impl Iterator<Item = String>) -> Self {
         Self(told.map(|text| entry(&text, None)).collect())
     }

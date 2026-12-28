@@ -786,55 +786,77 @@ fn site(front: &str) -> TempDir {
     dir
 }
 
-fn check(root: &Path, args: &[&str]) -> (bool, String, String) {
-    let out = Command::new(KIT).arg("check").arg(root).args(args).output().unwrap();
+/// `aivk check` with a cache in this folder.
+fn check(root: &Path, args: &[&str], cache: &Path) -> (bool, String, String) {
+    let mut kit = Command::new(KIT);
+    let out = kit.arg("check").arg(root).args(args).env("XDG_CACHE_HOME", cache).output().unwrap();
     let text = |bytes| String::from_utf8(bytes).unwrap();
     (out.status.success(), text(out.stdout), text(out.stderr))
 }
 
-/// The author asks for no judge. A page that needs a request is counted and fails nothing.
+/// The author asks for no judge. A page that needs a request is named and fails nothing.
 #[test]
 fn a_check_judges_the_pages_of_a_site() {
+    let cache = tempfile::tempdir().unwrap();
     let dir = site("html.p(\"a\")");
     let root = dir.path();
-    let (ok, said, why) = check(root, &[]);
-    assert!(!ok && !said.contains("OK") && why.contains("Y002 · The page has no html.h1.") && why.contains("src/main.aivl:"), "{said}{why}");
-    assert!(why.ends_with("1 finding in 1 page · 1 not judged\n"), "{why}");
-    let (ok, said, _) = check(root, &["--json"]);
+    for _ in 0..2 {
+        let (ok, said, why) = check(root, &[], cache.path());
+        assert!(!ok && !said.contains("OK") && why.contains("Y002 · The page has no html.h1.") && why.contains("src/main.aivl:"), "{said}{why}");
+        assert!(why.ends_with("1 finding in 1 page · 1 not judged\n"), "{why}");
+    }
+    let (ok, said, _) = check(root, &["--json"], cache.path());
     let info: Value = serde_json::from_str(&said).unwrap();
     assert!(!ok && info["ok"] == false && info["judged"]["findings"][0]["code"] == "Y002", "{info:#}");
-    // What has a finding is judged again.
-    assert!(!check(root, &[]).0);
 
     let dir = site("html.h1(\"A\")");
-    let root = dir.path();
-    let (ok, said, why) = check(root, &[]);
-    assert!(ok && said.starts_with("OK · 2 modules") && said.contains("\nJudged · 1 page · 1 not judged\n"), "{said}{why}");
+    let (ok, said, why) = check(dir.path(), &[], cache.path());
+    assert!(ok && said.starts_with("OK · 2 modules") && said.contains("\nJudged · 1 page\nNow · Not judged, because "), "{said}{why}");
 }
 
-/// Only what the pages are made of decides whether they are judged again.
+/// Pages that a check has found right are not judged again. What says so lies in the account of
+/// whoever checks, where nobody else can write, and never in the project.
 #[test]
 fn a_check_judges_again_what_has_changed() {
+    let cache = tempfile::tempdir().unwrap();
+    let own = cache.path().join("aivk");
     let dir = site("html.h1(\"A\")");
     let root = dir.path();
-    const SAME: &str = "No page has changed since a check found nothing wrong on them.";
-    let says = |same: bool| {
-        let (ok, said, why) = check(root, &[]);
-        assert!(ok && said.contains(SAME) == same, "{said}{why}");
+    let kept = || fs::read_dir(&own).map_or(0, |all| all.count());
+    let says = |text: &str| {
+        let (ok, said, why) = check(root, &[], cache.path());
+        assert!(ok && said.contains(text), "{said}{why}");
     };
-    says(false);
-    says(true);
+    says("Judged · 1 page\n");
+    assert_eq!(kept(), 1);
+    assert!(!root.join("build/.judged").exists());
+    // The second one reads the answer of the first.
+    let file = fs::read_dir(&own).unwrap().next().unwrap().unwrap().path();
+    let text = fs::read_to_string(&file).unwrap();
+    fs::write(&file, text.replace("\"cases\":0", "\"cases\":1").replace("[\"/\"]", "[\"/\",\"x\"]")).unwrap();
+    says("Judged · 1 page · 1 case\n");
+    // A file that is no answer says nothing.
+    fs::write(&file, "{}").unwrap();
+    says("Judged · 1 page\n");
     fs::create_dir(root.join("static")).unwrap();
-    fs::write(root.join("static/site.css"), ".a { color: red }").unwrap();
-    says(false);
-    fs::write(root.join("static/site.css"), ".b { color: red }").unwrap();
-    says(false);
+    for (count, css) in [".a { color: red }", ".b { color: red }"].into_iter().enumerate() {
+        fs::write(root.join("static/site.css"), css).unwrap();
+        says("Judged · 1 page\n");
+        assert_eq!(kept(), count + 2);
+    }
     projects::fill(root, "pages/sitemap", &["Now.path=/later/"]);
-    says(false);
-    says(true);
-    // A file that nobody can read as a record says nothing.
-    fs::write(root.join("build/.judged"), "0").unwrap();
-    says(false);
+    says("Judged · 1 page\n");
+    assert_eq!(kept(), 4);
+    // Nobody trusts a folder that others can open.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&own, fs::Permissions::from_mode(0o755)).unwrap();
+        projects::fill(root, "pages/sitemap", &["Now.path=/sooner/"]);
+        says("Judged · 1 page\n");
+        assert_eq!(kept(), 4);
+        fs::set_permissions(&own, fs::Permissions::from_mode(0o700)).unwrap();
+    }
     projects::edit(root, "src/main.aivl", "html.h1(\"A\")", "html.p(\"A\")");
-    assert!(!check(root, &[]).0);
+    assert!(!check(root, &[], cache.path()).0 && kept() == 4);
 }
