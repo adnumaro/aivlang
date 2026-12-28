@@ -182,10 +182,19 @@ walk_whole(_, _) -> ok.
 walk_lists(Kind) -> maps:get(list, kind(Kind)).
 walk_most(Kind) -> case kind(Kind) of #{owned := 0} -> infinity; #{owned := Most} -> Most end.
 
+%% The records of one kind. A store with as many records as the full world has the same ones, so
+%% nobody has to go through those of all other kinds.
+walk_those(Records, Kind) ->
+    Full = map_get(full, persistent_term:get(walk_worlds)),
+    case map_size(Records) =:= map_size(Full) of
+        true -> [{Key, map_get({Kind, Key}, Records)} || Key <- walk_once({walk_keys, Kind}, fun() -> [Key || {Own, Key} := _ <- Full, Own =:= Kind] end)];
+        false -> [{Key, One} || {Own, Key} := One <- Records, Own =:= Kind]
+    end.
+
 %% The records of their own that somebody has: no more than the service lets them create, and
 %% each of the people has other ones. A page about one record shows them all.
 walk_held(Records, Person, Kind) ->
-    All = lists:sort([Key || walk_owns(Kind, Person), {Of, Key} := {_, mine} <- Records, Of =:= Kind]),
+    All = lists:sort([Key || walk_owns(Kind, Person), {Key, {_, mine}} <- walk_those(Records, Kind)]),
     case walk_most(Kind) of
         Most when Most < length(All) ->
             At = maps:get(Person, #{person => 1, owner => 2, editor => 3}, 0) * Most rem length(All),
@@ -209,8 +218,11 @@ walk_owns(Kind, Person) ->
     case kind(Kind) of
         #{owned := 0} -> false;
         #{reads := owner} -> true;
-        _ -> Person =:= case lists:any(fun walk_started/1, kinds()) of true -> person; false -> owner end
+        _ -> Person =:= case walk_begun() of true -> person; false -> owner end
     end.
+
+%% Whether an operator starts records of some kind.
+walk_begun() -> walk_once(walk_begun, fun() -> lists:any(fun walk_started/1, kinds()) end).
 
 walk_full(Records, Person, Kind) -> length(walk_held(Records, Person, Kind)) >= walk_most(Kind).
 walk_text_key(Kind) -> maps:get(key, kind(Kind)).
@@ -222,12 +234,12 @@ walk_service({get, Kind, Keys}, _, {Records, Person}) ->
     {[people_raw(Record) || Key <- Keys, Record <- walk_record(Records, Person, Kind, Key), people_reads(Record)], read};
 walk_service({named, Kind, Place, Name}, _, {Records, Person}) ->
     #{key := Field} = K = kind(Kind),
-    All = [Key || {Own, Key} := {#{Field := Text} = Value, _} <- Records, Own =:= Kind, Text =:= Name, walk_lies(K, Value, list, Place)],
+    All = [Key || {Key, {#{Field := Text} = Value, _}} <- walk_those(Records, Kind), Text =:= Name, walk_lies(K, Value, list, Place)],
     walk_service({get, Kind, lists:sublist(lists:sort(All), 1)}, none, {Records, Person});
 walk_service({What, Kind, Place, After, Limit}, _, {Records, Person}) when What =:= list; What =:= mine; What =:= public ->
     #{newest := Newest} = K = kind(Kind),
     Held = walk_held(Records, Person, Kind),
-    All = [{Key, Record} || {Own, Key} := {Value, _} <- Records, Own =:= Kind, walk_lies(K, Value, What, Place),
+    All = [{Key, Record} || {Key, {Value, _}} <- walk_those(Records, Kind), walk_lies(K, Value, What, Place),
                             Record <- walk_record(Records, Person, Kind, Key), people_reads(Record),
                             What =:= public orelse maps:get(role, Record) =/= owner orelse lists:member(Key, Held),
                             case What of
@@ -283,7 +295,7 @@ walk_role(#{within := Within, owned := 0}, _, Person) ->
 walk_role(#{name := Kind, within := Within}, _, Person) ->
     case walk_owns(Kind, Person) of
         true -> owner;
-        false when Within =:= none -> case lists:any(fun walk_started/1, kinds()) of true -> denied; false -> Person end;
+        false when Within =:= none -> case walk_begun() of true -> denied; false -> Person end;
         false -> denied
     end.
 
@@ -301,7 +313,7 @@ walk_nameless(_, #{key := none}, _, _) -> true;
 walk_nameless(Records, #{name := Kind, key := Field, within := Within}, Key, Next) ->
     Place = fun(Value) -> {map_get(Field, Value), case Within of none -> none; {Above, _} -> map_get(Above, Value) end} end,
     map_get(Field, Next) =:= <<>> orelse
-        [] =:= [Other || {Own, Other} := {Value, _} <- Records, Own =:= Kind, Other =/= Key, Place(Value) =:= Place(Next)].
+        [] =:= [Other || {Other, {Value, _}} <- walk_those(Records, Kind), Other =/= Key, Place(Value) =:= Place(Next)].
 
 %% The same for a person who gives fields another value, and not an operation of the program.
 walk_changes(Records, Person, Kind, Key, Previous, Next) ->
@@ -513,25 +525,32 @@ walk_unoffered(Records, Person) ->
     Own = lists:sort([{Name, Value} || Name := {Value, mine} <- Records]),
     Seen = [Pair || {Name, _} = Pair <- Own, get({walk_shown, get(walk_world), Person, Name}) =/= undefined,
                     get({walk_failed, get(walk_world), Person, Name}) =:= undefined],
-    [case walk_open(own_act(Tag), Tag, Seen, Person, Records, Own) of
+    Known = [Pair || {Name, _} = Pair <- get(), Name =:= walk_world orelse element(1, Name) =:= walk_known orelse element(3, Name) =:= Person],
+    walk_parallel(fun(Tag) -> case walk_open(own_act(Tag), Tag, Seen, Person, Records, Own) of
         [] -> <<>>;
         [One] when is_binary(One) -> [element(1, own_act(Tag)), $\t, One, <<"\t\t\t\n">>];
         [{{Kind, _} = Record, Value, Next} | _] = All ->
             {Name, _, _} = own_act(Tag),
             {_, Page} = get({walk_shown, get(walk_world), Person, Record}),
             [lists:join($\t, [Name, integer_to_binary(length(All)), Page, walk_said(Kind, Value), walk_changed(Kind, Value, Next)]), $\n]
-    end || Tag <- walk_tags()].
+    end end, walk_tags(), Known).
 
 walk_open({_, {change, Kind, _}, Fields}, _, All, Person, Records, Own) ->
     Names = [Name || {Name, _, _} <- Fields],
-    Others = [Value || {{Of, _}, Value} <- Own, Of =:= Kind],
-    Mine = [{Pair, walk_tries(Kind, Value, Names, Others)} || {{Of, Key}, Value} = Pair <- All, Of =:= Kind, walk_right(Records, Person, Kind, Key)],
-    Asked = [{Pair, [Next || Next <- Tries, not walk_covered(walk_offers(Person, Pair), element(2, Pair), Next)]} || {Pair, Tries} <- Mine],
-    Takes = fun({{_, Key}, Value}, Tries) -> lists:search(fun(Next) -> walk_changes(Records, Person, Kind, Key, Value, Next) end, Tries) end,
-    case [{Name, Value, Next} || {{Name, Value} = Pair, Tries} <- Asked, {value, Next} <- [Takes(Pair, Tries)]] of
+    Others = lists:usort([maps:with(Names, Value) || {{Of, _}, Value} <- Own, Of =:= Kind]),
+    Mine = [Pair || {{Of, Key}, _} = Pair <- All, Of =:= Kind, walk_right(Records, Person, Kind, Key)],
+    Tries = fun({_, Value}) -> walk_tries(Kind, Value, Names, Others) end,
+    Takes = fun({{_, Key}, Value}, Nexts) -> lists:search(fun(Next) -> walk_changes(Records, Person, Kind, Key, Value, Next) end, Nexts) end,
+    %% One record after the other, because what all of them could become fills the memory.
+    Asked = [begin
+        Offers = walk_offers(Person, Pair),
+        Open = [Next || Next <- Tries(Pair), not walk_covered(Offers, Value, Next)],
+        {Pair, Open =/= [], Takes(Pair, Open)}
+    end || {_, Value} = Pair <- Mine],
+    case [{Name, Value, Next} || {{Name, Value}, _, {value, Next}} <- Asked] of
         [] ->
-            Left = lists:any(fun({_, Tries}) -> Tries =/= [] end, Asked),
-            case Left andalso not lists:any(fun({Pair, Tries}) -> Takes(Pair, Tries) =/= false end, Mine) of true -> [<<"?">>]; false -> [] end;
+            Left = lists:keymember(true, 2, Asked),
+            case Left andalso not lists:any(fun(Pair) -> Takes(Pair, Tries(Pair)) =/= false end, Mine) of true -> [<<"?">>]; false -> [] end;
         Found -> Found
     end;
 %% An operation of the program with plain values in the place of what a person gives.
@@ -588,12 +607,12 @@ walk_draft() -> element(2, gate_policy()).
 walk_offers(Person, {Record, _}) -> walk_list({walk_offered, get(walk_world), Person, Record}).
 
 %% The values that an act could give a record: another one for one field, those that another
-%% record has together, and a few for two fields.
+%% record has together, which All has once each, and a few for two fields.
 walk_tries(Kind, Value, Names, All) ->
     {record, _, _, Fields} = own_shape(Kind),
     Own = [{Name, Shape} || {Name, Shape} <- Fields, lists:member(Name, Names)],
     One = [Value#{Name := New} || {Name, Shape} <- Own, New <- walk_values(Shape), New =/= map_get(Name, Value)],
-    Whole = lists:usort([maps:merge(Value, maps:with(Names, Other)) || Other <- All]),
+    Whole = [maps:merge(Value, Other) || Other <- All],
     One ++ (Whole -- [Value]) ++ walk_pairs(Value, [{Name, walk_few(Shape)} || {Name, Shape} <- Own]).
 
 walk_command(Key, Value) -> #{<<"id">> => <<"walk">>, <<"key">> => Key, <<"version">> => 1, <<"value">> => Value}.
@@ -673,9 +692,27 @@ walk_text(_, _) -> none.
 %% nothing new comes up. Then it looks for each alternative that is still missing with up to
 %% three changes at once.
 walk_records() ->
-    %% A record that another one names comes first, so that there is a key to name.
-    {Records, Missing} = lists:unzip([begin put(walk_kind, Kind), walk_kind_records(Kind) end || Kind <- walk_kinds()]),
+    Kinds = walk_kinds(),
+    Found = walk_search([{Kind, [Of || Of <- lists:takewhile(fun(One) -> One =/= Kind end, Kinds), walk_names(own_shape(Kind), Of)]} || Kind <- Kinds], #{}),
+    {Records, Missing} = lists:unzip([map_get(Kind, Found) || Kind <- Kinds]),
     {lists:append(Records), lists:append(Missing)}.
+
+%% A record that another one names comes first, so that there is a key to name. Kinds that wait for
+%% no other one are searched side by side.
+walk_search([], Found) -> Found;
+walk_search(Open, Found) ->
+    {Now, Later} = lists:partition(fun({_, Names}) -> lists:all(fun(Of) -> is_map_key(Of, Found) end, Names) end, Open),
+    Own = walk_parallel(fun({Kind, Known}) ->
+        [put(Name, Keys) || {Name, Keys} <- [{walk_kind, Kind} | Known]],
+        Records = walk_kind_records(Kind),
+        {Kind, Records, proplists:get_value({walk_known, Kind}, erase())}
+    end, [{Kind, [{Name, get(Name)} || Of <- Names, Name <- [{walk_known, Of}]]} || {Kind, Names} <- Now], []),
+    [put({walk_known, Kind}, Keys) || {Kind, _, Keys} <- Own],
+    walk_search(Later, maps:merge(Found, #{Kind => Records || {Kind, Records, _} <- Own})).
+
+walk_names({key, Kind}, Of) -> Kind =:= Of;
+walk_names(Shape, Of) when is_tuple(Shape) -> walk_names(tuple_to_list(Shape), Of);
+walk_names(Shapes, Of) -> is_list(Shapes) andalso lists:any(fun(Shape) -> walk_names(Shape, Of) end, Shapes).
 
 walk_kind_records(Kind) ->
     {record, _, _, Fields} = own_shape(Kind),
@@ -788,7 +825,7 @@ walk_goals(Names, Record, Fields) ->
 
 walk_together(pick, number) -> true;
 walk_together(number, pick) -> true;
-walk_together(A, B) -> lists:member(A, [pick, some]) andalso lists:member(B, [pick, some]).
+walk_together(A, B) -> (A =:= pick orelse A =:= some) andalso (B =:= pick orelse B =:= some).
 
 %% What a value holds: its place, what stands there and what kind of answer that is.
 walk_facets({enum, _, _}, Value, Path) -> [{Path, Value, pick}];
@@ -867,7 +904,11 @@ walk_values({record, _, _, Fields}) ->
     [Plain | [Plain#{Name := Value} || {Name, Shape} <- Fields, Value <- tl(walk_values(Shape))]].
 
 %% A name for people often stands in an address, and the rule then lets only such texts be one.
-walk_address() -> [<<"word">> || lists:any(fun(Kind) -> walk_text_key(Kind) =/= none end, walk_kinds())].
+walk_address() -> [<<"word">> || walk_once(walk_address, fun() -> lists:any(fun(Kind) -> walk_text_key(Kind) =/= none end, walk_kinds()) end)].
+
+%% What stays the same during the whole walk, and what the walk asks for with each record.
+walk_once(Name, Do) ->
+    case persistent_term:get(Name, none) of none -> Value = Do(), persistent_term:put(Name, Value), Value; Value -> Value end.
 
 %% For several fields at once.
 walk_few(int) -> [1, 0, 1000000];
