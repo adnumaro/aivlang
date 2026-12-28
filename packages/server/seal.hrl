@@ -2,20 +2,28 @@
 %%
 %%   sealed    nonce 24, text, tag 16. XAES-256-GCM (https://c2sp.org/XAES-256-GCM)
 %%   row       number of the key 1, sealed
-%%   version   number of the key 1, size of the head 3, head, part. Both of these are sealed
+%%   version   number of the key 1, size of the head 3, head, parts. All of these are sealed
 %%   part      salt 16, fields
 %%
 %% No key has the number 0. So a value that begins with 0 is free for another form.
 %%
 %% The head of a version says who wrote it and when, and for each part its size, its holders and
 %% the names of its fields. No field of the program is in it, so a list opens the head alone. The
-%% fields stand in a part. One without holders is about nobody, and the key of the service opens
-%% it. So far each version has this one part, and anything else is refused.
+%% fields stand in the parts. One without holders is about nobody, and the key of the service opens
+%% it. One with a holder is about that person, and only their key opens it. Every version has a part
+%% for each of them, and only a service with its people in the database has any but the first sort.
+%% The parts stand in the order of their holders, no two have the same, and no field stands twice.
+%% A list of two holders is free for a datum about two people, and refused so far.
 %%
 %% `asked` in a head says what the request held, so that a repeated one is known. It is
-%% HMAC-SHA-256 of seal_form(Request), and the key is the salts of all parts in their order, one
-%% after the other. So only whoever opens every part can test a guess, and once the fields of one
-%% part are destroyed nobody can.
+%% HMAC-SHA-256 of seal_bound(seal_form(Request)), and the key is the salts of all parts in their
+%% order, one after the other. So only whoever opens every part can test a guess, and once the
+%% fields of one part are destroyed nobody can. If a version does not store all that its request
+%% said, whoever sent it and everybody whom the record is about, before the change or after it, has
+%% a part there, also without a field.
+%%
+%% A program refuses what it does not know: a use in a row of `keys`, a name in a head, and anything
+%% more about a part. A later one can mean something by it that changes the rest.
 %%
 %% A text is rounded up before it is sealed, so its size says little.
 %%
@@ -37,24 +45,46 @@
 
 %% A namespace has random keys. They lie in its table `keys`, wrapped with the root key of the
 %% operator, and a change of the root wraps that row again and nothing else. Only a start of the
-%% service reads the row, and the service never writes it.
+%% service reads the row, and the service never writes it. If the people are in the database, each
+%% of them has a row too, and one of the keys of the service seals those.
 %%
-%%   keys      holder 17, mark 8, sealed
+%%   keys      holder 17, mark 8, row
 %%   text      for each key what it is for 1, its number 1, its size 2, the key
 %%
+%% A record that stands for a person without an account has such a row as well.
+%%
 %% The mark says which root wraps the row, so no root is ever tried. It follows from the root and
-%% tells nothing about it.
+%% tells nothing about it. A person has none.
+%%
+%% Every row begins with the number of the key for the rows of people. It seals theirs, and the one
+%% of the service has it inside. So PostgreSQL sees whether both still belong together.
 
-%% Whose keys a row has: a byte for the sort of holder and 16 that say which one. The service is
-%% the only holder so far.
+%% Whose keys a row has: a byte for the sort of holder and 16 that say which one.
 seal_service() -> <<1, 0:128>>.
+seal_person(Person) -> <<2, Person:16/binary>>.
+%% A record that stands for somebody, by a random number of its own.
+seal_standing() -> <<3, (crypto:strong_rand_bytes(16))/binary>>.
 
-%% What a key is for. The last one makes the reference to a person, and it never changes: not with
+%% What a key is for. The third one makes the reference to a person, and it never changes: not with
 %% another root, not after a leak. With another one the author of an old record would be nobody
-%% any more, and could count as their own reviewer.
+%% any more, and could count as their own reviewer. Only the row of a person or of a record that
+%% stands for one has the fourth one, which says who it is. Only the service has the fifth one. It
+%% seals the rows of people in `keys` and nothing else, so a process of its own can have it some day,
+%% and the one with the pages need not. The last one is no key. It says that whoever has this row is
+%% erased, whatever else is in it. Then nobody opens anything of theirs.
+%%
+%% A row with any other use is closed for this program. The uses from 128 on are free for what a
+%% program that does not know them may pass over.
 -define(SEALS, 1).
 -define(FINDS, 2).
 -define(REFERS, 3).
+-define(NAMES, 4).
+-define(WRAPS, 5).
+-define(ERASED, 6).
+
+%% Every row of `keys` has this size before it is sealed, so none tells how long a name is. The
+%% longest one has 128 letters and leaves 64 bytes, enough for a day, a state and a second key.
+-define(KEPT_TEXT, 256).
 
 %% The one place that reads the root key. The approved policy names the environment variable,
 %% never the secret. No default, password or fallback.
@@ -67,25 +97,90 @@ seal_root(Env) ->
 seal_scope(Place) -> seal_bound(Place).
 
 %% New keys, for a new namespace or after a leak. A value says by its number, from 1 to 255, which
-%% one seals it. No value keeps an old one, so the numbers can begin again.
+%% one seals it. No value keeps an old one, so the numbers can begin again. All of them have the
+%% same number.
 seal_new() -> seal_renew([{?SEALS, 0, <<>>}, {?REFERS, 1, crypto:strong_rand_bytes(32)}]).
 seal_renew(Keys) ->
     [Last] = [Number || {?SEALS, Number, _} <- Keys],
-    [{Use, Last rem 255 + 1, crypto:strong_rand_bytes(32)} || Use <- [?SEALS, ?FINDS]] ++ [Own || {?REFERS, _, _} = Own <- Keys].
+    [{Use, Last rem 255 + 1, crypto:strong_rand_bytes(32)} || Use <- [?SEALS, ?FINDS, ?WRAPS]] ++ [Own || {?REFERS, _, _} = Own <- Keys].
 
-%% The row is bound to the shape of the program too, so no program with other records opens it.
+%% What the row of a person holds. The person is 16 random bytes, their number, which every table
+%% has in clear, and this row is the one place with their name.
+%%
+%%   SEALS     its number is that of the keys of the service, 32 random bytes. It seals what is
+%%             about them
+%%   REFERS    number 1, 16 random bytes that never change. The reference to them in a record, the
+%%             ids of their requests and the keys of their new records come from these. Nothing
+%%             comes from their number, because everybody who reads a table has it
+%%   NAMES     number 1, the name
+seal_somebody(#{number := Number}, Name) ->
+    [{?SEALS, Number, crypto:strong_rand_bytes(32)}, {?REFERS, 1, crypto:strong_rand_bytes(16)}, {?NAMES, 1, Name}].
+
+%% The person of a row, or `closed` if it does not say who that is.
+seal_who(Keys) ->
+    case #{Use => Key || {Use, _, Key} <- Keys} of
+        #{?REFERS := Refers, ?NAMES := Name} -> #{refers => Refers, name => Name};
+        _ -> closed
+    end.
+
+%% The same for a record that stands for a person. It refers to nobody, and NAMES has the SHA-256 of
+%% its whole name, because that can be longer than a row.
+seal_stands(#{number := Number}, <<Whole:32/binary>>) ->
+    [{?SEALS, Number, crypto:strong_rand_bytes(32)}, {?NAMES, 1, Whole}].
+
+%% Who a row says that it belongs to: the name of a person or the SHA-256 of a record. Whoever is
+%% erased can have none.
+seal_says(Keys) -> case lists:keyfind(?NAMES, 1, Keys) of {_, _, Name} -> Name; false -> none end.
+
+%% What opens the parts of a holder: their key, or `erased`.
+seal_opens(Keys) ->
+    case lists:keymember(?ERASED, 1, Keys) of
+        true -> erased;
+        false -> {?SEALS, Number, Key} = lists:keyfind(?SEALS, 1, Keys), {Number, seal_key(Key)}
+    end.
+
+%% The same person with another name.
+seal_called(Keys, Name) -> lists:keyreplace(?NAMES, 1, Keys, {?NAMES, 1, Name}).
+
+%% The same person after a leak. They get another key too, with the number of the service, so one
+%% number says which keys a version needs.
+seal_beside(#{number := Now}, Keys) -> lists:keyreplace(?SEALS, 1, Keys, {?SEALS, Now, crypto:strong_rand_bytes(32)}).
+
+%% A row of `keys`, with the key for the rows of people or with the root.
+seal_keep(Seal, Holder, Keys) ->
+    Text = [<<Use, Number, (byte_size(Own)):16, Own/binary>> || {Use, Number, Own} <- Keys],
+    seal_row(Seal, <<"keys">>, [Holder], Text, ?KEPT_TEXT).
+
+seal_kept(Seal, Holder, Row) ->
+    case seal_row_open(Seal, <<"keys">>, [Holder], Row) of
+        error -> closed;
+        Text -> seal_uses(Text)
+    end.
+
+seal_uses(<<>>) -> [];
+seal_uses(<<Use, Number, Size:16, Own:Size/binary, Rest/binary>>) when Use >= ?SEALS, Use =< ?ERASED; Use >= 128 ->
+    case seal_uses(Rest) of closed -> closed; Keys -> [{Use, Number, Own} | Keys] end;
+seal_uses(_) -> closed.
+
+%% The row of the service.
 seal_wrap(Root, Scope, Shape, Keys) ->
-    Text = [<<Use, Number, (byte_size(Key)):16, Key/binary>> || {Use, Number, Key} <- Keys],
-    [seal_mark(Root, Scope), seal_text(seal_wrapping(Root, Scope), seal_nonce(), seal_wrapped(Scope, Shape), seal_pad(Text))].
+    [Number] = [Own || {?WRAPS, Own, _} <- Keys],
+    [seal_mark(Root, Scope), seal_keep(seal_wrapping(Root, Scope, Shape, Number), seal_service(), Keys)].
 
 %% The keys, or why there are none. Another root wraps them, or the row is `closed`: it belongs to a
 %% program with other records, or somebody has changed it.
-seal_unwrap(Root, Scope, Shape, [Mark, Sealed]) ->
-    case seal_mark(Root, Scope) =:= Mark andalso seal_open(seal_wrapping(Root, Scope), seal_wrapped(Scope, Shape), Sealed) of
+seal_unwrap(Root, Scope, Shape, [Mark, Row]) ->
+    case seal_mark(Root, Scope) =:= Mark andalso Row of
         false -> other_root;
-        error -> closed;
-        Text -> [{Use, Number, Key} || <<Use, Number, Size:16, Key:Size/binary>> <= seal_unpad(Text)]
+        <<Number, _/binary>> -> seal_kept(seal_wrapping(Root, Scope, Shape, Number), seal_service(), Row);
+        _ -> closed
     end.
+
+seal_wrapping(Root, Scope, Shape, Number) ->
+    seal_sort(?WRAPS, [Scope, Shape], [{?WRAPS, Number, seal_mac(Root, [<<"aiv/root/wrap/1">>, Scope])}]).
+seal_mark(Root, Scope) ->
+    <<Mark:8/binary, _/binary>> = seal_mac(Root, [<<"aiv/root/mark/1">>, Scope]),
+    Mark.
 
 %% The same for whoever cannot go on without them, and what the operator reads then.
 seal_opened(Root, Scope, Shape, Row) ->
@@ -100,24 +195,25 @@ seal_refusal(other_root, Env) ->
      "If that is this one, somebody has put older tables in the place of yours. Give no older key then, because after a leak it is the leaked one."];
 seal_refusal(closed, _) -> "The keys of these records do not open for this program. Run aivk audit, which says why.".
 
-seal_wrapped(Scope, Shape) -> [<<"keys">>, Scope, Shape, seal_service()].
-seal_wrapping(Root, Scope) -> seal_key(seal_mac(Root, [<<"aiv/root/wrap/1">>, Scope])).
-seal_mark(Root, Scope) ->
-    <<Mark:8/binary, _/binary>> = seal_mac(Root, [<<"aiv/root/mark/1">>, Scope]),
-    Mark.
-
 seal_mac(Key, Parts) -> crypto:mac(hmac, sha256, Key, seal_bound(Parts)).
 
-%% The keys as the host uses them. The proof is public. PostgreSQL compares it for each request, so
-%% it follows from the key for the digests: a service with another one would find no row, and one
-%% that runs notices nothing when only the root changes.
+%% The keys of one sort, as the functions that seal take them.
+seal_sort(Use, Scope, Keys) ->
+    Seals = #{Number => seal_key(Key) || {Own, Number, Key} <- Keys, Own =:= Use},
+    #{scope => Scope, number => lists:max(maps:keys(Seals)), seals => Seals}.
+
+%% The keys as the host uses them. The rows of `keys` are bound to the shape of the program too. All
+%% services with their people in the database have the same one, because their kinds can change. Any
+%% other one follows from the type of the record, and no program with another type opens these rows.
+%% The proof is public. PostgreSQL compares it for each
+%% request, so it follows from the key for the digests: a service with another one would find no
+%% row, and one that runs notices nothing when only the root changes.
 seal_keys(Scope, Shape, Keys) ->
-    Seals = #{Number => seal_key(Key) || {?SEALS, Number, Key} <- Keys},
     {Index, Refers} = case [[Key || {Own, _, Key} <- Keys, Own =:= Use] || Use <- [?FINDS, ?REFERS]] of
         [[One], [Other]] -> {One, Other};
         _ -> error(seal)
     end,
-    #{scope => Scope, number => lists:max(maps:keys(Seals)), seals => Seals, index => Index, refers => Refers,
+    (seal_sort(?SEALS, Scope, Keys))#{people => seal_sort(?WRAPS, [Scope, Shape], Keys), index => Index, refers => Refers,
       proof => binary:encode_hex(seal_mac(Index, [<<"proof">>, Scope, Shape]), lowercase)}.
 
 %% ---- XAES-256-GCM ----
@@ -184,9 +280,10 @@ seal_form(Map) -> [<<$m>> | lists:append([[Name, seal_form(One)] || {Name, One} 
 
 %% A size says at most the first four bits of a length. That costs less than an eighth, and 64
 %% bytes at least.
-seal_pad(Text) ->
+seal_pad(Text) -> seal_pad(Text, 64).
+seal_pad(Text, Least) ->
     Size = iolist_size(Text) + 4,
-    [<<(Size - 4):32>>, Text, <<0:((seal_rounded(Size) - Size) * 8)>>].
+    [<<(Size - 4):32>>, Text, <<0:((max(Least, seal_rounded(Size)) - Size) * 8)>>].
 seal_unpad(<<Size:32, Text:Size/binary, _/binary>>) -> Text.
 seal_rounded(Size) when Size =< 64 -> 64;
 seal_rounded(Size) ->
@@ -206,8 +303,9 @@ seal_metadata(_, _) -> error(seal).
 %% ---- a row of a small table, and what the browser keeps for the service ----
 
 %% `Kind` says what it is, and `Bound` to which row it belongs.
-seal_row(#{number := Number, seals := Keys} = Seal, Kind, Bound, Text) ->
-    Sealed = seal_text(maps:get(Number, Keys), seal_nonce(), seal_place(Seal, Kind, Number, Bound), seal_pad(Text)),
+seal_row(Seal, Kind, Bound, Text) -> seal_row(Seal, Kind, Bound, Text, 64).
+seal_row(#{number := Number, seals := Keys} = Seal, Kind, Bound, Text, Least) ->
+    Sealed = seal_text(maps:get(Number, Keys), seal_nonce(), seal_place(Seal, Kind, Number, Bound), seal_pad(Text, Least)),
     <<Number, Sealed/binary>>.
 
 seal_row_open(#{seals := Keys} = Seal, Kind, Bound, <<Number, Sealed/binary>>) when is_map_key(Number, Keys) ->
@@ -237,17 +335,23 @@ seal_same_open(_, _, _, _) -> error.
 %% the program. A command has its request itself in `asked`, and its version only the digest. The
 %% salt belongs to that, and the queue and the followers know a commit by the first text. So
 %% whoever seals a version again passes both on as they are, and never writes them anew.
-seal_texts(Command) ->
-    {Value, About} = maps:take(<<"value">>, Command),
-    Part = iolist_to_binary([crypto:strong_rand_bytes(16), json:encode(Value)]),
-    Told = case About of
-        #{<<"asked">> := Request} -> About#{<<"asked">> := seal_asked(Part, Request)};
-        _ -> About
-    end,
-    [iolist_to_binary(json:encode(Told)), Part].
+seal_texts(#{<<"value">> := Value} = Command) ->
+    [Told, {_, _, Part}] = seal_texts(Command, [{[], Value}]),
+    [Told, Part].
 
-seal_asked(<<Salt:16/binary, _/binary>>, Request) ->
-    binary:encode_hex(seal_mac(Salt, seal_form(Request)), lowercase).
+%% The same for a version with parts about people: for each list of holders the fields of its part.
+seal_texts(Command, Values) ->
+    Parts = [{Holders, seal_names(Value), iolist_to_binary([crypto:strong_rand_bytes(16), json:encode(Value)])} || {Holders, Value} <- Values],
+    Told = case maps:remove(<<"value">>, Command) of
+        #{<<"asked">> := Request} = About -> About#{<<"asked">> := seal_asked(Parts, Request)};
+        About -> About
+    end,
+    [iolist_to_binary(json:encode(Told)) | Parts].
+
+%% With the salts of all parts in their order. One that is gone took its salt along.
+seal_asked(Parts, Request) ->
+    Salts = [Salt || <<Salt:16/binary, _/binary>> <- case Parts of [_ | _] -> [Part || {_, _, Part} <- Parts]; _ -> [Parts] end],
+    binary:encode_hex(seal_mac(iolist_to_binary(Salts), seal_form(Request)), lowercase).
 
 %% The names of the fields in the head. A program without a type has none to name, and its value
 %% can have any number of them.
@@ -256,24 +360,48 @@ seal_names(Value) ->
 
 seal_frame(Seal, Position, Command) -> seal_frame(Seal, Position, Command, seal_texts(Command)).
 
-seal_frame(#{number := Number, seals := Keys} = Seal, Position, #{<<"value">> := Value} = Command, [About, Fields]) ->
-    true = byte_size(About) + byte_size(Fields) =< ?MAX_FRAME,
+seal_frame(Seal, Position, #{<<"value">> := Value} = Command, [About, Fields]) when is_binary(Fields) ->
+    seal_frame(Seal, Position, Command, [About, {[], seal_names(Value), Fields}]);
+seal_frame(#{number := Number, seals := Keys} = Seal, Position, #{<<"value">> := _} = Command, [About | Parts]) ->
+    true = lists:sum([byte_size(About) | [byte_size(Fields) || {_, _, Fields} <- Parts]]) =< ?MAX_FRAME,
+    ok = seal_laid(Parts),
     [Request, Entity, Revision] = Row = seal_metadata(Seal, Command),
-    {Key, Names, Nonce} = {maps:get(Number, Keys), seal_names(Value), seal_nonce()},
-    Part = seal_text(Key, seal_nonce(), seal_part(Seal, Number, Position, Row, Nonce, Names), seal_pad(Fields)),
-    Parts = iolist_to_binary(json:encode([[byte_size(Part), [], Names]])),
-    Text = seal_pad([<<(byte_size(Parts)):32>>, Parts, About]),
+    Nonce = seal_nonce(),
+    Sealed = [seal_text(seal_holds(Seal, Number, Holders), seal_nonce(), seal_part(Seal, Number, Position, Row, Nonce, Holders, Names), seal_pad(Fields))
+              || {Holders, Names, Fields} <- Parts],
+    Told = [[byte_size(Part), [binary:encode_hex(Holder, lowercase) || Holder <- Holders], Names] || {Part, {Holders, Names, _}} <- lists:zip(Sealed, Parts)],
+    Lies = iolist_to_binary(json:encode(Told)),
+    Text = seal_pad([<<(byte_size(Lies)):32>>, Lies, About]),
     Size = iolist_size(Text) + 40,
-    Head = seal_text(Key, Nonce, seal_head(Seal, Number, Position, Row, Size), Text),
-    [Request, Entity, Revision, <<Number, Size:24, Head/binary, Part/binary>>];
+    Head = seal_text(maps:get(Number, Keys), Nonce, seal_head(Seal, Number, Position, Row, Size), Text),
+    [Request, Entity, Revision, iolist_to_binary([<<Number, Size:24>>, Head | Sealed])];
 seal_frame(_, _, _, _) -> error(seal).
+
+%% Whether these parts have one reading.
+seal_laid([_ | _] = Parts) ->
+    {All, Names, _} = lists:unzip3(Parts),
+    true = All =:= lists:usort(All) andalso Names =:= [lists:sort(Own) || Own <- Names],
+    true = length(lists:append(Names)) =:= length(lists:usort(lists:append(Names))),
+    true = lists:all(fun([]) -> true; ([<<Sort, _:16/binary>>]) -> Sort =:= 2 orelse Sort =:= 3; (_) -> false end, All),
+    ok.
+
+%% The key of a part, or `erased`. The key of a person has the number of the version too, or it is
+%% another one.
+seal_holds(#{seals := Keys}, Number, []) when is_map_key(Number, Keys) -> map_get(Number, Keys);
+seal_holds(Seal, Number, [Holder]) ->
+    case Seal of
+        #{holders := #{Holder := {Number, Key}}} -> Key;
+        #{holders := #{Holder := erased}} -> erased;
+        _ -> error(seal)
+    end;
+seal_holds(_, _, _) -> error(seal).
 
 seal_head(Seal, Number, Position, Row, Size) ->
     seal_place(Seal, <<"head">>, Number, [<<Size:64>> | seal_version(Position, Row)]).
 
-%% A part belongs to one head, and to the fields that this head names.
-seal_part(Seal, Number, Position, Row, Nonce, Names) ->
-    seal_place(Seal, <<"part">>, Number, [Nonce, [], Names | seal_version(Position, Row)]).
+%% A part belongs to one head, to its holders and to the fields that this head names.
+seal_part(Seal, Number, Position, Row, Nonce, Holders, Names) ->
+    seal_place(Seal, <<"part">>, Number, [Nonce, Holders, Names | seal_version(Position, Row)]).
 
 seal_version(Position, [Request, Entity, Revision])
         when byte_size(Request) =:= 32, byte_size(Entity) =:= 32,
@@ -285,22 +413,67 @@ seal_version(Position, [Request, Entity, Revision])
 open_head(#{seals := Keys} = Seal, Position, [Request, Entity, Revision, Whole, <<Number, Size:24, Head:Size/binary, _/binary>>])
         when is_map_key(Number, Keys) ->
     Text = seal_unpad(seal_open(maps:get(Number, Keys), seal_head(Seal, Number, Position, [Request, Entity, Revision], Size), Head)),
-    <<Length:32, Parts:Length/binary, About/binary>> = Text,
-    [[Rest, [], Names]] = json:decode(Parts),
-    Whole = 4 + Size + Rest,
-    {Names, About};
+    <<Length:32, Lies:Length/binary, About/binary>> = Text,
+    %% An entry with anything else in it ends this.
+    Parts = [{[binary:decode_hex(Holder) || Holder <- Holders], Names, Rest} || [Rest, Holders, Names] <:- json:decode(Lies)],
+    ok = seal_laid(Parts),
+    Whole = 4 + Size + lists:sum([Rest || {_, _, Rest} <- Parts]),
+    {Parts, About};
 open_head(_, _, _) -> error(seal).
 
-open_frame(#{seals := Keys} = Seal, Position, [Request, Entity, Revision, Frame]) when byte_size(Frame) =< ?MAX_SEALED ->
-    Row = [Request, Entity, Revision],
-    {Names, About} = open_head(Seal, Position, Row ++ [byte_size(Frame), Frame]),
-    <<Number, Size:24, Head:Size/binary, Part/binary>> = Frame,
-    Bound = seal_part(Seal, Number, Position, Row, binary:part(Head, 0, 24), Names),
-    <<_:16/binary, Json/binary>> = Fields = seal_unpad(seal_open(maps:get(Number, Keys), Bound, Part)),
-    Value = json:decode(Json),
-    Names = seal_names(Value),
-    Command = (json:decode(About))#{<<"value">> => Value},
+%% The parts of a version for which `Wanted` says yes, each as its text. `Parts` is what the head
+%% says. Only what is wanted needs a key. A part of somebody who is erased is `erased`, and one that
+%% does not open is damage.
+open_parts(Seal, Position, [Request, Entity, Revision, <<Number, Size:24, Nonce:24/binary, _/binary>> = Frame], Parts, Wanted) ->
+    Open = fun(Holders, Names, Part) ->
+        case seal_holds(Seal, Number, Holders) of
+            erased -> erased;
+            Key ->
+                case seal_open(Key, seal_part(Seal, Number, Position, [Request, Entity, Revision], Nonce, Holders, Names), Part) of
+                    error -> error(seal);
+                    Text -> seal_unpad(Text)
+                end
+        end
+    end,
+    {Opened, _} = lists:mapfoldl(fun({Holders, Names, Own}, At) ->
+        {[{Holders, Names, Open(Holders, Names, binary:part(Frame, At, Own))} || Wanted(Holders, Names)], At + Own}
+    end, 4 + Size, Parts),
+    lists:append(Opened);
+open_parts(_, _, _, _, _) -> error(seal).
+
+%% The fields in these parts. What was about somebody who is erased is there and says nothing.
+open_value(Parts) ->
+    lists:foldl(fun
+        ({_, Names, erased}, Value) -> maps:merge(Value, maps:from_keys(Names, null));
+        ({_, Names, <<_:16/binary, Json/binary>>}, Value) ->
+            Own = json:decode(Json),
+            Names = seal_names(Own),
+            maps:merge(Value, Own)
+    end, #{}, Parts).
+
+open_frame(Seal, Position, [Request, Entity, Revision, Frame] = Version) when byte_size(Frame) =< ?MAX_SEALED ->
+    {Parts, About} = open_head(Seal, Position, [Request, Entity, Revision, byte_size(Frame), Frame]),
+    Opened = open_parts(Seal, Position, Version, Parts, fun(_, _) -> true end),
+    Command = (json:decode(About))#{<<"value">> => open_value(Opened)},
     ok = ?STORED(Command),
-    Row = seal_metadata(Seal, Command),
-    {Command, [About, Fields]};
+    [Request, Entity, Revision] = seal_metadata(Seal, Command),
+    {Command, seal_told([About | Opened])};
 open_frame(_, _, _) -> error(seal).
+
+%% A version whose fields are all about nobody has their text alone.
+seal_told([About, {[], _, Fields}]) when is_binary(Fields) -> [About, Fields];
+seal_told(Texts) -> Texts.
+
+%% The same version for whoever seals it again. Nobody can seal the part of somebody who is erased,
+%% so its fields say nothing from here on, and that is about nobody.
+seal_settled([About | Parts] = Texts) ->
+    case lists:partition(fun(Part) -> is_tuple(Part) andalso element(3, Part) =:= erased end, Parts) of
+        {[], _} -> Texts;
+        {Gone, Left} ->
+            {<<Salt:16/binary, Json/binary>>, Others} = case Left of
+                [{[], _, Own} | Rest] -> {Own, Rest};
+                _ -> {<<(crypto:strong_rand_bytes(16))/binary, "{}">>, Left}
+            end,
+            Value = maps:merge(json:decode(Json), maps:from_keys(lists:append([Names || {_, Names, _} <- Gone]), null)),
+            seal_told([About, {[], seal_names(Value), iolist_to_binary([Salt, json:encode(Value)])} | Others])
+    end.

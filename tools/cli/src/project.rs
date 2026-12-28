@@ -224,12 +224,14 @@ pub(crate) fn reaches(policies: &BTreeMap<String, Policy>, from: &str, to: &str)
     false
 }
 
+/// Go on after a file that is refused, and say the first one at the end.
 fn scan(
     base: &Path,
     path: &Path,
     sources: &mut BTreeMap<String, String>,
     extension: &str,
 ) -> Result<(), Diagnostic> {
+    let mut refused = Ok(());
     for child in fs::read_dir(path)
         .map_err(|e| Diagnostic::project("A004", format!("{} · {e}", path.display())))?
     {
@@ -237,20 +239,21 @@ fn scan(
         let kind = child.file_type()?;
         let file = child.path();
         if kind.is_dir() {
-            scan(base, &file, sources, extension)?;
+            refused = refused.and(scan(base, &file, sources, extension));
             continue;
         }
         if file.file_name().is_some_and(|s| s == ".DS_Store") && kind.is_file() {
             continue;
         }
         if !kind.is_file() || !file.extension().is_some_and(|ext| ext == extension) {
-            return Err(Diagnostic::project(
+            refused = refused.and(Err(Diagnostic::project(
                 "A004",
                 format!(
                     "Only .{extension} source files are allowed in src/. Symbolic links are forbidden · {}",
                     file.display()
                 ),
-            ));
+            )));
+            continue;
         }
         let name = file.strip_prefix(base).unwrap().with_extension("");
         let name = name
@@ -260,18 +263,26 @@ fn scan(
         // Gleam compiles its own copy of a library.
         let copy = extension == gleam::EXT && gleam::supported(&name);
         if !valid_name(&name) || reserved_module(&name) && !copy {
-            return Err(Diagnostic::project(
+            refused = refused.and(Err(Diagnostic::project(
                 "A004",
                 format!("Invalid or reserved module name · {}", file.display()),
-            ));
+            )));
+            continue;
         }
         sources.insert(name, fs::read_to_string(&file)?);
     }
-    Ok(())
+    refused
 }
 
 pub fn load(root: &Path) -> Result<BTreeMap<String, String>, Diagnostic> {
     load_sources(root, EXT)
+}
+
+/// The sources that are there, also if `load` refuses another file beside them.
+pub(crate) fn readable(root: &Path) -> BTreeMap<String, String> {
+    let (path, mut sources) = (root.join("src"), BTreeMap::new());
+    let _ = scan(&path, &path, &mut sources, EXT);
+    sources
 }
 
 pub fn load_sources(root: &Path, extension: &str) -> Result<BTreeMap<String, String>, Diagnostic> {

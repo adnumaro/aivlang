@@ -293,6 +293,7 @@ rec_activate(Name,Epoch) ->
         Ns = pg_namespace(Name),
         Expected = list_to_integer(Epoch),
         true = Expected >= 0 andalso Expected < 9223372036854775807,
+        Given = activation_given(),
         {Digest,_,Records} = gate_directory(gate_source(),Ns),
         gate_validate(Records),
         Schema = pg_schema(Ns),
@@ -313,6 +314,7 @@ rec_activate(Name,Epoch) ->
                 "UPDATE ONLY ",Schema/binary,".contract SET grant_epoch=grant_epoch+1, grant_digest=$1 "
                 "WHERE singleton AND grant_epoch=$2 RETURNING grant_epoch"
             >>, [Digest,Expected]),
+            activation_store(Conn,Schema,Seal,Seq,Given#{<<"digest">> => Digest}),
             Live = {postgres,Conn,{Schema,Seal}},
             Identity = rec_key(schema),
             {Version,Old} = row(Identity,Live),

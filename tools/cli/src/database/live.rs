@@ -3,7 +3,7 @@ use aiv_transition::show::{self, Message, Name, Shown};
 use aiv_transition::shown;
 use super::*;
 use crate::{
-    db_policy::{self, KindRow, Plan, Wrapped},
+    db_policy::{self, Kept, KindRow, Named, Person, Plan, Wrapped},
     runtime,
 };
 use aiv_postgres::endpoint;
@@ -236,7 +236,7 @@ fn host_with(program: &Path, seal: &Seal, args: &[&str], mode: HostInputs<'_>) -
 /// The key of the record that `aivk dev` starts of each kind that nobody can create.
 pub(crate) const STARTED: &str = "main";
 
-/// What an operator changes about one person. A token is its SHA-256.
+/// What an operator changes about the tokens of one person. A token is its SHA-256.
 pub(crate) enum People<'a> {
     Add(&'a str, String),
     Remove(&'a str, String),
@@ -248,6 +248,14 @@ impl People<'_> {
         match self {
             Self::Add(name, _) | Self::Remove(name, _) | Self::RemoveAll(name) => name,
         }
+    }
+}
+
+fn person_name(name: &str) -> Result<()> {
+    let letter = |c: u8| c.is_ascii_alphanumeric() || b"._:-".contains(&c);
+    match name.is_empty() || name.len() > 128 || !name.bytes().all(letter) {
+        true => Err(people_needed("A name has 1 to 128 ASCII letters, digits, dots, underscores, colons or hyphens.")),
+        false => Ok(()),
     }
 }
 
@@ -291,17 +299,22 @@ struct Confirmed {
     kinds: Vec<KindRow>,
     /// The kinds of which everybody reads a part, with their names.
     open: Vec<(i64, String)>,
+    /// The digests by which the table finds the people whom the command names, in their order.
+    names: Vec<Vec<u8>>,
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// Open the keys of a namespace, or make new ones if it has none. The host has the root key and
 /// no way to the database, and here it is the other way round.
-fn confirm(app: &Checked, program: &Path, ns: &str, row: Option<Wrapped>, mode: HostInputs<'_>) -> Result<Confirmed> {
-    let hex = |bytes: &[u8]| bytes.iter().map(|byte| format!("{byte:02x}")).collect::<String>();
+fn confirm(app: &Checked, program: &Path, ns: &str, row: Option<Wrapped>, names: &[&str], mode: HostInputs<'_>) -> Result<Confirmed> {
     let line = |row: &Wrapped| format!("{} {}", hex(&row.mark), hex(&row.sealed));
     let stored = row.as_ref().map(line).unwrap_or_default();
     let seal = contract(app)?.0;
     let check = if app.rows.is_some() { "--people-check" } else { "--key-check" };
-    let bytes = host_input(program, seal, &[check, ns], mode, Some(&stored))?;
+    let bytes = host_input(program, seal, &[&[check, ns], names].concat(), mode, Some(&stored))?;
     let bad = || Diagnostic::project("P403", "The host did not confirm the key.");
     let all: Value = serde_json::from_slice(&bytes).map_err(|_| bad())?;
     match all["refused"].as_str() {
@@ -332,7 +345,9 @@ fn confirm(app: &Checked, program: &Path, ns: &str, row: Option<Wrapped>, mode: 
     let kinds = kinds.collect::<Option<_>>().ok_or_else(bad)?;
     let open = all["kinds"].as_array().into_iter().flatten().filter(|row| row["open"] == true);
     let open = open.filter_map(|row| Some((row["kind"].as_i64()?, row["name"].as_str()?.to_owned()))).collect();
-    Ok(Confirmed { proof, line, keys, kinds, open })
+    let names = all["names"].as_array().into_iter().flatten().map(|name| unhex(name.as_str()?));
+    let names = names.collect::<Option<_>>().ok_or_else(bad)?;
+    Ok(Confirmed { proof, line, keys, kinds, open, names })
 }
 
 fn other_root(variable: &str, ns: &str) -> String {
@@ -374,12 +389,22 @@ fn left_kinds(app: &Checked, program: &Path, plan: &Plan<'_>, leave: &[String]) 
         let some = |field: &str| -> Vec<&str> {
             own[field].as_array().into_iter().flatten().filter_map(Value::as_str).collect()
         };
-        let many = match records {
-            1 => "1 record".to_owned(),
-            many => format!("{many} records"),
-        };
+        let many = many(records, "record");
         if own.get("lost").is_some() {
             let lost = some("lost");
+            let others = own["about"].as_array().into_iter().flatten().filter_map(|one| {
+                let one: Vec<_> = one.as_array()?.iter().filter_map(Value::as_str).collect();
+                let [field, was, now] = one[..] else { return None };
+                Some(format!("{field} was {was} and is {now}"))
+            });
+            let others: Vec<_> = others.collect();
+            // Also without a version. Somebody could store the first one before the activation.
+            if let (Some(versions), false) = (own["versions"].as_i64(), others.is_empty()) {
+                return Err(Diagnostic::project("P460", format!(
+                    "Nothing was activated. The namespace has another answer to whom a record of the kind {name} is about: {}. {} of it lie under that answer, and an erasure would miss them or take too much. Seal them again: aivk migrate PROJECT --postgres {} --about",
+                    others.join(", "), self::many(versions, "version"), plan.namespace
+                )));
+            }
             if records > 0 && !lost.is_empty() {
                 return Err(people_needed(format!(
                     "The namespace has {many} of the kind {name}, and its type can no longer say {}. A record that says it would not open. Put it back.",
@@ -423,6 +448,10 @@ fn unchanged(why: db_policy::Unchanged) -> Diagnostic {
     }
 }
 
+fn many(count: i64, what: &str) -> String {
+    format!("{count} {what}{}", if count == 1 { "" } else { "s" })
+}
+
 fn numbers(kinds: &[i64]) -> String {
     kinds.iter().map(i64::to_string).collect::<Vec<_>>().join(",")
 }
@@ -443,46 +472,128 @@ fn told(bytes: Result<Vec<u8>>) -> std::result::Result<Vec<db_policy::Said>, Str
     all.iter().map(one).collect::<Option<_>>().ok_or_else(bad)
 }
 
-fn person_row(
-    program: &Path,
-    seal: &Seal,
-    plan: &Plan<'_>,
-    own: &Confirmed,
-    person: &str,
-    digest: &str,
-) -> Result<[Vec<u8>; 3]> {
-    let args = ["--people-row", plan.namespace, person];
-    let input = format!("{}\n{digest}", own.line);
-    sealed_row(&host_input(program, seal, &args, HostInputs::Operator, Some(&input))?)
+/// The row of somebody in `keys` as the Kit has read it, if they are there.
+fn somebody(db: &mut Client, plan: &Plan<'_>, name: &[u8]) -> Result<Option<Kept>> {
+    db_policy::person(db, plan, name).map_err(|e| Diagnostic::project("P404", e))
+}
+
+/// Ask the host about the person whom `args` names, and give it their row. It makes one if there is
+/// none. Then `more` is the rest of its input.
+fn about(program: &Path, seal: &Seal, args: &[&str], mode: HostInputs<'_>, own: &Confirmed, row: Option<&Kept>, more: &str) -> Result<(Value, Person)> {
+    let line = row.map(|row| format!("{} {}", hex(&row.holder), hex(&row.keys.sealed)));
+    let input = format!("{}\n{}\n{more}", own.line, line.unwrap_or_default());
+    let bytes = host_input(program, seal, args, mode, Some(&input))?;
+    let bad = || Diagnostic::project("P403", "The host did not seal the row of this person.");
+    let told: Value = serde_json::from_slice(&bytes).map_err(|_| bad())?;
+    match (told["refused"].as_str(), told["row"].as_str()) {
+        (Some("lost"), Some(row)) => return Err(damaged(&[row], "P404", "Nothing was changed. This record is about somebody whose row does not open or is gone. Take it from a backup:")),
+        (Some("gone"), _) => {
+            return Err(Diagnostic::project("P461", "Nothing was changed. The person whom this record was about is erased, and all of it went with them. So there is nothing to hand over. Start another one, with a key that nobody has used."));
+        }
+        _ => {}
+    }
+    if let (true, Some(row)) = (told["refused"].is_string(), row) {
+        return Err(Diagnostic::project("P404", format!(
+            "Nothing was changed. Somebody has changed the table keys: the row that belongs to the name {} does not open, or it has another name in it.\n  | keys WHERE holder='\\x{}'\naivk audit --deep names every such row. Take it from a backup.",
+            args[2], hex(&row.holder)
+        )));
+    }
+    let field = |of: &Value, name: &str| unhex(of[name].as_str()?);
+    let named = |new: &Value| Some(Named { sealed: field(new, "sealed")?, name: field(new, "name")? });
+    let new = told.get("new").map(|new| named(new).ok_or_else(bad)).transpose()?;
+    let number = field(&told, "person").ok_or_else(bad)?;
+    Ok((told, Person { number, new }))
+}
+
+/// Run the host and look at each line of its answer as it comes. False if nobody reads what this
+/// command says any more.
+fn each(app: &Checked, program: &Path, args: &[&str], failed: impl Fn() -> Diagnostic, mut visit: impl FnMut(Value)) -> Result<bool> {
+    let mut inputs = vec![&*contract(app)?.0.key_env, "AIV_ADMIN_DATABASE_URL"];
+    if !app.shards().is_empty() {
+        inputs.push("AIV_SHARD");
+    }
+    let mut child = runtime::service_command(&inputs)
+        .arg(program)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let lines = std::io::BufReader::new(child.stdout.take().expect("piped stdout"));
+    for line in std::io::BufRead::lines(lines) {
+        let line = line?;
+        if !line.is_empty() {
+            visit(serde_json::from_str(&line).map_err(|_| failed())?);
+        }
+        if !show::intact() {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Ok(false);
+        }
+    }
+    let status = child.wait()?;
+    match status.success() {
+        true => Ok(true),
+        false => Err(stopped(status, failed)),
+    }
+}
+
+/// What an operator activates, as a line for the host that remembers it.
+fn opens(app: &Checked, digest: &str) -> String {
+    json!({"digest":digest,"approved_by":app.contracts.approved,"lines":app.contracts.lines}).to_string()
+}
+
+/// The same for whoever closes the service.
+const CLOSES: &str = r#"{"digest":""}"#;
+
+/// The row that remembers the next activation. Only the host can seal it.
+fn remembered(app: &Checked, program: &Path, ns: &str, expect: i64, given: &str) -> Result<db_policy::Activation> {
+    let bad = || Diagnostic::project("P421", "Nothing has changed. The host did not seal the row of this activation.");
+    let bytes = host_input(program, contract(app)?.0, &["--activation", ns, &expect.to_string()], mode(app), Some(given))?;
+    let row: Value = serde_json::from_slice(&bytes).map_err(|_| bad())?;
+    match (row["at"].as_i64(), row["sealed"].as_str().and_then(unhex)) {
+        (Some(at), Some(sealed)) => Ok(db_policy::Activation { at, sealed }),
+        _ => Err(bad()),
+    }
+}
+
+/// A row that opens for nobody. The database of `aivk dev` ends with the command, so no host has to
+/// start and seal one for each saved version.
+fn forgotten() -> db_policy::Activation {
+    db_policy::Activation { at: 0, sealed: vec![0; 105] }
 }
 
 /// Write a record that the host has sealed for its owner. The answer says whether it is new.
-fn started(db: &mut Client, plan: &Plan<'_>, bytes: &[u8]) -> Result<bool> {
+fn started(db: &mut Client, plan: &Plan<'_>, (row, person): &(Value, Person)) -> Result<bool> {
     let bad = || Diagnostic::project("P403", "The host did not seal this record.");
-    let row: Value = serde_json::from_slice(bytes).map_err(|_| bad())?;
     let field = |name: &str| row[name].as_str().and_then(unhex).ok_or_else(bad);
-    let (entity, record, person) = (field("entity")?, field("record")?, field("person")?);
+    let (entity, record) = (field("entity")?, field("record")?);
     let (grant, history) = (field("grant")?, field("history")?);
+    let stands = row["stands"].as_array().into_iter().flatten().map(|one| unhex(one.as_str()?));
+    let stands = stands.collect::<Option<Vec<_>>>().and_then(|all| all.try_into().ok()).ok_or_else(bad)?;
+    let passed = row.get("frame").map(|_| Ok::<_, Diagnostic>([field("request")?, field("frame")?])).transpose()?;
     let start = db_policy::Start {
         entity: &entity,
         kind: row["kind"].as_i64().ok_or_else(bad)?,
         record: &record,
-        person: &person,
+        person,
         grant: &grant,
         history: &history,
         at: row["at"].as_i64().ok_or_else(bad)?,
         role: row["role"].as_i64().and_then(|role| role.try_into().ok()).ok_or_else(bad)?,
+        stands,
+        seen: row["seen"].as_i64(),
+        passed,
     };
     db_policy::own_record(db, plan, &start).map_err(|e| Diagnostic::project("P407", e))
 }
 
-fn sealed_row(bytes: &[u8]) -> Result<[Vec<u8>; 3]> {
-    let bad = || Diagnostic::project("P403", "The host did not seal the row of this person.");
-    let row: Value = serde_json::from_slice(bytes).map_err(|_| bad())?;
-    let field = |name: &str| unhex(row[name].as_str()?);
-    match (field("token"), field("person"), field("sealed")) {
-        (Some(token), Some(person), Some(sealed)) => Ok([token, person, sealed]),
-        _ => Err(bad()),
+/// The row of a token that the host has sealed for somebody.
+fn sealed_token(told: &Value) -> Result<[Vec<u8>; 2]> {
+    let field = |name: &str| unhex(told[name].as_str()?);
+    match (field("token"), field("sealed")) {
+        (Some(token), Some(sealed)) => Ok([token, sealed]),
+        _ => Err(Diagnostic::project("P403", "The host did not seal the row of this person.")),
     }
 }
 
@@ -493,9 +604,14 @@ fn host_input(
     mode: HostInputs<'_>,
     input: Option<&str>,
 ) -> Result<Vec<u8>> {
-    let key_check = matches!(args[0], "--key-check" | "--people-check" | "--people-row" | "--people-start");
+    let key_check = matches!(args[0], "--key-check" | "--people-check" | "--people-row" | "--people-name" | "--people-start");
     let error = || {
-        if args[0] == "--record-activate" {
+        if args[0] == "--activation" {
+            Diagnostic::project(
+                "P421",
+                "Nothing has changed. The host could not seal the row of this activation. Run audit, which says what is wrong with the key, the login or the tables.",
+            )
+        } else if args[0] == "--record-activate" {
             Diagnostic::project(
                 "P421",
                 "Record activation unconfirmed. Verify the epoch, grants, storage identity and previously adopted field defaults before retrying.",
@@ -531,11 +647,13 @@ fn host_input(
         ["--record-activate", _, _] => {
             inputs.extend(["AIV_ADMIN_DATABASE_URL", "AIV_IDENTITY_FILE"])
         }
-        ["--key-check" | "--people-check", _]
+        ["--key-check", _]
+        | ["--people-check", _, ..]
         | ["--people-row", _, _]
-        | ["--people-start", _, _, _, _, _] => (),
+        | ["--people-name", _, _, _] => (),
+        ["--people-start", _, _, _, _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
         ["--verify", _] => inputs.push("AIV_DATABASE_URL"),
-        ["--import-v1" | "--people-kinds", _] | ["--people-told", _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
+        ["--import-v1" | "--people-kinds" | "--people-answers", _] | ["--people-told" | "--activation", _, _] => inputs.push("AIV_ADMIN_DATABASE_URL"),
         ["--migrate", _, previous, _] => inputs.extend(["AIV_ADMIN_DATABASE_URL", *previous]),
         _ => return Err(error()),
     }
@@ -653,6 +771,10 @@ fn readable(bytes: &[u8], code: &str, why: &'static str) -> Result<()> {
         return Ok(());
     };
     let rows: Vec<_> = rows.iter().filter_map(Value::as_str).collect();
+    Err(damaged(&rows, code, why))
+}
+
+fn damaged(rows: &[&str], code: &str, why: &'static str) -> Diagnostic {
     let mut found = Diagnostic::project(
         code,
         Message::framed(why.into(), &format!("\n{}", rows.join("\n"))),
@@ -662,7 +784,7 @@ fn readable(bytes: &[u8], code: &str, why: &'static str) -> Result<()> {
             .map(|row| Message::from(row.to_string()))
             .collect(),
     );
-    Err(found)
+    found
 }
 
 fn count(bytes: &[u8]) -> Result<u64> {
@@ -863,10 +985,10 @@ impl Target {
         )?)?;
         let shape = runtime::contract_shape(app);
         let mut client = connect_with_roots(true, role, db.admin_url(), None)?.0;
-        let own = self.keys(app, program, &shape, &mut client, HostInputs::Local(key.as_ref()))?;
+        let own = self.keys(app, program, &shape, &mut client, &[], HostInputs::Local(key.as_ref()))?;
         let plan = self.plan(app, &shape, &own.proof)?;
         db_policy::deploy(&mut client, &plan, own.keys.as_ref()).map_err(|e| Diagnostic::project("P407", e))?;
-        db_policy::activate(&mut client, &plan, epoch, &digest).map_err(|_| unconfirmed_directory())?;
+        db_policy::activate_directory(&mut client, &plan, epoch, &digest, None, &forgotten()).map_err(|_| unconfirmed_directory())?;
         let mut service = connect_with_roots(false, role, db.service_url(), None)?.0;
         let audit = db_policy::audit_state(&mut service, &plan).map_err(invalid)?;
         reject(audit.issues)?;
@@ -902,9 +1024,9 @@ impl Target {
     }
 
     /// The keys that the namespace has now, or new ones.
-    fn keys(&self, app: &Checked, program: &Path, shape: &str, db: &mut Client, mode: HostInputs<'_>) -> Result<Confirmed> {
+    fn keys(&self, app: &Checked, program: &Path, shape: &str, db: &mut Client, names: &[&str], mode: HostInputs<'_>) -> Result<Confirmed> {
         let row = db_policy::wrapped(db, &self.plan(app, shape, "")?).map_err(|e| Diagnostic::project("P404", e))?;
-        confirm(app, program, &self.postgres, row, mode)
+        confirm(app, program, &self.postgres, row, names, mode)
     }
 
     fn execute<T>(
@@ -913,7 +1035,18 @@ impl Target {
         admin: bool,
         run: impl FnOnce(&Path, &Plan<'_>, &Confirmed, &mut Client) -> Result<T>,
     ) -> Result<T> {
-        self.execute_with(app, admin, |program, plan, own, db, _| run(program, plan, own, db))
+        self.execute_for(app, admin, &[], run)
+    }
+
+    /// The same for a command that names people.
+    fn execute_for<T>(
+        &self,
+        app: &Checked,
+        admin: bool,
+        names: &[&str],
+        run: impl FnOnce(&Path, &Plan<'_>, &Confirmed, &mut Client) -> Result<T>,
+    ) -> Result<T> {
+        self.execute_with(app, admin, names, |program, plan, own, db, _| run(program, plan, own, db))
     }
 
     /// With a connection of the deployment login or of the service, and its key exchange.
@@ -921,6 +1054,7 @@ impl Target {
         &self,
         app: &Checked,
         admin: bool,
+        names: &[&str],
         run: impl FnOnce(&Path, &Plan<'_>, &Confirmed, &mut Client, &'static str) -> Result<T>,
     ) -> Result<T> {
         selected_primary(app)?;
@@ -931,8 +1065,8 @@ impl Target {
         let mut db = connected(admin, contract(app)?.1);
         // Without a database the host still says whether it has a key at all.
         let own = match &mut db {
-            Ok((db, _)) => self.keys(app, &program, &shape, db, mode(app))?,
-            Err(_) => confirm(app, &program, &self.postgres, None, mode(app))?,
+            Ok((db, _)) => self.keys(app, &program, &shape, db, names, mode(app))?,
+            Err(_) => confirm(app, &program, &self.postgres, None, names, mode(app))?,
         };
         let (mut db, key_exchange) = db?;
         run(&program, &self.plan(app, &shape, &own.proof)?, &own, &mut db, key_exchange)
@@ -942,49 +1076,40 @@ impl Target {
     /// and the deployment login writes it.
     pub(crate) fn people(&self, app: &Checked, change: &People<'_>) -> Result<()> {
         let person = change.person();
-        if person.is_empty()
-            || person.len() > 128
-            || !person
-                .bytes()
-                .all(|c| c.is_ascii_alphanumeric() || b"._:-".contains(&c))
-        {
-            return Err(people_needed(
-                "A name has 1 to 128 ASCII letters, digits, dots, underscores, colons or hyphens.",
-            ));
-        }
+        person_name(person)?;
         with_people(app)?;
-        self.execute(app, true, |program, plan, own, db| {
+        self.execute_for(app, true, &[person], |program, plan, own, db| {
             opened(own)?;
-            let seal = contract(app)?.0;
-            let (row, digest) = match change {
-                People::RemoveAll(_) => (
-                    person_row(program, seal, plan, own, person, &"0".repeat(64))?,
-                    None,
-                ),
-                People::Add(_, digest) | People::Remove(_, digest) => (
-                    person_row(program, seal, plan, own, person, digest)?,
-                    Some(digest),
-                ),
+            let none = "0".repeat(64);
+            let digest = match change {
+                People::RemoveAll(_) => None,
+                People::Add(_, digest) | People::Remove(_, digest) => Some(digest),
             };
-            let [token, index, sealed] = &row;
+            let row = somebody(db, plan, &own.names[0])?;
+            let args = ["--people-row", plan.namespace, person];
+            let (told, who) = about(program, contract(app)?.0, &args, HostInputs::Operator, own, row.as_ref(), digest.unwrap_or(&none))?;
+            let [token, sealed] = &sealed_token(&told)?;
             let failed = |e| Diagnostic::project("P407", e);
             let mut report = json!({"ok":true,"namespace":plan.namespace,"person":person});
             if matches!(change, People::Add(..)) {
-                let token = db_policy::Token {
-                    token,
-                    person: index,
-                    sealed,
-                };
-                if !db_policy::add_token(db, plan, &token).map_err(failed)? {
+                let token = db_policy::Token { token, person: &who, sealed };
+                let Some(had) = db_policy::add_token(db, plan, &token).map_err(failed)? else {
                     return Err(people_needed(
                         "Another person has this token. Give each person tokens of their own.",
                     ));
-                }
+                };
                 report["added"] = json!(1);
+                // Somebody new can have the name of somebody who is there.
+                if who.new.is_none() {
+                    report["note"] = json!(format!(
+                        "{person} is here already, with {}, {} and {}. If you mean somebody else, take this token away with aivk people remove {person} --one-token, give the first one another name with aivk people rename {person} NEW, and add {person} again.",
+                        many(had.records, "own record"), many(had.roles, "other role"), many(had.tokens, "other token")
+                    ));
+                }
             } else {
                 let token = digest.map(|_| token.as_slice());
                 let removed =
-                    db_policy::remove_tokens(db, plan, index, token).map_err(failed)?;
+                    db_policy::remove_tokens(db, plan, &who.number, token).map_err(failed)?;
                 if removed == 0 {
                     return Err(people_needed(match change {
                         People::RemoveAll(_) => {
@@ -1000,7 +1125,34 @@ impl Target {
         })
     }
 
-    /// A line for each person who has a token or records.
+    /// Give somebody another name. Everything else stays theirs, and the old name is free.
+    pub(crate) fn rename(&self, app: &Checked, old: &str, new: &str) -> Result<()> {
+        [old, new].into_iter().try_for_each(person_name)?;
+        with_people(app)?;
+        self.execute_for(app, true, &[old, new], |program, plan, own, db| {
+            opened(own)?;
+            let Some(row) = somebody(db, plan, &own.names[0])? else {
+                return Err(people_needed(format!("Nothing was changed. Nobody here is called {old}. aivk people list prints the names.")));
+            };
+            if somebody(db, plan, &own.names[1])?.is_some() {
+                return Err(people_needed(format!(
+                    "Nothing was changed. Somebody here is called {new} already. Choose another name, or first give that person one."
+                )));
+            }
+            let args = ["--people-name", plan.namespace, old, new];
+            let (_, who) = about(program, contract(app)?.0, &args, HostInputs::Operator, own, Some(&row), "")?;
+            let named = who.new.ok_or_else(|| Diagnostic::project("P403", "The host did not seal the row of this person."))?;
+            if !db_policy::rename(db, plan, &row, &named).map_err(|e| Diagnostic::project("P407", e))? {
+                return Err(people_needed(format!(
+                    "Nothing was changed. Something about {old} or {new} has changed at this moment. Run the command again."
+                )));
+            }
+            show::json(&json!({"ok":true,"namespace":plan.namespace,"person":new,"before":old}));
+            Ok(())
+        })
+    }
+
+    /// A line for each person whom the service knows.
     pub(crate) fn list_people(&self, app: &Checked) -> Result<()> {
         with_people(app)?;
         self.execute(app, true, |program, plan, own, _| {
@@ -1011,36 +1163,104 @@ impl Target {
                     "The list of people is not complete. Check the key and the deployment login.",
                 )
             };
-            let mut child =
-                runtime::service_command(&[&contract(app)?.0.key_env, "AIV_ADMIN_DATABASE_URL"])
-                    .arg(program)
-                    .args(["--people-list", plan.namespace])
-                    .stdin(Stdio::null())
-                    .stdout(Stdio::piped())
-                    .stderr(Stdio::null())
-                    .spawn()?;
-            let lines = std::io::BufReader::new(child.stdout.take().expect("piped stdout"));
-            for line in std::io::BufRead::lines(lines) {
-                let line = line?;
-                if !line.is_empty() {
-                    show::json(&serde_json::from_str(&line).map_err(|_| failed())?);
+            each(app, program, &["--people-list", plan.namespace], failed, |row| show::json(&row))?;
+            Ok(())
+        })
+    }
+
+    /// What operators have activated, the oldest first: when, whose approvals of the forms
+    /// counted, and the lines that changed.
+    pub fn history(&self, app: &Checked) -> Result<()> {
+        if app.gate.is_none() && app.rows.is_none() {
+            return Err(Diagnostic::project("P421", "Nobody activates a service without roles, so it has no history."));
+        }
+        self.execute(app, true, |program, plan, own, db| {
+            opened(own)?;
+            let audit = db_policy::audit_state(db, plan).map_err(|e| Diagnostic::project("P404", e))?;
+            reject(audit.issues)?;
+            let state = audit.grants.ok_or_else(unconfirmed_directory)?;
+            let (now, mut last, mut lost) = (state.epoch, 0, Vec::new());
+            // The digest of the last row, if that one opens.
+            let mut current = None;
+            // Every number has a row, so one that is gone is missed.
+            let gone = |from: i64, to: i64, lost: &mut Vec<String>| {
+                let (rows, place) = match from == to {
+                    true => (from.to_string(), format!("='{from}'")),
+                    false => (format!("{from} to {to}"), format!(" BETWEEN {from} AND {to}")),
+                };
+                if from <= to {
+                    show::say(shown![Name(&rows), " · No row is there. Somebody has removed it."]);
+                    lost.push(format!("activations WHERE epoch{place}"));
                 }
-                if !show::intact() {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Ok(());
+            };
+            let (mut digest, mut forms, mut lines) = (String::new(), String::new(), Vec::new());
+            let failed = || Diagnostic::project("P404", "The history is not complete. Check the key and the deployment login.");
+            let whole = each(app, program, &["--activations", plan.namespace], failed, |row| {
+                let text = |name: &str| row[name].as_str().unwrap_or_default().to_owned();
+                let all = |name: &str| row[name].as_array().into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect::<Vec<_>>();
+                let epoch = row["epoch"].as_i64().unwrap_or_default();
+                gone(last + 1, now.min(epoch - 1), &mut lost);
+                (last, current) = (epoch, row["digest"].as_str().map(str::to_owned));
+                if current.is_none() {
+                    show::say(shown![epoch, " · This row does not open. Somebody has changed it."]);
+                    lost.push(format!("activations WHERE epoch='{epoch}'"));
+                    return;
                 }
+                let (own, by) = (text("digest"), all("approved_by").join(", "));
+                let who = match (own.is_empty(), by.is_empty()) {
+                    (true, _) => "Closed for everybody.".into(),
+                    (_, true) => "No approval was asked for.".into(),
+                    _ => shown!["Approved by ", Name(&by)],
+                };
+                show::say(shown![epoch, " · ", Name(&text("at").replace('Z', " UTC")), " · ", who]);
+                if own.is_empty() {
+                    return;
+                }
+                let (same, other) = (text("forms") == forms, own != digest);
+                if row["lines"].is_array() {
+                    let new = all("lines");
+                    for line in crate::contract::between(&lines, &new) {
+                        show::say((&Message::from(line)).into());
+                    }
+                    lines = new;
+                } else {
+                    show::say(match (same, other && app.rows.is_some()) {
+                        (false, _) => "  The lines of its forms stood in a row that does not open or is gone.".into(),
+                        (_, true) => "  The same forms, with another type of a record or of an operation.".into(),
+                        _ => "  The same forms.".into(),
+                    });
+                }
+                if other && app.rows.is_none() {
+                    show::say(shown!["  The file of the people has the SHA-256 ", Name(&own)]);
+                }
+                (digest, forms) = (own, text("forms"));
+            })?;
+            if !whole {
+                return Ok(());
             }
-            let status = child.wait()?;
-            match status.success() {
+            gone(last + 1, now, &mut lost);
+            // Whoever also sets the number back cannot hide which forms are active.
+            let fits = |own: String| if own.is_empty() { !state.enabled() } else { state.matches(&own) };
+            if last == now && !current.is_none_or(fits) {
+                show::say("The contract has other forms than the last row. Somebody has changed it, or removed a row.".into());
+                lost.push("contract WHERE singleton".into());
+            }
+            if now == 0 {
+                show::say("Nobody has activated anything yet.".into());
+            } else if !lines.is_empty() {
+                show::say("A form that needs no activation, such as the one of a page, can have changed before the number that shows it.".into());
+            }
+            let lost: Vec<_> = lost.iter().map(String::as_str).collect();
+            match lost.is_empty() {
                 true => Ok(()),
-                false => Err(stopped(status, failed)),
+                false => Err(damaged(&lost, "P404", "The history has damage in these rows:")),
             }
         })
     }
 
     /// Start a record that nobody can create in the service, or give it to another owner.
     pub(crate) fn own(&self, app: &Checked, person: &str, kind: &str, key: &str) -> Result<()> {
+        person_name(person)?;
         with_people(app)?;
         let own = app.kinds.iter().find(|own| own.name == kind);
         let names = || app.kinds.iter().filter(|own| own.within.is_none() && own.owned().is_none()).map(|own| own.name.as_str()).collect::<Vec<_>>().join(", ");
@@ -1054,12 +1274,23 @@ impl Target {
             }
             _ => {}
         }
-        self.execute(app, true, |program, plan, own, db| {
+        self.execute_for(app, true, &[person], |program, plan, own, db| {
             opened(own)?;
+            let row = somebody(db, plan, &own.names[0])?;
             let args = ["--people-start", plan.namespace, person, kind, key, "3"];
-            let bytes = host_input(program, contract(app)?.0, &args, mode(app), Some(&own.line))?;
-            let new = started(db, plan, &bytes)?;
-            show::json(&json!({"ok":true,"namespace":plan.namespace,"person":person,"owns":format!("{kind}={key}"),"new":new}));
+            let start = about(program, contract(app)?.0, &args, mode(app), own, row.as_ref(), "")?;
+            let new = started(db, plan, &start)?;
+            let mut report = json!({"ok":true,"namespace":plan.namespace,"person":person,"owns":format!("{kind}={key}"),"new":new});
+            let passed: Vec<_> = start.0["passed"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+            if let (Some(seen), false) = (start.0["seen"].as_i64(), passed.is_empty()) {
+                let former = start.0["former"].as_str().unwrap_or("somebody who has no name any more");
+                report["version"] = json!(seen + 1);
+                report["note"] = json!(format!(
+                    "{} was about {former}, and is about {person} from version {} on. The versions before it stay with {former}.",
+                    passed.join(", "), seen + 1
+                ));
+            }
+            show::json(&report);
             Ok(())
         })
     }
@@ -1078,33 +1309,32 @@ impl Target {
         let (seal, role) = contract(app)?;
         let shape = runtime::contract_shape(app);
         let mut client = connect_with_roots(true, role, db.admin_url(), None)?.0;
-        let own = self.keys(app, program, &shape, &mut client, HostInputs::Local(key.as_ref()))?;
+        let names: Vec<_> = people.iter().map(|(name, _)| *name).collect();
+        let own = self.keys(app, program, &shape, &mut client, &names, HostInputs::Local(key.as_ref()))?;
         let plan = self.plan(app, &shape, &own.proof)?;
         let failed = |e| Diagnostic::project("P407", e);
         db_policy::deploy(&mut client, &plan, own.keys.as_ref()).map_err(failed)?;
-        let ask = |args: &[&str], input: &str| {
-            host_input(program, seal, args, HostInputs::Local(key.as_ref()), Some(&format!("{}\n{input}", own.line)))
+        // The rows of these people, who are there from the first of these questions on.
+        let ask = |client: &mut Client, args: &[&str], more: &str| {
+            let at = names.iter().position(|name| *name == args[2]).ok_or_else(unconfirmed_directory)?;
+            let row = somebody(client, &plan, &own.names[at])?;
+            about(program, seal, args, HostInputs::Development(key, db.admin_url()), &own, row.as_ref(), more)
         };
         let again = |kinds: &[i64]| {
             let mode = HostInputs::Development(key, db.admin_url());
             told(host_input(program, seal, &["--people-told", &self.postgres, &numbers(kinds)], mode, None))
         };
-        db_policy::activate_people(&mut client, &plan, epoch, &activation(app, &own)?, &[], again).map_err(unchanged)?;
+        db_policy::activate_people(&mut client, &plan, epoch, &activation(app, &own)?, &forgotten(), &[], again).map_err(unchanged)?;
         for (person, digest) in people {
-            let row = ask(&["--people-row", &self.postgres, person], digest)?;
-            let [token, person, sealed] = &sealed_row(&row)?;
-            let row = db_policy::Token {
-                token,
-                person,
-                sealed,
-            };
-            db_policy::add_token(&mut client, &plan, &row).map_err(failed)?;
+            let (told, who) = ask(&mut client, &["--people-row", &self.postgres, person], digest)?;
+            let [token, sealed] = &sealed_token(&told)?;
+            db_policy::add_token(&mut client, &plan, &db_policy::Token { token, person: &who, sealed }).map_err(failed)?;
         }
         let first = app.kinds.iter().filter(|kind| epoch == 0 && kind.within.is_none() && kind.owned().is_none());
         for kind in first {
             for (person, role) in [("owner", "3"), ("editor", "2"), ("member", "1")] {
-                let row = ask(&["--people-start", &self.postgres, person, &kind.name, STARTED, role], "")?;
-                started(&mut client, &plan, &row)?;
+                let start = ask(&mut client, &["--people-start", &self.postgres, person, &kind.name, STARTED, role], "")?;
+                started(&mut client, &plan, &start)?;
             }
         }
         Ok(())
@@ -1177,7 +1407,8 @@ impl Target {
                 show::say("Nobody without a role sees another record than before.".into());
             }
         }
-        // The database keeps no text of the forms before, so these are all that there are.
+        // All that there are, because whoever activates the forms decides about each of them. `--history`
+        // says afterwards which ones are new.
         let learns = app.kinds.iter().flat_map(|kind| kind.learns.iter().map(move |(way, who)| (kind, way, who)));
         for (kind, way, who) in learns {
             show::say(shown!["Somebody learns a field that they may not read · ", Name(&format!("learns/{} {way}={who}", kind.name))]);
@@ -1211,17 +1442,21 @@ impl Target {
                 let left = left_kinds(app, program, plan, leave)?;
                 let seal = contract(app)?.0;
                 let again = |kinds: &[i64]| told(host(app, program, seal, &["--people-told", plan.namespace, &numbers(kinds)]));
-                let epoch = db_policy::activate_people(db, plan, expect, &activation(app, own)?, &left, again)
+                let forms = activation(app, own)?;
+                let row = remembered(app, program, plan.namespace, expect, &opens(app, forms.digest))?;
+                let epoch = db_policy::activate_people(db, plan, expect, &forms, &row, &left, again)
                     .map_err(unchanged)?;
                 show::json(&json!({"ok":true,"namespace":plan.namespace,"epoch":epoch,"enabled":true}));
                 return Ok(());
             }
             if !disable && app.web.as_ref().is_some_and(|web| web.records.is_some()) {
-                let summary = host(
-                    app,
+                // The host reads the file, so it puts the digest there itself.
+                let summary = host_input(
                     program,
                     contract(app)?.0,
                     &["--record-activate", plan.namespace, &expect.to_string()],
+                    mode(app),
+                    Some(&opens(app, "")),
                 )?;
                 let expected =
                     json!({"ok":true,"namespace":plan.namespace,"epoch":expect + 1,"enabled":true});
@@ -1236,12 +1471,15 @@ impl Target {
             } else {
                 directory_binding(program, contract(app)?.0, plan.namespace)?
             };
+            let given = if disable { CLOSES.into() } else { opens(app, &digest) };
+            let row = remembered(app, program, plan.namespace, expect, &given)?;
             let epoch = db_policy::activate_directory(
                 db,
                 plan,
                 expect,
                 &digest,
                 issuer.as_deref(),
+                &row,
             )
             .map_err(|_| {
                 Diagnostic::project(
@@ -1262,7 +1500,7 @@ impl Target {
             return Err(unconfirmed_directory());
         }
         let people = app.rows.is_some();
-        self.execute_with(app, false, |program, plan, own, db, key_exchange| {
+        self.execute_with(app, false, &[], |program, plan, own, db, key_exchange| {
             let seal = contract(app)?.0;
             // Without a file, the forms of the project are what an operator activates.
             let approved = || match people {
@@ -1322,7 +1560,7 @@ impl Target {
                     "P440" => Diagnostic::project("P440", format!("{var}: {}", why.message)),
                     _ => Diagnostic::project("P402", format!("Check {var} and its service login.")),
                 })?;
-            let proof = self.keys(app, &program, &shape, &mut db, HostInputs::Cluster(id, &url))?.proof;
+            let proof = self.keys(app, &program, &shape, &mut db, &[], HostInputs::Cluster(id, &url))?.proof;
             let grants = catalog(&mut db, &proof)?;
             nodes.push((id, url, db, proof, grants, key_exchange));
         }
@@ -1510,6 +1748,27 @@ impl Target {
         Ok(())
     }
 
+    /// Seal the versions again that lie under a former answer to whom they are about, and close the
+    /// service until somebody activates the forms with the new ones.
+    pub(crate) fn answers(&self, app: &Checked) -> Result<()> {
+        with_people(app)?;
+        self.execute(app, true, |program, plan, own, _| {
+            opened(own)?;
+            let out = host(app, program, contract(app)?.0, &["--people-answers", plan.namespace])?;
+            readable(&out, "P405", "Nothing was changed. These rows do not open or are gone:")?;
+            let told: Value = serde_json::from_slice(&out).unwrap_or_default();
+            if told["refused"] == "same_answers" {
+                return Err(Diagnostic::project("P462", "Nothing was changed. Every record of this namespace lies under the answers of these forms already. If they say something else than you mean, change about.whom or FIELD.about first."));
+            }
+            let (rows, epoch) = (count(&out)?, told["epoch"].as_i64().ok_or_else(|| invalid("The host did not say what it did. Run audit."))?);
+            show::json(&json!({
+                "ok":true, "namespace":plan.namespace, "rows":rows, "epoch":epoch, "enabled":false,
+                "note":format!("These versions are sealed for the people whom the forms name now. The service is closed until you activate the forms: aivk grants PROJECT --postgres {} --expect {epoch}. Start it again with the program of these forms. A request that somebody sent before and sends again is refused, and it has no second effect. Backups still have the versions as they were.", plan.namespace),
+            }));
+            Ok(())
+        })
+    }
+
     pub fn migrate(&self, app: &Checked, from: Option<&Path>, leaked: bool) -> Result<()> {
         let (new, role) = contract(app)?;
         if (app.mode == Entry::Private || !app.kinds.is_empty()) && from.is_none() {
@@ -1583,7 +1842,7 @@ impl Target {
         readable(&out, "P405", "Nothing was changed. These rows do not open with the old key:")?;
         let rows = count(&out)?;
         // Look at it as the next start of the service will.
-        let confirmed = self.keys(app, &program, &shape, &mut db, mode(app));
+        let confirmed = self.keys(app, &program, &shape, &mut db, &[], mode(app));
         let issues = confirmed.and_then(|own| {
             db_policy::audit(&mut db, &self.plan(app, &shape, &own.proof)?).map_err(invalid)
         });

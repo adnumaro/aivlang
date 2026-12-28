@@ -489,6 +489,31 @@ fn a_map_of_an_address_is_told_and_accepted() {
     assert_eq!((sentences(&accepted), &accepted["ok"]), (vec![format!("Y040 · {MAP}")], &json!(true)));
 }
 
+/// When somebody is erased, what is about them goes, whatever the rule wants. No field ever had that
+/// as a value, so no line comes from it. Here the rule wants an address in every bill, and an editor,
+/// who does not read it, has a button beside each one. Without its address a bill takes no change.
+#[test]
+fn what_an_erasure_leaves_tells_nobody_a_value() {
+    let dir = projects::example("practice");
+    let root = dir.path();
+    fs::write(root.join("src/bill.aivl"), "main next Bill = next.total > 0 && given(next.address)\ngiven address = case address\n  Ok(text) -> text != \"\"\n  Error(Nil) -> False\n").unwrap();
+    fs::write(root.join("src/asks.aivl"), "Act = Raise(key bill.Key, total Int)\n").unwrap();
+    edit(root, SITE, "One(found.key), told(found.value) |> html.a html.li", "html.li([html.a(One(found.key), told(found.value)), html.button(Raise(key: found.key, total: found.value.total + 1), \"Raise it\")])");
+    edit(root, SITE, "said(value.address)", "seen(value.address)");
+    add(root, SITE, "\ndone _ _ page = html.done(page, \"Raised.\")\nrefused _ _ _ = html.refused(\"You may not do that.\")\nsay trouble _ = case trouble\n  Empty -> \"Fill this in.\"\n  NoNumber -> \"Write a number.\"\n  NoDay -> \"Write a day.\"\n  NoChoice -> \"Choose one.\"\n  Stale -> \"Look again.\"\n  SentBefore -> \"Sent before.\"\n  Unknown -> \"Nobody knows.\"\n");
+    fill(root, "modules/asks", &["exports=none", "imports=aiv/store/bill"]);
+    fill(root, "modules/site", &["exports+=done,refused,say", "imports+=asks"]);
+    fill(root, "access/bill", &["address=owner", "write.by=editor"]);
+    fill(root, "acts/asks", &["done=site.done", "refused=site.refused", "say=site.say", "Raise.does=bill.change"]);
+    fill(root, "web/diaries", &["update=none"]);
+    // The pages of the practice have findings of their own.
+    let learned = |report| sentences(&report).into_iter().filter(|said| said.starts_with("Y04")).collect::<Vec<_>>();
+    assert_eq!(learned(report(root, None)), [""; 0]);
+    // The same walk, if that counted as a value.
+    let tools = faulty(&root.join("tools"), &[(" not twice_gone(Kind, Value, Field),", "")], "");
+    assert_eq!(learned(report(root, Some(&tools))), ["Y041 · Editors and the owner of the practice learn address of a bill, which only its owner may read: it decides whether the rule of bill refuses."]);
+}
+
 /// Old faults of the host, put back one at a time. No program can cause what they do.
 #[test]
 fn a_fault_of_the_service_is_a_finding() {

@@ -91,6 +91,7 @@ fn a_visitor_reads_what_is_public_in_a_record_of_its_own() {
     let app = App::of("tasks", &["alice", "bob"], |root| {
         projects::public(root);
         projects::fill(root, "web/tasks", &["owned=2"]);
+        projects::fill(root, "access/task", &["about.whom=owner"]);
     });
     let host = app.serve();
     let body = json!({"id":"one","value":{"title":"Paint <it>","status":"Open","effort":3,"notes":"Mine"}});

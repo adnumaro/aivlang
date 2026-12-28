@@ -6,9 +6,12 @@
 mod projects;
 
 mod people_postgres {
+    mod about;
+    mod activations;
     mod keys;
     mod kinds;
     mod pages;
+    mod persons;
     mod rows;
     mod service;
 }

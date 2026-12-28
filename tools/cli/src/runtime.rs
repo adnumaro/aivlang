@@ -495,10 +495,11 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
             let acts = served(app, admin).then_some(aiv_http::ACTS).unwrap_or_default();
             let fallback = "main(_) -> halt(64).";
             let (head, tail) = worker.split_once(fallback).expect("worker main fallback");
+            const PAST: &str = "main([\"--activation\",Name,Epoch]) -> activation_row(Name,Epoch);\nmain([\"--activations\",Name]) -> activation_list(Name);\n";
             let modes = if app.rows.is_some() {
                 let start = head.split_once("main(").expect("worker entry").0;
                 format!(
-                    "{start}main([\"--people-check\",Name]) -> people_check(Name);\nmain([\"--people-kinds\",Name]) -> people_kinds(Name);\nmain([\"--people-row\",Name,Person]) -> people_row(Name,Person);\nmain([\"--people-start\",Name,Person,Kind,Key,Role]) -> people_start(Name,Person,Kind,Key,Role);\nmain([\"--people-list\",Name]) -> people_list(Name);\nmain([\"--people-told\",Name,Kinds]) -> people_corrected(Name,Kinds);\n"
+                    "{start}{PAST}main([\"--people-check\",Name|People]) -> people_check(Name,People);\nmain([\"--people-kinds\",Name]) -> people_kinds(Name);\nmain([\"--people-row\",Name,Person]) -> people_row(Name,Person);\nmain([\"--people-name\",Name,Old,New]) -> people_renamed(Name,Old,New);\nmain([\"--people-start\",Name,Person,Kind,Key,Role]) -> people_start(Name,Person,Kind,Key,Role);\nmain([\"--people-list\",Name]) -> people_list(Name);\nmain([\"--people-told\",Name,Kinds]) -> people_corrected(Name,Kinds);\nmain([\"--people-answers\",Name]) -> seal_answers(Name);\n"
                 )
             } else if app.gate.is_some() {
                 // A guarded program has neither a raw decision channel nor a file host.
@@ -509,7 +510,7 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                     ""
                 };
                 format!(
-                    "{start}{record_grants}main([\"--grant-check\",Name]) -> gate_check(Name);\n"
+                    "{start}{PAST}{record_grants}main([\"--grant-check\",Name]) -> gate_check(Name);\n"
                 )
             } else {
                 format!(
@@ -625,10 +626,12 @@ pub(crate) fn walked(
             for (first, own) in [
                 ("page_service(Intent, Digest, Owner) ->", "page_service(Intent, Person, {walk, World}) -> walk_service(Intent, Person, World);"),
                 ("page_knows(none, _, Known, _) ->", "page_knows(_, {walk, _}, Known, _) -> Known;"),
-                ("people_load(_, _, Wanted) when", "people_load({walk, World}, _, Wanted) -> walk_load(World, Wanted);\npeople_load({postgres, {twice, World, Person}, _}, _, Wanted) -> twice_load(World, Person, Wanted);"),
+                ("people_load(_, _, Wanted, _) when", "people_load({walk, World}, _, Wanted, _) -> walk_load(World, Wanted);\npeople_load({postgres, {twice, World, Person}, _}, _, Wanted, _) -> twice_load(World, Person, Wanted);"),
                 ("people_receipt({postgres, _, {_, Seal}} = Live, Request) ->", "people_receipt({postgres, {twice, _, _}, _}, _) -> none;"),
                 ("people_taken({postgres, Pool, {Schema, Seal}}, K, Label) ->", "people_taken({postgres, {twice, _, _}, _}, _, _) -> throw({aiv_rejected, <<\"taken\">>});"),
-                ("seal_frame(Seal, Position, Command) ->", "seal_frame(#{twice := true}, _, Bound) -> twice_frame(Bound);"),
+                ("people_entity(Seal, K, Key) ->", "people_entity(#{twice := true}, K, Key) -> people_name(K, Key);"),
+                ("people_laid({postgres, Pool, {Schema, Seal}}, Self,", "people_laid({postgres, {twice, _, _}, {_, Seal}}, _, _, _, _, Next, _) -> {Seal, [{[], Next}], [], []};"),
+                ("seal_frame(Seal, Position, #{<<\"value\">> := Value} = Command, [About, Fields]) when", "seal_frame(#{twice := true}, _, Bound, _) -> twice_frame(Bound);"),
                 ("people_call({postgres, Pool, {Schema, #{proof := Proof} = Seal}},", "people_call({postgres, {twice, World, _}, _}, _, K, _, _) -> twice_store(World, K);"),
             ] {
                 assert!(wrapper.contains(first) || app.rows.is_none(), "{first}");

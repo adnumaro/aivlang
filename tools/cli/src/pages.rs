@@ -355,6 +355,9 @@ pub(crate) struct Site {
     pub(crate) failed: Option<String>,
     /// What gives the page for somebody who has to sign in first.
     pub(crate) sign_in: Option<String>,
+    /// How long a browser stays signed in to the service.
+    #[cfg(feature = "server")]
+    pub(crate) session_minutes: u32,
     /// The other sites whose images a page can show.
     pub(crate) img: Vec<String>,
     /// Whether the view gives a Result, so that a page may not exist.
@@ -377,6 +380,7 @@ impl Site {
             missing: None,
             failed: None,
             sign_in: None,
+            session_minutes: 0,
             img: Vec::new(),
             tries: false,
             pages: Vec::new(),
@@ -818,6 +822,8 @@ pub(crate) fn check(app: &Checked, spec: &Pages) -> Result<Site, Diagnostic> {
         missing: spec.missing.clone(),
         failed: spec.failed.clone(),
         sign_in: spec.sign_in.clone(),
+        #[cfg(feature = "server")]
+        session_minutes: spec.session_minutes,
         img: spec.img.clone(),
         tries,
         pages,

@@ -11,12 +11,12 @@ use super::{
     Contracts, FORM, Fault, Held, KIND, OUTBOUND, Parts, Problem, Sheet, TYPES, complete, evidence,
     evidence::Survey,
     file, files, fill,
-    form::{self, ACCESS, Kind, LEARNS, argument, lower::Forms},
+    form::{self, ACCESS, Kind, LEARNS, WHOM, argument, lower::Forms},
     hold, judge, place, problem, regular, report, say, say_lines,
     seal::Seal,
     types::{self, Decl, Item},
 };
-use crate::{Diagnostic, MANIFEST, equations::names::Index, outbound};
+use crate::{Diagnostic, MANIFEST, about, equations::names::Index, outbound};
 use aiv_transition::{Call, input_type, show::{self, Message, Name}, shown as said, type_name};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -120,8 +120,12 @@ pub fn update(root: &Path, whole: &str) -> Result<(), Diagnostic> {
     };
     held.put(&at, file::write(name, &found.sheet))?;
     lost(&found);
-    let silent = alone(root, whole, &found.sheet).map_or(0, |all| all.len());
-    left(whole, &found.sheet, silent, &[], true, true);
+    let sure = answered(&held, root)?;
+    let mut sheet = form::store::sheet(root, kind, name)?.unwrap_or(found.sheet);
+    let whom = whom(root, whole, &mut sheet);
+    let silent = alone(root, whole, &sheet).map_or(0, |all| all.len());
+    left(whole, &sheet, silent, &[], true, true);
+    sure.into_iter().chain(whom).for_each(say);
     Ok(())
 }
 
@@ -290,8 +294,9 @@ fn other(
     let fields = (*kind == ACCESS).then(|| recorded(root, name)).flatten();
     // The program says which fields there are, as soon as it declares them.
     let strange = |own: &str| {
+        let field = own.strip_suffix(".about").unwrap_or(own);
         let fields = fields.as_ref().filter(|fields| {
-            kind.is_place(own) && !fields.iter().any(|known| known == own)
+            kind.is_place(own) && own != WHOM && !fields.iter().any(|known| known == field)
         })?;
         let why = format!("The record has no such field. It has {}.", fields.join(", "));
         Some(problem("U002", 0, own, why))
@@ -304,6 +309,13 @@ fn other(
             )));
         }
         let mut taken = take(&mut sheet, given, &at);
+        // As long as only the owner read it, the answer was sure. Now somebody has to give one.
+        if before.as_ref().is_some_and(|before| *kind == ACCESS && about::alone(before) && !about::alone(&sheet))
+            && sheet.get(WHOM) == Some("owner")
+            && !taken.seen.contains(WHOM)
+        {
+            sheet.set(WHOM, "none").expect("the word for no answer");
+        }
         let fits = (kind.fits)(&sheet).into_iter();
         taken.refused.extend(fits.map(|why| Fault::wrong(&at, why)));
         let named = sheet.places().keys().filter_map(|own| strange(own));
@@ -317,11 +329,19 @@ fn other(
         if before.as_ref() != Some(&sheet) {
             held.put(&at, file::write(name, &sheet))?;
         }
+        let sure = answered(held, root)?;
+        let asks = taken.seen.iter().any(|line| line.starts_with("about.") || line.ends_with(".about")) || !sure.is_empty();
+        sheet = form::store::sheet(root, kind, name)?.unwrap_or(sheet);
+        let whom = whom(root, own, &mut sheet);
         let alone = alone(root, own, &sheet).unwrap_or_default();
         left(own, &sheet, alone.len(), &[], true, true);
         first(kind, own, &sheet);
         if !alone.is_empty() {
             say(format!("Only the owner reads {}.", alone.join(", ")));
+        }
+        sure.into_iter().for_each(say);
+        if asks || sheet.places().get(WHOM) == Some(&None) {
+            whom.into_iter().for_each(say);
         }
         if let Some((why, sources)) = foreseen(root, own, &sheet, before) {
             say("Written, and aivk check refuses it:");
@@ -332,11 +352,17 @@ fn other(
     if !given.is_empty() {
         for asked in given {
             let asked = asked.split(" · ").next().unwrap_or(asked);
-            let told = strange(asked).map_or_else(|| about(kind, asked, &sheet), Err);
+            let told = strange(asked).map_or_else(|| tells(kind, asked, &sheet), Err);
             told.map_err(|why| report(&[Fault::wrong(&at, why)]))?;
+            if *kind == ACCESS && asked == WHOM {
+                let forms = Forms::read(root)?.with(own, Some(sheet.clone()));
+                let all = about::declared(root, &forms);
+                all.get(name).map(|_| about::question(&all, name)).into_iter().flatten().for_each(say);
+            }
         }
         return Ok(());
     }
+    let whom = whom(root, own, &mut sheet);
     if let Some(part) = part {
         sheet.add(part);
     }
@@ -362,6 +388,7 @@ fn other(
             )),
         }
     }
+    whom.into_iter().for_each(say);
     let rows = sheet.rows();
     let open = rows.iter().find(|(name, _, value)| value.is_none() && mine(name));
     if let Some((open, ..)) = open {
@@ -371,6 +398,55 @@ fn other(
     }
     first(kind, own, &sheet);
     Ok(())
+}
+
+/// Say in each form of a kind that only its owner reads that it is about them. Every other kind
+/// has a question that somebody has to answer. A service whose people stand in a file erases
+/// nobody, so there the lines go. The answer is a line for each form that changed.
+fn answered(held: &Held, root: &Path) -> Result<Vec<String>, Diagnostic> {
+    let forms = Forms::read(root)?;
+    let (rows, open) = (forms.rows(), forms.unanswered());
+    let mut lines = Vec::new();
+    for (whole, sheet) in forms.iter().filter(|(_, sheet)| *sheet.kind() == ACCESS) {
+        let (_, name) = form::find(whole).expect("the name of a form");
+        let mut own = sheet.clone();
+        if rows.is_empty() {
+            let about: Vec<_> = sheet.places().keys().filter(|line| line.contains('.')).collect();
+            let gone: Vec<_> = about.into_iter().filter_map(|line| own.forget(line)).collect();
+            if !gone.is_empty() {
+                lines.push(format!("{whole} · {} is gone, because the people of this service stand in a file, and it erases nobody.", gone.join(", ")));
+            }
+        } else if open.contains(&name) && about::alone(sheet) && rows.iter().any(|(own, _, each)| *own == name && (*each || sheet.get("within.field") == Some("none"))) {
+            own.set(WHOM, "owner").expect("one of the words");
+            lines.push(format!("{whole} · {WHOM}=owner, because nobody but the owner reads such a record."));
+        }
+        if own != *sheet {
+            held.put(&ACCESS.place(name, FORM), file::write(name, &own))?;
+        }
+    }
+    Ok(lines)
+}
+
+/// What an erasure takes and leaves of this kind, or the question with its answers. Then the line
+/// is open here, and no file has it. Nothing for another form, for a service whose people stand in
+/// a file, and as long as nobody declares the record.
+fn whom(root: &Path, whole: &str, sheet: &mut Sheet) -> Vec<String> {
+    let Some(name) = whole.strip_prefix(ACCESS.folder).and_then(|name| name.strip_prefix('/')) else { return Vec::new() };
+    let Ok(forms) = Forms::read(root).map(|forms| forms.with(whole, Some(sheet.clone()))) else { return Vec::new() };
+    let open = sheet.get(WHOM).is_none();
+    if !forms.rows().iter().any(|(own, ..)| *own == name) {
+        return Vec::new();
+    }
+    if open {
+        sheet.leave(WHOM);
+    }
+    let all = about::declared(root, &forms);
+    match all.contains_key(name) {
+        false => Vec::new(),
+        true if open => about::question(&all, name),
+        // Whatever is wrong with it, a check says.
+        true => about::of(&all, name).unwrap_or_default(),
+    }
 }
 
 /// What a check says about a form that somebody filled, with the sources of the project.
@@ -393,7 +469,12 @@ fn foreseen(
     // that value or its field is nobody's mistake.
     let (mut trial, mut open) = (sheet.clone(), BTreeSet::new());
     for (name, field, _) in sheet.rows().into_iter().filter(|(.., value)| value.is_none()) {
-        let value = if field.accepts.contains("none") { "none" } else { field.example };
+        let value = match field.accepts.contains("none") {
+            true => "none",
+            // The one answer that every kind can have.
+            false if name == WHOM => "nobody",
+            false => field.example,
+        };
         trial.set(&name, value).ok()?;
         open.extend([name, value.to_owned()]);
         open.remove("none");
@@ -482,25 +563,9 @@ fn alone(root: &Path, whole: &str, sheet: &Sheet) -> Option<Vec<String>> {
     Some(fields.filter(|own| !sheet.places().contains_key(own)).collect())
 }
 
-/// The fields of the record that a form is about, in their order. A module that
-/// holds only types declares it.
+/// The fields of the record that a form is about, in their order.
 fn recorded(root: &Path, name: &str) -> Option<Vec<String>> {
-    let sources = crate::project::load(root).ok()?;
-    let types = sources.iter();
-    let types = types.filter_map(|(module, text)| crate::equations::data(module, text).ok());
-    let all: Vec<_> = types.flat_map(|module| module.definitions).collect();
-    all.iter().find_map(|item| match &item.definition {
-        aiv_core::ast::Definition::CustomType(own) if form::text_of(&own.name) == name => {
-            let [one] = &own.constructors[..] else {
-                return None;
-            };
-            let label = |field: &aiv_core::ast::RecordConstructorArg<()>| {
-                Some(field.label.as_ref()?.1.to_string())
-            };
-            one.arguments.iter().map(label).collect()
-        }
-        _ => None,
-    })
+    Some(about::recorded(root, name)?.into_iter().map(|(field, _)| field).collect())
 }
 
 /// How somebody names the first part of a form that needs one.
@@ -515,7 +580,7 @@ fn first(kind: &Kind, whole: &str, sheet: &Sheet) {
 }
 
 /// What one field is about, in the words of the Kit.
-fn about(kind: &Kind, name: &str, sheet: &Sheet) -> Result<(), Problem> {
+fn tells(kind: &Kind, name: &str, sheet: &Sheet) -> Result<(), Problem> {
     let Some(field) = kind.about(name) else {
         return kind.judge(name, "none").map(|_| ());
     };

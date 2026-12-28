@@ -197,7 +197,7 @@ fn a_view_gets_the_fields_of_the_form() {
     projects::fill(root, "web/tasks", &["owned=2"]);
     projects::fill(root, "access/task", &["title=owner", "notes=owner"]);
     kit(root, &["check"], true);
-    projects::fill(root, "access/task", &["share.by=owner"]);
+    projects::fill(root, "access/task", &["share.by=owner", "about.whom=owner"]);
     assert_eq!(first(root), "T001 · html.a takes parts, and this is a Result. Match it with case, Ok(x) and Error(_).");
     // Without a list in the service there is none for a page.
     projects::fill(root, "access/task", &["share.by=none"]);

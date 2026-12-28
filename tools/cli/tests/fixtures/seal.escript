@@ -15,10 +15,12 @@ main([]) ->
     accumulated(),
     derived(),
     keys(),
+    person(),
     silent(),
     versions(),
     guesses(),
     parts(),
+    holders(),
     heads(),
     names(),
     bytes(),
@@ -55,25 +57,26 @@ random(Size) -> crypto:strong_rand_bytes(Size).
 keys() ->
     [Root, Next] = [random(32), random(32)],
     [Shop, Desk] = [seal_scope([<<"postgres">>, Name]) || Name <- [<<"shop">>, <<"desk">>]],
-    [{?SEALS, 1, Seals}, {?FINDS, 1, Finds}, {?REFERS, 1, Refers}] = Keys = seal_new(),
-    3 = length(lists:usort([Seals, Finds, Refers])),
-    [Mark, Sealed] = Row = seal_wrap(Root, Shop, <<"typed">>, Keys),
-    {8, 152} = {byte_size(Mark), byte_size(Sealed)},
+    [{?SEALS, 1, Seals}, {?FINDS, 1, Finds}, {?WRAPS, 1, Wraps}, {?REFERS, 1, Refers}] = Keys = seal_new(),
+    4 = length(lists:usort([Seals, Finds, Wraps, Refers])),
+    [Mark, <<1, _/binary>> = Sealed] = Row = seal_wrap(Root, Shop, <<"typed">>, Keys),
+    {8, 297} = {byte_size(Mark), byte_size(Sealed)},
     Keys = seal_unwrap(Root, Shop, <<"typed">>, Row),
     Keys = seal_unwrap(Next, Shop, <<"typed">>, seal_wrap(Next, Shop, <<"typed">>, Keys)),
     other_root = seal_unwrap(Next, Shop, <<"typed">>, Row),
     other_root = seal_unwrap(Root, Desk, <<"typed">>, Row),
     closed = seal_unwrap(Root, Desk, <<"typed">>, [seal_mark(Root, Desk), Sealed]),
     closed = seal_unwrap(Root, Shop, <<"other">>, Row),
+    closed = seal_unwrap(Root, Shop, <<"typed">>, [Mark, <<>>]),
     [begin
         <<Before:At/binary, Byte, After/binary>> = Sealed,
         closed = seal_unwrap(Root, Shop, <<"typed">>, [Mark, <<Before/binary, (Byte bxor 1), After/binary>>])
     end || At <- lists:seq(0, byte_size(Sealed) - 1)],
     %% After a leak only the key for the references to people stays. A value of before does not open
     %% any more, and a service with the old keys has another proof.
-    [{?SEALS, 2, NextSeals}, {?FINDS, 2, NextFinds}, {?REFERS, 1, Refers}] = Renewed = seal_renew(Keys),
-    [{?SEALS, 1, _}, {?FINDS, 1, _}, {?REFERS, 1, Refers}] = seal_renew([{?SEALS, 255, Seals}, {?FINDS, 255, Finds}, {?REFERS, 1, Refers}]),
-    5 = length(lists:usort([Seals, Finds, Refers, NextSeals, NextFinds])),
+    [{?SEALS, 2, NextSeals}, {?FINDS, 2, NextFinds}, {?WRAPS, 2, NextWraps}, {?REFERS, 1, Refers}] = Renewed = seal_renew(Keys),
+    [{?SEALS, 1, _}, {?FINDS, 1, _}, {?WRAPS, 1, _}, {?REFERS, 1, Refers}] = seal_renew([{?SEALS, 255, Seals}, {?FINDS, 255, Finds}, {?REFERS, 1, Refers}]),
+    7 = length(lists:usort([Seals, Finds, Wraps, Refers, NextSeals, NextFinds, NextWraps])),
     %% No key ever has the number 0, which in front of a value is free for another form.
     [] = [Last || Last <- lists:seq(0, 255), {_, 0, _} <- seal_renew([{?SEALS, Last, Seals}, {?REFERS, 1, Refers}])],
     [Before, After] = [seal_keys(Shop, <<"typed">>, Own) || Own <- [Keys, Renewed]],
@@ -82,19 +85,74 @@ keys() ->
     refused(Before, seal_frame(After, 0, command(<<"one">>, 0))),
     {1, 2, Refers, Refers} = {maps:get(number, Before), maps:get(number, After), maps:get(refers, Before), maps:get(refers, After)}.
 
+%% The row of a person opens for their number alone, and every name leaves the same size.
+person() ->
+    [Shop, Desk] = [seal_scope([<<"postgres">>, Name]) || Name <- [<<"shop">>, <<"desk">>]],
+    Service = seal_new(),
+    #{people := Here} = Seal = seal_keys(Shop, <<"typed">>, Service),
+    [Ana, Bob] = [seal_person(random(16)) || _ <- [1, 2]],
+    Keys = seal_somebody(Seal, <<"ana">>),
+    [{?SEALS, 1, <<_:32/binary>>}, {?REFERS, 1, <<Refers:16/binary>>}, {?NAMES, 1, <<"ana">>}] = Keys,
+    <<1, Sealed/binary>> = Row = seal_keep(Here, Ana, Keys),
+    Keys = seal_kept(Here, Ana, Row),
+    #{name := <<"ana">>, refers := Refers} = seal_who(Keys),
+    %% Another person, the service, no row at all, another namespace or program with the same keys,
+    %% the same key under another number, and the key that seals everything else.
+    closed = seal_kept(Here, Bob, Row),
+    closed = seal_kept(Here, seal_service(), Row),
+    closed = seal_kept(Here, Ana, nil),
+    [closed = seal_kept(maps:get(people, seal_keys(Scope, Shape, Service)), Ana, Row) || {Scope, Shape} <- [{Desk, <<"typed">>}, {Shop, <<"other">>}]],
+    #{seals := #{1 := Key}} = Here,
+    closed = seal_kept(Here, Ana, <<2, Sealed/binary>>),
+    closed = seal_kept(Here#{number := 2, seals := #{2 => Key}}, Ana, <<2, Sealed/binary>>),
+    closed = seal_kept(Seal, Ana, Row),
+    closed = seal_kept(Here, Ana, seal_keep(Seal#{scope := [Shop, <<"typed">>]}, Ana, Keys)),
+    Longest = seal_somebody(Seal, binary:copy(<<"n">>, 128)),
+    %% The longest name still leaves room for a day, a state and a second key.
+    [297] = lists:usort([byte_size(seal_keep(Here, Ana, Own)) || Own <- [Longest ++ [{7, 1, <<0:64>>}, {8, 1, <<1>>}, {?SEALS, 2, random(32)}]
+        | [seal_somebody(Seal, binary:copy(<<"n">>, Size)) || Size <- [1, 3, 64, 127, 128]]]]),
+    %% A row says something that this program does not know, such as that somebody is closed. Then it
+    %% takes nothing from it. What a row says from 128 on it may pass over.
+    [closed = seal_kept(Here, Ana, seal_keep(Here, Ana, Keys ++ [{Use, 1, <<"until some day">>}])) || Use <- [0, 7, 127]],
+    [More = seal_kept(Here, Ana, seal_keep(Here, Ana, More)) || Use <- [128, 255], More <- [Keys ++ [{Use, 1, <<"a note">>}]]],
+    %% Nobody is somebody without the 16 bytes, and the failure shows no key.
+    [closed = seal_who(lists:keydelete(Use, 1, Keys)) || Use <- [?REFERS, ?NAMES]],
+    %% Two people called the same have nothing in common.
+    [{_, _, One}, {_, _, Two} | _] = Keys,
+    [{_, _, Three}, {_, _, Four} | _] = seal_somebody(Seal, <<"ana">>),
+    4 = length(lists:usort([One, Two, Three, Four])),
+    %% Another name keeps the rest. A leak ends only the key for their data, and the one of their row.
+    [{?SEALS, 1, One}, {?REFERS, 1, Two}, {?NAMES, 1, <<"ana.gil">>}] = seal_called(Keys, <<"ana.gil">>),
+    #{people := Later} = Renewed = seal_keys(Shop, <<"typed">>, seal_renew(Service)),
+    [{?SEALS, 2, Five}, {?REFERS, 1, Two}, {?NAMES, 1, <<"ana">>}] = seal_beside(Renewed, Keys),
+    false = Five =:= One,
+    closed = seal_kept(Later, Ana, Row).
+
 %% Whatever fails while it holds keys shows none of them, neither in its reason nor in its trace.
 silent() ->
     Keys = seal_new(),
     Seal = seal_keys(<<"shop">>, <<"typed">>, Keys),
     [I, K, V, <<_, Rest/binary>> = Frame] = seal_frame(Seal, 0, command(<<"one">>, 0)),
     Cut = binary:part(Frame, 0, 60),
+    %% The keys of people are in the same map. Whose key is missing or another one is no secret.
+    {[Ana, Bob], Own} = {[seal_person(<<Who:128>>) || Who <- [1, 2]], random(32)},
+    Of = fun(Holder) -> Seal#{holders => #{Holder => {1, seal_key(Own)}}} end,
+    Value = maps:get(<<"value">>, command(<<"one">>, 0)),
+    Hers = fun(At) -> seal_frame(Of(At), 0, command(<<"one">>, 0), seal_texts(command(<<"one">>, 0), [{[Ana], Value}])) end,
+    [_, _, _, Whole] = About = Hers(Ana),
+    {Parts, _} = open_head(Seal, 0, [I, K, V, byte_size(Whole), Whole]),
+    Zeros = <<(binary:part(Whole, 0, byte_size(Whole) - 100))/binary, 0:800>>,
+    Part = fun(Bytes) -> open_parts(Of(Ana), 0, [I, K, V, Bytes], Parts, fun(_, _) -> true end) end,
     Tries = [fun() -> open_frame(Seal, 0, [I, K, V, Bytes]) end || Bytes <- [Cut, <<7, Rest/binary>>, <<0, Rest/binary>>, <<Frame/binary, 0:(?MAX_SEALED * 8)>>]]
         ++ [fun() -> open_head(Seal, 0, [I, K, V, byte_size(Frame), Bytes]) end || Bytes <- [Cut, <<7, Rest/binary>>]]
         ++ [fun() -> seal_frame(Seal, 0, One, [<<>>, <<>>]) end || One <- [#{}, #{<<"value">> => #{}}]]
-        ++ [fun() -> seal_keys(<<"shop">>, <<"typed">>, Keys ++ [{?FINDS, 2, random(32)}]) end],
+        ++ [fun() -> seal_keys(<<"shop">>, <<"typed">>, Keys ++ [{?FINDS, 2, random(32)}]) end, fun() -> Hers(Bob) end]
+        ++ [fun() -> Part(Bytes) end || Bytes <- [Zeros, binary:part(Whole, 0, 20), binary:part(Whole, 0, byte_size(Whole) - 1), <<>>]]
+        ++ [fun() -> open_frame(Other, 0, About) end || Other <- [Seal, Of(Bob), (Of(Ana))#{holders := #{Ana => {2, seal_key(Own)}}}, (Of(Ana))#{holders := #{Ana => {1, seal_key(random(32))}}}]],
     [begin
         Shown = try Try() of _ -> opened catch _:Reason:Stack -> term_to_binary({Reason, Stack}) end,
-        [nomatch = binary:match(Shown, Key) || {_, _, Key} <- Keys]
+        false = Shown =:= opened,
+        [nomatch = binary:match(Shown, Key) || Key <- [Own | [Key || {_, _, Key} <- Keys]]]
     end || Try <- Tries].
 
 %% A namespace with the keys of two generations.
@@ -184,6 +242,8 @@ parts() ->
         {[<<"address">>, <<"phone">>, <<"total">>], fun(Size, Names) -> [[Size, [], Names]] end},
         {[<<"address">>, <<"total">>], fun(Size, Names) -> [[Size, [<<"01">>], Names]] end},
         {[<<"address">>, <<"total">>], fun(Size, Names) -> [[Size, [], Names], [0, [], []]] end},
+        {[<<"address">>, <<"total">>], fun(Size, Names) -> [[Size, [], Names, <<"more">>]] end},
+        {[<<"address">>, <<"total">>], fun(Size, Names) -> [[Size, [], Names], [0, [<<"01">>], [], <<"more">>]] end},
         {[<<"address">>, <<"total">>], fun(_, _) -> [] end}]],
     {Command, _} = open_frame(Seal, 0, forged(Seal, Command, [<<"address">>, <<"total">>], fun(Size, Names) -> [[Size, [], Names]] end)).
 
@@ -191,11 +251,68 @@ forged(#{seals := Keys, number := Number} = Seal, Command, Names, Told) ->
     [I, K, V] = Row = seal_metadata(Seal, Command),
     [About, Fields] = seal_texts(Command),
     {Key, Nonce} = {maps:get(Number, Keys), random(24)},
-    Part = seal_text(Key, random(24), seal_part(Seal, Number, 0, Row, Nonce, Names), seal_pad(Fields)),
+    Part = seal_text(Key, random(24), seal_part(Seal, Number, 0, Row, Nonce, [], Names), seal_pad(Fields)),
     Parts = iolist_to_binary(json:encode(Told(byte_size(Part), Names))),
     Text = seal_pad([<<(byte_size(Parts)):32>>, Parts, About]),
     Size = iolist_size(Text) + 40,
     [I, K, V, <<Number, Size:24, (seal_text(Key, Nonce, seal_head(Seal, Number, 0, Row, Size), Text))/binary, Part/binary>>].
+
+%% A version about two people and about a record that stands for a third one. Each part opens with
+%% the key of its holder, and only in its own version.
+holders() ->
+    Seal = space(<<"shop">>),
+    [Ana, Bob, Client] = All = [seal_person(<<1:128>>), seal_person(<<2:128>>), <<3, 1:128>>],
+    Keys = #{Holder => {2, seal_key(random(32))} || Holder <- All},
+    Ours = Seal#{holders => Keys},
+    Ask = {operation, <<"call">>, #{<<"phone">> => <<"600000123">>}},
+    %% Bob has sent the request, and nothing in it is about him.
+    Values = [{[], #{<<"total">> => 10}}, {[Ana], #{<<"address">> => <<"Calle Mayor 1">>, <<"name">> => <<"Ana">>}}, {[Bob], #{}}, {[Client], #{<<"note">> => <<"Late">>}}],
+    Command = (command(<<"one">>, 0))#{<<"value">> := lists:foldl(fun({_, Value}, Known) -> maps:merge(Known, Value) end, #{}, Values), <<"asked">> => Ask},
+    [_ | Laid] = Texts = seal_texts(Command, Values),
+    [I, K, V, Frame] = Row = seal_frame(Ours, 0, Command, Texts),
+    {#{<<"value">> := Value, <<"asked">> := Asked} = Opened, Texts} = open_frame(Ours, 0, Row),
+    Value = maps:get(<<"value">>, Command),
+    %% The digest of the request needs the salt of every part.
+    Asked = seal_asked(Laid, Ask),
+    [false = Asked =:= seal_asked(lists:delete(Part, Laid), Ask) || Part <- Laid],
+    %% The seal passes on whatever a head says. Which names it can have is for the host.
+    Longer = Command#{<<"later">> => [1, 2]},
+    {#{<<"later">> := [1, 2]}, Kept} = open_frame(Ours, 0, seal_frame(Ours, 0, Longer, seal_texts(Longer, Values))),
+    {#{<<"later">> := [1, 2]}, Kept} = open_frame(Ours, 0, seal_frame(Ours, 0, Longer, Kept)),
+    %% Whoever is erased takes their fields along and nothing else, and another seal has nothing in their place.
+    Gone = Ours#{holders := Keys#{Ana := erased}},
+    {#{<<"value">> := Left}, [About | Rest]} = open_frame(Gone, 0, Row),
+    Left = Value#{<<"address">> := null, <<"name">> := null},
+    {[Ana], [<<"address">>, <<"name">>], erased} = lists:nth(2, Rest),
+    [About, {[], [<<"address">>, <<"name">>, <<"total">>], _}, {[Bob], [], _}, {[Client], [<<"note">>], _}] = Settled = seal_settled([About | Rest]),
+    {#{<<"value">> := Left}, Settled} = open_frame(Gone, 0, seal_frame(Gone, 0, Opened, Settled)),
+    %% Without the key of somebody, with the one of somebody else or with another number of it nothing opens.
+    {_, Theirs} = maps:get(Ana, Keys),
+    [refused(Ours#{holders := Other}, Row) || Other <- [#{}, maps:remove(Ana, Keys), Keys#{Ana := maps:get(Bob, Keys)}, Keys#{Ana := {1, Theirs}}]],
+    refused(Seal, Row),
+    %% Another version with the same people and the same sizes. No part and no head goes into the other one.
+    [I, K, V, Second] = seal_frame(Ours, 0, Command, seal_texts(Command, Values)),
+    Pieces = fun(<<Number, Size:24, Head:Size/binary, Parts/binary>>) ->
+        {Sizes, _} = open_head(Ours, 0, [I, K, V, byte_size(Frame), Frame]),
+        {Split, <<>>} = lists:mapfoldl(fun({_, _, Own}, Bytes) -> <<Part:Own/binary, More/binary>> = Bytes, {Part, More} end, Parts, Sizes),
+        [<<Number, Size:24, Head/binary>> | Split]
+    end,
+    {First, Other} = {Pieces(Frame), Pieces(Second)},
+    Frame = iolist_to_binary(First),
+    [refused(Ours, [I, K, V, iolist_to_binary(lists:sublist(First, At - 1) ++ [lists:nth(At, Other)] ++ lists:nthtail(At, First))]) || At <- lists:seq(1, 5)],
+    %% Two parts of one version in each other's place, and a part cut off.
+    [One, Two, Three, Four, Five] = First,
+    [refused(Ours, [I, K, V, iolist_to_binary(Mixed)]) || Mixed <- [[One, Three, Two, Four, Five], [One, Two, Three, Four], [One, Two, Three, Four, Five, Five]]],
+    %% Whoever has the key of the service can write heads. The host refuses one that has two readings:
+    %% a holder or a field twice, another order, two holders of one part, and no holder at all.
+    Sealed = fun(Parts) -> try seal_frame(Ours, 0, Command, [About | Parts]) of _ -> sealed catch error:_ -> refused end end,
+    sealed = Sealed(Laid),
+    [Mine, Hers, His, Its] = Laid,
+    [refused = Sealed(Parts) || Parts <- [[], [Mine, Mine], [Hers, Mine], [Mine, His, Hers], [Mine, Hers, setelement(2, His, [<<"name">>])], [setelement(2, Hers, [<<"name">>, <<"address">>])],
+        [setelement(1, Hers, [Ana, Bob])], [setelement(1, Its, [seal_service()])], [setelement(1, Its, [<<3, 1:120>>])], [setelement(1, Its, [<<4, 1:128>>])]]],
+    %% A head says of a part what is in it. With another name in the head the part does not open.
+    [Renamed] = [setelement(2, Part, [<<"address">>, <<"email">>]) || {[Holder], _, _} = Part <- Laid, Holder =:= Ana],
+    refused(Ours, seal_frame(Ours, 0, Command, [About, Mine, Renamed, His, Its])).
 
 %% A list opens the head alone. It has no field of the program, and it knows the whole size.
 heads() ->
@@ -204,7 +321,7 @@ heads() ->
     <<_, Size:24, _/binary>> = Frame,
     Start = binary:part(Frame, 0, 4 + Size),
     true = Size < 1000,
-    {[<<"address">>, <<"total">>], About} = open_head(Seal, 0, [I, K, 1, byte_size(Frame), Start]),
+    {[{[], [<<"address">>, <<"total">>], _}], About} = open_head(Seal, 0, [I, K, 1, byte_size(Frame), Start]),
     #{<<"id">> := <<"request-one-0">>, <<"key">> := <<"one">>, <<"version">> := 0, <<"actor">> := <<"somebody">>, <<"kind">> := <<"order">>} =
         Said = json:decode(About),
     5 = map_size(Said),

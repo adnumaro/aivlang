@@ -70,7 +70,7 @@ aivk walk shop
 modules/sitemap · 5 of 5 filled.
 modules/asks · 5 of 5 filled.
 modules/site · 5 of 5 filled.
-pages/sitemap · 12 of 12 filled.
+pages/sitemap · 13 of 13 filled.
 acts/asks · 4 of 4 filled.
 Y008 · html.ul is empty, so nobody can tell whether there is nothing or something is missing. When the list has no items, write a sentence in its place, as html.p("No results").
   src/site.aivl:8:36 · site.tasks · /desk/
@@ -103,6 +103,8 @@ The walk divides a list into pages itself. Which record and which field a person
 Nobody writes them. The Kit starts from a plain task and changes one field after the other. It tries each alternative of a type, a value and none, a list with nothing in it, a very long word and a text with `<` in it. It also tries each number that stands in the rule or in the view, with the one before and the one after it. If the program asks for the time, that is one of these numbers. The [rule of the service](transactions-and-votes.md) then decides. Only what it accepts is a record, as a new one or as a change of another one. So the walk never shows a finished task that nobody could finish.
 
 The Kit goes on until nothing new comes up: no value of a field, no two alternatives of two fields together, and no alternative together with a number. If an alternative is still missing then, it changes up to three fields at once to find it.
+
+If the forms say that a field goes [when somebody is erased](access-and-roles.md#whom-a-record-is-about), there is also a record without it, whatever the rule says about that. So a page that shows it badly is a finding. For [who learns a field](#who-learns-a-field-that-they-may-not-read) that is no value, so nobody learns one from it.
 
 With several kinds, a record comes after the one in which it lies. Most of them lie in the record that an operator starts or in one that everybody may see, and one lies in a record of somebody else. In a list nobody has more records of their own than the service lets them create. If the walk found more different ones than all these people together may have, it says so in the line `Not shown`.
 

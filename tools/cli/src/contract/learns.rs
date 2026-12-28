@@ -48,7 +48,9 @@ pub fn learns(root: &Path, learned: &Learned) -> Result<Vec<String>, Diagnostic>
             now = now.with(&whole, Some(sheet));
         }
     }
-    let rows = Approval::of(&now)?.changes(&Approval::of(&before)?);
+    // What an erasure leaves is the same before and after.
+    let of = |forms: &Forms| Approval::of(forms, Vec::new());
+    let rows = of(&now)?.changes(&of(&before)?);
     let said = (!rows.is_empty()).then(|| CHANGED.to_owned());
     Ok(said.into_iter().chain(rows).collect())
 }
