@@ -32,7 +32,7 @@ If something has changed since you read it, such as a new record of hers, the co
 
 From then on Ana is *closed*. Nobody gets anything of hers. Her tokens and her sessions in browsers are gone. A record that is about her as a whole is not there any more, and a field that is about her says `Error(Nil)`. Her name is free, and whoever gets it has nothing of hers.
 
-Others go on. Nobody creates a record that is about her as a whole. Whoever changes a record with a field about her does not see that field and cannot write into it. The service keeps what it had in the new version, under her key. So it still opens her key, for this and for the commands of an operator that check or encrypt every version. It gives nothing of that to anybody.
+Others go on. Nobody creates a record that is about her as a whole. Whoever changes a record with a field about her does not see that field and cannot write into it. The service keeps what it had in the new version, under her key. So it still opens her key for this, to recognize a request that comes a second time, and for the commands of an operator that check or encrypt every version. It gives nothing of that to anybody.
 
 For 7 days you can take her back:
 

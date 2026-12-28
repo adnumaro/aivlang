@@ -237,7 +237,7 @@ impl Target {
             let digest = runtime::shape_id(&format!("aiv/erase\n{}\n{holder}\n{}", plan.namespace, lines.join("\n")));
             match expect {
                 None => {
-                    lines.iter().for_each(|line| show::say(Name(line).into()));
+                    lines.into_iter().for_each(|line| show::say((&Message::from(line)).into()));
                     show::whole(shown!["Nothing has changed yet. To begin: aivk people erase ", Name(whom), " PROJECT --postgres ", Name(plan.namespace), " --expect ", Name(&digest)]);
                     return Ok(());
                 }

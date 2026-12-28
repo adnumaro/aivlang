@@ -460,8 +460,10 @@ fn the_end_leaves_nothing_of_somebody() {
     // No version names them, and what is about others opens with the same text under the same key.
     let parts = all.site.opened(&["parts"]);
     assert!(!parts.contains("erased") && !parts.contains(name), "{parts}");
-    let now: String = parts.lines().filter(|line| !line.contains(&bill) && !line.contains(&diary) && !line.contains(&all.b)).map(|line| format!("{line}\n")).collect();
-    assert_eq!(now, others.lines().filter(|line| !line.contains(&bill) && !line.contains(&diary)).map(|line| format!("{line}\n")).collect::<String>());
+    let rest = |all: &str, theirs: &[&String]| all.lines().filter(|line| !theirs.iter().any(|key| line.contains(*key))).map(|line| format!("{line}\n")).collect::<String>();
+    let theirs = [&bill, &diary, &all.b, &all.other];
+    assert_eq!(rest(&parts, &theirs), rest(&others, &theirs));
+    assert_eq!(all.parts(&all.other), ["1 editor=phone nobody=address,client,practice,total owner=remark"]);
     let left = ["owner", "editor", "member"].map(|reader| all.everything(reader));
     for (before, after) in seen.iter().zip(&left) {
         // The bill and the note of others are the same for everybody, although the erased one has changed one.
@@ -616,11 +618,12 @@ fn a_command_that_somebody_kills_goes_on() {
 fn whoever_reads_for_longer_is_in_the_way_of_the_end() {
     let mut all = practice(&[]);
     let client = format!("client={}", all.a);
-    let row: String = all.site.app.space.one("SELECT encode(sealed, 'hex') FROM $S.keys WHERE substr(holder, 1, 1) = '\\x03' ORDER BY ctid LIMIT 1");
     let schema: String = all.site.app.space.one("SELECT '$S'::text");
     let stands = |all: &Practice| all.site.audited(&[]).unwrap()["erasures"].clone();
     all.site.at_once();
     all.site.close(&client);
+    // The row of now has the key too, and it is the last one of `keys` that changed.
+    let row: String = all.site.app.space.one("SELECT encode(sealed, 'hex') FROM $S.keys ORDER BY age(xmin) LIMIT 1");
     let mut backup = postgres::Client::connect(&std::env::var("AIV_TEST_DATABASE_URL").unwrap(), postgres::NoTls).unwrap();
     backup.batch_execute(&format!("BEGIN; LOCK TABLE {schema}.contract, {schema}.keys IN ACCESS SHARE MODE")).unwrap();
     let why = all.site.due().unwrap_err();
@@ -771,8 +774,11 @@ fn a_restore_brings_nobody_back() {
 
     backup(&mut all, "$S", "kept_$S");
     assert!(all.seen("clients").is_some() && all.seen("bills").unwrap()["total"] == 5, "both are back");
-    let why = all.site.audited(&["--erased", &list]).unwrap_err();
-    assert!(why.starts_with("P468 · 2 holders of this list are not erased in these tables."), "{why}");
+    let compared = |all: &Practice, says: &str| {
+        let why = all.site.audited(&["--erased", &list]).unwrap_err();
+        assert!(why.contains("\"P468\"") && why.contains(says), "{why}");
+    };
+    compared(&all, "2 holders of this list are not erased in these tables.");
     assert_eq!(all.site.audited(&[]).unwrap()["erasures"]["erased"], 0, "nothing in the tables says it");
     let again: Value = serde_json::from_str(&all.site.erase(&["--from", &list], &[]).unwrap()).unwrap();
     assert_eq!((&again["erased"], &again["missing"]), (&json!(2), &json!(0)));
@@ -784,8 +790,7 @@ fn a_restore_brings_nobody_back() {
     assert_eq!(serde_json::from_str::<Value>(&all.site.erase(&["--from", &list], &[]).unwrap()).unwrap()["erased"], 0);
     let short: String = fs::read_to_string(&list).unwrap().lines().take(1).map(|line| format!("{line}\n")).collect();
     fs::write(&list, short).unwrap();
-    let why = all.site.audited(&["--erased", &list]).unwrap_err();
-    assert!(why.starts_with("P468 · 1 holder is erased, and this list does not have it."), "{why}");
+    compared(&all, "1 holder is erased, and this list does not have it.");
     all.run("DROP SCHEMA kept_$S CASCADE");
 }
 
@@ -804,8 +809,8 @@ fn damage_is_named_and_stops_no_erasure() {
     all.site.close(&format!("client={}", all.b));
     let why = all.site.due().unwrap_err();
     assert!(why.starts_with("P469 · Everybody is erased") && why.contains(&format!("ledger WHERE request_id='\\x{}'", ids[5])), "{why}");
-    assert_eq!(all.parts(&all.other), ["1 editor=phone nobody=address,client,practice,total owner=remark"]);
     all.run(&turn(ids[5], "40"));
+    assert_eq!(all.parts(&all.other), ["1 editor=phone nobody=address,client,practice,total owner=remark"]);
     assert_eq!(all.site.audited(&[]).unwrap()["erasures"]["erased"], 1);
     // The last part of a bill is the one about its client and has 104 bytes. Before it lies the one of the
     // editor or of the owner of the practice.

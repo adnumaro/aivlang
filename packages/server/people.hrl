@@ -1429,14 +1429,15 @@ people_taken({postgres, Pool, {Schema, Seal}}, K, Label) ->
     end.
 
 %% The version that a request has left, with its texts. Without a row there is nothing in it. The
-%% caller has looked at the rights.
+%% caller has looked at the rights. It compares the digest of the request, for which it takes the salts
+%% of all parts, also of somebody who is closed, and gives nothing else of them to anybody.
 people_receipt({postgres, Pool, {Schema, Seal}}, Request) ->
     Ask = fun(Of, Sql, Given) -> people_query(Pool, Of, Sql, Given) end,
     case Ask(<<"aiv_people_receipt">>, <<
         "SELECT " ?AIV_COLUMNS " FROM ", Schema/binary, ".ledger WHERE request_id=$1"
     >>, [seal_index(Seal, <<"request">>, Request)]) of
         #{rows := []} -> {#{}, []};
-        #{rows := [Row]} -> pg_auth_frame(people_frames(Ask, Schema, Seal, [Row]), Row)
+        #{rows := [Row]} -> pg_auth_frame(seal_carries(people_frames(Ask, Schema, Seal, [Row])), Row)
     end.
 
 %% Whether the token belongs to somebody, after a refusal that does not say it.
