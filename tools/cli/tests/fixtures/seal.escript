@@ -260,6 +260,10 @@ holders() ->
     %% The digest of the request needs the salt of every part.
     Asked = seal_asked(Laid, Ask),
     [false = Asked =:= seal_asked(lists:delete(Part, Laid), Ask) || Part <- Laid],
+    %% What a head says can have one more entry some day. It comes out as it is, also after another seal.
+    Longer = Command#{<<"later">> => [1, 2]},
+    {#{<<"later">> := [1, 2]}, Kept} = open_frame(Ours, 0, seal_frame(Ours, 0, Longer, seal_texts(Longer, Values))),
+    {#{<<"later">> := [1, 2]}, Kept} = open_frame(Ours, 0, seal_frame(Ours, 0, Longer, Kept)),
     %% Whoever is erased takes their fields along and nothing else, and another seal has nothing in their place.
     Gone = Ours#{holders := Keys#{Ana := erased}},
     {#{<<"value">> := Left}, [About | Rest]} = open_frame(Gone, 0, Row),

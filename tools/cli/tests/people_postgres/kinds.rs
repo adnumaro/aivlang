@@ -899,7 +899,7 @@ fn a_blog_has_drafts_that_visitors_do_not_see_and_comments() {
 
 impl Site {
     /// Another host of the same service, whose first message with these words stops.
-    fn held(&mut self, words: &'static str) -> (Host, super::keys::Between) {
+    pub(super) fn held(&mut self, words: &'static str) -> (Host, super::keys::Between) {
         let way = between(&self.app, words);
         self.app.through = Some(way.port);
         let host = self.app.serve();

@@ -221,13 +221,14 @@ people_passed(Ns, Seal, #{tag := Tag, about := About} = K, Key, Who, Keys) ->
                 {_, _, Parts} = people_head(Seal, K, Key, Row),
                 Whose = #{Field => Holder || {[Holder], Names, _} <- Parts, Field <- Names},
                 [throw({aiv_refused, {lost, people_where(<<"keys">>, [Holder])}}) || _ := Holder <- Whose, not is_map_key(Holder, All)],
+                %% A record that went with somebody is not there, whoever has a role on it.
+                [throw({aiv_refused, gone}) || Field <- people_going(K), #{Field := Holder} <- [Whose], map_get(Holder, All) =:= erased],
                 {#{<<"value">> := Value} = Command, _} = pg_auth_frame(Keyed, Row),
                 Theirs = lists:sort([Field || Field := owner <- About, is_map_key(Field, Whose), map_get(Field, Whose) =/= element(1, Me)]),
                 Passing = [Field || Field <- Theirs, map_get(Field, Value) =/= null],
                 case Theirs of
-                    [First | _] when Passing =/= []; map_get(whom, K) =:= owner ->
+                    [First | _] when Passing =/= [] ->
                         Former = map_get(First, Whose),
-                        map_get(Former, All) =:= erased andalso throw({aiv_refused, gone}),
                         Values = people_parts(fun(Field) ->
                             case {lists:member(Field, Theirs), Whose} of
                                 {true, _} -> Me;
@@ -529,17 +530,22 @@ people_load({postgres, _, {Schema, Seal}} = Live, Digest, Wanted, Want) ->
 %% The rows of one statement as records. Many of them lie in the same one, and each record above
 %% is opened once. Whose keys a value takes only the heads say. So that is one more question to
 %% PostgreSQL, and none if all of it is about nobody or about whoever asks.
-people_opened({postgres, Pool, {Schema, Seal}}, Self, Rows, Want) ->
+people_opened({postgres, Pool, {Schema, Seal}} = Live, Self, Rows, Want) ->
     {Records, _} = lists:mapfoldl(fun({K, Row}, Known) -> people_record(Seal, Self, K, Row, Known) end, #{}, Rows),
     Headed = [{Record, people_needs(Record, Want)} || Record <- lists:append(Records)],
     Own = case Self of #{person := Person, opens := Opens} -> #{seal_person(Person) => Opens}; nobody -> #{} end,
     Ask = fun(Name, Sql, Params) -> people_query(Pool, Name, Sql, Params) end,
     #{holders := All} = Keyed = people_keyed(Ask, <<Schema/binary, ".keys">>, Seal#{holders => Own}, [Holder || {_, {_, Needed}} <- Headed, Holder <- Needed]),
     %% The operator learns which row is not there or does not open, and whoever asks gets no such record.
-    [people_told_of(Holder) || Holder <- lists:usort([Holder || {_, {_, Needed}} <- Headed, Holder <- Needed]), not is_map_key(Holder, All)],
+    %% If the namespace has got other keys since the first question, no row is damaged and this
+    %% request is refused.
+    case lists:usort([Holder || {_, {_, Needed}} <- Headed, Holder <- Needed, not is_map_key(Holder, All)]) of
+        [] -> ok;
+        Lost ->
+            _ = people_select(Live, none, <<"aiv_people_who">>, <<>>, <<>>, []),
+            [request_event(#{event => changed_row, row => people_where(<<"keys">>, [Holder])}) || Holder <- Lost]
+    end,
     lists:append([people_filled(Keyed, Record, Needs) || {Record, Needs} <- Headed]).
-
-people_told_of(Holder) -> request_event(#{event => changed_row, row => people_where(<<"keys">>, [Holder])}).
 
 %% A row as a record of this kind, without its value. One whose seal does not open is not there.
 people_record(Seal, Self, #{name := Kind, tag := Tag, reads := Most} = K,
@@ -602,7 +608,7 @@ people_filled(#{holders := All} = Seal, #{kind := Kind, frame := Frame, parts :=
             %% A field that no part names came after this version, and it can be missing.
             Named = lists:append([Names || {_, Names, _} <- Parts]),
             Later = #{Field => null || {Field, {nullable, _}} <- Typed, not lists:member(Field, Named)},
-            [Record#{value => maps:merge(Later, Value)}]
+            [Record#{value => maps:merge(Later, Value), holders => maps:with(Needed, All)}]
     end.
 
 %% The seal with the keys of these holders. Whoever is erased has `erased` in the place of a key, and
@@ -947,7 +953,7 @@ people_changes(#{name := Kind, operated := Operated} = K, Key, Id, V, Ask, Ns, D
             ok = people_refers(K, Old, Next, maps:merge(Found, Given), Digest, Live),
             Bound = Command#{<<"id">> := Request, <<"value">> => Next, <<"actor">> => Actor, <<"kind">> => maps:get(tag, K),
                              <<"made">> => First, <<"asked">> => Ask},
-            Known = case Role of owner -> #{owner => people_me(Self)}; _ -> #{} end,
+            Known = maps:merge(people_same(K, Record, Next), case Role of owner -> #{owner => people_me(Self)}; _ -> #{} end),
             {Keyed, Values, Owned, Owners} = people_laid(Live, Self, K, Record#{whole => people_name(K, Key)}, Known, Next, Input =/= none orelse Next =/= Asked),
             [Index, Entity, Revision, Frame] = seal_frame(Keyed, 0, Bound, seal_texts(Bound, Values)),
             {Rest, Seen} = people_rests(maps:remove({Kind, Key}, Given)),
@@ -1005,6 +1011,14 @@ people_laid({postgres, Pool, {Schema, Seal}}, #{person := Person, opens := Opens
     {Seal#{holders => maps:from_list([{Mine, Opens} | [Holder || _ := {_, _} = Holder <- All]])},
      lists:sort(maps:to_list(case Typed andalso not is_map_key([Mine], Values) of true -> Values#{[Mine] => #{}}; false -> Values end)),
      [Entity || {Entity, _} <- Owns], [Owner || {_, Owner} <- Owns]}.
+
+%% While a record names the same person, the last version says who that is. So nobody looks for a
+%% row, and it still holds after the record of that person got another type and was left behind.
+people_same(#{about := About}, #{value := Old, parts := Parts, holders := Holders}, Next) ->
+    #{Whose => {Holder, map_get(Holder, Holders)}
+      || {[Holder], Names, _} <- Parts, Field <- Names, Whose <- [map_get(Field, About)],
+         case Whose of itself -> true; {named, By, _} -> map_get(By, Old) =:= map_get(By, Next); _ -> false end};
+people_same(_, _, _) -> #{}.
 
 %% The fields of each part. `Of` says for a field whose it is: `nobody`, a holder with their key, or
 %% none if nobody owns the record any more. What is about somebody who is erased, or whom nobody can
@@ -1527,13 +1541,15 @@ people_answer(Conn, Schema, Seal, Others, Rows) ->
         end || Field := _ <- Value}
     end || [_, Entity | _] = Row <- Rows],
     Found = people_wished(Ask, Schema, Seal, lists:usort([Wish || Plan <- Plans, _ := {Sort, _} = Wish <- Plan, Sort =/= holder])),
+    %% Without its owner nobody can say whom the field is about. That is damage, and no erasure.
+    [throw({aiv_unreadable, [<<(people_where(<<"grants">>, [Entity]))/binary, " AND role=3">>]}) || {owner, Entity} := none <- Found],
     Holders = maps:merge(Known, maps:from_list([Holder || _ := {_, _} = Holder <- Found])),
     ByRequest = maps:from_list(lists:zip([Request || [Request | _] <- Rows], Plans)),
     {From, Seal#{holders => Holders}, fun(#{<<"value">> := Value} = Command, _) ->
         Plan = map_get(hd(seal_metadata(Seal, Command)), ByRequest),
         Of = fun(Field) -> case map_get(Field, Plan) of nobody -> nobody; {holder, Holder} -> {Holder, map_get(Holder, Holders)}; Wish -> map_get(Wish, Found) end end,
         %% Nothing is left of whoever is erased, also where it lay under another key.
-        Left = maps:map(fun(Field, One) -> case Of(Field) of {_, erased} -> null; none -> null; _ -> One end end, Value),
+        Left = maps:map(fun(Field, One) -> case Of(Field) of {_, erased} -> null; _ -> One end end, Value),
         seal_told(seal_texts(Command#{<<"asked">> := crypto:strong_rand_bytes(32)}, lists:sort(maps:to_list(people_parts(Of, Left)))))
     end}.
 
@@ -1614,7 +1630,7 @@ people_where(Table, Row) ->
                  _ when is_integer(Value) -> integer_to_binary(Value);
                  _ when Name =:= <<"at">> -> Value;
                  _ -> [<<"\\x">>, binary:encode_hex(Value, lowercase)]
-             end, <<"'">>] || {Name, Value} <- lists:zip(Names, lists:sublist(Row, length(Names)))],
+             end, <<"'">>] || {Name, Value} <- lists:zip(Names, Row, trim)],
     iolist_to_binary([Table, <<" WHERE ">>, lists:join(<<" AND ">>, Tests)]).
 
 %% The old keys made every index and every seal of these rows. Open each one with them

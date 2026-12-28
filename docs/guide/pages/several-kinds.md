@@ -292,7 +292,7 @@ Nobody can create a shop in the service, because it lies in no other record and 
 aivk people own ana shop=main shop --postgres shop
 ```
 
-Ana then stores its first value with the version 0. The source of the pages names the shop as `shop.key("main")`. If a shop with that key is there already, the same command gives it to Ana, and who owned it before has no role in it any more.
+Ana then stores its first value with the version 0. The source of the pages names the shop as `shop.key("main")`. If a shop with that key is there already, the same command gives it to Ana, and who owned it before has no role in it any more. Its values stay. If a field was [about the former owner](access-and-roles.md#whom-a-record-is-about), one more version has it for Ana, and the command says which fields those are. The versions before it stay with the former owner, and so does what lies in the shop until somebody changes it.
 
 These services keep [their people in the database](access-and-roles.md#people-in-the-database).
 
@@ -312,7 +312,7 @@ No command moves records from one type to another. What you leave stays in the d
 
 ## When the forms change
 
-Another `public.when` or `name.field` counts for the records that are there already. `aivk grants` reads the last version of each of them and corrects what the database says about it. No other change of the forms reads the records again.
+Another `public.when` or `name.field` counts for the records that are there already. `aivk grants` reads the last version of each of them and corrects what the database says about it. Another answer to [whom something is about](access-and-roles.md#another-answer) needs a command of its own before that. No other change of the forms reads the records again.
 
 Without `--expect` the command changes nothing. It says what everybody would see, and which number to give:
 

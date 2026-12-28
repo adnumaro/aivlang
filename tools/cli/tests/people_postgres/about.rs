@@ -2,11 +2,11 @@
 //! erased, and what happens if the owner, the client or the answer of a form is another one. The
 //! project is `fixtures/practice`, where every answer stands for a record and for a field. No command
 //! erases anybody yet, so `opened.escript` writes the row that says so.
-use super::keys::renew;
+use super::keys::{WAIT, renew};
 use super::kinds::Site;
 use crate::projects;
 use serde_json::{Value, json};
-use std::fs;
+use std::{fs, thread};
 
 const GONE: Value = Value::Null;
 
@@ -108,6 +108,8 @@ fn an_erasure_takes_what_the_forms_name_and_nothing_else() {
     // The client: their card and the notes about them go, and the address in the bill. Nobody else's.
     all.site.opened(&["erase", "client", &all.a]);
     assert_eq!((all.seen("clients"), all.seen("notes")), (None, None));
+    // What an operation has copied into a record about somebody else stays there.
+    assert_eq!(all.seen("diaries").unwrap()["text"], "222, Street a, Pays late");
     assert_eq!(all.keys("editor", "/clients?within=main"), [all.b.as_str()]);
     let mut left = whole.clone();
     left["address"] = GONE;
@@ -190,6 +192,18 @@ fn a_row_that_is_only_missing_stops_everything_about_it() {
             assert_eq!(all.site.app.space.one::<i64>(count), before, "{what}");
         }
     }
+    // Two clients whose digests somebody has exchanged. A new note is about neither of them, and what
+    // was there still says whose it is.
+    let swap = "UPDATE $S.keys k SET name = o.name FROM $S.keys o WHERE substr(k.holder, 1, 1) = '\\x03' AND substr(o.holder, 1, 1) = '\\x03' AND k.holder <> o.holder";
+    all.run(&format!("DROP INDEX $S.keys_name; {swap}"));
+    fs::write(&told, "").unwrap();
+    all.site.denied("editor", "POST", "/notes", json!({"id":"swapped","value":{"client":all.a,"text":"Late"}}));
+    assert!(fs::read_to_string(&told).unwrap().contains("keys WHERE name='\\\\x"));
+    assert_eq!(all.site.read("editor", &bill).unwrap()["address"], "Street a");
+    let (ok, _, err) = all.site.app.told(all.site.app.kit("audit").arg("--deep"), None);
+    assert!(!ok && !err.is_empty(), "{err}");
+    all.run(&format!("{swap}; SET ROLE $D; CREATE UNIQUE INDEX keys_name ON $S.keys (name) WHERE octet_length(name) = 32; RESET ROLE").replace("$D", &format!("deploy_{}", all.site.app.space.ns)));
+    assert!(all.site.app.told(all.site.app.kit("audit").arg("--deep"), None).0);
     assert_eq!(all.site.done("editor", "PUT", &bill, again), all.bill);
     assert_eq!(all.site.read("editor", &bill).unwrap()["total"], 7);
 }
@@ -221,6 +235,77 @@ fn another_owner_gets_the_values_and_older_versions_stay() {
     assert_eq!(own("editor").get("version"), None);
     assert_eq!(all.site.read("editor", "/practices/main"), Some(json!({"name":"Main","phone":null})));
     assert_eq!(all.parts("main").len(), 2, "nothing was left to hand over");
+}
+
+/// A record that went with somebody is not there any more, so nobody can be given it. A row that is
+/// only missing is named, and that is not the same.
+#[test]
+fn a_record_that_went_with_somebody_is_not_handed_over() {
+    let whole = |root: &std::path::Path| projects::fill(root, "access/practice", &["about.whom=owner"]);
+    let mut site = Site::new("practice", json!({"name":"Main","phone":"111"}), &["bob"], whole);
+    let own = |site: &Site| site.app.told(&mut site.app.command(&["people", "own", "bob", "practice=main"]), None);
+    site.app.space.run("CREATE TABLE $S_kept AS SELECT * FROM $S.keys; DELETE FROM $S.keys k USING $S.grants g WHERE g.role = 3 AND k.holder = '\\x02' || g.person");
+    let (ok, _, err) = own(&site);
+    assert!(!ok && err.starts_with("P404 · Nothing was changed.") && err.contains("keys WHERE holder='\\x02"), "{err}");
+    site.app.space.run("INSERT INTO $S.keys SELECT * FROM $S_kept ON CONFLICT DO NOTHING; DROP TABLE $S_kept");
+    site.opened(&["erase", "owner"]);
+    let (ok, _, err) = own(&site);
+    assert!(!ok && err.starts_with("P461 · Nothing was changed."), "{err}");
+    let state = "SELECT (SELECT count(*) FROM $S.ledger) + 10 * (SELECT count(*) FROM $S.grants WHERE role = 3)";
+    assert_eq!(site.app.space.one::<i64>(state), 11);
+}
+
+/// No record of the kind is there yet. Somebody could store the first one while the operator
+/// activates another answer, so that takes the same command, which closes the service.
+#[test]
+fn another_answer_takes_the_same_command_before_the_first_record() {
+    let site = Site::new("practice", json!({"name":"Main","phone":"111"}), &[], |_| {});
+    projects::fill(site.app.project(), "access/diary", &["about.whom=itself"]);
+    let grants = |expect: &str| site.app.told(site.app.kit("grants").args(["--expect", expect]), None);
+    let (ok, _, err) = grants("1");
+    assert!(!ok && err.starts_with("P460 · ") && err.contains("practice was owner and is itself, text was owner and is itself. 0 versions of it lie"), "{err}");
+    let done = site.app.ok(site.app.kit("migrate").arg("--about"), None);
+    assert_eq!((&done["rows"], &done["epoch"]), (&json!(0), &json!(2)));
+    let (ok, _, err) = grants("2");
+    assert!(ok, "{err}");
+}
+
+/// The clients get another type, and the operator leaves the old ones behind. A bill that names one
+/// of them goes on, and its address is still about them.
+#[test]
+fn a_client_who_is_left_behind_is_still_the_one_of_the_bill() {
+    let mut all = practice(&[]);
+    let root = all.site.app.project().to_owned();
+    projects::edit(&root, "src/domain.aivl", "Client(practice practice.Key, name String)", "Client(practice practice.Key, name String, code Int)");
+    projects::fill(&root, "access/client", &["code=member"]);
+    let (ok, _, err) = all.site.app.told(all.site.app.kit("grants").args(["--expect", "1", "--leave", "client"]), None);
+    assert!(ok, "{err}");
+    all.site.host = all.site.app.serve();
+    assert_eq!(all.seen("clients"), None);
+    let value = json!({"practice":"main","client":all.a,"total":6,"phone":"222","address":"Street c","remark":"Pays late"});
+    all.site.done("editor", "PUT", &all.path("bills"), json!({"id":"next","version":1,"value":value}));
+    assert_eq!(all.parts(&all.bill)[1], "2 client/A=address editor=phone nobody=client,practice,total owner=remark");
+}
+
+/// The keys of people come with a second question. If the namespace gets other keys in between, no
+/// row is damaged, and the request is refused like any other one at that moment.
+#[test]
+fn other_keys_between_two_questions_are_no_damage() {
+    let mut all = practice(&[]);
+    let told = all.site.app.project().join("told.txt");
+    all.site.app.told = Some(told.clone());
+    let (host, way) = all.site.held("aiv_people_keys");
+    let bill = all.path("bills");
+    thread::scope(|scope| {
+        let asked = scope.spawn(|| host.to("editor", "GET", &bill, &GONE));
+        way.stopped.recv_timeout(WAIT).unwrap();
+        all.site.app.space.run("UPDATE $S.contract SET proof = reverse(proof); DELETE FROM $S.keys WHERE substr(holder, 1, 1) = '\\x03'");
+        way.go.send(true).unwrap();
+        let (code, answer) = asked.join().unwrap();
+        assert!(code >= 400 && answer.get("value").is_none(), "{code} {answer}");
+    });
+    let said = fs::read_to_string(&told).unwrap();
+    assert!(!said.contains("changed_row"), "{said}");
 }
 
 /// A bill names another client from now on. What was about the former one does not stay under the new
@@ -312,8 +397,8 @@ fn an_answer_that_changes_seals_the_versions_again() {
     let was: String = all.site.app.space.one(state);
     let grants = |all: &Practice, expect: &str| all.site.app.told(all.site.app.kit("grants").args(["--expect", expect]), None);
     let (ok, _, err) = grants(&all, "1");
-    let why = "P460 · Nothing was activated. The namespace has ";
-    assert!(!ok && err.starts_with(why) && err.contains("another answer to whom it is about: ") && err.contains("aivk migrate PROJECT --postgres "), "{err}");
+    let why = "P460 · Nothing was activated. The namespace has another answer to whom a record of the kind ";
+    assert!(!ok && err.starts_with(why) && err.contains(" lie under that answer") && err.contains("aivk migrate PROJECT --postgres "), "{err}");
     let (ok, _, foresees) = all.site.app.told(&mut all.site.app.kit("grants"), None);
     assert!(!ok && foresees == err);
     assert_eq!(all.site.app.space.one::<String>(state), was);
@@ -348,6 +433,14 @@ fn an_answer_that_changes_seals_the_versions_again() {
     // Back to the first answers. In the first version somebody else owned the practice, and a name of
     // theirs says so: what gets this answer again goes to them there, and to bob in the second one.
     projects::fill(&root, "access/bill", &["remark.about=above"]);
+    // If somebody has taken the owner out of the table, that is no erasure, and nothing goes.
+    let frames = "SELECT string_agg(md5(frame), '' ORDER BY request_id) FROM $S.ledger";
+    let was: String = all.site.app.space.one(frames);
+    all.run("CREATE TABLE $S_kept AS SELECT * FROM $S.grants WHERE role = 3 AND parent = ''; DELETE FROM $S.grants WHERE role = 3 AND parent = ''");
+    let (ok, _, err) = all.site.app.told(all.site.app.kit("migrate").arg("--about"), None);
+    assert!(!ok && err.starts_with("P405 · Nothing was changed.") && err.contains("grants WHERE entity_key='\\x") && err.contains("AND role=3"), "{err}");
+    assert_eq!(all.site.app.space.one::<String>(frames), was);
+    all.run("INSERT INTO $S.grants SELECT * FROM $S_kept; DROP TABLE $S_kept");
     let (ok, out, err) = all.site.app.told(all.site.app.kit("migrate").arg("--about"), None);
     assert!(ok, "{out} {err}");
     assert_eq!(all.parts(&all.bill), ["1 bob=remark editor=phone nobody=address,client,practice,total"]);

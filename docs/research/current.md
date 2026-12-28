@@ -8,7 +8,7 @@
 
 A service has [random keys of its own](../guide/pages/storage-keys-and-audit.md#the-key). They lie in its database, encrypted with the key of the operator. Each value is encrypted with a key that only this value has, so no number of records is too much for one service. Another key of the operator touches one row, and no service stops. After a leak, `aivk migrate --leaked` gives every record other keys. A list of names no longer tells [who is behind `actor` and `author`](escapes.md#a-name-behind-a-digest).
 
-With the people in the database, a person is a random number, and one encrypted row has their name. So [a name can change](../guide/pages/access-and-roles.md#people-in-the-database), and [whoever gets a free one](escapes.md#a-name-that-somebody-else-gets) is somebody else. Each person also has a key of their own, which nothing uses yet.
+With the people in the database, a person is a random number, and one encrypted row has their name. So [a name can change](../guide/pages/access-and-roles.md#people-in-the-database), and [whoever gets a free one](escapes.md#a-name-that-somebody-else-gets) is somebody else. What is about a person lies under a key of their own, and the forms say [whom each field is about](../guide/pages/access-and-roles.md#whom-a-record-is-about). Nothing erases anybody yet.
 
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 

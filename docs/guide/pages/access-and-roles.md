@@ -415,7 +415,22 @@ Whoever [signs the forms](#signing-the-rules) reads these lines, with every fiel
 
 An answer has to lead to somebody. Nobody owns a record that the staff creates in another one, so `owner` is refused there with `U046`. `above` skips a record around it that nobody owns, and takes the next one. The Kit guesses nothing from the name of a field, such as `email`.
 
-No command erases a person yet. A service whose people stand in a file has no such line in its forms, and no way to erase anybody.
+What is about somebody lies under [a key of their own](storage-keys-and-audit.md#the-key), in every version of a record. No command erases a person yet. A service whose people stand in a file has no such line in its forms, and no way to erase anybody.
+
+If a field such as `client` names somebody else from now on, what was about the former client does not stay with the new one. It is `Error(Nil)`, unless the request gives another value. A record that is about a client as a whole never gets another client.
+
+#### Another answer
+
+An answer can be wrong, and nobody notices before there are records. `aivk grants` then activates nothing. It says how many versions lie under the former answer. Make a backup and run two commands:
+
+```sh
+aivk migrate shop --postgres shop --about
+aivk grants shop --postgres shop --expect 2
+```
+
+The first one encrypts these versions again for the people whom the forms name now, in one step, and closes the service. It prints the number for `--expect`. After the second one start the service again with the program of these forms.
+
+A field whose answer is the same stays with the person whom it was about in each version. The others go to whoever has the new answer in that version, or else to whoever has it now. Somebody who sends again a request from before the change is refused, and nothing happens twice.
 
 ### Who a person is
 

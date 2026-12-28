@@ -17,7 +17,7 @@ main([Ns, Shape, Keys, Kind, Records, Grants, People, Bytes, Dir]) ->
     Notes = binary:copy(<<"n">>, list_to_integer(Bytes)),
     {Scope, Own} = {seal_scope([<<"postgres">>, list_to_binary(Ns)]), list_to_binary(Shape)},
     Wrapped = [binary:decode_hex(list_to_binary(Hex)) || Hex <- string:split(Keys, ":")],
-    #{people := Wraps} = Seal = seal_keys(Scope, Own, seal_unwrap(seal_root("AIV_TASKS_KEY"), Scope, Own, Wrapped)),
+    #{people := Wraps, number := Now} = Seal = seal_keys(Scope, Own, seal_unwrap(seal_root("AIV_TASKS_KEY"), Scope, Own, Wrapped)),
     {Number, Tag} = case string:split(Kind, ":") of
         [_] -> {none, <<>>};
         [Text, "\\x" ++ Hex] ->
@@ -36,7 +36,7 @@ main([Ns, Shape, Keys, Kind, Records, Grants, People, Bytes, Dir]) ->
     end,
     Number =:= none orelse Rows("keys", P, fun(N) ->
         Holder = seal_person(person(N)),
-        line([x(Holder), x(<<>>), x(seal_keep(Wraps, Holder, seal_somebody(Seal, name(N)))), x(seal_index(Seal, <<"person">>, name(N)))])
+        line([x(Holder), x(<<>>), x(seal_keep(Wraps, Holder, lists:keyreplace(?SEALS, 1, seal_somebody(Seal, name(N)), {?SEALS, Now, secret(N)}))), x(seal_index(Seal, <<"person">>, name(N)))])
     end),
     Rows("tokens", P, fun(N) ->
         Digest = hex(crypto:hash(sha256, integer_to_binary(N))),
@@ -70,10 +70,17 @@ main([Ns, Shape, Keys, Kind, Records, Grants, People, Bytes, Dir]) ->
     Rows("ledger", R, fun(N) ->
         Actor = hex(crypto:hash(sha256, name(N))),
         More = case Number of none -> #{}; _ -> #{<<"kind">> => Tag, <<"made">> => [Actor, 0], <<"asked">> => Actor} end,
+        Value = #{<<"title">> => <<"Task">>, <<"status">> => <<"Open">>, <<"effort">> => 3, <<"notes">> => Notes},
         Command = More#{<<"id">> => hex(crypto:hash(sha256, key(N))), <<"key">> => key(N), <<"version">> => 0,
-            <<"actor">> => Actor,
-            <<"value">> => #{<<"title">> => <<"Task">>, <<"status">> => <<"Open">>, <<"effort">> => 3, <<"notes">> => Notes}},
-        [Request, Entity, 1, Frame] = seal_frame(Seal, 0, Command),
+            <<"actor">> => Actor, <<"value">> => Value},
+        %% A task goes with its owner, so their key lies over all of it.
+        {Keyed, Texts} = case Number of
+            none -> {Seal, seal_texts(Command)};
+            _ ->
+                [Owner] = Holders = [seal_person(person((N * 7) rem P))],
+                {Seal#{holders => #{Owner => {Now, seal_key(secret((N * 7) rem P))}}}, seal_texts(Command, [{Holders, Value}])}
+        end,
+        [Request, Entity, 1, Frame] = seal_frame(Keyed, 0, Command, Texts),
         line([x(Request), x(Entity), <<"1">>, x(Frame)])
     end).
 
@@ -81,6 +88,7 @@ name(N) -> <<"person-", (integer_to_binary(N))/binary>>.
 key(N) -> <<Key:32/binary, _/binary>> = hex(crypto:hash(sha256, <<N:64>>)), Key.
 %% A service takes 16 random bytes. These are the same in each table.
 person(N) -> <<Person:16/binary, _/binary>> = crypto:hash(sha256, name(N)), Person.
+secret(N) -> crypto:hash(sha256, <<"key", N:64>>).
 hex(Bytes) -> binary:encode_hex(Bytes, lowercase).
 x(Bytes) -> [<<"\\\\x">>, hex(Bytes)].
 line(Fields) -> [lists:join($\t, Fields), $\n].

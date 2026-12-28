@@ -55,7 +55,7 @@ fn the_database_says_since_when_somebody_could_read_a_field() {
     let mut time = |epoch: u8| -> String {
         app.space.one(&format!("SELECT to_char(at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') || ' UTC' FROM $S.activations WHERE epoch = {epoch}"))
     };
-    let start = format!("1 · {} · No approval was asked for.\n  + access/task\n  + access/task effort=member\n", time(1));
+    let start = format!("1 · {} · No approval was asked for.\n  + access/task\n  + access/task about.whom=owner\n  + access/task effort=member\n", time(1));
     assert!(whole.starts_with(&start) && whole.contains("\n  + web/tasks owned=5\n"), "{whole}");
     let public = fs::read_to_string(&trust).unwrap();
     let public = &public.trim_end().rsplit(' ').next().unwrap()[..16];

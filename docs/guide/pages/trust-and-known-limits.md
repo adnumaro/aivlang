@@ -125,6 +125,9 @@ None of this says that a program does what you wanted. A rule can have the right
 - The database sees more than the encrypted record: about how large it is, its version, when it is used and the columns that you ask for.
 - Keys arrive in environment variables. There is no connection with a service that keeps keys. The service takes your key out of its environment as soon as it has read it. On macOS we have seen that other programs of the same account still read it there as long as the service runs. So give the service an account of its own.
 - Your key opens the row with the keys of the service, and that row opens everything else. So whoever has your key and that one row reads every record of the database, also in a later copy, until `aivk migrate --leaked` gives the service other keys.
+- No command erases a person yet. What the forms say about [whom a record is about](access-and-roles.md#whom-a-record-is-about) decides under whose key it lies.
+- The forms name fields, and nobody checks whether an answer is true. What an operation copies from one record into another is about the person of the new field, and so is what somebody writes there about anybody else.
+- A field that is about somebody can go while its record stays only if its type is `Result(T, Nil)`. That type makes [another kind](several-kinds.md#when-a-type-changes), and no command moves the records of the old one. So a field without it cannot get such an answer once there are records.
 - `aivk audit` [compares the database with the project](storage-keys-and-audit.md#checking) at one moment. It does not check again whether each stored change was right.
 - Events that a service writes for its operator can be lost. They are not a record of who read what.
 

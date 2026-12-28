@@ -9,7 +9,7 @@ Every version of a record is a row of its own. The service adds rows and never c
 The database does learn some things:
 
 - how many records and versions there are, about how large they are and when each one is used. The service makes every text a little longer before it encrypts it, by less than an eighth, so many texts have the same size
-- how large the first of the [two pieces](#the-key) of a version is. That tells about how long the key of the record is and how many fields it has
+- how large the first of the [pieces](#the-key) of a version is. That tells about how long the key of the record is, how many fields it has and, with the people in the database, about how many people it is about
 - which rows belong to the same record, without knowing which record it is
 - whether two copies of the database have the same [key](#the-key), and nothing about the key itself
 - how many times the service has got [new keys after a leak](#after-a-leak-of-the-key)
@@ -23,7 +23,7 @@ With [the people in the database](access-and-roles.md#people-in-the-database), t
 | `kinds` | how many kinds of record there are, which kind lies in which other one, the values of `write.by` and `share.by`, how many records each person may have, whether it has a `public.when` or a `name.field` and when one of them changed, and about how long the description of the type is |
 | `records` | of which kind each record is, in which records it lies, in what order all of them were created, and whether everybody may see it now. If the kind has a `name.field`, which records have a name, and that a record has again a name that it or another one in the same place had before |
 | `people` | how many records of each kind a person owns |
-| `keys` | how many people the service knows. Two copies also show who got another name in between, and that somebody has a name that another person had before |
+| `keys` | how many people the service knows, and how many records [stand for a person](access-and-roles.md#whom-a-record-is-about). Two copies also show who got another name in between, and that somebody has a name that another person had before |
 | `tokens` | which tokens belong to the same person |
 | `grants` | who has which role on which record, and in what order they got it |
 | `grant_history` | each change of a role: when, by the clock of the service, on which record, for whom, to which role and by whom |
@@ -44,20 +44,20 @@ Take another key for each installation. If a test installation has the same key 
 
 Your key encrypts no record. `aivk deploy` makes random keys for the service, encrypts them with yours and puts them into the table `keys`. The service reads that row when it starts and never writes it. With another key than yours the row does not open, and the service does not start. Without the row nobody opens a record either, so make sure that your backups have it.
 
-With [the people in the database](access-and-roles.md#people-in-the-database), each person has a row in `keys` too. It has their name, a key that nothing uses yet, and 16 random bytes that stand for the person wherever the service needs more than their number. A key of the service encrypts these rows, and not yours. Each request opens the row of whoever asks. Without it their token gives no right.
+With [the people in the database](access-and-roles.md#people-in-the-database), each person has a row in `keys` too. It has their name, a key that encrypts what is [about them](access-and-roles.md#whom-a-record-is-about), and 16 random bytes that stand for the person wherever the service needs more than their number. A record that stands for a person without an account has such a row as well, with a key and without a name. A key of the service encrypts these rows, and not yours. Each request opens the row of whoever asks. Without it their token gives no right.
 
 The row of the service has four keys:
 
 | Key | What it is for |
 |---|---|
-| the first | it encrypts every value |
+| the first | it encrypts every value, except what is about a person |
 | the second | it makes the numbers by which the database finds a request, a record, a token and a name |
 | the third | it makes the references `actor` and `author`, which [stand for a person](several-kinds.md#an-operation-reads-other-records) in one record. With the people in the database they come from the 16 bytes of the person and this key, and otherwise from the name and this key |
 | the fourth | it encrypts the rows of people in `keys`, and nothing else |
 
 Each value is encrypted with a key of its own, which follows from the first one and from 24 random bytes that lie beside the value. The cipher is [XAES-256-GCM](https://c2sp.org/XAES-256-GCM). So one service can encrypt far more values than any database holds. A value also belongs to its place, which is the namespace, the table and the row. If somebody moves it to another place or changes one byte of it, it does not open.
 
-A version of a record is encrypted in two pieces. The first one says who wrote the version and when, and has the names of its fields. The second one has the fields. The list of the documents in a project opens only the first piece of each, however large the documents are.
+A version of a record is encrypted in pieces. The first one says who wrote the version and when, and has the names of its fields. The second one has the fields. With the people in the database it has only the fields about nobody, and there is one more piece for each person whom other fields are about, under the key of that person. The first piece says which fields are in which one, so the service asks only for the keys that an answer needs. The list of the documents in a project opens only the first piece of each, however large the documents are.
 
 ### Another key
 
@@ -84,7 +84,7 @@ aivk migrate shop --postgres shop --from previous.toml --leaked
 aivk audit shop --postgres shop --deep
 ```
 
-It makes new random keys and writes the whole history and the rows of the activations again, in one step, so plan a pause. With [the people in the database](access-and-roles.md#people-in-the-database), it also encrypts every kind, the place of every record, every person, every token, every role and the history of the roles again. Only the third key stays, because with another one the author of an old record would be somebody else. The 16 bytes of a person stay for the same reason. Their number stays too, because the history of the roles knows them by it.
+It makes new random keys and writes the whole history and the rows of the activations again, in one step, so plan a pause. With [the people in the database](access-and-roles.md#people-in-the-database), it also gives each person and each record that stands for one another key, and encrypts every kind, the place of every record, every token, every role and the history of the roles again. Only the third key stays, because with another one the author of an old record would be somebody else. The 16 bytes of a person stay for the same reason. Their number stays too, because the history of the roles knows them by it.
 
 Everything changes together or nothing does. If the command is stopped before its end, the old key still works: run the command again, or put the old `aiv.toml` back. While the command runs, the service keeps running and refuses every request. Afterwards a service that still runs with the old keys goes on refusing them, so start it again with your new one. With the people in the database, the roles stay active and nobody has to run `aivk grants` again. The guide on access says [what else to do](access-and-roles.md#after-a-leak) about tokens and roles.
 
@@ -99,7 +99,7 @@ Two logins of the database keep two kinds of work apart:
 - The **deployment** login creates the tables and activates the roles. It is for a person, and only for that moment.
 - The **service** login can add rows and read them. It cannot change a row, delete one or change the rules of the tables. In the table with [the sessions of browsers](pages-of-a-service.md#signing-in-with-a-browser) it can delete a row, to end a session. It has no access to the table `activations`.
 
-With the people in the database, the service login cannot even add a version of a record by itself. It reads the tables and calls three functions that `aivk deploy` installs: one writes a version, one creates a record and one shares it. Each function checks the token and the role in the same step in which it writes. The one that shares also adds a row to `keys` if nobody has the name yet, and only together with the role. No function changes or deletes a row there.
+With the people in the database, the service login cannot even add a version of a record by itself. It reads the tables and calls three functions that `aivk deploy` installs: one writes a version, one creates a record and one shares it. Each function checks the token and the role in the same step in which it writes. The first two also check that whoever owned a record when the service took their key still owns it. The one that shares also adds a row to `keys` if nobody has the name yet, and only together with the role. The one that creates adds the row of a record that stands for a person, and only together with the record. No function changes or deletes a row there.
 
 ```sh
 aivk deploy shop --postgres shop
@@ -112,7 +112,7 @@ The name after `--postgres` is the *namespace*, the part of the database that be
 
 ## Checking
 
-`aivk audit` compares what is installed with what the project says: roles, permissions, tables, columns, policies and functions. With `--deep` it also opens every version of every record, the row of every person and the seal of every token and role. It compares what `records` says about the name and about who may see a record with its last version, and it looks for tokens and roles of a person who has no row. That needs the key:
+`aivk audit` compares what is installed with what the project says: roles, permissions, tables, columns, policies and functions. With `--deep` it also opens every version of every record, the row of every person and of every record that stands for one, and the seal of every token and role. If a version needs the key of somebody whose row is gone, it names both. It compares what `records` says about the name and about who may see a record with its last version, and it looks for tokens and roles of a person who has no row. That needs the key:
 
 ```sh
 aivk audit shop --postgres shop --deep
@@ -133,8 +133,10 @@ They can still take things away and bring old ones back:
 | change who may see a record, its kind or its place, or those of a role | the row gives nothing to anybody | the service, and the audit |
 | take the name from a record, or give it to another one | nobody finds the page under that name | the service, if somebody asks for the name while another record has it. The audit in each case |
 | copy a row from another namespace | it gives nothing | the audit |
-| change the row of a person in `keys`, put the one of another person there, or remove it | the person is refused, and nobody gets anything by it. Whoever is added with the name after that is somebody else | the service, if the person asks for something, and the audit |
+| change the row of a person in `keys`, put the one of another person there, or remove it | the person is refused, and nobody gets anything by it. Whoever is added with the name after that is somebody else. A record with something about them is not shown to whoever would read that, and nobody writes over it | the service, if the person asks for something or somebody asks for such a record, and the audit |
+| do the same with the row of a record that stands for a person | that record and what is about that person elsewhere are not shown, and nobody writes over them | the service, and the audit |
 | exchange the digests by which `keys` finds two names | whoever signs in is still the same person. A role or a token for one of these names is refused | the service, if somebody shares with one of them, and the audit |
+| do the same with two records that stand for a person | what is there still says whose it is. A new record about one of them is refused | the service, if somebody creates one, and the audit |
 | take that digest away | the person goes on. A role for their name goes to somebody new with the same name | the audit |
 | put back the row of a person from before they got another name | they have the old name again | nobody |
 | put back an older row of `records` | what lies in a hidden record is visible to everybody again, such as the comments on a draft. The draft itself is not | the audit |

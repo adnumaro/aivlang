@@ -227,7 +227,7 @@ For each operation with both identities, include one action allowed for one acto
     expect => r#"Reviewer JSON for witness --expect FILE. {"baseline_base":"TICKET_BASE","operation":"main.allow","parameters":["owner","member"],"allow":[[false,true]],"deny":[]}. Every listed row must flip in that direction. All others must stay unchanged."#,
     people => "Operator only, for a service whose people are in the database, as each one with owned. aivk deploy PROJECT --postgres NS, then aivk grants PROJECT --postgres NS --expect 0 without a file.\nprintf %s \"$TOKEN\" | shasum -a 256 | aivk people add bob PROJECT --postgres NS\naivk people remove bob PROJECT --postgres NS. With --one-token it reads the SHA-256 of that token. It fails if there was nothing to remove. aivk people list PROJECT --postgres NS prints name, tokens and records.\naivk people rename ana ana.gil PROJECT --postgres NS changes the name and nothing else. Whoever gets a free name later is somebody else. If people add says that the person is here already and you mean another one, rename the first.\naivk people own ana shop=main PROJECT --postgres NS starts a record that nobody can create in the service, and its owner stores the first value with version 0. For one that is there it gives the record to ana. aivk grants --leave KIND gives up the records of a kind whose type has changed.\nWith share.by, GET /base/{key}/people lists who has a record and POST {\"person\":\"bob\",\"role\":\"editor\"} shares it. Roles: editor, member, none.",
     grants => "Operator only. Read grants.epoch from audit. Set AIV_IDENTITY_FILE to the reviewed 0600 file. aivk grants PROJECT --postgres NS --expect N. Add --disable to deny all. --history alone prints each activation: when, whose approvals counted and which lines of the forms changed.",
-    migrate => "Another key, as when somebody who knew it leaves: supply both. aivk migrate PROJECT --postgres NS --from OLD.toml. It touches no record and the service goes on.\nIf one hand may have the old key and the row of the table keys from before, which is in every copy of the database, back up, stop writers and add --leaked. Every record gets new keys. Audit --deep before restart.",
+    migrate => "Another key, as when somebody who knew it leaves: supply both. aivk migrate PROJECT --postgres NS --from OLD.toml. It touches no record and the service goes on.\nIf one hand may have the old key and the row of the table keys from before, which is in every copy of the database, back up, stop writers and add --leaked. Every record gets new keys. Audit --deep before restart.\nIf a form gives another answer to whom a kind is about (about.whom, FIELD.about) and there are records, back up and add --about in place of --from. It seals their versions again and closes the service until aivk grants.",
     call => "add(2,3)",
     pipe => "main!Print = [1,2],0 |> sum label print\nWhole result. One |> for 2+ stages. First takes all inputs. Later f or round(2) takes prior value first, then literals or variables. print and constructors with one field are stages too.",
     starter => "aivk new app --web\naivk prepare app\naivk dev app\nFresh local PostgreSQL via Docker. Read url, owner and member from stdout. Stop resets data.",
@@ -1412,6 +1412,15 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         }
         "P430" => {
             "The people of a service are in one place, the file of the operator or the database, and the forms say in which. Several kinds of record, owned, share.by, within.field, write.by and public.when need the database. See aivk teach --people."
+        }
+        "P460" => {
+            "Records are there already under another answer to whom they are about, and no key changes by itself. Look first whether you mean the new answer: aivk form access/KIND about.whom lists what each one takes. If you do, make a backup, run the command of the message, which closes the service, and then aivk grants. If not, give the former answer again. Never write nobody to get past this."
+        }
+        "P461" => {
+            "The person whom the whole record was about is erased, and it went with them. Nothing is left to hand over. Start another record with a key that nobody has used."
+        }
+        "P462" => {
+            "The stored versions have the answers of these forms already. To correct an answer change the form first, then run the command again. aivk grants says whether it is needed."
         }
         "P428" => {
             "Remove each private term at the named place, or rename the file. The number is a line of the operator's list. Never change the list to pass, and never publish what the search refused."

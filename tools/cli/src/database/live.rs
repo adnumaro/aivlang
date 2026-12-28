@@ -357,10 +357,11 @@ fn left_kinds(app: &Checked, program: &Path, plan: &Plan<'_>, leave: &[String]) 
                 Some(format!("{field} was {was} and is {now}"))
             });
             let others: Vec<_> = others.collect();
-            if let (Some(versions @ 1..), false) = (own["versions"].as_i64(), others.is_empty()) {
+            // Also without a version. Somebody could store the first one before the activation.
+            if let (Some(versions), false) = (own["versions"].as_i64(), others.is_empty()) {
                 return Err(Diagnostic::project("P460", format!(
-                    "Nothing was activated. The namespace has {} of the kind {name} under another answer to whom it is about: {}. An erasure would miss them, or take too much. Seal them again: aivk migrate PROJECT --postgres {} --about",
-                    self::many(versions, "version"), others.join(", "), plan.namespace
+                    "Nothing was activated. The namespace has another answer to whom a record of the kind {name} is about: {}. {} of it lie under that answer, and an erasure would miss them or take too much. Seal them again: aivk migrate PROJECT --postgres {} --about",
+                    others.join(", "), self::many(versions, "version"), plan.namespace
                 )));
             }
             if records > 0 && !lost.is_empty() {
@@ -446,7 +447,7 @@ fn about(program: &Path, seal: &Seal, args: &[&str], mode: HostInputs<'_>, own: 
     match (told["refused"].as_str(), told["row"].as_str()) {
         (Some("lost"), Some(row)) => return Err(damaged(&[row], "P404", "Nothing was changed. This record is about somebody whose row does not open or is gone. Take it from a backup:")),
         (Some("gone"), _) => {
-            return Err(Diagnostic::project("P461", "Nothing was changed. This record was about its former owner as a whole, and they are erased. So there is nothing to hand over. Start another one, with a key that nobody has used."));
+            return Err(Diagnostic::project("P461", "Nothing was changed. The person whom this record was about is erased, and all of it went with them. So there is nothing to hand over. Start another one, with a key that nobody has used."));
         }
         _ => {}
     }
@@ -1674,7 +1675,7 @@ impl Target {
         self.execute(app, true, |program, plan, own, _| {
             opened(own)?;
             let out = host(app, program, contract(app)?.0, &["--people-answers", plan.namespace])?;
-            readable(&out, "P405", "Nothing was changed. These rows do not open:")?;
+            readable(&out, "P405", "Nothing was changed. These rows do not open or are gone:")?;
             let told: Value = serde_json::from_slice(&out).unwrap_or_default();
             if told["refused"] == "same_answers" {
                 return Err(Diagnostic::project("P462", "Nothing was changed. Every record of this namespace lies under the answers of these forms already. If they say something else than you mean, change about.whom or FIELD.about first."));
