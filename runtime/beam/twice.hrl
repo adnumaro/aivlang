@@ -214,11 +214,13 @@ twice_send(World, Person, #{kind := Kind, does := Does} = Form, Typed) ->
             Ran = twice_sure(fun() -> twice_sent(World, Person, Form, Typed) end),
             walk_stopped(Ran) andalso persistent_term:put({twice_never, Kind, Does}, true),
             Ran;
-        %% The walk of the pages can know it already, with the reason (walk_never in walk.hrl).
-        _ -> {refused, 503, {error, nil}}
+        %% The walk of the pages or another process here can know it already (walk_never in walk.hrl).
+        _ -> twice_clear(), {refused, 503, {error, nil}}
     end.
+%% What a request leaves behind for whoever sent it.
+twice_clear() -> [put(Name, Value) || {Name, Value} <- [{twice_loaded, []}, {twice_stored, none}]].
 twice_sent(World, Person, #{given := Own, intent := Intent}, Typed) ->
-    [put(Name, Value) || {Name, Value} <- [{twice_loaded, []}, {twice_stored, none}]],
+    twice_clear(),
     try twice_apply(World, Person, Intent(maps:merge(Own, Typed))) of
         commit -> {Name, Next} = get(twice_stored), {stored, Name, Next}
     catch

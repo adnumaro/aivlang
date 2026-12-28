@@ -781,7 +781,7 @@ fn clocked(front: &str) -> TempDir {
     fs::write(root.join("src/sitemap.aivl"), "Page = Home | Now\n").unwrap();
     let view = format!("view page!Clock = case page\n  Home -> frame([{front}])\n  Now -> clock.now() |> told\ntold time = frame(html.h1(f\"$time:d\"))\nframe main = Html(lang: \"en\", title: \"T\", {OUTSIDE}, main)\n");
     fs::write(root.join("src/main.aivl"), view).unwrap();
-    projects::modules(root, "entry='main'\n[modules.sitemap]\nexports=[]\n[modules.main]\nexports=['view']\nimports=['aiv/html','aiv/clock','sitemap']\ngrants=['Clock']\n");
+    projects::modules(root, "entry='main'\n[modules.sitemap]\nexports=[]\n[modules.main]\nexports=['view']\nimports=['aiv/html','aiv/clock','sitemap']\ncalls=[]\ngrants=['Clock']\n");
     projects::fill(root, "pages/sitemap", &["view=main.view", "Home.path=/", "Now.path=/now/"]);
     dir
 }
