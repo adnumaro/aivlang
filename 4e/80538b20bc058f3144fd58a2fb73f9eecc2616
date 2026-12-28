@@ -1,0 +1,21 @@
+docs/research/evidence.md
+  s_55ab8401dc7297::t_67a877a1fc1dc9 1958
+tools/cli/src/record.rs
+  s_55ab8401dc7297::t_057f6db01a8389 21,55,61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "4e80538b20bc058f3144fd58a2fb73f9eecc2616",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
