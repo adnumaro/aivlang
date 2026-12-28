@@ -1274,7 +1274,8 @@ people_told(Seal, [Person, Owned, Tokens, Token, Sealed, Entity, Role, Number, P
 -else.
 pg_requests(Pool, _) -> Pool.
 people_verify(_, _) -> [].
-people_records(_, _, _, [], Walk) -> Walk().
+people_records(_, _, _, [], Walk) -> Walk();
+people_records(_, _, _, Bad, _) -> throw({aiv_unreadable, Bad}).
 people_tables(_) -> [].
 people_rotate(_, _, _, _) -> [].
 -endif.

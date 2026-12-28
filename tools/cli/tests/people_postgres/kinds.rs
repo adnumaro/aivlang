@@ -680,7 +680,7 @@ fn a_copy_of_the_database_shows_places_and_no_words() {
     // Which ones lie in one, and that this one is of another kind.
     assert_eq!(site.app.space.one::<i64>("SELECT count(*) FROM $S.records r JOIN $S.records p ON p.entity_key = r.parent AND p.kind <> r.kind"), 3);
     assert_eq!(site.app.space.one::<i64>("SELECT count(*) FROM $S.kinds"), 3);
-    for table in ["contract", "kinds", "records", "people", "tokens", "grants", "grant_history", "ledger"] {
+    for table in ["contract", "kinds", "records", "people", "tokens", "grants", "grant_history", "activations", "ledger"] {
         let all: String = site.app.space.one(&format!("SELECT string_agg(t::text, ' ') FROM $S.{table} t"));
         for word in ["comment", "status", "Published", "Notebook", "beginning", "Heading", "Sentence", "Remarkable", "second", "editor", &start, &said] {
             let digits: String = word.bytes().map(|byte| format!("{byte:02x}")).collect();

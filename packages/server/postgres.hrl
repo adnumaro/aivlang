@@ -667,7 +667,7 @@ pg_renew(Conn, Ns, Schema, Former) ->
     %% the whole table for every batch. What follows the batches joins nothing.
     pg_query(Conn, <<"SET LOCAL enable_hashjoin = off">>, []),
     pg_query(Conn, <<"SET LOCAL enable_mergejoin = off">>, []),
-    Bad = people_rotate(Conn, Schema, Old, New),
+    Bad = people_rotate(Conn, Schema, Old, New) ++ activation_renew(Conn, Schema, Old, New),
     N = people_records(Conn, Schema, [Old, New], Bad, fun() ->
         pg_sized_cursor(Conn, <<?AIV_COLUMNS>>, <<?AIV_SIZE>>, <<Schema/binary, ".ledger">>, []),
         pg_convert(Conn, Schema, Old, New)

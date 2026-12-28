@@ -210,6 +210,18 @@ pub fn judge(
     Ok(Some(Ok(by)))
 }
 
+/// What a review shows of these forms, a text for each line.
+pub fn lines(forms: &Forms) -> Result<Vec<String>, Diagnostic> {
+    let own = Approval::of(forms)?;
+    Ok([own.rows, own.types].concat())
+}
+
+/// The lines that changed between two of them, as a review says it.
+pub fn between(before: &[String], now: &[String]) -> Vec<String> {
+    let own = |lines: &[String]| Approval { rows: lines.to_vec(), ..Approval::default() };
+    own(now).changes(&own(before))
+}
+
 /// The seal of the forms as they are now, without a signature. None if the one that lies
 /// there is of the same forms.
 pub fn unsigned(root: &Path) -> Result<Option<String>, Diagnostic> {

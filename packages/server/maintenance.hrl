@@ -54,3 +54,119 @@ seal_admin(Fun) ->
         Output = Fun(),
         ok = file:write(standard_io, [Output, $\n])
     catch _:_ -> halt(74) end.
+
+%% ---- what operators have activated ----
+
+-ifdef(AIV_GATED).
+%% The table `activations` has a row for each number that the contract has had. The seal is bound to
+%% the number and to the time. No login of the service reaches the table, and nothing deletes a row.
+%%
+%%   text          JSON, deflated
+%%   digest        what the contract got: of the forms, or of the file of the people. It is empty if
+%%                 somebody closed the service
+%%   approved_by   whose approvals of the forms counted
+%%   forms         a digest of the lines
+%%   lines         what a review shows of the forms, unless the row before has the same ones
+%%
+%% The time is the one of PostgreSQL, because an operator can activate from any computer.
+-define(ACTIVATION, "epoch, pg_catalog.timestamptz_send(at), sealed").
+
+%% The row for the Kit, which has no key and writes it together with the contract.
+activation_row(Name, Epoch) ->
+    seal_admin(fun() ->
+        Given = activation_given(),
+        {ok, [At, Sealed]} = activation_open(Name, fun(Conn, Schema, Seal) ->
+            activation_seal(Conn, Schema, Seal, list_to_integer(Epoch) + 1, Given)
+        end),
+        json:encode(#{at => At, sealed => binary:encode_hex(Sealed)})
+    end).
+
+%% Each row on a line of its own, the oldest first. One that does not open has its number alone.
+activation_list(Name) ->
+    seal_admin(fun() ->
+        {ok, ok} = activation_open(Name, fun(Conn, Schema, Seal) ->
+            activation_walk(Conn, Schema, 0, fun([Number, <<At:64/signed>>, _] = Row, ok) ->
+                Own = case activation_text(Seal, Row) of
+                    error -> #{};
+                    Text -> (activation_read(Text))#{at => activation_time(At)}
+                end,
+                file:write(standard_io, [json:encode(Own#{epoch => Number}), $\n])
+            end, ok)
+        end),
+        <<>>
+    end).
+
+activation_open(Name, Fun) ->
+    Ns = pg_namespace(Name),
+    pg_transaction(pg_connect("AIV_ADMIN_DATABASE_URL"), fun(Conn) ->
+        pg_snapshot(Conn, pg_schema(Ns)),
+        pg_audit(Conn, Ns),
+        {Schema, Seal} = pg_storage(Conn, Ns),
+        _ = pg_contract(Conn, Schema, Seal, <<"repeatable read">>),
+        Fun(Conn, Schema, Seal)
+    end, [{timeout, infinity}]).
+
+%% What the Kit knows and this program does not, as a line of the input.
+activation_given() ->
+    {ok, Line} = file:read_line(standard_io),
+    json:decode(Line).
+
+activation_seal(Conn, Schema, Seal, Number, Given) ->
+    #{rows := Last} = pg_query(Conn, <<
+        "SELECT " ?ACTIVATION " FROM ", Schema/binary, ".activations ORDER BY epoch DESC LIMIT 1"
+    >>, []),
+    %% After a row that does not open the lines stand here again.
+    Before = case [activation_text(Seal, Row) || Row <- Last] of
+        [Text] when is_binary(Text) -> maps:get(<<"forms">>, activation_read(Text));
+        _ -> <<>>
+    end,
+    Forms = case Given of
+        #{<<"lines">> := Lines} -> binary:encode_hex(crypto:hash(sha256, seal_bound(seal_form(Lines))), lowercase);
+        _ -> Before
+    end,
+    Own = case Forms of Before -> maps:remove(<<"lines">>, Given); _ -> Given end,
+    #{rows := [[<<At:64/signed>> = Time]]} = pg_query(Conn, <<
+        "SELECT pg_catalog.timestamptz_send(pg_catalog.clock_timestamp())"
+    >>, []),
+    [At, activation_sealed(Seal, Number, Time, zlib:zip(json:encode(Own#{<<"forms">> => Forms})))].
+
+%% The same for a program that changes the contract itself.
+activation_store(Conn, Schema, Seal, Number, Given) ->
+    [At, Sealed] = activation_seal(Conn, Schema, Seal, Number, Given),
+    #{num_rows := 1} = pg_query(Conn, <<
+        "INSERT INTO ", Schema/binary, ".activations (epoch, at, sealed) "
+        "VALUES ($1, timestamptz '2000-01-01 00:00:00+00' + $2::bigint * interval '1 microsecond', $3)"
+    >>, [Number, At, Sealed]),
+    ok.
+
+activation_sealed(Seal, Number, Time, Text) -> seal_row(Seal, <<"activation">>, [<<Number:64>>, Time], Text).
+activation_text(Seal, [Number, Time, Sealed]) -> seal_row_open(Seal, <<"activation">>, [<<Number:64>>, Time], Sealed).
+activation_read(Text) -> json:decode(zlib:unzip(Text)).
+
+%% PostgreSQL keeps a time as microseconds since 2000.
+activation_time(At) ->
+    list_to_binary(calendar:system_time_to_rfc3339(At div 1000000 + 946684800, [{offset, "Z"}, {time_designator, $\s}])).
+
+activation_walk(Conn, Schema, After, Visit, Acc) ->
+    case pg_cached(Conn, <<"aiv_activations">>, <<
+        "SELECT " ?ACTIVATION " FROM ", Schema/binary, ".activations WHERE epoch>$1 ORDER BY epoch LIMIT 16"
+    >>, [After]) of
+        #{rows := []} -> Acc;
+        #{rows := Rows} -> activation_walk(Conn, Schema, hd(lists:last(Rows)), Visit, lists:foldl(Visit, Acc, Rows))
+    end.
+
+%% After a leak every row gets the new key. Those that do not open come back by their names.
+activation_renew(Conn, Schema, Old, New) ->
+    activation_walk(Conn, Schema, 0, fun([Number, Time, _] = Row, Bad) ->
+        case activation_text(Old, Row) of
+            error -> Bad ++ [<<"activations WHERE epoch='", (integer_to_binary(Number))/binary, "'">>];
+            Text ->
+                #{num_rows := 1} = pg_cached(Conn, <<"aiv_activation">>, <<
+                    "UPDATE ", Schema/binary, ".activations SET sealed=$2 WHERE epoch=$1"
+                >>, [Number, activation_sealed(New, Number, Time, Text)]),
+                Bad
+        end
+    end, []).
+-else.
+activation_renew(_, _, _, _) -> [].
+-endif.

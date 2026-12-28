@@ -1,6 +1,6 @@
 //! The tables and functions without a service. The service login sends the
 //! statements, and the deployment login is no superuser, as in a deployment.
-use aiv_postgres::policy::{self, Forms, KindRow, Plan, Start, Token, Wrapped};
+use aiv_postgres::policy::{self, Activation, Forms, KindRow, Plan, Start, Token, Wrapped};
 use postgres::{Client, NoTls, error::SqlState};
 use sha2::{Digest, Sha256};
 use std::{
@@ -97,7 +97,7 @@ impl Space {
         let mut db = space.deployer();
         policy::deploy(&mut db, &plan, keys().as_ref()).unwrap();
         let forms = Forms { digest: FORMS, kinds: &kinds(share, owned) };
-        assert_eq!(policy::activate_people(&mut db, &plan, 0, &forms, &[], nothing), Ok(1));
+        assert_eq!(policy::activate_people(&mut db, &plan, 0, &forms, &row(), &[], nothing), Ok(1));
         space
     }
 
@@ -177,6 +177,10 @@ fn hash_twice(secret: &str) -> Vec<u8> {
 /// sealed value has.
 fn seal(text: &str) -> Vec<u8> {
     hash(&format!("seal {text}")).repeat(8)
+}
+
+fn row() -> Activation {
+    Activation { at: 1, sealed: seal("activation") }
 }
 
 fn keys() -> Option<Wrapped> {
@@ -503,7 +507,7 @@ fn only_the_form_and_the_own_role_say_who_may_share() {
     // With share.by=editor an editor gives and takes only the role below.
     let role = space.role();
     let forms = Forms { digest: FORMS, kinds: &kinds("editor", 5) };
-    policy::activate_people(&mut space.deployer(), &space.plan(&role, true), 1, &forms, &[], nothing).unwrap();
+    policy::activate_people(&mut space.deployer(), &space.plan(&role, true), 1, &forms, &row(), &[], nothing).unwrap();
     // The service names the rules of its forms, and other ones in the table stop it.
     assert!(!service.share("alice", "one", "bob", 2));
     service.own.share = "editor";
@@ -517,7 +521,7 @@ fn only_the_form_and_the_own_role_say_who_may_share() {
     assert!(!service.share("carol", "one", "dora", 0));
     // Without the permission of the form not even the owner shares.
     let forms = Forms { digest: FORMS, kinds: &kinds("none", 5) };
-    policy::activate_people(&mut space.deployer(), &space.plan(&role, true), 2, &forms, &[], nothing).unwrap();
+    policy::activate_people(&mut space.deployer(), &space.plan(&role, true), 2, &forms, &row(), &[], nothing).unwrap();
     service.own.share = "none";
     assert!(!service.share("alice", "one", "dora", 1));
 }
@@ -740,7 +744,7 @@ fn a_change_of_the_forms_waits_for_the_writer_and_stops_the_next_one() {
             proof: PROOF,
         };
         let forms = Forms { digest: OTHER, kinds: &kinds("owner", 5) };
-        policy::activate_people(&mut deployer, &plan, 1, &forms, &[], nothing)
+        policy::activate_people(&mut deployer, &plan, 1, &forms, &row(), &[], nothing)
     });
     assert_eq!(epoch, Ok(2));
     assert_eq!(service.write("alice", "one", "old", 3), None);
@@ -1170,14 +1174,14 @@ fn a_kind_with_records_does_not_go_without_a_word() {
     let rest: Vec<_> = kinds("owner", 5).into_iter().filter(|kind| kind.kind == STARTED).collect();
     let forms = Forms { digest: FORMS, kinds: &rest };
     let activate = |space: &Space, leave: &[i64]| {
-        policy::activate_people(&mut space.deployer(), &space.plan(&role, true), 1, &forms, leave, nothing)
+        policy::activate_people(&mut space.deployer(), &space.plan(&role, true), 1, &forms, &row(), leave, nothing)
     };
     assert!(activate(&space, &[]).is_err());
     assert!(activate(&space, &[CHILD]).is_err());
     // Two kinds never become one, whatever the operator gives up.
     let same: Vec<_> = kinds("owner", 9).into_iter().map(|own| KindRow { kind: CHILD, ..own }).collect();
     let same = Forms { digest: FORMS, kinds: &same };
-    let answer = policy::activate_people(&mut space.deployer(), &space.plan(&role, true), 1, &same, &[OWN, STARTED], nothing);
+    let answer = policy::activate_people(&mut space.deployer(), &space.plan(&role, true), 1, &same, &row(), &[OWN, STARTED], nothing);
     assert!(matches!(answer, Err(policy::Unchanged::Refused(why)) if why.contains("the same number")));
     assert_eq!(space.one::<i64>("SELECT count(*) FROM $S.kinds"), 3);
     assert_eq!(activate(&space, &[OWN]), Ok(2));

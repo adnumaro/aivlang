@@ -259,7 +259,7 @@ fn another_root_leaves_everything_as_it_is() {
     let next = old.get("bob", "?limit=1")["next"].as_str().unwrap().to_owned();
     app.space.run("CREATE SCHEMA kept_$S");
     app.space.run("CREATE TABLE kept_$S.keys AS SELECT * FROM $S.keys");
-    let tables = ["contract", "ledger", "kinds", "records", "people", "tokens", "grants", "grant_history"];
+    let tables = ["contract", "ledger", "kinds", "records", "people", "tokens", "grants", "grant_history", "activations"];
     for table in tables {
         app.space.run(&format!("CREATE TABLE kept_$S.{table} AS SELECT ctid AS place, * FROM $S.{table}"));
     }
