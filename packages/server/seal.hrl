@@ -7,12 +7,13 @@
 %%
 %% No key has the number 0. So a value that begins with 0 is free for another form.
 %%
-%% The head of a version says who wrote it and when, and for each part its size, its holders and
-%% the names of its fields. No field of the program is in it, so a list opens the head alone. The
-%% fields stand in the parts. One without holders is about nobody, and the key of the service opens
-%% it. One with a holder is about that person, and only their key opens it. Every version has a part
-%% for each of them, and only a service with its people in the database has any but the first sort.
-%% The parts stand in the order of their holders, no two have the same, and no field stands twice.
+%% The head of a version says who wrote it and when, how many changes each sort of reader could see
+%% (`seen`, gate.hrl), and for each part its size, its holders and the names of its fields. No field
+%% of the program is in it, so a list opens the head alone. The fields stand in the parts. One
+%% without holders is about nobody, and the key of the service opens it. One with a holder is about
+%% that person, and only their key opens it. Every version has a part for each of them, and only a
+%% service with its people in the database has any but the first sort. The parts stand in the order
+%% of their holders, no two have the same, and no field stands twice.
 %% A list of two holders is free for a datum about two people, and refused so far.
 %%
 %% `asked` in a head says what the request held, so that a repeated one is known. It is
