@@ -39,7 +39,8 @@ fn hash(text: &str) -> Vec<u8> {
 
 pub(super) struct Space {
     pub(super) admin: Client,
-    endpoint: String,
+    /// The host, the port and the database.
+    pub(super) endpoint: String,
     pub(super) ns: String,
     share: &'static str,
     owned: i32,
@@ -60,12 +61,15 @@ impl Drop for Space {
 }
 
 impl Space {
-    // Two rights on one database cannot change at once, so the tests take turns.
     pub(super) fn empty() -> Self {
-        let url = std::env::var("AIV_TEST_DATABASE_URL").unwrap();
+        Self::at(&std::env::var("AIV_TEST_DATABASE_URL").unwrap())
+    }
+
+    // Two rights on one database cannot change at once, so the tests take turns.
+    pub(super) fn at(url: &str) -> Self {
         let (_, endpoint) = url.split_once('@').unwrap();
         assert!(endpoint.starts_with("127.0.0.1:") || endpoint.starts_with("localhost:"));
-        let mut admin = Client::connect(&url, NoTls).unwrap();
+        let mut admin = Client::connect(url, NoTls).unwrap();
         let id: String = admin
             .query_one("SELECT substr(md5(gen_random_uuid()::text), 1, 12)", &[])
             .unwrap()

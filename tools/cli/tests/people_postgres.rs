@@ -12,4 +12,5 @@ mod people_postgres {
     mod pages;
     mod rows;
     mod service;
+    mod two;
 }

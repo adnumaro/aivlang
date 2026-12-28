@@ -1,0 +1,25 @@
+{
+  "forms": [["web/articles", "owned=9"], ["access/article", "write.by=owner", "name=owner", "text=owner", "see=owner", "wiki=owner"]],
+  "starts": [["ada", "wiki=main"], ["oto", "wiki=other"]],
+  "fill": [
+    ["ada", "PUT", "/wikis/main", {"value": {"name": "Diaries"}}],
+    ["ada", "POST", "/wikis/main/people", {"person": "eve", "role": "editor"}],
+    ["ada", "POST", "/wikis/main/people", {"person": "mia", "role": "member"}],
+    ["ada", "POST", "/wikis/main/people", {"person": "zoe", "role": "member"}],
+    ["oto", "PUT", "/wikis/other", {"value": {"name": "Another one"}}],
+    ["mia", "POST", "/articles", {"value": {"wiki": "main", "name": "monday", "text": "Rain.", "see": []}}, "article/monday"]
+  ],
+  "data": [
+    {"what": "a name that is taken or free", "seen": ["zoe", "/articles/{article/named}"],
+     "one": [["zoe", "POST", "/articles", {"value": {"wiki": "main", "name": "plain", "text": "Something.", "see": []}}, "article/named"]],
+     "other": [["zoe", "POST", "/articles", {"value": {"wiki": "main", "name": "taken", "text": "Something.", "see": []}}, "article/named"]]},
+    {"what": "a record that is there or not", "seen": ["zoe", "/articles/{article/sunday}"],
+     "other": [["zoe", "POST", "/articles", {"value": {"wiki": "main", "name": "sunday", "text": "It is here.", "see": []}}, "article/sunday"]]}
+  ],
+  "names": ["monday", "sunday", "taken"],
+  "asks": [
+    ["PUT", "/articles/{article}", {"value": {"wiki": "main", "name": "monday", "text": "Sun.", "see": []}}],
+    ["POST", "/articles", {"value": {"wiki": "{wiki}", "name": "free", "text": "Mine.", "see": ["{article}"]}}],
+    ["POST", "/articles", {"value": {"wiki": "{wiki}", "name": "taken", "text": "Mine.", "see": []}}]
+  ]
+}
