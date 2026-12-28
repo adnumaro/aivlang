@@ -18,6 +18,7 @@ pub(crate) struct Question {
 
 /// What the last check saw, and what the last walk told.
 pub(crate) const CHECKED: &str = ".checked";
+#[cfg(feature = "server")]
 pub(crate) const TOLD: &str = ".told";
 type Entry = [u8; 32];
 
@@ -51,11 +52,13 @@ impl Record {
     }
 
     /// These sentences.
+    #[cfg(feature = "server")]
     pub(crate) fn of(told: impl Iterator<Item = String>) -> Self {
         Self(told.map(|text| entry(&text, None)).collect())
     }
 
     /// Whether this sentence was told.
+    #[cfg(feature = "server")]
     pub(crate) fn told(&self, text: &str) -> bool {
         self.0.contains(&entry(text, None))
     }

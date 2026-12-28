@@ -1955,7 +1955,7 @@ Where nobody could notice the copy, the walk said nothing. A comparison that nam
 
 **The examples.** `desk`, `blog`, `wiki` and `tasks` give no line. `shop` gives one: the staff learns what was in a cart when it becomes an order. That is true, and it is what ordering means. `feed` gives one that is true and of no use to anybody: a feed that is idle always stands at `first`, because its rule says so.
 
-**Time.** @@TIME@@
+**Time.** Nobody has measured it yet on a computer that does nothing else.
 
 **Where it stops.** The walk makes no record inside another one, so it says of such an act only that it did not ask. Two numbers together, or a number that a function computes, can hide a fault. Its texts have no meaning. A view that takes about a second can pass in one run and fail in the next one, so there the answer depends on the computer. No fresh author has used it.
 
