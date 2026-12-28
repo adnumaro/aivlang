@@ -6,7 +6,7 @@ This is the canonical version history for the language, compiler, Kit and runtim
 
 - `aivk check` judges the pages of a site. A finding of `aivk judge` fails the check, so nobody has to ask for the judge. The pages of a service are judged as each person gets them, with the records of `aivk walk`. A link that leads nowhere for one of them fails the check too. A page that nobody can judge is named and fails nothing. The answer about pages without a finding stays in `~/.cache/aivk`, so a check of the same program does not judge them again. `aivk check --json` has the report in `judged`. A check of a site now needs Erlang/OTP.
 
-- `aivk bundle` and `aivk deploy` print what is wrong on the pages that they walk through, and an approval says how many findings there are. None of it stops them.
+- `aivk bundle` and `aivk deploy` print the first finding of each kind on the pages that they walk through and how many there are. Their report has all of them in `findings`, and `aivk bundle` has `--json` for it. Only `Y042` stops them: the service itself gives somebody a field that the contracts keep from them. An approval says how many findings there are and their codes, and never stops.
 
 ## 0.3.0-dev.48
 

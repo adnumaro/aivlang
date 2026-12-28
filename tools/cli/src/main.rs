@@ -562,6 +562,8 @@ enum Action {
         /// New directory for the standalone app.escript.
         #[arg(long, value_name = "DIR")]
         out: PathBuf,
+        #[arg(long)]
+        json: bool,
     },
     /// Install the generated database policy using a separate migration login.
     Deploy {
@@ -1438,9 +1440,12 @@ fn execute(
             }
         }
         #[cfg(feature = "server")]
-        Bundle { out, .. } => {
+        Bundle { out, json, .. } => {
             let dest = bundle::build(root, &app, bundle, out)?;
-            show::whole(shown!["Bundled · ", at(&dest)]);
+            match json {
+                true => show::json(&json!({"ok":true,"bundle":dest,"findings":app.findings})),
+                false => show::whole(shown!["Bundled · ", at(&dest)]),
+            }
         }
         Run { postgres, .. } => runtime::run(&app, postgres.as_deref(), false)?,
         #[cfg(feature = "server")]
@@ -1559,6 +1564,7 @@ fn run() -> ExitCode {
                         | Action::Fill { .. }
                         | Action::Focus { .. }
                         | Action::Check { json: true, .. }
+                        | Action::Bundle { json: true, .. }
                         | Action::Prepare { .. }
                         | Action::Inspect { json: true, .. }
                         | Action::Inspect { crypto: true, .. }

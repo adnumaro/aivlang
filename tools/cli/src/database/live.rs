@@ -1144,6 +1144,9 @@ impl Target {
             if people {
                 report["people"] = json!("database");
             }
+            if let Some(findings) = &app.findings {
+                report["findings"] = findings.clone();
+            }
             show::json(&node_report(app, report)?);
             Ok(())
         })

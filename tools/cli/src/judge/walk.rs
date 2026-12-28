@@ -1231,6 +1231,7 @@ pub(crate) fn kept(root: &Path, app: Checked) -> (Checked, Vec<String>, Findings
         let (mut program, _, plan) = started(&app, &functions, LIMIT, Some(MOST))?;
         gone(&mut program, &mut walk, &plan, &people(&app), &["full"])?;
         let told = learned(&mut program, &plan)?;
+        walk.found.extend(told.found.into_iter().filter(|one| twice::fails(one.code)));
         told.whole.then(|| learns(root, &told.learned)).transpose()
     };
     let lines = match looked() {
@@ -1247,17 +1248,37 @@ pub(crate) fn kept(root: &Path, app: Checked) -> (Checked, Vec<String>, Findings
 pub(crate) struct Findings(Vec<Defect>);
 
 impl Findings {
-    /// One line with the codes. Whoever signs reads nothing here that the source has written,
-    /// because an author could write what looks like a line of the review.
+    /// One line with the codes and how often each one comes. Whoever signs reads nothing here that
+    /// the source has written, because an author could write what looks like a line of the review.
     pub(crate) fn line(&self) -> Option<Shown> {
-        let codes: BTreeSet<_> = self.0.iter().map(|one| one.code).collect();
+        let mut codes = BTreeMap::<&'static str, usize>::new();
+        for one in &self.0 {
+            *codes.entry(one.code).or_default() += 1;
+        }
         let what = match self.0.len() {
             0 => return None,
             1 => " finding",
             _ => " findings",
         };
-        let codes = Shown::list(codes.into_iter().map(Into::into), ", ");
-        Some(shown![self.0.len(), what, " on the pages of this program · ", codes, " · They stop nothing here. aivk walk shows them."])
+        let codes = codes.into_iter().map(|(code, count)| shown![code, " ", count]);
+        Some(shown![self.0.len(), what, " on the pages of this program · ", Shown::list(codes, ", "), " · aivk walk shows all of them."])
+    }
+
+    /// Print the first one of each kind, and give all of them back for a program. Only a service
+    /// that gives somebody a field of others does not go out.
+    fn shown(mut self, root: &Path, app: &Checked) -> Result<serde_json::Value, Diagnostic> {
+        let functions = functions(app);
+        let all = tell(root, app, &functions, &self.0, true)?;
+        let line = self.line();
+        let fault = self.0.iter().find(|one| twice::fails(one.code)).map(|one| one.code);
+        let mut kinds = HashSet::new();
+        self.0.retain(|one| kinds.insert(one.rule));
+        tell(root, app, &functions, &self.0, false)?;
+        line.into_iter().for_each(show::warn);
+        match fault {
+            Some(code) => Err(Diagnostic::project(code, "The service itself gives somebody a field that the contracts keep from them, so nothing goes out. The finding above says which one.")),
+            None => Ok(json!(all)),
+        }
     }
 }
 
@@ -1267,14 +1288,13 @@ pub(crate) fn out(root: &Path, app: Checked, sources: &mut BTreeMap<String, Stri
         return Ok(app);
     }
     let (app, lines, findings) = kept(root, app);
-    tell(root, &app, &functions(&app), &findings.0, false)?;
-    findings.line().into_iter().for_each(show::warn);
+    let findings = Some(findings.shown(root, &app)?);
     lines.iter().for_each(|line| show::warn((&Message::from(line.clone())).into()));
     if lines.len() < 2 {
-        return Ok(app);
+        return Ok(Checked { findings, ..app });
     }
     *sources = project::load(root)?;
-    project::check(root, sources)
+    Ok(Checked { findings, ..project::check(root, sources)? })
 }
 
 /// Walk through the pages of a project. The answer says whether all of them are right.

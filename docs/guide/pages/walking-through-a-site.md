@@ -226,7 +226,7 @@ Another text on a button, another place in the source or another example changes
 
 An author can forget the walk. So the Kit looks at the program again before the review of `aivk contract seal --key`, before `aivk bundle` and before `aivk deploy`. If a line changes there, the command says so. It takes a minute at most for this. On a computer with ten cores, that was enough for a service with eighty kinds of record, each with 28 fields. The walk makes 33,000 records and 105,000 pages for it. If the program needs more, the form stays as it is, and the command says that nobody has looked at all of it. A walk with [`--limit`](#what-it-could-not-show) does not write the form.
 
-The two commands that send a program out also print what is wrong on the pages that they see, and go on. The review only says how many findings there are, because the text of a page comes from the author and not from the Kit.
+`aivk bundle` and `aivk deploy` also print what is wrong on the pages that they see, the first finding of each kind and how many there are. They go on, so that a wrong label holds back no repair. Only [`Y042`](diagnostics.md#y042) stops them. The report of `aivk deploy` and the one of `aivk bundle --json` have all of them in `findings`, for a rule of your own. The review says how many there are and their codes and nothing else, because the text of a page comes from the author and not from the Kit.
 
 A later version of the Kit can see more than this one. Then a line can come up although the program is the same, and a service needs `aivk grants` after the next `aivk bundle`.
 
