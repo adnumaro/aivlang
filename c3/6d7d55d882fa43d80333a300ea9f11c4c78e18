@@ -1,0 +1,62 @@
+docs/research/current.md
+  s_b3b767128d707b::t_1c67234ebd597d 7
+  s_b3b767128d707b::t_c49ef4df050862 3,5,27
+  s_b3b767128d707b::t_de2bd9532e1283 28
+Cargo.toml
+  s_b3b767128d707b::t_c49ef4df050862 8
+packages/postgres/README.md
+  s_b3b767128d707b::t_c49ef4df050862 3
+docs/guide/live.json
+  s_b3b767128d707b::t_c49ef4df050862 2-18
+pages/render.mjs
+  s_b3b767128d707b::t_c49ef4df050862 5,7,166-167,171
+docs/research/Aiv.sha256
+  s_b3b767128d707b::t_c49ef4df050862 1
+docs/research/roadmap.md
+  s_b3b767128d707b::t_c49ef4df050862 3,15,98-99,218
+docs/research/handoff.md
+  s_b3b767128d707b::t_c49ef4df050862 28
+pages/README.md
+  s_b3b767128d707b::t_c49ef4df050862 69
+docs/research/tour/native-evidence.json
+  s_b3b767128d707b::t_c49ef4df050862 2
+README.md
+  s_b3b767128d707b::t_c49ef4df050862 5
+docs/research/tour/evidence.json
+  s_b3b767128d707b::t_c49ef4df050862 2-3
+docs/research/README.md
+  s_b3b767128d707b::t_c49ef4df050862 29
+pages/versions.json
+  s_b3b767128d707b::t_c49ef4df050862 2
+CHANGELOG.md
+  s_b3b767128d707b::t_c49ef4df050862 39
+  s_b3b767128d707b::t_1c67234ebd597d 19-21
+  s_b3b767128d707b::t_c2e181d0608118 22,40
+docs/research/status.md
+  s_b3b767128d707b::t_c49ef4df050862 3,39-41
+  s_b3b767128d707b::t_2fdefa4fd5971f 42
+docs/research/tour/adapter-evidence.json
+  s_b3b767128d707b::t_c49ef4df050862 2
+docs/research/Aiv-tour.sha256
+  s_b3b767128d707b::t_c49ef4df050862 1
+docs/research/tour.md
+  s_b3b767128d707b::t_c49ef4df050862 3
+Cargo.lock
+  s_b3b767128d707b::t_7b57ff6684223d 108,112,116,174,182,186,194,198,202,206,220,224,228,232,245
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c36d7d55d882fa43d80333a300ea9f11c4c78e18",
+  "prompts": {},
+  "sessions": {
+    "s_b3b767128d707b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cc6256af-2401-4ce2-862d-1054b594f798",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
