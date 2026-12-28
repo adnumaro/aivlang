@@ -1,0 +1,31 @@
+docs/guide/pages/introduction-to-the-kit.md
+  s_1efe148ed4d180::t_4554b424283014 35
+tools/cli/tests/judge.rs
+  s_1efe148ed4d180::t_4554b424283014 775-840
+docs/guide/pages/judging-a-page.md
+  s_1efe148ed4d180::t_4554b424283014 121-125
+CHANGELOG.md
+  s_1efe148ed4d180::t_4554b424283014 5-10
+docs/guide/pages/trust-and-known-limits.md
+  s_1efe148ed4d180::t_4554b424283014 70
+docs/guide/pages/walking-through-a-site.md
+  s_1efe148ed4d180::t_c16a3e77fe2ce4 229-230
+tools/cli/src/main.rs
+  s_1efe148ed4d180::t_cef5ee0c370aa7 482
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "0e721596afbac397110ccb7cdc6419b28003b1d7",
+  "prompts": {},
+  "sessions": {
+    "s_1efe148ed4d180": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c733ff32-02cd-4ec7-ad12-05370bd3f0fe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
