@@ -78,7 +78,7 @@ aivk migrate shop --postgres shop --from previous.toml --leaked
 aivk audit shop --postgres shop --deep
 ```
 
-It makes new random keys and writes the whole history again, in one step, so plan a pause. The rows of the activations are among it. With [the people in the database](access-and-roles.md#people-in-the-database), it also encrypts every kind, the place of every record, every token, every role and the history of the roles again. Only the third key stays, because with another one the author of an old record would be somebody else.
+It makes new random keys and writes the whole history and the rows of the activations again, in one step, so plan a pause. With [the people in the database](access-and-roles.md#people-in-the-database), it also encrypts every kind, the place of every record, every token, every role and the history of the roles again. Only the third key stays, because with another one the author of an old record would be somebody else.
 
 Everything changes together or nothing does. If the command is stopped before its end, the old key still works: run the command again, or put the old `aiv.toml` back. While the command runs, the service keeps running and refuses every request. Afterwards a service that still runs with the old keys goes on refusing them, so start it again with your new one. With the people in the database, the roles stay active and nobody has to run `aivk grants` again. The guide on access says [what else to do](access-and-roles.md#after-a-leak) about tokens and roles.
 
@@ -129,6 +129,7 @@ They can still take things away and bring old ones back:
 | copy a row from another namespace | it gives nothing | the audit |
 | put back an older row of `records` | what lies in a hidden record is visible to everybody again, such as the comments on a draft. The draft itself is not | the audit |
 | put back an older role or token | the person has it again | nobody |
+| put back the row of a session of a browser that has ended | the cookie of that session signs the person in again, until [its time](pages-of-a-service.md#signing-in-with-a-browser) is over | nobody |
 | remove the last versions of a record | the record says what it said before | nobody |
 | remove a role | the person loses it | nobody |
 | remove a row of `records` | nobody gets the record any more. What lies in it stays for people with a role | nobody |

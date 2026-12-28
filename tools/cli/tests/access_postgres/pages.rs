@@ -376,7 +376,15 @@ fn a_session_lasts_as_long_as_the_form_says() {
     admin.execute(&format!("UPDATE {table} SET ends = now() WHERE id = $1"), &[&id(&last)]).unwrap();
     let host = serve(576_000);
     assert_eq!([&old, &young, &last].map(|own| open(&host, own)), [401, 200, 401]);
-    begin(&host, 34_560_000);
+    let long = begin(&host, 34_560_000);
+    // Whoever writes the table can put back a row that they have copied, and nobody notices.
+    let row = admin.query_one(&format!("SELECT ends, sealed FROM {table} WHERE id = $1"), &[&id(&long)]).unwrap();
+    let cookie = format!("{FORM}Cookie: aiv-session-{}={long}\r\n", port(&host));
+    assert_eq!(ask(&host.address, "", "POST", "/aiv/session/end", &cookie, "").0, 303);
+    assert_eq!(open(&host, &long), 401);
+    let (ends, sealed): (std::time::SystemTime, Vec<u8>) = (row.get(0), row.get(1));
+    admin.execute(&format!("INSERT INTO {table} VALUES ($1, $2, $3)"), &[&id(&long), &ends, &sealed]).unwrap();
+    assert_eq!(open(&host, &long), 200);
 }
 
 /// A service gets its first pages in a namespace that exists, and it can lose them again.

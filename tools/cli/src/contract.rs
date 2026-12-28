@@ -38,6 +38,7 @@ use review::Said;
 use seal::{Row, Seal};
 use serde_json::json;
 use sha2::{Digest, Sha256};
+#[cfg(feature = "server")]
 pub use approve::between;
 pub use merge::merge;
 pub use sheet::{beside, overview, sheet, shown, update, usage};
@@ -719,6 +720,7 @@ impl Contracts {
         Ok(Verdict {
             standings,
             approved,
+            #[cfg(feature = "server")]
             lines: approve::lines(&self.forms)?,
             unapproved,
             trust: trust.map(|trust| trust.file),
@@ -791,6 +793,7 @@ pub struct Verdict {
     /// The trusted approvers of every other form.
     pub approved: Vec<String>,
     /// What a review shows of those forms.
+    #[cfg(feature = "server")]
     pub lines: Vec<String>,
     /// Why no approval of those forms holds, where this environment asks for one.
     unapproved: Option<Diagnostic>,

@@ -96,6 +96,7 @@ activation_list(Name) ->
         <<>>
     end).
 
+%% What an operator asks of the table, in one snapshot and only if every table is as the Kit made it.
 activation_open(Name, Fun) ->
     Ns = pg_namespace(Name),
     pg_transaction(pg_connect("AIV_ADMIN_DATABASE_URL"), fun(Conn) ->

@@ -211,12 +211,14 @@ pub fn judge(
 }
 
 /// What a review shows of these forms, a text for each line.
+#[cfg(feature = "server")]
 pub fn lines(forms: &Forms) -> Result<Vec<String>, Diagnostic> {
     let own = Approval::of(forms)?;
     Ok([own.rows, own.types].concat())
 }
 
 /// The lines that changed between two of them, as a review says it.
+#[cfg(feature = "server")]
 pub fn between(before: &[String], now: &[String]) -> Vec<String> {
     let own = |lines: &[String]| Approval { rows: lines.to_vec(), ..Approval::default() };
     own(now).changes(&own(before))
