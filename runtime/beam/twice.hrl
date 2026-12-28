@@ -641,7 +641,8 @@ twice_line({{_, Kind, How, To, By, Readers, May, Bit}, Ways}, Runs) ->
         replaces -> {replaces, "the service stores what they send", "report it, because no program can do that by itself, and the service is at fault"};
         link -> {link, [Page, " puts ", It, " into a link to that site"], ["leave ", twice_and(Fields), " out of the address"]};
         preview -> {link, [Page, " puts ", It, " into the address of its preview, for which a program asks that shows a link to the page"], ["leave ", twice_and(Fields), " out of the address"]};
-        _ when How =:= whether; How =:= answer -> {whether, [Decides, "whether ", Deed, " refuses", case To of none -> []; same -> []; _ -> [" a change of ", Changed] end], "decide by something that they may read"};
+        _ when How =:= whether; How =:= answer -> {whether, [Decides, "whether ", Deed, " refuses", case {To, By} of {none, _} -> []; {same, _} -> []; {_, {deed, _, <<"create">>}} -> [" ", Changed]; _ -> [" a change of ", Changed] end],
+                                                       "decide by something that they may read"};
         _ -> {site, [Page, " puts ", It, " into the address of ", case How of picture -> "a picture"; icon -> "its icon" end, ", for which a browser asks by itself"],
               ["leave ", twice_and(Fields), " out of the address, also where ", Decides, "only which one it is"]}
     end,

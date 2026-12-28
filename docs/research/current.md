@@ -8,6 +8,8 @@
 
 A program says what a page has to contain in [cases](../guide/pages/cases-of-a-page.md), in the words that a person hears, and `aivk judge` holds them. The tree of `aivk judge --tree`, the function `html.heard` and the lines of a case have one notation.
 
+`aivk walk` says [who learns a field that they may not read](../guide/pages/walking-through-a-site.md#who-learns-a-field-that-they-may-not-read), because a button copies it, a rule decides by it or an address of another site holds it. The program stays accepted. The review of `aivk contract seal` shows the same lines to whoever signs. [The evidence](evidence.md#two-stores-that-differ-in-one-field) has the check of the comparison, what it costs and what it misses.
+
 Aiv is an experimental language for software written by an agent from product requirements. The test is whether the agent can deliver a correct change, including recovery and verification, with less total work. A general advantage is still unproven. The compiler checks module boundaries, types and transitive effects. Programs run on Erlang/OTP.
 
 **Start** · Run `just build`, `bin/aivk run examples/approval` and `bin/aivk advise examples/review --strict`. Read the [language tour](tour.md) or the [reference](reference.md). Before a change, read the [agent handoff](handoff.md). Use `just brief offline docs-check` with cached dependencies or `just test` with disposable PostgreSQL. The stable release is [0.2.0](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0).

@@ -1134,18 +1134,14 @@ fn learned(program: &mut Program, plan: &Plan) -> Result<(Vec<Defect>, Vec<Strin
     Ok(twice::told(&told.text, place))
 }
 
-/// The sentences alone, for whoever signs the contracts of this program, or nothing if it has no
-/// records that somebody could learn.
-pub(crate) fn sentences(app: Checked) -> Result<Option<Vec<String>>, Diagnostic> {
-    if !app.service() {
-        return Ok(None);
-    }
+/// The sentences alone, for whoever signs the contracts of this program.
+pub(crate) fn sentences(app: Checked) -> Result<Vec<String>, Diagnostic> {
     let app = &sited(app);
     let functions = functions(app);
     let (mut program, _, plan) = started(app, &functions, LIMIT)?;
     gone(&mut program, &mut Walk::default(), &plan, &people(app), &["full"])?;
     let (found, _) = learned(&mut program, &plan)?;
-    Ok(Some(found.iter().map(Defect::sentence).collect()))
+    Ok(found.iter().map(Defect::sentence).collect())
 }
 
 /// Walk through the pages of a project. The answer says whether all of them are right.

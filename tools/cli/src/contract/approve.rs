@@ -10,7 +10,7 @@ use super::{
 };
 use crate::{Diagnostic, infra::identifier, runtime::shape_id};
 use aiv_transition::{
-    form::{self, OUTBOUND, lower::Forms, store},
+    form::{self, ACCESS, OUTBOUND, lower::Forms, store},
     show::{self, Message, Name},
     shown,
 };
@@ -214,16 +214,18 @@ pub fn unsigned(root: &Path) -> Result<Option<String>, Diagnostic> {
 
 /// What the program tells somebody today who may not read it. Whoever says who reads a field wants
 /// to know that, and no author has to run the walk for it. It is no part of the approval.
-fn today(root: &Path) -> Vec<String> {
+fn today(root: &Path, forms: &Forms) -> Vec<String> {
+    if !forms.iter().any(|(whole, _)| form::find(whole).is_some_and(|(kind, _)| *kind == ACCESS)) {
+        return Vec::new();
+    }
     #[cfg(feature = "server")]
     let told = crate::project::load(root)
         .and_then(|mut sources| crate::project::check(root, &mut sources))
         .and_then(crate::judge::walk::sentences);
     #[cfg(not(feature = "server"))]
-    let told: Result<Option<Vec<String>>, Diagnostic> = Err(crate::server_required());
+    let told: Result<Vec<String>, _> = Err(root).map_err(|_| crate::server_required());
     let told = match told {
-        Ok(None) => return Vec::new(),
-        Ok(Some(told)) => told,
+        Ok(told) => told,
         // Its text can quote a source file. The code is enough here.
         Err(why) => return vec![format!("Nobody has looked at what this program tells somebody about a field that they may not read · {} · See aivk walk.", why.code)],
     };
@@ -288,7 +290,7 @@ pub fn seal(root: &Path, key: Option<&Path>, expect: Option<&str>) -> Result<(),
             if lines.is_empty() {
                 lines.push("  none".into());
             }
-            lines.extend(today(root));
+            lines.extend(today(root, &forms));
             let count = lines.len() + 1;
             lines.into_iter().for_each(say);
             say(format!(

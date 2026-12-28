@@ -156,6 +156,11 @@ fn a_shop_tells_what_a_product_costs() {
         cost("Everybody who has signed in learns", "it decides whether cart.put refuses a change of a cart"),
         cost("The owner of the order, and editors and the owner of another shop, learn", "order.place writes it into lines and total of an order"),
     ]);
+    // Whoever orders hears that something is sold at a loss, because then there is no order.
+    let dir = projects::example("shop");
+    edit(dir.path(), "src/order.aivl", "Ok(Product(name, price, sale: Selling, ..)) -> Bought(product: line.product, name, count: line.count, price)", "Ok(Product(name, price, cost, sale: Selling, ..)) -> Bought(product: line.product, name, count: line.count, price: fair(price, cost))");
+    add(dir.path(), "src/order.aivl", "fair price cost =\n  cost > price -> 0\n  _ -> price\n");
+    assert_eq!(told(dir.path()), [CART.into(), cost("Everybody who has signed in learns", "it decides whether order.place refuses an order")]);
 }
 
 /// The title of a draft goes into a field that everybody reads, and a service without pages.

@@ -163,9 +163,7 @@ Y041 · Members and editors of a task learn notes, which only its owner may read
   src/task.aivl:1:1 · task.main · /desk/r001/ and 1 more
   | main key next Task prior =
   | ^
-No finding in 84 pages of 4 kinds · nobody 3 · member 27 · editor 27 · owner 27 · 23 records
-Not shown · a change by Finish that the service stores
-The walk divides a list into pages itself. Which record and which field a person gets comes from the service.
+...
 ```
 
 No page shows the notes to a member. But a member sees whether the task is done, and now that says something about the notes.
