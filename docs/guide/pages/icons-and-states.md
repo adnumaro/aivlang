@@ -44,7 +44,7 @@ more = [html.label("More about Lark"), html.text("…")] |> html.summary html.po
 ```
 
 ```output
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Boats</title></head><body><main><button type="button" popovertarget="popover::100747640960280" aria-label="More about Lark">…</button><div popover="" role="group" aria-label="More about Lark" id="popover::100747640960280">Built in 1962.</div></main></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Boats</title></head><body><main><button type="button" popovertarget="popover::29020304964710" aria-label="More about Lark">…</button><div popover="" role="group" aria-label="More about Lark" id="popover::29020304964710">Built in 1962.</div></main></body></html>
 ```
 
 The label takes the place of the text for a person who hears the page. So it has to hold every word that shows: `aivk judge` refuses a button that shows "Keep" and says "Delete". The label can add words, as in `html.label("Rename Lark")` for a button that shows "Rename" in each row.

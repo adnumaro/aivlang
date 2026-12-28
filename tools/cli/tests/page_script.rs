@@ -1008,6 +1008,81 @@ fn details_dialogs_and_popovers_stay_open() {
     );
 }
 
+/// The number at the end of an id of the Kit comes from the texts. Somebody else can change one
+/// while a person writes into the dialog, and the dialog of another record is still another one.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn a_dialog_stays_open_with_what_was_typed_when_a_text_in_it_changes() {
+    let site = changing(|time| {
+        let row = |key: &str, words: &str, number: usize| {
+            let id = format!("dialog::change:key={key};{number}");
+            format!(
+                "<li><button type=\"button\" commandfor=\"{id}\" command=\"show-modal\">{words}</button>\
+                 <dialog id=\"{id}\"><p>{words}</p><form method=\"post\" id=\"dialog::change:key={key};-change\">\
+                 <input name=\"title\" value=\"{words}\"></form></dialog></li>"
+            )
+        };
+        let (boat, shed) = (row("Boat", &format!("Boat {time}"), 100 + time), row("Shed", "Shed", 7));
+        match time {
+            0 => format!("<ul>{boat}{shed}</ul>"),
+            _ => format!("<ul>{}{shed}{boat}</ul>", row("Barge", "Barge", 9)),
+        }
+    });
+    let state = "[...document.querySelectorAll('dialog:modal')].map(one => [one.id, \
+        one.querySelector('p').textContent, one.querySelector('input').value])";
+    act(
+        &site,
+        |tab| {
+            tab.js("document.querySelector('li button').click()");
+            tab.fill("dialog:modal input", "Boat house");
+            let open = json!([["dialog::change:key=Boat;100", "Boat 0", "Boat house"]]);
+            assert_eq!(tab.js(state), open);
+        },
+        |tab| {
+            let open = json!([["dialog::change:key=Boat;101", "Boat 1", "Boat house"]]);
+            assert_eq!(tab.js(state), open);
+            assert_eq!(tab.js("document.activeElement.value"), "Boat house");
+            // Its button names it by the new id.
+            tab.js("document.querySelector('dialog:modal').close(), document.querySelectorAll('li button')[2].click()");
+            assert_eq!(tab.js(state), open);
+        },
+    );
+}
+
+/// Lists that only say something, and lists that all do the same, have the number alone to tell
+/// them from each other. An open one stays with its row and never shows the text of another.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn an_open_menu_stays_with_its_row_when_only_its_text_tells_it_from_the_others() {
+    for (does, asks) in [("", ""), ("add:title=Report;", "<form method=\"post\" action=\"/add\"><button>Add</button></form>")] {
+        let row = move |name: &str, number: usize| {
+            let id = format!("popover::{does}{number}");
+            format!(
+                "<li><button type=\"button\" popovertarget=\"{id}\">More</button>\
+                 <div popover=\"\" role=\"group\" id=\"{id}\"><p>{name}</p>{asks}</div></li>"
+            )
+        };
+        let shown = "[...document.querySelectorAll(':popover-open p')].map(one => one.textContent)";
+        let open = |tab: &Tab| {
+            tab.js("[...document.querySelectorAll('li button[popovertarget]')].at(-1).click()");
+            assert_eq!(tab.js(shown), json!(["Boat"]));
+        };
+        let ends = |rows: &'static [(&'static str, usize)], after: &'static [(&'static str, usize)]| {
+            changing(move |time| {
+                let rows = if time == 0 { rows } else { after };
+                let rows: String = rows.iter().map(|(name, number)| row(name, *number)).collect();
+                format!("<ul>{rows}</ul>")
+            })
+        };
+        // Another row comes in front of it.
+        let site = ends(&[("Ark", 1), ("Boat", 2)], &[("Barge", 3), ("Ark", 1), ("Boat", 2)]);
+        act(&site, open, |tab| assert_eq!(tab.js(shown), json!(["Boat"]), "{does}"));
+        // Its row goes and another one comes.
+        let site = ends(&[("Ark", 1), ("Boat", 2)], &[("Ark", 1), ("Shed", 4)]);
+        act(&site, open, |tab| assert_eq!(tab.js(shown), json!([]), "{does}"));
+    }
+}
+
 /// An icon is no HTML. One that is new after a change, one that has changed and one that stands
 /// in another place are still drawings, so they show.
 #[test]

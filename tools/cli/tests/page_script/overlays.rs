@@ -219,6 +219,29 @@ fn each_button_of_the_desk_opens_the_dialog_of_its_own_task() {
     assert_eq!(keys, [true, false]);
 }
 
+/// A menu that does the same in every row, and says something of its own in each.
+#[test]
+#[ignore = "requires Chromium and loopback sockets"]
+fn each_button_of_the_desk_shows_the_text_of_its_own_task() {
+    let add = "html.button(Add(title: \"Report\", effort: 1, status: Open, notes: Ok(\"\")), \"Add the report\")";
+    let same = format!(
+        "choices found task.Found = [html.p(\"About \" <> found.value.title), {add}]\nunused found task.Found = case"
+    );
+    let [page] = changed(["three"], ("choices found task.Found = case", &same));
+    let site = Site::start(move |_| html(page.clone()));
+    let browser = Browser::start();
+    let tab = browser.tab(LISTEN);
+    tab.open(&site.at("/desk/"));
+    for (at, task) in ["Barge", "Boat", "Shed"].into_iter().enumerate() {
+        tab.js(&format!(
+            "document.querySelectorAll('li')[{at}].querySelector('button').click()"
+        ));
+        let shown =
+            tab.js("[...document.querySelectorAll(':popover-open p')].map(one => one.textContent)");
+        assert_eq!(shown, serde_json::json!([format!("About {task}")]));
+    }
+}
+
 /// Without the script a refusal is a new page, and nobody has to open the menu again to read it.
 #[test]
 #[ignore = "requires Chromium and loopback sockets"]

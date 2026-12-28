@@ -1556,8 +1556,13 @@ fn line_of(children: List(Node(Anywhere)), rest: List(String)) -> List(String) {
 
 /// The id of a popover or a dialog, and the nearest one for the forms in it. Without one of
 /// its own it says everything that somebody can do in it: what each form asks, with the values
-/// that it fixes, such as the key of a record, and where each link leads. So two of them have
-/// one id only if they do the same, and the page script never hands an open one to a neighbour.
+/// that it fixes, such as the key of a record, and where each link leads. At its end stands a
+/// number made of all that it shows and begins with. So two of them have one id only if they do
+/// the same and say the same.
+///
+/// The number changes with a text, and somebody else can change that while a form is open. So
+/// the forms get an id without it, by which the host finds them again with what a person typed,
+/// and `bare` of the page script leaves it out too.
 fn box_id(
   box: Box,
   button: List(Node(Anywhere)),
@@ -1567,35 +1572,34 @@ fn box_id(
   let #(_, own, _, _) = shared(children, "", "", "", [])
   case own {
     "" -> {
-      let leads = led(children, [])
-      let does = case asked(children, []) {
-        // This number can be the same for two texts that somebody looks for, and then a button
-        // opens the wrong text, and never another act or another address.
-        [] -> [digits(sum(<<join(told_by(button, told_by(children, []))):utf8>>, 7)), ..leads]
-        asks -> both(asks, leads)
-      }
       let kind = case box {
         Popover -> "popover:"
         Dialog -> "dialog:"
       }
-      case around {
-        // In another one of these, what it holds is enough to tell it from the others.
-        "" | "popover:" <> _ | "dialog:" <> _ -> {
-          let id = join([kind, ":", ..parted_by(does)])
-          #(id, id)
-        }
-        _ -> #(join([kind, quoted(around), ":", ..parted_by(does)]), around)
+      // In another one of these, what it holds is enough to tell it from the others.
+      let outer = case around {
+        "popover:" <> _ | "dialog:" <> _ -> ""
+        _ -> around
+      }
+      let does = join([kind, quoted(outer), ":", ..ended(asked(children, led(children, [])))])
+      // It can be the same for two texts that somebody looks for, and then a button opens the
+      // wrong text, and never another act or another address.
+      let shows = displayed(button, [], displayed(children, [], []))
+      let id = does <> digits(sum(<<join(shows):utf8>>, 7))
+      case outer {
+        "" -> #(id, does)
+        _ -> #(id, outer)
       }
     }
     _ -> #(own, own)
   }
 }
 
-/// `quoted` leaves none of the marks between the parts of an id in a text.
-fn parted_by(texts: List(String)) -> List(String) {
+/// Each with the mark at its end that `quoted` leaves in no text.
+fn ended(texts: List(String)) -> List(String) {
   case texts {
-    [] | [_] -> texts
-    [text, ..rest] -> [text, ";", ..parted_by(rest)]
+    [] -> []
+    [text, ..rest] -> [text, ";", ..ended(rest)]
   }
 }
 
@@ -1619,8 +1623,7 @@ fn asked(children: List(Node(Anywhere)), rest: List(String)) -> List(String) {
 }
 
 /// The name of an act or the path of a page, with the values that this form fixes and those of
-/// its buttons. What a control begins with is no part of it: somebody else can change that
-/// while the form is open.
+/// its buttons.
 fn ask(name: String, entries: List(Entry), children: List(Node(Anywhere))) -> String {
   let values = both(fixed(entries, filled(children, [])), offers(children, entries, []))
   join([quoted(name), ..each_quoted(values)])
@@ -1679,24 +1682,82 @@ fn sum(bytes: BitArray, so_far: Int) -> Int {
   }
 }
 
-/// The words, the addresses and the fields in these parts.
-fn told_by(children: List(Node(Anywhere)), rest: List(String)) -> List(String) {
+/// All that these parts show or begin with, each text behind the others. `entries` are the
+/// fields of the form around them.
+fn displayed(
+  children: List(Node(Anywhere)),
+  entries: List(Entry),
+  rest: List(String),
+) -> List(String) {
   case children {
     [] -> rest
     [child, ..more] -> {
-      let rest = told_by(more, rest)
-      // The class of a part is not here. The judge adds one, and its page has the same ids.
+      let rest = displayed(more, entries, rest)
       case child {
-        Text(text) -> [text, "\u{0}", ..rest]
-        Anchor(Url(href), own) -> [href, "\u{0}", ..told_by(own, rest)]
-        Image(Url(src), _, _) -> [src, "\u{0}", ..rest]
-        Control(_, name, _, _, _) -> [name, "\u{0}", ..rest]
-        Element(_, own) | Labelled(_, _, own) | Submit(own) | Choose(_, _, own) ->
-          told_by(own, rest)
-        Box(_, button, own) -> told_by(button, told_by(own, rest))
-        _ -> rest
+        Text(text) | Lang(text) | Label(text) | Own(_, text) | Drawn(text) | Void(text) ->
+          behind([text], rest)
+        Hint(text) | Placeholder(text) | Autocomplete(text) | Said(_, text) -> behind([text], rest)
+        Data(name, text) -> behind([name, text], rest)
+        Element(tag, own) -> behind([tag], displayed(own, entries, rest))
+        Labelled(tag, label, own) -> behind([tag, label], displayed(own, entries, rest))
+        Anchor(Url(href), own) -> behind([href], displayed(own, entries, rest))
+        Image(Url(src), alt, own) -> behind([src, said_for(alt)], displayed(own, entries, rest))
+        Drawing(width, height, alt, own) -> {
+          let grid = [digits(width), digits(height), said_for(alt)]
+          behind(grid, displayed(own, entries, rest))
+        }
+        Form(Ask(_, _, entries), own) | Form(Search(_, _, entries), own) ->
+          begun(entries, displayed(own, entries, rest))
+        Button(_, own) | SignOut(own) | Submit(own) | Close(own) | Choose(_, _, own) ->
+          displayed(own, entries, rest)
+        SignIn(text, own) -> behind([text], displayed(own, entries, rest))
+        Box(_, button, own) -> displayed(button, entries, displayed(own, entries, rest))
+        Control(_, name, label, choices, settings) -> {
+          let rest = displayed(settings, entries, rest)
+          behind([name, label], offered_by(choices, name, entries, rest))
+        }
+        // The judge adds a class, and its page has the same ids. The others show nothing.
+        Class(_) | Id(_) | Signed | Refill(_) -> rest
       }
     }
+  }
+}
+
+/// These texts with a mark behind each.
+fn behind(texts: List(String), rest: List(String)) -> List(String) {
+  case texts {
+    [] -> rest
+    [text, ..more] -> [text, "\u{0}", ..behind(more, rest)]
+  }
+}
+
+fn said_for(alt: Alt) -> String {
+  case alt {
+    Alt(text) -> text
+    Decoration -> ""
+  }
+}
+
+/// What each field begins with.
+fn begun(entries: List(Entry), rest: List(String)) -> List(String) {
+  case entries {
+    [] -> rest
+    [Entry(name:, given: Ok(texts), ..), ..more] ->
+      behind([name], behind(texts, begun(more, rest)))
+    [_, ..more] -> begun(more, rest)
+  }
+}
+
+fn offered_by(
+  choices: List(Choice(Raw)),
+  name: String,
+  entries: List(Entry),
+  rest: List(String),
+) -> List(String) {
+  case choices, entry(Within("", entries, Error(Nil), [], ""), name) {
+    [Choice(value, text), ..more], Ok(entry) ->
+      behind([said(entry.kind, value), text], offered_by(more, name, entries, rest))
+    _, _ -> rest
   }
 }
 
