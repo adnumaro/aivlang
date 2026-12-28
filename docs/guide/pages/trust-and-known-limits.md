@@ -125,6 +125,9 @@ None of this says that a program does what you wanted. A rule can have the right
 
 - The database sees more than the encrypted record: its size, its version, when it is used and the columns that you ask for.
 - Keys arrive in environment variables. There is no connection with a service that keeps keys.
+- A PostgreSQL as it is installed has no [hybrid key exchange](deployment.md#the-connection-to-the-database), and the connection to it stays classical until somebody changes its setting. Somebody who records such a connection could open the recording with a quantum computer. It shows the proof of the password, which rows belong to the same record or person, the roles, the sizes and the times. The records in it stay encrypted.
+- The Kit says that a connection of its own is classical. A service does not, and neither do `aivk dispatch`, `aivk rebalance` and `aivk repartition`, because Erlang does not tell which key exchange a connection got.
+- A browser that offers a hybrid key exchange, such as Chromium 160, gets it from a service with a certificate. Another client gets a classical one, and nothing says so. The same is true for the calls of a program to outside services.
 - `aivk audit` [compares the database with the project](storage-keys-and-audit.md#checking) at one moment. It does not check again whether each stored change was right.
 - Events that a service writes for its operator can be lost. They are not a record of who read what.
 

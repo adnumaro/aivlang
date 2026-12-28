@@ -112,7 +112,7 @@ unset AIV_ADMIN_DATABASE_URL
 ./bin/aivk serve examples/booking --postgres reservations --port 9186
 ```
 
-The guides on [storage, keys and audit](docs/guide/pages/storage-keys-and-audit.md) and [deployment](docs/guide/pages/deployment.md) explain these commands. A database on another machine also needs [TLS](docs/research/transport.md#connect-to-a-postgresql-host).
+The guides on [storage, keys and audit](docs/guide/pages/storage-keys-and-audit.md) and [deployment](docs/guide/pages/deployment.md) explain these commands. A database on another machine also needs [TLS](docs/guide/pages/deployment.md#the-connection-to-the-database).
 
 ## Inspect and test
 

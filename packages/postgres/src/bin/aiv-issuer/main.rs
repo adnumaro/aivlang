@@ -13,16 +13,13 @@ mod socket;
 #[cfg(unix)]
 fn connect(ns: &str) -> Result<postgres::Client, ()> {
     let url = std::env::var("AIV_ISSUER_DATABASE_URL").map_err(|_| ())?;
-    let ca = std::env::var_os("AIV_PG_CA_FILE");
-    let (mut config, tls) =
-        aiv_postgres::endpoint::parse(&url, "", true, ca.as_deref().map(std::path::Path::new))
-            .ok_or(())?;
-    config.connect_timeout(std::time::Duration::from_secs(2));
-    let mut db = match tls {
-        Some(tls) => config.connect(tls),
-        None => config.connect(postgres::NoTls),
-    }
-    .map_err(|_| ())?;
+    let say = |why: &'static str| eprintln!("{why}");
+    let trust = aiv_postgres::endpoint::Trust::from_env().map_err(say)?;
+    let mut endpoint = aiv_postgres::endpoint::parse(&url, "", true, trust.as_ref()).ok_or(())?;
+    endpoint
+        .config
+        .connect_timeout(std::time::Duration::from_secs(2));
+    let (mut db, _) = endpoint.connect().map_err(|why| why.map_or((), say))?;
     // The issuer can only update its private registry. Never use the ledger
     // owner, an administrator or a replica to issue approvals.
     db.batch_execute(
