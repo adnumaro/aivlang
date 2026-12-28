@@ -2,7 +2,7 @@
 
 This is the canonical version history for the language, compiler, Kit and runtime. See the [current guide](docs/research/current.md) for supported commands and limits. Each earlier entry describes its own snapshot. The [evidence index](docs/research/changelog.md) explains how to trace a change to its original tests.
 
-## Unreleased
+## 0.3.0-dev.46
 
 - One service keeps several kinds of record, such as products, carts and orders. Each kind has a form in `contracts/access/`, its type and its rule, which is `main` in the module with its name. Until now a second form there was refused. The [guide](docs/guide/pages/several-kinds.md) builds a shop, and `examples/shop`, `examples/blog` and `examples/wiki` are whole services with pages.
 
