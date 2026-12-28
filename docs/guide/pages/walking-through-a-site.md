@@ -220,7 +220,7 @@ notes.task.main=editors (one yes or no), members (one yes or no)
 learns/task says who learns a field of task that they may not read, and aivk walk writes it. If it has no line, that proves nothing.
 ```
 
-The line has the field, what hands it on and who learns it. That is `page.One` for a page, `act.Change` for an act that a form or a button asks for, and the name of the function for an operation or a rule, as `order.place` and `task.main`. Who learns it has a role, is everybody, or is another site by its address. Nobody fills this form. If the program tells nobody anything, there is none.
+The line has the field, what hands it on and who learns it. That is `page.One` for a page, `act.Change` for an act that a form or a button asks for, and the name of the function for an operation or a rule, as `order.place` and `task.main`. Who learns it has a role, is everybody, or is another site by its address. If one place in the source leads to more than one site, the line says `several sites`, and it stays the same if one more comes. Nobody fills this form. If the program tells nobody anything, there is none.
 
 Another text on a button, another place in the source or another example changes no line. If somebody else learns the field, if they learn the value and no longer one yes or no, or if something else hands it on, a line changes. The program still passes `aivk check`, `aivk build` and `aivk walk`. But whoever [signs the forms](access-and-roles.md#signing-the-rules) signs this one too, and a service [waits for `aivk grants`](deployment.md#changing-the-program) after a change of it.
 
