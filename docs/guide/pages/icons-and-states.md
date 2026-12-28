@@ -74,7 +74,9 @@ show words one now = html.path(["boats", one]), [html.current(one == now), html.
 
 A stylesheet finds them with `[aria-current]`, `[aria-pressed=true]` and `:disabled`.
 
-A button of [an act](forms-and-acts.md) that is out of use keeps its words, and nothing of the act stays in the page. So the service has not offered the act, and `aivk walk` says so if no other page does. In an `html.form` only the button is out of use, and the form is still there. A service with [several kinds of record](several-kinds.md#acts-name-their-kind) leaves out a button whose operation refuses, also one that is out of use. To say there that something is sold out, use a text and no button. Neither keeps anybody from an act for good: if nobody may do it, that belongs in [the rule](transactions-and-votes.md).
+A button of [an act](forms-and-acts.md) that is out of use keeps its words, and nothing of the act stays in the page. So the service has not offered the act, and `aivk walk` says so if no other page does. In an `html.form` only the button is out of use, and the form is still there. Neither keeps anybody from an act for good: if nobody may do it, that belongs in [the rule](transactions-and-votes.md).
+
+A service with [several kinds of record](several-kinds.md#acts-name-their-kind) leaves out a button whose operation refuses, also one that is out of use. To say there that something is sold out, use a text and no button.
 
 ## An amount
 
