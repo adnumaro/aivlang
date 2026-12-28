@@ -1,0 +1,64 @@
+tools/cli/src/database/live.rs
+  s_4ac54d2fd87c27::t_b716bd5bd99e34 120-121,136-157,159-163,171-180,183-188,198-201,206,210,398,607-622,688,691,757,864-865,867,900,1047,1071,1104-1108,1116,1122,1141,1169,1185-1187,1206-1208,1223,1234,1277-1280
+docs/guide/pages/storage-keys-and-audit.md
+  s_4ac54d2fd87c27::t_b716bd5bd99e34 38-51,78
+  s_4ac54d2fd87c27::t_8fe5162d204fab 79
+tools/cli/src/dispatch/followers.rs
+  s_4ac54d2fd87c27::t_b716bd5bd99e34 167
+tools/cli/src/database.rs
+  s_4ac54d2fd87c27::t_b716bd5bd99e34 16,116
+tools/cli/src/repartition.rs
+  s_4ac54d2fd87c27::t_b716bd5bd99e34 179
+docs/guide/pages/trust-and-known-limits.md
+  s_4ac54d2fd87c27::t_b716bd5bd99e34 128-130
+packages/postgres/src/bin/aiv-issuer/main.rs
+  s_4ac54d2fd87c27::t_b716bd5bd99e34 16-22
+tools/cli/src/runtime.rs
+  s_4ac54d2fd87c27::t_b716bd5bd99e34 36,40-41,43-44,909-912
+tools/cli/tests/embedded_postgres.rs
+  s_4ac54d2fd87c27::t_b716bd5bd99e34 5,8-9,11,13,18-22,95-197,285-414,416-451,453,456-549
+packages/server/postgres.hrl
+  s_4ac54d2fd87c27::t_b716bd5bd99e34 307,322
+compiler/transition/src/show.rs
+  s_4ac54d2fd87c27::t_b716bd5bd99e34 771-774
+tools/cli/tests/observer/policy.rs
+  s_4ac54d2fd87c27::t_b716bd5bd99e34 30,89
+packages/postgres/src/endpoint.rs
+  s_4ac54d2fd87c27::t_b716bd5bd99e34 4,8-11,13,16-99,116-117,120,128-137,141-148,151,173-175,177,190,201-204,206-207,243-258
+README.md
+  s_4ac54d2fd87c27::t_b716bd5bd99e34 115
+docs/guide/pages/deployment.md
+  s_4ac54d2fd87c27::t_b716bd5bd99e34 31,72-90,161
+docs/guide/pages/aivk-commands.md
+  s_4ac54d2fd87c27::t_b716bd5bd99e34 29
+packages/postgres/README.md
+  s_4ac54d2fd87c27::t_b716bd5bd99e34 27-38,71-73
+packages/postgres/connect.hrl
+  s_4ac54d2fd87c27::t_b716bd5bd99e34 60-67,74-91
+  s_4ac54d2fd87c27::t_0790945683bd8a 92
+packages/postgres/remote.sh
+  s_4ac54d2fd87c27::t_b716bd5bd99e34 12,121-127,142,270
+tools/cli/src/teach.rs
+  s_4ac54d2fd87c27::t_b716bd5bd99e34 215,1432-1433
+  s_4ac54d2fd87c27::t_39f9f364be42da 1434
+tools/cli/src/dispatch.rs
+  s_4ac54d2fd87c27::t_b716bd5bd99e34 261
+tools/cli/tests/storage_policy.rs
+  s_4ac54d2fd87c27::t_b716bd5bd99e34 40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2a16af568c7f19572f9ef601b24664855ac52614",
+  "prompts": {},
+  "sessions": {
+    "s_4ac54d2fd87c27": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4f268a98-4ec6-4c81-a5bf-4f3b0388b9a8",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
