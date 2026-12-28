@@ -191,7 +191,7 @@ fn hash_twice(secret: &str) -> Vec<u8> {
 /// The database cannot tell a seal from other bytes. It compares them, and asks for a size that a
 /// sealed value has.
 fn seal(text: &str) -> Vec<u8> {
-    hash(&format!("seal {text}")).repeat(8)
+    hash(&format!("seal {text}")).repeat(10)
 }
 
 fn row() -> Activation {
