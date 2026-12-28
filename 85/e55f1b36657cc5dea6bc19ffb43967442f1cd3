@@ -1,0 +1,25 @@
+tools/cli/src/judge/compare.rs
+  s_02d958bd5f8824::t_1cab7a11156907 265-266,308,471,487-488,536,1228-1231,1775,1786,1828-1835
+tools/cli/src/judge/compare/page.js
+  s_02d958bd5f8824::t_507de60fd00e26 44
+tools/cli/src/judge/compare/server.rs
+  s_02d958bd5f8824::t_f116142e8e184e 20-23,99-101
+tools/cli/tests/compare.rs
+  s_02d958bd5f8824::t_387f3da405806f 716-758
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "85e55f1b36657cc5dea6bc19ffb43967442f1cd3",
+  "prompts": {},
+  "sessions": {
+    "s_02d958bd5f8824": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bf503fc5-0eb0-4a0c-afc1-abed305a51d7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
