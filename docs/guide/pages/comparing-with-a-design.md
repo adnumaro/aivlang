@@ -79,7 +79,7 @@ Y020 · The text "Lark" at 24,… stands 2 px higher than in the design, and so 
   |   lark = [html.class("boat"), html.text("Lark "), when] |> html.p
   |                                                            ^
 Y021 · The design has a link "Count the days" at …, and the page has nothing to press with these words or at this place.
-4 findings · 1 of 1 artboard · 0 of 1 pictures the same
+4 findings · 1 of 1 artboard · 0 of 2 pictures the same
 ```
 
 A finding names the part by its text or its size, where it stands in pixels from the top left corner, and both values. Below it stands the line of the source that builds the part. If one part is too high or too low, everything below it moves too, so the message comes once and counts the others.
@@ -153,13 +153,15 @@ Parts of the design without a page are named at the end, and the last line count
 
 A design artifact that an agent has made is a folder `project` with `canvas.json` and a file `NAME.dc.html` for each artboard. Its size stands in `canvas.json`, so no width is needed. An artboard is drawn by the runtime of the design tool, and the Kit does not have it. An agent that can read the files of the artifact saves `artifact-type/dc-runtime.js` as `support.js` beside the artboards. Without that file an artboard is not compared, and the command says so with `Y022`. The output names the file that drew the design by the start of its SHA-256.
 
+The runtime puts each value of a sentence into an element of its own. The comparison joins them again before a picture, so write such a sentence as one text.
+
 ## A picture
 
 A PNG, JPEG or WebP is a design too, whatever program it comes from. `Main@600=/` says that `Main.png` shows a window 600 pixels wide. If the picture has 1200 pixels, the page is drawn with two for each one. There is nothing to press in a picture, and a finding can only say where the pixels differ and which part of the page stands there.
 
 ## What counts as the same
 
-Two pages are the same if every pixel of their pictures has the same color. Only inside an image or a drawing may a color be off by 8 of 255, because a drawing in a file has slightly other edges than the same one in the page. Before a picture the Kit stops what moves, hides the caret, takes the focus from the control that was pressed last and scrolls to the top. So it does not compare an animation or where the focus goes.
+Two pages are the same if every pixel of their pictures has the same color. Only inside an image or a drawing may a color be off by 8 of 255, because a drawing in a file has slightly other edges than the same one in the page. A spot of at most 32 pixels whose colors are off by at most 32 does not count either, as the corner of a round box. Before a picture the Kit stops what moves, hides the caret, takes the focus from the control that was pressed last and scrolls to the top. So it does not compare an animation or where the focus goes.
 
 A picture from a file was made by another program, and that draws the edges of letters differently. There a pixel is the same if its color lies between those of its neighbors, up to one pixel of the page away. So a part that is one pixel off is not found with a picture.
 
