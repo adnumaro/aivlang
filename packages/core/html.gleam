@@ -1504,9 +1504,10 @@ fn box_of(
     Dialog, True -> #("<dialog open=\"\" popover=\"\" closedby=\"any\"", "</dialog>")
   }
   let inside = attributes(#(class, id, lang, data), nodes(children, inner, [end, ..rest]))
-  let name = case label_of(button, "") {
-    "" -> collapsed(join(line_of(button, [])))
-    label -> label
+  let label = label_of(button, "")
+  let name = case blank(label) {
+    True -> collapsed(join(line_of(button, [])))
+    False -> label
   }
   let own = [start, ..words("aria-label", name, inside)]
   opener(button, ties(box, id, False, _), context, own)
