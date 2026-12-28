@@ -10,6 +10,7 @@ imports = ['aiv/html', 'sitemap']
 [pages]
 module = 'sitemap'
 view = 'site.view'
+session_minutes = 720
 page.Home.path = '/'
 page.Pricing.path = '/pricing/'
 page.Post.path = '/blog/{slug}'
@@ -137,6 +138,7 @@ grants = ['Read<note>']
 [pages]
 module = 'sitemap'
 view = 'site.view'
+session_minutes = 720
 sign_in = 'site.enter'
 page.Home.path = '/'
 [acts]

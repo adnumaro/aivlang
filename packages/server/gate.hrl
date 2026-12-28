@@ -19,11 +19,14 @@ gate_lookup(Key,Map) ->
         error -> throw(aiv_denied)
     end.
 
-%% The directory supplies a stable, non-reassignable local subject. Scope
-%% references to one document. Keep them inside the authenticated frame,
-%% independent of the current credential, encryption key and review policy.
-gate_ref(Ns,Key,Actor) ->
-    binary:encode_hex(crypto:hash(sha256,[<<"aiv/access/2/actor">>,0,Ns,0,Key,0,Actor]),lowercase).
+%% A person in one record, for the program: the same one each time there, and another one in any
+%% other record. Whoever sees it finds nobody without the key. That key never changes, so the
+%% author of an old version is still the same one after another root and after a leak. `Person` is
+%% the name in the file of the operator, or 16 random bytes that a row of the database keeps.
+gate_ref(Seal,Ns,Record,Person) -> gate_named(Seal,[<<"actor">>,Ns,Record,Person]).
+
+%% What refers to a person comes from this key.
+gate_named(#{refers := Key},Parts) -> binary:encode_hex(seal_mac(Key,Parts),lowercase).
 
 gate_voted(Outcome) ->
     case Outcome of

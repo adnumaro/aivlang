@@ -5,8 +5,8 @@
 //! checker for a contract, and no person writes the tables. A service outside the
 //! program needs its types and its recordings too, and `aivk` lowers it.
 use super::{
-    ACCESS, ACTS, COLLECTIONS, KINDS, Kind, LEARNS, MODULES, OUTBOUND, PAGES, Problem, QUERIES, QUEUE, RECORDS,
-    TRANSITIONS, VISIBLE, WEB,
+    ACCESS, ACTS, COLLECTIONS, KINDS, Kind, LEARNS, MODULES, NONE, OUTBOUND, PAGES, Problem, QUERIES, QUEUE, RECORDS,
+    TRANSITIONS, VISIBLE, WEB, WHOM,
     file::{AIVF, Sheet},
     problem, split, store,
 };
@@ -150,6 +150,11 @@ impl Forms {
                 add(problem, false);
             }
         }
+        // No value is right for every kind of record, so somebody has to say it.
+        for name in self.unanswered() {
+            let why = format!("Still open. When somebody is erased, what goes and what stays? aivk form access/{name} {WHOM} lists the answers and what each of them takes.");
+            wrong.push(Wrong { file: ACCESS.place(name, AIVF), problem: problem("U001", 0, WHOM, why), open: true });
+        }
         let mut tables = Table::new();
         let mut refuse = |kind: &Kind, name: &str, problem| {
             wrong.push(Wrong {
@@ -167,6 +172,10 @@ impl Forms {
             tables.insert("kinds".into(), self.kinds(&mut refuse).into());
         } else if let Some((name, sheet)) = self.of(ACCESS.folder).next() {
             tables.insert("access".into(), self.access(name, sheet).into());
+            if let Some(line) = sheet.places().keys().find(|line| line.contains('.')) {
+                let why = format!("The people of this service stand in a file, and it erases nobody. So its form says nothing about that. Take the line out: aivk form access/{name} {WHOM}=none");
+                refuse(&ACCESS, name, problem("U017", 0, line, why));
+            }
         }
         let services = self.of(WEB.folder).count();
         if self.in_rows() {
@@ -338,6 +347,26 @@ impl Forms {
             || self.roles() && self.of(WEB.folder).any(asked)
     }
 
+    /// Each kind of record of a service whose people are in the database: its name, its form, and
+    /// whether each person has some of their own.
+    pub fn rows(&self) -> Vec<(&str, &Sheet, bool)> {
+        let all: Vec<_> = self.of(ACCESS.folder).filter(|_| self.in_rows()).collect();
+        let own = |name: &str| {
+            let about = |sheet: &Sheet| match sheet.get("record") {
+                Some(NONE) | None => all.len() == 1,
+                Some(record) => record == name,
+            };
+            self.of(WEB.folder).any(|(_, sheet)| about(sheet) && sheet.get("owned") != Some(NONE))
+        };
+        all.iter().map(|(name, sheet)| (*name, *sheet, own(name))).collect()
+    }
+
+    /// The kinds of which no form says whom they are about.
+    pub fn unanswered(&self) -> Vec<&str> {
+        let rows = self.rows().into_iter();
+        rows.filter(|(_, sheet, _)| !sheet.places().contains_key(WHOM)).map(|(name, ..)| name).collect()
+    }
+
     /// Say it if a form names another kind than the one that a service has.
     fn about(
         &self,
@@ -386,6 +415,8 @@ impl Forms {
                 ("access", self.access(name, sheet).into()),
                 ("write", text(sheet, "write.by").into()),
                 ("when", list(sheet, "public.when").iter().filter_map(|one| one.split_once('.')).map(|(field, state)| (field.to_owned(), state.into())).collect::<Table>().into()),
+                ("whom", text(sheet, WHOM).into()),
+                ("about", sheet.places().iter().filter_map(|(name, at)| Some((name.strip_suffix(".about")?.to_owned(), at.clone()?.into()))).collect::<Table>().into()),
             ]);
             for (key, name) in [("within", "within.field"), ("named", "name.field")] {
                 if let Some(field) = sheet.get(name).filter(|field| *field != "none") {
@@ -600,6 +631,7 @@ fn access(name: &str, sheet: &Sheet) -> Table {
     let mut read: BTreeMap<String, String> = sheet
         .places()
         .keys()
+        .filter(|field| !field.contains('.'))
         .map(|field| (field.clone(), role(field)))
         .collect();
     for field in plain {
@@ -817,6 +849,7 @@ fn pages(name: &str, sheet: &Sheet) -> Table {
     let mut all = table([
         ("module", name.into()),
         ("view", text(sheet, "view").into()),
+        ("session_minutes", number(sheet, "session_minutes")),
         ("img", list(sheet, "img").into()),
         ("page", Value::Table(sheet.parts().iter().map(page).collect())),
     ]);

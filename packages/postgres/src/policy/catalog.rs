@@ -1,7 +1,7 @@
 //! One read-only query shared by deployment, live audit and v1 import.
 //! Return only fixed findings. Database object names and definitions may
 //! themselves contain untrusted or private data.
-use super::{OWNER, people, service, session_index};
+use super::{KEPT, OWNER, people, service, session_index};
 
 /// Match both directions, including duplicate rows. Casting names to text
 /// avoids truncating definitions to PostgreSQL's identifier length.
@@ -41,7 +41,7 @@ pub(super) fn issues(
             ));
         }
     }
-    for &(table, name, key) in super::keys(rows, sessions) {
+    for &(table, name, key) in super::keys(rows, guarded, sessions) {
         constraints.push(format!("('{table}', '{name}', '{key}')"));
         let (_, fields) = key.split_once('(').unwrap();
         indexes.push(format!(
@@ -59,6 +59,7 @@ pub(super) fn issues(
         all.join(", ")
     };
     let all_tables = named(tables.iter().map(|(name, _)| *name).collect());
+    let called_tables = named(tables.iter().map(|(name, _)| *name).filter(|name| super::called(name)).collect());
     let read_tables = named(
         tables
             .iter()
@@ -99,8 +100,13 @@ pub(super) fn issues(
                 "
                  UNION ALL
                  SELECT t, 'service_function', '*', ARRAY[n.nspowner], $call${0}$call$, $call${0}$call$, true
-                 FROM ns n, (VALUES {all_tables}) tables(t)",
-                people::caller(role)
+                 FROM ns n, (VALUES {called_tables}) tables(t)
+                 UNION ALL
+                 SELECT '{KEPT}', 'service_function', 'r', ARRAY[n.nspowner], $call${0}$call$, NULL, true FROM ns n
+                 UNION ALL
+                 SELECT '{KEPT}', 'service_person', 'a', ARRAY[n.nspowner], NULL, $call${1}$call$, true FROM ns n",
+                people::caller(role),
+                people::newcomer(role)
             ),
         )
     } else if read_only {
@@ -169,7 +175,7 @@ pub(super) fn issues(
              UNION ALL
              SELECT g.object, n.nspowner, a.oid, g.priv, false
              FROM ns n, app a, (VALUES ('schema','USAGE'), ('ledger','SELECT'),
-                                    {append_grant}{session_grants}('contract','SELECT')) g(object,priv)"
+                                    {append_grant}{session_grants}('keys','SELECT'), ('contract','SELECT')) g(object,priv)"
             ),
         ),
         compare(

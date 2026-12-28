@@ -94,6 +94,10 @@ pub struct KindForms {
     /// What each of these fields says in a record that everybody may see.
     #[serde(default)]
     pub when: BTreeMap<String, String>,
+    /// About whom a record is, and each field that is about somebody else.
+    pub whom: String,
+    #[serde(default)]
+    pub about: BTreeMap<String, String>,
     pub web: Option<Served>,
 }
 
@@ -239,6 +243,8 @@ pub struct Pages {
     pub failed: Option<String>,
     /// The page for somebody who has to sign in first.
     pub sign_in: Option<String>,
+    /// How long a browser stays signed in.
+    pub session_minutes: u32,
     /// The other sites whose images a page can show, each as `form::origin` takes it.
     #[serde(default)]
     pub img: Vec<String>,

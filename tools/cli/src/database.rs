@@ -82,9 +82,9 @@ pub(crate) fn storage(
             Some(Encryption::Sealed(seal)),
             Some(Postgres { role, .. }),
         ) => {
-            if !matches!(seal.cipher.as_str(), "aes-256-gcm" | "chacha20-poly1305") {
+            if seal.cipher != "aes-256-gcm" {
                 return Err(invalid(
-                    "Select aes-256-gcm or chacha20-poly1305 in [encryption].",
+                    "Aiv has one cipher. Write cipher = \"aes-256-gcm\" in [encryption].",
                 ));
             }
             if !seal.key_id.starts_with(|c: char| c.is_ascii_alphanumeric())

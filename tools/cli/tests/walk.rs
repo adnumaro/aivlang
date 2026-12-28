@@ -418,6 +418,23 @@ fn a_service_with_several_kinds_of_record_is_walked_through() {
     assert!(found.len() == 1 && found[0].0 == "Y018" && found[0].1.starts_with("No page offers an editor Send"), "{found:?}");
 }
 
+/// The rule wants an address in every bill, and after an erasure there is one without. The walk has
+/// such a bill, so a page that shows it badly is a finding.
+#[test]
+fn a_page_that_breaks_after_an_erasure_is_a_finding() {
+    let dir = projects::example("practice");
+    let rule = "main next Bill = next.total > 0 && given(next.address)\ngiven address = case address\n  Ok(text) -> text != \"\"\n  Error(Nil) -> False\n";
+    fs::write(dir.path().join("src/bill.aivl"), rule).unwrap();
+    let empty = |report: &Value| findings(report).iter().filter(|(code, why)| code == "Y003" && why.contains("has no text")).count();
+    assert_eq!(empty(&walked(dir.path(), &[])), 0);
+    // The link has only the address now.
+    let edits = [("src/site.aivl", "told(found.value) |> html.a", "said(found.value.address) |> html.a"), ("src/site.aivl", "Error(Nil) -> \"nothing\"", "Error(Nil) -> \"\"")];
+    assert_eq!(empty(&changed(dir.path(), &edits, &[])), 1);
+    // Without anybody whom the address is about it stays, and the rule is right.
+    projects::fill(dir.path(), "access/bill", &["address.about=nobody"]);
+    assert_eq!(empty(&walked(dir.path(), &[])), 0);
+}
+
 /// The service gives an operation at most 100 records. An order gets the cart, the shop and each
 /// product of the cart, so a cart with 99 lines can never be ordered.
 #[test]

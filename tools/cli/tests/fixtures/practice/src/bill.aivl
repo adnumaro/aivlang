@@ -1,0 +1,1 @@
+main next Bill = next.total > 0

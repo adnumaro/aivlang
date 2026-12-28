@@ -9,19 +9,34 @@
 pg_projection(#{<<"value">> := Value}) ->
     Pairs = [{K, maps:get(K, Value)} || K <- ?AIV_PROJECTED],
     iolist_to_binary(json:encode_key_value_list(Pairs, fun json:encode_value/2)).
-pg_parameters(Seal, Command, Bytes) ->
-    seal_frame(Seal, 0, Command, Bytes) ++ [pg_projection(Command)].
+pg_parameters(Seal, Command, Texts) ->
+    seal_frame(Seal, 0, Command, Texts) ++ [pg_projection(Command)].
 pg_auth_frame(Seal, [I,K,V,F,Visible]) ->
     {Command, _} = Pair = open_frame(Seal, 0, [I,K,V,F]),
     Visible = pg_projection(Command),
     Pair.
+%% A list compares each visible column with its source too, so it opens the whole version.
+pg_page_columns() -> <<"l.*">>.
+pg_page_revision(Seal, Physical, Row) ->
+    {Command, _} = pg_auth_frame(Seal, Row),
+    {Version, _} = pg_value(Physical, Command),
+    Version.
 -else.
 -define(AIV_COLUMNS, "request_id, entity_key, revision, frame").
 -define(AIV_LATEST, "latest.request_id, latest.entity_key, latest.revision, latest.frame").
 -define(AIV_VALUES, "VALUES ($1,$2,$3,$4)").
 -define(AIV_SIZE, "pg_catalog.octet_length(frame)").
-pg_parameters(Seal, Command, Bytes) -> seal_frame(Seal, 0, Command, Bytes).
+pg_parameters(Seal, Command, Texts) -> seal_frame(Seal, 0, Command, Texts).
 pg_auth_frame(Seal, Frame) -> open_frame(Seal, 0, Frame).
+%% A list needs the revision of each record and not its fields. The seal of the head proves it, so
+%% nothing but the head leaves the database. Three of the first four bytes are its size.
+pg_page_columns() ->
+    <<"l.request_id, l.entity_key, l.revision, pg_catalog.octet_length(l.frame), "
+      "pg_catalog.substr(l.frame, 1, 4 + (pg_catalog.substr(l.frame, 1, 4)::integer & 16777215))">>.
+pg_page_revision(Seal, Physical, [_, Entity, Revision | _] = Row) ->
+    Entity = seal_index(Seal, <<"entity">>, Physical),
+    {_, _} = open_head(Seal, 0, Row),
+    Revision.
 -endif.
 
 %% A checked transaction uses one approved PostgreSQL namespace per pool.
@@ -35,11 +50,10 @@ pg_schema(Ns) -> <<"aiv_tx_", Ns/binary>>.
 -ifdef(AIV_SHARDS).
 %% Only administrative entry points accept a single target. The serving
 %% path opens the complete set compiled into the storage contract.
-pg_keys(Ns, Policy) ->
-    shard_keys(Ns, Policy, list_to_binary(os:getenv("AIV_SHARD"))).
+pg_scope(Ns) -> shard_scope(Ns, list_to_binary(os:getenv("AIV_SHARD"))).
 pg_open(Name) -> shard_open(pg_namespace(Name)).
 -else.
-pg_keys(Ns, Policy) -> seal_keys(<<"postgres", Ns/binary>>, Policy).
+pg_scope(Ns) -> seal_scope([<<"postgres">>, Ns]).
 
 pg_open(Name) ->
     Ns = pg_namespace(Name),
@@ -48,12 +62,34 @@ pg_open(Name) ->
     {postgres, pg_requests(Pool, Storage), Storage}.
 -endif.
 
+%% The keys of a namespace. Whoever reads them has checked first what its tables are.
+pg_storage(Conn, Ns) -> pg_storage(Conn, Ns, pg_scope(Ns)).
+pg_storage(Conn, Ns, Scope) ->
+    {Env, _} = aiv_storage(),
+    Keys = seal_opened(seal_root(Env), Scope, aiv_shape(), pg_wrapped(Conn, pg_schema(Ns))),
+    {pg_schema(Ns), seal_keys(Scope, aiv_shape(), Keys)}.
+
+pg_wrapped(Conn, Schema) ->
+    #{rows := [Row]} = pg_query(Conn, <<
+        "SELECT mark, sealed FROM ", Schema/binary, ".keys WHERE holder=$1"
+    >>, [seal_service()]),
+    Row.
+
+%% The same in a transaction of its own, for a program that starts with any login.
+pg_unlock(Pool, Ns) ->
+    {ok, Storage} = pg_transaction(Pool, fun(Conn) ->
+        pg_snapshot(Conn, pg_schema(Ns)),
+        pg_audit(Conn, Ns),
+        pg_storage(Conn, Ns)
+    end, [{timeout, 5000}]),
+    Storage.
+
 pg_connect(Env) -> pg_connect(Env, Env =:= "AIV_DATABASE_URL").
 
 pg_connect(Env, Service) ->
     ok = logger:set_primary_config(level, none),
     Options = pg_options(Env),
-    {_, _, _, Role} = aiv_storage(),
+    {_, Role} = aiv_storage(),
     Login = proplists:get_value(username, Options),
     true = (Login =:= Role) =:= Service,
     pg_driver(Options).
@@ -328,18 +364,17 @@ pg_options(Env) ->
 
 %% The wire client binds values to the checked statement on every call.
 
-pg_binding(#{cipher := Cipher, key_id := KeyId, proof := Proof} = Seal) ->
-    [maps:get(contract_shape, Seal, aiv_contract_shape()), Cipher, KeyId, Proof].
+pg_binding(#{proof := Proof}) -> [aiv_contract_shape(), Proof].
 
 %% The pool configures durability and default isolation on every connection,
 %% including reconnects. Verify the effective settings in the same round trip.
 pg_contract_fields() ->
     <<"CURRENT_USER::text, SESSION_USER::text, "
       "pg_catalog.current_setting('transaction_isolation'), "
-      "pg_catalog.current_setting('synchronous_commit'), shape, cipher, key_id, proof">>.
+      "pg_catalog.current_setting('synchronous_commit'), shape, proof">>.
 
-pg_check_binding(Seal, Isolation, [Role, Role, Isolation, <<"on">>, Shape, Cipher, Id, Proof | Rest]) ->
-    [Shape, Cipher, Id, Proof] = pg_binding(Seal),
+pg_check_binding(Seal, Isolation, [Role, Role, Isolation, <<"on">>, Shape, Proof | Rest]) ->
+    [Shape, Proof] = pg_binding(Seal),
     {Role, Rest}.
 
 -ifdef(AIV_SHARDS).
@@ -356,13 +391,11 @@ pg_contract(Conn, Schema, Seal, Isolation) ->
     {Role, []} = pg_check_binding(Seal, Isolation, Row),
     Role.
 
-pg_audit(Conn, Ns) -> pg_check_policy(Conn, pg_policy_query(Ns)).
-
-pg_check_policy(Conn, Policy) ->
+pg_audit(Conn, Ns) ->
     pg_query(Conn, <<"SET LOCAL search_path = pg_catalog, pg_temp">>, []),
     pg_query(Conn, <<"SET LOCAL quote_all_identifiers = off">>, []),
     pg_query(Conn, <<"SET LOCAL row_security = on">>, []),
-    #{rows := [[true]]} = pg_query(Conn, Policy, []),
+    #{rows := [[true]]} = pg_query(Conn, pg_policy_query(Ns), []),
     ok.
 
 pg_start(Conn, Ns, {Schema, _} = Storage) ->
@@ -370,11 +403,12 @@ pg_start(Conn, Ns, {Schema, _} = Storage) ->
     pg_audit(Conn, Ns),
     pg_service(Conn, Storage, <<"repeatable read">>).
 
-%% The namespace says where its people are. Its policy and its keys follow.
-pg_begin(Conn, Ns) ->
+%% Look at what the tables are, then open their keys.
+pg_begin(Conn, Ns) -> pg_begin(Conn, Ns, pg_scope(Ns)).
+pg_begin(Conn, Ns, Scope) ->
     pg_snapshot(Conn, pg_schema(Ns)),
-    {_, Seal} = Storage = pg_storage(Conn, Ns),
-    pg_check_policy(Conn, pg_policy(Ns, Seal)),
+    pg_audit(Conn, Ns),
+    Storage = pg_storage(Conn, Ns, Scope),
     pg_service(Conn, Storage, <<"repeatable read">>),
     Storage.
 
@@ -418,7 +452,7 @@ pg_authorize(Conn, {Schema, Seal}, Fingerprint) ->
         "ON i.nspname=$2 WHERE l.nspname=$1) AS binding) "
         "FROM ", Schema/binary, ".contract WHERE singleton" ?AIV_PRIMARY
     >>, [Schema,<<"aiv_issuer_",Ns/binary>>]),
-    {_, _, _, Role} = aiv_storage(),
+    {_, Role} = aiv_storage(),
     {Role, [Epoch,Active,Authority]} = pg_check_binding(Seal, <<"read committed">>, Row),
     case Active of
         <<>> -> throw(aiv_denied);
@@ -428,7 +462,7 @@ pg_authorize(Conn, {Schema, Seal}, Fingerprint) ->
 -endif.
 
 pg_service(Conn, {Schema, Seal}, Isolation) ->
-    {_, _, _, Role} = aiv_storage(),
+    {_, Role} = aiv_storage(),
     Role = pg_contract(Conn, Schema, Seal, Isolation),
     ok.
 
@@ -438,9 +472,10 @@ pg_verify(Ns) ->
     {ok, Count} = pg_transaction(Pool, fun(Conn) ->
         {Schema, Seal} = Storage = pg_begin(Conn, Ns),
         Bad = people_verify(Conn, Storage),
-        N = people_records(Conn, Schema, [Seal], Bad, fun() ->
+        Batch = people_batch(Conn, Schema, Seal),
+        N = people_records(Conn, Schema, [Batch], Bad, fun() ->
             pg_cursor(Conn, Schema),
-            pg_walk(Conn, Seal, fun(_, _, _) -> ok end)
+            pg_walk(Conn, Batch, fun(_, _, _) -> ok end)
         end),
         pg_count(Conn, Schema, N)
     end, [{timeout, infinity}]),
@@ -455,7 +490,11 @@ pg_count(Conn, Schema, N) ->
 %% Acquire both classes in fixed order. Only a truncated keyed index is used
 %% for lock routing. A lock collision delays unrelated work. Lookups use all
 %% 32 bytes and compare the authenticated original identifiers as well.
-pg_prior(Conn, {Schema, Seal}, Id, Key) ->
+pg_prior(Conn, Storage, Id, Key) ->
+    case pg_receipt(Conn, Storage, Id, Key) of none -> none; {Command, _} -> Command end.
+
+%% The same with its texts, for a request whose version says what it asked for.
+pg_receipt(Conn, {Schema, Seal}, Id, Key) ->
     <<IdLock:32/signed, _/binary>> = Request = seal_index(Seal, <<"request">>, Id),
     <<KeyLock:32/signed, _/binary>> = seal_index(Seal, <<"entity">>, Key),
     %% The second lock consumes the row produced by the first. Keep the
@@ -465,12 +504,12 @@ pg_prior(Conn, {Schema, Seal}, Id, Key) ->
         "SELECT pg_catalog.pg_advisory_xact_lock(1095325201, $1), $2::integer AS key_lock) "
         "SELECT pg_catalog.pg_advisory_xact_lock(1095325202, key_lock) FROM request_lock"
     >>, [IdLock, KeyLock]),
-    case pg_load(Conn, Seal, <<"aiv_by_id">>, <<
+    case pg_cached(Conn, <<"aiv_by_id">>, <<
         "SELECT " ?AIV_COLUMNS " FROM ", Schema/binary,
         ".ledger WHERE request_id=$1"
     >>, [Request]) of
-        none -> none;
-        #{<<"id">> := Id} = Command -> Command
+        #{rows := []} -> none;
+        #{rows := [Row]} -> {#{<<"id">> := Id}, _} = pg_auth_frame(Seal, Row)
     end.
 
 -ifdef(AIV_WEB).
@@ -499,7 +538,7 @@ pg_read(Pool, {Schema, Seal}, Key) ->
         "FROM ", Schema/binary, ".contract LEFT JOIN LATERAL (",
         (pg_latest(Schema))/binary, ") AS latest ON true WHERE singleton"
     >>, [Entity]),
-    {_, _, _, Role} = aiv_storage(),
+    {_, Role} = aiv_storage(),
     {Role, Frame} = pg_check_binding(Seal, <<"read committed">>, Row),
     case Frame of
         [nil, nil, nil, nil | _] -> {0, #{}};
@@ -552,11 +591,11 @@ pg_load(Conn, Seal, Name, Sql, Params) ->
             Command
     end.
 
-pg_insert(Conn, {Schema, Seal}, Command, Bytes) ->
+pg_insert(Conn, {Schema, Seal}, Command) ->
     #{num_rows := 1} = pg_cached(Conn, <<"aiv_insert">>, <<
         "INSERT INTO ", Schema/binary, ".ledger(" ?AIV_COLUMNS ") "
         ?AIV_VALUES
-    >>, pg_parameters(Seal, Command, Bytes)),
+    >>, pg_parameters(Seal, Command, seal_texts(Command))),
     ok.
 
 %% Administrative path. DDL for a new namespace, history conversion, index
@@ -573,39 +612,74 @@ pg_migrate(Ns, Operation) ->
         >>, [Ns]),
         #{rows := [[Admin, Admin]]} =
             pg_query(Conn, <<"SELECT CURRENT_USER::text, SESSION_USER::text">>, []),
-        {_, _, _, Role} = aiv_storage(),
+        {_, Role} = aiv_storage(),
         true = Admin =/= Role,
-        {_, New} = pg_storage(Conn, Ns),
         N = case Operation of
-            {rotate, Policy} -> pg_rotate(Conn, Ns, Schema, pg_old_keys(New, Ns, Policy), New);
-            import -> pg_import(Conn, Ns, Schema, New)
+            {wrap, Former} -> pg_wrap(Conn, Ns, Schema, Former);
+            {renew, Former} -> pg_count(Conn, Schema, pg_renew(Conn, Ns, Schema, Former));
+            answers -> people_answers(Conn, Ns, Schema);
+            import -> pg_count(Conn, Schema, pg_import(Conn, Ns, Schema))
         end,
+        %% What the service will do at its next start.
+        {_, New} = pg_storage(Conn, Ns),
         Admin = pg_contract(Conn, Schema, New, <<"read committed">>),
-        pg_count(Conn, Schema, N)
+        N
     end, [{timeout, infinity}]),
     Count.
 
-pg_rotate(Conn, Ns, Schema, Old, New) ->
-    true = maps:with([cipher, key_id], Old) =/= maps:with([cipher, key_id], New),
+%% Another root wraps the same keys. Only a start of the service reads this row, so one that runs
+%% notices nothing, and no record is read or written.
+pg_wrap(Conn, Ns, Schema, Former) ->
+    pg_audit(Conn, Ns),
+    pg_hold(Conn, Ns, Schema, pg_former(Conn, Ns, Schema, Former)),
+    0.
+
+%% The keys, opened with the root of before. If the new one opens them too, both are the same or
+%% this change is already done.
+pg_former(Conn, Ns, Schema, Former) ->
+    {{Env, _}, Wrapped} = {aiv_storage(), pg_wrapped(Conn, Schema)},
+    case [seal_unwrap(Root, pg_scope(Ns), aiv_shape(), Wrapped) || Root <- [seal_root(Env), Former]] of
+        [other_root, [_ | _] = Keys] -> Keys;
+        [other_root, Why] -> throw({aiv_refused, Why});
+        _ -> throw({aiv_refused, same_root})
+    end.
+
+%% Wrap these keys with the root of now.
+pg_hold(Conn, Ns, Schema, Keys) ->
+    {Env, _} = aiv_storage(),
+    [Mark, Sealed] = seal_wrap(seal_root(Env), pg_scope(Ns), aiv_shape(), Keys),
+    #{num_rows := 1} = pg_query(Conn, <<
+        "UPDATE ", Schema/binary, ".keys SET mark=$2, sealed=$3 WHERE holder=$1"
+    >>, [seal_service(), Mark, Sealed]),
+    ok.
+
+%% After a leak every value gets another key, and every row another digest. Only the reference to
+%% a person stays what it was. No request is answered meanwhile.
+pg_renew(Conn, Ns, Schema, Former) ->
     pg_query(Conn, <<
-        "LOCK TABLE ", Schema/binary, ".contract, ", Schema/binary, ".ledger",
-        (iolist_to_binary(people_tables(Schema, New)))/binary, " IN ACCESS EXCLUSIVE MODE"
+        "LOCK TABLE ", Schema/binary, ".contract, ", Schema/binary, ".keys, ", Schema/binary, ".ledger",
+        (iolist_to_binary(people_tables(Schema)))/binary, " IN ACCESS EXCLUSIVE MODE"
     >>, []),
-    pg_check_policy(Conn, pg_policy(Ns, New)),
+    pg_audit(Conn, Ns),
+    Keys = pg_former(Conn, Ns, Schema, Former),
+    Next = seal_renew(Keys),
+    [Old, New] = [seal_keys(pg_scope(Ns), aiv_shape(), Own) || Own <- [Keys, Next]],
     pg_contract(Conn, Schema, Old, <<"read committed">>),
     %% Each batch finds its rows by an index or by their place. Another join would read
     %% the whole table for every batch. What follows the batches joins nothing.
     pg_query(Conn, <<"SET LOCAL enable_hashjoin = off">>, []),
     pg_query(Conn, <<"SET LOCAL enable_mergejoin = off">>, []),
-    Bad = people_rotate(Conn, Schema, Old, New),
-    N = people_records(Conn, Schema, [Old, New], Bad, fun() ->
+    Bad = people_rotate(Conn, Schema, Old, New) ++ activation_renew(Conn, Schema, Old, New),
+    [From, To] = Both = people_both(Conn, Schema, Old, New),
+    N = people_records(Conn, Schema, Both, Bad, fun() ->
         pg_sized_cursor(Conn, <<?AIV_COLUMNS>>, <<?AIV_SIZE>>, <<Schema/binary, ".ledger">>, []),
-        pg_convert(Conn, Schema, Old, New)
+        pg_convert(Conn, Schema, fun(Rows) -> {pg_seal(From, Rows), pg_seal(To, Rows), fun(_, Texts) -> seal_settled(Texts) end} end)
     end),
+    people_rename(Conn, Schema, New),
     #{num_rows := 1} = pg_query(Conn, <<
-        "UPDATE ", Schema/binary, ".contract SET shape=$1, cipher=$2, key_id=$3, proof=$4 "
-        "WHERE singleton"
+        "UPDATE ", Schema/binary, ".contract SET shape=$1, proof=$2 WHERE singleton"
     >>, pg_binding(New)),
+    pg_hold(Conn, Ns, Schema, Next),
     N.
 
 pg_cursor(Conn, Schema) ->
@@ -617,7 +691,7 @@ pg_cursor(Conn, Schema) ->
 
 %% Explicit offline import only. Stop dev.12 processes and retire their
 %% credentials first. Retain a shape tombstone to reject old binary restarts.
-pg_import(Conn, Ns, Schema, New) ->
+pg_import(Conn, Ns, Schema) ->
     pg_query(Conn, <<"SELECT pg_catalog.pg_advisory_xact_lock(1095325200, 0)">>, []),
     pg_query(Conn, <<
         "LOCK TABLE public.aiv_contract_v1, public.aiv_ledger_v1 IN ACCESS EXCLUSIVE MODE"
@@ -627,15 +701,11 @@ pg_import(Conn, Ns, Schema, New) ->
     #{rows := [[Shape]]} = pg_query(Conn, <<
         "SELECT shape FROM public.aiv_contract_v1 WHERE namespace=$1"
     >>, [Ns]),
-    %% Only the compiler supplies DDL. SQL is never taken from stdin or a client.
-    [Insert, Audit | Ddl] = lists:reverse(pg_import_sql(Ns)),
-    lists:foreach(fun(Sql) -> pg_query(Conn, Sql, []) end, lists:reverse(Ddl)),
-    #{rows := [[true]]} = pg_query(Conn, Audit, []),
-    #{num_rows := 1} = pg_query(Conn, Insert, pg_binding(New)),
+    New = pg_create(Conn, Ns),
     pg_sized_cursor(Conn, <<"request_id, entity_key, revision, frame, checksum">>,
                     <<"pg_catalog.octet_length(frame)">>,
                     <<"public.aiv_ledger_v1 WHERE namespace=$1">>, [Ns]),
-    N = pg_convert(Conn, Schema, legacy, New),
+    N = pg_convert(Conn, Schema, fun(_) -> {legacy, New, fun(_, Texts) -> Texts end} end),
     #{num_rows := N} = pg_query(Conn, <<
         "DELETE FROM public.aiv_ledger_v1 WHERE namespace=$1"
     >>, [Ns]),
@@ -646,6 +716,21 @@ pg_import(Conn, Ns, Schema, New) ->
         "SELECT count(*) FROM public.aiv_ledger_v1 WHERE namespace=$1"
     >>, [Ns]),
     N.
+
+%% A new namespace with new keys. Only the compiler supplies DDL. SQL is never
+%% taken from stdin or a client.
+pg_create(Conn, Ns) ->
+    [Hold, Insert, Audit | Ddl] = lists:reverse(pg_import_sql(Ns)),
+    lists:foreach(fun(Sql) -> pg_query(Conn, Sql, []) end, lists:reverse(Ddl)),
+    #{rows := [[true]]} = pg_query(Conn, Audit, []),
+    {[Mark, Sealed], Seal} = pg_fresh(Ns),
+    #{num_rows := 1} = pg_query(Conn, Insert, pg_binding(Seal)),
+    #{num_rows := 1} = pg_query(Conn, Hold, [seal_service(), Mark, Sealed]),
+    Seal.
+
+pg_fresh(Ns) ->
+    {{Env, _}, Scope, Keys} = {aiv_storage(), pg_scope(Ns), seal_new()},
+    {seal_wrap(seal_root(Env), Scope, aiv_shape(), Keys), seal_keys(Scope, aiv_shape(), Keys)}.
 
 %% Refuse legacy relations that can silently filter history or run user
 %% triggers on the administrative connection. The dev.12 foreign key uses
@@ -680,36 +765,40 @@ pg_sized_cursor(Conn, Columns, Size, From, Params) ->
 %% The cursors see the original rows even as their indexes are replaced. One
 %% statement replaces a batch. It ends with the number of rows or with their size,
 %% so that rows of the largest size need no more memory than small ones. Reject
-%% gaps and verify each record returned by PostgreSQL against the original bytes.
+%% gaps and compare each record that PostgreSQL returns with the original texts.
 -define(AIV_CONVERT_ROWS, 1000).
 -define(AIV_CONVERT_BYTES, 4194304).
-pg_convert(Conn, Schema, Old, New) ->
-    Count = pg_convert(Conn, Schema, Old, New, [], {none, 0, 0}),
+%% `With` says for the rows of a batch what opens them, what seals them again, and what becomes of the
+%% texts of each.
+pg_convert(Conn, Schema, With) ->
+    Count = pg_convert(Conn, Schema, With, [], {none, 0, 0}),
     pg_query(Conn, <<"CLOSE aiv_history">>, []),
     pg_query(Conn, <<"CLOSE aiv_sizes">>, []),
     Count.
 
-pg_convert(Conn, Schema, Old, New, [], {_, _, Count} = State) ->
+pg_convert(Conn, Schema, With, [], {_, _, Count} = State) ->
     case pg_forward(Conn, <<"aiv_sizes">>, ?AIV_CONVERT_ROWS) of
         [] -> [] = pg_forward(Conn, <<"aiv_history">>, 1), Count;
-        Rows -> pg_convert(Conn, Schema, Old, New, [Size || [Size] <- Rows], State)
+        Rows -> pg_convert(Conn, Schema, With, [Size || [Size] <- Rows], State)
     end;
-pg_convert(Conn, Schema, Old, New, Sizes, State) ->
+pg_convert(Conn, Schema, With, Sizes, State) ->
     {Many, Rest} = pg_fitting(Sizes, 0, 0),
     Rows = pg_forward(Conn, <<"aiv_history">>, Many),
     Many = length(Rows),
+    {Old, New, Change} = With(Rows),
     {Batch, Next} = lists:mapfoldl(fun([Id, Key, V | _] = Row, {LastKey, LastV, N}) ->
         V = case Key of LastKey -> LastV + 1; _ -> 1 end,
-        {Command, Bytes} = pg_original(Old, Row),
-        %% Keep the bytes only. A decoded record can take many times their space.
-        {{Id, seal_frame(New, 0, Command, Bytes), Bytes}, {Key, V, N + 1}}
+        {Command, Before} = pg_original(Old, Row),
+        Texts = Change(Command, Before),
+        %% Keep the texts only. A decoded record can take many times their space.
+        {{Id, seal_frame(New, 0, Command, Texts), Texts}, {Key, V, N + 1}}
     end, State, Rows),
     #{rows := Saved, num_rows := Many} = pg_replace(Conn, Schema, Old, Batch),
     ByRequest = #{Request => Row || [Request | _] = Row <- Saved},
-    lists:foreach(fun({_, [Request | _], Bytes}) ->
-        {_, Bytes} = pg_auth_frame(New, maps:get(Request, ByRequest))
+    lists:foreach(fun({_, [Request | _], Texts}) ->
+        {_, Texts} = pg_auth_frame(New, maps:get(Request, ByRequest))
     end, Batch),
-    pg_convert(Conn, Schema, Old, New, Rest, Next).
+    pg_convert(Conn, Schema, With, Rest, Next).
 
 %% At least one row, because none is larger than a batch.
 pg_fitting([Size | Rest], Many, Bytes) when Many =:= 0; Bytes + Size =< ?AIV_CONVERT_BYTES ->
@@ -730,14 +819,19 @@ pg_walk(Conn, Old, Visit) ->
     pg_query(Conn, <<"CLOSE aiv_history">>, []),
     Count.
 
+%% The seal for some versions. With the people in the database it depends on whom they are about.
+pg_seal(Seal, Rows) when is_function(Seal) -> Seal(Rows);
+pg_seal(Seal, _) -> Seal.
+
 pg_batch(Conn, Old, Visit, {_, _, Count} = State) ->
     case pg_query(Conn, <<"FETCH FORWARD 16 FROM aiv_history">>, []) of
         #{rows := []} -> Count;
         #{rows := Rows} ->
+            Own = pg_seal(Old, Rows),
             Next = lists:foldl(fun([Id, Key, V | _] = Row, {LastKey, LastV, N}) ->
                 V = case Key of LastKey -> LastV + 1; _ -> 1 end,
-                {Command, Bytes} = pg_original(Old, Row),
-                ok = Visit(Id, Command, Bytes),
+                {Command, Texts} = pg_original(Own, Row),
+                ok = Visit(Id, Command, Texts),
                 {Key, V, N + 1}
             end, State, Rows),
             pg_batch(Conn, Old, Visit, Next)
@@ -745,10 +839,10 @@ pg_batch(Conn, Old, Visit, {_, _, Count} = State) ->
 
 pg_original(legacy, [Id, Key, Revision, Bytes, Checksum]) ->
     Checksum = erlang:crc32(Bytes),
-    {write, Command} = parse(Bytes),
-    #{<<"id">> := Id, <<"key">> := Key, <<"version">> := V} = Command,
+    #{<<"id">> := Id, <<"key">> := Key, <<"version">> := V} = Command = json:decode(Bytes),
+    ok = stored(Command),
     Revision = V + 1,
-    {Command, Bytes};
+    {Command, seal_texts(Command)};
 pg_original(Old, Row) -> pg_auth_frame(Old, Row).
 
 pg_replace(Conn, Schema, Old, Batch) ->

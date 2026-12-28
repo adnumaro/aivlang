@@ -108,8 +108,8 @@ pub struct Kind {
     pub named: fn(&str) -> bool,
     /// Which of `places` a name is about.
     pub placed: fn(&str) -> Option<usize>,
-    /// What such a name says as long as nobody gives a value for it.
-    pub said: fn(&str) -> Option<String>,
+    /// What such a name says in this form as long as nobody gives a value for it.
+    pub said: fn(&file::Sheet, &str) -> Option<String>,
     /// The other files that a form of this kind can have beside it, by their ends.
     pub beside: &'static [&'static str],
     /// What does not go together in one form, although each value is one.
@@ -203,8 +203,8 @@ impl Kind {
 
     /// What a name says if nobody gives a value for it. Nothing says which text
     /// chooses.
-    pub fn usual(&self, name: &str) -> Option<String> {
-        (self.said)(name)
+    pub fn usual(&self, sheet: &file::Sheet, name: &str) -> Option<String> {
+        (self.said)(sheet, name)
     }
 
     /// The fields that nobody has to approve.
@@ -258,7 +258,8 @@ impl Kind {
                 "" => String::new(),
                 word => format!(" One of a {word} has its name in front, as {example}."),
             };
-            let fields = names(self.fields);
+            let whole = self.places.iter().filter(|field| field.name.contains('.')).map(|field| format!(", {}", field.name));
+            let fields = names(self.fields) + &whole.collect::<String>();
             format!("There is no such field. The fields are {fields}.{part}")
         } else if (self.part.named)(owner) && !own.contains('.') {
             let fields = names(self.part.fields);
@@ -325,6 +326,9 @@ pub struct Field {
     /// For whoever asks about this field, and an example of its value.
     pub details: &'static str,
     pub example: &'static str,
+    /// What a value says to whoever approves it, for a field whose start grants something too. A
+    /// review has it also as it starts.
+    pub says: Option<fn(&str) -> String>,
 }
 
 impl Field {
@@ -367,6 +371,11 @@ impl Field {
         self.example = example;
         self
     }
+
+    const fn saying(mut self, says: fn(&str) -> String) -> Self {
+        self.says = Some(says);
+        self
+    }
 }
 
 /// A field that grants or withholds authority. It always starts as a hole:
@@ -382,6 +391,7 @@ const fn sealed(name: &'static str, accepts: &'static str, rule: &'static str) -
         needs: "",
         details: "",
         example: "",
+        says: None,
     }
 }
 
@@ -402,6 +412,7 @@ const fn open(
         needs: "",
         details: "",
         example: "",
+        says: None,
     }
 }
 
@@ -435,7 +446,7 @@ const PLAIN: Kind = Kind {
     places: &[],
     named: short,
     placed: |_| None,
-    said: |_| None,
+    said: |_, _| None,
     beside: &[],
     fits: |_| Vec::new(),
 };
@@ -459,6 +470,7 @@ const fn field(
         needs: "",
         details: "",
         example: "",
+        says: None,
     }
 }
 
@@ -728,7 +740,7 @@ fn titled(name: &str) -> Option<usize> {
 
 /// A field has its own name with the provider, and a constructor is there in
 /// lowercase. Nothing says which text chooses.
-fn said(name: &str) -> Option<String> {
+fn said(_: &file::Sheet, name: &str) -> Option<String> {
     let last = name.rsplit('.').next().unwrap_or("");
     match last {
         "by" => None,

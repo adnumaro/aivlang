@@ -2,7 +2,7 @@
 
 Aiv is an experimental programming language for software that an AI agent writes from the requirements of a person. It has static types and runs on the Erlang virtual machine. Its compiler checks which modules may call each other, and what each function may do besides computing a value, such as printing or writing to a database.
 
-**Aiv 0.3.0-dev.47** is a development build. It changes often, and a new version can refuse a program that an older one accepted. The stable release is [0.2.0](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0).
+**Aiv 0.3.0-dev.49** is a development build. It changes often, and a new version can refuse a program that an older one accepted. The stable release is [0.2.0](https://github.com/adnumaro/aivlang/releases/tag/v0.2.0).
 
 **Not audited.** Aiv has had no security audit. Use it only with data that you can afford to lose. Read [what you trust and the known limits](docs/guide/pages/trust-and-known-limits.md) first.
 
@@ -120,7 +120,7 @@ The guides on [storage, keys and audit](docs/guide/pages/storage-keys-and-audit.
 
 - `just acceptance` runs focused checks with local OTP and cached crates.
 - `just offline` runs the compiler and Kit suites that need no sockets.
-- `just test` checks the book and runs the workspace tests. Set `AIV_TEST_DATABASE_URL` to a disposable database, or let Docker start a temporary PostgreSQL 19.
+- `just test` checks the book and runs the workspace tests. Set `AIV_TEST_DATABASE_URL` to a disposable database, or let Docker start a temporary PostgreSQL 19. The tests with two databases come last, and they always need Docker.
 - `just guide` runs the new or changed examples of the documentation and writes its pages. `just guide-check` runs all that need no service, and `just guide-live` runs the ones that need Docker or another Kit.
 - `just guard-check` tests how Aiv compiles [decisions about strings](docs/research/evidence.md#literal-emission-and-string-guards). It adds an error to six programs and passes only if it notices all six.
 - `just postgres-restore` rehearses a recovery from an encrypted backup in a temporary cluster.

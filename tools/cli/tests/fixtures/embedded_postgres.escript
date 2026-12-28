@@ -115,12 +115,12 @@ check(Options, Secure, Id) ->
         {<<"SELECT $1::int8">>, [1 bsl 63]},
         {<<"SELECT $1::integer[]">>, [[1,1 bsl 31]]},
         {<<"SELECT $1::bytea[]">>, [[<<>>, [1,2]]]},
-        {<<"SELECT $1::bytea[]">>, [[binary:copy(<<0>>,1048605)]]},
+        {<<"SELECT $1::bytea[]">>, [[binary:copy(<<0>>,1310721)]]},
         {<<"SELECT $1::text[]">>, [[<<"a",0,"b">>]]},
         {<<"SELECT $1::int4[]">>, [lists:duplicate(65537,0)]},
         {<<"SELECT $1::oid">>, [1 bsl 32]},
         {<<"SELECT $1::name">>, [binary:copy(<<"a">>,64)]},
-        {<<"SELECT $1::bytea[]">>, [lists:duplicate(17,binary:copy(<<1>>,1048604))]},
+        {<<"SELECT $1::bytea[]">>, [lists:duplicate(17,binary:copy(<<1>>,1310720))]},
         {<<"SELECT ARRAY[[1,2],[3,4]]">>, []},
         {<<"SELECT array_fill(1,ARRAY[2],ARRAY[0])">>, []},
         {<<"SELECT array_fill(NULL::int,ARRAY[65536]) FROM generate_series(1,13)">>, []},
@@ -278,13 +278,13 @@ vectors(C) ->
     >>, [lists:seq(1,64)]),
     Locks = lists:duplicate(64,[nil]),
     %% Transfer sends an entire sixteen-frame batch in one binary Bind.
-    Block = binary:copy(<<0,255,1,2>>,262151),
+    Block = binary:copy(<<0,255,1,2>>,327680),
     Indexes = lists:sublist(Keys,16),
     #{num_rows := 16, rows := Batch} = pg_query(C, <<
         "SELECT a,b,v,octet_length(f) FROM ROWS FROM (unnest($1::bytea[]),"
         "unnest($2::bytea[]),unnest($3::bigint[]),unnest($4::bytea[])) AS t(a,b,v,f) ORDER BY v"
     >>,[Indexes,Indexes,lists:seq(1,16),lists:duplicate(16,Block)]),
-    Batch = [[K,K,I,1048604] || {I,K} <- lists:enumerate(Indexes)],
+    Batch = [[K,K,I,1310720] || {I,K} <- lists:enumerate(Indexes)],
     pg_query(C, <<"CREATE TEMP TABLE aiv_selection(ticket bytea PRIMARY KEY) ON COMMIT DROP">>, []),
     #{num_rows := 129} = pg_query(C, <<
         "INSERT INTO pg_temp.aiv_selection SELECT unnest($1::bytea[])">>, [Keys]),

@@ -1,3 +1,4 @@
+mod about;
 mod access;
 mod acts;
 mod advice;
@@ -224,8 +225,16 @@ enum BuildTarget {
 enum PeopleChange {
     /// Read the SHA-256 of a token from the input and give that token to the person.
     Add {
-        /// A name is permanent. Whoever gets it again has its grants.
+        /// Somebody who has this name already gets one token more, and the report says so.
         name: String,
+        #[command(flatten)]
+        db: database::Target,
+    },
+    /// Give somebody another name. Their tokens, records and grants stay theirs, and whoever gets
+    /// the old name later has none of them.
+    Rename {
+        old: String,
+        new: String,
         #[command(flatten)]
         db: database::Target,
     },
@@ -248,7 +257,7 @@ enum PeopleChange {
         #[command(flatten)]
         db: database::Target,
     },
-    /// Print a line for each person with a token or records: the name, the tokens and the records.
+    /// Print a line for each person: the name, the tokens and the records.
     List {
         #[command(flatten)]
         db: database::Target,
@@ -258,7 +267,7 @@ enum PeopleChange {
 impl PeopleChange {
     fn db(&self) -> &database::Target {
         match self {
-            Self::Add { db, .. } | Self::Remove { db, .. } | Self::Own { db, .. } | Self::List { db } => db,
+            Self::Add { db, .. } | Self::Rename { db, .. } | Self::Remove { db, .. } | Self::Own { db, .. } | Self::List { db } => db,
         }
     }
 }
@@ -569,11 +578,8 @@ enum Action {
         /// Print parameterized SQL for review without connecting or reading keys.
         #[arg(long)]
         dry_run: bool,
-        /// Upgrade a stopped pre-epoch guarded ledger. Grants start disabled.
-        #[arg(long, conflicts_with = "dry_run")]
-        upgrade_access: bool,
     },
-    /// List, add or remove the people of a namespace that keeps its people in the database.
+    /// List, add, rename or remove the people of a namespace that keeps its people in the database.
     People {
         #[command(subcommand)]
         change: PeopleChange,
@@ -593,6 +599,10 @@ enum Action {
         /// database, and nobody reaches them.
         #[arg(long, value_name = "KIND")]
         leave: Vec<String>,
+        /// Show every activation of this namespace: when it was, whose approvals of the forms
+        /// counted, and which lines of them changed. It changes nothing.
+        #[arg(long, conflicts_with_all = ["expect", "disable", "leave"])]
+        history: bool,
     },
     /// Collect a redacted engineering record or verify a separately retained digest.
     Evidence(assurance::Args),
@@ -627,17 +637,29 @@ enum Action {
         #[arg(long)]
         key: String,
     },
-    /// Re-encrypt a complete transaction history in a single maintenance transaction.
+    /// Give a namespace another root key, as when somebody who knew it leaves. It takes a moment,
+    /// touches no record, and a service that runs goes on. The old key still opens the records with
+    /// the row of the table keys from before, which is in every backup.
     Migrate {
         #[command(flatten)]
         db: database::Target,
-        /// Original manifest. Both secret references must be available.
+        /// The aiv.toml from before, which names the variable of the old key. Both keys have to be there.
         #[arg(
             long,
-            required_unless_present = "import_v1",
-            conflicts_with = "import_v1"
+            required_unless_present_any = ["import_v1", "about"],
+            conflicts_with_all = ["import_v1", "about"]
         )]
         from: Option<PathBuf>,
+        /// One hand may have the old key and the row of the table keys from before, or somebody was
+        /// inside the service. Seal every record again with new keys. No request is answered
+        /// meanwhile, and afterwards no older key opens the records.
+        #[arg(long, requires = "from")]
+        leaked: bool,
+        /// The forms say that something is about somebody else than the active ones did. Seal the
+        /// versions that are there again for those people. No request is answered meanwhile, and the
+        /// service is closed until aivk grants activates the forms.
+        #[arg(long, conflicts_with_all = ["import_v1", "leaked"])]
+        about: bool,
         /// Import and retire the selected dev.12 plaintext ledger after stopping its processes.
         #[arg(long)]
         import_v1: bool,
@@ -1000,7 +1022,7 @@ fn execute(
     // The only commands that go on without an approved comparison, or when a
     // recording contradicts a contract.
     let unsampled = match cmd {
-        Audit { .. } | Grants { disable: true, .. } => true,
+        Audit { .. } | Grants { disable: true, .. } | Grants { history: true, .. } => true,
         // It compares the samples itself, before anybody has approved them.
         Inspect { samples: true, .. } => true,
         #[cfg(feature = "server")]
@@ -1053,7 +1075,7 @@ fn execute(
         Serve { .. }
             | Deploy { .. }
             | Migrate { .. }
-            | Grants { disable: false, .. }
+            | Grants { disable: false, history: false, .. }
             | People {
                 change: PeopleChange::Add { .. } | PeopleChange::Remove { .. } | PeopleChange::Own { .. }
             }
@@ -1100,15 +1122,15 @@ fn execute(
         #[cfg(feature = "server")]
         Rebalance { db, watch_seconds } => db.rebalance(&app, *watch_seconds)?,
         #[cfg(feature = "server")]
-        Deploy {
-            db,
-            dry_run,
-            upgrade_access,
-        } => db.deploy(&app, *dry_run, *upgrade_access)?,
+        Deploy { db, dry_run } => db.deploy(&app, *dry_run)?,
         #[cfg(feature = "server")]
         People {
             change: PeopleChange::List { db },
         } => db.list_people(&app)?,
+        #[cfg(feature = "server")]
+        People {
+            change: PeopleChange::Rename { old, new, db },
+        } => db.rename(&app, old, new)?,
         #[cfg(feature = "server")]
         People {
             change: PeopleChange::Own { name, record, db },
@@ -1121,7 +1143,7 @@ fn execute(
         #[cfg(feature = "server")]
         People { change } => {
             let own = match change {
-                PeopleChange::List { .. } | PeopleChange::Own { .. } => unreachable!("above"),
+                PeopleChange::List { .. } | PeopleChange::Own { .. } | PeopleChange::Rename { .. } => unreachable!("above"),
                 PeopleChange::Add { name, .. } => {
                     database::People::Add(name, database::token_fingerprint()?)
                 }
@@ -1141,7 +1163,11 @@ fn execute(
             expect,
             disable,
             leave,
-        } => db.grants(&app, *expect, *disable, leave)?,
+            history,
+        } => match history {
+            true => db.history(&app)?,
+            false => db.grants(&app, *expect, *disable, leave)?,
+        },
         #[cfg(feature = "server")]
         Audit {
             db,
@@ -1150,7 +1176,9 @@ fn execute(
             json,
         } => db.audit(&app, *deep, *active, *json)?,
         #[cfg(feature = "server")]
-        Migrate { db, from, .. } => db.migrate(&app, from.as_deref())?,
+        Migrate { db, about: true, .. } => db.answers(&app)?,
+        #[cfg(feature = "server")]
+        Migrate { db, from, leaked, .. } => db.migrate(&app, from.as_deref(), *leaked)?,
         Discover {
             operation,
             query,

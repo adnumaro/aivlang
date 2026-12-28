@@ -7,7 +7,7 @@ main(["--protected", Name]) -> start(Name);
 main(["--provision",Name]) -> provision(Name);
 main(["--verify",Name]) -> seal_verify(Name);
 main(["--key-check",Name]) -> seal_check(Name);
-main(["--migrate",Name,Cipher,Id,Env]) -> seal_migrate(Name,Cipher,Id,Env);
+main(["--migrate",Name,Env,What]) -> seal_migrate(Name,Env,What);
 main(_) -> halt(64).
 
 start(Name) ->
@@ -23,7 +23,7 @@ start(Name) ->
         Source = {Path, effective_uid()},
         _ = identities(Source),
         Database = pg_open(Name),
-        {_, _, Env, _} = aiv_storage(),
+        {Env, _} = aiv_storage(),
         true = os:unsetenv(Env),
         true = os:unsetenv("AIV_DATABASE_URL"),
         loop({Source, Database})

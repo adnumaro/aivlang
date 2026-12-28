@@ -6,6 +6,7 @@
 #![cfg_attr(not(feature = "server"), allow(dead_code))]
 use crate::{
     Diagnostic,
+    about::{self, Whose},
     operation::InterfaceType as Ty,
     project::{Checked, Entry},
     resources::{self, READERS, reader},
@@ -56,6 +57,10 @@ pub(crate) struct Kind {
     pub(crate) write: String,
     share: Option<String>,
     when: BTreeMap<String, String>,
+    /// Whose the record is, and whose each field, as the form says it and what that means here.
+    said: (String, BTreeMap<String, String>),
+    whom: Whose,
+    whose: BTreeMap<String, Whose>,
     pub(crate) served: Option<Served>,
     pub(crate) operations: BTreeMap<String, Operation>,
     /// The functions of its store that give a list.
@@ -100,6 +105,8 @@ enum From {
 pub(crate) struct Rows {
     /// Of every form that says who may do what. An operator activates it.
     pub(crate) digest: String,
+    /// What an erasure takes and leaves, in words that an operator signs.
+    pub(crate) leaves: Vec<String>,
     pub(crate) report: Value,
     pub(crate) spec: Value,
     #[cfg(feature = "server")]
@@ -187,6 +194,9 @@ pub(crate) fn of_file(app: &Checked) -> Option<Kind> {
         write: "owner".into(),
         share: None,
         when: BTreeMap::new(),
+        said: Default::default(),
+        whom: Whose::Nobody,
+        whose: BTreeMap::new(),
         served: None,
         operations: BTreeMap::new(),
         lists: web.filter(|web| !web.report["collection"].is_null()).map(|_| "list").into_iter().collect(),
@@ -236,9 +246,54 @@ pub(crate) fn check(
         }
         kind.operations = all;
     }
-    let kinds = placed(kinds)?;
-    let rows = rows(app, &kinds)?;
+    let mut kinds = placed(kinds)?;
+    let leaves = holders(&mut kinds)?;
+    let rows = rows(app, &kinds, leaves)?;
     Ok((kinds, rows))
+}
+
+/// Find out whose every field is, and refuse what no erasure could do.
+fn holders(kinds: &mut [Kind]) -> Result<Vec<String>, Diagnostic> {
+    let nullable = |ty: &Ty| matches!(ty, Ty::Named(_, module, name, _) if module == PRELUDE_MODULE_NAME && name == "Result");
+    let field = |ty: &Ty| match ty {
+        Ty::Named(.., args) if nullable(ty) => about::Field { key: args.first().and_then(key_of).map(str::to_owned), empty: true },
+        ty => about::Field { key: key_of(ty).map(str::to_owned), empty: false },
+    };
+    let kin = |kind: &Kind| about::Kin {
+        fields: kind.fields.iter().map(|(name, ty)| (name.clone(), field(ty))).collect(),
+        within: kind.within.as_ref().map(|(field, _)| field.clone()),
+        owned: kind.within.is_none() || kind.owned().is_some(),
+        whom: Some(kind.said.0.clone()),
+        about: kind.said.1.clone(),
+    };
+    let all: about::All = kinds.iter().map(|kind| (kind.name.clone(), kin(kind))).collect();
+    let leaves = about::list(&all).map_err(about::refuse)?;
+    for kind in kinds {
+        let own = &all[&kind.name];
+        let whose = |answer: &str| about::whose(&all, &kind.name, answer).expect("listed above");
+        kind.whom = whose(&kind.said.0);
+        kind.whose = kind.fields.keys().map(|field| (field.clone(), whose(own.answer(field).unwrap_or_default()))).collect();
+        let named: Vec<_> = kind.whose.values().filter_map(|whose| match whose { Whose::Named(field, _) => Some(field), _ => None }).collect();
+        for field in own.about.keys() {
+            let line = format!("{field}.about");
+            let Some(ty) = kind.fields.get(field) else {
+                let why = format!("The record has no field {field}. It has {}.", listed(kind.fields.keys()));
+                return Err(about::refuse((kind.name.clone(), line, why)));
+            };
+            if own.within.as_ref() == Some(field) || named.contains(&field) {
+                let why = format!("{field} says where the record lies or whom other fields are about, so it stays as long as they do. Give it the answer of about.whom, which is {}.", kind.said.0);
+                return Err(about::refuse((kind.name.clone(), line, why)));
+            }
+            if kind.whose[field] != kind.whom && kind.whose[field] != Whose::Nobody && !nullable(ty) {
+                let now = loose(ty).replace("own ", "");
+                return Err(Diagnostic::project("U045", format!(
+                    "contracts/access/{}.aivf · {line} · {field} can go while the record stays, and its type has no room for that. In src/{}.{} write {field} Result({now}, Nil), with Ok(..) around each value.",
+                    kind.name, module_of(&kind.ty), crate::EXT
+                )));
+            }
+        }
+    }
+    Ok(leaves)
 }
 
 /// The type of a kind beside its forms.
@@ -381,6 +436,9 @@ fn kind(
         write: form.write.clone(),
         share: form.access.share.clone(),
         when: form.when.clone(),
+        said: (form.whom.clone(), form.about.clone()),
+        whom: Whose::Nobody,
+        whose: BTreeMap::new(),
         lists: store.lists(),
         served,
         operations: BTreeMap::new(),
@@ -699,10 +757,12 @@ impl Kind {
         all
     }
 
-    /// The fields that a change can give another value. The record above stays.
+    /// The fields that a change can give another value. The record above stays, and so does the one
+    /// that says whom all of this is about.
     pub(crate) fn changing(&self) -> BTreeMap<String, Ty> {
         let above = self.within.as_ref().map(|(field, _)| field.as_str());
-        let own = self.fields.iter().filter(|(field, _)| above != Some(field.as_str()));
+        let whom = match &self.whom { Whose::Named(field, _) => Some(field.as_str()), _ => None };
+        let own = self.fields.iter().filter(|(field, _)| above != Some(field.as_str()) && whom != Some(field.as_str()));
         own.map(|(field, ty)| (field.clone(), ty.clone())).collect()
     }
 
@@ -729,11 +789,18 @@ impl Kind {
         format!("{} {}", self.name, &runtime::shape_id(&self.baseline())[..32])
     }
 
+    /// A line for each field with whose it is. The database remembers them, because what it has lies
+    /// under the keys of these people.
+    #[cfg(feature = "server")]
+    pub(crate) fn answers(&self) -> Vec<String> {
+        self.whose.iter().map(|(field, whose)| format!("{field} {}", whose.word())).collect()
+    }
+
     /// Its report for `aivk inspect`.
     fn report(&self) -> Value {
         let mut own = json!({
             "kind":self.name, "read":self.roles, "write":self.write, "open":self.open(),
-            "rule":format!("{}.main", self.rule),
+            "rule":format!("{}.main", self.rule), "about":{"whom":self.said.0, "fields":self.said.1},
         });
         if !self.learns.is_empty() {
             own["learns"] = json!(self.learns);
@@ -818,7 +885,7 @@ fn spelled(app: &Checked, path: &str, ty: &Ty, lines: &mut BTreeSet<String>) {
 }
 
 /// What the kinds have together, for the operator, a client and the host.
-fn rows(app: &Checked, kinds: &[Kind]) -> Result<Rows, Diagnostic> {
+fn rows(app: &Checked, kinds: &[Kind], leaves: Vec<String>) -> Result<Rows, Diagnostic> {
     let mut bases = BTreeSet::new();
     for web in kinds.iter().filter_map(|kind| kind.served.as_ref()) {
         bases.insert(web.base.clone());
@@ -833,6 +900,7 @@ fn rows(app: &Checked, kinds: &[Kind]) -> Result<Rows, Diagnostic> {
     });
     Ok(Rows {
         digest,
+        leaves,
         report,
         spec: crate::web::openapi::kinds(app, kinds),
         #[cfg(feature = "server")]
@@ -848,6 +916,13 @@ fn dispatch(app: &Checked, kinds: &[Kind]) -> Result<String, Diagnostic> {
         let (module, name) = function.split_once('.').expect("a judged name");
         let name = aiv_core::erlang::escape_erlang_existing_name(name);
         format!("'{}':'{name}'", crate::backend::beam_name(module))
+    };
+    let holder = |whose: &Whose| match whose {
+        Whose::Nobody => "nobody".into(),
+        Whose::Owner => "owner".into(),
+        Whose::Itself => "itself".into(),
+        Whose::Above(up, _) => format!("{{above,{up}}}"),
+        Whose::Named(field, kind) => format!("{{named,{},{}}}", word(field), word(kind)),
     };
     let names: Vec<_> = kinds.iter().map(|kind| word(&kind.name)).collect();
     let mut out = format!(
@@ -875,7 +950,7 @@ fn dispatch(app: &Checked, kinds: &[Kind]) -> Result<String, Diagnostic> {
         let lines: Vec<_> = lines.into_iter().collect();
         writeln!(
             out,
-            "kind({}) -> #{{name => {0}, tag => {}, within => {}, least => {}, share => {}, owned => {}, list => {}, newest => {}, base => {}, key => {}, created => {}, operated => {}, reads => {}, says => {}, roles => {}, shown => {}, type => {}, shape => {}}};",
+            "kind({}) -> #{{name => {0}, tag => {}, within => {}, least => {}, share => {}, owned => {}, list => {}, newest => {}, base => {}, key => {}, created => {}, operated => {}, reads => {}, says => {}, roles => {}, shown => {}, whom => {}, about => {}, stands => {}, answers => {}, type => {}, shape => {}}};",
             word(&kind.name),
             word(&kind.tag()),
             kind.within.as_ref().map_or("none".into(), |(field, above)| format!("{{{},{}}}", word(field), word(above))),
@@ -892,6 +967,10 @@ fn dispatch(app: &Checked, kinds: &[Kind]) -> Result<String, Diagnostic> {
             pairs(when.collect()),
             pairs(roles.collect()),
             pairs(shown.collect()),
+            holder(&kind.whom),
+            pairs(kind.whose.iter().map(|(field, whose)| format!("{} => {}", word(field), holder(whose))).collect()),
+            kind.whose.values().any(|whose| *whose == Whose::Itself),
+            word(&kind.answers().join("\\n")),
             word(&lines.join("\\n")),
             kind.schema,
         )

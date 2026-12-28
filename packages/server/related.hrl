@@ -166,19 +166,15 @@ related_ops(Changes, Role, Spec) ->
     end, #{}, Changes),
     Ops.
 
-related_write(Key, Id, V, Changes, Ops, Actor, StoredId, Live) ->
+related_write(Key, Id, V, Changes, Ops, Actor, StoredId, {postgres, Conn, Storage} = Live) ->
     %% A rebased receipt stores the actual prior revision. Bind its original
-    %% base to the intent as well. Preserve existing strict batch receipts.
+    %% base to the intent as well.
     HasEdit = lists:any(fun({_, _, Op}) -> is_tuple(Op) end, Ops),
-    Intent = case HasEdit of
-        true -> [<<"aiv/related/v1/edits">>, 0, <<V:64>>];
-        false -> [<<"aiv/related/v1/changes">>, 0]
-    end,
-    Patch = binary:encode_hex(crypto:hash(sha256,
-        [Intent, term_to_binary(Changes, [deterministic])]), lowercase),
-    case prior(StoredId, Key, Live) of
-        #{<<"key">> := Key, <<"version">> := Base, <<"actor">> := Actor, <<"patch">> := Patch} = Saved
+    Ask = case HasEdit of true -> {edits, V, Changes}; false -> {changes, Changes} end,
+    case pg_receipt(Conn, Storage, StoredId, Key) of
+        {#{<<"key">> := Key, <<"version">> := Base, <<"actor">> := Actor, <<"asked">> := Asked} = Saved, [_, Part]}
                 when HasEdit orelse V =:= Base ->
+            gate_require(Asked =:= seal_asked(Part, Ask)),
             {receipt(Saved#{<<"id">> := Id}), replay};
         none ->
             {Current, Previous} = row(Key, Live),
@@ -187,7 +183,7 @@ related_write(Key, Id, V, Changes, Ops, Actor, StoredId, Live) ->
                 ok ->
                     Next = lists:foldl(fun related_apply/2, Previous, Ops),
                     Command = #{<<"key">> => Key, <<"id">> => Id, <<"version">> => Current, <<"value">> => Next},
-                    Bound = Command#{<<"id">> := StoredId, <<"actor">> => Actor, <<"patch">> => Patch},
+                    Bound = Command#{<<"id">> := StoredId, <<"actor">> => Actor, <<"asked">> => Ask},
                     gate_commit(Command, Bound, Previous, Live)
             end;
         _ -> throw(aiv_denied)
@@ -204,7 +200,7 @@ related_op(#{<<"collection">> := Name, <<"edit">> := Id, <<"set">> := Fields} = 
 related_op(_) -> throw(aiv_denied).
 
 %% Only partial edits can move forward. The same request and root locks
-%% acquired by prior/3 cover the history check, the new vote and the write.
+%% acquired by pg_receipt cover the history check, the new vote and the write.
 related_base(Ops, Key, V, Current, Previous, Live) ->
     case lists:all(fun({_, _, Op}) -> is_tuple(Op) end, Ops) of
         false -> gate_require(V =:= Current);

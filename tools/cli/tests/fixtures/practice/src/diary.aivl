@@ -1,0 +1,5 @@
+main next Diary = next.text != ""
+copy input Copy bill Bill old = Diary(..old, text: told(bill.phone) <> ", " <> told(bill.address) <> ", " <> told(bill.remark))
+told field = case field
+  Ok(text) -> text
+  Error(Nil) -> "nothing"

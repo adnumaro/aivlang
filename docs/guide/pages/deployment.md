@@ -35,7 +35,7 @@ None of them belongs in the project. The files can be read only by the user that
 ## In order
 
 1. Create the two logins in PostgreSQL, for deployment and for the service.
-2. Run `aivk deploy` with the deployment login. It creates the tables. All access is still closed.
+2. Run `aivk deploy` with the deployment login and the encryption key. It creates the tables and [the keys of the service](storage-keys-and-audit.md#the-key). All access is still closed.
 3. Write the directory of people and activate it with `aivk grants`. With the people in the database, run `aivk grants` without a file and add each person with `aivk people add`. Now the service can answer.
 4. Check with `aivk audit`, using the service login.
 5. Start the service.
@@ -73,7 +73,7 @@ The service then listens without encryption, on the same machine and at the port
 
 The connection to a database on another machine has to be encrypted as well, and the certificate has to carry the name of that machine. The service and the Kit refuse to connect otherwise.
 
-Somebody can record this connection today and open the recording when a quantum computer exists. The records in it stay encrypted with [the key](storage-keys-and-audit.md#the-key) of the service. Everything else has only the protection of the connection: the proof of the password, which rows a request reads and when, and how large they are.
+Somebody can record this connection today and open the recording when a quantum computer exists. The records in it stay encrypted with [the keys of the service](storage-keys-and-audit.md#the-key). Everything else has only the protection of the connection: the proof of the password, which rows a request reads and when, and how large they are.
 
 Whether that works depends on the *key exchange*, the step in which both sides agree on the keys of a connection. The service and the Kit offer `X25519MLKEM768` before any other. It joins a usual key exchange, called *classical*, with one that was made against quantum computers, and such a pair is called *hybrid*. PostgreSQL does not have it by itself. Put this line into its configuration and reload the server:
 

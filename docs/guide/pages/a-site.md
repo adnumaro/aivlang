@@ -49,7 +49,7 @@ aivk form pages/sitemap --project shop view=main.view write=main.towns missing=m
 ```
 
 ```output
-pages/sitemap · 10 of 10 filled.
+pages/sitemap · 11 of 11 filled.
 Written, and aivk check refuses it:
 H006 · contracts/pages/sitemap.aivf · Prices has no address yet. Give one, as aivk form pages/sitemap Prices.path=/prices/.
 ```
@@ -62,19 +62,20 @@ aivk build shop
 ```
 
 ```output
-pages/sitemap · 12 of 12 filled.
+pages/sitemap · 13 of 13 filled.
 Built · shop/build/main · 4 pages · 404.html · 1 other file
 ```
 
-`write` names the towns that we want as files. `missing` names the page for somebody who follows a wrong address. These are all the fields of the form. `view` and each `PAGE.path` need a value, and the others can be `none`:
+`write` names the towns that we want as files. `missing` names the page for somebody who follows a wrong address. These are all the fields of the form. `view` and each `PAGE.path` need a value, and the others start with one:
 
-| Field | What it names |
+| Field | What it says |
 |---|---|
 | `view` | the function that gives the HTML of every page |
 | `write` | the pages with fields that become files |
 | `missing` | the page for a wrong address |
 | `failed` | the page for [a view that fails](serving-a-site.md#when-a-view-fails) |
 | `sign_in` | the page on which a person [signs in](forms-and-acts.md#signing-in) |
+| `session_minutes` | how long a browser [stays signed in](pages-of-a-service.md#signing-in-with-a-browser) to a service. A site without one has no use for it |
 | `img` | the other sites whose [images](serving-a-site.md#images-of-another-site) a page can show |
 | `PAGE.path` | the address of a page |
 | `PAGE.state` | the fields of a page that [stand after the `?`](#the-state-of-a-page) |
@@ -164,7 +165,7 @@ grep -o '<main>.*</main>' shop/build/main/index.html
 ```output
 pages/sitemap.Town · removed.
 pages/sitemap.Prices · removed.
-pages/sitemap · 10 of 10 filled.
+pages/sitemap · 11 of 11 filled.
 Built · shop/build/main · 1 page · 404.html · 1 other file
 Trips · No file, because its address has a state, and a host of files does not read one.
 <main><a href="/trips/?sort=price">The cheapest trips</a></main>
@@ -214,7 +215,7 @@ grep -o '<form.*</form>' shop/build/main/index.html
 ```
 
 ```output
-pages/sitemap · 10 of 10 filled.
+pages/sitemap · 11 of 11 filled.
 Built · shop/build/main · 1 page · 404.html · 1 other file
 Trips · No file, because its address has a state, and a host of files does not read one.
 <form action="/trips/" id="trips"><input type="hidden" name="sort" value="price" autocomplete="off"><div><label for="trips-words">Search</label><input type="text" id="trips-words" name="words" value=""></div><button>Search</button></form>
@@ -252,7 +253,7 @@ aivk build shop
 
 ```output
 pages/sitemap.Trips · removed.
-pages/sitemap · 10 of 10 filled.
+pages/sitemap · 11 of 11 filled.
 H010 · main.towns holds the page "/towns/Atlantis/", and main.view gives an Error for it. Take the page out of main.towns, or give it a view.
 ```
 

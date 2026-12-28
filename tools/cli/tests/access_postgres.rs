@@ -162,16 +162,11 @@ impl Fixture {
             config.replace("AIV_EDITORIAL_KEY", "AIV_OLD_EDITORIAL_KEY"),
         )
         .unwrap();
-        fs::write(
-            path,
-            config
-                .replace("v1", "v2")
-                .replace("aes-256-gcm", "chacha20-poly1305"),
-        )
-        .unwrap();
+        fs::write(path, config.replace("v1", "v2")).unwrap();
         let old_key = std::mem::replace(&mut self.key, secret());
         let mut command = self.cli(project, "migrate");
         command
+            .arg("--leaked")
             .arg("--from")
             .arg(previous)
             .env("AIV_OLD_EDITORIAL_KEY", old_key);

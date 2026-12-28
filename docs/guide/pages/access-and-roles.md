@@ -141,7 +141,10 @@ aivk form web/tasks list=true owned=2 --project shop
 
 ```output
 web/tasks · 6 of 6 filled.
+access/task · about.whom=owner, because nobody but the owner reads such a record.
 ```
+
+The second line is about [whom a record is about](#whom-a-record-is-about), which counts when somebody is erased.
 
 Now the service chooses the keys. With `aivk dev shop`, there are two people, `owner` and `second_owner`:
 
@@ -173,15 +176,16 @@ The second person does not see the record in the list, and cannot read it even w
 
 ## Sharing a record
 
-In the service of the last section each record has one reader for ever. With `share.by` in the form of access, its owner can let other people in:
+In the service of the last section each record has one reader for ever. With `share.by` in the form of access, its owner can let other people in. Now others read it too, so we also say that a task is about its owner:
 
 ```run
-aivk form access/task share.by=owner --project shop
+aivk form access/task share.by=owner about.whom=owner --project shop
 ```
 
 ```output
-access/task · 12 of 12 filled.
+access/task · 13 of 13 filled.
 Only the owner reads notes.
+task: goes whole when its owner is erased
 ```
 
 Now each record has the address `people`. The owner creates a task and gives the second person the role of a member. Here the names of the two people are `owner` and `second_owner`:
@@ -227,7 +231,7 @@ An owner gives the roles `editor` and `member`. With `share.by=editor`, editors 
 
 The answer is the same for a name that the service does not know. So an owner cannot find out who uses the service, and also does not notice a wrong name. A role can come first: the person has it as soon as somebody adds them.
 
-Sharing has no limit of its own. Whoever may share can add any number of names, and each change adds a row to the history in the database.
+Sharing has no limit of its own. Whoever may share can add any number of names. Each change adds a row to the history in the database, and each name that nobody had adds a person, who stays on the list of the operator.
 
 A change of a role counts from the next request.
 
@@ -242,6 +246,8 @@ A role can also come from [the record around](several-kinds.md#a-role-counts-for
 An operator keeps a private file, the *directory*. It links the fingerprint of each token to a person, and each person to their roles.
 
 The database holds the fingerprint of that file. If the file and the database do not agree, every request is refused. So a change of roles takes two steps: the operator puts the new file in place, and activates it with `aivk grants`. The same command can switch off all access at once. `aivk teach --grants` explains the steps.
+
+Here a person is their name, and nothing else stands for them. So never give a used name to somebody else: the service would take them for the author of what the first person wrote.
 
 ### People in the database
 
@@ -258,7 +264,7 @@ aivk grants shop --postgres shop --expect 0
 
 `aivk grants` reads no file here. It activates the forms of the project, so a person still confirms each change of who can see what. With `--disable` it closes the service.
 
-A person is a name and one or more tokens. The operator adds a token with its SHA-256, which the command reads from its input:
+A person has a name and one or more tokens. The operator adds a token with its SHA-256, which the command reads from its input:
 
 ```sh
 printf %s "$TOKEN" | shasum -a 256 | aivk people add bob shop --postgres shop
@@ -267,17 +273,25 @@ aivk people remove bob shop --postgres shop
 aivk people list shop --postgres shop
 ```
 
-To change a token, add the new one and then remove the old one. The last command removes every token of the person. If there was nothing to remove, for example after a wrong name, `aivk people remove` fails. `aivk people list` prints a line for each person who has a token, a role or records of their own, with the number of tokens and of records. A token is 64 hexadecimal digits, and the service stops accepting it as soon as the command ends.
+To change a token, add the new one and then remove the old one. The last command removes every token of the person. If there was nothing to remove, for example after a wrong name, `aivk people remove` fails. `aivk people list` prints a line for each person, with the number of tokens and of records. A token is 64 hexadecimal digits, and the service stops accepting it as soon as the command ends.
 
-A name is permanent. The records and the roles of a person stay when their tokens go. Whoever is added later under the same name has all of them, so never give a used name to somebody else.
+The records and the roles of a person stay when their tokens go, and so does their name. To give it to somebody else, first give the person another one:
 
-The database learns more here: which rows belong to the same person, with which role, and when a role changed. It also sees how many kinds of record there are, which records are of one kind or lie in the same one, and which of them everybody may see. The names of people, kinds and records are encrypted. Each row that gives a right also has a seal, made with the key of the service. The service ignores a row whose seal does not fit, for example one that somebody copied to another record. `aivk audit --deep` finds such a row.
+```sh
+aivk people rename bob bob.gil shop --postgres shop
+```
 
-A token or a role with a seal that does not fit gives no right, so removing its row takes nothing from anybody. `aivk audit --deep` and `aivk migrate` name each such row, up to a hundred at a time, as the condition that finds it, such as `tokens WHERE token='\x3f…'`. To remove one in the namespace `shop`, put `DELETE FROM aiv_tx_shop.` before that line and run the statement with the deployment login. The audit runs with the service login, which cannot read the history of the roles, so only `aivk migrate` names rows of `grant_history`. A line that starts with `ledger` is different: it is a version of a record. If it was a real one, removing it loses that version, so look for it in a backup first.
+Only the name changes. The records, the roles and the tokens stay theirs, they are still the author of what they wrote, and a request that they repeat is still the same request. If the new name is taken, the command says so and changes nothing. Whoever is added as `bob` after that is somebody else and has nothing of the first one.
+
+`aivk people add` with a name that is there gives that person one token more. It also says how many records, roles and tokens they have already, so you notice if you mean somebody else.
+
+The database learns more here: which rows belong to the same person, with which role, and when a role changed. It also sees how many kinds of record there are, which records are of one kind or lie in the same one, and which of them everybody may see. The names of people, kinds and records are encrypted, and the name of a person stands in one row alone. Each row that gives a right also has a seal, made with the key of the service. The service ignores a row whose seal does not fit, for example one that somebody copied to another record. `aivk audit --deep` finds such a row.
+
+A token or a role with a seal that does not fit gives no right, so removing its row takes nothing from anybody. `aivk audit --deep` and `aivk migrate --leaked` name each such row, up to a hundred at a time, as the condition that finds it, such as `tokens WHERE token='\x3f…'`. To remove one in the namespace `shop`, put `DELETE FROM aiv_tx_shop.` before that line and run the statement with the deployment login. The audit runs with the service login, which cannot read the history of the roles, so only `aivk migrate --leaked` names rows of `grant_history`. A line that starts with `ledger` is different: it is a version of a record. If it was a real one, removing it loses that version, so look for it in a backup first.
 
 A seal does not say when it was made. Somebody who can change the tables and has an old copy of a row can put it back: a token that the operator removed, or a role that the owner took away. The seal fits, so the revocation is undone, and `aivk audit --deep` still passes. They can also set back the count of the records that a person owns, and the person can then create more. They cannot change `share.by`, `write.by` or `owned` that way. The service compares them with its own forms at each write and refuses it if they differ, and `aivk audit` reports it. The page about storage lists [what else they can do](storage-keys-and-audit.md#somebody-who-writes-the-tables) and who notices it.
 
-[Another key](storage-keys-and-audit.md#the-key) ends that for the copies made before it: the service no longer accepts them. A row that somebody put back before the change is sealed again like every other one. Whoever has the old key can still read what was copied before the change.
+[New keys after a leak](storage-keys-and-audit.md#after-a-leak-of-the-key) end that for the copies made before them: the service no longer accepts them. A row that somebody put back before the change is sealed again like every other one. Whoever has the old key can still read what was copied before the change.
 
 Two more things are the operator's to protect:
 
@@ -288,10 +302,10 @@ PostgreSQL ends each statement of a request after 1.5 seconds, and the service s
 
 #### After a leak
 
-If somebody could have the key or a copy of the tables:
+If somebody could have the key and a copy of the tables, or only of the table `keys`:
 
-1. Change the key with `aivk migrate`. After a leak of the key, take a new value for it, because another `key_id` alone does not help.
-2. Read `aivk people list`. Take away the tokens of every name that you do not know, with `aivk people remove`. A name that has records stays on the list, with no token.
+1. Take a new key and run `aivk migrate` with `--leaked`. Without that option the service keeps [the keys that encrypt the records](storage-keys-and-audit.md#the-key), and the old key opens them with the copy.
+2. Read `aivk people list`. Take away the tokens of every name that you do not know, with `aivk people remove`. The name stays on the list, with no token.
 3. Replace every token of the people that you know. `aivk people remove` with only a name takes away all tokens of a person, also one that somebody else added. Then add a new one.
 4. Only then start the service again with the new key. A token that somebody else added works until step 3 takes it away.
 
@@ -310,14 +324,115 @@ cd ..
 ```
 
 ```output
-access/task · 12 of 12 filled.
+access/task · 13 of 13 filled.
 Only the owner reads notes.
 Written, and aivk check refuses it:
 ...
 U017 · contracts/access/task.aivf · sql.plaintext · A service whose people are in the database has no columns for reports yet. Write none.
-access/task · 12 of 12 filled.
+access/task · 13 of 13 filled.
 Only the owner reads notes.
 ```
+
+### Since when somebody could read a field
+
+Each `aivk grants` leaves a row in the database. With `--history` the command prints them, the oldest first, and changes nothing:
+
+```sh
+aivk grants shop --postgres shop --history
+```
+
+For each activation it says the number, the time in UTC, whose [approvals of the forms](#signing-the-rules) counted, and the lines that changed, in the words of that review. So the number with the line `+ access/task notes=member` says since when members could read the notes. A line of `learns/` says since when [the program tells them a field](walking-through-a-site.md#it-stands-in-the-contracts) all the same. The history does not say whether anybody did, because Aiv keeps no log of what people read.
+
+Closing the service with `--disable` has a number too. So has another file of the people: the history has the SHA-256 of the file and no name that stands in it.
+
+The row is written in the same step that activates the forms, and its time is the one of PostgreSQL right before that step. It is encrypted with the key of the service, and it opens only under its own number and time. The service has no access to the table, and no command deletes a row. If somebody has changed or removed one, the history says which.
+
+A line about who reads or changes a record holds from its number on, because the service refuses every request until its forms are active. A form that needs no activation, such as the one of a page, can have changed earlier, when the new program started.
+
+### Whom a record is about
+
+When somebody is erased, what is about them has to go, and the rest has to stay. A shop keeps the orders of a customer who leaves, and the address in them goes. No type says which is which, so the form of each kind of record says it in `about.whom`:
+
+| Answer | Whom the record is about |
+|---|---|
+| `owner` | who owns it |
+| `above` | who owns the record around it, such as in what others write about somebody |
+| `itself` | a person without an account, for whom the record stands, such as a client or a patient |
+| a field, such as `client` | the person for whom the record stands whose key is in that field |
+| `nobody` | nobody, so the record stays |
+
+With every answer but `nobody` the record goes whole when that person is erased. The Kit lists the answers that a kind can have:
+
+```run
+aivk form access/task share.by=owner about.whom=none --project shop
+```
+
+```output
+access/task · 12 of 13 filled · left: about.whom
+about.whom=? owner | nobody | itself | above | field
+Only the owner reads notes.
+Whom is a record of the kind task about? It has title, status, effort, notes. When somebody is erased:
+  about.whom=owner · The record goes whole when its owner is erased, and nothing stays.
+  about.whom=nobody · Nothing goes, and every field stays.
+  about.whom=itself · The record goes whole when the person for whom it stands is erased, and nothing stays.
+  about.whom=nobody FIELD.about=ANSWER · That field goes, and the others stay. Its type is Result(T, Nil), which no field has here.
+```
+
+Where nobody but the owner reads a record, the Kit writes `about.whom=owner` by itself. For every other kind it asks, and `aivk check` refuses the project until somebody has answered. No answer is right for every kind, and a wrong `nobody` would never show.
+
+A field can differ from its record. We keep the tasks and let the notes go with their owner:
+
+```run
+aivk form access/task about.whom=nobody notes.about=owner --project shop
+```
+
+```output
+access/task · 14 of 14 filled.
+Only the owner reads notes.
+task.effort: stays, whoever is erased
+task.notes: goes when its owner is erased
+task.status: stays, whoever is erased
+task.title: stays, whoever is erased
+Written, and aivk check refuses it:
+U045 · contracts/access/task.aivf · notes.about · notes can go while the record stays, and its type has no room for that. In src/domain.aivl write notes Result(String, Nil), with Ok(..) around each value.
+```
+
+The notes can be gone while the task is still there, and every program that reads them has to have an answer for that. In a record that goes whole no field needs it.
+
+```run
+sed -i.bak 's/notes String/notes Result(String, Nil)/' shop/src/domain.aivl && rm shop/src/domain.aivl.bak
+aivk check shop
+aivk contract seal shop | grep erased
+```
+
+```output
+OK · 2 modules · 2 functions · types, architecture, and effects
+  + task.effort: stays, whoever is erased
+  + task.notes: goes when its owner is erased
+  + task.status: stays, whoever is erased
+  + task.title: stays, whoever is erased
+```
+
+Whoever [signs the forms](#signing-the-rules) reads these lines, with every field that stays. So a new field in the type of a record needs their approval too, although no form has changed.
+
+An answer has to lead to somebody. Nobody owns a record that the staff creates in another one, so `owner` is refused there with `U046`. `above` skips a record around it that nobody owns, and takes the next one. The Kit guesses nothing from the name of a field, such as `email`.
+
+What is about somebody lies under [a key of their own](storage-keys-and-audit.md#the-key), in every version of a record. No command erases a person yet. A service whose people stand in a file has no such line in its forms, and no way to erase anybody.
+
+If a field such as `client` names somebody else from now on, what was about the former client does not stay with the new one. It is `Error(Nil)`, unless the request gives another value. A record that is about a client as a whole never gets another client.
+
+#### Another answer
+
+An answer can be wrong, and nobody notices before there are records. If the forms give another one than the active ones, `aivk grants` activates nothing, also before the first record. It says how many versions lie under the former answer. Make a backup and run two commands:
+
+```sh
+aivk migrate shop --postgres shop --about
+aivk grants shop --postgres shop --expect 2
+```
+
+The first one encrypts these versions again for the people whom the forms name now, in one step, and closes the service. It prints the number for `--expect`. After the second one start the service again with the program of these forms.
+
+A field whose answer is the same stays with the person whom it was about in each version. The others go to whoever has the new answer in that version, or else to whoever has it now. Somebody who sends again a request from before the change is refused, and nothing happens twice.
 
 ### Who a person is
 
@@ -398,7 +513,7 @@ project shop
 approver alice PUBLIC
 ```
 
-`aivk contract seal` without the name of a service shows each form, and under it what it grants, a line for each value. A field that belongs to the owner alone grants nothing, so it has no line. A form whose values are all the ones it starts with has only its own line. The [types beside a form](aiv-toml.md#parameters) are in the review too, each on one line with its fields in their order. The line of `modules/chapter` says which modules the rule may use:
+`aivk contract seal` without the name of a service shows each form, and under it what it grants, a line for each value. A field that belongs to the owner alone grants nothing, so it has no line. A form whose values are all the ones it starts with has only its own line. How long a browser [stays signed in](pages-of-a-service.md#signing-in-with-a-browser) to a service has a line from the start, with its meaning in words, because the first value grants something too. The [types beside a form](aiv-toml.md#parameters) are in the review too, each on one line with its fields in their order. The line of `modules/chapter` says which modules the rule may use:
 
 ```run
 AIV_TRUST_FILE=$PWD/trust.txt aivk contract seal shop --key alice.key

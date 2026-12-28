@@ -53,7 +53,7 @@ impl App {
         let app = Self::empty("tasks");
         let list = ["list=true", &format!("owned={owned}")];
         projects::fill(app.project(), "web/tasks", &list);
-        projects::fill(app.project(), "access/task", &[&format!("share.by={share}")]);
+        projects::fill(app.project(), "access/task", &[&format!("share.by={share}"), "about.whom=owner"]);
         app
     }
 
@@ -337,12 +337,15 @@ fn a_program_that_tells_somebody_more_waits_for_an_activation() {
     assert_eq!(serde_json::from_str::<Value>(&out).unwrap()["ok"], true);
     let host = app.serve();
     host.denied("alice", "GET", &path, &Value::Null);
-    // Whoever activates the forms reads it once more, because the database has no text of them.
+    // Whoever activates the forms reads it once more, because they decide about it.
     let (ok, out, err) = app.told(&mut app.kit("grants"), None);
     assert!(ok && out.contains(&format!("{line}\nNothing has changed yet. ")), "{out}{err}");
     host.denied("alice", "GET", &path, &Value::Null);
     app.activate(1);
     assert_eq!(host.get("alice", &path)["version"], 1);
+    // The database says afterwards since when the program tells it.
+    let (ok, told, err) = app.told(app.kit("grants").arg("--history"), None);
+    assert!(ok && told.contains(&format!(" · No approval was asked for.\n  + {line}\n")), "{told}{err}");
 }
 
 #[test]
@@ -494,7 +497,7 @@ fn a_list_goes_on_after_a_revocation_and_its_position_tells_nothing() {
     };
     assert_eq!(own(&page), keys[..2]);
     let next = page["next"].as_str().unwrap();
-    assert!(next.len() == 74 && !keys.iter().any(|key| next == key));
+    assert!(next.len() == 67 && !keys.iter().any(|key| next == key));
     // The same place has the same words, so a browser can keep a page with a link to it.
     assert_eq!(host.get("bob", "?limit=2")["next"], next);
     assert_ne!(host.get("alice", "?limit=2")["next"], next);
@@ -507,7 +510,7 @@ fn a_list_goes_on_after_a_revocation_and_its_position_tells_nothing() {
         (own(&page), &page["next"]),
         (keys[4..].to_vec(), &Value::Null)
     );
-    let broken = next.replace(&next[..1], if next.starts_with('0') { "1" } else { "0" });
+    let broken = format!("{}{}", &next[..66], if next.ends_with('A') { "E" } else { "A" });
     // Somebody with the list learns that the position is unknown, and nobody else does.
     for after in [&keys[0], "abc", &broken] {
         let path = format!("?after={after}");
@@ -537,7 +540,7 @@ fn a_row_with_a_foreign_seal_is_no_row() {
     for sealed in [
         "(SELECT sealed FROM $S.grants WHERE entity_key = r.entity_key AND role = 3)",
         "(SELECT sealed FROM $S.grants WHERE person = e.person AND role = 3)",
-        "decode(repeat('ab', 64), 'hex')",
+        "decode('01' || repeat('ab', 127), 'hex')",
     ] {
         app.space.run(&format!(
             "WITH e AS (SELECT person FROM $S.grants WHERE role = 1),
@@ -693,6 +696,13 @@ fn a_person_can_own_more_records_than_the_file_allows() {
     let host = app.serve();
     host.create("alice", "more");
     assert_eq!(app.space.one::<i32>("SELECT owned FROM $S.people"), 66);
+    // No seal covers that count. Whoever writes the table takes all room from Alice or gives her more,
+    // and the audit does not notice.
+    app.space.run("UPDATE $S.people SET owned = 1000000");
+    host.denied("alice", "POST", "", &creation("none"));
+    app.space.run("UPDATE $S.people SET owned = 0");
+    host.create("alice", "room");
+    app.ok(app.kit("audit").args(["--deep", "--json"]), None);
 }
 
 #[test]
@@ -718,7 +728,7 @@ fn an_operator_changes_the_tokens_of_a_person() {
     let all = &mut app.command(&["people", "remove", "alice"]);
     assert_eq!(app.ok(all, None)["removed"], 1);
     host.denied("second", "GET", "", &Value::Null);
-    // The name is permanent, so the records are there again.
+    // The person is still there without a token, and so are the records.
     app.add("alice", "third");
     assert_eq!(host.keys("third"), [key.as_str()]);
     // Nothing to remove is a failure, so that nobody believes that a token is gone.
@@ -742,7 +752,7 @@ fn a_namespace_never_mixes_the_file_and_the_rows() {
     let file = App::placed("none", "none");
     file.ok(&mut file.kit("deploy"), None);
     file.refused(&mut file.command(&["people", "remove", "bob"]), "P430", "stand in the file of the operator");
-    projects::fill(file.project(), "access/task", &["share.by=owner"]);
+    projects::fill(file.project(), "access/task", &["share.by=owner", "about.whom=owner"]);
     file.refused(&mut file.kit("deploy"), "P407", "Choose a new namespace");
     file.refused(file.kit("grants").args(["--expect", "0"]), "P407", "Choose a new namespace");
 

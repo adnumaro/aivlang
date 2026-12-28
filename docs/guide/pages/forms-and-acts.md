@@ -13,6 +13,7 @@ aivk form web/tasks list=true owned=5 --project shop
 
 ```output
 web/tasks · 6 of 6 filled.
+access/task · about.whom=owner, because nobody but the owner reads such a record.
 ```
 
 A person can rename a task, finish it or add one. We call each of these an *act*. The acts are the alternatives of a type `Act`, in a module of its own. The pages stand in a type `Page`, as in the guide on [a site](a-site.md):
@@ -97,7 +98,7 @@ aivk form acts/asks --project shop done=site.done refused=site.refused say=site.
 modules/asks · 5 of 5 filled.
 modules/sitemap · 5 of 5 filled.
 modules/site · 5 of 5 filled.
-pages/sitemap · 10 of 10 filled.
+pages/sitemap · 11 of 11 filled.
 acts/asks · 5 of 5 filled.
 Written, and aivk check refuses it:
 H012 · site.done says that Add changed something, and nothing says what it does. Its fields fit task.create: aivk form acts/asks Add.does=task.create. If Add changes nothing, write html.go(...) without words.

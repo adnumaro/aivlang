@@ -2,10 +2,10 @@
 %% Only generated statements reach Parse. Values travel in Bind, never in SQL.
 %% The caller must discard this connection on every failure, including when
 %% the peer disconnects before acknowledging COMMIT. Never expose ErrorResponse.
--define(AIV_PG_FIELD, 1048604).  %% One sealed 1 MiB frame.
+-define(AIV_PG_FIELD, 1310720).  %% One sealed version, see MAX_SEALED.
 -define(AIV_PG_ITEMS, 65536).
 %% Transfer binds sixteen maximum frames, two arrays of indexes and revisions.
--define(AIV_PG_BIND, 17 * 1024 * 1024).
+-define(AIV_PG_BIND, 21 * 1024 * 1024).
 -define(AIV_PG_ROW, 3 * 1024 * 1024).
 
 %% Statements that one connection remembers. Later ones, and longer ones,
@@ -247,7 +247,7 @@ aiv_pg_query_count(Sql, Tag, _, N)
                 <<"SET",0>>, <<"LOCK TABLE",0>>, <<"DECLARE CURSOR",0>>, <<"CLOSE CURSOR",0>>,
                 <<"CREATE SCHEMA",0>>, <<"CREATE TABLE",0>>, <<"CREATE INDEX",0>>,
                 <<"CREATE POLICY",0>>, <<"ALTER TABLE",0>>, <<"GRANT",0>>, <<"REVOKE",0>>,
-                <<"DROP SCHEMA",0>>,
+                <<"DROP SCHEMA",0>>, <<"DROP TABLE",0>>,
                 <<"LISTEN",0>>, <<"UNLISTEN",0>>
             ]),
             0

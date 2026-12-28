@@ -26,6 +26,8 @@ This page records what escaped, sorts it into five patterns and asks what Aiv co
 | Found in the review of that fix | 10, all fixed |
 | Found in the reviews of the Aiv UI library | 17. Fourteen are fixed or withdrawn with the rule that had them, and three are open |
 | Found by the tests with a database, after the functions for a list were merged | 2, [G1 and G2](#a-wrong-answer-on-one-target), both fixed |
+| Found while the seals of a service got their final format | 1, [M7](#a-name-behind-a-digest), fixed |
+| Known as a rule that only the operator could keep, and shown as a leak when each person got a number | 1, [M8](#a-name-that-somebody-else-gets), fixed for people in the database |
 
 ## What happened
 
@@ -927,6 +929,34 @@ The last two were in services with several databases, where the host first has t
 Another agent found M5 with `just moves-check`, in which one line reads a project. `just shards-check` had one such request too, of a person without a role. It expected a refusal, so it passed for the wrong reason. The repair of M5 came with a test in which people with and without a role, and somebody without a token, read every project, before and after it moves. That test found M6.
 
 **What Aiv could do.** An action was a function, or a pair of a key and a function, and nothing but the route for several databases saw the difference. In Aiv these would be two constructors of one type, and the compiler asks for each of them wherever the type is taken apart. The host is Erlang, where the wrong one is found only when a request comes. The answer was a refusal like any other, so nobody could tell a fault from a missing right.
+
+## A name behind a digest
+
+| Id | What was wrong | Why no test showed it |
+|---|---|---|
+| M7 | The references `actor` and `author` were a plain digest of the namespace, the kind and key of the record and the name of the person. Whoever read one and had a list of names found out whose it was | The tests asked whether one person has the same reference in one record and another one in the next record. Both were true |
+
+A program can store who acts, as in `Order(.., by: ctx.actor)`, and a form can show that field to the staff. We tried it with the shop of the [guide](../guide/pages/several-kinds.md), a customer called `ana` and twelve invented names. Whoever owned the shop read the reference in the order, computed one digest for each name and had the customer.
+
+The guide said that a reference is no name, and among the known limits that somebody with a list of names could find out whose it is. An author had to remember not to show the field. Neither the compiler nor the host looked at it.
+
+Now the reference comes from a key that only the service has, and the same twelve names lead to nobody. Two services with the same names have different references. The key stays the same for as long as the namespace lives, also after a leak, because with another one the author of an old record would count as somebody else and could approve their own work. The tests are `a_person_has_another_reference_in_each_record` and the [model of the publications](../../tools/cli/tests/fixtures/access_host.escript).
+
+**What Aiv could do.** The reference is a `String`, so a program can still show it, and a reader still learns which changes come from one person. With a type of its own, which can only be compared, the compiler could refuse to put it into a field that others read. Nobody has built that.
+
+## A name that somebody else gets
+
+| Id | What was wrong | Why no test showed it |
+|---|---|---|
+| M8 | The number of a person in every table, the references to them and the ids of their requests were made from their name. Whoever got the name later was that person | A test asked for it: with a new token for the same name the records had to be there again. No test gave the name to somebody else |
+
+We tried it with the tasks of the examples. Ana wrote a record with a private note. The operator removed her token when she left and added one for a new colleague, who was called ana too. The colleague read the note. When they sent a request that Ana had sent before, the service answered that it was done already.
+
+The guide said that a name is permanent and that nobody else may get a used one. Only the operator could keep that rule, and `aivk people add` did not say that the name had records. An old version of a record also told whoever had the keys, for as long as it existed, whether a certain name had written it.
+
+Now a person is 16 random bytes. Every table has these and no name, not even an encrypted one. One row has the name, and `aivk people rename` changes it there. The references and the ids come from 16 other bytes in that row. So somebody who gets a free name has nothing of the person before, and `aivk people add` says what a person has if they are there already. The tests are `somebody_gets_another_name_and_keeps_everything`, `a_person_has_another_reference_in_each_record` and `no_other_table_has_the_name_of_a_person_not_even_sealed`.
+
+**What is left.** A service whose people stand in a file has no such row. There the name is still all that says who somebody is, and the operator has to keep the rule.
 
 ## Where the defects lived
 

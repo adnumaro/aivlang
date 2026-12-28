@@ -264,11 +264,18 @@ twice_said(_, _, _, _, _) -> done.
 
 twice_reads(World, Right, Name, Field) -> case twice_item(World, Right, Name) of #{Field := _} -> true; _ -> false end.
 
+%% A record as it is before it is sealed. Every host has the function that asks this, and only one with
+%% kinds of record gets here.
+twice_frame(#{<<"kind">> := Tag, <<"key">> := Key, <<"version">> := V} = Bound) ->
+    put(twice_bound, Bound),
+    [<<>>, <<Tag/binary, 0, Key/binary>>, V + 1, <<>>].
+
 -ifdef(AIV_KINDS).
 twice_height(Kind, Field) -> #{roles := #{Field := Role}} = kind(Kind), people_height(Role).
 
 twice_apply(World, Person, Intent) ->
-    Seal = #{twice => true, algorithm => aes_256_gcm, data => <<0:256>>, index => <<0:256>>, context => <<>>, proof => <<>>},
+    %% The same keys each time, because the program can store a reference that comes from them.
+    Seal = (seal_keys(<<>>, <<>>, [{Use, 1, <<0:256>>} || Use <- [?SEALS, ?FINDS, ?REFERS, ?WRAPS]]))#{twice => true},
     {_, commit} = people_apply(Intent, <<"walk">>, <<"walk">>, {postgres, {twice, World, Person}, {<<>>, Seal}}),
     commit.
 
@@ -276,12 +283,9 @@ twice_apply(World, Person, Intent) ->
 twice_load(World, Person, Wanted) ->
     length(Wanted) =< ?PEOPLE_GIVEN orelse throw({aiv_many, length(Wanted)}),
     put(twice_loaded, get(twice_loaded) ++ Wanted),
-    {#{name => <<"walk">>, person => <<1:256>>, sealed => <<>>, token => <<>>},
+    {#{name => <<"walk">>, person => <<1:128>>, refers => <<1:128>>, opens => none, sealed => <<>>, token => <<>>},
      #{Name => Record#{grant := {<<>>, <<>>}, shown => people_shown(kind(Kind), map_get(value, Record))}
        || {Kind, Key} = Name <- Wanted, Record <- walk_record(World, Person, Kind, Key)}}.
-twice_frame(#{<<"kind">> := Tag, <<"key">> := Key, <<"version">> := V} = Bound) ->
-    put(twice_bound, Bound),
-    [<<>>, <<Tag/binary, 0, Key/binary>>, V + 1, <<>>].
 twice_store(World, #{name := Kind} = K) ->
     #{<<"key">> := Key, <<"value">> := Next} = get(twice_bound),
     case walk_nameless(World, K, Key, Next) of
@@ -407,7 +411,7 @@ twice_add(All) -> lists:foldl(fun(One, Sum) -> maps:merge_with(fun(_, A, B) -> A
 %% one. So the work grows with the fields and not with their square.
 twice_record(World, Person, {Kind, _} = Name, Words, Typing, First, Do, From) ->
     {Value, Whose} = map_get(Name, World),
-    Secret = [{Field, Others} || {Field, Shape} <- twice_fields(Kind), not twice_reads(World, none, Name, Field),
+    Secret = [{Field, Others} || {Field, Shape} <- twice_fields(Kind), not twice_reads(World, none, Name, Field), not twice_gone(Kind, Value, Field),
                                  Others <- [twice_others(Kind, Value, Field, Shape, Words)], Others =/= []],
     %% Somebody without a role on it, a member and an editor.
     Sets = lists:usort([[Field || {Field, _} <- Secret, Height =:= 0 orelse twice_height(Kind, Field) > Height] || Height <- [0, 1, 2]]) -- [[]],
@@ -429,6 +433,12 @@ twice_record(World, Person, {Kind, _} = Name, Words, Typing, First, Do, From) ->
         {Found, Runs} = twice_compare([World | [World#{Name := {Value#{Field := Other}, Whose}} || Other <- Others]], Person, Name, [Field], [map_get(Field, Value) | Others], Typing, First, Do, From, Picks, false),
         {[Flow || {_, Flow} <- Found], Runs}
     end || {Field, Others} <- Secret, Picks <- [twice_picks(Field, Looks)], Picks =/= []]]).
+
+%% When somebody is erased, a field about them says nothing, whatever the rule wants (walk_erased). It
+%% never had that as a value, so nobody learns one from it. The records that the rule accepts show the rest.
+twice_gone(Kind, Value, Field) ->
+    map_get(Field, Value) =:= null andalso lists:member(Field, lists:append(walk_going(Kind)))
+        andalso not walk_accepts(Kind, Value, none) andalso twice_way(Kind, Value) =:= none.
 
 twice_picks(Field, Looks) ->
     Own = [Picks || {Set, Picks} <- Looks, lists:member(Field, Set)],

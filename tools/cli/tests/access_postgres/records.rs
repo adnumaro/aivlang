@@ -117,6 +117,18 @@ frame parts = Html(lang: "en", title: "Project", head: [], before: [], main: [ht
     assert_eq!(send(&f.owner, &form("Three")), 422);
 }
 
+/// The host makes this activation itself, and remembers it as the Kit does.
+#[test]
+fn an_activation_of_a_family_has_its_row() {
+    let f = Fixture::new();
+    let (project, policy) = records(&f);
+    f.directory(&policy, 0, &["cam"], false);
+    f.activate(&project, 1);
+    let said = activations::history(&f, &project);
+    assert!(said.contains("\n  + records/tasks\n") && said.contains("\n2 · "), "{said}");
+    assert!(said.contains("\n  The same forms.\n  The file of the people has the SHA-256 "), "{said}");
+}
+
 #[test]
 fn root_with_matching_intent_and_reply_cannot_supply_a_child_receipt() {
     let f = Fixture::new();
