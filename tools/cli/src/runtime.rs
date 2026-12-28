@@ -274,6 +274,8 @@ fn local_storage_shape(app: &Checked) -> String {
             gate.exposed,
             app.vote_shape.as_ref().unwrap()
         ))
+    } else if app.rows.is_some() {
+        shape_id("aiv/kinds v1")
     } else {
         app.vote_shape
             .as_deref()
@@ -284,6 +286,7 @@ fn local_storage_shape(app: &Checked) -> String {
 
 // Older services compare this binding on every request. Keep the seal and
 // inbox identities stable while retiring the old authorization protocol.
+// In a service with kinds of record no type is in here: each kind says its own.
 #[cfg(feature = "server")]
 pub(crate) fn contract_shape(app: &Checked) -> String {
     let shape = storage_shape(app);
@@ -294,36 +297,20 @@ pub(crate) fn contract_shape(app: &Checked) -> String {
     }
 }
 
-/// The records of a namespace with its people in the database. Its keys follow from
-/// this shape too. The limit of records is no part of it, so that it can change.
-#[cfg(feature = "server")]
-pub(crate) fn people_shape(app: &Checked) -> String {
-    shape_id(&format!(
-        "aiv/people v1 {}",
-        app.vote_shape.as_ref().expect("a typed transaction")
-    ))
-}
-
 #[cfg(feature = "server")]
 pub(crate) fn storage_host(app: &Checked) -> Result<String, Diagnostic> {
     let (seal, role) = crate::database::contract(app)?;
-    let template = |people| {
-        crate::database::policy_template(
-            role,
-            app.mode == Entry::Private,
-            app.projected(),
-            app.gate.is_some(),
-            people,
-            crate::web::sessions(app),
-        )
-    };
-    let mut policy = template(false)?;
-    if crate::web::people(app) {
-        policy.push_str(&format!(
-            "\n-define(AIV_PEOPLE,true).\n{}\naiv_people_shape() -> <<\"{}\">>.\n",
-            template(true)?,
-            people_shape(app)
-        ));
+    let rows = app.rows.is_some();
+    let mut policy = crate::database::policy_template(
+        role,
+        app.mode == Entry::Private,
+        app.projected(),
+        app.gate.is_some() || rows,
+        rows,
+        crate::web::sessions(app),
+    )?;
+    if rows {
+        policy.push_str(&format!("\npg_policy_query(Ns) -> pg_people_query(Ns).\npg_import_sql(_) -> error(no_import).\naiv_people_shape() -> <<\"{}\">>.\n", contract_shape(app)));
     }
     policy.push_str(&format!(
         "\naiv_contract_shape() -> <<\"{}\">>.\n",
@@ -384,12 +371,12 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
             let vote = if !admin.is_empty() && app.dispatch.is_some() {
                 // The dispatcher asks another process, see delivery_entry.
                 "aiv_vote(_,_,_) -> error(no_program)."
-            } else if app.gate.as_ref().is_some_and(|g| g.unary) {
+            } else if crate::kinds::unary(app) {
                 r#"aiv_vote(_,Next,_) -> case '$entry':main(Next) of true -> commit; false -> {reject,<<"invalid">>} end."#
             } else {
                 "aiv_vote(Key,Next,Prior) -> '$entry':main(Key,Next,Prior)."
             };
-            let invalid = if app.gate.is_some() {
+            let invalid = if app.gate.is_some() || app.rows.is_some() {
                 "invalid_record"
             } else {
                 r#"#{<<"reject">> => <<"invalid_record">>}"#
@@ -445,7 +432,9 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
             let records = app.web.as_ref().is_some_and(|web| web.records.is_some());
             // The dispatcher reads and signs guarded revisions. It serves nobody.
             let queue = !admin.is_empty() && app.dispatch.is_some();
-            let guarded = if queue && app.gate.is_some() {
+            let guarded = if app.rows.is_some() {
+                "-define(AIV_GATED,true).\n-define(AIV_WEB,true).\n-define(AIV_KINDS,true)."
+            } else if queue && app.gate.is_some() {
                 "-define(AIV_GATED,true)."
             } else if records {
                 "-define(AIV_GATED,true).\n-define(AIV_WEB,true).\n-define(AIV_RECORD_HOST,true)."
@@ -466,12 +455,7 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                 .gate
                 .as_ref()
                 .map(|g| {
-                    format!(
-                        "{}\n{}\n{}",
-                        g.host(),
-                        aiv_server::IDENTITY,
-                        aiv_server::ACCESS
-                    )
+                    [&g.host(), aiv_server::IDENTITY, aiv_server::ACCESS, aiv_server::GATE].join("\n")
                 })
                 .unwrap_or_default();
             let web = app
@@ -487,6 +471,15 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                     )
                 })
                 .unwrap_or_default();
+            // What each kind of record is, and the addresses of all of them. The rules for a
+            // request need the words of the storage, so they come after it.
+            let (web, storage) = match &app.rows {
+                Some(rows) => (
+                    [&rows.host(), aiv_server::IDENTITY, aiv_http::HTTPS].join("\n"),
+                    [&storage, aiv_server::GATE].join("\n"),
+                ),
+                None => (web, storage),
+            };
             // The pages of a service. An operator's worker has none.
             let pages = served(app, admin)
                 .then(|| {
@@ -504,7 +497,12 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
             let acts = served(app, admin).then_some(aiv_http::ACTS).unwrap_or_default();
             let fallback = "main(_) -> halt(64).";
             let (head, tail) = worker.split_once(fallback).expect("worker main fallback");
-            let modes = if app.gate.is_some() {
+            let modes = if app.rows.is_some() {
+                let start = head.split_once("main(").expect("worker entry").0;
+                format!(
+                    "{start}main([\"--people-check\",Name]) -> people_check(Name);\nmain([\"--people-kinds\",Name]) -> people_kinds(Name);\nmain([\"--people-row\",Name,Person]) -> people_row(Name,Person);\nmain([\"--people-start\",Name,Person,Kind,Key,Role]) -> people_start(Name,Person,Kind,Key,Role);\nmain([\"--people-list\",Name]) -> people_list(Name);\nmain([\"--people-told\",Name,Kinds]) -> people_corrected(Name,Kinds);\n"
+                )
+            } else if app.gate.is_some() {
                 // A guarded program has neither a raw decision channel nor a file host.
                 let start = head.split_once("main(").expect("worker entry").0;
                 let record_grants = if records {
@@ -512,13 +510,8 @@ fn service_wrapper(app: &Checked, entry: &str, admin: &str) -> Result<String, Di
                 } else {
                     ""
                 };
-                let people = if crate::web::people(app) {
-                    "main([\"--people-check\",Name]) -> people_check(Name);\nmain([\"--people-row\",Name,Person]) -> people_row(Name,Person);\nmain([\"--people-list\",Name]) -> people_list(Name);\n"
-                } else {
-                    ""
-                };
                 format!(
-                    "{start}{record_grants}{people}main([\"--grant-check\",Name]) -> gate_check(Name);\n"
+                    "{start}{record_grants}main([\"--grant-check\",Name]) -> gate_check(Name);\n"
                 )
             } else {
                 format!(
@@ -586,7 +579,7 @@ pub(crate) fn compile_with_admin(
 /// Whether this is a service that also has pages, and no worker of an operator.
 #[cfg(feature = "server")]
 fn served(app: &Checked, admin: &str) -> bool {
-    admin.is_empty() && app.web.is_some() && app.pages.is_some()
+    admin.is_empty() && (app.web.is_some() || app.rows.is_some()) && app.pages.is_some()
 }
 
 /// The host of a program that has pages and no service.
@@ -626,12 +619,19 @@ pub(crate) fn walked(
     let temp = tempfile::tempdir()?;
     let wrapper = match served(app, "") {
         true => {
-            // Only this one question about the rights needs a transaction of the database.
-            let asks = "page_granted(What, Person, Owner) ->";
-            let wrapper = service_wrapper(app, &backend::beam_name(&app.entry), "")?;
-            assert!(wrapper.contains(asks), "the question about a right");
-            let own = "page_granted(What, Person, {walk, Directory}) -> walk_granted(What, Person, Directory);";
-            wrapper.replacen(asks, &format!("{own}\n{asks}"), 1)
+            let mut wrapper = service_wrapper(app, &backend::beam_name(&app.entry), "")?;
+            // Everything that a page asks of the service goes through one function, and an
+            // operation of the program gets its records from another one. Everybody who walks
+            // is known.
+            for (first, own) in [
+                ("page_service(Intent, Digest, Owner) ->", "page_service(Intent, Person, {walk, World}) -> walk_service(Intent, Person, World);"),
+                ("page_knows(none, _, Known, _) ->", "page_knows(_, {walk, _}, Known, _) -> Known;"),
+                ("people_load(_, _, Wanted) when", "people_load({walk, World}, _, Wanted) -> walk_load(World, Wanted);"),
+            ] {
+                assert!(wrapper.contains(first) || app.rows.is_none(), "{first}");
+                wrapper = wrapper.replacen(first, &format!("{own}\n{first}"), 1);
+            }
+            wrapper
         }
         false => site_wrapper(app),
     };
@@ -853,6 +853,12 @@ pub fn run(app: &Checked, namespace: Option<&str>, provision: bool) -> Result<()
     }
     let protected = app.mode == Entry::Private;
     let guarded = app.gate.is_some();
+    if app.rows.is_some() {
+        return Err(Diagnostic::project(
+            "P410",
+            "The people of this service are in the database, so it answers their requests and no lines of an input. Start it with aivk serve, or with aivk dev on a new database.",
+        ));
+    }
     if namespace.is_some() != (protected || guarded) || (provision && !protected) {
         return Err(Diagnostic::project(
             "P410",
@@ -991,6 +997,13 @@ pub(crate) fn serve(
         return Err(Diagnostic::project(
             "I004",
             format!("Set {missing} for PostgreSQL. See aivk teach --postgres."),
+        ));
+    }
+    // Somebody who hands over a file believes that it says who may do what.
+    if app.rows.is_some() && std::env::var_os("AIV_IDENTITY_FILE").is_some() {
+        return Err(Diagnostic::project(
+            "P430",
+            "The people of this service are in the database, and AIV_IDENTITY_FILE names a file that nobody would read. Take the variable away. aivk people adds and removes people.",
         ));
     }
     let mut inputs = vec!["AIV_TRACE", &crate::database::contract(app)?.0.key_env];

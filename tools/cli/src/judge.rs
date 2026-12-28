@@ -205,11 +205,11 @@ fn tell(
             entry["file"] = json!(file);
             entry["line"] = json!(row);
             entry["column"] = json!(column);
-            let first = defect.pages.first().expect("a page with the defect");
-            let page = match defect.pages.len() - 1 {
-                0 if *first == holder => "".into(),
-                0 => shown![" · ", Name(first)],
-                more => shown![" · ", Name(first), " and ", more, " more"],
+            // What is wrong with a rule shows on no page.
+            let page = match (defect.pages.first(), defect.pages.len()) {
+                (Some(first), 1) if *first != holder => shown![" · ", Name(first)],
+                (Some(first), more @ 2..) => shown![" · ", Name(first), " and ", more - 1, " more"],
+                _ => "".into(),
             };
             lines.push(shown![
                 "  ",
@@ -275,7 +275,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
         if args.tree && (at < pages || args.page.is_some()) {
             let sends =
                 |node: &tree::Node| node.tag == "form" && node.get("method") == Some("post");
-            forms |= app.web.is_some() && page.nodes.iter().any(sends);
+            forms |= app.service() && page.nodes.iter().any(sends);
             trees.push(page.lines.to_owned());
         }
     }

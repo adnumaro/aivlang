@@ -10,7 +10,8 @@ main([]) ->
     {ok, Sections} = escript:extract("program.escript", []),
     {archive, Archive} = lists:keyfind(archive, 1, Sections),
     {ok, Files} = zip:extract(Archive, [memory]),
-    [load(list_to_atom(filename:rootname(Path)), Bytes) || {Path, Bytes} <- Files],
+    %% A program with pages has their files beside its code.
+    [load(list_to_atom(filename:rootname(Path)), Bytes) || {Path, Bytes} <- Files, filename:extension(Path) =:= ".beam"],
     %% A variant can keep a value where the program keeps none.
     lists:keymember("aiv_value.beam", 1, Files) orelse begin
         {ok, aiv_value, Values} = compile:file("aiv_value.erl", [binary]),
@@ -90,7 +91,7 @@ answer(M, F, Shapes, Type, Input) ->
     case arguments(Shapes, Input, 0, []) of
         {malformed, I} -> #{malformed => I};
         Args ->
-            try #{value => web_encode(Type, apply(M, F, Args))}
+            try #{value => outcome(Type, apply(M, F, Args))}
             catch
                 %% A value did not fit in the memory of the rule.
                 exit:killed -> halt(70);
@@ -98,9 +99,19 @@ answer(M, F, Shapes, Type, Input) ->
             end
     end.
 
+%% The words of a refusal are for a person.
+outcome({nullable, _}, {error, _}) -> null;
+outcome(Type, Value) -> web_encode(Type, Value).
+
+%% The records of a Dict, each under its key, as the host of a service gives them.
+argument({dict, Key, Shape}, Values) when is_map(Values) ->
+    #{decode_record(Key, Name) => {ok, decode_record(Shape, Value)} || Name := Value <- Values};
+argument({dict, _, _}, _) -> throw(bad_record);
+argument(Shape, Value) -> decode_record(Shape, Value).
+
 arguments([], [], _, Args) -> lists:reverse(Args);
 arguments([Shape | Shapes], [Value | Values], I, Args) ->
-    try decode_record(Shape, Value) of
+    try argument(Shape, Value) of
         Arg -> arguments(Shapes, Values, I + 1, [Arg | Args])
     catch throw:bad_record -> {malformed, I}
     end.

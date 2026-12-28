@@ -34,9 +34,13 @@ fn inventory_matches_the_package_sources_exactly() {
 #[test]
 fn transaction_workers_keep_their_distinct_call_contracts() {
     assert!(TRANSACTION.contains("'$entry':main(Intent, State)"));
-    assert!(TYPED.contains("typed_invoke(Input, fun aiv_vote/3)"));
+    assert!(TYPED.contains("typed_invoke(Input, aiv_schema(), fun aiv_vote/3)"));
     assert!(LEDGER.contains("gate_transact(Input,State)"));
-    assert!(ACCESS.contains("gate_transact(Input, State) ->"));
+    assert!(GATE.contains("gate_transact(Input, State) ->"));
+    // Each of the two places for the people opens a request in its own way.
+    for own in [ACCESS, PEOPLE] {
+        assert!(own.contains("record_action(") && own.contains("gate_start("));
+    }
     assert!(ACCESS.contains("pg_authorize(Conn,Storage,Fingerprint)"));
     assert!(POSTGRES.contains("pg_authorize(Conn, {Schema, Seal}, Fingerprint) ->"));
 }

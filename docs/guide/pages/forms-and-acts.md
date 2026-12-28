@@ -12,7 +12,7 @@ aivk form web/tasks list=true owned=5 --project shop
 ```
 
 ```output
-web/tasks · 2 of 2 filled.
+web/tasks · 6 of 6 filled.
 ```
 
 A person can rename a task, finish it or add one. We call each of these an *act*. The acts are the alternatives of a type `Act`, in a module of its own. The pages stand in a type `Page`, as in the guide on [a site](a-site.md):
@@ -241,7 +241,7 @@ curl -b jar $site/ | grep -o '<button>[^<]*</button>'
 
 It is the same for a person who may read a task and not change it, and for a record that is published. What stands around the form stays on the page. So a heading for the form belongs into its function. An act without `does` changes nothing, and its form is for everybody.
 
-How many records a person may have is a limit and no right. Whoever has reached it still gets the form, and reads the words of `refused` with the status 403.
+How many records a person may have is a limit and no right. Whoever has reached it still gets the form, and reads the words of `refused`, which gets the reason `full`.
 
 ## A form that is out of date
 
@@ -518,6 +518,6 @@ name="Back" value="/"
 
 If somebody asks for an address that needs a person, they get the page in `sign_in`. Its function gets the page that they asked for, as `enter` above. The page in `failed` has neither form, because the host makes it before anybody asks.
 
-`aivk inspect` lists which acts each page offers, and the acts that no page offers. The page on [aiv/html](aiv-html.md) describes every control. The project `examples/desk` in the repository is a service with a list, a page for each task and three acts. In the next guide a record has [lists of its own](lists-and-documents.md).
+`aivk inspect` lists which acts each page offers, and the acts that no page offers. The page on [aiv/html](aiv-html.md) describes every control. The project `examples/desk` in the repository is a service with a list, a page for each task and three acts. In the next guide a service keeps [several kinds of record](several-kinds.md).
 
 @checks tools/cli/tests/acts.rs, tools/cli/tests/access_postgres/acts.rs, tools/cli/tests/page_script.rs, just judge-check

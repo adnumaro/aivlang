@@ -46,7 +46,7 @@ The [generator](../../tools/cli/src/derive.rs) reads the structured choices and 
 main next = next.title != "" && next.content != ""
 ```
 
-This rule rejects empty strings. A title containing only spaces passes it. If the requirement means a visible title, add that case before accepting the service. The [checked-in rule](../../examples/review/src/review.aivl) uses a three-argument transaction vote. The [HTTP tests](../../tools/cli/tests/access_postgres.rs) generate, verify and deploy the predicate version.
+This rule rejects empty strings. A title containing only spaces passes it. If the requirement means a visible title, add that case before accepting the service. The [checked-in rule](../../examples/review/src/document.aivl) uses a three-argument transaction vote. The [HTTP tests](../../tools/cli/tests/access_postgres.rs) generate, verify and deploy the predicate version.
 
 Compare four identities before changing anything. The approved `revision` pins the interpretation for generation. The `artifact` identifies the generated service. The `access.policy` digest binds the operator directory to the access contract. The `history` fingerprint identifies the compatible storage shape. A draft's numeric `version` is local to its record.
 

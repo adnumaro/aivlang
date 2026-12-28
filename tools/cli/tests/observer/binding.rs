@@ -9,7 +9,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const SOURCES: [&str; 3] = ["aiv.toml", "src/domain.aivl", "src/review.aivl"];
+const SOURCES: [&str; 3] = ["aiv.toml", "src/domain.aivl", "src/document.aivl"];
 
 pub(super) struct Run {
     dir: PathBuf,
@@ -122,7 +122,7 @@ impl Run {
             self.freeze["kit"],
             "wrong compiler"
         );
-        let bytes = regular(&source.join("build/review.escript"));
+        let bytes = regular(&source.join("build/document.escript"));
         assert_eq!(fingerprint(&bytes), self.freeze["program"], "wrong service");
         (
             compiler,

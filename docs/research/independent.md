@@ -12,7 +12,7 @@ op=bench/observer/operator.escript
 escript "$op" keygen "$KEY"
 ```
 
-The custodian records the requirement, expected outcomes, SHA-256 of exact JSONL bytes, number of cases and total step count before the change. Transfer only the commitments. Set `CANDIDATE` to a directory with `aiv.toml`, `src/domain.aivl` and `src/review.aivl`. From the workspace root use the original commitments and the trusted release build.
+The custodian records the requirement, expected outcomes, SHA-256 of exact JSONL bytes, number of cases and total step count before the change. Transfer only the commitments. Set `CANDIDATE` to a directory with `aiv.toml`, `src/domain.aivl` and `src/document.aivl`. From the workspace root use the original commitments and the trusted release build.
 
 ```sh
 just build

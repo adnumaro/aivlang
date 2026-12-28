@@ -880,3 +880,22 @@ frame title part = Html(lang: \"en\", title: title, head: [], before: [], main: 
     projects::edit(root, "src/site.aivl", "Post(\"second\")", "Post(\"first\")");
     accepted(&["build"], root);
 }
+
+/// With several databases the host needs the key of a project to find its database. What a page
+/// asks and what a person's own records ask is not made for that, so the Kit refuses both.
+#[test]
+fn a_service_with_several_databases_has_no_pages_and_no_records_of_ones_own() {
+    let dir = projects::example("documents");
+    let root = dir.path();
+    let config = fs::read_to_string(root.join("aiv.toml")).unwrap();
+    fs::write(root.join("aiv.toml"), config.replace("[postgres]", "[postgres]\nshards = ['east', 'west']")).unwrap();
+    accepted(&["check"], root);
+    asked(&["form", "web/projects", "owned=4"], root);
+    assert!(refused(&["check"], root).contains("needs records that people share"));
+    projects::command(root, "aivk form web/projects owned=none");
+    fs::write(root.join("src/sitemap.aivl"), "Page = Home\n").unwrap();
+    projects::command(root, "aivk form modules/sitemap exports=none");
+    asked(&["form", "pages/sitemap", "view=project.main"], root);
+    let said = refused(&["check"], root);
+    assert!(said.contains("A service with several databases has no pages yet."), "{said}");
+}

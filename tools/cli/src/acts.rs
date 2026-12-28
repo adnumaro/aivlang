@@ -223,6 +223,7 @@ pub(crate) fn check(app: &Checked, spec: &Contract, page: Option<&str>) -> Resul
             types: &types,
             command: format!("aivk form acts/{} {name}.does", spec.module),
             documents: app.gate.as_ref().is_some_and(|gate| gate.documents),
+            rows: app.rows.is_some(),
         };
         doing.fits(&offers, does.as_deref()).map_err(&refuse)?;
         answers(app, spec, &doing, &offers, does.is_some(), &mut fields_of_refusals)?;
@@ -271,7 +272,13 @@ struct Operation {
 #[derive(Clone, PartialEq)]
 enum Work {
     Change,
-    Create,
+    /// With the field that says in which record the new one lies, and the kind of that record.
+    Create {
+        built: bool,
+        within: Option<(String, String)>,
+    },
+    /// An operation of the program that changes a record.
+    Own(String),
     Publish,
     /// An operation of a record inside another one.
     Child(String),
@@ -285,7 +292,7 @@ impl Operation {
 
     /// The field with the key of the record that is there already, and its kind.
     fn changes(&self) -> Option<(String, String)> {
-        let own = matches!(self.work, Work::Change | Work::Publish);
+        let own = matches!(self.work, Work::Change | Work::Publish | Work::Own(_));
         own.then(|| ("key".into(), self.record().into()))
     }
 
@@ -303,7 +310,12 @@ impl Operation {
         let does = match &self.work {
             Work::Change => format!("{{change,{kind},{}}}", at("key")),
             Work::Publish => format!("{{publish,{kind},{}}}", at("key")),
-            Work::Create => "create".into(),
+            Work::Create { built, within } => {
+                let above = within.as_ref().filter(|(field, _)| at(field) > 0);
+                let above = above.map_or("none".into(), |(field, above)| format!("{{{},{}}}", binary(above), at(field)));
+                format!("{{create,{kind},{},{above}}}", if *built { "input" } else { "value" })
+            }
+            Work::Own(name) => format!("{{operation,{kind},{},{}}}", binary(name), at("key")),
             Work::Child(name) => format!("{{child,{},{}}}", binary(name), at(&self.keys[0].0)),
         };
         let mut fields = Vec::new();
@@ -318,14 +330,49 @@ impl Operation {
 fn key(record: &str) -> Ty {
     Ty::Named(
         "application".into(),
-        format!("{}{record}", pages::STORE),
+        format!("{}{record}", pages::KEYS),
         "Key".into(),
         vec![],
     )
 }
 
+/// What people can do with each kind of record of a service whose people are in the database.
+fn of_kinds(app: &Checked) -> Vec<Operation> {
+    let mut all = Vec::new();
+    for kind in &app.kinds {
+        let one = |name: &str, own: bool, fields, whole, work| Operation {
+            name: format!("{}.{name}", kind.name),
+            keys: own.then(|| ("key".to_owned(), key(&kind.name))).into_iter().collect(),
+            fields,
+            whole,
+            work,
+        };
+        let taken = |own: &crate::kinds::Operation| -> Vec<(String, Ty)> {
+            own.input.iter().flat_map(|ty| fields(app, ty)).collect()
+        };
+        if !kind.operated() {
+            all.push(one("change", true, kind.changing().into_iter().collect(), false, Work::Change));
+        }
+        for (name, own) in &kind.operations {
+            if name != "create" {
+                all.push(one(name, true, taken(own), true, Work::Own(name.clone())));
+            }
+        }
+        if kind.grows() {
+            let own = kind.operations.get("create");
+            let fields = own.map_or_else(|| kind.fields.clone().into_iter().collect(), taken);
+            let work = Work::Create { built: own.is_some(), within: kind.within.clone() };
+            all.push(one("create", false, fields, true, work));
+        }
+    }
+    all
+}
+
 /// Everything that the service of this program does for its JSON addresses.
 fn operations(app: &Checked) -> Vec<Operation> {
+    if app.rows.is_some() {
+        return of_kinds(app);
+    }
     let (Some(gate), Some(_)) = (&app.gate, &app.web) else {
         return Vec::new();
     };
@@ -366,7 +413,7 @@ fn operations(app: &Checked) -> Vec<Operation> {
             false,
             fields(app, &own).into_iter().collect(),
             true,
-            Work::Create,
+            Work::Create { built: false, within: None },
         ));
     }
     if gate.policy.publish.is_some() {
@@ -418,6 +465,8 @@ struct Doing<'a> {
     command: String,
     /// Whether this is a service with documents.
     documents: bool,
+    /// Whether the kinds of record of the service are rows of the database.
+    rows: bool,
 }
 
 impl Doing<'_> {
@@ -496,7 +545,9 @@ impl Doing<'_> {
                     // People create the record of a service without others, if its form says so.
                     let own = does.strip_suffix("create");
                     let own = own.is_some_and(|own| all.iter().all(|one| one.starts_with(own)));
-                    let more = if own {
+                    let more = if self.rows && does.ends_with(".create") {
+                        " People create a record if its form in contracts/web/ has owned, or if within.field in contracts/access/ says in which other one it lies."
+                    } else if own {
                         " Let each person create some with owned in the form of contracts/web, as aivk form web/tasks list=true owned=100."
                     } else {
                         ""
@@ -551,7 +602,8 @@ fn spelled(ty: &Ty) -> String {
         return "value".into();
     };
     let args: Vec<_> = args.iter().map(spelled).collect();
-    let own = match module.strip_prefix(pages::STORE) {
+    let store = module.strip_prefix(pages::STORE).or_else(|| module.strip_prefix(pages::KEYS));
+    let own = match store {
         Some(store) => format!("{store}.{name}"),
         None => name.clone(),
     };
@@ -1060,7 +1112,7 @@ pub(crate) fn forms(app: &Checked) -> Result<(), Diagnostic> {
             session: None,
         };
         found.visit_typed_module(ast);
-        if let Some((at, form)) = found.session.filter(|_| app.pages.is_some() && app.web.is_none()) {
+        if let Some((at, form)) = found.session.filter(|_| app.pages.is_some() && !app.service()) {
             let why = format!(
                 "html.{form} is a form for the service that keeps the session, and this program has none, so it would lead nowhere. Take it out. A service has forms in contracts/access/ and contracts/web/."
             );

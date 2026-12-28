@@ -119,7 +119,7 @@ pub fn compile(
         }
         return Ok(bundle);
     }
-    if app.web.is_some() {
+    if app.service() {
         return Err(Diagnostic::project(
             "H001",
             "Keep guarded web routes separate from other infrastructure plans.",

@@ -10,11 +10,15 @@
 walk() ->
     ok = io:setopts(standard_io, [binary, {encoding, latin1}]),
     {Records, Missing} = walk_records(),
-    Worlds = #{empty => #{}, full => maps:from_list(Records)},
-    put(walk_records, [Value || {_, {Value, mine}} <- Records]),
+    %% An operator starts some records. Before anybody adds one they are the only ones there.
+    Begun = [One || {{Kind, <<"main">>}, _} = One <- Records, walk_started(Kind)],
+    Worlds = #{empty => maps:from_list(Begun), full => maps:from_list(Records)},
+    put(walk_records, [{Kind, Value} || {{Kind, _}, {Value, mine}} <- Records]),
     walk_tell(records, integer_to_binary(length(Records)), <<>>, lists:join($\n, Missing)),
+    walk_tell(keys, <<>>, <<>>, lists:join($\n, [[Kind, $\t, Key] || Whose <- [mine, theirs], {{Kind, Key}, {_, Own}} <- Records, Own =:= Whose])),
     Written = [begin {url, Address} = 'aiv@pages':address(Page), Address end || Page <- walk_written()],
     walk_tell(written, walk_word(Records), <<>>, lists:join($\n, Written)),
+    walk_tell(many, <<>>, <<>>, lists:join($\n, walk_many(Records))),
     walk_next(Worlds).
 
 walk_next(Worlds) ->
@@ -63,7 +67,7 @@ walk_page(Address, Records, Person) ->
                 Closed when Closed =:= false; Closed =:= nobody -> walk_closed(Page, Own, Records);
                 Ran -> walk_ran(Own, Name, Ran)
             end,
-            [walk_shown(element(1, Answer), Person, Key, How, Own) || {Key, How} <- get(walk_read)],
+            [walk_shown(element(1, Answer), Person, Name0, How, Own) || {Name0, How} <- get(walk_read)],
             Answer
     end.
 
@@ -91,56 +95,306 @@ walk_ran(Own, Name, {failed, Why, Place}) -> {failed, Own, Name, [atom_to_binary
 
 -ifndef(AIV_WEB).
 walk_records() -> {[], []}.
+walk_started(_) -> false.
 walk_reader(_, _) -> none.
 walk_offer(_, Person) -> page_offer(Person, none, none).
 walk_shown(_, _, _, _, _) -> ok.
 walk_word(_) -> <<>>.
 walk_unoffered(_, _) -> <<>>.
 walk_choice(_, _, _) -> none.
+walk_many(_) -> [].
 -else.
-%% Records says for each key the value and whose it is. What a person gets of a record, and
-%% which fields, is up to the host: gate_seen/3 and page_read/2 answer every request of a
-%% page. Only the pages of a list are made here, because the host makes them in SQL.
-walk_seen(Records, Person, Record, Key) ->
-    {Value, Whose} = maps:get(Key, Records, {none, theirs}),
-    Role = case Whose of theirs -> denied; mine when Person =:= nobody -> denied; mine -> Person end,
-    try
-        {Row, read} = gate_seen(Key, Role, fun() -> {case Value of none -> 0; _ -> 1 end, case Value of none -> #{}; _ -> Value end} end),
-        page_read(Record, Row)
-    catch throw:_ -> {error, nil} end.
-
+%% Records says for the kind and the key of each one the value and whose it is. What a person
+%% gets of a record, which fields and which forms is up to the host: a page asks as it asks in
+%% the service, and only page_service/3 has another answer here. Only the pages of a list are
+%% made here, because the host makes them in SQL.
 walk_reader(Records, Person) ->
-    Seen = fun(Record, Key) -> walk_seen(Records, Person, Record, Key) end,
-    fun({<<"signed_in">>, _, _}) -> {ok, Person =/= nobody};
-       ({<<"get">>, Record, Key}) ->
-            put(walk_read, [{Key, get} | get(walk_read)]),
-            case Person =/= nobody orelse gate_open() of true -> {ok, Seen(Record, Key)}; false -> nobody end;
-       ({<<"list">>, _, _}) when Person =:= nobody -> nobody;
-       ({<<"list">>, Record, After}) ->
-            From = case After of {ok, Text} -> Text; _ -> <<>> end,
-            Keys = lists:sort([Key || Key := {_, mine} <- Records, Key > From]),
-            Own = lists:sublist(Keys, web_collection_default()),
-            put(walk_read, [{Key, list} || Key <- Own] ++ get(walk_read)),
-            Next = case length(Keys) > length(Own) of true -> {ok, lists:last(Own)}; false -> {error, nil} end,
-            {ok, {listed, [Found || Key <- Own, {ok, Found} <- [Seen(Record, Key)]], Next}}
+    Owner = {walk, {Records, Person}},
+    Host = case Person of nobody -> page_visitor(Owner); _ -> page_reader(<<"walk">>, Owner) end,
+    fun(Question) -> Person =:= nobody orelse put(page_known, true), Host(Question) end.
+
+walk_read(Name, How) -> put(walk_read, [{Name, How} | walk_list(walk_read)]).
+
+%% The same page of a list as in the service, in the order of the keys.
+walk_divided(All, After, Limit, Newest) ->
+    Sorted = case Newest of true -> lists:reverse(lists:sort(All)); false -> lists:sort(All) end,
+    Rest = [One || {Key, _} = One <- Sorted, After =:= <<>> orelse (case Newest of true -> Key < After; false -> Key > After end)],
+    Own = lists:sublist(Rest, Limit),
+    {Own, case length(Rest) > length(Own) of true -> element(1, lists:last(Own)); false -> null end}.
+
+-ifdef(AIV_KINDS).
+walk_kinds() -> kinds().
+walk_started(Kind) -> #{within := Within, owned := Most} = kind(Kind), Within =:= none andalso Most =:= 0.
+walk_vote(Kind, Key, Next, Prior) -> kind_vote(Kind, Key, Next, Prior).
+walk_whole(_, _) -> ok.
+walk_lists(Kind) -> maps:get(list, kind(Kind)).
+walk_most(Kind) -> case kind(Kind) of #{owned := 0} -> infinity; #{owned := Most} -> Most end.
+
+%% The records of their own that somebody has: no more than the service lets them create, and
+%% each of the people has other ones. A page about one record shows them all.
+walk_held(Records, Person, Kind) ->
+    All = lists:sort([Key || walk_owns(Kind, Person), {Of, Key} := {_, mine} <- Records, Of =:= Kind]),
+    case walk_most(Kind) of
+        Most when Most < length(All) ->
+            At = maps:get(Person, #{person => 1, owner => 2, editor => 3}, 0) * Most rem length(All),
+            {Before, After} = lists:split(At, All),
+            lists:sublist(After ++ Before, Most);
+        _ -> All
     end.
+
+%% What nobody has in a list, because the service lets nobody have so many.
+walk_unheld(Kind, Found) ->
+    Most = walk_most(Kind),
+    Owners = length([Person || Person <- walk_people(), walk_owns(Kind, Person)]),
+    [[<<"a list of ">>, Kind, <<" with ">>, integer_to_binary(Found - Most * Owners),
+      <<" more values that the rule accepts, because one person has at most ">>, integer_to_binary(Most)]
+     || Most =/= infinity, Found > Most * Owners].
+
+%% Who owns the records that lie in no other one or in one of an operator. The staff changes the
+%% records of others, so it owns only what nobody but the owner reads.
+walk_owns(_, Person) when Person =:= nobody; Person =:= newcomer -> false;
+walk_owns(Kind, Person) ->
+    case kind(Kind) of
+        #{owned := 0} -> false;
+        #{reads := owner} -> true;
+        _ -> Person =:= case lists:any(fun walk_started/1, kinds()) of true -> person; false -> owner end
+    end.
+
+walk_full(Records, Person, Kind) -> length(walk_held(Records, Person, Kind)) >= walk_most(Kind).
+walk_text_key(Kind) -> maps:get(key, kind(Kind)).
+walk_clear(Kind, Value) -> people_shown(kind(Kind), Value).
+walk_within(Kind) -> case kind(Kind) of #{within := {Field, Above}} -> {Field, Above}; _ -> none end.
+
+walk_service({get, Kind, Keys}, _, {Records, Person}) ->
+    [walk_read({Kind, Key}, get) || Key <- Keys],
+    {[people_raw(Record) || Key <- Keys, Record <- walk_record(Records, Person, Kind, Key), people_reads(Record)], read};
+walk_service({named, Kind, Place, Name}, _, {Records, Person}) ->
+    #{key := Field} = K = kind(Kind),
+    All = [Key || {Own, Key} := {#{Field := Text} = Value, _} <- Records, Own =:= Kind, Text =:= Name, walk_lies(K, Value, list, Place)],
+    walk_service({get, Kind, lists:sublist(lists:sort(All), 1)}, none, {Records, Person});
+walk_service({What, Kind, Place, After, Limit}, _, {Records, Person}) when What =:= list; What =:= mine; What =:= public ->
+    #{newest := Newest} = K = kind(Kind),
+    Held = walk_held(Records, Person, Kind),
+    All = [{Key, Record} || {Own, Key} := {Value, _} <- Records, Own =:= Kind, walk_lies(K, Value, What, Place),
+                            Record <- walk_record(Records, Person, Kind, Key), people_reads(Record),
+                            What =:= public orelse maps:get(role, Record) =/= owner orelse lists:member(Key, Held),
+                            case What of
+                                list -> maps:get(role, Record) =/= denied;
+                                mine -> maps:get(role, Record) =:= owner;
+                                public -> maps:get(clear, Record) andalso people_shown(K, Value)
+                            end],
+    {Own, Next} = walk_divided(All, After, Limit, Newest),
+    [walk_read({Kind, Key}, list) || {Key, _} <- Own],
+    {#{<<"items">> => [people_raw(Record) || {_, Record} <- Own], <<"next">> => Next}, read};
+walk_service({may, {create, Kind, none}}, _, _) -> gate_require(maps:get(owned, kind(Kind)) > 0), {#{}, read};
+walk_service({may, {create, Kind, Key}}, _, {Records, Person}) ->
+    #{within := {_, Above}} = K = kind(Kind),
+    [Around] = case walk_record(Records, Person, Above, Key) of [] -> throw(aiv_denied); One -> One end,
+    gate_require(people_reads(Around)),
+    _ = people_under(K, Around),
+    {#{}, read}.
+
+walk_lies(#{within := none}, _, _, _) -> true;
+walk_lies(_, _, mine, _) -> true;
+walk_lies(#{within := {Field, _}}, Value, _, {ok, Key}) -> map_get(Field, Value) =:= Key;
+walk_lies(_, _, _, _) -> false.
+
+%% A record as the host has it after a statement, with the role that this person has.
+walk_record(Records, Person, Kind, Key) ->
+    case Records of
+        #{{Kind, Key} := {Value, Whose}} ->
+            K = kind(Kind),
+            {Above, Names, Clear, Upper} = case walk_around(Records, Person, K, Value) of
+                none -> {[], [], true, denied};
+                #{above := Line, names := Whole, clear := Bright, role := Role, kind := Of, key := Outer, value := Around} ->
+                    Name = people_name(kind(Of), Outer),
+                    {Line ++ [Name], Whole ++ [Name], Bright andalso people_shown(kind(Of), Around),
+                     case Role of owner -> editor; _ -> Role end}
+            end,
+            Own = walk_role(K, Whose, Person),
+            Best = case people_height(Own) >= people_height(Upper) of true -> Own; false -> Upper end,
+            [#{kind => Kind, key => Key, entity => people_name(K, Key), above => Above, names => Names, version => 1,
+               value => Value, made => none, clear => Clear, role => Best, grant => none}];
+        _ -> []
+    end.
+
+walk_around(_, _, #{within := none}, _) -> none;
+walk_around(Records, Person, #{within := {Field, Above}}, Value) ->
+    case walk_record(Records, Person, Above, map_get(Field, Value)) of [Around] -> Around; [] -> none end.
+
+%% Whoever walks as the staff has that role on what an operator has started. Without a record of
+%% an operator the role is the one on each record that lies in no other one.
+walk_role(_, theirs, _) -> denied;
+walk_role(_, _, Person) when Person =:= nobody; Person =:= newcomer -> denied;
+walk_role(#{within := Within, owned := 0}, _, Person) ->
+    case Within =:= none andalso Person =/= person of true -> Person; false -> denied end;
+walk_role(#{name := Kind, within := Within}, _, Person) ->
+    case walk_owns(Kind, Person) of
+        true -> owner;
+        false when Within =:= none -> case lists:any(fun walk_started/1, kinds()) of true -> denied; false -> Person end;
+        false -> denied
+    end.
+
+%% Whether the rights let this person change this record, and whether the service stores it.
+walk_right(Records, Person, Kind, Key) ->
+    case walk_record(Records, Person, Kind, Key) of [Record] -> people_reads(Record) andalso people_writes(Record); [] -> false end.
+
+walk_stores(Records, Person, Kind, Key, Previous, Next) ->
+    walk_right(Records, Person, Kind, Key) andalso walk_accepts(Kind, Next, Previous) andalso
+        (try ok =:= people_stays(kind(Kind), 1, Previous, Next) catch throw:_ -> false end) andalso
+        walk_nameless(Records, kind(Kind), Key, Next).
+
+%% Whether no other record in the same one has this name.
+walk_nameless(_, #{key := none}, _, _) -> true;
+walk_nameless(Records, #{name := Kind, key := Field, within := Within}, Key, Next) ->
+    Place = fun(Value) -> {map_get(Field, Value), case Within of none -> none; {Above, _} -> map_get(Above, Value) end} end,
+    map_get(Field, Next) =:= <<>> orelse
+        [] =:= [Other || {Own, Other} := {Value, _} <- Records, Own =:= Kind, Other =/= Key, Place(Value) =:= Place(Next)].
+
+%% The same for a person who gives fields another value, and not an operation of the program.
+walk_changes(Records, Person, Kind, Key, Previous, Next) ->
+    [#{role := Role}] = walk_record(Records, Person, Kind, Key),
+    record_changes(Kind, Role, [Name || Name := Value <- Next, map_get(Name, Previous) =/= Value])
+        andalso walk_stores(Records, Person, Kind, Key, Previous, Next).
+
+%% What an operation makes of a record for this person, with the records that it asks for.
+walk_operation(Records, Person, Kind, Name, Key, Previous, Input) ->
+    case walk_record(Records, Person, Kind, Key) of
+        [#{role := Role}] when Role =/= denied -> walk_run(Records, Person, Kind, Name, Role, Key, Previous, Input);
+        _ -> refused
+    end.
+
+%% The same for a new record, which is the one of whoever creates it if each person has their own.
+walk_built(Records, Person, Kind, Input) ->
+    Role = case walk_most(Kind) of infinity -> editor; _ -> owner end,
+    walk_run(Records, Person, Kind, <<"create">>, Role, <<"new">>, none, Input).
+
+walk_run(Records, Person, Kind, Name, Role, Key, Previous, Input) ->
+    [Me, Other] = [people_hash([Who]) || Who <- [<<"me">>, <<"other">>]],
+    Ctx = #{<<"role">> => people_word(Role), <<"actor">> => Me, <<"now">> => walk_time(), <<"created">> => walk_time(),
+            <<"author">> => case Role of owner -> Me; _ -> Other end, <<"key">> => Key},
+    Live = {walk, {Records, Person}},
+    try
+        {Next, _} = people_run(kind(Kind), Name, Ctx, Input, Previous, #{}, <<"walk">>, Live),
+        ok = people_refers(kind(Kind), case Previous of none -> #{}; _ -> Previous end, Next, #{}, <<"walk">>, Live),
+        {ok, Next}
+    catch _:_ -> refused end.
+
+%% What people_load/3 has for a walker in place of the rows of the database.
+walk_load({Records, Person}, Wanted) ->
+    {walk, #{Name => Record || {Kind, Key} = Name <- Wanted, Record <- walk_record(Records, Person, Kind, Key)}}.
+
+walk_time() -> aiv_rt:now().
+
+%% The host gives an operation so many records and no more. A record that names more in one list
+%% gets that refusal each time, so its rule has to stop it before.
+walk_many(Records) ->
+    [lists:join($\t, [Kind, Name, Of, Field, Wanted, integer_to_binary(?PEOPLE_GIVEN), integer_to_binary(?PEOPLE_GIVEN - Single)])
+     || {Kind, Name, Before, Wanted, Single} <- walk_loads(), Of <- lists:usort(Before), {record, _, _, Fields} <- [own_shape(Of)],
+        {Field, {list, Shape}} <- Fields,
+        lists:any(fun(Value) -> walk_long(Of, Field, Shape, Wanted, Value, ?PEOPLE_GIVEN - Single) end,
+                  lists:sublist([Value || {{Own, _}, {#{Field := [_ | _]} = Value, _}} <- Records, Own =:= Of], 3))].
+
+walk_long(Of, Field, Shape, Wanted, Value, Most) ->
+    [First | _] = map_get(Field, Value),
+    Keys = [<<"long", (integer_to_binary(At))/binary>> || At <- lists:seq(1, Most + 1)],
+    Long = [walk_other(Shape, First, Wanted, Key) || Key <- Keys],
+    length(lists:usort(Long)) > Most andalso
+        lists:any(fun(Prior) -> walk_accepts(Of, Value#{Field := Long}, Prior) end, [none, Value]).
+
+%% The same value with another record of this kind in it.
+walk_other({key, Kind}, _, Kind, Key) -> Key;
+walk_other({nullable, Shape}, Value, Kind, Key) when Value =/= null -> walk_other(Shape, Value, Kind, Key);
+walk_other({record, _, _, Fields}, Value, Kind, Key) -> #{Name => walk_other(Shape, map_get(Name, Value), Kind, Key) || {Name, Shape} <- Fields};
+walk_other(_, Value, _, _) -> Value.
+-else.
+walk_many(_) -> [].
+%% A service whose people stand in a file has one kind, and each walker has their role on every
+%% record of it.
+walk_kinds() -> [walk_only()].
+walk_started(_) -> false.
+walk_vote(_, Key, Next, Prior) -> aiv_vote(Key, Next, Prior).
+walk_whole(_, Next) -> gate_integrity(#{<<"value">> => Next}).
+walk_lists(_) -> web_collection().
+walk_most(_) -> case web_owned() of 0 -> infinity; Most -> Most end.
+walk_unheld(_, _) -> [].
+%% These people have every record that the walk found, also more than they may.
+walk_full(Records, _, _) -> case map_size(Records) =< walk_most(none) of true -> false; false -> unknown end.
+walk_text_key(_) -> none.
+walk_clear(_, _) -> true.
+walk_within(_) -> none.
+
+walk_service({get, Kind, [Key]}, _, {Records, Person}) ->
+    walk_read({Kind, Key}, get),
+    walk_seen(Records, Person, Kind, Key);
+walk_service({list, Kind, none, After, Limit}, _, {Records, Person}) ->
+    {Own, Next} = walk_divided([{Key, mine} || {_, Key} := {_, mine} <- Records], After, Limit, false),
+    [walk_read({Kind, Key}, list) || {Key, _} <- Own],
+    {#{<<"items">> => [element(1, walk_seen(Records, Person, Kind, Key)) || {Key, _} <- Own], <<"next">> => Next}, read};
+%% Who wrote a draft and who has agreed is in the history of a record, and the walk has none. So
+%% there somebody else wrote it, and enough people have agreed.
+walk_service({may, {publish, _, _}}, _, _) -> {#{}, read};
+walk_service({may, _} = Intent, _, {Records, Person}) ->
+    (record_action(Intent))(walk_directory(Records, Person), <<"walk">>, <<"walk">>, none).
+
+walk_seen(Records, Person, Kind, Key) ->
+    {Value, Whose} = maps:get({Kind, Key}, Records, {none, theirs}),
+    Role = case Whose of theirs -> denied; mine when Person =:= nobody -> denied; mine -> Person end,
+    gate_seen(Key, Role, fun() -> case Value of none -> {0, #{}}; _ -> {1, Value} end end).
+
+%% The file of an operator that gives this person this role, or lets them own records.
+walk_directory(Records, Person) ->
+    Is = fun(Role) -> [<<"walk">> || Role =:= Person] end,
+    Grant = #{<<"owner">> => case Person of owner -> <<"walk">>; _ -> <<"theirs">> end, <<"members">> => Is(member),
+              <<"editors">> => Is(editor), <<"revision">> => 0, <<"approvals">> => []},
+    {walk, #{<<"walk">> => <<"walk">>}, case web_owned() of
+        0 -> #{Key => Grant || {_, Key} := {_, mine} <- Records};
+        _ -> {owners, sets:from_list([<<"walk">>])}
+    end}.
+
+%% The host's own change over this one record. A ledger without a key gets as far as storing it
+%% and no further, so whoever reaches that would have changed the record. The rule comes first,
+%% because it needs no process.
+walk_stores(_, Role, Kind, Key, Previous, Next) ->
+    walk_accepts(Kind, Next, Previous) andalso walk_gate(Role, Key, Previous, Next) =:= stored.
+
+walk_changes(Records, Role, Kind, Key, Previous, Next) -> walk_stores(Records, Role, Kind, Key, Previous, Next).
+
+%% Whether the rights let this person change this record at all, whatever the rule says.
+walk_right(Records, Role, Kind, Key) ->
+    {Value, _} = maps:get({Kind, Key}, Records),
+    walk_gate(Role, Key, Value, #{}) =/= denied.
+
+walk_gate(Role, Key, Previous, Fields) ->
+    Live = #ledger{rows = #{Key => {1, Previous}}},
+    Walk = #{<<"id">> => <<"walk">>, <<"actor">> => <<"walk">>},
+    try gate_change(Role, maps:remove(<<"value">>, walk_command(Key, #{})), Fields, Walk, Live) of _ -> refused
+    catch
+        error:_:Stack -> case lists:keymember(persist, 2, Stack) of true -> stored; false -> refused end;
+        throw:aiv_denied -> denied;
+        _:_ -> refused
+    end.
+
+walk_operation(_, _, _, _, _, _, _) -> refused.
+walk_built(_, _, _, _) -> refused.
+-endif.
 
 %% The page that showed this record to this person first, and rather one about it than a list. If
 %% the page of a record fails, no page can offer its acts, and that is another fault.
-walk_shown(page, Person, Key, How, Address) ->
-    Name = {walk_shown, get(walk_world), Person, Key},
+walk_shown(page, Person, Record, How, Address) ->
+    Name = {walk_shown, get(walk_world), Person, Record},
     case get(Name) of
         {Known, _} when Known =:= get; Known =:= How -> ok;
         _ -> put(Name, {How, Address}), ok
     end;
-walk_shown(failed, Person, Key, get, _) -> put({walk_failed, get(walk_world), Person, Key}, true), ok;
+walk_shown(failed, Person, Record, get, _) -> put({walk_failed, get(walk_world), Person, Record}, true), ok;
 walk_shown(_, _, _, _, _) -> ok.
 
 %% Whether a page shows a form to this person is up to the host too, in page_offer/3. The walk
 %% keeps what a page offered to whom. Nobody sends these forms, so they get no hidden values.
 walk_offer(Records, Person) ->
     Who = case Person of nobody -> nobody; _ -> <<"walk">> end,
-    Host = page_offer(Who, {walk, walk_directory(Records, Person)}, none),
+    Host = page_offer(Who, {walk, {Records, Person}}, none),
     fun({offer, sign_in_form, _, _}) -> {ok, []};
        ({offer, Act, _, Open}) ->
             {Name, Does, Fields} = own_act(page_tag_of(Act)),
@@ -154,27 +408,10 @@ walk_offer(Records, Person) ->
        (Question) -> Person =:= nobody orelse put(page_known, true), Host(Question)
     end.
 
-%% The file of an operator that gives this person this role, or lets them own records.
-walk_directory(Records, Person) ->
-    Is = fun(Role) -> [<<"walk">> || Role =:= Person] end,
-    Grant = #{<<"owner">> => case Person of owner -> <<"walk">>; _ -> <<"theirs">> end, <<"members">> => Is(member),
-              <<"editors">> => Is(editor), <<"revision">> => 0, <<"approvals">> => []},
-    {walk, #{<<"walk">> => <<"walk">>}, case web_owned() of
-        0 -> #{Key => Grant || Key := {_, mine} <- Records};
-        _ -> {owners, sets:from_list([<<"walk">>])}
-    end}.
-
-%% page_granted/3 asks in a transaction of the database. Here the same action gets the file from
-%% above. Who wrote a draft and who has agreed is in the history of a record, and the walk has
-%% none. So there somebody else wrote it, and enough people have agreed.
-walk_granted({publish, _, _}, _, _) -> true;
-walk_granted(What, Person, Directory) ->
-    try {_, read} = (gate_action({may, What}))(Directory, <<"walk">>, Person, none), true
-    catch throw:_ -> false; _:_ -> unavailable end.
-
 %% The record that an act changes, or the one in which it adds or changes another.
-walk_about({_, _, At}, Act) -> {key, Key} = element(At, Act), Key;
-walk_about(create, _) -> none.
+walk_about({create, _, _, _}, _) -> none;
+walk_about({child, _, At}, Act) -> {key, Key} = element(At, Act), {hd(walk_kinds()), Key};
+walk_about(Doing, Act) -> {key, Key} = element(element(tuple_size(Doing), Doing), Act), {element(2, Doing), Key}.
 
 walk_list(Name) -> case get(Name) of undefined -> []; All -> All end.
 
@@ -206,85 +443,91 @@ walk_covered(Offers, Previous, Next) ->
 %% walk has never seen the service store anything has a question mark, and one that it cannot ask
 %% about a hyphen.
 walk_unoffered(Records, Person) ->
-    Own = lists:sort([{Key, Value} || Key := {Value, mine} <- Records]),
-    Seen = [Pair || {Key, _} = Pair <- Own, get({walk_shown, get(walk_world), Person, Key}) =/= undefined,
-                    get({walk_failed, get(walk_world), Person, Key}) =:= undefined],
-    Offer = walk_offer(Records, Person),
-    May = fun(Record, Key, Act) ->
-        put(page_read, #{}),
-        Record =:= none orelse walk_seen(Records, Person, Record, Key),
-        Offer({offers, Act}) =:= {ok, true}
-    end,
-    [case walk_open(own_act(Tag), Tag, Seen, Person, May, [Value || {_, Value} <- Own]) of
+    Own = lists:sort([{Name, Value} || Name := {Value, mine} <- Records]),
+    Seen = [Pair || {Name, _} = Pair <- Own, get({walk_shown, get(walk_world), Person, Name}) =/= undefined,
+                    get({walk_failed, get(walk_world), Person, Name}) =:= undefined],
+    [case walk_open(own_act(Tag), Tag, Seen, Person, Records, Own) of
         [] -> <<>>;
         [One] when is_binary(One) -> [element(1, own_act(Tag)), $\t, One, <<"\t\t\t\n">>];
-        [{Key, Value, Next} | _] = All ->
+        [{{Kind, _} = Record, Value, Next} | _] = All ->
             {Name, _, _} = own_act(Tag),
-            {_, Page} = get({walk_shown, get(walk_world), Person, Key}),
-            [lists:join($\t, [Name, integer_to_binary(length(All)), Page, walk_said(Value), walk_changed(Value, Next)]), $\n]
+            {_, Page} = get({walk_shown, get(walk_world), Person, Record}),
+            [lists:join($\t, [Name, integer_to_binary(length(All)), Page, walk_said(Kind, Value), walk_changed(Kind, Value, Next)]), $\n]
     end || Tag <- walk_tags()].
 
-walk_open({_, {change, _, _}, Fields}, _, Seen, Person, _, All) ->
+walk_open({_, {change, Kind, _}, Fields}, _, All, Person, Records, Own) ->
     Names = [Name || {Name, _, _} <- Fields],
-    Mine = [{Pair, walk_tries(element(2, Pair), Names, All)} || Pair <- Seen, walk_right(Person, Pair)],
+    Others = [Value || {{Of, _}, Value} <- Own, Of =:= Kind],
+    Mine = [{Pair, walk_tries(Kind, Value, Names, Others)} || {{Of, Key}, Value} = Pair <- All, Of =:= Kind, walk_right(Records, Person, Kind, Key)],
     Asked = [{Pair, [Next || Next <- Tries, not walk_covered(walk_offers(Person, Pair), element(2, Pair), Next)]} || {Pair, Tries} <- Mine],
-    Takes = fun({Key, Value}, Tries) -> lists:search(fun(Next) -> walk_stores(Person, Key, Value, Next) end, Tries) end,
-    case [{Key, Value, Next} || {{Key, Value} = Pair, Tries} <- Asked, {value, Next} <- [Takes(Pair, Tries)]] of
+    Takes = fun({{_, Key}, Value}, Tries) -> lists:search(fun(Next) -> walk_changes(Records, Person, Kind, Key, Value, Next) end, Tries) end,
+    case [{Name, Value, Next} || {{Name, Value} = Pair, Tries} <- Asked, {value, Next} <- [Takes(Pair, Tries)]] of
         [] ->
             Left = lists:any(fun({_, Tries}) -> Tries =/= [] end, Asked),
             case Left andalso not lists:any(fun({Pair, Tries}) -> Takes(Pair, Tries) =/= false end, Mine) of true -> [<<"?">>]; false -> [] end;
         Found -> Found
     end;
+%% An operation of the program with plain values in the place of what a person gives.
+walk_open({Name, {operation, Kind, Run, _}, Fields}, _, Seen, Person, Records, _) ->
+    Input = walk_input(Fields),
+    Open = [Pair || {{Of, Key}, _} = Pair <- Seen, Of =:= Kind, walk_right(Records, Person, Kind, Key),
+                    not lists:keymember(Name, 1, walk_offers(Person, Pair))],
+    [{Record, Value, Next} || {{_, Key} = Record, Value} <- Open, {ok, Next} <- [walk_operation(Records, Person, Kind, Run, Key, Value, Input)],
+                              Next =/= Value, walk_stores(Records, Person, Kind, Key, Value, Next)];
 %% A publication has only the key. The host says whether this person may publish the record as it
 %% is, and the rule says whether it takes the result.
-walk_open({Name, {publish, Kind, _}, _}, Tag, Seen, Person, May, _) ->
-    {_, Field, _, _} = gate_policy(),
-    [{Key, Value, Next} || {Key, Value} = Pair <- Seen, not lists:keymember(Name, 1, walk_offers(Person, Pair)),
-                           Next <- [Value#{Field := <<"Published">>}], May(Kind, Key, {Tag, {key, Key}}),
-                           try gate_vote(walk_command(Key, Next), Value) of ok -> true catch _:_ -> false end];
+walk_open({Name, {publish, Kind, _}, _}, Tag, Seen, Person, Records, _) ->
+    Field = walk_draft(),
+    [{Record, Value, Next} || {{_, Key} = Record, Value} = Pair <- Seen, not lists:keymember(Name, 1, walk_offers(Person, Pair)),
+                           Next <- [Value#{Field := <<"Published">>}], walk_may(Records, Person, Record, {Tag, {key, Key}}),
+                           walk_accepts(Kind, Next, Value)];
 %% A new record needs no other one, and the walk has some that the rule accepts. But a person who
-%% has as many as they may have gets no more, and the walk gives them all that it found.
-walk_open({Name, create, _}, Tag, _, Person, May, [_ | _] = All) ->
-    Asked = lists:keymember(Name, 1, walk_offers(Person, {none, none})) orelse not May(none, none, Tag),
-    case length(All) < web_owned() of
+%% has as many as they may have gets no more.
+walk_open({Name, {create, Kind, Form, Above}, Fields}, Tag, _, Person, Records, Own) ->
+    Outer = case Above of none -> none; {Of, _} -> {Of, hd(walk_known(Of))} end,
+    Act = list_to_tuple([Tag | [case Above of {_, At} -> {key, element(2, Outer)}; _ -> '$blank' end
+                               || At <- lists:seq(2, lists:max([1 | [At || {_, At, _} <- Fields] ++ [At || {_, At} <- [Above]]]))]]),
+    All = [Value || {{One, _}, Value} <- Own, One =:= Kind],
+    Asked = All =:= [] orelse lists:keymember(Name, 1, walk_offers(Person, {none, none})) orelse not walk_may(Records, Person, Outer, Act)
+        orelse Form =:= input andalso walk_built(Records, Person, Kind, walk_input(Fields)) =:= refused,
+    case walk_full(Records, Person, Kind) of
         _ when Asked -> [];
-        true -> [<<"0">>];
-        false -> [<<"-">>]
+        true -> [];
+        false -> [<<"0">>];
+        unknown -> [<<"-">>]
     end;
 %% The walk has no records inside another one, so it only knows that nobody has asked.
 walk_open({Name, {child, _, _}, _}, _, Seen, Person, _, _) ->
     [<<"-">> || lists:any(fun(Pair) -> not lists:keymember(Name, 1, walk_offers(Person, Pair)) end, Seen)];
 walk_open(_, _, _, _, _, _) -> [].
 
-walk_offers(Person, {Key, _}) -> walk_list({walk_offered, get(walk_world), Person, Key}).
+%% Plain values in the place of what a person gives to an operation.
+walk_input([]) -> none;
+walk_input(Fields) -> #{Field => hd(walk_values(Shape)) || {Field, _, Shape} <- Fields}.
+
+%% Whether the host would show this form after a page has read this record.
+walk_may(Records, Person, Record, Act) ->
+    [put(Name, #{}) || Name <- [page_read, page_kept, page_beside, page_rights]],
+    [put(page_asks, 32), put(walk_read, [])],
+    case Record of none -> ok; {Kind, Key} -> (walk_reader(Records, Person))({<<"get">>, Kind, {key, Key}}) end,
+    (walk_offer(Records, Person))({offers, Act}) =:= {ok, true}.
+
+-ifdef(AIV_KINDS).
+walk_draft() -> <<>>.
+-else.
+walk_draft() -> element(2, gate_policy()).
+-endif.
+
+walk_offers(Person, {Record, _}) -> walk_list({walk_offered, get(walk_world), Person, Record}).
 
 %% The values that an act could give a record: another one for one field, those that another
 %% record has together, and a few for two fields.
-walk_tries(Value, Names, All) ->
-    {record, _, _, Fields} = aiv_schema(),
+walk_tries(Kind, Value, Names, All) ->
+    {record, _, _, Fields} = own_shape(Kind),
     Own = [{Name, Shape} || {Name, Shape} <- Fields, lists:member(Name, Names)],
     One = [Value#{Name := New} || {Name, Shape} <- Own, New <- walk_values(Shape), New =/= map_get(Name, Value)],
     Whole = lists:usort([maps:merge(Value, maps:with(Names, Other)) || Other <- All]),
     One ++ (Whole -- [Value]) ++ walk_pairs(Value, [{Name, walk_few(Shape)} || {Name, Shape} <- Own]).
-
-%% The host's own change over this one record. A ledger without a key gets as far as storing it
-%% and no further, so whoever reaches that would have changed the record. The rule comes first,
-%% because it needs no process.
-walk_stores(Role, Key, Previous, Next) ->
-    walk_accepts(Next, Previous) andalso walk_gate(Role, Key, Previous, Next) =:= stored.
-
-%% Whether the rights let this person change this record at all, whatever the rule says.
-walk_right(Role, {Key, Value}) -> walk_gate(Role, Key, Value, #{}) =/= denied.
-
-walk_gate(Role, Key, Previous, Fields) ->
-    Live = #ledger{rows = #{Key => {1, Previous}}},
-    Walk = #{<<"id">> => <<"walk">>, <<"actor">> => <<"walk">>},
-    try gate_change(Role, maps:remove(<<"value">>, walk_command(Key, #{})), Fields, Walk, Live) of _ -> refused
-    catch
-        error:_:Stack -> case lists:keymember(persist, 2, Stack) of true -> stored; false -> refused end;
-        throw:aiv_denied -> denied;
-        _:_ -> refused
-    end.
 
 walk_command(Key, Value) -> #{<<"id">> => <<"walk">>, <<"key">> => Key, <<"version">> => 1, <<"value">> => Value}.
 
@@ -300,7 +543,8 @@ walk_choice(Choice, Records, Person) ->
             {ok, Act, _, _, _} ->
                 {_, Does, Fields} = own_act(page_tag_of(Act)),
                 Given = page_fields(Fields, Act),
-                Tries = [Given | [maps:merge(Given, maps:with(Others, Value)) || Value <- get(walk_records)]],
+                Of = case Does of {child, _, _} -> none; _ -> element(2, Does) end,
+                Tries = [Given | [maps:merge(Given, maps:with(Others, Value)) || {Kind, Value} <- get(walk_records), Kind =:= Of]],
                 walk_takes(Does, Act, Tries, Records, Person);
             _ -> false
         end
@@ -312,24 +556,38 @@ walk_choice(Choice, Records, Person) ->
     end.
 
 walk_takes({child, _, _}, _, _, _, _) -> unasked;
-walk_takes(create, _, Tries, _, _) -> lists:any(fun(Next) -> walk_accepts(Next, none) end, Tries);
-walk_takes({change, _, _} = Does, Act, Tries, Records, Person) ->
-    Key = walk_about(Does, Act),
+walk_takes({create, Kind, input, _}, _, Tries, Records, Person) ->
+    lists:any(fun(Given) -> case walk_built(Records, Person, Kind, Given) of {ok, Next} -> walk_accepts(Kind, Next, none); refused -> false end end, Tries);
+walk_takes({create, Kind, _, _}, _, Tries, _, _) -> lists:any(fun(Next) -> walk_accepts(Kind, Next, none) end, Tries);
+walk_takes({operation, Kind, Name, _} = Does, Act, Tries, Records, Person) ->
+    {_, Key} = Record = walk_about(Does, Act),
     case Records of
-        #{Key := {Value, mine}} ->
-            lists:any(fun(Given) -> Next = maps:merge(Value, Given), Next =/= Value andalso walk_stores(Person, Key, Value, Next) end, Tries);
+        #{Record := {Value, mine}} ->
+            lists:any(fun(Given) ->
+                case walk_operation(Records, Person, Kind, Name, Key, Value, Given) of
+                    {ok, Next} -> Next =/= Value andalso walk_stores(Records, Person, Kind, Key, Value, Next);
+                    refused -> false
+                end
+            end, Tries);
+        _ -> false
+    end;
+walk_takes({change, Kind, _} = Does, Act, Tries, Records, Person) ->
+    {_, Key} = Record = walk_about(Does, Act),
+    case Records of
+        #{Record := {Value, mine}} ->
+            lists:any(fun(Given) -> Next = maps:merge(Value, Given), Next =/= Value andalso walk_changes(Records, Person, Kind, Key, Value, Next) end, Tries);
         _ -> false
     end;
 walk_takes(_, _, _, _, _) -> false.
 
 %% The fields of a record that say in what state it is. Its texts are made up.
-walk_said(Value) ->
-    {record, _, _, Fields} = aiv_schema(),
+walk_said(Kind, Value) ->
+    {record, _, _, Fields} = own_shape(Kind),
     lists:join(<<", ">>, [[Name, $\s, Text] || {Name, Shape} <- Fields, Text <- [walk_text(Shape, map_get(Name, Value))], Text =/= none]).
 
 %% The fields that change, with the new value of each that has no made up text.
-walk_changed(Value, Next) ->
-    {record, _, _, Fields} = aiv_schema(),
+walk_changed(Kind, Value, Next) ->
+    {record, _, _, Fields} = own_shape(Kind),
     lists:join(<<" and ">>, [case walk_text(Shape, New) of none -> [<<"another ">>, Name]; Text -> [Name, $\s, Text] end
                             || {Name, Shape} <- Fields, New <- [map_get(Name, Next)], New =/= map_get(Name, Value)]).
 
@@ -348,7 +606,12 @@ walk_text(_, _) -> none.
 %% nothing new comes up. Then it looks for each alternative that is still missing with up to
 %% three changes at once.
 walk_records() ->
-    {record, _, _, Fields} = aiv_schema(),
+    %% A record that another one names comes first, so that there is a key to name.
+    {Records, Missing} = lists:unzip([begin put(walk_kind, Kind), walk_kind_records(Kind) end || Kind <- walk_kinds()]),
+    {lists:append(Records), lists:append(Missing)}.
+
+walk_kind_records(Kind) ->
+    {record, _, _, Fields} = own_shape(Kind),
     Values = [{Name, walk_values(Shape)} || {Name, Shape} <- Fields],
     Few = [{Name, walk_few(Shape)} || {Name, Shape} <- Fields],
     Plain = maps:from_list([{Name, hd(All)} || {Name, All} <- Values]),
@@ -360,17 +623,45 @@ walk_records() ->
             Goals = [Goal || Record <- [First, Full], Goal <- walk_goals(maps:keys(Record), Record, Fields)],
             walk_grow([First, Full], lists:uniq([{Full, Before}, {First, none}]), maps:from_keys(Goals, true), #{}, {Fields, Values, Few})
     end,
-    Records = walk_named(Found),
-    Page = [<<"a second page of the list">> || Found =/= [], web_collection(), length(Records) =< web_collection_default() + 1],
-    Missing = [[<<"found no record with ">>, Text] || Found =/= [], {Name, Shape} <- Fields, Text <- walk_missing(Shape, Name, Seen)],
-    {Records, Missing ++ Page ++ Cut}.
+    Records = walk_named(Kind, Found),
+    put({walk_known, Kind}, walk_first(Kind, [{Key, Value} || {{_, Key}, {Value, mine}} <- Records])),
+    Several = length(walk_kinds()) > 1,
+    Of = case Several of true -> [Kind, $.]; false -> <<>> end,
+    None = [[<<"found no record of the kind ">>, Kind, <<" that its rule accepts">>] || Several, Records =:= []],
+    Page = [case Several of true -> [<<"a second page of the list of ">>, Kind]; false -> <<"a second page of the list">> end
+            || Found =/= [], walk_paged(Kind), length(Records) =< web_collection_default() + 1],
+    Missing = [[<<"found no record with ">>, walk_of(Of, Text)] || Found =/= [], {Name, Shape} <- Fields, Text <- walk_missing(Shape, Name, Seen)],
+    {Records, None ++ Missing ++ Page ++ walk_unheld(Kind, length(Records) - 1) ++ Cut}.
+
+%% Whether somebody can have a second page of a list.
+walk_paged(Kind) -> walk_lists(Kind) andalso walk_most(Kind) > web_collection_default().
+
+%% The name of a field behind the one of its kind, also after some words.
+walk_of(<<>>, Text) -> Text;
+walk_of(Of, [<<"a value in ">> | Rest]) -> [<<"a value in ">>, Of | Rest];
+walk_of(Of, [<<"anything in ">> | Rest]) -> [<<"anything in ">>, Of | Rest];
+walk_of(Of, Text) -> [Of | Text].
+
+%% A record that lies in another one is mostly in the first of these. So that is one that an
+%% operator starts or that everybody may see, and the next one is not for everybody.
+walk_first(Kind, Records) ->
+    {Clear, Others} = lists:partition(fun({_, Value}) -> walk_started(Kind) orelse walk_clear(Kind, Value) end, Records),
+    lists:uniq([Key || {Key, _} <- lists:sublist(Clear, 1) ++ lists:sublist(Others, 1) ++ Records]).
+
+%% The keys of the records of a kind. One that comes later, or the kind itself, has the first.
+walk_known(Kind) ->
+    case get({walk_known, Kind}) of
+        [_ | _] = Keys -> Keys;
+        _ -> [walk_key(Kind, 1)]
+    end.
 
 %% Whether the rule stores this value, as a new record or in place of another one.
-walk_accepts(Next, Prior) ->
-    Shape = aiv_schema(),
+walk_accepts(Next, Prior) -> walk_accepts(get(walk_kind), Next, Prior).
+walk_accepts(Kind, Next, Prior) ->
+    Shape = own_shape(Kind),
     try
-        ok = gate_integrity(#{<<"value">> => Next}),
-        commit =:= aiv_vote(<<"r01">>, decode_record(Shape, Next), case Prior of none -> {error, nil}; _ -> {ok, decode_record(Shape, Prior)} end)
+        ok = walk_whole(Kind, Next),
+        commit =:= walk_vote(Kind, <<"r01">>, decode_record(Shape, Next), case Prior of none -> {error, nil}; _ -> {ok, decode_record(Shape, Prior)} end)
     catch _:_ -> false end.
 
 walk_try(Next, Prior) ->
@@ -494,9 +785,10 @@ walk_pairs(Record, Values) ->
 
 %% The values of a type that a record gets, the plain one first.
 walk_values(string) ->
-    [<<"Word">>, <<>>, <<"a <b> & \"c\"">>, binary:copy(<<"longword">>, 20) | walk_words()];
+    [<<"Word">>, <<>>, <<"a <b> & \"c\"">>, binary:copy(<<"longword">>, 20) | walk_address() ++ walk_words()];
 walk_values(int) ->
     [1 | lists:usort([1000000, -1, 0, 2 | [N + D || N <- walk_numbers(), D <- [-1, 0, 1]]]) -- [1]];
+walk_values({key, Kind}) -> lists:sublist(walk_known(Kind), 2);
 walk_values(bool) -> [false, true];
 walk_values({enum, _, All}) -> [Name || {Name, _} <- All];
 walk_values({nullable, Shape}) -> [null | walk_values(Shape)];
@@ -507,9 +799,12 @@ walk_values({record, _, _, Fields}) ->
     Plain = maps:from_list([{Name, hd(walk_values(Shape))} || {Name, Shape} <- Fields]),
     [Plain | [Plain#{Name := Value} || {Name, Shape} <- Fields, Value <- tl(walk_values(Shape))]].
 
+%% A name for people often stands in an address, and the rule then lets only such texts be one.
+walk_address() -> [<<"word">> || lists:any(fun(Kind) -> walk_text_key(Kind) =/= none end, walk_kinds())].
+
 %% For several fields at once.
 walk_few(int) -> [1, 0, 1000000];
-walk_few(string) -> [<<"Word">>, <<>>];
+walk_few(string) -> [<<"Word">>, <<>> | walk_address()];
 walk_few({nullable, Shape}) -> [null, hd(walk_values(Shape))];
 walk_few({list, Shape}) -> [[], [hd(walk_values(Shape))]];
 walk_few({record, _, _, _} = Shape) -> [hd(walk_values(Shape))];
@@ -530,32 +825,45 @@ walk_path([Path, items]) -> walk_path(Path);
 walk_path([Path, Name]) -> [walk_path(Path), $., Name];
 walk_path(Name) -> Name.
 
-%% Enough of them for a second page of a list, and the last one is somebody else's. A record
+%% Enough of them for a second page of a list, and the first one is somebody else's. A record
 %% that comes again gets another number, and stays out if the rule takes no other text.
-walk_named([]) -> [];
-walk_named(Found) ->
-    Most = case web_collection() of true -> web_collection_default() + 2; false -> 0 end,
+walk_named(_, []) -> [];
+walk_named(Kind, Found) ->
+    Most = case walk_paged(Kind) of true -> web_collection_default() + 2; false -> 0 end,
     More = lists:append(lists:duplicate(Most div length(Found) + 1, Found)),
     All = Found ++ lists:sublist(More, max(0, Most - length(Found))),
-    Own = lists:uniq([walk_own(Record, Prior, At) || {At, {Record, Prior}} <- lists:enumerate(All)]),
-    [{<<"theirs">>, {walk_own(Record, Prior, 0), theirs}} || {Record, Prior} <- [hd(Found)]]
-        ++ [{walk_key(At), {Record, mine}} || {At, Record} <- lists:enumerate(Own)].
+    Own = lists:uniq(fun(Record) -> walk_called(Kind, Record) end, lists:uniq([walk_own(Record, Prior, At) || {At, {Record, Prior}} <- lists:enumerate(All)])),
+    [{First, Before} | _] = Found,
+    Theirs = walk_elsewhere(Kind, walk_own(First, Before, 0)),
+    [{{Kind, <<"theirs">>}, {Theirs, theirs}} | [{{Kind, walk_key(Kind, At)}, {Record, mine}} || {At, Record} <- lists:enumerate(Own)]].
 
-walk_key(At) -> iolist_to_binary([$r, [$0 + At div N rem 10 || N <- [100, 10, 1]]]).
+%% A record that nobody owns belongs to whoever has the one above, so somebody else's lies there.
+walk_elsewhere(Kind, Record) ->
+    case {walk_within(Kind), walk_most(Kind)} of {{Field, _}, infinity} -> Record#{Field := <<"theirs">>}; _ -> Record end.
+
+%% The name of a record for people. No two in the same one have the same.
+walk_called(Kind, Record) -> case walk_text_key(Kind) of none -> Record; Field -> map_get(Field, Record) end.
+walk_call(Kind, Name, Record) -> case walk_text_key(Kind) of none -> Record; Field -> Record#{Field := Name} end.
+
+%% `aivk dev` starts a record with this key too, and a source names it.
+walk_key(Kind, 1) -> case walk_started(Kind) of true -> <<"main">>; false -> <<"r001">> end;
+walk_key(_, At) -> iolist_to_binary([$r, [$0 + At div N rem 10 || N <- [100, 10, 1]]]).
 
 %% A word that a text of some record has, for a search.
 walk_word(Records) ->
-    {record, _, _, Fields} = aiv_schema(),
-    Texts = [Text || {_, {Value, mine}} <- Records, {Name, string} <- Fields, Text <- [map_get(Name, Value)], Text =/= <<>>],
+    Texts = [Text || {{Kind, _}, {Value, mine}} <- Records, {record, _, _, Fields} <- [own_shape(Kind)],
+                     {Name, string} <- Fields, Name =/= walk_text_key(Kind), Text <- [map_get(Name, Value)], Text =/= <<>>],
     case Texts of [] -> <<>>; [First | _] -> hd(binary:split(First, <<" ">>)) end.
 
-%% Two records rarely have the same texts, so each one gets its number into them. The rule has
-%% to accept the result too, and it can ask for a text of its own, which then stays.
-walk_own(Record, Prior, At) ->
-    Shape = aiv_schema(),
-    Numbered = fun(Keep) ->
-        {walk_numbered(Shape, Record, At, Keep), case Prior of none -> none; _ -> walk_numbered(Shape, Prior, At, Keep) end}
-    end,
+%% Two records rarely have the same texts, so each one gets its number into them, also if they are
+%% of two kinds. The rule has to accept the result too, and it can ask for a text of its own,
+%% which then stays.
+walk_own(Record, Prior, Number) ->
+    Kind = get(walk_kind),
+    At = Number + 1000 * length(lists:takewhile(fun(Other) -> Other =/= Kind end, walk_kinds())),
+    Shape = own_shape(Kind),
+    Own = fun(Value, Keep) -> walk_call(Kind, walk_key(Kind, Number), walk_numbered(Shape, Value, At, Keep)) end,
+    Numbered = fun(Keep) -> {Own(Record, Keep), case Prior of none -> none; _ -> Own(Prior, Keep) end} end,
     case [Next || Keep <- [[], walk_words()], {Next, Before} <- [Numbered(Keep)], walk_accepts(Next, Before)] of
         [Next | _] -> Next;
         [] -> Record

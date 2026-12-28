@@ -34,7 +34,12 @@ fn inventory_matches_the_package_sources_exactly() {
 #[test]
 fn web_routes_require_the_guarded_host_and_keep_the_codec_hooks() {
     assert!(WEB.contains("-ifndef(AIV_GATED).\n-error("));
-    assert!(WEB.contains("http_request(Socket, Owner, _, Request, _) ->"));
+    assert!(WEB_ANSWER.contains("http_request(Socket, Owner, _, Request, _) ->"));
+    // Each layout answers the router in its own way.
+    for own in [WEB, KINDS] {
+        assert!(own.contains("web_request(Socket, Owner, "));
+        assert!(own.contains("web_owns("));
+    }
     assert!(WEB_CODEC.contains("web_project("));
     assert!(WEB_CODEC.contains("web_encode("));
 }

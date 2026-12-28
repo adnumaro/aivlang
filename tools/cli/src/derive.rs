@@ -72,9 +72,7 @@ fn predicate(doc: &advice::Document) -> String {
 
 fn manifest(role: &str) -> String {
     format!(
-        r#"entry = "review"
-
-[encryption]
+        r#"[encryption]
 cipher = "aes-256-gcm"
 key_id = "v1"
 key_env = "AIV_EDITORIAL_KEY"
@@ -102,13 +100,13 @@ fn access(minimum: u8, doc: &advice::Document) -> Forms {
         true => "imports=domain, aiv/text",
         false => "imports=domain",
     };
-    let review = ["exports=main", imports].map(String::from);
+    let own = ["exports=main", imports].map(String::from);
     Forms::from([
         contract::begun("access/document", &values),
         contract::begun("modules/domain", &["exports=none".into()]),
-        contract::begun("modules/review", &review),
+        contract::begun("modules/document", &own),
     ])
-    .beside("modules/review", "MainInput(next Document)\n")
+    .beside("modules/document", "MainInput(next Document)\n")
 }
 
 fn verify(
@@ -196,7 +194,7 @@ pub fn run(args: &Args) -> Result<(), Diagnostic> {
     let [title, content] = document.reject_blank();
     let expected = BTreeMap::from([
         ("domain".to_string(), DOMAIN.to_owned()),
-        ("review".to_string(), rule.clone()),
+        ("document".to_string(), rule.clone()),
     ]);
     let artifact = runtime::shape_id(&json!([lowered, expected]).to_string());
     let revision = runtime::shape_id(
@@ -221,7 +219,7 @@ pub fn run(args: &Args) -> Result<(), Diagnostic> {
     let gate = app.gate.as_ref().expect("checked template");
     let evidence = format!(
         "{}\n",
-        json!({"source":id,"revision":revision,"artifact":artifact,"operation":"review.main","policy":gate.digest,"minimum":new})
+        json!({"source":id,"revision":revision,"artifact":artifact,"operation":"document.main","policy":gate.digest,"minimum":new})
     );
     let phase = if let Some(root) = &args.output {
         // Write the manifest last. Never write into a previous build.
@@ -249,7 +247,7 @@ pub fn run(args: &Args) -> Result<(), Diagnostic> {
     };
     show::json(&json!({
             "ok":true,"phase":phase,"profile":"document-v1","source":id,"revision":revision,
-            "artifact":artifact,"operation":"review.main","rule":rule.trim(),"record":DOMAIN.trim(),
+            "artifact":artifact,"operation":"document.main","rule":rule.trim(),"record":DOMAIN.trim(),
             "text_boundary":{"input":" ","accepted_as_title":!title,"accepted_as_content":!content,"other_field":"x","preserve_input":true},
             "delta":if old==new{json!({})}else{json!({"access.minimum":{"from":old,"to":new}})},
             "witness":witness,"access":gate.report(),"history":runtime::storage_shape(&app),

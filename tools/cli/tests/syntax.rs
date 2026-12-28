@@ -898,10 +898,10 @@ fn every_lesson_shows_the_one_syntax() {
         let topic = topic.split('[').next().unwrap();
         let card = teach(&[&format!("--{topic}")]);
         // A place in a form, as Datum.Quantity.amount, is an argument and no source.
-        let source = card.lines().filter(|line| !line.starts_with("aivk form "));
+        let source = card.lines().filter(|line| !line.starts_with("aivk form ") && !line.starts_with("public.when="));
         let text = source.collect::<Vec<_>>().join("\n");
         // The types of a store always have its name.
-        let own = ["domain.Error", "task.Key", "task.Found", "task.Listed", "task.Shown"];
+        let own = ["domain.Error", "task.Key", "task.Found", "task.Listed", "task.Shown", "shop.Key", "product.Key"];
         let text = own.iter().fold(text, |text, own| text.replace(own, ""));
         for (i, _) in text.match_indices('.') {
             let before = text[..i].ends_with(|c: char| c.is_ascii_lowercase());
@@ -934,10 +934,10 @@ fn the_service_lesson_is_a_complete_project() {
     let teach = |topic: &str| success(kit(dir.path(), &["teach", topic], ""));
     let service = teach("--service");
     let (_, rest) = service.split_once('\n').unwrap();
-    let (config, rest) = rest.split_once("Then the forms:\n").unwrap();
+    let (_, rest) = rest.split_once("The forms:\n").unwrap();
     let (forms, rest) = rest.split_once("src/domain.aivl\n").unwrap();
     let (domain, item) = rest.split_once("src/item.aivl\n").unwrap();
-    let config = config.to_owned() + &teach("--encryption");
+    let config = teach("--encryption");
     let app = files(&config, &[("domain", domain), ("item", item)]);
     projects::command(app.path(), forms);
     success(kit(app.path(), &["check"], ""));

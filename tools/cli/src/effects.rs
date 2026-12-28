@@ -38,6 +38,7 @@ pub(crate) fn primitive(name: &str) -> Option<Primitive> {
         || name.starts_with("aiv/pages.")
         || name.starts_with("aiv/$form.")
         || name.starts_with("aiv/protocol.")
+        || name.starts_with(resources::KEYS)
         || name == "aiv/outbound.header"
         || loops::form(name).is_some()
         || loops::joins(name)
@@ -52,7 +53,7 @@ pub(crate) fn primitive(name: &str) -> Option<Primitive> {
         let (resource, op) = path.split_once('.')?;
         return match op {
             "key" | "key_of" | "value" => Some(Primitive::Pure),
-            "get" | "list" => Some(Primitive::Effect(format!("Read<{resource}>"))),
+            "get" | "named" | "many" | "list" | "mine" | "public" => Some(Primitive::Effect(format!("Read<{resource}>"))),
             "put" => Some(Primitive::Effect(format!("Write<{resource}>"))),
             _ => None,
         };

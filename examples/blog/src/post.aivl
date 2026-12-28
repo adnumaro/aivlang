@@ -1,0 +1,1 @@
+main next Post = next.title != "" && text.matches(next.slug, "^[a-z0-9-]{1,80}$")

@@ -261,8 +261,8 @@ fn create(schema: &str, role: &str, people: bool, table: &str, columns: &[Column
 fn insert(schema: &str, guarded: bool, people: bool) -> String {
     let (columns, values) = if people {
         (
-            ", grant_epoch, grant_digest, people, share, owned",
-            ", 0, '', 'rows', 'none', 0",
+            ", grant_epoch, grant_digest, people",
+            ", 0, '', 'rows'",
         )
     } else if guarded {
         (", grant_epoch, grant_digest", ", 0, ''")
@@ -414,8 +414,8 @@ pub struct GrantState {
     pub epoch: i64,
     pub split_fenced: bool,
     digest: String,
-    /// With the people in the database: who may share, and how many records a person owns.
-    rules: Option<(String, i32)>,
+    /// With the people in the database: what it says about each kind of record.
+    rules: Option<Vec<KindRow>>,
 }
 
 impl GrantState {
@@ -432,12 +432,17 @@ impl GrantState {
         !self.split_fenced && self.epoch > 0 && !self.digest.is_empty()
     }
 
-    /// The two rules beside the digest of these forms are the ones of the forms.
+    /// The rules beside the digest of these forms are the ones of the forms.
     pub fn keeps(&self, forms: &Forms<'_>) -> bool {
-        self.digest != forms.digest
-            || self.rules.as_ref().is_some_and(|(share, owned)| {
-                (share.as_str(), *owned) == (forms.share, forms.owned)
-            })
+        let same = |rows: &Vec<KindRow>| {
+            forms.kinds.iter().all(|own| rows.iter().any(|row| row.rules() == own.rules()))
+        };
+        self.digest != forms.digest || self.rules.as_ref().is_some_and(same)
+    }
+
+    /// The kinds with records that these forms show to others or name in another way.
+    pub fn others(&self, forms: &Forms<'_>) -> Vec<i64> {
+        said_otherwise(self.rules.as_deref().unwrap_or_default(), forms)
     }
 
     pub fn matches(&self, fingerprint: &str) -> bool {
@@ -488,9 +493,7 @@ pub fn audit_state(db: &mut Client, plan: &Plan<'_>) -> Result<Audit, String> {
         let mut state = GrantState::new(row.get(0), row.get(1));
         state.split_fenced = row.get(2);
         if plan.people {
-            let query = format!("SELECT share, owned FROM {schema}.contract WHERE singleton");
-            let row = tx.query_one(&query, &[]).map_err(failure)?;
-            state.rules = Some((row.get(0), row.get(1)));
+            state.rules = Some(kind_rows(&mut tx, &schema)?);
         }
         Some(state)
     } else {
@@ -695,12 +698,7 @@ pub fn deploy_with_issuer(
         .then(|| namespace_people(&mut tx, plan.namespace))
         .transpose()?;
     if installed.is_some_and(|people| people != plan.people) {
-        return Err(if plan.people {
-            "This namespace reads its people from the file of the operator. Choose a new namespace."
-        } else {
-            "This namespace keeps its people in the database. Deploy it with --people-in-database."
-        }
-        .into());
+        return Err(elsewhere(plan.people).into());
     }
     if exists && plan.people {
         tx.batch_execute(&people::months(&schema))
@@ -751,6 +749,14 @@ pub fn deploy_with_issuer(
     tx.commit().map_err(failure)
 }
 
+/// What stops a project whose forms keep the people in another place than its namespace.
+pub fn elsewhere(rows: bool) -> &'static str {
+    match rows {
+        true => "This namespace reads its people from the file of the operator, and the forms of this project keep them in the database. Choose a new namespace.",
+        false => "This namespace keeps its people in the database, and the forms of this project keep them in a file. Choose a new namespace.",
+    }
+}
+
 /// Whether this namespace keeps its people as rows. The column says so also while
 /// all access is closed.
 pub fn namespace_people(
@@ -769,41 +775,258 @@ pub fn namespace_people(
     .map_err(failure)
 }
 
-/// What the forms of a project say about its people. An operator activates it.
-#[derive(Clone, Copy)]
-pub struct Forms<'a> {
-    pub digest: &'a str,
-    /// The lowest role that may share: none, editor or owner.
-    pub share: &'a str,
+/// One kind of record: its number, the one of the kind above or 0, the lowest role that
+/// changes a record, the lowest that shares one, and how many a person can own. Only the host
+/// can seal its name and its type.
+#[derive(Clone, PartialEq, Eq)]
+pub struct KindRow {
+    pub kind: i64,
+    pub parent: i64,
+    pub lowest: i16,
+    pub share: String,
     pub owned: i32,
+    /// Empty if no value says who may see a record or what its name is.
+    pub said: Vec<u8>,
+    pub sealed: Vec<u8>,
 }
 
-/// Open the service for exactly these forms. Every request waits for the change.
+impl KindRow {
+    fn rules(&self) -> (i64, i64, i16, &str, i32) {
+        (self.kind, self.parent, self.lowest, &self.share, self.owned)
+    }
+}
+
+fn kind_rows(tx: &mut Transaction<'_>, schema: &str) -> Result<Vec<KindRow>, String> {
+    let query = format!("SELECT kind, parent, lowest, share, owned, said, sealed FROM {schema}.kinds ORDER BY kind");
+    let rows = tx.query(&query, &[]).map_err(failure)?;
+    let one = |row: postgres::Row| KindRow {
+        kind: row.get(0),
+        parent: row.get(1),
+        lowest: row.get(2),
+        share: row.get(3),
+        owned: row.get(4),
+        said: row.get(5),
+        sealed: row.get(6),
+    };
+    Ok(rows.into_iter().map(one).collect())
+}
+
+/// What the forms of a project say about its people and records. An operator activates it.
+pub struct Forms<'a> {
+    pub digest: &'a str,
+    pub kinds: &'a [KindRow],
+}
+
+/// What these forms say about a record that the table has in another way: whether everybody may
+/// see it, and the digest of its name. `key` is for the operator alone.
+pub struct Said {
+    pub entity: Vec<u8>,
+    pub shown: bool,
+    pub name: Vec<u8>,
+    /// Its place with `shown` in the seal, or nothing if that stays.
+    pub sealed: Vec<u8>,
+    pub key: String,
+}
+
+/// Why an activation has changed nothing.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Unchanged {
+    /// The operator can do something about it.
+    Refused(String),
+    Failed(String),
+}
+
+impl<T: Into<String>> From<T> for Unchanged {
+    fn from(why: T) -> Self {
+        Self::Failed(why.into())
+    }
+}
+
+/// Open the service for exactly these forms. Every request waits for the change. `leave` has the
+/// kinds that the operator gives up: their records stay, and nobody reaches them. A kind that
+/// has records and is neither in the forms nor given up stops the change. Other forms can say
+/// another thing about a record that is there. `said` reads that from the values of these kinds,
+/// which only the host opens, while nobody can write.
 pub fn activate_people(
     db: &mut Client,
     plan: &Plan<'_>,
     expected: i64,
     forms: &Forms<'_>,
-) -> Result<i64, String> {
+    leave: &[i64],
+    said: impl FnOnce(&[i64]) -> Result<Vec<Said>, String>,
+) -> Result<i64, Unchanged> {
     let schema = plan.schema()?;
     let mut tx = lock_grants(db, plan, &schema)?;
     let issues = findings(&mut tx, plan, &schema)?;
     if !issues.is_empty() {
-        return Err(issues.join(" "));
+        return Err(issues.join(" ").into());
+    }
+    let own: Vec<_> = forms.kinds.iter().map(|kind| kind.kind).collect();
+    // A kind is a number of 64 bits here, and 0 is none. Two kinds with one number would be one.
+    let mut known = std::collections::BTreeSet::from([0]);
+    if !own.iter().all(|kind| known.insert(*kind)) {
+        return Err(Unchanged::Refused("Two kinds of record get the same number in the database with this key, so nothing has changed. Give one of them another name.".into()));
+    }
+    tx.execute(
+        &format!(
+            "DELETE FROM {schema}.kinds c WHERE c.kind <> ALL ($1::bigint[]) AND (c.kind = ANY ($2::bigint[])
+               OR NOT EXISTS (SELECT FROM {schema}.records r WHERE r.kind = c.kind))"
+        ),
+        &[&own, &leave],
+    )
+    .map_err(failure)?;
+    let others = tx
+        .query_one(
+            &format!("SELECT EXISTS (SELECT FROM {schema}.kinds c WHERE c.kind <> ALL ($1::bigint[]))"),
+            &[&own],
+        )
+        .map_err(failure)?;
+    if others.get(0) {
+        return Err("A kind of record without a form has got records. Look again.".into());
+    }
+    let before = kind_rows(&mut tx, &schema)?;
+    for kind in forms.kinds {
+        tx.execute(
+            &format!(
+                "INSERT INTO {schema}.kinds (kind, parent, lowest, share, owned, said, sealed) VALUES ($1, $2, $3, $4, $5, $6, $7)
+                 ON CONFLICT (kind) DO UPDATE SET parent = EXCLUDED.parent, lowest = EXCLUDED.lowest,
+                   share = EXCLUDED.share, owned = EXCLUDED.owned, said = EXCLUDED.said, sealed = EXCLUDED.sealed"
+            ),
+            &[&kind.kind, &kind.parent, &kind.lowest, &kind.share, &kind.owned, &kind.said, &kind.sealed],
+        )
+        .map_err(failure)?;
     }
     let row = tx
         .query_opt(
             &format!(
-                "UPDATE ONLY {schema}.contract
-                 SET grant_epoch=grant_epoch+1, grant_digest=$1, share=$2, owned=$3
-                 WHERE singleton AND grant_epoch=$4 RETURNING grant_epoch"
+                "UPDATE ONLY {schema}.contract SET grant_epoch=grant_epoch+1, grant_digest=$1
+                 WHERE singleton AND grant_epoch=$2 RETURNING grant_epoch"
             ),
-            &[&forms.digest, &forms.share, &forms.owned, &expected],
+            &[&forms.digest, &expected],
         )
         .map_err(failure)?
         .ok_or("Grant epoch changed. Audit before retrying.")?;
+    let others = said_otherwise(&before, forms);
+    if !others.is_empty() {
+        say_again(&mut tx, &schema, &said(&others)?)?;
+    }
     tx.commit().map_err(failure)?;
     Ok(row.get(0))
+}
+
+/// Reading every record takes time, and most changes of the forms are about something else.
+fn said_otherwise(before: &[KindRow], forms: &Forms<'_>) -> Vec<i64> {
+    let other = |kind: &&KindRow| before.iter().any(|old| old.kind == kind.kind && old.said != kind.said);
+    forms.kinds.iter().filter(other).map(|kind| kind.kind).collect()
+}
+
+/// How many records of each of these kinds everybody would see after a change that nobody could
+/// see before, and how many no longer. What lies in a record that comes or goes is among them.
+pub fn seen(db: &mut Client, plan: &Plan<'_>, said: &[Said], open: &[i64]) -> Result<Vec<(i64, i64, i64)>, String> {
+    let schema = plan.schema()?;
+    let entities: Vec<_> = said.iter().map(|one| one.entity.clone()).collect();
+    let shown: Vec<_> = said.iter().map(|one| one.shown).collect();
+    let sql = format!(
+        "WITH s AS (SELECT r.entity_key, r.shown AS was, coalesce(x.shown, r.shown) AS now FROM {schema}.records r
+           LEFT JOIN unnest($1::bytea[], $2::boolean[]) AS x(entity, shown) ON x.entity = r.entity_key),
+         p AS (SELECT r.kind, bool_and(s.was) AS was, bool_and(s.now) AS now FROM {schema}.records r
+           CROSS JOIN unnest(r.above || r.entity_key) AS e(entity) JOIN s ON s.entity_key = e.entity
+           WHERE r.kind = ANY ($3::bigint[]) GROUP BY r.entity_key, r.kind)
+         SELECT kind, count(*) FILTER (WHERE now AND NOT was), count(*) FILTER (WHERE was AND NOT now) FROM p GROUP BY kind"
+    );
+    let rows = db.query(&sql, &[&entities, &shown, &open]).map_err(failure)?;
+    Ok(rows.iter().map(|row| (row.get(0), row.get(1), row.get(2))).collect())
+}
+
+fn say_again(tx: &mut Transaction<'_>, schema: &str, said: &[Said]) -> Result<(), Unchanged> {
+    let column = |own: fn(&Said) -> Vec<u8>| said.iter().map(own).collect::<Vec<_>>();
+    let (entities, names) = (column(|one| one.entity.clone()), column(|one| one.name.clone()));
+    let sealed = column(|one| one.sealed.clone());
+    let shown: Vec<_> = said.iter().map(|one| one.shown).collect();
+    // A new name can be the old one of another record.
+    tx.execute(&format!("UPDATE {schema}.records SET name = '' WHERE entity_key = ANY ($1::bytea[])"), &[&entities])
+        .map_err(failure)?;
+    // PostgreSQL would refuse the second one without saying which it is.
+    let taken = tx
+        .query(&format!("SELECT name FROM {schema}.records WHERE name = ANY ($1::bytea[]) AND octet_length(name) = 32"), &[&names])
+        .map_err(failure)?;
+    let mut known: std::collections::BTreeSet<Vec<u8>> = taken.iter().map(|row| row.get(0)).collect();
+    if let Some(one) = said.iter().find(|one| !one.name.is_empty() && !known.insert(one.name.clone())) {
+        return Err(Unchanged::Refused(format!(
+            "name.field · {} has the same name as another record in the same one, so nothing has changed. Give one of them another text there first, in the service that runs.",
+            one.key
+        )));
+    }
+    let set = format!(
+        "UPDATE {schema}.records r SET shown = x.shown, name = x.name, sealed = CASE x.sealed WHEN '' THEN r.sealed ELSE x.sealed END
+         FROM unnest($1::bytea[], $2::boolean[], $3::bytea[], $4::bytea[]) AS x(entity, shown, name, sealed) WHERE r.entity_key = x.entity"
+    );
+    tx.execute(&set, &[&entities, &shown, &names, &sealed]).map_err(failure)?;
+    Ok(())
+}
+
+/// A record that an operator starts, with its owner. The host has sealed every part.
+pub struct Start<'a> {
+    pub entity: &'a [u8],
+    pub kind: i64,
+    pub record: &'a [u8],
+    pub person: &'a [u8],
+    pub grant: &'a [u8],
+    pub history: &'a [u8],
+    /// 3 for its owner. `aivk dev` also gives the lower roles.
+    pub role: i16,
+}
+
+/// Give a record without a parent to a person, and make it if it is not there. It has no value
+/// before its owner stores one. Whoever owned it before has no role in it any more. The answer
+/// says whether it is new.
+pub fn own_record(db: &mut Client, plan: &Plan<'_>, start: &Start<'_>) -> Result<bool, String> {
+    let schema = plan.schema()?;
+    let mut tx = change_people(db, plan, &schema)?;
+    let rules = tx
+        .query_opt(
+            &format!("SELECT parent, owned FROM {schema}.kinds WHERE kind = $1"),
+            &[&start.kind],
+        )
+        .map_err(failure)?
+        .ok_or("The forms of this project are not active. Run aivk grants first.")?;
+    if (rules.get::<_, i64>(0), rules.get::<_, i32>(1)) != (0, 0) {
+        return Err("People create such a record in the service, so an operator gives none away.".into());
+    }
+    let made = tx
+        .execute(
+            &format!(
+                "INSERT INTO {schema}.records (entity_key, kind, parent, above, seq, shown, name, sealed)
+                 VALUES ($1, $2, '', '{{}}', nextval('{schema}.{}'), false, '', $3) ON CONFLICT DO NOTHING",
+                people::SEQUENCE
+            ),
+            &[&start.entity, &start.kind, &start.record],
+        )
+        .map_err(failure)?;
+    tx.execute(
+        &format!("DELETE FROM {schema}.grants WHERE entity_key = $1 AND ((role = 3 AND $3::smallint = 3) OR person = $2)"),
+        &[&start.entity, &start.person, &start.role],
+    )
+    .map_err(failure)?;
+    tx.execute(
+        &format!(
+            "INSERT INTO {schema}.grants (entity_key, person, kind, parent, role, seq, sealed)
+             VALUES ($1, $2, $3, '', $5, nextval('{schema}.{}'), $4)",
+            people::SEQUENCE
+        ),
+        &[&start.entity, &start.person, &start.kind, &start.grant, &start.role],
+    )
+    .map_err(failure)?;
+    tx.execute(
+        &format!(
+            "INSERT INTO {schema}.{} (at, entity_key, person, role, actor, sealed) VALUES (now(), $1, $2, $4, $2, $3)",
+            people::HISTORY
+        ),
+        &[&start.entity, &start.person, &start.history, &start.role],
+    )
+    .map_err(failure)?;
+    tx.commit().map_err(failure)?;
+    Ok(made == 1)
 }
 
 /// The rows of a token, which only the host of the service can seal.
@@ -836,13 +1059,6 @@ fn change_people<'a>(
 pub fn add_token(db: &mut Client, plan: &Plan<'_>, row: &Token<'_>) -> Result<bool, String> {
     let schema = plan.schema()?;
     let mut tx = change_people(db, plan, &schema)?;
-    tx.execute(
-        &format!(
-            "INSERT INTO {schema}.people (person, owned) VALUES ($1, 0) ON CONFLICT DO NOTHING"
-        ),
-        &[&row.person],
-    )
-    .map_err(failure)?;
     let added = tx
         .execute(
             &format!(

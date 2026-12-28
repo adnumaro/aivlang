@@ -124,6 +124,10 @@ fn a_visitor_reads_what_is_public() {
         assert_eq!(get("", path), lost("A visitor"), "{path}");
         assert_eq!(get(&f.owner, path), lost("Signed in"), "{path}");
     }
+    let stranger = f.stranger.as_str();
+    for (token, path) in [("", TASK), (stranger, TASK), ("", "/tasks/ungranted"), (stranger, "/tasks/ungranted")] {
+        request(url, token, "GET", path, "", 403);
+    }
     request(url, &f.owner, "PUT", TASK, VALUE, 200);
     for token in ["", "nonsense", &secret(), &f.member] {
         assert_eq!(get(token, "/desk/a/"), one("notes hidden"));
@@ -159,32 +163,19 @@ fn a_visitor_reads_what_is_public() {
             assert_eq!(page(url, other, path, &tag).0, 200, "{path}");
         }
     }
-    // The route in JSON is for people of the service.
-    request(url, "", "GET", TASK, "", 403);
-}
-
-/// The same with records that people create, and with their names in the file of the operator.
-#[test]
-fn a_visitor_reads_what_is_public_in_a_record_of_its_own() {
-    let f = Fixture::new();
-    let (project, policy) = deploy_tasks(&f, |root| {
-        projects::public(root);
-        projects::fill(root, "web/tasks", &["owned=2"]);
-    });
-    f.replace_directory(&owned::directory(&f, &policy));
-    f.activate(&project, 0);
-    let host = f.start(&project);
-    let url = host.address.as_str();
-    let body = VALUE.replace(r#""version":0,"#, "");
-    let made = request(url, &f.owner, "POST", "/tasks", &body, 200);
-    let one = format!("/desk/{}/", made["key"].as_str().unwrap());
-    let shown = |notes: &str| (200, format!("<h1>Paint &lt;it&gt;</h1><p>Version 1, {notes}</p>"));
-    // The third person has a token and no records of their own.
-    for (token, notes) in [("", "notes hidden"), (&f.owner, PRIVATE), (&f.editor, "notes hidden"), (&f.member, "notes hidden")] {
-        let (code, _, main) = page(url, token, &one, "");
-        assert_eq!((code, main), shown(notes));
-        assert_eq!(page(url, token, "/desk/other/", "").0, 404);
+    // The route in JSON says the same as the page. A token that nobody has is no visitor there.
+    for token in ["", stranger] {
+        assert_eq!(request(url, token, "GET", TASK, "", 200), json!({"key":"a","version":1,"value":{"title":"Paint <it>"}}));
     }
+    assert_eq!(request(url, &f.owner, "GET", TASK, "", 200)["value"]["notes"], PRIVATE);
+    request(url, &secret(), "GET", TASK, "", 403);
+    for (method, path, body) in [("PUT", TASK, VALUE), ("POST", "/tasks/a/estimate", r#"{"rate":2}"#)] {
+        for token in ["", stranger] {
+            request(url, token, method, path, body, 403);
+        }
+    }
+    request(url, "", "GET", "/tasks", "", 403);
+    assert_eq!(request(url, stranger, "GET", "/tasks", "", 200)["items"], json!([]));
 }
 
 const FORM: &str = "Content-Type: application/x-www-form-urlencoded\r\nSec-Fetch-Site: same-origin\r\n";
@@ -357,6 +348,7 @@ fn a_draft_is_not_public() {
     let draft = VALUE.replace("Open", "Draft");
     request(url, &f.owner, "PUT", TASK, &draft, 200);
     assert_eq!(page(url, "", "/desk/a/", "").0, 404);
+    request(url, "", "GET", TASK, "", 403);
     assert_eq!(page(url, &f.member, "/desk/a/", "").0, 200);
     // The host stops a view that reads for nobody what is for a person.
     assert_eq!(page(url, "", "/desk/", "").2, "<h1>Tasks</h1>");
@@ -366,6 +358,7 @@ fn a_draft_is_not_public() {
     f.activate(&project, 1);
     request(url, &f.editor, "POST", "/tasks/a/publish", r#"{"id":"out","version":1}"#, 200);
     assert_eq!(page(url, "", "/desk/a/", "").2, "<h1>Paint &lt;it&gt;</h1><p>Version 2, notes hidden</p>");
+    assert_eq!(request(url, "", "GET", TASK, "", 200)["value"], json!({"title":"Paint <it>"}));
 }
 
 /// Each question of a view is a transaction, so a page has a limit for them. The operator
@@ -383,6 +376,6 @@ fn a_page_asks_the_service_at_most_thirty_two_times() {
     host.child.kill().unwrap();
     let mut said = String::new();
     host.child.stderr.take().unwrap().read_to_string(&mut said).unwrap();
-    assert!(said.contains(r#""event":"page_failed""#) && said.contains(r#""page":"Many""#) && said.contains(r#""why":"asks""#), "{said}");
+    assert!(said.contains(r#""event":"page_failed""#) && said.contains(r#""page":"Many""#) && said.contains(r#""why":"asks""#) && said.contains(r#""limit":32"#), "{said}");
     assert!(!said.contains("none33") && !said.contains(&f.owner), "{said}");
 }

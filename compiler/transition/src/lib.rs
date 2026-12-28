@@ -17,8 +17,8 @@ pub use delivery::{Delivery, Exchange};
 use expression::{Boolean, Integer};
 use lexer::{Spanned, Token};
 pub use manifest::{
-    Access, Acts, Address, Encryption, Intent, Manifest, Pages, Policy, Postgres, Records, Seal,
-    Web, configuration, manifest, reserved_module, service_name, valid_name,
+    Access, Acts, Address, Encryption, Intent, KindForms, Manifest, Pages, Policy, Postgres,
+    Records, Seal, Served, Web, configuration, manifest, reserved_module, service_name, valid_name,
 };
 pub use outbound::{
     At, Call, Case, Choice, Destination, Fault, Field, Kind, Piece, Shape,

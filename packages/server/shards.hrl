@@ -49,9 +49,12 @@ gate_route({{collection, Limit}, Page}, Context, {shards, _, Nodes}) ->
     end, Records),
     Read = fun() -> shard_pages(?AIV_SHARDS, Nodes, Context, Page, Visible) end,
     shard_complete(Read, maps:keys(Visible), Limit, 0);
-gate_route({Key, Action}, {_, Ns, Digest, Directory} = Context, {shards, Ns, Nodes})
+gate_route({Key, Action}, {_, Ns, Digest, {_, _, Records} = Directory} = Context, {shards, Ns, Nodes})
         when is_binary(Key) ->
-    _ = gate_actor(Directory, Ns, Digest, Key),
+    %% Nobody makes the host look for a project that the file does not name. Where everybody may
+    %% read a part of one, the action itself says who gets what.
+    _ = gate_lookup(Key, Records),
+    _ = gate_open() orelse gate_actor(Directory, Ns, Digest, Key),
     Visit = fun(Id, Minimum) ->
         shard_attempt(Key, Id, Minimum, Action, Context, maps:get(Id, Nodes))
     end,

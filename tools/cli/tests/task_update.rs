@@ -16,7 +16,8 @@ fn votes(domain: &str, task: &str, cases: &[Value]) -> Vec<Value> {
     // The guarded service has no raw vote channel. Without its forms the program
     // has the local typed transaction adapter.
     let example = std::path::Path::new("../../examples/tasks");
-    fs::copy(example.join("aiv.toml"), dir.path().join("aiv.toml")).unwrap();
+    let config = fs::read_to_string(example.join("aiv.toml")).unwrap();
+    fs::write(dir.path().join("aiv.toml"), format!("entry = \"task\"\n{config}")).unwrap();
     let modules = "contracts/modules";
     projects::copy(&example.join(modules), &dir.path().join(modules));
 

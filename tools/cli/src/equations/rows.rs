@@ -410,13 +410,19 @@ impl<'a> Reader<'a> {
         named && field && self.partner[open].is_some()
     }
 
-    /// `x = 1 -> "a"` compares. It binds nothing.
+    /// `x = 1 -> "a"` compares. It binds nothing. In `x = f(1) [x] Error(Nil) -> []` another
+    /// value starts before the arrow, which belongs to the next row of a case around this one.
     fn compares(&self, equal: usize) -> bool {
         use Token::*;
+        let arrow = |i: usize| self.tokens[i].1 == RArrow || word(&self.tokens[i]) == "then";
+        // After a name it can be an argument, as in `x = f y -> "a"`.
+        let value = |i: usize| {
+            self.seam(equal + 1, i) && !matches!(self.tokens[i - 1].1, Name { .. })
+        };
         let next = self.find(equal..self.tokens.len(), |i| {
-            matches!(self.tokens[i].1, NewLine | RArrow) || word(&self.tokens[i]) == "then"
+            self.tokens[i].1 == NewLine || arrow(i) || value(i)
         });
-        next.is_some_and(|i| self.tokens[i].1 != NewLine)
+        next.is_some_and(arrow)
     }
 
     fn bindings(&self, range: Range<usize>, last: bool) -> Option<Body> {

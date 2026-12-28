@@ -318,7 +318,7 @@ mod compiled {
         assert!(out.status.success(), "{name} {out:?}");
         let out = command("escript")
             .arg("tests/fixtures/revision_scope.escript")
-            .arg(root.join(name).join("build/review.escript"))
+            .arg(root.join(name).join("build/document.escript"))
             .output()
             .unwrap();
         assert!(out.status.success(), "{name} {out:?}");

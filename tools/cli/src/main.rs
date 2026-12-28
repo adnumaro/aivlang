@@ -42,6 +42,7 @@ mod inputs;
 #[cfg(feature = "javascript")]
 mod javascript;
 mod judge;
+mod kinds;
 mod library;
 mod loops;
 mod once;
@@ -237,6 +238,16 @@ enum PeopleChange {
         #[arg(long)]
         one_token: bool,
     },
+    /// Start a record that nobody can create in the service, as shop=main, and give it to its
+    /// owner. The owner of one that is there already loses it.
+    Own {
+        name: String,
+        /// The kind of the record and its key.
+        #[arg(value_name = "KIND=KEY")]
+        record: String,
+        #[command(flatten)]
+        db: database::Target,
+    },
     /// Print a line for each person with a token or records: the name, the tokens and the records.
     List {
         #[command(flatten)]
@@ -247,7 +258,7 @@ enum PeopleChange {
 impl PeopleChange {
     fn db(&self) -> &database::Target {
         match self {
-            Self::Add { db, .. } | Self::Remove { db, .. } | Self::List { db } => db,
+            Self::Add { db, .. } | Self::Remove { db, .. } | Self::Own { db, .. } | Self::List { db } => db,
         }
     }
 }
@@ -561,9 +572,6 @@ enum Action {
         /// Upgrade a stopped pre-epoch guarded ledger. Grants start disabled.
         #[arg(long, conflicts_with = "dry_run")]
         upgrade_access: bool,
-        /// Keep the people and their grants in this new namespace, and not in the file of the operator.
-        #[arg(long, conflicts_with = "upgrade_access")]
-        people_in_database: bool,
     },
     /// List, add or remove the people of a namespace that keeps its people in the database.
     People {
@@ -574,12 +582,17 @@ enum Action {
     Grants {
         #[command(flatten)]
         db: database::Target,
-        /// Current grant epoch reported by audit.
-        #[arg(long)]
-        expect: i64,
+        /// Current grant epoch. Without it nothing changes, and the command says which one it is and
+        /// how many records would become visible to everybody or stop being it.
+        #[arg(long, required_if_eq("disable", "true"))]
+        expect: Option<i64>,
         /// Disable without reading the identity directory.
         #[arg(long)]
         disable: bool,
+        /// Go on without a kind of record that the forms no longer have. Its records stay in the
+        /// database, and nobody reaches them.
+        #[arg(long, value_name = "KIND")]
+        leave: Vec<String>,
     },
     /// Collect a redacted engineering record or verify a separately retained digest.
     Evidence(assurance::Args),
@@ -1035,7 +1048,7 @@ fn execute(
             | Migrate { .. }
             | Grants { disable: false, .. }
             | People {
-                change: PeopleChange::Add { .. } | PeopleChange::Remove { .. }
+                change: PeopleChange::Add { .. } | PeopleChange::Remove { .. } | PeopleChange::Own { .. }
             }
             | Rebalance { .. }
             | Provision { .. }
@@ -1084,16 +1097,24 @@ fn execute(
             db,
             dry_run,
             upgrade_access,
-            people_in_database,
-        } => db.deploy(&app, *dry_run, *upgrade_access, *people_in_database)?,
+        } => db.deploy(&app, *dry_run, *upgrade_access)?,
         #[cfg(feature = "server")]
         People {
             change: PeopleChange::List { db },
         } => db.list_people(&app)?,
         #[cfg(feature = "server")]
+        People {
+            change: PeopleChange::Own { name, record, db },
+        } => {
+            let Some((kind, key)) = record.split_once('=') else {
+                return Err(Diagnostic::project("P430", "Name the kind of the record and its key, as shop=main."));
+            };
+            db.own(&app, name, kind, key)?
+        }
+        #[cfg(feature = "server")]
         People { change } => {
             let own = match change {
-                PeopleChange::List { .. } => unreachable!("listed above"),
+                PeopleChange::List { .. } | PeopleChange::Own { .. } => unreachable!("above"),
                 PeopleChange::Add { name, .. } => {
                     database::People::Add(name, database::token_fingerprint()?)
                 }
@@ -1112,7 +1133,8 @@ fn execute(
             db,
             expect,
             disable,
-        } => db.grants(&app, *expect, *disable)?,
+            leave,
+        } => db.grants(&app, *expect, *disable, leave)?,
         #[cfg(feature = "server")]
         Audit {
             db,
@@ -1271,8 +1293,11 @@ fn execute(
             if let Some(web) = &app.web {
                 info["web"] = web.report.clone();
             }
+            if let Some(rows) = &app.rows {
+                info["records"] = rows.report.clone();
+            }
             if let Some(site) = &app.pages {
-                info["pages"] = site.report(app.gate.as_ref());
+                info["pages"] = site.report(&app.kinds);
             }
             if let Some(acts) = &app.acts {
                 info["acts"] = acts.report(app.pages.as_ref());
@@ -1324,16 +1349,23 @@ fn execute(
                 for page in &site.pages {
                     let row = page.effects.iter().map(|effect| Name(effect).into());
                     let address = &show::Message::from(page.shown());
-                    let who = match (page.reads(), &app.gate) {
-                        (true, Some(gate)) => {
-                            let field = |(field, role): (&&str, &&str)| match *role {
+                    // With several kinds of record each field has the name of its kind in front.
+                    let read = app.kinds.iter().filter(|kind| page.reads_kind(&kind.name));
+                    let read: Vec<_> = read.flat_map(|kind| {
+                        let several = app.kinds.len() > 1;
+                        let own = move |field: &str| if several { format!("{}.{field}", kind.name) } else { field.to_owned() };
+                        kind.readers().into_iter().map(move |(field, role)| (own(field), role.to_owned()))
+                    }).collect();
+                    let who = match page.reads() {
+                        true => {
+                            let field = |(field, role): &(String, String)| match role.as_str() {
                                 "member" if page.closed => Name(field).into(),
                                 role => shown![Name(field), " (", Name(role), ")"],
                             };
                             let who = if page.closed { " · signed in" } else { " · everybody" };
-                            shown![who, " · can show ", Shown::list(gate.readers().iter().map(field), ", ")]
+                            shown![who, " · can show ", Shown::list(read.iter().map(field), ", ")]
                         }
-                        _ => shown![""],
+                        false => shown![""],
                     };
                     show::say(shown!["  ", Name(&page.name), " ", address, " ! {", Shown::list(row, ", "), "}", who]);
                 }
@@ -1411,7 +1443,7 @@ fn execute(
                 ));
             }
             if let Some(path) = https
-                && (app.web.is_none() || !path.is_absolute())
+                && (!app.service() || !path.is_absolute())
             {
                 return Err(Diagnostic::project(
                     "I004",

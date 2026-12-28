@@ -107,19 +107,21 @@ impl<'ast> Visit<'ast> for Literals {
 /// The time at which the clock of a walk stands still (`runtime::assemble`).
 const NOW: i64 = 1_767_225_600;
 
-/// What the rule of the service and the view compare, and the pages that the contract names in
-/// `write`.
+/// What the rules, the operations and the view of the service compare, and the pages that the
+/// contract names in `write`.
 fn given(app: &Checked, functions: &Functions, site: &Site) -> String {
-    let main = format!("{}.main", app.entry);
+    let rules = app.kinds.iter().map(|kind| kind.main());
+    let operations = app.kinds.iter().flat_map(|kind| kind.operations.values());
+    let deciding: Vec<_> = rules.chain(operations.map(|own| own.function.clone())).collect();
     let mut found = Literals::default();
-    let rule = super::reached(functions, vec![main.clone()]);
+    let rule = super::reached(functions, deciding.clone());
     let own = [
         Some(&site.view),
         site.missing.as_ref(),
         site.sign_in.as_ref(),
     ];
     let view = super::reached(functions, own.into_iter().flatten().cloned().collect());
-    if app.web.is_some() {
+    if app.service() {
         for (own, is_view) in [(&rule, false), (&view, true)] {
             let texts = found.texts.clone();
             found.view = is_view;
@@ -138,7 +140,7 @@ fn given(app: &Checked, functions: &Functions, site: &Site) -> String {
                 .get(name)
                 .is_some_and(|all| all.contains("Clock"))
         };
-        if clock(&main) || clock(&site.view) {
+        if deciding.iter().any(clock) || clock(&site.view) {
             found.numbers.insert(NOW);
         }
     }
@@ -152,12 +154,27 @@ fn given(app: &Checked, functions: &Functions, site: &Site) -> String {
             format!("'{}':'{name}'()", backend::beam_name(module))
         }
     };
+    // A service whose people stand in a file has no list of its kinds.
+    let only = match (&app.rows, &app.kinds[..]) {
+        (None, [kind]) => format!("walk_only() -> {}.\n", binary(&kind.name)),
+        (Some(_), _) => format!("walk_people() -> [{}].\nwalk_loads() -> [{}].\n", people(app).join(","), loads(app)),
+        _ => String::new(),
+    };
     format!(
-        "walk_words() -> [{}].\nwalk_numbers() -> [{}].\nwalk_written() -> {written}.\nwalk_tags() -> [{}].\n",
+        "{only}walk_words() -> [{}].\nwalk_numbers() -> [{}].\nwalk_written() -> {written}.\nwalk_tags() -> [{}].\n",
         texts.join(","),
         numbers.join(","),
         app.acts.as_ref().map_or_else(String::new, Acts::tags)
     )
+}
+
+fn loads(app: &Checked) -> String {
+    let each = app.kinds.iter().flat_map(|kind| kind.loads().into_iter().map(move |load| (kind, load)));
+    let each = each.map(|(kind, (name, before, wanted, single))| {
+        let before: Vec<_> = before.into_iter().map(binary).collect();
+        format!("{{{},{},[{}],{},{single}}}", binary(&kind.name), binary(name), before.join(","), binary(wanted))
+    });
+    each.collect::<Vec<_>>().join(",")
 }
 
 /// The program that gives one page after the other.
@@ -545,6 +562,8 @@ impl Walk {
 fn who(person: &str) -> String {
     match person {
         "nobody" => "somebody who has not signed in".into(),
+        "newcomer" => "somebody who has just signed in and has nothing yet".into(),
+        "person" => "somebody who has only records of their own".into(),
         "editor" => "an editor".into(),
         "owner" => "the owner".into(),
         other => format!("a {other}"),
@@ -615,7 +634,7 @@ fn repair(why: &str) -> &'static str {
             "A served page has a second and 32 MB for every value, so show fewer things on one page or compute less for each."
         }
         "asks" => {
-            "A page may ask 32 times. Read the records with list, which asks once, and not one by one."
+            "A page may ask 32 times. A list asks once, however many records it has."
         }
         _ => {
             "The service accepts the records that this page shows, so the view needs a row for each of them."
@@ -856,7 +875,7 @@ impl<'a> Tour<'a> {
                 let kind = &walk.read[&way.to].as_ref().expect("a page").1;
                 let once = format!("{place:?}{kind}");
                 let empty = match self.world {
-                    "empty" => ", as long as there is no record",
+                    "empty" => ", as long as nobody has added a record",
                     _ => "",
                 };
                 walk.say("Y014", "lost-page", once, place.clone(), &way.from, format!("{} leads to {to}, and {} gets no page there{empty}, because the view gives an Error. Leave the link out where there is nothing to show, or give the page a text for this case.", way.from, who(self.person)));
@@ -955,6 +974,45 @@ fn titles(walk: &mut Walk, seen: &[Seen]) {
     }
 }
 
+/// Every address of a page with the key of a record in its path, once for each record.
+fn keyed(page: &crate::pages::Page, known: &BTreeMap<&str, Vec<&str>>) -> BTreeSet<String> {
+    let first = |kind: &str| known.get(kind).and_then(|keys| keys.first()).copied();
+    let kinds = page.records().into_iter();
+    let each = kinds.flat_map(|own| {
+        let keys = known.get(own).into_iter().flatten().copied();
+        keys.filter_map(move |key| {
+            page.filled(&|kind| match kind == own {
+                true => Some(key.to_owned()),
+                false => first(kind).map(str::to_owned),
+            })
+        })
+    });
+    each.collect()
+}
+
+/// Everybody who has other rights than the one before.
+fn people(app: &Checked) -> Vec<&'static str> {
+    let shared = match &app.gate {
+        Some(gate) => {
+            let owned = app.web.as_ref().is_some_and(|web| !web.report["owned"].is_null());
+            !owned || gate.policy.share.is_some()
+        }
+        None => app.kinds.iter().any(|kind| kind.share().is_some()),
+    };
+    let owned = app.kinds.iter().any(|kind| kind.owned().is_some());
+    // An operator starts some records, and then most people have no role on them.
+    let started = app.rows.is_some()
+        && app.kinds.iter().any(|kind| kind.within.is_none() && kind.owned().is_none());
+    let mut all = vec!["nobody"];
+    if app.service() {
+        all.extend((app.rows.is_some() && app.kinds.len() > 1).then_some("newcomer"));
+        all.extend((started && owned).then_some("person"));
+        all.extend(shared.then_some(["member", "editor"]).into_iter().flatten());
+        all.push("owner");
+    }
+    all
+}
+
 /// Walk through the pages of a project. The answer says whether all of them are right.
 pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagnostic> {
     let Some(site) = &app.pages else {
@@ -967,7 +1025,13 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
     let mut program = Program::start(app, &given(app, &functions, site))?;
     let records = program.answer()?;
     let mut missing: Vec<_> = records.text.lines().map(str::to_owned).collect();
+    let keys = program.answer()?;
+    let mut known_keys = BTreeMap::<&str, Vec<&str>>::new();
+    for (kind, key) in keys.text.lines().filter_map(|line| line.split_once('\t')) {
+        known_keys.entry(kind).or_default().push(key);
+    }
     let written = program.answer()?;
+    let many = program.answer()?;
     let mut starts: Vec<_> = site
         .pages
         .iter()
@@ -975,22 +1039,13 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
         .collect();
     starts.extend(written.text.lines().map(str::to_owned));
 
-    let service = app.web.is_some();
+    let service = app.service();
     let known: usize = records.address.parse().unwrap_or_default();
-    let own = (1..known).map(|at| format!("r{at:03}"));
-    let theirs = (known > 0).then(|| "theirs".to_owned());
-    let keys = own.chain(theirs);
     let plan = Plan {
         site,
         acts: app.acts.as_ref(),
         starts,
-        keyed: keys
-            .flat_map(|key| {
-                site.pages
-                    .iter()
-                    .filter_map(move |page| page.filled(Some(&key)))
-            })
-            .collect(),
+        keyed: site.pages.iter().flat_map(|page| keyed(page, &known_keys)).collect(),
         word: written.address,
         places: functions
             .iter()
@@ -1001,16 +1056,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
             .collect(),
         limit: args.limit,
     };
-    let people = match (&app.web, &app.gate) {
-        // Nobody can share a record there, so only its owner has a role.
-        (Some(web), Some(gate))
-            if !web.report["owned"].is_null() && gate.policy.share.is_none() =>
-        {
-            vec!["nobody", "owner"]
-        }
-        (Some(_), _) => vec!["nobody", "member", "editor", "owner"],
-        _ => vec!["nobody"],
-    };
+    let people = people(app);
     let worlds: &[&str] = if service {
         &["empty", "full"]
     } else {
@@ -1020,6 +1066,15 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
         looks: app.statics.as_ref().map(crate::pages::Files::looks),
         ..Walk::default()
     };
+    for line in many.text.lines() {
+        let [kind, name, of, field, wanted, limit, most] = line.split('\t').collect::<Vec<_>>()[..] else { continue };
+        let place = plan.places.get(&format!("{of}.main")).cloned();
+        let message = format!(
+            "{kind}.{name} gets each {wanted} that a {of} names, and the service gives one operation at most {limit} records in all. The rule accepts a {of} with {} in {field}, and the service refuses {kind}.{name} for it each time. Let the rule refuse it before, as list.length(next.{field}) <= {most}.",
+            most.parse::<usize>().unwrap_or_default() + 1
+        );
+        walk.say("Y020", "too-many-records", line.to_owned(), place, "", message);
+    }
     let mut tours: Vec<_> = people
         .iter()
         .flat_map(|who| worlds.iter().map(|world| Tour::new(who, world)))
@@ -1238,11 +1293,7 @@ pub(crate) fn run(root: &Path, app: &Checked, args: &Args) -> Result<bool, Diagn
     if !complete {
         say(shown!["Not shown · ", Shown::list(out.into_iter(), " · ")]);
     }
-    if app
-        .web
-        .as_ref()
-        .is_some_and(|web| !web.report["collection"].is_null())
-    {
+    if app.kinds.iter().any(|kind| !kind.lists.is_empty()) {
         say("The walk divides a list into pages itself. Which record and which field a person gets comes from the service.".into());
     }
     Ok(good)

@@ -17,7 +17,7 @@ use std::{
 const NEXT: &str = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210";
 
 /// Give the project another key and cipher. The command still has to run.
-fn renew(app: &mut App) -> (Command, String) {
+pub(super) fn renew(app: &mut App) -> (Command, String) {
     let root = app.project().to_owned();
     let previous = root.join("previous.toml");
     let config = fs::read_to_string(root.join("aiv.toml")).unwrap();
@@ -35,13 +35,13 @@ fn renew(app: &mut App) -> (Command, String) {
 }
 
 /// A way to PostgreSQL that stops the first message with `needle`.
-struct Between {
-    port: u16,
-    stopped: Receiver<()>,
-    go: Sender<bool>,
+pub(super) struct Between {
+    pub(super) port: u16,
+    pub(super) stopped: Receiver<()>,
+    pub(super) go: Sender<bool>,
 }
 
-fn between(app: &App, needle: &'static str) -> Between {
+pub(super) fn between(app: &App, needle: &'static str) -> Between {
     let place = app.space.url("serve");
     let place = place.split_once('@').unwrap().1.split_once('/').unwrap().0;
     let place = place.to_owned();
@@ -84,7 +84,7 @@ fn between(app: &App, needle: &'static str) -> Between {
     Between { port, stopped, go }
 }
 
-const WAIT: Duration = Duration::from_secs(30);
+pub(super) const WAIT: Duration = Duration::from_secs(30);
 
 #[test]
 fn another_key_keeps_tokens_roles_records_and_receipts() {
@@ -202,8 +202,8 @@ fn another_key_keeps_tokens_roles_records_and_receipts() {
         1
     );
 
-    // Carol had only a role, so the rebuilt table has no row for her until now.
-    assert_eq!(app.space.one::<i64>("SELECT count(*) FROM $S.people"), 2);
+    // Only somebody who has created records has a row with their number.
+    assert_eq!(app.space.one::<i64>("SELECT count(*) FROM $S.people"), 1);
     app.add("carol", "carol");
     assert_eq!(host.keys("carol"), [one.as_str()]);
     let remove = &mut app.command(&["people", "remove", "bob"]);
@@ -213,7 +213,7 @@ fn another_key_keeps_tokens_roles_records_and_receipts() {
     // The old copies are of no use: Bob's token and both roles stay away.
     app.space.run(
         "INSERT INTO $S.tokens SELECT * FROM kept_$S.tokens;
-         INSERT INTO $S.grants SELECT entity_key, person, role, seq + 1000, sealed FROM kept_$S.grants;
+         INSERT INTO $S.grants SELECT entity_key, person, kind, parent, role, seq + 1000, sealed FROM kept_$S.grants;
          DROP SCHEMA kept_$S CASCADE",
     );
     host.denied("bob", "GET", "", &Value::Null);
@@ -310,7 +310,7 @@ fn a_row_that_does_not_open_is_named_and_removed_and_then_the_key_changes() {
     let id = "decode(repeat('cd', 32), 'hex')";
     app.space.run(&format!(
         "INSERT INTO $S.tokens VALUES ({id}, {id}, {junk});
-         INSERT INTO $S.grants VALUES ({id}, {id}, 3, 1000, {junk});
+         INSERT INTO $S.grants VALUES ({id}, {id}, (SELECT min(kind) FROM $S.kinds), '', 3, 1000, {junk});
          INSERT INTO $S.grant_history VALUES (now(), {id}, {id}, 1, {id}, {junk});
          INSERT INTO $S.ledger VALUES ({id}, {id}, 1, {junk})"
     ));
@@ -376,6 +376,8 @@ fn an_operator_lists_the_people() {
     let all = [
         json!({"person":"alice","records":1,"tokens":2}),
         json!({"person":"bob","records":0,"tokens":1}),
+        // An operator sees everybody who has a role, also without a token.
+        json!({"person":"carol","records":0,"tokens":0}),
     ];
     assert_eq!(list(&app), all);
     let (mut migrate, _) = renew(&mut app);

@@ -113,7 +113,13 @@ fn vote_types_never_come_from_argument_names_fields_or_extra_authority() {
         error(config, DOMAIN, task, code);
     };
     check("D004", "main key next prior = Commit");
-    check("D004", &simple.replace("Task", "Status"));
+    // The rule of the record Task is in this module, and here it judges something else.
+    let dir = project(config, DOMAIN, &simple);
+    fs::write(dir.path().join("src/task.aivl"), simple.replace("Task", "Status")).unwrap();
+    assert_eq!(read(dir.path(), &["check", "--json"], false)["code"], "D004");
+    // A form for another record has its rule in another module.
+    let why = error(config, DOMAIN, &simple.replace("Task", "Status"), "A005");
+    assert!(why.contains("contracts/access/status.aivf") && why.contains("src/status.aivl"), "{why}");
     check(
         "D004",
         &format!("{} Commit", EXPLICIT.replace("key String", "key Int")),

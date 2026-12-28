@@ -13,11 +13,13 @@ const CHANGES: &str = "/projects/a/changes";
 const CAPTAIN_USES: &str = "/projects/a/sheets/captain/references";
 const NODE_USES: &str = "/projects/a/nodes/a/references";
 
-fn deploy_narrative(f: &Fixture, private: bool) -> (PathBuf, Value) {
+/// With a number each person creates that many projects of their own. Their names stand in the
+/// file of the operator, as everybody's in a service with lists inside a record.
+pub(super) fn deploy_narrative(f: &Fixture, owned: u8) -> (PathBuf, Value) {
     deploy_with(f, "narrative", |project| {
-        if private {
+        if owned > 0 {
             lists(project, &["rooms=false", "write=owner"]);
-            projects::fill(project, "web/projects", &["owned=1"]);
+            projects::fill(project, "web/projects", &["list=true", &format!("owned={owned}")]);
         }
     })
 }
@@ -52,7 +54,7 @@ fn deploy_with(
 }
 
 fn narrative(f: &Fixture) -> (PathBuf, Value) {
-    let (project, policy) = deploy_narrative(f, false);
+    let (project, policy) = deploy_narrative(f, 0);
     activate_narrative(f, project, policy)
 }
 
@@ -70,7 +72,7 @@ fn activate_narrative(f: &Fixture, project: PathBuf, policy: Value) -> (PathBuf,
     (project, grants)
 }
 
-fn seed() -> Value {
+pub(super) fn seed() -> Value {
     json!({"title":"Harbour","sheets":[],"flows":[],"nodes":[],"connections":[],"scenes":[],
            "layers":[], "pins":[], "notes":[{"id":"memo","text":PRIVATE}]})
 }
@@ -488,7 +490,7 @@ fn bounds_concurrent_edits_and_rechecks_grants_even_for_retries() {
 #[test]
 fn private_projects_isolate_identical_batch_ids_and_validate_creation() {
     let f = Fixture::new();
-    let (project, policy) = deploy_narrative(&f, true);
+    let (project, policy) = deploy_narrative(&f, 1);
     f.replace_directory(&owned::directory(&f, &policy));
     f.activate(&project, 0);
     let host = f.start(&project);

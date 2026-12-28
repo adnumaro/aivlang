@@ -1,0 +1,86 @@
+place = blog.key("main")
+
+view page!Read<blog>,Read<comment>,Read<post> = case page
+  Home(after) -> blog.get(place), post.public(place, after) |> home Ok
+  One(slug, after) -> case post.named(place, slug)
+    Ok(found) -> found, comment.public(found.key, after) |> one Ok
+    Error(Nil) -> Error(Nil)
+  Remark(key) -> case comment.get(key)
+    Ok(found) -> found |> remark Ok
+    Error(Nil) -> Error(Nil)
+  Desk(after) -> place, after |> post.list desk Ok
+
+home found page post.Listed = titled(found), [listed(map(page.items, entry)), older(page.next)] |> frame
+titled found = case found
+  Ok(blog.Found(value, ..)) -> value.name
+  Error(Nil) -> "A blog"
+listed items = case items
+  [] -> html.p("There is nothing here yet.")
+  _ -> html.ul(items)
+older next = case next
+  Ok(after) -> after |> Ok Home html.a("Older posts") html.p
+  Error(Nil) -> html.p("These are all.")
+entry found post.Found =
+  title = html.a(One(slug: found.value.slug, after: Error(Nil)), found.value.title)
+  [title, html.text(stated(found.value.status))] |> html.li
+stated status = case status
+  Draft -> ", a draft"
+  Published -> ""
+
+one found post.Found comments =
+  edit = html.form(Edit(key: found.key, title: found.value.title, body: found.value.body), editing)
+  say = html.form(Say(post: found.key, text: _), saying)
+  found.value.title, [html.p(found.value.body), turned(found), edit, html.h2("Comments"), said(comments), say] |> frame
+turned found post.Found = case found.value.status
+  Draft -> html.button(Publish(key: found.key, status: Published), "Publish")
+  Published -> html.button(Hide(key: found.key, status: Draft), "Take it back")
+said page comment.Listed = page.items |> map(spoken) listed
+spoken found comment.Found = Remark(found.key), found.value.text |> html.a html.li
+remark found comment.Found!Read<post> =
+  form = html.form(Correct(key: found.key, text: found.value.text), correcting)
+  found.value.text, [under(post.get(found.value.post)), form] |> frame
+under above = case above
+  Ok(post.Found(value, ..)) ->
+    title = html.a(One(slug: value.slug, after: Error(Nil)), value.title)
+    [html.text("A comment on "), title] |> html.p
+  Error(Nil) -> html.p("The post is not public any more.")
+desk page post.Listed =
+  form = html.form(Write(blog: place, slug: _, title: _, body: _, status: Draft), writing)
+  "Every post", [listed(map(page.items, entry)), more(page.next), form] |> frame
+more next = case next
+  Ok(after) -> after |> Ok Desk html.a("Older posts") html.p
+  Error(Nil) -> html.p("These are all.")
+
+writing _ slug title body _ = [html.input(slug, "Its word in the address", []), html.input(title, "Title", []), html.textarea(body, "Text", []), html.submit("Write the draft")]
+editing _ title body = [html.input(title, "Title", []), html.textarea(body, "Text", []), html.submit("Save the post")]
+saying _ text = [html.textarea(text, "Your comment", []), html.submit("Comment")]
+correcting _ text = [html.input(text, "Correct your comment", []), html.submit("Save the comment")]
+
+done act key page = case act
+  Write(slug, ..) -> html.done(One(slug, after: Error(Nil)), "Written. Only you and the other authors see it.")
+  Edit(..) -> html.done(page, "Saved.")
+  Publish(..) -> html.done(page, "Everybody can read it now.")
+  Hide(..) -> html.done(page, "Only the authors see it now.")
+  Say(..) -> html.done(page, "Thank you.")
+  Correct(..) -> html.done(page, "Saved.")
+refused _ why _ = case why
+  Ok("taken") -> html.wrong("slug", "Another post has this word.")
+  Ok("full") -> html.refused("You have written enough comments.")
+  _ -> html.refused("That is not possible.")
+say trouble _ = case trouble
+  Empty -> "Fill this in."
+  NoNumber -> "Write a whole number."
+  NoDay -> "Write a day."
+  NoChoice -> "Choose one."
+  Stale -> "Somebody changed this. Here it is as it is now, with your text."
+  SentBefore -> "You have sent this form before, with something else in it."
+  Unknown -> "We do not know whether that was saved. Look before you send it again."
+lost = frame("Nothing here", html.p("There is no page here for you."))
+enter _ = frame("Sign in", [])
+signing token = [html.password(token, "Your key", []), html.submit("Sign in")]
+frame title parts =
+  posts = Nil |> Error Home html.a("Posts")
+  authors = Nil |> Error Desk html.a("For authors")
+  nav = "Blog", [posts, authors] |> html.nav
+  footer = "Sign out" |> html.sign_out html.footer
+  Html(lang: "en", title, head: [], before: nav, main: [html.h1(title), html.sign_in("This key is not known.", signing), ..parts], after: footer)

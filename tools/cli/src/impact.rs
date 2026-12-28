@@ -146,6 +146,7 @@ fn compare(old: &Snapshot, new: &Snapshot) -> Result<Review, &'static str> {
         || old.app.reachable != new.app.reachable
         || old.app.mode != new.app.mode
         || old.app.vote_shape != new.app.vote_shape
+        || old.app.rows.as_ref().map(|r| &r.digest) != new.app.rows.as_ref().map(|r| &r.digest)
     {
         return Err("interface");
     }

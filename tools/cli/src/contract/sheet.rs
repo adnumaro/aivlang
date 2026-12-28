@@ -868,7 +868,7 @@ pub fn usage(root: &Path, whole: &str) -> Result<(), Diagnostic> {
     };
     let known = BTreeMap::from([(destination.to_owned(), d.clone())]);
     let policies = BTreeMap::from([("main".to_owned(), policy)]);
-    let names = Index::build(&BTreeMap::new(), &policies, &known, None)?;
+    let names = Index::build(&BTreeMap::new(), &policies, &known, &[])?;
     let of = |name: &str| names.spelled(&policies["main"], &own, name);
     let host = |name: &str| names.spelled(&policies["main"], outbound::OUTCOME, name);
     let record = input_type(call);

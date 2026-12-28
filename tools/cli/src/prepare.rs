@@ -102,7 +102,7 @@ pub(crate) fn javascript(plan: bool) -> Result<(), Diagnostic> {
 
 pub(crate) fn run(app: &Checked, infra: bool, plan: bool) -> Result<(), Diagnostic> {
     let required = external::required(app);
-    let server = infra || app.storage.is_some() || app.web.is_some();
+    let server = infra || app.storage.is_some() || app.service();
     let native = crate::project::declares_machine(&app.policies);
     if native && (server || !app.transitions.is_empty()) {
         return Err(Diagnostic::project(

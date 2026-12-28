@@ -33,12 +33,12 @@ run(["freeze", Dir, Pub, Cases, Project, Count, Steps]) ->
     ok = file:make_dir(Copy),
     ok = file:make_dir(path(Copy, "src")),
     {ok, Files} = file:list_dir(path(Project, "src")),
-    ["domain.aivl", "review.aivl"] = lists:sort(Files),
+    ["domain.aivl", "document.aivl"] = lists:sort(Files),
     lists:foreach(fun(F) -> write(path(Copy,F), read(path(Project,F))) end, sources()),
     Domain = read("examples/review/src/domain.aivl"),
     Domain = read(path(Copy, "src/domain.aivl")),
-    [Header | _] = binary:split(read("examples/review/src/review.aivl"), <<"=">>),
-    [Header, _] = binary:split(read(path(Copy, "src/review.aivl")), <<"=">>),
+    [Header | _] = binary:split(read("examples/review/src/document.aivl"), <<"=">>),
+    [Header, _] = binary:split(read(path(Copy, "src/document.aivl")), <<"=">>),
     Observer = evaluator(),
     Evaluator = compile_observer(),
     write(path(Dir,"evaluator"), Evaluator),
@@ -204,14 +204,14 @@ collect(Port, Acc) ->
     after 900000 -> error(timeout)
     end.
 
-sources() -> ["aiv.toml", "src/domain.aivl", "src/review.aivl"].
+sources() -> ["aiv.toml", "src/domain.aivl", "src/document.aivl"].
 inputs(Copy) -> maps:from_list([{list_to_binary(F), hash(read(path(Copy,F)))} || F <- sources()]).
 evaluator() ->
     Files = ["tools/cli/tests/access_postgres.rs","bench/observer/indices.escript",
              "bench/observer/operator.escript","bench/observer/policy.json" |
              filelib:wildcard("tools/cli/tests/observer/*.rs")],
     maps:from_list([{list_to_binary(F),hash(read(F))} || F <- Files]).
-program(Dir) -> path(Dir, "candidate/build/review.escript").
+program(Dir) -> path(Dir, "candidate/build/document.escript").
 path(Dir, Name) -> filename:join(Dir, Name).
 
 external(File) ->

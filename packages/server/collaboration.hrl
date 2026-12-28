@@ -459,8 +459,7 @@ live_peers(Root, Room, V) ->
 %% The digest also names whose share of the streams this one takes.
 live_reader(Owner, Headers, {events, Key, Name, Id}) ->
     Physical = doc_room_key(Key, Name, Id),
-    {Token, {Key, Action}} = gate_input(?HTTP_BODY(Headers, {presence, Key, Name, Id, read})),
-    Digest = binary:encode_hex(crypto:hash(sha256, Token), lowercase),
+    {Digest, {Key, Action}} = gate_input(?HTTP_BODY(Headers, {presence, Key, Name, Id, read})),
     {Digest, fun(Previous) ->
         Start = erlang:monotonic_time(microsecond),
         Check = fun(Directory, Ns, TokenDigest, Live) ->

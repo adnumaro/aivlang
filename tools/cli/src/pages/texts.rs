@@ -496,7 +496,7 @@ pub(crate) fn addresses(
     if !uses_html(app) {
         return Ok(found);
     }
-    files.check(super::base(app))?;
+    files.check(&super::bases(app))?;
     let flow = Flow::new(app);
     // Another website reads this address, and it does not know the one of the site.
     for call in flow.calls(&format!("{HTML}.preview")) {

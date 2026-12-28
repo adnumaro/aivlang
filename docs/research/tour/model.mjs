@@ -19,8 +19,13 @@ export const counted = v => ['equivalent', 'sugar'].includes(v.kind);
 export const main = 'src/main.aivl';
 // What an author runs to fill the forms in contracts/. Only the Kit writes those files.
 export const forms = 'contracts.sh';
+// The rule of a record is main of the module with its name.
+export const home = l => {
+  const record = /aivk form access\/([a-z_]+)/.exec(l.files?.[forms] || '');
+  return record ? `src/${record[1]}.aivl` : main;
+};
 export const surface = op => op.file === 'aiv.toml' ? 'Manifest' : op.file === forms ? 'Contracts' : op.file?.startsWith('infra/') ? 'Infrastructure' : 'Aiv source';
-export const projectFiles = l => ({[main]:l.source, ...l.files, ...(l.manifest ? {'aiv.toml':l.manifest} : {})});
+export const projectFiles = l => ({[home(l)]:l.source, ...l.files, ...(l.manifest ? {'aiv.toml':l.manifest} : {})});
 export const withLF = s => s.endsWith('\n') ? s : s + '\n';
 
 // Invalidate this snapshot when the selected syntax and library sources change.
@@ -54,7 +59,7 @@ export function loadTour(read) {
     }
     if (!lesson.manifest) assert(!lesson.files && typeof lesson.output === 'string', lesson.id);
     for (const file of Object.keys(lesson.files || {}))
-      assert(file !== main && (file === forms || /^(src\/[a-z][a-z0-9_]*\.aivl|contracts\/modules\/[a-z][a-z0-9_]*\.aivl|infra\/(entities\.aivl|(storage|reads|http)\.toml))$/.test(file)), file);
+      assert(file !== home(lesson) && (file === forms || /^(src\/[a-z][a-z0-9_]*\.aivl|contracts\/modules\/[a-z][a-z0-9_]*\.aivl|infra\/(entities\.aivl|(storage|reads|http)\.toml))$/.test(file)), file);
     const files = projectFiles(lesson);
     if (lesson.focus) assert(files[lesson.focus],lesson.focus);
     if (lesson.generate) assert(['schema.sql','routes.json'].includes(lesson.generate));
@@ -62,7 +67,7 @@ export function loadTour(read) {
     if (lesson.lines) for (const pair of lesson.lines)
       assert(Array.isArray(pair) && pair.length===2 && pair.every(s=>typeof s==='string'),lesson.id);
     for (const op of lesson.operations) {
-      assert(op.canonical && files[op.file || main].split(op.canonical).length === 2, op.id);
+      assert(op.canonical && files[op.file || home(lesson)].split(op.canonical).length === 2, op.id);
       const seen = new Set([op.canonical]);
       assert(op.variants.length && op.note, op.id);
       for (const v of op.variants) {
@@ -81,7 +86,7 @@ export function* cases(lessons) {
     const files = projectFiles(lesson);
     yield {id:lesson.id, lesson, files};
     for (const op of lesson.operations) {
-      const file = op.file || main;
+      const file = op.file || home(lesson);
       for (const [i,v] of op.variants.entries()) {
         const edited = files[file].replace(op.canonical, () => v.code);
         yield {id:op.id + '/' + i, lesson, v, files:{...files,[file]:edited}};
