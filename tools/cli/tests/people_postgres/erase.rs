@@ -557,6 +557,13 @@ fn other_answers_meet_an_owner_who_is_erased() {
     assert_eq!(all.seen("bills").unwrap()["remark"], GONE);
     assert_eq!(all.site.read("bob", &bill).unwrap()["remark"], "Pays");
     assert_eq!(all.parts(&all.bill), ["1 client/A=address editor=phone nobody=client,practice,remark,total"]);
+    // Nobody owns the practice now, so the operator gives it to somebody. The phone of the last owner is gone, and
+    // from here on a remark is about the new one.
+    let own = all.site.app.ok(&mut all.site.app.command(&["people", "own", "bob", "practice=main"]), None);
+    assert_eq!((&own["new"], own.get("version")), (&json!(false), None), "{own}");
+    assert_eq!(all.site.read("bob", "/practices/main"), Some(json!({"name":"Main","phone":null})));
+    assert_eq!(all.put("editor", "after", |value| value["remark"] = json!("Pays now")).0, 200);
+    assert_eq!(all.parts(&all.bill)[1], "2 bob=remark client/A=address editor=phone nobody=client,practice,total");
     all.site.audited(&[]).unwrap();
 }
 

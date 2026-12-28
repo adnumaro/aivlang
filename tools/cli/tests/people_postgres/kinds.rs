@@ -745,7 +745,7 @@ fn no_other_table_has_the_name_of_a_person_not_even_sealed() {
     }
     let sizes = "SELECT array_agg(DISTINCT octet_length(sealed)) FROM $S.keys";
     let mut site = site;
-    assert_eq!(site.app.space.one::<Vec<i32>>(sizes), [233]);
+    assert_eq!(site.app.space.one::<Vec<i32>>(sizes), [297]);
     // The look is a real one: the words of the records are there, each in its own tables.
     assert_eq!(tables("Nice"), BTreeSet::from(["ledger".to_owned()]));
     assert_eq!(tables("theirs"), ["records", "grants", "grant_history", "ledger"].map(str::to_owned).into());
