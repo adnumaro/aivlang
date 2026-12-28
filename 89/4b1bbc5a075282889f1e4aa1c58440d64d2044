@@ -1,0 +1,24 @@
+tools/cli/tests/people_postgres/two.rs
+  s_55ab8401dc7297::t_e91faca796f8a5 8-9
+  s_55ab8401dc7297::t_531def04f0033c 243
+tools/cli/tests/people_postgres/two/blog.json
+  s_55ab8401dc7297::t_e91faca796f8a5 8
+tools/cli/tests/people_postgres/two/twin.rs
+  s_55ab8401dc7297::t_e91faca796f8a5 112-113,115,117,406-411
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "894b1bbc5a075282889f1e4aa1c58440d64d2044",
+  "prompts": {},
+  "sessions": {
+    "s_55ab8401dc7297": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1e0f0707-770e-43fc-8142-40474e049e7c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "adnumaro <18147219+adnumaro@users.noreply.github.com>"
+    }
+  }
+}
