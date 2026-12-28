@@ -534,7 +534,12 @@ fn a_service_with_several_databases_names_the_one_that_refuses() {
             .unwrap();
         (out.status.code(), String::from_utf8(out.stderr).unwrap())
     };
-    assert_eq!(kit("deploy"), (Some(0), String::new()));
+    let (code, said) = kit("deploy");
+    // The comparison does not look into a service with several databases.
+    let mut others = said
+        .lines()
+        .filter(|line| !line.starts_with("Nobody has looked at all of what this program tells"));
+    assert_eq!((code, others.next()), (Some(0), None), "{said}");
     let (code, said) = kit("serve");
     let refused = "AIV_DATABASE_URL_WEST: PostgreSQL did not agree to the key exchange";
     assert!(
