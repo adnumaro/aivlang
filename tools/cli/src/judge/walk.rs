@@ -315,7 +315,10 @@ fn sent(page: &Page, form: usize) -> Sent {
                 }
                 None => other.push((name, Some(value))),
             },
-            ("textarea", _) => own.push((name, page.words(at))),
+            ("textarea", _) => {
+                let text = page.children(at).map(|at| page.nodes[at].text);
+                own.push((name, text.collect()));
+            }
             ("input", _) => own.push((name, value)),
             ("button", _) => other.push((name, Some(value))),
             _ => {}
@@ -524,7 +527,7 @@ impl Walk {
             found.push(Defect {
                 code,
                 rule,
-                message,
+                message: message.into(),
                 place,
                 pages: BTreeSet::new(),
             });

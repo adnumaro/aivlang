@@ -112,6 +112,8 @@ fn every_part_has_its_text() {
     for name in listed {
         // The next tests have these.
         let other = ["render", "stylesheet", "description", "icon", "preview", "time", "url", "at", "path"].contains(&name.as_str());
+        // tools/cli/tests/page_cases.rs has what a case needs.
+        let other = other || ["heard", "expect", "after_done", "after_refused"].contains(&name.as_str());
         // These need an act, and tools/cli/tests/acts.rs has them.
         let form = "form button submit choose input textarea number date checkbox select radios checkboxes option hint autocomplete signed wrong refused done go password sign_in sign_out";
         let form = form.split(' ').any(|own| own == name);
@@ -844,7 +846,8 @@ fn only_the_kit_builds_a_part() {
         let first = first.split(' ').map(|word| if word.parse::<u8>().is_ok() { "N" } else { word });
         assert_eq!(first.collect::<Vec<_>>().join(" "), format!("T008 · {says}"), "{part}");
     }
-    for name in ["raw", "element", "script", "style", "onclick", "iframe", "svg"] {
+    // The module has a private `items` and `line` of its own.
+    for name in ["raw", "items", "line", "element", "script", "style", "onclick", "iframe", "svg"] {
         let says = format!("aiv/html has no {name}. aivk teach --library=html prints what it has.");
         let text = repair(&format!("html.p([html.{name}(\"a\")])"), "");
         // The compiler can add the name that is nearest.

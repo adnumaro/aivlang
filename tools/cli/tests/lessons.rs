@@ -121,8 +121,19 @@ fn lessons_and_discovery_use_the_checked_program() {
     projects::command(&service, "aivk form pages/sitemap view=site.view One.path=/desk/{key}/ Numbered.path=/number/{number}/");
     projects::command(&service, line("aivk form"));
     assert!(kit(&service, &["check"]).starts_with("OK · 5 modules"));
-    // Every function of the module is in one of the two lessons.
-    let html = format!("{html}{acts}");
+    // The cases of this lesson hold for the service of the repository, beside its own.
+    let cases = kit(root, &["teach", "--cases"]);
+    let (_, taught) = cases.split_once("holds each one:\n").unwrap();
+    let taught = taught.split_once("A view gets").unwrap().0;
+    let desk = projects::example("desk");
+    fs::write(desk.path().join("src/taught.aivl"), taught).unwrap();
+    let form = cases.split_once("aivk form modules/cases ").unwrap().1.split_once(". A build").unwrap().0;
+    projects::command(desk.path(), &format!("aivk form modules/taught {form}"));
+    assert!(kit(desk.path(), &["judge"]).contains(" · 20 cases · "));
+    // They stand as the Kit writes them.
+    assert!(!kit(desk.path(), &["build"]).contains("Corrected"));
+    // Every function of the module is in one of the three lessons.
+    let html = format!("{html}{acts}{cases}");
     let context: serde_json::Value = serde_json::from_str(&kit(&own, &["context", "main", "--json"])).unwrap();
     for name in context["available"].as_object().unwrap().keys().filter_map(|name| name.strip_prefix("aiv/html.")) {
         assert!(html.split(|c: char| !c.is_ascii_alphanumeric() && c != '_').any(|word| word == name), "{name}");

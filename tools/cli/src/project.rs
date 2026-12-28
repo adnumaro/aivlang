@@ -119,6 +119,16 @@ pub struct Checked {
     pub intent: BTreeMap<String, aiv_transition::Intent>,
 }
 
+impl Checked {
+    /// Whether a module belongs into what a build gives. Nobody can reach the equations of one
+    /// that exports nothing and is not the entry, such as the cases of a page.
+    pub(crate) fn ships(&self, name: &str) -> bool {
+        let types = self.modules[name].definitions.functions.is_empty();
+        let used = |policy: &Policy| !policy.exports.is_empty();
+        types || name == self.entry || self.policies.get(name).is_none_or(used)
+    }
+}
+
 pub(crate) fn declares_machine(policies: &BTreeMap<String, Policy>) -> bool {
     policies
         .values()
