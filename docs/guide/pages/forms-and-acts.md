@@ -97,7 +97,7 @@ aivk form acts/asks --project shop done=site.done refused=site.refused say=site.
 modules/asks · 5 of 5 filled.
 modules/sitemap · 5 of 5 filled.
 modules/site · 5 of 5 filled.
-pages/sitemap · 9 of 9 filled.
+pages/sitemap · 10 of 10 filled.
 acts/asks · 5 of 5 filled.
 Written, and aivk check refuses it:
 H012 · site.done says that Add changed something, and nothing says what it does. Its fields fit task.create: aivk form acts/asks Add.does=task.create. If Add changes nothing, write html.go(...) without words.
@@ -115,19 +115,27 @@ aivk judge shop --page / --tree
 
 ```output
 acts/asks · 6 of 6 filled.
-page "Tasks" en /
+page Tasks
+ language en
+ address /
  main
-  heading 1 "Tasks"
+  heading 1 Tasks
   form
-   textbox "Your key" required
-   button "Sign in"
+   textbox Your key
+    required
+   button Sign in
   form
-   textbox "Title" required "At most 80 letters"
-   textbox "Hours" required
-   textbox "Notes"
-   button "Add"
+   textbox Title
+    required
+    text At most 80 letters
+   textbox Hours
+    required
+    value 1
+   textbox Notes
+   button Add
  contentinfo
-  form button "Sign out"
+  form
+   button Sign out
 Nobody asks for a page here, so it has the forms of everybody. aivk walk judges it as each person gets it.
 OK · 1 page
 ```
@@ -396,14 +404,14 @@ The function of a form can get further values after its fields. With them each f
 ```text shop/src/rows.aivl
 row found task.Found =
   title = found.value.title
-  rename = html.form(Rename(key: found.key, title:), naming(title))
+  rename = html.form(Rename(key: found.key, title), naming(title))
   finish = html.button(Finish(key: found.key, status: Done), "Finish " <> title)
   [html.id(found.key), rename, finish] |> html.li
 naming _ title name = [html.input(title, "New title of " <> name, []), html.submit("Rename " <> name)]
 sample =
   rows = [row(task("a", "Shelves")), row(task("b", "Boat"))] |> html.ul
   Html(lang: "en", title: "Tasks", head: [], before: [], main: [html.h1("Tasks"), rows], after: [])
-task key title = task.Found(key: task.key(key), version: 1, value: task.Shown(title:, status: Open, effort: 1, notes: ""))
+task key title = task.Found(key: task.key(key), version: 1, value: task.Shown(title, status: Open, effort: 1, notes: ""))
 ```
 
 ```run
@@ -413,22 +421,31 @@ aivk judge shop --page rows.sample --tree
 
 ```output
 modules/rows · 5 of 5 filled.
-page "Tasks" en
+page Tasks
+ language en
  main
-  heading 1 "Tasks"
-  - form
-     textbox "New title of Shelves" required
-     button "Rename Shelves"
-    form button "Finish Shelves"
-  - form
-     textbox "New title of Boat" required
-     button "Rename Boat"
-    form button "Finish Boat"
+  heading 1 Tasks
+  listitem
+   form
+    textbox New title of Shelves
+     required
+     value Shelves
+    button Rename Shelves
+   form
+    button Finish Shelves
+  listitem
+   form
+    textbox New title of Boat
+     required
+     value Boat
+    button Rename Boat
+   form
+    button Finish Boat
 Nobody asks for a page here, so it has the forms of everybody. aivk walk judges it as each person gets it.
 OK · 1 page
 ```
 
-The page has these rows for `task.list`, and `sample` has two tasks that we wrote.
+The page has these rows for `task.list`, and `sample` has two tasks that we wrote. A [case](cases-of-a-page.md) says in the same way what the page has to have, also after an act.
 
 ## Signing in
 

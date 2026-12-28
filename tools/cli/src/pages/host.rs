@@ -196,9 +196,11 @@ fn functions(app: &Checked, site: &Site) -> String {
         Some(name) => format!("{own}() -> {{ok, {}()}}.\n", called(name)),
         None => format!("{own}() -> none.\n"),
     };
+    let img: String = site.img.iter().map(|origin| format!(" {origin}")).collect();
     format!(
-        "{view}{}.\n{}{}{}",
+        "{view}{}.\nown_img() -> {}.\n{}{}{}",
         pages.join(";\n"),
+        binary(&img),
         value("own_missing", &site.missing),
         value("own_failed", &site.failed),
         match &site.sign_in {

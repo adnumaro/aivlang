@@ -805,6 +805,7 @@ fn pages(name: &str, sheet: &Sheet) -> Table {
     let mut all = table([
         ("module", name.into()),
         ("view", text(sheet, "view").into()),
+        ("img", list(sheet, "img").into()),
         ("page", Value::Table(sheet.parts().iter().map(page).collect())),
     ]);
     given(&mut all, sheet, &["write", "missing", "failed", "sign_in"]);

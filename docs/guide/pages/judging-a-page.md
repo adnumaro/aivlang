@@ -34,7 +34,7 @@ aivk judge shop
 ```
 
 ```output
-pages/sitemap · 9 of 9 filled.
+pages/sitemap · 10 of 10 filled.
 Y003 · Two links say "More" and lead to "/towns/Lima/" and "/towns/Quito/". In a list of links nobody can tell them apart. Put in each text what the link is about, such as the name of the item.
   src/main.aivl:6:47 · main.item · /
   | item name = [html.text(name), html.text(" "), html.a(Town(name), "More")] 
@@ -81,11 +81,11 @@ It cannot know every town that somebody can ask for, and a page that reads somet
 
 ```text shop/src/main.aivl
 view page!Clock = case page
-  Home -> clock.now() |> front
+  Home -> front(clock.now())
   Town(name) -> frame(name, [])
 towns = []
 lost = frame("Nothing here", [])
-front time Int = frame("Towns", html.p(f"Read at $time:d"))
+front time = frame("Towns", html.p(f"Read at $time:d"))
 frame title parts = Html(lang: "en", title, head: [], before: [], main: [html.h1(title), ..parts], after: [])
 ```
 
@@ -155,7 +155,7 @@ Y010 · main.about gives an Html, and no page that was judged comes from it. Cal
 
 ## What a person gets
 
-`--tree` prints the page as a screen reader gives it: the role of each part, its name, and the text in its order. We repair both findings and ask for the pages:
+`--tree` prints the page as a screen reader gives it, one part in each line, with its role and its name. We repair both findings and ask for the pages:
 
 ```aiv main
 main!Print = front |> html.render print
@@ -174,23 +174,31 @@ aivk judge shop --tree
 ```
 
 ```output
-page "Towns" en
- banner link "Start" https://example.org
+page Towns
+ language en
+ banner
+  link Start
+   to https://example.org
  main
-  heading 1 "Towns"
-  "There are no towns yet."
-page "Towns" en
- banner link "Start" https://example.org
+  heading 1 Towns
+  text There are no towns yet.
+page Towns
+ language en
+ banner
+  link Start
+   to https://example.org
  main
-  heading 1 "Towns"
-  - "Lima"
-  - "Quito"
+  heading 1 Towns
+  listitem
+   text Lima
+  listitem
+   text Quito
 OK · 2 pages
 ```
 
-Each line is a part or a text. What is inside a part stands below it, one space further in. A `-` is an item of a list. A part that says nothing to a person, such as a `div`, is not there, and neither is an image with `Decoration`. The text of the page always stands between quotes. For a page of a site the first line has its address.
+What is inside a part stands below it, one space further in. That can be another part, a text, or something about the part itself, such as `to` with the address of a link, `required` or `wrong` for a control, and `value` with what it holds. A text that is the name of its part stands only there. A part that says nothing to a person, such as a `div`, has no line, and neither has an image with `Decoration`. A page of a site also has its `address`.
 
-No browser runs for this. The Kit reads the HTML that `html.render` writes and follows the rules by which browsers give roles and names to its elements. A test of the repository compares both with Chromium.
+No browser runs for this. The module aiv/html reads the HTML that it writes and follows the rules by which browsers give roles and names to its elements. A test of the repository compares the roles, the names and these lines with Chromium. A program gets the same lines from `html.heard(page)`.
 
 ## What it refuses
 
@@ -209,13 +217,16 @@ No browser runs for this. The Kit reads the HTML that `html.render` writes and f
 | [`Y011`](diagnostics.md#y011) | A control, a group, a button, a choice or a `summary` without words, two with the same words in one form, nothing to choose from, or a purpose that no browser knows |
 | [`Y012`](diagnostics.md#y012) | A form without a button, with two controls for one field, or with a field that nothing fills |
 | [`Y015`](diagnostics.md#y015) | A view that takes more than a second or too much memory |
+| [`H008`](diagnostics.md#h008) | An image or an icon whose address comes from data and leads to a site that [the contract does not list](serving-a-site.md#images-of-another-site) |
 
-[`aivk walk`](walking-through-a-site.md#what-it-finds) has more rules, which need several pages.
+[`aivk walk`](walking-through-a-site.md#what-it-finds) has more rules, which need several pages. [`Y019`](diagnostics.md#y019) is for a case that does not hold.
 
 The Kit sees that a text is there, and not whether it is true. An `Alt` that describes another image passes.
+
+These rules are the same for every page. What this one has to say, only its author knows: that a task has a button to finish it, or which words come after a refusal. A program says that in [cases](cases-of-a-page.md), and `aivk judge` holds them too. So a view that throws its content away passes the rules and fails its cases.
 
 ## What it cannot know
 
 The look of a page comes from the CSS of the application, and the Kit does not read it. So it does not know whether the colors have enough contrast, whether a part is visible or how large a button is. [What you trust and known limits](trust-and-known-limits.md#pages) has the whole list.
 
-In the next guide the Kit [walks through a site](walking-through-a-site.md) and judges the pages with records too.
+In the next guide we write [cases of a page](cases-of-a-page.md).

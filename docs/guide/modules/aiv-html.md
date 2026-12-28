@@ -74,6 +74,10 @@ T001 · Alt needs the words that a person hears in place of the image. Write the
 
 A text from data can still be blank. Then `render` writes no `alt`, because the image is not decoration and nobody has said what it shows.
 
+### Case
+
+What a page has to say, for `aivk judge`. `expect` builds one, and the guide on [cases of a page](cases-of-a-page.md) shows how to write it.
+
 ### Choice
 
 One of the values that a person can choose, with its words. `option` builds one.
@@ -154,6 +158,18 @@ It takes what its own place takes, but nothing else that can be pressed: no othe
 ```values
 show.part(html.a("https://example.org/", "Prices")) == "<a href=\"https://example.org/\">Prices</a>"
 ```
+
+### after_done
+
+The page that a person gets after an act that was done, for a case. The words of `done` stand at its start, as the service puts them there.
+
+The first value is the page that comes next. With `go`, which has no words, it stays as it is.
+
+### after_refused
+
+The page that a person gets after an act that was refused, for a case. The form of this act comes back with what the act holds, as if somebody had typed it, and with the words of `wrong` or `refused`.
+
+The page has to have a form or a button for this act. Otherwise the words stand at its start, as in a service that does not find the form. Of several forms it is the one with the same fixed values, such as the key of a record.
 
 ### article
 
@@ -307,6 +323,12 @@ An `em`, for words that you stress.
 
 It takes text, inline elements and links.
 
+### expect
+
+Says what a person has to hear on a page. An equation without parameters that calls it is a case, and [`aivk judge`](cases-of-a-page.md) holds it.
+
+Each line has a role and a name, as `heard` writes them, and one more space puts it inside the line above. `no` in front says that nobody hears it, `text` finds whole words in any part, and `item` a part of a list or a table with these words. Aiv refuses a line of the source that no page could have.
+
 ### figcaption
 
 A `figcaption`, the caption of a `figure`. It goes in no other element.
@@ -385,6 +407,16 @@ A `header`, for the start of the page or of a part of it.
 
 It takes text and any element that is no part of a list, a table or a figure.
 
+### heard
+
+What a person hears who does not see the page: the lines that [`aivk judge --tree`](judging-a-page.md#what-a-person-gets) prints.
+
+The time that it needs grows with the length of the page.
+
+```values
+html.heard(Html(lang: "en", title: "Fares", head: [], before: [], main: html.h1("Fares"), after: [])) == "page Fares\n language en\n main\n  heading 1 Fares"
+```
+
 ### hint
 
 A short text that helps with a control. A screen reader says it with the control.
@@ -395,7 +427,7 @@ An `hr`, a line between two parts of a text. It is a value and has no parenthese
 
 ### icon
 
-The small image of the site, which a browser shows in its tab. It goes in the `head` of the document, as in `html.icon("/icon.svg")` for the file `static/icon.svg`.
+The small image of the site, which a browser shows in its tab. It goes in the `head` of the document, as in `html.icon("/icon.svg")` for the file `static/icon.svg`. An icon of another site needs [that site in the contract](serving-a-site.md#images-of-another-site), as an image does.
 
 ### id
 
@@ -413,7 +445,7 @@ show.part(html.p(html.id(""))) == "<p></p>"
 
 An image, with its address, what takes its place and its attributes.
 
-The list takes `size`, `lazy`, `class`, `id` and `lang`.
+The list takes `size`, `lazy`, `class`, `id` and `lang`. In a site the image is a file of the folder `static`, or it comes from another site that [the contract lists](serving-a-site.md#images-of-another-site).
 
 ```values
 show.part(html.img("https://example.org/boat.png", Alt("A boat"), [])) == "<img src=\"https://example.org/boat.png\" alt=\"A boat\">"
@@ -729,7 +761,7 @@ Reads an address from a string, or returns `Error(Nil)`.
 
 It accepts an address that starts with `https://` or `http://` and the name of a server, `mailto:`, `tel:`, a single `/` or `#`. It refuses every other scheme, such as `javascript:`, and an address with a space, a control character, a quote, a backslash or a user name before the server. A few of the addresses that it accepts lead nowhere, such as one with a port that is too high.
 
-It does not ask whose site it is. If people write the address, the link can lead to any site, so show where it goes or choose the sites that you accept.
+It does not ask whose site it is. If people write the address, the link can lead to any site, so show where it goes or choose the sites that you accept. An image at such an address shows only if it is on the site itself or on one that [the contract lists](serving-a-site.md#images-of-another-site).
 
 ```values
 show.takes("https://example.org/a?b=c")

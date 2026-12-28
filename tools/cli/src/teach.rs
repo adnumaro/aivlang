@@ -87,7 +87,7 @@ const KINDS: &[(&str, &str, &str)] = &[
         "syntax library",
         "layout function call pipe bind parameter returns constructor payload variant conditions lists loops matching branch fallback logic matches boolean string text dict print trace effect failure single discover repair",
     ),
-    ("an HTML page", "html", "pages acts"),
+    ("an HTML page", "html", "pages acts cases"),
     ("JSON input", "worker field array", "decode items object kind size presence batch"),
     ("an outside service", "contract alternatives approval", "outbound queue"),
     (
@@ -445,7 +445,7 @@ view which = case which
 It gives an Html, or a Result(Html, Nil) with Error(Nil) for a page that does not exist, as a slug that nobody wrote.
 aivk form pages/sitemap view=site.view write=site.posts missing=site.lost failed=site.sorry Home.path=/ Post.path=/blog/{slug}/ Tasks.path=/tasks/ Tasks.state='sort Due, page 1'
 sitemap is the module of Page. path names the page and each field outside state. state is the query, each field with its value at the start: a number, a "text", true, Due, or none. A field is a String, an Int, a Bool, a type whose constructors have no fields or a type around one of the first three. In state it can also be a Result(T, Nil) or a List(T).
-posts = [Post("first")] is a List(Page) without effects. aivk build writes these pages and every page without fields into build/, if their view has no effects and their address no state, with the files of static/. lost is an Html for an address that leads to no page, and becomes 404.html. sorry is one for a view that stops or takes more than a second. aivk dev serves the site without Docker and shows each saved change in the open page, and aivk bundle makes one file that serves it. A view may have the effects Clock and Trace. In a service with access/task the grant Read<task> gives it the store task: task.get(task.Key)->Result(task.Found, Nil) with found.key, found.version and found.value.title, and with list=true in web/ task.list(after)->task.Listed with page.items and page.next for the state after Result(String, Nil). A field that not every reader may see is a Result(T, Nil). Such pages need sign_in=site.sign_in, a function that gets the page and gives an Html for somebody who has not signed in. With title=public in access/task, task.get shows them the title, and every field that is not public is a Result. aiv/person with the grant Person has person.signed_in()->Bool. A program with pages and no service needs no main. aivk judge judges the pages in posts, lost, and each page whose path has no field, with its state at the start. Of a page with an effect it judges the function that builds it, in an equation with sample values: sample = tasks([Task("Paint")]). --page /blog/first/ judges one address. aivk inspect lists the address and the effects of each page. aivk walk judges every page that a person can reach, in a service with records that its rule accepts."#,
+posts = [Post("first")] is a List(Page) without effects. aivk build writes these pages and every page without fields into build/, if their view has no effects and their address no state, with the files of static/. lost is an Html for an address that leads to no page, and becomes 404.html. sorry is one for a view that stops or takes more than a second. A page shows the images of static/, and with img=https://pictures.example those of that site too, which then learns what stands in their addresses. A stylesheet names only files of static/. aivk dev serves the site without Docker and shows each saved change in the open page, and aivk bundle makes one file that serves it. A view may have the effects Clock and Trace. In a service with access/task the grant Read<task> gives it the store task: task.get(task.Key)->Result(task.Found, Nil) with found.key, found.version and found.value.title, and with list=true in web/ task.list(after)->task.Listed with page.items and page.next for the state after Result(String, Nil). A field that not every reader may see is a Result(T, Nil). Such pages need sign_in=site.sign_in, a function that gets the page and gives an Html for somebody who has not signed in. With title=public in access/task, task.get shows them the title, and every field that is not public is a Result. aiv/person with the grant Person has person.signed_in()->Bool. A program with pages and no service needs no main. aivk judge judges the pages in posts, lost, and each page whose path has no field, with its state at the start. Of a page with an effect it judges the function that builds it, in an equation with sample values: sample = tasks([Task("Paint")]). --page /blog/first/ judges one address. aivk inspect lists the address and the effects of each page. aivk walk judges every page that a person can reach, in a service with records that its rule accepts."#,
     acts => r#"What a person can ask is one type, Act, in a module without equations:
 Act = Rename(key task.Key, title String) | Finish(key task.Key, status Status) | Find(number Int)
 html.button(Finish(key: task.key, status: Done), "Finish " <> task.title) is a whole form.
@@ -467,6 +467,23 @@ refused _ why _ = case why
 say trouble page = case trouble has the words for Empty, NoNumber, NoDay, NoChoice, Stale (somebody changed the record), SentBefore (this form was sent before, with other values) and Unknown (no answer came).
 page is the one with the form, key a String, and why the text of the Reject of the rule or Error(Nil). html.go is for an act without does. done and say take no row _.
 html.sign_in("This key is not known.", signing) gives signing one field for html.password. html.sign_out("Sign out") is a button. Put both on every page: a visitor gets only the first, a person only the second, and no view asks. enter page = Html(...) in sign_in gets the page that somebody asked for. A form for a record needs a view that has read it, as Rename(key: found.key, ...), and no control for the key."#,
+    cases => r#"A case says what a person hears on a page who does not see it. It is an equation without parameters, and aivk judge holds each one:
+boat status = task.Found(key: task.key("boat"), version: 1, value: task.Shown(title: "Boat", status, effort: 3, notes: Ok("Buy paint")))
+page = "boat" |> task.key One
+finish = Finish(key: task.key("boat"), status: Done)
+change = Change(key: task.key("boat"), title: "Boat", effort: 0)
+open_task = html.expect(site.one(boat(Open)), ["heading 1 Boat", "text Buy paint", "form", " textbox Title", "  value Boat", " button Save"])
+closed_task = html.expect(site.one(boat(Done)), ["no button Save"])
+finished =
+  done = site.done(finish, "boat", page)
+  html.expect(html.after_done(site.one(boat(Done)), done), ["status", " text Finished."])
+too_short =
+  why = site.refused(change, Ok("invalid_task"), page)
+  html.expect(html.after_refused(site.one(boat(Open)), change, why), ["textbox Hours", " wrong", " value 0", " text At least one hour."])
+A view gets what somebody has read, so a case writes that value and needs no service. html.after_done(page, done) is the page after an act with its words, html.after_refused(page, act, why) the page with the form of the act come back. For an empty field why is html.wrong("title", site.say(Empty, page)).
+A line is a role and the whole name. One more space puts it inside the line above. The lines of one parent are heard in that order, others may stand between them, and a line with no holds for the whole parent. What has no order goes into two cases. text X are whole words in any part. item X is the part of a list or a table with these words, as in ["item Boat", " no text done", "item Shed", " text done"].
+aivk judge --tree prints the lines of each page, --page cases.open_task those of one case, and html.heard(page)->String gives them to a program. With a name: page, heading 1, link, image, button, textbox, date, combobox, option, checkbox, radio, radiogroup, group, summary, table, cell, columnheader, rowheader, term, navigation, complementary. Without: main, banner, contentinfo, article, form, figure, figcaption, blockquote, terms, definition, listitem, row, separator, alert, status. About a part, in no order: required, wrong, checked, chosen, value 3, to /desk/boat/.
+Somebody other than the author of the view writes the cases from the request, in a module of its own: aivk form modules/cases exports=none imports=aiv/html,aiv/store/task,asks,domain,site,sitemap calls=site.done,site.one,site.refused. A build leaves out a module that exports nothing."#,
     branch => "Use exhaustive case for patterns. One aligned pattern -> result per line. Move complex arms to helpers.",
     ;
     conditions {
@@ -1211,7 +1228,7 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
             "Give the page or the act a field that a text says, as an Int for a number or a String for a name. Read the rest from the data. See aivk teach --pages --acts."
         }
         "H008" => {
-            "Write a value of Page for a page, \"/name\" for a file of static/, or a whole address such as \"https://example.org\". An address from data goes through html.url. See aivk teach --html."
+            "Write a value of Page for a page, \"/name\" for a file of static/, or a whole address such as \"https://example.org\". An address from data goes through html.url. A browser asks for an image by itself, so its address tells another site what the program writes into it: put the image in static/, or list that site in img of the form in contracts/pages/. A stylesheet names only files of static/. See aivk teach --html."
         }
         "H009" => {
             "Write a rule for the class in a stylesheet of static/, or correct its name. Choose a class with case, never from data. See aivk teach --html."
@@ -1255,8 +1272,11 @@ pub fn repair(code: &str) -> Result<String, Diagnostic> {
         "Y009" => {
             "When the page changes, the browser script of the Kit has to find the part again in which a person typed, opened or plays something. Give it an html.id from its item. A link is not enough, because it can lead to something that the part only mentions."
         }
+        "Y019" => {
+            "A case says what a person hears on a page, and nobody hears this line there. If the request asks for it, repair the view and leave the case. aivk judge --page MODULE.CASE --tree prints everything that a person hears on the page of this case. See aivk teach --cases."
+        }
         "Y010" => {
-            "aivk judge judges the pages of a site whose view has no effect, and every other equation without parameters that gives an Html. Write one for each kind of page, with sample values, as front = page(\"Lima\", 30), and one for the case without data. A page with an effect needs a function without effects that takes its data."
+            "aivk judge judges the pages of a site whose view has no effect, and every other equation without parameters that gives an Html or a case. Write one for each kind of page, with sample values, as front = page(\"Lima\", 30), and one for the case without data. A page with an effect needs a function without effects that takes its data."
         }
         "Y011" => {
             "A screen reader says the label with each control, and nobody hears a control without one. Each control, group, choice, button and html.summary needs words, and two in one form need different ones. When a list from data has no choices, write a sentence in its place."

@@ -692,7 +692,7 @@ fn assemble(
     site: bool,
 ) -> Result<PathBuf, Diagnostic> {
     fs::write(dir.join("aiv_entry.erl"), wrapper)?;
-    // Every application module is a root. External harnesses may call its
+    // Every application module with an export is a root. External harnesses may call its
     // public operations even when main does not. The packager links builtins
     // separately, using the imports left after Erlang code generation.
     // A dispatcher's child gets only what its operations reach.
@@ -706,6 +706,10 @@ fn assemble(
     let sliced = None;
     let mut files = vec!["aiv_entry.erl".into()];
     for (name, module) in sliced.as_ref().unwrap_or(&app.modules) {
+        // The judge calls the values of every module.
+        if values.is_none() && !app.ships(name) {
+            continue;
+        }
         let file = format!("{}.erl", backend::beam_name(&module.name));
         if let Some(values) = values {
             let values = values.get(name.as_str()).map_or(&[][..], Vec::as_slice);
@@ -778,8 +782,9 @@ fn assemble(
         Entry::Console | Entry::Worker | Entry::Pages => ("", ""),
     };
     // Whoever asks for its pages has no secret and nothing to protect.
-    let held = if values.is_some() { "" } else { held };
-    if !held.is_empty() {
+    if values.is_some() {
+        args.push("once".into());
+    } else if !held.is_empty() {
         fs::write(dir.join("aiv_apply.erl"), aiv_runtime::APPLY)?;
         args.push(held.into());
     }

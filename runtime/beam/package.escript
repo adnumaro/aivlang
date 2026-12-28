@@ -2,12 +2,17 @@
 %%! -noinput
 -mode(compile).
 
+%% The program of the judge or of the walk runs once, and what the optimizer needs is more than
+%% it gives back there.
+main(["once"]) -> main([], [no_ssa_opt]);
 %% The argument says how the program meets a secret while it runs.
-main(Holder) ->
+main(Holder) -> main(Holder, []).
+
+main(Holder, Options) ->
     %% Exclude the staging directory while resolving OTP module names.
     code:del_path("."),
     Roots = filelib:wildcard("*.beam"),
-    link_builtins(lists:usort(lists:flatmap(fun imports/1, Roots)), []),
+    link_builtins(lists:usort(lists:flatmap(fun imports/1, Roots)), [], Options),
     Files = lists:sort(filelib:wildcard("*.beam")),
     lists:foreach(fun(File) ->
         Name = list_to_atom(filename:rootname(File)),
@@ -72,19 +77,23 @@ builtin(_) -> false.
 
 %% A later dependency can demand more exports from a module already linked,
 %% e.g. an application using both dict directly and flow's internal dict calls.
-link_builtins(Calls, Linked) ->
+link_builtins(Calls, Linked, Options) ->
     case lists:usort([M || {M, _, _} <- ordsets:subtract(Calls, Linked)]) of
         [] -> ok;
         Changed ->
-            More = lists:flatmap(fun(M) ->
-                compile_builtin(M, [{F, A} || {Target, F, A} <- Calls, Target =:= M])
-            end, Changed),
-            link_builtins(ordsets:union(Calls, lists:usort(More)), Calls)
+            %% The largest one waits for the calls of the others, so that it is compiled once.
+            Now = case Changed -- ['aiv@html'] of [] -> Changed; Others -> Others end,
+            Compiled = [spawn_monitor(fun() ->
+                exit({linked, compile_builtin(M, [{F, A} || {Target, F, A} <- Calls, Target =:= M], Options)})
+            end) || M <- Now],
+            More = lists:append([receive {'DOWN', Ref, process, _, Said} -> {linked, Found} = Said, Found end || {_, Ref} <- Compiled]),
+            Done = [Call || {M, _, _} = Call <- Calls, lists:member(M, Now)],
+            link_builtins(ordsets:union(Calls, lists:usort(More)), ordsets:union(Linked, Done), Options)
     end.
 
 %% Restrict only compiler-owned exports. OTP keeps transitively called
 %% private functions and removes the remaining unused definitions.
-compile_builtin(Module, Called) ->
+compile_builtin(Module, Called, Options) ->
     Base = atom_to_list(Module),
     {ok, Forms} = epp:parse_file(Base ++ ".erl", [], []),
     Exports = lists:append([Fs || {attribute, _, export, Fs} <- Forms]),
@@ -97,7 +106,7 @@ compile_builtin(Module, Called) ->
         ({attribute, _, behaviour, gen_server}) when Callbacks =:= [] -> false;
         (_) -> true
     end,
-    {ok, Module, Beam} = compile:forms(lists:filtermap(Trim, Forms), [deterministic, report_errors]),
+    {ok, Module, Beam} = compile:forms(lists:filtermap(Trim, Forms), [deterministic, report_errors | Options]),
     ok = file:write_file(Base ++ ".beam", Beam),
     imports(Beam).
 
